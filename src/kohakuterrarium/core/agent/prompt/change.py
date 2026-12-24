@@ -15,10 +15,6 @@ _HEAD = (
     "the entries named here changed.]"
 )
 _BASE_HEAD = "[The opening of your system prompt now reads:]"
-_WHOLE_HEAD = (
-    "[Your system prompt is replaced. From now on only the following holds, and "
-    "nothing of the former one.]"
-)
 _END = "[End of the change to your system prompt]"
 # Parts about one tool, which the lines on tools already speak for.
 _OF_TOOLS = ("guidance:", "function:", "doc:")
@@ -48,6 +44,13 @@ class PromptChange:
         told = self.new or self.back or self.gone or self.tools or self.anew
         return bool(told) or self.off != self.was_off
 
+    @property
+    def replaced(self) -> bool:
+        """Whether another prompt stands instead of the whole one, or no longer does."""
+        return WHOLE in self.gone or any(
+            one.key == WHOLE for one in (*self.new, *self.back)
+        )
+
     def slip(self, record: SentPrompt, turned_off: set[str]) -> Slip:
         """The addition that tells it; ``turned_off`` are the tools a section names."""
         states: dict[str, Any] = {
@@ -66,11 +69,10 @@ class PromptChange:
     def text(self, turned_off: set[str] = frozenset()) -> str:
         """What the model reads."""
         lines: list[str] = []
-        opening = [one for one in self.new if one.key in (BASE, WHOLE)]
-        others = [one for one in self.new if one.key not in (BASE, WHOLE)]
-        whole = any(one.key == WHOLE for one in opening)
+        opening = [one for one in self.new if one.key == BASE]
+        others = [one for one in self.new if one.key != BASE]
         for one in opening:
-            lines += [_WHOLE_HEAD if whole else _BASE_HEAD, one.text.strip()]
+            lines += [_BASE_HEAD, one.text.strip()]
         if others:
             told = [replace(one, text=one.plain) for one in others]
             lines += [_HEAD, compose(told).strip()]
@@ -79,7 +81,7 @@ class PromptChange:
         again = self.was_off - self.off
         if back := _labels({one.key: one.label for one in self.back}, again):
             lines.append(f"[Again as in your system prompt: {back}.]")
-        if not whole and (gone := _labels(self.gone, self.off)):
+        if gone := _labels(self.gone, self.off):
             lines.append(f"[No longer part of your system prompt: {gone}.]")
         if self.tools:
             names = _names(tool["name"] for tool in self.tools)

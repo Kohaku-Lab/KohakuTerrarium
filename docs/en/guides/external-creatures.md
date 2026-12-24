@@ -83,7 +83,7 @@ activity and session records a normal turn produces.
 | `harness_state() -> dict` | `resume` | after every turn and on stop; saved in the session |
 | `async restore_harness(state)` | `resume` | before the first turn of a resumed session, on the machine that saved the state; raises when it cannot go on with it |
 | `async set_model(model, options)` | `model` | before the next turn after a model switch |
-| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` is a new text: before the first turn, after the harness compacted (`compact_done`), for another model, when no saved state was restored, and with a change after a day without a turn |
+| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` is a new text: before the first turn, after the harness compacted (`compact_done`), after `update_system_prompt(replace=True)`, for another model, when no saved state was restored, and with a change after a day without a turn |
 
 Declaring an interface whose hook is not implemented raises `TypeError` when
 the class is defined, as does an unknown interface name or a missing

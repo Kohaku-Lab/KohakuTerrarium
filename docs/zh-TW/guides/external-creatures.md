@@ -65,7 +65,7 @@ class MyHarnessCreature(ExternalCreature):
 | `harness_state() -> dict` | `resume` | 每回合之後與停止時；儲存在工作階段中 |
 | `async restore_harness(state)` | `resume` | 恢復的工作階段的第一個回合之前，且在儲存狀態的那台機器上；無法用它繼續時拋出例外 |
 | `async set_model(model, options)` | `model` | 切換模型後的下一回合之前 |
-| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 換成新的文字時：第一個回合之前、harness 壓縮之後（`compact_done`）、換了模型、沒有恢復儲存的狀態，以及一天沒有回合之後又有改變 |
+| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 換成新的文字時：第一個回合之前、harness 壓縮之後（`compact_done`）、`update_system_prompt(replace=True)` 之後、換了模型、沒有恢復儲存的狀態，以及一天沒有回合之後又有改變 |
 
 宣告了介面卻沒有實作對應鉤子、使用未知介面名稱、或缺少 `converse`，都會在定義類別時拋出 `TypeError`。
 

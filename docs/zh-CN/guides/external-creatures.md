@@ -65,7 +65,7 @@ class MyHarnessCreature(ExternalCreature):
 | `harness_state() -> dict` | `resume` | 每回合之后和停止时；保存在会话中 |
 | `async restore_harness(state)` | `resume` | 恢复的会话的第一个回合之前，且在保存状态的那台机器上；无法用它继续时抛出异常 |
 | `async set_model(model, options)` | `model` | 切换模型后的下一回合之前 |
-| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 换成新的文字时：第一个回合之前、harness 压缩之后（`compact_done`）、换了模型、没有恢复保存的状态，以及一天没有回合之后又有改变 |
+| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 换成新的文字时：第一个回合之前、harness 压缩之后（`compact_done`）、`update_system_prompt(replace=True)` 之后、换了模型、没有恢复保存的状态，以及一天没有回合之后又有改变 |
 
 声明了接口却没有实现对应钩子、使用未知接口名、或缺少 `converse`，都会在定义类时抛出 `TypeError`。
 

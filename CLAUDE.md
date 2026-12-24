@@ -769,7 +769,8 @@ is worse than a missing one — it teaches the model something false.
 Once a request has gone out, its system prompt, pins and tool list stay byte for byte,
 because a change would throw away the provider's cache of the whole conversation.
 `core/agent/prompt/` tells what changed since as one slip beside the newest message, and
-builds the prompt anew after a compaction or a clear and for another model. So never write
+builds the prompt anew after a compaction or a clear, for another model and for
+`update_system_prompt(replace=True)`. So never write
 to the system message: change a section (`set_system_prompt_section`, a plugin or tool
 contribution) and call `refresh_system_prompt()`; what a plugin's `get_prompt_content`
 returns is compared before each request without that. A `pre_llm_call` hook adds at the end.

@@ -252,13 +252,16 @@ async def test_a_new_tool_and_an_edited_prompt(tmp_path: Path, adds_tools: bool)
         else:
             assert "clock" in llm.tool_log[-1] and not brought
 
-        # The user's own words count from the next message on, and stay when cleared.
-        sent = _prompt(llm)
+        # Who replaces the prompt wants the old one gone; what is added later is told.
+        assert _prompt(llm) == first
         agent.update_system_prompt("GUARD THE DOOR.", replace=True)
+        assert await turn("three") == "three"
+        sent = _prompt(llm)
+        assert sent.startswith("GUARD THE DOOR.")
+        assert "You keep the house." not in json.dumps(llm.call_log[-1])
         agent.update_system_prompt("NEVER SLEEP.")
-        told = await turn("three")
-        assert "GUARD THE DOOR." in told and "NEVER SLEEP." in told
-        assert _prompt(llm) == sent == first
+        assert "NEVER SLEEP." in await turn("and added")
+        assert _prompt(llm) == sent and _goes_on(llm)
         agent.controller.pinned.pin("sign", "user", "MIND THE STEP.")
         assert "MIND THE STEP." in await turn("pinned")
         assert "MIND THE STEP." not in json.dumps(llm.call_log[-1][:-1])

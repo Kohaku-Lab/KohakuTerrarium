@@ -109,14 +109,16 @@ not see:
 - a tool whose schema changed with the arguments that differ;
 - a new tool as an addition where the provider takes one: Anthropic's own API with
   Claude Opus 4.8, Sonnet 5.5, Haiku 5.5, Fable 5 and later, and OpenAI's Responses
-  WebSocket with GPT-5.4 and later.
+  WebSocket with GPT-5.4 and later. If it refuses the request all the same, KT sends it
+  again at once with the tool in the tool list, and until KT ends it does so for this
+  provider and model from the start.
 
 Several changes before a request make one addition, and a change that was taken back
 makes none.
 
 The system prompt is built anew, and the additions leave the context, after a
-compaction or a clear, for another model or provider, for a new tool that the provider
-cannot add, for a changed tool that runs at the provider, for a changed pin with a
+compaction or a clear, for `update_system_prompt(..., replace=True)`, for another model
+or provider, for a new tool that the provider cannot add, for a changed tool that runs at the provider, for a changed pin with a
 picture, and when there are changes to tell after a rest longer than the provider keeps
 its cache (`llm/cache_lifetime.py`: 5 minutes or 1 hour for Claude, 30 minutes or 12
 hours for GPT-5.6 and later, 24 hours for earlier GPT models and where the provider

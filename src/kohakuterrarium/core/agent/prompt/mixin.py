@@ -256,7 +256,7 @@ class AgentPromptMixin:
             self._sent_schemas = (record.id, schemas)
         change = section_change(self._told_sections(), record, told)
         add_tool_change(change, live, self._sent_schemas[1], told)
-        if change.tools and not _takes_tools(self.llm):
+        if change.replaced or (change.tools and not _takes_tools(self.llm)):
             return None
         cold = now - record.at > self._cache_lifetime()
         return None if cold and (change or told.changes) else change

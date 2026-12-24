@@ -103,8 +103,9 @@ Key invariants:
   does not care which provider it is talking to.
 - **Dynamic system prompt.** `update_system_prompt(...)` appends or
   replaces the prompt from the next request on. In a conversation that is under
-  way the model reads the change beside its newest message, and the prompt itself
-  has it after the next compaction, so the provider's prompt cache stays valid
+  way the model reads added text beside its newest message, and the prompt itself
+  has it after the next compaction, so the provider's prompt cache stays valid. A
+  replacement builds the prompt anew at once: the old text is gone, and so is the cache
   (see [prompt aggregation](../impl-notes/prompt-aggregation.md)).
 - **Regenerate a turn.** `regenerate_last_response()` tells the
   controller to rerun the last LLM call with current state. What came

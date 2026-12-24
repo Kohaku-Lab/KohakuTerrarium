@@ -284,9 +284,9 @@ class AgentSessionMixin:
     def update_system_prompt(self, content: str, replace: bool = False) -> None:
         """Add ``content`` to the system prompt, or let it stand instead of all of it.
 
-        The next request has it: a prompt that was not sent yet is changed itself,
-        and of a sent one the model is told beside its newest message, with the
-        former text still in its context until the prompt is built anew.
+        The next request has it: a prompt that was not sent yet is changed itself.
+        After that the model is told an addition beside its newest message, while
+        ``replace`` builds the prompt anew, so that the former text is gone.
         """
         if self.controller.conversation.get_system_message() is None:
             return

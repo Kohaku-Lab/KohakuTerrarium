@@ -83,11 +83,11 @@ tools:
 - 新的或改變的區段給出全文；結束的、或恢復原樣的區段只用一行；
 - 關掉、隱藏或已移除的工具用一行說明。它的 schema 留在清單裡，但呼叫它不會執行；
 - schema 改變的工具，給出不同的參數；
-- 新的工具在供應商支援時以附加方式給出：Anthropic 自己的 API（Claude Opus 4.8、Sonnet 5.5、Haiku 5.5、Fable 5 及以後），以及 OpenAI 的 Responses WebSocket（GPT-5.4 及以後）。
+- 新的工具在供應商支援時以附加方式給出：Anthropic 自己的 API（Claude Opus 4.8、Sonnet 5.5、Haiku 5.5、Fable 5 及以後），以及 OpenAI 的 Responses WebSocket（GPT-5.4 及以後）。供應商仍拒絕這個請求時，KT 立刻把工具放進工具清單重新送出；直到 KT 結束為止，對這個供應商與模型都直接這樣做。
 
 兩次請求之間的多個改變合成一段附加；改了又改回來的不會產生附加。
 
-以下情況會重新建立 system prompt，附加內容隨之離開上下文：壓縮或清除之後、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時（`llm/cache_lifetime.py`：Claude 是 5 分鐘或 1 小時，GPT-5.6 起是 30 分鐘或 12 小時，更早的 GPT 與沒有說明的供應商是 24 小時）。恢復的工作階段沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
+以下情況會重新建立 system prompt，附加內容隨之離開上下文：壓縮或清除之後、`update_system_prompt(..., replace=True)`、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時（`llm/cache_lifetime.py`：Claude 是 5 分鐘或 1 小時，GPT-5.6 起是 30 分鐘或 12 小時，更早的 GPT 與沒有說明的供應商是 24 小時）。恢復的工作階段沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
 
 ### schema 的建構
 
