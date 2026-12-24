@@ -3,7 +3,6 @@
 import pytest
 
 from kohakuterrarium.session.readonly.reader import SessionReader
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.digest import EventDigest
 from kohakuterrarium.session.store.events.former_names import (
     current_type,
@@ -33,25 +32,21 @@ def test_the_digest_knows_both_names():
 
 
 @pytest.mark.parametrize("fresh", [True, False], ids=["reopened", "open"])
-def test_every_way_to_read_a_file_gives_the_present_name(tmp_path, fresh):
-    path = tmp_path / "s.kohakutr"
-    store = SessionStore(path)
+def test_every_way_to_read_a_file_gives_the_present_name(store, open_store, fresh):
     store.append_event("alice", "note_changed", {"note": "plan", "text": "x"})
     store.append_event("alice", "memory_seen", {"change_ids": ["n1"]})
     store.flush()
     if fresh:
         store.close()
-        store = SessionStore(path)
+        store = open_store()
     names = ["memory_changed", "memory_seen"]
     key = "alice:e000000"
-    try:
-        assert store.events.raw[key]["type"] == "note_changed", "the file stays"
-        assert [e["type"] for e in store.get_events("alice")] == names
-        assert [e["type"] for _, e in store.iter_events("alice", 0, 2)] == names
-        assert [e["type"] for e in store.iter_events_reversed("alice")] == names[::-1]
-        assert store.events[key]["type"] == store.events.get(key)["type"] == names[0]
-        assert store.event_digest("alice").memory_seqs() == [0, 1]
-    finally:
-        store.close()
-    with SessionReader(path) as reader:
+    assert store.events.raw[key]["type"] == "note_changed", "the file stays"
+    assert [e["type"] for e in store.get_events("alice")] == names
+    assert [e["type"] for _, e in store.iter_events("alice", 0, 2)] == names
+    assert [e["type"] for e in store.iter_events_reversed("alice")] == names[::-1]
+    assert store.events[key]["type"] == store.events.get(key)["type"] == names[0]
+    assert store.event_digest("alice").memory_seqs() == [0, 1]
+    store.close()
+    with SessionReader(store.path) as reader:
         assert [e["type"] for e in reader.events("alice")] == names

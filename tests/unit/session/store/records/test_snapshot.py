@@ -1,3 +1,5 @@
+"""Checkpoints of a conversation: one for each branch, none ahead of its events."""
+
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -16,66 +18,75 @@ from kohakuterrarium.session.store.records.snapshot import (
 from kohakuterrarium.session.store import SessionStore
 
 
-def test_save_load_branch_snapshot_lifecycle(tmp_path: Path) -> None:
-    store = SessionStore(str(tmp_path / "s.kohakutr"))
-    msgs_a = [
+def _said(*turns):
+    """Messages of ``(text, turn, branch)`` turns."""
+    return [
         {
             "role": "user",
-            "content": "u1",
-            "metadata": {"turn_index": 1, "branch_id": 1},
-        },
-        {"role": "assistant", "content": "a1"},
-        {
-            "role": "user",
-            "content": "u2",
-            "metadata": {"turn_index": 2, "branch_id": 1},
-        },
+            "content": text,
+            "metadata": {"turn_index": turn, "branch_id": branch},
+        }
+        for text, turn, branch in turns
     ]
-    store.save_branch_snapshot(
-        "alice",
-        msgs_a,
-        branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
-        watermark=20,
-        compact_state={"compact_count": 1, "last_compact_time": 100.0},
-    )
-    msgs_b = [
-        {
-            "role": "user",
-            "content": "u1",
-            "metadata": {"turn_index": 1, "branch_id": 1},
-        },
-        {
-            "role": "user",
-            "content": "u2_b",
-            "metadata": {"turn_index": 2, "branch_id": 2},
-        },
-    ]
-    store.save_branch_snapshot(
-        "alice",
-        msgs_b,
-        branch={"turn_index": 2, "branch_id": 2, "parent_branch_path": [[1, 1]]},
-        watermark=25,
-        compact_state={"compact_count": 1, "last_compact_time": 100.0},
-    )
 
+
+def _tag(turn, branch, *parents):
+    return {
+        "turn_index": turn,
+        "branch_id": branch,
+        "parent_branch_path": [list(parent) for parent in parents],
+    }
+
+
+def test_every_branch_keeps_its_checkpoint_until_it_is_continued(store):
+    first = _said(("u1", 1, 1), ("u2", 2, 1))
+    second = _said(("u1", 1, 1), ("u2_b", 2, 2))
+    store.save_branch_snapshot("alice", first, branch=_tag(2, 1, (1, 1)), watermark=20)
+    store.save_branch_snapshot("alice", second, branch=_tag(2, 2, (1, 1)), watermark=25)
     records = load_records(store, "alice")
     assert [r["path"] for r in records] == [[[1, 1], [2, 1]], [[1, 1], [2, 2]]]
+    assert [r["messages"] for r in records] == [first, second]
 
     records[0]["messages"][0]["content"] = "mutated"
-    assert load_records(store, "alice")[0]["messages"][0]["content"] == "u1"
+    chosen = load_branch_snapshot(store, "alice", {1: 1, 2: 1})
+    assert (chosen["messages"], chosen["path"]) == (first, [[1, 1], [2, 1]])
 
-    snap_a = load_branch_snapshot(store, "alice", {1: 1, 2: 1})
-    assert snap_a is not None and len(snap_a["messages"]) == 3
-    assert snap_a["path"] == [[1, 1], [2, 1]]
-
-    b_a3 = {"turn_index": 3, "branch_id": 1, "parent_branch_path": [[1, 1], [2, 1]]}
-    store.save_branch_snapshot("alice", msgs_a, branch=b_a3, watermark=30)
-    recs3 = load_records(store, "alice")
-    assert [r["path"] for r in recs3] == [[[1, 1], [2, 2]], [[1, 1], [2, 1], [3, 1]]]
+    later = _tag(3, 1, (1, 1), (2, 1))
+    store.save_branch_snapshot("alice", first, branch=later, watermark=30)
+    paths = [record["path"] for record in load_records(store, "alice")]
+    assert paths == [[[1, 1], [2, 2]], [[1, 1], [2, 1], [3, 1]]]
 
     store.save_conversation("alice", [{"role": "user", "content": "legacy"}])
     assert load_records(store, "alice") == []
+
+
+def test_a_change_of_an_earlier_turn_may_keep_what_goes_on_from_it(store):
+    messages = _said(("u1", 1, 1))
+    for keep, paths in ((True, [[[1, 1], [2, 1]], [[1, 1]]]), (False, [[[1, 1]]])):
+        after = _tag(2, 1, (1, 1))
+        store.save_branch_snapshot("a", messages, branch=after, watermark=5)
+        store.save_branch_snapshot(
+            "a", messages, branch=_tag(1, 1), watermark=6, preserve_other_paths=keep
+        )
+        assert [record["path"] for record in load_records(store, "a")] == paths
+
+
+def test_an_older_conversation_does_not_pass_for_a_damaged_latest(open_store, damage):
+    store = open_store()
+    first, second = _said(("one", 1, 1)), _said(("two", 1, 2))
+    store.save_branch_snapshot("a", first, branch=_tag(1, 1), watermark=1)
+    before = {key.decode() for key in store.messages.keys()}
+    store.save_branch_snapshot("a", second, branch=_tag(1, 2), watermark=2)
+    [latest] = {key.decode() for key in store.messages.keys()} - before
     store.close()
+    damage(store.path, "messages", latest)
+
+    store = open_store()
+    assert store.load_conversation("a") is None
+    assert [record["messages"] for record in load_records(store, "a")] == [first]
+    third = _said(("three", 1, 3))
+    store.save_branch_snapshot("a", third, branch=_tag(1, 3), watermark=3)
+    assert store.load_conversation("a") == third
 
 
 def test_checkpoint_never_outlives_the_events_it_covers(tmp_path: Path) -> None:
@@ -83,14 +94,15 @@ def test_checkpoint_never_outlives_the_events_it_covers(tmp_path: Path) -> None:
     with closing(
         SessionStore(path, flush_every_n_events=0, flush_every_n_seconds=0)
     ) as store:
+        # An event that waits for the next commit, unlike what a user says.
         store.append_event(
-            "alice", "user_message", {"content": "u"}, turn_index=1, branch_id=1
+            "alice", "assistant_message", {"content": "u"}, turn_index=1, branch_id=1
         )
         watermark = store.max_event_id("alice")
         store.save_branch_snapshot(
             "alice",
             [{"role": "user", "content": "u"}],
-            branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+            branch=_tag(1, 1),
             watermark=watermark,
         )
         with (
@@ -108,78 +120,61 @@ def _save_checkpoint(store: SessionStore, agent: str) -> None:
     store.save_branch_snapshot(
         agent,
         [{"role": "user", "content": "u1"}],
-        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        branch=_tag(1, 1),
         watermark=1,
     )
 
 
-def test_cleared_checkpoints_stay_recorded_and_forgotten_ones_do_not(
-    tmp_path: Path,
-) -> None:
-    store = SessionStore(tmp_path / "s.kohakutr")
-    try:
-        assert not records_checkpoints(store, "alice")
-        assert not holds_checkpoints(store, "alice")
-        for agent in ("alice", "alice:sub"):
-            _save_checkpoint(store, agent)
-            assert records_checkpoints(store, agent)
-            assert holds_checkpoints(store, agent)
-        store.state["alice:compact_count"] = 3
+def test_cleared_checkpoints_stay_recorded_and_forgotten_ones_do_not(store):
+    assert not records_checkpoints(store, "alice")
+    assert not holds_checkpoints(store, "alice")
+    for agent in ("alice", "alice:sub"):
+        _save_checkpoint(store, agent)
+        assert records_checkpoints(store, agent)
+        assert holds_checkpoints(store, agent)
+    store.state["alice:compact_count"] = 3
 
-        clear_checkpoints(store, "alice")
-        assert records_checkpoints(store, "alice")
-        assert not holds_checkpoints(store, "alice")
-        assert load_records(store, "alice") == []
+    clear_checkpoints(store, "alice")
+    assert records_checkpoints(store, "alice")
+    assert not holds_checkpoints(store, "alice")
+    assert load_records(store, "alice") == []
 
-        forget_checkpoints(store.state, store.conversation, "alice")
-        forget_checkpoints(store.state, store.conversation, "never saved")
-        assert not records_checkpoints(store, "alice")
-        assert store.load_conversation("alice") is None
-        assert store.state["alice:compact_count"] == 3
-        assert len(load_records(store, "alice:sub")) == 1
-        assert store.load_conversation("alice:sub") is not None
-    finally:
-        store.close()
+    forget_checkpoints(store.state, store.conversation, "alice")
+    forget_checkpoints(store.state, store.conversation, "never saved")
+    assert not records_checkpoints(store, "alice")
+    assert store.load_conversation("alice") is None
+    assert store.state["alice:compact_count"] == 3
+    assert len(load_records(store, "alice:sub")) == 1
+    assert store.load_conversation("alice:sub") is not None
 
 
-def test_every_row_a_checkpoint_writes_is_known_as_one(tmp_path: Path) -> None:
-    store = SessionStore(tmp_path / "s.kohakutr")
-    try:
-        store.append_event("alice", "user_message", {"content": "u1"})
-        before = {key.decode() for key in store.state.keys()}
-        _save_checkpoint(store, "alice")
-        written = {key.decode() for key in store.state.keys()} - before
-        checkpoint = {key for key in written if is_checkpoint_key(key)}
-        assert checkpoint == {
-            "alice:snapshot_branch",
-            "alice:snapshot_event_id",
-        }
-        assert saved_agents(store) == ["alice"]
-        assert is_checkpoint_key("alice:branch_snapshots")
-        assert not is_checkpoint_key("branch_snapshots")
-        assert not is_checkpoint_key("alice:branch_view")
-    finally:
-        store.close()
+def test_every_row_a_checkpoint_writes_is_known_as_one(store):
+    store.append_event("alice", "user_message", {"content": "u1"})
+    before = {key.decode() for key in store.state.keys()}
+    _save_checkpoint(store, "alice")
+    written = {key.decode() for key in store.state.keys()} - before
+    checkpoint = {key for key in written if is_checkpoint_key(key)}
+    assert checkpoint == {
+        "alice:snapshot_branch",
+        "alice:snapshot_event_id",
+    }
+    assert saved_agents(store) == ["alice"]
+    assert is_checkpoint_key("alice:branch_snapshots")
+    assert not is_checkpoint_key("branch_snapshots")
+    assert not is_checkpoint_key("alice:branch_view")
 
 
-def test_a_fork_records_that_its_checkpoints_are_gone(tmp_path: Path) -> None:
-    source = SessionStore(tmp_path / "s.kohakutr")
-    child_path = tmp_path / "child.kohakutr"
-    try:
-        source.init_meta("s", "agent", "", "", ["alice", "bob"])
-        _save_checkpoint(source, "alice")
-        source.append_event("bob", "user_message", {"content": "b1"})
-        source.flush()
-        perform_fork(source, str(child_path), at_event_id=2).close()
-        assert holds_checkpoints(source, "alice")
-    finally:
-        source.close()
-    child = SessionStore(child_path)
-    try:
-        assert records_checkpoints(child, "alice")
-        assert not holds_checkpoints(child, "alice")
-        assert not records_checkpoints(child, "bob")
-        assert child.state.get("alice:snapshot_event_id") is None
-        assert child.state.get("alice:snapshot_branch") is None
-    finally:
-        child.close()
+def test_a_fork_records_that_its_checkpoints_are_gone(open_store, tmp_path):
+    source = open_store()
+    source.init_meta("s", "agent", "", "", ["alice", "bob"])
+    _save_checkpoint(source, "alice")
+    source.append_event("bob", "user_message", {"content": "b1"})
+    source.flush()
+    perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=2).close()
+    assert holds_checkpoints(source, "alice")
+    child = open_store("child.kohakutr")
+    assert records_checkpoints(child, "alice")
+    assert not holds_checkpoints(child, "alice")
+    assert not records_checkpoints(child, "bob")
+    for row in ("snapshot_event_id", "snapshot_branch"):
+        assert child.state.get(f"alice:{row}") is None

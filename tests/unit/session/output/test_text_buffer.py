@@ -5,8 +5,8 @@ from concurrent.futures import Future
 
 import pytest
 
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.output.text_buffer import OpenTextSegment
+from kohakuterrarium.session.store import SessionStore
 
 
 def _saved(store):
@@ -14,121 +14,102 @@ def _saved(store):
     return OpenTextSegment(store, "alice").recover()
 
 
-def test_busy_writer_retains_one_latest_checkpoint(tmp_path):
-    store = SessionStore(tmp_path / "busy.kohakutr")
+def _settle(store):
+    store.submit(lambda: None).result(timeout=5)
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    yield store
+    store.close()
+
+
+@pytest.fixture
+def release(store):
+    """Keeps the writer of ``store`` busy until it is set."""
     release = threading.Event()
-    started = threading.Event()
+    store.submit(lambda: release.wait(5))
+    yield release
+    release.set()
+
+
+def test_busy_writer_retains_one_latest_checkpoint(store, release):
     submitted = []
 
-    def busy():
-        started.set()
-        assert release.wait(5)
-
     def submit(fn, *args, **kwargs):
-        future = store.submit(fn, *args, **kwargs)
-        submitted.append(future)
-        return future
+        submitted.append(store.submit(fn, *args, **kwargs))
+        return submitted[-1]
 
-    store.submit(busy)
-    assert started.wait(5)
-    try:
-        segment = OpenTextSegment(store, "alice", submit=submit)
-        for _ in range(512):
-            segment.append("x" * 512)
-        assert len(submitted) == 1
-        release.set()
-        store.submit(lambda: None).result(timeout=5)
-        assert _saved(store) == "x" * (512 * 512)
-        segment.append("y" * 512)
-        store.submit(lambda: None).result(timeout=5)
-        assert segment.recover() == "x" * (512 * 512) + "y" * 512
-    finally:
-        release.set()
-        store.close()
+    segment = OpenTextSegment(store, "alice", submit=submit)
+    for _ in range(512):
+        segment.append("x" * 512)
+    assert len(submitted) == 1
+    release.set()
+    _settle(store)
+    assert _saved(store) == "x" * (512 * 512)
+    segment.append("y" * 512)
+    _settle(store)
+    assert segment.recover() == "x" * (512 * 512) + "y" * 512
 
 
 @pytest.mark.parametrize("clear", [False, True])
-def test_pending_checkpoints_do_not_cross_clear_or_take(tmp_path, clear):
-    store = SessionStore(tmp_path / "barriers.kohakutr")
-    release = threading.Event()
-    store.submit(lambda: release.wait(5))
-    try:
-        segment = OpenTextSegment(store, "alice", submit=store.submit)
-        old = "old" * 512
-        new = "new" * 512
-        segment.append(old)
-        before_clear = store.submit(_saved, store)
-        assert segment.take() == old
-        event = store.submit(
-            store.append_event, "alice", "text_chunk", {"content": old}
-        )
-        if clear:
-            segment.clear(after=event)
-        after_clear = store.submit(_saved, store)
-        segment.append(new)
-        release.set()
-        store.submit(lambda: None).result(timeout=5)
-        assert before_clear.result() == old
-        assert after_clear.result() == ("" if clear else old)
-        assert segment.recover() == new
-        assert store.get_events("alice")[0]["content"] == old
-    finally:
-        release.set()
-        store.close()
+def test_pending_checkpoints_do_not_cross_clear_or_take(store, release, clear):
+    segment = OpenTextSegment(store, "alice", submit=store.submit)
+    old, new = "old" * 512, "new" * 512
+    segment.append(old)
+    before_clear = store.submit(_saved, store)
+    assert segment.take() == old
+    event = store.submit(store.append_event, "alice", "text_chunk", {"content": old})
+    if clear:
+        segment.clear(after=event)
+    after_clear = store.submit(_saved, store)
+    segment.append(new)
+    release.set()
+    _settle(store)
+    assert before_clear.result() == old
+    assert after_clear.result() == ("" if clear else old)
+    assert segment.recover() == new
 
 
 @pytest.mark.parametrize("failed_future", [False, True])
-def test_rejected_submission_does_not_strand_later_text(tmp_path, failed_future):
-    store = SessionStore(tmp_path / "rejected.kohakutr")
-    attempts = 0
+def test_rejected_submission_does_not_strand_later_text(store, failed_future):
+    rejected = Future()
+    rejected.set_exception(RuntimeError("submission rejected"))
+    attempts = [rejected if failed_future else None]
 
     def submit(fn, *args, **kwargs):
-        nonlocal attempts
-        attempts += 1
-        if attempts == 1:
-            if failed_future:
-                future = Future()
-                future.set_exception(RuntimeError("submission rejected"))
-                return future
+        if not attempts:
+            return store.submit(fn, *args, **kwargs)
+        first = attempts.pop()
+        if first is None:
             raise RuntimeError("submission rejected")
-        return store.submit(fn, *args, **kwargs)
+        return first
 
-    try:
-        segment = OpenTextSegment(store, "alice", submit=submit)
-        if failed_future:
+    segment = OpenTextSegment(store, "alice", submit=submit)
+    if failed_future:
+        segment.append("a" * 512)
+    else:
+        with pytest.raises(RuntimeError, match="submission rejected"):
             segment.append("a" * 512)
-        else:
-            with pytest.raises(RuntimeError, match="submission rejected"):
-                segment.append("a" * 512)
-        segment.append("b" * 512)
-        store.submit(lambda: None).result(timeout=5)
-        assert segment.recover() == "a" * 512 + "b" * 512
-    finally:
-        store.close()
+    segment.append("b" * 512)
+    _settle(store)
+    assert segment.recover() == "a" * 512 + "b" * 512
 
 
 @pytest.mark.parametrize("method", ["clear", "retire"])
-def test_failed_event_preserves_coalesced_recovery(tmp_path, method):
-    store = SessionStore(tmp_path / "failed.kohakutr")
-    release = threading.Event()
-    store.submit(lambda: release.wait(5))
-
+def test_failed_event_preserves_coalesced_recovery(store, release, method):
     def fail():
         raise OSError("event write failed")
 
-    try:
-        segment = OpenTextSegment(store, "alice", submit=store.submit)
-        segment.append("a" * 512)
-        segment.append("b" * 512)
-        segment.take()
-        event = store.submit(fail)
-        getattr(segment, method)(after=event)
-        release.set()
-        store.submit(lambda: None).result(timeout=5)
-        assert segment.recover() == "a" * 512 + "b" * 512
-    finally:
-        release.set()
-        store.close()
+    segment = OpenTextSegment(store, "alice", submit=store.submit)
+    segment.append("a" * 512)
+    segment.append("b" * 512)
+    segment.take()
+    getattr(segment, method)(after=store.submit(fail))
+    release.set()
+    _settle(store)
+    assert segment.recover() == "a" * 512 + "b" * 512
 
 
 class _Rows(dict):

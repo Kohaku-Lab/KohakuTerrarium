@@ -4,12 +4,9 @@ import ast
 import warnings
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src" / "kohakuterrarium"
-VSCODE_SRC = ROOT / "extensions" / "vscode" / "src"
-VSCODE_TESTS = ROOT / "extensions" / "vscode" / "test"
+VSCODE = ROOT / "extensions" / "vscode"
 
 SOFT_CAP_STATEMENTS = 500
 HARD_CAP_STATEMENTS = 1000
@@ -38,44 +35,36 @@ def count_statements(source: str) -> int:
     return total
 
 
-def _all_py_files():
-    for p in SRC.rglob("*.py"):
-        yield p
-
-
-def _all_vscode_files():
-    for root in (VSCODE_SRC, VSCODE_TESTS):
-        for suffix in ("*.js", "*.cjs", "*.mjs"):
-            yield from root.rglob(suffix)
-
-
-@pytest.mark.parametrize(
-    "path", list(_all_py_files()), ids=lambda p: str(p.relative_to(SRC))
-)
-def test_file_statement_caps(path):
+def test_no_file_is_over_the_cap_of_statements():
     """Over the soft cap warns; over the hard cap fails."""
-    rel = path.relative_to(SRC).as_posix()
-    statements = count_statements(path.read_text(encoding="utf-8"))
-    assert (
-        statements <= HARD_CAP_STATEMENTS
-    ), f"{rel} has {statements} statements (hard max {HARD_CAP_STATEMENTS})"
-    if statements > SOFT_CAP_STATEMENTS:
-        warnings.warn(
-            f"{rel} has {statements} statements (soft cap {SOFT_CAP_STATEMENTS}): "
-            "keep it only if it is one large coherent unit",
-            stacklevel=1,
+    over = []
+    files = list(SRC.rglob("*.py"))
+    assert len(files) > 1000
+    for path in files:
+        statements = count_statements(path.read_text(encoding="utf-8"))
+        told = f"{path.relative_to(SRC).as_posix()} has {statements} statements"
+        if statements > HARD_CAP_STATEMENTS:
+            over.append(f"{told} (hard max {HARD_CAP_STATEMENTS})")
+        elif statements > SOFT_CAP_STATEMENTS:
+            warnings.warn(
+                f"{told} (soft cap {SOFT_CAP_STATEMENTS}): "
+                "keep it only if it is one large coherent unit",
+                stacklevel=1,
+            )
+    assert not over, "\n".join(over)
+
+
+def test_no_file_of_the_extension_is_over_the_cap_of_lines():
+    lines = {
+        path.relative_to(VSCODE).as_posix(): len(
+            path.read_text(encoding="utf-8").splitlines()
         )
-
-
-@pytest.mark.parametrize(
-    "path",
-    list(_all_vscode_files()),
-    ids=lambda p: str(p.relative_to(ROOT / "extensions" / "vscode")),
-)
-def test_vscode_file_under_line_cap(path):
-    lines = len(path.read_text(encoding="utf-8").splitlines())
-    rel = path.relative_to(ROOT / "extensions" / "vscode")
-    assert lines <= VSCODE_CAP_LINES, f"{rel} is {lines} lines (max {VSCODE_CAP_LINES})"
+        for folder in ("src", "test")
+        for suffix in ("*.js", "*.cjs", "*.mjs")
+        for path in (VSCODE / folder).rglob(suffix)
+    }
+    assert lines
+    assert {name: n for name, n in lines.items() if n > VSCODE_CAP_LINES} == {}
 
 
 def test_statement_counter_ignores_docstrings_imports_and_formatting():

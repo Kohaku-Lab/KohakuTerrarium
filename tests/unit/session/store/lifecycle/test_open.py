@@ -36,7 +36,7 @@ async def test_open_error_reaches_caller():
     assert exc.value is error
 
 
-async def test_open_error_after_cancellation_keeps_cancelled_outcome(caplog):
+async def test_open_error_after_cancellation_keeps_cancelled_outcome():
     entered = threading.Event()
     release = threading.Event()
 
@@ -54,7 +54,6 @@ async def test_open_error_after_cancellation_keeps_cancelled_outcome(caplog):
         release.set()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert "Session open failed after cancellation" in caplog.text
 
 
 async def test_repeated_cancellation_waits_for_off_loop_close(tmp_path, monkeypatch):

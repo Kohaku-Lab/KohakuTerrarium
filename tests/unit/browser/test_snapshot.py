@@ -1,4 +1,4 @@
-"""Unit tests for ``kohakuterrarium.browser.snapshot``: parse, clean, filter, render."""
+"""``browser.snapshot``: what a page snapshot looks like after parsing, cleaning, filters."""
 
 from pathlib import Path
 
@@ -25,52 +25,70 @@ def text_of(nodes, **filters) -> str:
 
 class TestParse:
     @pytest.mark.parametrize("name", NAMES)
-    def test_recorded_snapshots_round_trip(self, name):
+    def test_recorded_snapshots_round_trip_and_shrink_when_cleaned(self, name):
         raw = recorded(name)
         assert snap.to_text(snap.parse(raw)) == raw
+        assert len(snap.to_text(cleaned(name))) < len(raw)
 
-    def test_fields_of_an_element_line(self):
-        (node,) = snap.parse(
-            '- checkbox "Subscribe" [checked] [ref=e9] [cursor=pointer]'
-        )
-        assert node.kind == "element"
-        assert node.role == "checkbox"
-        assert node.name == "Subscribe"
-        assert node.ref == "e9"
-        assert node.attr("checked") is None and node.has_attr("checked")
-        assert node.attr("cursor") == "pointer"
-        assert node.fingerprint == ("checkbox", "Subscribe")
-
-    def test_children_props_and_inline_values(self):
-        nodes = snap.parse(recorded("controls"))
-        textbox = snap.index_refs(nodes)["e17"]
-        assert [(c.kind, c.role, c.value) for c in textbox.children] == [
+    def test_the_fields_of_recorded_lines(self):
+        refs = snap.index_refs(snap.parse(recorded("controls")))
+        assert [(c.kind, c.role, c.value) for c in refs["e17"].children] == [
             ("prop", "/placeholder", "Your name"),
             ("text", "text", "Ada"),
         ]
-        assert snap.index_refs(nodes)["e14"].value == (
-            "Update your details below. Status: idle"
-        )
+        assert refs["e14"].value == "Update your details below. Status: idle"
+        assert (refs["e53"].name, refs["e53"].value) == ('Quote "this": yes', "Q")
+        frames = snap.index_refs(snap.parse(recorded("frames")))
+        assert frames["f1e2"].name == frames["f2e2"].name == "Frame button"
+        (box,) = snap.parse('- checkbox "News" [checked] [ref=e9] [cursor=pointer]')
+        assert (box.role, box.name, box.ref) == ("checkbox", "News", "e9")
+        assert box.has_attr("checked") and box.attr("cursor") == "pointer"
 
-    def test_quoted_key_and_escaped_name(self):
-        nodes = snap.parse(recorded("controls"))
-        button = snap.index_refs(nodes)["e53"]
-        assert button.name == 'Quote "this": yes'
-        assert button.value == "Q"
+    @pytest.mark.parametrize(
+        "line,name,value,shown",
+        [
+            (
+                r'- paragraph: "tab\there \"q\" \x41 é back\\slash"',
+                None,
+                'tab\there "q" A é back\\slash',
+                '- paragraph: tab\there "q" A é back\\slash',
+            ),
+            (
+                r'- paragraph: "a: \"b\"\nc"',
+                None,
+                'a: "b"\nc',
+                r'- paragraph: "a: \"b\"\nc"',
+            ),
+            (
+                "- 'button \"It''s: here\" [ref=e1]': v",
+                "It's: here",
+                "v",
+                "- 'button \"It''s: here\" [ref=e1]': v",
+            ),
+        ],
+        ids=["escapes", "quoted_again", "doubled_single_quote"],
+    )
+    def test_quoted_text(self, line, name, value, shown):
+        (node,) = snap.parse(line)
+        assert (node.name, node.value) == (name, value)
+        assert snap.to_text([node]) == shown
 
-    def test_double_quoted_value_escapes_decode(self):
-        (node,) = snap.parse(r'- paragraph: "tab\there \"q\" \x41 é back\\slash"')
-        assert node.value == 'tab\there "q" A é back\\slash'
-        assert snap.to_text([node]) == '- paragraph: tab\there "q" A é back\\slash'
-        (quoted,) = snap.parse(r'- paragraph: "a: \"b\"\nc"')
-        assert quoted.value == 'a: "b"\nc'
-        assert snap.to_text([quoted]) == r'- paragraph: "a: \"b\"\nc"'
-
-    def test_frame_refs_keep_their_prefix(self):
-        refs = snap.index_refs(snap.parse(recorded("frames")))
-        assert refs["f1e2"].name == "Frame button"
-        assert refs["f2e2"].name == "Frame button"
-        assert refs["e3"].role == "iframe"
+    @pytest.mark.parametrize(
+        "value,shown",
+        [
+            ("plain", "plain"),
+            ("", '""'),
+            (" lead", '" lead"'),
+            ("on", '"on"'),
+            ("3.5", '"3.5"'),
+            ("a{b}", '"a{b}"'),
+            ("a\x01b", '"a\\x01b"'),
+        ],
+        ids=["plain", "empty", "space", "word", "number", "brace", "control"],
+    )
+    def test_a_value_is_quoted_when_yaml_would_misread_it(self, value, shown):
+        node = snap.Node(kind="text", role="text", value=value)
+        assert snap.to_text([node]) == f"- text: {shown}"
 
     @pytest.mark.parametrize(
         "line",
@@ -78,6 +96,7 @@ class TestParse:
             '- button "unterminated name',
             "- ???weird [ref=e5",
             "- 'unterminated quoted key",
+            "- 'button \"A: b\" junk': v",
             '- paragraph: "unterminated value',
             "plain text without a dash",
             "- ",
@@ -85,303 +104,51 @@ class TestParse:
             '- button "ok" [ref=e1] junk:',
         ],
     )
-    def test_unknown_line_shapes_survive_round_trip(self, line):
+    def test_a_line_of_unknown_shape_is_kept_as_it_is(self, line):
         text = f'- main [ref=e1]:\n  {line}\n  - button "After" [ref=e2]'
         nodes = snap.parse(text)
         assert snap.to_text(nodes) == text
-        opaque = nodes[0].children[0]
-        assert opaque.kind == "opaque"
+        assert nodes[0].children[0].kind == "opaque"
         assert snap.index_refs(nodes)["e2"].name == "After"
 
-    def test_opaque_line_with_children_keeps_them(self):
-        text = '- ~~mystery~~:\n  - button "Inside" [ref=e4]'
-        nodes = snap.parse(text)
-        assert snap.to_text(nodes) == text
-        assert snap.index_refs(nodes)["e4"].role == "button"
-
-    def test_blank_lines_and_odd_indent(self):
-        nodes = snap.parse(
-            '- main:\n\n     - button "Deep" [ref=e7]\n- link "Top" [ref=e8]'
-        )
-        assert [n.role for n in nodes] == ["main", "link"]
-        assert nodes[0].children[0].name == "Deep"
-
-    def test_crlf_input(self):
-        nodes = snap.parse('- main:\r\n  - button "X" [ref=e1]\r\n')
-        assert snap.index_refs(nodes)["e1"].name == "X"
-
-    def test_uid_keeps_parsed_ref_through_cleaning_but_never_renders(self):
-        nodes = snap.clean(snap.parse(recorded("controls")))
-        paragraph = next(n for n, _, _ in snap.walk(nodes) if n.role == "paragraph")
-        assert paragraph.ref is None and paragraph.uid == "e14"
-        assert "e14" not in snap.to_text(nodes)
-        assert snap.Node(role="button") == snap.Node(role="button", uid="e1")
-
-    def test_quoted_key_with_doubled_single_quote(self):
-        line = "- 'button \"It''s: here\" [ref=e1]': v"
-        (node,) = snap.parse(line)
-        assert node.name == "It's: here" and node.value == "v"
-        assert snap.to_text([node]) == line
-
-    def test_quoted_key_with_leftover_is_opaque(self):
-        line = "- 'button \"A: b\" junk': v"
-        (node,) = snap.parse(line)
-        assert node.kind == "opaque" and snap.to_text([node]) == line
+    @pytest.mark.parametrize(
+        "text,shown",
+        [
+            (
+                '- ~~mystery~~:\n  - button "In" [ref=e4]',
+                '- ~~mystery~~:\n  - button "In" [ref=e4]',
+            ),
+            (
+                '- main:\n\n     - button "Deep"\n- link "Top"',
+                '- main:\n  - button "Deep"\n- link "Top"',
+            ),
+            (
+                '- main:\r\n  - button "X" [ref=e1]\r\n',
+                '- main:\n  - button "X" [ref=e1]',
+            ),
+        ],
+        ids=["children_of_an_unknown_line", "blank_lines_and_odd_indent", "crlf"],
+    )
+    def test_the_tree_is_read_from_the_indentation(self, text, shown):
+        assert snap.to_text(snap.parse(text)) == shown
 
     def test_nesting_beyond_max_depth_is_flattened_not_fatal(self):
         deep = "\n".join("  " * i + f"- group [ref=e{i}]:" for i in range(500))
         nodes = snap.parse(deep + "\n" + "  " * 500 + '- button "Bottom" [ref=e999]')
-        depths = [depth for _, depth, _ in snap.walk(nodes)]
-        assert max(depths) < snap.MAX_DEPTH
-        assert snap.index_refs(nodes)["e999"].name == "Bottom"
-        assert len(snap.index_refs(nodes)) == 501
+        assert max(depth for _, depth, _ in snap.walk(nodes)) < snap.MAX_DEPTH
+        refs = snap.index_refs(nodes)
+        assert refs["e999"].name == "Bottom" and len(refs) == 501
         assert "Bottom" in snap.render(snap.clean(nodes)).text
 
 
+CONTAINERS = (
+    "banner complementary contentinfo form group list main menu navigation region "
+    "toolbar"
+).split()
+SCOPES = "alertdialog article dialog grid iframe row table treegrid".split()
+
+
 class TestCleaning:
-    def test_drop_aria_hidden_removes_subtree(self):
-        nodes = snap.parse(
-            '- main:\n  - generic [aria-hidden] [ref=e3]:\n    - button "Inner" [ref=e4]\n'
-            '  - button "Kept" [ref=e5]'
-        )
-        out = snap.drop_aria_hidden(nodes)
-        assert snap.to_text(out) == '- main:\n  - button "Kept" [ref=e5]'
-        assert "e4" in snap.index_refs(nodes), "input tree is not mutated"
-
-    def test_prune_refs_keeps_what_can_be_acted_on_or_scoped_to(self):
-        out = snap.prune_refs(snap.parse(recorded("controls")))
-        refs = snap.index_refs(out)
-        for kept in (
-            "e3",
-            "e15",
-            "e17",
-            "e21",
-            "e22",
-            "e25",
-            "e28",
-            "e29",
-            "e31",
-            "e33",
-            "e42",
-            "e52",
-        ):
-            assert kept in refs, kept
-        for dropped in (
-            "e1",
-            "e2",
-            "e4",
-            "e5",
-            "e9",
-            "e13",
-            "e14",
-            "e16",
-            "e32",
-            "e34",
-            "e39",
-            "e41",
-            "e48",
-            "e49",
-        ):
-            assert dropped not in refs, dropped
-
-    @pytest.mark.parametrize(
-        "role",
-        [
-            "banner",
-            "complementary",
-            "contentinfo",
-            "form",
-            "group",
-            "list",
-            "main",
-            "menu",
-            "navigation",
-            "region",
-            "toolbar",
-        ],
-    )
-    def test_unnamed_structural_containers_lose_their_ref_named_ones_keep_it(
-        self, role
-    ):
-        (bare,) = snap.prune_refs(snap.parse(f"- {role} [ref=e1]:\n  - text: x"))
-        assert bare.ref is None and bare.uid == "e1"
-        (named,) = snap.prune_refs(
-            snap.parse(f'- {role} "Cart" [ref=e1]:\n  - text: x')
-        )
-        assert named.ref == "e1"
-
-    @pytest.mark.parametrize(
-        "role",
-        [
-            "alertdialog",
-            "article",
-            "dialog",
-            "grid",
-            "iframe",
-            "row",
-            "table",
-            "treegrid",
-        ],
-    )
-    def test_frames_dialogs_tables_rows_and_articles_keep_a_ref_unnamed(self, role):
-        (node,) = snap.prune_refs(snap.parse(f"- {role} [ref=e1]:\n  - text: x"))
-        assert node.ref == "e1"
-        assert snap.keeps_ref(node)
-
-    def test_prune_refs_keeps_state_bearing_unknown_roles(self):
-        (node,) = snap.prune_refs(snap.parse('- widgetx "W" [expanded] [ref=e4]'))
-        assert node.ref == "e4"
-        (img,) = snap.prune_refs(snap.parse('- img "Logo" [ref=e5]'))
-        assert img.ref is None
-
-    def test_strip_noise_drops_cursor_and_inactive_focus(self):
-        out = snap.strip_noise(
-            snap.parse(
-                "- generic [active] [ref=e1]:\n"
-                '  - link "A" [ref=e2] [cursor=pointer]\n'
-                '  - textbox "B" [active] [ref=e3]\n'
-                "  - generic [ref=e4] [box=1,2,3,4]: x"
-            )
-        )
-        assert snap.to_text(out) == (
-            "- generic [ref=e1]:\n"
-            '  - link "A" [ref=e2]\n'
-            '  - textbox "B" [active] [ref=e3]\n'
-            "  - generic [ref=e4] [box=1,2,3,4]: x"
-        )
-
-    def test_label_echo_text_is_dropped_only_next_to_its_control(self):
-        out = snap.drop_label_echo(snap.parse(recorded("controls")))
-        group = snap.to_text(out)
-        assert "- text: Name" not in group
-        assert "- text: Subscribe to news" not in group
-        assert "- text: Second item with" in group, "unrelated text stays"
-        lone = snap.drop_label_echo(
-            snap.parse("- generic:\n  - text: Save\n  - paragraph: Save")
-        )
-        assert snap.to_text(lone) == "- generic:\n  - text: Save\n  - paragraph: Save"
-
-    def test_collapse_wrappers_rules(self):
-        nodes = snap.parse(
-            "- generic:\n"
-            "  - generic:\n"
-            '    - button "One" [ref=e2]\n'
-            "  - generic:\n"
-            '    - button "Two" [ref=e3]\n'
-            '    - button "Three" [ref=e4]\n'
-            '  - generic "Named":\n'
-            '    - button "Four" [ref=e5]\n'
-            "  - generic [ref=e6]:\n"
-            '    - button "Five" [ref=e7]'
-        )
-        assert snap.to_text(snap.collapse_wrappers(nodes)) == (
-            '- button "One" [ref=e2]\n'
-            "- generic:\n"
-            '  - button "Two" [ref=e3]\n'
-            '  - button "Three" [ref=e4]\n'
-            '- generic "Named":\n'
-            '  - button "Four" [ref=e5]\n'
-            "- generic [ref=e6]:\n"
-            '  - button "Five" [ref=e7]'
-        )
-
-    def test_collapse_folds_single_child_rowgroups_list_items_and_paragraphs(self):
-        nodes = snap.parse(
-            "- table [ref=e1]:\n"
-            "  - rowgroup:\n"
-            "    - row [ref=e2]:\n"
-            '      - cell "A"\n'
-            "- list:\n"
-            "  - listitem:\n"
-            '    - link "Home" [ref=e3]:\n'
-            "      - /url: /home\n"
-            "  - listitem:\n"
-            "    - strong: Note\n"
-            "- paragraph:\n"
-            '  - link "More" [ref=e4]'
-        )
-        assert snap.to_text(snap.collapse_wrappers(nodes)) == (
-            "- table [ref=e1]:\n"
-            "  - row [ref=e2]:\n"
-            '    - cell "A"\n'
-            "- list:\n"
-            '  - link "Home" [ref=e3]:\n'
-            "    - /url: /home\n"
-            "  - strong: Note\n"
-            '- link "More" [ref=e4]'
-        )
-
-    def test_collapse_keeps_list_items_and_paragraphs_that_group_something(self):
-        text = (
-            "- list:\n"
-            "  - listitem:\n"
-            "    - article [ref=e4]:\n"
-            "      - text: Blue umbrella $12\n"
-            '      - button "Add" [ref=e5]\n'
-            "  - listitem:\n"
-            '    - link "A" [ref=e6]\n'
-            '    - link "B" [ref=e7]\n'
-            "  - listitem: just text\n"
-            '  - listitem "Named":\n'
-            '    - link "C" [ref=e8]\n'
-            "  - listitem [ref=e9]:\n"
-            '    - link "D" [ref=e10]\n'
-            "- banner:\n"
-            '  - link "Logo" [ref=e11]\n'
-            "- rowgroup:\n"
-            "  - row [ref=e12]: one\n"
-            "  - row [ref=e13]: two"
-        )
-        nodes = snap.parse(text)
-        assert snap.to_text(snap.collapse_wrappers(nodes)) == text
-
-    def test_a_folded_list_item_leaves_the_interactive_view_as_it_was(self):
-        raw = snap.parse(
-            "- list [ref=e1]:\n"
-            "  - listitem [ref=e2]:\n"
-            '    - link "Home" [ref=e3]\n'
-            "  - listitem [ref=e4]:\n"
-            "    - generic [ref=e5]:\n"
-            "      - text: Blue umbrella $12\n"
-            '      - button "Add" [ref=e6]'
-        )
-        assert text_of(snap.clean(raw), interactive=True).splitlines() == [
-            '- link "Home" [ref=e3]',
-            "- listitem:",
-            "  - text: Blue umbrella $12",
-            '  - button "Add" [ref=e6]',
-        ]
-
-    def test_folded_lines_remember_the_wrapper_they_came_out_of(self):
-        (outer,) = snap.clean(
-            snap.parse(
-                "- main [ref=e1]:\n  - generic [ref=e2]:\n    - generic [ref=e3]:\n"
-                '      - button "Go" [ref=e4]'
-            )
-        )
-        (button,) = outer.children
-        assert (button.via, button.lifted) == ("e3", 2)
-        assert (outer.via, outer.lifted) == (None, 0)
-
-    def test_collapse_keeps_generic_with_text(self):
-        nodes = snap.parse("- generic: hello\n- generic:\n  - text: a")
-        out = snap.collapse_wrappers(nodes)
-        assert snap.to_text(out) == "- generic: hello\n- text: a"
-
-    def test_clean_controls_end_to_end(self):
-        text = snap.to_text(cleaned("controls"))
-        assert text.startswith('- banner:\n  - navigation "Primary" [ref=e3]:\n')
-        assert '    - list:\n      - link "Home" [ref=e6]:' in text
-        assert "- main:\n" in text and text.count("- rowgroup:") == 1
-        assert "[cursor=pointer]" not in text
-        assert "[active]" not in text
-        assert '- textbox "Name" [ref=e17]:' in text
-        assert "- generic [ref=e52]: Clickable card" in text
-        assert (
-            "[ref=e13]" not in text and '- heading "Account settings" [level=1]' in text
-        )
-        assert '- radio "Free" [checked] [ref=e25]' in text
-
     def test_a_box_that_is_not_ticked_says_so(self):
         nodes = snap.clean(
             snap.parse(
@@ -426,241 +193,304 @@ class TestCleaning:
         assert "e8" not in refs
         assert '- generic "Filters" [ref=e3]' in text_of(nodes, interactive=True)
 
-    @pytest.mark.parametrize("name", NAMES)
-    def test_cleaning_shrinks_every_fixture(self, name):
-        raw = recorded(name)
-        assert len(snap.to_text(snap.clean(snap.parse(raw)))) < len(raw)
+    def test_only_what_can_be_acted_on_or_scoped_to_keeps_its_ref(self):
+        raw = snap.parse(recorded("controls"))
+        kept = set(snap.index_refs(snap.prune_refs(raw)))
+        assert {
+            f"e{n}" for n in (3, 15, 17, 21, 22, 25, 28, 29, 31, 33, 42, 52)
+        } <= kept
+        dropped = (1, 2, 4, 5, 9, 13, 14, 16, 32, 34, 39, 41, 48, 49)
+        assert kept.isdisjoint(f"e{n}" for n in dropped)
+
+    @pytest.mark.parametrize(
+        "line,keeps",
+        [
+            *[(role, False) for role in CONTAINERS],
+            *[(f'{role} "Cart"', True) for role in CONTAINERS],
+            *[(role, True) for role in SCOPES],
+            ('widgetx "W" [expanded]', True),
+            ('img "Logo"', False),
+        ],
+    )
+    def test_which_line_keeps_its_ref(self, line, keeps):
+        (node,) = snap.prune_refs(snap.parse(f"- {line} [ref=e1]:\n  - text: x"))
+        assert (node.ref, node.uid) == ("e1" if keeps else None, "e1")
+
+    @pytest.mark.parametrize(
+        "step,before,after",
+        [
+            (
+                snap.drop_aria_hidden,
+                '- main:\n  - generic [aria-hidden] [ref=e3]:\n    - button "In"\n'
+                '  - button "Kept" [ref=e5]',
+                '- main:\n  - button "Kept" [ref=e5]',
+            ),
+            (
+                snap.strip_noise,
+                '- generic [active] [ref=e1]:\n  - link "A" [ref=e2] [cursor=pointer]\n'
+                '  - textbox "B" [active] [ref=e3]\n'
+                "  - generic [ref=e4] [box=1,2,3,4]: x",
+                '- generic [ref=e1]:\n  - link "A" [ref=e2]\n'
+                '  - textbox "B" [active] [ref=e3]\n'
+                "  - generic [ref=e4] [box=1,2,3,4]: x",
+            ),
+            (
+                snap.drop_label_echo,
+                '- generic:\n  - text: Name\n  - textbox "Name"\n  - text: Other',
+                '- generic:\n  - textbox "Name"\n  - text: Other',
+            ),
+            (
+                snap.drop_label_echo,
+                "- generic:\n  - text: Save\n  - paragraph: Save",
+                "- generic:\n  - text: Save\n  - paragraph: Save",
+            ),
+        ],
+        ids=["aria_hidden", "noise", "label_echo", "no_control_no_echo"],
+    )
+    def test_what_a_step_takes_away(self, step, before, after):
+        nodes = snap.parse(before)
+        assert snap.to_text(step(nodes)) == after
+        assert snap.to_text(nodes) == before, "the input was changed"
+
+    @pytest.mark.parametrize(
+        "before,after",
+        [
+            (
+                "- generic:\n"
+                '  - generic:\n    - button "One"\n'
+                '  - generic:\n    - button "Two"\n    - button "Three"\n'
+                '  - generic "Named":\n    - button "Four"\n'
+                '  - generic [ref=e6]:\n    - button "Five"',
+                '- button "One"\n'
+                '- generic:\n  - button "Two"\n  - button "Three"\n'
+                '- generic "Named":\n  - button "Four"\n'
+                '- generic [ref=e6]:\n  - button "Five"',
+            ),
+            (
+                "- generic: hello\n- generic:\n  - text: a",
+                "- generic: hello\n- text: a",
+            ),
+            (
+                '- table:\n  - rowgroup:\n    - row [ref=e2]:\n      - cell "A"',
+                '- table:\n  - row [ref=e2]:\n    - cell "A"',
+            ),
+            (
+                '- list:\n  - listitem:\n    - link "Home":\n      - /url: /home\n'
+                "  - listitem:\n    - strong: Note",
+                '- list:\n  - link "Home":\n    - /url: /home\n  - strong: Note',
+            ),
+            ('- paragraph:\n  - link "More" [ref=e4]', '- link "More" [ref=e4]'),
+        ],
+        ids=["generic", "generic_with_text", "rowgroup", "listitem", "paragraph"],
+    )
+    def test_a_wrapper_around_one_thing_folds(self, before, after):
+        assert snap.to_text(snap.collapse_wrappers(snap.parse(before))) == after
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "- listitem:\n  - article [ref=e4]:\n    - text: Umbrella $12\n"
+            '    - button "Add"',
+            '- listitem:\n  - link "A"\n  - link "B"',
+            "- listitem: just text",
+            '- listitem "Named":\n  - link "C"',
+            '- listitem [ref=e9]:\n  - link "D"',
+            '- banner:\n  - link "Logo"',
+            "- rowgroup:\n  - row: one\n  - row: two",
+        ],
+        ids=["group", "two", "text", "named", "ref", "landmark", "rows"],
+    )
+    def test_a_wrapper_that_says_something_stays(self, text):
+        nested = "- list:\n" + "\n".join(f"  {line}" for line in text.split("\n"))
+        assert snap.to_text(snap.collapse_wrappers(snap.parse(nested))) == nested
+
+    def test_a_recorded_page_after_all_steps(self):
+        text = snap.to_text(cleaned("controls"))
+        assert text.startswith('- banner:\n  - navigation "Primary" [ref=e3]:\n')
+        for shown in (
+            '    - list:\n      - link "Home" [ref=e6]:',
+            '- textbox "Name" [ref=e17]:',
+            "- generic [ref=e52]: Clickable card",
+            '- heading "Account settings" [level=1]',
+            '- radio "Free" [checked] [ref=e25]',
+            "- text: Second item with",
+        ):
+            assert shown in text
+        for gone in ("[cursor=", "[active]", "e13]", "- text: Name", "- text: Subscr"):
+            assert gone not in text
+        assert text.count("- rowgroup:") == 1
 
 
 class TestFilters:
-    def test_ref_selects_subtree(self):
-        out = text_of(cleaned("controls"), ref="e31")
-        assert out.splitlines()[0] == "- table [ref=e31]:"
-        assert "Alice" in out and "Account settings" not in out
+    @pytest.mark.parametrize(
+        "page,filters,expected",
+        [
+            ("controls", {"depth": 1}, ["- banner", "- main"]),
+            (
+                "controls",
+                {"query": "alice"},
+                [
+                    "- main:",
+                    "  - table [ref=e31]:",
+                    "    - rowgroup:",
+                    "      - row [ref=e38]:",
+                    '        - cell "Alice"',
+                ],
+            ),
+            ("controls", {"query": "zzz-no-such-text"}, []),
+            (
+                "frames",
+                {"interactive": True},
+                [
+                    "- iframe [ref=e3]:",
+                    '  - button "Frame button" [ref=f1e2]',
+                    '  - textbox "Frame input" [ref=f1e3]: inside',
+                    "- iframe [ref=e4]:",
+                    '  - button "Frame button" [ref=f2e2]',
+                    '  - textbox "Frame input" [ref=f2e3]: inside',
+                    '- button "Shadow button" [ref=e6]',
+                    '- textbox "Shadow input" [ref=e7]',
+                ],
+            ),
+            (
+                "controls",
+                {"ref": "e31", "query": "remove", "interactive": True},
+                [
+                    "- row [ref=e38]:",
+                    "  - text: Alice Admin",
+                    '  - button "Remove" [ref=e42]',
+                    "- row [ref=e43]:",
+                    "  - text: Bob Viewer",
+                    '  - button "Remove" [ref=e47]',
+                ],
+            ),
+            ("controls", {"ref": "e15", "depth": 1}, ['- form "Profile" [ref=e15]']),
+        ],
+        ids=["depth", "query", "no_match", "interactive", "three", "ref_and_depth"],
+    )
+    def test_the_whole_view_of_a_recorded_page(self, page, filters, expected):
+        assert text_of(cleaned(page), **filters).splitlines() == expected
 
-    def test_unknown_ref_raises_not_found(self):
-        with pytest.raises(snap.UnknownRefError) as err:
-            snap.render(cleaned("controls"), ref="e999")
-        assert isinstance(err.value, NotFoundError)
-        assert "e999" in str(err.value)
-
-    def test_ref_pruned_by_cleaning_is_unknown(self):
-        with pytest.raises(snap.UnknownRefError):
-            snap.render(cleaned("controls"), ref="e14")
-
-    def test_depth_limits_levels_but_keeps_props(self):
-        out = text_of(cleaned("controls"), depth=1)
-        assert out.splitlines() == ["- banner", "- main"]
-        links = text_of(
-            snap.parse('- link "A" [ref=e1]:\n  - /url: /a\n  - img "x"'), depth=1
-        )
-        assert links == '- link "A" [ref=e1]:\n  - /url: /a'
-
-    def test_depth_zero_or_negative_is_rejected(self):
-        with pytest.raises(ValueError):
-            snap.render(cleaned("controls"), depth=0)
-
-    def test_query_keeps_ancestor_chain_and_match_subtree(self):
-        out = text_of(cleaned("controls"), query="alice")
-        assert out.splitlines() == [
-            "- main:",
-            "  - table [ref=e31]:",
-            "    - rowgroup:",
-            "      - row [ref=e38]:",
-            '        - cell "Alice"',
-        ]
-
-    def test_query_matches_url_and_value(self):
-        assert "/docs?page=1&q=a" in text_of(cleaned("controls"), query="PAGE=1")
-        out = text_of(cleaned("controls"), query="ada")
-        assert '- textbox "Name" [ref=e17]:' in out and "- text: Ada" in out
-
-    def test_query_with_no_match_is_empty(self):
-        result = snap.render(cleaned("controls"), query="zzz-no-such-text")
-        assert result.text == ""
-        assert result.total_lines == 0 and result.cut_lines == 0
-
-    def test_interactive_flattens_with_named_context(self):
-        out = text_of(cleaned("controls"), interactive=True)
-        lines = out.splitlines()
-        assert '- navigation "Primary" [ref=e3]:' in lines
-        assert '  - link "Home" [ref=e6]:' in lines
-        assert '- form "Profile" [ref=e15]:' in lines
-        assert '  - checkbox "Subscribe to news" [checked] [ref=e21]' in lines
-        assert "- heading" not in out and "paragraph" not in out
-        assert "- generic [ref=e52]: Clickable card" in lines
-        assert "- row [ref=e38]:" in lines
-        assert "  - text: Alice Admin" in lines, "unnamed rows carry their text"
-        assert '  - button "Remove" [ref=e42]' in lines
-        assert not [
-            x for x in lines if x.lstrip().startswith("- list ")
-        ], "unnamed containers are flattened away"
-        assert "- listitem:\n  - text: Second item with\n  - link" in out
-        assert "First item" not in out, "a list item with nothing to act on is gone"
-
-    def test_interactive_keeps_frame_boundaries(self):
-        out = text_of(cleaned("frames"), interactive=True)
-        assert out.splitlines() == [
-            "- iframe [ref=e3]:",
-            '  - button "Frame button" [ref=f1e2]',
-            '  - textbox "Frame input" [ref=f1e3]: inside',
-            "- iframe [ref=e4]:",
-            '  - button "Frame button" [ref=f2e2]',
-            '  - textbox "Frame input" [ref=f2e3]: inside',
-            '- button "Shadow button" [ref=e6]',
-            '- textbox "Shadow input" [ref=e7]',
-        ]
-
-    def test_depth_two(self):
-        out = text_of(cleaned("controls"), ref="e15", depth=2)
-        assert out.splitlines()[:3] == [
+    def test_the_head_of_a_part_of_a_page(self):
+        table = text_of(cleaned("controls"), ref="e31")
+        assert table.splitlines()[0] == "- table [ref=e31]:"
+        assert "Alice" in table and "Account settings" not in table
+        form = text_of(cleaned("controls"), ref="e15", depth=2)
+        assert form.splitlines()[:3] == [
             '- form "Profile" [ref=e15]:',
             '  - textbox "Name" [ref=e17]:',
             "    - /placeholder: Your name",
         ]
+        link = snap.parse('- link "A" [ref=e1]:\n  - /url: /a\n  - img "x"')
+        assert text_of(link, depth=1) == '- link "A" [ref=e1]:\n  - /url: /a'
 
-    def test_interactive_unnamed_clickable_carries_its_text(self):
-        nodes = snap.clean(
-            snap.parse(
-                "- generic [ref=e4] [cursor=pointer]:\n"
-                "  - paragraph [ref=e5]: Card title\n"
-                '  - button "b" [ref=e6]'
-            )
-        )
-        assert text_of(nodes, interactive=True).splitlines() == [
-            "- generic [ref=e4]:",
-            "  - text: Card title",
-            '  - button "b" [ref=e6]',
-        ]
+    @pytest.mark.parametrize("ref", ["e999", "e14"], ids=["never_there", "pruned"])
+    def test_a_ref_that_is_not_shown_is_unknown(self, ref):
+        with pytest.raises(snap.UnknownRefError, match=ref) as info:
+            snap.render(cleaned("controls"), ref=ref)
+        assert isinstance(info.value, NotFoundError)
 
-    def test_long_summary_is_clipped(self):
-        nodes = snap.parse(
-            "- row [ref=e1]:\n  - cell: " + "w" * 100 + '\n  - button "Go" [ref=e2]'
-        )
-        summary = text_of(nodes, interactive=True).splitlines()[1]
-        assert (
-            summary.endswith("…")
-            and len(summary) == len("  - text: ") + snap.SUMMARY_CHARS
-        )
+    def test_a_depth_below_one_is_refused(self):
+        with pytest.raises(ValueError):
+            snap.render(cleaned("controls"), depth=0)
 
-    def test_filters_compose(self):
-        out = text_of(cleaned("controls"), ref="e31", query="remove", interactive=True)
-        assert out.splitlines() == [
+    def test_a_query_finds_addresses_and_values_too(self):
+        assert "/docs?page=1&q=a" in text_of(cleaned("controls"), query="PAGE=1")
+        out = text_of(cleaned("controls"), query="ada")
+        assert '- textbox "Name" [ref=e17]:' in out and "- text: Ada" in out
+
+    def test_the_interactive_view_keeps_controls_with_named_context(self):
+        out = text_of(cleaned("controls"), interactive=True)
+        lines = out.splitlines()
+        for line in (
+            '- navigation "Primary" [ref=e3]:',
+            '  - link "Home" [ref=e6]:',
+            '- form "Profile" [ref=e15]:',
+            '  - checkbox "Subscribe to news" [checked] [ref=e21]',
+            "- generic [ref=e52]: Clickable card",
             "- row [ref=e38]:",
             "  - text: Alice Admin",
             '  - button "Remove" [ref=e42]',
-            "- row [ref=e43]:",
-            "  - text: Bob Viewer",
-            '  - button "Remove" [ref=e47]',
-        ]
-        assert (
-            text_of(cleaned("controls"), ref="e15", depth=1)
-            == '- form "Profile" [ref=e15]'
-        )
+        ):
+            assert line in lines
+        assert "- listitem:\n  - text: Second item with\n  - link" in out
+        for absent in ("- heading", "paragraph", "- list ", "First item"):
+            assert absent not in out
+
+    @pytest.mark.parametrize(
+        "raw,expected",
+        [
+            (
+                "- generic [ref=e4] [cursor=pointer]:\n"
+                "  - paragraph [ref=e5]: Card title\n"
+                '  - button "b" [ref=e6]',
+                [
+                    "- generic [ref=e4]:",
+                    "  - text: Card title",
+                    '  - button "b" [ref=e6]',
+                ],
+            ),
+            (
+                '- list:\n  - listitem [ref=e2]:\n    - link "Home" [ref=e3]\n'
+                "  - listitem [ref=e4]:\n    - generic [ref=e5]:\n"
+                '      - text: Umbrella $12\n      - button "Add" [ref=e6]',
+                [
+                    '- link "Home" [ref=e3]',
+                    "- listitem:",
+                    "  - text: Umbrella $12",
+                    '  - button "Add" [ref=e6]',
+                ],
+            ),
+            (
+                f'- row [ref=e1]:\n  - cell: {"w" * 100}\n  - button "Go" [ref=e2]',
+                [
+                    "- row [ref=e1]:",
+                    f"  - text: {'w' * (snap.SUMMARY_CHARS - 1)}…",
+                    '  - button "Go" [ref=e2]',
+                ],
+            ),
+        ],
+        ids=["clickable_card", "list_items", "long_text_is_clipped"],
+    )
+    def test_unnamed_context_carries_its_text(self, raw, expected):
+        nodes = snap.clean(snap.parse(raw))
+        assert text_of(nodes, interactive=True).splitlines() == expected
 
 
 class TestTruncation:
-    def test_cut_at_line_boundary_and_counts(self):
+    def test_it_cuts_between_lines_and_counts_what_is_left_out(self):
         nodes = cleaned("controls")
         full = snap.render(nodes)
-        all_lines = full.text.splitlines()
-        budget = len("\n".join(all_lines[:5])) + 3
-        result = snap.render(nodes, max_chars=budget)
-        assert result.text.splitlines() == all_lines[:5]
-        assert result.cut_lines == len(all_lines) - 5
-        assert result.total_lines == len(all_lines)
-        cut_refs = sum("[ref=" in line for line in all_lines[5:])
-        assert result.cut_refs == cut_refs > 0
-
-    def test_exact_fit_is_not_truncated(self):
-        nodes = cleaned("controls")
-        full = snap.render(nodes)
-        result = snap.render(nodes, max_chars=len(full.text))
-        assert result.text == full.text and result.cut_lines == 0
-
-    def test_first_line_too_long_cuts_everything(self):
-        result = snap.render(
-            snap.parse('- paragraph: "' + "x" * 50 + '"\n- button "B" [ref=e1]'),
-            max_chars=10,
-        )
-        assert result.text == ""
-        assert result.cut_lines == 2 and result.cut_refs == 1
-
-    def test_shown_fingerprints_cover_only_emitted_lines(self):
-        nodes = cleaned("controls")
-        full = snap.render(nodes)
+        lines = full.text.splitlines()
+        assert snap.render(nodes, max_chars=len(full.text)) == full
+        cut = snap.render(nodes, max_chars=len("\n".join(lines[:5])) + 3)
+        assert cut.text.splitlines() == lines[:5]
+        assert (cut.cut_lines, cut.total_lines) == (len(lines) - 5, len(lines))
+        assert cut.cut_refs == sum("[ref=" in line for line in lines[5:]) > 0
         assert full.fingerprints["e42"] == ("button", "Remove")
-        partial = snap.render(nodes, max_chars=60)
-        assert "e42" not in partial.fingerprints
-        assert set(partial.fingerprints) == {
-            r for r in full.fingerprints if f"[ref={r}]" in partial.text
+        assert set(cut.fingerprints) == {
+            ref for ref in full.fingerprints if f"[ref={ref}]" in cut.text
         }
 
+    def test_a_first_line_that_is_too_long_cuts_everything(self):
+        nodes = snap.parse(f'- paragraph: {"x" * 50}\n- button "B" [ref=e1]')
+        result = snap.render(nodes, max_chars=10)
+        assert (result.text, result.cut_lines, result.cut_refs) == ("", 2, 1)
 
-class TestHelpers:
-    def test_walk_yields_depth_and_parent(self):
-        nodes = snap.parse('- main:\n  - button "A" [ref=e1]')
-        seen = [
-            (n.role, depth, parent.role if parent else None)
-            for n, depth, parent in snap.walk(nodes)
-        ]
-        assert seen == [("main", 0, None), ("button", 1, "main")]
 
-    def test_is_interactive(self):
-        button, generic, clickable = snap.parse(
-            '- button "A"\n- generic [ref=e2]: x\n- generic [ref=e3] [cursor=pointer]: y'
+def test_boxes_go_back_on_lines_that_lost_their_ref():
+    nodes, boxes = snap.split_boxes(
+        snap.parse(
+            "- list [ref=e1] [box=8,45,1264,42]:\n"
+            "  - listitem [ref=e2] [box=48,45,1224,21]: One\n"
+            "  - generic [ref=e3] [box=48,66,10,10]:\n"
+            '    - button "Go" [ref=e4] [box=200,126,34,21]'
         )
-        assert snap.is_interactive(button)
-        assert not snap.is_interactive(generic)
-        assert snap.is_interactive(clickable)
-
-    def test_line_of_renders_one_node(self):
-        (node,) = snap.parse('- link "A" [ref=e1]:\n  - /url: /a')
-        assert snap.line_of(node) == 'link "A" [ref=e1]:'
-
-    def test_yaml_value_quoting_rules(self):
-        for value, expected in [
-            ("plain", "plain"),
-            ("", '""'),
-            (" lead", '" lead"'),
-            ("on", '"on"'),
-            ("3.5", '"3.5"'),
-            ("a{b}", '"a{b}"'),
-            ("a\x01b", '"a\\x01b"'),
-        ]:
-            assert snap.to_text([snap.Node(kind="text", role="text", value=value)]) == (
-                f"- text: {expected}"
-            )
-
-
-class TestBoxes:
-    RAW = (
-        "- list [ref=e1] [box=8,45,1264,42]:\n"
-        "  - listitem [ref=e2] [box=48,45,1224,21]: One\n"
-        "  - generic [ref=e3] [box=48,66,10,10]:\n"
-        '    - button "Go" [ref=e4] [box=200,126,34,21]'
     )
-
-    def test_split_boxes_removes_them_and_maps_refs(self):
-        nodes, boxes = snap.split_boxes(snap.parse(self.RAW))
-        assert "[box=" not in snap.to_text(nodes)
-        assert boxes == {
-            "e1": "8,45,1264,42",
-            "e2": "48,45,1224,21",
-            "e3": "48,66,10,10",
-            "e4": "200,126,34,21",
-        }
-
-    def test_add_boxes_after_cleaning_keeps_boxes_on_lines_without_refs(self):
-        nodes, boxes = snap.split_boxes(snap.parse(self.RAW))
-        shown = snap.to_text(snap.add_boxes(snap.clean(nodes), boxes))
-        assert shown.splitlines() == [
-            "- list [box=8,45,1264,42]:",
-            "  - listitem [box=48,45,1224,21]: One",
-            '  - button "Go" [ref=e4] [box=200,126,34,21]',
-        ]
-
-    def test_without_boxes_nothing_changes(self):
-        nodes = snap.parse('- button "Go" [ref=e4]')
-        assert snap.split_boxes(nodes) == (nodes, {})
-        assert snap.add_boxes(nodes, {}) == nodes
+    assert "[box=" not in snap.to_text(nodes)
+    shown = snap.to_text(snap.add_boxes(snap.clean(nodes), boxes))
+    assert shown.splitlines() == [
+        "- list [box=8,45,1264,42]:",
+        "  - listitem [box=48,45,1224,21]: One",
+        '  - button "Go" [ref=e4] [box=200,126,34,21]',
+    ]

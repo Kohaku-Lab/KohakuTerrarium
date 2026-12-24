@@ -1,13 +1,15 @@
-"""Unit tests for lists of actions that find controls by name, wait and repeat."""
+"""Lists of actions that find controls by name, wait and repeat, over a scripted page."""
 
 import asyncio
 
 import pytest
 
+from kohakuterrarium.browser.actions import find as find_module
+from kohakuterrarium.browser.actions import run as run_module
 from kohakuterrarium.browser.errors import DriverTimeoutError, NoTabError
-from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.session import BrowserSession
-from tests.helpers.browser_driver import ScriptedDialog, ScriptedDriver
+from tests.helpers.browser_driver import ScriptedDialog
+from tests.helpers.browser_session import show
+from tests.helpers.waiting import wait_until
 
 NEXT = {"role": "link", "name": "Next"}
 
@@ -22,23 +24,17 @@ def page_number(number: int, of: int = 3) -> str:
 
 
 @pytest.fixture
-async def made(tmp_path):
+async def made(new, monkeypatch):
+    """A session on page 1 that looks again soon and believes soon that a control is gone."""
+    for module in (find_module, run_module):
+        monkeypatch.setattr(module, "LOOK_AGAIN_S", 0.02)
+    monkeypatch.setattr(run_module, "ENDED_S", 0.05)
+
     def setup(browser):
         browser.page._url = "http://shop.test/1"
         browser.page.snapshot_text = page_number(1)
 
-    driver = ScriptedDriver(setup)
-    values = {"action_timeout_s": 0.4, "nav_timeout_s": 0.5}
-    session = BrowserSession(
-        BrowserOptions.from_mapping(values),
-        downloads_dir=tmp_path / "downloads",
-        driver=driver,
-        close_stage_timeout=0.1,
-        settle_grace=0.001,
-    )
-    await session.snapshot()
-    yield session, driver.browser.page
-    await session.close()
+    return await show(new, setup, action_timeout_s=0.4)
 
 
 def turn_pages(page, of: int = 3) -> None:
@@ -207,8 +203,11 @@ class TestRepeat:
         assert '2. click link "Next": not executed' in result.text
         assert len(clicks(page)) == 3 and result.is_error
 
-    async def test_a_control_that_hides_while_it_works_is_not_gone(self, made):
+    async def test_a_control_that_hides_while_it_works_is_not_gone(
+        self, made, monkeypatch
+    ):
         session, page = made
+        monkeypatch.setattr(run_module, "ENDED_S", 0.5)
         shown = page_number(1)
         clicked_at = []
 
@@ -217,7 +216,7 @@ class TestRepeat:
 
         def look(**_):
             now = asyncio.get_running_loop().time()
-            busy = clicked_at and now - clicked_at[-1] < 0.8
+            busy = clicked_at and now - clicked_at[-1] < 0.4
             return "- status [ref=e9]: Loading" if busy else shown
 
         page.handlers.update(click=click, snapshot=look)
@@ -262,8 +261,7 @@ class TestRepeat:
 
     async def test_a_page_that_shows_nothing_yet_has_nothing_gone(self, made):
         session, page = made
-        shown = iter(["", "", ""])
-        page.handlers["snapshot"] = lambda **_: next(shown, page.snapshot_text)
+        page.snapshot_text = ""
         wait = {"kind": "wait", "until": {"control_gone": NEXT}}
         result = await session.act([wait])
         assert result.is_error
@@ -275,13 +273,12 @@ class TestRepeat:
         task = asyncio.create_task(
             session.act([{"kind": "repeat", "steps": [step], "times": 1000}])
         )
-        while page.names().count("press") < 3:
-            await asyncio.sleep(0.005)
+        await wait_until(lambda: page.names().count("press") >= 3, timeout=5)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
         pressed = page.names().count("press")
-        await asyncio.sleep(0.1)
+        await asyncio.sleep(0.03)
         assert page.names().count("press") == pressed < 1000
         assert (await session.snapshot()).text.startswith("[t1]")
 

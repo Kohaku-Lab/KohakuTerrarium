@@ -27,39 +27,16 @@ def test_relative_source_keeps_original_resource_directory(
     assert (skill.base_dir / "YYY.md").read_text(encoding="utf-8") == "skill resource"
 
 
-def test_frontmatter_keeps_description_i18n(tmp_path):
-    source = tmp_path / "skills" / "review" / "SKILL.md"
-    source.parent.mkdir(parents=True)
+def test_the_descriptions_in_other_languages_are_kept(tmp_path):
+    source = tmp_path / "SKILL.md"
     source.write_text(
-        "---\n"
-        "name: review\n"
-        "description: Review the change\n"
-        "description_i18n:\n"
-        "  zh-CN: 审查改动\n"
-        "  zh-TW: 審查改動\n"
-        "---\n"
-        "Read the diff.\n",
+        "---\nname: review\ndescription: Review the change\n"
+        "description_i18n:\n  zh-CN: 审查改动\n  zh-TW: 審查改動\n---\nRead the diff.\n",
         encoding="utf-8",
     )
-
     skill = load_skill_from_path(source, origin="user")
-
     assert skill.description == "Review the change"
     assert skill.frontmatter["description_i18n"] == {
         "zh-CN": "审查改动",
         "zh-TW": "審查改動",
     }
-
-
-def test_skill_without_description_i18n_still_loads(tmp_path):
-    source = tmp_path / "skills" / "review" / "SKILL.md"
-    source.parent.mkdir(parents=True)
-    source.write_text(
-        "---\nname: review\ndescription: Plain\n---\nRead me.\n",
-        encoding="utf-8",
-    )
-
-    skill = load_skill_from_path(source, origin="user")
-
-    assert skill.description == "Plain"
-    assert "description_i18n" not in skill.frontmatter

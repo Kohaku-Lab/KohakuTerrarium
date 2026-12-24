@@ -11,10 +11,12 @@ import httpx
 import pytest
 
 from kohakuterrarium.api.routes.health import healthz
-from kohakuterrarium.cli import serve_on_demand
+from kohakuterrarium.cli import serve, serve_on_demand
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.llm import scripted_server
 from kohakuterrarium.llm.profiles import backend_registry
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV, scripted_factory
+from kohakuterrarium.testing.llm import ScriptEntry
 from kohakuterrarium.testing.llm_seam import LLM_FACTORY_TARGETS
 
 from tests.helpers.source_tree import modules_naming
@@ -91,9 +93,13 @@ def script(tmp_path):
     return path
 
 
-@pytest.mark.parametrize("entry", ENTRIES)
-def test_every_factory_is_scripted_whatever_was_imported_first(tmp_path, script, entry):
-    run = _python(tmp_path, PROBE, entry, **{SCRIPT_ENV: str(script)})
+@pytest.mark.parametrize(
+    "imported",
+    ["kohakuterrarium.bootstrap.llm", ",".join(ENTRIES)],
+    ids=["the factories alone", "every entry"],
+)
+def test_every_factory_is_scripted_whatever_was_imported(tmp_path, script, imported):
+    run = _python(tmp_path, PROBE, imported, **{SCRIPT_ENV: str(script)})
     assert "ALL SCRIPTED" in run.stdout, run.stderr[-3000:]
 
 
@@ -108,26 +114,44 @@ def test_without_the_variable_nothing_of_the_testing_package_is_imported(tmp_pat
     assert run.stdout.splitlines()[-1:] == ["[]"], run.stdout + run.stderr[-3000:]
 
 
-@pytest.mark.parametrize("content", [None, "{", '{"script": 1}'])
-def test_an_unusable_script_ends_the_process(tmp_path, content):
-    path = tmp_path / "bad.json"
-    if content is not None:
-        path.write_text(content, encoding="utf-8")
+def test_an_unusable_script_ends_the_process(tmp_path):
     run = _python(
         tmp_path,
         "import kohakuterrarium.validate; print('WENT ON')",
-        **{SCRIPT_ENV: str(path)},
+        **{SCRIPT_ENV: str(tmp_path / "missing.json")},
     )
     assert run.returncode == 1
     assert "WENT ON" not in run.stdout
     assert f"{SCRIPT_ENV} is set, but the scripted model cannot be used" in run.stderr
 
 
-def test_a_missing_testing_package_ends_the_process(monkeypatch, script):
+@pytest.mark.parametrize("content", ["{", '{"script": 1}', "[]"])
+def test_a_script_without_answers_is_unusable(monkeypatch, script, content):
+    script.write_text(content, encoding="utf-8")
+    monkeypatch.setenv(SCRIPT_ENV, str(script))
+    with pytest.raises(SystemExit, match="cannot be used"):
+        scripted_factory()
+
+
+def test_a_missing_testing_package_is_no_way_to_a_real_model(monkeypatch, script):
     monkeypatch.setenv(SCRIPT_ENV, str(script))
     monkeypatch.setitem(sys.modules, "kohakuterrarium.testing.subprocess_seam", None)
     with pytest.raises(SystemExit, match="cannot be used"):
         scripted_factory()
+
+
+def test_the_answers_of_a_running_process_can_be_changed(monkeypatch, script):
+    monkeypatch.setenv(SCRIPT_ENV, str(script))
+    build = scripted_factory()
+    assert build("any", llm="arguments").script == [ScriptEntry("SCRIPTED")]
+    gated = {"response": "gated", "match": "key", "delay_per_chunk": 0.5}
+    script.write_text(json.dumps({"script": ["plain", gated]}), encoding="utf-8")
+    assert build().script == [ScriptEntry("plain"), ScriptEntry(**gated)]
+    # Half written, or gone: it still answers, and not from a real model.
+    script.write_text("{", encoding="utf-8")
+    assert build().script == [ScriptEntry("OK")]
+    script.unlink()
+    assert build().script == [ScriptEntry("OK")]
 
 
 def test_models_are_built_only_behind_the_factories():
@@ -175,8 +199,15 @@ def test_no_external_agent_is_bound_while_models_are_scripted(monkeypatch):
 class TestRunningServer:
     """A server started without the variable is refused, not used."""
 
+    @pytest.fixture(autouse=True)
+    def scripted(self, monkeypatch, tmp_path):
+        monkeypatch.setenv(SCRIPT_ENV, "script.json")
+        monkeypatch.setenv("KT_SERVER_RUN_DIR", str(tmp_path / "run"))
+
     @pytest.fixture
     def answer(self, monkeypatch):
+        """Set what the server at ``URL`` says of its health."""
+
         def set_answer(value):
             def get(url, **_):
                 assert url == f"{URL}/healthz"
@@ -189,56 +220,62 @@ class TestRunningServer:
         return set_answer
 
     @pytest.mark.parametrize(
-        "value", [{"json": {"status": "ok"}}, {"text": "<html>"}, {"json": []}]
+        "value, reason",
+        [
+            ({"json": {"status": "ok"}}, "uses real models"),
+            ({"text": "<html>"}, "uses real models"),
+            ({"json": []}, "uses real models"),
+            (httpx.ReadTimeout("busy"), "did not say"),
+        ],
+        ids=["real models", "a page", "a list", "too busy"],
     )
-    def test_a_server_with_real_models_ends_the_command(
-        self, monkeypatch, answer, value
+    def test_a_server_not_known_to_be_scripted_ends_the_command(
+        self, answer, value, reason
     ):
-        monkeypatch.setenv(SCRIPT_ENV, "script.json")
         answer(value)
-        with pytest.raises(SystemExit, match="uses real models"):
+        with pytest.raises(SystemExit, match=reason):
             scripted_server.require_scripted_server(URL)
 
-    def test_attach_does_not_use_it(self, monkeypatch, answer):
+    @pytest.fixture
+    def running(self, monkeypatch):
+        """A background server is recorded, and one may attach to it."""
+        runtime = {"alive": True, "pid": 1, "state": {"url": "http://0.0.0.0:1"}}
+        for module in (serve, serve_on_demand):
+            monkeypatch.setattr(module, "_current_runtime", lambda: runtime)
+
+    def _start(self):
+        return serve.serve_start_cli(build_parser().parse_args(["serve", "start"]))
+
+    def test_no_command_uses_a_server_with_real_models(
+        self, monkeypatch, answer, running
+    ):
+        answer({"json": {"status": "ok"}})
+        for use in (serve_on_demand.ensure_server, self._start):
+            with pytest.raises(SystemExit, match="uses real models"):
+                use()
         pytest.importorskip("kohakutui")
         ktui_remote = importlib.import_module(
             "kohakuterrarium.terrarium.engine.cli.ktui_remote"
         )
-        monkeypatch.setenv(SCRIPT_ENV, "script.json")
         monkeypatch.setattr(ktui_remote, "ktui_unavailable", lambda: "")
-        answer({"json": {"status": "ok"}})
         with pytest.raises(SystemExit, match="uses real models"):
             ktui_remote.attach_cli("session", URL)
 
-    def test_the_background_server_does_not_use_it(self, monkeypatch, tmp_path, answer):
-        monkeypatch.setenv(SCRIPT_ENV, "script.json")
-        monkeypatch.setenv("KT_SERVER_RUN_DIR", str(tmp_path / "run"))
-        runtime = {"alive": True, "state": {"url": "http://0.0.0.0:1"}}
-        monkeypatch.setattr(serve_on_demand, "_current_runtime", lambda: runtime)
-        answer({"json": {"status": "ok"}})
-        with pytest.raises(SystemExit, match="uses real models"):
-            serve_on_demand.ensure_server()
-
-    def test_a_scripted_or_absent_server_passes(self, monkeypatch, answer):
-        monkeypatch.setenv(SCRIPT_ENV, "script.json")
+    def test_a_scripted_server_is_used(self, answer, running, capsys):
         answer({"json": {"status": "ok", "model": "scripted"}})
-        scripted_server.require_scripted_server(URL)
+        assert self._start() == 0
+        assert "http://0.0.0.0:1" in capsys.readouterr().out
+
+    def test_with_no_server_there_the_command_goes_on(self, answer):
         answer(httpx.ConnectError("no server"))
         scripted_server.require_scripted_server(URL)
 
-    def test_a_server_too_busy_to_say_ends_the_command(self, monkeypatch, answer):
-        monkeypatch.setenv(SCRIPT_ENV, "script.json")
-        answer(httpx.ReadTimeout("busy"))
-        with pytest.raises(SystemExit, match="did not say"):
-            scripted_server.require_scripted_server(URL)
-
     def test_without_the_variable_no_server_is_asked(self, monkeypatch, answer):
-        monkeypatch.delenv(SCRIPT_ENV, raising=False)
+        monkeypatch.delenv(SCRIPT_ENV)
         answer(AssertionError("asked"))
         scripted_server.require_scripted_server(URL)
 
     async def test_a_server_says_which_models_it_has(self, monkeypatch):
-        monkeypatch.delenv(SCRIPT_ENV, raising=False)
-        assert await healthz() == {"status": "ok"}
-        monkeypatch.setenv(SCRIPT_ENV, "script.json")
         assert await healthz() == {"status": "ok", "model": "scripted"}
+        monkeypatch.delenv(SCRIPT_ENV)
+        assert await healthz() == {"status": "ok"}

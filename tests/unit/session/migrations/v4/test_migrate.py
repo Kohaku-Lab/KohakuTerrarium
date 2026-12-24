@@ -202,6 +202,38 @@ def test_migrated_file_reads_the_same_and_stores_nodes(tmp_path):
         store.close(update_status=False)
 
 
+@both
+def test_a_damaged_row_does_not_come_over_and_is_counted(tmp_path, version):
+    source, target = tmp_path / "s.kohakutr", tmp_path / "s.v4.kohakutr"
+    _build(source, version, turns=3)
+    with closing(SessionStore(source)) as store:
+        store.meta["extra"] = store.state["alice:extra"] = {"kept": "x" * 90}
+        store.save_channel_message("ops", {"content": "y" * 90})
+        store.save_subagent(AGENT, "explore", 0, {"task": "z" * 90})
+        store.save_job("job-2", {"status": "w" * 90})
+    damaged = {
+        "meta": "extra",
+        "state": "alice:extra",
+        "channels": "ops:m000001",
+        "subagents": "alice:explore:0:meta",
+        "jobs": "job-2",
+    }
+    with closing(sqlite3.connect(source)) as db, db:
+        for table, key in damaged.items():
+            change = f"UPDATE {table} SET value = x'894B0101' WHERE key = ?"
+            assert db.execute(change, (key.encode(),)).rowcount == 1
+    {2: migrate_v2, 3: migrate_v3}[version](str(source), str(target))
+    with closing(sqlite3.connect(target)) as db:
+        for table, key in damaged.items():
+            query = f"SELECT count(*) FROM {table} WHERE key = ?"
+            assert db.execute(query, (key.encode(),)).fetchone() == (0,), table
+    with closing(SessionStore(target)) as store:
+        notes = [e for _, e in store.get_all_events() if e["type"] == "file_note"]
+        assert [note["others"] for note in notes] == [len(damaged)]
+        assert store.load_job("job-1")["status"] == "completed"
+        assert store.get_channel_messages("ops")[0]["content"] == "channel note"
+
+
 def test_refuses_a_missing_source_and_an_existing_target(tmp_path):
     source = tmp_path / "s.kohakutr.v2"
     target = tmp_path / "s.kohakutr-v4"

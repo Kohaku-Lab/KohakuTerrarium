@@ -1,17 +1,12 @@
 """Pin how many macOS jobs each kind of CI run asks for."""
 
-import importlib.util
 import json
-import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "ci_matrix.py"
-_spec = importlib.util.spec_from_file_location("ci_matrix", SCRIPT)
-ci_matrix = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(ci_matrix)
+from tests.helpers.scripts import load_script
+
+ci_matrix = load_script("scripts/ci_matrix.py")
 
 
 def _versions(event: str, system: str) -> list[str]:
@@ -54,16 +49,13 @@ def test_macos_shell_job_follows_the_changed_files(event, changed, macos):
 
 
 @pytest.mark.parametrize("listed", [True, False])
-def test_command_writes_json_outputs(tmp_path, listed):
+def test_the_workflow_gets_both_lists(outputs, tmp_path, listed):
     changed = tmp_path / "changed.txt"
     if listed:
         changed.write_text("src/a.py\n", encoding="utf-8")
-    output = tmp_path / "out"
-    command = [sys.executable, str(SCRIPT), "--event", "pull_request"]
-    command += ["--changed-files", str(changed), "--github-output", str(output)]
-    subprocess.run(command, check=True, capture_output=True)
-    lines = output.read_text(encoding="utf-8").splitlines()
-    values = {k: json.loads(v) for k, v in (line.split("=", 1) for line in lines)}
+    args = ["--event", "pull_request", "--changed-files", changed]
+    told = outputs("ci_matrix", *args)
+    values = {name: json.loads(value) for name, value in told.items()}
     assert {"os": "macos-latest", "python-version": "3.13"} in values["tests"]
     # An unreadable list of changes keeps the macOS shell job.
     assert ("macos-latest" in values["shells"]) is not listed

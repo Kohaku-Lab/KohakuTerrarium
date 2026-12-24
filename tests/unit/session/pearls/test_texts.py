@@ -10,7 +10,6 @@ from kohakuterrarium.session.pearls.texts import (
     keep_text,
 )
 from kohakuterrarium.session.pearls.words import passage, seen_text
-from kohakuterrarium.session.store import SessionStore
 
 
 @pytest.mark.parametrize(
@@ -111,18 +110,14 @@ class TestCarryEdits:
 
 
 class TestKeepText:
-    def test_equal_text_is_one_file_per_kind(self, tmp_path):
-        store = SessionStore(tmp_path / "s.kohakutr")
-        try:
-            doc, code = keep_text(store, "doc", "# é"), keep_text(store, "code", "# é")
-            assert doc == keep_text(store, "doc", "# é") != code
-            assert doc.startswith("pearls/docs/") and doc.endswith(".md")
-            for path in (doc, code):
-                assert (store.artifacts_dir / path).read_text("utf-8") == "# é"
-            page = keep_text(store, "page", "<b>")
-            assert page.startswith("apps/docs/") and page.endswith(".html")
-        finally:
-            store.close()
+    def test_equal_text_is_one_file_per_kind(self, store):
+        doc, code = keep_text(store, "doc", "# é"), keep_text(store, "code", "# é")
+        assert doc == keep_text(store, "doc", "# é") != code
+        assert doc.startswith("pearls/docs/") and doc.endswith(".md")
+        for path in (doc, code):
+            assert (store.artifacts_dir / path).read_text("utf-8") == "# é"
+        page = keep_text(store, "page", "<b>")
+        assert page.startswith("apps/docs/") and page.endswith(".html")
 
     def test_without_a_place_nothing_is_kept(self):
         class Full:

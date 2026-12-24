@@ -1,12 +1,7 @@
-"""Unit tests for ``packaging/desktop/stage_runtime.py`` (offline).
-
-Network access is replaced by an injected fetch function; the bootstrap case
-copies the real launcher package and checks that it stands alone.
-"""
+"""``stage_runtime.py``: the interpreter, launcher and release the desktop app ships."""
 
 import ast
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -19,31 +14,19 @@ import pytest
 
 from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import LoginStart
+from tests.helpers.scripts import load_script
 
-ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "packaging" / "desktop" / "stage_runtime.py"
-
-
-@pytest.fixture(scope="module")
-def stage():
-    spec = importlib.util.spec_from_file_location("stage_runtime", SCRIPT)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["stage_runtime"] = module
-    spec.loader.exec_module(module)
-    return module
-
+stage = load_script("packaging/desktop/stage_runtime.py")
 
 PIN = {
     "source": "https://example.test/releases/download",
     "tag": "20260101",
     "python": "3.13.9",
     "variant": "install_only_stripped",
-    "triples": {
-        "win-x64": "x86_64-pc-windows-msvc",
-        "macos-arm64": "aarch64-apple-darwin",
-    },
+    "triples": {"win-x64": "x86_64-pc-windows-msvc"},
 }
+NAME = "cpython-3.13.9+20260101-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+FOLDER = "https://example.test/releases/download/20260101"
 
 
 def _python_archive() -> bytes:
@@ -60,101 +43,56 @@ def _python_archive() -> bytes:
     return buffer.getvalue()
 
 
-@pytest.mark.parametrize(
-    "version,core",
-    [
-        ("2.2.0", "2.2.0"),
-        ("2.2.1.dev20261031", "2.2.1"),
-        ("3.0.0rc1", "3.0.0"),
-    ],
-)
-def test_installer_version_is_the_numeric_core(stage, version, core):
-    assert stage.core_version(version) == core
-
-
-def test_unparseable_versions_are_rejected(stage):
-    with pytest.raises(ValueError):
-        stage.core_version("latest")
-
-
-def test_stamping_rewrites_only_the_version(stage, tmp_path):
+def test_an_installer_gets_the_numbers_of_the_version_and_nothing_else(tmp_path):
     conf = tmp_path / "tauri.conf.json"
-    conf.write_text(
-        json.dumps({"productName": "KT", "version": "0.0.0"}), encoding="utf-8"
-    )
-
-    assert stage.stamp_version(conf, "2.3.0.dev20261101") == "2.3.0"
-
-    assert json.loads(conf.read_text(encoding="utf-8")) == {
-        "productName": "KT",
-        "version": "2.3.0",
-    }
-
-
-def test_the_repository_config_carries_a_stampable_version(stage):
-    conf = json.loads(stage.TAURI_CONF.read_text(encoding="utf-8"))
-    assert stage.core_version(conf["version"]) == conf["version"]
-    assert stage.core_version(stage.project_version())
-
-
-def test_pinned_interpreter_asset_names_and_encodes_the_plus(stage):
-    name, url = stage.python_asset(PIN, "win-x64")
-    assert name == (
-        "cpython-3.13.9+20260101-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
-    )
-    assert url == (
-        "https://example.test/releases/download/20260101/"
-        "cpython-3.13.9%2B20260101-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
-    )
+    conf.write_text('{"productName": "KT", "version": "0.0.0"}', encoding="utf-8")
+    for version in ("2.3.0", "2.3.0.dev20261101", "2.3.0rc1"):
+        assert stage.stamp_version(conf, version) == "2.3.0"
+        written = json.loads(conf.read_text(encoding="utf-8"))
+        assert written == {"productName": "KT", "version": "2.3.0"}
     with pytest.raises(ValueError):
-        stage.python_asset(PIN, "plan9")
+        stage.stamp_version(conf, "latest")
 
 
-def test_every_pinned_platform_has_an_asset(stage):
+def test_the_repository_can_be_staged_for_every_pinned_platform():
     pin = json.loads(stage.RUNTIME_PIN.read_text(encoding="utf-8"))
     for platform in pin["triples"]:
         name, url = stage.python_asset(pin, platform)
         assert name in url.replace("%2B", "+")
-
-
-def test_checksum_lookup_accepts_binary_marker_and_rejects_unlisted(stage):
-    sums = "aaa  one.tar.gz\nbbb *two.tar.gz\n"
-    assert stage.expected_sha256(sums, "one.tar.gz") == "aaa"
-    assert stage.expected_sha256(sums, "two.tar.gz") == "bbb"
     with pytest.raises(ValueError):
-        stage.expected_sha256(sums, "three.tar.gz")
+        stage.python_asset(pin, "plan9")
+    assert stage.core_version(stage.project_version())
 
 
-def test_download_verifies_the_checksum_before_keeping_the_archive(stage, tmp_path):
+@pytest.mark.parametrize("marker", [" ", "*"], ids=["text", "binary"])
+def test_an_interpreter_is_kept_only_with_its_checksum(tmp_path, marker):
     archive = _python_archive()
-    name, url = stage.python_asset(PIN, "win-x64")
-    sums_url = f"{PIN['source']}/{PIN['tag']}/SHA256SUMS"
-
-    def good(requested):
-        if requested == sums_url:
-            return f"{hashlib.sha256(archive).hexdigest()}  {name}\n".encode()
-        assert requested == url
-        return archive
-
-    saved = stage.download_python(PIN, "win-x64", tmp_path, fetch=good)
+    digest = hashlib.sha256(archive).hexdigest()
+    served = {
+        f"{FOLDER}/SHA256SUMS": f"aaa  other\n{digest} {marker}{NAME}\n".encode(),
+        f"{FOLDER}/{NAME.replace('+', '%2B')}": archive,
+    }
+    saved = stage.download_python(PIN, "win-x64", tmp_path, fetch=served.__getitem__)
     assert saved.read_bytes() == archive
+    saved.unlink()
 
-    def tampered(requested):
-        return good(requested) if requested == sums_url else archive + b"x"
-
+    served[f"{FOLDER}/{NAME.replace('+', '%2B')}"] = archive + b"x"
     with pytest.raises(ValueError, match="checksum"):
-        stage.download_python(PIN, "win-x64", tmp_path / "other", fetch=tampered)
-    assert not (tmp_path / "other").exists()
+        stage.download_python(PIN, "win-x64", tmp_path, fetch=served.__getitem__)
+    served[f"{FOLDER}/SHA256SUMS"] = b"aaa  other\n"
+    with pytest.raises(ValueError, match="not listed"):
+        stage.download_python(PIN, "win-x64", tmp_path, fetch=served.__getitem__)
+    assert not list(tmp_path.glob("*.tar.gz"))
 
 
-def test_extraction_places_the_interpreter_directly_under_the_destination(
-    stage, tmp_path
+def test_the_interpreter_replaces_the_one_before_and_has_the_names_windows_lists(
+    tmp_path,
 ):
     archive = tmp_path / "py.tar.gz"
     archive.write_bytes(_python_archive())
     target = tmp_path / "stage" / "python"
     target.mkdir(parents=True)
-    (target / "stale.txt").write_text("old", encoding="utf-8")
+    (target / "stale.txt").touch()
 
     stage.extract_python(archive, target)
 
@@ -165,23 +103,18 @@ def test_extraction_places_the_interpreter_directly_under_the_destination(
     assert not (target / "stale.txt").exists()
 
 
-def test_pruning_drops_test_suites_and_caches_but_keeps_the_library(stage, tmp_path):
-    for lib in (tmp_path / "Lib", tmp_path / "lib" / "python3.13"):
-        for name in ("test", "idlelib", "asyncio"):
-            (lib / name).mkdir(parents=True)
-            (lib / name / "__init__.py").write_text("", encoding="utf-8")
-        (lib / "asyncio" / "__pycache__").mkdir()
-
-    removed = stage.prune_python(tmp_path)
-
-    assert {path.name for path in removed} == {"test", "idlelib"}
-    for lib in (tmp_path / "Lib", tmp_path / "lib" / "python3.13"):
-        assert not (lib / "test").exists() and not (lib / "idlelib").exists()
-        assert (lib / "asyncio" / "__init__.py").is_file()
-        assert not (lib / "asyncio" / "__pycache__").exists()
+@pytest.mark.parametrize("lib", ["Lib", "lib/python3.13"])
+def test_what_an_app_never_runs_is_not_shipped(tmp_path, lib):
+    for name in ("test", "idlelib", "asyncio", "asyncio/__pycache__"):
+        (tmp_path / lib / name).mkdir(parents=True)
+        (tmp_path / lib / name / "module.py").touch()
+    (tmp_path / lib / "libpython3.13.a").touch()
+    stage.prune_python(tmp_path)
+    kept = [path for path in tmp_path.rglob("*") if path.is_file()]
+    assert kept == [tmp_path / lib / "asyncio" / "module.py"]
 
 
-def test_python_writes_nothing_into_a_tree_with_its_bytecode(stage, tmp_path):
+def test_python_writes_nothing_into_a_tree_with_its_bytecode(tmp_path):
     """A file written into the signed macOS app would break its signature."""
     module = tmp_path / "package" / "module.py"
     module.parent.mkdir()
@@ -203,51 +136,35 @@ def test_python_writes_nothing_into_a_tree_with_its_bytecode(stage, tmp_path):
     assert {path: path.read_bytes() for path in tmp_path.rglob("*.*")} == before
 
 
-def test_bootstrap_is_the_launcher_without_android_support(stage, tmp_path):
+def test_the_bootstrap_is_the_launcher_and_imports_nothing_else_of_kt(tmp_path):
     staged = stage.stage_bootstrap(stage.PACKAGE, tmp_path / "bootstrap", install=False)
 
-    names = {path.name for path in (staged / "kohakuterrarium" / "launcher").iterdir()}
-    assert {"bootloader.py", "sidecar.py", "interpreter_mode.py", "paths.py"} <= names
-    assert "android.py" not in names
-    assert "__pycache__" not in names
-    assert (staged / "kohakuterrarium" / "__init__.py").is_file()
-    assert not any(
-        child.name not in {"launcher", "__init__.py"}
-        for child in (staged / "kohakuterrarium").iterdir()
-    )
+    package = staged / "kohakuterrarium"
+    assert {path.name for path in package.iterdir()} == {"launcher", "__init__.py"}
+    names = {path.name for path in (package / "launcher").iterdir()}
+    assert "sidecar.py" in names
+    assert not names & {"android.py", "__pycache__"}
 
-
-def test_staged_bootstrap_imports_nothing_outside_the_launcher(stage, tmp_path):
-    staged = stage.stage_bootstrap(stage.PACKAGE, tmp_path / "bootstrap", install=False)
-
-    offenders = []
-    for path in (staged / "kohakuterrarium" / "launcher").rglob("*.py"):
+    imported = set()
+    for path in (package / "launcher").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            modules = []
             if isinstance(node, ast.ImportFrom) and node.module:
-                modules.append(node.module)
+                imported.add(node.module)
             elif isinstance(node, ast.Import):
-                modules.extend(alias.name for alias in node.names)
-            for module in modules:
-                if module.startswith("kohakuterrarium") and not module.startswith(
-                    "kohakuterrarium.launcher"
-                ):
-                    offenders.append(f"{path.name}: {module}")
-    assert offenders == []
+                imported |= {alias.name for alias in node.names}
+    own = {name for name in imported if name.startswith("kohakuterrarium")}
+    assert own and all(name.startswith("kohakuterrarium.launcher") for name in own)
 
 
-def test_release_staging_copies_archives_and_refuses_an_empty_directory(
-    stage, tmp_path
-):
+def test_only_release_archives_are_shipped_and_at_least_one(tmp_path):
     source = tmp_path / "release"
     source.mkdir()
-    (source / "kohakuterrarium-2.3.0-win-x64-py3.13.tar.zst").write_bytes(b"tree")
-    (source / "notes.txt").write_text("ignored", encoding="utf-8")
+    archive = "kohakuterrarium-2.3.0-win-x64-py3.13.tar.zst"
+    (source / archive).write_bytes(b"tree")
+    (source / "notes.txt").touch()
+    target = tmp_path / "stage" / "bundled-release"
 
-    copied = stage.stage_release(source, tmp_path / "stage" / "bundled-release")
-
-    assert [path.name for path in copied] == [
-        "kohakuterrarium-2.3.0-win-x64-py3.13.tar.zst"
-    ]
+    assert [path.name for path in stage.stage_release(source, target)] == [archive]
+    assert [path.name for path in target.iterdir()] == [archive]
     with pytest.raises(FileNotFoundError):
-        stage.stage_release(tmp_path / "nothing", tmp_path / "stage2")
+        stage.stage_release(tmp_path / "nothing", target)

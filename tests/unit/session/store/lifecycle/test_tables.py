@@ -1,112 +1,83 @@
-"""Unit tests for :mod:`kohakuterrarium.session.store.lifecycle.tables`."""
+"""The tables of a session file as a store opens them."""
 
-from types import SimpleNamespace
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 from kohakuvault import KVault
 
-import kohakuterrarium.session.store.lifecycle.tables as store_tables_mod
-from kohakuterrarium.session.store.lifecycle.tables import (
-    TABLE_NAMES,
-    open_store_tables,
-)
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.table_policy import (
+    DEFAULT_TABLE_POLICY,
     TablePolicy,
-    resolve_table_policy,
 )
-from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
-from kohakuterrarium.session.vault.read import AbsentTable
+from tests.helpers.other_process import events_on_disk, rows_on_disk, run_elsewhere
 
 
-def _release(store):
-    for name in TABLE_NAMES:
-        handle = getattr(store, name, None)
-        if handle is not None:
-            dispose(handle)
+def test_a_new_file_has_the_page_size_of_sessions(store):
+    store.meta["k"] = {"packed": True}
+    assert store.meta["k"] == {"packed": True}
+    assert page_size(Path(store.path)) == PAGE_SIZE
 
 
-def test_writable_open_assigns_every_table_with_its_policy(tmp_path, monkeypatch):
-    path = str(tmp_path / "s.kohakutr")
-    seen = {}
-    real = store_tables_mod.KVault
-
-    def recording(target, *, table, **options):
-        seen[table] = options
-        return real(target, table=table, **options)
-
-    monkeypatch.setattr(store_tables_mod, "KVault", recording)
-    policy = resolve_table_policy({"jobs": TablePolicy(cache_kb=64)})
-    store = SimpleNamespace(tell_state=lambda keys: None)
-    open_store_tables(store, path, read_only=False, policy=policy, writes=HeldWrites())
-    try:
-        assert list(seen) == list(TABLE_NAMES)
-        assert seen["jobs"]["cache_kb"] == 64
-        assert seen["events"] == {
-            **policy["events"].kvault_options(),
-            "page_size": PAGE_SIZE,
-        }
-        store.meta["k"] = {"packed": True}
-        assert store.meta["k"] == {"packed": True}
-        assert page_size(tmp_path / "s.kohakutr") == PAGE_SIZE
-    finally:
-        _release(store)
+def test_a_table_may_get_sizes_of_its_own(open_store):
+    store = open_store(table_policy={"jobs": TablePolicy(reader_idle_limit=0)})
+    store.save_job("j", {"name": "bash"})
+    assert store.load_job("j")["name"] == "bash"
+    assert store.jobs.reader_pool_stats()["idle_connections"] == 0
+    assert DEFAULT_TABLE_POLICY["jobs"].reader_idle_limit > 0
+    with pytest.raises(ValueError, match="evnets"):
+        open_store(table_policy={"evnets": TablePolicy()})
 
 
-def _innermost(table):
-    while hasattr(table, "raw"):
-        table = table.raw
-    return table
+REFUSE = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute(
+    "CREATE TRIGGER refused BEFORE INSERT ON events "
+    "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+)
+db.close()
+"""
+TAKE = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+db.execute("DROP TRIGGER refused")
+db.close()
+"""
+
+
+def test_nothing_is_written_before_the_events_it_refers_to(store):
+    """A crash in between would leave a state that names events the file lacks."""
+    run_elsewhere(REFUSE, store.path)
+    store.append_event("a", "text", {"content": "x"})
+    for _ in range(2):
+        with pytest.raises(Exception, match="disk is full"):
+            store.flush()
+        store.save_state("a", turn_count=7)
+    before = rows_on_disk(store.path, "state")
+    with pytest.raises(Exception, match="disk is full"):
+        store.flush()
+    assert rows_on_disk(store.path, "state") == before
+    assert store.load_turn_count("a") == 7
+    run_elsewhere(TAKE, store.path)
+    store.flush()
+    assert events_on_disk(store.path) == 1
+    assert rows_on_disk(store.path, "state") > before
 
 
 def test_read_only_open_never_creates_tables(tmp_path):
     path = tmp_path / "s.kohakutr"
-    meta = KVault(str(path), table="meta")
-    meta.enable_auto_pack()
-    meta["k"] = 1
-    meta.close()
+    with closing(KVault(str(path), table="meta")) as meta:
+        meta.enable_auto_pack()
+        meta["k"] = 1
     before = path.read_bytes()
-    store = SimpleNamespace(tell_state=lambda keys: None)
-    open_store_tables(
-        store,
-        str(path),
-        read_only=True,
-        policy=resolve_table_policy(),
-        writes=HeldWrites(),
-    )
-    try:
+    with closing(SessionStore.open_readonly(path)) as store:
         assert store.meta.get("k") == 1
-        assert all(
-            isinstance(_innermost(getattr(store, name)), AbsentTable)
-            for name in TABLE_NAMES
-            if name != "meta"
-        )
-    finally:
-        _release(store)
+        for name in set(TABLE_NAMES) - {"meta", "conversation"}:
+            assert list(getattr(store, name).keys()) == []
+        assert store.load_conversation("a") is None
+        assert store.get_events("a") == []
     assert path.read_bytes() == before
-
-
-def test_failed_open_leaves_earlier_tables_assigned(tmp_path, monkeypatch):
-    real = store_tables_mod.KVault
-
-    def failing(target, *, table, **options):
-        if table == "events":
-            raise OSError("events open failed")
-        return real(target, table=table, **options)
-
-    monkeypatch.setattr(store_tables_mod, "KVault", failing)
-    store = SimpleNamespace(tell_state=lambda keys: None)
-    with pytest.raises(OSError, match="events open failed"):
-        open_store_tables(
-            store,
-            str(tmp_path / "s.kohakutr"),
-            read_only=False,
-            policy=resolve_table_policy(),
-            writes=HeldWrites(),
-        )
-    try:
-        assert isinstance(store.meta, KVault) and isinstance(store.state, KVault)
-        assert not hasattr(store, "events")
-    finally:
-        _release(store)

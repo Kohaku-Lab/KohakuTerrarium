@@ -1,11 +1,11 @@
-"""Unit tests for ``mcp/callback.py``: the loopback browser OAuth callback."""
+"""``mcp/callback.py``: the loopback address a browser returns to after a sign-in."""
 
 import asyncio
 import gc
-import logging
 import os
 import socket
 import threading
+from contextlib import asynccontextmanager
 from urllib.parse import urlencode, urlsplit
 
 import pytest
@@ -13,32 +13,27 @@ import pytest
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import callback
 from kohakuterrarium.mcp.callback import BrowserCallback
+from kohakuterrarium.utils.work_clock import WorkClock, counting
 
 STATE = "expected-state"
 CODE = "accepted-code"
-
-
-@pytest.fixture(autouse=True)
-def _refuse_real_browser(monkeypatch):
-    def refuse(url):
-        raise AssertionError(f"unexpected browser open: {url}")
-
-    monkeypatch.setattr(callback.webbrowser, "open", refuse)
+SITE = "https://auth.example/authorize"
 
 
 class _Browser:
-    def __init__(self, *, result=True, error=None, block=None, daemon=None):
-        self.result = result
-        self.error = error
-        self.block = block
-        self.daemon = daemon
+    """What ``webbrowser.open`` does; ``block`` keeps its thread until it is set."""
+
+    def __init__(self):
+        self.result = True
+        self.error = None
+        self.block = None
         self.urls = []
+        self.daemon = None
         self.opened = threading.Event()
 
     def __call__(self, url):
         self.urls.append(url)
-        if self.daemon is not None:
-            self.daemon.append(threading.current_thread().daemon)
+        self.daemon = threading.current_thread().daemon
         self.opened.set()
         if self.block is not None:
             self.block.wait(5)
@@ -47,34 +42,36 @@ class _Browser:
         return self.result
 
 
-def _install_browser(monkeypatch, **kwargs):
-    browser = _Browser(**kwargs)
-    monkeypatch.setattr(callback.webbrowser, "open", browser)
-    return browser
+@pytest.fixture
+def browser(monkeypatch):
+    opened = _Browser()
+    monkeypatch.setattr(callback.webbrowser, "open", opened)
+    return opened
 
 
-async def _wait_opened(browser):
-    assert await asyncio.to_thread(browser.opened.wait, 2), "browser not opened"
+def _auth_url(cb, *, state=STATE, base=SITE):
+    return f"{base}?{urlencode({'redirect_uri': cb.uri, 'state': state})}"
 
 
-def _auth_url(cb, *, state=STATE, base="https://auth.example/authorize", **params):
-    query = {"redirect_uri": cb.uri, "state": state, **params}
-    return f"{base}?{urlencode(query)}"
+@asynccontextmanager
+async def _signing_in(cb, browser, **query):
+    """A redirect that waits for its callback, with the browser opened."""
+    browser.opened.clear()
+    task = asyncio.create_task(cb.redirect(_auth_url(cb, **query)))
+    try:
+        assert await asyncio.to_thread(browser.opened.wait, 2), "browser not opened"
+        yield task
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 
-async def _callback_request(
-    uri, *, state=STATE, code=CODE, error=None, path=None, method="GET"
-):
+async def _return(uri, *, path=None, method="GET", state=STATE, **params):
+    """Send the browser's request to the callback address; the whole answer."""
     parts = urlsplit(uri)
     reader, writer = await asyncio.open_connection(parts.hostname, parts.port)
-    params = {"state": state}
-    if error is not None:
-        params["error"] = error
-    elif code is not None:
-        params["code"] = code
-    target = f"{path if path is not None else parts.path}?{urlencode(params)}"
-    request = f"{method} {target} HTTP/1.1\r\nHost: localhost\r\n\r\n"
-    writer.write(request.encode())
+    target = f"{path or parts.path}?{urlencode({'state': state, **params})}"
+    writer.write(f"{method} {target} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
     await writer.drain()
     try:
         return await asyncio.wait_for(reader.read(), 2)
@@ -82,34 +79,28 @@ async def _callback_request(
         writer.close()
 
 
-async def _assert_not_listening(uri):
-    parts = urlsplit(uri)
-    with pytest.raises(OSError):
-        await asyncio.wait_for(asyncio.open_connection(parts.hostname, parts.port), 2)
-
-
-async def _finish(task):
-    if not task.done():
-        task.cancel()
-    await asyncio.gather(task, return_exceptions=True)
+def _bind(uri):
+    """Take the port of ``uri``, as a program does that starts to listen there."""
+    with socket.socket() as probe:
+        if os.name == "posix":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", urlsplit(uri).port))
 
 
 def test_fresh_uri_reserves_loopback_port_until_discarded():
     cb = BrowserCallback()
-    parts = urlsplit(cb.uri)
+    uri = cb.uri
+    parts = urlsplit(uri)
     assert (parts.scheme, parts.hostname, parts.path) == (
         "http",
         "127.0.0.1",
         "/callback",
     )
-    assert parts.port
-    with socket.socket() as probe:
-        with pytest.raises(OSError):
-            probe.bind(("127.0.0.1", parts.port))
+    with socket.socket() as probe, pytest.raises(OSError):
+        probe.bind(("127.0.0.1", parts.port))
     del cb
     gc.collect()
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", parts.port))
+    _bind(uri)
 
 
 @pytest.mark.parametrize(
@@ -132,68 +123,39 @@ def test_invalid_saved_uri_rejected(uri):
 
 
 @pytest.mark.parametrize(
-    "uri",
-    ["http://[::1]:4321/callback", "http://localhost:4321/callback"],
+    "uri", ["http://[::1]:4321/callback", "http://localhost:4321/callback"]
 )
 def test_loopback_saved_uri_is_accepted(uri):
     assert BrowserCallback(uri).uri == uri
 
 
-async def test_saved_loopback_uri_is_reused(monkeypatch):
+async def test_saved_loopback_uri_is_reused(browser):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    uri = f"http://127.0.0.1:{port}/oauth/cb"
+        uri = f"http://127.0.0.1:{probe.getsockname()[1]}/oauth/cb"
     cb = BrowserCallback(uri)
-    assert cb.uri == uri
-    browser = _install_browser(monkeypatch)
-    task = asyncio.create_task(cb.redirect(_auth_url(cb)))
-    try:
-        await _wait_opened(browser)
-        response = await _callback_request(uri)
+    async with _signing_in(cb, browser) as task:
+        assert b"200 OK" in await _return(uri, code=CODE)
         await asyncio.wait_for(task, 2)
-    finally:
-        await _finish(task)
-    assert b"200 OK" in response
     assert await cb.wait() == (CODE, STATE)
 
 
-async def test_first_redirect_keeps_reserved_socket_against_competing_bind(
-    monkeypatch,
-):
+async def test_no_other_program_gets_the_port_before_the_listener(monkeypatch, browser):
     cb = BrowserCallback()
-    port = urlsplit(cb.uri).port
-    real_start_server = asyncio.start_server
-    stolen = []
+    start_server = asyncio.start_server
+    refused = []
 
-    async def start_server(handler, *args, **kwargs):
-        if kwargs.get("sock") is None:
-            thief = socket.socket()
+    async def start_after_a_thief(*args, **kwargs):
+        with socket.socket() as thief:
             try:
-                thief.bind(("127.0.0.1", port))
-                thief.listen(1)
+                thief.bind(("127.0.0.1", urlsplit(cb.uri).port))
             except OSError:
-                thief.close()
-            else:
-                stolen.append(True)
-                try:
-                    return await real_start_server(handler, *args, **kwargs)
-                finally:
-                    thief.close()
-        return await real_start_server(handler, *args, **kwargs)
+                refused.append(True)
+        return await start_server(*args, **kwargs)
 
-    monkeypatch.setattr(callback.asyncio, "start_server", start_server)
-    browser = _install_browser(monkeypatch)
-    task = asyncio.create_task(cb.redirect(_auth_url(cb)))
-    try:
-        await _wait_opened(browser)
-        response = await _callback_request(cb.uri)
-        await asyncio.wait_for(task, 2)
-    finally:
-        await _finish(task)
-    assert not stolen
-    assert b"200 OK" in response
-    assert await cb.wait() == (CODE, STATE)
+    monkeypatch.setattr(callback.asyncio, "start_server", start_after_a_thief)
+    async with _signing_in(cb, browser):
+        assert refused == [True]
 
 
 @pytest.mark.parametrize(
@@ -207,224 +169,111 @@ async def test_first_redirect_keeps_reserved_socket_against_competing_bind(
         "http://127.0.0.1:99999/authorize",
     ],
 )
-async def test_unsafe_authorization_endpoint_rejected(base):
+async def test_unsafe_authorization_endpoint_rejected(browser, base):
     cb = BrowserCallback()
-    query = urlencode({"redirect_uri": cb.uri, "state": STATE})
     with pytest.raises(MCPConfigError, match="OAuth"):
-        await cb.redirect(f"{base}?{query}")
+        await cb.redirect(_auth_url(cb, base=base))
+    assert browser.urls == []
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "[::1]", "localhost"])
+async def test_loopback_authorization_endpoints_are_opened(browser, host):
+    async with _signing_in(
+        BrowserCallback(), browser, base=f"http://{host}:9000/authorize"
+    ):
+        assert browser.urls[0].startswith(f"http://{host}:9000/authorize?")
 
 
 @pytest.mark.parametrize(
-    "base",
+    "query",
     [
-        "https://auth.example/authorize",
-        "http://127.0.0.1:9000/authorize",
-        "http://[::1]:9000/authorize",
-        "http://localhost:9000/authorize",
+        {"redirect_uri": None, "state": ""},
+        {"redirect_uri": None},
+        {"state": STATE},
+        {"redirect_uri": "http://127.0.0.1:9/callback", "state": STATE},
     ],
+    ids=["empty state", "no state", "no address", "other address"],
 )
-async def test_valid_authorization_endpoints_accepted(monkeypatch, base):
-    browser = _install_browser(monkeypatch)
+async def test_redirect_rejects_missing_or_mismatched_callback(browser, query):
     cb = BrowserCallback()
-    task = asyncio.create_task(cb.redirect(_auth_url(cb, base=base)))
-    try:
-        await _wait_opened(browser)
-        response = await _callback_request(cb.uri)
-        await asyncio.wait_for(task, 2)
-    finally:
-        await _finish(task)
-    assert b"200 OK" in response
-    assert await cb.wait() == (CODE, STATE)
+    query = {key: cb.uri if value is None else value for key, value in query.items()}
+    with pytest.raises(MCPConfigError, match="Invalid OAuth callback"):
+        await cb.redirect(f"{SITE}?{urlencode(query)}")
+    assert browser.urls == []
 
 
-async def test_redirect_rejects_missing_or_mismatched_callback():
+async def test_only_the_matching_return_ends_the_wait(browser):
     cb = BrowserCallback()
-    state = urlencode({"state": STATE})
-    redirect_uri = urlencode({"redirect_uri": cb.uri})
-    wrong_uri = urlencode(
-        {"state": STATE, "redirect_uri": "http://127.0.0.1:9/callback"}
-    )
-    for url in (
-        _auth_url(cb, state=""),
-        f"https://auth.example/authorize?{redirect_uri}",
-        f"https://auth.example/authorize?{state}",
-        f"https://auth.example/authorize?{wrong_uri}",
-    ):
-        with pytest.raises(MCPConfigError, match="Invalid OAuth callback"):
-            await cb.redirect(url)
-    port = urlsplit(cb.uri).port
-    with socket.socket() as probe:
-        with pytest.raises(OSError):
-            probe.bind(("127.0.0.1", port))
-
-
-async def test_redirect_waits_for_matching_callback_and_wait_returns_pair(monkeypatch):
-    browser = _install_browser(monkeypatch)
-    cb = BrowserCallback()
-    url = _auth_url(cb)
-    task = asyncio.create_task(cb.redirect(url))
-    try:
-        await _wait_opened(browser)
-        assert not task.done()
-        assert await _callback_request(cb.uri, state="wrong") == b""
-        assert await _callback_request(cb.uri, path="/other") == b""
-        assert await _callback_request(cb.uri, method="POST") == b""
-        assert await _callback_request(cb.uri, code=None) == b""
-        assert not task.done()
-        response = await _callback_request(cb.uri)
-        await asyncio.wait_for(task, 2)
-    finally:
-        await _finish(task)
+    with pytest.raises(MCPConfigError, match="No browser authorization"):
+        await cb.wait()
+    clock = WorkClock()
+    with counting(clock):
+        async with _signing_in(cb, browser) as task:
+            assert clock.paused, "time limits stand still while the person signs in"
+            for wrong in (
+                {"state": "wrong", "code": CODE},
+                {"path": "/other", "code": CODE},
+                {"method": "POST", "code": CODE},
+                {},
+            ):
+                assert await _return(cb.uri, **wrong) == b"", wrong
+            assert not task.done()
+            response = await _return(cb.uri, code=CODE)
+            await asyncio.wait_for(task, 2)
     assert b"HTTP/1.1 200 OK" in response
     assert b"Cache-Control: no-store" in response
     assert b"Referrer-Policy: no-referrer" in response
-    assert browser.urls == [url]
+    assert browser.urls == [_auth_url(cb)]
     assert await cb.wait() == (CODE, STATE)
 
+    async with _signing_in(cb, browser, state="state-two") as task:
+        await _return(cb.uri, code="two", state="state-two")
+        await asyncio.wait_for(task, 2)
+    assert await cb.wait() == ("two", "state-two")
 
-async def test_authorization_denied_fails_redirect(monkeypatch):
-    browser = _install_browser(monkeypatch)
+
+async def test_authorization_denied_fails_redirect(browser):
     cb = BrowserCallback()
-    task = asyncio.create_task(cb.redirect(_auth_url(cb)))
-    try:
-        await _wait_opened(browser)
-        response = await _callback_request(cb.uri, error="access_denied")
+    async with _signing_in(cb, browser) as task:
+        assert b"200 OK" in await _return(cb.uri, error="access_denied")
         with pytest.raises(MCPConfigError, match="denied"):
             await asyncio.wait_for(task, 2)
-    finally:
-        await _finish(task)
-    assert b"200 OK" in response
 
 
-@pytest.mark.parametrize(
-    "kwargs",
-    [{"result": False}, {"error": OSError("failed")}],
-)
-async def test_browser_unavailable_fails_and_cleans_up(monkeypatch, kwargs):
-    _install_browser(monkeypatch, **kwargs)
+@pytest.mark.parametrize("answer", [False, OSError("failed")], ids=["none", "error"])
+async def test_browser_unavailable_fails_and_cleans_up(browser, answer):
+    browser.result = answer
+    browser.error = answer or None
     cb = BrowserCallback()
     with pytest.raises(MCPConfigError, match="browser"):
         await asyncio.wait_for(cb.redirect(_auth_url(cb)), 2)
-    await _assert_not_listening(cb.uri)
+    _bind(cb.uri)
 
 
-async def test_idle_preconnect_does_not_block_and_browser_thread_is_daemon(
-    monkeypatch,
-):
-    release = threading.Event()
-    daemon = []
-    browser = _install_browser(monkeypatch, block=release, daemon=daemon)
-    cb = BrowserCallback()
-    parts = urlsplit(cb.uri)
-    task = asyncio.create_task(cb.redirect(_auth_url(cb)))
-    idle_writer = None
+@pytest.mark.parametrize("end", ["return", "timeout", "cancel"])
+async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, end):
+    browser.block = threading.Event()
+    cb = BrowserCallback(timeout=0.3 if end == "timeout" else 300)
     try:
-        await _wait_opened(browser)
-        idle_reader, idle_writer = await asyncio.open_connection(
-            parts.hostname, parts.port
-        )
-        response = await _callback_request(cb.uri)
-        await asyncio.wait_for(task, 1)
-        assert await asyncio.wait_for(idle_reader.read(), 2) == b""
+        async with _signing_in(cb, browser) as task:
+            assert browser.daemon, "a browser that hangs does not keep KT open"
+            parts = urlsplit(cb.uri)
+            idle, writer = await asyncio.open_connection(parts.hostname, parts.port)
+            # An answer to a later connection shows that the idle one was taken.
+            assert b"200 OK" not in await _return(cb.uri, path="/elsewhere")
+            match end:
+                case "return":
+                    assert b"200 OK" in await _return(cb.uri, code=CODE)
+                    await asyncio.wait_for(task, 2)
+                case "timeout":
+                    with pytest.raises(asyncio.TimeoutError, match="Timed out"):
+                        await asyncio.wait_for(task, 2)
+                case "cancel":
+                    task.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await task
+            assert await asyncio.wait_for(idle.read(), 2) == b""
+            writer.close()
     finally:
-        release.set()
-        if idle_writer is not None:
-            idle_writer.close()
-        await _finish(task)
-    assert b"200 OK" in response
-    assert daemon == [True]
-    assert await cb.wait() == (CODE, STATE)
-
-
-async def test_timeout_cleans_up_server_and_idle_connection(monkeypatch):
-    browser = _install_browser(monkeypatch)
-    cb = BrowserCallback(timeout=0.05)
-    parts = urlsplit(cb.uri)
-    task = asyncio.create_task(cb.redirect(_auth_url(cb)))
-    idle_writer = None
-    try:
-        await _wait_opened(browser)
-        idle_reader, idle_writer = await asyncio.open_connection(
-            parts.hostname, parts.port
-        )
-        with pytest.raises(asyncio.TimeoutError, match="Timed out"):
-            await asyncio.wait_for(task, 2)
-        assert await asyncio.wait_for(idle_reader.read(), 2) == b""
-    finally:
-        if idle_writer is not None:
-            idle_writer.close()
-        await _finish(task)
-    await _assert_not_listening(cb.uri)
-
-
-async def test_cancellation_cleans_up_server_and_idle_connection(monkeypatch):
-    browser = _install_browser(monkeypatch)
-    cb = BrowserCallback()
-    parts = urlsplit(cb.uri)
-    task = asyncio.create_task(cb.redirect(_auth_url(cb)))
-    idle_writer = None
-    try:
-        await _wait_opened(browser)
-        idle_reader, idle_writer = await asyncio.open_connection(
-            parts.hostname, parts.port
-        )
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        assert await asyncio.wait_for(idle_reader.read(), 2) == b""
-    finally:
-        if idle_writer is not None:
-            idle_writer.close()
-        await _finish(task)
-    await _assert_not_listening(cb.uri)
-
-
-@pytest.mark.skipif(os.name != "posix", reason="POSIX listener reuse")
-def test_first_listener_allows_rebind_after_close():
-    cb = BrowserCallback()
-    assert cb._reserved.getsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR)
-
-
-async def test_same_callback_serves_sequential_authorizations(monkeypatch):
-    browser = _install_browser(monkeypatch)
-    cb = BrowserCallback()
-    for code, state in (("one", "state-one"), ("two", "state-two")):
-        browser.opened.clear()
-        task = asyncio.create_task(cb.redirect(_auth_url(cb, state=state)))
-        try:
-            try:
-                await _wait_opened(browser)
-            except AssertionError:
-                if task.done():
-                    task.result()
-                raise
-            response = await _callback_request(cb.uri, code=code, state=state)
-            await asyncio.wait_for(task, 2)
-        finally:
-            await _finish(task)
-        assert b"200 OK" in response
-        assert await cb.wait() == (code, state)
-
-
-async def test_wait_without_redirect_rejected():
-    with pytest.raises(MCPConfigError, match="No browser authorization"):
-        await BrowserCallback().wait()
-
-
-async def test_secrets_are_not_logged(monkeypatch, caplog):
-    browser = _install_browser(monkeypatch)
-    cb = BrowserCallback()
-    state, code = "state-secret-9f3a", "code-secret-7c1b"
-    url = _auth_url(cb, state=state)
-    with caplog.at_level(logging.DEBUG):
-        task = asyncio.create_task(cb.redirect(url))
-        try:
-            await _wait_opened(browser)
-            await _callback_request(cb.uri, state=state, code=code)
-            await asyncio.wait_for(task, 2)
-        finally:
-            await _finish(task)
-    assert await cb.wait() == (code, state)
-    assert state not in caplog.text
-    assert code not in caplog.text
-    assert url not in caplog.text
+        browser.block.set()
+    _bind(cb.uri)

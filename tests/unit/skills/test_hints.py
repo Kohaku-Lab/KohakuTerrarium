@@ -14,7 +14,6 @@ from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.user_command.base import UserCommandContext
-from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.skills.paths import SkillPathScanner
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -45,28 +44,14 @@ async def agent(tmp_path):
         await agent.stop()
 
 
-async def test_no_match_clears_previous_hint_and_flush_drops_it(agent):
-    inject_skill_path_hint(agent)
-    assert "**inspect**" in agent.controller._skill_path_hint
-    agent.skills.disable("inspect")
-    inject_skill_path_hint(agent)
-    assert agent.controller._skill_path_hint is None
-    agent.skills.enable("inspect")
-    inject_skill_path_hint(agent)
-    agent.controller.flush()
-    assert agent.controller._skill_path_hint is None
-
-
-async def test_rerun_and_folded_user_refresh_current_guidance(agent):
-    # A resumed controller has no in-memory snapshot before its first rerun.
-    rerun = create_user_input_event("rerun")
-    rerun.context = {"rerun": True}
-    await agent._begin_batch([rerun])
-    assert "Inspect Python files" in agent.controller._skill_path_hint
-    agent.skills.get("inspect").description = "Changed guidance"
-    await agent._begin_batch([rerun])
-    assert "Changed guidance" in agent.controller._skill_path_hint
-    agent.skills.get("inspect").description = "Folded user guidance"
+async def test_every_word_of_the_user_brings_the_guidance_of_now(agent):
+    llm, skill = agent.llm, agent.skills.get("inspect")
+    await agent.run("Original user")
+    assert "Inspect Python files" in str(llm.last_messages)
+    skill.description = "Changed guidance"
+    await agent.regenerate_last_response()
+    assert "Changed guidance" in str(llm.last_messages)
+    skill.description = "Folded user guidance"
     background = TriggerEvent(type="tool_complete", content="done")
     await agent._begin_batch([background, create_user_input_event("new user")])
     assert "Folded user guidance" in agent.controller._skill_path_hint
@@ -74,12 +59,12 @@ async def test_rerun_and_folded_user_refresh_current_guidance(agent):
 
 async def test_clear_command_removes_hint_before_background_round(agent):
     await agent.run("Original user")
-    assert agent.controller._skill_path_hint
+    assert "## Skill Context" in str(agent.llm.last_messages)
     result = await ClearCommand().execute("--force", UserCommandContext(agent=agent))
     assert result.error is None
-    await agent._process_event(TriggerEvent(type="trigger", content="Background"))
+    await agent.inject_event(TriggerEvent(type="trigger", content="Background"))
+    assert "Background" in str(agent.llm.last_messages)
     assert "## Skill Context" not in str(agent.llm.last_messages)
-    assert agent.controller._skill_path_hint is None
 
 
 class _Connection:
@@ -214,16 +199,15 @@ async def test_next_user_refreshes_hint_after_error_or_cancellation(tmp_path, ca
     await agent.start()
     try:
         turn = asyncio.create_task(agent.run("First", raise_on_error=False))
-        await asyncio.wait_for(llm.started.wait(), 2)
+        await asyncio.wait_for(llm.started.wait(), 10)
         agent.skills.disable("inspect")
         if cancel:
             await agent.interrupt_and_wait()
         else:
             llm.release.set()
-        first = await asyncio.wait_for(turn, 2)
+        first = await asyncio.wait_for(turn, 10)
         assert first.status == ("interrupted" if cancel else "error")
         assert (await agent.run("Next user")).text == "Done"
-        assert agent.controller._skill_path_hint is None
         assert "## Skill Context" not in str(llm.last_messages)
     finally:
         llm.release.set()

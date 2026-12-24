@@ -2,21 +2,12 @@
 
 import pytest
 
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.chains import (
     Chain,
     chain_from_record,
     live_creatures,
 )
 from tests.unit.session.store.joined.conftest import said
-
-
-def _names(path):
-    store = SessionStore.open_readonly(path)
-    try:
-        return store.joined.later_names()
-    finally:
-        store.close(update_status=False)
 
 
 @pytest.mark.parametrize(
@@ -73,33 +64,47 @@ def _names(path):
     ],
 )
 def test_histories_are_joined_only_when_one_continues_the_other(
-    saved, turns, creatures, expected
+    saved, open_store, turns, creatures, expected
 ):
     path = saved(turns, *creatures)
-    assert _names(path) == expected
-    store = SessionStore(path)
-    try:
-        for head in expected:
-            wanted = [t[2] for t in turns if t[0] in (head, *expected[head])]
-            assert said(store, head) == wanted
-        if not expected:
-            for name in {t[0] for t in turns}:
-                assert said(store, name) == [t[2] for t in turns if t[0] == name]
-    finally:
-        store.close(update_status=False)
+    assert open_store(path, read_only=True).joined.later_names() == expected
+    store = open_store(path)
+    for head in expected or {name for name, *_ in turns}:
+        names = {head, *expected.get(head, [])}
+        assert said(store, head) == [t[2] for t in turns if t[0] in names]
 
 
-def test_a_renamed_creature_that_never_spoke_again_keeps_its_history(saved):
+@pytest.mark.parametrize(
+    ("first", "joined"),
+    [
+        ("user_input", {}),
+        ("user_message", {}),
+        ("processing_start", {}),
+        ("tool_result", {"alpha": ["gamma"]}),
+    ],
+)
+def test_a_turn_that_begins_again_is_of_another_creature(
+    saved, open_store, first, joined
+):
+    """Rows that go on with a turn are of the creature that began it."""
+
+    def spoke(store):
+        store.append_event("gamma", first, {}, turn_index=1, branch_id=1)
+
+    creature = ("x_0011aabb", "gamma", "x")
+    path = saved([("alpha", 1, "a")], creature, extra=spoke)
+    assert open_store(path, read_only=True).joined.later_names() == joined
+
+
+def test_a_renamed_creature_that_never_spoke_again_keeps_its_history(saved, open_store):
     def renamed_and_stopped(store):
         rows = [{"role": "system", "content": "s"}, {"role": "user", "content": "a"}]
         store.save_conversation("gamma", rows)
 
-    path = saved(
-        [("alpha", 1, "a")],
-        ("alpha_0011aabb", "gamma", "alpha"),
-        extra=renamed_and_stopped,
-    )
-    assert _names(path) == {"alpha": ["gamma"]}
+    creature = ("alpha_0011aabb", "gamma", "alpha")
+    path = saved([("alpha", 1, "a")], creature, extra=renamed_and_stopped)
+    store = open_store(path, read_only=True)
+    assert store.joined.later_names() == {"alpha": ["gamma"]}
 
 
 def test_records_and_manifests_of_other_shapes_are_ignored():

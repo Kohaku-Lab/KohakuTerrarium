@@ -306,15 +306,23 @@ class TestInstallPs1:
         assert (out / "kt-runtime/python/python.exe").read_text() == "x"
         assert (out / "kt-runtime/bootstrap/a b/c.py").read_text() == "y"
 
-    def test_a_runtime_that_does_not_start_or_match_is_not_kept(self, tmp_path):
+    def test_only_the_wanted_runtime_that_starts_is_kept(self, tmp_path):
         (tmp_path / "python").mkdir()
-        (tmp_path / "python" / "python.exe").write_bytes(b"not a program")
+        python = tmp_path / "python" / "python.exe"
         (tmp_path / "archive.sha256").write_text("abc\n", encoding="utf-8")
-        body = "\n".join(
-            f'Test-KtRuntime "{tmp_path}" "{digest}"' for digest in ("abc", "def")
-        )
+        python.write_bytes(b"not a program")
+        # where.exe fails with these arguments, doskey.exe takes any.
+        system = Path(os.environ["SystemRoot"]) / "System32"
+        check = f'Test-KtRuntime "{tmp_path}"'
+        body = f"""{check} "abc"
+Copy-Item "{system / "where.exe"}" "{python}"
+{check} "abc"
+Copy-Item "{system / "doskey.exe"}" "{python}"
+{check} "def"
+{check} "abc"
+"""
         result = self._run(tmp_path, body)
-        assert result.stdout.split() == ["False", "False"], result.stderr
+        assert result.stdout.split() == ["False"] * 3 + ["True"], result.stderr
 
 
 def test_both_installers_record_the_checksum_in_the_same_file():
