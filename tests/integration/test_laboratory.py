@@ -57,6 +57,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
 )
+from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.studio.nodes import NodeMap
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -2157,7 +2158,10 @@ class TestLaboratoryAdapterDirect:
                         if ev.kind.value == "creature_turn":
                             turns.append((ev.creature_id, ev.payload["is_processing"]))
 
-                # Who listened before the worker joined hears it too.
+                # Who listened before the worker joined hears it too, as do the lists.
+                told = []
+                news = SessionNews(lambda: None, lambda: told.append(True))
+                news.follow(svc)
                 hearing = asyncio.create_task(hear_turns())
                 await asyncio.sleep(0.05)
                 remote = svc.add_remote("evt-w1")
@@ -2183,6 +2187,8 @@ class TestLaboratoryAdapterDirect:
                         break
                     await asyncio.sleep(0.02)
                 assert turns == [(info.creature_id, True), (info.creature_id, False)]
+                assert len(told) == 2
+                news.stop()
                 hearing.cancel()
                 worker = engine.get_creature(info.creature_id)
                 missing = [

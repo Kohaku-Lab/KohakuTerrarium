@@ -43,8 +43,17 @@ from tests.helpers.waiting import wait_until
 pytestmark = pytest.mark.timeout(130)
 
 SLOW = {"response": "word " * 400, "delay_per_chunk": 0.1, "chunk_size": 5}
+ASKS = {
+    "match": "which colour",
+    "response": "Let me think. " * 8
+    + "[/ask_user]\n@@question=Red or blue?\n[ask_user/]",
+    "delay_per_chunk": 0.1,
+    "chunk_size": 5,
+}
 CREATURE = """name: {name}
 system_prompt: You help.
+tool_format: bracket
+tools: [{{name: ask_user, type: builtin}}]
 input: {{type: none}}
 output: {{type: none}}
 """
@@ -201,6 +210,24 @@ def _heard_at_once(client, *kinds):
         assert time.monotonic() - began < changes.BEAT_SECONDS / 2
 
 
+@contextmanager
+def _open_sessions_page(client):
+    """Yields ``shows``: told of a change, the page reads its open sessions and finds
+    ``is_so`` in them, long before the next look at them."""
+    with client.websocket_connect("/ws/changes") as ws:
+        ws.send_json({"watch": ["open_sessions"]})
+        assert ws.receive_json()["type"] == "watching"
+
+        def shows(is_so):
+            began, found = time.monotonic(), False
+            while not found:
+                _read_until(ws, "changed")
+                assert time.monotonic() - began < changes.BEAT_SECONDS / 2
+                found = is_so()
+
+        yield shows
+
+
 async def _asked_for(app, path, on_piece):
     """What a caller got from ``path`` who leaves when ``on_piece`` returns True."""
     got, left = [], asyncio.Event()
@@ -267,6 +294,7 @@ class TestNodeProcessIntegration:
     def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
         monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
         monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
+        world(ASKS, "fine")
         with TestClient(create_app()) as client:
 
             def get(url):
@@ -311,6 +339,18 @@ class TestNodeProcessIntegration:
                 assert "fine" in "".join(text for text in said if text)
                 seen = events.receive_json()
                 assert seen["key"].startswith("alice:e")
+
+                # The lists show where a turn stands: at work, with a question, ended.
+                with _open_sessions_page(client) as shows:
+                    ws.send_json({"type": "input", "content": "which colour?"})
+                    shows(lambda: turn_of(sid)["state"] == "running")
+                    shows(lambda: turn_of(sid)["state"] == "waiting")
+                    (asked,) = row_of(sid)["asks"]
+                    assert "Red or blue?" in asked["text"]
+                    reply = {"type": "ui_reply", "event_id": asked["id"]}
+                    reply |= {"action_id": "submit", "values": {"text": "Blue"}}
+                    ws.send_json(reply)
+                    shows(lambda: turn_of(sid)["state"] == "completed")
             assert "You help." in get(f"{creature}/system-prompt")["text"]
             assert get("/api/sessions/active")[0]["session_id"] == sid
             url = f"/api/sessions/active/terrariums/{sid}/rename"
