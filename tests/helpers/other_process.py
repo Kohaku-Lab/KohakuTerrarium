@@ -7,7 +7,7 @@ from pathlib import Path
 COUNT = """
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
-print(db.execute("SELECT count(*) FROM events").fetchone()[0])
+print(db.execute("SELECT count(*) FROM " + sys.argv[2]).fetchone()[0])
 db.close()
 """
 
@@ -20,6 +20,11 @@ def run_elsewhere(code: str, *args: str | Path) -> str:
     return done.stdout.strip()
 
 
+def rows_on_disk(path: str | Path, table: str) -> int:
+    """How many rows another program finds; it opens the file to write."""
+    return int(run_elsewhere(COUNT, path, table))
+
+
 def events_on_disk(path: str | Path) -> int:
-    """How many events of a session another program finds; it opens the file to write."""
-    return int(run_elsewhere(COUNT, path))
+    """How many events of a session another program finds."""
+    return rows_on_disk(path, "events")
