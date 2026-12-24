@@ -405,8 +405,10 @@ Resume a saved session, with those of its team whose machine is connected.
 
 Session metadata and available targets.
 
-- Response: `{"session_name", "meta", "targets"}` where targets contain
+- Response: `{"session_name", "meta", "summary", "preview", "targets"}` where targets contain
   agent names, `"root"`, and `"ch:<channel>"` entries.
+  `summary` is the summary of the session and
+  `preview` what was said first in one without a name and a summary.
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 

@@ -328,7 +328,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 会话 metadata 与可用 target。
 
-- Response：`{"session_name", "meta", "targets"}`，targets 包含代理名称、`"root"`、`"ch:<channel>"`。
+- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名称、`"root"`、`"ch:<channel>"`。`summary` 是会话的摘要，`preview` 是没有名字也没有摘要的会话里第一句说的话。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 

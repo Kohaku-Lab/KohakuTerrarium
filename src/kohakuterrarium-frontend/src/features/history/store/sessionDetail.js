@@ -52,6 +52,8 @@ const _sessionDetailOptions = {
     meta: null,
     /** The one-line summary the session is listed with, "" without one. */
     summaryLine: "",
+    // What was said first in a session without a name and a summary.
+    firstSaid: "",
     targets: [],
     /** The parts of a team on several machines, `{name, node_id, agents, state}`. */
     parts: [],
@@ -216,6 +218,7 @@ const _sessionDetailOptions = {
         if (renameGeneration !== useSessionRenameStore().generation) return this.loadMeta()
         this.meta = data.meta || null
         this.summaryLine = data.summary || ""
+        this.firstSaid = data.preview || ""
         this.targets = data.targets || []
         this.parts = data.parts || []
         this.standing = sessionStatus(data)
