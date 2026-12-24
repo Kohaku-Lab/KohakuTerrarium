@@ -90,6 +90,22 @@ class TerrariumConfig:
     max_creatures: int = 0
     # A sentence for each part of the recipe that has no effect.
     notes: list[str] = field(default_factory=list)
+    place: str = ""  # The file it was read from, for messages
+
+
+def is_recipe(path: str | Path) -> bool:
+    """Whether ``path`` is the file or the folder of a terrarium recipe."""
+    path = Path(path)
+    names = ("terrarium.yaml", "terrarium.yml", "recipe.yaml")
+    if any((path / name).exists() for name in names):
+        return True
+    if not path.is_file() or path.suffix.lower() not in (".yaml", ".yml"):
+        return False
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return False
+    return "creatures:" in text and ("channels:" in text or "root:" in text)
 
 
 def _find_terrarium_config(path: Path) -> Path:
@@ -312,6 +328,7 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
         text = parsed("YAML", lambda: config_file.read_text(encoding="utf-8"))
         raw = parsed("YAML", lambda: yaml.safe_load(text)) or {}
         config = _parse_recipe(raw, base_dir, place)
+    config.place = place
     config.notes = [f"{place}: {note}" for note in recipe_notes(raw)]
     for note in config.notes:
         logger.warning(note)

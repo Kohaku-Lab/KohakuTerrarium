@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it } from "vitest"
-import { computed, defineComponent, h, ref } from "vue"
+import { computed, defineComponent, h, nextTick, ref } from "vue"
 
 import ConfigNotes from "./ConfigNotes.vue"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
@@ -66,4 +66,14 @@ it("says one note of two creatures once, and nothing where there is none", () =>
   expect(lines()).toEqual([`alice and bob: ${TOOL.text}`])
   expect(wrapper.find("[data-test=config-notes-more]").exists()).toBe(false)
   expect(open(session("g1", { name: "carol" })).lines()).toEqual([])
+})
+
+it("names no creature for what the recipe of the team says, and none twice", async () => {
+  const wire = { text: "C:\\team\\terrarium.yaml: 'a' is wired to 'z'", said: {}, of_recipe: true }
+  const slip = { text: "creature 'bob': `tols` is unknown", said: {} }
+  const { shown, lines } = open(session("g1", creature("root", wire), creature("bob", TOOL)))
+  expect(lines()).toEqual(["terrarium.yaml: 'a' is wired to 'z'"])
+  shown.value = session("g1", creature("root"), creature("bob", slip))
+  await nextTick()
+  expect(lines()).toEqual([slip.text])
 })
