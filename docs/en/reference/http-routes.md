@@ -175,8 +175,10 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
+| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read` |
+| `GET /api/sessions/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `GET /api/sessions/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
+| `POST /api/sessions/import` | Save the session in the body: a session file, or the archive of one with pictures. | `?name` |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
@@ -185,18 +187,20 @@ server shows the types.
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
-| `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. |  |
+| `GET /api/sessions/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
 | `GET /api/sessions/{session_name}/deletion` | What deleting a session concerns: its other files, its pearls, its machine. | `?team` |
 | `GET /api/sessions/{session_name}/diff` | Return a structured diff of one conversation against another session. | `?other*, agent` |
 | `GET /api/sessions/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/sessions/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
 | `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
-| `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. |  |
-| `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id` into a new `.kohakutr` store. | `{at_event_id*, mutate, name}` |
+| `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
+| `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id`, or after `at_turn`, into a new store. | `{at_event_id, at_turn, agent, branch, mutate, name}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `PUT /api/sessions/{session_name}/project` |  | `{project_id*}` |
+| `GET /api/sessions/{session_name}/questions/since` | By the id of an open proposal `{"in": branch}` or `{"gone": name}`. |  |
+| `POST /api/sessions/{session_name}/questions/{question}/decline` | End an open question with "no, or not now"; no turn begins and no session starts. |  |
 | `POST /api/sessions/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/sessions/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
 | `GET /api/sessions/{session_name}/search` | Search a session's history by keywords or meaning. | `?q*, mode, k, agent, type, tool, wait` |
@@ -665,14 +669,15 @@ server shows the types.
 | `GET /api/configs/server-info/diagnostics` | Return a paste-ready snapshot of runtime, paths, and daemon state. |  |
 | `GET /api/configs/terrariums` | Scan configured roots without blocking the event loop on filesystem I/O. |  |
 | `GET /api/persistence/artifacts/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
-| `GET /api/persistence/artifacts/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. |  |
-| `POST /api/persistence/fork/{session_name}/fork` | Fork a session at `at_event_id` into a new `.kohakutr` store. | `{at_event_id*, mutate, name}` |
+| `GET /api/persistence/artifacts/{session_name}/artifacts/{filepath}` | Serve a session artifact while enforcing directory containment. | `?small` |
+| `POST /api/persistence/fork/{session_name}/fork` | Fork a session at `at_event_id`, or after `at_turn`, into a new store. | `{at_event_id, at_turn, agent, branch, mutate, name}` |
 | `GET /api/persistence/history/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/persistence/history/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/persistence/history/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
-| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project` |
+| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read` |
+| `GET /api/persistence/saved/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `GET /api/persistence/saved/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/persistence/saved/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
@@ -687,7 +692,7 @@ server shows the types.
 | `GET /api/persistence/viewer/{session_name}/events` |  | `?agent, turn_index, types, from_ts, to_ts, limit, cursor` |
 | `GET /api/persistence/viewer/{session_name}/exchanges` | The last `limit` quoted exchanges of the primary (or given) agent. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
-| `GET /api/persistence/viewer/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. |  |
+| `GET /api/persistence/viewer/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
 | `GET /api/persistence/viewer/{session_name}/summary` | Totals and hot turns; `only=subagents` gives just what those used, at once. | `?agent, only` |
 | `GET /api/persistence/viewer/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
 | `GET /api/persistence/viewer/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |

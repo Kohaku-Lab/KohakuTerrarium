@@ -47,27 +47,23 @@ async def change_session(
     session_name: str,
     live: Callable[[], Awaitable[Any]],
     saved: Callable[[Any], Awaitable[Any]],
-    *,
-    reads: bool = False,
 ) -> Any:
     """Change a session through its open store, or its file when it does not run.
 
-    One that is just being resumed is changed once it runs. ``saved`` that only
-    ``reads`` leaves the lists as they are.
+    One that is just being resumed is changed once it runs.
     """
     path = await asyncio.to_thread(folders.exact, session_name)
     async with one_resume(*(() if path is None else (path,))):
         try:
             return await live()
         except SessionNotLiveError:
-            return await _edit_saved(folders, session_name, saved, reads)
+            return await _edit_saved(folders, session_name, saved)
 
 
 async def _edit_saved(
     folders: SessionFolders,
     session_name: str,
     action: Callable[[Any], Awaitable[Any]],
-    reads: bool,
 ) -> Any:
     """Run ``action`` on the store of a saved session and refresh its index row."""
     path = await asyncio.to_thread(folders.exact, session_name)
@@ -76,8 +72,7 @@ async def _edit_saved(
     store = await asyncio.to_thread(SessionStore, path)
     try:
         record = await action(store)
-        if not reads:
-            await reindex(store)
+        await reindex(store)
         return record
     finally:
         await asyncio.to_thread(store.close, update_status=False)

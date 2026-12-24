@@ -11,10 +11,11 @@ from fastapi import Depends
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.summary_edit import change_session
+from kohakuterrarium.api.routes.persistence.viewer import session_view
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import ask_live, written_elsewhere
-from kohakuterrarium.studio.sessions.questions import decline_saved, since_asked_in
+from kohakuterrarium.studio.sessions.questions import decline_saved
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = Router()
@@ -32,18 +33,17 @@ async def questions_since(
     """
     path = await asyncio.to_thread(folders.exact, session_name)
     there = path and await asyncio.to_thread(written_elsewhere, service, path)
-    if there:
-        asking = there.ask(service, "sessions.questions_since")
-        return {"since": await asking if there.connected else {}}
-    since = await change_session(
-        service,
-        folders,
-        session_name,
-        lambda: ask_live(service, "sessions.questions_since", session_name),
-        since_asked_in,
-        reads=True,
+    if there and there.connected:
+        found = await there.ask(service, "sessions.view", view="questions", args={})
+        return {"since": found["since"]}
+
+    def merge(parts: list[tuple[str, Any]]) -> dict[str, Any]:
+        return {"since": {k: v for _, part in parts for k, v in part["since"].items()}}
+
+    found = await session_view(
+        service, folders, session_name, "questions", {}, merge=merge
     )
-    return {"since": since}
+    return {"since": found["since"]}
 
 
 @router.post("/{session_name}/questions/{question}/decline")
@@ -53,7 +53,7 @@ async def decline_question(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    """End an open question with "no, or not now"; no turn begins and no session starts."""
+    """End an open question with "no, or not now"; a session that sleeps is not started."""
     path = await asyncio.to_thread(folders.exact, session_name)
     there = path and await asyncio.to_thread(written_elsewhere, service, path)
     operation = "sessions.decline_question"

@@ -179,16 +179,18 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
 
 MERGE = {"then": ["git merge lamp"], "yes": "It is in main."}
 OLD = [
+    {"match": "or not now", "response": "Then I leave the lamp."},
     {
         "match": "the lamp",
-        "response": _ask(title="Merge the lamp?", show=["git diff main...lamp"], **MERGE),
+        "response": _ask(
+            title="Merge the lamp?", show=["git diff main...lamp"], **MERGE
+        ),
     },
     {
         "match": "the paper",
         "response": _ask(title="Is the paper ready?", show=["paper.md"], yes="Send it"),
     },
     {"match": "the name", "response": _ask(title="Which name?")},
-    {"match": "or not now", "response": "Then I leave the lamp."},
     {"response": "I am ready."},
 ]
 
@@ -249,11 +251,13 @@ def test_old_proposals_are_ended_from_the_list(tmp_path, browser):
         page.reload()
         row("Which name?").wait_for(timeout=SHOWN)
         assert rows.count() == 1
+        end("Which name?")
+        rows.first.wait_for(state="detached", timeout=SHOWN)
         assert server.get("/api/sessions/active") == []
         left = server.http.post(f"/api/sessions/{name}/questions/q_000000-1/decline")
         assert left.status_code == 404
 
-        # Once it is used again the creature reads what the user said to both.
+        # Once it is used again the creature reads what the user said.
         back = server.post(f"/api/sessions/{name}/resume", {})
         assert "leave the lamp" in _says(server, back["instance_id"], "what now?")
         assert errors == []

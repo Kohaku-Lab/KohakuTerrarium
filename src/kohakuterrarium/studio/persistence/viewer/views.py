@@ -23,6 +23,7 @@ from kohakuterrarium.studio.persistence.viewer.summary import (
 from kohakuterrarium.studio.persistence.viewer.timeline import build_timeline_payload
 from kohakuterrarium.studio.persistence.viewer.tree import build_tree_payload
 from kohakuterrarium.studio.persistence.viewer.turns import build_turns_payload
+from kohakuterrarium.studio.sessions.questions import build_questions_payload
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ VIEWS: dict[str, View] = {
     "events": View(build_events_payload),
     "exchanges": View(build_exchanges_payload, whole_log=False),
     "export": View(_export),
+    "questions": View(build_questions_payload),
     "subagent_conversation": View(build_subagent_conversation_payload, whole_log=False),
     "subagent_runs": View(build_subagent_runs_payload, whole_log=False),
     "subagent_usage": View(build_subagent_usage, whole_log=False),

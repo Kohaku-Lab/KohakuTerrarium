@@ -112,6 +112,23 @@ def clock(seconds: float) -> str:
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
 
 
+def age(seconds: float) -> str:
+    """``3m ago``, ``2d ago``: a time that is over."""
+    for ago, size in (
+        (say("{n}d ago"), 86400),
+        (say("{n}h ago"), 3600),
+        (say("{n}m ago"), 60),
+    ):
+        if seconds >= size:
+            return say(ago, n=int(seconds // size))
+    return say("just now")
+
+
+def waited(seconds: float) -> str:
+    """How long something waits: it ticks for a day, then the days count."""
+    return clock(seconds) if seconds < 86400 else age(seconds)
+
+
 def tokens(n: int) -> str:
     n = int(n or 0)
     if n >= 999_950:
