@@ -48,7 +48,7 @@
             </td>
             <td class="px-2 py-1.5 tight:hidden">
               <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
-              <el-select :aria-label="t('status.selectModel')" v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
+              <el-select :aria-label="t('status.selectModel')" v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="!w-60" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
                 <el-option v-for="m in models" :key="m" :label="m" :value="m" />
               </el-select>
               <span v-else class="font-mono kt-text-caption text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>
@@ -80,7 +80,7 @@
 </template>
 
 <script setup>
-import { computed, onActivated, reactive, ref } from "vue"
+import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
@@ -99,6 +99,7 @@ import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { configAPI, terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useWhileShown } from "@/platform/time/useWhileShown"
 
 /**
  * Every creature of the session: status, model (switchable), tokens,
@@ -143,7 +144,7 @@ async function loadModels() {
     models.value = []
   }
 }
-onActivated(loadModels)
+useWhileShown(loadModels)
 
 const refresh = () => ctx.refresh()
 

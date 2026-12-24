@@ -1,8 +1,8 @@
 <template>
   <SectionShell :title="title" :hint="hint" bare>
     <template #aside><NodeScope v-model="node" /></template>
-    <div class="flex flex-col gap-6" data-place="mcp">
-      <SettingsGroup v-if="servers.length">
+    <div class="flex flex-col gap-6">
+      <SettingsGroup v-if="servers.length" data-place="mcp-servers">
         <div v-for="server in servers" :key="server.name" class="px-4 py-3" data-test="mcp-server">
           <div class="flex flex-wrap items-center gap-2 mb-1">
             <span class="kt-text-body font-medium text-warm-800 dark:text-warm-100 break-all">{{ server.name }}</span>
@@ -29,7 +29,7 @@
       </SettingsGroup>
       <p v-else class="m-0 kt-text-caption text-warm-500">{{ t("settings.mcp.none") }}</p>
 
-      <SettingsGroup :title="t('settings.mcp.addServer')">
+      <SettingsGroup data-place="mcp" :title="t('settings.mcp.addServer')">
         <div class="p-4">
           <McpPaste :names="names" :save="add" />
           <div class="kt-text-body text-warm-500 mt-4 pt-3 mb-3 border-t border-warm-100 dark:border-warm-800">{{ t("settings.mcp.byFields") }}</div>

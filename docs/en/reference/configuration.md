@@ -59,7 +59,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `system_prompt` | str | `"You are a helpful assistant."` | no | Inline system prompt. |
 | `system_prompt_file` | str | `null` | no | Path to a markdown prompt file; relative to the agent folder. Concatenated through the inheritance chain. |
 | `prompt_context_files` | dict[str,str] | `{}` | no | Jinja variable → file path; files are read and injected when the prompt is rendered. |
-| `tool_doc_mode` | str | `"standard"` | no | `brief` (name + description only, `info` gated), `standard` (plus full parameter schema), or `full` (usage tier inlined). Per-tool override: `doc_mode` on a `tools:` entry. |
+| `tool_doc_mode` | str | `"standard"` | no | `brief` (name + description only, `info` gated), `standard` (plus full parameter schema), or `full` (usage tier inlined). Per-tool override: `doc_mode` on a `tools:` entry. Holds for its sub-agents too; one without `info` gets `standard` in place of `brief`. |
 | `background_jobs` | bool | `true` | no | `false` runs every tool and sub-agent call in the foreground: `run_in_background` is withdrawn from the tool schemas, ignored if passed, and the prompt says nothing about background work. A call the user moves to the background (from the UI, or by sending a message while it runs) is unaffected. |
 | `mcp_tool_listing` | str | `"compact"` | no | MCP startup prompt listing: `compact` (bounded server names + first non-empty instructions line + discovery guidance; details via `mcp_list`) or `full` (legacy full server/tool/parameter listing). Independent of `tool_doc_mode`. |
 | `include_tools_in_prompt` | bool | `true` | no | Include auto-generated tool list. |
@@ -640,7 +640,7 @@ block it does not compact.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `type` | str | (none) | `timer`, `context`, `channel`, `custom`, `package`. |
+| `type` | str | (none) | `timer`, `schedule`, `context`, `channel`, `custom`, `package`. |
 | `name` | str | (none) | What the trigger is called, and its id. A child config replaces an inherited trigger by it. For `type: package` without `module`, the trigger of that name in an installed package. Two triggers of one list need different names. |
 | `module` | str | (none) | For `custom`/`package`. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; stored on the `class_name` dataclass attribute. |
@@ -648,7 +648,7 @@ block it does not compact.
 | `options` | dict | `{}` | Trigger-specific options. |
 
 An entry may be a name alone: `triggers: [timer]`. A trigger of an installed package
-works this way too. `channel`, `custom` and `package` need more than their name.
+works this way too. `schedule`, `channel`, `custom` and `package` need more than their name.
 
 Without a `name`, KT makes the id from the type and the class: `timer_builtin`, then
 `timer_builtin_2` for the second one. When two entries of a list have the same `name`,
@@ -657,12 +657,13 @@ only the last of them runs; `kt doctor`, a line above the chat and the log say s
 Common per-type options:
 
 - `timer`: `interval` (seconds, default `60`), `immediate` (bool, default `false`).
+- `schedule`: one of `daily_at` (`"HH:MM"`, 24 hours), `hourly_at` (minute, `0` to `59`)
+  and `every_minutes` (`1` to `1440`, counted from midnight).
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
-For a clock-aligned scheduler, expose `SchedulerTrigger` as an LLM-callable
-setup tool via a `tools` entry with `type: trigger, name: add_schedule`
-(see [Tools](#tools)) rather than declaring it in the `triggers:` list.
+A creature that shall set its own times gets the setup tool: a `tools` entry with
+`type: trigger, name: add_schedule` (see [Tools](#tools)).
 
 ### Compact
 

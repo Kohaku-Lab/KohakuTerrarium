@@ -98,6 +98,7 @@ export default {
   "sessions.resumeFailed": "Fortsetzen fehlgeschlagen: {message}",
   "sessions.deleteConfirm": 'Sitzung "{name}" löschen?',
   "sessions.deleted": "Sitzung gelöscht",
+  "sessions.deletedNamed": "Sitzung „{name}“ wurde gelöscht",
   "sessions.deleteFailed": "Löschen fehlgeschlagen: {message}",
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
@@ -922,6 +923,20 @@ export default {
     "Kontext des Gesprächs leeren? Der Chatverlauf bleibt in der Sitzung erhalten.",
   "chat.attachmentTooLarge":
     "{name} ist {size} groß, mehr als die {limit}, die ein Anhang haben darf.",
+  "chat.given.picture": "Dieses Modell sieht keine Bilder: Es bekommt Name und Ort von {name}.",
+  "chat.given.sound":
+    "{name}: Die Kreatur bekommt Name und Ort; sie sieht oder hört den Inhalt nicht selbst.",
+  "chat.given.pages": "{name}: Aus einem langen PDF liest die Kreatur die Seiten, die sie braucht.",
+  "chat.given.rest": "{name}: Die Kreatur bekommt den Anfang und liest weiter, wo sie es braucht.",
+  "chat.given.content": "{name}: Die Kreatur bekommt Name und Ort und öffnet, was sie braucht.",
+  "chat.given.saved":
+    "{name}: zu groß für die Nachricht, wird im Ordner „attachments“ der Kreatur gespeichert; die Kreatur öffnet, was sie braucht.",
+  "chat.given.folder":
+    "{name} ist ein Ordner. Hänge die Dateien darin an oder schreibe seinen Pfad in die Nachricht.",
+  "chat.given.noRoom":
+    "{name} ist zu groß für einen Kanal. Gib die Datei einer Kreatur oder schreibe ihren Pfad in die Nachricht.",
+  "chat.given.notSaved":
+    "{name} konnte ohne Verbindung nicht gespeichert werden. Deine Nachricht ist noch da: Sende sie erneut, sobald die Verbindung steht.",
   "chat.attachmentNotImage": "{name} ist kein erkanntes Bild.",
   "chat.disconnected": "Verbindung getrennt – wird neu verbunden…",
   "chat.queueShowMore": "+{count} weitere warten",
@@ -1728,6 +1743,5 @@ export default {
   "studioApp.nav.creatures": "Kreaturen",
   "studioApp.nav.modules": "Module",
   "studioApp.nav.noCreatures": "Noch keine Kreaturen.",
-  "studioApp.nav.noModules": "Noch keine Module.",
   "studioApp.nav.terrariums": "Terrarien",
 }

@@ -1,16 +1,9 @@
 """LLM conversation orchestration for queued, multimodal agent events."""
 
 import asyncio
-import base64
-import hashlib
-import os
-import re
-import tempfile
 from collections import deque
 from contextlib import aclosing
-from copy import deepcopy
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 
 if TYPE_CHECKING:
@@ -49,13 +42,13 @@ from kohakuterrarium.core.controller.context import (
     split_results,
     tool_feedback_metadata,
 )
+from kohakuterrarium.core.given.reader import GivenFiles
+from kohakuterrarium.core.given.unseen import llm_sees, without_pictures
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.controller.inline_upload import materialize_upload
 from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.conversation.slips import beside_newest, slips_metadata
-from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.native_calls import read_native_calls
@@ -64,11 +57,9 @@ from kohakuterrarium.core.tools.settle import body_arguments, settled_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
-    FilePart,
     ImagePart,
     Message,
     TextPart,
-    content_part_from_dict,
 )
 from kohakuterrarium.llm.stream.tool_progress import (
     ToolCallProgress,
@@ -93,41 +84,11 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
-# A larger attached file is named with its path, not read into the message.
-ATTACHMENT_READ_BYTES = 10 * 1024 * 1024
-_FILE_PLACEHOLDER_RE = re.compile(r"\[\[file:(?P<ref>[^\]]+)\]\]")
-
-
-def _file_size(path: str) -> int:
-    try:
-        return os.path.getsize(path)
-    except OSError:
-        return 0
-
-
-def _file_part_from_item(item: Any) -> FilePart | None:
-    if isinstance(item, FilePart):
-        return item
-    if isinstance(item, dict) and item.get("type") == "file":
-        return content_part_from_dict(item)
-    return None
-
-
-def _file_ref_index(
-    ref: str, n: int, names: dict[str, list[int]], paths: dict[str, list[int]]
-) -> int | None:
-    if ref.isdecimal():
-        digits = "".join(str(int(digit)) for digit in ref).lstrip("0") or "0"
-        if len(digits) > len(str(n)):
-            return None
-        idx = int(digits)
-        return idx if idx < n else None
-    hits = list(dict.fromkeys([*names.get(ref, ()), *paths.get(ref, ())]))
-    return hits[0] if len(hits) == 1 else None
 
 
 def _schema_allowed(
@@ -206,6 +167,7 @@ class Controller:
         self.config = config or ControllerConfig()
         self.executor = executor
         self.registry = registry or Registry()
+        self.limits = current_limits()
 
         # Conversation history (with limits from config)
         conv_config = ConversationConfig(
@@ -226,10 +188,7 @@ class Controller:
         # content shares the graph's session lifecycle.
         self.session_store: Any = None
 
-        # Controller-owned upload copies and every path authorized for this session.
-        self._inline_temp_dir: Any = None
-        self._inline_file_cache: dict[str, str] = {}
-        self._inline_file_paths: set[str] = set()
+        self.given = GivenFiles(self)
 
         # What the next model call reads.
         self._events: deque[TriggerEvent] = deque()
@@ -251,6 +210,12 @@ class Controller:
         # Post-LLM rewrites use the same router as streamed output so attached
         # consumers observe a coherent assistant turn.
         self.output_router: Any = None
+        # Whose displays decide which tools have a place to show; that router when None.
+        self.shown_on: Any = None
+        # What plugins made of the last answer; None when they left it as it was.
+        self.rewritten_answer: str | None = None
+        # The session whose pictures the messages name; the own one when None.
+        self.media_session_path: str | None = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
         self.before_llm_request: Callable[[], Awaitable[None]] | None = None
         # Called once the messages of a request are settled, after any compaction.
@@ -326,17 +291,25 @@ class Controller:
         )
         return StreamParser(self._parser_config)
 
+    def words_of(self, answer: str) -> str:
+        """``answer`` without the calls and commands that a text format writes in it."""
+        if self._is_native_mode:
+            return answer
+        parser = self._get_parser()
+        events = [*parser.feed(answer), *parser.flush()]
+        return "".join(event.text for event in events if isinstance(event, TextEvent))
+
     @property
     def _is_native_mode(self) -> bool:
         """Check if using native API tool calling."""
         return self.config.tool_format == "native"
 
-    def _get_tool_visibility(self) -> ToolVisibility | None:
+    def tool_visibility(self) -> ToolVisibility | None:
         """Collect plugin restrictions and renderer availability for this request."""
         return visible_catalog(
             self.registry,
             getattr(self, "plugins", None),
-            getattr(self, "output_router", None),
+            self.shown_on or getattr(self, "output_router", None),
         )
 
     def registered_tool_schemas(self) -> "list[ToolSchema]":
@@ -364,7 +337,7 @@ class Controller:
     def _get_native_tool_schemas(self) -> "list[ToolSchema]":
         """Build callable schemas, applying the visible tool catalog."""
         schemas = self.registered_tool_schemas()
-        visibility = self._get_tool_visibility()
+        visibility = self.tool_visibility()
         if visibility is None:
             return schemas
         subagent_names = set(self.registry.list_subagents())
@@ -379,7 +352,7 @@ class Controller:
         wire-format built-in tool specs. See
         :func:`build_provider_native_tools`."""
         tools = build_provider_native_tools(self.registry)
-        visibility = self._get_tool_visibility()
+        visibility = self.tool_visibility()
         if visibility is None:
             return tools
         return [tool for tool in tools if visibility.allows_tool(tool.tool_name)]
@@ -455,8 +428,11 @@ class Controller:
     def _chat_with_recovery(
         self, messages: list[dict], **kwargs: Any
     ) -> AsyncIterator[str]:
-        """Bind this controller's output router to its model request."""
-        kwargs["media_session_path"] = getattr(self.session_store, "path", None)
+        """Bind this controller's output router and limits to its model request."""
+        kwargs["limits"] = self.limits
+        kwargs["media_session_path"] = self.media_session_path or getattr(
+            self.session_store, "path", None
+        )
         kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
@@ -710,218 +686,6 @@ class Controller:
                 total_tokens=usage.get("total_tokens", 0),
             )
 
-    async def _materialize_inline_file(self, part: FilePart) -> str | None:
-        """Materialize and authorize one inline upload for the live session."""
-        if part.data_base64 is not None:
-            raw = base64.b64decode(part.data_base64)
-        elif part.content is not None:
-            raw = part.content.encode("utf-8")
-        else:
-            return None
-
-        name = part.name or "attachment"
-        cache_key = f"{hashlib.sha256(raw).hexdigest()}:{name}"
-        if self._inline_temp_dir is None:
-            self._inline_temp_dir = tempfile.TemporaryDirectory(
-                prefix="kohakuterrarium-attachments-"
-            )
-        path = materialize_upload(
-            raw,
-            name,
-            self._inline_temp_dir.name,
-            self._inline_file_cache.get(cache_key),
-        )
-        self._inline_file_cache[cache_key] = path
-        self._inline_file_paths.add(path)
-
-        guard = getattr(self.executor, "_path_guard", None) if self.executor else None
-        if guard is not None and hasattr(guard, "allow_session_path"):
-            guard.allow_session_path(path)
-        return path
-
-    def cleanup_inline_files(self) -> None:
-        """Revoke and remove every controller-owned live-session attachment."""
-        guard = getattr(self.executor, "_path_guard", None) if self.executor else None
-        if guard is not None and hasattr(guard, "revoke_session_path"):
-            for path in self._inline_file_paths:
-                guard.revoke_session_path(path)
-        self._inline_file_cache.clear()
-        self._inline_file_paths.clear()
-        if self._inline_temp_dir is not None:
-            self._inline_temp_dir.cleanup()
-            self._inline_temp_dir = None
-
-    async def _resolve_file_part(self, part: FilePart) -> list[ContentPart]:
-        """Resolve a custom file part using the internal read tool."""
-        if is_pointing(part):
-            return [TextPart(text=pointing_text(part.content))]
-        temp_path: str | None = None
-        path = part.path
-        if (part.is_inline or part.data_base64 is not None) and not path:
-            temp_path = await self._materialize_inline_file(part)
-            path = temp_path
-        elif part.content is not None and not path:
-            label = part.name or part.path or "uploaded file"
-            return [TextPart(text=f"File: {label}\n{part.content}")]
-
-        if not path:
-            return [TextPart(text="[File reference missing path/content]")]
-
-        label = part.name or Path(path).name
-        size = await asyncio.to_thread(_file_size, path)
-        if size > ATTACHMENT_READ_BYTES:
-            megabytes = size / (1024 * 1024)
-            return [
-                TextPart(
-                    text=f"Attached file: {label}\nPath: {path}\n"
-                    f"Size: {megabytes:.0f} MB, not shown here; read the parts you need."
-                )
-            ]
-
-        tool = self.registry.get_tool("read") if self.registry else None
-        if tool is None and self.make_file_reader is not None:
-            tool = self.make_file_reader()
-        if tool is None:
-            return [TextPart(text=f"Attached file: {label}\nPath: {path}")]
-        if self.executor:
-            context = self.executor._build_tool_context()
-        else:
-            return [
-                TextPart(
-                    text=f"[Unable to resolve file without executor context: {path}]"
-                )
-            ]
-
-        result = await tool.execute({"path": path}, context=context)
-        if result.error:
-            return [
-                TextPart(
-                    text=f"[File read failed: {label}: {result.error}]\nPath: {path}"
-                )
-            ]
-        resolved = (
-            [TextPart(text=result.output)]
-            if isinstance(result.output, str)
-            else result.output
-        )
-        if temp_path:
-            return [
-                TextPart(text=f"Attached file: {label}\nPath: {temp_path}"),
-                *resolved,
-            ]
-        return resolved
-
-    async def _resolve_message_files(
-        self, messages: list[dict[str, Any]]
-    ) -> list[dict[str, Any]]:
-        """Resolve custom file parts in messages before provider send."""
-        resolved_messages: list[dict[str, Any]] = []
-        for msg in messages:
-            content = msg.get("content")
-            if not isinstance(content, list):
-                resolved_messages.append(msg)
-                continue
-
-            file_parts: list[FilePart] = []
-            file_idx_at: dict[int, int] = {}
-            name_hits: dict[str, list[int]] = {}
-            path_hits: dict[str, list[int]] = {}
-            for i, item in enumerate(content):
-                fp = _file_part_from_item(item)
-                if fp is None:
-                    continue
-                idx = len(file_parts)
-                file_parts.append(fp)
-                file_idx_at[i] = idx
-                if fp.name:
-                    name_hits.setdefault(fp.name, []).append(idx)
-                if fp.path:
-                    path_hits.setdefault(fp.path, []).append(idx)
-            if not file_parts:
-                resolved_messages.append(msg)
-                continue
-
-            ref_index: dict[str, int | None] = {}
-            referenced: set[int] = set()
-            for item in content:
-                if isinstance(item, TextPart):
-                    text = item.text
-                elif isinstance(item, dict) and item.get("type") == "text":
-                    text = item.get("text") or ""
-                else:
-                    continue
-                for match in _FILE_PLACEHOLDER_RE.finditer(text):
-                    ref = match.group("ref")
-                    if ref not in ref_index:
-                        ref_index[ref] = _file_ref_index(
-                            ref, len(file_parts), name_hits, path_hits
-                        )
-                    hit = ref_index[ref]
-                    if hit is not None:
-                        referenced.add(hit)
-
-            resolved_by_idx: dict[int, list[ContentPart]] = {}
-            for idx, fp in enumerate(file_parts):
-                try:
-                    resolved_by_idx[idx] = await self._resolve_file_part(fp)
-                except Exception as exc:
-                    label = fp.name or fp.path or "attached file"
-                    note = f"[File could not be read: {label}: {fault_text(exc)}]"
-                    resolved_by_idx[idx] = [TextPart(text=note)]
-
-            resolved_parts: list[ContentPart | dict[str, Any]] = []
-            for i, item in enumerate(content):
-                if i in file_idx_at:
-                    idx = file_idx_at[i]
-                    if idx not in referenced:
-                        resolved_parts.extend(resolved_by_idx[idx])
-                    continue
-                if isinstance(item, ImagePart):
-                    resolved_parts.append(item)
-                    continue
-                if isinstance(item, dict) and item.get("type") == "image_url":
-                    resolved_parts.append(deepcopy(item))
-                    continue
-                if isinstance(item, TextPart):
-                    text = item.text
-                elif isinstance(item, dict) and item.get("type") == "text":
-                    text = item.get("text") or ""
-                else:
-                    continue
-                original_part = item.to_dict() if isinstance(item, TextPart) else item
-                if not _FILE_PLACEHOLDER_RE.search(text):
-                    resolved_parts.append(deepcopy(original_part))
-                    continue
-                pos = 0
-                for match in _FILE_PLACEHOLDER_RE.finditer(text):
-                    if match.start() > pos:
-                        resolved_parts.append(
-                            {
-                                **deepcopy(original_part),
-                                "text": text[pos : match.start()],
-                            }
-                        )
-                    hit = ref_index.get(match.group("ref"))
-                    if hit is None:
-                        resolved_parts.append(
-                            {**deepcopy(original_part), "text": match.group(0)}
-                        )
-                    else:
-                        resolved_parts.extend(resolved_by_idx[hit])
-                    pos = match.end()
-                if pos < len(text):
-                    resolved_parts.append(
-                        {**deepcopy(original_part), "text": text[pos:]}
-                    )
-
-            resolved_msg = dict(msg)
-            resolved_msg["content"] = [
-                part if isinstance(part, dict) else part.to_dict()
-                for part in resolved_parts
-            ]
-            resolved_messages.append(resolved_msg)
-        return resolved_messages
-
     async def run_once(self) -> AsyncIterator[ParseEvent]:
         """
         Run one controller turn.
@@ -932,12 +696,13 @@ class Controller:
             ParseEvents as they are detected in the LLM output
         """
         self.model_fault, self.answer_broke_off = None, False
-        self._open_answer = ""
+        self._open_answer, self.rewritten_answer = "", None
         if not await self._take_events():
             return
 
         if self.before_llm_request is not None:
             await self.before_llm_request()
+        await self.given.settle(self.conversation.get_messages())
         if self.fit_context is not None:
             await self.fit_context()
         if self.before_send is not None:
@@ -948,7 +713,11 @@ class Controller:
                 slips=True, known_names=self.registry.known_names()
             )
         )
-        messages = await self._resolve_message_files(messages)
+        messages = await self.given.resolved(messages)
+        if not llm_sees(self.llm):
+            messages = await asyncio.to_thread(
+                without_pictures, messages, self.session_store
+            )
 
         # They belong to this request only, so they stand beside its newest message.
         injected, self._pending_injections = self._pending_injections, []

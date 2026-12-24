@@ -41,13 +41,14 @@ trigger manager 會為每個已註冊觸發器啟動一個背景作業。每個�
 內建觸發器類型：
 
 - **`timer`**：每 N 秒觸發一次。
+- **`schedule`**：按鐘點觸發：每天、每小時，或每 N 分鐘。
 - **`context`**：在 debounced 的上下文更新後觸發。
 - **`channel`**：監聽具名頻道；收到訊息時觸發。
 - **`custom` / `package`**：從模組載入你自己的觸發器類別。
 
-框架也內建了時鐘對齊的 `SchedulerTrigger`，但它是以 setup tool `add_schedule` 的形式暴露，而不是 `triggers:` 裡的設定期類型。
+`schedule` 背後的類別 `SchedulerTrigger` 同時也是 setup tool `add_schedule`，讓生物自己訂時間。
 
-接收端常見的 `TriggerEvent` 類型有：`user_input`（來自輸入模組）、`timer`、`channel_message`（來自 channel trigger）、`tool_complete`、`subagent_output`、`creature_output`（另一隻生物透過 `output_wiring` 在一輪結束時送出的輸出；這是框架自動發出的，不是由模組觸發），以及 `error`。
+接收端常見的 `TriggerEvent` 類型有：`user_input`（來自輸入模組）、`timer`、`channel_message`（來自 channel trigger）、`tool_complete`（工具和子代理的結果）、`creature_output`（另一隻生物透過 `output_wiring` 在一輪結束時送出的輸出；這是框架自動發出的，不是由模組觸發），以及 `error`。
 
 `TriggerManager`（`core/trigger_manager.py`）擁有這些執行中的作業，會把完成結果接回 agent 的事件 callback，並把觸發器狀態持久化到工作階段儲存中，讓 `kt resume` 可以重新建立它們。
 

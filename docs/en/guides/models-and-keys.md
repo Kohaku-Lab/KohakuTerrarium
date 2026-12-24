@@ -69,11 +69,17 @@ These services differ in what they accept. KT learns it from the first refusal, 
 Start the server first; **Connect a model** finds Ollama, LM Studio, vLLM and llama.cpp on this
 computer by itself. For another computer enter its address there, such as `http://192.168.1.5:8000/v1`.
 
-- **Room.** A creature needs a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
+- **Room.** KT works best with a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
   llama.cpp: `-c 32768`. LM Studio: the context length when the model is loaded. vLLM: `--max-model-len`.
-- **Tools.** Without them a creature can only talk. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
+  KT asks the server how much there really is, which for Ollama is often far less than the model can take,
+  and the chat says so. With less than 100,000 tokens a creature gets shorter tool results and shorter
+  instructions, and with little room only the tools it needs most: it knows the names of the others and
+  fetches one with `info`. There is nothing to set.
+- **Tools.** When the server takes no tools for a model, KT has it write its calls as text, which works
+  less well, and the chat says so. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
   with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.
-- **Loading.** While the server still loads the model, the creature waits and the chat says so.
+- **Loading.** While the server still loads the model, the creature waits and the chat says so. It also
+  waits up to an hour for the first word of an answer.
 
 ## Which model a creature uses
 

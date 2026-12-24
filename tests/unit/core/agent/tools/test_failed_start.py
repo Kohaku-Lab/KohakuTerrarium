@@ -8,6 +8,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
+from kohakuterrarium.modules.subagent import manager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.session.store import SessionStore
@@ -79,11 +80,11 @@ def _agent(tmp_path, llm, config=None, **kwargs) -> Agent:
     return Agent(config, llm=llm, pwd=str(tmp_path), subagents=[VIEWER], **kwargs)
 
 
-def _break(agent: Agent, error: Exception, monkeypatch) -> None:
-    def refuse(config):
+def _break(error: Exception, monkeypatch) -> None:
+    def refuse(*_, **__):
         raise error
 
-    monkeypatch.setattr(agent.subagent_manager, "_resolve_subagent_llm", refuse)
+    monkeypatch.setattr(manager, "resolve_subagent_llm", refuse)
 
 
 def _results(llm: _LLM) -> dict[str, str]:
@@ -107,7 +108,7 @@ async def test_native_subagent_calls_end_with_the_error(
     agent.attach_session_store(store)
     try:
         async with agent:
-            _break(agent, error, monkeypatch)
+            _break(error, monkeypatch)
             assert (await agent.run("call", timeout=20)).ok
             assert len(llm.call_log) == 2
             results = _results(llm)
@@ -126,7 +127,7 @@ async def test_native_subagent_calls_end_with_the_error(
 async def test_text_subagent_call_ends_with_the_error(tmp_path, monkeypatch):
     llm = _LLM(False, [("", "viewer", {})])
     async with _agent(tmp_path, llm) as agent:
-        _break(agent, ValueError("no such model"), monkeypatch)
+        _break(ValueError("no such model"), monkeypatch)
         assert (await agent.run("call", timeout=20)).ok
         assert "no such model" in str(llm.call_log[1][-1]["content"])
 

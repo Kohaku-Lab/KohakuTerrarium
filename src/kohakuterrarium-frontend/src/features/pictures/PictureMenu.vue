@@ -18,6 +18,7 @@ import { base64Of, pictureBytes, pictureName } from "@/features/pictures/picture
 import { copyImage, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { openPictureWindow, savePicture } from "@/platform/desktop/hostBridge"
 import { openImageLightbox } from "@/platform/links/imageLightbox"
+import { wholePicture } from "@/platform/links/smallPicture"
 import { isExternalUrl, openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -42,7 +43,7 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => props.anchor, onClose: () =>
 
 // Read while the menu opens: the page may take the picture away before a row is chosen.
 const { picture } = props
-const address = picture.currentSrc || picture.src || ""
+const address = wholePicture(picture.currentSrc || picture.src || "")
 const shown = [picture.naturalWidth || picture.width, picture.naturalHeight || picture.height]
 const bytes = pictureBytes(picture)
 bytes.catch(() => {})

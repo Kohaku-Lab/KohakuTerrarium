@@ -305,7 +305,7 @@ watch(
 )
 
 watch(
-  () => JSON.stringify(conversations.liveRows.map((row) => [row.id, row.project?.id]).sort()),
+  () => JSON.stringify(conversations.ownLiveRows.map((row) => [row.id, row.project?.id]).sort()),
   () => {
     if (!moving && projects.loaded) void projects.load({ force: true })
   },

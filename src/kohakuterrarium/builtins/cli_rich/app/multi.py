@@ -58,6 +58,7 @@ from kohakuterrarium.builtins.cli_rich.live_state import LiveRegionState
 from kohakuterrarium.builtins.cli_rich.multiplex import MultiplexedRichOutput
 from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.builtins.cli_rich.roster import RosterWidget
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
@@ -150,7 +151,7 @@ class AppMultiCreatureMixin:
                 model = ""
             if model:
                 widget.update_footer_model(model)
-            max_ctx = getattr(getattr(agent, "llm", None), "_profile_max_context", 0)
+            max_ctx = room_of(getattr(agent, "llm", None)).tokens
             if max_ctx:
                 widget.footer._max_context = max_ctx
 
@@ -291,7 +292,7 @@ class AppMultiCreatureMixin:
             model = ""
         if model:
             self.live_region.update_footer_model(model)
-        max_ctx = getattr(agent.llm, "_profile_max_context", 0) or 0
+        max_ctx = room_of(agent.llm).tokens
         if max_ctx:
             self.live_region.footer._max_context = max_ctx
 

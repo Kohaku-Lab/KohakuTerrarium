@@ -16,6 +16,10 @@
         <span class="i-carbon-launch" />
         {{ t("shell.rail.openInWindow") }}
       </button>
+      <button v-if="leaving" role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" :data-test="`rail-${leaving.id}`" @click="emitAndClose('leave', leaving.id)">
+        <span :class="leaving.id === 'save-team' ? 'i-carbon-network-4' : 'i-carbon-bee'" />
+        {{ leaving.label }}
+      </button>
       <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
       <button role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!chatOpen && !inspectorOpen" :class="{ 'opacity-50 cursor-not-allowed': !chatOpen && !inspectorOpen }" @click="emitAndClose('detach')">
         <span class="i-carbon-connection-signal-off" />
@@ -37,6 +41,7 @@
 import { computed, ref } from "vue"
 
 import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
+import { leavingItem } from "@/features/shell/rail/railMenu"
 import { useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import { actionsFor } from "@/ext/kinds/actions"
@@ -50,12 +55,13 @@ const props = defineProps({
   chatOpen: { type: Boolean, default: false },
   inspectorOpen: { type: Boolean, default: false },
 })
-const emit = defineEmits(["close", "toggle-chat", "toggle-inspector", "detach", "end"])
+const emit = defineEmits(["close", "toggle-chat", "toggle-inspector", "detach", "end", "leave"])
 const { t } = useI18n()
 
 const hasActions = computed(() => actionsFor("rail-item").length > 0)
 const actionContext = () => ({ id: props.instance.id ?? "", name: props.instance.config_name || "" })
 
+const leaving = computed(() => leavingItem(props.instance, t))
 const canPopOut = computed(() => popoutWindowsSupported())
 
 const backdropEl = ref(null)
@@ -67,8 +73,8 @@ function openInWindow() {
   emit("close")
 }
 
-function emitAndClose(name) {
-  emit(name)
+function emitAndClose(name, ...what) {
+  emit(name, ...what)
   emit("close")
 }
 </script>

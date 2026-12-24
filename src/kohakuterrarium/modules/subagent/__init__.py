@@ -4,8 +4,8 @@ from kohakuterrarium.utils.deferred import lazy_exports
 
 _EXPORTS = {
     "SubAgent": "kohakuterrarium.modules.subagent.base",
-    "SubAgentJob": "kohakuterrarium.modules.subagent.base",
-    "SubAgentResult": "kohakuterrarium.modules.subagent.base",
+    "SubAgentJob": "kohakuterrarium.modules.subagent.manager",
+    "SubAgentResult": "kohakuterrarium.modules.subagent.result",
     "ContextUpdateMode": "kohakuterrarium.modules.subagent.config",
     "OutputTarget": "kohakuterrarium.modules.subagent.config",
     "SubAgentConfig": "kohakuterrarium.modules.subagent.config",

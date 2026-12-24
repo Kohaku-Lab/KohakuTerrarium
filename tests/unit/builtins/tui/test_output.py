@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.tui.output import TUIOutput
 from kohakuterrarium.builtins.tui.app import _safe_id
 from kohakuterrarium.builtins.tui.session import TUISession
 from kohakuterrarium.builtins.tui.widgets import ChatInput, UserMessage
-from kohakuterrarium.builtins.tui.widgets.blocks import ToolBlock
+from kohakuterrarium.builtins.tui.widgets.blocks import SubAgentBlock, ToolBlock
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 
@@ -405,3 +405,63 @@ def test_background_results_are_summarised_by_tool_count():
         ("background results (3) delivered: read ×2 · bash ×1", "alice"),
         ("background tool result delivered: bash[6ebd80]", "alice"),
     ]
+
+
+def _calls_side_by_side():
+    """Two sub-agents and the creature use the same tool at the same time."""
+    one, two = ({"job_id": f"agent_look_{n}", "subagent": "look"} for n in (1, 2))
+    grep = {"tool": "grep"}
+    yield "subagent_start", {**one, "task": "first"}
+    yield "subagent_start", {**two, "task": "second"}
+    yield "tool_start", {"job_id": "grep_9", "args": {"pattern": "own"}}
+    for call, about in (("c1", "alpha"), ("c2", "beta")):
+        yield "subagent_tool_start", {**one, **grep, "call": call, "detail": about}
+    yield "subagent_tool_start", {**two, **grep, "call": "c3", "detail": "gamma"}
+    yield "subagent_tool_error", {**one, **grep, "call": "c2", "detail": "no"}
+    yield "subagent_tool_done", {**two, **grep, "call": "c3", "detail": "yes"}
+    yield "tool_done", {"job_id": "grep_9", "output": "found"}
+
+
+def _as_logged(kind, metadata):
+    if kind.startswith("subagent_tool"):
+        activity = kind.removeprefix("subagent_")
+        return {
+            **metadata,
+            "type": "subagent_tool",
+            "tool_name": metadata["tool"],
+            "activity": activity,
+        }
+    logged = {"tool_start": "tool_call", "tool_done": "tool_result"}
+    name = "look" if kind.startswith("subagent") else "grep"
+    event = {**metadata, "name": name, "type": logged.get(kind, "subagent_call")}
+    return {**event, "call_id": metadata["job_id"]}
+
+
+@pytest.mark.parametrize("resumed", [False, True])
+async def test_calls_side_by_side_end_where_they_began(resumed):
+    session = TUISession()
+    await session.start()
+    output = TUIOutput()
+    output._tui = session
+    async with session._app.run_test() as pilot:
+        if resumed:
+            asked = {"type": "user_input", "content": "look"}
+            await output.on_resume(
+                [asked, *(_as_logged(*one) for one in _calls_side_by_side())]
+            )
+        else:
+            for kind, metadata in _calls_side_by_side():
+                name = "look" if kind.startswith("subagent") else "grep"
+                output.on_activity_with_metadata(kind, f"[{name}] ", metadata)
+                await pilot.pause()
+        await pilot.pause()
+        lines = [
+            [str(line.render()).split() for line in block.query(".sa-tool-line")]
+            for block in session._app.query(SubAgentBlock)
+        ]
+        assert lines == [
+            [["○", "grep", "alpha"], ["✗", "grep", "beta"]],
+            [["●", "grep", "gamma"]],
+        ]
+        (own,) = session._app.query(ToolBlock)
+        assert own.state == "done"

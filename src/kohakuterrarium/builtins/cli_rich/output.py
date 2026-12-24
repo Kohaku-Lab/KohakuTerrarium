@@ -323,6 +323,7 @@ class RichCLIOutput(BaseOutputModule):
                 parent_id=job_id,
                 tool_name=tool_name,
                 args_preview=child_args,
+                call=metadata.get("call", ""),
             )
             return
 
@@ -330,7 +331,10 @@ class RichCLIOutput(BaseOutputModule):
             tool_name = metadata.get("tool", "") or name_from_label
             output = metadata.get("detail", "") or ""
             self.app.on_subagent_tool_done(
-                parent_id=job_id, tool_name=tool_name, output=output
+                parent_id=job_id,
+                tool_name=tool_name,
+                output=output,
+                call=metadata.get("call", ""),
             )
             return
 
@@ -338,7 +342,10 @@ class RichCLIOutput(BaseOutputModule):
             tool_name = metadata.get("tool", "") or name_from_label
             error_text = said_service_error(metadata.get("detail") or "", tool_name)
             self.app.on_subagent_tool_error(
-                parent_id=job_id, tool_name=tool_name, error=error_text
+                parent_id=job_id,
+                tool_name=tool_name,
+                error=error_text,
+                call=metadata.get("call", ""),
             )
             return
 

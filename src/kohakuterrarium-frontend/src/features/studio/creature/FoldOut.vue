@@ -1,6 +1,6 @@
 <template>
-  <div class="rounded-lg border border-warm-200 dark:border-warm-800 bg-white dark:bg-warm-900 overflow-hidden">
-    <button type="button" :aria-expanded="open" class="w-full px-4 py-2 flex items-center gap-2 text-left hover:bg-warm-50 dark:hover:bg-warm-800/60 transition-colors" @click="open = !open">
+  <div class="kt-v2-card overflow-hidden">
+    <button type="button" :aria-expanded="open" class="w-full px-4 py-3 flex items-center gap-2 text-left hover:bg-iolite/5 transition-colors" @click="open = !open">
       <div :class="[open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right', 'kt-text-body text-warm-500 shrink-0']" />
       <div v-if="icon" :class="[icon, 'kt-text-body text-iolite dark:text-iolite-light shrink-0']" />
       <span class="flex-1 kt-text-body font-medium text-warm-800 dark:text-warm-200">
