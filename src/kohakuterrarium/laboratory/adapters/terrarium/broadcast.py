@@ -8,7 +8,7 @@ but are marked so the persistence hook does not broadcast them again.
 import asyncio
 import time
 from collections import Counter
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Coroutine, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -211,19 +211,28 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if one[0] in graphs and one[3] in graphs[one[0]].channels
         ]
 
-    async def forward_send(
+    def forward_send(
         self,
         graph_id: str,
         channel: str,
         wire_message: dict[str, Any],
-    ) -> dict[str, Delivery]:
-        """Forward a local channel message to every subscribed peer.
+    ) -> Coroutine[Any, Any, dict[str, Delivery]]:
+        """Forward a local channel message to every peer that is subscribed now.
 
         Returns how it fared with each. A peer out of reach stays subscribed and
         gets the message when it is back; one that no longer listens does not. The
         pictures in it go along.
         """
         peers = sorted(self._heard_as(graph_id, channel).items())
+        return self._send_to(peers, graph_id, channel, wire_message)
+
+    async def _send_to(
+        self,
+        peers: list[tuple[str, str]],
+        graph_id: str,
+        channel: str,
+        wire_message: dict[str, Any],
+    ) -> dict[str, Delivery]:
         store = self._engine._session_stores.get(graph_id)
         path = getattr(store, "path", None)
         session = str(path) if path else None

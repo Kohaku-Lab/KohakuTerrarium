@@ -44,6 +44,7 @@ async def rename_channel(
     service: "MultiNodeTerrariumService", graph_id: str, old: str, new: str
 ) -> str:
     """Rename the channel on every machine of the team, or on none."""
+    new = new.strip()
     if len(record_of(service).team_of(service, graph_id)) < 2:
         home = await service._resolve_graph_home(graph_id)
         return await service.service_for(home).rename_channel(graph_id, old, new)

@@ -632,8 +632,9 @@ class RemoteSession(FrameDispatch):
         """Keeps the socket up until :meth:`close`, reconnecting after a drop."""
         failures = 0
         first = True
-        followed = (self._poll(), follow_news(self), self.line.watch())
+        followed = (self._poll(), self.line.watch())
         beside = [asyncio.create_task(one) for one in followed]
+        news = asyncio.create_task(follow_news(self))
         try:
             while not self._closed:
                 try:
@@ -687,6 +688,9 @@ class RemoteSession(FrameDispatch):
                     self._old_clients.append(self.http)
                     self.http = self._client()
                     self.line.drop()
+                    # its socket went the same way, and may not notice for long
+                    news.cancel()
+                    news = asyncio.create_task(follow_news(self))
                 if not self.connected:
                     # an attempt failed: whatever comes next is a real reconnect
                     self._rejoining = False
@@ -697,7 +701,7 @@ class RemoteSession(FrameDispatch):
                 await self._pause(RETRY_PAUSES[min(failures, len(RETRY_PAUSES) - 1)])
                 failures += 1
         finally:
-            for task in beside:
+            for task in (*beside, news):
                 task.cancel()
 
     async def _pause(self, seconds: float) -> None:

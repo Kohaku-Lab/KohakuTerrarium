@@ -77,6 +77,12 @@ vi.mock("@/platform/api/api", () => {
   return { default: {}, sessionAPI, agentAPI: {}, terrariumAPI: {} }
 })
 
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
+
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import SessionViewerPage from "./SessionViewerPage.vue"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { sessionAPI } from "@/platform/api/api"
@@ -197,6 +203,30 @@ it("shows a session that comes back under the name of a tab that found nothing",
   await flushPromises()
   expect(saved.text()).not.toContain("not saved here any more")
   expect(saved.text()).toContain("Lesson")
+})
+
+it("takes the name another window gives, and closes when that window deletes the session", async () => {
+  testRoute.params = { name: "s1" }
+  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
+  const tabs = useTabsStore()
+  tabs.openTab({ id: "session:s1", kind: "session-viewer", name: "s1", config_name: "Lesson" })
+  const saved = mountPage({}, { real: false })
+  await flushPromises()
+  sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Harbour" }, targets: [] })
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(saved.text()).toContain("Harbour")
+  expect(tabs.byId["session:s1"].config_name).toBe("Harbour")
+
+  // What cannot be read now is not gone.
+  sessionAPI.getHistoryIndex.mockRejectedValue(new Error("offline"))
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(tabs.byId["session:s1"]).toBeTruthy()
+  sessionAPI.getHistoryIndex.mockRejectedValue({ response: { status: 404 } })
+  tellChanged("saved_sessions")
+  await flushPromises()
+  expect(tabs.byId["session:s1"]).toBeUndefined()
 })
 
 describe("the saved copy of a session whose machine is away", () => {

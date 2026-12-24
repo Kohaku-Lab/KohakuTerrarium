@@ -201,6 +201,7 @@ class _Other:
 
     def __init__(self, url: str, session_id: str) -> None:
         self._url, self.id = url, session_id
+        self.name = "alice"
 
     async def asks(self, method: str, path: str, body: Any = None) -> Any:
         ask = partial(httpx.request, method, f"{self._url}{path}", json=body)
@@ -210,11 +211,11 @@ class _Other:
         return response.json()
 
     async def does(self, what: str, **body: Any) -> Any:
-        path = f"/api/sessions/{self.id}/creatures/alice/{what}"
+        path = f"/api/sessions/{self.id}/creatures/{self.name}/{what}"
         return await self.asks("POST", path, body)
 
     async def history(self) -> dict:
-        path = f"/api/sessions/{self.id}/creatures/alice/history"
+        path = f"/api/sessions/{self.id}/creatures/{self.name}/history"
         return await self.asks("GET", path)
 
     async def sees(self, seen: Callable[[dict], Any], what: str) -> Any:
@@ -331,7 +332,8 @@ def test_two_in_one_session_see_what_the_other_does(monkeypatch, tmp_path):
         _slow("one") + "\n" + _slow("two"),
         "it goes on without me",
         "now it is done",
-        *[ScriptEntry("heard: {found}", find="(.+)")] * 4,
+        *[ScriptEntry("heard: {found}", find="(.+)")] * 3,
+        "yes, it is me",
         _slow("never"),
         "well then",
     ]
@@ -586,11 +588,17 @@ async def _together(
     await terminal.shows("say something on #log", "a first note")
     await other.asks("POST", post.format("log"), {"content": "a second note"})
     await terminal.shows("a second note")
-    await other.does("rename", name="anna")
+    creatures = f"/api/sessions/active/{other.id}/creatures"
+    [alice] = await other.asks("GET", creatures)
+    await other.asks(
+        "POST", f"{creatures}/{alice['creature_id']}/rename", {"name": "anna"}
+    )
+    other.name = "anna"
+    await terminal.shows("● anna")
     await terminal.goes_to("anna")
     await terminal.shows("message anna")
     terminal.line("is it you")
-    await terminal.shows("heard: is it you")
+    await terminal.shows("yes, it is me")
 
     # the other one stops a turn, and clears while nothing gets through
     terminal.line("once more")

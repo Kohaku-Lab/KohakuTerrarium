@@ -89,11 +89,9 @@ it("renames a shared channel everywhere, retains chat/draft, and restores a 409"
   expect(chat.activeTab).toBe("ch:team")
   expect(error).toHaveBeenCalledExactlyOnceWith("Already used")
   expect(ctx.canRenameChannel(instance.value.channels[1])).toBe(false)
+  // A team on several machines has its channels renamed on all of them.
   instance.value.home_node = "remote"
-  await flushPromises()
-  await widget().get(".font-medium").trigger("dblclick")
-  expect(widget().find("input").exists()).toBe(false)
-  instance.value.home_node = "_host"
+  expect(ctx.canRenameChannel(instance.value.channels[0])).toBe(true)
   instance.value.is_live = false
   expect(ctx.canRenameChannel(instance.value.channels[0])).toBe(false)
 })

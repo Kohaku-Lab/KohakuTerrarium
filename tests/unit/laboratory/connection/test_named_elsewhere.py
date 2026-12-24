@@ -70,5 +70,8 @@ async def test_a_summary_is_written_again_where_the_session_runs(tmp_path, monke
         assert "lighthouse" in done["summary"]["text"]
         path = Path(far.agent.session_store.path)
         for file in (path, copy):
-            meta = await asyncio.to_thread(read_session_meta, file)
-            assert meta["summary"]["text"] == done["summary"]["text"], file
+            await wait_until(
+                lambda f=file: read_session_meta(f).get("summary") == done["summary"],
+                timeout=10,
+                what=f"the summary in {file}",
+            )

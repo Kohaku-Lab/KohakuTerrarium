@@ -164,13 +164,10 @@ export function createSessionV2({
     sessionId,
     canRenameChannel(channel) {
       const current = instance.value
-      const local = !current?.home_node || current.home_node === "_host"
       return (
         !!current &&
         current.state !== "paused" &&
         current.is_live !== false &&
-        local &&
-        (current.creatures || []).every((c) => !c.home_node || c.home_node === "_host") &&
         visibleChannels(current).some((c) => c.name === channel?.name)
       )
     },
