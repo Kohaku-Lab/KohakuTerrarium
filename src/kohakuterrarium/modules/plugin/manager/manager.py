@@ -150,7 +150,7 @@ class PluginManager(
         ``by_hand`` is False where no user asked for it: a restored or an
         inherited selection.
         """
-        self._default_on.discard(name)
+        self._set_default_on(name, False)
         if name in self._disabled:
             self._disabled.discard(name)
             self._needs_load.add(name)
@@ -251,6 +251,7 @@ class PluginManager(
                     "description": getattr(p, "description", ""),
                     "schema": schema or {},
                     "options": values or {},
+                    "standing": p.standing() if hasattr(p, "standing") else "",
                 }
             )
         return out

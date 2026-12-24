@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
 
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks.js"
-import { provideScreenLink } from "./screenLink.js"
+import { provideScreenLink } from "./screen/screenLink.js"
 import { toolArgPieces } from "./toolArgs.js"
 import ToolCallBlock from "./ToolCallBlock.vue"
 
@@ -122,12 +122,12 @@ describe("a call at a creature's screen", () => {
     expect(text({ name: "other", args: { region: [0, 60] } }).trim()).toBe("region=[0,60]")
   })
 
-  it("leads to the screen where the host shows one", async () => {
+  it("leads to its screen where the host shows one", async () => {
     const block = (open, tc) =>
       mount(
         defineComponent({
           setup() {
-            provideScreenLink(open)
+            provideScreenLink(open && { open, pathOf: (place) => `/ws/${place}` })
             return () => h(ToolCallBlock, { tc })
           },
         }),
@@ -135,7 +135,10 @@ describe("a call at a creature's screen", () => {
     setActivePinia(createPinia())
     const open = vi.fn()
     await block(open, call).trigger("click")
-    expect(open).toHaveBeenCalledOnce()
+    expect(open.mock.calls).toEqual([[""]])
+    await block(open, { ...call, args: { place: "android" } }).trigger("click")
+    await block(open, { ...call, name: "browser_act" }).trigger("click")
+    expect(open.mock.calls.slice(1)).toEqual([["android"], ["browser"]])
     expect(block(null, call).exists()).toBe(false)
     expect(block(open, { ...call, name: "read" }).exists()).toBe(false)
   })

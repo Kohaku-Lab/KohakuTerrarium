@@ -67,6 +67,7 @@
 </template>
 
 <script setup>
+import { provideScreenLink } from "@/features/chat/tools/screen/screenLink"
 import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import ReadingChat from "@/features/history/viewer/touch/ReadingChat.vue"
@@ -77,6 +78,7 @@ import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { openImageLightbox } from "@/platform/links/imageLightbox"
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
@@ -121,6 +123,8 @@ watch(
   },
   { immediate: true },
 )
+// Nothing runs here: a card shows what was kept of the screen, large.
+provideScreenLink({ open: (_, kept) => kept && openImageLightbox(kept), pathOf: () => "", named: (place) => place })
 const loading = ref(false)
 const error = ref("")
 const viewerMeta = ref(null)

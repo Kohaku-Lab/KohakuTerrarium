@@ -9,8 +9,9 @@ from PIL import Image
 
 from kohakuterrarium.computer.errors import StepUnsureError
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, Desk, PlaceState
-from kohakuterrarium.computer.session import control, panel
-from kohakuterrarium.computer.session.panel import Panel
+from kohakuterrarium.screen import control, panel
+from kohakuterrarium.screen.panel import Panel
+from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.shared import watch
 from tests.helpers.fake_computer import FakePlace
@@ -324,3 +325,25 @@ async def test_a_button_the_user_left_pressed_is_let_go_before_the_creature_goes
             await working
     assert place.desktop.kinds() == ["down", "click"]
     assert let_go_before == [1]
+
+
+async def test_a_card_gets_no_picture_while_what_it_shows_is_private(
+    place, session, monkeypatch
+):
+    now = Glance(title="Bank", private=True)
+
+    async def glance():
+        return now
+
+    monkeypatch.setattr(session, "glance", glance)
+    await session.look()
+    async with opened(session) as client:
+        client.say(type="view", fit=None, card=True)
+        await client.until(state(private=True, title="Bank"))
+        client.frames.clear()
+        place.desktop.paint((0, 0, 99, 99), "black")
+        await asyncio.sleep(0.05)
+        assert client.pictures() == 0
+        now = Glance(title="Mail")
+        await client.until(state(private=False, title="Mail"))
+        await client.until(lambda frame: frame["type"] == "frame")

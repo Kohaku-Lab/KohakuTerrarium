@@ -42,6 +42,10 @@ class LaunchSink:
             if stack.claim is not None:
                 stack.claim.held_by(processes)
 
+    def notice(self, text: str) -> None:
+        if self._live():
+            self._session._launch_notices.append(text)
+
     def page_opened(self, page: PageDriver) -> None:
         if self._live() and not self._session._read_claims(page):
             self._session._on_page_opened(page)
