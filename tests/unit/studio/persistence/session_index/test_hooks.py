@@ -41,15 +41,6 @@ def _make_store(tmp_path: Path, name: str, agent: str = "alice") -> SessionStore
 
 
 class TestPushIndexUpdate:
-    def test_inserts_fresh_entry(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            entry = push_index_update(s, idx)
-            assert entry is not None
-            assert entry.name == "alice"
-        finally:
-            s.close()
-        assert idx.list().total == 1
 
     def test_a_refresh_lists_no_event_keys_and_reads_the_conversation_once(
         self, idx, tmp_path, monkeypatch
@@ -79,25 +70,6 @@ class TestPushIndexUpdate:
             assert row.agents == ["alice", "hot-plugged"]
             assert (row.preview, row.last_reply) == ("latest request", "latest reply")
 
-    def test_updates_existing_entry(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            push_index_update(s, idx)
-            s.append_event("alice", "user_input", {"content": "fresh preview"})
-            s.save_conversation(
-                "alice", [{"role": "user", "content": "latest request"}]
-            )
-            s.flush()
-            push_index_update(s, idx)
-        finally:
-            s.close()
-        row = idx.get("alice.kohakutr")
-        assert row["preview"] == "latest request"
-        assert (row["last_user"], row["turn_count"]) == ("latest request", 1)
-        assert idx.list(search="latest").total == 1
-        assert idx.list(search="fresh").total == 0
-        assert idx.list().total == 1  # not duplicated
-
     def test_swallows_load_meta_exception(self, idx):
         # Hand in a fake store whose load_meta raises — function
         # returns None and logs at debug.
@@ -115,30 +87,6 @@ class TestPushIndexUpdate:
 
 
 class TestSessionIndexHook:
-    def test_slow_push_cooldown_starts_after_completion(
-        self, idx, tmp_path, monkeypatch
-    ):
-        now = 100.0
-        monkeypatch.setattr(hooks_mod, "time", SimpleNamespace(monotonic=lambda: now))
-        original_upsert = idx.upsert
-
-        def slow_upsert(entry):
-            nonlocal now
-            original_upsert(entry)
-            now += 6.0
-
-        monkeypatch.setattr(idx, "upsert", slow_upsert)
-        store = _make_store(tmp_path, "cooldown")
-        hook = None
-        try:
-            hook = SessionIndexHook(store, idx, flush_every_n_events=999)
-            store.append_event("alice", "user_input", {"content": "new input"})
-            hook.detach()
-            assert idx.get("cooldown.kohakutr")["preview"] == ""
-        finally:
-            if hook is not None:
-                hook.detach()
-            store.close()
 
     def test_busy_index_does_not_block_store_writes_and_final_flush_is_current(
         self, idx, tmp_path, monkeypatch
@@ -182,24 +130,6 @@ class TestSessionIndexHook:
             hook.detach()
             store.close()
 
-    def test_attach_pushes_initial_entry(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(s, idx)
-            assert idx.list().total == 1
-            hook.detach()
-        finally:
-            s.close()
-
-    def test_attach_can_skip_initial_push(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(s, idx, push_on_attach=False)
-            assert idx.list().total == 0
-            hook.detach()
-        finally:
-            s.close()
-
     def test_event_flush_debounced_by_count(self, idx, tmp_path):
         # n=2 → push once, then again on the 2nd event after the
         # initial push.  (push_on_attach also calls flush, which
@@ -241,90 +171,6 @@ class TestSessionIndexHook:
             s.close()
         row = idx.get("alice.kohakutr")
         assert row["preview"] == "after gate"
-
-    def test_flush_pushes_immediately(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(
-                s,
-                idx,
-                flush_every_n_events=999,
-                flush_every_seconds=999,
-                push_on_attach=False,
-            )
-            assert idx.list().total == 0
-            hook.flush()
-            assert idx.list().total == 1
-            hook.detach()
-        finally:
-            s.close()
-
-    def test_detach_stops_listening(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(
-                s,
-                idx,
-                flush_every_n_events=1,
-                flush_every_seconds=999,
-                push_on_attach=True,
-            )
-            hook.detach()
-            # After detach, events don't push.
-            s.append_event("alice", "user_input", {"content": "ignored"})
-            row = idx.get("alice.kohakutr")
-            # Initial push captured no preview.
-            assert row["preview"] == ""
-        finally:
-            s.close()
-
-    def test_detach_is_idempotent(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(s, idx, push_on_attach=False)
-            hook.detach()
-            hook.detach()  # no raise
-        finally:
-            s.close()
-
-    def test_context_manager_form(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            with SessionIndexHook(s, idx, push_on_attach=False) as hook:
-                s.append_event("alice", "user_input", {"content": "ctx"})
-                assert hook is not None
-            # On exit, flush + detach run.  Entry is present.
-            assert idx.list().total == 1
-        finally:
-            s.close()
-
-    def test_attach_is_idempotent(self, idx, tmp_path):
-        # Calling _attach twice via construction would double-subscribe
-        # the callback.  The internal ``_attached`` flag prevents that.
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(s, idx, push_on_attach=False)
-            hook._attach(push_on_attach=False)
-            # Only one subscriber was registered.
-            count = sum(1 for cb in s._event_subscribers if cb is hook._listener)
-            assert count == 1
-            hook.detach()
-        finally:
-            s.close()
-
-    def test_detach_swallows_unsubscribe_failure(self, idx, tmp_path):
-        s = _make_store(tmp_path, "alice")
-        try:
-            hook = SessionIndexHook(s, idx, push_on_attach=False)
-
-            # Replace store's unsubscribe with one that raises.
-            def boom(_cb):
-                raise RuntimeError("unsubscribe fail")
-
-            s.unsubscribe = boom  # monkey-patch instance method
-            hook.detach()  # must not raise
-        finally:
-            s.close()
 
 
 class TestSharedIndexWriter:

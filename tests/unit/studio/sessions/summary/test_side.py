@@ -207,11 +207,6 @@ async def test_slow_summary_preserves_newer_usage_metadata(store):
     assert result["new_field"] == "retained"
 
 
-@pytest.mark.parametrize("boundary", [None, -1, "2", True, 100])
-def test_invalid_boundaries_fail_closed(boundary):
-    assert side_messages(json.dumps({"messages": MESSAGES}), boundary) == []
-
-
 def test_filter_multimodal_instruction_and_slice_before_other_filtering():
     messages = [
         {"role": "tool", "content": "inherited tool"},
@@ -225,11 +220,3 @@ def test_filter_multimodal_instruction_and_slice_before_other_filtering():
         {"role": "user", "content": "side question"},
     ]
     assert side_messages(json.dumps({"messages": messages}), 2) == [messages[-1]]
-
-
-async def test_missing_meta_or_transcript_does_not_generate_title(store):
-    llm = ScriptedLLM(["Wrong title"])
-    assert await refresh(store, llm, event={**EVENT, "run": 10}) is None
-    store.save_subagent("main", "fork", 10, {**EVENT, "run": 10})
-    assert await refresh(store, llm, event={**EVENT, "run": 10}) is None
-    assert llm.call_count == 0

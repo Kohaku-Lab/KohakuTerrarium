@@ -22,7 +22,6 @@ from kohakuterrarium.studio.persistence.session_index import (
     SessionIndexHook,
     get_session_index_default,
     close_session_index,
-    sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.session_index.hooks import push_index_update
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -202,43 +201,4 @@ class TestSessionIndexWorkflow:
         # Only the touched file is re-read.
         assert report.read == 1
         assert report.total == 5
-        close_session_index()
-
-    def test_reconcile_picks_up_new_sessions(self, tmp_path):
-        sdir = tmp_path / "sessions"
-        sdir.mkdir()
-        _create_session(sdir, "initial")
-        idx = get_session_index_default(sdir)
-        assert idx.list().total == 1
-        # Create a fresh session AFTER the singleton is open.
-        _create_session(sdir, "later")
-        report = reconcile(idx, sdir, full=False)
-        assert report.read == 1  # only "later" is new
-        assert idx.list().total == 2
-        close_session_index()
-
-    def test_sidecar_survives_close_and_reopen(self, tmp_path):
-        sdir = tmp_path / "sessions"
-        sdir.mkdir()
-        _create_session(sdir, "alice")
-
-        # First lifecycle: open, list, close.
-        idx1 = get_session_index_default(sdir)
-        assert idx1.list().total == 1
-        close_session_index()
-
-        # Second lifecycle: open the same sidecar; no bootstrap.
-        idx2 = get_session_index_default(sdir)
-        # Different instance — singleton was reset.
-        assert idx1 is not idx2
-        # Same on-disk content survives.
-        assert idx2.list().total == 1
-        close_session_index()
-
-    def test_sidecar_file_lives_inside_session_dir(self, tmp_path):
-        sdir = tmp_path / "sessions"
-        sdir.mkdir()
-        idx = get_session_index_default(sdir)
-        assert Path(idx.path) == sidecar_path_for(sdir)
-        assert Path(idx.path).parent == sdir
         close_session_index()

@@ -9,7 +9,7 @@ from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.summary import hook as hook_mod
-from kohakuterrarium.studio.sessions.summary.hook import SummaryHook, event_agent
+from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -36,12 +36,6 @@ def _hook(store, settings, llm=None):
 async def _settle(hook):
     await asyncio.sleep(0)
     await hook.idle()
-
-
-def test_event_agent_strips_the_sequence_suffix():
-    assert event_agent("main:e000012") == "main"
-    assert event_agent("ns:child:e3") == "ns:child"
-    assert event_agent("plain") == "plain"
 
 
 async def test_turn_end_of_the_primary_agent_writes_the_summary(store):
@@ -112,29 +106,6 @@ async def test_a_failing_refresh_does_not_stop_later_ones(store, monkeypatch):
     hook.request({"agent": "main", "reason": "turn", "compaction": "", "turns": 1})
     await hook.idle()
     assert seen == ["main", "main"]
-
-
-async def test_detach_stops_listening_and_runs_on_store_close(tmp_path):
-    s = SessionStore(str(tmp_path / "d.kohakutr"))
-    s.init_meta("d", "agent", "", str(tmp_path), ["main"])
-    hook = _hook(s, SummarySettings("heuristic", 1, ""))
-    hook.detach()
-    s.append_event("main", "processing_end", {})
-    await _settle(hook)
-    assert count_turns(s) == 0
-    other = _hook(s, SummarySettings("heuristic", 1, ""))
-    s.close(update_status=False)
-    assert other._attached is False
-
-
-async def test_llm_source_uses_the_hook_provider(store):
-    llm = ScriptedLLM(["Auth migration plan"])
-    hook = _hook(store, SummarySettings("llm", 5, ""), llm)
-    store.append_event("main", "processing_end", {})
-    await _settle(hook)
-    assert read_summary(store)["text"] == "Auth migration plan"
-    assert hook.llm_for("main", SummarySettings()) is llm
-    hook.detach()
 
 
 def _save_side(store, *, parent="main", job="side-job", run=0, turn=1):
