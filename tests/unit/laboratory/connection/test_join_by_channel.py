@@ -162,3 +162,42 @@ async def test_two_part_and_the_others_go_on_over_the_same_channel():
 
         await service.disconnect(ids["a2"], ids["b2"], channel="news")
         assert not cluster_groups(service)
+
+
+async def test_two_sessions_of_one_machine_hear_the_same_channel_of_another():
+    """Each joins the team and hears it, and goes without the other one."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        made = {}
+        for name, node in (("tom", "w1"), ("lea", "w2"), ("out", "w2")):
+            info = await service.add_creature(AgentConfig(name=name), on_node=node)
+            made[name] = engines[node].get_creature(info.creature_id)
+        tom, lea, out = made.values()
+        tim = await engines["w1"].add_creature(
+            AgentConfig(name="tim"), graph=tom.graph_id
+        )
+        await service.list_creatures()
+        for sender, hearer in ((tom, lea), (tim, out)):
+            await service.connect(
+                sender.creature_id, hearer.creature_id, channel="plan"
+            )
+        whole = {tom.graph_id, lea.graph_id, out.graph_id}
+        assert record_of(service).team_of(service, tom.graph_id) == whole
+
+        await service.send_channel_message(tom.graph_id, "plan", "to both")
+        for one in (lea, out):
+            await wait_until(lambda: "to both" in read_by(one), timeout=10)
+
+        await service.disconnect(tom.creature_id, lea.creature_id, channel="plan")
+        rest = whole - {lea.graph_id}
+        assert record_of(service).team_of(service, tom.graph_id) == rest
+        await service.send_channel_message(tom.graph_id, "plan", "to one")
+        await wait_until(lambda: "to one" in read_by(out), timeout=10)
+        assert "to one" not in read_by(lea)
+
+        await service.disconnect(tim.creature_id, out.creature_id, channel="plan")
+        assert not cluster_groups(service)
+        # Heard again after the last one had gone.
+        await service.connect(tom.creature_id, lea.creature_id, channel="plan")
+        await service.send_channel_message(tom.graph_id, "plan", "once more")
+        await wait_until(lambda: "once more" in read_by(lea), timeout=10)
+        assert "once more" not in read_by(out)

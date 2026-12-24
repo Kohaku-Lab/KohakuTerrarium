@@ -278,7 +278,7 @@ class TestCrossNodeChannelReplication:
         assert sub["graph_id"] == "g_a"
         assert sub["channel"] == "my_channel"
         # 3. cross-sub bookkeeping recorded
-        assert svc._cross_subs.get(("w2", "w1", "g_a", "my_channel"), 0) == 1
+        assert svc._cross_subs == {("w2", "w1", "g_a", "my_channel"): {"g_b"}}
         # 4. the actual wire call still went to the target node
         w2.wire_creature.assert_awaited_once_with(
             "g_b", "b", "my_channel", "listen", enabled=True
