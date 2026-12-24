@@ -31,6 +31,7 @@
             <span v-if="hasOptions(module)" class="i-carbon-chevron-down text-warm-400" />
           </span>
         </div>
+        <PluginStanding v-if="module.standing && module.enabled" :name="module.name" :standing="module.standing" :home="home" />
         <div v-if="hasOptions(module) && selected === keyOf(module)" class="border-t kt-v2-line px-3 py-4">
           <ModuleEditForm ref="editors" :name="module.name" :schema="module.schema" :values="editorValues" :disabled="busy" :presentation="presentationOf(module)" :submit-fn="submitter(module)" @applied="editorValues = $event.options" />
         </div>
@@ -44,6 +45,7 @@ import { computed, onBeforeUnmount, ref } from "vue"
 
 import { moduleDescription, modulePresentation, moduleSearchText } from "./modulePresentation"
 import { groupTools, isTogglableTool, originLabel } from "./toolOrigin"
+import PluginStanding from "./PluginStanding.vue"
 import ToolOriginBadge from "./ToolOriginBadge.vue"
 
 import ModuleEditForm from "@/features/settings/modules/ModuleEditForm.vue"
@@ -60,6 +62,8 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 const props = defineProps({
   sessionId: { type: String, default: "" },
   creatureId: { type: String, default: "" },
+  /** The machine the creature runs on. */
+  home: { type: String, default: "_host" },
 })
 
 const { t } = useI18n()

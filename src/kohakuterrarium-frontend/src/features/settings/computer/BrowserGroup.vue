@@ -5,10 +5,13 @@
       <el-switch :model-value="value.open" :disabled="busy" :aria-label="t('browser.open')" data-option="browser" @change="run(() => browserAPI.save(node, $event))" />
     </SettingsRow>
     <SettingsRow :title="t('browser.program')" :status="programText" :tone="programTone" data-test="browser-program">
+      <el-select v-if="ready && program.there?.length > 1" :model-value="taken" size="small" class="!w-40" :disabled="busy || logins.signing_in" :aria-label="t('browser.program.use')" data-option="program" @change="run(() => browserAPI.use(node, $event))">
+        <el-option v-for="name in program.there" :key="name" :value="name" :label="NAMES[name]" />
+      </el-select>
       <KButton v-if="program.fetched && !going" size="sm" variant="ghost" :disabled="busy" data-action="remove" @click="run(() => browserAPI.remove(node))">{{ t("browser.program.remove") }}</KButton>
       <KButton v-for="one in offers" :key="one.key" size="sm" :variant="one.first ? 'primary' : 'secondary'" :disabled="busy" :data-action="one.key" @click="fetchIt(one.chromium)">{{ one.label }}</KButton>
     </SettingsRow>
-    <SettingsRow v-if="ready || logins.used" :title="t('browser.logins')" :hint="t('browser.logins.hint')" :status="loginsText" data-test="browser-logins">
+    <SettingsRow v-if="ready || logins.used" :title="t('browser.logins')" :hint="t('browser.logins.hint')" :status="loginsText" :tone="logins.elsewhere?.length ? 'warn' : 'muted'" data-test="browser-logins">
       <el-popconfirm v-if="logins.used" :title="t('browser.logins.empty.confirm')" width="280" @confirm="run(() => browserAPI.empty(node))">
         <template #reference>
           <KButton size="sm" variant="ghost" :disabled="busy" data-action="empty">{{ t("browser.logins.empty") }}</KButton>
@@ -46,17 +49,19 @@ const program = computed(() => value.value.program)
 const logins = computed(() => value.value.logins)
 const ready = computed(() => program.value.status === "ready")
 const going = computed(() => program.value.status === "setting_up")
-const programName = computed(() => NAMES[program.value.uses] || "")
+/** The browser that is started: the chosen one, which another may stand in for. */
+const taken = computed(() => logins.value.program || program.value.uses)
+const programName = computed(() => NAMES[taken.value] || "")
 
 const programText = computed(() => {
-  const { status, uses, chromium, small_mb: size, fault, lacks, newer } = program.value
+  const { status, uses, small_mb: size, fault, lacks, newer, other_python: otherPython } = program.value
   if (going.value) return stageText(program.value.stage, t) || t("browser.program.starting")
   if (fault) return t("browser.program.failed", { detail: fault })
   if (lacks) return t("browser.program.lacks", { command: lacks })
   if (status === "not_here") return t("browser.program.notHere")
   if (!uses) return t("browser.program.none")
-  if (!ready.value) return t("browser.program.driver", { name: programName.value, size })
-  const now = t(chromium ? "browser.program.here" : "browser.program.system", { name: programName.value })
+  if (!ready.value) return t(otherPython ? "browser.program.otherPython" : "browser.program.driver", { name: programName.value, size })
+  const now = t(taken.value === "chromium" ? "browser.program.here" : "browser.program.system", { name: programName.value })
   return newer ? `${now} ${t("browser.program.newer")}` : now
 })
 const programTone = computed(() => {
@@ -79,6 +84,8 @@ const offers = computed(() => {
 
 const loginsText = computed(() => {
   if (logins.value.signing_in) return t("browser.logins.open")
+  const others = (logins.value.elsewhere || []).map((name) => NAMES[name] || name).join(", ")
+  if (others) return t("browser.logins.elsewhere", { others, name: programName.value })
   return logins.value.window ? "" : t("browser.logins.noScreen")
 })
 

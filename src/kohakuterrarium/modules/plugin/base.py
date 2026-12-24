@@ -487,6 +487,11 @@ class BasePlugin(UIOwnerMixin):
         """A user switched this plugin on in a running creature; ``on_load`` follows."""
         return None
 
+    def standing(self) -> str:
+        """What a page says beside this plugin of its state now: a key that it has
+        words for, or nothing."""
+        return ""
+
     def keeps_awake(self) -> bool:
         """Whether something of this plugin would be missed or lost if KT ended the
         idle process of its creature and brought the session back later.

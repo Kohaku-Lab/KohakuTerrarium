@@ -101,6 +101,9 @@ class PageDriver(Protocol):
     async def set_viewport(self, size: tuple[int, int]) -> None:
         """Give the page another width and height, in CSS pixels."""
 
+    async def devtools(self, method: str, params: dict | None = None) -> dict:
+        """What the page answers to one command of the DevTools protocol."""
+
     async def title(self, timeout: float) -> str: ...
 
     async def goto(self, url: str, timeout: float) -> NavResponse: ...
@@ -313,6 +316,11 @@ class BrowserDriver(Protocol):
         """Ids of every browser process, the browser process first."""
 
     async def new_page(self, timeout: float) -> PageDriver: ...
+
+    async def new_window(
+        self, bounds: tuple[int, int, int, int] | None, timeout: float
+    ) -> PageDriver:
+        """A page in a window of its own, minimized without ``bounds``."""
 
     async def passing_cookies(self) -> list[dict]:
         """The cookies the browser forgets when it closes."""

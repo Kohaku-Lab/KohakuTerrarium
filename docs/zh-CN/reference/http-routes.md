@@ -394,6 +394,7 @@ tags:
 | `PUT /api/settings/browser` | Open the browser for every creature, or close it. | `?node` `{open*}` |
 | `DELETE /api/settings/browser/logins` | Forget every login that is kept. | `?node` |
 | `DELETE /api/settings/browser/program` | Delete the Chromium that was fetched. | `?node` |
+| `PUT /api/settings/browser/program` | Take another browser from now on; logins of one are not in another. | `?node` `{program*}` |
 | `POST /api/settings/browser/set-up` | Begin to fetch what is missing; `GET` tells the stage and how it ended. | `?node` `{chromium}` |
 | `DELETE /api/settings/browser/sign-in` | Close that window. | `?node` |
 | `POST /api/settings/browser/sign-in` | Open a window with the kept logins on the screen of that machine. | `?node` |

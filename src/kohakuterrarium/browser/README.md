@@ -239,9 +239,20 @@ and runs at most one browser on them.
   who opened it, also one without an opener.
 - The browser ends when its last session leaves. Cookies that last only until a
   browser closes are kept in memory for the next start and never written.
+- One program holds the logins, since none reads those of another: `kept/program`
+  names it. When it is gone, the next one that is there takes its place, the first
+  session is told, and the old profile stays until `empty`. `use` changes it.
 - `sign_in` opens the same browser on the same folder as a plain window that nobody
-  drives; sessions are refused meanwhile. `empty` closes everything and deletes the
-  folder.
+  drives; sessions are refused meanwhile. `sign_in_session` is a session of no
+  creature for the same purpose, beside the others. `empty` closes everything and
+  deletes the folder.
+- `kept/running.json` names the process that has the folder open. A KohakuTerrarium
+  that starts later takes over a window that is still open, and ends a driven browser
+  that an ended run left.
+- `open_window` shows a `KeptWindow` on the desktop for the computer tools. The browser
+  runs with windows from then on, so one without them starts again first; the tabs
+  of sessions are minimized windows meanwhile. `fresh` windows get an empty browser of
+  their own. A dialog of a page is not drawn there: it waits in `KeptWindow.dialog`.
 - A file lock holds the folder. Another KohakuTerrarium that finds it held gives its
   sessions a browser of their own without the logins, and says so in the next result.
 - One browser has one network policy, the default one. A session with rules of its

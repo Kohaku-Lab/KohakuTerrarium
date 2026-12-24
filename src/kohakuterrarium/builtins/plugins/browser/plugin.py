@@ -285,6 +285,20 @@ class BrowserPlugin(BasePlugin):
             return True
         return load_settings().browser and bool(PROGRAM.uses())
 
+    def standing(self) -> str:
+        """Whether it is ``closed`` or ``missing`` here, else whose logins it works with:
+        ``shared``, or none: ``own`` options, a ``limited`` network, or ``apart`` from
+        the programs of this computer."""
+        if self._context is None:
+            return ""
+        if not self.open_here():
+            return "missing" if load_settings().browser else "closed"
+        if self._may_share():
+            return "shared"
+        if not self._browser_options.shareable():
+            return "own"
+        return "limited" if self._link.limits else "apart"
+
     def get_tool_visibility(self, context: PluginContext) -> ToolVisibility | None:
         if self.open_here():
             return None

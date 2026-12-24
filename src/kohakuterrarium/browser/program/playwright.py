@@ -8,6 +8,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 from kohakuterrarium.browser.program.wheels import GREENLET, PLAYWRIGHT, VERSION
@@ -16,7 +17,9 @@ from kohakuterrarium.utils.fetching.wheels import Wheel, fetched
 
 _SYSTEMS = {"win32": "win", "darwin": "mac", "linux": "linux"}
 _MACHINES = {"amd64": "amd64", "x86_64": "amd64", "arm64": "arm64", "aarch64": "arm64"}
-PYTHON = f"cp{sys.version_info[0]}{sys.version_info[1]}"
+# A Python without its global lock takes wheels of its own.
+_FREE = "t" if sysconfig.get_config_var("Py_GIL_DISABLED") else ""
+PYTHON = f"cp{sys.version_info[0]}{sys.version_info[1]}{_FREE}"
 SAID = "downloading what drives the browser"
 # How long Playwright may take to say what it would download.
 ASK_S = 60.0
@@ -60,6 +63,12 @@ class PlaywrightFiles:
         """Whether only an older version than the known one is there."""
         return self.unpacked() not in (None, self.path)
 
+    @property
+    def of_other_python(self) -> bool:
+        """Whether what was fetched only fits the Python of an earlier KohakuTerrarium."""
+        others = self._folder.glob("playwright-*-cp*")
+        return not self.usable() and any(_whole(path) for path in others)
+
     def driver(self) -> Path | None:
         """The folder of Playwright's own program, of whichever Playwright is used."""
         if _installed():
@@ -100,7 +109,7 @@ class PlaywrightFiles:
         for other in self._folder.glob("playwright-*"):
             # one that this process has loaded stays until the next version
             if other != self.path and str(other) not in sys.path:
-                shutil.rmtree(other, ignore_errors=True)
+                _delete(other)
 
     def ask(self, *arguments: str) -> str:
         """What Playwright's own program answers; blocks."""
@@ -118,6 +127,16 @@ class PlaywrightFiles:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         return answer.stdout
+
+
+def _delete(folder: Path) -> None:
+    """Delete ``folder`` whole, or leave it whole while a program has it open."""
+    going = folder.with_name(f"old-{folder.name}")
+    try:
+        folder.rename(going)
+    except OSError:
+        return
+    shutil.rmtree(going, ignore_errors=True)
 
 
 def _whole(path: Path) -> bool:

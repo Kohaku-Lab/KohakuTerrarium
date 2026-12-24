@@ -1,11 +1,32 @@
-"""Where the kept logins of an account lie, and whether a program has them open."""
+"""Where the kept logins of an account lie, whose they are, and who has them open."""
 
+import json
 import os
 import shutil
 import sys
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.process_identity import Match, identity, match
+
+
+@dataclass(frozen=True)
+class Holder:
+    """The browser that was started last on the kept logins.
+
+    ``window`` tells the plain window of the user from a browser that is driven.
+    """
+
+    pid: int
+    identity: str | None
+    program: str
+    window: bool
+
+    def running(self) -> bool:
+        """Whether it certainly still runs."""
+        return match(self.pid, self.identity, None) is Match.SAME
 
 
 class KeptFolder:
@@ -14,30 +35,51 @@ class KeptFolder:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.lock = root / ".lock"
+        self._chosen = root / "program"
+        self._holder = root / "running.json"
 
     def program(self, usable: list[str]) -> str:
-        """The program whose logins count: the one used last, else the first usable."""
-        used = [name for name in usable if (self.root / name).is_dir()]
-        newest = max(used, key=lambda name: self._time(name), default="")
-        return newest or next(iter(usable), "")
+        """The program whose logins count: the chosen one, else the first usable."""
+        chosen = self.chosen()
+        return chosen if chosen in usable else next(iter(usable), "")
 
-    def _time(self, name: str) -> float:
-        """When the program last wrote its settings there."""
-        marks = self.root / name / "Local State", self.root / name
-        return next((m.stat().st_mtime for m in marks if m.exists()), 0.0)
+    def chosen(self) -> str:
+        """The program that was used last or picked by the user; empty before."""
+        try:
+            return self._chosen.read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+
+    def choose(self, program: str) -> None:
+        if program != self.chosen():
+            self.root.mkdir(parents=True, exist_ok=True)
+            write_atomic(self._chosen, program.encode())
 
     def profile(self, program: str) -> Path:
         return self.root / program
 
-    def used(self) -> bool:
-        """Whether a browser ever ran on it."""
-        return any(self.root.glob("*/Local State"))
+    def with_logins(self) -> list[str]:
+        """The programs that ever ran on a profile here."""
+        return sorted(mark.parent.name for mark in self.root.glob("*/Local State"))
 
     def empty(self) -> None:
         """Delete every profile; blocks."""
         for profile in self.root.glob("*"):
             if profile.is_dir():
                 shutil.rmtree(profile)
+
+    def note_holder(self, pid: int, program: str, window: bool = False) -> None:
+        """Note who has the logins open, for a KohakuTerrarium that starts after this one."""
+        holder = Holder(pid, identity(pid), program, window)
+        write_atomic(self._holder, json.dumps(asdict(holder)).encode())
+
+    def holder(self) -> Holder | None:
+        """Who was noted last and still runs."""
+        try:
+            found = Holder(**json.loads(self._holder.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            return None
+        return found if found.running() else None
 
 
 def folder_of(account_dir: str | Path | None) -> Path:

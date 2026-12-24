@@ -28,6 +28,7 @@ RUNTIME = {
     "kept.folder",
     "kept.routing",
     "kept.run",
+    "kept.shown",
     "kept.window",
     "launch",
     "options",

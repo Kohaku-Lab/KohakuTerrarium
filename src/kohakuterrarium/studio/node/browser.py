@@ -26,9 +26,12 @@ async def read(service: Any) -> dict[str, Any]:
     kept = _kept(service)
     settings = await asyncio.to_thread(load_settings)
     program = await asyncio.to_thread(PROGRAM.state)
+    taken = await asyncio.to_thread(kept.folder.program, PROGRAM.usable())
+    with_logins = await asyncio.to_thread(kept.folder.with_logins)
     logins = {
-        "program": await asyncio.to_thread(kept.folder.program, PROGRAM.usable()),
-        "used": kept.folder.used(),
+        "program": taken,
+        "used": bool(with_logins),
+        "elsewhere": [name for name in with_logins if name != taken],
         "signing_in": kept.signing_in,
         "window": has_screen(),
     }
@@ -39,6 +42,13 @@ async def read(service: Any) -> dict[str, Any]:
 async def save(service: Any, *, open: bool) -> dict[str, Any]:
     """Open the browser for every creature, or not; running ones follow by themselves."""
     await asyncio.to_thread(save_settings, {"browser": open})
+    return await read(service)
+
+
+@node_op("browser.use")
+async def use(service: Any, *, program: str) -> dict[str, Any]:
+    """Take another of the browsers that are there; its logins are its own."""
+    await _kept(service).use(program)
     return await read(service)
 
 
@@ -113,4 +123,5 @@ __all__ = [
     "set_up",
     "sign_in",
     "signed_in",
+    "use",
 ]

@@ -54,6 +54,9 @@ The page says which browser there is and gets what is missing:
   the system are missing.
 - An installed **Google Chrome** or **Microsoft Edge** is used when there is no
   Chromium. Only what drives it is fetched then, about 40 MB.
+- **Browser that is used** chooses between several. Logins belong to one browser: in
+  another one you sign in again, and the old ones stay until you empty them. The page
+  says so, also when a browser was uninstalled and another takes its place.
 
 It works the same in the packaged apps and needs no `pip`. Who manages their own
 Python environment can bring both by hand: `pip install "kohakuterrarium[browser-use]"`
@@ -72,6 +75,11 @@ creature signs in, the others are signed in too, and it stays so after a restart
 
 It is not your own browser: KohakuTerrarium never copies logins out of it and never
 closes it. With accounts on, each account has a profile of its own.
+
+The switch and the logins are those of one machine. For a creature on another machine,
+choose that machine at the top of the page. **Tools & Plugins** of a session says
+beside `browser` what holds for the creature: the shared browser with the logins, or an
+empty one of its own and why.
 
 A creature has a browser to itself, empty at every start, when it asks for that with
 `fresh: true`, and also when one shared browser cannot keep its rules: with options

@@ -15,9 +15,14 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.identity.browser import router
 from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of
+from kohakuterrarium.browser.kept.session import sign_in_session
+from kohakuterrarium.browser.processes import kill_tree
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
+from kohakuterrarium.terrarium.creature.modules import (
+    agent_list_modules,
+    agent_toggle_plugin,
+)
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.file.lock import FileLock
 from tests.helpers.browser_site import FixtureSite, browsers_env
@@ -110,6 +115,12 @@ class House:
         await within(self.engine.shutdown(), "shutdown")
 
 
+def standing(creature: Creature) -> str:
+    """What the page of the creature says of its browser."""
+    modules = agent_list_modules(creature.agent)
+    return next(m["standing"] for m in modules if m["name"] == "browser")
+
+
 async def has_browser(creature: Creature) -> bool:
     """What the next answer of the model finds, in the tools and in the prompt."""
     result = await within(creature.agent.run("go on"), "a turn")
@@ -123,8 +134,9 @@ async def has_browser(creature: Creature) -> bool:
 async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     """closed, only who names it has it, and an address is read all the same → opened for the creatures that run → another
     KT has the logins open, and then not → one signs in, another is known there, the third starts empty → a window without an opener is
-    the asker's → one gets a sandbox and leaves the shared browser → KT restarts and the
-    login is there → it is forgotten → one creature keeps the browser by hand, closed
+    the asker's → one gets a sandbox and leaves the shared browser → somebody ends the
+    browser, and the next step opens it → KT restarts and the login is there → it is
+    forgotten → the user signs in beside the creatures → one creature keeps the browser by hand, closed
     for the others → and after a restart too."""
     pytest.importorskip("playwright.async_api")
     for name, value in browsers_env().items():
@@ -143,6 +155,11 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
         pytest.skip("no Chromium for Playwright")
     assert (before["open"], before["logins"]["used"]) == (False, False)
     assert [await has_browser(one) for one in (plain, named)] == [False, True]
+    assert [standing(one) for one in (plain, named, fresh)] == [
+        "closed",
+        "shared",
+        "own",
+    ]
 
     # Reading an address needs no switch, also when the page draws its text by itself.
     drawn = await plain.call("web_fetch", url=site.url("/drawn"))
@@ -160,7 +177,9 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     lock.release()
 
     # One signs in; the other works in the same browser and is known there.
-    signed_in = await plain.call("browser_navigate", url=site.url("/login"))
+    signed_in = await plain.call(
+        "browser_act", actions=[{"kind": "open", "url": site.url("/login")}]
+    )
     assert "Welcome back" in await named.call(
         "browser_navigate", url=site.url("/home")
     ), signed_in
@@ -191,7 +210,15 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     await wait_until(lambda: session.state != "ready", timeout=LIMIT_S, what="leaving")
     refused = await named.call("browser_navigate", url=site.url("/home"))
     assert "Welcome back" not in refused and "denied" in refused
+    assert (standing(named), standing(plain)) == ("limited", "shared")
     assert "/other" in await plain.call("browser_tabs", action="list")
+
+    # The browser can end at any time: closed by somebody, or by its own update.
+    # Chromium itself writes a login of the last seconds only when it closes in order.
+    kill_tree(pids[0])
+    shared = plain.agent.plugins.get_plugin("browser").session
+    await wait_until(lambda: shared.state != "ready", timeout=LIMIT_S, what="the end")
+    assert "Site" in await plain.call("browser_navigate", url=site.url("/login"))
 
     await house.close()
     house = House(Terrarium(session_dir=sessions))
@@ -201,6 +228,13 @@ async def test_the_user_opens_the_browser(site, tmp_path, monkeypatch):
     # Forgetting the logins closes the browser and leaves nothing of them.
     assert (await house.ask("DELETE", "/logins"))["logins"]["used"] is False
     assert "Who is it" in await plain.call("browser_navigate", url=site.url("/home"))
+
+    # The user signs in through KohakuTerrarium itself, and what is open stays open.
+    by_user = sign_in_session(house.engine.data_dir)
+    await within(by_user.navigate(site.url("/login")), "signing in")
+    await within(by_user.close(), "closing")
+    assert "/home" in await plain.call("browser_tabs", action="list")
+    assert "Welcome back" in await plain.call("browser_navigate", url=site.url("/home"))
 
     # Closed again: gone, except for who has it by hand.
     other = await house.move_in(tmp_path, "other")

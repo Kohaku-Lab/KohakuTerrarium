@@ -21,6 +21,7 @@ from kohakuterrarium.utils.fetching.once import Report, SetUp
 READY, SETTING_UP = "ready", "setting_up"
 CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"
 CHROMIUM = "chromium"
+NAMES = {CHROMIUM: "Chromium", "chrome": "Google Chrome", "msedge": "Microsoft Edge"}
 _MB = 1_000_000
 
 
@@ -32,7 +33,9 @@ class ProgramState:
     empty; ``chromium`` whether one is there,
     ``fetched`` whether KohakuTerrarium brought it; ``small_mb`` what an installed browser still needs to be used and
     ``chromium_mb`` what Chromium takes with it; ``newer`` whether this
-    KohakuTerrarium knows newer files; ``lacks`` a command for the administrator.
+    KohakuTerrarium knows newer files; ``other_python`` whether what was fetched does
+    not fit the Python it runs on now; ``lacks`` a command for the administrator.
+    ``there`` are all browsers that could be taken.
     """
 
     status: str
@@ -40,6 +43,8 @@ class ProgramState:
     chromium: bool = False
     fetched: bool = False
     newer: bool = False
+    other_python: bool = False
+    there: tuple[str, ...] = ()
     small_mb: int = 0
     chromium_mb: int = 0
     stage: str = ""
@@ -102,6 +107,8 @@ class BrowserProgram:
             chromium=chromium,
             fetched=program is not None,
             newer=playwright.newer,
+            other_python=playwright.of_other_python,
+            there=tuple(there),
             small_mb=small,
             chromium_mb=0 if chromium else small + SIZES.get(system()[:-6], 0),
             stage=self._set_up.stage,

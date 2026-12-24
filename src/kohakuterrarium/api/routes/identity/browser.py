@@ -31,6 +31,12 @@ class BrowserBody(BaseModel):
     open: bool
 
 
+class BrowserProgramBody(BaseModel):
+    """``program``: one of the browsers that ``GET`` lists as ``there``."""
+
+    program: str
+
+
 class BrowserSetUpBody(BaseModel):
     """``chromium``: fetch Chromium too, not only what an installed browser needs."""
 
@@ -64,6 +70,16 @@ async def set_up_browser(
     """Begin to fetch what is missing; ``GET`` tells the stage and how it ended."""
     chromium = body is None or body.chromium
     return await _ask(service, node, "set_up", chromium=chromium)
+
+
+@router.put("/browser/program")
+async def use_browser(
+    body: BrowserProgramBody,
+    node: str = "",
+    service: TerrariumService = Depends(get_service),
+) -> dict[str, Any]:
+    """Take another browser from now on; logins of one are not in another."""
+    return await _ask(service, node, "use", program=body.program)
 
 
 @router.delete("/browser/program")

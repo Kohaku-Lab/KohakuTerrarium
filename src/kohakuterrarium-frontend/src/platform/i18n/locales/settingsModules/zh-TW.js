@@ -14,6 +14,18 @@ export default {
   "settings.modules.groupByOrigin": "依來源分組",
   "settings.modules.originHint":
     "標為 builtin 的工具在本機執行。若其他來源取代了同名工具，清單顯示目前生效的那個。",
+  "settings.modules.standing.browser.shared": "使用共用的瀏覽器，有設定裡的登入。",
+  "settings.modules.standing.browser.limited":
+    "使用自己的空白瀏覽器，因為它的網路受到限制。設定裡的登入在這裡不算數。",
+  "settings.modules.standing.browser.own":
+    "依照自己的選項，使用自己的瀏覽器。設定裡的登入在這裡不算數。",
+  "settings.modules.standing.browser.apart":
+    "使用自己的空白瀏覽器，因為它的帳號不能使用這台電腦的程式。",
+  "settings.modules.standing.browser.closed": "瀏覽器沒有開啟。",
+  "settings.modules.standing.browser.missing": "瀏覽器已經開啟，但這裡還沒有瀏覽器程式。",
+  "settings.modules.standing.computer.closed": "沒有開啟任何可以工作的電腦。",
+  "settings.modules.standing.on": "這隻生物在 {machine} 上執行，以那台機器的開關為準。",
+  "settings.modules.standing.open": "開啟設定",
   "settings.modules.off": "已關閉",
   "settings.modules.toggleWarning": "{name} 已關閉。{warning}",
   "settings.modules.toggleMissing": "{name} 已不在此生物上，清單已重新整理。",
