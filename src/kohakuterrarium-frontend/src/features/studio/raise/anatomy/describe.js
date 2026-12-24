@@ -168,7 +168,7 @@ function team({ teams, path, t }) {
     lines: those.map((one) => ({
       team: one,
       label: one.name,
-      text: listText((one.members || []).map((member) => member.name).filter(Boolean)),
+      text: listText(one.members || []),
     })),
     empty: t("raise.team.alone"),
   }

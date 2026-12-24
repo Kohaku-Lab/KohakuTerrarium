@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.installed.record import changes_on_update
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.resolve import resolve_any_path
@@ -25,6 +26,7 @@ from kohakuterrarium.studio.editors.codegen.module_class import (
     classes_of,
 )
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
+from kohakuterrarium.studio.editors.creature_files import own_files
 from kohakuterrarium.studio.editors.utils_paths import (
     ensure_in_root,
     free_name,
@@ -58,18 +60,11 @@ def _unread(why: Exception) -> dict[str, Any]:
     return {"error": error, "said": in_all_languages(error)}
 
 
-def _members(recipe: dict) -> list[dict[str, str]]:
-    """Name and ``base_config`` of every creature a recipe names, its root first."""
+def _members(recipe: dict) -> list[dict]:
+    """Every creature a recipe names, its root first."""
     creatures = recipe.get("creatures")
     listed = [recipe.get("root"), *(creatures if isinstance(creatures, list) else [])]
-    return [
-        {
-            "name": str(one.get("name") or ("root" if at == 0 else "")),
-            "base": str(one.get("base_config") or ""),
-        }
-        for at, one in enumerate(listed)
-        if isinstance(one, dict)
-    ]
+    return [one for one in listed if isinstance(one, dict)]
 
 
 @dataclass
@@ -194,7 +189,7 @@ class LocalWorkspace:
                 if isinstance(data.get("terrarium"), dict)
                 else data
             )
-            creatures = body.get("creatures") or []
+            creatures, members = body.get("creatures") or [], _members(body)
             results.append(
                 {
                     "name": body.get("name") or child.name,
@@ -203,7 +198,8 @@ class LocalWorkspace:
                     "description": body.get("description")
                     or listed.get("description", ""),
                     "creatures": len(creatures) if isinstance(creatures, list) else 0,
-                    "members": _members(body),
+                    "members": [str(one.get("name") or "root") for one in members],
+                    "of_creatures": _made_of(child, members),
                     **{key: data[key] for key in ("error", "said") if key in data},
                 }
             )
@@ -263,12 +259,13 @@ class LocalWorkspace:
         if cfg_path is None:
             raise FileNotFoundError(name)
         data = load_creature_file(cfg_path)
-        prompts = _collect_prompts(creature_dir)
+        prompts, files = _collect_prompts(creature_dir), own_files(creature_dir)
         return {
             "name": name,
             "path": str(creature_dir),
             "config": _coerce_plain(data),
             "prompts": prompts,
+            "files": [one.relative_to(creature_dir).as_posix() for one in files],
             "effective": compute_effective(cfg_path, data),
         }
 
@@ -277,10 +274,13 @@ class LocalWorkspace:
         creatures_crud.scaffold_creature(self.creatures_dir, name, base, **seed)
         return self._listed(name)
 
-    def _listed(self, name: str) -> dict:
-        """A creature that was made just now, once the lists have it."""
+    def creature_made(self, name: str) -> None:
+        """Put a creature that was made just now into the lists."""
         list_creature(self.root_path, name)
         invalidate_scan_caches()
+
+    def _listed(self, name: str) -> dict:
+        self.creature_made(name)
         return self.load_creature(name)
 
     def fork_creature(self, name: str, source: str) -> dict:
@@ -300,6 +300,17 @@ class LocalWorkspace:
         creatures_crud.save_creature(self.creatures_dir, name, body)
         invalidate_scan_caches()
         return self.load_creature(name)
+
+    def rename_creature(self, name: str, new_name: str, description: str = "") -> Path:
+        """Give a creature another name; its folder under it."""
+        folder = creatures_crud.rename_creature(
+            self.creatures_dir, name, new_name, description
+        )
+        if new_name != name:
+            list_creature(self.root_path, name, listed=False)
+            list_creature(self.root_path, new_name)
+        invalidate_scan_caches()
+        return folder
 
     def delete_creature(self, name: str) -> None:
         creatures_crud.delete_creature(self.creatures_dir, name)
@@ -501,6 +512,19 @@ class LocalWorkspace:
         return find_module_file(
             self.root_path, self.module_kind_dir(kind), kind, name, self
         )
+
+
+def _made_of(team: Path, members: list[dict]) -> list[str]:
+    """The folders of the creatures that the members of a recipe descend from."""
+    refs = [one.get("base_config") or one.get("config") for one in members]
+    found = []
+    for ref in filter(None, map(str, refs)):
+        try:
+            place = resolve_any_path(ref) if ref.startswith("@") else team / ref
+        except PackageError:
+            continue
+        found.append(str(place.resolve()))
+    return sorted(set(found))
 
 
 def _class_names(path: Path) -> set[str]:

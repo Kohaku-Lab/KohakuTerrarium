@@ -26,7 +26,7 @@
           </span>
           <span v-if="team.error" class="kt-text-body text-coral line-clamp-2" :title="inPageLanguage(team, 'error')">{{ t("raise.start.unreadable") }}</span>
           <span v-else-if="team.description" class="kt-text-body text-warm-600 dark:text-warm-300 line-clamp-2">{{ team.description }}</span>
-          <span v-if="team.members?.length" class="mt-auto pt-1.5 kt-text-caption text-warm-500 truncate">{{ team.members.map((one) => one.name).join(", ") }}</span>
+          <span v-if="team.members?.length" class="mt-auto pt-1.5 kt-text-caption text-warm-500 truncate">{{ team.members.join(", ") }}</span>
         </button>
       </div>
     </section>

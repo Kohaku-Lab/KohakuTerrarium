@@ -1,6 +1,7 @@
 """Manage workspace creatures and prompt files without blocking the event loop."""
 
 import asyncio
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
@@ -20,6 +22,7 @@ from kohakuterrarium.studio.editors.starters import UnknownStarterError
 from kohakuterrarium.studio.editors.utils_paths import UnsafePath
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
+from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.utils.deferred import deferred
 
 _open_workspace = deferred(
@@ -181,6 +184,7 @@ async def delete_creature(
     name: str,
     confirm: bool = Query(False),
     ws: Workspace = Depends(get_workspace),
+    service: Any = Depends(get_service),
 ):
     if not confirm:
         raise HTTPException(
@@ -191,6 +195,10 @@ async def delete_creature(
             },
         )
     try:
+        # A server without an engine here has loaded nothing of it.
+        with suppress(KeyError):
+            at = {"folder": str(ws.creatures_dir / name), "workspace": ws.root}
+            await ask_here(service, "raising.forget", at=at)
         await asyncio.to_thread(ws.delete_creature, name)
     except FileNotFoundError:
         raise HTTPException(

@@ -17,7 +17,7 @@ from kohakuterrarium.api.routes.catalog import templates as catalog_templates
 from kohakuterrarium.api.routes.catalog import validate as catalog_validate
 from kohakuterrarium.api.routes.catalog import workspace as catalog_workspace
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.studio.routes import meta, packages
+from kohakuterrarium.api.studio.routes import meta, packages, raising
 
 
 def build_studio_router() -> Router:
@@ -54,6 +54,7 @@ def build_studio_router() -> Router:
         prefix="/catalog",
         tags=["studio.catalog"],
     )
+    r.include_router(raising.router, prefix="/raise", tags=["studio.raise"])
     r.include_router(packages.router, prefix="/packages", tags=["studio.packages"])
     r.include_router(
         catalog_templates.router,
