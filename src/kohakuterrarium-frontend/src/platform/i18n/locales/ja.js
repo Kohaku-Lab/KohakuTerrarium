@@ -1438,6 +1438,9 @@ export default {
   "software.status.available": "バージョン {version} があります",
   "software.status.unmanaged":
     "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
+  "software.package.updates": "KT は {manager} で入れたので、更新も {manager} で行います:",
+  "software.package.noSource": "{manager} にはまだ KT の配布元が登録されていません。",
+  "software.package.addSource": "登録の方法",
   "software.status.unknown": "まだ確認していません",
   "software.status.checked": "{time} に確認",
   "software.action.check": "更新を確認",
@@ -1602,6 +1605,7 @@ export default {
   "settings.desktop.backendState.restarting": "再起動中",
   "settings.desktop.backendState.failed": "停止",
   "settings.desktop.runtimeTitle": "ランタイム",
+  "settings.desktop.runtimePackage": "{version}（{manager} でインストール）",
   "settings.desktop.runtimeSummary": "使用中 {active}、アプリ同梱 {shipped}",
   "settings.desktop.runtimeNewer":
     "このアプリには {version} が同梱されています。バックエンドの再起動時に、使用中のランタイムと入れ替わります。",

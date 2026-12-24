@@ -7,6 +7,7 @@ The one-line installers and what they download.
 | `install.sh` | Linux / macOS: `curl -fsSL .../manifests-stable/install.sh \| sh` |
 | `install.ps1` | Windows: `irm .../manifests-stable/install.ps1 \| iex` |
 | `build_runtime.py` | Builds `kt-runtime-<platform>.tar.gz` (`.zip` on Windows) + `.sha256`: the pinned Python (`../desktop/python-runtime.json`) and the launcher package, staged with the desktop app's helpers (`../desktop/stage_runtime.py`) |
+| `build_portable.py` | Builds `kt-<version>-win-x64.zip` and `-macos-arm64.tar.gz`: that runtime with one packed release, for winget and Homebrew |
 
 ## How an install goes
 

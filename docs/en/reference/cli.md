@@ -1048,7 +1048,9 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 ### `kt self-update`
 
 Update an install that the launcher manages (the install script or the desktop
-app). Update a pip install with pip. See [App update](../guides/app-update.md).
+app). Update a pip install with pip. For a KT from a
+[package manager](../guides/package-managers.md) it names the command to run and
+exits with `2`. See [App update](../guides/app-update.md).
 
 ```
 kt self-update [flags]

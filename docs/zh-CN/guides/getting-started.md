@@ -35,6 +35,10 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
+### 用包管理器安装
+
+也可以用 apt、dnf、winget 或 Homebrew：见[包管理器](package-managers.md)。
+
 ### 用 pip 安装（要在自己的 Python 程序里使用 KT）
 
 要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（只有 Python 3.12 以上经过测试）：
