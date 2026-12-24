@@ -239,7 +239,9 @@ Contract (`kohakuterrarium.modules.input.base`):
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
 
-Return `None` when input is exhausted (triggers agent shutdown).
+`None` means that there is nothing at the moment, and the agent asks again. When nothing
+more will come, set `self.exit_requested = True` before returning it: the agent finishes
+and stops.
 
 ```python
 # inputs/line_file.py
@@ -268,6 +270,7 @@ class LineFileInput(BaseInputModule):
     async def get_input(self) -> TriggerEvent | None:
         line = await self._lines.get()
         if line is None:
+            self.exit_requested = True
             return None
         return create_user_input_event(line, source="line_file")
 

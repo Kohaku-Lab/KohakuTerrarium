@@ -204,7 +204,8 @@ assert "Did the thing to x" in llm.last_user_message
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
 
-當輸入用完時回傳 `None` (會觸發代理關閉)。
+回傳 `None` 表示目前沒有輸入，代理會再問一次。之後不會再有輸入時，先設定
+`self.exit_requested = True` 再回傳：代理會做完手上的事並停止。
 
 ```python
 # inputs/line_file.py
@@ -233,6 +234,7 @@ class LineFileInput(BaseInputModule):
     async def get_input(self) -> TriggerEvent | None:
         line = await self._lines.get()
         if line is None:
+            self.exit_requested = True
             return None
         return create_user_input_event(line, source="line_file")
 
