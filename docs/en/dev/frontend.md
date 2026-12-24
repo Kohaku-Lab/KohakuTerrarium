@@ -169,8 +169,7 @@ describe the model connection, independently of the browser's `wsStatus`.
 
 ### Logs (`/ws/logs`)
 Server process log tail. Messages: `{type: "meta"|"line"|"error", ...}`.
-Lines parsed into `{source, ts, level, module, text}`; `source` is `server`
-(administrators only) or `creatures`.
+Lines parsed into `{source, ts, level, module, text}`; `source` is `server` or `creatures`.
 
 ### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 PTY shell in the agent's working directory. Messages:
