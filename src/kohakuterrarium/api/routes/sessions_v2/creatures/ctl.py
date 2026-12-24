@@ -79,9 +79,12 @@ async def end_wait_for_service(
     """End the wait of a creature for the service of its model."""
     cid = await resolve_creature_id(service, creature_id, session_id)
     stop = body is not None and body.stop
-    waited = await service.node_call(
-        "creatures.outage", {"creature_id": cid, "stop": stop}, creature=cid
-    )
+    try:
+        waited = await service.node_call(
+            "creatures.outage", {"creature_id": cid, "stop": stop}, creature=cid
+        )
+    except KeyError as exc:
+        raise HTTPException(404, error_text(exc)) from exc
     return {"waited": waited}
 
 
