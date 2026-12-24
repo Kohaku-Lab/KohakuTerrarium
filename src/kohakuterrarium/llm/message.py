@@ -30,7 +30,7 @@ def _part_wire(part: Any, fields: dict[str, Any]) -> dict[str, Any]:
     initial = part._initial_fields
     for key, value in fields.items():
         if isinstance(value, dict):
-            nested = result.setdefault(key, {})
+            nested = result[key] = result.get(key) or {}
             for subkey, subvalue in value.items():
                 if subkey in nested or subvalue != initial.get(key, {}).get(subkey):
                     nested[subkey] = subvalue
@@ -99,6 +99,8 @@ class ImagePart:
         None  # Identifies the display source, such as an attachment, emoji, or frame.
     )
     source_name: str | None = None  # Filename or source identifier shown to users.
+    # The path the model was told for a picture that was given to a creature.
+    place: str | None = None
     type: Literal["image_url"] = "image_url"
 
     def to_dict(self) -> dict[str, Any]:
@@ -113,11 +115,13 @@ class ImagePart:
         if (
             self.source_type
             or self.source_name
+            or self.place
             or getattr(self, "_persisted_fields", {}).get("meta")
         ):
             result["meta"] = {
                 "source_type": self.source_type,
                 "source_name": self.source_name,
+                **({"place": self.place} if self.place else {}),
             }
         return _part_wire(self, result)
 
@@ -147,6 +151,7 @@ def content_part_from_dict(data: dict[str, Any]) -> ContentPart | None:
             detail=img_data.get("detail", "low"),
             source_type=meta.get("source_type"),
             source_name=meta.get("source_name"),
+            place=meta.get("place"),
         )
     elif part_type == "file":
         file_data = data.get("file", {})

@@ -29,9 +29,10 @@ Text you paste stays text, however long it is.
 | A picture (PNG, JPEG, GIF, WebP) | The picture, its name and place. One over 5 MB is made smaller first. Other kinds are turned into JPEG when the browser can draw them, and are named with their place otherwise. |
 | A picture, to a model that sees none | Its name and place. When you change to a model that sees pictures, that one gets the picture. |
 | A text, a table, code | The whole text up to 96 KB or 2,000 lines; of a longer one the beginning, and the creature reads on. |
-| A PDF of up to 20 pages | Its pages |
+| A PDF of up to 20 pages | The text of its pages, with the rows and columns of tables kept, and a picture of each page for a model that sees pictures |
 | A longer PDF | Its name, place and number of pages; the creature reads the pages it needs. |
-| A video, a sound | Its name, place and size. No model hears or watches it by itself; a creature with commands can work on the file. |
+| A sound, to a model that hears | The sound, its name and place: MP3 and WAV up to 10 MB, for Gemini also AAC, AIFF, FLAC and OGG. |
+| Any other sound, a video | Its name, place and size; a creature with commands can work on the file. |
 | An archive, a program, any file over 10 MB | Its name, place and size |
 | A folder | Its place and the names of what is in it. ktui takes one of its own computer; a browser cannot, so attach the files or write the path. |
 
@@ -41,6 +42,11 @@ in a notice in ktui.
 A file is read once, with the message that brings it. Later turns send the same text again, also
 after you change the file or resume the session, so the provider's cache stays valid. To show a
 changed file, attach it again or ask the creature to read it.
+
+KT knows of the common models which of them hear. A sound goes to them through an
+OpenAI-compatible service (OpenAI, OpenRouter, Gemini, your own server). The OpenAI connection over
+WebSocket, Codex, Claude and Grok subscriptions get its name and place. If the service refuses the
+sound, the conversation says so and goes on without it.
 
 ## Large files and other machines
 
@@ -59,6 +65,8 @@ message with its files in the box.
   another machine and an export, and can be saved from the message in the chat.
 - Deleting the session leaves them unless you tick the box for its pictures and videos.
 - A message you take back before its turn takes its files along.
-- A creature may change the kept file. The conversation still says what you gave.
+- The creature works on its own copy, in `given_copies` beside them, and may change it. The file in
+  the chat stays what you gave.
+- A fork of the session goes on with the same copy, as long as it is there.
 - Files saved in the creature's folder, and files given by path in ktui, belong to you: KT never
   deletes them.

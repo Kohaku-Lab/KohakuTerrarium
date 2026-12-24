@@ -108,7 +108,8 @@ The pencil opens the title and the text of a page, a document or code. Saving ad
 on [a tab of its own](#open-one-by-itself) also while the session does not run. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
 you take **Use the new one** or **Keep mine**. When the two changes touch different places, **Keep both** puts
 them together in the editor, for you to read and save. What you have not saved yet stays in this browser, also after
-a reload. An image has no text to change.
+a reload. Once the editor closes, your version is in the session's file, also if KT or the computer stops right
+then. An image has no text to change.
 
 The creature learns of your change with your next message; the change alone does not wake it. Its own
 next change is made on your version. Where the two touch the same place, it gets your version and repeats
