@@ -360,10 +360,10 @@ class RemoteSession(FrameDispatch):
         """The creatures of the session; of the one it is part of once a merge ended it.
         The session goes by the id of a part that runs now."""
         listed = await self._listed()
-        graphs = {is_missed(info): str(info.get("graph_id") or "") for info in listed}
-        away = {info.get("graph_id") for info in listed if is_missed(info)}
-        if self.session_id in away and graphs.get(False):
-            self.session_id = graphs[False]
+        missed = {info.get("graph_id") for info in listed if is_missed(info)}
+        there = {info.get("graph_id") for info in listed} - missed - {None}
+        if self.session_id in missed and there:
+            self.session_id = str(min(there))
         return listed
 
     async def _listed(self) -> list[dict]:
