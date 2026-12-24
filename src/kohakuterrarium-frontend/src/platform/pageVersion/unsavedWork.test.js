@@ -76,6 +76,7 @@ describe("text typed into a field", () => {
     ["a filter in another language", '<input placeholder="モデルを検索">'],
     ["a checkbox", '<input type="checkbox">'],
     ["the message being edited", '<div class="message-edit-form"><textarea></textarea></div>'],
+    ["a field whose text is kept", "<div data-kept-typing><input></div>"],
     ["a code editor", '<div class="monaco-editor"><textarea></textarea></div>'],
   ])("does not count in %s", (_name, html) => {
     type(html, "typed")
