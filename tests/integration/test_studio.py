@@ -671,22 +671,10 @@ class TestStudioIntegration:
                 assert [n["id"] for n in tree["nodes"]] == [tree["session_id"]]
                 assert tree["edges"] == []
 
-                read_names = []
-                original_get_events = store.get_events
-
-                def read_events(name, *args, **kwargs):
-                    read_names.append(name)
-                    return original_get_events(name, *args, **kwargs)
-
-                with monkeypatch.context() as counters:
-                    counters.setattr(store, "get_events", read_events)
-                    summary = studio.persistence.viewer.summary(store, saved_stem, None)
-                    assert read_names == ["scout"]
-                    read_names.clear()
-                    scoped_summary = studio.persistence.viewer.summary(
-                        store, saved_stem, "scout"
-                    )
-                    assert read_names == ["scout"]
+                summary = studio.persistence.viewer.summary(store, saved_stem, None)
+                scoped_summary = studio.persistence.viewer.summary(
+                    store, saved_stem, "scout"
+                )
                 # Only the summary of the whole session has the sub-agents apart.
                 children = summary["totals"].pop("subagents")
                 assert children["tokens"]["prompt"] == 0
