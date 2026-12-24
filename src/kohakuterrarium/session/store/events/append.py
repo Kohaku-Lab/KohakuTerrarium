@@ -29,6 +29,7 @@ WRITTEN_AT_ONCE = frozenset(
         "inbound_message",
         "tool_result",
         "widget_close",
+        "pearl_version",
         "processing_end",
         "processing_error",
     }
