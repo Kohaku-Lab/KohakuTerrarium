@@ -76,6 +76,7 @@ than 15 minutes.
 | `esc` | One step back: close, leave a page, clear the draft. |
 | `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
 | `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
+| `ctrl+d` | Leave, in an empty input. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
 

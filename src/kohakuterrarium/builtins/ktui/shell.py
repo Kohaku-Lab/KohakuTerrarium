@@ -538,13 +538,15 @@ class KtuiShell(ShellInput):
         if page in self.chrome.pages.all:
             self.chrome.pages.key(page, key)
             return
-        if name not in ("escape", "palette"):
+        if name not in ("escape", "palette", "leave"):
             self.palette.close()
         match name:
             case "palette":
                 self.palette.toggle(focus)
             case "escape":
                 self.keys.escape()
+            case "leave" if self.keys.state().empty:
+                self.exit()
             case "jobs":
                 running = any(e.view.jobs for e in self.entries.values())
                 self.spawn(self.board.open("jobs" if running else None))
