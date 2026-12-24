@@ -101,6 +101,16 @@ src/kohakuterrarium-frontend/src/
 `useNarrow(element, rem)`；會自己收起的側欄用 `useSidePanel`。帶 `kt-pane` 的頁面把對話框和選單放到 `body`：較舊的瀏覽器會把
 `position: fixed` 放在窗格裡面。
 
+## 頁面的對齊線
+
+對齊看的是畫出來的東西，不是按鈕看不見的空白：圖示的筆畫對齊上面文字的第一個字。手機上每個頁面左右各有一條 16 px 的線。
+`scripts/page_lines/measure.py` 用 Chromium 開啟頁面，列出相差 2 到 12 px 的邊緣，以及同一列裡中線不一致的東西，
+並畫在截圖上。列出來的是值得看一眼的地方，不一定是錯。
+
+```bash
+python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[data-test=rail-settings]" --out page-lines
+```
+
 ## 幾個裡選一個
 
 用哪種樣式，看清單會不會變長。兩種都在 `design/choice/`，放不下時可以橫向滑動，選中的用 `aria-pressed` 表示。
