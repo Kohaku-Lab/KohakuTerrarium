@@ -127,7 +127,7 @@ def publish_successors(engine, graph_id: str) -> None:
     if pending:
         # A source is not given up for rows that are only in memory.
         destination.flush()
-    destination.checkpoint()
+    destination.checkpoint(hold=True)
     if not pending:
         return
     completed = getattr(engine, "_successor_checkpoint_paths", None)
