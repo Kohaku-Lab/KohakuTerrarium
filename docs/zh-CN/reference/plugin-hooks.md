@@ -35,7 +35,7 @@ tags:
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 加载之后，接上 controller 时。 | controller 命令名称的对应表。 |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 接上终止条件时。 | 检查函数，或 `None`。 |
 
-`PluginContext` 让插件能访问所在的 agent、session store、记忆（`context.scratchpad`）、registry、controller、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 在返回前就把事件排进队列：运行中的回合在下一个轮次边界取用，闲置的 agent 则开始一个回合。插件也可以用 `applies_to = {agent_names, model_patterns}` 声明固定的筛选条件。
+`PluginContext` 让插件能访问所在的 agent、session store、记忆（`context.scratchpad`）、registry、controller、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 在返回前就把事件排进队列：运行中的回合在下一个轮次边界取用，闲置的 agent 则开始一个回合。`inject_message_before_llm(...)` 只在下一次请求中，把一条消息放在最新一条旁边；请用 `user` 角色，因为多数供应商把 `system` 当作 system prompt 的一部分，缓存就认不出它。插件也可以用 `applies_to = {agent_names, model_patterns}` 声明固定的筛选条件。
 
 `add_slip(text, key=None, in_summary=False, meta=None)` 让模型在下一次请求时读到一段文字，用户看到的对话里不会出现；返回的 id 可以交给 `withdraw_slip(id)`，在放进对话之前收回。它不会开始新的回合。同一个 `key` 还在等待的纸条会被取代，离开分支时那个分支的纸条会丢掉。纸条随会话记录，下次压缩时离开上下文；`in_summary=True` 让摘要可以使用它。文字本身要说明它从哪里来。
 

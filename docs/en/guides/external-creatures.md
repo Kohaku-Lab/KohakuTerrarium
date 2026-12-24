@@ -83,7 +83,7 @@ activity and session records a normal turn produces.
 | `harness_state() -> dict` | `resume` | after every turn and on stop; saved in the session |
 | `async restore_harness(state)` | `resume` | before the first turn of a resumed session, on the machine that saved the state; raises when it cannot go on with it |
 | `async set_model(model, options)` | `model` | before the next turn after a model switch |
-| `async system_prompt_changed(prompt)` | `system_prompt` | the prompt from `host.system_prompt()` changed |
+| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` is a new text: before the first turn, after the harness compacted (`compact_done`), for another model, when no saved state was restored, and with a change after a day without a turn |
 
 Declaring an interface whose hook is not implemented raises `TypeError` when
 the class is defined, as does an unknown interface name or a missing
@@ -102,7 +102,7 @@ part of KT keeps working unchanged.
 | Interface | Declared | Not declared (default) |
 | --- | --- | --- |
 | `converse` | required | — |
-| `system_prompt` | harness takes `host.system_prompt()`; told about changes | harness uses its own prompt |
+| `system_prompt` | harness takes `host.system_prompt()`; a later change comes as text in front of the next input | harness uses its own prompt |
 | `tools` | `host.tools()` / `host.execute_tool()` | harness gets no KT tools |
 | `subagents` | `host.subagents()` / `host.run_subagent()` | no sub-agents offered |
 | `triggers` | inputs carry the raw message text; `kind`, `channel`, `sender` say where it came from | trigger and channel events arrive as converse input, formatted like KT's controller formats them |
@@ -132,7 +132,9 @@ Always true for an external creature: KT compaction is off (`/compact` answers
   section when a plugin contributes one, the group and MCP sections when the
   creature declares `tools`, and every `update_system_prompt` append. KT's tool
   inventory, tool docs, calling syntax, output format and execution model
-  sections are never included.
+  sections are never included. It returns the same text for as long as the harness's
+  conversation goes on, so the harness's prompt cache stays valid; pass it on as it is
+  when a conversation is opened or resumed.
 - **`tools()`** returns `ExternalTool(name, description, parameters)` for the
   creature's visible, turned-on tools (tool switches and plugin visibility
   apply). **`execute_tool(name, args, call_id)`** runs the real KT tool through

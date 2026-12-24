@@ -145,14 +145,15 @@ except kt.errors.KTError as e:
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 会把 `/` 开头的文字当成斜杠命令。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 
-运行时扩展 (每一项都会实时更新系统提示词)：
+运行时扩展 (模型从下一次请求起知道每一项)：
 
 - `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；对 `tool_name` 幂等（重新加入会取代工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：为此 agent 关闭或打开工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之后加入，也会触发插件的 `on_load`。
 - `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一回合起即可调用。同名设置会被取代。
 - `agent.remove_subagent(name) -> bool`：删除一个子代理；运行中的任务会继续完成。返回该子代理先前是否已注册。
-- `agent.refresh_system_prompt()`：手动重算聚合后的提示词。
+- `agent.refresh_system_prompt()`：按现在成立的内容组合提示词。提示词已随请求发送过时，模型在最新一条消息旁边读到差异，提示词本身在下一次压缩时改变。
+- `agent.get_system_prompt() -> str`：现在成立的提示词。`agent.prompt_changes() -> list[str]` 列出已发送的提示词还没有的部分。
 
 其他运行时控制：
 

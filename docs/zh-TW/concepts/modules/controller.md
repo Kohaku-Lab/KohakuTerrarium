@@ -90,8 +90,10 @@ loop:
 - **在工作階段中途切換 LLM。** `/model` 使用者指令或 `switch_model`
   API 會原地切換 LLM provider。控制器不在乎自己正在和哪個 provider
   對話。
-- **動態 system prompt。** `update_system_prompt(...)` 可以在下一回
-  合前追加或替換提示詞；控制器會自動接手使用。
+- **動態 system prompt。** `update_system_prompt(...)` 追加或替換提示詞，從下一次
+  請求起生效。對話進行中時，模型在最新一則訊息旁邊讀到改變，提示詞本身在下一次壓縮後
+  才包含它，供應商的 prompt 快取因此保持有效（見
+  [prompt 組合](../impl-notes/prompt-aggregation.md)）。
 - **重生某一回合。** `regenerate_last_response()` 會告訴控制器用當前
   狀態重新執行上一個 LLM 呼叫。該回合中在這個回答之前的內容會保留，對話與紀錄的新分支
   都有：先前的回答及其工具、中途加入的訊息，以及背景工作送達的結果。

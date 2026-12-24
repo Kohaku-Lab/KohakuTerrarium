@@ -52,6 +52,9 @@ memory (`context.scratchpad`), registry, controller, subagent manager, and helpe
 `switch_model(...)`, `inject_event(...)`, and `inject_message_before_llm(...)`.
 `inject_event(...)` queues the event before it returns; a running turn takes it
 at its next round boundary, an idle agent opens a turn.
+`inject_message_before_llm(...)` puts a message beside the newest one of the next
+request only; use the role `user`, since most providers read `system` as part of the
+system prompt, which their cache then does not know.
 Plugins can also declare a static filter with `applies_to = {agent_names, model_patterns}`.
 
 `add_slip(text, key=None, in_summary=False, meta=None)` gives the model a text

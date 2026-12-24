@@ -219,8 +219,10 @@ Pins are kept outside the conversation history:
 - forked sub-agents and side conversations inherit them as part of the
   parent's context.
 
-Pins are sent on every request, so keep them small; with provider prompt
-caching their fixed position keeps the cached prefix stable.
+Pins are sent on every request, so keep them small. In a conversation that is under
+way the pins of the sent requests stay as they are: the model reads a new, changed or
+removed text pin beside its newest message, and the pins themselves change with the
+next compaction. A changed pin with a picture builds the system prompt anew.
 
 ```python
 class Persona(BasePlugin):

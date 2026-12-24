@@ -65,7 +65,7 @@ class MyHarnessCreature(ExternalCreature):
 | `harness_state() -> dict` | `resume` | 每回合之後與停止時；儲存在工作階段中 |
 | `async restore_harness(state)` | `resume` | 恢復的工作階段的第一個回合之前，且在儲存狀態的那台機器上；無法用它繼續時拋出例外 |
 | `async set_model(model, options)` | `model` | 切換模型後的下一回合之前 |
-| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 的內容改變 |
+| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 換成新的文字時：第一個回合之前、harness 壓縮之後（`compact_done`）、換了模型、沒有恢復儲存的狀態，以及一天沒有回合之後又有改變 |
 
 宣告了介面卻沒有實作對應鉤子、使用未知介面名稱、或缺少 `converse`，都會在定義類別時拋出 `TypeError`。
 
@@ -78,7 +78,7 @@ class MyHarnessCreature(ExternalCreature):
 | 介面 | 宣告時 | 未宣告時（預設） |
 | --- | --- | --- |
 | `converse` | 必要 | — |
-| `system_prompt` | harness 使用 `host.system_prompt()`，並在變更時收到通知 | harness 使用自己的提示詞 |
+| `system_prompt` | harness 使用 `host.system_prompt()`；之後的改變以文字放在下一個輸入之前 | harness 使用自己的提示詞 |
 | `tools` | `host.tools()` / `host.execute_tool()` | harness 不取得 KT 工具 |
 | `subagents` | `host.subagents()` / `host.run_subagent()` | 不提供子代理 |
 | `triggers` | 輸入攜帶原始訊息文字；`kind`、`channel`、`sender` 說明來源 | 觸發器與頻道事件仍作為對話輸入送達，格式與 KT 控制器相同 |
@@ -101,7 +101,7 @@ class MyHarnessCreature(ExternalCreature):
 
 `self.host` 是一個 `ExternalHost`。
 
-- **`system_prompt()`**：渲染後的 `system.md`（或以 `update_system_prompt(replace=True)` 設定的提示詞）、外掛提供時的「Presenting your answer」段落、生物宣告 `tools` 時的群組與 MCP 段落，以及所有 `update_system_prompt` 附加內容。從不包含 KT 的工具清單、工具文件、呼叫語法、輸出格式與執行模型段落。
+- **`system_prompt()`**：渲染後的 `system.md`（或以 `update_system_prompt(replace=True)` 設定的提示詞）、外掛提供時的「Presenting your answer」段落、生物宣告 `tools` 時的群組與 MCP 段落，以及所有 `update_system_prompt` 附加內容。從不包含 KT 的工具清單、工具文件、呼叫語法、輸出格式與執行模型段落。harness 的對話持續期間它一直回傳同樣的文字，harness 的 prompt 快取因此保持有效；開啟或恢復對話時原樣傳入。
 - **`tools()`** 回傳生物可見且已開啟之工具的 `ExternalTool(name, description, parameters)`（工具開關與外掛可見性生效）。**`execute_tool(name, args, call_id)`** 透過 `pre_tool_dispatch`、執行器及其 `pre/post_tool_execute` 鏈（sandbox、permgate、repeat guard、budget 等）執行真正的 KT 工具，像模型工具呼叫一樣記錄，並回傳 `ExternalToolResult(text, images, is_error, job_id, metadata)`。呼叫一律執行完成才返回；中斷會取消它們。
 - **`subagents()`** / **`run_subagent(name, task, call_id)`** 執行一般的 KT 子代理。子代理需要自己的模型：繼承父模型的子代理會以明確的錯誤失敗，上下文分叉類子代理不會提供。
 - **`pre_tool_hook(name, args)`** 為 harness 內建工具執行 `pre_tool_execute` 外掛鏈但不執行任何東西，回傳 `HookDecision`（`allow`、帶新 `args` 的 `modify`、或帶 `message` 的 `deny`）。請依相近的 KT 工具命名內建工具（`bash`、`read`、`write` 等），讓感知路徑與指令的外掛套用其規則。

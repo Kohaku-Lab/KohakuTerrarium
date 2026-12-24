@@ -55,7 +55,7 @@ tools:
 
 ### 區段的順序與條件
 
-`prompt/aggregator.py:aggregate_system_prompt` 依固定順序輸出這些區段，讓供應商端的 prompt 快取看到穩定的前綴：
+`prompt/aggregator.py:prompt_sections` 依固定順序輸出這些區段，讓供應商端的 prompt 快取看到穩定的前綴：
 
 | # | 區段 | 輸出條件 |
 | --- | --- | --- |
@@ -74,7 +74,20 @@ tools:
 | 13 | `## Execution model` | `include_hints_in_prompt`，且有可見的工具或子代理；見下文 |
 | 14 | 工作目錄，一行 | `include_hints_in_prompt`，有在其中工作的可見工具，且基礎提示詞沒有寫出它 |
 
-第 8 與第 9 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時刷新，因此不會過時。單獨的生物在這兩段花費零位元組；一接上線，區塊就會出現。
+第 8 與第 9 區段由 `terrarium/runtime_prompt.py` 產生，放在有標記包圍的區塊裡，並在每次拓樸改變時重新組合，因此不會過時。單獨的生物在這兩段花費零位元組；一接上線，區塊就會出現。
+
+### 對話進行中的改變
+
+供應商從對話的開頭開始快取：先是工具，再是 system prompt，然後是訊息。所以請求一旦送出，KT 就讓那次請求的 system prompt、固定訊息與工具清單保持原樣。每次請求之前，`core/agent/prompt/` 逐個區段比較模型已經知道的內容與現在成立的內容，把差異放在最新一則訊息旁邊，使用者看不到這段文字：
+
+- 新的或改變的區段給出全文；結束的、或恢復原樣的區段只用一行；
+- 關掉、隱藏或已移除的工具用一行說明。它的 schema 留在清單裡，但呼叫它不會執行；
+- schema 改變的工具，給出不同的參數；
+- 新的工具在供應商支援時以附加方式給出：Anthropic 自己的 API（Claude Opus 4.8、Sonnet 5.5、Haiku 5.5、Fable 5 及以後），以及 OpenAI 的 Responses WebSocket（GPT-5.4 及以後）。
+
+兩次請求之間的多個改變合成一段附加；改了又改回來的不會產生附加。
+
+以下情況會重新建立 system prompt，附加內容隨之離開上下文：壓縮或清除之後、換了模型或供應商、供應商無法附加的新工具、在供應商那裡執行的工具有改變、帶圖片的固定訊息有改變，以及間隔超過供應商的快取時間而又有改變要告知時。恢復的工作階段沿用儲存時的提示詞。`agent.get_system_prompt()` 與 `/system_prompt` 給出現在成立的內容；`agent.prompt_changes()` 列出已送出的提示詞還沒有的部分。
 
 ### schema 的建構
 
