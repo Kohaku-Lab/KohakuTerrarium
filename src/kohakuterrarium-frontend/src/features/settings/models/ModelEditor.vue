@@ -169,7 +169,7 @@ function changeProvider(provider) {
   form.provider = provider
 }
 
-const backendLabel = (name) => providerName(name, backendOf(name)?.built_in !== false)
+const backendLabel = (name) => providerName(name, backendOf(name)?.built_in !== false, backendOf(name)?.title)
 
 const extraBodyError = computed(() => {
   if (!form.extra_body?.trim()) return ""

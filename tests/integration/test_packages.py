@@ -67,6 +67,7 @@ from kohakuterrarium.llm.profiles.backends import (
     load_yaml_store,
     validate_backend_type,
 )
+from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.api.ext.package_node import PackageNode
@@ -115,7 +116,10 @@ from kohakuterrarium.packages.slots.ui import (
 from kohakuterrarium.packages.walk import get_package_modules, list_packages
 from kohakuterrarium.studio.catalog import drive_registrations as drive_catalog
 from kohakuterrarium.studio.catalog.packages import packages as studio_packages
-from kohakuterrarium.studio.identity.llm.backends import save_backend_record
+from kohakuterrarium.studio.identity.llm.backends import (
+    list_backends,
+    save_backend_record,
+)
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.registration.registration import (
     resolve_registration,
@@ -400,6 +404,7 @@ def _make_llm_backend_bundle(root: Path, pkg_name: str) -> Path:
                 "module": "kt_echo_backend",
                 "class": "EchoProvider",
                 "credentials": "external",
+                "display_name": "Echo of the hills",
             }
         ],
         "llm_presets": [
@@ -1061,6 +1066,11 @@ class TestPackagesIntegration:
             assert install_package(str(llm_src)) == "echopkg"
             assert validate_backend_type("echo") == "echo"
             assert load_backends()["echo"].backend_type == "echo"
+            # Pages show the name the package gives its provider, others have none.
+            titles = {row["name"]: row["title"] for row in list_backends()}
+            assert (titles["echo"], titles["openai"]) == ("Echo of the hills", "")
+            echoes = [m for m in list_all() if m["provider"] == "echo"]
+            assert {m["provider_title"] for m in echoes} == {"Echo of the hills"}
             # Discovery alone imports nothing from the package.
             assert "kt_echo_backend" not in _sys.modules
             engine = Terrarium()
