@@ -3550,8 +3550,9 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
             if not asked and graph_id in str((args, kwargs)):
                 asked.append(asyncio.create_task(host.http.delete(url, timeout=60)))
                 # A deletion ends the building; a stop waits for it.
-                never = asyncio.wait_for(asyncio.Event().wait(), 30)
-                await (never if ends else asyncio.sleep(0.5))
+                if ends:
+                    await asyncio.wait_for(asyncio.Event().wait(), 30)
+                await asyncio.sleep(0.5)
             return await adopt(*args, **kwargs)
 
         return patch.object(Terrarium, "adopt_session", built)

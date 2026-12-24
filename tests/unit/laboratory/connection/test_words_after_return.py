@@ -32,7 +32,7 @@ from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
 
@@ -112,6 +112,60 @@ async def test_they_arrive_once_and_in_order(tmp_path, monkeypatch, speaker):
 
         await wait_until(lambda: "three" in heard(), timeout=10)
         assert heard() == ["one", "two", "three"]
+
+
+async def test_a_machine_that_joins_while_the_hearer_starts_is_heard(
+    tmp_path, monkeypatch
+):
+    """Fault: a session of which only the first creature ran again, without its
+    channels, counted as one that had left the channel, and heard it never again."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    add, halfway, go_on = Terrarium.add_creature, asyncio.Event(), asyncio.Event()
+
+    async def add_slowly(engine, config, **how):
+        if how.get("name") == "late":
+            halfway.set()
+            await go_on.wait()
+        return await add(engine, config, **how)
+
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        async with another_worker(one, "w2", tmp_path / "w2") as engine:
+            made = {}
+            for name, node in (("tom", "w1"), ("lea", "w2")):
+                session = await lifecycle.start_creature(
+                    one.service, config=AgentConfig(name=name), on_node=node
+                )
+                made[name] = session.creatures[0]["creature_id"]
+            session_id = engine.get_creature(made["lea"]).graph_id
+            await engine.add_creature(AgentConfig(name="late"), graph=session_id)
+            await one.service.list_creatures()
+            await one.service.connect(made["tom"], made["lea"], channel="talk")
+            await _say(one.engine, "tom", "one")
+            lea = engine.get_creature(made["lea"])
+            await wait_until(lambda: "one" in read_by(lea), timeout=10)
+            await wait_until(one.service.mirror.path_of(session_id).exists, timeout=10)
+            await one.service.saved_teams.settled()
+        await one.leave()
+        await one.restart_host()
+
+        monkeypatch.setattr(Terrarium, "add_creature", add_slowly)
+        async with another_worker(one, "w2", tmp_path / "w2") as engine:
+            await asyncio.wait_for(halfway.wait(), 10)
+            assert [c.name for c in engine.list_creatures()] == ["lea"]
+            await one.come_back()
+            await take_in(one.service, "w1")
+            await _say(one.engine, "tom", "two")
+            go_on.set()
+            await wait_until(lambda: len(engine.list_creatures()) == 2, timeout=10)
+            await _say(one.engine, "tom", "three")
+
+            def heard():
+                _lea, channel = _channel(engine, "lea")
+                return [m.content for m in channel.history] if channel else []
+
+            await wait_until(lambda: "three" in heard(), timeout=10)
+            assert heard()[-2:] == ["two", "three"]
+            assert heard().count("two") == 1
 
 
 @pytest.fixture
