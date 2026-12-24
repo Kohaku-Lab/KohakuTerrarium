@@ -59,7 +59,7 @@ class Trial:
         self.environment = {**os.environ, "KT_CONFIG_DIR": str(self.config)}
 
     async def check(self, name: str, does) -> None:
-        await self.report.check(name, does, self.picture)
+        await self.report.check(name, does, self.picture, 1200.0)
 
     async def picture(self, name: str) -> None:
         await asyncio.to_thread(photograph, self.report.folder / f"{name}.png")
@@ -140,7 +140,7 @@ class Trial:
         }
 
     async def the_new_release_runs(self):
-        active = json.loads((self.config / "runtime" / "active").read_text())
+        active = (self.config / "runtime" / "active").read_text(encoding="utf-8")
         ran = await self.runs()
         spoken = self.kt("--version")
         assert self.second in spoken, (active, spoken)

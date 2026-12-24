@@ -164,7 +164,7 @@ export default {
     "computer.reason.not_macos": "Only on macOS.",
     "computer.reason.macos_older": "Needs macOS 13 or newer.",
     "computer.reason.no_desktop": "Nobody is signed in at the screen of this Mac.",
-    "computer.reason.permissions_missing": "Nearly ready: macOS still has to allow it, below.",
+    "computer.reason.permissions_missing": "Nearly ready: macOS still has to allow it.",
     "computer.reason.programs_missing": "Something is still missing:",
     "computer.reason.hand_missing":
       "Does not work until it is set up. Set up gets what moves the mouse, types and reads words there, about {size} GB.",
@@ -341,7 +341,7 @@ export default {
     "computer.reason.not_macos": "只能在 macOS 上用。",
     "computer.reason.macos_older": "需要 macOS 13 或更新的版本。",
     "computer.reason.no_desktop": "沒有人在這台 Mac 的螢幕前登入。",
-    "computer.reason.permissions_missing": "快好了：還要在下面讓 macOS 允許。",
+    "computer.reason.permissions_missing": "快好了：還要讓 macOS 允許。",
     "computer.reason.programs_missing": "還缺東西：",
     "computer.reason.hand_missing":
       "安裝後才能用。按安裝會下載在那裡操作滑鼠、打字和讀文字的元件，約需 {size} GB。",
@@ -517,7 +517,7 @@ export default {
     "computer.reason.not_macos": "只能在 macOS 上用。",
     "computer.reason.macos_older": "需要 macOS 13 或更新的版本。",
     "computer.reason.no_desktop": "没有人在这台 Mac 的屏幕前登录。",
-    "computer.reason.permissions_missing": "快好了：还要在下面让 macOS 允许。",
+    "computer.reason.permissions_missing": "快好了：还要让 macOS 允许。",
     "computer.reason.programs_missing": "还缺东西：",
     "computer.reason.hand_missing":
       "安装后才能用。按安装会下载在那里操作鼠标、打字和读文字的组件，约需 {size} GB。",
@@ -712,7 +712,7 @@ export default {
     "computer.reason.not_macos": "macOS でのみ使えます。",
     "computer.reason.macos_older": "macOS 13 以降が必要です。",
     "computer.reason.no_desktop": "この Mac の画面にサインインしている人がいません。",
-    "computer.reason.permissions_missing": "あと少しです。下で macOS の許可が必要です。",
+    "computer.reason.permissions_missing": "あと少しです。macOS の許可が必要です。",
     "computer.reason.programs_missing": "まだ足りないものがあります:",
     "computer.reason.hand_missing":
       "準備するまで使えません。準備すると、そこでマウスを動かし、文字を入力し、文字を読むための部品を入れます。約 {size} GB 必要です。",
@@ -904,7 +904,7 @@ export default {
     "computer.reason.not_macos": "macOS에서만 됩니다.",
     "computer.reason.macos_older": "macOS 13 이상이 필요합니다.",
     "computer.reason.no_desktop": "이 Mac의 화면에 로그인한 사람이 없습니다.",
-    "computer.reason.permissions_missing": "거의 다 됐습니다. 아래에서 macOS가 허용해야 합니다.",
+    "computer.reason.permissions_missing": "거의 다 됐습니다. macOS의 허용이 필요합니다.",
     "computer.reason.programs_missing": "아직 부족한 것이 있습니다:",
     "computer.reason.hand_missing":
       "설치해야 쓸 수 있습니다. 설치하면 그곳에서 마우스를 움직이고 입력하고 글자를 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
@@ -1101,7 +1101,7 @@ export default {
     "computer.reason.not_macos": "Nur auf macOS.",
     "computer.reason.macos_older": "Braucht macOS 13 oder neuer.",
     "computer.reason.no_desktop": "Am Bildschirm dieses Mac ist niemand angemeldet.",
-    "computer.reason.permissions_missing": "Fast fertig: macOS muss es unten noch erlauben.",
+    "computer.reason.permissions_missing": "Fast fertig: macOS muss es noch erlauben.",
     "computer.reason.programs_missing": "Es fehlt noch etwas:",
     "computer.reason.hand_missing":
       "Funktioniert erst nach dem Einrichten. Einrichten holt, was dort die Maus bewegt, tippt und Wörter liest, etwa {size} GB.",

@@ -1,5 +1,6 @@
 """Try every check, whatever became of the one before, and write down all of them."""
 
+import asyncio
 import json
 import os
 import subprocess
@@ -26,12 +27,12 @@ class Report:
         self.facts: dict[str, Any] = {}
 
     async def check(
-        self, name: str, does: Callable[[], Awaitable[Any]], after=None
+        self, name: str, does: Callable[[], Awaitable[Any]], after=None, limit=300.0
     ) -> Any:
-        """Do one check; what it returns is written down with it."""
+        """Do one check within ``limit`` seconds; what it returns is written down."""
         began, said, fault = time.monotonic(), None, ""
         try:
-            said = await does()
+            said = await asyncio.wait_for(does(), limit)
         except Exception:
             fault = traceback.format_exc()
         number = len(self.checks) + 1
@@ -49,7 +50,9 @@ class Report:
             print(f"     {fault or said}", flush=True)
         try:
             if after is not None:
-                await after(f"{number:02}-{name.replace(' ', '-')}")
+                await asyncio.wait_for(
+                    after(f"{number:02}-{name.replace(' ', '-')}"), 120
+                )
         except Exception:
             traceback.print_exc()
         self.write()

@@ -164,10 +164,15 @@ def default_app(thing: str) -> str:
             return core.path_of(app).rstrip("/")
 
 
-def asker() -> str:
-    """The app in whose name macOS asks the user for a permission of this process."""
+def answering() -> str:
+    """The program that answers to macOS for what this process does."""
     process = os.getpid()
     if _answers_for is not None:
         process = _answers_for(process) or process
-    program = path(process)
+    return path(process)
+
+
+def asker() -> str:
+    """The app in whose name macOS asks the user for a permission of this process."""
+    program = answering()
     return Path(app_of(program) or program).stem if program else ""

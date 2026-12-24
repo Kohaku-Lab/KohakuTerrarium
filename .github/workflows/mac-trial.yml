@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-26]
+        os: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -39,19 +39,10 @@ jobs:
       - name: What macOS allows before anybody was asked
         run: python -m kohakuterrarium.computer.macos.hand.asking
 
-      # The app that answers for a job is the agent of the runner, whose name differs.
       - name: Switch on the two permissions
         run: |
           csrutil status
-          python=$(python -c "import os, sys; print(os.path.realpath(sys.executable))")
-          asker=$(python -c "import os
-          from kohakuterrarium.computer.macos.hand.system import processes
-          print(processes.path(processes._answers_for(os.getpid())))")
-          app=$(python -c "import sys; from pathlib import Path
-          print(Path(sys.base_prefix) / 'Resources/Python.app/Contents/MacOS/Python')")
-          echo "${python} | ${asker} | ${app}"
-          sudo "$(which python)" scripts/mac_trial/allow.py \
-            "${python}" "${asker}" "${app}" "$(which python)" /bin/bash
+          sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py
           sleep 2
           python -m kohakuterrarium.computer.macos.hand.asking
 
@@ -133,10 +124,11 @@ jobs:
           for version in "${first}" "${second}"; do
             python scripts/set_pyproject_version.py write "${version}"
             rm -rf build/release-tree release-tree
-            for half in install pack; do
-              python scripts/build_release_tree.py --only "${half}" --version "${version}" \
-                --platform macos-arm64 --py-abi cp313 --extras keychain,ktui --out release-tree/
-            done
+            python scripts/build_release_tree.py --only install --version "${version}" \
+              --platform macos-arm64 --py-abi cp313 --extras keychain,ktui
+            python packaging/desktop/macos/signing.py tree build/release-tree
+            python scripts/build_release_tree.py --only pack --version "${version}" \
+              --platform macos-arm64 --py-abi cp313 --out release-tree/
             python packaging/desktop/stage_runtime.py --platform macos-arm64 \
               --release-dir release-tree --stamp-version
             (cd "${SRC}" && KT_SHELL_BUILD="${version}" \
