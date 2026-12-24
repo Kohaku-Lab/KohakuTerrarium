@@ -20,7 +20,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.change import lost_change, text_change
-from kohakuterrarium.utils.file.guard import check_read_before_write
+from kohakuterrarium.utils.file.guard import FileReadState, check_read_before_write
 from kohakuterrarium.utils.logging import get_logger
 
 aiofiles = deferred_module("aiofiles")
@@ -44,13 +44,30 @@ def _change_to(path: Path, content: str) -> dict[str, Any]:
     return text_change(path, before, content)
 
 
+def _replace_unchanged(
+    source: Path, target: Path, reads: FileReadState | None
+) -> str | None:
+    """Put ``source`` in the place of ``target``, or say why not (blocking).
+
+    ``target`` may have changed while ``source`` was written. What is written counts
+    as read.
+    """
+    if refusal := check_read_before_write(reads, str(target)):
+        return refusal
+    written = source.stat().st_mtime_ns
+    replace_file(source, target)
+    if reads is not None:
+        reads.record_read(str(target), written, False, time.time())
+    return None
+
+
 @register_builtin("write")
 class WriteTool(BaseTool):
     """Write complete file content, creating parent directories as needed."""
 
     needs_context = True
     path_arguments = {"path": "write"}
-    # Serial execution prevents related paths from being mutated concurrently.
+    # An answer may change a file and then use it: its calls keep their order.
     is_concurrency_safe = False
 
     @property
@@ -107,7 +124,12 @@ class WriteTool(BaseTool):
             if existing_mode is not None:
                 os.chmod(temp_path, existing_mode)
             change = await asyncio.to_thread(_change_to, file_path, content)
-            await asyncio.to_thread(replace_file, temp_path, file_path)
+            reads = context.file_read_state if context else None
+            refusal = await asyncio.to_thread(
+                _replace_unchanged, temp_path, file_path, reads
+            )
+            if refusal:
+                return ToolResult(error=refusal)
             temp_path = None
 
             action = "Updated" if exists else "Created"
@@ -119,13 +141,6 @@ class WriteTool(BaseTool):
                 action=action.lower(),
                 lines=lines,
             )
-
-            # The completed write becomes the new read baseline for later guards.
-            if context and context.file_read_state:
-                mtime_ns = os.stat(file_path).st_mtime_ns
-                context.file_read_state.record_read(
-                    str(file_path), mtime_ns, False, time.time()
-                )
 
             said = f"{action} {file_path} ({lines} lines, {bytes_written} bytes)"
             if not exists:

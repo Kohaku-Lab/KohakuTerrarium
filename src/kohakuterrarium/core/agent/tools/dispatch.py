@@ -90,9 +90,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
 
         while waiters:
             if self._event_inbox.has_event(_is_interactive_user_input):
-                for handle in pending.values():
-                    if not handle.promoted:
-                        handle.promote()
+                for jid, handle in pending.items():
+                    if not handle.promoted and handle.promote():
+                        # `git add` still ends before the `git commit` behind it.
+                        self.executor.let_go_later(jid)
             arrival = asyncio.create_task(self._event_inbox.wait_put())
             try:
                 try:

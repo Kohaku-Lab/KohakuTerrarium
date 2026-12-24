@@ -19,8 +19,6 @@ from kohakuterrarium.mcp_server.runtime import ToolCatalog
 
 # tree._body is the text-format path fallback, absent from native schemas.
 _PRIVATE_ARGUMENTS = {"tree": {"_body"}}
-# Executor._run_tool consumes bash.allow_concurrent before execution.
-_FRAMEWORK_ARGUMENTS = {"bash": {"allow_concurrent"}}
 
 
 def _argument_uses(source, argument):
@@ -133,9 +131,7 @@ def _assert_argument_contract(tool, schema):
     ), f"Stale private argument exception: {private - consumed}"
     declared = set(schema["properties"])
     assert not private & declared, f"Internal arguments exposed: {private & declared}"
-    framework = _FRAMEWORK_ARGUMENTS.get(tool.tool_name, set())
-    if tool.supports_background:
-        framework = framework | {"run_in_background"}
+    framework = {"run_in_background"} if tool.supports_background else set()
     assert framework <= declared, f"Missing framework arguments: {framework - declared}"
     public = consumed - private
     missing = public - declared

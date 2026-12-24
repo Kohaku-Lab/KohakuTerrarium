@@ -31,7 +31,7 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 - 需要 `context=ToolContext` 時設 `needs_context = True`
 - 要跑好幾分鐘的工作設 `execution_mode = ExecutionMode.BACKGROUND`；沒有設定時，回合會等結果
 - 選用：以 `prompt_contribution()` 提供簡短的 prompt 提示
-- 選用：工具必須與其他不安全的工具依序執行時，標記 `is_concurrency_safe = False`
+- 選用：工具的呼叫必須與同一次回答裡其他不安全的工具保持順序時，標記 `is_concurrency_safe = False`
 - 選用：以 `media_policy = MediaPolicy(...)` 說明結果裡的圖片、影片、音訊如何存放與顯示
 - 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
 - 如果呼叫只讀取、與使用者或隊伍對話、或只記代理自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它。工具只有一部分呼叫如此時，覆寫 `only_reads(args)`，對那些呼叫回傳 `True`
@@ -79,7 +79,7 @@ tools:
 - **background**：送出後回傳 job id，結果晚點再到。
 - **stateful**：類似 generator，跨回合 yield 中間結果。
 
-並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會用一把共用的鎖讓它們依序執行。
+並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會按回答裡的順序執行這類工具的直接呼叫；轉到背景的不會擋住其他呼叫。
 
 Provider-native 工具又是另一類。要做這種工具，設 `is_provider_native = True` 與 `provider_support = frozenset({...})`；executor 會略過它，由 provider 在連線的另一端處理。
 

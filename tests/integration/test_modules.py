@@ -93,7 +93,7 @@ from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
 )
-from kohakuterrarium.modules.subagent.runtime_builders import fork_tool_context
+from kohakuterrarium.modules.subagent.runtime_builders import child_tool_context
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.callable import CallableTriggerTool
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
@@ -925,7 +925,9 @@ class TestModulesIntegration:
             fork = SimpleNamespace(config=SimpleNamespace(name="fork"))
             for build in (
                 agent.executor._build_tool_context,
-                fork_tool_context(agent.executor._build_tool_context, fork),
+                child_tool_context(
+                    agent.executor._build_tool_context, fork, forked=True
+                ),
             ):
                 assert services(build)["network_policy"] is policy
                 assert services(build)["write_policy"] is writes
