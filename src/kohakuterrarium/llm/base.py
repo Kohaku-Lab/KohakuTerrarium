@@ -608,7 +608,7 @@ class BaseLLMProvider:
         self._last_usage = {}
         answered = False
         try:
-            asked = self._ask(
+            asked = self._chat_chunks(
                 self._normalize_messages(messages),
                 stream,
                 tools,
@@ -623,7 +623,7 @@ class BaseLLMProvider:
             if not answered:
                 self._begin_usage()
 
-    async def _ask(
+    async def _chat_chunks(
         self,
         normalized: list[dict[str, Any]],
         stream: bool,
