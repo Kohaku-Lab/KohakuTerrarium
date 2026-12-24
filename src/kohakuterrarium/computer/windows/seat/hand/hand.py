@@ -4,21 +4,50 @@ import math
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.computer.shared.files import is_there
+from PIL import Image, ImageChops
+
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
 SETTLE_S = 0.05
 MOVE_STEP_S = 0.008
 
+# How long a window has to show what was typed.
+SEEN_S, LOOK_EVERY_S = 0.6, 0.04
+# A letter changes more than a caret that blinks.
+WRITTEN_PIXELS = 4
+SHOWN_CHARS = 20
+NOT_SEEN = (
+    "typed, but nothing in the window in front is seen to have changed: look where the "
+    "text went, and click where it is to go before you type it again"
+)
+NOT_TAKEN = (
+    "nothing in the window in front is seen to have changed from {text!r}, which could "
+    "not be typed with keys. Some programs take nothing but keys: put the text on the "
+    "clipboard with a `run` step (Set-Clipboard) and paste it with ctrl+v. If it was "
+    "not in a text field, click there first"
+)
+
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
 
 
 class HandError(Exception):
     """Something the seat cannot do; the text says what."""
+
+
+@dataclass
+class Piece:
+    """Text that is typed in one way, and what the window showed before it."""
+
+    by_key: bool
+    before: Image.Image
+    text: str = ""
+    was_seen: bool = False
 
 
 class SeatHand:
@@ -131,7 +160,7 @@ class SeatHand:
             case "keys_up":
                 self._release([self._code(name) for name in split(step["keys"])])
             case "type":
-                self._type(step["text"], step.get("ms", 8))
+                return self._type(step["text"], step.get("ms", 8))
             case "run":
                 return self._script(
                     step.get("language", "bash"),
@@ -191,14 +220,65 @@ class SeatHand:
             if code in self._held_keys:
                 self._held_keys.remove(code)
 
-    def _type(self, text: str, gap_ms: float) -> None:
-        for char in text.replace("\r\n", "\n"):
-            self._go_on()
-            if char in "\n\t":
-                self._release(self._press("enter" if char == "\n" else "tab"))
-            else:
-                self._devices.character(char)
-            time.sleep(gap_ms / 1000)
+    def _type(self, text: str, gap_ms: float) -> dict[str, Any] | None:
+        """Type with keys as far as there are keys, and say what had no effect."""
+        # the first piece of each kind is looked at: with a key, and without one
+        seen: dict[bool, Piece] = {}
+        with self._devices.letters as letters:
+            piece: Piece | None = None
+            for char in text.replace("\r\n", "\n"):
+                self._go_on()
+                if char in "\n\t":
+                    self._end(piece)
+                    piece = None
+                    self._release(self._press("enter" if char == "\n" else "tab"))
+                    time.sleep(gap_ms / 1000)
+                    continue
+                stroke = None if self._held_keys else letters.stroke(char)
+                by_key = stroke is not None
+                if piece is not None and piece.by_key != by_key:
+                    self._end(piece)
+                    piece = None
+                if piece is None and by_key not in seen and not char.isspace():
+                    piece = seen[by_key] = Piece(by_key, self._front_picture())
+                if piece is not None:
+                    piece.text += char
+                if stroke is not None:
+                    self._devices.stroke(stroke)
+                else:
+                    self._devices.character(char)
+                time.sleep(gap_ms / 1000)
+            self._end(piece)
+        return self._without_effect([one for one in seen.values() if not one.was_seen])
+
+    def _end(self, piece: "Piece | None") -> None:
+        """Wait until the window shows ``piece``, for a moment at most."""
+        until = time.monotonic() + SEEN_S
+        while piece is not None and not piece.was_seen:
+            piece.was_seen = written(piece.before, self._front_picture())
+            if time.monotonic() > until:
+                return
+            time.sleep(0 if piece.was_seen else LOOK_EVERY_S)
+
+    def _front_picture(self) -> Image.Image:
+        """What the window in front shows, the whole seat when there is none."""
+        width, height = self._devices.size
+        front = self._api.front()
+        left, top, wide, high = self._api.frame(front) if front else (0, 0, 0, 0)
+        right, bottom = min(width, left + wide), min(height, top + high)
+        left, top = max(0, left), max(0, top)
+        if right <= left or bottom <= top:
+            return self._eyes.image()
+        return self._eyes.image((left, top, right - left, bottom - top))
+
+    def _without_effect(self, pieces: "list[Piece]") -> dict[str, Any] | None:
+        if not pieces:
+            return None
+        if all(piece.by_key for piece in pieces):
+            return {"text": NOT_SEEN}
+        kept = next(piece.text for piece in pieces if not piece.by_key)
+        shown = kept[:SHOWN_CHARS] + ("..." if len(kept) > SHOWN_CHARS else "")
+        return {"text": NOT_TAKEN.format(text=shown)}
 
     def _code(self, name: str) -> int:
         code = self._devices.code_of(name)
@@ -221,6 +301,14 @@ class SeatHand:
                 row = {"id": str(window), "title": title, **dict(box)}
                 found.append({**row, "active": window == front})
         return found
+
+
+def written(before: Image.Image, now: Image.Image) -> bool:
+    """Whether more changed than a caret that blinks."""
+    if before.size != now.size:
+        return True
+    box = ImageChops.difference(before, now).getbbox()
+    return box is not None and min(box[2] - box[0], box[3] - box[1]) >= WRITTEN_PIXELS
 
 
 def split(combo: str) -> list[str]:
