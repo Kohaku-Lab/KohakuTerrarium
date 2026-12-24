@@ -928,7 +928,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # A team has a name none of its creatures has: looked at from outside first,
         # its chat still opens with what its creatures said.
         server.http.put(f"/api/sessions/{sid}/title", json={"title": "Front desk"})
-        page.evaluate("() => localStorage.clear()")
+        page.evaluate("() => { localStorage.clear(); sessionStorage.clear() }")
         page.reload()
         page.locator("[data-test=rail-view-running]").click()
         team = page.locator("[draggable]", has_text="Front desk")
