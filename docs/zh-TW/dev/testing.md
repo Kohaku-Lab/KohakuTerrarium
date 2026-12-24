@@ -193,7 +193,7 @@ from kohakuterrarium.testing import TestAgentBuilder
 
 env = (
     TestAgentBuilder()
-    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]", "Done."])
+    .with_llm_script(["[/bash]@@command=echo hi\n[bash/]"])
     .with_builtin_tools(["bash", "read"])
     .with_system_prompt("You are a test agent.")
     .with_session("test_session")
@@ -202,15 +202,17 @@ env = (
 
 await env.inject("please echo")
 
-assert env.llm.call_count >= 1
-env.output.assert_text_contains("Done")
+env.output.assert_activity_count("tool_start", 1)
+results = await env.executor.wait_all()
+assert "hi" in next(iter(results.values())).get_text_output()
 ```
 
 `env` 是一個 `TestAgentEnv`，暴露 `llm`、`output`、`controller`、
 `executor`、`registry`、`router`、`session`。`env.inject(text)`
-會跑一回合：推一個 user-input 事件進去、從 scripted LLM
-串流、剖析 tool/command 事件、把工具透過 executor 派發、
-其餘的路由到 `OutputRouter`。要用原始事件就用
+會呼叫模型一次：推一個 user-input 事件進去、從 scripted LLM
+串流、剖析 tool/command 事件、透過 executor 啟動工具、
+其餘的路由到 `OutputRouter`。工具的結果不會送回模型；要跑完整一輪，用
+`Agent.build(config, llm=ScriptedLLM([...]))`。要用原始事件就用
 `env.inject_event(TriggerEvent(...))`。
 
 Builder 方法（見 `testing/agent.py:19`）：

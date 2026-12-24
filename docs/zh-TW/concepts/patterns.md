@@ -98,7 +98,7 @@ triggers:
 
 ## 7. 用 framework commands 做 inline control
 
-**形狀。** 在同一輪內，controller 可以送出一些直接跟框架對話的小型 inline 指令：`info` 可按需載入某個 tool 的完整文件，`read_job` 可讀取執行中背景工具的部分輸出，`jobs` 可列出待處理工作，`wait` 可等待某個 stateful sub-agent。這些都是 inline 執行，不需要新的 LLM round-trip。
+**形狀。** 在同一輪內，controller 可以送出一些直接跟框架對話的小型 inline 指令：`info` 可按需載入某個 tool 的完整文件，`read_job` 可讀取執行中背景工具的部分輸出，`jobs` 可列出待處理工作，`wait` 可等待某個 stateful sub-agent。答案直接放進訊息裡、緊接在指令之後；訊息在那裡結束時，模型會在同一輪帶著答案繼續。
 
 這是給文字形式的 `tool_format` 用的；在 bracket 形式下，一個 command 呼叫會長成 `[/info]tool_name[info/]`。
 

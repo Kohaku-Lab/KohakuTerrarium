@@ -70,8 +70,8 @@ asyncio.run(main())
 
 `Agent.build` 接受設定資料夾路徑、`@pkg/...` 套件參照，或一個
 已載入的 `AgentConfig`。它回傳的 agent **尚未啟動**：
-`await agent.start()` 一定要跟 `await agent.stop()` 成對
-(`Agent` 沒有 `async with`)。
+`async with agent:` 會啟動它並在最後停止；也可以自己成對呼叫
+`await agent.start()` 與 `await agent.stop()`。
 
 `agent.run_forever()` 是自主主迴圈 (由輸入模組 + 觸發器
 驅動 agent，直到輸入結束)，`kt run` 走的就是它。
@@ -349,7 +349,7 @@ await agent.stop()
 
 ## 乾淨地收尾
 
-- `Agent`：用 `try/finally` 讓 `start()` / `stop()` 成對。
+- `Agent`：用 `async with`，或用 `try/finally` 讓 `start()` / `stop()` 成對。
 - `Terrarium`：用 `async with`：離開時跑 `shutdown()`，停止所有
   生物，並關閉引擎建立的每個 session store。
 - `agent.interrupt()` / `creature.agent.interrupt()` 可以從任何

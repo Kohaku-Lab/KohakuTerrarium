@@ -140,9 +140,9 @@ Construction:
 
 Lifecycle:
 
-- `await agent.start()` / `await agent.stop()`: always pair them
-  (there is no `async with` on `Agent`).
-- `await agent.run_forever()`: the legacy autonomous main loop
+- `async with agent:` starts it and stops it at the end; or pair
+  `await agent.start()` / `await agent.stop()` yourself.
+- `await agent.run_forever()`: the autonomous main loop
   (input module + triggers drive the agent until the input exits).
   This is what `kt run` does; one-shot scripts use `run` instead.
 - `agent.interrupt()`: cancel the active turn (non-blocking). With

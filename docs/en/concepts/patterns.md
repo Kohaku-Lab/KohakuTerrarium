@@ -151,7 +151,7 @@ be visible as separate creatures.
 
 ## 7. Inline control via framework commands
 
-**Shape.** Inside a turn, the controller emits small inline directives that talk to the framework: the `info` command loads a tool's full docs on demand, `read_job` reads partial output from a running background tool, `jobs` lists pending work, `wait` blocks on a stateful sub-agent. These run inline, with no new LLM round-trip.
+**Shape.** Inside a turn, the controller emits small inline directives that talk to the framework: the `info` command loads a tool's full docs on demand, `read_job` reads partial output from a running background tool, `jobs` lists pending work, `wait` blocks on a stateful sub-agent. The answer is put into the message right after the command; when the message ends there, the model goes on with it in the same turn.
 
 This is for the text formats of `tool_format`; in the bracket form, a command call looks like `[/info]tool_name[info/]`.
 

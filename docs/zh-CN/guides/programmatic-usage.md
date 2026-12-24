@@ -69,8 +69,9 @@ asyncio.run(main())
 （完整脚本：[`examples/code/programmatic_chat.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/programmatic_chat.py)。）
 
 `Agent.build` 接受配置文件夹路径、`@pkg/...` 包引用，或已加载的
-`AgentConfig`。它返回的 Agent **尚未启动**：`await agent.start()`
-一定要和 `await agent.stop()` 成对出现（`Agent` 上没有 `async with`）。
+`AgentConfig`。它返回的 Agent **尚未启动**：`async with agent:`
+会启动它并在最后停止；也可以自己成对调用 `await agent.start()` 与
+`await agent.stop()`。
 
 `agent.run_forever()` 是自治主循环（输入模块 + 触发器驱动
 Agent，直到输入退出），`kt run` 用的就是它。脚本几乎总是应该用
@@ -343,7 +344,7 @@ await agent.stop()
 
 ## 干净地停下来
 
-- `Agent`：在 `try/finally` 里成对调用 `start()` / `stop()`。
+- `Agent`：用 `async with`，或在 `try/finally` 里成对调用 `start()` / `stop()`。
 - `Terrarium`：用 `async with`，退出时跑 `shutdown()`，停止所有生物，
   关闭引擎创建的所有会话存储。
 - `agent.interrupt()` / `creature.agent.interrupt()` 可以从任意 asyncio

@@ -133,9 +133,9 @@ except kt.errors.KTError as e:
 
 生命週期：
 
-- `await agent.start()` / `await agent.stop()`：一定要成對呼叫
-  (`Agent` 沒有 `async with`)。
-- `await agent.run_forever()`：舊式的自主主迴圈
+- `async with agent:` 會啟動它並在最後停止；也可以自己成對呼叫
+  `await agent.start()` / `await agent.stop()`。
+- `await agent.run_forever()`：自主主迴圈
   (由輸入模組 + 觸發器驅動 agent，直到輸入結束)。
   `kt run` 走的就是這條路；一次性腳本請改用 `run`。
 - `agent.interrupt()`：取消進行中的輪次 (非阻塞)。加上 `send_now=True` 時，模型會隨使用者的下一則訊息得知哪些請求被打斷，以便回到那裡。

@@ -133,9 +133,9 @@ except kt.errors.KTError as e:
 
 生命周期：
 
-- `await agent.start()` / `await agent.stop()`：一定要成对调用
-  (`Agent` 没有 `async with`)。
-- `await agent.run_forever()`：旧式的自主主循环
+- `async with agent:` 会启动它并在最后停止；也可以自己成对调用
+  `await agent.start()` / `await agent.stop()`。
+- `await agent.run_forever()`：自主主循环
   (由输入模块 + 触发器驱动 agent，直到输入结束)。
   `kt run` 走的就是这条路；一次性脚本请改用 `run`。
 - `agent.interrupt()`：取消进行中的轮次 (非阻塞)。加上 `send_now=True` 时，模型会随用户的下一条消息得知哪些请求被打断，以便回到那里。

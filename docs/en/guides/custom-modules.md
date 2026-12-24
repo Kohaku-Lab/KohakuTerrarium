@@ -27,6 +27,7 @@ Contract (`kohakuterrarium.modules.tool.base`):
 
 - subclass `BaseTool`
 - implement `tool_name`, `description`, and `_execute(args, **kwargs) -> ToolResult`
+- describe the arguments for the model in `parameters`, a JSON schema (or return it from `get_parameters_schema()`)
 - set `needs_context = True` if you want `context=ToolContext`
 - optionally override `execution_mode`
 - optionally provide `prompt_contribution()` for a short prompt hint
@@ -40,19 +41,21 @@ Minimal tool:
 
 ```python
 # tools/my_tool.py
-from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
+from kohakuterrarium.modules.tool.base import (
+    BaseTool, ExecutionMode, ToolContext, ToolResult,
+)
 
 
 class MyTool(BaseTool):
+    tool_name = "my_tool"
+    description = "Do the thing."
+    execution_mode = ExecutionMode.DIRECT
     needs_context = True
-
-    @property
-    def tool_name(self) -> str:
-        return "my_tool"
-
-    @property
-    def description(self) -> str:
-        return "Do the thing."
+    parameters = {
+        "type": "object",
+        "properties": {"target": {"type": "string", "description": "What to do it to."}},
+        "required": ["target"],
+    }
 
     async def _execute(self, args: dict, *, context: ToolContext | None = None) -> ToolResult:
         target = args["target"]
@@ -73,7 +76,7 @@ tools:
 Tool execution modes (set via `BaseTool.execution_mode`):
 
 - **direct**: awaited within the turn, result becomes a `tool_complete` event.
-- **background**: submitted, returns a job id; result arrives later.
+- **background** (the default): submitted, returns a job id; result arrives later.
 - **stateful**: generator-like, yields intermediate results over multiple turns.
 
 Concurrency is a separate knob: set `is_concurrency_safe = False` on tools
@@ -215,15 +218,18 @@ remain the tool's responsibility.
 Testing:
 
 ```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
-env = (
-    TestAgentBuilder()
-    .with_llm_script(["[/my_tool]@@target=x\n[my_tool/]", "Done."])
-    .with_tool(MyTool())
-    .build()
-)
-await env.inject("do it")
-assert "Did the thing to x" in env.output.all_text
+from kohakuterrarium import Agent
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+llm = ScriptedLLM(["[/my_tool]@@target=x\n[my_tool/]", "Done."])
+config = AgentConfig(name="test", tool_format="bracket")
+agent = await Agent.build(config, llm=llm, tools=[MyTool()], io="headless")
+await agent.start()
+result = await agent.run("do it")
+await agent.stop()
+assert result.text == "Done."
+assert "Did the thing to x" in llm.last_user_message
 ```
 
 ## Inputs
@@ -649,28 +655,14 @@ See [Packages](packages.md).
 
 ## Testing custom modules
 
-`TestAgentBuilder` from `kohakuterrarium.testing` gives you a full agent with a `ScriptedLLM` and an `OutputRecorder`. You can inject your module directly:
+Build a real agent whose model is a script, and hand your module in, as in the [test of the tool](#tools) above. `Agent.build` takes `tools=[...]`, `plugins=[...]`, `subagents=[...]`, `outputs={"name": ...}` and `input_module=`; a trigger you test alone, with `await trigger.wait_for_trigger()`.
 
-```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
-
-env = (
-    TestAgentBuilder()
-    .with_llm_script([...])
-    .with_tool(MyTool())
-    .build()
-)
-await env.inject("...")
-assert env.output.all_text == "..."
-```
-
-For triggers: use `EventRecorder` and verify `TriggerEvent` shape.
+[Testing](../dev/testing.md) describes `ScriptedLLM`, `OutputRecorder` and the other helpers.
 
 ## Troubleshooting
 
 - **Module not found.** `module:` paths are relative to the creature folder. Use absolute paths if that's ambiguous.
 - **Tool isn't in the prompt.** Check `kt info path/to/creature`. The tool is probably silently rejected; confirm the YAML `class:` value matches the actual class name in the module. (The YAML key is `class`, not `class_name`; plugins also accept `class_name` for back-compat, but tools/inputs/outputs/triggers/sub-agents require `class`.)
-- **`needs_context=True` but `context` is `None` in tests.** `TestAgentBuilder` provides a context; make sure you called `.with_session(...)` if you need channels or scratchpad.
 - **Trigger doesn't resume.** Set `resumable = True` on the class and implement `to_resume_dict()`.
 
 ## See also

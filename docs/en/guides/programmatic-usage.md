@@ -71,8 +71,8 @@ asyncio.run(main())
 
 `Agent.build` accepts a config folder path, an `@pkg/...` package
 reference, or an already-loaded `AgentConfig`. It returns an agent that
-is **not started**, so always pair `await agent.start()` with
-`await agent.stop()` (there is no `async with` on `Agent`).
+is **not started**: `async with agent:` starts it and stops it at the end,
+or pair `await agent.start()` with `await agent.stop()` yourself.
 
 `agent.run_forever()` is the autonomous main loop (input module
 + triggers drive the agent until the input exits); it's what `kt run`
@@ -370,7 +370,7 @@ await agent.stop()
 
 ## Stopping cleanly
 
-- `Agent`: pair `start()` / `stop()` in `try/finally`.
+- `Agent`: use `async with`, or pair `start()` / `stop()` in `try/finally`.
 - `Terrarium`: use `async with`; `shutdown()` runs on exit, stops every
   creature, and closes every session store the engine minted.
 - `agent.interrupt()` / `creature.agent.interrupt()` cancels the active
