@@ -14,6 +14,8 @@ import recordings from '../src/data/recordings.json' with { type: 'json' }
 import { replayOf } from '../src/data/replays.mjs'
 import release from '../src/data/release.json' with { type: 'json' }
 import teams from '../src/data/teams.json' with { type: 'json' }
+import { install } from '../src/pages/install.mjs'
+import { wordsFor } from '../src/words/index.mjs'
 
 const site = fileURLToPath(new URL('..', import.meta.url))
 const LANGUAGES = ['en', 'zh-TW', 'zh-CN']
@@ -95,6 +97,30 @@ test('the front page begins with both ways to install, apart, and everything on 
     assert.doesNotMatch(app.slice(app.indexOf('<div data-on="any">')), /releases\/download/)
     assert.equal(page.split('data-creature=').length - 1, Object.keys(family).length)
   }
+})
+
+test('a package manager shows below its own product and system, folded, and not before it has the package', async () => {
+  const code = 'en'
+  const list = [
+    { product: 'app', system: 'windows', name: 'winget', line: 'winget install A' },
+    { product: 'app', system: 'linux', name: 'apt', first: 'echo "a" | sudo tee b && sudo apt update', line: 'sudo apt install A' },
+    { product: 'terminal', system: 'linux', name: 'apt', first: 'echo "a" | sudo tee b && sudo apt update', line: 'sudo apt install T' },
+    { product: 'terminal', system: 'linux', name: 'dnf', line: 'sudo dnf install T' },
+  ]
+  const shown = (packaged) => {
+    const page = install(wordsFor(code), code, packaged)
+    const [terminal, app] = page.slice(page.indexOf('id="start-terminal"')).split('id="start-app"')
+    const at = (part, system) => part.split(`<div data-on="${system}">`).slice(1).map((rest) => rest.split('</div>')[0]).join('')
+    return { terminal: (system) => at(terminal, system), app: (system) => at(app, system) }
+  }
+  const none = shown([])
+  for (const system of ['windows', 'macos', 'linux']) assert.doesNotMatch(none.terminal(system) + none.app(system), /<details/)
+  const some = shown(list)
+  assert.match(some.app('windows'), /<details[^>]*>.*winget install A/)
+  assert.match(some.app('linux'), /echo &quot;a&quot; \| sudo tee b &amp;&amp; sudo apt update.*sudo apt install A/)
+  assert.doesNotMatch(some.app('linux'), /install T/)
+  assert.match(some.terminal('linux'), /With apt or dnf.*sudo apt install T.*sudo dnf install T/)
+  assert.doesNotMatch(some.terminal('macos') + some.app('macos') + some.terminal('windows'), /<details/)
 })
 
 test('every sentence of the story and of the replays stays long enough to read, and nothing else happens meanwhile', async () => {

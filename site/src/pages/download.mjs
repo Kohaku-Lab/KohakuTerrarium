@@ -2,6 +2,7 @@ import release from '../data/release.json' with { type: 'json' }
 import { plain, wordsFor } from '../words/index.mjs'
 import { INSTALL, ORDER, command, foot } from './bits.mjs'
 import { extension, megabytes } from './install.mjs'
+import { managers } from './managers.mjs'
 
 function file(entry, t, main) {
   return `<li><a class="file${main ? ' main' : ''}" href="${entry.url}"><b>${extension(entry.name)}</b><span>${t(`file.${entry.kind}`)} · ${megabytes(entry.size)}</span></a></li>`
@@ -9,7 +10,7 @@ function file(entry, t, main) {
 
 function system(name, t) {
   const files = release.files.filter((entry) => entry.system === name)
-  return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0 || name === 'windows')).join('')}</ul><p class="small">${t(`app.${name}`)}</p></section>`
+  return `<section data-for="${name}"><h3>${t(name)}</h3><ul class="files">${files.map((entry, index) => file(entry, t, index === 0 || name === 'windows')).join('')}</ul><p class="small">${t(`app.${name}`)}</p>${managers('app', name, t)}</section>`
 }
 
 /** The download page in one language: two products side by side, then the phone, then the first steps. */
@@ -25,8 +26,8 @@ export function download({ code }) {
 <div class="order">
 <div class="ways">
 <section class="way" id="terminal" aria-labelledby="terminal-h"><h2 id="terminal-h">${t('term.h')}</h2><p class="what">${t('term.p')}</p>
-<div class="order"><section data-for="macos linux"><h3>${t('term.unix')}</h3>${command(INSTALL.unix, t)}</section>
-<section data-for="windows"><h3>${t('term.windows')}</h3>${command(INSTALL.windows, t)}</section></div>
+<div class="order"><section data-for="macos linux"><h3>${t('term.unix')}</h3>${command(INSTALL.unix, t)}${managers('terminal', 'macos', t)}${managers('terminal', 'linux', t)}</section>
+<section data-for="windows"><h3>${t('term.windows')}</h3>${command(INSTALL.windows, t)}${managers('terminal', 'windows', t)}</section></div>
 <p class="small">${t('term.scope', { unix: '/install.sh', windows: '/install.ps1' })}</p>
 <h3>${t('term.after')}</h3><dl class="uses">${uses.map(([line, key]) => `<div><dt><code>${line}</code></dt><dd>${t(key)}</dd></div>`).join('')}</dl>
 <p class="small">${t('term.needs')}</p>

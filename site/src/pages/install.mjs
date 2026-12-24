@@ -1,6 +1,7 @@
 import release from '../data/release.json' with { type: 'json' }
 import { plain } from '../words/index.mjs'
 import { INSTALL, command } from './bits.mjs'
+import { managers } from './managers.mjs'
 
 const SYSTEMS = ['windows', 'macos', 'linux', 'phone']
 /** The files offered at once; the download page has the others. */
@@ -21,14 +22,15 @@ const offer = (kind, t) => {
  * The two products beside each other, for one system at a time. Without a known
  * system both commands show, and the app leads to the list of all files.
  */
-export function install(t, code) {
+export function install(t, code, packaged) {
   const line = (systems, key, text) => `<div data-on="${systems} any"><p>${t(key)}</p>${command(text, t).replace('data-copy', `data-copy data-word="${plain(t('copy'))}"`)}</div>`
   const choice = SYSTEMS.map((name) => `<label><input type="radio" name="system" value="${name}"><span>${t(name === 'phone' ? 'in.phone' : name)}</span></label>`)
-  const files = Object.entries(OFFERED).map(([system, kinds]) => `<div data-on="${system}"><ul>${kinds.map((kind) => offer(kind, t)).join('')}</ul></div>`)
+  const files = Object.entries(OFFERED).map(([system, kinds]) => `<div data-on="${system}"><ul>${kinds.map((kind) => offer(kind, t)).join('')}</ul>${managers('app', system, t, packaged)}</div>`)
+  const typed = Object.keys(OFFERED).map((system) => [system, managers('terminal', system, t, packaged)]).filter(([, folded]) => folded).map(([system, folded]) => `<div data-on="${system}">${folded}</div>`)
   const every = `<div data-on="any"><p>${t('in.any')}</p><ul>${Object.keys(OFFERED).map((name) => `<li><a class="button" href="/${code}/download#app">${t(name)}</a></li>`).join('')}</ul></div>`
   return `<section class="install" id="start" aria-label="${plain(t('in.h'))}">
 <fieldset><legend>${t('in.for')}</legend>${choice.join('')}</fieldset>
-<div class="two" data-on="windows macos linux any"><section id="start-terminal"><h2>${t('term.h')} <small>${t('in.term')}</small></h2>${line('windows', 'term.windows', INSTALL.windows)}${line('macos linux', 'term.unix', INSTALL.unix)}</section>
+<div class="two" data-on="windows macos linux any"><section id="start-terminal"><h2>${t('term.h')} <small>${t('in.term')}</small></h2>${line('windows', 'term.windows', INSTALL.windows)}${line('macos linux', 'term.unix', INSTALL.unix)}${typed.join('')}</section>
 <section id="start-app"><h2>${t('app.h')} <small>${t('in.app')}</small></h2>${files.join('')}${every}</section></div>
 <section class="mobile" id="start-phone" data-on="phone"><h2>${t('phone.h')}</h2><p>${t('in.phone.p')}</p><ul><li><a class="button main" href="/${code}/download#phone">${t('in.phone.how')}</a></li><li data-android><a class="button" href="${release.android.url}">${t('in.phone.app', { version: release.android.version })}</a></li></ul></section>
 <p class="small" data-on="windows macos linux any">${t('in.more')}</p>

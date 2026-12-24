@@ -38,6 +38,10 @@ export default {
   ],
   'term.pip': ['With your own Python', '用你自己的 Python', '用你自己的 Python'],
   'term.pip.p': ['Only Python 3.12 and newer is tested. This is also the way for an Intel Mac, and for using KohakuTerrarium [from your own code](/docs/guides/programmatic-usage).', '只有 Python 3.12 以上經過測試。Intel Mac，或想[從自己的程式裡用](/docs/guides/programmatic-usage) KohakuTerrarium，也走這條路。', '只有 Python 3.12 以上经过测试。Intel Mac，或想[在自己的程序里用](/docs/guides/programmatic-usage) KohakuTerrarium，也走这条路。'],
+  'pkg.h': ['With {names}', '用 {names}', '用 {names}'],
+  'pkg.or': [' or ', ' 或 ', ' 或 '],
+  'pkg.first': ['Once, so that your system knows our packages:', '先做一次，讓系統認得我們的套件：', '先做一次，让系统认得我们的包：'],
+  'pkg.then': ['Then install it:', '再安裝：', '再安装：'],
   'term.docker': ['With Docker', '用 Docker', '用 Docker'],
   'term.docker.p': ['The page opens on port 8001, and the volume `kt` keeps the data. Before other people can reach it, read about [the host token](/docs/guides/authentication).', '網頁開在 8001 埠，資料存在 `kt` 這個 volume。讓別人連得到之前，先看[主機權杖](/docs/guides/authentication)。', '网页开在 8001 端口，数据存在 `kt` 这个 volume。让别人连得到之前，先看[主机令牌](/docs/guides/authentication)。'],
 

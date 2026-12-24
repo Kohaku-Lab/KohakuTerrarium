@@ -161,3 +161,30 @@
     min-height: 44px;
   }
 }
+
+/* The package managers stay folded, and look like a second way. */
+.managers {
+  margin-top: 10px;
+}
+
+.managers summary {
+  width: max-content;
+  max-width: 100%;
+  padding: 4px 0;
+  color: var(--kg-muted);
+  cursor: pointer;
+}
+
+.managers summary:hover {
+  color: var(--kg-text);
+}
+
+.managers h4 {
+  margin: 10px 0 0;
+  font-size: var(--kg-fs-body);
+}
+
+.managers p {
+  margin-top: 8px;
+  color: var(--kg-text-2);
+}

@@ -240,6 +240,25 @@
   content: attr(aria-label);
 }
 
+.install .managers .line pre {
+  font-size: 0.875rem;
+}
+
+.install .managers .line [data-copy] {
+  min-height: 32px;
+  padding: 0 8px;
+  background: none;
+  color: var(--kg-muted);
+}
+
+.install .managers .line [data-copy]:hover {
+  background: var(--kg-press);
+}
+
+.install .managers .line [data-copy]:not([data-done])::after {
+  content: none;
+}
+
 .install ul {
   display: flex;
   flex-wrap: wrap;
