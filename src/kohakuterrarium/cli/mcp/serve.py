@@ -10,6 +10,7 @@ from kohakuterrarium.cli.program_download import (
     agreed_to_download,
     show_progress,
 )
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import manage
 from kohakuterrarium.mcp_server.migration import migrate
@@ -46,6 +47,14 @@ _NO_WORKSPACE = (
     "or kt mcp-serve workspace add NAME PATH."
 )
 _REPLACE = "The address is a new one: replace the URL in ChatGPT."
+_SHARED = (
+    "KT's own page has this address open too, so an agent may reach either of the two; "
+    "to stop the other one, press Close under Settings > Use from outside."
+)
+_SHARED_NGROK = (
+    "KT's own page has this address open too, and ngrok leads it to only one of the "
+    "two; to stop the other one, press Close under Settings > Use from outside."
+)
 
 
 def _how_to_connect(record) -> str:
@@ -79,7 +88,7 @@ def _have_program(store: EndpointStore, *, allowed: bool, ask: bool) -> bool:
     if not allowed:
         if not ask:
             raise RuntimeError(f"{name} from {SOURCE} is needed. {unasked}")
-        if not agreed_to_download(name, SOURCE, program.size, unasked):
+        if not agreed_to_download(name, SOURCE, program.size, say(unasked)):
             return False
     try:
         program.download(show_progress if ask else lambda _done, _size: None)
@@ -232,6 +241,8 @@ def mcp_serve_cli(args) -> int:
                 print("Pending setup settings; stop and start to apply:")
                 for key, change in result["pending_changes"].items():
                     print(f"  {key}: {change['running']!r} -> {change['configured']!r}")
+            if result.get("address_shared"):
+                print(_SHARED_NGROK if result["tunnel"] == "ngrok" else _SHARED)
             if result.get("error"):
                 print(result["error"])
             if command in {"start", "restart"} and result.get("public_ready"):

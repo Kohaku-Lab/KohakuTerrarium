@@ -1,6 +1,9 @@
 import { computed, ref, watch } from "vue"
 
 const activeStates = new Set(["waiting", "running"])
+/** What the turn of a session does: its state, or "outage" while the service of its model is silent. */
+const doingOf = (turn) =>
+  turn?.state === "running" && turn.outage && !turn.outage.who ? "outage" : turn?.state
 const knownStates = new Set([
   ...activeStates,
   "idle",
@@ -46,5 +49,6 @@ export function useRailTurn(getInstance) {
       : ended_at
     return formatTurnElapsed(started_at, end)
   })
-  return { state, elapsed }
+  const doing = computed(() => state.value && doingOf(turn.value))
+  return { state: doing, elapsed }
 }

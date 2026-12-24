@@ -346,6 +346,8 @@ class TestMultinodeJourney:
                     for _ in range(3)
                 ),
                 # Generic filler responses for the many unscripted turns.
+                ScriptEntry(response="", match="is it awake", breaks=True),
+                ScriptEntry(response="awake on w1", match="is it awake"),
                 ScriptEntry(response="a1"),
                 ScriptEntry(response="a2"),
                 ScriptEntry(response="a3"),
@@ -825,6 +827,32 @@ async def _drive_journey(
         bool(text2) and "ERROR:" not in text2,
         f"reply={text2!r}",
     )
+
+    # The model does not answer the worker's creature: the page is told, and
+    # "Try now" reaches the worker.
+    async with bugs.step("4a a wait for the model of a worker's creature"):
+        async with host.api_ws(chat_url_a) as ws:
+            await ws.send(json.dumps({"type": "input", "content": "is it awake"}))
+
+            async def told(kind: str) -> dict:
+                while (frame := json.loads(await ws.recv())).get("type") != kind:
+                    pass
+                return frame
+
+            frame = await asyncio.wait_for(told("service_outage"), OP_TIMEOUT)
+            waits = frame["outage"] or {}
+            path = f"/api/sessions/{graph_a}/creatures/{a_id}/outage"
+            pressed = await host.http.post(path, json={})
+            frame = await asyncio.wait_for(told("service_outage"), OP_TIMEOUT)
+            text = await asyncio.wait_for(told("text"), OP_TIMEOUT)
+        bugs.check(
+            "4a the wait is told, ended from the page, and the answer comes",
+            (waits.get("try"), waits.get("of")) == (1, 20)
+            and pressed.json() == {"waited": True}
+            and frame["outage"] is None
+            and "awake" in text["content"],
+            f"{waits} {pressed.text} {frame} {text}",
+        )
 
     # === 5. user opens graph editor — runtime-graph snapshot =====
     snap = await asyncio.wait_for(

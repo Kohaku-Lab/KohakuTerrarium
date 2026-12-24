@@ -190,7 +190,9 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         reason = status["reason"]
         said = _reason(reason, status["reason_detail"]) or say("it was closed")
         print(say("Not open: {reason}.", reason=said))
+        _print_other_program(status)
         return 1
+    _print_other_program(status)
     if status["code"] is None and status["request"] is None:
         status = server.ask("POST", "/code")
     if status["code"]:
@@ -305,7 +307,7 @@ def _wait_for_setup(server: _Server, way: str) -> None:
 
 def _part(status: dict[str, Any], way: str, part: str) -> Any:
     ways = [entry for entry in status["ways"] if entry["id"] == way]
-    return ways[0][part] if ways else None
+    return ways[0].get(part) if ways else None
 
 
 def _way_id(name: str) -> str:
@@ -355,6 +357,23 @@ def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
     return allow
 
 
+def _print_other_program(status: dict[str, Any]) -> None:
+    """Say it when ``kt mcp-serve`` has the address open at the same time."""
+    way = status["way"]
+    stop = _part(status, way, "stop_other") if way else None
+    if not stop:
+        return
+    either = (
+        "`kt mcp-serve` has this address open too, so a device may reach either of the "
+        "two. To stop that one: {command}"
+    )
+    only_one = (
+        "`kt mcp-serve` has this address open too, and ngrok leads it to only one of "
+        "the two. To stop that one: {command}"
+    )
+    _print_wrapped(only_one if way == "ngrok" else either, command=stop)
+
+
 def _print_status(status: dict[str, Any]) -> None:
     print(say(_STATES.get(status["state"], "Use from other devices is closed.")))
     if status["address"]:
@@ -364,6 +383,7 @@ def _print_status(status: dict[str, Any]) -> None:
         again = "Not open because {reason}; trying again by itself."
         waits = status["state"] == "waiting"
         print("  " + say(again if waits else "Not open: {reason}.", reason=said))
+    _print_other_program(status)
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
         last = say("last used {time}", time=used)

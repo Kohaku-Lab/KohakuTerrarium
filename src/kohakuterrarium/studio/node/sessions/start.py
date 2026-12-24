@@ -30,6 +30,7 @@ from kohakuterrarium.terrarium.session.autosession import (
     announce_opening,
     end_failed_session,
 )
+from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 
@@ -113,7 +114,9 @@ async def _start_creature(
             engine, creature, config_path=config_path or ""
         )
         if name and name.strip():
-            persist_session_name(service, creature.graph_id, creature.name)
+            persist_session_name(
+                service, creature.graph_id, creature.name, chosen=False
+            )
         await engine.settle(cid)
         await engine.start(cid)
     except BaseException:
@@ -289,7 +292,7 @@ def _open_recipe_store(path: Path, name: str, **meta: Any) -> SessionStore:
     try:
         store.init_meta(**meta)
         if name:
-            store.meta["name"] = name
+            write_name(store.meta, name, chosen=False)
     except BaseException:
         store.close(update_status=False)
         raise

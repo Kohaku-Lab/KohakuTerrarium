@@ -1,0 +1,71 @@
+"""Which HTTP status an error of the framework becomes."""
+
+import httpx
+import pytest
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.errors import (
+    ConflictError,
+    KTError,
+    NotFoundError,
+    SessionError,
+    SessionLockedError,
+    SessionNotResumableError,
+)
+from kohakuterrarium.laboratory._internal.client import (
+    RequestAbortedError,
+    RequestFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    ServiceNotAvailableError,
+)
+from kohakuterrarium.terrarium.drive.errors import (
+    DriveBackpressureError,
+    DriveConflictError,
+    DriveNotFoundError,
+    DrivePermissionError,
+    DriveRegistrationDisabledError,
+    DriveStorageError,
+    DriveTransitionError,
+)
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
+
+
+@pytest.mark.parametrize(
+    "error, status",
+    [
+        (NotFoundError("why"), 404),
+        (ConflictError("why"), 409),
+        (SessionLockedError("why", holder_pid=4242), 409),
+        (SessionNotResumableError("why"), 400),
+        (SessionError("why"), 500),
+        (KTError("why"), 500),
+        (NodeLostError("why"), 502),
+        (RequestTimeoutError("why"), 504),
+        (RequestAbortedError("why"), 502),
+        (ServiceNotAvailableError("why"), 502),
+        (RequestFailedError("why"), 502),
+        (RequestRefusedError("why"), 502),
+        (DriveNotFoundError("why"), 404),
+        (DriveConflictError("why", expected_revision=1, actual_revision=3), 409),
+        (DrivePermissionError("why"), 403),
+        (DriveRegistrationDisabledError("why"), 422),
+        (DriveTransitionError("why"), 422),
+        (DriveBackpressureError("why"), 429),
+        (DriveStorageError("why"), 503),
+        (RequestTimeoutError(), 504),
+    ],
+)
+async def test_an_error_reaches_the_page_with_its_status_and_its_words(error, status):
+    app = create_app()
+
+    @app.get("/api/fails")
+    async def fails():
+        raise error
+
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+        answer = await http.get("/api/fails")
+    assert answer.status_code == status
+    words = "why" if "why" in str(error) else type(error).__name__
+    assert words in str(answer.json()["detail"])

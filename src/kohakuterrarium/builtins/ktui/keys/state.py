@@ -28,6 +28,8 @@ class KeyState:
     working: str = ""
     # the ``!`` command there that runs last, after what the creature does
     command: str = ""
+    # the service of a model does not answer that creature or one of its sub-agents
+    outage: bool = False
     # conversations to switch between, approvals waiting, queued messages, active-row entries
     chats: int = 1
     waiting: int = 0

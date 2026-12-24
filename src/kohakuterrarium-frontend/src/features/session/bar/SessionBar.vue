@@ -25,7 +25,7 @@ import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
 import { useTabRoom } from "@/features/session/bar/useTabRoom"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, isSessionBusy, soleConfigName } from "@/features/session/model/sessionModel"
+import { creatureState, sessionWork, soleConfigName } from "@/features/session/model/sessionModel"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import StatusItems from "@/ext/kinds/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -47,7 +47,7 @@ function answer(ask) {
 const STATUSES = new Set(["running", "away"])
 const status = computed(() => ctx.instance.value?.status)
 const away = computed(() => status.value === "away")
-const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) ? status.value : "stopped", isSessionBusy(ctx.chat))))
+const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) ? status.value : "stopped", sessionWork(ctx.chat))))
 const name = sessionTitle.name
 const config = computed(() => soleConfigName(ctx.instance.value, name.value))
 const barEl = ref(null)

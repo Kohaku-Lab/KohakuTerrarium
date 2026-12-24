@@ -22,13 +22,16 @@ class HandConnection:
     """Requests one at a time, each answered by one line.
 
     A cancelled request is stopped at the other end too, and its answer is taken
-    off the line before the next request goes out.
+    off the line before the next request goes out. A request that ``gives_way`` is
+    hurried when another one waits for its end.
     """
 
     def __init__(self, process: asyncio.subprocess.Process) -> None:
         self._process = process
         self._lock = asyncio.Lock()
         self._number = 0
+        self._in_line = 0
+        self._gives_way = 0
         self._said = ""
         self._errors = asyncio.create_task(self._keep_errors())
         self._clearing: asyncio.Task | None = None
@@ -62,20 +65,31 @@ class HandConnection:
     def alive(self) -> bool:
         return self._process.returncode is None
 
-    async def ask(self, op: str, **values: Any) -> dict[str, Any]:
+    async def ask(
+        self, op: str, *, gives_way: bool = False, **values: Any
+    ) -> dict[str, Any]:
         """Send one request and return its answer; an ``error`` in it raises."""
-        async with self._lock:
+        self._in_line += 1
+        try:
+            if self._gives_way:
+                await self._hurry()
+            await self._lock.acquire()
+        finally:
+            self._in_line -= 1
+        try:
             if self._clearing is not None:
                 await asyncio.shield(self._clearing)
             self._number += 1
             number = self._number
             request = {"id": number, "op": op, **values}
-            exchange = asyncio.create_task(self._exchange(request))
+            exchange = asyncio.create_task(self._exchange(request, gives_way))
             try:
                 answer = await asyncio.shield(exchange)
             except asyncio.CancelledError:
                 self._clearing = asyncio.create_task(self._clear(exchange))
                 raise
+        finally:
+            self._lock.release()
         if "error" in answer:
             raise ScreenError(answer["error"])
         return answer
@@ -91,9 +105,21 @@ class HandConnection:
             await self._process.wait()
         await asyncio.wait({self._errors}, timeout=CLOSE_S)
 
-    async def _exchange(self, request: dict[str, Any]) -> dict[str, Any]:
+    async def _exchange(
+        self, request: dict[str, Any], gives_way: bool = False
+    ) -> dict[str, Any]:
         await self._send(request)
-        return await self._answer(request["id"])
+        if gives_way:
+            self._gives_way = request["id"]
+            if self._in_line:
+                await self._hurry()
+        try:
+            return await self._answer(request["id"])
+        finally:
+            self._gives_way = 0
+
+    async def _hurry(self) -> None:
+        await self._send({"id": 0, "op": "hurry", "of": self._gives_way})
 
     async def _clear(self, exchange: asyncio.Task) -> None:
         """Stop the running request and take its answer; then allow new ones."""

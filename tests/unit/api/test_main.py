@@ -1,12 +1,9 @@
-"""Unit tests for the ``python -m kohakuterrarium.api.main`` entry point."""
+"""What ``python -m kohakuterrarium.api.main`` says before it serves."""
 
-import functools
 import json
 import os
 import subprocess
 import sys
-
-import pytest
 
 STARTS = {
     "open": ([], {}),
@@ -30,9 +27,7 @@ print(json.dumps(printed))
 """
 
 
-@functools.cache
-def _printed() -> dict[str, list[str]]:
-    """The lines the entry point prints before it serves, for each of ``STARTS``."""
+def test_it_names_its_address_and_warns_only_when_anybody_may_come_in():
     result = subprocess.run(
         [sys.executable, "-c", _RUN, json.dumps(STARTS)],
         env=os.environ,
@@ -41,22 +36,15 @@ def _printed() -> dict[str, list[str]]:
         encoding="utf-8",
     )
     assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout.splitlines()[-1])
-
-
-@pytest.mark.parametrize("start", ["open", "reload"])
-def test_an_open_server_names_its_address_and_the_risk(start):
-    url, *notes, bound = _printed()[start]
-    assert url == "KohakuTerrarium API server: http://127.0.0.1:8001"
-    assert "WARNING: no login is set" in notes[-1]
-    assert bound == "bound to 0.0.0.0 8001"
-
-
-def test_a_protected_or_local_server_does_not_warn():
-    protected = _printed()["protected"]
-    assert protected[0].endswith("http://127.0.0.1:8080")
-    assert "WARNING" not in "\n".join(protected)
-    assert _printed()["local"] == [
+    printed = json.loads(result.stdout.splitlines()[-1])
+    for start in ("open", "reload"):
+        url, *notes, bound = printed[start]
+        assert url == "KohakuTerrarium API server: http://127.0.0.1:8001"
+        assert "WARNING: no login is set" in notes[-1]
+        assert bound == "bound to 0.0.0.0 8001"
+    assert printed["protected"][0].endswith("http://127.0.0.1:8080")
+    assert "WARNING" not in "\n".join(printed["protected"])
+    assert printed["local"] == [
         "KohakuTerrarium API server: http://127.0.0.1:8080",
         "bound to 127.0.0.1 8080",
     ]

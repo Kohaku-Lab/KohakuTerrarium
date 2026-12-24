@@ -11,11 +11,17 @@ export function insideStatus(creature, busy) {
   return busy ? "busy" : "idle"
 }
 
-/** What a whole session does, for its `CreatureMark`: "processing" while one of its creatures is, stopped when all are, "away" when all are; otherwise those that are away do not count. */
+function waitsForService(rows) {
+  const busy = rows.filter((row) => row.busy)
+  return busy.length > 0 && busy.every((row) => row.busy === "outage")
+}
+
+/** What a whole session does, for its `CreatureMark`: "processing" while one of its creatures is, "outage" when each that works waits for the service of its model, stopped when all are, "away" when all are; otherwise those that are away do not count. */
 export function sessionState(rows) {
   const all = rows.filter((row) => row.kind === "creature")
   const creatures = all.filter(isPresent)
   if (all.length && !creatures.length) return "away"
+  if (waitsForService(creatures)) return "outage"
   if (creatures.some((row) => row.busy)) return "processing"
   return creatures.length && creatures.every((row) => row.status === "stopped") ? "stopped" : "idle"
 }
@@ -41,6 +47,7 @@ export function stateLine(rows) {
   }
   if (creatures.length === 1) {
     if (creatures[0].status === "stopped") return [["touch.session.stopped", {}]]
+    if (waitsForService(creatures)) return [["outage.state", {}]]
     return [[busy ? "touch.session.busy" : "touch.session.idle", {}]]
   }
   const n = creatures.length

@@ -7,6 +7,9 @@ from typing import Any
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 
+# Its ``outage`` tells which service a creature waits for, None when it does not.
+OUTAGE_ACTIVITY = "service_outage"
+
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -35,6 +38,8 @@ class TurnObserver(BaseOutputModule):
     outcome: str = "completed"
     # How many turns have begun; two of them may carry the same times.
     number: int = 0
+    # The last turn ended with a fault of the model's service that passes.
+    service_failed: bool = False
 
     def __init__(self, on_change: Callable[[], None] | None = None) -> None:
         super().__init__()
@@ -56,6 +61,7 @@ class TurnObserver(BaseOutputModule):
         self.started_at = utc_now()
         self.ended_at = None
         self.outcome = "completed"
+        self.service_failed = False
         self._tell()
 
     async def on_processing_end(self) -> None:
@@ -75,10 +81,13 @@ class TurnObserver(BaseOutputModule):
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
+        if activity_type == OUTAGE_ACTIVITY:
+            self._tell()
         if not self.in_turn:
             return
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
+            self.service_failed = bool(metadata.get("passing"))
         elif activity_type in ("processing_error", "turn_error"):
             if metadata.get("stopped") and self.outcome != "failed":
                 self.outcome = "stopped"
@@ -86,8 +95,9 @@ class TurnObserver(BaseOutputModule):
             self.outcome = "interrupted"
 
     def read(self, agent: Any, *, input_failed_at: str | None = None) -> dict[str, Any]:
-        """The turn's ``number``, state and times, the ``job`` it runs now, by name, and
-        the ``ask`` it waits with (``WidgetService.pending_question``)."""
+        """The turn's ``number``, state and times, the ``job`` it runs now, by name, the
+        ``ask`` it waits with (``WidgetService.pending_question``), and the model's
+        service it waits for (``OutageDesk.told``)."""
         started_at, ended_at = self.started_at, self.ended_at
         job_name = ask = None
         if input_failed_at is not None:
@@ -125,6 +135,7 @@ class TurnObserver(BaseOutputModule):
             "ended_at": ended_at,
             "job": job_name,
             "ask": ask,
+            "outage": agent.outage.told() if state == "running" else None,
         }
 
 

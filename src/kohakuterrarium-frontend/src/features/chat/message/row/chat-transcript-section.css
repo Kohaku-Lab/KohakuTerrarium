@@ -150,6 +150,21 @@
   font-size: var(--kt-fs-body);
 }
 
+.kt-transcript-processing.is-still {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+
+/* On a narrow place the sentence wraps beside its dot, and the buttons go below it. */
+.kt-transcript-processing.is-still .kt-transcript-processing__label {
+  flex: 0 1 auto;
+  max-width: calc(100% - 1.125rem);
+}
+
+.kt-transcript-processing.is-still > * {
+  animation: none;
+}
+
 .kt-transcript-processing__dot {
   width: 0.5rem;
   height: 0.5rem;

@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.ktui.words import say
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
+WAITS = "◷"
 SENDS, LISTENS, BOTH = "●", "○", "◉"
 FROM, RIGHT, LEFT = "■", "▶", "◀"
 ABOUT_MAX = 60
@@ -87,6 +88,19 @@ def _creature(shell: "KtuiShell", cid: str, name: str) -> dict:
     }
 
 
+def waits_for_service(entry: "Entry") -> bool:
+    """The service of its model does not answer it."""
+    told = entry.view.outage
+    return bool(told) and not told.get("who")
+
+
+def at_work(entry: "Entry", word: str) -> tuple[str, str]:
+    """The mark and word of a busy creature; ``word`` unless it waits for its model."""
+    if waits_for_service(entry):
+        return WAITS, say("waits for its model")
+    return "⚙", word
+
+
 def runs(entry: "Entry") -> bool:
     """It takes messages; False for one that was stopped."""
     return bool(getattr(entry.agent, "_running", True))
@@ -98,6 +112,8 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
         return AWAY, "muted", str(away)
     if any(p.view is entry.view for p in shell.interactions.items):
         return "!", "attention", say("needs you")
+    if waits_for_service(entry):
+        return WAITS, "attention", say("waits for its model")
     if shell.is_busy(entry):
         jobs = [job for job in entry.view.jobs.values() if not job.by_user]
         if not jobs:

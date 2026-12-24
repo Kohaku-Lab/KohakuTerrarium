@@ -1,6 +1,6 @@
 <template>
-  <section ref="el" class="kt-graph-card nowheel" :class="subject ? '' : 'kt-graph-card--ask'" :style="place" data-test="graph-place-card" @click="onClick" @keydown.esc.stop="$emit('close')" @contextmenu.stop>
-    <button v-if="subject" class="kt-graph-card-close i-carbon-close text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('graph.line.close')" data-test="graph-place-card-close" @click="$emit('close')" />
+  <section ref="el" class="kt-graph-card nowheel" :class="subject ? '' : 'kt-graph-card--ask'" :style="place" data-test="graph-place-card" @click="onClick" @keydown.esc.stop="close" @contextmenu.stop>
+    <button v-if="subject" class="kt-graph-card-close i-carbon-close text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('graph.line.close')" data-test="graph-place-card-close" @click="close" />
     <ConfirmCard v-if="request" :key="request.title" :class="subject ? 'mb-3 mt-5' : ''" :request="request" @cancel="$emit('ask', null)" @done="$emit('ask', null)" />
     <EdgeDetails v-if="subject?.kind === 'edge'" :view="view" :actions="actions" :edge="subject.item" />
     <template v-else-if="subject?.kind === 'channel'">
@@ -18,6 +18,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
 import GraphSlots from "@/ext/kinds/GraphSlots.vue"
+import { toCanvas } from "@/features/graph/canvas/opened/toCanvas"
 import ChannelDetails from "@/features/graph/details/ChannelDetails.vue"
 import ConfirmCard from "@/features/graph/details/ConfirmCard.vue"
 import EdgeDetails from "@/features/graph/details/EdgeDetails.vue"
@@ -37,7 +38,9 @@ const emit = defineEmits(["close", "ask", "went"])
 
 const { t } = useI18n()
 const el = ref(null)
-const height = ref(0)
+// Sizes of the card and of the canvas it lies on, in px.
+const own = ref({ width: 0, height: 0 })
+const room = ref({ width: 0, height: 0 })
 const OFF = 14
 const EDGE = 8
 
@@ -47,16 +50,33 @@ function onClick() {
   if (props.subject && id && id !== props.subject.id) emit("went", id)
 }
 
+function close() {
+  toCanvas(el.value)
+  emit("close")
+}
+
 let observer = null
 onMounted(() => {
   if (typeof ResizeObserver === "undefined") return
-  observer = new ResizeObserver(() => (height.value = el.value?.offsetHeight || 0))
-  observer.observe(el.value)
+  const canvas = el.value.offsetParent
+  observer = new ResizeObserver(() => {
+    if (!el.value) return
+    own.value = { width: el.value.offsetWidth, height: el.value.offsetHeight }
+    room.value = { width: canvas?.clientWidth || 0, height: canvas?.clientHeight || 0 }
+  })
+  for (const box of [el.value, canvas]) if (box) observer.observe(box)
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-const place = computed(() => ({
-  left: `clamp(${EDGE}px, ${props.at.x + OFF}px, calc(100% - 18rem - ${EDGE}px))`,
-  top: `clamp(${EDGE}px, ${props.at.y + OFF}px, calc(100% - ${height.value + EDGE}px))`,
-}))
+const place = computed(() => {
+  const { x, y } = props.at
+  const { width, height } = own.value
+  // In the corner without room to the right and below it lies on the left, beside its point.
+  const cornered = x + OFF + width + EDGE > room.value.width && y + OFF + height + EDGE > room.value.height
+  const left = cornered && x - OFF - width >= EDGE ? x - OFF - width : x + OFF
+  return {
+    left: `clamp(${EDGE}px, ${left}px, calc(100% - 18rem - ${EDGE}px))`,
+    top: `clamp(${EDGE}px, ${y + OFF}px, calc(100% - ${height + EDGE}px))`,
+  }
+})
 </script>

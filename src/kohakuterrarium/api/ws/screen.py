@@ -3,15 +3,16 @@
 The desktop runs on the node that hosts the creature. Wire format:
 
     Server → Client: { "type": "state", "running": true, "size": [1280, 800],
-                       "holder": "creature" | "user", "waiting": false,
-                       "returns_in": 90 }
-    Server → Client: { "type": "frame", "jpeg": "<base64>" }
+                       "doing": false, "holder": "creature" | "user",
+                       "in_passing": false, "waiting": false, "returns_in": 90 }
+    Server → Client: a picture, as the bytes of a JPEG
     Server → Client: { "type": "error", "data": "..." }
     Client → Server: { "type": "start" | "take" | "give_back" | "keep" }
+    Client → Server: { "type": "view", "fit": [560, 350] | null }
+    Client → Server: { "type": "shown" }, after each picture
     Client → Server: { "type": "input", "step": { "do": "click", ... } }
 """
 
-import base64
 from typing import Any
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
@@ -30,10 +31,8 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-async def _as_json(frame: dict[str, Any]) -> dict[str, Any]:
-    if "jpeg" in frame:
-        return {**frame, "jpeg": base64.b64encode(frame["jpeg"]).decode("ascii")}
-    return frame
+async def _shown(frame: dict[str, Any]) -> dict[str, Any] | bytes:
+    return bytes(frame["jpeg"]) if "jpeg" in frame else frame
 
 
 @router.websocket(
@@ -60,7 +59,7 @@ async def session_screen_ws(
             creature=info.creature_id,
         )
         await websocket.send_json({"type": "places", **stream.setup})
-        await bridge_stream(websocket, stream, show=_as_json)
+        await bridge_stream(websocket, stream, show=_shown)
     except WebSocketDisconnect:
         pass
     except Exception as e:

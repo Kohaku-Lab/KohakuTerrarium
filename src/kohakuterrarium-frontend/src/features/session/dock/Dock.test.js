@@ -19,13 +19,13 @@ import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCan
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { clearDockPanels, registerDockPanel } from "@/ext/kinds/dockPanels"
 
-function mountDock() {
+function mountDock(instance = {}) {
   let ctx
   const Host = defineComponent({
     setup() {
       ctx = provideSessionV2(
         createSessionV2({
-          instance: ref({ id: "g1" }),
+          instance: ref({ id: "g1", ...instance }),
           instanceId: ref("g1"),
           chat: reactive({ runningJobs: {} }),
         }),
@@ -40,6 +40,29 @@ function mountDock() {
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+})
+
+describe("Dock with a creature's screen", () => {
+  it("leads to the screen beside the chat and back, and leaves More without it", async () => {
+    const { wrapper, ctx } = mountDock({
+      creatures: [
+        { name: "alice", screens: [] },
+        { name: "bob", screens: ["android"] },
+      ],
+    })
+    const button = wrapper.get("[data-test='v2-dock-screen']")
+    await button.trigger("click")
+    expect(ctx().side.value.kind).toBe("screen")
+    await button.trigger("click")
+    expect(ctx().side.value).toBe(null)
+    await wrapper.get("[data-test='v2-dock-more']").trigger("click")
+    expect(wrapper.find("[data-test='v2-more-screen']").exists()).toBe(false)
+    expect(
+      mountDock({ creatures: [{ name: "alice", screens: [] }] })
+        .wrapper.find("[data-test='v2-dock-screen']")
+        .exists(),
+    ).toBe(false)
+  })
 })
 
 describe("Dock extension panels", () => {

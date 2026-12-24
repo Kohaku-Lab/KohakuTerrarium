@@ -247,6 +247,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             subagent._inherited_message_count = inherited_message_count
 
         subagent._job_id = job_id
+        subagent.wait_at(getattr(self._host_agent, "outage", None))
         subagent._fork_policy = ForkToolPolicy(self._parent_plugins, config.name)
 
         # Preserve the legacy shared-budget contract when configured.

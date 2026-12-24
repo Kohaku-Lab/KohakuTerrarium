@@ -3609,7 +3609,10 @@ class TestCoreIntegration:
             ) as engine:
                 node = await engine.add_creature(
                     AgentConfig(
-                        name="outcome", system_prompt="plain", tool_format=tool_format
+                        name="outcome",
+                        system_prompt="plain",
+                        tool_format=tool_format,
+                        outage=False,
                     ),
                     llm=llm,
                     pwd=tmp_path,
@@ -3713,6 +3716,7 @@ class TestCoreIntegration:
                         system_prompt="plain",
                         tool_format=tool_format,
                         ephemeral=True,
+                        outage=False,
                     ),
                     llm=ephemeral_llm,
                     pwd=tmp_path,
@@ -3763,6 +3767,7 @@ class TestCoreIntegration:
                         system_prompt="plain",
                         tool_format="xml" if ephemeral else "bracket",
                         ephemeral=ephemeral,
+                        outage=False,
                     ),
                     llm=llm,
                     tools=[tool],

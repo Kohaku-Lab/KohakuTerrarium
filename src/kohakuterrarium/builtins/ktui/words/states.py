@@ -112,6 +112,13 @@ WORDS = {
         "läuft {time}",
     ),
     "idle": ("閒置", "空闲", "待機中", "대기 중", "untätig"),
+    "waits for its model": (
+        "在等模型",
+        "在等模型",
+        "モデル待ち",
+        "모델을 기다리는 중",
+        "wartet auf sein Modell",
+    ),
     "working": ("工作中", "工作中", "作業中", "작업 중", "arbeitet"),
     "stopped": ("已停止", "已停止", "停止", "중지됨", "gestoppt"),
     "finished": ("已完成", "已完成", "完了", "완료됨", "fertig"),

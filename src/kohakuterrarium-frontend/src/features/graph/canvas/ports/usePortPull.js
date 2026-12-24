@@ -52,6 +52,12 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
     Object.assign(state, idle())
   }
 
+  /** End what the pressing pointer began; a port picked before stays picked. */
+  function drop() {
+    if (press?.pulling) cancel()
+    else release()
+  }
+
   // A port lies half outside its node, so its reach counts as the node's.
   const covers = (box, { x, y }) => {
     const rim = RIM_PX / zoom()
@@ -176,5 +182,5 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
     window.removeEventListener("keydown", onKey, true)
   })
 
-  return { state, onPress, pick, aim, cancel }
+  return { state, onPress, pick, aim, cancel, drop }
 }

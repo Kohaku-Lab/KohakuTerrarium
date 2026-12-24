@@ -38,6 +38,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.gems.coming import say_gems_coming
 from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
@@ -312,6 +313,7 @@ async def list_sessions(
     rows = found.get("sessions", [])
     judge_worker_rows(rows, service, mirror)
     await run_in_persistence_executor(say_coming, request.app, folders, rows)
+    await run_in_persistence_executor(say_gems_coming, request.app, folders, rows)
     return found
 
 

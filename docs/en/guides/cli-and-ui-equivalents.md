@@ -26,7 +26,7 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt config provider list/add/edit/delete` | Settings → **Providers** | ✅ |
+| `kt config provider list/add/edit/delete/outage` | Settings → **Providers** | ✅ |
 | `kt config llm list/show/add/edit/delete` | Settings → **Models** | ✅ |
 | `kt config llm default <name>` | Settings → Models → **Default model** | ✅ |
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |

@@ -882,7 +882,6 @@ export default {
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden — klicken für Details`,
   "cluster.popover.title": "Verbundene Maschinen",
   "cluster.popover.close": "Schließen",
-  "cluster.site.host": "Host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "Kreatur" : "Kreaturen"}`,
   "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteBadge": "maschinenübergreifend",
@@ -1560,6 +1559,8 @@ export default {
   "graph.toolbar.sample": "Beispiel: {name}",
   "graph.toolbar.relayout": "Neu anordnen (verwirft verschobene Positionen)",
   "graph.toolbar.fit": "Einpassen",
+  "graph.note.fits": "Die Ansicht ist schon eingepasst",
+  "graph.note.arranged": "Alles liegt schon an seinem Platz",
   "graph.toolbar.hideMinimap":
     "Übersichtskarte ausblenden (»Anzeige« in der Leiste holt sie zurück)",
   "graph.toolbar.add": "Hinzufügen",
