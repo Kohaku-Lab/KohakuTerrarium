@@ -313,7 +313,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         card.wait_for(state="hidden", timeout=SHOWN)
 
         # A creature opens where it is, is talked to there, and shows its details.
-        node("Otto").locator(".kt-graph-head").click()
+        # A hand slips a little while it clicks.
+        x, y = _middle(node("Otto").locator(".kt-graph-head").bounding_box())
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 3, y)
+        page.mouse.up()
         say("Otto", "How long should it be?")
         assert not chats, "said after the chat was connected"
         node("Otto").get_by_text("One page is enough.").wait_for(timeout=SHOWN)
@@ -422,24 +427,28 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.locator("[data-test=lab-graph-all]").tap(timeout=SHOWN)
         node("Mika").wait_for(timeout=SHOWN)
         shows(now, "opened on a small screen")
-        finger = small.new_cdp_session(page)
+        screen = small.new_cdp_session(page)
+
+        def finger(*way):
+            """Comes down at the first place, slides over the others and lifts."""
+            kinds = ["touchStart"] + ["touchMove"] * (len(way) - 1)
+            for kind, (x, y) in zip(kinds, way):
+                touch = {"type": kind, "touchPoints": [{"x": x, "y": y}]}
+                screen.send("Input.dispatchTouchEvent", touch)
+            screen.send(
+                "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
+            )
+
         # It comes down beside the port, which is much smaller than a finger.
         (x, y), end = port("Ren", "give"), port("Mika", "take")
         side = node("Ren").locator("[data-port=give]").get_attribute("data-side")
         x, y = (x, y + 22) if side == "bottom" else (x + 22, y)
-        for kind, points in (
-            ("touchStart", [(x, y)]),
-            ("touchMove", [((x + end[0]) / 2, (y + end[1]) / 2)]),
-            ("touchMove", [end]),
-            ("touchEnd", []),
-        ):
-            touches = [{"x": at[0], "y": at[1]} for at in points]
-            finger.send(
-                "Input.dispatchTouchEvent", {"type": kind, "touchPoints": touches}
-            )
+        finger((x, y), ((x + end[0]) / 2, (y + end[1]) / 2), end)
         now.add(answer("Ren", "Mika"))
         shows(now, "pulled with a finger")
-        node("Otto").locator(".kt-graph-head").tap(position={"x": 40, "y": 12})
+        # A finger never lifts exactly where it came down.
+        head = node("Otto").locator(".kt-graph-head").bounding_box()
+        finger((head["x"] + 40, head["y"] + 12), (head["x"] + 40.3, head["y"] + 12))
         node("Otto").locator("textarea").wait_for(timeout=SHOWN)
         shows(now, "opened with a finger")
         opened = node("Otto").bounding_box()
