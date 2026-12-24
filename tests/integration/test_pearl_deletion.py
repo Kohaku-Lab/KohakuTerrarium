@@ -891,7 +891,7 @@ async def test_a_deletion_nobody_told_of_is_told_at_the_next_start(tmp_path, llm
     with closing(SessionStore(path)) as saved:
         drop_slips(saved, "alice", ids["Old"], NOTED_BY)
         if file in ("without the note", "version 3"):
-            saved.forget_pearls_deleted()
+            saved.forget_pearls_by_others()
         if file == "version 3":
             saved.meta["format_version"] = 3
         if file == "fork":
@@ -902,7 +902,7 @@ async def test_a_deletion_nobody_told_of_is_told_at_the_next_start(tmp_path, llm
     (creature,) = engine.list_creatures()
     assert ids["Old"] in creature.agent.waiting_slip("canvas", ids["Old"]).text
     assert creature.agent.waiting_slip("canvas", ids["Kept"]) is None
-    assert creature.agent.session_store.pearls_deleted() is True
+    assert creature.agent.session_store.pearls_by_others() is True
     await engine.shutdown()
 
 
