@@ -51,7 +51,7 @@ tags:
 - [MCP 指南](mcp.md)：连接 Model Context Protocol 服务器，把它们的工具暴露给生物。
 - [MCP 服务器](mcp-server.md)：向外部 MCP 客户端提供 KT 工具和本地任务委派。
 - [浏览器](browser.md)：`browser` 插件：真正的 Chromium、它的六个工具、网络策略、sandbox 与 permgate。
-- [电脑操作](computer-use.md)：生物自己的屏幕，在 Docker、WSL 里，或 Linux 上你的屏幕旁边。
+- [电脑操作](computer-use.md)：让生物操作屏幕：Docker、WSL 里或 Linux 上你的屏幕旁边的自己的屏幕、后台的 Windows 程序，或 Android 手机。
 
 ## 发布与部署
 

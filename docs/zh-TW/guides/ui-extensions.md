@@ -92,7 +92,7 @@ ui:
 - 只要有 `inline` 的貢獻就必須有 `entry`；只要有 `isolation: frame` 的貢獻就必須有 `frame`（而且在 `root` 裡面）。
 - `plugin:` / `tool:` / `trigger:` 擁有者必須是這個套件自己的 manifest 在 `plugins:` / `tools:` / `triggers:` 欄位宣告的模組。（隨 dashboard 附帶的內建貢獻例外。）
 - `sdk` 是以逗號分隔的 `>= <= > < = ^ ~` 比較式清單。
-- 無效的區塊只讓那個套件標為損壞；錯誤顯示在 Catalog，那個套件的介面不會載入。
+- 無效的區塊只讓那個套件標為損壞；錯誤顯示在資源庫，那個套件的介面不會載入。
 
 `isolation: frame` 把貢獻當成網頁，在沙箱 iframe 裡執行；見[框架隔離](#框架隔離)。
 
@@ -157,7 +157,7 @@ SDK 1.1 有 `NewSessionDialog` 與 `openChat`；使用它們的套件必須宣�
 
 `useWorkContext()` 回傳唯讀的 Vue computed ref，反映 **dashboard 目前工作階段分頁**的整體活動。
 
-`useSession()` 取得呼叫它的元件所在的工作階段；`useWorkContext()` 則跟隨聚焦的分頁，那個分頁不是執行中工作階段的檢視時（例如設定、Catalog 或離線的已儲存工作階段）回傳 `null`。它彙整那個工作階段裡被觀察的生物已有的聊天與注意事項（不含頻道分頁），不會另開一個監控。切換 dashboard 主機後，在聚焦的工作階段綁定到所選主機之前回傳 `null`；舊綁定的事件不會被當成新主機的工作。
+`useSession()` 取得呼叫它的元件所在的工作階段；`useWorkContext()` 則跟隨聚焦的分頁，那個分頁不是執行中工作階段的檢視時（例如設定、資源庫或離線的已儲存工作階段）回傳 `null`。它彙整那個工作階段裡被觀察的生物已有的聊天與注意事項（不含頻道分頁），不會另開一個監控。切換 dashboard 主機後，在聚焦的工作階段綁定到所選主機之前回傳 `null`；舊綁定的事件不會被當成新主機的工作。
 
 陪伴類的元件可以用 `useWorkContext({ retainLast: true })`，在使用者看預覽或設定時繼續觀察上一個聚焦的執行中工作階段分頁。追蹤從擴充主機啟動時就開始，早於元件掛上。聚焦另一個執行中的工作階段會改變綁定；關閉它的分頁或切換主機會清除。這觀察的是已有的聊天連線，不會打開背景監控。
 
@@ -750,7 +750,7 @@ server → {"type": "overflow", "dropped": 12}
 - 已安裝套件的掃描與啟用的選擇快取約 2 秒；安裝、解除安裝與啟用開關立刻生效，manifest 的其他修改在這段時間內生效。
 - 每項貢獻都畫在錯誤邊界裡：當掉時顯示帶「重試」的錯誤卡片，絕不弄壞 dashboard。
 - 擴充的 JS 在 dashboard 的來源裡執行，有完整的存取權，信任程度和套件的 Python 程式碼相同。
-- **啟用／停用**：Catalog → Installed 會顯示套件有介面，並附開關（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理權限）。已安裝的套件在關掉之前都是啟用的，有沒有使用者帳戶都一樣。
+- **啟用／停用**：資源庫 → 已安裝 會顯示套件有介面，並附開關（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理權限）。已安裝的套件在關掉之前都是啟用的，有沒有使用者帳戶都一樣。
 - 切換到另一個主機（或使用者）會放下那個主機的擴充，載入新主機的。
 - 原始的 `ui.api` router 是擁有者 RPC 表達不了時的**備用**（檔案下載、串流）。它在 `/api/ext/<pkg>/` 下提供，使用主機的認證與狀態；主機要求使用者帳戶時，匿名請求在到達套件之前就得到 401。請用 `kohakuterrarium.api.ext` 的輔助函式（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要匯入 `api.auth`。
 - 請透過 `current_service` 或 [`ui.node`](#在生物身邊執行的程式碼uinode) 接觸生物。router 裡有路由使用 `current_engine` 也可以：生物有自己的程序時，整個 router 都在那個程序裡執行，WebSocket 與串流也一樣。這時它與 `ui.handler` 和伺服器（`request.app.state`）不共享記憶體，也看不到已連線機器上的生物和其他帳戶的生物（主機有帳戶時，`call_all` 在那裡回答 501）。

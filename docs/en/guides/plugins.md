@@ -365,8 +365,8 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-Builtin sub-agents already use `auto-compact` and the `budget` plugin
-with these minimum options. See [Sub-agents](sub-agents.md) for the
+The built-in sub-agents already have a `budget`. `explore`, `critic` and `fork`
+get reminders to finish; the others have the options above and `auto-compact`. See [Sub-agents](sub-agents.md) for the
 full guide.
 
 ## Worked example: why `sandbox` is a plugin, not a framework feature
