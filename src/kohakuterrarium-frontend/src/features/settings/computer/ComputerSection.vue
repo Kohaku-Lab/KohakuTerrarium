@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-6" data-test="computer-settings">
-    <div class="flex items-center max-md:flex-wrap">
+    <div class="flex items-center gap-2 max-md:flex-wrap">
       <NodeScope v-model="node" />
       <KButton class="ml-auto max-md:ml-0" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
     </div>

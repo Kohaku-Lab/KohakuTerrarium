@@ -1366,7 +1366,6 @@ export default {
   "graph.section.members": "成员",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures} 个生物 · ${busy} 个工作中 · ${channels} 个频道 · ${wires} 条接线`,
-  "graph.summary.hosts": ({ n }) => `${n} 台主机`,
   "graph.summary.sample": "示例数据",
   "graph.summary.sampleData": "示例",
   "graph.summary.keys": "拖动端口以连接 · Del 移除 · Enter 聊天 · F 适配 · / 搜索",
@@ -1399,7 +1398,7 @@ export default {
   "graph.toolbar.add": "添加",
   "graph.groupBy.auto": "分组：自动",
   "graph.groupBy.none": "分组：无",
-  "graph.groupBy.host": "分组：主机",
+  "graph.groupBy.host": "分组：机器",
   "graph.groupBy.session": "分组：会话",
   "graph.layer.channels": "频道",
   "graph.layer.wires": "接线",

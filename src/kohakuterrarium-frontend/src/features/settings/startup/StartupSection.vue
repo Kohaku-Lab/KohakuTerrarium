@@ -4,7 +4,7 @@
       <SettingsRow :title="t('settings.desktop.autostartTitle')" :hint="hint" :status="state.gone ? t('cluster.login.gone') : ''" tone="warn" inline>
         <template v-if="state.to_outlive_logout" #detail>
           <div class="kt-text-caption mt-1 text-warm-500" data-test="outlive-logout">
-            {{ t("settings.startup.logout") }} <code class="font-mono text-warm-700 dark:text-warm-200 break-all select-all">{{ state.to_outlive_logout }}</code>
+            {{ t("settings.startup.logout") }} <code class="font-mono text-warm-700 dark:text-warm-200 [overflow-wrap:anywhere] select-all">{{ state.to_outlive_logout }}</code>
           </div>
         </template>
         <el-switch v-if="state.can_switch" :model-value="state.on" :loading="busy" :aria-label="t('settings.desktop.autostartTitle')" data-test="server-at-login" @change="change" />

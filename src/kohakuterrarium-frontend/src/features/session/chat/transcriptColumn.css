@@ -20,7 +20,7 @@
 }
 /* The buttons of an answer hang below it where a mouse points; with a finger they have a row of their own. */
 @media not (pointer: coarse) {
-  .kt-v2-transcript :deep(.kt-conversation-list .kt-below-answer) {
+  .kt-v2-transcript :deep(.kt-conversation-list :is(.kt-below-answer, .kt-conversation-file-note)) {
     margin-top: 1.5rem;
   }
 }

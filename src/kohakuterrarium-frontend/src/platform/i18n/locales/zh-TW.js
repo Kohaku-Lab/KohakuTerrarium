@@ -1365,7 +1365,6 @@ export default {
   "graph.section.members": "成員",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
     `${creatures} 個生物 · ${busy} 個工作中 · ${channels} 個頻道 · ${wires} 條接線`,
-  "graph.summary.hosts": ({ n }) => `${n} 台主機`,
   "graph.summary.sample": "範例資料",
   "graph.summary.sampleData": "範例",
   "graph.summary.keys": "拖曳連接埠以連線 · Del 移除 · Enter 聊天 · F 置中 · / 搜尋",
@@ -1398,7 +1397,7 @@ export default {
   "graph.toolbar.add": "新增",
   "graph.groupBy.auto": "分組：自動",
   "graph.groupBy.none": "分組：無",
-  "graph.groupBy.host": "分組：主機",
+  "graph.groupBy.host": "分組：機器",
   "graph.groupBy.session": "分組：工作階段",
   "graph.layer.channels": "頻道",
   "graph.layer.wires": "接線",
