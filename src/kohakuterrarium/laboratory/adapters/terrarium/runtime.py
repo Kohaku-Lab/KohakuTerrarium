@@ -72,6 +72,7 @@ from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.errors import (
+    ChannelRenameError,
     ConflictError,
     HistoryMutationConflictError,
     error_text,
@@ -156,11 +157,11 @@ class TerrariumRuntimeAdapter:
             return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ConflictError as e:
             # Coded conflicts carry their structured detail (code + data)
-            # so the caller can rebuild HistoryMutationConflictError.
+            # so the caller can rebuild the error.
             error = {"kind": "conflict", "message": str(e)}
-            if isinstance(e, HistoryMutationConflictError):
+            if isinstance(e, (ChannelRenameError, HistoryMutationConflictError)):
                 error["code"] = e.code
-                error["data"] = e.data
+                error["data"] = getattr(e, "data", None)
             return {"error": error}
         except (ValueError, GraphIdentityError) as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
@@ -582,6 +583,12 @@ class TerrariumRuntimeAdapter:
                     msg.body.get("description", ""),
                 )
                 return {"channel": pack_channel_info(info)}
+
+            case "rename_channel":
+                name = await self._engine.rename_channel(
+                    msg.body["graph_id"], msg.body["name"], msg.body["new_name"]
+                )
+                return {"name": name}
 
             case "update_channel":
                 info = await self._engine.update_channel(

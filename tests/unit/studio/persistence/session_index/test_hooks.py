@@ -18,6 +18,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from tests.helpers.event_keys import no_key_list
+from tests.helpers.waiting import wait_until_sync
 
 
 @pytest.fixture
@@ -151,6 +152,20 @@ class TestSessionIndexHook:
 
 
 class TestSharedIndexWriter:
+    def test_the_last_words_arrive_though_nothing_follows_them(self, idx, tmp_path):
+        store = _make_store(tmp_path, "alice")
+        hook = SessionIndexHook(store, idx, flush_every_seconds=0.05)
+        try:
+            for text in ("one", "two"):
+                store.append_event("alice", "user_input", {"content": text})
+                wait_until_sync(
+                    lambda text=text: idx.get("alice.kohakutr")["last_user"] == text,
+                    what=text,
+                )
+        finally:
+            hook.detach()
+            store.close()
+
     def test_sessions_share_writer_and_detach_keeps_peers_working(
         self, idx, tmp_path, monkeypatch
     ):

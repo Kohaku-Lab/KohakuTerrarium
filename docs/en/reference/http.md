@@ -1462,11 +1462,14 @@ route again instead of polling it. No content is sent.
   `session:<id>`, `drives:<id>`, `pearl:<session>/<creature>/<pearl>` (by the names it is
   saved under, each URL-encoded), `prefs` (values set for every browser of the user),
   `settings` (those of the whole KT), `returns` (sessions of other machines that did
-  not come back), `packages` (the installed ones). Unknown kinds are left out of the answer.
+  not come back), `packages` (the installed ones), `saved_sessions` (what the lists tell of
+  saved sessions, other than when one was used last), `pearls` (those of all saved
+  sessions). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds}`, `{type: "alive"}` after 20 seconds without another
-  frame. The lists are read every 4 seconds. `open_sessions` and `session:<id>` are also read,
+  frame. The lists are read every 4 seconds; `projects` and `saved_sessions` also when a
+  session begins, ends or gets another member. `open_sessions` and `session:<id>` are also read,
   at most every half second, when a turn on any machine begins, asks the user, goes on or ends.
 - The lists are read as the connected user, with the same access as the routes.
 

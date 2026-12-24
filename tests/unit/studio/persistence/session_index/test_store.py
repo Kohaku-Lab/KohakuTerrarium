@@ -2,6 +2,7 @@
 
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from pathlib import Path
 
 import pytest
 from kohakuvault import KVault, TextVault
@@ -224,6 +225,38 @@ class TestMutations:
         monkeypatch.setattr(idx._search, "delete", boom)
         assert idx.delete("a.kohakutr") is True
         assert idx.get("a.kohakutr") is None
+
+
+class TestTwoProcesses:
+    def test_each_shows_what_the_other_wrote(self, idx):
+        """Two that are open on one file are what two processes have."""
+        idx.upsert(_entry(filename="a.kohakutr", name="First"))
+        other = SessionIndex(Path(idx.path))
+        try:
+
+            def shows(index):
+                return sorted(row["name"] for row in index.matching())
+
+            assert shows(other) == ["First"]
+            before = idx.shown_stamp()
+            other.upsert(_entry(filename="a.kohakutr", name="Second"))
+            other.upsert(_entry(filename="b.kohakutr", name="Third"))
+            assert idx.shown_stamp() != before
+            assert shows(idx) == ["Second", "Third"]
+            # At the same time as something of its own.
+            other.delete("b.kohakutr")
+            idx.upsert(_entry(filename="c.kohakutr", name="Fourth"))
+            assert shows(idx) == shows(other) == ["Fourth", "Second"]
+        finally:
+            other.close()
+
+    def test_the_stamp_tells_what_a_list_shows_and_not_the_time_of_use(self, idx):
+        idx.upsert(_entry(filename="a.kohakutr"))
+        before = idx.shown_stamp()
+        idx.upsert(_entry(filename="a.kohakutr", last_active="2026-02-02T00:00:00"))
+        assert idx.shown_stamp() == before
+        idx.upsert(_entry(filename="a.kohakutr", status="running"))
+        assert idx.shown_stamp() != before
 
 
 class TestHelpers:

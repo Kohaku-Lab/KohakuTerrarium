@@ -16,7 +16,9 @@ from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 from threading import Event, RLock
+from time import time_ns
 from typing import Any
+from uuid import uuid4
 
 from kohakuvault import KVault, TextVault
 
@@ -27,11 +29,12 @@ from kohakuterrarium.session.files import (
 )
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
-from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.search.query import typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
+    SHOWN_FIELDS,
     SessionIndexEntry,
 )
 from kohakuterrarium.studio.persistence.session_index.folding import (
@@ -60,6 +63,8 @@ logger = get_logger(__name__)
 
 _ABSENT = object()
 _FOLDERS = ("pwd", "config_path")
+# Rows of ``meta``: how often each open index of this file changed what lists show.
+_WRITER = "writer:"
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +144,10 @@ class SessionIndex:
         self._revision = 0
         self._entry_revisions: dict[str, int] = {}
         self._clear_revision = 0
+        # Counted from the time, so that no two indexes of a folder have the same.
+        self._shown = time_ns()
+        self._as_writer = f"{_WRITER}{uuid4().hex}"
+        self._others: dict[str, Any] = {}
         self._writer: ThreadPoolExecutor | None = None
         self._path = str(sidecar_path)
         sidecar_path.parent.mkdir(parents=True, exist_ok=True)
@@ -170,12 +179,16 @@ class SessionIndex:
         self._pearl_texts.enable_auto_pack()
         self._use = KVault(self._path, table="token_use", page_size=PAGE_SIZE)
         self._use.enable_auto_pack()
-        # The rows of ``entries`` by filename. What another process writes there is
-        # missing: the next look at the files finds that they changed.
+        # The rows of ``entries`` by filename, read again once another process
+        # changed what a list shows of one.
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
         self._counted: tuple[int, dict[tuple[str, str], tuple[int, str]]] | None = None
         self._stamp_schema()
+        # One that still writes puts its row there again, which is news to all.
+        for key in scan_keys(self._meta, _WRITER):
+            self._meta.delete(key)
+        self._others = {}
         self._hold.take()
 
     @property
@@ -350,7 +363,12 @@ class SessionIndex:
         else:
             entry._search_rowid = int(self._search.insert(cols, value=entry.filename))
         row = asdict(entry)
-        self._entries.put(entry.filename, row)
+        if any((existing or {}).get(name) != row[name] for name in SHOWN_FIELDS):
+            self._shown += 1
+            self._entries.put(entry.filename, row)
+            self._tell_others()
+        else:
+            self._entries.put(entry.filename, row)
         self._kept()[entry.filename] = row
         if existing is None:
             self._drop_older(entry.filename)
@@ -367,6 +385,36 @@ class SessionIndex:
         """Return the process-local mutation watermark for a directory scan."""
         with self._write_lock:
             return self._revision
+
+    def shown_stamp(self) -> tuple[int, ...]:
+        """Another one once a list of these sessions tells something else of one.
+
+        When a session was used last and what its creatures answered does not count.
+        """
+        self._heed_others()
+        return (self._shown,)
+
+    def _tell_others(self) -> None:
+        self._meta.put(self._as_writer, self._shown)
+
+    def _heed_others(self) -> None:
+        """Forget the kept rows when another process changed what a list shows."""
+        with self._write_lock:
+            try:
+                rows = dict(read_prefix(self._meta, _WRITER, what="index writer"))
+            except Exception as error:  # noqa: BLE001 - what is kept is still shown
+                logger.debug("Session index writers not read", error=str(error))
+                return
+            others = {
+                key_text(key): count
+                for key, count in rows.items()
+                if key_text(key) != self._as_writer
+            }
+            if others != self._others:
+                self._others = others
+                self._known = None
+                self._shown += 1
+                self._revision += 1
 
     def _mark_changed(self, filename: str) -> None:
         self._revision += 1
@@ -404,6 +452,7 @@ class SessionIndex:
         """
         with self._write_lock:
             self._mark_changed(filename)
+            self._shown += 1
             self._pearls.delete(filename)
             self._pearl_texts.delete(filename)
             self._use.delete(filename)
@@ -411,6 +460,8 @@ class SessionIndex:
             existing = self._entries.get(filename, _ABSENT)
             if existing is _ABSENT:
                 return False
+            self._entries.delete(filename)
+            self._tell_others()
             rowid = int((existing or {}).get("_search_rowid", 0))
             if rowid:
                 try:
@@ -422,7 +473,6 @@ class SessionIndex:
                         error=str(exc),
                         exc_info=True,
                     )
-            self._entries.delete(filename)
             return True
 
     def clear(self) -> None:
@@ -430,6 +480,7 @@ class SessionIndex:
         with self._write_lock:
             self._revision += 1
             self._clear_revision = self._revision
+            self._shown += 1
             self._entry_revisions.clear()
             self._known = None
             try:
@@ -444,6 +495,7 @@ class SessionIndex:
                 self._pearls.clear()
                 self._pearl_texts.clear()
                 self._use.clear()
+                self._tell_others()
             except Exception as exc:  # noqa: BLE001
                 logger.warning(
                     "clear pearls and token use failed", error=str(exc), exc_info=True
@@ -461,6 +513,7 @@ class SessionIndex:
 
     def all_filenames(self) -> list[str]:
         with self._write_lock:
+            self._heed_others()
             return list(self._kept())
 
     def _kept(self) -> dict[str, dict[str, Any]]:
@@ -480,6 +533,7 @@ class SessionIndex:
         Folders of this computer are where they are after a move of KT.
         """
         with self._write_lock:
+            self._heed_others()
             kept = list(self._kept().values())
         moved, now = has_moved(), cache(now_at)
         for entry in map(dict, kept):
@@ -515,6 +569,7 @@ class SessionIndex:
         return {str(entry.get("name") or "") for entry in self.rows()}
 
     def count(self) -> int:
+        self._heed_others()
         return len(self._kept())
 
     @property
@@ -534,6 +589,7 @@ class SessionIndex:
         One pass over the entry table; project grouping folds these pairs.
         """
         with self._write_lock:
+            self._heed_others()
             revision = self._revision
             # Where a moved folder is can change without a change of the rows.
             if self._counted is None or self._counted[0] != revision or has_moved():

@@ -179,6 +179,7 @@ def pack_channel_info(c: ChannelInfo) -> dict[str, Any]:
         "creator": c.creator,
         "closed": c.closed,
         "attendance": c.attendance and [list(astuple(one)) for one in c.attendance],
+        "former": list(c.former),
     }
 
 
@@ -191,6 +192,7 @@ def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
         closed=bool(d.get("closed", False)),
         attendance=d.get("attendance")
         and tuple(Attendance(*line) for line in d["attendance"]),
+        former=tuple(d.get("former") or ()),
     )
 
 

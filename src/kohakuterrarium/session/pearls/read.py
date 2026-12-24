@@ -56,6 +56,29 @@ def recorded_version(store: Any, agent: str, version_id: str) -> dict[str, Any] 
     return next((row for row in rows if row.get("version_id") == version_id), None)
 
 
+def version_records(store: Any, agent: str) -> dict[str, list[dict[str, Any]]]:
+    """What the shown branch records of each of ``agent``'s pearls, oldest first.
+
+    Each record with the ``number`` its version has; a rename has that of the version
+    before it.
+    """
+    events = _events(store, agent, None, every=False)
+    found: dict[str, list[dict[str, Any]]] = {}
+    for pearl in fold_pearls(events):
+        numbers = {
+            one: version["number"]
+            for version in pearl["versions"]
+            for one in version["ids"]
+        }
+        found[pearl["pearl_id"]] = [
+            {**event, "number": numbers[event["version_id"]]}
+            for event in events
+            if event.get("pearl_id") == pearl["pearl_id"]
+            and event.get("version_id") in numbers
+        ]
+    return found
+
+
 def deletions(store: Any, agent: str) -> list[dict[str, Any]]:
     """The last record of every pearl that is deleted on any branch, oldest first."""
     events = _recorded(store, agent, None, every=True)

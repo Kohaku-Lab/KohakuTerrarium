@@ -34,8 +34,9 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     resolve_selected_branches,
 )
-from kohakuterrarium.session.pearls.deletion import leave_untold, record_hidden
+from kohakuterrarium.session.pearls.deletion import record_hidden
 from kohakuterrarium.session.pearls.read import session_agents
+from kohakuterrarium.session.pearls.untold import leave_untold
 from kohakuterrarium.session.resume.count import (
     PREPARED,
     READ,

@@ -3,11 +3,8 @@
 import { h } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessionQuestion.vue"
-import { dropDrafts } from "@/features/session/chat/drafts"
-import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { forgetDeleted } from "@/features/history/list/deletion/forgetDeleted"
 import { sessionAPI } from "@/platform/api/api"
 import "@/platform/i18n/deletionTexts"
 
@@ -33,10 +30,7 @@ export async function deleteSession(t, name, label = name) {
   }
   try {
     const done = await sessionAPI.delete(name, { artifacts })
-    for (const key of Object.keys(readTexts(name))) keepText(name, key, null)
-    dropDrafts(name)
-    useTabsStore().closeDeleted(name)
-    useSessionDeleteStore().completed = { name }
+    forgetDeleted(name)
     ElMessage.success(outcome(t, done))
     return true
   } catch (err) {

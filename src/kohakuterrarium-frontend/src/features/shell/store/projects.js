@@ -19,6 +19,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { projectsAPI, sessionAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { followKinds } from "@/platform/ws/serverChanges/useServerChanged"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 const SESSION_PAGE_LIMIT = 500
@@ -101,6 +102,7 @@ export const useProjectsStore = defineStore("projects", {
     _sessionMove: null,
     _subscribers: 0,
     _poll: null,
+    _unfollow: null,
   }),
 
   getters: {
@@ -614,6 +616,14 @@ export const useProjectsStore = defineStore("projects", {
       this.projects = list
     },
 
+    /** Sessions are called otherwise, are new or gone: read those of the open projects again. */
+    readSessionsAgain() {
+      for (const id of Object.keys(this.sessions)) {
+        if (this.isExpanded(id)) void this.loadSessions(id, { force: true })
+        else this.invalidateSessions(id)
+      }
+    },
+
     /** Keep the list current while a sidebar shows it; counted per caller. */
     startPolling() {
       this._subscribers++
@@ -622,6 +632,7 @@ export const useProjectsStore = defineStore("projects", {
         immediate: true,
       })
       this._poll.start()
+      this._unfollow = followKinds(["saved_sessions"], () => this.readSessionsAgain())
     },
 
     stopPolling() {
@@ -629,6 +640,8 @@ export const useProjectsStore = defineStore("projects", {
       if (this._subscribers > 0 || !this._poll) return
       this._poll.stop()
       this._poll = null
+      this._unfollow()
+      this._unfollow = null
     },
   },
 })

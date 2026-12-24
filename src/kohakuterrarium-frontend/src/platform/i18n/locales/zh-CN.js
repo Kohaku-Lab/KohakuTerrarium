@@ -124,6 +124,7 @@ export default {
   "sessions.resumeFailed": "恢复失败：{message}",
   "sessions.deleteConfirm": "要删除会话“{name}”吗？",
   "sessions.deleted": "会话已删除",
+  "sessions.deletedNamed": "会话“{name}”已被删除",
   "sessions.deleteFailed": "删除失败：{message}",
   "sessions.buildEmbeddings": "建立向量索引",
   "sessions.rebuildEmbeddings": "重建嵌入向量",

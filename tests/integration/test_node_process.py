@@ -468,6 +468,26 @@ class TestNodeProcessIntegration:
             url = f"/api/sessions/active/terrariums/{sid}/rename"
             assert client.post(url, json={"name": "Walk"}).status_code == 200
             assert get("/api/sessions/active")[0]["name"] == "Walk"
+            # The process of the creatures writes the list of saved sessions too.
+            assert get("/api/sessions")["sessions"][0]["title"] == "Walk"
+            title = f"/api/sessions/{row_of(sid)['saved_name']}/title"
+            assert client.put(title, json={"title": "Stroll"}).status_code == 200
+            assert get("/api/sessions")["sessions"][0]["title"] == "Stroll"
+            assert client.put(title, json={"title": "Walk"}).status_code == 200
+
+            # A channel there gets another name, which nothing else has.
+            channels = f"/api/sessions/topology/{sid}/channels"
+            for name in ("quay", "pier"):
+                assert client.post(channels, json={"name": name}).status_code == 200
+            named = f"{channels}/quay/rename"
+            taken = client.post(named, json={"name": "pier"})
+            assert (taken.status_code, taken.json()["code"]) == (409, "name_taken")
+            assert client.post(named, json={"name": "hall"}).json() == {"name": "hall"}
+            before = {one["name"]: one["former_names"] for one in get(channels)}
+            assert before == {"pier": [], "hall": ["quay"]}
+            for name in before:
+                assert client.delete(f"{channels}/{name}").status_code == 200
+
             # The list of saved sessions does not take it for one that was cut off.
             (saved_row,) = get("/api/sessions")["sessions"]
             assert saved_row["stop_reason"] is None

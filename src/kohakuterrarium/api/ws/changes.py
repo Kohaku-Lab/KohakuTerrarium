@@ -36,6 +36,7 @@ from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.own_node import node_state
 from kohakuterrarium.api.routes.persistence.open_sessions import open_session_rows
+from kohakuterrarium.api.routes.persistence.pearls import pearls_shown
 from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
 from kohakuterrarium.api.routes.sessions_v2.active import (
@@ -123,9 +124,22 @@ async def _metrics(caller: Caller, _: str) -> Any:
 
 
 async def _projects(caller: Caller, _: str) -> Any:
-    return await project_rows(
+    listed = await project_rows(
         caller.service(), caller.folders, caller.user_id, include_hidden=True
     )
+    for row in (*listed["projects"], listed["unassigned"]):
+        # Moves on with every turn; ``saved_sessions`` tells of those.
+        row.pop("last_active", None)
+    return listed
+
+
+async def _saved_sessions(caller: Caller, _: str) -> Any:
+    folders = caller.folders
+    return await run_in_io_executor(lambda: folders.index(ready=False).shown_stamp())
+
+
+async def _pearls(caller: Caller, _: str) -> Any:
+    return await pearls_shown(caller.folders)
 
 
 async def _node(caller: Caller, _: str) -> Any:
@@ -191,7 +205,10 @@ KINDS: dict[str, Kind] = {
     "pearl": Kind(_pearl, of_session=True, news=True, turns=True),
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
-    "projects": Kind(_projects, beats=7),
+    "projects": Kind(_projects, news=True),
+    "saved_sessions": Kind(_saved_sessions, news=True),
+    # The newest version of every pearl of all saved sessions.
+    "pearls": Kind(_pearls),
     "remote_access": Kind(_remote_access),
     "joining": Kind(_joining),
     "node": Kind(_node, news=True),

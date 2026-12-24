@@ -123,6 +123,7 @@ export default {
   "sessions.resumeFailed": "Failed to resume: {message}",
   "sessions.deleteConfirm": 'Delete the session "{name}"?',
   "sessions.deleted": "Session deleted",
+  "sessions.deletedNamed": "Session “{name}” was deleted",
   "sessions.deleteFailed": "Failed to delete: {message}",
   "sessions.buildEmbeddings": "Build embeddings",
   "sessions.rebuildEmbeddings": "Rebuild embeddings",

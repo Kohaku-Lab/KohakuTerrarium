@@ -95,6 +95,8 @@ class SessionIndexHook:
         # Future callbacks may run inline while a refresh is being scheduled.
         self._lock = threading.RLock()
         self._pending: Future | None = None
+        # Writes what came since the last push once no further event does.
+        self._late: threading.Timer | None = None
         # Detach before native-table disposal; snapshots use the store worker.
         store._ensure_affinity()
         store._companion_closers.append(self.detach)
@@ -115,6 +117,7 @@ class SessionIndexHook:
 
     def _schedule_locked(self) -> Future:
         """Queue one immutable snapshot; the caller owns ``_lock``."""
+        self._drop_late_locked()
         snapshot = self._store.submit(_snapshot_entry, self._store)
         self._unflushed_events = 0
         pending = self._pending = Future()
@@ -152,6 +155,8 @@ class SessionIndexHook:
         # A slow refresh must not make the next event immediately overdue.
         with self._lock:
             self._last_push = time.monotonic()
+            if self._unflushed_events and self._attached:
+                self._push_late_locked()
         pending.set_result(None)
 
     def _on_event(self) -> None:
@@ -165,6 +170,29 @@ class SessionIndexHook:
                 self._unflushed_events >= self._n
                 or time.monotonic() - self._last_push >= self._s
             ):
+                self._schedule_locked()
+            else:
+                self._push_late_locked()
+
+    def _push_late_locked(self) -> None:
+        if self._late is not None:
+            return
+        due = max(0.0, self._last_push + self._s - time.monotonic())
+        self._late = threading.Timer(due, self._on_late)
+        self._late.daemon = True
+        self._late.start()
+
+    def _drop_late_locked(self) -> None:
+        if self._late is not None:
+            self._late.cancel()
+            self._late = None
+
+    def _on_late(self) -> None:
+        with self._lock:
+            self._late = None
+            if not self._attached or not self._unflushed_events:
+                return
+            if self._pending is None or self._pending.done():
                 self._schedule_locked()
 
     def flush(self) -> None:
@@ -187,6 +215,7 @@ class SessionIndexHook:
             listener = self._listener
             self._attached = False
             self._listener = None
+            self._drop_late_locked()
             pending = self._pending
         try:
             self._store.unsubscribe(listener)

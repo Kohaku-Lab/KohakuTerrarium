@@ -663,12 +663,16 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** Close the tabs of the saved session `name`, which was deleted. */
+    /** Close the tabs of the saved session `name`, which was deleted; whether there was one. */
     closeDeleted(name) {
+      let closed = false
       for (const tab of Object.values(this.byId)) {
         const shown = tab.kind === "session-viewer" ? tab.name : tab.saved_name || tab.target
-        if (SESSION_TABS.includes(tab.kind) && shown === name) this.closeTab(tab.id)
+        if (!SESSION_TABS.includes(tab.kind) || shown !== name) continue
+        this.closeTab(tab.id)
+        closed = true
       }
+      return closed
     },
 
     /** Refresh presentation fields without changing identity, placement, or focus. */

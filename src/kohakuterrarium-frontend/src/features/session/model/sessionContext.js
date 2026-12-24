@@ -123,6 +123,16 @@ export function createSessionV2({
     if (phone.value) over.retargetSide(payload)
     else beside.value = { ...beside.value, payload }
   }
+  // A channel seen beside the chat may get another name in any window.
+  watch(
+    () => instance.value?.channels,
+    (channels) => {
+      const key = side.value?.kind === "peek" ? side.value.payload.key : ""
+      if (!key.startsWith("ch:") || channels?.some((one) => `ch:${one.name}` === key)) return
+      const now = channels?.find((one) => one.former_names?.includes(key.slice(3)))
+      if (now) retargetSide({ ...side.value.payload, key: `ch:${now.name}` })
+    },
+  )
 
   function setTab(id) {
     if (!sessionTabs(phone.value).some((s) => s.id === id)) return
