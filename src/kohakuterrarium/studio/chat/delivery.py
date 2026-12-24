@@ -114,6 +114,7 @@ class Delivery:
             speaker=self._link.owner_name or "You" if entry["user"] else "",
             files=entry.get("files"),
             quiet=entry.get("quiet", False),
+            reply_to=entry.get("reply_to", ""),
             whole=self._record.path.parent / "long" / f"message-{seq}.md",
         )
         while place.parts < len(messages):

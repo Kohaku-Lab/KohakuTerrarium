@@ -36,11 +36,13 @@ router = APIRouter()
 
 
 class TypedInput(BaseModel):
-    """What a user typed; ``event_id`` is the page's own id for it."""
+    """What a user typed; ``event_id`` is the page's own id for it, ``by`` which side
+    of KT it is."""
 
     content: str | list[ContentPartPayload]
     event_id: str
     branch_view: dict[str, int] | None = None
+    by: str | None = None
 
     def to_frame(self, target: str) -> dict[str, Any]:
         """The frame a chat websocket would carry it in."""

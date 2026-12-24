@@ -41,10 +41,10 @@ def note_viewing(agent: Any, events: Iterable[TriggerEvent]) -> None:
     ):
         # The message itself quotes them.
         said = {**said, "text": ""}
-    known = None if agent.context_lost else told_viewing(agent)
+    known = None if VIEWING in agent.context_lost else told_viewing(agent)
     if (known.meta if known is not None else {}) != now:
         _tell(agent, viewing_text(said, known.meta if known is not None else {}), now)
-        agent.context_lost = False
+        agent.context_lost.discard(VIEWING)
     elif (waiting := agent.waiting_slip(VIEWING, _KEY)) is not None:
         agent.withdraw_slip(waiting.id)
 

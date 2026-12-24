@@ -225,7 +225,8 @@ answer, files up to 10 MB.
 It sees emoji of servers, stickers and GIFs as pictures, each one once in a
 conversation; a model without pictures reads their names. It can write the emoji of the
 servers its bot is in, and those you upload for the bot on Discord's page, by name:
-`:hypercat:` arrives as the emoji. It can also answer with a reaction. Your reactions
+`:hypercat:` arrives as the emoji. It can also answer with a reaction, or reply to one of
+your messages. It knows the name it has there. Your reactions
 to its messages do not wake it; it reads them with your next message. KT shows the same
 pictures in the conversation. A bot that was invited before KT asked for "Use External
 Emoji" and "Add Reactions" gets these rights when you open its invite link again.
