@@ -75,7 +75,7 @@
             <span class="flex-1" />
             <span class="i-carbon-chevron-down text-[10px] transition-transform shrink-0" :class="{ 'rotate-180': convOpen }" />
           </button>
-          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :depth="depth" :live="conversationLive" />
+          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :away="awayAt" :depth="depth" :live="conversationLive" />
         </div>
       </template>
       <!-- A UI extension owning this tool renders its body. -->

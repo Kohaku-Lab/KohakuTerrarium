@@ -110,7 +110,10 @@ async function fetchOnce(silent) {
   const mine = generation
   const sid = ctx.sessionId.value
   const parent = props.payload.parent || "root"
-  if (!silent) loading.value = true
+  if (!silent) {
+    loading.value = true
+    error.value = ""
+  }
   try {
     const data = props.payload.live ? await terrariumAPI.getSubagentConversation(sid, parent, identifier()) : await sessionAPI.getSubagentConversation(sid, { parent, ...identifier() })
     if (mine !== generation) return

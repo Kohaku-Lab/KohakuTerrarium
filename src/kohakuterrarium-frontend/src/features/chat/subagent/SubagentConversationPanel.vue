@@ -19,6 +19,7 @@
     </div>
     <div v-else-if="loading && !blocks.length" class="text-[11px] text-warm-400">{{ t("common.loading") }}</div>
     <div v-else-if="stage === 'selector'" class="text-[11px] text-warm-400 italic">{{ t("chat.subagent.empty") }}</div>
+    <div v-else-if="error && away" class="text-[11px] text-warm-500">{{ t("machine.away", { machine: away }) }}</div>
     <div v-else-if="error" class="text-[11px] text-coral">{{ error }}</div>
     <template v-else>
       <div v-if="selectorAvailable" class="shrink-0">
@@ -89,6 +90,8 @@ const props = defineProps({
   run: { type: [String, Number], default: null },
   live: { type: Boolean, default: false },
   status: { type: String, default: "" },
+  // The machine that has the run, while it is not connected.
+  away: { type: String, default: "" },
   depth: { type: Number, default: 0 },
   fill: { type: Boolean, default: false },
   showBack: { type: Boolean, default: false },
@@ -554,6 +557,11 @@ watch(
     if (previous === "running" && status !== "running") loadConversation({ silent: true })
     if (status === "running") startPolling()
   },
+)
+
+watch(
+  () => props.away,
+  (machine) => !machine && error.value && loadConversation(),
 )
 
 watch([() => props.sessionId, () => props.parent, () => props.jobId, () => props.name], () => {
