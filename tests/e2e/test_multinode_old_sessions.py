@@ -14,6 +14,7 @@ from uuid import uuid4
 import pytest
 
 from tests.e2e._kt import Kt, Server, free_port, wait_until_free
+from tests.helpers.one_conversation import assert_one_conversation
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -131,3 +132,5 @@ def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path):
         kinds = [e["kind"] for e in events if e["type"] == "file_note"]
         assert kinds == ["damaged"]
         assert len(server.get("/api/sessions", refresh="true")["sessions"]) == 1
+    for kt in (host, laptop):
+        assert_one_conversation(["one", "two", "three", "four", "five"], kt.home)
