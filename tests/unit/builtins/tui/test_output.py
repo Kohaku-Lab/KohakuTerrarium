@@ -44,6 +44,10 @@ async def test_the_tabs_say_who_works_who_is_ready_and_who_asks():
         await bob.on_processing_start()
         await bob.on_processing_end()
         await shows("Working", "alice", "● bob")
+        tabs.active = f"tab-{_safe_id('bob')}"
+        await shows("agent", "alice", "bob")
+        tabs.active = f"tab-{_safe_id('alice')}"
+        await shows("Working", "alice", "bob")
         question = OutputEvent(type="confirm", id="q", interactive=True)
         asked = asyncio.create_task(screen.routers["bob"].emit_and_wait(question))
         await wait_until(
@@ -52,15 +56,16 @@ async def test_the_tabs_say_who_works_who_is_ready_and_who_asks():
             timeout=10,
             what="the question of bob",
         )
+        # looking at it is not an answer
+        for name in ("bob", "alice"):
+            tabs.active = f"tab-{_safe_id(name)}"
+            await wait_until(lambda: screen.app.get_active_tab_name() == name)
+            await screen.pilot.pause()
+            assert label("bob") == "! bob"
         assert screen.routers["bob"].submit_reply(
             UIReply(event_id="q", action_id="yes")
         )
         await asked
-        await shows("Working", "alice", "● bob")
-
-        tabs.active = f"tab-{_safe_id('bob')}"
-        await shows("agent", "alice", "bob")
-        tabs.active = f"tab-{_safe_id('alice')}"
         await shows("Working", "alice", "bob")
         await alice._on_stop()
         await shows("agent", "alice", "bob")
