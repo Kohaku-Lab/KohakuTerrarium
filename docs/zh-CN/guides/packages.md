@@ -26,7 +26,7 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 |---|---|---|---|
 | 寻找并安装 | **资源库** → **浏览** | | `kt marketplace search`、`kt install @<name>` |
 | 从网址、文件夹或 zip 文件安装 | **资源库** → **从来源安装** | | `kt install <网址、文件夹或 zip 文件>` |
-| 看装了什么 | **资源库** → **已安装** | 全屏（`ctrl+t`）的设置（`alt+5`） → **软件包** | `kt list` |
+| 看装了什么 | **资源库** → **已安装** | 全屏（`ctrl+t`）的设置（`alt+5`） → **包** | `kt list` |
 | 更新 | **资源库** → **已安装** → **更新** | | `kt update <name>`、`kt update --all` |
 | 卸载 | **资源库** → **已安装** → **卸载** | | `kt uninstall <name>` |
 | 修改包的文件 | **资源库** → **已安装** → **编辑文件** | | `kt edit @<package>/creatures/<name>` |
