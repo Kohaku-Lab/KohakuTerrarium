@@ -7,7 +7,7 @@ every other server of this user on this machine, the desktop app included, is as
 import asyncio
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -26,9 +26,46 @@ DEFAULT_URL = "http://127.0.0.1:8001"
 _LOOPBACK_CONNECT_S = 0.5
 
 
-def server_token() -> str | None:
-    """A host token for a server that asks for one (``KT_HOST_TOKEN``)."""
-    return os.environ.get("KT_HOST_TOKEN") or None
+@dataclass
+class Way:
+    """What a server asks for before it answers: its host token, the cookie of an account."""
+
+    token: str = ""
+    account: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def cookies(self) -> dict[str, str]:
+        said = "; ".join(f"{name}={value}" for name, value in self.account.items())
+        return {"Cookie": said} if said else {}
+
+    @property
+    def headers(self) -> dict[str, str]:
+        token = {"X-KT-Host-Token": self.token} if self.token else {}
+        return {**token, **self.cookies}
+
+    @property
+    def protocols(self) -> list[str] | None:
+        """How a socket carries the token."""
+        return [f"kt-token.{self.token}"] if self.token else None
+
+
+# what was typed in this run, by the server's address
+_ways: dict[str, Way] = {}
+
+
+def way_in(url: str, token: str | None = None) -> Way:
+    """What was typed for the server at ``url``, else ``KT_HOST_TOKEN`` for any server.
+    ``token`` goes before both."""
+    typed = _ways.get(url.rstrip("/")) or Way()
+    if token is None:
+        token = typed.token or os.environ.get("KT_HOST_TOKEN") or ""
+    return Way(token, typed.account)
+
+
+def let_in(url: str, *, token: str = "", cookies: dict[str, str] | None = None) -> None:
+    """Keep what the user typed for the server at ``url``, for this run."""
+    way = _ways.setdefault(url.rstrip("/"), Way())
+    way.token, way.account = token or way.token, cookies or way.account
 
 
 def server_url(explicit: str | None = None) -> str:
@@ -132,18 +169,18 @@ def tail(path: Path, lines: int, max_bytes: int = 256 * 1024) -> list[str]:
 
 
 def _given(url: str, seconds: float | None = 5) -> dict[str, Any]:
-    token = server_token()
     here = is_loopback(urlsplit(url).hostname or "")
     return {
         "base_url": url,
-        "headers": {"X-KT-Host-Token": token} if token else {},
+        "headers": way_in(url).headers,
         "timeout": httpx.Timeout(seconds, connect=_LOOPBACK_CONNECT_S if here else 5),
         "auth": AppPass(url),
         "trust_env": not here,
     }
 
 
-def _client(url: str) -> "httpx.AsyncClient":
+def client_of(url: str) -> "httpx.AsyncClient":
+    """A client of the server at ``url`` for one or a few calls."""
     return httpx.AsyncClient(**_given(url))
 
 
@@ -171,7 +208,7 @@ def _path(session_id: str) -> str:
 
 async def _change(url: str, method: str, path: str, body: Any = None) -> str | None:
     try:
-        async with _client(url) as http:
+        async with client_of(url) as http:
             response = await http.request(method, path, json=body, timeout=120)
     except httpx.HTTPError as exc:
         return str(exc) or type(exc).__name__
@@ -184,7 +221,7 @@ async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
     Returns the error, or None when it stopped, and which part of it stops only once
     its machine is back (empty when all of it stopped)."""
     try:
-        async with _client(url) as http:
+        async with client_of(url) as http:
             response = await http.delete(f"/api/sessions/active/{session_id}")
             response.raise_for_status()
             waiting = response.json().get("waiting") or []
@@ -207,7 +244,7 @@ async def running_sessions(url: str) -> list[dict]:
 
 async def _rows(url: str, path: str) -> list[dict]:
     try:
-        async with _client(url) as http:
+        async with client_of(url) as http:
             response = await http.get(path)
             response.raise_for_status()
             listed = response.json()

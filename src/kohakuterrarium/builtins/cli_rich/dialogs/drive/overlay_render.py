@@ -228,7 +228,7 @@ def _render_progress(overlay: "DriveOverlay") -> RenderableType:
 def _render_create(overlay: "DriveOverlay") -> RenderableType:
     return Group(
         Text(
-            f"  New goal for {overlay.creature_label()} (manual autonomy; "
+            f"  New drive for {overlay.creature_label()} (manual autonomy; "
             "/goal resume wakes the next turn):",
             style="bold",
         ),

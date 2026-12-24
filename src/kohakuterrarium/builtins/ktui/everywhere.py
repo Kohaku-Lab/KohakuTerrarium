@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui import THEMES
 
+from kohakuterrarium.builtins.ktui.frame.ground import AUTO
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.packages.walk import packages_fingerprint
@@ -108,8 +109,8 @@ def _settings() -> tuple:
 
 
 def like(wanted: Any, theme: str) -> str:
-    """The theme for light or dark that is nearest to ``theme``."""
-    if wanted not in ("dark", "light"):
+    """The theme for light or dark that is nearest to ``theme``; ``auto`` stays."""
+    if wanted not in ("dark", "light") or theme == AUTO:
         return theme
     is_light = theme.endswith(_LIGHT)
     if theme != "terminal" and is_light == (wanted == "light"):

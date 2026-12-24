@@ -23,7 +23,7 @@ for (const runtimeRepair of [true, false]) {
       dom.window.__ktShowError("startup failed")
       await new Promise((resolve) => setImmediate(resolve))
       const buttons = [...dom.window.document.querySelectorAll("button")]
-      const repair = buttons.find((button) => button.textContent === "Repair runtime")
+      const repair = buttons.find((button) => button.textContent === "Repair")
       assert.equal(Boolean(repair), runtimeRepair)
       if (repair) {
         repair.click()

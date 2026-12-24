@@ -38,6 +38,7 @@ from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import channels as ktui_channels
 from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
+from kohakuterrarium.builtins.ktui import managers as ktui_managers
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
@@ -94,6 +95,7 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.language import LANGUAGES, prefer
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
+from tests.helpers.outside_agent import Machine
 from tests.helpers.stickers import TIRED, write_pack
 
 
@@ -383,6 +385,64 @@ async def _a_team_from_inside(url: str, session_id: str, folder: Path) -> None:
         assert await asyncio.wait_for(run, 10) == 0
     running = {s["session_id"] for s in await running_sessions(url)}
     assert session_id in running and len(running) >= 2
+
+
+async def _agents_outside_ask(url: str, session_id: str, folder: Path) -> None:
+    """Attached to a server, what a guest of the session and an agent that manages the whole
+    KT ask stands in one queue under their names; one answered here reaches who asked.
+    """
+    guest, manager = Machine(folder / "guest"), Machine(folder / "manager")
+    async with httpx.AsyncClient(base_url=url, timeout=30) as http:
+        for agent, name, path in (
+            (guest, "Codex", f"/api/sessions/{session_id}/guests/invitations"),
+            (manager, "Boss", "/api/symbionts/invitations"),
+        ):
+            text = (await http.post(path, json={"at": url})).json()["text"]
+            [join] = re.findall(r"kt-link (join .*)", text)
+            code, said = await agent.run(*join.split(), "--name", name)
+            assert code == 0, said
+    diff = "--- a/lamp\n+++ b/lamp\n@@ -1 +1 @@\n-dim light\n+bright light\n"
+    (manager.folder / "lamp.diff").write_text(diff, encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch, _terminals() as apps:
+        patch.setattr(ktui_managers, "LOOKS_EVERY", 0.1)
+        run = asyncio.create_task(attach_ktui(url, session_id, renderer="fullscreen"))
+
+        def shows(*words: str) -> bool:
+            screen = "\n".join(apps[0].screen()) if apps else ""
+            return all(word in screen for word in words)
+
+        await _until(lambda: shows("message alice"), "alice's chat")
+        await guest.run("ask", "user", "Is the login fine?", "--yes", "I merge it")
+        await _until(lambda: shows("Is the login fine?", "Codex"), "the guest's")
+        _, seen = await manager.run("call", "kt_look", "at=waiting")
+        [asked] = re.findall(r"q_[0-9a-f]{6}-1", seen)
+        await manager.run("call", "kt_send", f"to={asked}", "text=Fine by me")
+        await _until(lambda: shows("Boss says: Fine by me"), "the remark")
+        await _settled()
+        apps[0].inject({"key": "f2"})
+        await _until(lambda: shows("1 Yes"), "the answers")
+        apps[0].inject({"text": "1"})
+        assert "yes" in (await guest.run("wait", "--for", "20"))[1]
+
+        await manager.run("ask", "user", "Which lamp?", "--show", "lamp.diff",
+                          "--option", "The old one", "--option", "The new one")  # fmt: skip
+        await _until(lambda: shows("Which lamp?", "Boss", "lamp.diff"), "the manager's")
+        apps[0].inject({"key": "alt+3"})
+        await _until(lambda: shows("bright light"), "its file")
+        await _settled()
+        apps[0].inject({"key": "f2"})
+        await _until(lambda: shows("2 The new one"), "the options")
+        apps[0].inject({"text": "2"})
+        assert 'picked "The new one"' in (await manager.run("wait", "--for", "20"))[1]
+        await _until(lambda: not shows("Which lamp?"), "off the list")
+
+        await manager.run("ask", "user", "Shall I go on?")
+        await _until(lambda: shows("Shall I go on?"), "one more")
+        await manager.run("leave")
+        apps[0].inject({"key": "alt+1"})
+        await _until(lambda: shows("Shall I go on? · cancelled"), "over as it left")
+        await _type(apps[0], "/exit")
+        assert await asyncio.wait_for(run, 10) == 0
 
 
 def _left_in_english(rows: list[str]) -> list[str]:
@@ -1734,6 +1794,13 @@ class TestKtuiWorkflow:
             save_prefs({"theme": "light"})
             await asyncio.sleep(5 * everywhere.LOOKS_EVERY)
             assert KtuiConfig.load().theme == "tokyo-night", "chosen here, it stays"
+            # the page's light or dark says nothing about this terminal
+            await _type(app, "/theme auto")
+            save_prefs(
+                {"theme": "dark", "kt.attention.attentionSound": False}, everywhere=True
+            )
+            await _until(lambda: not KtuiConfig.load().attention["bell"], "no bell")
+            assert KtuiConfig.load().theme == "auto", "it still follows the terminal"
             await _type(app, "/definitely-not-a-command")
             await _until(
                 lambda: "unknown command" in _seen(app), "the unknown-command error"
@@ -3036,6 +3103,7 @@ class TestKtuiWorkflow:
         assert there.session_id not in ("", session_id)
         await _go_on_there(url, there.session_id)
         await _begins_with_the_leader(url, tmp_path)
+        await _agents_outside_ask(url, session_id, tmp_path)
         await _a_team_from_inside(url, session_id, tmp_path)
 
         # leaving ends a line that still runs, as a stop does

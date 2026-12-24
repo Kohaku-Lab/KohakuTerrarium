@@ -88,6 +88,21 @@ WORDS: dict[str, tuple[str, ...]] = {
         "백그라운드 작업을 최대 {seconds}초 기다립니다(--task-background-wait): {jobs}",
         "Warten auf Arbeit im Hintergrund, höchstens {seconds} s (--task-background-wait): {jobs}",
     ),
+    "Still running, but only waiting for requests: {jobs}. The run does not "
+    "wait for it and ends it.": (
+        "還在執行，但只是在等請求：{jobs}。這次執行不等它，會把它結束。",
+        "还在运行，但只是在等请求：{jobs}。这次运行不等它，会把它结束。",
+        "まだ動いていますが、要求を待っているだけです: {jobs}。この実行はそれを待たずに終了させます。",
+        "아직 실행 중이지만 요청만 기다리고 있습니다: {jobs}. 이번 실행은 기다리지 않고 끝냅니다.",
+        "Läuft noch, wartet aber nur auf Anfragen: {jobs}. Der Lauf wartet nicht darauf und beendet es.",
+    ),
+    "To wait for it: --task-background-wait inf": (
+        "要等它：--task-background-wait inf",
+        "要等它：--task-background-wait inf",
+        "待つ場合: --task-background-wait inf",
+        "기다리려면: --task-background-wait inf",
+        "Um darauf zu warten: --task-background-wait inf",
+    ),
     "Still waiting after {hours} h for background work: {jobs}": (
         "已經 {hours} 小時，還在等背景工作：{jobs}",
         "已经 {hours} 小时，还在等后台工作：{jobs}",

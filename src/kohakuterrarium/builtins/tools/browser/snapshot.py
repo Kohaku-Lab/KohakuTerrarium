@@ -19,12 +19,13 @@ from kohakuterrarium.modules.tool.base import ToolContext
 class BrowserSnapshotTool(BrowserTool):
     """Read the page (or a subtree, a text match, or its controls) as snapshot lines."""
 
-    arguments = ("ref", "depth", "query", "interactive", "boxes", TAB_ARG)
+    arguments = ("ref", "depth", "query", "interactive", "start", "boxes", TAB_ARG)
     neutral = {
         "ref": "",
         "depth": 0,
         "query": "",
         "interactive": False,
+        "start": 0,
         "boxes": False,
         TAB_ARG: "",
     }
@@ -62,6 +63,11 @@ class BrowserSnapshotTool(BrowserTool):
                     "type": "boolean",
                     "description": "Only interactive elements",
                 },
+                "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Line to begin at; 0 = the first",
+                },
                 "boxes": {
                     "type": "boolean",
                     "description": "Add [box=x,y,w,h] to each element",
@@ -76,6 +82,7 @@ class BrowserSnapshotTool(BrowserTool):
             "depth": int_arg(args, "depth"),
             "query": text_arg(args, "query"),
             "interactive": bool_arg(args, "interactive"),
+            "start": int_arg(args, "start") or 1,
             "boxes": bool_arg(args, "boxes"),
             "tab_id": tab_arg(args),
         }

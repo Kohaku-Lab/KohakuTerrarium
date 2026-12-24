@@ -8,9 +8,9 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from "vue"
 
-import { onClock } from "@/features/looks/figure/clock"
+import { onClock, stir } from "@/features/looks/figure/clock"
 import { watchInView } from "@/features/looks/figure/inView"
 import { followPointer, pointer } from "@/features/looks/figure/pointer"
 import { inBox, touches } from "@/features/looks/figure/shape"
@@ -49,17 +49,26 @@ const visible = ref(false)
 const playing = ref("")
 const me = Symbol("figure")
 const here = new Map()
+// The loops whose pictures have no address yet.
+const awaited = shallowReactive(new Set())
 
 /** Whether the picture of a loop is here; asking for it fetches it. */
 function ready(name) {
   if (!here.has(name)) {
     const address = props.look.files[name]
-    if (!address) return false
+    if (!address) {
+      awaited.add(name)
+      return false
+    }
+    awaited.delete(name)
     here.set(name, false)
     const image = new Image()
     image.src = address
     image.decode().then(
-      () => here.set(name, image),
+      () => {
+        here.set(name, image)
+        stir(draw)
+      },
       () => here.delete(name),
     )
   }
@@ -76,8 +85,9 @@ function fit({ width, height, columns, ms }, image) {
   style.height = `${height * 100}%`
   const frame = { width: image.width / columns, height: image.height / Math.ceil(ms.length / columns) }
   const sharp = Math.min(1, (sheet.value.getBoundingClientRect().width * devicePixelRatio) / frame.width)
-  sheet.value.width = Math.ceil(frame.width * sharp)
-  sheet.value.height = Math.ceil(frame.height * sharp)
+  const [across, up] = [frame.width, frame.height].map((px) => Math.ceil(px * sharp))
+  if (sheet.value.width !== across) sheet.value.width = across
+  if (sheet.value.height !== up) sheet.value.height = up
   return frame
 }
 
@@ -97,6 +107,7 @@ const visit = createVisit()
 const acts = computed(() => visible.value && looksMove.value && !props.rests)
 function greet() {
   tempo.greet(performance.now())
+  stir(draw)
   emit("greeted")
 }
 /** Looks whether the pointer has come to her. */
@@ -108,10 +119,15 @@ function watchPointer(now) {
   if (visit.look(now, moves, near, () => !!at && !held && meets(at))) greet()
 }
 
+/** Draws what is due at `now`, and says when to look again. */
 function draw(now) {
   tempo.want(props.situation, now)
   watchPointer(now)
-  const at = tempo.at(now)
+  show(tempo.at(now))
+  return visit.open(pointer.moves) ? now : tempo.next(now)
+}
+
+function show(at) {
   const name = at?.action || ""
   const loop = props.look.loops[name]
   if (name !== playing.value) {
@@ -123,6 +139,8 @@ function draw(now) {
     sheet.value.style.visibility = name ? "visible" : ""
   }
   if (!name || at.frame === shown) return
+  // Its place may have another size by now.
+  if (at.frame < shown) frame = fit(loop, here.get(name))
   shown = at.frame
   const { width, height } = sheet.value
   const paper = sheet.value.getContext("2d")
@@ -144,14 +162,17 @@ watch(
   () => props.look,
   (look) => {
     here.clear()
+    awaited.clear()
     const { stage } = props
     const places = stage && { may: (name, greeted) => stage.may(me, greeted || name === "wait"), done: () => stage.leave(me) }
     // What a user has drawn for work means work.
     const answers = look.id?.startsWith("own-") && { greets: ["idle"] }
     tempo = createTempo(look.loops, { ready, ...places, ...answers })
+    stir(draw)
   },
   { immediate: true },
 )
+watch([() => props.situation, () => [...awaited].filter((name) => props.look.files[name]).length], () => stir(draw))
 watch(acts, (moves, _, onCleanup) => (moves ? onCleanup(onClock(draw)) : rest()), { immediate: true })
 
 const leaves = [followPointer((at) => acts.value && meets(at) && greet())]
