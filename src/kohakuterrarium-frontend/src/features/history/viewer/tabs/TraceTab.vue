@@ -22,12 +22,12 @@
       <button class="text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="collapseAll">{{ t("sessionViewer.trace.turn.collapseAll") }}</button>
     </div>
 
-    <div v-if="attemptError" class="card p-4 text-coral text-sm" role="alert">
+    <div v-if="attemptError" class="card p-4 text-coral-shadow dark:text-coral-light text-sm" role="alert">
       {{ attemptError }}
       <button class="ml-2 text-iolite hover:underline" @click="retry">{{ t("common.retry") }}</button>
     </div>
     <div v-if="effectiveAgent && (rollup.loading || timeline.loading) && rollup.turns.length" class="text-secondary text-sm" role="status">{{ t("sessionViewer.trace.loading") }}</div>
-    <div v-if="rollup.pageError" class="text-[11px] text-coral">{{ rollup.pageError }}</div>
+    <div v-if="rollup.pageError" class="text-[11px] text-coral-shadow dark:text-coral-light">{{ rollup.pageError }}</div>
 
     <!-- Live "↓ N new" banner (V4) -->
     <button v-if="filters.live && newSinceLastClear > 0 && !atBottom" class="self-end px-3 py-1 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light text-[11px] font-mono shadow-md hover:bg-aquamarine/25" @click="scrollToBottom">{{ t("sessionViewer.trace.live.newBanner", { n: newSinceLastClear }) }}</button>
