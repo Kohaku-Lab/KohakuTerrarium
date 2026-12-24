@@ -145,10 +145,17 @@ def _but(usual: int, statuses: dict) -> dict:
 async def test_a_creature_that_is_not_there(ask):
     assert set((await ask(creature="ghost")).values()) == {404}
     # Gone between the lookup and the operation.
-    assert _but(404, await ask(creature="alice", error=KeyError("gone"))) == {
+    statuses = await ask(creature="alice", error=KeyError("gone"))
+    assert _but(404, statuses) == {
         200: {"GET wiring/sinks"},
         400: {"POST topology/wire", "DELETE topology/wire"},
     }
+    nothing_asked = {"GET input", "DELETE input/{event_id}"}
+    assert {
+        route: status
+        for route, status in statuses.items()
+        if route in OF_THEIR_OWN - nothing_asked and status != 404
+    } == {}
 
 
 async def test_a_session_that_is_not_there(ask):

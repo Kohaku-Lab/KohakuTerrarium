@@ -9,7 +9,11 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
-from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    HistoryMutationConflictError,
+    error_text,
+)
 from kohakuterrarium.studio.sessions.creature import ctl as creature_ctl
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -50,9 +54,12 @@ async def go_on(
 ):
     """Have a creature go on with the turn that a crash cut off."""
     cid = await resolve_creature_id(service, creature_id, session_id)
-    going = await service.node_call(
-        "creatures.go_on", {"creature_id": cid}, creature=cid
-    )
+    try:
+        going = await service.node_call(
+            "creatures.go_on", {"creature_id": cid}, creature=cid
+        )
+    except KeyError as exc:
+        raise HTTPException(404, error_text(exc)) from exc
     return {"going": going}
 
 
