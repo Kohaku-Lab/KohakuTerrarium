@@ -484,11 +484,17 @@ class TestNodeProcessIntegration:
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
             # One log shows the server and what the processes wrote, the ended ones too.
             with client.websocket_connect("/ws/logs") as ws:
-                frames = []
-                while sum("node process starts" in one["text"] for one in frames) < 3:
+                frames, shown = [], set()
+                # Of a long log only the last lines come, for the first process not its start.
+                while (
+                    len(shown) < 4
+                    or sum("node process starts" in one["text"] for one in frames) < 2
+                ):
                     frame = ws.receive_json()
                     if frame["type"] == "line":
                         frames.append(frame)
+                    else:
+                        shown.add(frame["path"])
             pids = {
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
