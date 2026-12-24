@@ -62,7 +62,7 @@ PLUGINS = "plugins"
 LOOK = "look"
 PROVIDERS = "providers"
 MODELS = "models"
-CREATURES = "creatures"
+BEHAVIOUR = "behaviour"
 KT_ITSELF = "KT itself"
 PACKAGES = "packages"
 LAYOUT = "renderer"
@@ -312,8 +312,8 @@ def _models(source: Source, entry: "Entry") -> Reading:
     return Reading(short(get_default_model()) or say(NONE), rows)
 
 
-def _creatures(source: Source, entry: "Entry") -> Reading:
-    rows = _listed(source.shell.settings.items_of(CREATURES))
+def _behaviour(source: Source, entry: "Entry") -> Reading:
+    rows = _listed(source.shell.settings.items_of(BEHAVIOUR))
     asking = source.shell.kept.now(ASKING)
     said = say("ask first") if asking.get("ask") else say("never ask")
     return Reading(said if asking else "", rows)
@@ -454,17 +454,17 @@ SECTIONS = (
         here=True,
     ),
     Section(
-        CREATURES,
-        "Creatures",
+        BEHAVIOUR,
+        "Behaviour",
         "What holds for every creature of this KT.",
         YOUR_KT,
-        _creatures,
-        listed="creatures",
+        _behaviour,
+        listed=BEHAVIOUR,
         seen=_kept(ASKING, SPAWNING, SUMMARIES, PICTURES),
     ),
     Section(
         LOOK,
-        "Look",
+        "Appearance",
         "Layout, colours and notices of this terminal.",
         YOUR_KT,
         _look,

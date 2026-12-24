@@ -5,7 +5,7 @@ The list is docked at the input with a section column:
 
     display    layout, colours, tool-call detail: enter switches, or lists the options (remembered)
     models     the session's model (opens /model), the default and the one for compaction
-    creatures  whether they ask first, how many may live below one, summaries, pictures
+    behaviour  whether creatures ask first, how many may live below one, summaries, pictures
     providers  their keys and sign-ins: enter lists what can be done; "+ add a provider"
     your models  presets: default, edit, delete; "+ add a model"
     mcp        MCP servers: edit, delete; "+ add an MCP server"
@@ -108,7 +108,7 @@ class Settings:
             for group in (
                 "display",
                 "models",
-                "creatures",
+                "behaviour",
                 "providers",
                 "your models",
                 "mcp",
@@ -124,8 +124,8 @@ class Settings:
                 return self._display_items()
             case "models":
                 return self._model_items()
-            case "creatures":
-                return self._creature_items()
+            case "behaviour":
+                return self._behaviour_items()
             case "KT itself":
                 return self._kt_items()
             case "providers":
@@ -220,11 +220,13 @@ class Settings:
             },
         ]
 
-    def _creature_items(self) -> list[dict]:
+    def _behaviour_items(self) -> list[dict]:
         kept, items = self.shell.kept, []
         if told := kept.now(ASKING):
             hint = say("before they run a command or change something")
-            items.append(_switch(say("Ask first"), "asking", told["ask"], hint))
+            items.append(
+                _switch(say("Ask before changes"), "asking", told["ask"], hint)
+            )
         if told := kept.now(SPAWNING):
             limits = say("below each: {limits}", limits=_by_generation(told))
             items.append(_item(say("Spawned creatures"), limits, "spawning:"))
@@ -235,7 +237,7 @@ class Settings:
         if told := kept.now(PICTURES):
             most = say("the newest {n} go to a Codex model", n=told["count"])
             items.append(_item(say("Pictures"), most, "pictures:"))
-        return [{**item, "group": "creatures"} for item in items]
+        return [{**item, "group": "behaviour"} for item in items]
 
     def _kt_items(self) -> list[dict]:
         kept = self.shell.kept

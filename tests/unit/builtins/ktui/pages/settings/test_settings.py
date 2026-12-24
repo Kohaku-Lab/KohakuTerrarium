@@ -206,7 +206,7 @@ async def test_the_models_of_every_creature_are_chosen_in_one_section(tmp_path):
 
 
 async def test_what_holds_for_every_creature_is_switched_or_set_in_a_form(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("creatures", "switch:asking"))
+    engine, shell, page = await _shown(tmp_path, inside("behaviour", "switch:asking"))
     try:
         # space and enter do the same to a switch
         for press in (lambda: page.key("switch"), lambda: _enter(page)):
@@ -222,7 +222,7 @@ async def test_what_holds_for_every_creature_is_switched_or_set_in_a_form(tmp_pa
             ("pictures:", {"count": "many"}, {"count": "20"}),
         ):
             shell.answers += answers
-            page.show(inside("creatures", action))
+            page.show(inside("behaviour", action))
             _enter(page)
             await shell.settle()
             said[action] = page.row().detail

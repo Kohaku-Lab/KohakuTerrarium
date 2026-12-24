@@ -126,7 +126,7 @@ def test_inline_has_no_pages():
     listed = sources.entries(_shell(mode="inline"))
     assert not [e for e in listed if e.action.startswith("page:")]
     actions = [e.action for e in listed]
-    assert "settings:providers" in actions and "settings:creatures" in actions
+    assert "settings:providers" in actions and "settings:behaviour" in actions
 
 
 def test_a_setting_is_gone_to_by_its_own_name():

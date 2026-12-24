@@ -17,13 +17,13 @@ a guide of its own, listed at the end.
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Do the tutorial again, try the demo | Settings → **Setup and tutorial** → **Learn KT** | `/setup` | |
-| Light or dark theme, language | Settings → **Appearance** → **Look** | `ctrl+k` → **Look** | |
+| Light or dark theme, language | Settings → **Appearance** → **Look** | `ctrl+k` → **Appearance** | |
 | Desktop or phone layout on this device | Settings → **Appearance** → **Look** → **Layout on this device** | | |
 | Zoom and reading size | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Text size of each place**, or the button at the top of the pane | | |
 | The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | | |
 | Whether creatures hear which file is open | Settings → **Appearance** → **Files beside the chat** | | |
-| Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Look** | |
+| Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Appearance** | |
 | How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |
 | How long KT keeps its log files | Settings → **Software** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | See the folders KT uses | Settings → **Software** → **Paths** | | `kt config path` |
