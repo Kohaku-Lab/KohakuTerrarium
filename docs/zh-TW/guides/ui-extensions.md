@@ -761,7 +761,7 @@ server → {"type": "overflow", "dropped": 12}
 - **啟用／停用**：資源庫 → 已安裝 會顯示套件有介面，並附開關（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理權限）。已安裝的套件在關掉之前都是啟用的，有沒有使用者帳號都一樣。
 - 切換到另一個主機（或使用者）會放下那個主機的擴充，載入新主機的。
 - 原始的 `ui.api` router 是擁有者 RPC 表達不了時的**備用**（檔案下載、串流）。它在 `/api/ext/<pkg>/` 下提供，使用主機的認證與狀態；主機要求使用者帳號時，匿名請求在到達套件之前就得到 401。請用 `kohakuterrarium.api.ext` 的輔助函式（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要匯入 `api.auth`。
-- 請透過 `current_service` 或 [`ui.node`](#在生物身邊執行的程式碼uinode) 接觸生物。router 裡有路由使用 `current_engine` 也可以：生物有自己的程序時，整個 router 都在那個程序裡執行，WebSocket 與串流也一樣。這時它與 `ui.handler` 和伺服器（`request.app.state`）不共享記憶體，也看不到已連線機器上的生物和其他帳號的生物（主機有帳號時，`call_all` 在那裡回答 501）。
+- 請透過 `current_service` 或 [`ui.node`](#在生物身邊執行的程式碼uinode) 接觸生物。router 裡有路由使用 `current_engine`，或它的模組匯入 `LocalTerrariumService`，也可以：生物有自己的程序時，整個 router 都在那個程序裡執行，WebSocket 與串流也一樣。這時它與 `ui.handler` 和伺服器（`request.app.state`）不共享記憶體，也看不到已連線機器上的生物和其他帳號的生物（主機有帳號時，`call_all` 在那裡回答 501）。
 - 給擴充的 Element Plus 在建置時去掉了 `:root`／深色模式的主題變數，所以以網頁介面的主題為準。
 
 ## 開發流程

@@ -1,0 +1,47 @@
+/*
+ * The rules of splitpanes that the frame uses. The sheet of the package also has
+ * `*:has(...)`, for which the browser looks at the whole page whenever a node is put in.
+ */
+.splitpanes {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+.splitpanes--vertical {
+  flex-direction: row;
+}
+.splitpanes--horizontal {
+  flex-direction: column;
+}
+.splitpanes--dragging,
+.splitpanes--dragging .splitpanes__pane {
+  user-select: none;
+  pointer-events: none;
+}
+.splitpanes__pane {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.splitpanes--vertical .splitpanes__pane {
+  transition: width 0.2s ease-out;
+  will-change: width;
+}
+.splitpanes--horizontal .splitpanes__pane {
+  transition: height 0.2s ease-out;
+  will-change: height;
+}
+.splitpanes--dragging .splitpanes__pane {
+  transition: none;
+}
+.splitpanes__splitter {
+  touch-action: none;
+}
+.splitpanes--vertical > .splitpanes__splitter {
+  min-width: 1px;
+  cursor: col-resize;
+}
+.splitpanes--horizontal > .splitpanes__splitter {
+  min-height: 1px;
+  cursor: row-resize;
+}

@@ -52,18 +52,14 @@ async def get_symbionts(
     return symbionts_of(conn_info, user)
 
 
-def _links_of(conn: Request, user: User | None) -> list[Link]:
+def _links_of(conn: HTTPConnection, user: User | None) -> list[Link]:
     return LinkKeys().of_whole_kt(owned_ids(get_auth_config(conn), user))
 
 
-@router.get("")
-async def list_symbionts(
-    request: Request,
-    symbionts: AccountManagers = Depends(get_symbionts),
-    user: User | None = Depends(get_optional_user),
-) -> dict[str, Any]:
+async def symbiont_rows(conn: HTTPConnection, user: User | None) -> dict[str, Any]:
     """Those with a key, those that left, and the invitations still open."""
-    links = await asyncio.to_thread(_links_of, request, user)
+    symbionts = await get_symbionts(conn, user)
+    links = await asyncio.to_thread(_links_of, conn, user)
     return {
         "symbionts": await symbionts.ask("list"),
         "invitations": [
@@ -72,6 +68,13 @@ async def list_symbionts(
             if link.is_invitation
         ],
     }
+
+
+@router.get("")
+async def list_symbionts(
+    request: Request, user: User | None = Depends(get_optional_user)
+) -> dict[str, Any]:
+    return await symbiont_rows(request, user)
 
 
 @router.post("/invitations")

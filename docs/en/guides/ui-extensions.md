@@ -1067,7 +1067,8 @@ subscriptions are removed.
   `api.auth`.
 - Reach creatures through `current_service` or
   [`ui.node`](#code-that-runs-beside-the-creatures-uinode). A router with a
-  route that depends on `current_engine` works too: when the creatures run in a
+  route that depends on `current_engine`, or whose module imports
+  `LocalTerrariumService`, works too: when the creatures run in a
   process of their own, all its routes run there, WebSockets and streams
   included. It then shares no memory with `ui.handler` or the server
   (`request.app.state`), and it knows neither the creatures of connected machines nor those of

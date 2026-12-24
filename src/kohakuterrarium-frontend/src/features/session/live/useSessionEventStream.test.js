@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { defineComponent } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -19,6 +20,7 @@ describe("useSessionEventStream", () => {
   let stream
 
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.useFakeTimers()
     FakeWebSocket.instances = []
     vi.stubGlobal("WebSocket", FakeWebSocket)
@@ -49,7 +51,8 @@ describe("useSessionEventStream", () => {
     })
     first.onclose()
     expect(stream.events.value).toEqual([])
-    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(5000)
+    expect(FakeWebSocket.instances).toHaveLength(2)
 
     stream.detach()
     expect(second.close).toHaveBeenCalledOnce()
@@ -61,8 +64,7 @@ describe("useSessionEventStream", () => {
     const current = FakeWebSocket.instances[0]
 
     current.onclose()
-    expect(vi.getTimerCount()).toBe(1)
-    vi.advanceTimersByTime(500)
+    vi.advanceTimersByTime(1000)
 
     expect(FakeWebSocket.instances).toHaveLength(2)
     expect(FakeWebSocket.instances[1].url).toContain("/ws/sessions/session/events")

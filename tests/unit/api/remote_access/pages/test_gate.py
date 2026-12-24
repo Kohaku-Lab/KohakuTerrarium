@@ -1,5 +1,7 @@
 """Pages of other websites on a KT without a login: refused, paired, and who is spared."""
 
+import socket
+
 import httpx
 import pytest
 from starlette.testclient import WebSocketDenialResponse
@@ -281,7 +283,30 @@ def _works(client, headers) -> bool:
         return socket.receive_json()["type"] == "watching"
 
 
-def test_the_own_programs_pages_and_network_keep_working(make):
+def _tailscale(monkeypatch, *addresses):
+    """Names of Tailscale lead to ``addresses`` for this computer."""
+    ask = socket.getaddrinfo
+
+    def answer(name, *args, **more):
+        if not str(name).endswith(".ts.net"):
+            return ask(name, *args, **more)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (a, 0)) for a in addresses]
+
+    monkeypatch.setattr(socket, "getaddrinfo", answer)
+
+
+@pytest.mark.parametrize(
+    "addresses", [(), ("208.111.34.7",), ("100.64.0.1", "8.8.8.8")]
+)
+def test_a_tailscale_website_of_somebody_else_is_refused(make, monkeypatch, addresses):
+    _tailscale(monkeypatch, *addresses)
+    with make() as client:
+        page = {"Origin": "https://site.tail9.ts.net"}
+        assert _refused(client.get("/api/settings/keys", headers=page))
+
+
+def test_the_own_programs_pages_and_network_keep_working(make, monkeypatch):
+    _tailscale(monkeypatch, "100.101.102.104")
     with make() as client:
         for header in (
             {"User-Agent": "python-httpx"},

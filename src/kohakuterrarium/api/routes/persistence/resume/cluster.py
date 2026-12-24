@@ -45,6 +45,7 @@ from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import goes_on_at, resumed_on
 from kohakuterrarium.terrarium.multi_node.returns import Place
@@ -290,6 +291,21 @@ def read_saved_session_id(path: Path) -> str:
         return str(read_session_meta(path).get("session_id") or "")
     except Exception:
         return ""
+
+
+async def _stay_apart(
+    service: Any, one: tuple[str, dict, str], other: tuple[str, dict, str]
+) -> bool:
+    """Whether two resumed members are sessions of one machine with a channel each of
+    the same name: only a member on another machine joins them.
+    """
+    (one_id, _, node), (other_id, _, other_node) = one, other
+    if node != other_node or getattr(service, "group", None) is None:
+        return False
+    names = {one_id: set(), other_id: set()}
+    for part in await gather_parts(service, names):
+        names[part["graph_id"]] |= {channel["name"] for channel in part["channels"]}
+    return bool(names[one_id] & names[other_id])
 
 
 async def resume_cluster(
@@ -677,6 +693,10 @@ async def resume_cluster(
             # one that ran on is where the team left it.
             team = session_scope(service, resumed[primary_member.sid][0])
             if member.sid in running or resumed[member.sid][0] in team:
+                continue
+            if await _stay_apart(
+                service, resumed[primary_member.sid], resumed[member.sid]
+            ):
                 continue
             connected_pairs.append((primary_cid, peer_cid))
             await service.connect(

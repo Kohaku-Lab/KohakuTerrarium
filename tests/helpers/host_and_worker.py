@@ -11,6 +11,7 @@ from kohakuterrarium.api.errors import add_error_handlers
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import saved
 from kohakuterrarium.api.routes.sessions_v2 import active
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -72,6 +73,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
         there = tmp_path / "config" / "sessions"
         monkeypatch.setattr(lab_client, "LAB_PROTOCOL_VERSION", "1.0")
     one = SimpleNamespace(sessions=sessions, there=there)
+    one.folders = SessionFolders(sessions)
     app = FastAPI()
     app.dependency_overrides[get_service] = lambda: one.service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions

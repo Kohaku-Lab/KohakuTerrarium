@@ -344,6 +344,8 @@ class DriveDelivery:
     tool_calls: int = 0
     took_s: float = 0.0
     idle: bool = False
+    # The last paragraph it said, as one line.
+    said: str = ""
 
     def __post_init__(self) -> None:
         _require_nonempty(self.delivery_id, "delivery_id")

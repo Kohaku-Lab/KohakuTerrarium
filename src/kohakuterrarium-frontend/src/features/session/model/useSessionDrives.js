@@ -8,9 +8,10 @@
  * pause when deactivated.
  */
 
-import { onActivated, onBeforeUnmount, onDeactivated, onMounted, watch } from "vue"
+import { onBeforeUnmount, onMounted, watch } from "vue"
 
 import { useDrivesStore } from "@/features/drives/store/drives"
+import { useWhileShown } from "@/platform/time/useWhileShown"
 import { createChangePoller, driveKind } from "@/platform/ws/serverChanges/poller"
 
 export const DRIVE_POLL_MS = 8000
@@ -35,12 +36,11 @@ export function useSessionDrives(ctx, { poll = false, kept = false } = {}) {
       poller.start()
     }
     if (kept) {
-      onActivated(start)
-      onDeactivated(() => poller.stop())
+      useWhileShown(start, () => poller.stop())
     } else {
       onMounted(start)
+      onBeforeUnmount(() => poller.stop())
     }
-    onBeforeUnmount(() => poller.stop())
   }
   return { store, ensureLoaded }
 }

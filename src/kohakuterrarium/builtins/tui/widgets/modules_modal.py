@@ -276,11 +276,13 @@ class ModulesModal(ModalScreen[None]):
         if mgr is None:
             return
         name = m["name"]
-        if mgr.is_enabled(name):
-            mgr.disable(name)
-        else:
-            mgr.enable(name)
-            self.app.run_worker(mgr.load_pending(), exclusive=False)
+        try:
+            if mgr.is_enabled(name):
+                mgr.disable(name)
+            elif mgr.enable(name):
+                self.app.run_worker(mgr.load_pending(), exclusive=False)
+        except ValueError as exc:  # a locked plugin
+            self.notify(str(exc), severity="warning")
         # Reload after scheduling pending plugin initialization.
         self.reload_modules()
 
