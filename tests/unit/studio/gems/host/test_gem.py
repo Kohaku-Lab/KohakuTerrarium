@@ -469,6 +469,23 @@ async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):
     assert wake["reasons"][-1] == "a creature wrote to you meanwhile"
 
 
+async def test_what_other_gems_write_is_read_together_at_the_next_wake(life, ruby):
+    start = life.clock.now()
+    await _hang(life, ruby)
+    await wait_until(lambda: life.minds.held)
+    for name in ("Opal", "Jade"):
+        assert letters.write(life.engine, "Ruby", name, f"I am {name}")
+    life.minds.release()
+    await life.settled()
+    letters.write(life.engine, "Ruby", "Opal", "one thing more")
+    await life.settled()
+    assert len(life.wakes(start)) == 1 and "I am" not in str(life.minds.read)
+    await life.pass_time(60)
+    assert len(life.wakes(start)) == 2
+    for text in ("I am Opal", "I am Jade", "one thing more"):
+        assert text in life.minds.read[-1]
+
+
 class _Gate(BasePlugin):
     """Holds a turn that is opening until ``open`` is set."""
 

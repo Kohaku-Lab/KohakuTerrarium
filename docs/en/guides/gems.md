@@ -99,7 +99,7 @@ the wake.
 
 Each Gems knows the others by name, sees in `kt_look` which session is whose, and can write
 to them with `kt_send`. Such a letter wakes the other one, which answers when it is asked for
-something. One that rests reads its letters after the rest. When two write to and fro, the
+something. What arrives while it works, or right after, it reads together at its next wake; one that rests, after the rest. When two write to and fro, the
 pause before each next letter doubles from `collect_seconds` on, within a day; the usual times
 stay as they are, and every wake reads the letters that wait.
 

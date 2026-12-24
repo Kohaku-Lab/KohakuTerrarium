@@ -304,12 +304,19 @@ class LivingGem:
     def _collected(self) -> list[dict[str, Any]]:
         """The news no wake was tried for, without the letters that are held back."""
         now, news = self._clock.now(), self._news(self.gem.state.news_tried)
-        return [e for e in news if e.get("due", now) <= now]
+        return [e for e in news if self._due(e) <= now]
+
+    def _due(self, entry: dict[str, Any]) -> float:
+        """When a piece of news may wake it; what other managers write comes together."""
+        if "due" not in entry:
+            return 0.0
+        settled = (self.gem.state.last_end or 0) + self.gem.settings.collect_seconds
+        return max(entry["due"], settled)
 
     def _letters_due(self, now: float) -> list[float]:
         """When letters may wake it that are held back."""
         news = self._news(self.gem.state.news_tried)
-        return [e["due"] for e in news if e.get("due", now) > now]
+        return [due for due in map(self._due, news) if due > now]
 
     def _held_until(self, sender: str) -> float:
         """When words of this manager may wake it: later the longer both write to and fro."""
@@ -335,12 +342,15 @@ class LivingGem:
         return [e for e in self.folder.news.after(seq) if e["seq"] not in handed]
 
     def _hand_letters(self) -> None:
-        """Queue what creatures wrote for the turn it is in, like every message."""
+        """Queue what creatures wrote for the turn it is in, like every message.
+
+        Other managers are no part of its work: it reads them at its next wake.
+        """
         creature, state = self.session.creature, self.gem.state
         if creature is None or not creature.agent._processing_lock.locked():
             return
-        letters = [e for e in self._collected() if e["kind"] == "message"]
-        self._read_letters(letters)
+        news = self._news(state.news_tried)
+        letters = [e for e in news if e["kind"] == "message" and not e.get("manager")]
         for letter in letters:
             sender = letter["creature"]
             if letter["session"]:

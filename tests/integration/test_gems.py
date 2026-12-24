@@ -449,9 +449,10 @@ class TestGemsIntegration:
         life.ruby.wake_now()
         await life.settled()
         assert "home of the Gems Opal" in "\n".join(minds.read[-4:])
-        assert "Other Gems" in minds.prompts[-1]
         minds.each, start = polite, life.clock.now()
         minds.gem = []
+        await life.pass_time(60)
+        assert any("Other Gems" in prompt for prompt in minds.prompts[-4:])
         await life.pass_time(DAY)
         for gem in (life.ruby, opal):
             entries = [e for e in gem.folder.diary.page(500) if e["started"] >= start]
@@ -488,7 +489,7 @@ class TestGemsIntegration:
         await life.settled()
         _, found, page, settings = minds.read[before:]
         link = "(/?open=settings/storage/logs)"
-        assert "settings#Where to set it" in found
+        assert "- settings#Files and log files" in found
         for text in (found, page, settings):
             assert "deleted after 9 days" in text and link in text
         assert "Now: set for anthropic" in settings
