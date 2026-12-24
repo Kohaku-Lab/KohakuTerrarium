@@ -109,6 +109,7 @@ def _package_record(
         "drive_registrations": manifest.get("drive_registrations") or [],
         "llm_backends": manifest.get("llm_backends") or [],
         "chat_apps": manifest.get("chat_apps") or [],
+        "stickers": manifest.get("stickers") or [],
         "ui": manifest.get("ui") or {},
     }
 

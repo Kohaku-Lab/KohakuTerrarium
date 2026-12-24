@@ -257,6 +257,15 @@ server shows the types.
 | `DELETE /api/looks/{look}` | Remove a look; `gems` names the new one of each Gems that had it. |  |
 | `GET /api/looks/{look}/{picture}.webp` | One picture of a look or a draft: `still`, `face` or the sheet of a loop. |  |
 
+## Stickers
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/stickers` | The packs and their stickers, and what KT's own pack needs. |  |
+| `POST /api/stickers/download` | Get KT's own pack; answers with the new list. |  |
+| `POST /api/stickers/match` | The key of the sticker for each mark of a Gems with the figure `look`. | `{look, words*}` |
+| `GET /api/stickers/{pack}/{sticker}` |  |  |
+
 ## Symbionts
 
 | Route | Purpose | Takes |

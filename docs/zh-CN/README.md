@@ -54,6 +54,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [VS Code](guides/vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
 - [画布](guides/canvas.md)：查看、比较与保存生物做出来的网页、文档、代码与图片。
 - [提案](guides/proposals.md)：回答生物的问题，看它交出来的东西，指出要改的地方。
+- [贴纸](guides/stickers.md)：发送贴纸、让 Gems 用贴纸回答，以及制作自己的贴纸包。
 - [会话与恢复指南](guides/sessions.md)：`.kohakutr` 文件如何工作、如何恢复生物、如何回放对话历史。
 - [历史搜索指南](guides/history-search.md)：会话上的 FTS5 + vector 搜索、embedding 供应商、检索模式。
 

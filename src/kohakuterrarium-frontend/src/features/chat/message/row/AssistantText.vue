@@ -21,6 +21,7 @@ import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"
 import { usePacedContent } from "./pacedContent.js"
 import { mayHaveMarkup, splitMarkup } from "@/features/chat/widgets/ktui/markup/index.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { provideAnswerStickers } from "@/features/chat/markdown/stickers"
 
 const props = defineProps({
   content: { type: String, default: "" },
@@ -33,7 +34,10 @@ const props = defineProps({
   uiAddress: { type: Object, default: null },
   // Set where a block's ``send`` must not post (for example a sub-agent view): the tooltip text.
   sayBlocked: { type: String, default: "" },
+  // An answer of the creature itself, which may name a sticker by a mood.
+  answers: { type: Boolean, default: false },
 })
+if (props.answers) provideAnswerStickers()
 
 const emit = defineEmits(["say", "open-canvas"])
 

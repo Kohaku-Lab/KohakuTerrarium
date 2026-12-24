@@ -75,6 +75,8 @@ import { provideQuestionHost } from "@/features/questions/questionHost"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useGemsStore } from "@/features/gems/store/gems"
+import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
@@ -92,7 +94,13 @@ const title = inject(SAVED_SESSION_TITLE, "")
 const conversations = useConversationsStore()
 /** The machine of each creature, as far as it is known. */
 const homes = computed(() => Object.fromEntries(detail.parts.flatMap((part) => part.agents.map((agent) => [agent, part.node_id]))))
-const home = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value)?.node_id || "")
+const listed = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value))
+const home = computed(() => listed.value?.node_id || "")
+const gems = useGemsStore()
+useStickerMarks(() => {
+  const keeper = listed.value?.kept_by
+  return keeper?.kind === "gem" ? gems.gems.find((gem) => gem.id === keeper.id) || {} : null
+})
 
 // ChatPanel scopes its store by ``props.instance.id`` (see
 // ``useChatStore`` factory). The viewer renders ``<ChatPanel

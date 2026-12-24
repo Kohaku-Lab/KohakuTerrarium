@@ -290,6 +290,7 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
+| `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
 | `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |

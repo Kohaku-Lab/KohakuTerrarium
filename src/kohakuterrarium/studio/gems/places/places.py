@@ -74,6 +74,10 @@ class GemPlaces:
         # The events read last that carry that time, without their numbers.
         self._last: list[dict[str, Any]] = []
 
+    @property
+    def figure(self) -> str:
+        return self._gem.gem.look
+
     # Life
 
     def start(self) -> None:
