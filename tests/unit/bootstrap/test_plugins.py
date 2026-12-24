@@ -171,6 +171,8 @@ class TestPackageDiscovery:
         sys.modules.pop("biome_plug", None)
         assert "biome_disc" in [getattr(p, "name", "") for p in mgr._plugins]
         assert mgr.is_enabled("biome_disc") is False
+        mgr = init_plugins([{"name": "biome_disc", "type": "builtin"}])
+        assert mgr.is_enabled("biome_disc") is True
 
 
 class TestLoadOneStrict:

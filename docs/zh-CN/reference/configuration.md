@@ -8,7 +8,7 @@ tags:
 
 # 设置
 
-生物、生态瓶、LLM profile、MCP server、包 manifest 的所有字段。文件格式：YAML (建议)、JSON、TOML。所有文件都支持加载时的 `${VAR}` / `${VAR:default}` 环境变量插值。
+生物、生态瓶、LLM profile、MCP server、包 manifest 的所有字段。文件格式：YAML (建议)、JSON、TOML；生态瓶的配方只用 YAML。所有文件都支持加载时的 `${VAR}` / `${VAR:default}` 环境变量插值。
 
 生物跟生态瓶怎么搭的心智模型请看 [concepts/boundaries](../concepts/boundaries.md)。实际操作的例子请看 [guides/configuration](../guides/configuration.md) 与 [guides/creatures](../guides/creatures.md)。
 
@@ -82,8 +82,8 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `variation_selections` | dict[str,str] | `{}` | 每个 group 的 variation 覆盖：`{group_name: option_name}`。见 [Variation selector](#variation-selector)。 |
 | `variation` | str | `""` | 单一 option 选择的简写；会对 preset 的 group 做解析。 |
 | `auth_mode` | str | `""` | 空 (自动)、`codex-oauth` 等。 |
-| `api_key_env` | str | `""` | 装 key 的环境变量。 |
-| `base_url` | str | `""` | 覆盖 endpoint URL。 |
+| `api_key_env` | str | `""` | 装 key 的环境变量，用于没有任何 preset 描述的 inline `model`。Profile 用自己的。 |
+| `base_url` | str | `""` | Endpoint URL，用于没有任何 preset 描述的 inline `model`。Profile 用自己的。 |
 | `temperature` | float | `0.7` | Sampling temperature。 |
 | `outage` | bool \| dict | 供应商的 | [服务没有响应时](#服务没有响应时)怎么做：`enabled`、`tries`、`first_wait`，或只写 `false`。 |
 | `max_tokens` | int \| null | `null` | 对映到解析后 profile 的 `max_output` (每次响应的输出上限)，不是 `max_context` (整体 window)。 |
@@ -263,7 +263,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `class` | str |（无）| 要 instantiate 的类。YAML key 是 `class`；loader 会存到 dataclass 属性 `class_name`。 |
 | `options` | dict | `{}` | 模块专属选项。 |
 | `prompt` | str | `"> "` | CLI prompt (只对 plain `cli` input 有效；Rich CLI 跟 TUI 会忽略)。 |
-| `exit_commands` | list[str] | `[]` | 触发离开的字符串。 |
+| `exit_commands` | list[str] | `[]` | 除了 `/exit` 之外，结束输入的整行文字，不分大小写（`cli` 与 `cli_nonblocking`；Rich CLI 与 TUI 会忽略）。 |
 
 ### Output
 
@@ -288,7 +288,8 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `type` | str | `"builtin"` | `builtin`、`trigger`、`custom`、`package`。 |
 | `module` | str |（无）| 给 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str |（无）| `custom`/`package` 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
-| `doc` | str |（无）| 覆盖 skill 文档文件。 |
+| `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用于这个工具。 |
+| `doc` | str | — | 没有作用。旧 config 写了它会加载并给出警告。要给工具写自己的文档，放在生物文件夹的 `prompts/tools/<name>.md`。 |
 | `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；其余的 key 留在 `config.extra`。 |
 
 工具类型：
@@ -477,13 +478,13 @@ output_wiring:
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `name` | str |（无）| 插件识别字。 |
-| `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
+| `type` | str | `"package"` | `custom` 是文件，`package` 是 Python 模块。没有 `module` 的条目不看它。 |
 | `module` | str |（无）| 给 `custom` (例如 `./custom/plugins/my.py`) 或 `package` 用。 |
 | `class` 或 `class_name` | str |（无）| 要 instantiate 的类。插件两个 key 都接受（见 `bootstrap/plugins.py`）；其他模块一律用 `class`。 |
 | `description` | str |（无）| 自由格式 metadata。 |
 | `options` | dict | `{}` | 插件专属选项。 |
 
-简写：裸字符串会被当成包解析的插件名。
+没有 `module` 的条目，或裸字符串，指的是内置插件，没有的话才是已安装包里的插件。
 
 插件也可以在运行中加入控制器命令与终止投票；那些是 Python 层的扩展点，不是生物 YAML 的字段。
 
@@ -560,7 +561,7 @@ creatures/<name>/
   subagents/            # 自定义子代理 config (惯例)
 ```
 
-这些子文件夹名称只是惯例。Loader 通过 `ModuleLoader` 依每个 `module:` 路径相对于代理文件夹解析，并不会自动扫 `tools/` 或 `subagents/`，所以每个自定义模块都必须在 `config.yaml` 里声明。
+这些子文件夹名称只是惯例。Loader 通过 `ModuleLoader` 依每个 `module:` 路径相对于代理文件夹解析（只有 base config 的文件夹才有该文件时，则相对于那里），并不会自动扫 `tools/` 或 `subagents/`，所以每个自定义模块都必须在 `config.yaml` 里声明。
 
 ### 生成上限
 
@@ -688,8 +689,8 @@ terrarium:
 | `privileged` | bool | `false` | 让这个成员成为[特权节点](../concepts/multi-agent/privileged-node.md)。没有它，成员只能管理自己生成的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消费的频道。 |
 | `channels.can_send` | list[str] | `[]` | 生物能发布的频道。特权生物能发布到每一条频道。 |
-| `output_log` | bool | `false` | 为每只生物捕获 stdout。 |
-| `output_log_size` | int | `100` | 每只生物的 log buffer 最大行数。 |
+| `output_log` | bool | `false` | 把生物最近说的和做的留在内存里，给把 KT 当成库使用的程序读：[`creature.get_log_entries()` 与 `creature.get_log_text()`](python.md)。记录留在生物运行的地方，resume 之后从空的开始。 |
+| `output_log_size` | int | `100` | 记录保留几条，超过时最旧的先丢掉。一条是一段文字或一个活动，例如一次工具调用。 |
 | `output_wiring` | list | `[]` | 框架层级把这只生物回合结束的输出自动送给其他生物。条目形状见 [输出接线](#输出接线)。 |
 
 频道条目字段：

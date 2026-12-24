@@ -114,6 +114,12 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
     for key, known in _LIST_KEYS.items():
         for place, entry in _entries(data, key):
             notes += slips(place, entry, known)
+    for place, entry in _entries(data, "tools"):
+        if isinstance(entry, dict) and entry.get("doc"):
+            notes.append(
+                f"`{place}.doc` has no effect; put the text in "
+                f"`prompts/tools/{entry.get('name')}.md` of the creature's folder"
+            )
     for place, entry in _entries(data, "triggers"):
         notes += _trigger_notes(place, entry)
     notes += _compact_notes(data.get("compact"))

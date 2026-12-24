@@ -90,10 +90,12 @@ class TestCreateToolCustom:
             module="custom/my_tool.py",
             class_name="MyTool",
             options={} if policy is None else {"request_replay": policy},
+            doc_mode="full",
         )
         tool = create_tool(cfg, loader=loader)
         assert tool is not None
         assert tool.tool_name == "my_tool"
+        assert tool.config.doc_mode == "full"
         assert tool.config.request_replay == policy
 
 
