@@ -40,6 +40,7 @@ SCRIPT = [
     {"match": "Which room", "response": "The meeting is in room 4."},
     {"match": "Save the agenda", "response": _writes("agenda.txt")},
     {"match": "Save the budget", "response": _writes("budget.txt")},
+    {"match": "Save the minutes", "response": _writes("minutes.txt")},
     {"match": "Did you get this", "response": "Yes, I got it."},
     {
         "match": "Take your time",
@@ -443,7 +444,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.keyboard.press("Enter")
         shows(LATER[1])
 
-        # A session was left on another of its pages: "Open chat" shows the
+        # A session was left on another of its pages: "Chat" in the Lab shows the
         # conversation, and so does its name in a list that stands over Studio.
         clerks = page.get_by_text("Take your time.", exact=True).locator("visible=true")
         row.get_by_role("button", name="Open chat").click()
@@ -452,7 +453,9 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         clerks.first.wait_for(timeout=SHOWN)
         page.locator("[data-test=v2-tab-status]:visible").click()
         wait_until_sync(lambda: not clerks.count(), what="the status page")
-        row.get_by_role("button", name="Open chat").click()
+        page.locator("[data-test=rail-nav-lab]").click()
+        tile = page.locator("[role=button]", has_text="clerk").locator("visible=true")
+        tile.locator("[data-test=lab-tile-open]").first.click()
         clerks.first.wait_for(timeout=SHOWN)
         page.locator("[data-test=rail-app-studio]").click()
         wait_until_sync(lambda: not clerks.count(), what="Studio")
@@ -525,7 +528,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator(f"[data-test='switch-{first}']").click()
         page.locator("[data-test=v2-tab-status]:visible").click()
         page.locator("[data-test=rail-nav-lab]").click()
-        tell_clerk("Save the budget once more")
+        tell_clerk("Save the minutes")
         page.locator("[data-test=rail-view-running]").click()
         page.locator("[data-test=waiting-line]").first.click(timeout=SHOWN)
         clerks.first.wait_for(timeout=SHOWN)
