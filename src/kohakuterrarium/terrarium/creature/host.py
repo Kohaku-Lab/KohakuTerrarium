@@ -12,11 +12,10 @@ both ``AgentConfig`` (file path or object) and ``CreatureConfig``
 import asyncio
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.agent import Agent
@@ -46,6 +45,7 @@ from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.session.history.inbound import RESTARTED
+from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
@@ -292,7 +292,9 @@ class Creature:
         skip the spawn (they're presumed to drive their own loop).
         """
         async with self._lifecycle_lock:
-            if self._running:
+            # It may have reached a limit of its own a moment ago.
+            ended = getattr(self.agent, "ended_itself", False)
+            if self._running and not ended:
                 return
             if requested:
                 self._stop_requested = False
@@ -307,6 +309,9 @@ class Creature:
                     if isinstance(router, OutputRouter):
                         self._turn_observer = TurnObserver(self._turn_changed)
                         router.add_secondary(self._turn_observer)
+                if ended:
+                    await self.agent.stop()
+                    await self._reap_input_task()
                 await self.agent.start()
             except BaseException:
                 self._restoration_state = RESTORATION_ADDED
@@ -397,6 +402,8 @@ class Creature:
         here lets external lifecycle drivers (``kt run`` sleep loop,
         engine ``__aexit__``) notice and proceed to ``stop``.
         """
+        if self._input_task not in (task, None):
+            return
         if task.cancelled():
             self._running = False
             return
@@ -884,13 +891,6 @@ def _with_terrarium_plugin_defaults(config: AgentConfig) -> AgentConfig:
     return config
 
 
-def _effective_llm(llm: Any, fallback_llm: str | None, config: AgentConfig) -> Any:
-    """Return ``llm``, else ``fallback_llm`` when the config names no model."""
-    if llm is not None or not fallback_llm or config_names_llm(config):
-        return llm
-    return fallback_llm
-
-
 def _runtime_injection_labels(llm, tools, plugins) -> tuple[str, ...]:
     return tuple(
         label
@@ -1055,7 +1055,9 @@ def _build_creature_from_config(
             f"build_creature: unsupported config type {type(config).__name__!r}"
         )
     agent_config = _with_terrarium_plugin_defaults(agent_config)
-    llm = _effective_llm(llm, fallback_llm, agent_config)
+    if llm is None and fallback_llm and not names_own_model(agent_config):
+        # Not picked for it: what its config writes about the model still counts.
+        agent_config = replace(agent_config, llm_profile=fallback_llm, model="")
     # One terminal cannot serve a whole team.
     no_input = io != "config" or (
         member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES

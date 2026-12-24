@@ -74,6 +74,11 @@ from kohakuterrarium.llm.presets.catalog import (
     resolve_alias,
     resolve_deprecated,
 )
+from kohakuterrarium.llm.profiles.stated import (
+    lay_over,
+    offered_selections,
+    stated_fields,
+)
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.validation import check_preset
 from kohakuterrarium.llm.profiles.variations import (
@@ -82,7 +87,6 @@ from kohakuterrarium.llm.profiles.variations import (
 from kohakuterrarium.llm.profiles.variations import apply_patch_map as apply_patch_map
 from kohakuterrarium.llm.profiles.variations import (
     apply_variation_groups,
-    deep_merge_dicts,
     normalize_variation_selections,
     parse_variation_selector,
 )
@@ -740,6 +744,12 @@ def resolve_controller_llm(
     controller_config: dict[str, Any],
     llm: str | None = None,
 ) -> LLMProfile | None:
+    """The model of a creature, with everything that is set about it.
+
+    ``llm`` is the user's own pick: its options win over what the config writes,
+    and that wins over the options of a selector in the config or of the default
+    model.
+    """
     name = llm or controller_config.get("llm")
     raw_model = controller_config.get("model", "")
     provider = controller_config.get("provider", "") or ""
@@ -749,8 +759,11 @@ def resolve_controller_llm(
     if legacy_variation and _SHORTHAND_SELECTION_KEY not in selection_overrides:
         selection_overrides[_SHORTHAND_SELECTION_KEY] = legacy_variation
 
+    picked: dict[str, str] = {}
     profile: LLMProfile | None = None
-    if name:
+    if llm:
+        profile, picked = _picked_profile(llm, selection_overrides, provider)
+    elif name:
         profile = _get_profile_from_selector(
             name, selection_overrides, provider=provider
         )
@@ -776,30 +789,36 @@ def resolve_controller_llm(
             logger.warning("LLM profile not found", profile_name=name or raw_model)
         return None
 
-    for key in (
-        "temperature",
-        "reasoning_effort",
-        "service_tier",
-        "max_tokens",
-        "retry_policy",
-    ):
-        if key not in controller_config:
-            continue
-        value = controller_config[key]
-        if value is None:
-            continue
-        if key == "max_tokens":
-            profile.max_output = value
-        elif key == "retry_policy":
-            profile.retry_policy = deepcopy(value)
-        else:
-            setattr(profile, key, value)
-
-    extra_body = controller_config.get("extra_body") or {}
-    if extra_body:
-        profile.extra_body = deep_merge_dicts(profile.extra_body or {}, extra_body)
-
+    if stated := stated_fields(controller_config, profile.backend_type):
+        lay_over(profile, _offering(profile), stated, picked)
     return profile
+
+
+def _picked_profile(
+    llm: str, stated: dict[str, str], provider: str
+) -> tuple[LLMProfile | None, dict[str, str]]:
+    """The model the user picked and the options picked with it.
+
+    ``provider``, from the config, only tells models of the same bare name apart.
+    """
+    base, picked = parse_variation_selector(llm)
+    if "/" in base or not provider or _get_preset_definition(base, provider) is None:
+        provider = ""
+    selections = picked
+    preset = _get_preset_definition(base, provider) if stated else None
+    if preset is not None:
+        backend = load_backends().get(preset.provider)
+        preset = _with_builtin_reasoning(preset, backend)
+        selections = offered_selections(stated, picked, preset)
+    return _get_profile_from_selector(base, selections, provider), picked
+
+
+def _offering(profile: LLMProfile) -> LLMPreset | None:
+    """The preset that ``profile`` came from, with every group it offers."""
+    preset = _all_preset_definitions().get((profile.provider, profile.name))
+    if preset is None:
+        return None
+    return _with_builtin_reasoning(preset, load_backends().get(preset.provider))
 
 
 def _login_provider_for(profile_or_data: dict[str, Any] | LLMProfile) -> str:
