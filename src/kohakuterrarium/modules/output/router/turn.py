@@ -24,6 +24,13 @@ def fails_turn(activity_type: str, metadata: dict) -> bool:
     )
 
 
+def _why_stopped(metadata: dict, detail: str) -> str:
+    """The reason of the stop, and what the calls that led to it were told."""
+    reason = str(metadata.get("error") or detail)
+    told = (metadata.get("stop_parts") or {}).get("why")
+    return f"{reason}; each was told: {told}" if told else reason
+
+
 class TurnObserver(BaseOutputModule):
     """Track existing processing markers without emitting output.
 
@@ -40,6 +47,8 @@ class TurnObserver(BaseOutputModule):
     number: int = 0
     # The last turn ended with a fault of the model's service that passes.
     service_failed: bool = False
+    # What a failed or stopped turn said about it.
+    why: str = ""
 
     def __init__(self, on_change: Callable[[], None] | None = None) -> None:
         super().__init__()
@@ -62,6 +71,7 @@ class TurnObserver(BaseOutputModule):
         self.ended_at = None
         self.outcome = "completed"
         self.service_failed = False
+        self.why = ""
         self._tell()
 
     async def on_processing_end(self) -> None:
@@ -88,9 +98,11 @@ class TurnObserver(BaseOutputModule):
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
             self.service_failed = bool(metadata.get("passing"))
+            self.why = str(metadata.get("error") or detail)
         elif activity_type in ("processing_error", "turn_error"):
             if metadata.get("stopped") and self.outcome != "failed":
                 self.outcome = "stopped"
+                self.why = _why_stopped(metadata, detail)
         elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 

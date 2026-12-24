@@ -228,6 +228,13 @@ class Creature:
             return {**turn, "cut_off": True}
         return turn
 
+    @property
+    def turn_problem(self) -> str:
+        """Why the last turn failed or was stopped; empty when it was not."""
+        if self._input_loop_error is not None:
+            return str(self._input_loop_error)
+        return self._turn_observer.why if self._turn_observer is not None else ""
+
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
         in_turn = self._turn_observer.in_turn
