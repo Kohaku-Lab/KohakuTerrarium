@@ -1079,9 +1079,19 @@ export const sessionAPI = {
     return data
   },
 
-  /** Conversations that are still open, whether live or dormant; `running` gives the live ones. */
-  async listOpen({ running = false } = {}) {
-    const { data } = await api.get("/sessions/open", running ? { params: { running } } : undefined)
+  /**
+   * Conversations that are still open, whether live or dormant; `running` gives the live ones.
+   * With the mark `since` the answer is what changed, `{mark, whole, rows, gone}`, or of an older
+   * server the whole list. `told`: the change feed has said that something did.
+   */
+  async listOpen(ask = {}) {
+    const { data } = await api.get("/sessions/open", { params: ask })
+    return data
+  },
+
+  /** `{open, projects, recent}`: what a page that begins reads of the session files. */
+  async sidebar() {
+    const { data } = await api.get("/sidebar")
     return data
   },
 

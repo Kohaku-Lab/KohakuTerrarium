@@ -21,6 +21,7 @@ import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -55,7 +56,9 @@ export function useRecentSessions(refreshKey) {
     loading.value = true
     error.value = ""
     try {
-      const data = await sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active" })
+      const data = await fromSidebar("recent", () =>
+        sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active" }),
+      )
       if (mine !== request) return
       const listed = data?.sessions || []
       sessions.value = listed.filter((s) => !s.kept_by)

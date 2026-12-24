@@ -138,6 +138,7 @@ from kohakuterrarium.api.routes.persistence import (
 )
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.persistence import saved as persistence_saved
+from kohakuterrarium.api.routes.persistence import sidebar as persistence_sidebar
 from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
 from kohakuterrarium.api.routes.persistence import (
     summary_edit as persistence_summary_edit,
@@ -429,6 +430,9 @@ def create_app(
     )
     app.include_router(
         persistence_projects.router, prefix="/api/projects", tags=["projects"]
+    )
+    app.include_router(
+        persistence_sidebar.router, prefix="/api/sidebar", tags=["sessions"]
     )
     app.include_router(persistence_pearls.router, prefix="/api/pearls", tags=["pearls"])
 

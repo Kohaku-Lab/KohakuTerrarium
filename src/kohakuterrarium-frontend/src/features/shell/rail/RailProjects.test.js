@@ -348,7 +348,9 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ props: expect.objectContaining({ name: "old_s" }) }),
+      expect.objectContaining({
+        props: expect.objectContaining({ sessions: [expect.objectContaining({ name: "old_s" })] }),
+      }),
       "common.delete",
       expect.objectContaining({ type: "warning" }),
     )

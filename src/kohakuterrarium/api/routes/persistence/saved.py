@@ -204,16 +204,16 @@ async def get_index_reading(folders: SessionFolders = Depends(get_session_folder
 
 def _list_via_index(
     *,
-    search: str,
-    sort: str,
-    order: str,
-    status: str | None,
-    config_type: str | None,
-    node_id: str | None,
-    limit: int,
-    offset: int,
-    refresh: bool,
-    full_rescan: bool,
+    search: str = "",
+    sort: str = "last_active",
+    order: str = "desc",
+    status: str | None = None,
+    config_type: str | None = None,
+    node_id: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+    refresh: bool = False,
+    full_rescan: bool = False,
     project: str | None = None,
     listed: Sequence[tuple[Path, str | None]],
     user_id: int | None = None,
@@ -290,8 +290,11 @@ async def list_sessions(
     ``full_rescan`` rereads every session file to account for external edits.
     ``project`` is a project id, or ``none`` for sessions without a folder.
     """
-    found = await run_in_persistence_executor(
-        _list_via_index,
+    return await saved_rows(
+        request.app,
+        service,
+        folders,
+        user.id if user is not None else None,
         search=search,
         sort=sort,
         order=order,
@@ -303,14 +306,24 @@ async def list_sessions(
         refresh=refresh,
         full_rescan=full_rescan,
         project=project,
-        listed=folders.listed(),
-        user_id=user.id if user is not None else None,
     )
-    mirror = getattr(service, "mirror", None)
+
+
+async def saved_rows(
+    app: Any,
+    service: Any,
+    folders: SessionFolders,
+    user_id: int | None,
+    **query: Any,
+) -> dict:
+    """One page of the caller's saved sessions, see :func:`_list_via_index`."""
+    found = await run_in_persistence_executor(
+        _list_via_index, listed=folders.listed(), user_id=user_id, **query
+    )
     rows = found.get("sessions", [])
-    judge_worker_rows(rows, service, mirror)
-    await run_in_persistence_executor(say_coming, request.app, folders, rows)
-    await run_in_persistence_executor(say_gems_coming, request.app, folders, rows)
+    judge_worker_rows(rows, service, getattr(service, "mirror", None))
+    await run_in_persistence_executor(say_coming, app, folders, rows)
+    await run_in_persistence_executor(say_gems_coming, app, folders, rows)
     return found
 
 

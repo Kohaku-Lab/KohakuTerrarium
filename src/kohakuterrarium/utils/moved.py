@@ -163,7 +163,7 @@ def now_at(path: str) -> str:
     works in the folder it was made from. Anything else stays while it is there; what
     lay in an earlier home folder and is in neither has its place in the present one.
     """
-    return _now_at(path, _moves())
+    return once(("now", path), lambda: _now_at(path, _moves()))
 
 
 def _now_at(path: str, moves: list[_Move]) -> str:
