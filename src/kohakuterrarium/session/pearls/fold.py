@@ -21,6 +21,7 @@ _VERSION_FIELDS = (
     "media_type",
     "size",
     "made_by",
+    "by",
     "change",
     "data",
     "allowed_hosts",

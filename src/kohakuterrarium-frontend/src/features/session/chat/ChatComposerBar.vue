@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap flex flex-col gap-1.5">
+  <div class="kt-tap relative flex flex-col gap-1.5">
     <div v-if="queue.length" class="flex flex-col gap-1.5">
       <template v-for="qm in visibleQueue" :key="qm.id">
         <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
@@ -34,8 +34,9 @@
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
+        <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 text-warm-500" :disabled="movePending" />
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" @stop="stopGuest" @leave="removeGuest" />
-        <PhoneModelChip v-else-if="isCompact" />
+        <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
         <span class="flex-1" />
@@ -51,15 +52,16 @@
       <template #compact-icon><span class="i-carbon-collapse-all" /></template>
       <template #clear-icon><span class="i-carbon-clean" /></template>
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
-      <template #send-icon><span class="i-carbon-send" /></template>
+      <template #send-icon><span class="i-carbon-send points-right" /></template>
     </ChatComposer>
+    <StickerPicker v-if="choosing" @send="(text) => composer.sendBeside(text, [])" @close="choosing = false" />
     <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />
   </div>
 </template>
 
 <script setup>
 import { ElMessage } from "element-plus"
-import { computed, nextTick, ref, useId } from "vue"
+import { computed, defineAsyncComponent, nextTick, ref, useId } from "vue"
 
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -80,6 +82,7 @@ import QueueEdit from "@/features/session/chat/QueueEdit.vue"
 import ViewingLine from "@/features/session/chat/ViewingLine.vue"
 import { findSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import StickerButton from "@/features/stickers/StickerButton.vue"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import PhoneModelChip from "@/features/session/phone/PhoneModelChip.vue"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -107,7 +110,10 @@ const props = defineProps({
   tabKey: { type: String, default: null },
 })
 const emit = defineEmits(["show-pending", "pick-file"])
+// Whether the stickers are open.
+const choosing = defineModel("choosing", { type: Boolean, default: false })
 
+const StickerPicker = defineAsyncComponent(() => import("@/features/stickers/StickerPicker.vue"))
 const QUEUE_VISIBLE = 5
 const { t: it, locale } = useI18n()
 const t = useV2T()

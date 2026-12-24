@@ -38,6 +38,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Inputs with which the user only looks around.
+LOOKING = frozenset({"move", "scroll"})
 # How often the panel is told what is new beside the picture.
 TELL_EVERY_S = 0.1
 # One look at a screen that stands still.
@@ -211,7 +213,7 @@ class Panel:
                 control.take()
             case "give_back":
                 await self._let_go()
-                control.give_back()
+                control.hand_back()
             case "keep":
                 control.touch()
             case "input" if self._source.running and self._usable:
@@ -226,7 +228,7 @@ class Panel:
         control = self._source.control
         if step["do"] == "move" and control.holder != USER:
             return
-        control.use()
+        control.use(step["do"], looking=step["do"] in LOOKING)
         if step["do"] in ("down", "up"):
             control.pressed = step["do"] == "down"
 

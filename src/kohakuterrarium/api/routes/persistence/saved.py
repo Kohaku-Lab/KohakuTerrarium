@@ -30,7 +30,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
@@ -44,6 +44,7 @@ from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
@@ -88,7 +89,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 MAX_LIST_LIMIT = 500
 

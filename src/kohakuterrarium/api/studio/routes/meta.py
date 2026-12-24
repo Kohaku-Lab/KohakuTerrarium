@@ -3,12 +3,13 @@
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _pkg_version
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import Depends, Request
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 STUDIO_VERSION = "0.1.0"

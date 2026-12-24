@@ -101,7 +101,7 @@ export default {
   "sessions.loading": "正在加载会话...",
   "sessions.failedTitle": "加载会话失败",
   "sessions.noSaved": "没有已保存的会话",
-  "sessions.noSavedHint": "实例运行时会自动保存会话。",
+  "sessions.noSavedHint": "KT 会自动保存每个会话。用“新会话”开始一个。",
   "sessions.searchPlaceholder": "按名称、设置、生物、预览内容搜索会话...",
   "sessions.noMatch": '找不到符合 "{query}" 的会话',
   "sessions.agentCount": ({ count }) => `${count} 个生物`,
@@ -307,12 +307,15 @@ export default {
   "settings.prefs.notificationPermission.granted": "已允许",
   "settings.prefs.notificationPermission.denied": "已阻止",
   "settings.prefs.notificationPermission.unsupported": "不可用",
+  "settings.prefs.notificationPermission.homescreen": "需添加到主屏幕",
   "settings.prefs.notificationPermission.desktop": "桌面应用",
   "settings.prefs.notificationPermissionHint.default": "浏览器需要你的明确许可才能发送系统通知。",
   "settings.prefs.notificationPermissionHint.granted": "浏览器已允许系统通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被阻止，请在浏览器的网站设置中重新允许。",
   "settings.prefs.notificationPermissionHint.unsupported": "当前环境不支持系统通知。",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone 和 iPad 的 Safari 只允许主屏幕上的网页发送通知：点“共享”，选“添加到主屏幕”，再从那里打开 KT。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 内不支持浏览器系统通知，请使用下方的桌面窗口提醒。",
   "settings.prefs.dynamicTitle": "动态窗口标题",
@@ -616,7 +619,7 @@ export default {
   "chat.queued": "排队中",
   "chat.waitingResult": "{name} 的结果",
   "chat.waitingTrigger": "触发器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驱力",
   "chat.queueSendNow": "立即发送（中断当前回复）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 个待处理请求等待回复" : `有 ${count} 个待处理请求等待回复`,

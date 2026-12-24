@@ -427,6 +427,12 @@ class BasePlugin(UIOwnerMixin):
     # Names ``<doc_prefix>:<topic>`` that ``info`` resolves through doc_topic.
     doc_prefix: str = ""
 
+    def __new__(cls, *args: Any, **kwargs: Any) -> "BasePlugin":
+        """Make a plugin whole also when its own ``__init__`` does not call this one."""
+        plugin = super().__new__(cls)
+        BasePlugin.__init__(plugin)
+        return plugin
+
     def __init__(self) -> None:
         # Compile once because applicability is evaluated for every hook.
         self._model_pattern_res: list[re.Pattern[str]] = []

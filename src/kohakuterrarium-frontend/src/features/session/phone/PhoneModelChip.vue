@@ -16,9 +16,11 @@ import { bareModelName } from "@/features/session/model/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 
-/** The phone composer's model chip: "agent · model" of the open conversation; it opens the model sheet on that agent (on none in a channel). */
+/** The phone composer's model chip: "agent · model" of the conversation `tabKey`; it opens the model sheet on that agent (on none in a channel). */
+const props = defineProps({ tabKey: { type: String, default: null } })
+
 const ctx = useSessionV2()
 const t = useV2T()
-const agent = computed(() => creatureOfTab(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName))
+const agent = computed(() => creatureOfTab(ctx.instance.value, props.tabKey, ctx.chat._rootSourceName))
 const model = computed(() => modelOfCreature(ctx.instance.value, ctx.chat, agent.value))
 </script>

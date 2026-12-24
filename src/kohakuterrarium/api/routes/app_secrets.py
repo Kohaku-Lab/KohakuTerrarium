@@ -2,15 +2,16 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import verify_admin_token
 from kohakuterrarium.api.routes._local import is_source_development
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.api_keys import switch_secret_store
 
-router = APIRouter()
+router = Router()
 
 
 class SecretStoreRequest(BaseModel):

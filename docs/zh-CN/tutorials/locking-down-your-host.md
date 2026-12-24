@@ -181,6 +181,9 @@ curl -X POST http://localhost:8001/api/settings/keys \
 UI 偏好都隔离到各自账户。共享资源（LLM key、配置文件、MCP 服务器、
 已装包）继续共享，因为管理员只需要管理一次。
 
+**设置** → **账户** → **这个 KT 有好几个人用** 可以在网页上完成步骤 1 和 2，不用重新启动，见
+[在网页上启用账户](../guides/authentication.md#在网页上启用账户)。用文件的做法：
+
 ### 步骤 1：编辑 config.toml
 
 ```toml

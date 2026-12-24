@@ -1,5 +1,5 @@
 <template>
-  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
+  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--sticker': mine && isSticker(stickers, message), 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
     <div v-if="time" class="room-time">{{ time }}</div>
     <div v-if="fresh" class="room-fresh" data-test="room-new">{{ t("room.new") }}</div>
     <div class="room-line">
@@ -38,6 +38,7 @@
 import { computed, nextTick, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import { isSticker, useStickers } from "@/features/chat/markdown/stickers"
 import { mayHaveMarkup } from "@/features/chat/widgets/ktui/markup"
 import RoomContent from "@/features/room/message/RoomContent.vue"
 import RoomFace from "@/features/room/message/RoomFace.vue"
@@ -67,6 +68,7 @@ const props = defineProps({
 const t = useV2T()
 const { locale } = useI18n()
 const room = useRoom()
+const stickers = useStickers()
 const touch = computed(() => !!room?.touch.value)
 const mine = computed(() => isMine(props.message))
 const id = computed(() => messageId(props.message))
@@ -179,6 +181,10 @@ function onContextMenu(event) {
   padding: 0.4375rem 0.8125rem 0.5rem;
   border-radius: 0.75rem;
   background: color-mix(in srgb, var(--kg-text) 7%, transparent);
+}
+.room-row--sticker .room-box {
+  padding: 0;
+  background: none;
 }
 .room-row--touch.room-row--mine .room-box {
   max-width: 86%;

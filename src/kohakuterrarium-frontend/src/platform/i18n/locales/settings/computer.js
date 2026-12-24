@@ -8,10 +8,11 @@ export default {
     "browser.open": "Creatures have a browser",
     "browser.open.hint":
       "Applies to every creature, those that run too. A creature can be set otherwise in its plugin “browser”.",
-    "browser.open.missing": "There is no browser yet, so creatures do not have one. Get it below.",
+    "browser.open.missing": "Not ready yet, so creatures cannot use it. Press the button below.",
     "browser.program": "Browser program",
     "browser.program.here": "{name} is here.",
-    "browser.program.system": "{name} of this computer is used.",
+    "browser.program.system":
+      "The program {name} of this computer is used, apart from your own tabs and logins.",
     "browser.program.none": "There is no browser here yet.",
     "browser.program.driver": "{name} is here. What drives it is still missing, {size} MB.",
     "browser.program.notHere": "There is no browser for this kind of computer.",
@@ -22,18 +23,19 @@ export default {
     "browser.program.newer": "A newer one is there.",
     "browser.program.update": "Update",
     "browser.program.goOn": "Go on",
-    "browser.program.setUp": "Set up ({size} MB)",
+    "browser.program.setUp": "Install ({size} MB)",
     "browser.program.download": "Download Chromium ({size} MB)",
     "browser.program.remove": "Delete Chromium",
-    "browser.logins": "Logins",
+    "browser.logins": "Logins to websites",
     "browser.logins.hint":
-      "What you sign in to here, all creatures with the browser are signed in to, and it stays so after a restart. It is kept on this computer, apart from your own browser. Tick “Stay signed in” where a website offers it. The window opens on the computer KohakuTerrarium runs on.",
+      "For websites that ask for an account. Sign in once here, and all creatures with the browser are signed in, also after a restart. It is kept on this computer, apart from your own browser. “Sign in in a window” does so on the computer KohakuTerrarium runs on, “Sign in here” shows the browser on this page; tick “Stay signed in” where a website offers it.",
     "browser.logins.signIn": "Sign in in a window",
     "browser.logins.here": "Sign in here",
     "browser.logins.hereDone": "Done",
     "browser.logins.open":
       "The window is open. Creatures wait with the browser until it is closed.",
     "browser.logins.done": "Done, close the window",
+    "browser.logins.signedIn": "Signed in to {sites}.",
     "browser.logins.elsewhere":
       "Logins made in {others} do not count in {name}: sign in again. The old ones stay until you empty them.",
     "browser.program.otherPython":
@@ -44,13 +46,13 @@ export default {
     "browser.logins.empty.confirm": "Forget all logins and everything websites stored here?",
     "computer.places.title": "Where creatures work",
     "computer.places.hint":
-      "Every creature may use the places that are on. With several, the first one turned on is the usual one.",
+      "A screen on which creatures use programs with mouse and keyboard. Every creature may use the places that are on. With several, the first one turned on is the usual one.",
     "computer.place.linux.docker.hint":
       "Every creature gets a desktop in a container, apart from your files. Needs Docker.",
     "computer.place.linux.wsl.hint":
       "The same without Docker, in a small Linux system of its own. Your own WSL systems are left alone.",
     "computer.place.linux.direct.hint":
-      "An invisible screen beside yours, with the programs of this computer.",
+      "An invisible screen beside yours, with the programs of that computer.",
     "computer.place.android.hint":
       "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.place.windows.background.hint":
@@ -119,17 +121,17 @@ export default {
     "computer.reason.system_older":
       "It works, but newer parts are missing, such as better reading of words. Set up again gets them; desktops that run in WSL end first, and their files stay.",
     "computer.reason.runtime_missing":
-      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing on this computer. Install it from Microsoft, then start the session again.",
+      "It works, but creatures cannot read words there: Microsoft's Visual C++ runtime is missing. Install it from Microsoft, then start the session again.",
     "computer.runtime.get": "Get it from Microsoft",
     "computer.reason.words_missing":
       "It works, but creatures cannot read words there yet. Set up again gets that, about {size} GB.",
     "computer.reason.reader_missing":
       "It works, but creatures read words there badly or not at all. Set up gets what reads them well, about {size} GB.",
-    "computer.reason.no_driver": "There is no driver for the processor of this computer.",
+    "computer.reason.no_driver": "There is no driver for this kind of processor.",
     "computer.reason.system_missing": "Not set up yet; takes about {size} GB.",
     "computer.reason.wsl_not_installed":
       "Not set up yet; takes about {size} GB. WSL is installed first: Windows asks for an administrator and may need a restart.",
-    "computer.reason.docker_missing": "Docker is not installed on this computer.",
+    "computer.reason.docker_missing": "Docker is not installed.",
     "computer.reason.docker_not_running": "Docker does not run. Start it, then refresh.",
     "computer.reason.docker_windows_containers":
       "Docker is set to Windows containers; this needs Linux containers.",
@@ -169,10 +171,10 @@ export default {
     "browser.open": "生物可以用瀏覽器",
     "browser.open.hint":
       "對所有生物有效，正在執行的也是。個別生物可以在它的外掛「browser」裡另外設定。",
-    "browser.open.missing": "這裡還沒有瀏覽器，所以生物還不能用。請在下面取得。",
+    "browser.open.missing": "還沒準備好，生物還不能用。請按下面的按鈕。",
     "browser.program": "瀏覽器程式",
     "browser.program.here": "{name} 已經準備好了。",
-    "browser.program.system": "使用這台電腦上的 {name}。",
+    "browser.program.system": "使用這台電腦上的 {name} 程式，跟你自己的分頁和登入分開。",
     "browser.program.none": "這裡還沒有瀏覽器。",
     "browser.program.driver": "這裡有 {name}，還缺操作它的元件，{size} MB。",
     "browser.program.notHere": "這種電腦沒有可用的瀏覽器。",
@@ -182,17 +184,18 @@ export default {
     "browser.program.newer": "有較新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "繼續",
-    "browser.program.setUp": "設定（{size} MB）",
+    "browser.program.setUp": "安裝（{size} MB）",
     "browser.program.download": "下載 Chromium（{size} MB）",
     "browser.program.remove": "刪除 Chromium",
-    "browser.logins": "登入",
+    "browser.logins": "網站的登入",
     "browser.logins.hint":
-      "在這裡登入的網站，所有用瀏覽器的生物都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。網站有「保持登入」時請勾選。視窗會開在執行 KohakuTerrarium 的電腦上。",
+      "給需要帳號的網站用。你在這裡登入一次，所有用瀏覽器的生物就都是登入狀態，重新啟動後也一樣。登入資料存在這台電腦上，與你自己的瀏覽器分開。「開視窗登入」會在執行 KohakuTerrarium 的電腦上開一個視窗，「在這裡登入」則直接在這一頁操作；網站有「保持登入」時請勾選。",
     "browser.logins.signIn": "開視窗登入",
     "browser.logins.here": "在這裡登入",
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
     "browser.logins.done": "好了，關閉視窗",
+    "browser.logins.signedIn": "已登入 {sites}。",
     "browser.logins.elsewhere":
       "在 {others} 裡的登入，在 {name} 裡不算數，請重新登入。舊的登入會留著，直到你清空。",
     "browser.program.otherPython":
@@ -202,12 +205,13 @@ export default {
     "browser.logins.empty": "清空",
     "browser.logins.empty.confirm": "要忘記所有登入，以及網站存在這裡的所有資料嗎？",
     "computer.places.title": "生物在哪裡工作",
-    "computer.places.hint": "開啟的地方所有生物都能用。開了好幾個時，平常用最先開的那個。",
+    "computer.places.hint":
+      "生物在這裡有螢幕，用滑鼠和鍵盤操作程式。開啟的地方所有生物都能用。開了好幾個時，平常用最先開的那個。",
     "computer.place.linux.docker.hint":
       "每隻生物在容器裡有自己的桌面，與你的檔案分開。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一樣的桌面但不需要 Docker，跑在專屬的小型 Linux 系統裡。你自己的 WSL 系統不會被動到。",
-    "computer.place.linux.direct.hint": "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式。",
+    "computer.place.linux.direct.hint": "在螢幕旁多一個看不見的螢幕，直接用那台電腦上的程式。",
     "computer.place.android.hint":
       "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.place.windows.background.hint":
@@ -270,17 +274,17 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了較新的部分，例如更準的文字讀取。重新安裝就會補上；WSL 裡正在跑的桌面會先結束，檔案會留著。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那裡讀不到文字：這台電腦缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
+      "可以用，但生物在那裡讀不到文字：缺少 Microsoft 的 Visual C++ 執行階段。請從 Microsoft 下載安裝，再重新開始對話。",
     "computer.runtime.get": "到 Microsoft 下載",
     "computer.reason.words_missing":
       "可以用，但生物在那裡還讀不到文字。重新安裝就能讀，約需 {size} GB。",
     "computer.reason.reader_missing":
       "可以用，但生物在那裡讀文字讀得不準，或完全讀不到。按安裝就會下載讀得準的元件，約需 {size} GB。",
-    "computer.reason.no_driver": "這台電腦的處理器沒有可用的驅動程式。",
+    "computer.reason.no_driver": "這種處理器沒有可用的驅動程式。",
     "computer.reason.system_missing": "還沒安裝，約需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "還沒安裝，約需 {size} GB。會先安裝 WSL：Windows 會要求系統管理員同意，可能需要重新開機。",
-    "computer.reason.docker_missing": "這台電腦沒有安裝 Docker。",
+    "computer.reason.docker_missing": "沒有安裝 Docker。",
     "computer.reason.docker_not_running": "Docker 沒有在執行。啟動後再重新整理。",
     "computer.reason.docker_windows_containers":
       "Docker 目前設為 Windows 容器，這裡需要 Linux 容器。",
@@ -319,10 +323,10 @@ export default {
     "browser.open": "生物可以用浏览器",
     "browser.open.hint":
       "对所有生物有效，正在运行的也是。个别生物可以在它的插件“browser”里另外设置。",
-    "browser.open.missing": "这里还没有浏览器，所以生物还不能用。请在下面获取。",
+    "browser.open.missing": "还没准备好，生物还不能用。请按下面的按钮。",
     "browser.program": "浏览器程序",
     "browser.program.here": "{name} 已经准备好了。",
-    "browser.program.system": "使用这台电脑上的 {name}。",
+    "browser.program.system": "使用这台电脑上的 {name} 程序，跟你自己的标签页和登录分开。",
     "browser.program.none": "这里还没有浏览器。",
     "browser.program.driver": "这里有 {name}，还缺操作它的组件，{size} MB。",
     "browser.program.notHere": "这种电脑没有可用的浏览器。",
@@ -332,17 +336,18 @@ export default {
     "browser.program.newer": "有较新的版本。",
     "browser.program.update": "更新",
     "browser.program.goOn": "继续",
-    "browser.program.setUp": "设置（{size} MB）",
+    "browser.program.setUp": "安装（{size} MB）",
     "browser.program.download": "下载 Chromium（{size} MB）",
     "browser.program.remove": "删除 Chromium",
-    "browser.logins": "登录",
+    "browser.logins": "网站的登录",
     "browser.logins.hint":
-      "在这里登录的网站，所有用浏览器的生物都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。网站有“保持登录”时请勾选。窗口会开在运行 KohakuTerrarium 的电脑上。",
+      "给需要账号的网站用。你在这里登录一次，所有用浏览器的生物就都是登录状态，重新启动后也一样。登录数据存在这台电脑上，与你自己的浏览器分开。“开窗口登录”会在运行 KohakuTerrarium 的电脑上开一个窗口，“在这里登录”则直接在这一页操作；网站有“保持登录”时请勾选。",
     "browser.logins.signIn": "开窗口登录",
     "browser.logins.here": "在这里登录",
     "browser.logins.hereDone": "好了",
     "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
     "browser.logins.done": "好了，关闭窗口",
+    "browser.logins.signedIn": "已登录 {sites}。",
     "browser.logins.elsewhere":
       "在 {others} 里的登录，在 {name} 里不算数，请重新登录。旧的登录会保留，直到你清空。",
     "browser.program.otherPython":
@@ -352,12 +357,13 @@ export default {
     "browser.logins.empty": "清空",
     "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
     "computer.places.title": "生物在哪里工作",
-    "computer.places.hint": "开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
+    "computer.places.hint":
+      "生物在这里有屏幕，用鼠标和键盘操作程序。开启的地方所有生物都能用。开了好几个时，平常用最先开的那个。",
     "computer.place.linux.docker.hint":
       "每只生物在容器里有自己的桌面，与你的文件分开。需要 Docker。",
     "computer.place.linux.wsl.hint":
       "一样的桌面但不需要 Docker，跑在专属的小型 Linux 系统里。你自己的 WSL 系统不会被动到。",
-    "computer.place.linux.direct.hint": "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序。",
+    "computer.place.linux.direct.hint": "在屏幕旁多一个看不见的屏幕，直接用那台电脑上的程序。",
     "computer.place.android.hint":
       "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.place.windows.background.hint":
@@ -420,17 +426,17 @@ export default {
     "computer.reason.system_older":
       "可以用，但少了较新的部分，例如更准的文字读取。重新安装就会补上；WSL 里正在运行的桌面会先结束，文件会留着。",
     "computer.reason.runtime_missing":
-      "可以用，但生物在那里读不到文字：这台电脑缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
+      "可以用，但生物在那里读不到文字：缺少 Microsoft 的 Visual C++ 运行库。请从 Microsoft 下载安装，再重新开始对话。",
     "computer.runtime.get": "到 Microsoft 下载",
     "computer.reason.words_missing":
       "可以用，但生物在那里还读不到文字。重新安装就能读，约需 {size} GB。",
     "computer.reason.reader_missing":
       "可以用，但生物在那里读文字读得不准，或完全读不到。按安装就会下载读得准的组件，约需 {size} GB。",
-    "computer.reason.no_driver": "这台电脑的处理器没有可用的驱动程序。",
+    "computer.reason.no_driver": "这种处理器没有可用的驱动程序。",
     "computer.reason.system_missing": "还没安装，约需 {size} GB。",
     "computer.reason.wsl_not_installed":
       "还没安装，约需 {size} GB。会先安装 WSL：Windows 会要求管理员同意，可能需要重启。",
-    "computer.reason.docker_missing": "这台电脑没有安装 Docker。",
+    "computer.reason.docker_missing": "没有安装 Docker。",
     "computer.reason.docker_not_running": "Docker 没有在运行。启动后再刷新。",
     "computer.reason.docker_windows_containers":
       "Docker 目前设为 Windows 容器，这里需要 Linux 容器。",
@@ -470,10 +476,11 @@ export default {
     "browser.open.hint":
       "実行中のものも含め、すべてのクリーチャーに適用されます。個別の設定はそのクリーチャーのプラグイン「browser」で変えられます。",
     "browser.open.missing":
-      "まだブラウザーがないため、クリーチャーは使えません。下で入手してください。",
+      "まだ準備ができていないため、クリーチャーは使えません。下のボタンを押してください。",
     "browser.program": "ブラウザーのプログラム",
     "browser.program.here": "{name} の準備ができています。",
-    "browser.program.system": "このコンピューターの {name} を使います。",
+    "browser.program.system":
+      "このコンピューターの {name} を使います。あなたのタブやログインとは別です。",
     "browser.program.none": "まだブラウザーがありません。",
     "browser.program.driver": "{name} があります。動かす部品がまだありません（{size} MB）。",
     "browser.program.notHere": "この種類のコンピューターで使えるブラウザーはありません。",
@@ -484,18 +491,19 @@ export default {
     "browser.program.newer": "新しい版があります。",
     "browser.program.update": "更新",
     "browser.program.goOn": "続ける",
-    "browser.program.setUp": "セットアップ（{size} MB）",
+    "browser.program.setUp": "インストール（{size} MB）",
     "browser.program.download": "Chromium をダウンロード（{size} MB）",
     "browser.program.remove": "Chromium を削除",
-    "browser.logins": "ログイン",
+    "browser.logins": "サイトへのログイン",
     "browser.logins.hint":
-      "ここでログインしたサイトには、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。サイトに「ログインしたままにする」があれば選んでください。ウィンドウは KohakuTerrarium が動いているコンピューターで開きます。",
+      "アカウントが必要なサイトのためのものです。ここで一度ログインすると、ブラウザーを使うすべてのクリーチャーがログイン済みになり、再起動後も続きます。データはこのコンピューターに、あなたのブラウザーとは別に保存されます。「ウィンドウでログイン」は KohakuTerrarium が動いているコンピューターでウィンドウを開き、「ここでログイン」ならこのページで操作できます。サイトに「ログインしたままにする」があれば選んでください。",
     "browser.logins.signIn": "ウィンドウでログイン",
     "browser.logins.here": "ここでログイン",
     "browser.logins.hereDone": "完了",
     "browser.logins.open":
       "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
     "browser.logins.done": "完了、ウィンドウを閉じる",
+    "browser.logins.signedIn": "{sites} にログインしました。",
     "browser.logins.elsewhere":
       "{others} でのログインは {name} では使えません。もう一度ログインしてください。前のログインは空にするまで残ります。",
     "browser.program.otherPython":
@@ -507,13 +515,13 @@ export default {
       "すべてのログインと、サイトがここに保存したデータを消しますか？",
     "computer.places.title": "クリーチャーが作業する場所",
     "computer.places.hint":
-      "オンの場所はすべてのクリーチャーが使えます。複数ある場合は、最初にオンにした場所が普段使われます。",
+      "クリーチャーがマウスとキーボードでプログラムを使う画面です。オンの場所はすべてのクリーチャーが使えます。複数ある場合は、最初にオンにした場所が普段使われます。",
     "computer.place.linux.docker.hint":
       "クリーチャーごとにコンテナ内のデスクトップを用意し、あなたのファイルとは分けます。Docker が必要です。",
     "computer.place.linux.wsl.hint":
       "同じデスクトップを Docker なしで、専用の小さな Linux システムで動かします。あなたの WSL システムには触れません。",
     "computer.place.linux.direct.hint":
-      "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。",
+      "あなたの画面とは別の見えない画面で、そのコンピューターのプログラムを使います。",
     "computer.place.android.hint":
       "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.place.windows.background.hint":
@@ -584,18 +592,17 @@ export default {
     "computer.reason.system_older":
       "使えますが、文字をより正確に読む機能など、新しい部分がまだありません。もう一度準備すると追加されます。WSL で動いているデスクトップは先に終了しますが、ファイルは残ります。",
     "computer.reason.runtime_missing":
-      "使えますが、クリーチャーはそこの文字を読めません。このコンピューターに Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
+      "使えますが、クリーチャーはそこの文字を読めません。Microsoft の Visual C++ ランタイムがないためです。Microsoft から入手してインストールし、セッションを始め直してください。",
     "computer.runtime.get": "Microsoft から入手",
     "computer.reason.words_missing":
       "使えますが、クリーチャーはそこの文字をまだ読めません。もう一度準備すると読めるようになります。約 {size} GB 必要です。",
     "computer.reason.reader_missing":
       "使えますが、クリーチャーはそこの文字を正しく読めないか、まったく読めません。準備すると正しく読むための部品を入れます。約 {size} GB 必要です。",
-    "computer.reason.no_driver":
-      "このコンピューターのプロセッサーに対応するドライバーがありません。",
+    "computer.reason.no_driver": "この種類のプロセッサーに対応するドライバーがありません。",
     "computer.reason.system_missing": "まだ準備されていません。約 {size} GB 必要です。",
     "computer.reason.wsl_not_installed":
       "まだ準備されていません。約 {size} GB 必要です。先に WSL をインストールします。Windows が管理者の許可を求め、再起動が必要な場合があります。",
-    "computer.reason.docker_missing": "このコンピューターに Docker がありません。",
+    "computer.reason.docker_missing": "Docker がインストールされていません。",
     "computer.reason.docker_not_running":
       "Docker が動いていません。起動してから再読み込みしてください。",
     "computer.reason.docker_windows_containers":
@@ -637,10 +644,10 @@ export default {
     "browser.open": "크리처가 브라우저를 사용",
     "browser.open.hint":
       "실행 중인 크리처를 포함해 모두에게 적용됩니다. 크리처마다 플러그인 “browser”에서 다르게 정할 수 있습니다.",
-    "browser.open.missing": "아직 브라우저가 없어 크리처가 쓸 수 없습니다. 아래에서 받으세요.",
+    "browser.open.missing": "아직 준비되지 않아 크리처가 쓸 수 없습니다. 아래 버튼을 누르세요.",
     "browser.program": "브라우저 프로그램",
     "browser.program.here": "{name} 준비됨.",
-    "browser.program.system": "이 컴퓨터의 {name}을(를) 사용합니다.",
+    "browser.program.system": "이 컴퓨터의 {name} 프로그램을 쓰며, 내 탭과 로그인과는 분리됩니다.",
     "browser.program.none": "아직 브라우저가 없습니다.",
     "browser.program.driver":
       "{name}이(가) 있습니다. 움직이는 구성 요소가 아직 없습니다({size} MB).",
@@ -655,14 +662,15 @@ export default {
     "browser.program.setUp": "설치({size} MB)",
     "browser.program.download": "Chromium 다운로드({size} MB)",
     "browser.program.remove": "Chromium 삭제",
-    "browser.logins": "로그인",
+    "browser.logins": "웹사이트 로그인",
     "browser.logins.hint":
-      "여기서 로그인한 사이트에는 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요. 창은 KohakuTerrarium이 실행되는 컴퓨터에서 열립니다.",
+      "계정이 필요한 웹사이트를 위한 것입니다. 여기서 한 번 로그인하면 브라우저를 쓰는 모든 크리처가 로그인된 상태가 되며, 다시 시작해도 유지됩니다. 정보는 평소에 쓰는 브라우저와 별도로 이 컴퓨터에 보관됩니다. “창에서 로그인”은 KohakuTerrarium이 실행되는 컴퓨터에서 창을 열고, “여기에서 로그인”은 이 페이지에서 바로 할 수 있습니다. 사이트에 “로그인 상태 유지”가 있으면 선택하세요.",
     "browser.logins.signIn": "창에서 로그인",
     "browser.logins.here": "여기에서 로그인",
     "browser.logins.hereDone": "완료",
     "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
     "browser.logins.done": "완료, 창 닫기",
+    "browser.logins.signedIn": "{sites}에 로그인했습니다.",
     "browser.logins.elsewhere":
       "{others}에서 한 로그인은 {name}에서 쓸 수 없으니 다시 로그인하세요. 이전 로그인은 비울 때까지 남아 있습니다.",
     "browser.program.otherPython":
@@ -673,13 +681,13 @@ export default {
     "browser.logins.empty.confirm": "모든 로그인과 웹사이트가 여기에 저장한 데이터를 지울까요?",
     "computer.places.title": "크리처가 작업하는 곳",
     "computer.places.hint":
-      "켜진 곳은 모든 크리처가 쓸 수 있습니다. 여러 곳이면 가장 먼저 켠 곳을 평소에 씁니다.",
+      "크리처가 마우스와 키보드로 프로그램을 쓰는 화면입니다. 켜진 곳은 모든 크리처가 쓸 수 있습니다. 여러 곳이면 가장 먼저 켠 곳을 평소에 씁니다.",
     "computer.place.linux.docker.hint":
       "크리처마다 컨테이너 안에 데스크톱을 두고 내 파일과 분리합니다. Docker가 필요합니다.",
     "computer.place.linux.wsl.hint":
       "같은 데스크톱을 Docker 없이 전용의 작은 Linux 시스템에서 실행합니다. 내 WSL 시스템은 건드리지 않습니다.",
     "computer.place.linux.direct.hint":
-      "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다.",
+      "내 화면 옆의 보이지 않는 화면에서 그 컴퓨터의 프로그램을 씁니다.",
     "computer.place.android.hint":
       "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.place.windows.background.hint":
@@ -748,17 +756,17 @@ export default {
     "computer.reason.system_older":
       "사용할 수 있지만 글자를 더 정확히 읽는 기능 같은 새 부분이 아직 없습니다. 다시 설치하면 추가됩니다. WSL에서 실행 중인 데스크톱은 먼저 종료되고 파일은 남습니다.",
     "computer.reason.runtime_missing":
-      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. 이 컴퓨터에 Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
+      "사용할 수 있지만 크리처가 그곳의 글자를 읽지 못합니다. Microsoft Visual C++ 런타임이 없기 때문입니다. Microsoft에서 받아 설치한 다음 세션을 다시 시작하세요.",
     "computer.runtime.get": "Microsoft에서 받기",
     "computer.reason.words_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 아직 읽지 못합니다. 다시 설치하면 읽을 수 있으며 약 {size} GB가 필요합니다.",
     "computer.reason.reader_missing":
       "사용할 수 있지만 크리처가 그곳의 글자를 잘못 읽거나 아예 읽지 못합니다. 설치하면 글자를 잘 읽는 구성 요소를 받으며 약 {size} GB가 필요합니다.",
-    "computer.reason.no_driver": "이 컴퓨터의 프로세서에 맞는 드라이버가 없습니다.",
+    "computer.reason.no_driver": "이 종류의 프로세서에 맞는 드라이버가 없습니다.",
     "computer.reason.system_missing": "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다.",
     "computer.reason.wsl_not_installed":
       "아직 설치되지 않았습니다. 약 {size} GB가 필요합니다. 먼저 WSL을 설치합니다. Windows가 관리자 허가를 묻고 다시 시작해야 할 수 있습니다.",
-    "computer.reason.docker_missing": "이 컴퓨터에 Docker가 없습니다.",
+    "computer.reason.docker_missing": "Docker가 설치되어 있지 않습니다.",
     "computer.reason.docker_not_running":
       "Docker가 실행되고 있지 않습니다. 시작한 뒤 새로 고치세요.",
     "computer.reason.docker_windows_containers":
@@ -801,10 +809,11 @@ export default {
     "browser.open.hint":
       "Gilt für jede Kreatur, auch für laufende. Für eine einzelne lässt es sich in ihrem Plugin „browser“ anders einstellen.",
     "browser.open.missing":
-      "Es gibt noch keinen Browser, darum haben Kreaturen keinen. Hol ihn unten.",
+      "Noch nicht bereit, darum können Kreaturen ihn nicht benutzen. Drück unten den Knopf.",
     "browser.program": "Browserprogramm",
     "browser.program.here": "{name} ist da.",
-    "browser.program.system": "{name} von diesem Computer wird benutzt.",
+    "browser.program.system":
+      "Das Programm {name} dieses Computers wird benutzt, getrennt von deinen eigenen Tabs und Anmeldungen.",
     "browser.program.none": "Hier gibt es noch keinen Browser.",
     "browser.program.driver": "{name} ist da. Was ihn steuert, fehlt noch, {size} MB.",
     "browser.program.notHere": "Für diese Art Computer gibt es keinen Browser.",
@@ -816,18 +825,19 @@ export default {
     "browser.program.newer": "Es gibt eine neuere Version.",
     "browser.program.update": "Aktualisieren",
     "browser.program.goOn": "Weitermachen",
-    "browser.program.setUp": "Einrichten ({size} MB)",
+    "browser.program.setUp": "Installieren ({size} MB)",
     "browser.program.download": "Chromium herunterladen ({size} MB)",
     "browser.program.remove": "Chromium löschen",
-    "browser.logins": "Anmeldungen",
+    "browser.logins": "Anmeldungen bei Websites",
     "browser.logins.hint":
-      "Wo du dich hier anmeldest, sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. Wähle „Angemeldet bleiben“, wo eine Website es anbietet. Das Fenster öffnet sich auf dem Computer, auf dem KohakuTerrarium läuft.",
+      "Für Websites, die ein Konto verlangen. Melde dich hier einmal an, dann sind alle Kreaturen mit dem Browser angemeldet, auch nach einem Neustart. Es bleibt auf diesem Computer, getrennt von deinem eigenen Browser. „In einem Fenster anmelden“ öffnet eines auf dem Computer, auf dem KohakuTerrarium läuft, „Hier anmelden“ zeigt den Browser auf dieser Seite; wähle „Angemeldet bleiben“, wo eine Website es anbietet.",
     "browser.logins.signIn": "In einem Fenster anmelden",
     "browser.logins.here": "Hier anmelden",
     "browser.logins.hereDone": "Fertig",
     "browser.logins.open":
       "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",
     "browser.logins.done": "Fertig, Fenster schließen",
+    "browser.logins.signedIn": "Angemeldet bei {sites}.",
     "browser.logins.elsewhere":
       "Anmeldungen aus {others} gelten in {name} nicht: Melde dich neu an. Die alten bleiben, bis du sie leerst.",
     "browser.program.otherPython":
@@ -839,7 +849,7 @@ export default {
       "Alle Anmeldungen und alles, was Websites hier gespeichert haben, vergessen?",
     "computer.places.title": "Wo Kreaturen arbeiten",
     "computer.places.hint":
-      "Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",
+      "Ein Bildschirm, auf dem Kreaturen Programme mit Maus und Tastatur benutzen. Jede Kreatur darf die eingeschalteten Orte benutzen. Bei mehreren ist der zuerst eingeschaltete der übliche.",
     "computer.place.linux.docker.hint":
       "Jede Kreatur bekommt einen Desktop in einem Container, getrennt von deinen Dateien. Braucht Docker.",
     "computer.place.linux.wsl.hint":
@@ -916,7 +926,7 @@ export default {
     "computer.reason.system_older":
       "Funktioniert, aber neuere Teile fehlen, etwa besseres Lesen von Wörtern. Erneutes Einrichten holt sie; laufende Desktops in WSL enden vorher, ihre Dateien bleiben.",
     "computer.reason.runtime_missing":
-      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Auf diesem Computer fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
+      "Funktioniert, aber Kreaturen können dort keine Wörter lesen: Es fehlt die Visual-C++-Laufzeit von Microsoft. Installiere sie von Microsoft und starte die Sitzung danach neu.",
     "computer.runtime.get": "Bei Microsoft holen",
     "computer.reason.words_missing":
       "Funktioniert, aber Kreaturen können dort noch keine Wörter lesen. Erneutes Einrichten holt das, etwa {size} GB.",
@@ -926,7 +936,7 @@ export default {
     "computer.reason.system_missing": "Noch nicht eingerichtet; braucht etwa {size} GB.",
     "computer.reason.wsl_not_installed":
       "Noch nicht eingerichtet; braucht etwa {size} GB. Zuerst wird WSL installiert: Windows fragt nach einem Administrator und muss eventuell neu starten.",
-    "computer.reason.docker_missing": "Docker ist auf diesem Computer nicht installiert.",
+    "computer.reason.docker_missing": "Docker ist nicht installiert.",
     "computer.reason.docker_not_running": "Docker läuft nicht. Starte es und lade dann neu.",
     "computer.reason.docker_windows_containers":
       "Docker ist auf Windows-Container eingestellt; hier braucht es Linux-Container.",

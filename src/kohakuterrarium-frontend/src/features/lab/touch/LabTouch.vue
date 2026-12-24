@@ -3,7 +3,7 @@
     <TouchHeader root>
       <template #title>
         <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
-          <BrandMark class="w-[30px] h-[30px] rounded-full shrink-0" />
+          <BrandMark class="round-left w-[30px] h-[30px] rounded-full shrink-0" />
           <span class="flex-1 min-w-0 h-[26px] overflow-hidden flex flex-wrap"
             ><span class="w-0 h-[26px]" />
             <h1 class="text-[17px] leading-[26px] font-semibold whitespace-nowrap" data-test="lab-brand"><span class="text-[var(--kt-color-amber)]">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1></span
@@ -165,7 +165,12 @@ const sessions = useUsedOrder(
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
-const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)).slice(0, SAVED_SHOWN))
+/** Whether the session is listed under its machine, which is away. */
+function isUnderItsMachine(row) {
+  const machine = cluster.awayOf(row.key)
+  return Boolean(machine && !machine.returning)
+}
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !isUnderItsMachine(r)).slice(0, SAVED_SHOWN))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
 
 /** Every saved session, or those of one project. */

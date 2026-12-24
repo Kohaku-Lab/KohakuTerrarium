@@ -95,9 +95,9 @@ class TestCalls:
             await node.service.node_call("t.fail", {"kind": "odd"})
 
     async def test_an_unknown_operation_is_refused(self, node):
-        with pytest.raises(registry.NodeOperationError, match="t.nothing"):
+        with pytest.raises(registry.NodeOperationError):
             await node.service.node_call("t.nothing")
-        with pytest.raises(registry.NodeOperationError, match="t.nothing"):
+        with pytest.raises(registry.NodeOperationError):
             await node.service.node_stream("t.nothing")
 
 

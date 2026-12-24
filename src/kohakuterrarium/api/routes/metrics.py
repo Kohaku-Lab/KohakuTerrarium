@@ -9,15 +9,16 @@ calculation is cheap and caching would make the snapshot stale.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 def _session_lifecycle():

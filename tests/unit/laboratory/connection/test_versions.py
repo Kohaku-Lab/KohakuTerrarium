@@ -5,10 +5,17 @@ from functools import partial
 
 import httpx
 import pytest
+from fastapi import HTTPException
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.host_paths import HostPaths
+from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.laboratory._internal import client as client_module
+from kohakuterrarium.laboratory._internal.app.rights import HOST, WorkerRights
 from kohakuterrarium.laboratory._internal.client import (
+    AuthFailedError,
     ProtocolMismatchError,
     ServiceNotAvailableError,
 )
@@ -16,7 +23,12 @@ from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
     host_can_serve,
 )
-from tests.helpers.lab_sockets import join, laboratory
+from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from tests.helpers.lab_sockets import join, laboratory, make_older
+from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -33,6 +45,70 @@ def test_a_worker_fits_a_host_that_is_as_new_or_newer():
     assert not host_can_serve("new", "1.9")
 
 
+# What the hosts of a laboratory version let their workers ask for. A new entry goes
+# below a new LAB_PROTOCOL_VERSION, or here when workers do without the answer.
+ASKED_OF_HOSTS = {
+    "1.1": {
+        "studio.identity": "get_api_key get_codex_token get_compact_model"
+        " get_default_model get_profile",
+        "terrarium.broadcast": "heard_in hears hears_less inject subscribe"
+        " unsubscribe",
+        "terrarium.group": "act call_off drives files is_awaited machines parts"
+        " release reserve send spawn",
+        "terrarium.output_wire": "inject",
+        "terrarium.session.sync": "artifact_end artifact_piece artifacts channel drives"
+        " drives_piece ends event meta part_done run_piece runs state state_piece"
+        " withdraw",
+        "terrarium.stream": "frame",
+        "terrarium.team": "changed",
+    }
+}
+
+
+def test_a_worker_asks_nothing_that_hosts_of_its_laboratory_version_lack():
+    asked = {name: set(types) for name, types in WorkerRights().types_for(HOST).items()}
+    known = ASKED_OF_HOSTS[LAB_PROTOCOL_VERSION]
+    assert asked == {name: set(types.split()) for name, types in known.items()}
+
+
+async def test_a_worker_with_an_older_kohakuterrarium_does_what_it_can(monkeypatch):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
+    async with two_workers() as (service, engines, w1, _w2):
+        a, b = await team_of_two(service, engines)
+        make_older(w1, "switch_module", "hears", "browser.settings", "judge")
+
+        # A module is switched, not flipped, although the worker can only flip.
+        for wanted in (False, False, True):
+            done = await service.toggle_module(a.creature_id, "plugin", "goal", wanted)
+            assert done["enabled"] is wanted
+
+        # A default that only a newer KohakuTerrarium knows is left out.
+        saved = {"enabled": True, "options": {"not_known_there": 1}}
+        await initialize_modules(service, a.creature_id, {"plugin": {"budget": saved}})
+        rows = await service.list_modules(a.creature_id)
+        assert [one["enabled"] for one in rows if one["name"] == "budget"] == [True]
+
+        # What it cannot do names the machine, and how to update it.
+        ann = User(7, "ann", "user", True, "", None, "limited", ("w1: /srv",))
+        folders = WorkFolders(HostPaths(7, limited=True), ann)
+        cannot = (
+            (NodeOperationError, service.node_call("browser.settings", {}, node="w1")),
+            (HTTPException, folders.start_in(None, service=service, node="w1")),
+        )
+        for error, ask in cannot:
+            with pytest.raises(error, match="'w1'.*`kt self-update`"):
+                await ask
+
+        # A message that had to wait for it arrives, once.
+        await service.leave()
+        news = b.agent.environment.shared_channels.get("news")
+        said = ChannelMessage(sender="b", sender_id=b.creature_id, content="tea?")
+        await news.send(said)
+        await service.come_back()
+        await wait_until(lambda: "tea?" in read_by(a), timeout=20)
+        assert read_by(a).count("tea?") == 1
+
+
 async def test_only_a_worker_with_a_newer_laboratory_is_refused(monkeypatch, caplog):
     async with laboratory() as (host,):
         monkeypatch.setattr(client_module, "LAB_PROTOCOL_VERSION", "1.0")
@@ -45,6 +121,7 @@ async def test_only_a_worker_with_a_newer_laboratory_is_refused(monkeypatch, cap
         assert f"host {LAB_PROTOCOL_VERSION}, of this machine {NEWER}" in str(
             refused.value
         )
+        assert "`kt self-update`" in str(refused.value)
         assert "update KohakuTerrarium here" in caplog.text
         await older.stop()
 
@@ -70,10 +147,19 @@ async def test_an_older_worker_is_not_waited_for_when_it_cannot_answer(monkeypat
         await older.stop()
 
 
-async def test_the_status_shows_both_versions_of_every_machine():
+async def test_the_status_shows_the_versions_and_who_is_too_new_to_join(monkeypatch):
     app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
     async with app.router.lifespan_context(app):
-        worker = await join(app.state.lab_door, "w1", "t", kt_version="9.8.7")
+        door = app.state.lab_door
+        worker = await join(door, "w1", "t", kt_version="9.8.7")
+        with monkeypatch.context() as newer:
+            newer.setattr(client_module, "LAB_PROTOCOL_VERSION", NEWER)
+            for name in ("desk", "lap"):
+                with pytest.raises(ProtocolMismatchError):
+                    await join(door, name, "t", kt_version="9.9")
+            with pytest.raises(AuthFailedError):
+                await join(door, "stranger", "wrong")
+        lap = await join(door, "lap", "t")
         try:
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(
@@ -81,8 +167,9 @@ async def test_the_status_shows_both_versions_of_every_machine():
             ) as page:
                 status = (await page.get("/api/lab/status")).json()
         finally:
-            await worker.stop()
-    [row] = status["clients"]
+            await asyncio.gather(worker.stop(), lap.stop())
+    assert status["newer"] == [{"node_id": "desk", "kt_version": "9.9"}]
+    [_lap, row] = status["clients"]
     assert (row["lab_version"], row["kt_version"]) == (LAB_PROTOCOL_VERSION, "9.8.7")
     assert status["lab_version"] == LAB_PROTOCOL_VERSION
     assert status["kt_version"]

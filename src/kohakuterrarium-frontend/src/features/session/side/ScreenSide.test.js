@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { defineComponent, h, nextTick, reactive, ref } from "vue"
 
 const sockets = vi.hoisted(() => [])
@@ -16,6 +16,8 @@ const settings = vi.hoisted(() => ({ openSettingsSection: vi.fn() }))
 vi.mock("@/features/settings/store/settingsNav", () => settings)
 
 import { useChatStore } from "@/features/chat/store/chat"
+import { _resetSoftKeyboardForTests } from "@/platform/device/useSoftKeyboard"
+import { useDensity } from "@/platform/device/useDensity"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 
@@ -25,7 +27,7 @@ let wrapper
 let session
 
 /** `screens` gives the places of a creature by its name. */
-function open(payload = {}, names = ["alice", "bob"], screens = {}) {
+function open(payload = {}, names = ["alice", "bob"], screens = {}, chat = {}) {
   const Host = defineComponent({
     setup() {
       session = provideSessionV2(
@@ -36,7 +38,7 @@ function open(payload = {}, names = ["alice", "bob"], screens = {}) {
             channels: [],
           }),
           instanceId: ref("g1"),
-          chat: reactive({ activeTab: "alice", _rootSourceName: "alice" }),
+          chat: reactive({ activeTab: "alice", _rootSourceName: "alice", ...chat }),
         }),
       )
       return () => h(ScreenSide, { payload })
@@ -120,6 +122,7 @@ describe("ScreenSide", () => {
     expect(part("screen-picture").exists()).toBe(false)
     expect(sent()).toEqual([{ type: "start" }])
     expect(part("screen-said").text()).toContain("starts")
+    expect(part("[data-action='start']").exists()).toBe(false)
     await say(state(), FRAME)
     expect(part("screen-picture").exists()).toBe(true)
     expect(part("screen-picture").attributes("data-shown")).toBe("1")
@@ -156,11 +159,8 @@ describe("ScreenSide", () => {
     expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")
     await say(PLACES, state())
     const tabs = wrapper.findAll("[data-test='screen-tab']")
-    expect(tabs.map((tab) => tab.text())).toEqual([
-      "bob",
-      "carol · Linux desktop in Docker",
-      "carol · Android phone",
-    ])
+    expect(tabs.map((tab) => tab.text())).toEqual(["bob", "carol · Desktop", "carol · Phone"])
+    expect(tabs[1].attributes("title")).toBe("carol · Linux desktop in Docker")
     expect(tabs.map((tab) => tab.attributes("aria-selected"))).toEqual(["true", "false", "false"])
     await tabs[2].trigger("click")
     expect(socket().path).toBe("/ws/sessions/g1/creatures/carol/screen?place=android")
@@ -207,6 +207,134 @@ describe("ScreenSide", () => {
     ])
     await part("[data-action='give-back']").trigger("click")
     expect(sent().at(-1)).toEqual({ type: "give_back" })
+  })
+
+  it("opens the screen used last, and offers to take over until that turn ends", async () => {
+    const call = (name, args = {}) => ({ role: "assistant", parts: [{ type: "tool", name, args }] })
+    const user = { role: "user" }
+    const both = ["linux.docker", "linux.wsl", "browser"]
+    const chat = {
+      processingByTab: { root: true },
+      messagesByTab: { root: [user, call("computer_do"), user, call("browser_act")] },
+    }
+    open({}, ["alice"], { alice: both }, chat)
+    expect(socket().path).toContain("?place=browser")
+    // two desktops of one creature need their long names
+    expect(wrapper.findAll("[data-test='screen-tab']").map((tab) => tab.text())).toEqual([
+      "Linux desktop in Docker",
+      "Linux desktop in WSL",
+      "Browser",
+    ])
+    await say({ ...PLACES, places: both }, state({ place: "browser" }), FRAME)
+    // the creature thinks between two lists; the picture can be used meanwhile
+    expect(part("screen-busy").text()).toContain("alice is at work")
+    await part("screen-picture").trigger("pointerdown", { clientX: 1, clientY: 1, button: 0 })
+    await part("[data-action='take']").trigger("click")
+    expect(sent().map((one) => one.type)).toEqual(["input", "take"])
+    await say(state({ place: "browser", holder: "user" }))
+    expect(part("screen-busy").exists()).toBe(false)
+    await say(state({ place: "browser" }))
+    // the next turn has not come here yet
+    session.chat.messagesByTab.root.push(user)
+    await nextTick()
+    expect(part("screen-busy").exists()).toBe(false)
+  })
+
+  it("lets a finger tap, scroll, and drag once it was held", async () => {
+    open()
+    await say(PLACES, state(), FRAME)
+    const picture = part("screen-picture")
+    picture.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1280, height: 800 })
+    const touch = (kind, clientX, clientY, pointerId = 1) =>
+      picture.trigger(`pointer${kind}`, { pointerType: "touch", pointerId, clientX, clientY })
+    const steps = () =>
+      sent()
+        .splice(0)
+        .map((one) => one.step)
+    const clear = () => (socket().sent.length = 0)
+
+    await touch("down", 100, 300)
+    expect(steps()).toEqual([])
+    await touch("up", 102, 301)
+    const at = { x: 100, y: 300, button: "left" }
+    expect(steps()).toEqual([
+      { do: "down", ...at },
+      { do: "up", ...at },
+    ])
+    clear()
+    await touch("down", 100, 300)
+    // a second finger is no part of it
+    await touch("down", 500, 500, 2)
+    await touch("move", 100, 190)
+    await touch("move", 100, 40)
+    await touch("up", 500, 500, 2)
+    await touch("up", 100, 40)
+    vi.advanceTimersByTime(1000)
+    expect(steps()).toEqual([
+      { do: "scroll", x: 100, y: 300, dx: 0, dy: 1 },
+      { do: "scroll", x: 100, y: 300, dx: 0, dy: 1 },
+    ])
+    clear()
+    await touch("down", 100, 300)
+    vi.advanceTimersByTime(500)
+    await touch("move", 200, 300)
+    await touch("up", 200, 300)
+    expect(steps().map((one) => [one.do, one.x])).toEqual([
+      ["down", 100],
+      ["move", 200],
+      ["up", 200],
+    ])
+  })
+
+  it("leaves a finger on a phone a finger", async () => {
+    open({}, ["alice"], { alice: ["android"] })
+    await say({ ...PLACES, places: ["android"] }, state({ place: "android" }), FRAME)
+    for (const [kind, clientY] of [
+      ["down", 300],
+      ["move", 100],
+      ["up", 100],
+    ])
+      await part("screen-picture").trigger(`pointer${kind}`, {
+        pointerType: "touch",
+        pointerId: 1,
+        clientX: 100,
+        clientY,
+      })
+    expect(sent().map((one) => one.step.do)).toEqual(["down", "move", "up"])
+  })
+
+  it("gives a phone's picture the room of the words and the address while its keyboard types", async () => {
+    let keyboard
+    window.KohakuBridge = { addKeyboardListener: (told) => (keyboard = told) }
+    _resetSoftKeyboardForTests()
+    useDensity().setOverride("compact")
+    onTestFinished(() => {
+      delete window.KohakuBridge
+      _resetSoftKeyboardForTests()
+      useDensity().setOverride("auto")
+    })
+    open({ creature: "alice" }, ["alice"], { alice: ["browser"] })
+    const tabs = [{ id: "t1", title: "Shop", url: "https://shop.test/" }]
+    const browser = { place: "browser", tabs, tab: "t1", doing: true, step: { kind: "wait" } }
+    await say({ ...PLACES, places: ["browser"] }, state(browser), FRAME)
+    expect(part("screen-doing").exists()).toBe(true)
+    await part("[data-action='take']").trigger("click")
+    expect(sent()).toContainEqual({ type: "take" })
+    // the next list begins while the user still types
+    part("screen-keys").element.focus()
+    keyboard(true)
+    await nextTick()
+    const others = () =>
+      ["screen-doing", "[data-action='take']", "screen-page"].filter((name) => part(name).exists())
+    expect(others()).toEqual([])
+    keyboard(false)
+    await nextTick()
+    expect(others()).toHaveLength(3)
+  })
+
+  it("shows the browser before any screen was used, which is there at once", () => {
+    open({}, ["alice"], { alice: ["linux.docker", "browser"] })
+    expect(socket().path).toContain("?place=browser")
   })
 
   it("shows the only picture of a new connection that comes while an old one is drawn", async () => {
@@ -337,6 +465,25 @@ describe("ScreenSide", () => {
     expect(part("screen-missed").exists()).toBe(false)
   })
 
+  it("says where a download went that ended while it is open", async () => {
+    open({ creature: "bob", place: "browser" })
+    const saved = (id, path, reason = "") =>
+      state({ ...PAGE, saved: { id, name: "a.csv", path, reason } })
+    await say(PLACES, saved(1, "/w/old.csv"), FRAME)
+    expect(part("screen-saved").exists()).toBe(false)
+    await say(saved(2, "/w/a.csv"))
+    expect(part("screen-saved").text()).toContain("/w/a.csv")
+    await part("[data-action='open-saved']").trigger("click")
+    await nextTick()
+    expect(session.side.value).toMatchObject({ kind: "file", payload: { path: "/w/a.csv" } })
+    await part("[data-action='saved-ok']").trigger("click")
+    await say(saved(2, "/w/a.csv"))
+    expect(part("screen-saved").exists()).toBe(false)
+    await say(saved(3, "", "refused: over the limit"))
+    expect(part("screen-saved").text()).toContain("over the limit")
+    expect(part("[data-action='open-saved']").exists()).toBe(false)
+  })
+
   it("sends the page of a browser the files it asks for, in pieces that wait for the line", async () => {
     open({ creature: "bob", place: "browser" })
     await say(PLACES, state({ ...PAGE, files: { multiple: true } }), FRAME)
@@ -432,7 +579,8 @@ describe("ScreenSide", () => {
   it("says why a desktop did not start", async () => {
     open()
     await say(PLACES, state({ running: false, size: [] }))
-    await part("[data-action='start']").trigger("click")
+    // it starts by itself, so there is nothing to press meanwhile
+    expect(part("[data-action='start']").exists()).toBe(false)
     await say(state({ running: false, size: [], error: "Docker does not run" }))
     expect(wrapper.find("[role='alert']").text()).toBe("Docker does not run")
     expect(part("[data-action='start']").element.disabled).toBe(false)

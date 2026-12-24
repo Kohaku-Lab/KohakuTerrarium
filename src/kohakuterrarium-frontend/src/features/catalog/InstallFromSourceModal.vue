@@ -5,7 +5,7 @@
 
       <div>
         <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>
-        <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" @keyup.enter="onInstall" />
+        <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" @keydown.enter="onInstall" />
         <p class="kt-text-caption text-warm-500 mt-1 font-mono">{{ t("library.source.detected", { kind: detectedKind ? t(`library.source.kind.${detectedKind}`) : "—" }) }}</p>
       </div>
 
@@ -57,6 +57,8 @@ import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  /** The machine that gets the package; a path is one of its folders. */
+  onNode: { type: String, default: "_host" },
 })
 const emit = defineEmits(["close", "installed"])
 
@@ -114,6 +116,7 @@ async function onInstall() {
     const data = await marketplaceAPI.install({
       spec,
       name: nameOverride.value.trim() || null,
+      onNode: props.onNode,
       editable: editable.value && detectedKind.value === "path",
     })
     installedName.value = data.name || spec

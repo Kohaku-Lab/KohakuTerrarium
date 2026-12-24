@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moved import first_at, found_at, spelled
 from kohakuterrarium.utils.project_key import project_key
 
 logger = get_logger(__name__)
@@ -51,12 +52,12 @@ def place_of(agent: Any, working_dir: Path) -> Place:
     if wanted == CREATURE_FOLDER:
         key = _UNSAFE_RE.sub("-", config.name).strip("-.")[:40] or "creature"
         if base:
-            where = os.path.normcase(os.path.realpath(base))
+            where = spelled(first_at(os.path.realpath(base)))
             key += f"-{hashlib.sha256(where.encode()).hexdigest()[:10]}"
         about = f"{config.name} {base or ''}".strip()
         return Place(root / "creatures" / key, CREATURE_FOLDER, config.name, about)
     if wanted != PROJECT:
-        path = Path(base or working_dir) / Path(wanted).expanduser()
+        path = found_at(Path(base or working_dir) / Path(wanted).expanduser())
         limits = limits_of(agent)
         refused = limits.refusal(path, "write") if limits is not None else None
         if not refused:

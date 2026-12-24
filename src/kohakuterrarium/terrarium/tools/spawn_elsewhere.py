@@ -1,7 +1,6 @@
 """``group_add_node`` on another machine: the order that the host carries out."""
 
 import asyncio
-import hashlib
 import os
 import re
 from dataclasses import dataclass, field
@@ -10,7 +9,7 @@ from typing import Any
 
 from kohakuterrarium.core.config.load import config_folders, load_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.bundle import read_folder, wire_files
+from kohakuterrarium.laboratory.bundle import name_of_files, read_folder, wire_files
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.packages.resolve import package_ref, resolve_any_path
 from kohakuterrarium.terrarium.child_model import (
@@ -123,12 +122,10 @@ def packed_config(config_path: str) -> dict[str, Any]:
             require_open(folder / rel)
             found[(folder / rel).relative_to(root).as_posix()] = data
     files = wire_files(found)
-    marks = "\n".join(f"{rel} {files[rel][0]}" for rel in sorted(files))
-    name = re.sub(r"[^A-Za-z0-9_-]+", "-", folders[0].name).strip("-") or "creature"
     path = start.relative_to(root).as_posix()
     return {
         "files": files,
-        "folder": f"{name}-{hashlib.sha256(marks.encode()).hexdigest()[:12]}",
+        "folder": name_of_files(folders[0].name, files),
         "path": "" if path == "." else path,
     }
 

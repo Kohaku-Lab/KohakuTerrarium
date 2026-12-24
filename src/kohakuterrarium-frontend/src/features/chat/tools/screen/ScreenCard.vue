@@ -58,12 +58,13 @@ const hasPicture = computed(() => Boolean(props.kept?.picture))
 const withheld = computed(() => (props.kept ? props.kept.private : now.value?.private) === true)
 const painted = computed(() => drawn.value && !loaded.value && !hidden.value && (live.value || hasPicture.value))
 const keptUrl = computed(() => (hasPicture.value ? media.resolveMedia(props.kept.picture) : ""))
-/** Keeps its height at the end of the turn it was shown in, so that nothing below it moves. */
-const began = live.value
-const roomy = computed(() => began || hasPicture.value)
+/** Room for a picture from when the screen runs, and until the end, so that nothing below it moves. */
+const ran = ref(false)
+const roomy = computed(() => ran.value || hasPicture.value)
 
 watch(screen, (state) => {
   if (state) now.value = state
+  if (state?.running) ran.value = true
 })
 watch(
   () => String(screen.value?.size || ""),
@@ -91,13 +92,15 @@ const about = computed(() => props.kept || now.value || {})
 const called = computed(() => (props.place ? t(`computer.place.${props.place}`) : words("side.screen.title")))
 const title = computed(() => (props.place === BROWSER && about.value.title) || called.value)
 const address = computed(() => (about.value.url || "").replace(/^https?:\/\//, "").replace(/\/$/, ""))
-const doing = computed(() => {
-  if (!live.value || !now.value?.running) return ""
-  const step = now.value.doing ? now.value.step : now.value.past?.at(-1)
-  return stepText(step, props.place, words)
+const step = computed(() => {
+  if (!live.value || !now.value?.running) return null
+  return (now.value.doing ? now.value.step : now.value.past?.at(-1)) || null
 })
+const doing = computed(() => stepText(step.value, props.place, words))
 const detail = computed(() => {
-  const where = props.place === BROWSER ? address.value : about.value.title
+  // that it opens a page already names the address
+  const opens = doing.value && step.value.kind === "open" && step.value.target
+  const where = props.place !== BROWSER ? about.value.title : opens ? "" : address.value
   const parts = [props.creature, doing.value, where].filter(Boolean)
   return parts.join(" · ") || (title.value === called.value ? "" : called.value)
 })

@@ -1,14 +1,15 @@
 """Switch the model used by a running creature."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import ModelSwitch
 from kohakuterrarium.studio.sessions import lifecycle as _session_lifecycle
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 @router.post("/{session_id}/creatures/{creature_id}/model")

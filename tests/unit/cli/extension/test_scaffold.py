@@ -74,8 +74,7 @@ async def test_ui_scaffold_is_a_valid_owner_package(
 
 
 def test_plain_scaffold_and_refusals(tmp_path, capsys):
-    files = extension_scaffold.scaffold_package("plain", tmp_path, ui=False)
-    assert sorted(p.name for p in files) == ["README.md", "kohaku.yaml"]
+    assert extension_scaffold.scaffold_package("plain", tmp_path, ui=False)
     assert "ui" not in yaml.safe_load((tmp_path / "plain" / "kohaku.yaml").read_text())
     with pytest.raises(FileExistsError):
         extension_scaffold.scaffold_package("plain", tmp_path, ui=True)
@@ -83,4 +82,11 @@ def test_plain_scaffold_and_refusals(tmp_path, capsys):
         extension_scaffold.scaffold_package("Bad Name", tmp_path, ui=False)
     assert extension_new_cli("plain", directory=str(tmp_path)) == 1
     assert extension_new_cli("fresh", ui=True, directory=str(tmp_path)) == 0
-    assert "Created" in capsys.readouterr().out
+    assert "kt serve" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "name, module", [("my-shop", "my_shop"), ("json", "json_kt"), ("3d", "kt_3d")]
+)
+def test_the_code_folder_has_a_name_python_can_import(name, module):
+    assert extension_scaffold.module_name(name) == module

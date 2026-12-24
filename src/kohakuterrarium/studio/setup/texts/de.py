@@ -55,8 +55,8 @@ TEXTS: dict[str, str] = {
     "check.answer.running": "Warten auf die Antwort von {model}",
     "check.answer.loading": "Warten auf {model}. Ein Modell, das erst geladen wird, kann eine Minute brauchen.",
     # Sign-in
-    "sign_in.code": "Öffne {url} und gib den Code {code} ein. Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",
-    "sign_in.browser": "Öffne {url} und stimme dort zu.",
+    "sign_in.code": "Öffne {url}\nGib den Code {code} ein. Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",
+    "sign_in.browser": "Stimme auf dieser Seite zu: {url}",
     "sign_in.paste": "Füge dann den Code ein, den die Seite zeigt.",
     "sign_in.waiting": "Warten, bis du im Browser fertig bist.",
     # Results
@@ -255,7 +255,7 @@ TEXTS: dict[str, str] = {
     "cli.yes_no": "[y/N] ",
     "cli.key": "Schlüssel einfügen (er bleibt unsichtbar): ",
     "cli.key_optional": "Schlüssel einfügen (er bleibt unsichtbar; Enter, wenn es keinen gibt): ",
-    "cli.address": "Adresse: ",
+    "cli.address": "Adresse, etwa http://127.0.0.1:11434: ",
     "cli.code": "Code: ",
     "cli.invalid": "Bitte gib eine der Nummern ein.",
     "cli.later_connect": "kt setup öffnet das hier wieder",

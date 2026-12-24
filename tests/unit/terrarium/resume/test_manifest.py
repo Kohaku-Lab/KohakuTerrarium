@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.waiting import wait_until
 
 
 @pytest.mark.parametrize("legacy_recipe", [False, True])
@@ -618,6 +619,40 @@ class TestTurnsWhileTheGraphIsStarting:
             ends = [e for e in events if e["type"] == "processing_end"]
             # The startup turn and the one asked for.
             assert len(starts) == len(ends) == 2
+
+    async def test_what_a_user_says_during_the_start_is_kept(self, saved, monkeypatch):
+        """Said to a member that has not started, from a page that is gone since."""
+        reached, release = self._hold_late_start(monkeypatch)
+        async with Terrarium() as engine:
+            service = LocalTerrariumService(engine)
+            resuming = asyncio.create_task(engine.adopt_session(str(saved)))
+            await asyncio.wait_for(reached.wait(), 10)
+            said = asyncio.create_task(
+                service.node_call(
+                    "attach.input",
+                    {
+                        "session_id": "saved",
+                        "creature_id": "late_id",
+                        "called": "late",
+                        "authority": {},
+                        "frame": {"type": "input", "content": "hello"},
+                    },
+                )
+            )
+            await asyncio.wait({said}, timeout=0.2)
+            release.set()
+            await asyncio.wait_for(resuming, 10)
+            await asyncio.wait_for(said, 10)
+            store = engine.get_creature("late_id").agent.session_store
+            await wait_until(
+                lambda: "processing_end"
+                in [e["type"] for e in store.get_events("late")],
+                timeout=10,
+                what="the answer",
+            )
+            events = store.get_events("late")
+            users = [e["content"] for e in events if e["type"] == "user_message"]
+            assert users == ["hello"]
 
     @pytest.mark.parametrize("fail", [False, True])
     async def test_saved_history_is_readable_during_the_start(

@@ -16,19 +16,25 @@ const LATER = {
   pause: "machine.pausesThen",
 }
 
-/** What the page says about a machine that is away, `{nodeId, since}` with `since` null when unknown. */
+/**
+ * What the page says about a machine that is away, `{nodeId, since}` with `since` null when
+ * unknown, or that is `returning`: there, and starting the session again.
+ */
 export function useMachineTexts() {
   const { t, locale } = useI18n()
   const time = (machine) => momentLabel(machine.since, locale.value)
 
   /** The whole sentence: "desk is away since 14:02." */
   function awaySentence(machine) {
+    if (machine.returning) return t("machine.returning", { machine: machine.nodeId })
     if (!machine.since) return t("machine.away", { machine: machine.nodeId })
     return t("machine.awaySince", { machine: machine.nodeId, time: time(machine) })
   }
 
-  /** Beside the machine's name: "away since 14:02". */
+  /** Beside the machine's name: "away since 14:02", or why it cannot join. */
   function awayShort(machine) {
+    if (machine.returning) return t("lab.history.status.coming")
+    if (machine.newer) return t("machine.newer")
     return machine.since ? t("machine.sinceShort", { time: time(machine) }) : t("machine.awayShort")
   }
 
@@ -45,8 +51,9 @@ export function useMachineTexts() {
     return creature?.status === "away" ? t("machine.changeThen", { machine: creature.hostId }) : ""
   }
 
-  /** Of a session on a machine that is away, `stopping` as the cluster store tells it. */
-  function sessionLine(stopping) {
+  /** Of a session whose machine is away, `stopping` as the cluster store tells it. */
+  function sessionLine(stopping, machine = null) {
+    if (machine?.returning) return t("lab.history.status.coming")
     return t(LATER[stopping] || "lab.history.status.away")
   }
 

@@ -6,43 +6,57 @@ one a package manager put into the system, or the other way round. ``kt --versio
 """
 
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
+from kohakuterrarium.utils.install.kind import python_install, started_by
 
 NAMES = ("kt.exe", "kt.cmd") if os.name == "nt" else ("kt",)
-_PYTHON = re.compile(r'KT_PYTHON="?([^"\n]+)"')
 
 
 @dataclass(frozen=True)
 class KtCommand:
-    """One ``kt`` on PATH, the interpreter it starts and the package it is part of."""
+    """One ``kt`` on PATH, the interpreter it starts and how it was installed.
+
+    ``wrapped``: our own installer or a package manager made it, else a Python installer.
+    """
 
     path: Path
     python: Path | None
+    wrapped: bool
     package: PackageInstall | None
 
+    @property
+    def is_gone(self) -> bool:
+        """Whether the interpreter it starts was moved or deleted."""
+        return self.python is not None and not self.python.exists()
+
     def described(self) -> str:
+        if self.is_gone:
+            gone = say("no longer starts: the Python it was made for is gone")
+            return f"{self.path}  ({gone}: {self.python})"
         if self.package is not None:
+            how = f"{self.package.manager}; "
             remove = self.package.remove_command()
-            return f"{self.path}  ({self.package.manager}; {say('remove it with')}: {remove})"
-        if self.python is not None:
-            return f"{self.path}  ({say('remove it with')}: {self.path} self-uninstall)"
-        return str(self.path)
+        elif self.python is None:
+            return str(self.path)
+        elif self.wrapped:
+            how, remove = "", f"{self.path} self-uninstall"
+        else:
+            install = python_install(self.python)
+            known = " ".join(filter(None, (install.version, install.way)))
+            how, remove = f"{known}; ", install.remove_command()
+        return f"{self.path}  ({how}{say('remove it with')}: {remove})"
 
 
 def _command(path: Path) -> KtCommand:
-    try:
-        named = _PYTHON.search(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        named = None
-    python = Path(named[1]) if named else None
+    python, wrapped = started_by(path)
     # a program beside its python/ folder, as winget unpacks it
     beside = path.resolve().parent / "python" / "python.exe"
-    return KtCommand(path, python, package_install(python or beside))
+    package = package_install(python or beside)
+    return KtCommand(path, python, wrapped, package)
 
 
 def kt_commands() -> list[KtCommand]:
@@ -52,14 +66,15 @@ def kt_commands() -> list[KtCommand]:
         for name in NAMES if folder else ():
             path = Path(folder) / name
             if path.is_file():
-                found.setdefault(path.resolve(), _command(path))
+                command = _command(path)
+                found.setdefault(command.python or path.resolve(), command)
     return list(found.values())
 
 
 def several_lines() -> list[str]:
-    """What to tell the user when a package manager's KT is not the only one."""
+    """What to tell the user when a terminal has more than one KT."""
     commands = kt_commands()
-    if len(commands) < 2 or not any(one.package for one in commands):
+    if len(commands) < 2:
         return []
     return [
         say("More than one KT is installed. A terminal runs the first of these:"),

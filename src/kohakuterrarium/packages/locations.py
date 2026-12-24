@@ -12,6 +12,7 @@ from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moved import now_at
 
 logger = get_logger(__name__)
 
@@ -22,6 +23,9 @@ logger = get_logger(__name__)
 PACKAGES_DIR = Path.home() / ".kohakuterrarium" / "packages"
 _DEFAULT_PACKAGES_DIR = PACKAGES_DIR
 LINK_SUFFIX = ".link"
+
+# Links whose missing folder is in the log already.
+_told_missing: set[tuple[str, str]] = set()
 
 # The local project is the package with the empty name (``@/sub/path``); None derives its dir.
 PROJECT_DIR: Path | None = None
@@ -95,16 +99,39 @@ def shown_name(name: str) -> str:
     return "Local project" if is_local_project(name) else name
 
 
-def read_link(name: str) -> Path | None:
-    """Read a package ``.link`` pointer file and return the target path."""
+def _link_target(name: str) -> str | None:
     link_file = _packages_dir() / f"{name}{LINK_SUFFIX}"
     if not link_file.exists():
         return None
-    target = Path(link_file.read_text(encoding="utf-8").strip())
-    if target.is_dir():
+    return link_file.read_text(encoding="utf-8").strip()
+
+
+def read_link(name: str) -> Path | None:
+    """The folder a package is a link to; None without a link or without the folder."""
+    saved = _link_target(name)
+    if saved is None:
+        return None
+    target = Path(saved)
+    if target.is_dir() or (target := Path(now_at(saved))).is_dir():
         return target
-    logger.warning("Link target missing", package=name, target=str(target))
+    if (name, saved) not in _told_missing:
+        _told_missing.add((name, saved))
+        logger.warning("Link target missing", package=name, target=saved)
     return None
+
+
+def missing_link(name: str) -> str | None:
+    """The folder that package ``name`` is a link to when it is not there."""
+    if not is_package_name(name) or read_link(name) is not None:
+        return None
+    saved = _link_target(name)
+    return now_at(saved) if saved else saved
+
+
+def missing_links() -> dict[str, str]:
+    """The linked packages whose folder is not there, each with that folder."""
+    names = sorted(file.stem for file in _packages_dir().glob(f"*{LINK_SUFFIX}"))
+    return {name: folder for name in names if (folder := missing_link(name))}
 
 
 def linked_folders() -> list[Path]:
@@ -132,6 +159,16 @@ def is_package_name(name: str) -> bool:
     """Whether ``name`` can be that of an installed package: no path, ``.`` or ``..``."""
     # Windows leaves out dots and spaces at the end of a name.
     return bool(name.strip(". ")) and not re.search(r"[/\\:]", name)
+
+
+_NEW_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+def checked_new_name(name: str) -> str:
+    """``name`` for a package that is made now; ValueError when it is none."""
+    if not _NEW_NAME.match(name):
+        raise ValueError(f"invalid package name {name!r} (use a-z, 0-9, - and _)")
+    return name
 
 
 def is_entry(name: str) -> bool:

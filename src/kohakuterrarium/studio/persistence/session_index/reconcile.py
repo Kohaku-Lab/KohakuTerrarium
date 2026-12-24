@@ -31,6 +31,7 @@ from kohakuterrarium.session.repair.damage import (
     shows_damage,
 )
 from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
+from kohakuterrarium.session.repair.words import UNREADABLE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
@@ -65,6 +66,8 @@ _FDS_PER_STORE = 20
 _FD_HEADROOM = 128
 # An old file changed more recently may still be in use by an older KT.
 _AT_REST_SECONDS = 60.0
+# A file without anything readable, as long as a KT in another process may be making it.
+_MAKING_SECONDS = 5.0
 
 
 def _worker_budget() -> int:
@@ -205,11 +208,13 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
 def _damaged_entry(
     path: Path, *, file_mtime: float, file_size: int
 ) -> SessionIndexEntry | None:
-    """The entry of a damaged file; None when it is in use by somebody just now."""
+    """The entry of a damaged file; None when somebody uses or makes it just now."""
     try:
         damage = damage_of(path)
     except Exception as exc:  # noqa: BLE001 - the next pass looks again
         logger.warning("Damage not judged", path=str(path), error=str(exc))
+        return None
+    if damage == UNREADABLE and time.time() - file_mtime < _MAKING_SECONDS:
         return None
     logger.warning("Session file is damaged", path=str(path), damage=damage)
     return SessionIndexEntry.of_damaged(

@@ -1,4 +1,4 @@
-"""The goals (drives) on the Work page: one with its progress, and what can be done with it."""
+"""The drives on the Work page: one with its progress, and what can be done with it."""
 
 import re
 from typing import TYPE_CHECKING, Any
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 SHOWN = 12
-# What the pause key does, by what the goal accepts.
+# What the pause key does, by what the drive accepts.
 RUN_ACTIONS = ("pause", "resume", "restart")
 USER = {"actor": ActorRef("user", "local"), "is_privileged": True}
 TARGETS = {
@@ -39,7 +39,7 @@ TARGETS = {
 
 
 class Goals:
-    """The calls behind the goal keys; every one says how it went."""
+    """The calls behind the drive keys; every one says how it went."""
 
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
@@ -53,14 +53,14 @@ class Goals:
         return drive_service(self.shell.engine)
 
     async def create(self, cid: str) -> None:
-        """Asks for the objective of a goal for a creature."""
+        """Asks for the objective of a drive for a creature."""
         shell = self.shell
         if not self.available:
             shell.app.notify(say("this session has no drive runtime"), "warning")
             return
         entry = shell.entries[cid]
         objective = await self._objective(
-            say("New goal for {name}", name=entry.view.name)
+            say("New drive for {name}", name=entry.view.name)
         )
         if not objective:
             return
@@ -84,7 +84,7 @@ class Goals:
                 request, graph_id=graph_id, actor=actor, operator=True
             )
         shell.app.notify(
-            say("new goal: {objective}", objective=one_line(objective, 60)), "success"
+            say("new drive: {objective}", objective=one_line(objective, 60)), "success"
         )
 
     async def _objective(self, title: str, value: str = "") -> str:
@@ -98,7 +98,7 @@ class Goals:
         return str((values or {}).get("objective") or "").strip()
 
     async def menu(self, drive_id: str) -> None:
-        """Everything that can be done with a goal, in a list."""
+        """Everything that can be done with a drive, in a list."""
         view = await self.service.get_drive(drive_id, **USER)
         if view is None:
             return
@@ -135,13 +135,13 @@ class Goals:
         try:
             view = await self.service.get_drive(drive_id, **USER)
             if view is None:
-                shell.app.notify(say("this goal no longer exists"), "warning")
+                shell.app.notify(say("this drive no longer exists"), "warning")
                 return
             done = await self._act(view, action)
         except Exception as exc:
-            logger.warning("goal action failed", action=action, error=str(exc))
+            logger.warning("drive action failed", action=action, error=str(exc))
             shell.app.notify(
-                say("goal: {why}", why=one_line(reason_of(exc), 300)), "error"
+                say("drive: {why}", why=one_line(reason_of(exc), 300)), "error"
             )
             return
         if done:
@@ -171,7 +171,7 @@ class Goals:
                 await service.report_drive_progress(
                     record.drive_id, summary=str(note).strip(), evidence=None, **USER
                 )
-                return say("goal: progress recorded")
+                return say("drive: progress recorded")
             case "assign":
                 entries = self.shell.entries
                 items = [
@@ -186,35 +186,37 @@ class Goals:
                 await service.assign_drive(
                     record.drive_id, str(cid), creature.graph_id, **known
                 )
-                return say("goal: assigned to {name}", name=entries[str(cid)].view.name)
+                return say(
+                    "drive: assigned to {name}", name=entries[str(cid)].view.name
+                )
             case "unassign":
                 await service.unassign_drive(record.drive_id, **known)
-                return say("goal: unassigned")
+                return say("drive: unassigned")
             case "wake":
                 await service.wake_drive(record.drive_id, **known)
-                return say("goal: woken")
+                return say("drive: woken")
             case _ if action.startswith("replay:"):
                 graph_id = record.scope_id or self.shell.focused.creature.graph_id
                 await service.replay_drive_delivery(
                     action.removeprefix("replay:"), graph_id=graph_id, **USER
                 )
-                return say("goal: delivery sent again")
+                return say("drive: delivery sent again")
         await service.transition_drive(record.drive_id, TARGETS[action], **known)
-        return say("goal: {status}", status=say(TARGETS[action].value))
+        return say("drive: {status}", status=say(TARGETS[action].value))
 
     async def _edit(self, record: Any, known: dict) -> str:
         spec = dict(record.spec or {})
         before = str(spec.get("objective") or record.title)
-        objective = await self._objective(say("Edit the goal"), before)
+        objective = await self._objective(say("Edit the drive"), before)
         if not objective or objective == before:
             return ""
         patch = DrivePatch(title=objective[:120], spec={**spec, "objective": objective})
         await self.service.update_drive(record.drive_id, patch, **known)
-        return say("goal: changed")
+        return say("drive: changed")
 
 
 class GoalDetail(Detail):
-    """A goal: what it is for, where it stands, its last notes and deliveries."""
+    """A drive: what it is for, where it stands, its last notes and deliveries."""
 
     def __init__(self, shell: "KtuiShell", goals: Goals, row: dict):
         super().__init__(shell)
@@ -227,7 +229,7 @@ class GoalDetail(Detail):
         self._read.cancel()
 
     def update(self, row: dict) -> None:
-        """The goal as the list last read it; anything new is looked up again."""
+        """The drive as the list last read it; anything new is looked up again."""
         if row != self.row and self._read.done():
             self.row = row
             self._read = self.shell.spawn(self._load())
@@ -251,10 +253,10 @@ class GoalDetail(Detail):
             deliveries = await service.list_drive_deliveries(drive_id, **USER)
             audit = await service.list_drive_audit(drive_id, **USER)
         except Exception as exc:
-            self._draw([Text(say("goal not read: {why}", why=exc), tone="error")])
+            self._draw([Text(say("drive not read: {why}", why=exc), tone="error")])
             return
         if view is None:
-            self._draw([Text(say("this goal no longer exists"), tone="muted")])
+            self._draw([Text(say("this drive no longer exists"), tone="muted")])
             return
         names = {cid: e.view.name for cid, e in self.shell.entries.items()}
         self._draw(_body(view, progress, deliveries, _history(audit, names)))

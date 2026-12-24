@@ -146,11 +146,13 @@ def register_session_meta(
     Public write accessor for adapters (e.g. the HTTP resume route's
     remote-node registration) so nothing outside the studio tier
     touches the registry dicts.  ``created_at`` defaults to the
-    studio-tier UTC ISO timestamp when the caller didn't set one.
+    studio-tier UTC ISO timestamp when the caller sets none.
     Returns the live entry.
     """
     entry = dict(entry)
-    entry.setdefault("created_at", datetime.now(timezone.utc).isoformat())
+    entry["created_at"] = (
+        entry.get("created_at") or datetime.now(timezone.utc).isoformat()
+    )
     meta_for(runtime)[session_id] = entry
     return entry
 

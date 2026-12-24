@@ -14,6 +14,7 @@ from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.llm.profiles.api_keys import get_api_key, save_api_key
 from kohakuterrarium.studio.audit.texts import TEXTS
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.utils.install.words import WORDS as INSTALL_WORDS
 from kohakuterrarium.utils.language import prefer
 
 # The commands somebody meets who has just installed KT, with all below them.
@@ -45,7 +46,7 @@ def _fields(text: str) -> set[str]:
 
 
 def test_every_sentence_has_its_values_in_every_language():
-    for text, others in (WORDS | GEM_WORDS).items():
+    for text, others in (WORDS | GEM_WORDS | INSTALL_WORDS).items():
         assert len(others) == len(LANGUAGES), text
         if text in HELP:
             continue

@@ -157,7 +157,7 @@ controller 应该会用 `text="hello world foo bar"` 调用 `wordcount`，并显
 | `BACKGROUND` | 执行时间较长（数秒以上）。会返回任务控制句柄；结果稍后以事件形式送达，LLM 可以继续工作。 | `bash`（长命令）、Sub-agent |
 | `STATEFUL` | 多轮交互。工具会 yield，Agent 响应后，工具再继续 yield。 | 有状态精灵、REPL |
 
-`BaseTool` 默认使用 `BACKGROUND`。如果这个默认值不合适，请像示例中那样覆写 `execution_mode`。纯计算、耗时低于 100ms 的工具应设为 `DIRECT`。
+默认是 `DIRECT`，所以示例也可以不写 `execution_mode`。要跑好几分钟的工具请写 `BACKGROUND`。KT 2.x 的默认是 `BACKGROUND`：还要支持它的包，请在每个工具里写明模式。
 
 执行管线位于 [工具概念的「我们怎么实现它」一节](../concepts/modules/tool.md#我们怎么实现它)。流式输出在解析到结束块后会立即启动工具；多个 `DIRECT` 工具会通过 `asyncio.gather` 并行执行。
 
