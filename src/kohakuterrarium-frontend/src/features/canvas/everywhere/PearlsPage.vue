@@ -51,7 +51,7 @@
                 ><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
               >
               <small class="pearl-tile-from"
-                ><button v-if="projectOf(pearl)" type="button" class="pearl-tile-project kt-tap-around" :title="projectOf(pearl).name" :data-test="`pearl-project-${pearl.pearl_id}`" @click.stop="project = projectOf(pearl).id">{{ projectOf(pearl).name }}</button><span class="pearl-tile-in" :title="sessionOf(pearl)">{{ opening === pearl ? t("pearl.list.opening") : sessionOf(pearl) }}</span></small
+                ><button v-if="projectOf(pearl)" type="button" class="pearl-tile-project kt-tap-around" :title="projectLabel(projectOf(pearl))" :data-test="`pearl-project-${pearl.pearl_id}`" @click.stop="project = projectOf(pearl).id">{{ projectLabel(projectOf(pearl)) }}</button><span class="pearl-tile-in" :title="sessionOf(pearl)">{{ opening === pearl ? t("pearl.list.opening") : sessionOf(pearl) }}</span></small
               >
             </div>
           </div>
@@ -67,11 +67,11 @@
       <button v-if="pearls.length < total" type="button" class="btn-secondary self-center" data-test="pearls-more" :disabled="busy" @click="more">{{ t("pearl.list.more", { n: total - pearls.length }) }}</button>
     </div>
     <AppSheet v-if="acting" :title="acting.title || t('pearl.name')" test-id="pearl-actions-sheet" @close="acting = null">
-      <p class="m-0 px-4 pt-2.5 pb-3.5 kt-text-caption text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ [...factsOf(acting), projectOf(acting)?.name, sessionOf(acting)].filter(Boolean).join(" · ") }}</p>
+      <p class="m-0 px-4 pt-2.5 pb-3.5 kt-text-caption text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ [...factsOf(acting), projectLabel(projectOf(acting)), sessionOf(acting)].filter(Boolean).join(" · ") }}</p>
       <button v-for="act in ACTS" :key="act.id" type="button" :class="[SHEET_ROW, act.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :data-test="`pearl-${act.id}-${acting.pearl_id}`" @click="actOn(act)"><span :class="[SHEET_ICON, act.icon, act.red ? '!text-coral' : '']" />{{ t(act.text) }}</button>
     </AppSheet>
     <AppSheet v-if="choosing" :title="t('lab.history.project')" test-id="pearls-project-sheet" @close="choosing = false">
-      <ProjectRows :model-value="project" :projects="projects.filter((p) => p.id !== NO_PROJECT)" :none="projects.some((p) => p.id === NO_PROJECT) ? {} : null" :aria-label="t('lab.history.project')" @update:model-value="pickProject" />
+      <ProjectRows :model-value="project" :projects="projects.filter((p) => p.id !== NO_PROJECT).map((p) => ({ id: p.id, name: projectLabel(p) }))" :none="projects.some((p) => p.id === NO_PROJECT) ? {} : null" :aria-label="t('lab.history.project')" @update:model-value="pickProject" />
     </AppSheet>
   </div>
 </template>
@@ -94,11 +94,13 @@ import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { NO_PROJECT } from "@/features/shell/store/projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * The page of the pearls: what the creatures of every session made, running or not, changed
@@ -109,7 +111,7 @@ import { relativeTime } from "@/platform/time/relativeTime"
 const props = defineProps({ tab: { type: Object, default: null } })
 
 const PAGE = 60
-const KINDS = ["page", "doc", "code", "image"]
+const KINDS = ["page", "doc", "code", "image", "video"]
 const AGAIN = "kt-v2-edge kt-v2-panel shrink-0 h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center disabled:opacity-50"
 
 const { t, locale } = useI18n()
@@ -124,7 +126,7 @@ const query = ref(wanted || place?.query || "")
 const pearls = ref(place?.found.pearls || [])
 const sessions = ref(place?.found.sessions || {})
 const total = ref(place?.found.total || 0)
-// Those that have pearls, `{id, name}`.
+// Those that have pearls, `{id, name, above}`.
 const projects = ref(place?.found.projects || [])
 const unread = ref(0)
 // Pearls not found whose text is too long to be searched to its end.
@@ -152,10 +154,14 @@ const cards = computed(() => pearls.value.filter((pearl) => !gone.has(pearl.same
 
 const sessionOf = (pearl) => knownBy(historyRow(sessions.value[pearl.session]))
 const projectOf = (pearl) => sessions.value[pearl.session].project
-const nameOf = (id) => (id === NO_PROJECT ? t("lab.history.noProject") : projects.value.find((p) => p.id === id)?.name || id)
+const nameOf = (id) => (id === NO_PROJECT ? t("lab.history.noProject") : projectLabel(projects.value.find((p) => p.id === id)) || id)
 /** The title, cut where a long name of a file may go on in the next line. */
 const nameParts = (pearl) => (pearl.title || t("pearl.name")).split(/(?<=[_./-])/)
-const makerOf = (pearl) => (pearl.made_by === "user" ? t("pearl.byYou") : pearl.creature)
+/** The user, or a creature that the line below does not name already. */
+function makerOf(pearl) {
+  if (pearl.made_by === "user") return t("pearl.byYou")
+  return pearl.creature === sessionOf(pearl) ? "" : pearl.creature
+}
 const madeBy = (pearl) => (pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }))
 /** The most telling first: a narrow card leaves out the last. */
 const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), whenOf(pearl), pearl.latest > 1 && t("pearl.version", { n: pearl.latest }), makerOf(pearl)].filter(Boolean)
@@ -311,6 +317,7 @@ watch(
     kind.value = project.value = ""
   },
 )
+useServerChanged(["pearls"], () => load())
 onMounted(async () => {
   void settleDeletions().then(() => load())
   await nextTick()

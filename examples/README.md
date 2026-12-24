@@ -92,6 +92,8 @@ Two complementary surfaces:
 
 ```python
 # Direct: typed turns on an agent or engine-hosted creature
+from pathlib import Path
+
 from kohakuterrarium import Agent, Terrarium
 
 agent = await Agent.build("@kt-biome/creatures/general")
@@ -99,27 +101,34 @@ await agent.start()
 result = await agent.run("summarize ./notes.md", timeout=300)
 print(result.status, result.text, result.usage)
 
+workdir = Path("submissions/ada")
+workdir.mkdir(parents=True, exist_ok=True)
 async with Terrarium() as engine:
     worker = await engine.add_creature(
-        "@kt-biome/creatures/swe", llm="fast",
+        "@kt-biome/creatures/swe", llm="default",
         pwd=workdir, session=workdir / "run.kohakutr",
     )
-    result = await worker.run(task)
+    result = await worker.run("Fix the failing test.")
 ```
 
 ```python
 # Compose: pipeline operators over agents and plain callables
 from kohakuterrarium.compose import agent, factory
 
+expert = factory("@kt-biome/creatures/swe")
+generalist = factory("@kt-biome/creatures/general")
+reviewer = factory("@kt-biome/creatures/general", llm="default")
+task = "Write a label for the fern."
+
 async with await agent("@kt-biome/creatures/swe") as swe:
-    result = await (swe >> extract_code >> reviewer)(task)
+    result = await (swe >> str.strip >> reviewer)(task)
 
 # Operators: >> (sequence), & (parallel), | (fallback), * (retry)
 safe = (expert * 2) | generalist
-results = await (analyst & writer & designer)(task)
+results = await (expert & generalist)(task)
 
-label = await (writer >> reviewer).until(lambda t: "APPROVED" in t, limit=5)(task)
-reports = await (find.returns(list[str]) >> check.each(limit=8))(task)
+label = await (generalist >> reviewer).until(lambda t: "APPROVED" in t, limit=5)(task)
+reports = await (generalist.returns(list[str]) >> expert.each(limit=8))("Which files are here?")
 ```
 
 | Script | Pattern | Key API |

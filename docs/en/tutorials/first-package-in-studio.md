@@ -37,6 +37,7 @@ that takes both along.
 4. Under **Form** you change the description, the parameters and the code. Make this the last
    line of the code:
 
+   <!-- kt-docs: not run: one line of a function -->
    ```python
    return ToolResult(output=f"Reserved: {args['text']}", exit_code=0)
    ```
@@ -48,7 +49,7 @@ that takes both along.
 ## Step 3: Try it
 
 Go to `clerk` on the left and choose **Run**, then **Start**. Write *Please reserve three
-ferns.* The call of `reserve` shows in the conversation with what the tool gave back.
+ferns.* KT asks whether the tool may run: choose **Allow once**. The call of `reserve` shows in the conversation with what the tool gave back.
 
 After a change in Studio, **Run** starts a new session with it. A session that runs already
 keeps what it began with.

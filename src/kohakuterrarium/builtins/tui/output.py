@@ -507,13 +507,13 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "tool_done":
                 self._handle_tool_done(name, rest, job_id, t, metadata)
             case "tool_error":
-                self._handle_tool_error(name, rest, job_id, t)
+                self._handle_tool_error(name, rest, job_id, t, metadata)
             case "subagent_start":
                 self._handle_subagent_start(name, rest, job_id, t, metadata)
             case "subagent_done":
                 self._handle_subagent_done(name, rest, job_id, t, metadata)
             case "subagent_error":
-                self._handle_subagent_error(name, rest, job_id, t)
+                self._handle_subagent_error(name, rest, job_id, t, metadata)
             case s if s.startswith("subagent_tool_"):
                 self._handle_subagent_tool(s, name, rest, t, metadata)
             case "trigger_fired":
@@ -616,9 +616,14 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._tui.update_tool_block(name, output=output, tool_id=job_id, target=t)
         self._tui.update_running(job_id or name, name, remove=True)
 
-    def _handle_tool_error(self, name: str, rest: str, job_id: str, t: str) -> None:
-        error = said_service_error(rest, name)
-        self._tui.update_tool_block(name, error=error, tool_id=job_id, target=t)
+    def _handle_tool_error(
+        self, name: str, rest: str, job_id: str, t: str, metadata: dict
+    ) -> None:
+        error = said_service_error(str(metadata.get("error") or rest), name)
+        output = metadata.get("output_preview") or metadata.get("output") or ""
+        self._tui.update_tool_block(
+            name, output=str(output), error=error, tool_id=job_id, target=t
+        )
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _handle_subagent_start(
@@ -643,8 +648,10 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         )
         self._tui.update_running(job_id or name, name, remove=True)
 
-    def _handle_subagent_error(self, name: str, rest: str, job_id: str, t: str) -> None:
-        error = said_subagent_error(rest)
+    def _handle_subagent_error(
+        self, name: str, rest: str, job_id: str, t: str, metadata: dict
+    ) -> None:
+        error = said_subagent_error(str(metadata.get("error") or rest))
         self._tui.end_subagent_block(error=error, target=t, agent_id=job_id)
         self._tui.update_running(job_id or name, name, remove=True)
 
@@ -676,21 +683,18 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         sa_job_id = metadata.get("job_id", "")
         sub_activity = activity_type.replace("subagent_", "")
         sub_detail = metadata.get("detail", rest)
+        whose = {"agent_id": sa_job_id, "call": metadata.get("call", ""), "target": t}
 
         if sub_activity == "tool_start":
             sub_args = (
                 format_args_preview(tool_name, metadata.get("args", {}))
                 or sub_detail[:60]
             )
-            self._tui.add_tool_block(tool_name, sub_args, target=t, agent_id=sa_job_id)
+            self._tui.add_tool_block(tool_name, sub_args, **whose)
         elif sub_activity == "tool_done":
-            self._tui.update_tool_block(
-                tool_name, output=sub_detail, target=t, agent_id=sa_job_id
-            )
+            self._tui.update_tool_block(tool_name, output=sub_detail, **whose)
         elif sub_activity == "tool_error":
-            self._tui.update_tool_block(
-                tool_name, error=sub_detail, target=t, agent_id=sa_job_id
-            )
+            self._tui.update_tool_block(tool_name, error=sub_detail, **whose)
 
     def _handle_trigger_fired(self, name: str, t: str, metadata: dict) -> None:
         self._tui.end_streaming(target=self._target)

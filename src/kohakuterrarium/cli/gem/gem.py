@@ -212,7 +212,10 @@ def _say_new(gem: dict) -> str:
         lines += [*_without_model(gem["name"]), ""]
     lines += [
         say("Talk with it: {command}", command=f"kt gems open {name}"),
-        say("In Discord or Telegram too: {command}", command=f"kt gems connect {name}"),
+        say(
+            "In Discord, Telegram or QQ too: {command}",
+            command=f"kt gems connect {name}",
+        ),
         say("It lives in the KT server, which runs in the background now."),
     ]
     if starts_at_login():

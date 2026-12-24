@@ -16,6 +16,8 @@ PLACES = "_places"
 PARTS = "parts"
 # How well a row answers a search; more is better.
 SCORE = "_fts_score"
+# Where in the session the words of a search were said, a ``SaidHit`` for each word.
+SAID = "_said"
 
 _PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
 # What a list says about the talk of a session: all of it is that of one creature.
@@ -46,7 +48,7 @@ def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
             shown = row if home == name else by_name[home]
             if len(team := teams.get(home, ())) > 1:
                 shown = _one_row([by_name[one] for one in team])
-            score = {key: row[key] for key in (SCORE,) if key in row}
+            score = {key: row[key] for key in (SCORE, SAID) if key in row}
             where = places.get(home) or [_place_of(row)]
             listed[home] = {**shown, **score, PLACES: where}
     return list(listed.values())
@@ -88,7 +90,11 @@ def fold_words(found: Iterable[Iterable[Row]], every: Iterable[Row]) -> list[Row
     if not words:
         return []
     return [
-        {**row, SCORE: sum(word[name].get(SCORE, 0.0) for word in words)}
+        {
+            **row,
+            SCORE: sum(word[name].get(SCORE, 0.0) for word in words),
+            SAID: tuple(hit for word in words for hit in word[name].get(SAID, ())),
+        }
         for name, row in words[0].items()
         if all(name in word for word in words)
     ]
@@ -184,7 +190,10 @@ def _one_row(parts: list[Row]) -> Row:
         "agents": _union(parts, "agents"),
         "creatures": [name for one in parts for name in one.get("creatures") or ()],
         "owners": _union(parts, "owners"),
-        "questions": [one for part in parts for one in part.get("questions") or ()],
+        **{
+            key: [one for part in parts for one in part.get(key) or ()]
+            for key in ("questions", "stopped_drives")
+        },
         "last_active": max(str(one.get("last_active") or "") for one in parts),
         "last_turn_failed": any(one.get("last_turn_failed") for one in parts),
         "conversation_open": any(one.get("conversation_open") for one in parts),
@@ -234,6 +243,7 @@ def _listed_as(
 __all__ = [
     "PARTS",
     "PLACES",
+    "SAID",
     "SCORE",
     "fold",
     "fold_words",

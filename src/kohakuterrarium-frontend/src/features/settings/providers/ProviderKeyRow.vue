@@ -1,7 +1,7 @@
 <template>
   <ProviderRow :name="displayName" :identifier="backend.name" :status="status" :tone="backend.has_key || backend.available ? 'success' : 'info'" :subtitle="backend.base_url">
     <details v-if="backend.env_var || backend.backend_type || backend.masked_key" class="provider-connection-details">
-      <summary>{{ t("settings.providers.connectionDetails") }}</summary>
+      <FoldSummary>{{ t("settings.providers.connectionDetails") }}</FoldSummary>
       <div class="mt-2 space-y-1 font-mono break-all">
         <p>{{ backend.backend_type }}</p>
         <p v-if="backend.env_var">{{ backend.env_var }}</p>
@@ -17,7 +17,7 @@
         <el-button v-if="!backend.built_in && !backend.has_key && !backend.available" size="small" data-testid="no-key" @click="$emit('no-key')">{{ t("settings.providers.noKeyNeeded") }}</el-button>
         <el-button size="small" @click="$emit('cancel')">{{ t("common.cancel") }}</el-button>
       </template>
-      <el-button v-else size="small" :data-control="`key.edit:${backend.name}`" :data-control-as="isNew ? 'provider.key' : null" :type="backend.has_key || backend.available ? 'default' : 'primary'" @click="$emit('edit')">{{ t(backend.has_key ? "settings.providers.changeKey" : "settings.keys.setKey") }}</el-button>
+      <el-button v-else size="small" :data-control="`key.edit:${backend.name}`" :data-control-as="isNew ? 'provider.key' : null" :type="isNew && !backend.has_key && !backend.available ? 'primary' : 'default'" @click="$emit('edit')">{{ t(backend.has_key ? "settings.providers.changeKey" : "settings.keys.setKey") }}</el-button>
       <el-dropdown v-if="!editing && backend.has_key" trigger="click" @command="confirmRemove">
         <el-button size="small" :aria-label="t('settings.providers.more')">···</el-button>
         <template #dropdown
@@ -33,6 +33,7 @@
 <script setup>
 import { computed } from "vue"
 import { ElMessageBox } from "element-plus"
+import FoldSummary from "@/design/text/FoldSummary.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { providerName } from "@/features/models/inventory/providerName"
 import ProviderRow from "./ProviderRow.vue"
@@ -56,13 +57,9 @@ async function confirmRemove() {
 </script>
 <style scoped>
 .provider-connection-details {
-  margin-top: 0.4rem;
+  margin-top: 0.25rem;
   font-size: var(--kt-fs-caption);
   color: var(--el-text-color-secondary);
-}
-.provider-connection-details summary {
-  cursor: pointer;
-  width: fit-content;
 }
 .provider-key-input {
   flex-basis: 100%;

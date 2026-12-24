@@ -43,6 +43,18 @@ def _is_marked(path: Path, marks: set[object]) -> bool:
     return os.path.normcase(path) in marks or _identity(path) in marks
 
 
+def share_of(path: str | Path) -> str:
+    """The network folder that holds ``path`` on Windows, empty for one of this disk."""
+    drive = os.path.normcase(os.path.splitdrive(path)[0])
+    for prefix in ("\\\\?\\", "\\\\.\\"):
+        if drive.startswith(prefix):
+            rest = drive.removeprefix(prefix)
+            if rest.startswith("unc\\"):
+                return "\\\\" + rest.removeprefix("unc\\")
+            return "" if rest.endswith(":") else drive
+    return drive if drive.startswith("\\\\") else ""
+
+
 def places(path: Path) -> Iterator[Path]:
     """Where ``path`` leads: ``..`` followed on disk, and ``..`` taken out of the text."""
     for spelled in {path, Path(os.path.normpath(path))}:
@@ -86,6 +98,10 @@ class FolderScope:
         closed = _resolved(private)
         self._private = _marks(closed)
         self._above = _marks({parent for path in closed for parent in path.parents})
+        given = [*named, *own, *readable]
+        self._shares = {
+            share_of(path) for path in (*_resolved(given), *map(Path, given))
+        }
         self._readable = _marks(_resolved(readable))
         self._open = _marks(_resolved(own))
         self.named = [
@@ -102,6 +118,10 @@ class FolderScope:
         except (OSError, RuntimeError, ValueError):
             return self._outside
         full = base / path if base else path
+        # Windows signs in to a network folder as soon as anything in it is looked at.
+        share = "" if self.everywhere else share_of(full)
+        if share and share not in self._shares:
+            return self._outside
         found = [self.refusal_at(place, access) for place in places(full)]
         if not found or "private" in found:
             return "private" if found else self._outside
@@ -121,4 +141,4 @@ class FolderScope:
         return self._outside
 
 
-__all__ = ["Access", "FolderScope", "Refusal", "places"]
+__all__ = ["Access", "FolderScope", "Refusal", "places", "share_of"]

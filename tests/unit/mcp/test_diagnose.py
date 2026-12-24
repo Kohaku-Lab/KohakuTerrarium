@@ -217,28 +217,8 @@ class TestExplainHttpStatus:
             "check the headers/token"
         )
 
-    def test_bad_request_on_sse_suggests_streamable_http(self):
-        err = explain_failure(
-            _remote("sse"),
-            RuntimeError("x"),
-            _observed(400, transport="sse", method="GET"),
-            timeout=20,
-        )
-        assert "HTTP 400 Bad Request" in str(err)
-        assert "try the streamable_http transport" in str(err)
-
-    def test_legacy_http_alias_counts_as_sse(self):
-        err = explain_failure(
-            _remote("http"),
-            RuntimeError("x"),
-            _observed(405, transport="http", method="GET"),
-            timeout=20,
-        )
-        assert "try the streamable_http transport" in str(err)
-
-    def test_bad_request_on_streamable_http_has_no_transport_hint(self):
+    def test_bad_request(self):
         err = explain_failure(_remote(), RuntimeError("x"), _observed(400), timeout=20)
-        assert "streamable_http transport" not in str(err)
         assert "HTTP 400 Bad Request" in str(err)
 
 

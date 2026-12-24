@@ -59,13 +59,12 @@ class TestSplitDocName:
 
 
 class TestLookupDoc:
-    def test_topic_resolves_through_its_owner(self):
+    async def test_topic_resolves_through_its_owner(self):
         plugin = _Docs("glossary", "gloss", {"creature": "An agent."})
         manager = _manager(plugin)
-        context = PluginContext(agent_name="a")
-        manager._load_context = context
+        await manager.load_all(PluginContext(agent_name="a"))
         assert manager.lookup_doc("gloss:creature") == "An agent."
-        assert plugin.seen_context is context
+        assert plugin.seen_context.agent_name == "a"
 
     def test_empty_topic_lists_topics(self):
         manager = _manager(_Docs("glossary", "gloss", {"a": "1", "b": "2"}))

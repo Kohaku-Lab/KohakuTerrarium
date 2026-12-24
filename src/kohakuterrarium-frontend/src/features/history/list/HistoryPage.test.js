@@ -8,11 +8,13 @@ const api = vi.hoisted(() => ({
   preflightResume: vi.fn(),
   resume: vi.fn(),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   getExchanges: vi.fn(),
   setTitle: vi.fn(),
   setSummaryText: vi.fn(),
   refreshSummary: vi.fn(),
   indexReading: vi.fn(),
+  choices: vi.fn(async () => ({ oldest: "", creatures: [] })),
 }))
 const instances = vi.hoisted(() => ({ fetchOne: vi.fn(), fetchAll: vi.fn() }))
 const cluster = vi.hoisted(() => ({
@@ -168,6 +170,35 @@ describe("HistoryPage: a server that reads its session files first", () => {
     const asked = api.indexReading.mock.calls.length
     await vi.advanceTimersByTimeAsync(5000)
     expect(api.indexReading.mock.calls.length).toBe(asked)
+  })
+})
+
+describe("HistoryPage: a search for what was said", () => {
+  it("goes on while the server reads, says what it could not read, and opens at the place", async () => {
+    vi.useFakeTimers()
+    const found = { name: "saved", title: "Proxy", said: { text: "the lantern cookie", turn: 2 } }
+    const w = mountPage()
+    await flushPromises()
+    const answers = [
+      { sessions: [], total: 0, unread: 5 },
+      { sessions: [found], total: 1, unread: 2 },
+      { sessions: [found], total: 1, unread: 2 },
+    ]
+    api.list.mockClear()
+    api.list.mockImplementation(async () => answers.shift())
+    await w.find('[data-test="history-search"]').setValue("lantern")
+    await vi.advanceTimersByTimeAsync(400)
+    await flushPromises()
+    const asked = api.list.mock.calls.map(([params]) => [params.search, Boolean(params.read)])
+    expect(asked).toEqual([
+      ["lantern", false],
+      ["lantern", true],
+      ["lantern", true],
+    ])
+    expect(w.find('[data-test="history-unread"]').text()).toContain("history.notSearched")
+    expect(w.find('[data-test="history-said"] mark').text()).toBe("lantern")
+    await row(w, "saved").find('[data-test="history-view"]').trigger("click")
+    expect(useTabsStore().byId["session:saved"].search).toBe("lantern")
   })
 })
 
@@ -610,9 +641,48 @@ describe("HistoryPage: row actions", () => {
     await row(w, "saved").find('[data-cmd="delete"]').trigger("click")
     await vi.dynamicImportSettled()
     await flushPromises()
-    expect(messages.confirm.mock.lastCall[0].props).toMatchObject({ label: "Saved team" })
+    expect(messages.confirm.mock.lastCall[0].props.sessions).toEqual([
+      { name: "saved", label: "Saved team" },
+    ])
     expect(api.delete).toHaveBeenCalledWith("saved", { artifacts: false })
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ refresh: true }))
+  })
+})
+
+describe("HistoryPage: choosing several", () => {
+  const some = (...names) => ({ sessions: names.map((name) => ({ name })), total: names.length })
+  const picked = (w) =>
+    w.findAll('[data-test="history-pick"]').map((box) => Number(box.element.checked))
+
+  it("picks a range, deletes it after one question, and keeps picked what stayed", async () => {
+    api.list.mockResolvedValue(some("a", "b", "c", "d", "e"))
+    const w = mountPage()
+    await flushPromises()
+    expect(picked(w)).toEqual([])
+    await w.find('[data-test="history-choose"]').trigger("click")
+    const boxes = w.findAll('[data-test="history-pick"]')
+    await boxes[1].trigger("click")
+    await boxes[3].trigger("click", { shiftKey: true })
+    expect(picked(w)).toEqual([0, 1, 1, 1, 0])
+    await boxes[2].trigger("click")
+    expect(picked(w)).toEqual([0, 1, 0, 1, 0])
+
+    messages.confirm.mockResolvedValueOnce()
+    api.deleteSeveral.mockResolvedValueOnce({
+      deleted: ["b"],
+      failed: [{ name: "d", error: "in use" }],
+    })
+    api.list.mockResolvedValue(some("a", "c", "d", "e"))
+    await w.find('[data-test="history-delete-chosen"]').trigger("click")
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(messages.confirm).toHaveBeenCalledTimes(1)
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["b", "d"]])
+    expect(row(w, "b").exists()).toBe(false)
+    expect(picked(w)).toEqual([0, 0, 1, 0])
+
+    await w.find('[data-test="history"]').trigger("keydown", { key: "Escape" })
+    expect(picked(w)).toEqual([])
   })
 })
 

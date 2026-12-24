@@ -117,6 +117,8 @@ export default defineExtension((kt) => {
 })
 ```
 
+下面以 `kt.` 開頭的片段，都寫在這個函式裡面。
+
 ### `kt` 物件（傳給 `register(kt)`）
 
 | 成員 | 用途 |
@@ -251,6 +253,7 @@ contributes:
 ```
 
 ```js
+const Pet = { template: `<img src="${kt.assetUrl("pet.png")}" alt="Pet">` }
 kt.registerOverlay("pet", Pet, { anchor: "top-left" })   // options override the manifest
 kt.showOverlay("pet"); kt.hideOverlay("pet"); kt.toggleOverlay("pet")
 kt.isOverlayVisible("pet")  // reactive visibility, including a native window still loading
@@ -546,11 +549,15 @@ ui:
 
 ```js
 // ui/app.js (a classic script)
-const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
-const data = await kt.api.get("items")       // /api/ext/<package>/items
-const result = await kt.owner.call("reset", {}) // the contribution's owner
-kt.owner.onState((state) => draw(state))
-kt.notify("saved", "success")
+async function start() {
+  const ctx = await kt.ready // { package, id, locale, dark, tokens, subject }
+  const data = await kt.api.get("items") // /api/ext/<package>/items
+  const result = await kt.owner.call("reset", {}) // the contribution's owner
+  const show = (state) => (document.querySelector("#app").textContent = JSON.stringify(state))
+  kt.owner.onState(show)
+  kt.notify("saved", "success")
+}
+start()
 ```
 
 | `window.kt` | 用途 |
@@ -690,8 +697,9 @@ class PackageUI:
 ```python
 from kohakuterrarium.terrarium import host_resources_allowed
 
-if not host_resources_allowed(context):  # ToolContext / PluginContext /
-    raise PermissionError("...")          # bound trigger / Agent
+def use_the_device(context):  # ToolContext / PluginContext / bound trigger / Agent
+    if not host_resources_allowed(context):
+        raise PermissionError("Only an administrator may use the device.")
 ```
 
 答案來自引擎的 `host_resources` 選項（`Terrarium(host_resources=...)`，預設 `True`）。獨立的 agent，或不在任何引擎裡的來源，視為允許。在多使用者主機上，API 層為每個使用者的引擎設定它：管理員是 `True`，其他人與匿名者是 `False`；每次請求都會更新，所以改變角色會套用到執行中的引擎。單一使用者的主機、`kt run` 與 CLI 保持 `True`。
@@ -753,7 +761,7 @@ server → {"type": "overflow", "dropped": 12}
 - **啟用／停用**：資源庫 → 已安裝 會顯示套件有介面，並附開關（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理權限）。已安裝的套件在關掉之前都是啟用的，有沒有使用者帳號都一樣。
 - 切換到另一個主機（或使用者）會放下那個主機的擴充，載入新主機的。
 - 原始的 `ui.api` router 是擁有者 RPC 表達不了時的**備用**（檔案下載、串流）。它在 `/api/ext/<pkg>/` 下提供，使用主機的認證與狀態；主機要求使用者帳號時，匿名請求在到達套件之前就得到 401。請用 `kohakuterrarium.api.ext` 的輔助函式（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要匯入 `api.auth`。
-- 請透過 `current_service` 或 [`ui.node`](#在生物身邊執行的程式碼uinode) 接觸生物。router 裡有路由使用 `current_engine` 也可以：生物有自己的程序時，整個 router 都在那個程序裡執行，WebSocket 與串流也一樣。這時它與 `ui.handler` 和伺服器（`request.app.state`）不共享記憶體，也看不到已連線機器上的生物和其他帳號的生物（主機有帳號時，`call_all` 在那裡回答 501）。
+- 請透過 `current_service` 或 [`ui.node`](#在生物身邊執行的程式碼uinode) 接觸生物。router 裡有路由使用 `current_engine`，或它的模組匯入 `LocalTerrariumService`，也可以：生物有自己的程序時，整個 router 都在那個程序裡執行，WebSocket 與串流也一樣。這時它與 `ui.handler` 和伺服器（`request.app.state`）不共享記憶體，也看不到已連線機器上的生物和其他帳號的生物（主機有帳號時，`call_all` 在那裡回答 501）。
 - 給擴充的 Element Plus 在建置時去掉了 `:root`／深色模式的主題變數，所以以網頁介面的主題為準。
 
 ## 開發流程

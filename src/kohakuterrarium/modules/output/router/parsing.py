@@ -1,19 +1,14 @@
 """Parser-event routing for :class:`OutputRouter`.
 
-Parse events drive output suppression state, named routing, and pending call queues.
+Text goes to every output, a named block to its own; calls are the creature's to run.
 """
 
-from kohakuterrarium.modules.output.router.state import CompletedOutput, OutputState
+from kohakuterrarium.modules.output.router.state import CompletedOutput
 from kohakuterrarium.parsing import (
     AssistantImageEvent,
-    BlockEndEvent,
-    BlockStartEvent,
-    CommandEvent,
     OutputCallEvent,
     ParseEvent,
-    SubAgentCallEvent,
     TextEvent,
-    ToolCallEvent,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -29,26 +24,8 @@ class OutputRouterParseEventMixin:
             case TextEvent(text=text):
                 await self._handle_text(text)
 
-            case ToolCallEvent():
-                self._pending_tool_calls.append(event)
-                logger.debug("Tool call queued", tool_name=event.name)
-
-            case SubAgentCallEvent():
-                self._pending_subagent_calls.append(event)
-                logger.debug("Sub-agent call queued", subagent_name=event.name)
-
-            case CommandEvent():
-                self._pending_commands.append(event)
-                logger.debug("Command queued", command=event.command)
-
             case OutputCallEvent():
                 await self._handle_output(event)
-
-            case BlockStartEvent(block_type=block_type):
-                self._handle_block_start(block_type)
-
-            case BlockEndEvent(block_type=block_type):
-                self._handle_block_end(block_type)
 
             case AssistantImageEvent():
                 self._handle_assistant_image(event)
@@ -76,28 +53,9 @@ class OutputRouterParseEventMixin:
                 )
 
     async def _handle_text(self, text: str) -> None:
-        """Handle text event based on current state."""
-        # Secondary outputs observe raw text regardless of default-output suppression.
-        for secondary in self._secondary_outputs:
-            await secondary.write_stream(text)
-
-        match self._state:
-            case OutputState.NORMAL:
-                await self.default_output.write_stream(text)
-
-            case OutputState.TOOL_BLOCK:
-                if not self.suppress_tool_blocks:
-                    await self.default_output.write_stream(text)
-
-            case OutputState.SUBAGENT_BLOCK:
-                if not self.suppress_subagent_blocks:
-                    await self.default_output.write_stream(text)
-
-            case OutputState.COMMAND_BLOCK:
-                pass
-
-            case OutputState.OUTPUT_BLOCK:
-                pass
+        """Stream text to every output, the default one last."""
+        for output in (*self._secondary_outputs, self.default_output):
+            await output.write_stream(text)
 
     async def _handle_output(self, event: OutputCallEvent) -> None:
         """Route a named output block and record its completion status."""
@@ -133,21 +91,3 @@ class OutputRouterParseEventMixin:
                     target=f"{target}(default)", content=content, success=True
                 )
             )
-
-    def _handle_block_start(self, block_type: str) -> None:
-        """Handle block start event."""
-        if block_type.startswith("output_"):
-            self._state = OutputState.OUTPUT_BLOCK
-            return
-
-        match block_type:
-            case "tool":
-                self._state = OutputState.TOOL_BLOCK
-            case "subagent":
-                self._state = OutputState.SUBAGENT_BLOCK
-            case "command":
-                self._state = OutputState.COMMAND_BLOCK
-
-    def _handle_block_end(self, block_type: str) -> None:
-        """Handle block end event."""
-        self._state = OutputState.NORMAL

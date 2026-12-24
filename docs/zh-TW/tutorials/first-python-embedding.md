@@ -178,17 +178,19 @@ asyncio.run(main())
 
 ```python
 import asyncio
+from pathlib import Path
 
 from kohakuterrarium import Terrarium
 
 
 async def main() -> None:
+    Path("workdir").mkdir(exist_ok=True)
     async with Terrarium() as engine:
         clerk = await engine.add_creature(
             "@kt-biome/creatures/general",
-            pwd="workdir",                        # 生物的工作資料夾
-            session="runs/clerk.kohakutr",        # 自動建立 + 自動關閉
-            io="headless",                        # 答案由腳本印出
+            pwd="workdir",                        # 這隻生物的工作目錄
+            session="runs/clerk.kohakutr",        # 自動建立，也自動關閉
+            io="headless",                        # 答案由程式印出
         )
         result = await clerk.run("Summarize the files in this directory.")
         print(result.text)

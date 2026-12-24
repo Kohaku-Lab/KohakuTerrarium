@@ -70,6 +70,7 @@ _REFUSED = [
     "400 PUT /api/sessions/graph/creatures/alpha/native-tool-options",
     "409 POST /api/sessions/graph/creatures/alpha/messages/0/edit",
     "404 POST /api/sessions/graph/creatures/alpha/tasks/nonexistent/stop",
+    "400 POST /api/sessions/active/graph/creatures/alpha/look",
     "404 DELETE /api/sessions/active/agents/bravo",
     "404 DELETE /api/sessions/active/graph",
 ]
@@ -2996,7 +2997,8 @@ async def _drive_journey(
             f"{rr.status_code} {rr.text[:300]}",
         )
 
-    # === 29c5. The user renames alpha; its machine and the graph follow ===
+    # === 29c5. The user renames alpha and gives it another look; its machine
+    # and the graph follow ===
     async with bugs.step("29c5 rename a creature on a worker"):
         by_id = f"/api/sessions/active/agents/{a_id}/rename"
         in_session = f"/api/sessions/active/{graph_a}/creatures/{a_id}/rename"
@@ -3021,6 +3023,25 @@ async def _drive_journey(
                 and by_name.status_code == 200,
                 f"{rr.status_code} {rr.text[:300]} graph={shown} {by_name.text}",
             )
+
+        in_session = f"/api/sessions/active/{graph_a}/creatures/{a_id}/look"
+        refused = await host.http.post(in_session, json={"look": "nobody"})
+        rr = await host.http.post(in_session, json={"look": "kohaku"})
+        graphs = (await host.http.get("/api/runtime/graph")).json()["graphs"]
+        shown = [
+            c["look"]
+            for graph in graphs
+            for c in graph["creatures"]
+            if c["creature_id"] == a_id
+        ]
+        bugs.check(
+            "29c5 alpha has the look the user chose on its machine and here",
+            refused.status_code == 400
+            and rr.status_code == 200
+            and w1.engine.get_creature(a_id).look == "kohaku"
+            and shown == ["kohaku"],
+            f"{refused.text[:300]} {rr.status_code} {rr.text[:300]} graph={shown}",
+        )
 
     # === 29d. /disconnect via unified topology endpoint ==========
     async with bugs.step("29d unified /disconnect alpha → bravo"):

@@ -144,6 +144,8 @@ class ToolGuard(BasePlugin):
 
 要在恢复会话后仍然存在的状态，用 `context.get_state(key)` 与 `context.set_state(key, value)`。写入的内容只属于这个生物名称与这个插件名称，即使多只生物共享一个会话存储。没有连上 store 时，读取返回 `None`，写入不做任何事。
 
+值必须是单纯的数据：文字、数字、列表、字典，也可以是集合、日期、路径与 numpy 数组。自己的类的对象无法读回，请存它的字段。
+
 会话在另一台机器上打开时，这些状态会一起过去。其中的路径或进程编号在那里可能没有意义，或者指向别的东西：使用之前先确认它是你的。
 
 会话的分支会得到这些状态的副本。以 `not-in-forks:` 开头的 key 只留在原本的会话，适合用来指向只有一份的东西。
@@ -155,6 +157,28 @@ class ToolGuard(BasePlugin):
 `contribute_tools()` 返回属于这个插件的工具实例，每个插件实例只调用一次。插件加载或启用时，这些工具加入 registry、executor 与系统提示词；停用或删除时离开；再次启用会恢复同一批实例。
 
 ```python
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class ShowAppTool(BaseTool):
+    tool_name = "show_app"
+    description = "Show a web app to the user."
+    parameters = {
+        "type": "object",
+        "properties": {"host": {"type": "string", "description": "Where the app is."}},
+        "required": ["host"],
+    }
+
+    def __init__(self, allowed_hosts: list[str]):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        if args["host"] not in self.allowed_hosts:
+            return ToolResult(error=f"{args['host']} is not one of the allowed hosts")
+        return ToolResult(output=f"https://{args['host']}/")
+
+
 class AppsPlugin(BasePlugin):
     name = "apps"
 
@@ -206,8 +230,16 @@ class GlossaryPlugin(BasePlugin):
 每次请求都会发送固定消息，所以内容要短；对话进行中时，已发送请求的固定消息保持原样：文字的固定消息新增、改变或删除时，模型在最新一条消息旁边读到，固定消息本身在下一次压缩时才改变。带图片的固定消息有改变时会重新构建系统提示词。
 
 ```python
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.modules.plugin.base import PluginContext
+
+
 class Persona(BasePlugin):
     name = "persona"
+
+    def __init__(self, picture: str):
+        super().__init__()
+        self.picture = picture          # 网址或 data: URL
 
     async def on_load(self, context: PluginContext) -> None:
         self.ctx = context
@@ -216,7 +248,7 @@ class Persona(BasePlugin):
         self.ctx.pin_message(
             "persona",
             "user",
-            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+            [TextPart(text="This is your appearance."), ImagePart(url=self.picture)],
         )
 ```
 
@@ -272,13 +304,15 @@ plugins:
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
+    def __init__(self):
+        super().__init__()
+        self.tokens = {"in": 0, "out": 0, "cached": 0}
+
     async def post_llm_call(self, messages, response, usage, **kwargs):
-        my_db.record(
-            tokens_in=usage.get("prompt_tokens"),
-            tokens_out=usage.get("completion_tokens"),
-            cached=usage.get("cached_tokens", 0),
-        )
-        return None   # 不改写响应
+        self.tokens["in"] += usage.get("prompt_tokens", 0)
+        self.tokens["out"] += usage.get("completion_tokens", 0)
+        self.tokens["cached"] += usage.get("cached_tokens", 0)
+        return None   # 不改写回应
 ```
 
 ## 示例：插件自己的模型与文件
@@ -306,7 +340,7 @@ class TokenAccountant(BasePlugin):
 | `ui.view` | 插件 | `contribute_tools` | Agent 提出对网页某个视图的修改，由你应用。见[参考](../reference/builtin-plugins.md#uiview)。 |
 | `computer` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_tool_visibility`、`runtime_services`、`get_prompt_content`、`pre_llm_call` | 默认打开；在设置里打开一个地方之前什么都不显示。给生物工作用的桌面。见[电脑操作](computer-use.md)。 |
 | `browser` | 插件 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content` | 给生物用的浏览器。见[浏览器](browser.md)。 |
-| `goal` | 插件 | `contribute_user_commands`、`get_prompt_content` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
+| `goal` | 插件 | `contribute_user_commands` | `/goal`：跨越许多轮的任务。KT 会自己加入。见 [驱力与 /goal](goal.md)。 |
 | `gems` | 插件 | `contribute_tools`、`get_tool_visibility`、`get_prompt_content` | 让生物成为 [Gems](gems.md) 的部分。KT 会自己加入。 |
 | `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 
@@ -442,6 +476,7 @@ Sandbox 用两个 hook：
 
 放进包：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # my-pack/kohaku.yaml
 name: my-pack
@@ -453,11 +488,12 @@ plugins:
 
 用户在自己的生物中启用它：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_guard
     type: package
-    options: { deny_patterns: [...] }
+    options: { deny_patterns: ["rm -rf /"] }
 ```
 
 详见 [包指南](packages.md)。

@@ -51,17 +51,26 @@ needs no such step.
 ## The pictures of creatures
 
 KT shows each creature as a small dragon girl that acts out what it does: at work,
-waiting for you, idle, asleep. A creature gets one at random and keeps it. For a
-[Gems](gems.md#a-picture-of-your-own) you choose one, or use pictures of your own. An
-axolotl beside her is a sub-agent, a fish a command in the background. Settings →
-**Appearance** → **Pictures of creatures and Gems** hides them all.
+waiting for you, idle, asleep. An axolotl beside her is a sub-agent, a fish a command in
+the background. Settings → **Appearance** → **Pictures of creatures and Gems** hides them
+all.
 
-## Files
+A creature gets one at random and keeps it. To choose another, right-click the figure on
+the message box, or keep a finger on it, and pick **Change look**. The same entry is in the
+menu of the creature in the list and on its card in the graph, behind its face above the
+conversation, and on a phone on the sheet of the creature. You can also use
+[pictures of your own](gems.md#a-picture-of-your-own). The choice shows at once in every
+window and stays with the session.
+
+A creature you write starts with the same look every time when you choose one on its page
+in Studio, or with [`look:`](../reference/configuration.md#top-level-fields) in its config.
+
+## Files and log files
 
 The settings are files in `~/.kohakuterrarium/`, or in the folder that
 `KT_CONFIG_DIR` names. [Configuration](../reference/configuration.md) describes each.
-Sessions are in `sessions/` below it, logs in `logs/`. Deleting old log files never
-touches a session.
+Sessions are in `sessions/` below it, logs in `logs/`. KT keeps its log
+files for 30 days, or as long as you set. Deleting old log files never touches a session.
 
 ## The Check page
 

@@ -53,14 +53,14 @@ KohakuTerrarium 让 AI 模型在你的电脑上做事：读文件、改文件、
 
 需要会写 Python（3.12 以上），看得懂 `async` 和 `await`。不需要先学网页界面。
 
-1. 按照[第一次 Python 嵌入](first-python-embedding.md)的第 1 步，用 `pip` 安装，连接一个模型。
+1. 按照[第一次从 Python 使用](first-python-embedding.md)的第 1 步，用 `pip` 安装，连接一个模型。
 2. 做第 2 步：跑一次，拿到结果。你会看到成功和失败怎么分，以及怎么停止。
 3. 后面几步要用到再做：实时显示、你自己写的工具、保存和恢复。
 
 以后需要时再看：
 
 - 想把几只生物接成一段流程：[组合](../guides/composition.md)。
-- 想让它用你自己写的 Python 函数：[第一次 Python 嵌入](first-python-embedding.md)的“第 4 步”。
+- 想让它用你自己写的 Python 函数：[第一次从 Python 使用](first-python-embedding.md)的“第 4 步”。
 - 想知道生物的配置文件怎么写：上面的“自己做一只”。
 
 ## 我只是来查东西

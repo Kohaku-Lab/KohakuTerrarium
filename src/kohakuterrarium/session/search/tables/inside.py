@@ -1,4 +1,4 @@
-"""Vectors that a saved session file holds, read for the index kept beside it."""
+"""Vectors that a session file holds, read for the index kept beside it."""
 
 from collections.abc import Iterator
 from itertools import islice
@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from kohakuvault import TextVault
 
 from kohakuterrarium.session.search.tables import keywords as keyword_table
 from kohakuterrarium.session.search.tables.keywords import KeywordTable
@@ -17,6 +16,7 @@ from kohakuterrarium.session.search.tables.previous import (
 from kohakuterrarium.session.search.tables.state import IndexState
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.vectors import VectorTable
+from kohakuterrarium.session.vault.library import TextVault
 from kohakuterrarium.session.vault.read import open_read_table_or_absent, read_uri
 
 
@@ -30,14 +30,18 @@ class VectorsInside:
     # It holds nothing that the index beside the file would have to remove.
     exists = False
 
-    def __init__(self, resources: Any, session: Path, state_table: str) -> None:
+    def __init__(
+        self, resources: Any, session: Path, state_table: str, *, still: bool = True
+    ) -> None:
         self._resources = resources
         self._session = session
+        # Whether nobody here writes to the file, so that it leaves no files beside it.
+        self._still = still
         state = self._table(state_table)
         self._index = IndexState(state)
         self._packs = VectorTable(self._table(VECTORS))
         self._space = self._packs.active()
-        self._former = PreviousIndex(resources, read_uri(session), state)
+        self._former = PreviousIndex(resources, read_uri(session, still), state)
         # Text digest -> its vector and scale, for the size being reused.
         self._known: dict[bytes, tuple[np.ndarray, float]] | None = None
         self._unread: Iterator[tuple[int, np.ndarray, float]] = iter(())
@@ -45,7 +49,7 @@ class VectorsInside:
 
     def _table(self, name: str) -> Any:
         return self._resources.open(
-            open_read_table_or_absent, self._session, name, snapshot=True
+            open_read_table_or_absent, self._session, name, snapshot=self._still
         )
 
     @property
@@ -69,7 +73,7 @@ class VectorsInside:
             self._unread = self._packs.vectors(self._space)
             texts = self._resources.open(
                 TextVault,
-                read_uri(self._session),
+                read_uri(self._session, self._still),
                 table=keyword_table.TABLE,
                 columns=list(keyword_table.COLUMNS),
             )
@@ -88,15 +92,16 @@ class VectorsInside:
         found = [known.get(text_digest(text)) for text in texts]
         return [one and one[0].astype(np.float32) * one[1] for one in found]
 
-    def stats(self) -> dict[str, int]:
-        """How many texts and vectors the session file holds, and of what size."""
-        if self._index.refresh():
-            texts, space = self._index.head["rows"], self._space or {}
+    def stats(self) -> dict[str, Any]:
+        """Whether the session file has an index, how many vectors, and their size."""
+        if current := self._index.refresh():
+            space = self._space or {}
             vectors, size = space.get("vectors", 0), space.get("dimensions", 0)
         else:
-            texts, vectors = self._former.counts()
+            vectors = self._former.vector_count()
             size = max(self._former.dimensions, default=0)
-        return {"fts_blocks": texts, "vec_blocks": vectors, "dimensions": size}
+        indexed = current or self._former.exists
+        return {"indexed": indexed, "vec_blocks": vectors, "dimensions": size}
 
     def agents(self) -> tuple[str, ...]:
         """None: its rows are not those of the index beside the file."""

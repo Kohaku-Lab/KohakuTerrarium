@@ -408,7 +408,7 @@ def _catalog() -> str:
 def _projects(reach: Reach, live: list[tuple[str, str]]) -> str:
     lines = [
         f"{row['name']}: {row['path']}{_on(row['node'])}, "
-        f"{max(row['session_count'], row['running_count'])} sessions"
+        f"{row['session_count']} sessions"
         for row in projects(reach, live)
     ]
     return "\n".join(lines) or "No project is known yet."

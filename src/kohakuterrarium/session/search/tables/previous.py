@@ -10,7 +10,6 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 import numpy as np
-from kohakuvault import TextVault, VectorKVault
 
 from kohakuterrarium.session.search.tables.previous_keys import (
     DIMENSIONS_KEY,
@@ -18,6 +17,7 @@ from kohakuterrarium.session.search.tables.previous_keys import (
     STATE_KEY,
 )
 from kohakuterrarium.session.vault.io import key_text, scan_keys
+from kohakuterrarium.session.vault.library import TextVault, VectorKVault
 
 _VECTOR_KEY = re.compile(r".*:(?:cursor:|indexed_)vectors:(\d+)", re.S)
 # A table up to this size is emptied in one step, a larger one row by row.
@@ -89,8 +89,11 @@ class PreviousIndex:
         """``(text rows, vector rows)`` still stored."""
         if not self.exists:
             return 0, 0
-        vectors = sum(self._vectors(size).count() for size in self.dimensions)
-        return self._texts().count(), vectors
+        return self._texts().count(), self.vector_count()
+
+    def vector_count(self) -> int:
+        """How many vectors are still stored."""
+        return sum(self._vectors(size).count() for size in self.dimensions)
 
     def agents(self) -> Iterable[str]:
         """Names of the agents its rows were recorded for."""

@@ -14,6 +14,7 @@ import pytest
 
 from kohakuterrarium import Agent, Terrarium, errors, validate
 from kohakuterrarium.cli.extension.scaffold import scaffold_package
+from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.turn import Activity
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.install import install_package
@@ -100,6 +101,7 @@ async def test_the_tutorial_works_as_it_is_written(package, language):
     assert manifest_notes(package) == []
     report = validate.creature(CLERK, llm_binding=ScriptedLLM(["ok"]))
     assert "reserve" in report.tools and not report.warnings
+    assert "order_limit" in report.plugins and "sandbox" not in report.plugins
 
     results, notes, _ = await _reserve(3, 2)
     assert "At most 2" in results[0] and "Reserved 2 x fern." in results[1]
@@ -126,6 +128,7 @@ def test_a_new_package_works_at_once(package, monkeypatch, capsys):
     kt = kt_here(monkeypatch, capsys)
     said = kt("extension", "new", "json")
     install, run = [line.split(maxsplit=1)[1] for line in said.splitlines()[-2:]]
+    kt("validate", "json")
     kt(*shlex.split(install))
     creature = shlex.split(run)[1]
     assert "order_limit" in kt("info", creature)
@@ -168,10 +171,170 @@ UNUSABLE = {
         "import no_such_library\nfrom kohakuterrarium",
         ["'no_such_library'", "`python_dependencies`"],
     ),
+    "function without @tool": (
+        TOOL,
+        "class ReserveTool",
+        "def reserve(): ...\n\n\nReserveTool = reserve\n\n\nclass Other",
+        ["`ReserveTool`", "@kohakuterrarium.tool", "reserve.py"],
+    ),
+    "neither class nor object": (
+        MANIFEST,
+        "class: ReserveTool",
+        "class: STOCK",
+        ["`STOCK`", "BaseTool", "reserve.py"],
+    ),
     "no tool_name": (TOOL, '    tool_name = "reserve"\n', "", ["`tool_name`"]),
     "no _execute": (TOOL, "def _execute", "def run_it", ["`_execute`"]),
     "no BaseTool": (TOOL, "(BaseTool)", "", ["BaseTool"]),
 }
+
+
+def _use_function(package: Path) -> None:
+    """``reserve`` as the function that the tutorial shows for a tool without settings."""
+    page = (DOCS / "en" / "tutorials" / "first-package.md").read_text("utf-8")
+    [code] = re.findall(r"```python\n(import kohaku.*?@kt\.tool\n.*?)```", page, re.S)
+    (package / TOOL).write_text(code, "utf-8")
+    _change(package, MANIFEST, "class: ReserveTool", "class: reserve")
+
+
+async def test_a_function_and_ready_objects_are_parts_too(package):
+    """A tool made of a function; a plugin and a sub-agent that a module has ready. Two
+    creatures do not share such an object."""
+    _use_function(package)
+    _change(
+        package,
+        PLUGIN,
+        "class OrderLimit(BasePlugin):",
+        "from kohakuterrarium.modules.subagent.config import SubAgentConfig\n\n"
+        "HELPER = SubAgentConfig(name='helper', description='Counts pots.')\n\n\n"
+        "class OrderLimit(BasePlugin):",
+    )
+    text = (package / PLUGIN).read_text("utf-8")
+    (package / PLUGIN).write_text(text + "\n\nLIMIT = OrderLimit(most=1)\n", "utf-8")
+    _change(package, MANIFEST, "class: OrderLimit", "class: LIMIT")
+    _change(
+        package,
+        MANIFEST,
+        "skills:",
+        "subagents:\n  - {name: helper, module: shopkit.plugins.order_limit}\n\nskills:",
+    )
+    _change(package, CONFIG, "    options:\n      most: 2\n", "")
+    _change(
+        package,
+        CONFIG,
+        "skills:",
+        "subagents:\n  - {name: helper, type: package}\n\nskills:",
+    )
+
+    results, _, told = await _reserve(2, 1)
+    assert "At most 1" in results[0] and "Reserved 1 x fern." in results[1]
+    assert told == []
+
+    one, other = [
+        await Agent.build(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
+        for _ in range(2)
+    ]
+    assert one.subagent_manager.get_config("helper").description == "Counts pots."
+    one.plugins.get_plugin("order_limit").set_options({"most": 5})
+    assert other.plugins.get_plugin("order_limit").options["most"] == 1
+
+
+# What is wrong in a package -> file, the right text, the wrong one, and what the line
+# that `kt validate` names has in it.
+FAULTS = {
+    "class": (
+        MANIFEST,
+        "class: ReserveTool",
+        "class: Reservetool",
+        "class: Reservetool",
+    ),
+    "no file": (
+        MANIFEST,
+        "path: skills/plant-care",
+        "path: skills/lost",
+        "skills/lost",
+    ),
+    "folder": (
+        MANIFEST,
+        "  - name: clerk\n",
+        "  - name: clerk\n  - name: nobody\n",
+        "nobody",
+    ),
+    "library": (
+        MANIFEST,
+        "version:",
+        "python_dependencies: [httpx >> 3]\nversion:",
+        "httpx >> 3",
+    ),
+    "code": (
+        PLUGIN,
+        "    async def pre",
+        "    x = undefined\n\n    async def pre",
+        "x = undefined",
+    ),
+    "input": (CONFIG, "tools:", "input: {type: discrod}\n\ntools:", "discrod"),
+    "tool": (CONFIG, "tools:\n", "tools:\n  - raed\n", "- raed"),
+    "skill": (CONFIG, "  - plant-care", "  - plant-cre", "plant-cre"),
+}
+
+
+def _named_lines(said: str, root: Path) -> list[str]:
+    """The line of the package that each fault of ``kt validate`` points at."""
+    found = []
+    for line in said.splitlines():
+        if place := re.match(r"(.+?\.\w+):(\d+): (?!note:)", line):
+            lines = (root.parent / place[1]).read_text("utf-8").splitlines()
+            found.append(lines[int(place[2]) - 1])
+    return found
+
+
+def test_the_check_names_every_fault_with_its_line(package, monkeypatch, capsys):
+    """Before an install, without a model, for a CI: also a package that is mended."""
+    kt = kt_here(monkeypatch, capsys)
+    kt("uninstall", "shopkit")
+    assert package.is_dir()
+    _change(
+        package,
+        CONFIG,
+        "name: clerk",
+        '# base_config: "@kt-other/creatures/x"\nname: clerk',
+    )
+    said = kt("validate", "shopkit")
+    assert _named_lines(said, package) == [] and "kt-other" not in said
+
+    for name, right, wrong, _ in FAULTS.values():
+        _change(package, name, right, wrong)
+    lines = _named_lines(kt("validate", "shopkit", ends=1), package)
+    for wrong, (_, _, _, part) in FAULTS.items():
+        assert any(part in line for line in lines), (wrong, lines)
+    assert len(lines) == len(FAULTS)
+    with pytest.raises(errors.PackageError, match="Reservetool"):
+        validate.package(package)
+    assert "Reservetool" in kt("doctor", "shopkit", ends=1)
+    assert "shopkit" not in kt("list")
+
+    for name, right, wrong, _ in reversed(FAULTS.values()):
+        _change(package, name, wrong, right)
+    monkeypatch.chdir(package)
+    assert _named_lines(kt("validate"), package) == []
+
+
+def test_a_tool_that_is_gone_is_told_to_who_lists_it(package, tmp_path):
+    """Not to who inherits it from the package of somebody else."""
+    _change(package, CONFIG, "\ntools:\n", "\ntools:\n  - show_card\n")
+    heir = tmp_path / "heir"
+    heir.mkdir()
+    own = f"name: heir\nbase_config: '{CLERK}'\n"
+
+    def warnings(creature: str | Path) -> str:
+        model = ScriptedLLM(["ok"])
+        return " ".join(validate.creature(creature, llm_binding=model).warnings)
+
+    (heir / "config.yaml").write_text(own, "utf-8")
+    assert "show_card" in warnings(CLERK)
+    assert "show_card" not in warnings(heir)
+    (heir / "config.yaml").write_text(own + "tools: [show_card]\n", "utf-8")
+    assert "show_card" in warnings(heir)
 
 
 @pytest.mark.parametrize("wrong", UNUSABLE)
@@ -182,6 +345,58 @@ async def test_a_part_that_cannot_be_used_says_what_to_do(package, wrong):
         await Agent.build(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
     for part in named:
         assert part in str(caught.value)
+
+
+async def test_parts_for_an_older_kt_are_left_out_by_name(package):
+    """A tool, a plugin and a trigger that import what this KT has elsewhere or no more:
+    the creature starts and works without them, also when it is built strictly."""
+    moved = "kohakuterrarium.builtins.tools.search_memory"
+    gone = "kohakuterrarium.modules.subagent.interactive"
+    _change(
+        package,
+        TOOL,
+        "from kohakuterrarium",
+        f"from {moved} import SearchMemoryTool\nfrom kohakuterrarium",
+    )
+    _change(
+        package,
+        PLUGIN,
+        "from kohakuterrarium",
+        "from kohakuterrarium.utils.async_utils import to_thread\nfrom kohakuterrarium",
+    )
+    (package / "shopkit/watch.py").write_text(f"import {gone}\n", "utf-8")
+    _change(
+        package,
+        CONFIG,
+        "tools:\n",
+        "triggers:\n  - {name: watch, type: package, module: shopkit.watch, class: Watch}"
+        "\n\ntools:\n  - glob\n",
+    )
+
+    agent = await Agent.build(CLERK, llm=ScriptedLLM(["Hello."]), io="headless")
+    await agent.start()
+    try:
+        assert (await agent.run("Hello?")).text == "Hello."
+    finally:
+        await agent.stop()
+    assert "glob" in agent.registry.list_tools()
+    assert "reserve" not in agent.registry.list_tools()
+    assert agent.plugins.get_plugin("order_limit") is None
+
+    told = {
+        part: [note for note in agent.config_notes if part in note]
+        for part in (moved, "kohakuterrarium.utils.async_utils.to_thread", gone)
+    }
+    for part, notes in told.items():
+        assert notes, (part, agent.config_notes)
+        for note in notes:
+            assert "python_dependencies" not in note
+            german = in_all_languages(note)["de"]
+            assert part in german and "Failed" not in german
+    assert "kohakuterrarium.builtins.tools.search_history" in told[moved][0]
+
+    with pytest.raises(errors.PackageError, match=re.escape(moved)):
+        validate.package(package)
 
 
 # What the tool does instead of returning a ToolResult -> what the model reads of it.

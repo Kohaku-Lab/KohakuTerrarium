@@ -2,6 +2,8 @@
 completing ``@`` paths, saying where a named file is, and bringing attached files there.
 """
 
+import asyncio
+import base64
 import time
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
@@ -13,6 +15,8 @@ from kohakuterrarium.builtins.ktui.attach import (
 )
 from kohakuterrarium.builtins.ktui.format import size_text
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.core.given.part import part_of
+from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.session.machines import HOST_NODE
 
 if TYPE_CHECKING:
@@ -20,6 +24,8 @@ if TYPE_CHECKING:
 
 # a folder that was listed is not asked for again for so many seconds
 KEPT_SECONDS = 10.0
+# what does not fit into this with one message is saved in the creature's folder
+INLINE_BYTES = 10 * 1024 * 1024
 
 Entry = tuple[str, bool, str]
 
@@ -30,7 +36,7 @@ class RemoteFiles:
         self._listed: dict[str, tuple[float, list[Entry]]] = {}
 
     @property
-    def _root(self) -> PurePath:
+    def folder(self) -> PurePath:
         """The creature's folder, a path of its own machine."""
         written = self._agent.pwd
         kind = PurePosixPath if written.startswith("/") else PureWindowsPath
@@ -63,7 +69,7 @@ class RemoteFiles:
         """What completes ``query``, as ``path_suggestions`` has it for files here."""
         folder = query.replace("\\", "/").rpartition("/")[0]
         try:
-            entries = await self._entries(self._root / folder)
+            entries = await self._entries(self.folder / folder)
         except RemoteError:
             return []
         return completions(entries, query)
@@ -78,16 +84,28 @@ class RemoteFiles:
             return False
         return any(name == path.name and not folder for name, folder, _ in entries)
 
-    async def _on_its_machine(self, part: dict) -> dict:
-        """A file part whose ``path`` is one of the creature's machine."""
+    async def _on_its_machine(self, part: dict, room: int) -> tuple[dict, int]:
+        """An attached file as the creature gets it, and how much of ``room`` it took: by
+        its bytes while they fit, else by a path of the creature's machine."""
         file = part.get("file") if part.get("type") == "file" else None
         if not file or file.get("is_inline") or not file.get("path"):
-            return part
+            return part, 0
         session, path = self._agent.session, Path(file["path"])
-        there = await session.surely(
-            lambda: session.upload(self._agent.creature_id, path)
-        )
-        return {**part, "file": {**file, "path": there}}
+        size = path.stat().st_size
+        if size > room:
+            there = await session.surely(
+                lambda: session.upload(self._agent.creature_id, path)
+            )
+            return {**part, "file": {**file, "path": there}}, 0
+        given = await asyncio.to_thread(part_of, path)
+        if isinstance(given, ImagePart):
+            return given.to_dict(), size
+        data = base64.b64encode(await asyncio.to_thread(path.read_bytes))
+        held = {"data_base64": data.decode("ascii"), "is_inline": True}
+        return {
+            **part,
+            "file": {"name": file["name"], "mime": file["mime"], **held},
+        }, size
 
     @staticmethod
     def needed(content: Any) -> bool:
@@ -104,13 +122,17 @@ class RemoteFiles:
         """A message with its attached files on the creature's machine and the places of the
         files it names with ``@``."""
         parts = [{"type": "text", "text": content}] if isinstance(content, str) else []
-        parts = parts or [await self._on_its_machine(part) for part in content]
+        room = INLINE_BYTES
+        for part in content if not parts else ():
+            given, taken = await self._on_its_machine(part, room)
+            parts.append(given)
+            room -= taken
         places: list[PurePath] = []
         for part in list(parts):
             for word in file_words(str(part.get("text") or "")):
-                path = self._root / word
+                path = self.folder / word
                 if path not in places and await self._is_file(path):
                     places.append(path)
         if not places and isinstance(content, str):
             return content
-        return parts + [place_part(path, self._root).to_dict() for path in places]
+        return parts + [place_part(path, self.folder).to_dict() for path in places]

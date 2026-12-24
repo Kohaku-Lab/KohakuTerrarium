@@ -57,6 +57,36 @@ describe("conversations store: a server that reads its session files first", () 
   })
 })
 
+describe("conversations store: only what changed", () => {
+  const row = (id, over = {}) => ({ id, is_live: false, last_active: `2026-01-0${id}`, ...over })
+
+  it("puts news into the rows it has, and asks from where they stand", async () => {
+    const store = useConversationsStore()
+    const news = (mark, over) => ({ mark, whole: false, rows: [], gone: [], ...over })
+    const marks = () => sessionAPI.listOpen.mock.calls.map(([ask]) => ask.since)
+    sessionAPI.listOpen.mockResolvedValueOnce(
+      news("m1", { whole: true, rows: [row("3"), row("2"), row("1")] }),
+    )
+    await store.fetchAll()
+    const before = [...store.rows]
+    sessionAPI.listOpen.mockResolvedValueOnce(news("m1"))
+    await store.fetchAll()
+    const changed = row("1", { last_active: "2026-01-09", title: "New" })
+    sessionAPI.listOpen.mockResolvedValueOnce(news("m2", { rows: [changed], gone: ["2"] }))
+    await store.fetchAll()
+    expect(store.rows.map((one) => [one.id, one.title])).toEqual([
+      ["1", "New"],
+      ["3", before[0].title],
+    ])
+    // A row without news stays the same object, so nothing of it is drawn again.
+    expect(store.rows[1]).toBe(before[0])
+    sessionAPI.listOpen.mockResolvedValueOnce(news("m3", { whole: true, rows: [row("4")] }))
+    await store.fetchAll()
+    expect(store.rows.map((one) => one.id)).toEqual(["4"])
+    expect(marks()).toEqual(["", "m1", "m1", "m2"])
+  })
+})
+
 describe("conversations store", () => {
   it("drops open snapshots crossing either end of a rename and accepts later server names", async () => {
     const store = useConversationsStore()
@@ -416,6 +446,7 @@ describe("conversations store", () => {
     const initialFetch = store.fetchAll()
     const refreshOne = store.fetchAll({ force: true })
     const refreshTwo = store.fetchAll({ force: true })
+    await flushPromises()
 
     expect(sessionAPI.listOpen).toHaveBeenCalledTimes(1)
 

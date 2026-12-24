@@ -9,9 +9,10 @@ tags:
 
 # Locking down your host
 
-**Problem:** you started running `kt serve` and now anyone on your
-LAN can hit `http://your-ip:8001` and chat with your LLM (= burn
-your API keys).
+**Problem:** you want to use KT from other devices, so you started it with
+`kt serve start --host 0.0.0.0`. Now anyone on your LAN can open
+`http://your-ip:8001` and chat with your LLM (= burn your API keys).
+Without `--host`, only the computer it runs on can reach it.
 
 **End state:** four ascending levels of lockdown, each one a 30-second
 copy-paste away.  You pick the level that matches your situation.
@@ -79,6 +80,9 @@ kt serve restart
 # (or just kt serve start --host 0.0.0.0 if not running yet)
 ```
 
+A restart keeps the address the server was started with. If that was without `--host`, other
+computers cannot reach it: `kt serve stop`, then `kt serve start --host 0.0.0.0`.
+
 ### Step 3: verify
 
 From another machine:
@@ -99,8 +103,8 @@ curl -H "Authorization: Bearer $TOKEN" http://YOUR_LAN_IP:8001/api/sessions/acti
 ### Step 4: give friends the token
 
 Share `$TOKEN` over a secure channel (Signal / 1Password share / not
-WhatsApp).  Anyone with the token can connect via the web frontend
-or `curl`.
+WhatsApp).  Anyone with the token can connect via the web frontend,
+which asks for the **Server token**, or `curl`.
 
 ### Disable loopback bypass (production behind a reverse proxy)
 
@@ -178,7 +182,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
 ### Step 4: share the host token, keep the admin token
 
 Give friends `$HOST`.  Don't give them `$ADMIN`.  When the frontend
-asks them to log in they paste the host token; when they save a
+asks for the **Server token** they paste the host token; when they save a
 setting it asks for the admin token, and only you have it.
 
 ---
@@ -240,9 +244,9 @@ http://YOUR_HOST:8001/#invite=9f3a8b...
 ```
 
 It opens the page where they choose a name and a password; the page asks for the host
-token first.  Afterwards they log in there with that name and password.  You can also
-create the invitations in the page, under **Admin** → **Invitations**; it shows the
-finished link.
+token first, which it calls **Server token**.  Afterwards they log in there with that name and password.  You can also
+create the invitations in the page: the **Admin** icon at the bottom left, beside the settings,
+then **Invitations**. It shows the finished link.
 
 A script registers and logs in with `curl`:
 
@@ -320,7 +324,7 @@ re-enable with `kt admin users enable alice`.
 ```bash
 kt admin users delete alice --yes
 # user 'alice' deleted (id=2).
-# note: per-user dir users/2/ kept (rm -rf to discard the user's sessions / prefs).
+# note: per-user dir /home/you/.kohakuterrarium/users/2 kept (rm -rf to discard the user's sessions / prefs).
 ```
 
 The disk directory is intentionally NOT deleted; `rm -rf` it

@@ -16,6 +16,8 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import ConfigNotFoundError, PackageNotInstalledError
 from kohakuterrarium.packages import locations
+from kohakuterrarium.packages.installed import newer
+from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.git_tree import Tree
 from tests.helpers.kt_here import kt_here
@@ -183,6 +185,171 @@ async def test_a_package_from_its_install_to_its_end(
     told = await asyncio.to_thread(kt, "uninstall", "pots")
     assert "pots" in told
     assert await ask("GET", "/studio/packages") == []
+
+
+PROVIDER = (
+    "name: echoes\nversion: {version}\nllm_backends:\n"
+    "  - {{name: echo, module: echoes, class: Echo, credentials: external}}\n"
+)
+
+
+async def test_a_package_that_is_behind_says_so(
+    friend, ask, tmp_path, monkeypatch, capsys
+):
+    """One of the marketplace at an old version, one from git and a linked folder; then
+    nobody can be asked."""
+    echoes = Tree(tmp_path / "friend" / "echoes")
+    for version in ("0.3.2", "0.4.8"):
+        echoes.write("kohaku.yaml", PROVIDER.format(version=version))
+        echoes.commit()
+        echoes.git("tag", f"v{version}")
+    garden = tmp_path / "garden"
+    garden.mkdir()
+    (garden / "kohaku.yaml").write_text("name: garden\nversion: 1.0.0\n", "utf-8")
+    repo = {"repo": echoes.root.as_uri()}
+    listed = [
+        {"name": "echoes", "versions": [{"tag": "v0.4.8"}, {"tag": "v0.3.2"}], **repo},
+        {"name": "garden", "versions": [{"tag": "v2.0.0"}], **repo},
+    ]
+    kt = kt_here(monkeypatch, capsys)
+
+    async def install(spec: str, **more) -> None:
+        await ask("POST", "/catalog/marketplace/install", spec=spec, **more)
+
+    async def behind() -> dict:
+        rows = await ask("GET", "/studio/packages")
+        return {row["name"]: row["newer"] for row in rows if row["newer"]}
+
+    with offers(tmp_path, listed) as address:
+        monkeypatch.setenv("KT_MARKETPLACE_SOURCES", address)
+        await install("@echoes@v0.3.2")
+        await install(friend.root.as_uri())
+        await asyncio.to_thread(kt, "install", "-e", str(garden))
+        friend.commit()
+        assert await newer.look() > newer.HOUR
+        assert await behind() == {
+            "echoes": {"version": "0.4.8", "linked": False},
+            "garden": {"version": "2.0.0", "linked": True},
+            "plant-shop": {"version": "", "linked": False},
+        }
+        rows = (await ask("GET", "/settings/backends"))["backends"]
+        [echo] = [row for row in rows if row["name"] == "echo"]
+        assert echo["newer"] == {
+            "installed": "0.3.2",
+            "version": "0.4.8",
+            "linked": False,
+        }
+        assert not echo["model_discovery"]
+        told = await asyncio.to_thread(kt, "list")
+        assert "kt install @echoes" in told and "kt update plant-shop" in told
+        assert "2.0.0" in told and "@garden" not in told
+
+        await install("@echoes")
+        await ask("POST", "/registry/plant-shop/update")
+        assert list(await behind()) == ["garden"]
+        # Within a day nobody is asked again.
+        friend.commit()
+        await newer.look()
+        assert list(await behind()) == ["garden"]
+        monkeypatch.setattr(newer, "DAY", 0.0)
+        monkeypatch.setattr(newer, "HOUR", 0.0)
+        await newer.look()
+        assert list(await behind()) == ["garden", "plant-shop"]
+    # Offline: what is known stays, and nothing else is said.
+    friend.root.rename(tmp_path / "away")
+    monkeypatch.setenv("KT_MARKETPLACE_CACHE_TTL", "0")
+    await newer.look()
+    assert list(await behind()) == ["garden", "plant-shop"]
+
+
+OLD_TOOL = "from kohakuterrarium.builtins.tools.search_memory import SearchMemoryTool\n"
+NO_LOGIN = """
+from kohakuterrarium.modules.trigger.base import BaseTrigger
+
+
+class Post(BaseTrigger):
+    async def _on_start(self):
+        raise RuntimeError("No login for the post office")
+
+    async def wait_for_trigger(self):
+        return None
+"""
+
+
+async def test_old_packages_after_a_step_to_a_new_kt(
+    friend, ask, tmp_path, monkeypatch, capsys
+):
+    """The first look asks although the list is new; the creature starts without what is
+    gone and names the package; one press updates; then nobody answers."""
+    whole = SHOP[CONFIG]
+    friend.write(CONFIG, f"{whole}subagents: [plan]\n")
+    friend.write("plantkit/water.py", OLD_TOOL + _tool(100))
+    friend.commit()
+    friend.git("tag", "-f", "v1.0.0")
+    versions = [{"tag": "v1.0.0"}]
+    entry = {"name": "plants", "repo": friend.root.as_uri(), "versions": versions}
+    monkeypatch.setattr(marketplace, "running_version", lambda: "2.9.0")
+
+    async def behind() -> list:
+        return (await ask("GET", "/registry/newer"))["packages"]
+
+    with offers(tmp_path, [entry]) as address:
+        monkeypatch.setenv("KT_MARKETPLACE_SOURCES", address)
+        await ask("POST", "/catalog/marketplace/install", spec="@plants")
+        await newer.look()
+        friend.write("kohaku.yaml", _manifest("1.1.0", (friend.root).as_uri()))
+        friend.write(CONFIG, whole)
+        friend.write("plantkit/water.py", _tool(200))
+        friend.commit()
+        friend.git("tag", "v1.1.0")
+        versions.insert(0, {"tag": "v1.1.0"})
+        announce(tmp_path, [entry])
+        await newer.look()
+        assert await behind() == []
+        monkeypatch.setattr(marketplace, "running_version", lambda: "3.0.0")
+        await newer.look()
+        assert await behind() == [{"name": "plants", "version": "1.1.0"}]
+        assert "plants 1.1.0" in newer.to_tell()
+        assert newer.to_tell() == ""
+
+        async with Terrarium() as engine:
+            bob = await engine.add_creature(
+                BOB, llm=ScriptedLLM(["Hello."]), io="headless", strict=True
+            )
+            assert (await bob.run("Hello?", timeout=30)).text == "Hello."
+            notes = bob.get_status()["config_notes"]
+        assert [note["package"] for note in notes] == ["plants", "plants"], notes
+        for note in notes:
+            assert "plants 1.0.0" in note["text"] and len(note["said"]) == 5
+        [(name, new)] = newer.updates_for([note["text"] for note in notes]).items()
+        assert (name, new.command) == ("plants", "kt update plants")
+
+        done = await ask("POST", "/registry/update-all")
+        assert (done["ok"], done["updated"]) == (True, 1)
+        last = done["lines"][-1]
+        assert "plants" in last["text"] and "next start" in last["text"]
+        assert len(last["said"]) == 5
+        assert await behind() == []
+    # Offline: it is not called the newest, for nobody knows.
+    monkeypatch.setenv("KT_MARKETPLACE_CACHE_TTL", "0")
+    done = await ask("POST", "/registry/update-all")
+    assert not done["ok"]
+    assert "127.0.0.1 cannot be reached" in done["lines"][0]["text"]
+
+
+async def test_the_page_hears_why_the_code_of_a_package_does_not_start(friend, ask):
+    friend.write("plantkit/post.py", NO_LOGIN)
+    friend.write(
+        CONFIG,
+        "name: bob\ntriggers:\n"
+        "  - {name: post, type: package, module: plantkit.post, class: Post}\n",
+    )
+    friend.commit()
+    await ask(
+        "POST", "/catalog/marketplace/install", spec=friend.root.as_uri(), name="plants"
+    )
+    said = await ask("POST", "/sessions/active/creature", 500, config_path=BOB)
+    assert "No login for the post office" in said["detail"]
 
 
 @pytest.mark.parametrize(

@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from kohakuterrarium.computer.windows.hand import driver as module
-from kohakuterrarium.computer.windows.hand.driver import Driver
+from kohakuterrarium.computer.behind.hand import driver as module
+from kohakuterrarium.computer.behind.hand.driver import Driver
 
 
 class Native:

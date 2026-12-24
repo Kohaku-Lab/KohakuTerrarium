@@ -28,6 +28,11 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# How a record names the model that was asked.
+_MODEL = ("llm_name", "model")
+# What it made, too: the size of its pictures or its video.
+_MADE = (*_MODEL, "size")
+
 
 class SessionActivityMixin:
     """Translate routed activity events into persisted session events."""
@@ -133,21 +138,16 @@ class SessionActivityMixin:
         )
 
     def _handle_tool_done(self, name: str, detail: str, metadata: dict) -> None:
-        event_data: dict[str, Any] = {
-            "name": _tool_name(name, metadata),
-            "call_id": metadata.get("job_id", ""),
-            "output": metadata.get("result", metadata.get("output", detail)),
-            "exit_code": metadata.get("exit_code", 0),
-        }
-        # Persist preview metadata so history reload need not read the file again.
-        canvas_preview = metadata.get("canvas_preview")
-        if canvas_preview:
-            event_data["canvas_preview"] = canvas_preview
-        event_data.update(_change_of(metadata))
-        tool_metadata = metadata.get("tool_metadata")
-        if isinstance(tool_metadata, dict):
-            event_data["tool_metadata"] = dict(tool_metadata)
-        self._record("tool_result", event_data)
+        self._record(
+            "tool_result",
+            {
+                "name": _tool_name(name, metadata),
+                "call_id": metadata.get("job_id", ""),
+                "output": metadata.get("result", metadata.get("output", detail)),
+                "exit_code": metadata.get("exit_code", 0),
+                **_drawn_with(metadata),
+            },
+        )
 
     def _handle_tool_error(self, name: str, detail: str, metadata: dict) -> None:
         self._record(
@@ -161,7 +161,7 @@ class SessionActivityMixin:
                 "interrupted": bool(metadata.get("interrupted", False)),
                 "cancelled": bool(metadata.get("cancelled", False)),
                 "final_state": metadata.get("final_state", "error"),
-                **_change_of(metadata),
+                **_drawn_with(metadata),
             },
         )
 
@@ -186,6 +186,11 @@ class SessionActivityMixin:
                 "background": bool(metadata.get("background", False)),
                 "llm_name": metadata.get("llm_name", ""),
                 "model": metadata.get("model", ""),
+                **(
+                    {"tool_call_id": metadata["tool_call_id"]}
+                    if metadata.get("tool_call_id")
+                    else {}
+                ),
             },
         )
 
@@ -222,6 +227,7 @@ class SessionActivityMixin:
             {
                 "name": _subagent_name(name, metadata),
                 "job_id": metadata.get("job_id", ""),
+                **{key: metadata[key] for key in _MADE if metadata.get(key)},
                 **_token_metadata(metadata),
             },
         )
@@ -455,6 +461,7 @@ class SessionActivityMixin:
                 "activity": activity_type.replace("subagent_", ""),
                 "detail": metadata.get("detail", detail),
                 "job_id": metadata.get("job_id", ""),
+                "call": metadata.get("call", ""),
                 **_change_of(metadata),
             },
         )
@@ -670,9 +677,19 @@ def _change_of(metadata: dict) -> dict[str, Any]:
     return {"change": change} if isinstance(change, dict) else {}
 
 
+def _drawn_with(metadata: dict) -> dict[str, Any]:
+    """What a page draws a finished call with, so that a reload reads no file again."""
+    kept = _change_of(metadata)
+    if metadata.get("canvas_preview"):
+        kept["canvas_preview"] = metadata["canvas_preview"]
+    if isinstance(metadata.get("tool_metadata"), dict):
+        kept["tool_metadata"] = dict(metadata["tool_metadata"])
+    return kept
+
+
 def _written_by(metadata: dict) -> dict[str, Any]:
     """Which model wrote the summary of a compaction, and what it used."""
-    names = ("llm_name", "model", "failed_model")
+    names = (*_MODEL, "failed_model")
     said = {name: metadata[name] for name in names if metadata.get(name)}
     return said | (_token_metadata(metadata) if "prompt_tokens" in metadata else {})
 

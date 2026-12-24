@@ -8,6 +8,13 @@ WORDS = {
         "F2로 답하기",
         "F2 zum Antworten",
     ),
+    "enter or F2 to answer": (
+        "按 enter 或 F2 回答",
+        "按 enter 或 F2 回答",
+        "enter か F2 で回答",
+        "enter 또는 F2로 답하기",
+        "enter oder F2 zum Antworten",
+    ),
     "actions": ("操作", "操作", "操作", "작업", "Aktionen"),
     "add creature": (
         "新增生物",
@@ -470,12 +477,12 @@ WORDS = {
         "선택(pgup, pgdn: 열 줄씩). 선택은 바로 바뀝니다",
         "wählen (pgup, pgdn: zehn Zeilen); eine Auswahl sofort ändern",
     ),
-    "send now, ahead of the running turn (ctrl+enter)": (
-        "立即傳送，打斷正在進行的這一輪（ctrl+enter）",
-        "立即发送，打断正在进行的这一轮（ctrl+enter）",
-        "実行中のターンより先に今すぐ送信（ctrl+enter）",
-        "실행 중인 턴보다 먼저 지금 보내기(ctrl+enter)",
-        "sofort senden, vor dem laufenden Durchgang (ctrl+enter)",
+    "send now, ahead of the running turn (ctrl+enter); in an empty input the last queued message": (
+        "立即傳送，打斷正在進行的這一輪（ctrl+enter）；輸入框是空的時候，傳送最後一則排隊的訊息",
+        "立即发送，打断正在进行的这一轮（ctrl+enter）；输入框是空的时候，发送最后一条排队的消息",
+        "実行中のターンより先に今すぐ送信（ctrl+enter）。入力欄が空なら最後の待機中のメッセージ",
+        "실행 중인 턴보다 먼저 지금 보내기(ctrl+enter). 입력란이 비어 있으면 마지막 대기 메시지",
+        "sofort senden, vor dem laufenden Durchgang (ctrl+enter); bei leerer Eingabe die letzte wartende Nachricht",
     ),
     "new line (alt+enter, or \\ then enter)": (
         "換行（alt+enter，或 \\ 再按 enter）",

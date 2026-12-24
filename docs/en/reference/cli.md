@@ -64,11 +64,12 @@ Flags:
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. `plain`: typed lines in and text out, whatever input and output the config names; of a recipe, the root (or first creature) talks. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
-| `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
-| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. |
+| `--task` | str | (none) | Give the creature, or the root of a recipe, this input and exit when the work is done. See below and [KT in scripts](../guides/scripts.md). |
+| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). UTF-8, else the encoding of the system. With `--task` too, the text follows its words. |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
 | `--task-background-wait` | seconds | see below | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` waits for every job however long. |
+| `--json` | flag | (none) | With a task: print [the answer as JSON](../guides/scripts.md#the-answer-as-json), with exit code, error, session, model, questions, tools, tokens and seconds. |
 
 Behaviour:
 
@@ -117,19 +118,24 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   the server with it.
   With `--task-background-wait inf` it is waited for too, until you stop it. Another
   command that never ends, such as one that watches files, is always waited for.
+- A `--task` that begins with `/` is a command or skill, as in a chat:
+  `--task "/release 1.2"`. What a command says goes to stdout. In Git Bash, set
+  `MSYS_NO_PATHCONV=1`, or it turns `/release` into a path. The text of `--task-file` is
+  never a command.
 - The last reply that says anything is the only thing written to stdout.
-  Errors and the session hint go to stderr. The creature's configured input and default
-  output are not mounted.
+  Errors, questions nobody can answer and the session hint go to stderr. The creature's
+  configured input and default output are not mounted.
+- A recipe runs too: its root gets the task, the run ends when no member works any more, and
+  the root's last reply is the answer. Limits count for the root and `--task-timeout` for all.
 - Exit code: `0` the run completed, `1` it failed (or the creature could
   not start, including a model with no credentials), `124` `--task-timeout`
-  or `--task-background-wait` expired, `130` interrupted, `2` unusable
-  arguments.
+  or `--task-background-wait` expired, `130` interrupted, `143` or `129` ended by `SIGTERM` or
+  `SIGHUP`, `2` unusable arguments.
 - When the model's service does not answer, the run fails with `1`. To have it
   [wait](configuration.md#while-a-service-does-not-answer) instead, run
   `kt config provider outage NAME on`, or write `outage: true` under `controller:` in the
   creature's config.
-- Runs a single creature: not combinable with a recipe or with
-  `--mode cli|tui|ktui`.
+- Not combinable with `--mode cli|tui|ktui`.
 - Background jobs still running when a limit expires, or when the run
   ends with `--task-background-wait 0`, are stopped with the process.
 
@@ -158,6 +164,7 @@ Flags:
 | `--log-stderr` | as `kt run` | `auto` | `on` shows the log in the terminal too. |
 | `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` opens the front end of `kt ui`, `cli` and `plain` the rich CLI, `tui` the full-screen TUI. Without a terminal, `plain` or no flag reads the lines of standard input, as `kt run` does. |
 | `--here` | flag | (none) | Go on on this computer with a session that a worker has. Without it the session goes on on that worker. |
+| `--task`, `--task-file`, `--task-timeout`, `--task-background-wait`, `--json` | as `kt run` | | Give the creature one task in this session and exit when its work is done. |
 | `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. Without the flag, a terminal asks. |
 | `--llm` | str | | Override LLM profile for the resumed session. Supports the variation-selector shorthand. |
 
@@ -168,12 +175,13 @@ Behaviour:
 - A session that a worker has is in the list with its machine (`on bay`). It is resumed on
   that worker by the KT that runs on this computer, `kt serve` or the app, and ktui shows it
   as `kt attach` does: leaving ktui leaves it running. `cli` and `plain` open ktui inline, `tui`
-  in full screen; lines of standard input are not read. `--pwd` is a folder of the worker.
+  in full screen; it takes no task and no lines of standard input. `--pwd` is a folder of the worker.
   When the worker is away or no KT runs, a sentence says so with exit code 1.
 
 ### `kt list`
 
-List installed packages and local creatures.
+List installed packages and local creatures. A package that is behind has a line with the newer
+version and the command that brings it ([when something newer is there](../guides/packages.md#when-something-newer-is-there)).
 
 ```
 kt list [--path agents]
@@ -300,19 +308,36 @@ itself when none runs. The list never changes the exit code.
 
 A library of KT that is missing, does not fit or lacks files is named, with the one command
 that repairs this install. When more than one KT is on `PATH`, all are listed with the
-command that removes each; `kt --version` lists them too.
+command that removes each; `kt --version` lists them too. Installed packages that are behind are listed
+with `!`.
 
 ```
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`: a creature folder, a recipe or a package reference to build with strict checks. A
+- `target`: a creature folder, a recipe, a package or a package reference to build with strict checks. A
   key that KT does not know but that looks like one it knows, a sub-agent setting
   that means nothing, or a built-in sub-agent that KT does not have, is listed with `!` and fails nothing. So is
   a channel or a creature that a recipe names and its team does not have.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
+
+### `kt validate`
+
+Check a package, a creature or a recipe before you share it, without a model.
+
+```
+kt validate [target]
+```
+
+- `target`: the folder of a package (default: the current one), of a creature or of a recipe, or a
+  reference such as `@package` or `@package/creatures/name`. It need not be installed.
+
+Each fault is one line, `file:line: what is wrong`. A line with `note:` is no fault. The exit
+code is `0` without faults, else `1`. The code of the package is imported. `kt doctor PACKAGE`
+does the same check beside those of this computer. See
+[Checking a package](../guides/packages.md#checking-a-package).
 
 ### `kt open`
 
@@ -335,7 +360,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL] [--home-dir PATH]
 ```
 
 - `invite`: print the line to give to the agent. The code works once, for 10 minutes.
-- `list`: who was invited, into which session or to manage the whole KT, and when each was last seen.
+- `list`: who was invited, into which session or to manage the whole KT, and whether each listens now or since when not.
 - `remove`: take an agent out; its key stops working.
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
@@ -604,7 +629,8 @@ masked value.
 
 Save an API key to `~/.kohakuterrarium/api_keys.yaml`. Prompts
 (masked) if `value` is omitted. A KT that runs on this computer takes it at
-its next turn.
+its next turn. `<provider>` may also be a name such as `session-key:…` that a
+line in the chat gives for a [key a session lacks](../guides/sessions.md#keys-and-passwords-in-a-session).
 
 ```
 kt config key set <provider> [value]
@@ -628,10 +654,13 @@ Manage the global MCP server catalog
 (`~/.kohakuterrarium/mcp_servers.yaml`).
 
 - `list`: show file path and server inventory.
-- `add [name]`: interactive. Prompts for transport (`stdio`, `streamable_http`
+- `add [name] [command | URL | JSON]`: what the README of a server gives, such as
+  `kt config mcp add npx -y @playwright/mcp@latest` ([what it reads](../guides/mcp.md#paste-what-the-readme-gives)).
+  Without it, `kt` asks you to paste it. Enter alone asks for each field: transport (`stdio`, `streamable_http`
   or `sse`; `http` is accepted as the old name of `sse`), command, args JSON,
   env JSON, URL, headers JSON, connect timeout. An unknown transport is rejected with the list
   of choices.
+- `test <name>`: start the server once and list its tools, or say why it does not work.
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
@@ -740,6 +769,18 @@ kt model show <name>
 
 ---
 
+## Use and cost: `kt usage`
+
+```bash
+kt usage [days]
+```
+
+What the sessions of this computer used in the last days (default 7, today included), in tokens and
+money: in total, and by day, model, purpose, creature and session. Below it stands what is left of the subscriptions
+KT is signed in to. See [Cost](../guides/cost.md).
+
+---
+
 ## History search: `kt history`
 
 `kt search` and `kt embedding` are short forms of `kt history search` and
@@ -763,7 +804,9 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 
 ### `kt history rebuild`, `kt memory rebuild`
 
-Build the search index of an offline Session again and compact its file.
+Build the search index of an offline Session again, in `.kt-search` beside it, and
+compact its file, without an index that an older version wrote into it. A file of an older
+format stays as it is: the session goes on in a new file beside it, and the command names it.
 The former name `kt memory rebuild` still works.
 
 ```bash
@@ -1331,7 +1374,7 @@ the token and the config folder from here.
 - `0`: success.
 - `1`: generic error.
 - `2`: wrong or missing arguments.
-- `kt run --task` also has `124` and `130`; see [`kt run`](#kt-run).
+- A task (`--task`) and piped lines also have `124`, `130`, `143` and `129`; see [`kt run`](#kt-run).
 - Editor exit code, for `kt edit` / `kt config edit`.
 - `kt drive` uses an extended set so scripts can branch: `0` ok, `1`
   error, `2` usage, `3` conflict (revision moved — refetch), `4` not

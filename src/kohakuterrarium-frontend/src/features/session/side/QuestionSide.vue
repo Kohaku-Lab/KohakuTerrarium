@@ -30,6 +30,8 @@ watch(
 const found = computed(() => named.value && { ...named.value, ...(goesAlong.value && { message: named.value.versions.at(-1) }) })
 
 function answer(action, values) {
-  if (!ctx.chat.submitUIReply(found.value.tab, found.value.message.eventId, action, values)) ElMessage.error(t("touch.ask.notSent"))
+  if (!ctx.chat.submitUIReply(found.value.tab, found.value.message.eventId, action, values)) return ElMessage.error(t("touch.ask.notSent"))
+  // On a phone the page covers the conversation, where the creature goes on.
+  if (ctx.phone.value) ctx.closeSide()
 }
 </script>

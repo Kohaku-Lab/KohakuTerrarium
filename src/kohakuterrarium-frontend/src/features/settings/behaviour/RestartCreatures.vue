@@ -1,7 +1,7 @@
 <template>
   <SettingsGroup v-if="node.isSeparate" data-place="restart-creatures">
     <SettingsRow :title="t('settings.node.restart')" :hint="t('settings.node.restartHint')" :status="leftOut && t('node.leftOut', { names: leftOut })" tone="warn">
-      <KButton :disabled="node.asking" data-test="node-restart" @click="restart">{{ t("behaviour.restart") }}</KButton>
+      <KButton size="sm" :disabled="node.asking" data-test="node-restart" @click="restart">{{ t("behaviour.restart") }}</KButton>
     </SettingsRow>
   </SettingsGroup>
 </template>

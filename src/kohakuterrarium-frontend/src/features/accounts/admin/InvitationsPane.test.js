@@ -15,6 +15,7 @@ vi.mock("@/features/accounts/store/authApi", () => {
     listInvitations: vi.fn(),
     createInvitation: vi.fn(),
     revokeInvitation: vi.fn(),
+    inviteOnly: vi.fn(),
   }
   return { authApi, default: authApi }
 })
@@ -116,5 +117,16 @@ describe("InvitationsPane: a new invitation", () => {
     }
     await flushPromises()
     expect(wrapper.find('[data-test="invitations-closed"]').exists()).toBe(true)
+    // One press lets them work, and the page then says so by saying nothing.
+    const auth = useAuthStore()
+    const open = { multi_user: { enabled: true, mode: "required", registration: "invite_only" } }
+    let mode = "admin_only"
+    authApi.inviteOnly.mockImplementation(async () => (mode = "invite_only"))
+    auth.check = vi.fn(async () => {
+      if (mode === "invite_only") auth.capabilitiesByHost = { _same_origin: open }
+    })
+    await wrapper.get('[data-test="invitations-open"]').trigger("click")
+    await flushPromises()
+    expect(wrapper.find('[data-test="invitations-closed"]').exists()).toBe(false)
   })
 })

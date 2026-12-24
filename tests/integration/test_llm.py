@@ -1384,7 +1384,10 @@ class TestLlmIntegration:
         assert sent["write"]["description"] == "Write down one event."
         assert sent["write"]["parameters"] == {
             "type": "object",
-            "properties": {"title": {"type": "string"}, "quotes": {"type": "array"}},
+            "properties": {
+                "title": {"type": "string"},
+                "quotes": {"type": "array", "items": {}},
+            },
             "required": ["title", "quotes"],
         }
         assert written == [("Pump failed", ["it stopped"])]

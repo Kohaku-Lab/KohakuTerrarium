@@ -16,6 +16,7 @@ from kohakuterrarium.packages.locations import missing_links
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -56,7 +57,7 @@ def list_packages() -> list[dict]:
 def missing_packages() -> list[dict]:
     """The records of linked packages whose folder is not there: a name and that folder."""
     return [
-        {**_package_record(name, Path(folder), {}, editable=True), "missing": True}
+        {**_package_record(name, Path(folder), editable=True), "missing": True}
         for name, folder in missing_links().items()
     ]
 
@@ -71,6 +72,26 @@ def _conventional_entries(root: Path, kind: str, marker: tuple[str, ...]) -> lis
         for child in sorted(base.iterdir())
         if child.is_dir() and any((child / m).exists() for m in marker)
     ]
+
+
+def manifest_entry_rel_path(entry, kind: str) -> str | None:
+    """Normalize supported manifest entry forms to a relative path.
+
+    Entries may provide an explicit path, a name resolved under the conventional
+    kind directory, or a bare string interpreted as either form. Malformed entries
+    return ``None`` so one bad declaration cannot invalidate the entire catalog.
+    """
+    if isinstance(entry, dict):
+        rel = entry.get("path")
+        if isinstance(rel, str) and rel:
+            return rel
+        entry_name = entry.get("name")
+        if isinstance(entry_name, str) and entry_name:
+            return f"{kind}/{entry_name}"
+        return None
+    if isinstance(entry, str) and entry:
+        return entry if "/" in entry else f"{kind}/{entry}"
+    return None
 
 
 def _local_project_record() -> dict | None:
@@ -106,6 +127,7 @@ def _package_record(name: str, pkg_dir: Path, *, editable: bool) -> dict:
         "manifest_name": manifest.get("name", name),
         "version": manifest.get("version", "?"),
         "description": manifest.get("description", ""),
+        "description_i18n": other_languages(manifest),
         "framework": str(manifest.get("framework") or ""),
         "path": str(pkg_dir),
         "editable": editable,
@@ -115,6 +137,7 @@ def _package_record(name: str, pkg_dir: Path, *, editable: bool) -> dict:
         "terrariums": terrariums,
         "tools": manifest.get("tools") or [],
         "plugins": manifest.get("plugins") or [],
+        "subagents": manifest.get("subagents") or [],
         "llm_presets": manifest.get("llm_presets") or [],
         "io": manifest.get("io") or [],
         "triggers": manifest.get("triggers") or [],

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
@@ -19,7 +20,9 @@ from kohakuterrarium.mcp.listing import (
     first_nonempty_line,
     one_line,
     server_instructions,
+    tool_names,
 )
+from kohakuterrarium.mcp.parameters import parameter_lines
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
     MCP_MISSING,
@@ -72,16 +75,25 @@ def make_mcp_manager(agent: Any) -> None:
     """
     with under(limits_of(agent)):
         agent._mcp_manager = MCPClientManager()
+    agent._mcp_manager.folder = lambda: _working_folder(agent)
+
+
+def _working_folder(agent: Any) -> Path | None:
+    folder = getattr(getattr(agent, "executor", None), "_working_dir", None)
+    return Path(folder).resolve() if folder else None
 
 
 async def connect_servers(
-    agent: Any, settled: Callable[[], None] = lambda: None
+    agent: Any,
+    settled: Callable[[], None] = lambda: None,
+    entries: list[Any] | None = None,
 ) -> None:
-    """Connect the configured servers of ``agent``, all at the same time.
+    """Connect servers of ``agent``, all at the same time; those of its config by default.
 
     ``settled`` runs after each server that connected or failed.
     """
-    entries = [one for one in agent.config.mcp_servers or () if isinstance(one, dict)]
+    entries = agent.config.mcp_servers or () if entries is None else entries
+    entries = [one for one in entries if isinstance(one, dict)]
 
     async def connect(entry: dict[str, Any]) -> None:
         if (error := await _connect_entry(agent._mcp_manager, entry)) is not None:
@@ -236,7 +248,7 @@ def _render_compact(servers: list[dict[str, Any]], available: set[str] | None) -
         line = f"- {name}"
         if summary:
             line += f" — {summary}"
-        lines.append(clamp_line(line))
+        lines.append(f"{clamp_line(line)} ({tool_names(srv.get('tools') or [])})")
     hidden = len(servers) - len(shown)
     if hidden > 0:
         hint = " (use mcp_list to see them)" if _has_tool(available, "mcp_list") else ""
@@ -267,8 +279,8 @@ def _render_compact(servers: list[dict[str, Any]], available: set[str] | None) -
             )
     if guidance:
         lines.append("")
-        lines.extend(guidance)
-    return "\n".join(clamp_line(line) for line in lines)
+        lines.extend(clamp_line(line) for line in guidance)
+    return "\n".join(lines)
 
 
 def _by_status(
@@ -305,17 +317,7 @@ def _render_full(servers: list[dict[str, Any]], available: set[str] | None) -> s
         for tool in srv.get("tools") or []:
             desc = f" — {tool['description']}" if tool.get("description") else ""
             lines.append(f"- **{tool['name']}**{desc}")
-            schema = tool.get("input_schema", {}) or {}
-            props = schema.get("properties", {}) or {}
-            required = set(schema.get("required", []) or [])
-            for pname, pinfo in props.items():
-                ptype = pinfo.get("type", "any")
-                pdesc = pinfo.get("description", "")
-                req = " (required)" if pname in required else ""
-                param_line = f"  - `{pname}`: {ptype}{req}"
-                if pdesc:
-                    param_line += f" — {pdesc}"
-                lines.append(param_line)
+            lines.extend(parameter_lines(tool.get("input_schema"), one_line=True))
         lines.append("")
     lines.extend(_connecting_lines(connecting, available))
 

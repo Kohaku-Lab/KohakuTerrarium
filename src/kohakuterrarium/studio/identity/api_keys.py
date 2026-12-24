@@ -3,6 +3,7 @@
 import os
 from typing import Any
 
+from kohakuterrarium.core.config.secrets.home import KEPT
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS
 from kohakuterrarium.llm.profiles import secret_store
@@ -114,9 +115,15 @@ def list_keys_for_cli() -> list[dict[str, Any]]:
 
 
 def set_key(provider: str, key: str) -> None:
-    """Persist an API key, rejecting missing values or unknown providers."""
+    """Persist an API key, rejecting missing values or unknown providers.
+
+    ``provider`` may also be the name that a saved session gives one of its secrets.
+    """
     if not provider or not key:
         raise ValueError("Provider and key are required")
+    if provider.startswith(KEPT):
+        save_api_key(provider, key)
+        return
     check_profiles_readable()
     if provider not in _provider_credentials():
         raise LookupError(f"Provider not found: {provider}")

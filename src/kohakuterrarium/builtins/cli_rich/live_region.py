@@ -149,11 +149,13 @@ class LiveRegion:
         block.set_done(output, **metadata)
         return self._finalize_block(block)
 
-    def update_tool_error(self, job_id: str, error: str = "") -> RenderableType | None:
+    def update_tool_error(
+        self, job_id: str, error: str = "", output: str = ""
+    ) -> RenderableType | None:
         block = self.tool_blocks.get(job_id)
         if block is None:
             return None
-        block.set_error(error)
+        block.set_error(error, output)
         return self._finalize_block(block)
 
     def _finalize_block(self, block: ToolCallBlock) -> RenderableType | None:
@@ -175,7 +177,7 @@ class LiveRegion:
         self.tool_blocks.pop(block.job_id, None)
 
     def add_subagent_tool(
-        self, parent_id: str, tool_name: str, args_preview: str = ""
+        self, parent_id: str, tool_name: str, args_preview: str = "", call: str = ""
     ) -> str | None:
         """Add a child tool block under a sub-agent's parent block.
 
@@ -185,7 +187,8 @@ class LiveRegion:
         if parent is None:
             return None
         self._sa_child_counter += 1
-        child_id = f"{parent_id}::sub::{tool_name}::{self._sa_child_counter}"
+        own = call or f"{tool_name}::{self._sa_child_counter}"
+        child_id = f"{parent_id}::sub::{own}"
         child = ToolCallBlock(
             job_id=child_id,
             name=tool_name,
@@ -198,9 +201,11 @@ class LiveRegion:
         return child_id
 
     def _find_open_subagent_tool(
-        self, parent_id: str, tool_name: str
+        self, parent_id: str, tool_name: str, call: str
     ) -> ToolCallBlock | None:
-        """Find the oldest matching child because sub-agent tools finish FIFO."""
+        """Find the block of ``call``, or the oldest running one of the tool."""
+        if call:
+            return self.tool_blocks.get(f"{parent_id}::sub::{call}")
         parent = self.tool_blocks.get(parent_id)
         if parent is None:
             return None
@@ -210,17 +215,17 @@ class LiveRegion:
         return None
 
     def update_subagent_tool_done(
-        self, parent_id: str, tool_name: str, output: str = ""
+        self, parent_id: str, tool_name: str, output: str = "", call: str = ""
     ) -> None:
-        block = self._find_open_subagent_tool(parent_id, tool_name)
+        block = self._find_open_subagent_tool(parent_id, tool_name, call)
         if block is None:
             return
         block.set_done(output)
 
     def update_subagent_tool_error(
-        self, parent_id: str, tool_name: str, error: str = ""
+        self, parent_id: str, tool_name: str, error: str = "", call: str = ""
     ) -> None:
-        block = self._find_open_subagent_tool(parent_id, tool_name)
+        block = self._find_open_subagent_tool(parent_id, tool_name, call)
         if block is None:
             return
         block.set_error(error)

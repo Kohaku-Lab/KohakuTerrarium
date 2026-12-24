@@ -38,7 +38,7 @@
 
 <script setup>
 import { Pane, Splitpanes } from "splitpanes"
-import "splitpanes/dist/splitpanes.css"
+import "./splitpanes.css"
 import { computed, onBeforeUnmount, onMounted, ref, useSlots } from "vue"
 
 import { useStudioUiStore } from "@/features/studio/store/ui"

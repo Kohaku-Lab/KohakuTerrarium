@@ -113,6 +113,9 @@ def overview_store(tmp_path):
         store.close(update_status=False)
 
 
+NO_MEDIA = {"pictures": 0, "videos": 0, "covered_media": 0, "unpriced_media": 0}
+
+
 class TestCompleteSummary:
     @pytest.mark.parametrize("agent", [None, "alice"])
     def test_complete_summary_contract(self, overview_store, agent):
@@ -147,6 +150,7 @@ class TestCompleteSummary:
                     "cached": 2 if graph else 4,
                 },
                 "cost_usd": 0.6000000000000001,
+                **NO_MEDIA,
                 "covered_usd": 0,
                 "covered_tokens": 0,
                 "unpriced_tokens": 22 if graph else 6,
@@ -165,6 +169,7 @@ class TestCompleteSummary:
                     "cost_usd": cost,
                     "tokens_in": tin,
                     "tokens_out": tout,
+                    **NO_MEDIA,
                     "covered_usd": 0,
                     "covered_tokens": 0,
                     "unpriced_tokens": unknown,
@@ -193,6 +198,7 @@ class TestCompleteSummary:
                 "covered_usd": 0,
                 "covered_tokens": 0,
                 "unpriced_tokens": 3,
+                **NO_MEDIA,
             }
         assert build_summary_payload(store, "sample", agent) == expected
 

@@ -71,6 +71,10 @@ plugins:
     module: my_pack.plugins.my_guard
     class: MyGuard
 
+subagents:
+  - name: mapper               # a SubAgentConfig in the module
+    module: my_pack.subagents.mapper
+
 io:
   - name: mail_input
     module: my_pack.io.mail
@@ -138,11 +142,25 @@ my-pack/
     user_commands/deploy.py
 ```
 
+你的包以前有、现在没有的插件，把它的条目留在清单里，写上 `replaced_by: <现在该用的插件>`。设置里还写着它的生物照样启动，用户会读到该换成哪一个，各处的列表不再列出旧的。
+
+包或其中一项的 `description`，可以用 `description_i18n` 写成其他语言；网页和 `kt-ui` 显示用户的那一种：
+
+```yaml
+creatures:
+  - name: researcher
+    description: Looks things up and names its sources
+    description_i18n:
+      zh-CN: 查资料并附上来源
+      de: Schlägt nach und nennt Quellen
+```
+
 Python 模块按点路径解析（`my_pack.tools.my_tool:MyTool`）。配置经
 `@my-pack/creatures/researcher` 解析。
 
 这个包或别的包里的生物，用 `name` 加上 `type: package` 使用清单列出的东西：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # creatures/researcher/config.yaml
 tools:
@@ -215,6 +233,7 @@ llm_backends:
     description: 设置页上的一行说明。
     credentials: api_key            # api_key（默认）| external | none
     subscription: false             # 可选：由固定方案支付（默认：只有 external）
+    model_discovery: true           # 可选，让下面的模型目录可以列出
 
 llm_presets:
   - name: my-model
@@ -228,6 +247,7 @@ profile 构建实例的类方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -237,6 +257,11 @@ class MyProvider(BaseLLMProvider):
 
     async def _stream_chat(self, messages, *, tools=None, **kwargs):
         yield "..."
+
+    @classmethod
+    async def discover_models(cls, backend) -> list[DiscoveredModel]:
+        rows = await fetch_catalog(backend)  # 你自己的连接和凭证
+        return [DiscoveredModel(id=row["id"], name=row.get("name", "")) for row in rows]
 
     @classmethod
     def doctor(cls) -> str:          # 可选：由 `kt doctor --llm my-transport/my-model` 显示
@@ -254,9 +279,12 @@ class MyProvider(BaseLLMProvider):
 - 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
 
   ```python
-  error = LLMNotConfiguredError("my-program is not signed in")
-  error.refusal = {"kind": "sign_in", "command": "my-program login"}
-  raise error
+  from kohakuterrarium.errors import LLMNotConfiguredError
+
+  def not_signed_in():
+      error = LLMNotConfiguredError("my-program is not signed in")
+      error.refusal = {"kind": "sign_in", "command": "my-program login"}
+      return error
   ```
 
   `kind` 是 `sign_in`（附上在终端里执行的 `command`）、`program`（没有安装、版本太旧或无法启动）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 里的其他种类。`said` 是服务的原话，`note` 是包自己的话。没有这个属性的错误，按 `status_code` 和文字判断。额度什么时候恢复，从 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 读取。
@@ -270,6 +298,23 @@ class MyProvider(BaseLLMProvider):
   `temperature`、`extra_body`、`provider_native_tools`。用户从目录保存模型时，这些字段
   优先于 KT 推断的值（同一后端上最接近的同系列 preset，或上报的推理档位）。它们和用户
   preset 经过同样的检查；无效的建议会被丢弃并记录警告，改用推断出的草稿。其他键会被忽略。
+
+  ```python
+  DiscoveredModel(
+      id="real-model-2",
+      max_context=400000,
+      reasoning_levels=("low", "high"),
+      preset={
+          "reasoning_effort": "high",
+          "variation_groups": {
+              "reasoning": {
+                  "low": {"extra_body.effort": "low"},
+                  "high": {"extra_body.effort": "high"},
+              }
+          },
+      },
+  )
+  ```
 - 与内置后端类型同名的条目会被忽略。两个包声明同一个名字会报错。
 
 ## 安装方式
@@ -278,7 +323,7 @@ class MyProvider(BaseLLMProvider):
 
 ```bash
 kt install @kt-biome              # newest non-yanked version
-kt install @kt-biome@v1.2.0       # explicit version pin
+kt install @kt-biome@v4.1.0       # explicit version pin
 kt install @myfork/kt-biome       # name restricted to a specific source
 ```
 
@@ -323,6 +368,32 @@ kt install ./my-pack -e
 写一个指向源目录的 `~/.kohakuterrarium/packages/my-pack.link`。源里的
 修改立即可见，不需要重装。开发迭代时非常好用。
 
+### 有新版的时候
+
+KT 运行时，最多一天一次会查你的包是不是落后了：市场的包问市场，从 git 网址装的问它的仓库。
+KT 换成新版后，第一次启动就会去问。问不到就什么都不说，也不会自己安装。落后的包会在你用到它的地方说出来：
+
+- 第一页：一行列出所有落后的包，旁边是**全部更新**。按**先不要**就收起来，直到又有别的新版。
+  ktui、`kt run` 和 `kt resume` 一天说一次；`kt update --all` 会全部更新。
+- **资源库** → **已安装**：那一行写着“已经有 0.4.8”，旁边就是**更新**。
+- 聊天的模型列表与 **设置** → **模型**，在这个包带来的供应商那里。如果现在的版本还不能列出供应商自己的模型列表，
+  那一行会说新版可能会带来。
+- `kt list` 与 `kt doctor`，附上取得新版的命令；ktui 在 **设置** → **软件包**。
+
+`kt list` 不会去问任何人，只说已经知道的。链接的文件夹（`-e`）只说出已发布的版本，不提供更新，因为那是你自己的文件夹。
+指定版本安装的包也会说；这时按那一行的 **更新** 就会换成最新版。
+
+运行中的 KT 会继续用已经加载的 Python 代码。更新之后，页面会说哪些包的新代码要等 KT 下次启动才会用到。
+
+### 更新 KT 之后
+
+`framework:` 只写了旧版 KT 的包还是会加载。偶尔有旧包用到这个 KT 已经没有的部分：它的生物照样启动，
+只是少了那个工具、插件或触发器。会话、ktui 和 `kt run` 会说出是哪个包、哪个版本、用到什么、现在改用什么。
+有新版时，更新就在旁边：页面上是 **更新 my-pack**，终端里是命令。你自己的包要改什么，见
+[从 2.2 到 3.0](from-2-to-3.md)。
+
+没有网络时，更新会失败并说出连不上哪里；已经安装的照常运作。
+
 ### 你改过的文件
 
 **更新会保留它们。** 新版本没动到的文件，维持你改过的样子。两边都改了的，用新版本的，你的那份放到 `~/.kohakuterrarium/package-changes/<包>/<时间>/`，更新时会告诉你文件夹在哪里。盖过去重新安装也一样；卸载后，你改过的文件也留在那里。
@@ -357,6 +428,7 @@ kt uninstall my-pack
 `kohakuterrarium.packages` 导入。这是个惰性门面，导入它不会拖进
 市场 / 安装器那一摞东西，碰到那些名字时才加载。
 
+<!-- kt-docs: not run: installs from the network -->
 ```python
 from kohakuterrarium import packages
 
@@ -366,11 +438,11 @@ from kohakuterrarium import packages
 packages.ensure("@kt-biome")
 
 # Explicit installs (marketplace spec / git URL / local dir):
-packages.install_package_spec("@kt-biome@v1.2.0")
+packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
+packages.update_package("my-pack")        # git pull --ff-only; refuses pins
 packages.install_package("./my-pack", editable=True)
 
-packages.update_package("my-pack")        # git pull --ff-only; refuses pins
 packages.uninstall_package("my-pack")
 
 # Resolution and enumeration:
@@ -425,7 +497,7 @@ kt marketplace reset                         # restore the default-only source l
 | 形式 | 解析为 |
 |---|---|
 | `@kt-biome` | 第一个列出它的源里最新的未撤回 (non-yanked) 版本，优先选作者标明支持你的 KohakuTerrarium 的版本；都没标明时安装最新的并提示 |
-| `@kt-biome@v1.2.0` | 精确版本锁定（为了可复现，允许已撤回的版本） |
+| `@kt-biome@v4.1.0` | 精确版本锁定（为了可复现，允许已撤回的版本） |
 | `@myfork/kt-biome` | 限定从别名为 `myfork` 的源解析 `kt-biome` |
 
 ### 配置源
@@ -478,6 +550,42 @@ kt edit @my-pack/creatures/researcher
 可编辑安装改的是源；普通安装改的是
 `~/.kohakuterrarium/packages/` 下的副本。
 
+## 检查包
+
+`kt validate` 在别人安装之前检查整个包：`kohaku.yaml` 能不能读、列出的每个部分能不能加载而且种类正确、每只生物和每份配方能不能组装。它不调用模型，也不需要密钥。
+
+```bash
+kt validate              # 当前文件夹里的包
+kt validate ./my-pack
+```
+
+```text
+kohaku.yaml:14: my_pack.tools.my_tool 里没有 MyTol；你是不是要写 MyTool？
+creatures/researcher/config.yaml:6: 没有“raed”这个内置工具
+my-pack：2 个错误
+```
+
+每个错误一行，退出码是 `1`。能用但可能出乎意料的事，例如技能没有 `description`，会以“提醒：”列出，不影响退出码。包的代码会被导入，所以只检查你也愿意安装的包。在 CI 里：
+
+```yaml
+# .github/workflows/check.yml
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install kohakuterrarium
+      - run: kt validate
+```
+
+`python_dependencies` 列出的库在那里也要装好：检查之前先执行 `kt install .`。
+
+为 2.2 写的包：[从 2.2 到 3.0](from-2-to-3.md) 说明要改什么，以及怎么用一个包同时支持两个版本。
+
 ## 发布
 
 1. 把仓库推到任何 git 服务器，并打上版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 里的 `version:` 写同一个号码。
@@ -502,6 +610,7 @@ kt install @my-pack          # the newest one, and `kt update` works again
 框架加载生物时，加载器先在生物自己的本地配置里查工具/插件名，再查
 已安装包的清单。包声明的工具在配置里通过 `type: package` 引出：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: my_tool

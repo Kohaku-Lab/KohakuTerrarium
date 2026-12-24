@@ -2,9 +2,9 @@
 
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { gemsAPI } from "@/features/gems/api"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const LOOK_MS = 15000
 
@@ -13,6 +13,7 @@ export const NEW_GEM = "new"
 
 let watchers = 0
 let interval = null
+let reading = null
 
 export const useGemsStore = defineStore("gems", {
   state: () => ({
@@ -30,15 +31,27 @@ export const useGemsStore = defineStore("gems", {
     byId: (state) => (id) => state.gems.find((gem) => gem.id === id) || null,
   },
   actions: {
-    async load() {
+    /** Read the list; with `join` an answer that is on its way will do. */
+    load({ join = false } = {}) {
+      if (join && reading) return reading
+      const mine = this._read().finally(() => {
+        if (reading === mine) reading = null
+      })
+      reading = mine
+      return mine
+    },
+    /** Resolves to `false` when the server gave no answer. */
+    async _read() {
       try {
         this.gems = await gemsAPI.list()
         this.missing = false
         this.loaded = true
       } catch (error) {
         const status = error?.response?.status
-        if ([404, 409].includes(status)) Object.assign(this, { missing: true, gems: [] })
+        if (![404, 409].includes(status)) return false
+        Object.assign(this, { missing: true, gems: [] })
       }
+      return true
     },
     /** Put in what an answer said about one Gem. */
     put(gem) {
@@ -61,7 +74,8 @@ export const useGemsStore = defineStore("gems", {
     /** Keep the list fresh until the returned function is called. */
     watch() {
       watchers += 1
-      interval ||= createVisibilityInterval(() => this.load(), LOOK_MS, { immediate: true })
+      const look = () => this.load({ join: true })
+      interval ||= createChangePoller("gems", look, LOOK_MS, { immediate: true })
       interval.start()
       return () => {
         watchers -= 1

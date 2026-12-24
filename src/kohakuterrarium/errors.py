@@ -104,6 +104,10 @@ class ComputerRefusedError(KTError, OSError):
         self.code = code
 
 
+class NoHomeError(KTError, OSError):
+    """KT has no folder of its own to write in; ``KT_CONFIG_DIR`` names one."""
+
+
 class UnansweredError(KTError, ConnectionError):
     """A ``machine`` gave no answer, so it is not known whether something was done.
 
@@ -415,6 +419,10 @@ class MCPConnectionError(MCPError, ConnectionError):
 
 class MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError):
     """A stdio MCP server's command could not be started."""
+
+
+class MCPToolError(MCPError):
+    """A tool of an MCP server failed; the text is what the server said."""
 
 
 class MCPTimeoutError(MCPConnectionError, TimeoutError):

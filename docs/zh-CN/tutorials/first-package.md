@@ -1,6 +1,6 @@
 ---
 title: 第一个包
-summary: 一个文件夹，里面有一个工具、一个有设置的插件，和一只两者都用的生物。安装、修改、再试一次。
+summary: 一个文件夹，里面有一个工具、一个有设置的插件、一个技能，和一只用上它们的生物。安装、修改、再试一次。
 tags:
   - tutorials
   - package
@@ -11,7 +11,7 @@ tags:
 
 **问题：** 你的工具和插件在一只生物上能用了，现在想让别的生物、别的项目或别人也能用。把文件复制到每只生物旁边不是办法。
 
-**完成状态：** 一个包 `shopkit`，里面有一个工具、一个看着这个工具的调用并且有设置的插件，和一只两者都用的生物。它已经安装好，你也知道改过之后要做什么。
+**完成状态：** 一个包 `shopkit`，里面有一个工具、一个看着这个工具的调用并且有设置的插件、一个技能，和一只用上它们的生物。它已经安装好，你也知道改过之后要做什么。
 
 **前置条件：** 已经连接模型（`kt setup`），也看过[第一个自定义工具](first-custom-tool.md)和[第一个插件](first-plugin.md)。
 
@@ -23,11 +23,14 @@ shopkit/
   shopkit/
     tools/reserve.py
     plugins/order_limit.py
+  skills/
+    plant-care/SKILL.md
   creatures/
     clerk/
       config.yaml
       prompts/system.md
   tests/test_clerk.py
+  .gitignore
 ```
 
 `kt extension new shopkit` 会写出这些文件，内容和这里一模一样，并告诉你接下来怎么做。换一个名称，就用那个名称写出同样的包。继续往下读，看每个文件做什么，或者自己打一遍。
@@ -55,6 +58,10 @@ plugins:
   - name: order_limit
     module: shopkit.plugins.order_limit
     class: OrderLimit
+
+skills:
+  - name: plant-care
+    path: skills/plant-care
 ```
 
 `module` 是用点分开的 Python 名称，不是路径：`shopkit.tools.reserve` 就是文件 `shopkit/tools/reserve.py`。每只生物是 `creatures/` 下的一个文件夹。
@@ -92,6 +99,18 @@ class ReserveTool(BaseTool):
 要给模型读的放进 `output`，出错的原因放进 `error`。
 
 模型会等到结果出来才继续。要跑好几分钟的工具请设 `execution_mode = ExecutionMode.BACKGROUND`：轮次不等它，结果稍后以另一条消息送来。
+
+没有设置的工具可以写成函数。参数取自类型注解，描述取自 docstring 首行；清单里的写法和类一样，`class: reserve`：
+
+```python
+import kohakuterrarium as kt
+
+
+@kt.tool
+def reserve(item: str, quantity: int) -> str:
+    """Put plants aside for the customer."""
+    return f"Reserved {quantity} x {item}."
+```
 
 ## 第 4 步：插件和它的设置
 
@@ -131,7 +150,27 @@ class OrderLimit(BasePlugin):
 - 配置里的 `options:` 会成为 `__init__` 的参数。`set_options` 检查这些值，再放进 `self.options`。
 - hook 每次调用时才读 `self.options`，所以生物运行中改的值，下一次调用就生效。
 
-## 第 5 步：生物
+## 第 5 步：技能
+
+工具负责做事，技能说明事情怎么做。技能是一个放着 `SKILL.md` 的文件夹，这里是 `shopkit/skills/plant-care/`：
+
+`shopkit/skills/plant-care/SKILL.md`：
+
+```markdown
+---
+name: plant-care
+description: How our plants are kept alive. Use it when a customer asks about care.
+---
+
+- Fern: half shade; water it when the soil feels dry.
+- Moss: shade; spray it every second day, with rain water if there is any.
+
+End with the offer to put plants aside.
+```
+
+模型随时看得到的只有技能的名称和 `description`，所以什么时候该用要写在那里。其余内容需要时才会读。文件夹里的其他文件，例如表格或脚本，可以在正文里用相对于这个文件夹的路径提到。
+
+## 第 6 步：生物
 
 `shopkit/creatures/clerk/config.yaml`：
 
@@ -149,9 +188,14 @@ plugins:
     type: package
     options:
       most: 2
+
+skills:
+  - plant-care
 ```
 
 `type: package` 的意思是：到已安装包的清单里找这个名称。没有写的话，工具只会在内置工具里找。
+
+包的技能默认是关的，生物在 `skills:` 写上名称才会打开。
 
 `shopkit/creatures/clerk/prompts/system.md`：
 
@@ -160,16 +204,16 @@ You are the clerk of a plant shop. Reserve what the customer asks for, and say
 plainly what could not be reserved.
 ```
 
-## 第 6 步：安装并试用
+## 第 7 步：安装并试用
 
 在放着 `shopkit/` 的文件夹里：
 
 ```bash
+kt validate ./shopkit
 kt install -e ./shopkit
-kt doctor @shopkit/creatures/clerk
 ```
 
-`-e` 直接使用这个文件夹，所以改了不用重新安装。`kt doctor` 会构建这只生物而不询问模型，并说明哪里有问题。
+`kt validate` 会加载每个部分并构建生物，不需要模型，也不必先安装。每个错误一行，写出文件和行号。`-e` 直接使用这个文件夹，所以改了不用重新安装。
 
 ```bash
 kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
@@ -177,13 +221,15 @@ kt run @shopkit/creatures/clerk --task "Please reserve three ferns."
 
 生物用 3 调用 `reserve`，插件以 `At most 2 in one call.` 拒绝，模型会把这句话当成结果读到。它多半会分两次预订：这就是模型按照你的规则做事。
 
-要在浏览器里对话：
+要在终端里对话：
 
 ```bash
 kt ui @shopkit/creatures/clerk
 ```
 
-## 第 7 步：不用模型就能测试
+在那里，KT 会在调用之前问“允许工具 reserve？”，选**允许一次**。在网页上，这只生物在**新会话**里。
+
+## 第 8 步：不用模型就能测试
 
 `shopkit/tests/test_clerk.py`：
 
@@ -216,7 +262,16 @@ python -m pip install pytest
 python -m pytest shopkit
 ```
 
-## 第 8 步：修改再试
+最后一个文件让 Git 不收 Python 在代码旁边写出的东西：
+
+`shopkit/.gitignore`：
+
+```text
+__pycache__/
+*.pyc
+```
+
+## 第 9 步：修改再试
 
 把配置改成 `most: 4`，再运行一次同样的命令。要重新启动什么，看你改了什么：
 
@@ -230,15 +285,18 @@ python -m pytest shopkit
 
 ## 出问题的时候
 
+`kt validate ./shopkit` 会指出问题，连同文件和行号。
+
 | 你看到 | 原因 |
 |---|---|
-| `Unknown built-in tool: 'reserve'; the package 'shopkit' has one of that name …` | 少了 `type: package` |
-| `No installed package has a tool 'reserv'; did you mean 'reserve'?` | 配置里的名称和清单的不同 |
-| `There is no Python module 'shopkit.tool' in …` | 清单的 `module` 和文件夹对不上 |
-| `shopkit.tools.reserve needs the Python module 'rapidfuzz', which is not installed …` | 少了一个库，见下文 |
-| `The plugin 'order_limit' has a method pre_tool_exec, which is no hook of KT …` | hook 的名称写错了 |
-| `The plugin order_limit failed in pre_tool_execute, so it did nothing there: …` | hook 抛出了 `PluginBlockError` 以外的错误。那次调用照常运行，没有经过它 |
-| `ReserveTool._execute returned a coroutine as output; an await is missing` | 工具里少了一个 `await` |
+| `没有“reserve”这个内置工具；包 shopkit 有这个工具 …` | 少了 `type: package` |
+| `` … 里的 `reserve` 不是工具；`class` 要写 … `` | 清单的 `class` 写到别的东西，例如没有加 `@kohakuterrarium.tool` 的函数 |
+| `已安装的包都没有“reserv”这个工具；你是不是要写 reserve？` | 配置里的名称和清单的不同 |
+| `… 里没有 Python 模块 shopkit.tool` | 清单的 `module` 和文件夹对不上 |
+| `shopkit.tools.reserve 需要 Python 模块 rapidfuzz，但没有安装 …` | 少了一个库，见下文 |
+| `` 插件“order_limit”有个方法 `pre_tool_exec`，但 KT 没有这个钩子 … `` | hook 的名称写错了 |
+| `插件“order_limit”在 pre_tool_execute 出错，所以没有起作用：…` | hook 抛出了 `PluginBlockError` 以外的错误。那次调用照常运行，没有经过它 |
+| `` ReserveTool._execute 的 `output` 是 coroutine；少了一个 `await` `` | 工具里少了一个 `await` |
 
 终端和网页会用你选的语言显示这些句子。完整的 traceback 在 `~/.kohakuterrarium/logs/` 下最新的文件里；设了 `KT_LOG_STDERR=1`，日志也会出现在终端。
 

@@ -1,4 +1,4 @@
-"""Explicit offline maintenance of the search index of a session."""
+"""Explicit offline maintenance of the search index of a session, beside its file."""
 
 from __future__ import annotations
 
@@ -11,13 +11,22 @@ from pathlib import Path
 from uuid import uuid4
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.migrations import ensure_latest_version
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.blocks import extract_blocks
 from kohakuterrarium.session.search.embedding import (
     NullEmbedder,
     create_embedder,
 )
 from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.index_files import (
+    index_file,
+    index_files,
+    model_of,
+    remove_index,
+)
 from kohakuterrarium.session.search.source_events import sourced_events
+from kohakuterrarium.session.search.spent import record_tokens
 from kohakuterrarium.session.search.tables import keywords as keyword_table
 from kohakuterrarium.session.search.tables.stored_vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.vectors import VectorTable
@@ -29,7 +38,11 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     release_writer_lock,
     unique_lock_authorities,
 )
-from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    detect_format_version,
+    require_writable_format,
+)
 from kohakuterrarium.session.vault.apart.process import database_copy, run_apart
 from kohakuterrarium.session.vault.read import (
     is_snapshot_target,
@@ -68,6 +81,9 @@ class RebuildResult:
     vector_rows: int
     vector_policy: str
     backup: Path
+    # The session file to go on with; an older one it was converted from stays.
+    path: Path
+    converted_from: Path | None = None
 
 
 @contextmanager
@@ -88,6 +104,20 @@ def _offline(path: Path) -> Iterator[None]:
 
 
 def _inventory(source: Path) -> IndexInventory:
+    """What there is beside the session, and of a former index in its file."""
+    beside = index_file(source)
+    found = [_inventory_of(file) for file in (source, beside) if file.exists()]
+    vectors: dict[int, int] = {}
+    for size, rows in (row for one in found for row in one.vector_rows):
+        vectors[size] = vectors.get(size, 0) + rows
+    return IndexInventory(
+        sum(one.fts_rows for one in found),
+        tuple(sorted(vectors.items())),
+        source.stat().st_size + sum(one.stat().st_size for one in index_files(source)),
+    )
+
+
+def _inventory_of(source: Path) -> IndexInventory:
     still = is_snapshot_target(source, True)
     [found] = run_apart("read", source, [("SELECT name FROM sqlite_master",)], still)
     names = {name for (name,) in found}
@@ -121,20 +151,27 @@ def inspect_index(path: Path) -> IndexInventory:
         return _inventory(source)
 
 
-def _backup(source: Path) -> Path:
-    """Create and validate a logical SQLite backup, including committed WAL data."""
+def _backup(source: Path, converted_from: Path | None) -> Path:
+    """Create and validate a logical SQLite backup, including committed WAL data.
+
+    The index beside the session is copied too, with ``.search`` at the end. For a
+    session that was just converted, its older file is the backup.
+    """
     path = source.with_name(
         f"{source.name}.before-index-rebuild-{uuid4().hex[:12]}.bak"
     )
     try:
-        database_copy(source, path)
+        if converted_from is None:
+            database_copy(source, path)
+        if (beside := index_file(source)).exists():
+            database_copy(beside, Path(f"{path}.search"))
     except sqlite3.DatabaseError as exc:
         path.unlink(missing_ok=True)
         raise RebuildRefused(f"No whole backup could be made: {exc}") from exc
     except BaseException:
         path.unlink(missing_ok=True)
         raise
-    return path
+    return converted_from or path
 
 
 def _source_agents(store, history: HistoryIndex) -> tuple[str, ...]:
@@ -176,7 +213,7 @@ def _check_events(store, names) -> int:
 
 
 def _resolve_embedder(store, provider, model, dimensions):
-    saved = store.state.get("embedding_config")
+    saved = model_of(store.path) or store.state.get("embedding_config")
     config = dict(saved) if isinstance(saved, dict) else {}
     for key, value in (
         ("provider", provider),
@@ -190,17 +227,20 @@ def _resolve_embedder(store, provider, model, dimensions):
     return create_embedder(config), config
 
 
-def _rebuild_indexes(store, history, names, policy, embedder, config):
+def _rebuild_indexes(store, inside, names, policy, embedder, config):
     """Index every agent from its first event; ``(text rows, vector rows)``."""
-    if policy == "rebuild":
-        history.attach_embedder(embedder)
-        store.state["embedding_config"] = config
-    elif policy == "drop":
-        store.state["embedding_config"] = {"provider": "none"}
-    history.clear()
-    for name in names:
-        history.update(name)
-    stats = history.get_stats()
+    if policy != "fts":
+        store.state["embedding_config"] = config or {"provider": "none"}
+    inside.clear()
+    remove_index(store.path)
+    with closing(history_beside(store.path, store)) as history:
+        history.clear()
+        if embedder is not None:
+            history.attach_embedder(embedder)
+            history.remember_model(config)
+        for name in names:
+            history.update(name)
+        stats = history.get_stats()
     return stats["fts_blocks"], stats["vec_blocks"]
 
 
@@ -211,6 +251,14 @@ def _compact(path: Path) -> None:
             run_apart("compact", path, ("memory_fts", keyword_table.TABLE))
     except sqlite3.Error as exc:
         logger.warning("Session was not compacted", path=str(path), error=str(exc))
+
+
+def _require_choice(inventory: IndexInventory, vectors: str) -> None:
+    if vectors == "auto" and inventory.vectors_present:
+        raise RebuildRefused(
+            "Existing vectors require --vectors rebuild (may incur model/API "
+            "cost) or --vectors drop (disable semantic search)."
+        )
 
 
 def rebuild_history_index(
@@ -225,6 +273,7 @@ def rebuild_history_index(
 
     Vector rebuilding uses the saved embedding configuration with explicit
     overrides, and persists the configuration used to construct the model.
+    A session of an older format is converted first and its file stays as it is.
     """
     source = coerce_fs_path(path)
     if not source.is_file():
@@ -236,6 +285,15 @@ def rebuild_history_index(
     ):
         raise ValueError("Embedding settings require --vectors rebuild")
 
+    former = source
+    require_writable_format(source)
+    if detect_format_version(source) < FORMAT_VERSION:
+        _require_choice(inspect_index(source), vectors)
+        source = ensure_latest_version(source)
+        if detect_format_version(source) < FORMAT_VERSION:
+            raise RebuildRefused("Session is open; close it before rebuilding.")
+
+    converted_from = None if former == source else former
     actual = source.resolve(strict=True)
     guards = ExitStack()
     backup = None
@@ -245,30 +303,28 @@ def rebuild_history_index(
         # The same admission used by Store opens, before creating a backup.
         require_writable_format(source)
         with _offline(source):
-            inventory = _inventory(source)
-            if vectors == "auto" and inventory.vectors_present:
-                raise RebuildRefused(
-                    "Existing vectors require --vectors rebuild (may incur model/API "
-                    "cost) or --vectors drop (disable semantic search)."
-                )
-            backup = _backup(source)
+            _require_choice(_inventory(source), vectors)
+            backup = _backup(source, converted_from)
 
         policy = "fts" if vectors == "auto" else vectors
         with ExitStack() as stack:
             store = SessionStore(actual)
             stack.callback(store.close, update_status=False)
-            history = HistoryIndex(store.path, store=store)
-            stack.callback(history.close)
-            names = _source_agents(store, history)
+            inside = HistoryIndex(store.path, store=store)
+            stack.callback(inside.close)
+            names = _source_agents(store, inside)
             events = _check_events(store, names)
             embedder = config = None
             if policy == "rebuild":
                 embedder, config = _resolve_embedder(store, provider, model, dimensions)
                 if isinstance(embedder, NullEmbedder) or embedder.dimensions <= 0:
                     raise RebuildRefused("Vector rebuild needs a real embedding model.")
-            fts, vec = _rebuild_indexes(store, history, names, policy, embedder, config)
+            fts, vec = _rebuild_indexes(store, inside, names, policy, embedder, config)
+            record_tokens(store, names[0] if names else "", embedder)
         _compact(actual)
-        return RebuildResult(names, events, fts, vec, policy, backup)
+        return RebuildResult(
+            names, events, fts, vec, policy, backup, source, converted_from
+        )
     except Exception as exc:
         if backup is None:
             raise

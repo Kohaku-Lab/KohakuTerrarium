@@ -171,9 +171,13 @@ prompt_context_files:
 
 技能（skill）和工具說明是兩回事。套件裡的技能預設不打開，要在生物的 `skills:` 寫出來。提示詞裡只有一份簡短的清單，不會放進整份 `SKILL.md`。
 
+技能是一個放著 `SKILL.md` 的資料夾：兩行 `---` 之間寫 `name` 和 `description`，接著是內文。模型靠 `description` 決定要不要用，所以什麼時候該用要寫在那裡。技能可以放在生物的 `prompts/skills/`、專案或使用者的 [技能資料夾](configuration.md#怎麼選擇從哪些資料夾找技能)，或套件裡（[例子](../tutorials/first-package.md#步驟-5技能)）。
+
 載入技能時，KT 會附上它所在的資料夾。它帶的參考資料、腳本和素材都從那個資料夾算起，用工具打開時請寫完整路徑；工作資料夾不會改變。`/skill show <name>` 顯示同樣的內容。
 
 生物也可以先找再用：`skill()` 列出打開的技能，`skill(query="...")` 找名稱或說明裡有這些字的，每個字都要出現，不分大小寫。每個一行，用 `offset`（預設 0）和 `limit`（預設 10，最多 50）翻頁。隱藏和沒打開的不會列出。寫上 `name` 就是使用它，還可以加 `arguments`。清單太長、提示詞放不下時，會提示生物用這個方法找。
+
+技能裡的 `$ARGUMENTS` 是全部的參數，`$0` 是第一個，`$name` 是開頭用 `arguments: [name, ...]` 取了名稱的那一個；都沒寫時，參數會接在說明後面。`disable-model-invocation: true` 表示只有使用者能用，`user-invocable: false` 表示不列在 `/` 選單裡。
 
 技能寫了 `paths`，而工作資料夾符合時，會在你的訊息旁邊加一小段提示。同樣的提示還在對話裡時，不會再加一次。
 
@@ -270,7 +274,7 @@ triggers:
     class: WebhookTrigger
 ```
 
-可以用的種類：`timer`、`context`、`channel`、`custom`、`package`。要在固定的鐘點執行，用 `add_schedule`（見[工具與子代理](#工具與子代理)）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
+可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與子代理](#工具與子代理)）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
 
 ## 啟動觸發器
 
@@ -374,10 +378,10 @@ output:
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
@@ -402,6 +406,7 @@ compact:
 
 只給這隻生物加上外掛：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_timer

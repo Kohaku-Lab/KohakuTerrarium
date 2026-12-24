@@ -16,6 +16,7 @@ from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.small_picture import small_answer
 from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
@@ -63,6 +64,7 @@ async def get_session_artifact(
     session_name: str,
     filepath: str,
     request: Request,
+    small: bool = False,
     folders: SessionFolders = Depends(get_session_folders),
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
 ):
@@ -71,7 +73,8 @@ async def get_session_artifact(
     ``filepath`` is relative to ``<session>.artifacts/``. Absolute paths and
     traversal outside that directory are rejected by resolution. A file that a
     session of another machine has just made is read there or on a machine that had
-    the session before; while that one is away, the answer says so.
+    the session before; while that one is away, the answer says so. ``small`` asks
+    for a picture as large as a card shows it; what cannot be made small comes whole.
     """
     decoded = unquote(filepath)
     try:
@@ -84,6 +87,8 @@ async def get_session_artifact(
         if not source:
             raise
         return file_answer(source, request.headers)
+    if small and (answer := await asyncio.to_thread(small_answer, found)):
+        return answer
     return file_answer(await asyncio.to_thread(file_here, found), request.headers)
 
 

@@ -178,7 +178,7 @@ describe("LabPage on a desktop", () => {
     expect(tile.find("[data-test='lab-tile-quote']").exists()).toBe(false)
     expect(w.find("[data-test='lab-recent-saved_ab12']").text()).toContain("Research notes")
     expect(w.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
-    expect(w.find("[data-test='lab-recent']").text()).toContain("21")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("21")
     expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
     // The rail beside it has the button; collapsed to icons it has not.
     expect(w.find("[data-test='lab-new']").exists()).toBe(false)
@@ -190,20 +190,25 @@ describe("LabPage on a desktop", () => {
   it("leaves out the session a Gem lives in, running or saved, and holds back until it knows them", async () => {
     const conversations = useConversationsStore()
     const kept_by = { kind: "gem", id: "ruby" }
-    sessionApi.list.mockResolvedValue({
-      sessions: [...SAVED, { name: "ruby_1", agents: ["a"], kept_by }],
-      total: 22,
-    })
+    const ruby = { name: "ruby_1", agents: ["a"], kept_by }
+    sessionApi.list.mockImplementation(async ({ gems = true }) =>
+      gems ? { sessions: [...SAVED, ruby], total: 22 } : { sessions: SAVED, total: 21 },
+    )
     const { w } = await mountLab({ graphs: [graph("g1", "alpha"), graph("g2", "ruby")] })
     expect(w.find("[data-test='lab-tile-g2']").exists()).toBe(true)
-    conversations.rows = [{ id: "c2", runtime_id: "g2", is_live: true, kept_by }]
+    sessionApi.list.mockClear()
+    conversations.rows = [...ABOUT, { id: "c2", runtime_id: "g2", is_live: true, kept_by }]
     await flushPromises()
+    expect(sessionApi.list).not.toHaveBeenCalled()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(true)
     expect(w.find("[data-test='lab-tile-g2']").exists()).toBe(false)
     expect(w.find("[data-test='lab-count-running']").text()).toContain("1")
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
     expect(w.find("[data-test='lab-recent-ruby_1']").exists()).toBe(false)
-    expect(w.find("[data-test='lab-recent']").text()).toContain("21")
+    expect(w.get("[data-test='lab-recent-count']").text()).toBe("21")
+    conversations.rows = [...conversations.rows, { id: "c3", runtime_id: "g3", is_live: true }]
+    await flushPromises()
+    expect(sessionApi.list).toHaveBeenCalledTimes(1)
     conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(false)
@@ -459,9 +464,9 @@ describe("LabPage on a desktop", () => {
   })
 
   it("re-reads the recent list when the running set changes", async () => {
-    const { live } = await mountLab()
+    await mountLab()
     expect(sessionApi.list).toHaveBeenCalledTimes(1)
-    live.snapshot = { graphs: [graph("g1", "alpha"), graph("g2", "beta")] }
+    useConversationsStore().rows = [...ABOUT, { id: "c2", runtime_id: "g2", is_live: true }]
     await flushPromises()
     expect(sessionApi.list).toHaveBeenCalledTimes(2)
   })

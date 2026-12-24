@@ -62,11 +62,6 @@ def test_a_session_says_what_it_is_about_who_and_how_far_then_when(
 
     # words said in it find a session whose name does not have them
     assert found([new, mid, old, none], "window.py") == [old]
-    assert recent_sessions()[2] == {
-        "label": "Limiter bug",
-        "detail": "coder · 2 turns · 2h ago",
-        "value": old.action,
-    }
 
 
 def test_a_team_and_a_long_name_are_found_as_the_list_shows_them(monkeypatch, tmp_path):

@@ -455,18 +455,17 @@ class TUISession(TabModelRegistryMixin):
         target: str = "",
         agent_id: str = "",
         args_detail: str = "",
+        call: str = "",
     ) -> ToolBlock | None:
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        sa = sa_dict.get(agent_id) if agent_id else None
-        if sa is None and sa_dict:
-            # Legacy activities without a job ID route to the newest active sub-agent.
-            sa = list(sa_dict.values())[-1]
+        """Show a call of the creature, or of its sub-agent ``agent_id``."""
+        sa = self._subagent(target, agent_id)
+        if agent_id and sa is None:
+            return None
         if sa:
 
             def _do():
                 try:
-                    sa.add_tool_line(tool_name, args_preview)
+                    sa.add_tool_line(tool_name, args_preview, call)
                 except Exception as e:
                     logger.warning(
                         "TUI add_tool_block failed", error=str(e), exc_info=True
@@ -491,31 +490,31 @@ class TUISession(TabModelRegistryMixin):
         tool_id: str = "",
         target: str = "",
         agent_id: str = "",
+        call: str = "",
     ) -> None:
+        """End a call of the creature, or of its sub-agent ``agent_id``."""
         if not self._app or not self._app.is_running:
             return
         scroll_id = self._get_chat_scroll_id(target)
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        sa = sa_dict.get(agent_id) if agent_id else None
-        if sa is None and sa_dict:
-            # Legacy activities without a job ID route to the newest active sub-agent.
-            sa = list(sa_dict.values())[-1]
+        sa = self._subagent(target, agent_id)
 
         def _do():
             try:
                 if sa:
-                    sa.update_tool_line(tool_name, done=not error, error=bool(error))
+                    sa.update_tool_line(tool_name, error=bool(error), call=call)
+                if agent_id:
                     return
                 chat = self._app.query_one(f"#{scroll_id}", VerticalScroll)
                 for child in reversed(list(chat.children)):
                     if not isinstance(child, ToolBlock) or child.state != "running":
                         continue
                     if (
-                        tool_id and child.tool_id == tool_id
-                    ) or child.tool_name == tool_name:
+                        child.tool_id == tool_id
+                        if tool_id
+                        else child.tool_name == tool_name
+                    ):
                         if error:
-                            child.mark_error(error)
+                            child.mark_error(error, output)
                         else:
                             child.mark_done(output)
                         return
@@ -535,13 +534,13 @@ class TUISession(TabModelRegistryMixin):
     ) -> SubAgentBlock:
         block = SubAgentBlock(agent_name, sa_task=task, agent_id=agent_id)
         key = target or "_default"
-        if key not in self._current_subagents:
-            self._current_subagents[key] = {}
-        # Job IDs are stable for parallel same-name sub-agents; names support legacy events.
-        sa_key = agent_id or agent_name
-        self._current_subagents[key][sa_key] = block
+        self._current_subagents.setdefault(key, {})[agent_id] = block
         self._safe_mount(block, target=target)
         return block
+
+    def _subagent(self, target: str, agent_id: str) -> SubAgentBlock | None:
+        """The block of a sub-agent that is at work."""
+        return self._current_subagents.get(target or "_default", {}).get(agent_id)
 
     def end_subagent_block(
         self,
@@ -553,27 +552,14 @@ class TUISession(TabModelRegistryMixin):
         target: str = "",
         agent_id: str = "",
     ) -> None:
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        sa = sa_dict.pop(agent_id, None) if agent_id else None
-        if sa is None and sa_dict:
-            # Legacy completion events without IDs close the newest active block.
-            _, sa = sa_dict.popitem()
-        if not sa:
+        running = self._current_subagents.get(target or "_default", {})
+        sa = running.pop(agent_id, None)
+        if sa is None:
             return
         if error:
             sa.mark_error(error)
         else:
             sa.mark_done(output, tools_used, turns, duration)
-        if not sa_dict:
-            self._current_subagents.pop(key, None)
-
-    def interrupt_subagent(self, target: str = "") -> None:
-        key = target or "_default"
-        sa_dict = self._current_subagents.get(key, {})
-        for sa in sa_dict.values():
-            sa.mark_interrupted()
-        self._current_subagents.pop(key, None)
 
     def begin_streaming(self, target: str = "") -> None:
         key = target or "_default"

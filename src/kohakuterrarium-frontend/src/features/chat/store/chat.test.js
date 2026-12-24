@@ -1542,6 +1542,52 @@ describe("chat store — interrupted task handling", () => {
     expect(pendingJobs.agent_explore_1).toBeTruthy()
   })
 
+  it("gives each call of a sub-agent its own result, live and from the record", () => {
+    const steps = [
+      ["tool_start", "c1", "a.py"],
+      ["tool_start", "c2", "b.py"],
+      ["tool_done", "c2", "found in b"],
+      ["tool_error", "c1", "no such file"],
+    ]
+    const worker = { subagent: "explore", job_id: "agent_explore_1" }
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "processing_start" },
+        { type: "tool_call", name: "read", call_id: "own", args: {} },
+        { type: "tool_result", name: "read", call_id: "own", output: "of the creature" },
+        { type: "subagent_call", name: "explore", job_id: "agent_explore_1", task: "look" },
+        ...steps.map(([activity, call, detail]) => ({
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity, call, detail },
+        })),
+        // The end of a call whose start is not here.
+        {
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity: "tool_done", call: "c0", detail: "earlier" },
+        },
+      ],
+    )
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+    chat.activeTab = "main"
+    chat._handleActivity("main", { activity_type: "subagent_start", name: "explore", ...worker })
+    for (const [step, call, detail] of steps) {
+      chat._handleActivity("main", {
+        ...{ activity_type: `subagent_${step}`, name: "read", tool: "read", ...worker },
+        ...{ call, detail },
+      })
+    }
+    const live = chat._findToolPart("main", chat.messagesByTab.main, "explore", worker.job_id)
+    for (const { children } of [messages[0].parts[1], live]) {
+      expect(children.map((c) => [c.args.info, c.status, c.result])).toEqual([
+        ["a.py", "error", expect.stringContaining("no such file")],
+        ["b.py", "done", "found in b"],
+      ])
+    }
+    expect(messages[0].parts[0].result).toBe("of the creature")
+  })
+
   it("shows a note about the session file between the turns, not inside an answer", () => {
     const { messages } = _replayEvents(
       [],
@@ -1965,6 +2011,13 @@ describe("chat store — interrupted task handling", () => {
     const live = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_1")
     expect(live.status).toBe("error")
     expect(live.result).toEqual(shown)
+
+    if (typeof output === "string") {
+      const other = { ...activity, job_id: "job_2", result: undefined, output }
+      chat._handleActivity("main", other)
+      const plain = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_2")
+      expect(plain.result).toEqual(shown)
+    }
 
     const start = { type: "processing_start" }
     const call = { type: "tool_call", name: "bash", call_id: "job_1", args: {} }
@@ -4307,6 +4360,48 @@ describe("chat store — queued-message UI freeze regressions", () => {
   // Fixed outcome: interrupt promotes any queued entries into chat history
   // and clears the per-tab queue.
   // -------------------------------------------------------------------------
+  it("a message that goes alone leaves the others queued, until a turn takes them", () => {
+    const chat = useChatStore()
+    chat._instanceId = chat._instanceGraphId = "agent_1"
+    chat.activeTab = "main"
+    chat.tabs = ["main"]
+    chat.messagesByTab = { main: [{ id: "u1", role: "user", content: "A" }] }
+    chat.processingByTab = { main: true }
+    const row = (id) => ({
+      id: `q_${id}`,
+      role: "user",
+      content: id,
+      eventId: id,
+      queued: true,
+      backendQueued: true,
+    })
+    chat.queuedMessagesByTab = { main: ["B", "C", "D"].map(row) }
+    const frame = (type, more = {}) => chat._onMessage({ type, source: "main", ...more })
+    const waits = (...ids) =>
+      frame("activity", {
+        activity_type: "event_queue",
+        waiting: ids.map((id) => ({ id, kind: "user", preview: id, editable: true })),
+      })
+    const queued = () => chat.queuedMessagesByTab.main.map((m) => m.content)
+    const said = () =>
+      chat.messagesByTab.main.filter((m) => m.role === "user").map((m) => m.content)
+
+    waits("C", "B", "D")
+    frame("activity", { activity_type: "interrupt", goes_alone: "C" })
+    expect(queued()).toEqual(["B", "D"])
+    frame("processing_end")
+    waits("B", "D")
+    frame("processing_start")
+    expect(queued()).toEqual(["B", "D"])
+    expect(said()).toEqual(["A", "C"])
+    frame("processing_end")
+    waits()
+    frame("processing_start")
+    expect(queued()).toEqual([])
+    expect(said()).toEqual(["A", "C", "B", "D"])
+    chat._clearBranchResyncTimers()
+  })
+
   it("interrupt activity clears queuedMessagesByTab", () => {
     const chat = useChatStore()
     chat._instanceId = "agent_1"
@@ -5005,13 +5100,13 @@ describe("chat store — interrupt targets the given tab", () => {
     await chat.interrupt("root_b")
 
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy).toHaveBeenCalledWith("graph_1", "root_b", { sendNow: false })
+    expect(spy).toHaveBeenCalledWith("graph_1", "root_b", { sendNow: "" })
     expect(chat.processingByTab.root_b).toBe(false)
     // The globally-active tab (root_a) was NOT interrupted.
     expect(chat.processingByTab.root_a).toBe(true)
 
-    await chat.interrupt("root_a", { sendNow: true })
-    expect(spy).toHaveBeenLastCalledWith("graph_1", "root_a", { sendNow: true })
+    await chat.interrupt("root_a", { sendNow: "m1" })
+    expect(spy).toHaveBeenLastCalledWith("graph_1", "root_a", { sendNow: "m1" })
 
     spy.mockRestore()
     history.mockRestore()

@@ -18,8 +18,8 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 
 | 名稱 | Priority | Hooks | 實作 |
 |------|----------|-------|------|
-| [`sandbox`](#sandbox) | 1 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子程序能力閘門。 |
-| [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘預算記帳。 |
+| [`sandbox`](#sandbox) | 90 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子程序能力閘門。 |
+| [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`post_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 輪次 / 工具呼叫 / 牆鐘預算記帳。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫；結束反覆發出被拒絕呼叫的輪次。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 Token LLM 呼叫之後觸發 context 壓縮。 |
@@ -28,11 +28,15 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行內 UI：回答裡的 `<ui>` 元件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
-| [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
-| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物會跨越許多輪持續進行的事。見 [驅力與 /goal](../guides/goal.md)。 |
+| [`computer`](#computer) | 50 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
+| `goal` | 50 | `contribute_user_commands` | `/goal`：生物會跨越許多輪持續進行的事。見 [驅力與 /goal](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gems 開啟；在其他生物裡不增加任何東西。 |
 
-`pre_*` hook 由 priority 低的先執行。上面的順序是預設的註冊順序。
+priority 低的先執行，`pre_*` 和 `post_*` hook 都一樣。一個工具呼叫依序經過 `browser`、`budget`、`repeat_guard`、你自己的外掛（沒寫就是 50）、`sandbox`，最後是 `permgate`。因此 `sandbox` 判斷的是工具真正收到的參數，前面的外掛改寫過也一樣；而只有其他外掛都沒拒絕的呼叫才會來問你。會改寫參數的外掛請用低於 90 的 priority，只觀察的外掛用高的，例如 1000。
+
+子代理有 `repeat_guard`、它自己那一項裡的外掛，以及父代理 `default_plugins` 裡的外掛。父代理的 `sandbox` 與 `permgate` 也會判斷它的呼叫；父代理其他外掛的提示詞和 hook 不會到它那裡。
+
+外掛沒有的選項不會有任何作用，啟動時會說出來，並指出你可能想寫的名稱。
 
 `computer`、`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，生態瓶裡每隻生物的 `goal` 也是；其他外掛預設關閉。`computer` 在設定裡開啟一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的用戶端畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
 
@@ -194,10 +198,7 @@ plugins:
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
 
-任何軸跨越 hard 閾值時，下一個 `pre_tool_execute` /
-`pre_llm_call` / `pre_subagent_run` 會拋 `PluginBlockError`，錯誤訊息
-點出哪個軸。跨過 soft 閾值時則注入警告，讓 LLM 在 hard 閾值之前主動
-收尾。
+到達一個軸的 soft 時，模型會在最新的訊息旁邊讀到提醒。到達 hard 之後，每個工具呼叫和子代理都會被拒絕，訊息會說是哪個軸；模型就用手上有的東西回答，它仍然可以被詢問。同一個回答裡的呼叫是一起開始的，所以只要第一個還有額度，就會全部執行。
 
 ### 狀態
 
@@ -363,7 +364,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要核准的工具。空清單 = 每個工具；`"*"` 也符合每個工具。 |
 | `allowlist` | list[str] | `[]` | 永遠不需要核准的工具，即使也列在 `gated_tools` 中。 |
-| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及 `group_channel` 的讀取。寫在 `gated_tools` 裡的工具照樣詢問。 |
+| `skip_unchanging` | bool | `false` | 不詢問不改動任何東西的呼叫（工具類別上的 `changes_nothing`，或單次呼叫的 `only_reads(args)`）：讀取、搜尋、筆記、訊息、只是給你看的內容（`canvas`），以及隊伍裡誰聽得到誰（`group_channel`、`group_wire`）。加入生物仍會詢問。寫在 `gated_tools` 裡的工具照樣詢問。 |
 | `timeout_s` | float | null | 等待使用者的秒數；null = 一直等。逾時沒有回應就拒絕。 |
 | `surface` | `modal` / `chat` | `modal` | 核准提示出現的位置。 |
 
@@ -501,7 +502,7 @@ plugins:
 
 | 選項 | 預設 | 說明 |
 | --- | --- | --- |
-| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`。空的就用設定裡的。 |
+| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`、`windows.seat`、`macos.background`。空的就用設定裡的。 |
 
 slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生物的桌面重新開始，
 `/computer delete <id>` 刪除一個。請見[指南](../guides/computer-use.md)。

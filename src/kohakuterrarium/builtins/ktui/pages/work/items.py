@@ -4,12 +4,13 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
-from kohakuterrarium.builtins.ktui.format import clock, one_line
+from kohakuterrarium.builtins.ktui.format import clock, one_line, waited
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 from kohakuterrarium.terrarium.drive.status_change import actor_text, change_text
 
 if TYPE_CHECKING:
@@ -42,13 +43,13 @@ def groups(
     ``at``: the entry the list is on, ``read``: its call; it stays while the list is on it.
     """
     over = [d for d in drives if d["status"] in TERMINAL_STATUSES]
+    open_ones = [d for d in drives if d["status"] not in TERMINAL_STATUSES]
+    held = [d for d in open_ones if (d["stopped"] or {}).get("asks")]
+    going = [d for d in open_ones if d not in held]
     found = [
-        (NEEDS_YOU, waiting(shell)),
+        (NEEDS_YOU, waiting(shell) + [_goal(shell, d) for d in held]),
         (RUNNING, running(shell)),
-        (
-            GOALS,
-            [_goal(shell, d) for d in drives if d["status"] not in TERMINAL_STATUSES],
-        ),
+        (GOALS, [_goal(shell, d) for d in going]),
         (MEMORY, memory(shell)),
         (TEAM_MEMORY, shared_memory(shell, TEAM)),
         (KEPT_MEMORY, shared_memory(shell, KEPT)),
@@ -67,7 +68,7 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=p.view.name or "ktui",
             about=p.title,
-            kind=clock(now - p.created),
+            kind=waited(now - p.created),
             action=f"ask:{p.id}",
             icon="!" if p.waits else "?",
             tone="attention" if p.waits else "accent",
@@ -88,7 +89,7 @@ def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.where if job.waiting_for else job.detail, 120),
+                about=one_line(job.where if job.waits else job.detail, 120),
                 kind=clock(job.so_far()),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",
@@ -136,10 +137,13 @@ def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
     change = drive.get("status_change")
     names = {cid: entry.view.name for cid, entry in shell.entries.items()}
     moved = change and change["what"] != "started"
+    about = changed(change, names) if moved else ""
+    if stopped := drive["stopped"]:
+        about = " · ".join(filter(None, (stop_text(stopped, say), stopped["last"])))
     return Entry(
         name=one_line(str(drive["title"]), 60),
-        about=changed(change, names) if moved else "",
-        kind=say(str(drive["status"])),
+        about=about,
+        kind=say(standing_word(drive)),
         action=f"drive:{drive['drive_id']}",
         icon="◇",
     )

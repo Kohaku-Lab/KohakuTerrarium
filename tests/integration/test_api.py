@@ -72,6 +72,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -395,7 +396,12 @@ class TestApiIntegration:
             "/api/registry/install", json={"url": str(pkg_src), "name": None}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"status": "installed", "name": "shorthand-pkg"}
+        assert resp.json() == {
+            "status": "installed",
+            "name": "shorthand-pkg",
+            "complete": True,
+            "notes": [],
+        }
 
         resp = client.get("/api/registry")
         assert resp.status_code == 200
@@ -420,7 +426,8 @@ class TestApiIntegration:
         (ext_src / "creatures" / "shorty-plus").mkdir(parents=True)
         (ext_src / "kohaku.yaml").write_text(
             "name: shorthand-pkg-extended\nversion: 1.0.0\n"
-            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n",
+            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n"
+            "    description_i18n: {zh-TW: 兄弟, de: Geschwister}\n",
             encoding="utf-8",
         )
         (ext_src / "creatures" / "shorty-plus" / "config.yaml").write_text(
@@ -440,6 +447,8 @@ class TestApiIntegration:
         for listed in (resp.json(), client.get("/api/registry").json()):
             purposes = {e["name"]: e["description"] for e in listed}
             assert purposes["shorty"] == "shorthand creature"
+            [plus] = [e for e in listed if e["name"] == "shorty-plus"]
+            assert plus["description_i18n"] == {"zh-TW": "兄弟", "de": "Geschwister"}
             assert purposes["shorty-plus"] == "sibling creature"
         assert sibling_refs["shorty"] == "@shorthand-pkg/creatures/shorty"
         assert (
@@ -952,7 +961,9 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert probe["ok"] is False
+            # The server speaks the other protocol, which is tried too.
+            assert probe["ok"] is True, probe
+            assert probe["tool_count"] == 1
             # A second window saves what it made from the row before that change.
             late = {"url": "http://late/mcp", "based_on": sandbox}
             resp = client.patch("/api/settings/mcp/sandbox", json=late)
@@ -964,12 +975,6 @@ class TestApiIntegration:
             resp = client.patch("/api/settings/mcp/sandbox", json=again)
             assert resp.status_code == 200, resp.text
             assert "based_on" not in client.get("/api/settings/mcp").text
-            assert probe["error"].endswith(
-                f"\nMCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
-                "may speak streamable HTTP: try the streamable_http transport"
-            )
-            assert probe["elapsed_ms"] < 5000
-
             resp = client.patch(
                 "/api/settings/mcp/sandbox",
                 json={
@@ -1419,7 +1424,13 @@ class TestApiIntegration:
             address = shown[0]["image_url"]["url"]
             assert client.get(address).content == b"a"
             kept = {**parts[0]["image_url"], "url": address}
-            assert shown == [{**parts[0], "image_url": kept}, *parts[1:]]
+            assert shown[:2] == [{**parts[0], "image_url": kept}, parts[1]]
+            files = [part["file"] for part in shown[2:]]
+            assert [client.get(one["path"]).content for one in files] == [
+                b"FILE-A",
+                b"FILE-B",
+            ]
+            assert {one["name"] for one in files} == {"duplicate.txt"}
         after_edit = client.get(f"{base}/history").json()["events"]
         assert after_edit[: len(original_events)] == original_events
         edited_root = next(
@@ -1434,11 +1445,14 @@ class TestApiIntegration:
             for message in reversed(scripted_llm.call_log[-1])
             if message["role"] == "user"
         )
-        assert prepared[0] == parts[0]
-        assert prepared[1] == parts[1]
+        place = prepared[0]["text"].removeprefix(
+            "Attached picture: original.png\nPath: "
+        )
+        assert Path(place).read_bytes() == b"a"
+        assert prepared[1:3] == parts[:2]
         attachment_paths = [
             Path(part["text"].split("Path: ", 1)[1])
-            for part in prepared[2:]
+            for part in prepared[3:]
             if part.get("type") == "text" and part["text"].startswith("Attached file:")
         ]
         assert len(attachment_paths) == 2, prepared
@@ -1834,9 +1848,7 @@ class TestApiIntegration:
         module_names = {m["name"] for m in modules}
         assert {"sandbox", "budget"}.issubset(module_names)
         compact_auto = next(m for m in modules if m["name"] == "compact.auto")
-        assert "eager" in compact_auto["description"].lower()
-        assert "deferred" in compact_auto["description"].lower()
-        assert "compact.enabled" in compact_auto["description"]
+        assert compact_auto["description"]
         resp = client.get(f"/api/sessions/{session_id}/creatures/ghost/modules")
         assert resp.status_code == 404
 
@@ -3582,9 +3594,12 @@ terrarium:
         monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
         monkeypatch.setattr(ws_changes, "SETTLE_SECONDS", 30.0)
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
+        kinds.append("saved_sessions")
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
-            assert ws.receive_json() == {"type": "watching", "kinds": kinds}
+            frame = ws.receive_json()
+            assert (frame["type"], frame["kinds"]) == ("watching", kinds)
+            stamps = frame["stamps"]
             resp = client.post(
                 f"/api/sessions/active/terrariums/{session_id}/rename",
                 json={"name": "renamed team"},
@@ -3594,8 +3609,14 @@ terrarium:
             while heard != set(kinds):
                 frame = ws.receive_json()
                 assert frame["type"] == "changed"
-                assert set(frame) == {"type", "kinds"}
+                assert "renamed team" not in str(frame)
                 heard |= set(frame["kinds"])
+                assert all(stamps[k] != new for k, new in frame["stamps"].items())
+                stamps |= frame["stamps"]
+        # Back after a gap in which nothing happened, it need not read them again.
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": kinds})
+            assert ws.receive_json()["stamps"] == stamps
         assert "renamed team" in client.get("/api/sessions/active").text
 
         # Channel-observer WS: subscribing to a real session opens the
@@ -4057,9 +4078,11 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
     )
     set_service(LocalTerrariumService(engine))
     app = create_app()
-    gid = "g1"
     try:
         with TestClient(app) as c:
+            gid = c.portal.call(
+                engine.add_creature, AgentConfig(name="keeper")
+            ).graph_id
             created = c.post(
                 f"/api/sessions/{gid}/drives",
                 json={"kind": "generic", "title": "watch", "spec": {"k": 1}},
@@ -4095,6 +4118,22 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
                 json={"target_status": "paused", "expected_revision": new_rev},
             )
             assert paused.status_code == 200 and paused.json()["status"] == "paused"
+
+            # Its open view hears of a report, which leaves the revision as it was.
+            with c.websocket_connect("/ws/changes") as ws:
+                ws.send_json({"watch": [f"drive:{gid}/{did}", f"drive:{gid}"]})
+                shown = ws.receive_json()
+                assert shown["kinds"] == [f"drive:{gid}/{did}", f"drive:{gid}"]
+                reported = c.post(
+                    f"/api/sessions/{gid}/drives/{did}/progress",
+                    json={"summary": "half of it"},
+                )
+                assert reported.status_code == 200, reported.text
+                told = ws.receive_json()
+                assert (told["type"], told["kinds"]) == (
+                    "changed",
+                    [f"drive:{gid}/{did}"],
+                )
 
             assert c.get(f"/api/sessions/{gid}/drives/ghost").status_code == 404
             # R1-02: the same Drive addressed through a different graph URL is

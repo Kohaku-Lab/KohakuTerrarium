@@ -43,6 +43,7 @@ import { computed, nextTick, ref, watch } from "vue"
 import ChipToggles from "@/features/session/add/ChipToggles.vue"
 import { isValidName } from "@/features/session/model/add/addPlan"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { smoothScroll } from "@/platform/device/motion"
 
 /** Whom a new creature talks with: one line that says it, and behind it the channels and the wires. */
 const props = defineProps({
@@ -71,6 +72,8 @@ const chips = computed(() => ({ options: options.value, marked: newChannels.valu
 
 const named = (channels) => channels.map((c) => `#${c}`).join(", ")
 const told = computed(() => {
+  const both = listen.value.length > 0 && String(listen.value) === String(send.value)
+  if (both && !outputTo.value && !inputsFrom.value.length) return t("add.wiring.talks", { channels: named(listen.value) })
   const parts = [listen.value.length && t("add.wiring.listens", { channels: named(listen.value) }), send.value.length && t("add.wiring.sends", { channels: named(send.value) }), outputTo.value && t("add.wiring.output", { creature: outputTo.value }), inputsFrom.value.length && t("add.wiring.inputs", { creatures: inputsFrom.value.join(", ") })].filter(Boolean)
   return parts.join(" · ") || t("add.wiring.nobody")
 })
@@ -87,7 +90,7 @@ watch(
 async function toggle() {
   unfolded.value = !open.value
   await nextTick()
-  if (unfolded.value) part.value?.scrollIntoView?.({ block: "nearest", behavior: "smooth" })
+  if (unfolded.value) part.value?.scrollIntoView?.({ block: "nearest", behavior: smoothScroll() })
 }
 
 function addNewChannel() {

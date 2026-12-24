@@ -1,5 +1,6 @@
 import { flushPromises, mount, shallowMount } from "@vue/test-utils"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref } from "vue"
 
 const density = vi.hoisted(() => ({ compact: false, finger: false }))
@@ -42,6 +43,8 @@ function makeComposer() {
   }
 }
 
+beforeEach(() => setActivePinia(createPinia()))
+
 describe("ChatComposerBar", () => {
   it("sends a queued message now by interrupting its tab's turn", async () => {
     const chat = reactive({
@@ -57,7 +60,7 @@ describe("ChatComposerBar", () => {
 
     await wrapper.find("button[title='Send now (stops the current reply)']").trigger("click")
 
-    expect(chat.interrupt).toHaveBeenCalledWith("alice", { sendNow: true })
+    expect(chat.interrupt).toHaveBeenCalledWith("alice", { sendNow: "c_1" })
     expect(chat.cancelQueuedMessage).not.toHaveBeenCalled()
     expect(
       wrapper.find("button[title='Send now (stops the current reply)']").attributes("aria-label"),

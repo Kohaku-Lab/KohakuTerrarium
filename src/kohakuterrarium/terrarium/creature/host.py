@@ -42,6 +42,7 @@ from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.external.access import creature_capabilities, selection_status
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
+from kohakuterrarium.packages.installed.at_fault import package_in
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
@@ -162,6 +163,8 @@ class Creature:
     former_ids: tuple[str, ...] = ()
     # The id of its picture (see ``kohakuterrarium.looks``); empty until it is in a graph.
     look: str = ""
+    # Its Drives that stopped and need the user, as the Drive runtime last told.
+    stopped_drives: list[dict[str, Any]] = field(default_factory=list)
     # The session file that was created when this creature was added, if any.
     created_session: str | None = None
     # Set while a turn or jobs of it ended with its process and nobody has had it go on.
@@ -183,6 +186,7 @@ class Creature:
     # started" from "stopped" in :attr:`status`. ``_running`` alone
     # cannot tell them apart because both states leave it ``False``.
     _ever_started: bool = False
+    _started_at: str | None = field(default=None, init=False, repr=False, compare=False)
     # If the input-driver task exits with an exception, the exception
     # is captured here so :attr:`status` can report ``"error"`` until
     # the next ``start()`` clears it.
@@ -366,6 +370,7 @@ class Creature:
                 raise
             self._running = True
             self._ever_started = True
+            self._started_at = utc_now()
             self._input_loop_error = None
             self._input_loop_error_at = None
             self._killed = False
@@ -528,6 +533,11 @@ class Creature:
         creature is alive and message-eligible (``status`` is ``"idle"`` or
         ``"busy"``).  ``status`` is authoritative; this is derived from it."""
         return self.status in ("idle", "busy")
+
+    @property
+    def running_since(self) -> str | None:
+        """When it was last started; ``None`` while it does not run."""
+        return self._started_at if self.is_running else None
 
     @property
     def input_finished(self) -> bool:
@@ -851,6 +861,7 @@ class Creature:
             "token_usage": tokens["token_usage"],
             "context_tokens": tokens["context_tokens"],
             "running": self.is_running,
+            "running_since": self.running_since,
             "paused": self.paused,
             "killed": self._killed,
             "is_processing": bool(getattr(agent, "_processing_task", None)),
@@ -868,7 +879,11 @@ class Creature:
             "recipe_root_id": self.recipe_root_id,
             # what its config says and KT cannot use, in the languages of the page
             "config_notes": [
-                {"text": note, "said": in_all_languages(note)}
+                {
+                    "text": note,
+                    "said": in_all_languages(note),
+                    "package": package_in(note),
+                }
                 for note in getattr(agent, "config_notes", ())
             ]
             + [

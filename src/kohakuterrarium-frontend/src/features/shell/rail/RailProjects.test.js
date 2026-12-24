@@ -102,9 +102,9 @@ beforeEach(() => {
   server = {
     projects: [
       P("pinned", { pinned: true, saved: true }),
-      P("busy", { running_count: 2 }),
+      P("busy", { running_count: 2, above: "shop" }),
       P("gone", { exists: false }),
-      P("far", { node: "worker-1" }),
+      P("far", { node: "worker-1", above: "worker-1" }),
     ],
     unassigned: { session_count: 5, running_count: 0, last_active: null },
   }
@@ -141,6 +141,9 @@ describe("RailProjects: list", () => {
     expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
     const names = w.findAll('[data-test="project-name"]').map((n) => n.text())
     expect(names).toEqual(["PINNED", "BUSY", "GONE", "FAR"])
+    expect(projectRow(w, "busy").find('[data-test="project-above"]').text()).toBe("shop")
+    // Its machine stands there already.
+    expect(projectRow(w, "far").find('[data-test="project-above"]').exists()).toBe(false)
     expect(projectRow(w, "pinned").find('[data-test="project-pinned"]').exists()).toBe(true)
     expect(projectRow(w, "busy").find('[data-test="project-running"]').text()).toBe("2")
     expect(projectRow(w, "pinned").find('[data-test="project-running"]').exists()).toBe(false)
@@ -173,12 +176,19 @@ describe("RailProjects: list", () => {
     w.unmount()
   })
 
-  it("re-reads when the number of running sessions changes", async () => {
+  it("re-reads when a running session begins, but not for one a Gem lives in", async () => {
     const w = mountRail()
     await flushPromises()
     const calls = api.projects.list.mock.calls.length
     const conversations = useConversationsStore()
     conversations.rows = [{ id: "c1", saved_name: "live_s", is_live: true, runtime_id: "rt1" }]
+    await flushPromises()
+    expect(api.projects.list.mock.calls.length).toBe(calls + 1)
+    const kept_by = { kind: "gem", id: "ruby" }
+    conversations.rows = [
+      ...conversations.rows,
+      { id: "c2", saved_name: "ruby_1", is_live: true, runtime_id: "rt2", kept_by },
+    ]
     await flushPromises()
     expect(api.projects.list.mock.calls.length).toBe(calls + 1)
     w.unmount()
@@ -348,14 +358,16 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ props: expect.objectContaining({ name: "old_s" }) }),
+      expect.objectContaining({
+        props: expect.objectContaining({ sessions: [expect.objectContaining({ name: "old_s" })] }),
+      }),
       "common.delete",
       expect.objectContaining({ type: "warning" }),
     )
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
     expect(useProjectsStore().sessions.busy.rows).toHaveLength(before - 1)
     expect(useProjectsStore().byId("busy").session_count).toBe(1)
-    expect(useSessionDeleteStore().completed).toEqual({ name: "old_s" })
+    expect(useSessionDeleteStore().completed).toEqual({ names: ["old_s"] })
     expect(sessionRow(w, "old_s").exists()).toBe(false)
     w.unmount()
   })

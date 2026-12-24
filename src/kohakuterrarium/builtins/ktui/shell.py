@@ -34,7 +34,7 @@ from kohakuterrarium.builtins.ktui.everywhere import Everywhere
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
-from kohakuterrarium.builtins.ktui.guests import Guests
+from kohakuterrarium.builtins.ktui.guests import Guests, guest_of, unheard_words
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.kept import Kept
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
@@ -45,6 +45,7 @@ from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
+from kohakuterrarium.builtins.ktui.updates import watch_packages
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.splits import Splits
@@ -61,6 +62,7 @@ from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
 from kohakuterrarium.core.token_ledger import context_figures
+from kohakuterrarium.packages.installed.newer import updates_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
@@ -365,20 +367,21 @@ class KtuiShell(ShellInput):
         view.set_focused(True, f"── {view.name} ──")
         self.refresh()
 
-    def turn_finished(self, view: CreatureView) -> None:
+    def turn_finished(self, view: CreatureView, wrote: bool = True) -> None:
+        entry = self.entries.get(view.creature_id)
+        outside = entry is not None and guest_of(entry.creature) is not None
+        if outside and not wrote:
+            # Something reached it. What it does with that is not known here.
+            return
         self.attention.turn_done(view.name)
-        if (entry := self.entries.get(view.creature_id)) is not None:
+        if entry is not None:
             self.setup.turn_finished(entry.agent)
         if not view.focused:
             where = "alt+↑↓" if self.mode == "fullscreen" else "↓"
-            self.app.notify(
-                say(
-                    "{name} finished · {where} to switch to it",
-                    name=view.name,
-                    where=where,
-                ),
-                "info",
-            )
+            told = "{name} finished · {where} to switch to it"
+            if outside:
+                told = "{name} writes to you · {where} to switch to it"
+            self.app.notify(say(told, name=view.name, where=where), "info")
         elif self.chrome.page != CHAT:
             self.app.notify(say("{name} finished", name=view.name), "info")
 
@@ -414,6 +417,7 @@ class KtuiShell(ShellInput):
                 note = wide_lines(os.environ)
                 self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
+            self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
@@ -445,8 +449,12 @@ class KtuiShell(ShellInput):
 
     def tell_config_notes(self, entry: Entry) -> None:
         """What its config says in vain, below what its transcript shows."""
-        for note in getattr(entry.creature, "config_notes", ()):
+        notes = list(getattr(entry.creature, "config_notes", ()))
+        for note in notes:
             entry.view.render("notice", f"! {said_reason(note)}", "attention", None)
+        for name, new in updates_for(notes).items():
+            there = say(new.sentence, version=new.version, command=new.command)
+            entry.view.render("notice", f"! {name}: {there}", "attention", None)
 
     def exit(self) -> None:
         self._done.set()
@@ -470,6 +478,7 @@ class KtuiShell(ShellInput):
                 triggers=["@"],
                 fold_paste=FOLD_PASTE_LINES,
                 report_draft=True,
+                report_enter=True,
                 history=self.history.load(),
                 modes=_modes(),
             )
@@ -589,6 +598,8 @@ class KtuiShell(ShellInput):
                 self.focused.agent.outage.stop_trying()
             case "unqueue":
                 self._unqueue()
+            case "send_queued":
+                self._send_queued()
             case "paste_image":
                 self.composing.paste_image()
             case "help":
@@ -738,6 +749,10 @@ class KtuiShell(ShellInput):
         if away != self._away:
             self._away = away
             self.interactions.machines_changed()
+            for entry in self.entries.values():
+                entry.output.follow_machine()
+        for entry in self.entries.values():
+            entry.view.stand(unheard_words(entry.creature))
         self.chrome.refresh()
         self.keys.refresh()
         self.attention.update()

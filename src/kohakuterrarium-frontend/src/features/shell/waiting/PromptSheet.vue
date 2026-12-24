@@ -1,5 +1,5 @@
 <template>
-  <AppSheet full :depth="depth" body-class="flex flex-col" test-id="prompt-sheet" @close="$emit('close')" @back="$emit('back')">
+  <AppSheet full :title="title" :depth="depth" body-class="flex flex-col" test-id="prompt-sheet" @close="$emit('close')" @back="$emit('back')">
     <template #title>
       <h2 class="flex-1 min-w-0 py-2 kt-text-emphasis leading-[1.3125rem] text-warm-800 dark:text-warm-100 font-normal"><PromptTitle :item="item" wrap /></h2>
     </template>
@@ -33,7 +33,7 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import WholeWords from "@/design/text/WholeWords"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
-import { allowedName, approvalOf } from "@/features/shell/waiting/approval"
+import { allowedName, approvalOf, askOf, deedOf } from "@/features/shell/waiting/approval"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -55,6 +55,11 @@ const { guard } = useSettledTap()
 // The rest of a long line stands two letters further in than its beginning.
 const hangOf = (line) => Math.min(line.search(/\S|$/), 12) + 2
 const approval = computed(() => approvalOf(props.item.message))
+const title = computed(() => {
+  const ask = askOf(props.item)
+  const deed = ask?.tool ? deedOf(ask, t) : ""
+  return [props.item.who, t(deed ? "touch.ask.wantsTo" : ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits"), deed || ask?.tool].filter(Boolean).join(" ")
+})
 </script>
 
 <style scoped>

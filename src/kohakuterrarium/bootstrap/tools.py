@@ -8,7 +8,6 @@ and skips them.
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.bootstrap.packaged import from_package
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.bootstrap.unknown import (
@@ -22,6 +21,7 @@ from kohakuterrarium.core.loader import (
     CodeLeftOutError,
     ModuleLoader,
     ModuleLoadError,
+    Part,
 )
 from kohakuterrarium.core.memory.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
@@ -41,6 +41,8 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 
 logger = get_logger(__name__)
+
+A_TOOL = Part("tool", BaseTool, ("execute",))
 
 
 def _coerce_tool_config_value(key: str, value: Any) -> Any:
@@ -200,6 +202,7 @@ def create_tool(
                     class_name=tool_config.class_name,
                     module_type=tool_config.type,
                     options=raw_options,
+                    part=A_TOOL,
                 )
                 if why := not_a_tool(tool):
                     raise ModuleLoadError(why)
@@ -214,12 +217,10 @@ def create_tool(
             except CodeLeftOutError:
                 raise
             except (ModuleLoadError, TypeError) as e:
-                if strict:
-                    raise ConfigError(
-                        f"Failed to load custom tool " f"{tool_config.name!r}: {e}"
-                    ) from e
-                config_note(
+                config_problem(
+                    strict,
                     f"Failed to load custom tool {tool_config.name!r}: {e}",
+                    cause=e,
                     tool_name=tool_config.name,
                 )
                 return None
@@ -301,6 +302,14 @@ def init_tools(
 def is_removed(tool_config: Any) -> bool:
     """Whether a configuration names a built-in tool that KT had once."""
     return tool_config.type == "builtin" and tool_config.name in REMOVED_TOOLS
+
+
+def removed_tools(config: AgentConfig, registry: Registry) -> list[str]:
+    """One line for each tool the config names that KT had once."""
+    gone = [tool.name for tool in config.tools if is_removed(tool)]
+    can_ask = registry.get_tool("ask") is not None
+    hint = "" if can_ask else "; add `ask` if the creature should ask the user"
+    return [f"`{name}` no longer exists and is left out{hint}" for name in gone]
 
 
 def _joined(registry: Registry, tool: BaseTool) -> bool:

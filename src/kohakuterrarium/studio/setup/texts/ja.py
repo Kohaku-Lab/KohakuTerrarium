@@ -66,7 +66,7 @@ TEXTS: dict[str, str] = {
     "done.creature": "接続しました。新しいセッションはクリーチャー {creature} で始まります。",
     "note.small_context": "{model} は {tokens} トークン分の広さしかない状態で動いています。KT には 32,000 以上が向いています。Ollama では OLLAMA_CONTEXT_LENGTH=32768 を設定して再起動してください。",
     "note.address": "アドレスは {address} です。",
-    "note.no_tools": "{model} はこのサーバーではツールを呼び出せないため、クリーチャーは会話しかできません。別のモデルを選ぶか、ツールを有効にしてサーバーを起動してください。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
+    "note.no_tools": "{model} はこのサーバーではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせますが、あまりうまくは動きません。別のモデルを選ぶか、ツールを有効にしてサーバーを起動するのがおすすめです。llama.cpp は --jinja、vLLM は --enable-auto-tool-choice です。",
     # A look at a saved provider
     "look.ok": "{provider} が応答しました。モデル数: {count}",
     "look.no_list": "{provider} は応答しますが、モデルの一覧を出しません。プロバイダーの表記どおりにモデル名を入力してください。",
@@ -214,7 +214,7 @@ TEXTS: dict[str, str] = {
     "ktui.after.own_folder.title": "自分のフォルダーで作業する",
     "ktui.after.own_folder.detail": "そこでセッションを始め、してほしいことを伝えます。",
     "ktui.after.gem.title": "Gems に全体を見てもらう",
-    "ktui.after.gem.detail": "自分で目を覚まし、Discord や Telegram でも知らせてくれるクリーチャーです: `kt gems new Ruby`。",
+    "ktui.after.gem.detail": "自分で目を覚まし、Discord、Telegram、QQ でも知らせてくれるクリーチャーです: `kt gems new Ruby`。",
     "ktui.after.phone.title": "スマートフォンから KT を使う",
     "ktui.after.phone.detail": "スマートフォンからは、サーバーとして動く KT につながります。`kt serve start`、続いて `kt serve tunnel` を実行します。席を離れても、そこでセッションは続きます。",
     "ktui.after.more.title": "ほかのクリーチャーを探す",

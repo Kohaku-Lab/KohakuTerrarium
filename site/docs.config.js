@@ -18,7 +18,7 @@ const labels = {
   tutorials: ["Tutorials", "教學", "教程"],
   guides: ["Guides", "使用指南", "使用指南"],
   start: ["First steps", "起步", "起步"],
-  creatures: ["Build a creature", "做一隻生物", "做一个智能体"],
+  creatures: ["Build a creature", "做一隻生物", "做一只生物"],
   teams: ["Teams and long tasks", "團隊與長期任務", "团队与长期任务"],
   python: ["From Python", "用 Python", "用 Python"],
   screens: ["Terminal, web and app", "終端機、網頁與桌面", "终端、网页与桌面"],
@@ -60,12 +60,14 @@ const pages = [
     [
       "start",
       "guides/getting-started.md",
+      "guides/from-2-to-3.md",
       "guides/settings.md",
       "guides/models-and-keys.md",
       "guides/asking-before-changes.md",
       "guides/cost.md",
       "guides/configuration.md",
       "guides/sessions.md",
+      "guides/back-up-and-move.md",
       "guides/cli-and-ui-equivalents.md",
       "guides/examples.md",
     ],
@@ -102,10 +104,13 @@ const pages = [
       "screens",
       "guides/ktui.md",
       "guides/terminal-commands.md",
+      "guides/scripts.md",
       "guides/cli-multi-creature.md",
       "guides/frontend-layout.md",
       "guides/split-tabs.md",
       "guides/multi-chat.md",
+      "guides/giving-files.md",
+      "guides/stickers.md",
       "guides/canvas.md",
       "guides/proposals.md",
       "guides/web-chat-slash-commands.md",
@@ -244,7 +249,7 @@ const brand = {
   logo: "./src/assets/logo.webp",
 }
 
-/** The line above every page of the docs, until the version they describe is released. */
+/** The line above every page of the docs, shown until `npm run release` has read a 3.x release. */
 const notices = {
   en: ["These docs describe the coming KohakuTerrarium 3.0.", `Docs of ${release.version}`],
   "zh-TW": ["這份文件說明即將推出的 KohakuTerrarium 3.0。", `${release.version} 的文件`],
@@ -252,6 +257,7 @@ const notices = {
 }
 
 function notice(locale) {
+  if (Number(release.version.split(".")[0]) >= 3) return undefined
   const [text, link] = notices[locale]
   return { text, link: { text: link, href: `https://github.com/Kohaku-Lab/KohakuTerrarium/tree/v${release.version}/docs/${locale}` } }
 }

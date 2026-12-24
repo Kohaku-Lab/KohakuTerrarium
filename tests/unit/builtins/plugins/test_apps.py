@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.plugins.apps.plugin import (
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import PluginContext, ToolVisibility
+from kohakuterrarium.modules.tool.base import ToolResult
 from tests.unit.test_tool_doc_shape import DISCOURAGING
 
 
@@ -33,10 +34,22 @@ def test_contributes_one_configured_canvas_tool():
     assert tool.allowed_hosts == ("cdn.tailwindcss.com",)
     assert tool.default_surface == "chat"
     assert plugin.get_options() == {
-        "allowed_hosts": ["cdn.tailwindcss.com"],
+        "allowed_hosts": ["tailwind"],
         "default_surface": "chat",
         "max_document_kb": 256,
     }
+
+
+def test_options_changed_in_a_session_reach_the_tool_together_or_not_at_all():
+    plugin = AppsPlugin()
+    plugin.set_options({"allowed_hosts": ["cdn.example.org"], "max_document_kb": 64})
+    assert plugin.tool.allowed_hosts == ("cdn.example.org",)
+    assert plugin.tool.max_document_bytes == 64 * 1024
+    before = plugin.get_options()
+    with pytest.raises(ValueError):
+        plugin.set_options({"max_document_kb": 8, "allowed_hosts": ["http://a.b"]})
+    assert plugin.get_options() == before
+    assert plugin.tool.max_document_bytes == 64 * 1024
 
 
 def test_options_dict_and_defaults():
@@ -85,6 +98,29 @@ def test_presentation_part_follows_canvas_visibility():
 def test_the_part_needs_a_client_that_draws_pages():
     terminal = _context({"kt.ui": 1}, visible=True, tool=CanvasTool())
     assert AppsPlugin().presentation_contribution(terminal) is None
+
+
+@pytest.mark.parametrize(
+    ("tool", "path", "draws", "success", "told"),
+    [
+        ("write", "logo.svg", True, True, True),
+        ("edit", "a/LOGO.SVG", True, True, True),
+        ("write", "logo.svg", False, True, False),
+        ("write", "logo.svg", True, False, False),
+        ("write", "page.html", True, True, False),
+        ("read", "logo.svg", True, True, False),
+    ],
+)
+async def test_a_drawing_in_a_file_says_how_to_show_it(
+    tool, path, draws, success, told
+):
+    plugin = AppsPlugin()
+    renderers = {"kt.app": 1} if draws else {"kt.ui": 1}
+    await plugin.on_load(_context(renderers, visible=True, tool=CanvasTool()))
+    given = ToolResult(output="Created", error=None if success else "no")
+    result = await plugin.post_tool_execute(given, tool_name=tool, args={"path": path})
+    text = "Created" if result is None else result.output
+    assert ("`canvas`" in text) is told and text.startswith("Created")
 
 
 GEMS_CSS = (

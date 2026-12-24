@@ -11,11 +11,14 @@ from typing import Any
 
 from PIL import Image, ImageChops
 
+from kohakuterrarium.computer.behind.hand.driver import Answer, Driver
+from kohakuterrarium.computer.behind.hand.serving import HandError, UserWorksError
+from kohakuterrarium.computer.behind.hand.words import NO_WORDS
+from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.windows.hand.api import Box
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
-from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.entrance.page import Page
 from kohakuterrarium.computer.windows.hand.entrance.pipe import (
@@ -47,8 +50,6 @@ OPENED_WITHIN_S = 8.0
 STILL_PIXELS = 4
 # Scrolling changes more of a picture than a caret that blinks.
 SCROLLED_PIXELS = 40
-# So does a letter, if only a little.
-WRITTEN_PIXELS = 4
 REFUSED = {
     "key": "this key did not reach the window; click where the keys are to go and press "
     "it again, or use a button in the window, or a script",
@@ -57,9 +58,9 @@ REFUSED = {
     "scroll": "the mouse wheel does not reach this program in the background, or there "
     "is nothing more to scroll; use its scroll bar, or keys such as pagedown",
 }
-NOT_SEEN = (
-    "the text was sent, but nothing in the window is seen to have changed; look where it "
-    "went before you type it again"
+DEAF_IN_BACKGROUND = (
+    "Some programs, such as Blender, hear no keys in the background; a script or "
+    "another screen to work on reaches them"
 )
 OF_WINDOWS = (
     "a shortcut with the Windows key is for Windows and not for one program, and would "
@@ -70,10 +71,6 @@ NOBODY_LISTENS = (
     "nothing in this window takes keys now, so nothing was typed; click where the text "
     "is to go first, or use the buttons in the window"
 )
-NO_WORDS = (
-    "what reads words was missing when this desk started; if it was set up since, it "
-    "works from the next start of the session. Until then look at the picture"
-)
 UNCLEAR = (
     "the program gave no answer, and nothing is seen to have changed; it may still "
     "have happened, so look before you do it again"
@@ -83,18 +80,6 @@ Share = tuple[float, float]
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
 # The lines in a picture that lies at a point of the desk.
 Read = Callable[[Image.Image, int, int], list[dict[str, Any]]]
-
-
-class HandError(Exception):
-    """Something the desk cannot do; the text says what."""
-
-
-class UserWorksError(HandError):
-    """The user is busy in the window; ``title`` names it, and nothing was done."""
-
-    def __init__(self, title: str) -> None:
-        super().__init__(f"the user works in {title!r}")
-        self.title = title
 
 
 class Hand:
@@ -180,7 +165,7 @@ class Hand:
                 return {}
             case "step":
                 self._at_work = None
-                said = {"note": await self._step(request["step"])}
+                said = {"note": await self._looked_at(request["step"])}
                 if self._at_work is not None:
                     said["window"] = _named(self._at_work)
                 return said
@@ -217,6 +202,24 @@ class Hand:
                 return _named(there[number])
         return None
 
+    async def _looked_at(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        """Do ``step``, and say when nothing is seen of what it typed or pressed."""
+        seconds = effect.seconds_for(step)
+        if not seconds:
+            return await self._step(step)
+        window, shape = self._active(), self._shape()
+        before = await self._driver.picture(window.process, window.id)
+        await self._step(step)
+        until = asyncio.get_running_loop().time() + seconds
+        while before is not None and self._shape() == shape:
+            now = await self._driver.picture(window.process, window.id)
+            if now is None or effect.written(before, now):
+                return None
+            if asyncio.get_running_loop().time() > until:
+                return {"text": f"{effect.unseen(step)['text']}. {DEAF_IN_BACKGROUND}"}
+            await asyncio.sleep(effect.LOOK_EVERY_S)
+        return None
+
     async def _step(self, step: dict[str, Any]) -> dict[str, Any] | None:
         button = step.get("button", "left")
         match step["do"]:
@@ -244,7 +247,8 @@ class Hand:
                 if await self._in_page(window, lambda page: page.type(text, pace)):
                     return None
                 self._meet_nobody(window)
-                otherwise = partial(self._type_quietly, window, text, pace)
+                told = partial(self._keyboard.type, window.id, text, pace)
+                otherwise = partial(asyncio.to_thread, told)
                 await self._act("type", "type_text", window, otherwise, **values)
             case "open":
                 self._fresh.clear()
@@ -397,22 +401,6 @@ class Hand:
             )
             await self._act("key", "press_key", window, otherwise, **values)
 
-    async def _type_quietly(self, window: DeskWindow, text: str, pace: int) -> bool:
-        """Type without the driver; ``False`` when the window cannot get text."""
-        before = await self._driver.picture(window.process, window.id)
-        told = partial(self._keyboard.type, window.id, text, pace)
-        if not await asyncio.to_thread(told):
-            return False
-        until = asyncio.get_running_loop().time() + CLEAR_WITHIN_S
-        while text.strip() and before is not None:
-            now = await self._driver.picture(window.process, window.id)
-            if now is None or _moved(before, now, WRITTEN_PIXELS):
-                break
-            if asyncio.get_running_loop().time() > until:
-                raise HandError(NOT_SEEN)
-            await asyncio.sleep(ASK_EVERY_S)
-        return True
-
     def _press_quietly(self, window: int, held: list[str], key: str) -> bool:
         """Press a key without the driver; ``False`` when the window cannot get it."""
         return self._menus.press(window, held, key) or self._keyboard.press(
@@ -498,26 +486,30 @@ class Hand:
         otherwise: Callable[[], Awaitable[bool]] | None = None,
         **values: Any,
     ) -> None:
-        """Let the driver do it, and ``otherwise`` when it refuses."""
+        """Let the driver do it, and ``otherwise`` when it refuses.
+
+        Keys and text go the other way first, as the driver calls lost ones sent.
+        """
         self._begin(window)
         self._desk.listening.note(window.id)
-        by_itself = False
-        if kind in ("key", "type"):
-            if not await asyncio.to_thread(self._desk.listening.again, window.id):
-                raise HandError(NOBODY_LISTENS)
-            by_itself = self._keyboard.is_needed(window.id)
+        with_keys = kind in ("key", "type")
+        if with_keys and not await asyncio.to_thread(
+            self._desk.listening.again, window.id
+        ):
+            raise HandError(NOBODY_LISTENS)
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
         self._fresh.clear()
         main = self._desk.main_of(window)
         self._desk.documents.before(main)
         with self._desk.acting_on(main):
-            if by_itself and await otherwise():
-                return
-            said = await self._driver.act(tool, window.process, window.id, **values)
-            done = said.refused and otherwise is not None and await otherwise()
+            done, said = with_keys and await otherwise(), None
+            if not done:
+                said = await self._driver.act(tool, window.process, window.id, **values)
+            if said is not None and said.refused and otherwise and not with_keys:
+                done = await otherwise()
         self._desk.documents.after(main)
-        if said.ok or done:
+        if done or said.ok:
             return
         if said.refused:
             raise HandError(_why(kind, said))

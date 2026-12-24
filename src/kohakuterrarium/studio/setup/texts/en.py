@@ -43,7 +43,7 @@ TEXTS: dict[str, str] = {
     "api.responses": "OpenAI Responses",
     "api.anthropic": "Anthropic-compatible",
     # Notice
-    "notice.request": "KT now sends one short request to {provider} to see whether a model really answers.",
+    "notice.request": "KT sends one short request to {provider} to see whether a model really answers.",
     # Checks
     "check.credentials": "Login read",
     "check.service": "{provider} reached",
@@ -69,7 +69,7 @@ TEXTS: dict[str, str] = {
     "done.creature": "Connected. New sessions start with the creature {creature}.",
     "note.small_context": "{model} runs with room for only {tokens} tokens. KT works best with 32,000 or more. For Ollama, set OLLAMA_CONTEXT_LENGTH=32768 and restart it.",
     "note.address": "The address is {address}.",
-    "note.no_tools": "{model} cannot call tools at this server, so a creature could only talk. Choose another model, or start the server with tools: llama.cpp with --jinja, vLLM with --enable-auto-tool-choice.",
+    "note.no_tools": "{model} takes no tool calls at this server, so KT has it write them as text, which works less well. Better: another model, or start the server with tools: llama.cpp with --jinja, vLLM with --enable-auto-tool-choice.",
     # A look at a saved provider
     "look.ok": "{provider} answers, models: {count}",
     "look.no_list": "{provider} answers, but it does not list its models. Enter their names exactly as it writes them.",
@@ -217,7 +217,7 @@ TEXTS: dict[str, str] = {
     "ktui.after.own_folder.title": "Work in a folder of your own",
     "ktui.after.own_folder.detail": "Start a session there and say what you need.",
     "ktui.after.gem.title": "Have Gems look after it all",
-    "ktui.after.gem.detail": "A creature that wakes by itself and writes to you, in Discord or Telegram too: `kt gems new Ruby`.",
+    "ktui.after.gem.detail": "A creature that wakes by itself and writes to you, in Discord, Telegram or QQ too: `kt gems new Ruby`.",
     "ktui.after.phone.title": "Use KT from your phone",
     "ktui.after.phone.detail": "The phone reaches a KT that runs as a server: `kt serve start`, then `kt serve tunnel`. Sessions go on there when you leave.",
     "ktui.after.more.title": "Find more creatures",

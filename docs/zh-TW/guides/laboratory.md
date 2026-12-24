@@ -21,6 +21,7 @@ Laboratory 讓一台**主機**管理在其他機器（**worker**）上執行的�
 | 讓其他機器加入 | 設定 → **機器** → **讓別台機器加入** | | 在第一台機器上 `kt serve start --mode lab-host` |
 | 加入一台機器 | 設定 → **機器** → **複製指令** | | 在第二台機器上 `kt lab-client` |
 | 在那台機器上啟動生物 | **新工作階段** → **執行位置** | | |
+| 把那裡的生物加進工作階段 | **加入工作階段** → **生物** | 關係圖頁面 → `a` | |
 | 給它自己的金鑰 | 設定 → **供應商** → **管理位置** | | 在那台機器上以它的 `KT_CONFIG_DIR` 執行 `kt login` |
 | 中斷或封鎖 | 設定 → **機器** → 那台機器的選單 | | |
 | 讓被封鎖的機器重新加入 | 設定 → **機器** → 那一列 → **解除封鎖** | | |
@@ -313,6 +314,7 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
 
 你寫的是一個常駐程式或 Python 進入點，想直接管理好幾台機器，不經過 FastAPI。那就像伺服器一樣，自己建起主機的節點和 worker 要連的位址：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 import asyncio
 
@@ -367,6 +369,7 @@ asyncio.run(main())
 1. **共用資料夾**：主機和 worker 掛上同一個網路磁碟，什麼都不用送。
 2. **`studio.deploy`**：把生物的資料夾送過去：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 from pathlib import Path
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
@@ -384,6 +387,7 @@ info = await service.add_creature(target_path, on_node="worker-gpu-1")
 
 `AgentConfig` 是在程式裡直接建立、磁碟上沒有資料夾時，把物件傳過去就好：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 
@@ -401,8 +405,11 @@ info = await service.add_creature(cfg, on_node="worker-gpu-1")
 
 一個*生態瓶*可以有分散在好幾台 worker 上的生物，用頻道連在一起。配方檔案裡（目前）不能寫每隻生物在哪一台；頁面的**執行位置**（或 `apply_recipe(..., on_node="worker-1")`）會把整份配方放到一台 worker 上，工作階段也存在那裡。同一份配方可以在好幾台 worker 上執行：一個生物 id 同一時間只在一台上使用，第二個團隊會得到帶編號的 id（`coder_2`）。要讓一個生態瓶跨越好幾台，請在程式裡一隻一隻建立：
 
+<!-- kt-docs: not run: needs a connected worker -->
 ```python
 # worker-1 上一隻 alpha，worker-2 上一隻 bravo
+alpha_cfg = AgentConfig(name="alpha", system_prompt="You write.")
+bravo_cfg = AgentConfig(name="bravo", system_prompt="You review.")
 alpha = await service.add_creature(alpha_cfg, on_node="worker-1")
 bravo = await service.add_creature(bravo_cfg, on_node="worker-2")
 

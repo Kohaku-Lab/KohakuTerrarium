@@ -111,6 +111,12 @@ export const useTabsStore = defineStore("tabs", {
       chat: state.byId[`attach:${target}`],
       inspector: state.byId[`inspect:${target}`],
     }),
+    /** Whether the chat of session `target` is on the screen. */
+    showsSession: (state) => (target) =>
+      Boolean(target) &&
+      [state.activeId, ...Object.values(state.tabGroups).map((group) => group.activeId)].some(
+        (id) => state.byId[id]?.kind === "attach" && state.byId[id].target === target,
+      ),
     focusedGroup: (state) => state.tabGroups[state.focusedGroupId] ?? null,
     groupCount: (state) => Object.keys(state.tabGroups).length,
     /** Tab specs in a group, in the group's strip order. */
@@ -216,7 +222,7 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** What History or the page of the pearls was opened to search for, given once. */
+    /** What History, a saved session or the page of the pearls was opened to search for, given once. */
     takeSearch(id) {
       const tab = this.byId[id]
       const search = tab?.search || ""
@@ -255,7 +261,7 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
-        if (["saved-sessions", "pearls"].includes(spec.kind) && spec.search)
+        if (["saved-sessions", "pearls", "session-viewer"].includes(spec.kind) && spec.search)
           this.byId[spec.id].search = spec.search
         if (spec.kind === "catalog" && spec.view) {
           this.byId[spec.id].view = spec.view
@@ -663,12 +669,16 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
-    /** Close the tabs of the saved session `name`, which was deleted. */
+    /** Close the tabs of the saved session `name`, which was deleted; whether there was one. */
     closeDeleted(name) {
+      let closed = false
       for (const tab of Object.values(this.byId)) {
         const shown = tab.kind === "session-viewer" ? tab.name : tab.saved_name || tab.target
-        if (SESSION_TABS.includes(tab.kind) && shown === name) this.closeTab(tab.id)
+        if (!SESSION_TABS.includes(tab.kind) || shown !== name) continue
+        this.closeTab(tab.id)
+        closed = true
       }
+      return closed
     },
 
     /** Refresh presentation fields without changing identity, placement, or focus. */

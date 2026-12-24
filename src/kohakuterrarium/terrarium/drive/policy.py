@@ -41,8 +41,8 @@ RETIRABLE_STATUSES = frozenset(
     {DriveStatus.COMPLETED, DriveStatus.FAILED, DriveStatus.CANCELLED}
 )
 
-# Completion and failure require active pursuit, a cancelled drive may start
-# again, any other terminal reopen requires an extension edge, and retirement
+# Failure requires active pursuit, completion that or a block, a cancelled drive may
+# start again, any other terminal reopen requires an extension edge, and retirement
 # follows another terminal outcome.
 GENERIC_TRANSITIONS: frozenset[tuple[DriveStatus, DriveStatus]] = frozenset(
     {
@@ -60,6 +60,7 @@ GENERIC_TRANSITIONS: frozenset[tuple[DriveStatus, DriveStatus]] = frozenset(
         (DriveStatus.WAITING, DriveStatus.CANCELLED),
         (DriveStatus.PAUSED, DriveStatus.CANCELLED),
         (DriveStatus.BLOCKED, DriveStatus.CANCELLED),
+        (DriveStatus.BLOCKED, DriveStatus.COMPLETED),
         (DriveStatus.WAITING, DriveStatus.PAUSED),
         (DriveStatus.BLOCKED, DriveStatus.PAUSED),
         (DriveStatus.WAITING, DriveStatus.BLOCKED),

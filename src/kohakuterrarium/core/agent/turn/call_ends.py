@@ -5,10 +5,11 @@ from typing import Any
 
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 
-_OWN_WORK = frozenset({EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT})
 # How much of a call's first text argument names its job.
 _ASKED_CHARS = 60
 
@@ -31,6 +32,7 @@ class AgentCallEndsMixin:
     def _open_call(self, job_id: str, kind: str, name: str, args: dict) -> None:
         given = {k: v for k, v in args.items() if not k.startswith("_")}
         self._open_calls[job_id] = (kind, name, given)
+        self._turn_worked = True
 
     def _forget_call(self, job_id: str) -> tuple[str, str, dict[str, Any]] | None:
         """Take the call out of the running ones and return it."""
@@ -61,38 +63,18 @@ class AgentCallEndsMixin:
             lines.append(f"{label} ({asked})" if asked else label)
         return lines
 
-    def _end_call(self, job_id: str, result: Any) -> None:
-        """Note the result of a job; a cancelled one says nothing about the call."""
-        call = self._forget_call(job_id)
+    def _end_call(self, ending: Ending) -> None:
+        """Note the end of a call for the plugins."""
+        call = self._forget_call(ending.job_id)
         if call is None:
             return
-        if isinstance(result, TriggerEvent):
-            facts = result.context or {}
-            metadata = facts.get("result_metadata")
-            error = facts.get("error") or ""
-            success = not error and facts.get("exit_code") in (None, 0)
-            cancelled = facts.get("cancelled") or facts.get("interrupted")
-        elif isinstance(result, BaseException):
-            metadata, error, success = None, str(result), False
-            cancelled = not isinstance(result, Exception)
-        else:
-            metadata = getattr(result, "metadata", None)
-            error = getattr(result, "error", None) or ""
-            success = bool(getattr(result, "success", not error))
-            cancelled = getattr(result, "cancelled", False) or getattr(
-                result, "interrupted", False
-            )
-        if cancelled:
-            return
         kind, name, args = call
-        refused = isinstance(metadata, dict) and metadata.get("refused")
-        self._ended_calls.append(
-            CallEnd(kind, name, args, not refused, success, str(error))
-        )
+        if (ended := call_end(kind, name, args, ending)) is not None:
+            self._ended_calls.append(ended)
 
     def _note_turn_events(self, events: list[TriggerEvent]) -> None:
         """Remember that something from outside waits for the model's answer."""
-        if any(event.type not in _OWN_WORK for event in events):
+        if any(event.type != EventType.TOOL_COMPLETE for event in events):
             self._outside_input = True
 
     async def _stopped_by_plugin(self, controller: Controller) -> bool:

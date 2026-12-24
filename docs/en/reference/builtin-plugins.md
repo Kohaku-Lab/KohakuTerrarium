@@ -20,8 +20,8 @@ of the sandbox plugin, see
 
 | Name | Priority | Hooks | Implements |
 |---|---|---|---|
-| [`sandbox`](#sandbox) | 1 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
-| [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
+| [`sandbox`](#sandbox) | 90 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
+| [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | Blocks a tool call that keeps failing the same way; ends a turn that repeats a refused call. |
 | [`persistent`](#persistent) | 50 | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `get_tool_visibility`, `on_event`, `on_turn_end`, `on_interrupt`, `on_compact_end` | `/persistent`: a mode that keeps the agent on its task, waking itself, until the task is done. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
@@ -30,12 +30,23 @@ of the sandbox plugin, see
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | Inline UI: `<ui>` components in replies (renderer `kt.ui`). |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
-| [`computer`](#computer) | 0 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
-| `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Drives and /goal](../guides/goal.md). |
+| [`computer`](#computer) | 50 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
+| `goal` | 50 | `contribute_user_commands` | `/goal`: a piece of work the creature keeps at over many turns. See [Drives and /goal](../guides/goal.md). |
 | `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gems](../guides/gems.md). The KT server switches it on for a Gems; in any other creature it adds nothing. |
 
-Lower priority runs earlier on `pre_*` hooks. The order above is the
-default registration order.
+Lower priority runs earlier, on `pre_*` and `post_*` hooks alike. A tool call goes
+through `browser`, `budget`, `repeat_guard`, then your own plugins (50 unless they say
+otherwise), then `sandbox` and at last `permgate`. So `sandbox` judges the arguments the
+tool really gets, also when a plugin before it rewrote them, and you are asked only about
+a call that nothing else refuses. Give a plugin that rewrites arguments a priority below
+90, and one that only watches a high one, such as 1000.
+
+A sub-agent has `repeat_guard`, the plugins of its own entry and those of the parent's
+`default_plugins`. The `sandbox` and `permgate` of its parent judge its calls as well; the
+prompt texts and the other hooks of the parent's plugins do not reach it.
+
+An option that a plugin does not have changes nothing, and the start says so with the name
+that was meant.
 
 `computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
 by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `computer` adds nothing until a place
@@ -292,11 +303,10 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
 
-When the hard threshold is crossed on any axis, the next
-`pre_tool_execute` / `pre_llm_call` / `pre_subagent_run` raises
-`PluginBlockError` with a message naming the axis. When the soft
-threshold is crossed, an alert is injected so the LLM can wind the
-work down voluntarily before the hard cap fires.
+At the soft number of an axis the model reads a reminder beside its newest message. At
+the hard one every further tool call and sub-agent is refused with a message that names
+the axis, and the model gives its answer with what it has; it may still be asked. Calls of
+one answer start together, so all of them run when there was room for the first.
 
 ### State
 
@@ -492,7 +502,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and who hears whom in the group (`group_channel`, `group_wire`). Adding a creature is asked about. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -687,7 +697,7 @@ Computer and browser**.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`, `windows.background`, `windows.seat`. Empty means those of the settings. |
+| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`, `windows.background`, `windows.seat`, `macos.background`. Empty means those of the settings. |
 
 The slash command `/computer` lists the desktops that are kept, `/computer reset`
 starts this creature's desktop over, and `/computer delete <id>` removes one. See the

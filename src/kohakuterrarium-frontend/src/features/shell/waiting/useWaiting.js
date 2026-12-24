@@ -2,7 +2,7 @@ import { ElMessage } from "element-plus"
 import { computed, effectScope, reactive, ref, shallowRef, watch } from "vue"
 
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
-import { isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
+import { driveKey, isPatient, waiterKey, waitingItems } from "@/features/shell/waiting/model"
 import {
   askingTargets,
   followedScopes,
@@ -11,9 +11,12 @@ import {
 import { useChatStore } from "@/features/chat/store/chat"
 import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { questionId, sessionOf } from "@/features/shell/waiting/sinceAsked"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { messageOf } from "@/features/symbionts/model/questions"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
+import { sessionAPI } from "@/platform/api/api"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
@@ -33,6 +36,8 @@ function create() {
   const targets = shallowRef([])
   const finished = shallowRef({})
   const settled = reactive(new Map())
+  // Ids of questions declined here whose end the lists do not show yet.
+  const declined = reactive(new Set())
   let seen = ""
 
   // Attention changes with every streamed event; only a change of what waits or ended counts here.
@@ -100,8 +105,21 @@ function create() {
       })),
     ),
   )
-  const all = computed(() => [...list(conversations.rows), ...outside.value])
+  const all = computed(() =>
+    [...list(conversations.rows), ...outside.value].filter(
+      (item) => !declined.has(questionId(item)),
+    ),
+  )
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
+  // What holds up the session on the screen is asked there.
+  const beside = ({ sessionId, scope }) =>
+    !tabs.showsSession(scope) && !tabs.showsSession(sessionId)
+  const elsewhere = computed(() => all.value.filter((item) => isPatient(item) || beside(item)))
+  /** The user decided about the drive `id` here: no older list brings it back. */
+  function decided(id) {
+    settled.set(driveKey(id), Date.now() + FETCH_MS)
+    setTimeout(() => conversations.fetchAll(), FETCH_MS)
+  }
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
   // An answered question leaves the server's list only at its next read.
@@ -133,6 +151,20 @@ function create() {
       ElMessage.error(translate(useLocaleStore().current || "en", "touch.ask.notSent"))
     }
     return sent
+  }
+
+  /** Say "no, or not now" to the question of `item`, without opening its session. */
+  async function decline(item) {
+    const id = questionId(item)
+    if (item.message) return answer(item, "no")
+    declined.add(id)
+    try {
+      await sessionAPI.declineQuestion(sessionOf(item), id)
+    } catch (error) {
+      declined.delete(id)
+      ElMessage.error(apiErrorDetail(error))
+    }
+    void conversations.fetchAll()
   }
 
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
@@ -171,12 +203,27 @@ function create() {
   const stops = [subscribeAttention(read), symbionts.watch()]
   const stop = () => stops.forEach((end) => end())
 
-  return { open, all, items, unsent, unsentCount, finished, sessionName, answer, show, stop }
+  return {
+    open,
+    all,
+    items,
+    elsewhere,
+    unsent,
+    unsentCount,
+    finished,
+    sessionName,
+    answer,
+    decided,
+    decline,
+    show,
+    stop,
+  }
 }
 
 /**
  * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
  * session: `items` those someone stands still for, `all` also the questions left open,
+ * `elsewhere` is `all` without what holds up the session on the screen,
  * `unsent` the sessions with answers that KT does not have yet.
  */
 export function useWaiting() {

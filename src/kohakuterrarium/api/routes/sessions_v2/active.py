@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.routes.looks import get_looks
 from kohakuterrarium.api.routes.persistence.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
@@ -29,14 +30,18 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import (
     AgentCreate,
     CreatureAdd,
+    LookRequest,
     RecipeApply,
     RenameRequest,
     SpawnBudget,
     TerrariumCreate,
 )
 from kohakuterrarium.api.session_folders import get_session_owner
+from kohakuterrarium.api.start_errors import start_errors_told
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
+from kohakuterrarium.looks.made import MadeLooks
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
@@ -49,6 +54,9 @@ from kohakuterrarium.terrarium.multi_node.service import (
     MultiNodeTerrariumService,
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = Router()
 
@@ -109,6 +117,18 @@ async def _run_lifecycle_action(
         raise
 
 
+async def _put_practice_away(service: TerrariumService) -> dict[str, str]:
+    """End a practice session that is over, now that there is a real one: ``put_away``, its id."""
+    if not runs_here(service):
+        return {}
+    try:
+        ended = await ask_here(service, "tutorial.put_away")
+    except Exception as error:  # noqa: BLE001 - the session that was asked for runs
+        logger.warning("The practice session was not ended", error=str(error))
+        ended = ""
+    return {"put_away": ended} if ended else {}
+
+
 @router.post("/creature")
 @detachable
 async def create_creature_session(
@@ -125,7 +145,7 @@ async def create_creature_session(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     config = await bringer.creature(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_creature(
             service,
             config_path=config.config,
@@ -138,9 +158,8 @@ async def create_creature_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
 
 
 @router.post("/terrarium")
@@ -156,7 +175,7 @@ async def create_terrarium_session(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     await bringer.team(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
@@ -168,9 +187,8 @@ async def create_terrarium_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
 
 
 # Compatibility routes preserve historical response identifiers while using the
@@ -189,7 +207,7 @@ async def create_agent_compat(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     config = await bringer.creature(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_creature(
             service,
             config_path=config.config,
@@ -209,9 +227,8 @@ async def create_agent_compat(
             "agent_id": creature_id,
             "session_id": session.session_id,
             "status": "running",
+            **await _put_practice_away(service),
         }
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
 
 
 @router.post("/terrariums")
@@ -226,7 +243,7 @@ async def create_terrarium_compat(
     node = req.on_node or HOST_NODE
     pwd = await work.start_in(req.pwd, service=service, node=node)
     await bringer.team(req.config_path, node)
-    try:
+    with start_errors_told():
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
@@ -238,9 +255,8 @@ async def create_terrarium_compat(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {"terrarium_id": session.session_id, "status": "running"}
-    except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, error_text(e))
+        away = await _put_practice_away(service)
+        return {"terrarium_id": session.session_id, "status": "running", **away}
 
 
 @router.post("/agents/{creature_id}/rename")
@@ -285,6 +301,22 @@ async def rename_session_creature(
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+@router.post("/{session_id}/creatures/{creature_id}/look")
+async def set_creature_look(
+    session_id: str,
+    creature_id: str,
+    req: LookRequest,
+    service: TerrariumService = Depends(get_service),
+    looks: MadeLooks = Depends(get_looks),
+):
+    """Show a creature with another picture: the id of a look of KT or of the account."""
+    await asyncio.to_thread(looks.check, req.look)
+    try:
+        return await lifecycle.set_look(service, creature_id, req.look)
+    except KeyError:
+        raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
 async def _resolve_session(service: TerrariumService, identifier: str):
@@ -563,15 +595,23 @@ async def add_session_creature(
         send_channels=req.send_channels,
     )
     try:
-        cid = await lifecycle.add_creature(
-            service, session_id, cfg, watched=req.watched
-        )
+        with start_errors_told():
+            cid = await _added(service, session_id, cfg, watched=req.watched)
     except NotFoundError as e:
         raise HTTPException(404, str(e))
-    except (ValueError, KeyError, FileNotFoundError, TypeError, AttributeError) as e:
-        # TypeError / AttributeError: a mistyped field in user-written config.
-        raise HTTPException(400, error_text(e))
     return {"creature_id": cid, "status": "running"}
+
+
+async def _added(
+    service: TerrariumService, session_id: str, config: CreatureConfig, *, watched: bool
+) -> str:
+    """The id of a creature that joined; a mistyped field in its config is a 400."""
+    try:
+        return await lifecycle.add_creature(
+            service, session_id, config, watched=watched
+        )
+    except (TypeError, AttributeError) as e:
+        raise HTTPException(400, error_text(e)) from e
 
 
 @router.post("/{session_id}/recipes")
@@ -592,13 +632,12 @@ async def apply_session_recipe(
         base = Path(pwd) if pwd else None
         await asyncio.to_thread(paths.check_values, named, base=base)
     try:
-        created = await lifecycle.apply_recipe_to_session(
-            service, session_id, config_path=req.config_path, watched=req.watched
-        )
+        with start_errors_told():
+            created = await lifecycle.apply_recipe_to_session(
+                service, session_id, config_path=req.config_path, watched=req.watched
+            )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
-    except (ValueError, FileNotFoundError) as e:
-        raise HTTPException(400, str(e))
     return {"creature_ids": created}
 
 

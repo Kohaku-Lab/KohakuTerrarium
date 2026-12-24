@@ -22,10 +22,12 @@ from kohakuterrarium.session.store.records.artifacts import (
     was_deleted,
 )
 from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 _ARTIFACT_URL_RE = re.compile(r"^/api/sessions/(?P<sid>[^/]+)/artifacts/(?P<path>.+)$")
+_NO_PICTURE = "application/octet-stream"
 # What the model reads where a picture was that the user deleted.
 DELETED_PICTURE = "[The user deleted this picture.]"
 _ARTIFACT_MIME_BY_EXT = {
@@ -90,15 +92,24 @@ def artifact_reference(url: str) -> tuple[str, str] | None:
 
 
 def file_reference_path(url: str) -> Path | None:
-    """Return the path of a local file URL, excluding remote file authorities."""
+    """Return the path of a local file URL, excluding files of other computers."""
     if not isinstance(url, str) or not url.startswith("file://"):
         return None
     try:
         if urlparse(url).netloc.lower() not in ("", "localhost"):
             return None
-        return coerce_fs_path(url)
+        path = coerce_fs_path(url)
     except ValueError:
         return None
+    return None if str(path).startswith(("\\\\", "//")) else path
+
+
+def open_file_path(url: str) -> Path | None:
+    """:func:`file_reference_path`; one that the limits in force close raises."""
+    path = file_reference_path(url)
+    if path is not None:
+        require_open(path)
+    return path
 
 
 def session_media_path(url: str, *, session_path: Path) -> Path | None:
@@ -106,13 +117,13 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
 
     A file that came along from another machine goes before one of this disk, and
     the session's own copy stands in for an artifact of a session that is gone.
-    Raises :class:`ArtifactDeletedError` for one the user deleted from the session.
+    Raises :class:`ArtifactDeletedError` for one the user deleted from the session,
+    and :class:`ClosedPathError` for a file that is closed to the account.
     """
     own = artifacts_folder(session_path)
-    file_path = file_reference_path(url)
-    if file_path is not None:
+    if file_reference_path(url) is not None:
         carried = own / carried_name(written_path(url))
-        return carried if carried.is_file() else file_path
+        return carried if carried.is_file() else open_file_path(url)
     reference = artifact_reference(url)
     if reference is None:
         return None
@@ -127,7 +138,7 @@ def session_media_path(url: str, *, session_path: Path) -> Path | None:
         return resolve_artifact_file(own, filename)
 
 
-def _image_mime(data: bytes) -> str | None:
+def image_mime(data: bytes) -> str | None:
     """Identify raster MIME types by signature without decoding pixels."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -142,9 +153,15 @@ def _image_mime(data: bytes) -> str | None:
 
 def media_type(path: Path, data: bytes) -> str:
     """The MIME type of the media file ``path`` that holds ``data``."""
-    return _image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
-        path.suffix.lower(), "application/octet-stream"
+    return image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
+        path.suffix.lower(), _NO_PICTURE
     )
+
+
+def require_picture(url: str, path: Path, data: bytes) -> None:
+    """Refuse a ``file://`` address in a conversation that names no picture."""
+    if url.startswith("file://") and media_type(path, data) == _NO_PICTURE:
+        raise ValueError(f"no picture: {path.name}")
 
 
 def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> str:
@@ -156,6 +173,7 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
         if path is None:
             return url
         data = path.read_bytes()
+        require_picture(url, path, data)
     except ArtifactDeletedError:
         return url
     except Exception as exc:

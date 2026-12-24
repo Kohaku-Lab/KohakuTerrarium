@@ -25,7 +25,8 @@ from kohakuterrarium.core.agent.shutdown import (
     spawn_stage,
 )
 from kohakuterrarium.core.agent.turn.input import stop_input
-from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState, JobType
+from kohakuterrarium.core.jobs.ending import Ending
+from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -77,11 +78,16 @@ class AgentLifecycleMixin:
         )
 
     async def interrupt_and_wait(
-        self, *, timeout: float = 10.0, send_now: bool = False, by_user: bool = True
+        self,
+        *,
+        timeout: float = 10.0,
+        send_now: bool | str = False,
+        by_user: bool = True,
     ) -> None:
         """Interrupt the captured turn and wait until its finalization releases it."""
         completion = getattr(self, "_turn_completion", None)
-        self.interrupt(send_now=send_now, by_user=by_user)
+        if not self.interrupt(send_now=send_now, by_user=by_user):
+            return
         await wait_for_turn_completion(self, completion, timeout=timeout)
 
     @property
@@ -374,9 +380,9 @@ class AgentLifecycleMixin:
             if callable(persist_snapshot):
                 await self._run_stage(state, "persist_snapshot", persist_snapshot())
         controller = getattr(self, "controller", None)
-        cleanup_inline_files = getattr(controller, "cleanup_inline_files", None)
-        if callable(cleanup_inline_files):
-            cleanup_inline_files()
+        given = getattr(controller, "given", None)
+        if given is not None:
+            given.cleanup()
         jobs = getattr(getattr(self, "executor", None), "job_store", None)
         if jobs is not None:
             jobs.discard_outputs()
@@ -509,52 +515,19 @@ class AgentLifecycleMixin:
             if job_id in active_direct_jobs:
                 continue
             seen.add(job_id)
-            is_subagent = getattr(status, "job_type", None) == JobType.SUBAGENT
-            name = getattr(status, "type_name", "") or job_id
-            error = AGENT_STOPPED
             if store is not None and hasattr(store, "update_status"):
-                store.update_status(job_id, state=JobState.CANCELLED, error=error)
-            metadata: dict[str, Any] = {
-                "job_id": job_id,
-                "interrupted": True,
-                "cancelled": False,
-                "final_state": "interrupted",
-                "error": error,
-            }
-            if is_subagent:
-                metadata["result"] = error
-            # Pair only announced native calls; an orphan result would invalidate text-mode history.
-            meta = getattr(self, "_direct_job_meta", {}).get(job_id) or {}
-            tool_call_id = meta.get("tool_call_id")
-            controller = getattr(self, "controller", None)
-            if tool_call_id and controller is not None:
-                if controller.conversation.owes_tool_response(
-                    tool_call_id, meta.get("announcement")
-                ):
-                    metadata["tool_call_id"] = tool_call_id
-                    try:
-                        controller.conversation.append(
-                            "tool",
-                            error,
-                            tool_call_id=tool_call_id,
-                            name=meta.get("name") or name,
-                            metadata={"job_id": job_id, "tool_result_phase": "final"},
-                        )
-                    except Exception:  # pragma: no cover - defensive
-                        logger.warning(
-                            "Failed to pair interrupted tool result",
-                            job_id=job_id,
-                            exc_info=True,
-                        )
-            router.notify_activity(
-                "subagent_error" if is_subagent else "tool_error",
-                f"[{name}] INTERRUPTED: {error}",
-                metadata=metadata,
-            )
+                store.update_status(
+                    job_id, state=JobState.CANCELLED, error=AGENT_STOPPED
+                )
+            ending = Ending(job_id, "interrupted", AGENT_STOPPED)
+            meta = direct_jobs.get(job_id) or {}
+            self._tell_ended(ending)
+            if meta.get("tool_call_id"):
+                self._answer_stopped_call(meta, ending)
             logger.info(
                 "Finalized in-flight job on stop",
                 job_id=job_id,
-                kind="subagent" if is_subagent else "tool",
+                kind=status.job_type.value,
             )
         return had_jobs
 

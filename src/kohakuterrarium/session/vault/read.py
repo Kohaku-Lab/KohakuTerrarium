@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
+from kohakuterrarium.session.vault.library import KVault
 
 _MISSING_TABLE = "no such table"
 
@@ -79,12 +79,13 @@ def wal_path(path: Path) -> Path:
     return Path(f"{path}-wal")
 
 
-def read_uri(path: Path) -> str:
+def read_uri(path: Path, snapshot: bool = True) -> str:
     """Names ``path`` so that no table opened by it writes to it.
 
-    Tables that are to be made by opening them cannot be opened so.
+    Tables that are to be made by opening them cannot be opened so. ``snapshot`` is
+    as in :func:`open_read_table`.
     """
-    mode = "immutable=1" if is_snapshot_target(path, True) else "mode=ro"
+    mode = "immutable=1" if is_snapshot_target(path, snapshot) else "mode=ro"
     return f"{path.absolute().as_uri()}?{mode}"
 
 

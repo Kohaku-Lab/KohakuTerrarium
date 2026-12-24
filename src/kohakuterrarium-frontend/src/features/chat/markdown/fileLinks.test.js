@@ -55,7 +55,7 @@ describe("file links in Markdown", () => {
   })
 
   it("does not turn a file name into a web address", () => {
-    const { wrapper } = render("README.md, main.py and https://example.com/x.py")
+    const { wrapper } = render("README.md, main.py, 把清單.md給我 and https://example.com/x.py")
     expect(wrapper.findAll("a[href]").map((a) => a.attributes("href"))).toEqual([
       "https://example.com/x.py",
     ])

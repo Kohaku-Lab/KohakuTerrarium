@@ -31,9 +31,11 @@ describe("TraceEventRow sub-agent model identity", () => {
 
   it("says the tokens of an event, and the cached ones only where there are some", () => {
     const usage = { type: "token_usage", prompt_tokens: 1200, completion_tokens: 30 }
-    expect(row(usage).text()).toContain("1.2k in / 30 out")
+    expect(row(usage).text()).toContain("1.2K in, 30 out")
     expect(row(usage).text()).not.toContain("cached")
-    expect(row({ ...usage, cached_tokens: 900 }).text()).toContain("1.2k in / 30 out / 900 cached")
+    expect(row({ ...usage, cached_tokens: 900 }).text()).toContain(
+      "1.2K in (900 of it cached), 30 out",
+    )
   })
 
   it("names the hooks a turn's summed timings are of", () => {

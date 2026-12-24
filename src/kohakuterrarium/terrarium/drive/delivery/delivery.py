@@ -87,7 +87,9 @@ class DriveDispatcher(DeliveryFailureMixin):
         observer: DriveObserver | None = None,
         owner: str = "drive-dispatcher",
         readiness_generation: Callable[[str], int] | None = None,
+        awaits_user: Callable[[DriveRecord], bool] | None = None,
         scan_callback: Callable[[], Awaitable[None]] | None = None,
+        after_round: Callable[[], Awaitable[None]] | None = None,
         ack_callback: Callable[[str], Awaitable[None]] | None = None,
         interrupt_callback: Callable[[str], Awaitable[None]] | None = None,
         lease_seconds: float = 30.0,
@@ -102,7 +104,10 @@ class DriveDispatcher(DeliveryFailureMixin):
         self._observer = observer
         self._owner = owner
         self._readiness_gen = readiness_generation or (lambda _drive_id: 0)
+        # Whether a drive waits until the user has approved its end.
+        self._awaits_user = awaits_user or (lambda _record: False)
         self._scan_callback = scan_callback
+        self._after_round = after_round
         self._ack_callback = ack_callback
         self._interrupt_callback = interrupt_callback
         self._lease_seconds = lease_seconds
@@ -219,6 +224,8 @@ class DriveDispatcher(DeliveryFailureMixin):
                     await self._scan_callback()
                 await self.dispatch_once()
                 await self._note_waiting()
+                if self._after_round is not None:
+                    await self._after_round()
                 if self._stop_watching is None:
                     # The storage does not tell of changes.
                     self._rest.look_soon()
@@ -289,9 +296,13 @@ class DriveDispatcher(DeliveryFailureMixin):
         dispatched_assignees: set[str],
     ) -> None:
         gen = self._readiness_gen(delivery.drive_id)
-        if is_delivery_stale(
-            delivery, record, assignment, current_readiness_generation=gen
-        ) or await self._already_admitted(delivery):
+        if (
+            is_delivery_stale(
+                delivery, record, assignment, current_readiness_generation=gen
+            )
+            or (delivery.reason == "ready" and self._awaits_user(record))
+            or await self._already_admitted(delivery)
+        ):
             # A logical key may reach a creature only once. Stale rows and later
             # physical duplicates are superseded before delivery.
             self._withdrawn.discard(delivery.delivery_id)
@@ -437,7 +448,10 @@ class DriveDispatcher(DeliveryFailureMixin):
             match settlement.status:
                 case SettlementStatus.OK:
                     await self._repo.mark_delivery(
-                        delivery.delivery_id, "acknowledged", now=now
+                        delivery.delivery_id,
+                        "acknowledged",
+                        detail=settlement.detail,
+                        now=now,
                     )
                     emit_observation(
                         self._observer,

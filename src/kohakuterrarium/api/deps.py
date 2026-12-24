@@ -182,7 +182,7 @@ def get_command_authority(
         return CommandAuthority("user:local", True)
     if user is None:
         return CommandAuthority("user:anonymous", False)
-    return CommandAuthority(f"user:{user.id}", user.role == "admin", work.by_machine())
+    return CommandAuthority(f"user:{user.id}", True, work.by_machine())
 
 
 def get_present_service(

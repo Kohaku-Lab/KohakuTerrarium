@@ -75,7 +75,7 @@
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -121,8 +121,10 @@ import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
+import { tellDone, tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
 import { packageName } from "@/features/catalog/packageName"
 import { usersOf } from "@/features/catalog/packageUse"
+import { updateFor } from "@/features/catalog/updates"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
@@ -130,7 +132,6 @@ import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
-import { inPageLanguage } from "@/platform/api/said"
 import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
@@ -142,7 +143,7 @@ const props = defineProps({ initialTab: { type: String, default: "browse" }, ini
 
 const emit = defineEmits(["view"])
 
-const { t, locale } = useI18n()
+const { t, locale, describe } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
 const { openWorkspace } = useStudioWorkspace()
@@ -220,6 +221,9 @@ const installedByName = computed(() => {
   return found
 })
 // What "Update all" has to do; without any the button is disabled.
+/** What an entry of the marketplace says it is for; an installed package may say it in more languages. */
+const about = (pkg) => describe([pkg, installedByName.value.get(pkg.name)].find((one) => one?.description_i18n?.[locale.value]) || pkg)
+
 const gitInstalled = computed(() => installed.value.filter((p) => p.updates))
 
 const searchPlaceholder = computed(() => {
@@ -230,12 +234,12 @@ const searchPlaceholder = computed(() => {
 
 const currentList = computed(() => {
   if (activeTab.value === "browse") {
-    return marketplace.search({ query: query.value, tag: activeTag.value })
+    return marketplace.search({ query: query.value, tag: activeTag.value, describe: about })
   }
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return `${packageName(pkg, t)} ${describe(pkg)}`.toLowerCase().includes(q)
   })
 })
 
@@ -344,17 +348,10 @@ async function onUninstall(pkg) {
   try {
     const { notes } = await registryAPI.uninstall(pkg.name, { onNode: target.value })
     await loadInstalled()
-    tell(t("library.uninstall.done", { name: pkg.name }), notes)
+    tellDone(t, t("library.uninstall.done", { name: pkg.name }), notes)
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
   }
-}
-
-/** Says that something worked: a line that goes by, or a box when there are `notes`. */
-function tell(done, notes = []) {
-  if (!notes.length) return ElMessage.success(done)
-  const lines = notes.map((note) => inPageLanguage(note, "text")).join("\n\n")
-  ElMessageBox.alert(lines, done, { closeOnPressEscape: true, closeOnClickModal: true, confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line", overflowWrap: "anywhere" } }).catch(() => {})
 }
 
 async function onUpdate(pkg) {
@@ -363,13 +360,13 @@ async function onUpdate(pkg) {
   updatingSet.value = next
   try {
     const onNode = target.value
-    // A copied one has no address to ask, but the marketplace may have it.
-    const listed = pkg.updates === false && !pkg.lacks?.length ? listedAs(pkg) : null
+    // A copied one has no address to ask, but the marketplace may have it. One that was
+    // asked for by its version stays at it until it is installed without.
+    const asks = pkg.updates === false || (pkg.pinned && updateFor(pkg, listedAs(pkg)))
+    const listed = asks && !pkg.lacks?.length ? listedAs(pkg) : null
     const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name, onNode }) : await registryAPI.update(pkg.name, { onNode })
     await loadInstalled()
-    if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
-    else if (r?.status === "skipped") ElMessage.info(t("library.update.none", { name: pkg.name }))
-    else tell(t(r?.complete === false ? "library.update.incomplete" : "library.update.done", { name: pkg.name }), r?.notes)
+    tellUpdated(t, pkg.name, r)
   } catch (err) {
     const message = saidOfUpdate(t, err?.response?.data?.detail || err?.message || String(err))
     ElMessage.error({ message, customClass: "whitespace-pre-line" })
@@ -385,8 +382,7 @@ async function onUpdateAll() {
   updatingAll.value = true
   try {
     const r = await registryAPI.updateAll()
-    const lines = (r.lines || []).map((line) => saidOfUpdate(t, inPageLanguage(line, "text"))).join("\n")
-    await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line" } }).catch(() => {})
+    await tellUpdatedAll(t, r)
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))

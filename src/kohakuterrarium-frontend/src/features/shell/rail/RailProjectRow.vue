@@ -4,11 +4,12 @@
     <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
       <span v-if="dropTarget?.zone !== 'project' && lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
-      <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" role="button" tabindex="0" :aria-expanded="expanded" data-test="project-name" @keydown.enter.space.self.prevent="projects.toggleExpanded(project.id)" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
+      <InlineName defer-click class="min-w-0 truncate kt-text-body" :class="[projectAbove && !editingName ? '' : 'flex-1', project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200']" role="button" tabindex="0" :aria-expanded="expanded" data-test="project-name" @keydown.enter.space.self.prevent="projects.toggleExpanded(project.id)" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
+      <span v-if="projectAbove && !editingName" class="flex-1 min-w-0 truncate kt-text-caption text-warm-500" data-test="project-above">{{ projectAbove }}</span>
       <span v-if="isRemoteProject(project)" class="max-w-[45%] truncate kt-text-caption text-warm-500" data-test="project-machine">{{ project.node }}</span>
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" data-test="project-pinned" />
       <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 kt-text-micro text-aquamarine-shadow dark:text-aquamarine-light" :title="t('lab.rail.projects.running', { n: project.running_count })" role="img" :aria-label="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ project.running_count }}</span>
-      <span v-if="project.session_count !== project.running_count" class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" role="img" :aria-label="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
+      <span v-if="project.session_count > (project.running_count || 0)" class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" role="img" :aria-label="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
       <button v-if="project.hidden" type="button" class="shrink-0 kt-text-micro px-1 rounded text-iolite hover:bg-iolite/10" data-test="project-unhide" @click.stop="projects.unhide(project.id)">{{ t("lab.rail.projects.unhide") }}</button>
       <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
@@ -31,8 +32,8 @@
 
     <Teleport to="body">
       <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
-        <div ref="menuEl" role="menu" :aria-label="project.name" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
-          <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ project.name }}</div>
+        <div ref="menuEl" role="menu" :aria-label="projectLabel(project)" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
+          <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ projectLabel(project) }}</div>
           <template v-for="(item, i) in menuItems" :key="item.id || `sep-${i}`">
             <div v-if="item.separator" class="border-t border-warm-200 dark:border-warm-700 my-1" />
             <button v-else type="button" role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50 disabled:cursor-not-allowed" :class="item.id === 'forget' ? 'text-coral' : ''" :disabled="item.enabled === false" :title="item.hint || ''" :data-test="`project-action-${item.id}`" @click="choose(item.id)"><span :class="MENU_ICONS[item.id]" />{{ item.label }}</button>
@@ -52,8 +53,10 @@ import RailItem from "@/features/shell/rail/RailItem.vue"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import RailProjectSession from "@/features/shell/rail/RailProjectSession.vue"
 import { projectMenuItems } from "@/features/shell/rail/projectMenu"
+import { projectLabel } from "@/features/shell/store/projectName"
 import { newHereBlocker } from "@/features/shell/store/newHere"
 import { projectRowsFromCache, sessionDropAnchor, sessionSavedName } from "@/features/shell/rail/projectSessions"
+import { isPatient } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -88,6 +91,8 @@ const conversations = useConversationsStore()
 const cluster = useClusterStore()
 const tabs = useTabsStore()
 const editingName = ref(false)
+// What tells it from another of its name; its machine stands beside it anyway.
+const projectAbove = computed(() => (props.project.above === props.project.node ? "" : props.project.above))
 const menuAt = ref(null)
 const backdropEl = ref(null)
 const menuEl = ref(null)
@@ -99,7 +104,7 @@ const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.
 const waiting = useWaiting()
 const asks = computed(() => {
   const ids = new Set(conversations.liveRows.filter((row) => row.project?.id === props.project.id).map((row) => row.runtime_id))
-  return waiting.items.value.filter((item) => ids.has(item.sessionId))
+  return waiting.elsewhere.value.filter((item) => !isPatient(item) && ids.has(item.sessionId))
 })
 const lineTarget = computed(() => {
   if (props.dropTarget?.zone !== "block") return props.dropTarget

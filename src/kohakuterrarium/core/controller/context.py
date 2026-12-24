@@ -1,10 +1,10 @@
 """Formatting of trigger events into provider-facing user context."""
 
-import re
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.jobs.ending import ending_of, put_before
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -14,48 +14,6 @@ from kohakuterrarium.llm.message import (
     normalize_content_parts,
 )
 
-_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-_ERROR_SUMMARY_LIMIT = 512
-
-
-def _summarize_tool_error(error: str) -> str:
-    """Return a bounded diagnostic without provider-irrelevant traceback frames."""
-    cleaned = _ANSI_ESCAPE_RE.sub("", error).strip()
-    if "Traceback (most recent call last):" in cleaned:
-        lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
-        cleaned = lines[-1] if lines else ""
-    else:
-        cleaned = " ".join(cleaned.split())
-    if len(cleaned) <= _ERROR_SUMMARY_LIMIT:
-        return cleaned
-    return cleaned[: _ERROR_SUMMARY_LIMIT - 1] + "…"
-
-
-def _tool_completion_prefix(event: TriggerEvent) -> str:
-    """Describe the actionable completion state of one tool event."""
-    context = event.context or {}
-    final_state = str(context.get("final_state", "")).lower()
-    cancelled = (
-        bool(context.get("cancelled"))
-        or bool(context.get("interrupted"))
-        or final_state in {"cancelled", "interrupted"}
-    )
-    if cancelled:
-        return f"[Tool {event.job_id} cancelled]"
-
-    exit_code = context.get("exit_code")
-    error = context.get("error")
-    if error or (exit_code is not None and exit_code != 0):
-        exit_detail = f", exit {exit_code}" if exit_code not in (None, 0) else ""
-        prefix = f"[Tool {event.job_id} failed{exit_detail}]"
-        if error:
-            summary = _summarize_tool_error(str(error))
-            if summary:
-                prefix = f"{prefix}\nError: {summary}"
-        return prefix
-
-    return f"[Tool {event.job_id} completed]"
-
 
 def split_results(
     events: list[TriggerEvent],
@@ -64,7 +22,7 @@ def split_results(
     results = [
         event
         for event in events
-        if event.type in (EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT)
+        if event.type == EventType.TOOL_COMPLETE
         and (event.job_id or event.get_text_content())
     ]
     taken = {id(event) for event in results}
@@ -149,21 +107,12 @@ def _formatted_events(
                 # Internal wakes only resume processing; their results already
                 # exist in conversation and must not become fabricated tool output.
                 continue
-            prefix = _tool_completion_prefix(event)
-            if isinstance(event.content, list):
-                append_multimodal(prefix, event.content)
+            ending = ending_of(event.job_id, event)
+            told = ending.told()
+            if isinstance(told, list):
+                append_multimodal(ending.delivery_line(), told)
             else:
-                content_text = event.get_text_content()
-                parts.append(
-                    TextPart(
-                        text=f"{prefix}\n{content_text}" if content_text else prefix
-                    )
-                )
-        elif event.type == "subagent_output":
-            content_text = event.get_text_content()
-            parts.append(
-                TextPart(text=f"[Sub-agent {event.job_id} output]\n{content_text}")
-            )
+                parts.append(TextPart(text=put_before(ending.delivery_line(), told)))
         elif event.prompt_override:
             if isinstance(event.content, list):
                 append_multimodal(event.prompt_override, event.content)

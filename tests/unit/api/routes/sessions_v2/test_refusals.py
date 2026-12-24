@@ -46,6 +46,9 @@ BODY_OF = {
     "POST chat": {"message": "x"},
     "POST pearls": {"kind": "doc", "content": "x"},
     "POST pearls/{pearl_id}/versions": {"based_on": "v", "content": "x"},
+    "POST shell-lines": {"id": "line-one", "line": "x"},
+    "POST memory/take-over": {"folder": "x"},
+    "POST active/look": {"look": "coral"},
     "POST undo": {"changes": [{"id": "c", "path": "x", "hunks": []}]},
 }
 MUTATIONS = {
@@ -185,6 +188,7 @@ async def test_a_value_that_cannot_be_used(ask):
         "PATCH scratchpad",
         "POST active/rename",
         "POST command",
+        "POST memory/take-over",
         "POST model",
         "POST modules/{module_type}/{name}/toggle",
         "POST topology/wire",

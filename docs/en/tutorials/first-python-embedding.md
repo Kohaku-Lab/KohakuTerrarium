@@ -179,11 +179,13 @@ Create a folder `workdir` next to the script and put a file in it.
 
 ```python
 import asyncio
+from pathlib import Path
 
 from kohakuterrarium import Terrarium
 
 
 async def main() -> None:
+    Path("workdir").mkdir(exist_ok=True)
     async with Terrarium() as engine:
         clerk = await engine.add_creature(
             "@kt-biome/creatures/general",

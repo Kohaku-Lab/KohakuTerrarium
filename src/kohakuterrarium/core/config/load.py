@@ -72,6 +72,7 @@ from kohakuterrarium.utils.env_interp import (
 )
 from kohakuterrarium.utils.limits import current_limits, is_open, require_open
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 
 logger = get_logger(__name__)
 
@@ -205,12 +206,34 @@ def config_folders(agent_path: str | Path) -> list[Path]:
 # It is re-exported above as `_merge_configs` so existing imports keep working.
 
 
+def _without_removed_tools(tools: list[Any]) -> list[Any]:
+    """The entries of ``tools:`` without the built-in ones that KT had once."""
+
+    def is_there(entry: Any) -> bool:
+        entry = {"name": entry} if isinstance(entry, str) else entry
+        return (
+            not isinstance(entry, dict)
+            or entry.get("name") not in REMOVED_TOOLS
+            or entry.get("type", "builtin") != "builtin"
+        )
+
+    return [entry for entry in tools if is_there(entry)]
+
+
+def _is_of_another_package(ref: str | None, heir: Path) -> bool:
+    """Whether ``ref`` is in an installed package and the folder ``heir`` is not in it."""
+    if ref is None or ref.startswith("@/"):
+        return False
+    return ref.split("/")[0] != (package_ref(heir) or "").split("/")[0]
+
+
 def _load_base_config_data(
     base_path: Path, heirs: tuple[Path, ...] = ()
 ) -> dict[str, Any] | None:
     """Load raw config data from a base config directory.
 
-    ``heirs`` are the folders that inherit from it, the creature's own first.
+    ``heirs`` are the folders that inherit from it, the creature's own first. A
+    tool that KT had once is not inherited from another package.
     """
     config_file = _find_config_file(base_path)
     if config_file is None:
@@ -246,6 +269,9 @@ def _load_base_config_data(
 
     ancestor_refs = list(data.get("_package_config_refs", []))
     own_ref = package_ref(base_path)
+    if heirs and _is_of_another_package(own_ref, heirs[-1]):
+        if isinstance(tools := data.get("tools"), list):
+            data["tools"] = _without_removed_tools(tools)
     data["_package_config_refs"] = ([own_ref] if own_ref else []) + [
         ref for ref in ancestor_refs if ref != own_ref
     ]
@@ -546,6 +572,7 @@ def _construct_agent_config(
         child_models=_model_overrides(config_data, "child_models"),
         spawn=_spawn_config(config_data),
         version=config_data.get("version", "1.0"),
+        look=config_data.get("look") or "",
         # ``llm:`` is the canonical YAML key; ``llm_profile:`` (the
         # dataclass field name) is accepted as an alias so writing the
         # field name in YAML is no longer silently dropped.
@@ -636,6 +663,7 @@ def _construct_agent_config(
         agent_path=agent_path,
         session_key=config_data.get("session_key"),
         mcp_servers=_listed(config_data, "mcp_servers"),
+        mcp_registry=config_data.get("_mcp_registry"),
         plugins=_listed(config_data, "plugins"),
         memory=_memory_settings(config_data.get("memory")),
         history=dict(config_data.get("history") or {}),
@@ -763,21 +791,16 @@ def _render_prompt_context(config: AgentConfig) -> None:
 
 
 def _merge_global_mcp_servers(config_data: dict[str, Any]) -> dict[str, Any]:
-    """Merge global mcp_servers.yaml into creature config as implicit baseline.
+    """Add the servers for every creature to those of a creature's config.
 
-    Global servers are added unless the creature already defines a server
-    with the same ``name`` (creature-wins, :func:`_merge_identity_list`
-    semantics); a missing or malformed global file degrades silently.
+    One of the same name in the config goes before; a missing or malformed global file
+    degrades silently.
     """
-    global_servers = load_global_mcp_servers()
-    if not global_servers:
-        return config_data
-
-    creature_servers = config_data.get("mcp_servers") or []
-    # global = base, creature = child → creature wins on name collision
-    config_data["mcp_servers"] = _merge_identity_list(
-        global_servers, creature_servers, "name"
-    )
+    shared = load_global_mcp_servers()
+    config_data["_mcp_registry"] = shared
+    if shared:
+        own = config_data.get("mcp_servers") or []
+        config_data["mcp_servers"] = _merge_identity_list(shared, own, "name")
     return config_data
 
 

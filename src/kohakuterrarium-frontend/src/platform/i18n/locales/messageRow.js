@@ -44,6 +44,9 @@ export default {
     "chat.row.nextRegen": "Next regen",
     "chat.row.regenerate": "Regenerate",
     "chat.row.regenerateLabel": "Regenerate response",
+    "chat.row.apart": "Go on from here in a new session",
+    "chat.row.apartDone": "This is a copy up to that answer; the first session stays as it is.",
+    "chat.row.apartFailed": "Could not go on from here: {message}",
     "chat.row.compacting": "Compacting context...",
     "chat.row.compactAway": "Was compacting context when the machine went away",
     "chat.row.compactSkipped": "Compaction skipped",
@@ -77,7 +80,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "The file of this session was damaged. What could still be read, and what the older file has, is here.",
     "chat.fileNote.notSaved":
-      "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are lost.",
+      "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are kept in another folder if there is room, and are back when KT opens the session again.",
     "chat.fileNote.newElsewhere":
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
@@ -88,11 +91,25 @@ export default {
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.littleRoom":
+      "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
+    "chat.fileNote.lessRoom":
+      "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}",
+    "chat.fileNote.callsAsText":
+      "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.",
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
+    "chat.fileNote.keyMissingFile":
+      "This creature works without {key}, which is not on the computer it runs on: write it into {file}, then open the session again.",
+    "chat.fileNote.keyMissingCommand":
+      "This creature works without {key}, which is not on the computer it runs on: give it there with “{command}”, then open the session again.",
+    "chat.fileNote.keyMissingOptions":
+      "This creature works without {key}, which is not on the computer it runs on: give it again in the options of “{options}”.",
     "chat.fileNote.pluginFailed":
       "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
+    "chat.fileNote.callUnchecked":
+      "The plugin “{plugin}” failed, so this call of {tool} went on without its check.",
     "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
@@ -167,6 +184,9 @@ export default {
     "chat.row.nextRegen": "下一個回覆版本",
     "chat.row.regenerate": "重新產生",
     "chat.row.regenerateLabel": "重新產生回覆",
+    "chat.row.apart": "從這裡在新的工作階段繼續",
+    "chat.row.apartDone": "這是到那則回答為止的副本，原來的工作階段保持不變。",
+    "chat.row.apartFailed": "無法從這裡繼續：{message}",
     "chat.row.compacting": "正在壓縮上下文…",
     "chat.row.compactAway": "機器離線時正在壓縮上下文",
     "chat.row.compactSkipped": "已略過壓縮",
@@ -197,7 +217,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
     "chat.fileNote.notSaved":
-      "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，最近的對話會遺失。",
+      "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，只要還有空間，最近的對話會放在另一個資料夾，下次開啟這個工作階段時就會回來。",
     "chat.fileNote.newElsewhere":
       "這隻生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
     "chat.fileNote.newConversation":
@@ -207,10 +227,24 @@ export default {
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
+    "chat.fileNote.littleRoom":
+      "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
+    "chat.fileNote.lessRoom":
+      "{model} 最多可以有 {most} Token 的上下文，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
+    "chat.fileNote.callsAsText":
+      "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
+    "chat.fileNote.keyMissingFile":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：把它寫進 {file}，再重新開啟工作階段。",
+    "chat.fileNote.keyMissingCommand":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在那裡用「{command}」輸入，再重新開啟工作階段。",
+    "chat.fileNote.keyMissingOptions":
+      "這隻生物現在沒有 {key} 可用，因為它執行所在的電腦上沒有這個值：在「{options}」的選項裡再填一次。",
     "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+    "chat.fileNote.callUnchecked":
+      "外掛「{plugin}」出錯，所以這次 {tool} 呼叫沒有經過它的檢查就繼續了。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
@@ -282,6 +316,9 @@ export default {
     "chat.row.nextRegen": "下一个回复版本",
     "chat.row.regenerate": "重新生成",
     "chat.row.regenerateLabel": "重新生成回复",
+    "chat.row.apart": "从这里在新的会话继续",
+    "chat.row.apartDone": "这是到那条回答为止的副本，原来的会话保持不变。",
+    "chat.row.apartFailed": "无法从这里继续：{message}",
     "chat.row.compacting": "正在压缩上下文…",
     "chat.row.compactAway": "机器离线时正在压缩上下文",
     "chat.row.compactSkipped": "已跳过压缩",
@@ -311,7 +348,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "这个会话的文件损坏了。还能读取的内容，加上旧文件里的内容，都在这里。",
     "chat.fileNote.notSaved":
-      "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，最近的对话会丢失。",
+      "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，只要还有空间，最近的对话会放在另一个文件夹，下次打开这个会话时就会回来。",
     "chat.fileNote.newElsewhere":
       "这只生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
@@ -321,10 +358,24 @@ export default {
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
+    "chat.fileNote.littleRoom":
+      "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
+    "chat.fileNote.lessRoom":
+      "{model} 最多可以有 {most} Token 的上下文，{program} 只给它 {room}。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
+    "chat.fileNote.callsAsText":
+      "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
     "chat.fileNote.folderGone":
       "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
+    "chat.fileNote.keyMissingFile":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：把它写进 {file}，再重新打开会话。",
+    "chat.fileNote.keyMissingCommand":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在那里用“{command}”输入，再重新打开会话。",
+    "chat.fileNote.keyMissingOptions":
+      "这只生物现在没有 {key} 可用，因为它运行所在的电脑上没有这个值：在“{options}”的选项里再填一次。",
     "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+    "chat.fileNote.callUnchecked":
+      "插件“{plugin}”出错，所以这次 {tool} 调用没有经过它的检查就继续了。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
     "chat.fileNote.entries": "{count} 条历史记录",
@@ -399,6 +450,9 @@ export default {
     "chat.row.nextRegen": "次の回答",
     "chat.row.regenerate": "再生成",
     "chat.row.regenerateLabel": "回答を再生成",
+    "chat.row.apart": "ここから新しいセッションで続ける",
+    "chat.row.apartDone": "その回答までのコピーです。元のセッションはそのままです。",
+    "chat.row.apartFailed": "ここから続けられませんでした: {message}",
     "chat.row.compacting": "コンテキストを圧縮しています…",
     "chat.row.compactAway": "マシンの接続が切れたとき、コンテキストを圧縮中でした",
     "chat.row.compactSkipped": "圧縮をスキップしました",
@@ -431,7 +485,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
     "chat.fileNote.notSaved":
-      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、最近の会話は失われます。",
+      "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
     "chat.fileNote.newElsewhere":
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
@@ -442,11 +496,25 @@ export default {
       "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
     "chat.fileNote.pictureLeftOutSide":
       "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.littleRoom":
+      "{program} は {model} に {room} トークンのコンテキストしか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
+    "chat.fileNote.lessRoom":
+      "{model} は {most} トークンのコンテキストを持てますが、{program} は {room} しか与えていません。入りきらないものは KT が省くため、このクリーチャーが一度に把握できることは少なくなります。増やす設定：{setting}",
+    "chat.fileNote.callsAsText":
+      "{model} は今の実行環境ではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせます。ツールに対応したモデルほどうまくは動きません。",
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+    "chat.fileNote.keyMissingFile":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。{file} に書いてから、セッションを開き直してください。",
+    "chat.fileNote.keyMissingCommand":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。そこで「{command}」で入力してから、セッションを開き直してください。",
+    "chat.fileNote.keyMissingOptions":
+      "このクリーチャーは {key} なしで動いています。動いているコンピューターにその値がありません。「{options}」のオプションでもう一度入力してください。",
     "chat.fileNote.pluginFailed":
       "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+    "chat.fileNote.callUnchecked":
+      "プラグイン「{plugin}」が失敗したため、この {tool} の呼び出しはそのチェックを受けずに進みました。",
     "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
@@ -522,6 +590,9 @@ export default {
     "chat.row.nextRegen": "다음 답변",
     "chat.row.regenerate": "다시 생성",
     "chat.row.regenerateLabel": "답변 다시 생성",
+    "chat.row.apart": "여기서부터 새 세션에서 이어가기",
+    "chat.row.apartDone": "그 답변까지의 사본입니다. 원래 세션은 그대로입니다.",
+    "chat.row.apartFailed": "여기서부터 이어갈 수 없습니다: {message}",
     "chat.row.compacting": "컨텍스트를 압축하는 중…",
     "chat.row.compactAway": "컴퓨터 연결이 끊겼을 때 컨텍스트를 압축하는 중이었습니다",
     "chat.row.compactSkipped": "압축을 건너뜀",
@@ -554,7 +625,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
     "chat.fileNote.notSaved":
-      "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 최근 대화가 사라집니다.",
+      "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
     "chat.fileNote.newElsewhere":
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
@@ -565,11 +636,25 @@ export default {
       "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutSide":
       "{service}에서 사진 {count}장을 거부해 곁가지 질문이 그것 없이 계속합니다.",
+    "chat.fileNote.littleRoom":
+      "{program}이(가) {model}에 주는 컨텍스트는 {room} 토큰뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
+    "chat.fileNote.lessRoom":
+      "{model}은(는) 컨텍스트를 {most} 토큰까지 가질 수 있지만 {program}이(가) 주는 것은 {room}뿐입니다. 들어가지 않는 것은 KT가 빼므로 이 크리처가 한 번에 아는 것이 줄어듭니다. 늘리는 설정: {setting}",
+    "chat.fileNote.callsAsText":
+      "{model}은(는) 실행되는 곳에서 도구 호출을 받지 않아 KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 받는 모델보다는 잘 작동하지 않습니다.",
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+    "chat.fileNote.keyMissingFile":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. {file}에 적은 뒤 세션을 다시 여세요.",
+    "chat.fileNote.keyMissingCommand":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. 그 컴퓨터에서 ‘{command}’로 입력한 뒤 세션을 다시 여세요.",
+    "chat.fileNote.keyMissingOptions":
+      "이 크리처는 {key} 없이 작동합니다. 실행 중인 컴퓨터에 그 값이 없습니다. ‘{options}’의 옵션에서 다시 입력하세요.",
     "chat.fileNote.pluginFailed":
       "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+    "chat.fileNote.callUnchecked":
+      "플러그인 ‘{plugin}’이(가) 실패해 이번 {tool} 호출은 그 검사 없이 진행되었습니다.",
     "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
@@ -645,6 +730,10 @@ export default {
     "chat.row.nextRegen": "Nächste Antwort",
     "chat.row.regenerate": "Neu erzeugen",
     "chat.row.regenerateLabel": "Antwort neu erzeugen",
+    "chat.row.apart": "Ab hier in einer neuen Sitzung weitermachen",
+    "chat.row.apartDone":
+      "Das ist eine Kopie bis zu dieser Antwort; die erste Sitzung bleibt, wie sie ist.",
+    "chat.row.apartFailed": "Von hier ging es nicht weiter: {message}",
     "chat.row.compacting": "Kontext wird verdichtet…",
     "chat.row.compactAway": "Kontext wurde verdichtet, als die Maschine wegging",
     "chat.row.compactSkipped": "Verdichtung übersprungen",
@@ -680,7 +769,7 @@ export default {
     "chat.fileNote.damagedWithOld":
       "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
     "chat.fileNote.notSaved":
-      "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, gehen die letzten Nachrichten verloren.",
+      "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     "chat.fileNote.newElsewhere":
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
@@ -691,11 +780,25 @@ export default {
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.littleRoom":
+      "{program} gibt {model} nur {room} Token Kontext. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
+    "chat.fileNote.lessRoom":
+      "{program} gibt {model} nur {room} der {most} Token Kontext, die es haben kann. Was nicht hineinpasst, lässt KT weg; die Kreatur weiß also weniger auf einmal. Damit bekommt es mehr: {setting}",
+    "chat.fileNote.callsAsText":
+      "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt es sie deshalb als Text schreiben. Das geht weniger gut als mit einem Modell, das sie annimmt.",
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    "chat.fileNote.keyMissingFile":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Trag es in {file} ein und öffne die Sitzung dann neu.",
+    "chat.fileNote.keyMissingCommand":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es dort mit „{command}“ ein und öffne die Sitzung dann neu.",
+    "chat.fileNote.keyMissingOptions":
+      "Diese Kreatur arbeitet ohne {key}, das auf ihrem Computer nicht vorhanden ist: Gib es in den Optionen von „{options}“ noch einmal ein.",
     "chat.fileNote.pluginFailed":
       "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    "chat.fileNote.callUnchecked":
+      "Das Plugin „{plugin}“ ist gescheitert, daher lief dieser Aufruf von {tool} ohne seine Prüfung weiter.",
     "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>

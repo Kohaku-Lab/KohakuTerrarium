@@ -17,6 +17,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.helpers.waiting import wait_until
@@ -1056,22 +1057,14 @@ class _TurnCounter(BaseOutputModule):
         self.started.append(1)
 
 
-@pytest.mark.parametrize(("background_jobs", "passed"), [(True, None), (False, False)])
+@pytest.mark.parametrize("background_jobs", [True, False])
 async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
-    tmp_path, background_jobs, passed
+    tmp_path, background_jobs
 ):
     agent = await _build(
         tmp_path, ScriptedLLM(["unused"]), background_jobs=background_jobs
     )
-    seen = []
-    pending = asyncio.create_task(asyncio.sleep(30))
-
-    async def spawn(event):
-        seen.append(event.args.get("run_in_background"))
-        agent.subagent_manager._tasks["agent_probe"] = pending
-        return "agent_probe", event.args.get("run_in_background", True)
-
-    agent.subagent_manager.spawn_from_event = spawn
+    agent.subagent_manager.register(SubAgentConfig(name="explore", tools=[]))
     handles, order = {}, []
     try:
         await agent._dispatch_subagent_event(
@@ -1080,11 +1073,7 @@ async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
             handles,
             order,
             {},
-            True,
         )
-        assert seen == [passed]
-        assert ("agent_probe" in handles) is (not background_jobs)
+        assert bool(handles) is not background_jobs
     finally:
-        pending.cancel()
-        await asyncio.gather(pending, return_exceptions=True)
         await agent.stop()

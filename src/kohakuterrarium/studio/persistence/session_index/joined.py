@@ -53,7 +53,10 @@ class JoinedIndex:
         """One page over all folders; ``query`` is that of ``SessionIndex.matching``."""
         limit, offset = max(1, int(limit)), max(0, int(offset))
         rows = self.matching(reach=limit + offset, **query)
-        return page_of(rows, sort=sort, order=order, limit=limit, offset=offset)
+        search = query.get("search") or ""
+        return page_of(
+            rows, sort=sort, order=order, limit=limit, offset=offset, search=search
+        )
 
     def count(self) -> int:
         """How many rows it lists at most."""
@@ -63,6 +66,10 @@ class JoinedIndex:
     def folders(self) -> tuple[Path, ...]:
         """The session folders it lists."""
         return tuple(folder for index, _ in self._parts for folder in index.folders)
+
+    def shown_stamp(self) -> tuple[int, ...]:
+        """The stamps of the folders, whoever the sessions belong to."""
+        return tuple(one for index, _ in self._parts for one in index.shown_stamp())
 
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``."""

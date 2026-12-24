@@ -94,6 +94,7 @@ class LivingGem:
             self._changed.set,
             self._saw,
         )
+        self.reach = reach
         self.session = GemSession(
             service, gem, self.desk, reach, folder.home, clock, loading
         )
@@ -400,6 +401,7 @@ class LivingGem:
                 news=news,
                 items=self.folder.work,
                 states=await self._session_states(),
+                held=self.places.tell_held(),
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."

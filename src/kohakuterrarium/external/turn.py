@@ -24,6 +24,7 @@ from kohakuterrarium.core.controller.context import (
 from kohakuterrarium.core.conversation.sent_prompt import PROMPT
 from kohakuterrarium.core.conversation.slips import slips_after_drop, slips_metadata
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.core.tools.output import render_content_text
@@ -73,9 +74,7 @@ class ExternalTurnMixin:
         parts = normalize_content_parts(content)
         if isinstance(parts, list):
             images = tuple(p for p in parts if isinstance(p, ImagePart))
-            text = render_content_text(
-                [p for p in parts if not isinstance(p, ImagePart)]
-            )
+            text = render_content_text([self._opened_there(p) for p in parts])
         else:
             images = ()
             text = render_content_text(content)
@@ -83,9 +82,7 @@ class ExternalTurnMixin:
             text = f"{answered}\n{text}"
         if note:
             text = f"{text}\n{note}"
-        if images and not self.supports("images"):
-            text = f"{text}\n{IMAGE_OMITTED}" if text else IMAGE_OMITTED
-            images = ()
+        images = images if self.supports("images") else ()
         if not text and not images:
             return None
         return ExternalInput(
@@ -97,6 +94,18 @@ class ExternalTurnMixin:
             sender=str(ctx.get("sender") or ""),
             metadata=dict(ctx),
         )
+
+    def _opened_there(self, part: Any) -> TextPart:
+        """What the harness reads for a part: files, and pictures it does not take, by
+        their place on this machine."""
+        if isinstance(part, FilePart):
+            return TextPart(text=self.controller.given.named(part))
+        if not isinstance(part, ImagePart):
+            return part
+        if self.supports("images"):
+            return TextPart(text="")
+        place = picture_place(part, self.session_store)
+        return TextPart(text=picture_text(part, place) if place else IMAGE_OMITTED)
 
     def _external_inputs(self, events: list[TriggerEvent]) -> list[ExternalInput]:
         inputs = []
@@ -135,7 +144,7 @@ class ExternalTurnMixin:
             return
         slips = message_slips(events, content)
         if not self.supports("images") and isinstance(content, list):
-            kept = [not isinstance(p, (ImagePart, FilePart)) for p in content]
+            kept = [not isinstance(p, ImagePart) for p in content]
             slips = slips_after_drop(slips, kept)
             content = [part for part, keep in zip(content, kept) if keep]
             content = content or [TextPart(text=IMAGE_OMITTED)]
@@ -232,8 +241,11 @@ class ExternalTurnMixin:
                 await asyncio.gather(steer_task, return_exceptions=True)
 
     async def _steer_loop(self) -> None:
-        """Hand input that arrives during the turn to ``steer``."""
+        """Hand input that arrives during the turn to ``steer``, unless its message
+        was sent alone: then what waits opens the next turn."""
         inbox = self._event_inbox
+        if self._active_event_run and self._active_event_run[0].alone:
+            return
         while True:
             claimed = self._claim_foldable()
             if not claimed:

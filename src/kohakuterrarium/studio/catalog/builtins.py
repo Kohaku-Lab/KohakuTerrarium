@@ -5,10 +5,15 @@ Builds the shared catalog payloads used by Studio, HTTP routes, and the
 registrations, and package extension declarations.
 """
 
+from functools import cache
+from importlib.util import find_spec
+from pathlib import Path
+
 from kohakuterrarium.builtin_skills import (
     get_builtin_subagent_doc,
     get_builtin_tool_doc,
 )
+from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.builtins.subagent_catalog import (
     get_builtin_subagent_config,
     list_builtin_subagents,
@@ -16,8 +21,13 @@ from kohakuterrarium.builtins.subagent_catalog import (
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool, list_builtin_tools
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
 from kohakuterrarium.packages.walk import get_package_modules, list_packages
+from kohakuterrarium.studio.editors.codegen.module_class import class_description
 
-_EXTENSION_MODULE_TYPES = ("tools", "plugins", "llm_presets", "drive_registrations")
+_EXTENSION_MODULE_TYPES = (
+    *("tools", "plugins", "subagents", "triggers", "io", "skills", "commands"),
+    *("user_commands", "chat_apps", "stickers", "llm_backends", "llm_presets"),
+    "drive_registrations",
+)
 
 # Keep Drive registration metadata static so lightweight catalog and CLI calls do
 # not import the Terrarium engine. Tests pin these records to the authoritative
@@ -97,6 +107,32 @@ def list_builtin_subagent_entries() -> list[dict]:
             }
         )
     return out
+
+
+@cache
+def _plugin_entries() -> tuple[dict, ...]:
+    out: list[dict] = []
+    for spec in list_catalog_plugins():
+        found = find_spec(spec["module"])
+        if found is None or not found.origin:
+            continue
+        source = Path(found.origin).read_text(encoding="utf-8")
+        out.append(
+            {
+                "name": spec["name"],
+                "description": class_description(source, spec["class"]),
+                "source": "builtin",
+                "type": "builtin",
+                "module": None,
+                "class_name": None,
+            }
+        )
+    return tuple(out)
+
+
+def list_builtin_plugin_entries() -> list[dict]:
+    """Return catalog entries for every builtin plugin, read from its source."""
+    return [dict(one) for one in _plugin_entries()]
 
 
 def list_universal_trigger_entries() -> list[dict]:

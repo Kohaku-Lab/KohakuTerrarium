@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any, TypeVar
 
 from kohakuterrarium.llm.grok.media import GrokMediaClient, GrokMediaError
+from kohakuterrarium.llm.media.made import Told, nobody
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -22,6 +23,9 @@ GROK_VIDEO_MODEL_SUGGESTIONS = (
 )
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
 DEFAULT_POLL_TIMEOUT = 10 * 60.0
+# What xAI makes when nothing is asked for.
+DEFAULT_VIDEO_SECONDS = 8
+DEFAULT_VIDEO_RESOLUTION = "480p"
 VIDEO_ASPECT_RATIOS = {"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"}
 VIDEO_RESOLUTIONS = {"480p", "720p", "1080p"}
 _VIDEO_ERROR_REASON_RE = re.compile(r"\[WKE=(?P<reason>[A-Za-z0-9_.:-]+)\]")
@@ -56,13 +60,16 @@ class GrokVideoClient:
         self.sleep = sleep
         self.clock = clock
 
-    async def generate(self, args: dict[str, Any]) -> GrokVideoResult:
+    async def generate(
+        self, args: dict[str, Any], told: Told = nobody
+    ) -> GrokVideoResult:
+        """A finished video; ``told`` gets the answer that names it, before the download."""
         payload = _video_payload(args)
         async with self.media.request_session() as media:
-            return await self._generate(payload, media)
+            return await self._generate(payload, media, told)
 
     async def _generate(
-        self, payload: dict[str, Any], media: GrokMediaClient
+        self, payload: dict[str, Any], media: GrokMediaClient, told: Told
     ) -> GrokVideoResult:
         submitted = await media.request_json(
             "POST",
@@ -107,6 +114,7 @@ class GrokVideoClient:
                 )
                 last_status = status if isinstance(status, str) else None
             if status == "done":
+                told(status_response.data)
                 try:
                     result = await self._ask_until(
                         deadline,
@@ -259,6 +267,8 @@ def _video_failure_code(data: dict[str, Any]) -> str | None:
 __all__ = [
     "DEFAULT_GROK_VIDEO_MODEL",
     "DEFAULT_POLL_TIMEOUT",
+    "DEFAULT_VIDEO_RESOLUTION",
+    "DEFAULT_VIDEO_SECONDS",
     "GROK_VIDEO_MODEL_SUGGESTIONS",
     "MAX_VIDEO_BYTES",
     "VIDEO_ASPECT_RATIOS",

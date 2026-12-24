@@ -286,7 +286,7 @@ class AgentClearWayMixin:
 
     def _is_discarded_notification(self, event: Any, target_turn_index: int) -> bool:
         """Match a queued notification whose spawned turn is discarded."""
-        if event.type not in ("tool_complete", "subagent_output"):
+        if event.type != "tool_complete":
             return False
         context = getattr(event, "context", None) or {}
         spawn_turn = context.get("spawned_in_turn")
@@ -297,7 +297,7 @@ class AgentClearWayMixin:
 
     def _is_cleared_job_event(self, event: Any) -> bool:
         """Match queued completion notifications of cleared jobs."""
-        if event.type not in ("tool_complete", "subagent_output"):
+        if event.type != "tool_complete":
             return False
         job_id = getattr(event, "job_id", None) or (event.context or {}).get(
             "job_id", ""
@@ -327,7 +327,7 @@ class AgentClearWayMixin:
                 if executor is not None:
                     task = executor._tasks.get(job_id)
                 if task is None and manager is not None:
-                    task = manager._tasks.get(job_id)
+                    task = manager.get_task(job_id)
                 if task is not None and not task.done():
                     tasks.append(task)
             if not tasks:

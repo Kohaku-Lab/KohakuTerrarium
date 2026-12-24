@@ -9,6 +9,12 @@ from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.relations import forks_of
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+
+
+def _name_in(path: Any) -> str:
+    """The name that the session file at ``path`` is opened by; "" when not known."""
+    return normalize_session_stem(Path(str(path))) if path else ""
 
 
 def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]:
@@ -51,6 +57,7 @@ def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]
                     "id": str(parent_id),
                     "type": "session",
                     "label": str(parent_id),
+                    "name": _name_in(fork_meta.get("parent_path")),
                     "is_parent_stub": True,
                 }
             )
@@ -73,6 +80,7 @@ def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]
                 "id": str(child_id),
                 "type": "session",
                 "label": str(child_id),
+                "name": _name_in(child.get("path")),
                 "fork_point": child.get("fork_point"),
                 "fork_turn": child.get("fork_turn"),
                 "fork_created_at": child.get("fork_created_at"),

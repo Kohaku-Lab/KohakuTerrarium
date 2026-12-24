@@ -18,7 +18,7 @@ tags:
 - **轉換型 hooks**（`pre_*`、`post_*`）：回傳 `None` 代表保持原值不變；回傳新值則會取代傳入下一個外掛或框架的值。
 - **Callback hooks**（`on_*`）：回傳值會被忽略；屬於 fire-and-forget。
 
-Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結果不採用，輪次照常進行，工作階段會說一次是哪個外掛的哪個 hook 失敗、原因是什麼（`kind` 為 `file_note` 的 `Activity`）。
+Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結果不採用，輪次照常進行，工作階段會說一次是哪個外掛的哪個 hook 失敗、原因是什麼（`kind` 為 `file_note` 的 `Activity`）。子代理裡的失敗會在父代理的工作階段裡說。表格裡是普通 `def` 的 hook 寫成 `async def`，也算失敗。
 
 ## 阻擋
 
@@ -37,7 +37,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 載入之後，接上控制器時。 | 控制器指令名稱的對應表。 |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 接上終止條件時。 | 檢查函式，或 `None`。 |
 
-`PluginContext` 讓外掛能存取所在的 agent、工作階段儲存、記憶（`context.scratchpad`）、registry、控制器、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等輔助方法。`inject_event(...)` 在回傳前就把事件排進佇列：執行中的輪次在下一個輪次邊界取用，閒置的 agent 則開始一輪。`inject_message_before_llm(...)` 只在下一次請求中，把一則訊息放在最新一則旁邊；請用 `user` 角色，因為多數供應商把 `system` 當作系統提示詞的一部分，快取就認不出它。外掛也可以用 `applies_to = {agent_names, model_patterns}` 宣告固定的篩選條件。
+`context.working_dir`、`context.model` 與 `context.session_id` 是讀取當下的值，切換之後也一樣。`PluginContext` 讓外掛能存取所在的 agent、工作階段儲存、記憶（`context.scratchpad`）、registry、控制器、子代理管理器，以及 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等輔助方法。`inject_event(...)` 在回傳前就把事件排進佇列：執行中的輪次在下一個輪次邊界取用，閒置的 agent 則開始一輪。`inject_message_before_llm(...)` 只在下一次請求中，把一則訊息放在最新一則旁邊；請用 `user` 角色，因為多數供應商把 `system` 當作系統提示詞的一部分，快取就認不出它。外掛也可以用 `applies_to = {agent_names, model_patterns}` 宣告固定的篩選條件。
 
 `add_slip(text, key=None, in_summary=False, meta=None)` 讓模型在下一次請求時讀到一段文字，使用者看到的對話裡不會出現；回傳的 id 可以交給 `withdraw_slip(id)`，在放進對話之前收回。它不會開始新的輪次。同一個 `key` 還在等待的紙條會被取代，離開分支時那個分支的紙條會丟掉。紙條隨工作階段記錄，下次壓縮時離開上下文；`in_summary=True` 讓摘要可以使用它。文字本身要說明它從哪裡來。
 
@@ -149,7 +149,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | Hook | 簽章 | 觸發時機 | 回傳語意 |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | 子代理被建立並啟動前。 | `None` 保留任務；回傳字串則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其輸出即將以 `subagent_output` 事件送回），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其結果即將送到父生物），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
 
 ---
 
@@ -158,6 +158,8 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 父代理的外掛不會自動成為子代理的外掛。外掛設 `inherit_fork_policy = True`（預設 `False`），就會為每個子代理提供一個工具呼叫前的授權檢查。`fork_tool_policy() -> Callable[..., Any]` 回傳某一次子代理執行所用的檢查，預設回傳 `self.pre_tool_execute`；有狀態的策略應覆寫它，為該次執行設定私有狀態。檢查會收到 `args`、`tool_name`、`subagent`（子代理名稱）與執行參數；回傳 `None` 或未改動的參數表示放行，丟出 `PluginBlockError` 表示拒絕。
 
 執行期會在每次子代理的工具呼叫時，於子代理自己的參數轉換之後，依父代理當下啟用且適用的外掛檢查。檢查可以是同步或非同步。改動參數、改寫回傳值與未預期的例外都會阻擋該次呼叫：繼承來的檢查只負責授權，不負責轉換。非同步核准還在等待時，如果適用的父代理策略或其選項改變，該次呼叫會以要求重試的錯誤被阻擋，不會依過時的核准執行。父代理的預算計算、上下文 hook 與生命週期 hook 不會繼承。
+
+負責檢查的外掛可以設 `guards_calls = True`，`sandbox` 與 `permgate` 都設了：生物自己的呼叫在 `pre_tool_execute` 丟出 `PluginBlockError` 以外的例外時會繼續，而每一次這樣的呼叫，使用者都會讀到它沒有經過檢查。子代理的呼叫這時會被拒絕。
 
 內建的 `sandbox` 與 `permgate` 採用這個機制。`permgate` 遵守父代理當下的策略，「這個工作階段都允許」對整個工作階段有效：父代理、子代理，以及同一張圖裡的其他生物。
 
@@ -192,14 +194,21 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 `BasePlugin`（位於 `kohakuterrarium.modules.plugin.base`）也可以向 `prompt/aggregator.py` 組裝的系統提示詞貢獻文字：
 
 ```python
-priority: int       # 越小越早
-name: str
-prompt_renderers: frozenset[str]   # 其附加/移除會改變文字的 renderer id
-def get_prompt_content(self, context: PluginContext) -> str | None: ...
-def presentation_contribution(self, context: PluginContext) -> str | None: ...
+from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+
+class HouseRules(BasePlugin):
+    name = "house_rules"
+    priority = 50                      # 越小越前面
+    prompt_renderers = frozenset()     # 這些 renderer 出現或離開時，文字會變
+
+    def get_prompt_content(self, context: PluginContext) -> str | dict[str, str] | None:
+        return "Answer in short sentences."
+
+    def presentation_contribution(self, context: PluginContext) -> str | None:
+        return None
 ```
 
-- `get_prompt_content(context) -> str | None`：回傳要插入的文字區塊；回傳 `None` 代表不提供內容。KT 在生物的每次請求前詢問；與模型手上的不同時，新文字放在最新訊息旁告訴它，系統提示詞則從下一次重建起包含它。沒有改變時請回傳相同的文字，並且要快：這個 hook 不是 async。
+- `get_prompt_content(context) -> str | dict[str, str] | None`：回傳要插入的文字區塊；回傳 `None` 代表不提供內容。KT 在生物的每次請求前詢問；與模型手上的不同時，新文字放在最新訊息旁告訴它，系統提示詞則從下一次重建起包含它。沒有改變時請回傳相同的文字，並且要快：這個 hook 不是 async。`dict` 是好幾個有名稱的部分，哪個改變就只告訴模型那一個；每個部分的開頭請寫自己的標題。
 - `presentation_contribution(context) -> str | None`：回傳此外掛在 `## Presenting your answer` 中的部分，或 `None`。
 - `priority`：外掛貢獻之間的排序鍵。
 

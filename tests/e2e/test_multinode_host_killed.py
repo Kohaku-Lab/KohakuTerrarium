@@ -636,9 +636,9 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         made = server.post("/api/sessions/active/creature", {**body, "on_node": node})
         return made["session_id"], made["creatures"][0]["creature_id"]
 
-    def there(server: Server) -> set[str]:
-        """Who is in the team of tom and not away."""
-        answer = server.http.get(f"/api/sessions/active/{tom[0]}")
+    def there(server: Server, session: str = "") -> set[str]:
+        """Who is in the team, that of tom without a ``session``, and not away."""
+        answer = server.http.get(f"/api/sessions/active/{session or tom[0]}")
         rows = answer.json()["creatures"] if answer.status_code == 200 else ()
         return {one["name"] for one in rows if "away_since" not in one}
 
@@ -690,6 +690,17 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
             wait_until_sync(lambda: there(server) == {"tom"}, what="the two away")
             with join(desk, "desk"):
                 hear(server, "lea", "out")
+    # All were ended, and the machine that joins the two comes back last.
+    with serve() as server, join(desk, "desk"):
+        wait_until_sync(
+            lambda: all(n in there(server, at[0]) for n, at in places.items()),
+            what="the two without tom",
+            timeout=30,
+            interval=0.2,
+        )
+        with join(bay, "bay"):
+            hear(server, "lea", "out")
+    with join(bay, "bay"):
         # The host and that machine were ended.
         with join(desk, "desk"):
             with serve() as server:

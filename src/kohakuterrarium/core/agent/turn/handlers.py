@@ -4,6 +4,10 @@ import asyncio
 import json
 
 from kohakuterrarium.errors import AgentNotRunningError
+from kohakuterrarium.core.agent.model_room import (
+    follow_model_server,
+    tell_calls_as_text,
+)
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
     AgentOutputWiringMixin,
@@ -17,16 +21,22 @@ from kohakuterrarium.core.agent.turn.pre_dispatch import (
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
-    _make_job_label,
+    _Call,
     _TurnResult,
 )
+from kohakuterrarium.core.agent.tools.told import put_told, record_told
 from kohakuterrarium.core.tools.dispatch import (
     ToolDispatchBlocked,
     failed_tool_task,
     starts_beside,
     tool_background_handle,
 )
+from kohakuterrarium.core.tools.results import (
+    Piece,
+    joined,
+)
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
+from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import (
     EventEnvelope,
@@ -38,13 +48,17 @@ from kohakuterrarium.core.events import (
     TriggerEvent,
     create_tool_complete_event,
 )
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.outage import Tries, Woken, service_back_event
 from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.cost import cost_fields
-from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
+from kohakuterrarium.llm.message import (
+    ASSISTANT_STATE_KEYS,
+    Message,
+)
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import ExecutionMode
@@ -55,14 +69,9 @@ from kohakuterrarium.parsing import (
     TextEvent,
     ToolCallEvent,
 )
-from kohakuterrarium.session.pearls.generated import keep_generated
+from kohakuterrarium.session.pearls.generated import keep_answered_picture
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import says_yes
-
-_BG_PLACEHOLDER = (
-    "Running in background — task delegated. Its result comes to you by itself: go "
-    "on with other work or end your response."
-)
 
 logger = get_logger(__name__)
 
@@ -189,6 +198,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """
         ctx = event.context or {}
         is_rerun = bool(ctx.get("rerun"))
+        paused = getattr(self, "_paused", False)
         if not self._running:
             # A stopped agent must not report a dropped event as accepted.
             if event.type == "user_input" and getattr(self, "_strict", True):
@@ -199,28 +209,25 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             logger.debug("Dropping event, agent stopped", event_type=event.type)
             return None
 
-        if getattr(self, "_paused", False):
-            # A caller that waits for its turn is turned away instead of being
-            # held for the length of the pause.
-            if is_rerun or ctx.get("await_turn"):
-                logger.info("Rejecting ingress while paused", event_type=event.type)
-                return None
-            stamp_pending_id(event)
-            self._event_inbox.put(EventEnvelope(event))
+        # A caller that waits for its turn is turned away instead of being
+        # held for the length of the pause.
+        if paused and (is_rerun or ctx.get("await_turn")):
+            logger.info("Rejecting ingress while paused", event_type=event.type)
             return None
 
-        if (
+        joins = (
             not is_rerun
             and not keeps_own_turn(event)
             and self._processing_lock.locked()
             and getattr(self, "_active_turn_open", True)
-        ):
+        )
+        if joins or paused:
             stamp_pending_id(event)
             if capture is not None:
-                self._attach_folded_capture(capture)
+                self._attach_folded_capture(capture, joins=joins)
             self._put_in_inbox(EventEnvelope(event, capture=capture))
             logger.info(
-                "Event folded into running turn",
+                "Event folded into running turn" if joins else "Event waits for resume",
                 event_type=event.type,
                 queued=len(self._event_inbox),
             )
@@ -239,7 +246,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if (env.event.context or {}).get("insert_front"):
             self._event_inbox.put_front([env])
         else:
-            self._event_inbox.put(env)
+            self._queue_event(env)
         if env.event.type == EventType.USER_INPUT:
             self.outage.user_spoke()
 
@@ -255,15 +262,15 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self._answered_events = 0
         self._last_turn_text = []
         self._turn_stopped = ""
+        self._turn_worked = False
         # Fresh turn — forget the previous turn's backgrounded jobs so the
         # output-wiring guard only defers on work THIS turn spawns.
         self._turn_dispatched_bg = set()
         # Text-mode background-dispatch acknowledgments, delivered via
         # the next feedback round (native mode uses role=tool instead).
-        self._bg_dispatch_acks = []
+        self._bg_dispatch_acks = {}
         # Framework commands at the end of the last message, waiting to be read.
-        self._commands_answered = []
-        self._command_answers_given = set()
+        self._command_answers = CommandAnswers()
         self.trigger_manager.set_context_all(event.context)
         if self._termination_checker:
             self._termination_checker.record_activity()
@@ -281,6 +288,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
         if self._mcp_start is not None and not self._interrupt_requested:
             await self._mcp_start.wait()
+        await follow_model_server(self)
         tries = self.outage.tries()
         # The text of an answer that broke off, while the next one goes on from it.
         begun: list[str] = []
@@ -305,6 +313,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
+            tell_calls_as_text(self)
             _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
@@ -393,8 +402,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
         fault: Exception | None = None
         self.executor.begin_answer()
+        round_events = controller.run_once()
         try:
-            async for parse_event in controller.run_once():
+            async for parse_event in round_events:
                 if self._interrupt_requested:
                     controller.keep_stopped_answer()
                     break
@@ -408,7 +418,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                         handles,
                         handle_order,
                         native_tool_call_ids,
-                        native_mode,
                     )
                 elif isinstance(parse_event, SubAgentCallEvent):
                     await self._dispatch_subagent_event(
@@ -417,20 +426,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                         handles,
                         handle_order,
                         native_tool_call_ids,
-                        native_mode,
                     )
                 elif isinstance(parse_event, CommandResultEvent):
                     self._notify_command_result(parse_event)
-                    self._await_command_reading(parse_event)
+                    self._command_answers.heard(parse_event)
                 else:
                     if isinstance(parse_event, TextEvent):
                         round_text.add(parse_event.text)
-                        if parse_event.text.strip():
-                            self._commands_answered = []
+                        self._command_answers.spoke(parse_event.text)
                     await self.output_router.route(parse_event)
                     if isinstance(parse_event, AssistantImageEvent):
-                        title = parse_event.revised_prompt or ""
-                        await keep_generated(self, [parse_event.url], title)
+                        await keep_answered_picture(self, parse_event)
         except asyncio.CancelledError:
             controller.keep_stopped_answer()
             raise
@@ -438,6 +444,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if exc is not controller.model_fault:
                 raise
             fault = exc
+        finally:
+            await round_events.aclose()
+            self._emit_lost_usage(controller)
 
         return _TurnResult(
             handles=handles,
@@ -448,13 +457,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             fault=fault,
         )
 
-    def _await_command_reading(self, event: CommandResultEvent) -> None:
-        """Note an answer for the model to read, unless this turn gave it before."""
-        answer = (event.command, event.content or event.error or "")
-        if answer[1] and answer not in self._command_answers_given:
-            self._command_answers_given.add(answer)
-            self._commands_answered.append(event.command)
-
     async def _dispatch_tool_event(
         self,
         parse_event: ToolCallEvent,
@@ -462,7 +464,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         handles: dict[str, BackgroundifyHandle],
         handle_order: list[str],
         native_tool_call_ids: dict[str, str],
-        native_mode: bool,
     ) -> None:
         """Handle a ToolCallEvent: wrap in backgroundify and track."""
         # Plugins may rewrite or veto the call before any execution is scheduled.
@@ -516,13 +517,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             )
         self._bg_controller_notify[job_id] = notify_controller_on_background_complete
 
-        # Three-level decision for execution mode
-        if not is_direct:
-            pass  # Tool declared BACKGROUND, respect it
-        elif run_bg:
-            is_direct = False
-
-        # Wrap in backgroundify handle
+        is_direct = is_direct and not run_bg
         handle = tool_background_handle(
             task,
             job_id,
@@ -531,49 +526,19 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self._on_backgroundify_complete,
         )
 
-        if tool_call_id:
-            native_tool_call_ids[job_id] = tool_call_id
-
+        # STATEFUL (persistent, multi-turn) tools never drive a completion turn.
+        reports = tool is None or tool.execution_mode != ExecutionMode.STATEFUL
         if handle.promoted:
             self.executor.let_go(job_id)
-            if not executor_delivers_completion:
-                self._active_handles[job_id] = handle
-            # A deliverable background tool defers this turn's output wire
-            # until it reports back. STATEFUL (persistent, multi-turn) tools
-            # and notify=False (fire-and-forget) tools do NOT — they would
-            # strand the wire (they never drive a completion turn).
-            if notify_controller_on_background_complete and (
-                tool is None or tool.execution_mode != ExecutionMode.STATEFUL
-            ):
-                self._expect_background_report(job_id)
-            # Already background — add placeholder
-            if tool_call_id:
-                controller.conversation.append(
-                    "tool",
-                    f"[{parse_event.name}] {_BG_PLACEHOLDER}",
-                    tool_call_id=tool_call_id,
-                    name=parse_event.name,
-                    metadata={"job_id": job_id, "tool_result_phase": "pending"},
-                )
-            else:
-                # Text mode has no role=tool slot — deliver the same
-                # acknowledgment through the feedback round instead of
-                # leaving the model with no dispatch confirmation.
-                self._bg_dispatch_acks.append(
-                    f"[{parse_event.name} → {job_id}] {_BG_PLACEHOLDER}"
-                )
-        else:
-            # Direct — track for gathering (promotable mid-wait)
-            handles[job_id] = handle
-            handle_order.append(job_id)
-            self._active_handles[job_id] = handle
-            self._register_direct_job(
-                job_id,
-                kind="tool",
-                name=parse_event.name,
-                tool_call_id=tool_call_id,
-                notify_controller_on_background_complete=notify_controller_on_background_complete,
-            )
+        word = self._follow_call(
+            handle,
+            _Call(job_id, "tool", parse_event.name, tool_call_id, reports),
+            controller,
+            handles,
+            handle_order,
+            native_tool_call_ids,
+            tracked=not (handle.promoted and executor_delivers_completion),
+        )
 
         logger.debug(
             "Tool started",
@@ -585,15 +550,16 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self._notify_tool_start(
             parse_event, job_id, is_direct, tool_call_id=tool_call_id
         )
+        if word is not None:
+            record_told(self, word, running=[job_id])
 
     async def _dispatch_subagent_event(
         self,
         parse_event: SubAgentCallEvent,
         controller: Controller,
-        handles: dict[str, BackgroundifyHandle] | None = None,
-        handle_order: list[str] | None = None,
-        native_tool_call_ids: dict[str, str] | None = None,
-        native_mode: bool = False,
+        handles: dict[str, BackgroundifyHandle],
+        handle_order: list[str],
+        native_tool_call_ids: dict[str, str],
     ) -> None:
         """Handle a SubAgentCallEvent: wrap in backgroundify and track."""
         if not self.config.background_jobs:
@@ -618,7 +584,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         )
         self._record_job_spawn_turn(job_id, None)
         self._open_call(job_id, "subagent", parse_event.name, parse_event.args)
-        cfg = self.subagent_manager._configs.get(parse_event.name)
+        cfg = self.subagent_manager.get_config(parse_event.name)
         notify_controller_on_background_complete = True
         if cfg is not None:
             notify_controller_on_background_complete = bool(
@@ -626,7 +592,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             )
         self._bg_controller_notify[job_id] = notify_controller_on_background_complete
 
-        sa_task = self.subagent_manager._tasks.get(job_id)
+        sa_task = self.subagent_manager.get_task(job_id)
         handle = (
             backgroundify(
                 sa_task,
@@ -638,40 +604,18 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             else None
         )
 
-        if handle and handle.promoted:
-            self._active_handles[job_id] = handle
-            # A deliverable background sub-agent defers this turn's output
-            # wire until it reports. notify=False ones do NOT — deferring on
-            # them would strand the wire.
-            if notify_controller_on_background_complete:
-                self._expect_background_report(job_id)
-            if sa_tool_call_id:
-                controller.conversation.append(
-                    "tool",
-                    f"[{parse_event.name}] {_BG_PLACEHOLDER}",
-                    tool_call_id=sa_tool_call_id,
-                    name=parse_event.name,
-                    metadata={"job_id": job_id, "tool_result_phase": "pending"},
-                )
-            else:
-                self._bg_dispatch_acks.append(
-                    f"[{parse_event.name} → {job_id}] {_BG_PLACEHOLDER}"
-                )
-        elif handle and handles is not None and handle_order is not None:
-            handles[job_id] = handle
-            handle_order.append(job_id)
-            self._active_handles[job_id] = handle
-            self._register_direct_job(
-                job_id,
-                kind="subagent",
-                name=parse_event.name,
-                tool_call_id=sa_tool_call_id,
-                notify_controller_on_background_complete=notify_controller_on_background_complete,
+        word = None
+        if handle is not None:
+            word = self._follow_call(
+                handle,
+                _Call(job_id, "subagent", parse_event.name, sa_tool_call_id),
+                controller,
+                handles,
+                handle_order,
+                native_tool_call_ids,
             )
-            if sa_tool_call_id and native_tool_call_ids is not None:
-                native_tool_call_ids[job_id] = sa_tool_call_id
 
-        _, label = _make_job_label(job_id)
+        _, label = make_job_label(job_id)
         subagent = self.subagent_manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
         # With the line about its files, which the card then shows too.
@@ -686,8 +630,57 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 "subagent": parse_event.name,
                 "llm_name": getattr(provider, "_llm_identifier", "") or "",
                 "model": _provider_model(provider),
+                "tool_call_id": sa_tool_call_id,
             },
         )
+        if word is not None:
+            record_told(self, word, running=[job_id])
+
+    def _follow_call(
+        self,
+        handle: BackgroundifyHandle,
+        call: "_Call",
+        controller: Controller,
+        handles: dict[str, BackgroundifyHandle],
+        handle_order: list[str],
+        native_tool_call_ids: dict[str, str],
+        tracked: bool = True,
+    ) -> Message | None:
+        """Have the turn wait for a started call, or tell the model that it goes on.
+
+        One that goes on defers this turn's output wire until it reports, unless
+        nobody hears of its end. Returns the message that told it.
+        """
+        job_id = call.job_id
+        if tracked:
+            self._active_handles[job_id] = handle
+        if call.tool_call_id:
+            native_tool_call_ids[job_id] = call.tool_call_id
+        notify = self._bg_controller_notify[job_id]
+        if not handle.promoted:
+            handles[job_id] = handle
+            handle_order.append(job_id)
+            self._register_direct_job(
+                job_id,
+                kind=call.kind,
+                name=call.name,
+                tool_call_id=call.tool_call_id,
+                notify_controller_on_background_complete=notify,
+            )
+            return None
+        if notify and call.reports:
+            self._expect_background_report(job_id)
+        if call.tool_call_id:
+            return controller.conversation.append(
+                "tool",
+                self._goes_on(job_id),
+                tool_call_id=call.tool_call_id,
+                name=call.name,
+                metadata={"job_id": job_id, "tool_result_phase": "pending"},
+            )
+        # A text format has no message for it: it goes along with the next round.
+        self._bg_dispatch_acks[job_id] = self._goes_on(job_id)
+        return None
 
     async def _collect_and_push_feedback(
         self,
@@ -698,55 +691,47 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         native_mode: bool,
     ) -> bool:
         """Collect tool results via backgroundify handles, push to controller."""
-        feedback_parts: list[str] = []
+        feedback_parts: list[Piece] = []
 
         # Output feedback (tells model what was sent to named outputs)
         output_feedback = self.output_router.get_output_feedback()
         if output_feedback:
             feedback_parts.append(output_feedback)
 
-        if self._commands_answered:
-            names = ", ".join(dict.fromkeys(self._commands_answered))
-            feedback_parts.append(
-                f"[{names}: the result is in your last message, after the command.]"
-            )
-            self._commands_answered = []
+        if to_read := self._command_answers.take():
+            feedback_parts.append(to_read)
 
         # Text-mode background-dispatch acks (native mode already put
         # the placeholder in the conversation as the tool result).
         # Consumed further down ONLY if a feedback round happens anyway
         # — an ack must never force an extra LLM round: if the turn is
         # ending, the model already stopped, which is the ack's goal.
-        acks, self._bg_dispatch_acks = self._bg_dispatch_acks, []
+        acks, self._bg_dispatch_acks = self._bg_dispatch_acks, {}
 
         # Wait for handles (direct tools + sub-agents)
         native_results_added = False
         had_promotions = False
+        jobs: list[str] = []
+        running: list[str] = []
         if handles:
             logger.info("Waiting for %d direct task(s)", len(handles))
             results, had_promotions = await self._wait_handles(
                 handles, handle_order, controller, native_tool_call_ids, native_mode
             )
             if results:
+                ended = [results[jid] for jid in handle_order if jid in results]
                 if native_mode and native_tool_call_ids:
-                    self._add_native_results_to_conversation(
-                        controller, handle_order, results, native_tool_call_ids
+                    put_told(
+                        self,
+                        controller.conversation,
+                        ended,
+                        native_tool_call_ids,
+                        native=True,
                     )
                     native_results_added = True
                 else:
-                    text = self._format_text_results(handle_order, results)
-                    if text:
-                        feedback_parts.append(text)
-
-        # A direct job promoted to background mid-wait also defers this
-        # turn's output wire (deliverable — promoted directs are ordinary
-        # tools/sub-agents that report back). Record it so the guard sees it.
-        if had_promotions:
-            for jid, promoted_handle in handles.items():
-                if getattr(
-                    promoted_handle, "promoted", False
-                ) and self._bg_controller_notify.get(jid, True):
-                    self._expect_background_report(jid)
+                    feedback_parts.extend(ending.block() for ending in ended)
+                    jobs = [ending.job_id for ending in ended]
 
         # If promotions happened, the controller must continue so the model
         # sees the placeholder and can proceed working on other tasks.
@@ -755,17 +740,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 # Placeholder already added to conversation as role="tool"
                 native_results_added = True
             else:
-                # Text mode: add feedback text about promoted tasks
-                notes = [
-                    f"\n{jid}:{note}"
-                    for jid, handle in handles.items()
-                    if handle.promoted and (note := self.executor.background_note(jid))
-                ]
-                feedback_parts.append(
-                    "[Tasks are still running in the background. No final results "
-                    "are available yet. Continue only with independent work."
-                    f"{''.join(notes)}]"
-                )
+                running = [jid for jid, handle in handles.items() if handle.promoted]
+                feedback_parts.extend(self._goes_on(jid) for jid in running)
 
         # Drain mid-turn buffered user_input/trigger events AFTER tool
         # results are appended (so the native assistant.tool_calls →
@@ -790,19 +766,21 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # A feedback round is happening anyway — let the acks ride
         # along so the model knows the dispatch succeeded.
         if acks:
-            feedback_parts.extend(acks)
+            feedback_parts.extend(acks.values())
+            running += acks
 
         # Push feedback to controller for next turn
         if native_results_added and not feedback_parts:
             logger.debug("Results/promotions in conversation, continuing")
             await controller.push_event(TriggerEvent(type="tool_complete", content=""))
         elif feedback_parts:
-            combined = "\n\n".join(feedback_parts)
             feedback_event = create_tool_complete_event(
                 job_id="batch",
-                content=combined,
+                content=joined(feedback_parts),
                 exit_code=0,
                 error=None,
+                jobs=jobs,
+                running=running,
             )
             logger.debug("Pushing feedback to controller, continuing")
             await controller.push_event(feedback_event)

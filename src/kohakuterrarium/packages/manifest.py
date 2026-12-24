@@ -84,7 +84,8 @@ def _load_manifest(pkg_dir: Path) -> dict:
 
 # The parts that a manifest lists, and what it says about the package itself.
 _PARTS = (
-    *("creatures", "terrariums", "tools", "plugins", "io", "triggers", "skills"),
+    *("creatures", "terrariums", "tools", "plugins", "subagents", "io", "triggers"),
+    "skills",
     *("commands", "user_commands", "prompts", "templates", "llm_presets"),
     *(
         "llm_backends",
@@ -96,7 +97,8 @@ _PARTS = (
     ),
 )
 _ABOUT = (
-    *("name", "version", "description", "framework", "python_dependencies"),
+    *("name", "version", "description", "description_i18n", "framework"),
+    "python_dependencies",
     *("author", "authors", "license", "homepage", "repository", "tags", "packages"),
 )
 

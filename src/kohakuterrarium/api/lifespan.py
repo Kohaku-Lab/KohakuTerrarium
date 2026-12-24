@@ -17,6 +17,7 @@ from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
 from kohakuterrarium.studio.persistence.moved import follow_home
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
@@ -28,6 +29,7 @@ from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
+keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")
 
 logger = get_logger(__name__)
@@ -78,11 +80,17 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         await asyncio.to_thread(follow_home)
     except Exception:  # A record that cannot be followed is no reason not to start.
         logger.exception("what KT kept was not followed to its new place")
+    # Before the lists and the restored sessions read the files.
+    try:
+        await asyncio.to_thread(bring_back_kept)
+    except Exception:
+        logger.exception("what was kept aside of sessions was not looked at")
     parts.stops_with("session index", _read_index(Path(_session_dir())))
     if is_wanting():
         # creatures that start meanwhile wait for it
         libraries = asyncio.create_task(asyncio.to_thread(bring_back))
         parts.ends("libraries of packages", libraries)
+    parts.ends("newer packages", asyncio.create_task(keep_looking()))
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)

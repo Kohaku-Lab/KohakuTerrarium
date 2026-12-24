@@ -17,9 +17,11 @@ const NEVER_ONE = new Set([
   "chat.inlineUi.firstRows",
   "graph.confirm.splits",
   "pearl.delete.sessions",
+  "sessionDelete.several.ask",
   "touch.ask.readAll",
   "touch.files.turn",
   "touch.graph.splits",
+  "touch.session.waitBelow",
 ])
 
 const one = new Proxy({}, { get: (_, name) => (name === "kind" ? "tool" : 1) })

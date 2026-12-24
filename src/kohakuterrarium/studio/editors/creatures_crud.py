@@ -102,7 +102,9 @@ def fork_creature(creatures_dir: Path, name: str, source: Path) -> Path:
         raise FileNotFoundError(str(source))
     creatures_dir.mkdir(parents=True, exist_ok=True)
     shutil.copytree(
-        source, creature_dir, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+        source,
+        creature_dir,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".generations"),
     )
     cfg_path = creature_dir / (
         "config.yaml" if (creature_dir / "config.yaml").exists() else "config.yml"
@@ -123,6 +125,7 @@ def fork_creature(creatures_dir: Path, name: str, source: Path) -> Path:
 def save_creature(creatures_dir: Path, name: str, body: dict) -> Path:
     """Merge a creature config and write any supplied prompt files.
 
+    ``removed`` in ``body`` lists the settings that go, each as the keys that lead to it.
     Nothing is written when a prompt path leaves the creature directory. The creature
     directory is returned after persistence.
     """
@@ -133,11 +136,36 @@ def save_creature(creatures_dir: Path, name: str, body: dict) -> Path:
         for rel, content in (body.get("prompts") or {}).items()
     }
     creature_dir.mkdir(parents=True, exist_ok=True)
-    save_creature_merged(creature_dir / "config.yaml", body.get("config") or {})
+    save_creature_merged(
+        creature_dir / "config.yaml",
+        body.get("config") or {},
+        body.get("removed") or (),
+    )
     for target, content in prompts.items():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
     return creature_dir
+
+
+def rename_creature(
+    creatures_dir: Path, name: str, new_name: str, description: str = ""
+) -> Path:
+    """Give a creature another name: its folder and the ``name`` of its config.
+
+    ``description`` is written too when there is one. Raises ``FileExistsError`` when
+    another creature has the name.
+    """
+    creature_dir = creatures_dir / sanitize_name(name)
+    target = creatures_dir / sanitize_name(new_name)
+    if target != creature_dir:
+        if target.exists() and not target.samefile(creature_dir):
+            raise FileExistsError(f"There is a creature {new_name} already")
+        creature_dir.rename(target)
+    patch = {"name": new_name}
+    if description:
+        patch["description"] = description
+    save_creature_merged(target / "config.yaml", patch)
+    return target
 
 
 def delete_creature(creatures_dir: Path, name: str) -> None:

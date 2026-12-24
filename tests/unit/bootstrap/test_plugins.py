@@ -16,6 +16,8 @@ from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.studio.catalog.catalog_sources import package_entries
 
 
 @pytest.fixture(autouse=True)
@@ -181,6 +183,24 @@ class TestPackageDiscovery:
         assert mgr.is_enabled("biome_disc") is True
 
 
+@pytest.mark.parametrize("entry", [{}, {"module": "pots.old", "class": "Old"}])
+def test_a_config_with_a_replaced_plugin_starts_and_says_what_to_use(entry):
+    folder = packages_dir() / "pots"
+    folder.mkdir(parents=True)
+    (folder / "kohaku.yaml").write_text(
+        "name: pots\nplugins:\n  - {name: old_jar, module: pots.old, class: Old, "
+        "replaced_by: new_jar}\n",
+        encoding="utf-8",
+    )
+    notes = []
+    with noting(notes):
+        manager = init_plugins([{"name": "old_jar", **entry}], strict=True)
+    [note] = notes
+    assert "new_jar" in note and not manager.list_plugins()
+    # No list of what there is offers it.
+    assert "old_jar" not in {one["name"] for one in package_entries("plugins")}
+
+
 class TestLoadOneStrict:
     """E4: a config-listed plugin that fails to load raises under
     strict instead of being silently dropped (a vanished sandbox /
@@ -207,7 +227,7 @@ class TestLoadOneStrict:
         mod_dir.mkdir()
         (mod_dir / "notplug2.py").write_text("class NotAPlugin:\n    pass\n")
         monkeypatch.syspath_prepend(str(mod_dir))
-        with pytest.raises(ConfigError, match="not a"):
+        with pytest.raises(ConfigError, match="NotAPlugin.*BasePlugin"):
             _load_one(
                 {"name": "x", "module": "notplug2", "class": "NotAPlugin"},
                 loader=None,

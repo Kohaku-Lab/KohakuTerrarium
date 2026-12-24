@@ -32,6 +32,7 @@ from kohakuterrarium.core.config.check.creature import (
 )
 from kohakuterrarium.core.config.check.wording import is_name
 from kohakuterrarium.llm.profiles.efforts import REASONING_GROUPS, REASONING_ORDER
+from kohakuterrarium.mcp.entry.shapes import server_entries
 
 # Identity-keyed lists: items with the identity value present are merged
 # child-wins and replace the base entry in place. Items without an
@@ -57,7 +58,8 @@ _NAMED_LISTS = {
 def with_written_names(config_data: dict[str, Any]) -> dict[str, Any]:
     """``config_data`` where an entry that is only a name is a mapping.
 
-    The name of a trigger that needs more than its name stays as it is written.
+    The name of a trigger that needs more than its name stays as it is written. MCP
+    servers may be written as the README of a server gives them for other programs.
     """
 
     def written(key: str, field: str, entry: Any) -> Any:
@@ -72,6 +74,8 @@ def with_written_names(config_data: dict[str, Any]) -> dict[str, Any]:
         for key, field in _NAMED_LISTS.items()
         if isinstance(config_data.get(key), list)
     }
+    if servers := config_data.get("mcp_servers"):
+        named["mcp_servers"] = server_entries(servers) or servers
     return {**config_data, **named}
 
 

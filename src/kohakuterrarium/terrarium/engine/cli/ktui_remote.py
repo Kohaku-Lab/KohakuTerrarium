@@ -243,9 +243,12 @@ async def _draw_one(shell: KtuiShell, entry: Entry, events: list[dict]) -> bool:
     anew = await entry.output.on_rejoin(events)
     if anew:
         shell.tell_config_notes(entry)
-    if entry.agent.processing and not entry.view.processing:
-        await entry.output.on_processing_start()
-    elif entry.view.processing and not entry.agent.processing:
+    if entry.agent.processing:
+        if not entry.view.processing:
+            await entry.output.on_processing_start()
+    elif entry.agent.absence is not None:
+        entry.output.on_away()
+    elif entry.view.processing or entry.view.turn_open:
         await entry.output.on_processing_end()
     return anew
 

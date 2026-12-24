@@ -56,24 +56,29 @@
 
 <script setup>
 import { computed, onUnmounted, provide, ref, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
+import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { historyRow } from "@/features/history/list/historyRows"
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
 import ResumeBar from "@/features/history/viewer/pages/ResumeBar.vue"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { provideScope } from "@/platform/scope/useScope"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { openPlace } from "@/features/shell/places/places"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { nameList } from "@/platform/i18n/nameList"
 import { dateText } from "@/platform/time/dateText"
 import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const { t } = useI18n()
 const props = defineProps({
@@ -133,6 +138,19 @@ watch(
   () => Boolean(savedRow.value),
   (listed) => listed && gone.value && detail.load(sessionName.value),
 )
+/** What another window did to it: its new name, or that it was deleted, which closes its tab. */
+const openedWith = getRuntimeScope()
+async function readAgain() {
+  const name = sessionName.value
+  const called = displayName.value
+  if (props.live || away.value || openedWith !== getRuntimeScope() || detail.name !== name || detail.metaStatus !== "success") return
+  await detail.loadMeta()
+  if (sessionName.value !== name) return
+  if (gone.value) {
+    if (forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
+  } else if (displayName.value !== called) useTabsStore().renameSavedViewer(name, displayName.value)
+}
+useServerChanged(["saved_sessions"], readAgain)
 /** How many creatures the head of the page names. */
 const SHOWN = 3
 /** What is not there of a team on several machines. */
@@ -179,6 +197,11 @@ const tabs = computed(() => {
   return base
 })
 
+const openTabs = useTabsStore()
+/** What the page was opened to look for in the session; the search tab takes it. */
+const lookFor = computed(() => (props.live ? "" : openTabs.byId[`session:${sessionName.value}`]?.search || ""))
+watch(lookFor, (words) => words && detail.setTab("find"))
+
 // Bumped on every probe so a slow response for a previously-selected
 // session cannot commit to the shared ``hasDrives`` after the user has
 // switched tabs (mirrors the chat store's request-generation idiom).
@@ -218,7 +241,8 @@ watch(
     if (!name) return
     detail.live = live
     // On a touch screen a session opens at what was said.
-    const tab = touch.value && !detail.name ? "conv" : detail.activeTab
+    const first = touch.value && !detail.name ? "conv" : detail.activeTab
+    const tab = lookFor.value ? "find" : first
     detail.load(name, { tab })
     probeDrives(name)
   },

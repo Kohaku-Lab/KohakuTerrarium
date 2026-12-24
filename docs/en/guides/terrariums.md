@@ -241,8 +241,9 @@ Watching a channel takes nothing from it: every listener still gets every messag
 ```python
 from kohakuterrarium import EventFilter, EventKind
 
-async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
-    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
+async def watch(engine):
+    async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+        print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
 On the web page and in ktui, the channel itself shows its traffic live.
@@ -313,6 +314,13 @@ Both mechanisms compose freely in one terrarium. [`auto_research`](examples.md) 
 ### How the receiver sees a wiring event
 
 The event lands in the target creature's event queue and takes the same path as any trigger: a busy receiver takes it at its next round boundary, an idle one opens a turn. The receiver tab in the TUI renders the ensuing turn normally (prompt injection, LLM text, tools). Plugins registered on the receiver see the event via the existing `on_event` hook; there is no new plugin API.
+
+### Creatures wired in a circle
+
+Two creatures wired to each other wake each other at every turn end. From the third round on, the
+event tells the receiver, and you, that this is a circle and which round it is. A creature that has nothing
+left to do ends its turn without a written answer: it is not passed on, and the circle ends. So does one that
+repeats its last answer without having done anything. Your next message starts the count anew.
 
 ## Position, honestly
 

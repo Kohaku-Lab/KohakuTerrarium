@@ -80,8 +80,9 @@ class AgentStartupMixin:
         # A running agent keeps what its triggers bring until the consumer starts.
         await self.trigger_manager.start_all()
 
+        self.missing_keys.tell(self)
         make_mcp_manager(self)
-        self._mcp_start = McpStart(self) if self.config.mcp_servers else None
+        self._mcp_start = McpStart(self)
 
         self._init_compact_manager()
         if self.plugins and self.compact_manager is not None:
@@ -163,7 +164,7 @@ class AgentStartupMixin:
         # Background tool completions are delivered through the executor's
         # _on_complete callback. Sub-agent completions flow through the
         # BackgroundifyHandle wrapper instead — see
-        # ``modules/subagent/manager.py._run_subagent`` and
+        # ``SubAgentManager`` and
         # ``core/agent/tools/dispatch.py._on_backgroundify_complete``.
         self.executor._on_complete = self._on_bg_complete
 

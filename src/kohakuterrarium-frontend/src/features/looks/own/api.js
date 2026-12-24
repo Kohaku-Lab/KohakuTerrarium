@@ -16,6 +16,11 @@ export const looksAPI = {
   drop: (draft, name) => data(api.delete(part(draft, name))),
   /** Makes a look of a draft. */
   keep: (draft, name) => data(api.post("/looks", { draft, name })),
+  /** Shows a running creature with a look, from now on. */
+  give: (sessionId, creatureId, look) => {
+    const [session, creature] = [sessionId, creatureId].map(encodeURIComponent)
+    return data(api.post(`/sessions/active/${session}/creatures/${creature}/look`, { look }))
+  },
   /** `{gems}`: the new look of each Gems that had this one, by the id of the Gems. */
   remove: (id) => data(api.delete(`/looks/${id}`)),
   picture: ({ id, version }, name) =>

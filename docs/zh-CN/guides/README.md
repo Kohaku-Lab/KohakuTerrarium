@@ -23,6 +23,7 @@ tags:
 - [备份与搬家](back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
 - [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端命令](terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
+- [在脚本里使用 KT](scripts.md)：从 shell 脚本、CI、cron 或 PowerShell 交给生物一件任务，取得回答与退出码。
 - [终端界面](ktui.md)：ktui 的页面、按键与命令。
 
 <a id="编写"></a>
@@ -69,6 +70,7 @@ tags:
 - [提案](proposals.md)：回答生物的问题，看它交出来的东西，指出要改的地方。
 - [贴纸](stickers.md)：发送贴纸、让 Gems 用贴纸回答，以及制作自己的贴纸包。
 - [聊天小工具](chat-widgets.md)：回答里的图表和按钮、生物怎么使用 `canvas`，以及包自己的小工具。
+- [从 2.2 到 3.0](from-2-to-3.md)：为 2.2 写的包、生物或程序要改什么。
 - [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页和面板。
 - [包](packages.md)：安装包，以及发布自己的。
 - [用服务器提供 KT](serving.md)：用 `kt web`、`kt app` 或 `kt serve` 打开网页界面和 API。
@@ -84,6 +86,7 @@ tags:
 - [应用更新](app-update.md)：桌面应用与一行安装怎么更新自己。
 - [前端版面](frontend-layout.md)：网页界面里，一个会话有哪些页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。
+- [把文件交给生物](giving-files.md)：图片、文档和其他文件，模型各会收到什么。
 - [并排显示标签页](split-tabs.md)：并排多个标签页。
 - [网页聊天的 slash 命令](web-chat-slash-commands.md)
 - [命令行与网页对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页上的位置。

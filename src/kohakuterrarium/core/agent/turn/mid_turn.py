@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.agent.turn.inbound import (
     INPUT_EVENT,
     inbound_metadata,
@@ -23,7 +24,6 @@ from kohakuterrarium.core.agent.turn.requests import (
     INPUT_TYPES,
     attach_request_slips,
 )
-from kohakuterrarium.core.agent.turn.waiting import COMPLETION_TYPES
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import (
     event_slips,
@@ -33,7 +33,7 @@ from kohakuterrarium.core.controller.context import (
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.viewing import note_viewing
@@ -119,7 +119,8 @@ class AgentMidTurnMixin:
     def _claim_foldable(self) -> list[EventEnvelope]:
         """Claim every queued event the running turn may take now.
 
-        Nothing joins the startup turn or a turn an edit is about to discard;
+        Nothing joins the startup turn, a turn an edit is about to discard, or one
+        that makes way for a message that opens the next alone;
         what arrived after a workspace move was asked for belongs to the new
         workspace and waits for it, and what waited before a rerun was asked for
         is answered after the rerun.
@@ -127,6 +128,7 @@ class AgentMidTurnMixin:
         if (
             not getattr(self, "_active_turn_open", True)
             or getattr(self, "_consumer_hold", None) is not None
+            or self._event_inbox.goes_alone
         ):
             return []
         workspace = getattr(self, "workspace", None)
@@ -156,7 +158,7 @@ class AgentMidTurnMixin:
         owed = getattr(self, "_turn_dispatched_bg", None)
         if owed is not None:
             for envelope in claimed:
-                if envelope.event.type in COMPLETION_TYPES:
+                if envelope.event.type == EventType.TOOL_COMPLETE:
                     owed.discard(envelope.event.job_id or "")
 
     async def _drain_mid_turn_pending_inputs(self, controller: Controller) -> int:
@@ -167,14 +169,14 @@ class AgentMidTurnMixin:
         active_run = getattr(self, "_active_event_run", None)
         working = active_run is None or self._answered_events < len(active_run)
         folded = 0
-        await self._keep_waiting_pictures()
+        await self._keep_waiting_given()
         while claimed := self._claim_foldable():
             self._join_claimed(claimed)
             joined = await self._fold_claimed(controller, claimed, working=working)
             folded += joined
             # What comes next joins messages that are not answered yet.
             working = working or joined > 0
-            await self._keep_waiting_pictures()
+            await self._keep_waiting_given()
         return folded
 
     async def _fold_claimed(
@@ -249,7 +251,7 @@ class AgentMidTurnMixin:
             combined = f"{combined}\n\n{hint}"
         elif hint:
             combined = [*combined, {"type": "text", "text": f"\n\n{hint}"}]
-        controller.conversation.append(
+        message = controller.conversation.append(
             "user",
             combined,
             metadata={
@@ -258,6 +260,7 @@ class AgentMidTurnMixin:
                 **tool_feedback_metadata(results),
             },
         )
+        record_told(self, message, jobs=[evt.job_id for evt in results if evt.job_id])
 
     async def _show_claimed(
         self,
@@ -292,7 +295,7 @@ class AgentMidTurnMixin:
         recorded: bool | None = None
         banner_shown = False
         for evt in events:
-            if evt.type in COMPLETION_TYPES:
+            if evt.type == EventType.TOOL_COMPLETE:
                 if not banner_shown:
                     self._emit_batch_background_banner(events)
                 banner_shown = True
@@ -336,15 +339,6 @@ class AgentMidTurnMixin:
             if isinstance(formatted, list):
                 return content_parts_to_dicts(formatted)
             return formatted
-        if evt.type == "subagent_output":
-            prefix = f"[Sub-agent {evt.job_id} output]"
-            if isinstance(evt.content, list):
-                return [{"type": "text", "text": prefix}] + [
-                    p
-                    for p in content_parts_to_dicts(evt.content)
-                    if isinstance(p, dict)
-                ]
-            return f"{prefix}\n{evt.get_text_content()}"
         # Fall-back chain — prompt_override → content → a bracketed
         # label keyed on whatever id the event carried.
         if evt.prompt_override:

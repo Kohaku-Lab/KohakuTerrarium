@@ -91,19 +91,20 @@ finally:
 ### 恢復已儲存的工作階段
 
 ```python
-async with await Studio.resume("~/.kohakuterrarium/sessions/alice.kohakutr") as studio:
-    print(studio.sessions.list())
-```
-
-已經有 Studio 時，用 persistence 這一組：
-
-```python
 async with Studio() as studio:
-    session = await studio.persistence.resume("alice")
+    saved = studio.persistence.list(refresh=True)[0]["name"]     # 最新的一個
+    session = await studio.persistence.resume(saved)
     print(session.session_id)
 ```
 
-可以給完整的路徑，也可以只給名稱，KT 會在平常存放的資料夾裡找。
+或者直接用它開一個 Studio：
+
+```python
+async with await Studio.resume(saved) as studio:
+    print(studio.sessions.list())
+```
+
+兩者都可以給完整的路徑，或平常存放的資料夾裡的檔名。工作階段在列表上的標題不是這個名稱。
 
 <a id="活動工作階段"></a>
 
@@ -111,20 +112,22 @@ async with Studio() as studio:
 
 引擎裡的一張圖，在 Studio 裡就是一個**工作階段**。只有一隻生物的是生物工作階段，用配方建立的是生態瓶工作階段。
 
+從這裡開始的程式片段都用同一個 `studio`；最後用 `await studio.shutdown()` 結束它。
+
 ```python
-async with Studio() as studio:
-    session = await studio.sessions.start_creature(
-        "@kt-biome/creatures/general",
-        pwd="/tmp/my-project",
-        llm="openai/gpt-6-luna",     # profile / preset / 選擇器
-        name="scratch-helper",         # 顯示名稱覆寫
-    )
+studio = Studio()
+session = await studio.sessions.start_creature(
+    "@kt-biome/creatures/general",
+    pwd=".",                      # 它工作的資料夾
+    llm="openai/gpt-6-luna",      # profile / preset / 選擇器
+    name="scratch-helper",        # 顯示名稱覆寫
+)
 
-    print(session.session_id)
-    print(session.name)        # "scratch-helper"
-    print(session.creatures)   # 生物摘要 dict 的列表
+print(session.session_id)
+print(session.name)        # "scratch-helper"
+print(session.creatures)   # 生物摘要 dict 的列表
 
-    await studio.sessions.stop(session.session_id)
+await studio.sessions.stop(session.session_id)
 ```
 
 （有好幾台機器時，`start_creature(..., on_node="worker-a")` 可以指定在哪一台執行；預設 `"_host"` 就是這一台。）
@@ -134,7 +137,7 @@ async with Studio() as studio:
 ```python
 session = await studio.sessions.start_terrarium(
     "@kt-biome/terrariums/swe_team",
-    pwd="/tmp/my-project",
+    pwd=".",
     llm="openai/gpt-6-luna",
 )
 ```
@@ -233,14 +236,16 @@ await studio.sessions.disconnect(a, b, channel="review")
 要直接用引擎時，它在 `studio.engine`：
 
 ```python
-async for ev in studio.engine.subscribe():
-    print(ev.kind, ev.creature_id, ev.payload)
+async def watch():
+    async for ev in studio.engine.subscribe():
+        print(ev.kind, ev.creature_id, ev.payload)
 ```
 
 ## 目錄
 
 命令列和網頁用的也是這些：
 
+<!-- kt-docs: not run: installs from GitHub -->
 ```python
 packages = studio.catalog.packages.list()
 scanned = studio.catalog.packages.scan()
@@ -264,7 +269,7 @@ schema = studio.catalog.introspect.builtin_schema("tool")
 ```python
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
-workspace = LocalWorkspace.open("my-workspace")    # 要是已經有的資料夾
+workspace = LocalWorkspace.open(".")    # 裡面有 creatures/ 和 modules/ 的資料夾
 creatures = studio.catalog.creatures.list(workspace)
 modules = studio.catalog.modules.list(workspace, "tools")
 ```
@@ -298,10 +303,10 @@ MCP 伺服器：
 
 ```python
 studio.identity.mcp.upsert({
-    "name": "sqlite",
+    "name": "git",
     "transport": "stdio",
-    "command": "mcp-server-sqlite",
-    "args": ["/tmp/app.db"],
+    "command": "uvx",
+    "args": ["mcp-server-git"],
 })
 print(studio.identity.mcp.list())
 ```
@@ -313,44 +318,46 @@ print(studio.identity.mcp.list())
 列出存下的工作階段：
 
 ```python
-for saved in studio.persistence.list():
-    print(saved["name"], saved.get("status"))
+for row in studio.persistence.list(refresh=True):
+    print(row["name"], row["status"])
 ```
 
 找到一個，看它的內容：
 
 ```python
-path = studio.persistence.resolve_path("alice")
-targets = studio.persistence.history_index(path)["targets"]   # 先是生物，再來是頻道 "ch:<頻道>"
+name = studio.persistence.list()[0]["name"]
+path = studio.persistence.resolve_path(name)
+targets = studio.persistence.history_index(path)["targets"]   # 先是生物，再來是 "ch:<頻道>"
 history = studio.persistence.history(path, targets[0])
 ```
 
 在執行中的引擎裡恢復：
 
 ```python
-session = await studio.persistence.resume("alice")
+session = await studio.persistence.resume(name)
 ```
-
-刪除一個工作階段，連同它的所有版本：
-
-```python
-deleted_paths = studio.persistence.delete("alice")
-```
-
-加上 `artifacts=True` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；`describe_deletion("alice")` 會告訴你有多少。
 
 要在自己的介面裡顯示存下的工作階段，可以取得和網頁一樣的資料：
 
 ```python
 from kohakuterrarium.session.store import SessionStore
 
-store = SessionStore(path)
+store = SessionStore.open_readonly(path)
 try:
-    tree = studio.persistence.viewer.tree(store, "alice")
-    summary = studio.persistence.viewer.summary(store, "alice")
+    tree = studio.persistence.viewer.tree(store, name)
+    summary = studio.persistence.viewer.summary(store, name)
 finally:
     store.close()
 ```
+
+刪除一個工作階段，連同它的所有版本：
+
+```python
+await studio.sessions.stop(session.session_id)      # 正在執行的工作階段不會被刪除
+deleted_paths = studio.persistence.delete(name)
+```
+
+加上 `artifacts=True` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；`describe_deletion(name)` 會告訴你有多少。
 
 <a id="attach-政策"></a>
 
@@ -429,7 +436,7 @@ async with Terrarium() as engine:
 async with Studio() as studio:
     print(studio.catalog.packages.list())
     session = await studio.sessions.start_creature("@kt-biome/creatures/general")
-    await studio.persistence.resume("older-session")
+    print([row["name"] for row in studio.persistence.list(refresh=True)])
 ```
 
 要直接用引擎時，隨時可以用 `Studio.engine`。

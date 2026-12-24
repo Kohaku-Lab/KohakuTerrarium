@@ -5,7 +5,8 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
-from kohakuterrarium.core.event_inbox import TurnOutcome
+from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
+from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -17,6 +18,8 @@ class AgentInterruptMixin:
     def _init_interrupt_state(self) -> None:
         # Interrupt: flag + task reference for immediate cancellation
         self._interrupt_requested = False
+        # A message the turn makes way for as soon as it is there.
+        self._goes_first = ""
         self._processing_task: asyncio.Task | None = None
         self._turn_completion: asyncio.Future[None] | None = None
         # How many events of the active run the model has finished answering.
@@ -38,19 +41,27 @@ class AgentInterruptMixin:
         # this turn spawned; the output wiring waits for these, running commands aside.
         self._turn_dispatched_bg: set[str] = set()
 
-    def interrupt(self, *, send_now: bool = False, by_user: bool = True) -> None:
-        """Cancel the active turn; background jobs untouched.
+    def interrupt(self, *, send_now: bool | str = False, by_user: bool = True) -> bool:
+        """Cancel the active turn; background jobs untouched. False when it goes on.
 
         ``send_now`` makes way for a message of the user: with it the model is
-        told which requests were cut off, so that it returns to them. Without it
-        the conversation says that the user stopped, unless not ``by_user``.
+        told which requests were cut off, so that it returns to them. As the
+        pending id of a message it sends that one alone and leaves the others
+        waiting; the turn goes on when the message is in it already, and until it
+        is there. Without ``send_now`` the conversation says that the user
+        stopped, unless not ``by_user``.
 
         The consumer's turn body swallows the cancellation, finalizes, and
         loops — so any events still queued on the inbox process as the next
         fresh turn (no explicit re-fire needed). Queued Drive deliveries
         are dropped WITHOUT running and settle as user-interrupted, so the
         dispatcher pauses their drive until the user's next turn."""
-        self._note_cut_off(send_now)
+        self._goes_first = ""
+        if isinstance(send_now, str) and send_now:
+            if not self._event_inbox.send_first(send_now):
+                self._goes_first = send_now
+                return False
+        self._note_cut_off(bool(send_now))
         active = getattr(self, "_active_event_run", None)
         if active:
             active[0].event.context["interrupted_by_user"] = True
@@ -78,15 +89,26 @@ class AgentInterruptMixin:
                 count=len(dropped),
             )
         logger.info("Agent interrupted", agent_name=self.config.name)
+        return True
+
+    def _queue_event(self, envelope: EventEnvelope) -> None:
+        """Put an event into the inbox; the turn makes way for one sent now."""
+        self._event_inbox.put(envelope)
+        if self._goes_first and pending_id_of(envelope.event) == self._goes_first:
+            self.interrupt(send_now=self._goes_first)
 
     def _tell_interrupted(self) -> None:
-        """Announce the interrupt; the first time with ``stopped_by`` when the user stopped."""
+        """Announce the interrupt; the first time with ``stopped_by`` when the user stopped.
+
+        ``goes_alone`` names the message that opens the next turn by itself.
+        """
         active = getattr(self, "_active_event_run", None)
         by_user = active and active[0].event.context.pop("stop_untold", False)
+        told = {"stopped_by": "user"} if by_user else {}
+        if alone := self._event_inbox.goes_alone:
+            told["goes_alone"] = alone
         self.output_router.notify_activity(
-            "interrupt",
-            "[system] Processing interrupted",
-            metadata={"stopped_by": "user"} if by_user else None,
+            "interrupt", "[system] Processing interrupted", metadata=told or None
         )
 
     def _interrupt_active_turn(self) -> None:
@@ -115,17 +137,8 @@ class AgentInterruptMixin:
                 request_cancellation(task)
                 cancelled = True
 
-            # Try sub-agent manager. Use cooperative cancellation so
-            # any tokens accumulated before cancellation are preserved in
-            # the final SubAgentResult and session trace.
             if not cancelled:
-                sa_task = self.subagent_manager._tasks.get(job_id)
-                if sa_task and not sa_task.done():
-                    job = self.subagent_manager._jobs.get(job_id)
-                    if job and hasattr(job, "subagent"):
-                        job.subagent.cancel()
-                    request_cancellation(sa_task)
-                    cancelled = True
+                cancelled = self.subagent_manager.request_cancel(job_id)
 
         if cancelled:
             logger.info(
@@ -164,12 +177,7 @@ class AgentInterruptMixin:
             if not handle.promote():
                 return False
             self.executor.let_go(job_id)
-            self.output_router.notify_activity(
-                "task_promoted",
-                f"[{job_id}] Moved to background",
-                metadata={"job_id": job_id},
-            )
-            logger.info("Task promoted", job_id=job_id)
+            self._handle_promotion(job_id)
             return True
 
         # Thread-safe promotion: asyncio.Event.set() must run on the

@@ -29,6 +29,7 @@ tags:
 3. 按**创建工具**。这时工具已经能用：它会把收到的文字原样交回。
 4. 在**表单**里可以改描述、参数和代码。代码的最后一行改成：
 
+   <!-- kt-docs: not run: one line of a function -->
    ```python
    return ToolResult(output=f"Reserved: {args['text']}", exit_code=0)
    ```
@@ -37,7 +38,7 @@ tags:
 
 ## 第 3 步：试用
 
-回到左边的 `clerk`，按**运行**，再按**启动**。输入 *Please reserve three ferns.* 对话里会出现 `reserve` 的调用，以及工具交回的内容。
+回到左边的 `clerk`，按**运行**，再按**启动**。输入 *Please reserve three ferns.* KT 会先问“允许工具 reserve？”，按**允许一次**。对话里会出现 `reserve` 的调用，以及工具交回的内容。
 
 在 Studio 改过之后，再按**运行**会用新的内容开始另一个会话。已经在运行的会话保持开始时的样子。
 

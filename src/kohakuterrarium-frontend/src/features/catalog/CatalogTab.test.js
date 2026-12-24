@@ -145,6 +145,14 @@ it("gives a copied package the version of the marketplace, and names who uses on
   })
   expect(box.mock.calls[0][0]).toBe("your own changes stay")
 
+  // One that stays at the version it was asked for is installed again without it.
+  install.mockClear()
+  await onUpdate({ ...mine, updates: true, pinned: true })
+  expect(install).toHaveBeenCalledTimes(1)
+  installed.update.mockReset().mockResolvedValue({ status: "newest" })
+  await onUpdate({ ...mine, updates: true, pinned: true, version: "2.0.0" })
+  expect(install).toHaveBeenCalledTimes(1)
+
   snapshot.mockResolvedValue({
     graphs: [{ creatures: [{ name: "bob", config_ref: "@plants/creatures/bob" }] }],
   })

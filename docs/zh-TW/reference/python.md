@@ -166,7 +166,7 @@ except kt.errors.KTError as e:
 - `await agent.stop(*, grace=None, force=False) -> ShutdownReport`：沒有 `grace` 時等到
   一切結束。有 `grace` (秒) 時，時間到就取消還在執行的；`force=True` 立刻取消。
   被迫取消了什麼，或有東西沒有結束時，拋出 `ShutdownIncompleteError`。
-- `agent.interrupt()`：取消進行中的輪次 (非阻塞)。加上 `send_now=True` 時，模型會隨使用者的下一則訊息得知哪些請求被打斷，以便回到那裡。
+- `agent.interrupt()`：取消進行中的輪次 (非阻塞)。加上 `send_now=True` 時，模型會隨使用者的下一則訊息得知哪些請求被打斷，以便回到那裡。`send_now="<pending_id>"` 只送出那一則排隊的訊息，其他繼續排隊。
 - `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`：同上，並等到輪次結束。
 - `agent.pause()` / `agent.resume()`，以 `agent.paused` 讀取：暫停的 agent 不開始任何輪次；
   收到的東西在佇列裡等。
@@ -175,7 +175,7 @@ except kt.errors.KTError as e:
 
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 會把 `/` 開頭的文字當成斜線指令。不需要輪次的指令得到空的結果。
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`：
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：
   這一輪，以及它的背景工作之後帶回來的每一輪。`await agent.wait_until_settled(...)` 只等待、不送出內容；
   `agent.settled` 表示是否沒有剩下的事。只剩背景工作時，每隔幾秒會呼叫一次 `enough`，回傳 `True` 就不再等。
 - `await agent.run_event(event, *, timeout=None, raise_on_error=False) -> TurnResult`：由一個 `TriggerEvent` 開始的輪次。
@@ -262,7 +262,7 @@ def check_stock(item: str) -> str:
     """Look up how many units of an item are in stock."""
     return f"{item}: 3 in stock"
 
-agent = await kt.Agent.build(cfg, tools=[check_stock])
+agent = await kt.Agent.build("@kt-biome/creatures/general", tools=[check_stock])
 ```
 
 ---
@@ -313,14 +313,15 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   `TurnEnded(result)`。要提早離開迴圈，請用 `contextlib.aclosing` 包住它，輪次才會立刻中斷。
 
 ```python
-async for ev in agent.run_stream("Refactor utils.py"):
-    match ev:
-        case kt.TextChunk(text=t):
-            print(t, end="", flush=True)
-        case kt.Activity(kind="tool_start", detail=d):
-            print(f"\n[tool] {d}")
-        case kt.TurnEnded(result=r):
-            print(f"\n[done: {r.status}]")
+async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as agent:
+    async for ev in agent.run_stream("Refactor utils.py"):
+        match ev:
+            case kt.TextChunk(text=t):
+                print(t, end="", flush=True)
+            case kt.Activity(kind="tool_start", detail=d):
+                print(f"\n[tool] {d}")
+            case kt.TurnEnded(result=r):
+                print(f"\n[done: {r.status}]")
 ```
 
 ---
@@ -470,11 +471,11 @@ async for ev in agent.run_stream("Refactor utils.py"):
 import kohakuterrarium as kt
 
 async with kt.Terrarium(session_dir="runs/") as engine:
-    alice = await engine.add_creature("@kt-biome/creatures/general")
-    bob = await engine.add_creature("@kt-biome/creatures/general")
+    alice = await engine.add_creature("@kt-biome/creatures/general", name="alice")
+    bob = await engine.add_creature("@kt-biome/creatures/general", name="bob")
 
-    # 先訂閱、再變更：subscribe() 到第一次 await 之間發出的
-    # 事件會被緩衝，一個都不會漏。
+    # 先訂閱再改動：subscribe() 到第一個 await 之間的事件會先存著，
+    # 不會漏掉。
     events = engine.subscribe(kt.EventFilter(kinds={kt.EventKind.TOPOLOGY_CHANGED}))
     result = await engine.connect(alice, bob, channel="alice_to_bob")
     assert result.delta_kind == "merge"   # 兩張圖合而為一
@@ -505,9 +506,10 @@ async with kt.Terrarium(session_dir="runs/") as engine:
   也會捕捉到：
 
   ```python
-  async with creature.attach() as stream:
-      async for ev in stream:
-          ...
+  async def listen(creature):
+      async with creature.attach() as stream:
+          async for ev in stream:
+              print(ev)
   ```
 
 - `creature.chat(message) -> AsyncIterator[str]`：只有文字 (`async for piece in
@@ -559,6 +561,12 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 
 ```python
 import kohakuterrarium as kt
+
+async with kt.Terrarium() as engine:
+    creature = await engine.add_creature(
+        "@kt-biome/creatures/general", session="runs/student-42.kohakutr", io="headless"
+    )
+    await creature.run("Hello")
 
 with kt.SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
@@ -707,6 +715,7 @@ Agent 共用的工作階段：
 `NavigationBlockedError`（同時是 `PermissionError`）、`NavigationError`、
 `PageNavigatingError`。
 
+<!-- kt-docs: not run: opens example.com -->
 ```python
 from kohakuterrarium import browser
 
@@ -813,6 +822,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`：
   對配方的整個團隊做同樣的檢查，接線與實際執行時相同。`TeamReport`：`name`、
   `config_path`、`creatures`（每個成員一份 `ValidationReport`）、`channels`、`warnings`。
+- `validate.package(path=".") -> Checked`：套件資料夾，連同它列出的每個部分、生物和配方；
+  不必先安裝，程式碼會被匯入。有錯誤時拋出 `PackageError`，每個錯誤一行。`Checked`：`name`、
+  `parts`（每種各有幾個）、`faults`、`warnings`（各有 `file`、`line`、`text`）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   跑一次最小的 LLM 來回；回傳回覆文字。
 - `await validate.answers(selector, *, timeout=20.0) -> str`：送出一個短請求，回傳最先收到的文字；
@@ -821,9 +833,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 ```python
 import kohakuterrarium as kt
 
-kt.validate.config("./scoring-agent")
+kt.validate.config("@kt-biome/creatures/general")
 kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
-report = kt.validate.creature("./scoring-agent")
+report = kt.validate.creature("@kt-biome/creatures/general")
 await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
@@ -860,7 +872,9 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 import kohakuterrarium as kt
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["Hello!"]), io="headless")
+agent = await kt.Agent.build(
+    "@kt-biome/creatures/general", llm=ScriptedLLM(["Hello!"]), io="headless"
+)
 await agent.start()
 result = await agent.run("hi")
 assert result.text == "Hello!"
