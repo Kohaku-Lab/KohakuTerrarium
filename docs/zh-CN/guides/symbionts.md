@@ -106,12 +106,13 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 | `kt-link who` | 谁在这里、有哪些频道 |
 | `kt-link send NAME "text"` | 写给一只生物；也可以写 `'#channel'` 和 `user` |
 | `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回复频道里的某一条消息，会带上引用；编号就在发送者后面 |
-| `kt-link ask NAME "text"` | 同上，并等它回答 |
+| `kt-link ask NAME "text"` | 同上，并等它回答：100 秒，或 `--for` 指定的秒数 |
 | `kt-link wait` | 有人写给它时结束，并打印消息 |
 | `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |
 | `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群组工具 |
 | `kt-link spawn CONFIG "task"` | 加入一只自己的生物 |
+| `kt-link status` | 从这台电脑加入的会话；有好几个时，在命令前加上 `--as NAME` 选一个 |
 | `kt-link leave` | 离开 |
 
 管理整个 KT 时，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gems 的相同，另外有这些不同：
@@ -124,7 +125,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 | `kt-link listen SESSION`、`mute SESSION` | 听或不听某个会话 |
 | `kt-link wait --only SESSION` | 只等那里的消息 |
 | `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 开一个会话；加上 `--machine NAME` 就开在另一台已加入的机器上 |
-| `kt-link allow ID`、`deny ID` | 回复一个许可请求 |
+| `kt-link allow SESSION/CREATURE`、`deny SESSION/CREATURE` | 回复那只生物正在等的许可 |
 
 `send` 和 `ask` 没有给文字时会从标准输入读。`--json` 输出给程序用。
 

@@ -575,7 +575,7 @@ class ClientConnector:
                     case "blocked":
                         raise BlockedError(
                             "this machine is blocked on the host; it can be "
-                            f"unblocked in Settings, Sites ({reject.detail})"
+                            f"unblocked in Settings, Machines ({reject.detail})"
                         )
                     case "name_conflict":
                         raise NameConflictError(reject.detail or "name conflict")
