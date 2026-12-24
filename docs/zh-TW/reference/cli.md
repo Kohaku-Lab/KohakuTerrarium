@@ -50,7 +50,7 @@ Positional：
 | `--session` | path | 自動 | 工作階段檔；絕對路徑或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非牠自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
