@@ -71,6 +71,12 @@ class Parser(argparse.ArgumentParser):
         self.exit(2, f"{self.prog}: {said}\n")
 
 
+def help_with(action: argparse.Action, text: str, **values: Any) -> None:
+    """Give an option a help text that names ``values`` as ``%(name)s``."""
+    vars(action).update(values)
+    action.help = text
+
+
 def _no_such_command(value: str, choices: str, **_: str) -> str:
     """What to type instead of ``kt <value>``."""
     lines = [say("There is no command '{name}'.", name=value)]
@@ -96,4 +102,4 @@ def _in_words(message: str) -> str:
     return message
 
 
-__all__ = ["Help", "Parser"]
+__all__ = ["Help", "Parser", "help_with"]

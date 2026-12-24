@@ -58,7 +58,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 
 **自己工作的生物**
 
-- [Gem](guides/gems.md)：照看你整個 KT、會自己醒來的生物。
+- [Gems](guides/gems.md)：照看你整個 KT、會自己醒來的生物。
 - [Goal](guides/goal.md)：`/goal`：生物會跨越許多輪持續進行、直到達成的事。
 - [電腦操作](guides/computer-use.md)：生物自己的螢幕，在 Docker、WSL 裡，或 Linux 上你的螢幕旁邊。
 - [瀏覽器](guides/browser.md)：`browser` 外掛：真正的 Chromium、六個工具、網路政策、sandbox 與 permgate。

@@ -941,7 +941,8 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     await _until(lambda: below(), "the lines before")
     held, more = printed(), below()
     await _until(lambda: below() != more, "more lines below")
-    assert printed()[:8] == held[:8]
+    # the page may have got a line taller
+    assert all(now == before for now, before in zip(printed(), held))
     app.inject({"key": "ctrl+end"})
     await _until(lambda: "late" in "".join(printed()[-1:]), "the end again")
 
