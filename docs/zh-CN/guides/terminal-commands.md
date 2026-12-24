@@ -93,7 +93,7 @@ pipx install "kohakuterrarium[ktui]"     # 或：uv tool install "kohakuterrariu
 
 请在 `pip uninstall`、`uv tool uninstall`、`apt remove` 之类的命令之前运行：那些只删除程序。程序已经删掉的话，再装一次并运行 `kt self-uninstall`，或自己删除 `~/.kohakuterrarium/browser/program`、`~/.kohakuterrarium/computer` 和 `~/.kohakuterrarium/remote-access/programs`。
 
-- `apt remove` 和 `dnf remove` 也会结束后台的服务器与工作机进程，更新时不会。
+- `apt remove` 和 `dnf remove` 也会结束后台的服务器与 worker，更新时不会。
 - 开在终端里的 KT 会继续运行，直到你关掉它；命令会写出它的进程编号。
 - pip 会留下它为 KT 安装的库。KT 有自己的虚拟环境时，删除那个文件夹即可。
 - 同一台电脑上还有别的 KT 时，两者共用的东西会留下。
