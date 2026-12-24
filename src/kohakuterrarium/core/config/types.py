@@ -22,7 +22,7 @@ class InputConfig:
     type: str = "cli"  # builtin type or "custom"/"package"
     module: str | None = None  # Custom file path or package module reference.
     class_name: str | None = None  # Class instantiated from ``module``.
-    prompt: str = "> "
+    prompt: str | None = None
     options: dict[str, Any] = field(default_factory=dict)
 
 

@@ -283,7 +283,7 @@ def _parse_input_config(data: dict[str, Any] | None) -> InputConfig:
         type=data.get("type", "cli"),
         module=data.get("module"),
         class_name=data.get("class"),
-        prompt=data.get("prompt", "> "),
+        prompt=data.get("prompt"),
         options=_options(data, reserved),
     )
 

@@ -18,6 +18,8 @@ logger = get_logger(__name__)
 class RichCLIInput(BaseInputModule):
     """Satisfy the input contract while RichCLIApp injects composer input."""
 
+    surface = "cli"
+
     def __init__(self):
         super().__init__()
         self._exit_requested = False

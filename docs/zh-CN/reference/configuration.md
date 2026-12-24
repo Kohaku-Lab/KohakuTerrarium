@@ -262,7 +262,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `module` | str |（无）| 给 `custom` (例如 `./custom/input.py`) 或 `package` (例如 `pkg.mod`) 用。 |
 | `class` | str |（无）| 要 instantiate 的类。YAML key 是 `class`；loader 会存到 dataclass 属性 `class_name`。 |
 | `options` | dict | `{}` | 模块专属选项。 |
-| `prompt` | str | `"> "` | CLI prompt (只对 plain `cli` input 有效；Rich CLI 跟 TUI 会忽略)。 |
+| `prompt` | str | creature 的名字加上 `> ` | CLI prompt (只对 plain `cli` input 有效；Rich CLI 跟 TUI 会忽略)。 |
 | `exit_commands` | list[str] | `[]` | 除了 `/exit` 之外，结束输入的整行文字，不分大小写（`cli` 与 `cli_nonblocking`；Rich CLI 与 TUI 会忽略）。 |
 
 ### Output

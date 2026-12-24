@@ -411,7 +411,7 @@ Dict fields: `{type, module?, class?, options?, ...type-specific keys}`.
 | `module` | str | (none) | For `custom` (e.g. `./custom/input.py`) or `package` (e.g. `pkg.mod`). |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
 | `options` | dict | `{}` | Module-specific options. |
-| `prompt` | str | `"> "` | CLI prompt (plain `cli` input only; ignored by the Rich CLI and TUI). |
+| `prompt` | str | the name of the creature and `> ` | CLI prompt (plain `cli` input only; ignored by the Rich CLI and TUI). |
 | `exit_commands` | list[str] | `[]` | Lines that end the input, beside `/exit`; upper and lower case count the same (`cli` and `cli_nonblocking`; ignored by the Rich CLI and TUI). |
 
 ### Output

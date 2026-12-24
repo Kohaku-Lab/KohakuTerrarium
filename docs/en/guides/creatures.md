@@ -375,7 +375,7 @@ Commands of your own come from a [package](packages.md) (`user_commands:` in its
 ```yaml
 input:
   type: cli                  # or: cli_nonblocking, tui, none, custom, package
-  prompt: "> "
+  prompt: "> "               # plain terminal; default: the name of the creature
   exit_commands: ["exit", "quit"]
 
 output:

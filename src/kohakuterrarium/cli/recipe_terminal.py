@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
+from kohakuterrarium.utils.console import is_terminal
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
@@ -26,7 +27,7 @@ def _in_foreground() -> bool:
 def person_at_terminal() -> bool:
     """Whether somebody can type to this process and read its answers."""
     try:
-        return sys.stdin.isatty() and sys.stdout.isatty() and _in_foreground()
+        return is_terminal(sys.stdin) and is_terminal(sys.stdout) and _in_foreground()
     except (AttributeError, OSError, ValueError):
         return False
 
