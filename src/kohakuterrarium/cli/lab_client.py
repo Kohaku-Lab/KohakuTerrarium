@@ -286,7 +286,9 @@ async def _run_worker(args: argparse.Namespace) -> None:
             # ``name`` is reserved by LogRecord, so the context uses client_name.
             logger.info("lab-client connected", client_name=args.name, host=args.host)
             print(f"lab-client {args.name!r} connected to {args.host}")
-            if sys.stdout.isatty() and (note := login_note(args.name)):
+            if sys.stdout.isatty() and (
+                note := login_note(args.name, bool(args.home_dir))
+            ):
                 print(note)
             try:
                 await stop_event.wait()

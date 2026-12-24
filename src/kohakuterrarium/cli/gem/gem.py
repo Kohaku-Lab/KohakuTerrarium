@@ -20,6 +20,7 @@ from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers, typed
 from kohakuterrarium.cli.gem.words import refused, say, trouble, why
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.studio.setup.readiness import usable_model
+from kohakuterrarium.utils.config_dir import with_home
 from kohakuterrarium.utils.deferred import deferred
 
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
@@ -218,10 +219,10 @@ def _say_new(gem: dict) -> str:
         lines.append(say("KT starts by itself whenever you log in."))
         return "\n".join(lines)
     asleep = "After a restart of the computer it sleeps until KT runs again: {command}"
-    lines.append(say(asleep, command="kt serve start"))
+    lines.append(say(asleep, command=with_home("kt serve start")))
     if can_be_switched_on():
         alone = "To start KT by itself whenever you log in: {command}"
-        lines.append(say(alone, command="kt serve at-login on"))
+        lines.append(say(alone, command=with_home("kt serve at-login on")))
     return "\n".join(lines)
 
 

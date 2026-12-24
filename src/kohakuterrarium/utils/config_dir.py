@@ -15,12 +15,18 @@ paths under it.
 """
 
 import os
+import re
+import shlex
 from pathlib import Path
 
 from kohakuterrarium.utils.file.look import is_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
 _DEFAULT = "~/.kohakuterrarium"
+# What a shell of Windows takes as it is.
+_PLAIN = re.compile(r"[\w.:\\/~-]+")
+
+_FOLDER_HINT = "For FOLDER, name the folder this server was started with."
 
 
 def config_path() -> Path:
@@ -36,6 +42,35 @@ def config_path() -> Path:
         # working directory happens to be, and move with it.
         path = Path(os.path.abspath(path))
     return path
+
+
+def own_home() -> str:
+    """Return the config directory when it is not the usual one, else an empty text."""
+    path = str(config_path())
+    usual = str(coerce_fs_path(_DEFAULT))
+    return "" if os.path.normcase(path) == os.path.normcase(usual) else path
+
+
+def with_home(command: str) -> str:
+    """Return a ``kt`` command as it works in any terminal: with ``--home-dir`` if needed."""
+    home = own_home()
+    if not home:
+        return command
+    if os.name != "nt":
+        home = shlex.quote(home)
+    elif not _PLAIN.fullmatch(home):
+        home = f'"{home}"'
+    return f"{command} --home-dir {home}"
+
+
+def for_strangers(command: str) -> tuple[str, str]:
+    """Return a ``kt`` command for readers who may not learn the folders of the server.
+
+    With it a sentence about the word that stands for the folder, or an empty text.
+    """
+    if not own_home():
+        return command, ""
+    return f"{command} --home-dir FOLDER", _FOLDER_HINT
 
 
 def server_run_dir() -> Path:
@@ -69,4 +104,12 @@ def config_subdir(*parts: str) -> Path:
     return path
 
 
-__all__ = ["config_dir", "config_subdir", "saved_sessions_dir", "server_run_dir"]
+__all__ = [
+    "config_dir",
+    "config_subdir",
+    "for_strangers",
+    "own_home",
+    "saved_sessions_dir",
+    "server_run_dir",
+    "with_home",
+]

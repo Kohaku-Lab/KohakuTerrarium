@@ -71,6 +71,21 @@ class Parser(argparse.ArgumentParser):
         self.exit(2, f"{self.prog}: {said}\n")
 
 
+def add_home_dir(parser: argparse.ArgumentParser) -> None:
+    """Let ``parser`` and every command below it take ``--home-dir``."""
+    parser.add_argument(
+        "--home-dir",
+        # One given before a command holds for it too.
+        default=argparse.SUPPRESS,
+        metavar="PATH",
+        help="The folder of the server, when it was started with one of its own",
+    )
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for command in action.choices.values():
+                add_home_dir(command)
+
+
 def _no_such_command(value: str, choices: str, **_: str) -> str:
     """What to type instead of ``kt <value>``."""
     lines = [say("There is no command '{name}'.", name=value)]
@@ -96,4 +111,4 @@ def _in_words(message: str) -> str:
     return message
 
 
-__all__ = ["Help", "Parser"]
+__all__ = ["Help", "Parser", "add_home_dir"]

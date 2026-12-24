@@ -2,6 +2,8 @@
 
 import argparse
 
+from kohakuterrarium.cli.parser.base import add_home_dir
+
 
 def add_link_subparser(subparsers: argparse._SubParsersAction) -> None:
     about = "Invite an agent outside KT (Claude Code, Codex, ...) into a session"
@@ -29,3 +31,4 @@ def add_link_subparser(subparsers: argparse._SubParsersAction) -> None:
             help="agents that manage the whole KT, not one session",
         )
         command.add_argument("--url", default="", help="the KT server to ask")
+        add_home_dir(command)

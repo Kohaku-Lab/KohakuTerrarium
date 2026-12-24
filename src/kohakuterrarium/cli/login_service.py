@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium.serving.at_login.worker import SETTINGS, LoginStart, installed
-from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.config_dir import config_path, own_home
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -134,8 +134,11 @@ def _edit(name: str | None) -> int:
     return 0
 
 
-def login_note(name: str) -> str:
-    """One line for a worker started by hand: a broken entry, or the offer, once."""
+def login_note(name: str, home_given: bool = False) -> str:
+    """One line for a worker started by hand: a broken entry, or the offer, once.
+
+    ``home_given``: its folder came with ``--home-dir`` and not from the terminal.
+    """
     start = LoginStart(config_path())
     try:
         if start.entries is None:
@@ -150,10 +153,17 @@ def login_note(name: str) -> str:
     except OSError as exc:
         logger.debug("the start at login cannot be read", error=str(exc))
         return ""
-    return (
+    offer = (
         "It can start by itself whenever you log in: switch that on in Settings > "
-        "Sites of the host, or here with: kt service install --client "
-        f"--name {name} --host-url <address> --host-token <token>"
+        "Sites of the host"
+    )
+    # The command takes the parent of a folder that has the name of the worker.
+    below = f' --home-dir "{start.home.parent}"' if start.home.name == name else ""
+    if home_given and own_home() and not below:
+        return f"{offer}."
+    return (
+        f"{offer}, or here with: kt service install --client --name {name} "
+        f"--host-url <address> --host-token <token>{below}"
     )
 
 

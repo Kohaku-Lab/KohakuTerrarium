@@ -503,6 +503,16 @@ class TestParserWiring:
             assert ns.command == "admin"
             assert ns.admin_command == verb
 
+    @pytest.mark.parametrize("place", ["before", "after"])
+    def test_home_dir_is_the_folder_it_works_in(self, cli_env, capsys, place):
+        parser = argparse.ArgumentParser()
+        add_admin_subparser(parser.add_subparsers(dest="command"))
+        words, home = ["set-host-token"], ["--home-dir", str(cli_env / "own")]
+        words = [*home, *words] if place == "before" else [*words, *home]
+        assert admin_cli(parser.parse_args(["admin", *words])) == 0
+        assert (cli_env / "own" / "config.toml").is_file()
+        assert not (cli_env / "config.toml").exists()
+
     def test_no_admin_command_prints_help(self, cli_env, capsys):
         rc = admin_cli(_ns(admin_command=None))
         out = capsys.readouterr().out

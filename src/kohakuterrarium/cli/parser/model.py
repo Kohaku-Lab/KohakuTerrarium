@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.cli.parser.base import add_home_dir
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 from kohakuterrarium.studio.setup.texts import LANGUAGES
@@ -95,6 +96,7 @@ def add_doctor_subparser(subparsers) -> None:
         action="store_true",
         help="Also ask the model one real question (it may cost a little)",
     )
+    add_home_dir(p)
 
 
 def add_login(subparsers: Any) -> None:
