@@ -662,6 +662,7 @@ for pkg in packages.list_packages():
   `async with BrowserSession(...) as session:` 在退出时关闭它。
   没有 `downloads_dir` 时下载会被取消。
   每个连接都会询问 `external_check(host, port) -> str | None`（返回原因即拒绝）。
+  `reach() -> Reach` 说明网页以外还能打开什么；不给时全部可以。
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`：
   在一个会话其他操作看不到的临时标签页中加载 `url`，并以数据形式返回。
   URL 检查、代理与网络策略都与 `navigate` 相同。这不是隔离的读取：这个标签页与会话共用

@@ -1604,8 +1604,8 @@ class TestNavigate:
     @pytest.mark.parametrize(
         "url,code",
         [
-            ("file:///etc/passwd", "only http and https"),
-            ("http://user:pw@shop.test/", "embedded credentials"),
+            ("ftp://shop.test/", "only http and https"),
+            ("file://server/share/a.html", "network shares"),
             ("http://127.0.0.1:8080/", "loopback"),
             ("http://exa mple.com:99999/", "port"),
         ],

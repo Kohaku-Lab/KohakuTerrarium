@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import NetworkPolicy
+from kohakuterrarium.browser.policy import WEB_ONLY, NetworkPolicy, Reach
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils import host_api
 
@@ -22,7 +22,7 @@ def test_defaults_from_empty_and_none():
     assert opts.profile_dir is None
     assert opts.allow_hosts == () and opts.block_hosts == ()
     assert opts.allow_loopback is True and opts.allow_private is True
-    assert opts.allow_host_api is False
+    assert opts.allow_host_api is True
     assert dict(opts.secrets) == {}
     assert opts.nav_timeout_s == 30.0
     assert opts.action_timeout_s == 5.0
@@ -181,22 +181,32 @@ def test_network_policy_reflects_options():
     assert gated.check_host("www.example.com", 443).code == "external"
 
 
-def test_pages_never_reach_our_own_servers_unless_allowed():
+@pytest.mark.parametrize(
+    "option, public_only, reach, opens",
+    [
+        (True, False, None, True),
+        (False, False, None, False),
+        (True, False, WEB_ONLY, False),
+        (True, False, Reach(own_servers=True), True),
+        (True, True, None, False),
+    ],
+    ids=["usual", "option off", "sandbox", "sandbox that opens them", "limited"],
+)
+def test_our_own_servers_open_unless_something_closes_them(
+    option, public_only, reach, opens
+):
     host_api.announce(8001)
     try:
-        policy = BrowserOptions().network_policy()
-        assert policy.check_address("127.0.0.1", 5173).allowed
+        policy = BrowserOptions(allow_host_api=option).network_policy(
+            public_only=public_only, reach=reach and (lambda: reach)
+        )
         for address in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
-            refused = policy.check_address(address, 8001)
-            assert refused.code == "own_server"
-        assert "set allow_host_api to permit" in refused.reason
-        assert policy.check_address("192.0.2.1", 8001).code != "own_server"
-        opened = BrowserOptions(allow_host_api=True)
-        assert opened.network_policy().check_address("127.0.0.1", 8001).allowed
-        public = opened.network_policy(public_only=True)
-        assert public.check_address("127.0.0.1", 8001).code == "loopback"
-        assert public.check_address("10.0.0.1", 80).code == "private"
-        assert public.check_address("93.184.216.34", 80).allowed
+            assert policy.check_address(address, 8001).allowed is opens
+        assert policy.check_address("127.0.0.1", 5173).allowed is not public_only
+        assert policy.check_address("93.184.216.34", 80).allowed
+        more = reach is None and not public_only
+        for url in ("file:///C:/notes/a.html", "http://kim:pw@site.test/"):
+            assert policy.check_url(url).allowed is more
     finally:
         host_api.withdraw(8001)
 

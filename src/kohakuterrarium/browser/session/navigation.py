@@ -35,6 +35,7 @@ from kohakuterrarium.browser.session.types import (
     Op,
     Stack,
 )
+from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.settle import settle
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
 
@@ -53,6 +54,7 @@ class SessionNavigationMixin:
     _nav_urls: dict[str, list[str]]
     # owned by SessionObserveMixin
     _blocked: list[EgressRecord]
+    _secrets: SecretStore
 
     async def navigate(
         self,
@@ -156,8 +158,9 @@ class SessionNavigationMixin:
     def _check_url(self, url: str) -> str:
         """The stripped URL, or ``NavigationBlockedError`` when the policy refuses it outright."""
         if not isinstance(url, str) or not url.strip():
-            raise ActionSpecError("url must be a non-empty http or https URL")
+            raise ActionSpecError("url must be a non-empty URL")
         url = url.strip()
+        self._secrets.learn_login(url)
         decision = self.policy.check_url(url)
         if not decision:
             raise NavigationBlockedError(
