@@ -88,7 +88,7 @@ async def test_what_the_user_interrupts_is_no_reason(life, ruby, monkeypatch, sl
 
 def _slowly(write):
     def slow(*args, **kwargs):
-        time.sleep(0.2)
+        time.sleep(0.05)
         return write(*args, **kwargs)
 
     return slow
