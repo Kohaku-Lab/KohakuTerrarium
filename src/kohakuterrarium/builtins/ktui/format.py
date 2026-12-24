@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import datetime
 from typing import Any
 
 from rich.cells import cell_len, set_cell_size
@@ -103,6 +104,19 @@ def duration(seconds: float) -> str:
     if minutes < 60:
         return f"{minutes}m{secs:02d}s"
     return f"{minutes // 60}h{minutes % 60:02d}m"
+
+
+def said_at(message: dict) -> datetime | None:
+    """When a channel message was sent, in the time of this computer."""
+    at, written = message.get("ts"), message.get("timestamp")
+    if isinstance(at, (int, float)) and at:
+        return datetime.fromtimestamp(at).astimezone()
+    if isinstance(written, datetime):
+        return written.astimezone()
+    try:
+        return datetime.fromisoformat(written).astimezone() if written else None
+    except ValueError:
+        return None
 
 
 def clock(seconds: float) -> str:

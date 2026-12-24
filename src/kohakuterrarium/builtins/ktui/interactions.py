@@ -136,6 +136,8 @@ class Interactions:
         if not event.id or any(p.id == event.id for p in self.items):
             return
         pending = Pending(event, router, view)
+        if since := (event.payload or {}).get("asked_at"):
+            pending.created -= max(0.0, time.time() - since)
         if pending.spec is not None:
             self._follow_up(pending, pending.spec)
         self._queue(pending)
@@ -208,19 +210,18 @@ class Interactions:
         questions: list[OutputEvent],
         read_at: float | None = None,
     ) -> None:
-        """All that a creature asks with ``ask``, as it was at ``read_at``."""
+        """All that a creature asks with ``ask``, as it was at ``read_at``; one whose
+        machine is away goes on asking what it asked."""
         ids = {event.id for event in questions}
         asks = {event.payload["question_id"] for event in questions}
         for pending in list(self.items):
             over = pending.view is view and pending.spec and pending.id not in ids
+            over = over and not away_at(pending)
             if over and (read_at is None or pending.created < read_at):
                 newer = pending.spec["question_id"] in asks
                 self.supersede(pending.id, *([REPLACED] if newer else []))
         for event in questions:
             self.add(event, router, view)
-            pending = self.find(str(event.id))
-            if pending is not None and (since := event.payload.get("asked_at")):
-                pending.created = time.monotonic() - max(0.0, time.time() - since)
 
     async def ask(
         self,
