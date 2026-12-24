@@ -9,7 +9,7 @@
         <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
-        <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send'" /></template>
+        <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send points-right'" /></template>
       </ChatComposer>
       <p v-if="error" class="m-0 pt-2 px-1 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="new-error">{{ error }}</p>
     </div>

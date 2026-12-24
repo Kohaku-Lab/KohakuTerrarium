@@ -2,10 +2,12 @@
  * What a page draws, where it is drawn, and which of it nearly lines up.
  *
  * Text counts by the ink of its characters, an icon by its ink and a box by its border or
- * ground; the invisible room of a button or a line counts nowhere. Runs in the page and
- * returns { found, drawn }, all in CSS px.
+ * ground; the invisible room of a button or a line counts nowhere. With `seen`, a box with
+ * round corners counts by the edge that is left of it when it is blurred, an icon in a
+ * button by its centre of weight, and round corners inside each other are compared. Runs in
+ * the page and returns { found, drawn }, all in CSS px.
  */
-async ({ skip, inside, near, far, off }) => {
+async ({ skip, inside, near, far, off, seen }) => {
   const TEXT_OFF = /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT|OPTION)$/
   const pen = document.createElement("canvas").getContext("2d")
   const say = (e) => {
@@ -41,7 +43,35 @@ async ({ skip, inside, near, far, off }) => {
     return false
   }
 
-  /* The ink of an icon as shares of its box. */
+  /* The radius of each corner as it is drawn. */
+  function corners(el, r) {
+    const s = style(el), most = Math.min(r.right - r.left, r.bottom - r.top) / 2
+    return ["TopLeft", "TopRight", "BottomLeft", "BottomRight"].map((k) => {
+      const v = s[`border${k}Radius`].split(" ")[0]
+      return Math.min(most, v.endsWith("%") ? (parseFloat(v) / 100) * (r.right - r.left) : parseFloat(v) || 0)
+    })
+  }
+  const below = (z) => 1 / (1 + Math.exp(-1.7 * z))
+  const [SOFT, SEEN] = [0.03, 0.2]
+  /* How far inside its own edge the side of a round box is seen: where its blurred weight reaches SEEN. */
+  function inset(high, wide, top, bottom) {
+    const soft = SOFT * Math.min(high, wide), at = []
+    if (!top && !bottom) return 0
+    for (let i = 0; i < 80; i++) {
+      const y = ((i + 0.5) / 80) * high
+      const [r, from] = y < top ? [top, top - y] : y > high - bottom ? [bottom, y - high + bottom] : [0, 0]
+      at.push(r - Math.sqrt(r * r - from * from))
+    }
+    let [lo, hi] = [-3 * soft, high / 2]
+    for (let i = 0; i < 24; i++) {
+      const x = (lo + hi) / 2
+      at.reduce((sum, a) => sum + below((x - a) / soft), 0) / at.length < SEEN ? (lo = x) : (hi = x)
+    }
+    const by = lo + (soft * Math.log(1 / SEEN - 1)) / 1.7
+    return by < 0.5 ? 0 : by
+  }
+
+  /* The ink of an icon and its centre of weight as shares of its box. */
   const inks = new Map()
   function ink(url) {
     if (!inks.has(url)) {
@@ -51,12 +81,16 @@ async ({ skip, inside, near, far, off }) => {
           const n = 96
           const c = Object.assign(document.createElement("canvas"), { width: n, height: n }).getContext("2d")
           c.drawImage(img, 0, 0, n, n)
-          let [l, t, r, b] = [n, n, 0, 0]
+          let [l, t, r, b, w, x0] = [n, n, 0, 0, 0, 0]
           try {
             const d = c.getImageData(0, 0, n, n).data
-            for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 60) { l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1) }
+            for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+              const a = d[(y * n + x) * 4 + 3]
+              w += a; x0 += a * (x + 0.5)
+              if (a > 60) { l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1) }
+            }
           } catch { return done(null) }
-          done(r > l ? { l: l / n, t: t / n, r: r / n, b: b / n } : null)
+          done(r > l ? { l: l / n, t: t / n, r: r / n, b: b / n, x: x0 / w / n } : null)
         }
         img.onerror = () => done(null)
         img.src = url
@@ -70,7 +104,16 @@ async ({ skip, inside, near, far, off }) => {
     if (r.right - r.left < 1 || r.bottom - r.top < 1) return
     const s = shown(el, r)
     if (!s || covered(el, (s.left + s.right) / 2, (s.top + s.bottom) / 2)) return
-    drawn.push({ el, kind, l: r.left, t: r.top, r: r.right, b: r.bottom, cutX: s.cutX, cutY: s.cutY, ...more })
+    const d = { el, kind, l: r.left, t: r.top, r: r.right, b: r.bottom, cutX: s.cutX, cutY: s.cutY, ...more }
+    if (seen && (kind === "box" || kind === "picture")) {
+      const frame = el.parentElement?.getBoundingClientRect()
+      const framed = kind === "picture" && frame && Math.abs(frame.width - (r.right - r.left)) < 2 && style(el.parentElement).overflowX !== "visible"
+      d.round = corners(framed ? el.parentElement : el, r)
+      d.hard = { l: d.l, r: d.r }
+      d.l += inset(r.bottom - r.top, r.right - r.left, d.round[0], d.round[2])
+      d.r -= inset(r.bottom - r.top, r.right - r.left, d.round[1], d.round[3])
+    }
+    drawn.push(d)
   }
 
   const dialogs = [...document.querySelectorAll("[role=dialog],[role=menu],[role=listbox],.el-popper")].filter((e) => e.offsetWidth && visible(e))
@@ -90,7 +133,7 @@ async ({ skip, inside, near, far, off }) => {
         copy.setAttribute("xmlns", "http://www.w3.org/2000/svg"); copy.setAttribute("width", 96); copy.setAttribute("height", 96); copy.style.color = "#000"
         from = "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(copy))
       }
-      tasks.push(ink(from).then((k) => { const i = k || { l: 0, t: 0, r: 1, b: 1 }; add(el, "icon", { left: r.left + i.l * r.width, right: r.left + i.r * r.width, top: r.top + i.t * r.height, bottom: r.top + i.b * r.height }, { mid: (r.top + r.bottom) / 2 }) }))
+      tasks.push(ink(from).then((k) => { const i = k || { l: 0, t: 0, r: 1, b: 1, x: 0.5 }; add(el, "icon", { left: r.left + i.l * r.width, right: r.left + i.r * r.width, top: r.top + i.t * r.height, bottom: r.top + i.b * r.height }, { mid: (r.top + r.bottom) / 2, weight: r.left + i.x * r.width }) }))
       continue
     }
     if (/^(IMG|CANVAS|VIDEO)$/.test(el.tagName)) { add(el, "picture", r); continue }
@@ -156,7 +199,7 @@ async ({ skip, inside, near, far, off }) => {
 
   const found = []
   const name = (d) => `${d.kind} ${d.words ? `"${d.words}"` : say(d.el)}`
-  const flat = (d) => ({ l: +d.l.toFixed(1), t: +d.t.toFixed(1), r: +d.r.toFixed(1), b: +d.b.toFixed(1), name: name(d) })
+  const flat = (d) => ({ l: +d.l.toFixed(1), t: +d.t.toFixed(1), r: +d.r.toFixed(1), b: +d.b.toFixed(1), name: name(d), ...(d.hard && d.l > d.hard.l ? { round: +(d.l - d.hard.l).toFixed(1) } : {}) })
   for (const [home, all] of regions) {
     /* The outline of a wide row and the ink in it are two lines, each compared with its own kind. */
     for (const kind of [true, false]) {
@@ -214,6 +257,33 @@ async ({ skip, inside, near, far, off }) => {
       if (Math.abs(by) <= off || Math.abs(by) > 14) continue
       if (a.base !== undefined && b.base !== undefined && Math.abs(a.base - b.base) <= off) continue
       found.push({ rule: "middle", by: +by.toFixed(1), region: say(row), a: [flat(a)], b: [flat(b)], at: [a.mid, b.mid], count: [1, 1] })
+    }
+  }
+  if (seen) {
+    const round = things.filter((d) => d.round?.some((q) => q > 0))
+    const hard = (d) => ({ ...flat(d), l: +d.hard.l.toFixed(1), r: +d.hard.r.toFixed(1) })
+    /* The one icon of a button has its weight in the middle between the sides. */
+    for (const d of things) {
+      const button = d.kind === "icon" && d.el.closest("button,[role=button],a"), box = button && boxes.get(button)
+      if (!box?.hard || button.textContent.trim() || things.some((o) => o !== d && o.kind !== "box" && button.contains(o.el))) continue
+      const by = d.weight - (box.hard.l + box.hard.r) / 2
+      if (Math.abs(by) >= 1) found.push({ rule: "weight", by: +by.toFixed(1), region: say(button), a: [hard(box)], b: [flat(d)], count: [1, 1] })
+    }
+    /* A round corner close inside another one has its radius less the gap; from half the radius on, the eye takes them apart. */
+    for (const el of [root, ...root.querySelectorAll("*")]) {
+      if (!boxes.has(el) && !el.matches("button,a,[role=button],[role=menuitem],[role=option],[role=tab]")) continue
+      const r = el.getBoundingClientRect()
+      if (r.width < 8 || r.height < 8 || !visible(el)) continue
+      const own = corners(el, r)
+      const out = round.filter((o) => o.el !== el && o.kind === "box" && o.el.contains(el)).at(-1)
+      if (!out || !shown(el, r)) continue
+      const gaps = [[r.left - out.hard.l, r.top - out.t], [out.hard.r - r.right, r.top - out.t], [r.left - out.hard.l, out.b - r.bottom], [out.hard.r - r.right, out.b - r.bottom]]
+      const wrong = gaps.map(([x, y], i) => {
+        const gap = (x + y) / 2
+        if (!own[i] || Math.min(x, y) < 0.5 || gap >= out.round[i] / 2 || Math.abs(x - y) > 3) return 0
+        return own[i] - Math.max(out.round[i] - gap, 0)
+      }).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)
+      if (Math.abs(wrong) > 1.5) found.push({ rule: "nested", by: +wrong.toFixed(1), region: say(out.el), a: [hard(out)], b: [{ l: r.left, t: r.top, r: r.right, b: r.bottom, name: `${say(el)} radius ${Math.max(...own)} in ${Math.max(...out.round)}` }], count: [1, 1] })
     }
   }
   return { found, drawn: things.map(flat) }
