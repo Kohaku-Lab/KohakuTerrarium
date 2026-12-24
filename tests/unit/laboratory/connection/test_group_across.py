@@ -249,12 +249,16 @@ async def test_a_message_waits_until_a_machine_started_again_has_its_session(
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
+        # Another team has a creature of the same name there, which is removed.
+        others = await team_of_two(service, engines)
         await service.list_creatures()
         await service.leave()
         assert json.loads((await send(b, "a", "for later")).output)["held_for"] == "w1"
-        # Another process of w1 is there now, which runs nothing yet.
+        # Another process of w1 is there when it is back, which runs nothing yet.
         service._record.processes["w1"] = "the process before"
-        await engines["w1"].remove_creature(a.creature_id)
+        await service.group.remove(others[0].creature_id)
+        for one in (a, others[0]):
+            await engines["w1"].remove_creature(one.creature_id)
         await service.come_back()
         await service.list_creatures()
         await asyncio.sleep(1)
