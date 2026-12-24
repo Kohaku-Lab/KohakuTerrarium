@@ -446,6 +446,13 @@ WORDS = {
     ),
     "other": ("其他", "其他", "その他", "기타", "andere"),
     "installed": ("已安裝", "已安装", "インストール済み", "설치됨", "installiert"),
+    "Add a channel": (
+        "新增頻道",
+        "添加频道",
+        "チャンネルを追加",
+        "채널 추가",
+        "Kanal hinzufügen",
+    ),
     "Add a creature": (
         "新增生物",
         "添加生物",

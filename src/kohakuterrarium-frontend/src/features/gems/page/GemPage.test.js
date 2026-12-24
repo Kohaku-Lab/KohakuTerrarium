@@ -14,7 +14,7 @@ vi.mock("@/platform/api/api", async (original) => {
 })
 
 import GemTab from "@/features/gems/page/GemTab.vue"
-import { connecting } from "@/features/setup/state"
+import { backToAsker, connecting } from "@/features/setup/state"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
@@ -170,6 +170,10 @@ it("says in the words of the page what stopped a wake, and that KT does not answ
   expect(part("gem-failed").text()).toContain("KT 還沒有模型")
   await part("gem-connect").trigger("click")
   expect(connecting.value).toBe(true)
+  // Once there is a model, it does not wait for its next time.
+  expect(gems.wake).not.toHaveBeenCalled()
+  backToAsker()
+  expect(gems.wake).toHaveBeenCalledWith("ruby")
   const away = { kind: "away", text: "Connection refused" }
   gems.get.mockResolvedValue(gemRow({ failures: 1, trouble: away }))
   gems.diary.mockResolvedValue({

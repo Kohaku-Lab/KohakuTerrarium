@@ -53,6 +53,7 @@ class _FakeEngine:
     def __init__(self, creatures=None):
         self._creatures = creatures or {}
         self._session_stores = {}
+        self._owned_sessions = set()
 
     def get_creature(self, cid):
         if cid not in self._creatures:
@@ -501,8 +502,9 @@ class TestTheEndOfASession:
             controller.up.set()
             await self._idle(attacher)
             copy = controller.mirror.store_for(graph_id)
-            assert copy.event_ends() == store.event_ends()
-            assert copy.meta["status"] == store.meta["status"]
+            with contextlib.closing(SessionStore.open_readonly(store.path)) as ended:
+                assert copy.event_ends() == ended.event_ends()
+            assert copy.meta["status"] == "paused"
             assert self._listed(tmp_path) == set()
             # What it had when it last ran is what a resume starts from.
             [member] = copy.meta["live_graph_manifest"]["creatures"]

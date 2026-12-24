@@ -93,6 +93,10 @@ it does not hold, the list ends there. `3.2.1` is step 3, round 2, inner step 1.
 `run` works beside the screen, in the home folder. A program with a window needs
 `&` at its end, or the step waits for it: `krita >/dev/null 2>&1 &`.
 
+When a script is stopped or runs out of time, what it opened with a window stays open;
+the rest ends. A server that should stay is started with `setsid` on Linux and with
+`Start-Process` on Windows.
+
 On an Android phone `run` is the shell of the phone, without Python: `am start`,
 `pm list packages`, `input`. Nothing waits for the app it starts.
 

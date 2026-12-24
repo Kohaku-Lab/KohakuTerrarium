@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import threading
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -69,7 +70,7 @@ async def main() -> None:
     stop, requests = threading.Event(), asyncio.Queue()
     desk, user = WindowsDesk(api), UserWatch(api)
     read = WordReader(Path(networks)).lines
-    hand = Hand(desk, user, driver, run_script, stop, read)
+    hand = Hand(desk, user, driver, partial(run_script, api), stop, read)
     keep_looking(FrontGuard(api, desk).look, user.look)
     reader = (asyncio.get_running_loop(), requests, stop)
     threading.Thread(target=_read, args=reader, daemon=True).start()

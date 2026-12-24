@@ -132,21 +132,25 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
     window.removeEventListener("pointercancel", cancel)
   }
 
-  /** The port of the node closest to the pointer: the reaches of ports overlap for a finger. */
-  function portUnder(e, nodeId, hit) {
+  /** The port closest to the pointer: the areas of ports overlap for a finger, those of two nodes too. */
+  function portUnder(e, hit) {
     const { x, y } = flowPoint(e)
-    const { kind } = nodeOf(nodeId)
-    const away = (port) => {
-      const p = portPoint(boxes.value.get(nodeId), { kind, port }, direction.value)
-      return Math.hypot(p.x - x, p.y - y)
+    let best = { ...hit, away: Infinity }
+    for (const [nodeId, box] of boxes.value) {
+      const { kind } = nodeOf(nodeId) || {}
+      for (const port of kind ? Object.keys(PORTS[kind]) : []) {
+        const p = portPoint(box, { kind, port }, direction.value)
+        const away = Math.hypot(p.x - x, p.y - y)
+        if (away < best.away) best = { nodeId, port, away }
+      }
     }
-    return Object.keys(PORTS[kind]).reduce((a, b) => (away(b) < away(a) ? b : a), hit)
+    return best
   }
 
-  function onPress(e, nodeId, hit) {
+  function onPress(e, onNode, onPort) {
     if (e.button !== 0 || !act.allowed()) return
     e.stopPropagation()
-    const port = portUnder(e, nodeId, hit)
+    const { nodeId, port } = portUnder(e, { nodeId: onNode, port: onPort })
     press = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, nodeId, port, pulling: false }
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerup", onUp)

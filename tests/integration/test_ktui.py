@@ -15,7 +15,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -35,11 +35,11 @@ from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import everywhere, guests, interactions
-from kohakuterrarium.builtins.ktui import remote as ktui_remote
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
+from kohakuterrarium.builtins.ktui import remote as ktui_remote
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.setup import lessons
 from kohakuterrarium.builtins.ktui.words import WORDS, say
@@ -62,6 +62,8 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.engine.cli import ktui as ktui_launch
+from kohakuterrarium.terrarium.engine.cli.ktui import run_engine_with_ktui
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui, draw, show_in
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -146,6 +148,34 @@ def _printer(folder: Path) -> str:
     path.write_text(PRINTER, encoding="utf-8")
     python = Path(sys.executable).as_posix()
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
+
+
+@contextlib.contextmanager
+def _served(sessions: Path) -> Iterator[str]:
+    """The address of a KT server of this process, its sessions kept in ``sessions``."""
+    set_service(LocalTerrariumService(Terrarium(session_dir=str(sessions))))
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    config = uvicorn.Config(
+        create_app(), host="127.0.0.1", port=port, log_level="warning"
+    )
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(200):
+            try:
+                httpx.get(f"{url}/api/sessions/active", timeout=1)
+                break
+            except httpx.HTTPError:
+                time.sleep(0.05)
+        yield url
+    finally:
+        server.should_exit = True
+        thread.join(10)
+        set_service(None)
 
 
 async def _go_on_there(url: str, session_id: str) -> None:
@@ -1607,6 +1637,9 @@ class TestKtuiWorkflow:
             run = asyncio.create_task(shell.run())
             await _until(lambda: shell.composer is not None, "the composer")
 
+            def screen():
+                return "\n".join(app.screen())
+
             await _type(app, "@helper hi")
             await _until(
                 lambda: helper.agent.controller.conversation.get_last_assistant_message()
@@ -1678,6 +1711,29 @@ class TestKtuiWorkflow:
             assert _seen(app).count(told) == 1
             await engine.remove_creature(scout)
             await _until(lambda: "scout left" in _seen(app), "the scout gone")
+
+            # ctrl+k adds a creature to the one on screen, without the Graph page
+            folder = tmp_path / "newt"
+            folder.mkdir()
+            (folder / "config.yaml").write_text("name: newt\n", encoding="utf-8")
+            app.inject({"key": "ctrl+k"})
+            await _until(lambda: shell.palette.covers, "the palette")
+            await _type(app, "add creature")
+            await _until(lambda: "a config path" in screen(), "what may be added")
+            app.inject({"key": "enter"})
+            await _until(lambda: "Creature config path" in screen(), "the path")
+            await _type(app, str(folder))
+            await _until(lambda: "Name (empty" in screen(), "the name")
+            app.inject({"key": "enter"})
+
+            def newts():
+                return [e for e in shell.entries.values() if e.view.name == "newt"]
+
+            await _until(newts, "the added creature")
+            [newt] = [e.creature for e in newts()]
+            assert newt.graph_id == helper.graph_id
+            await engine.remove_creature(newt)
+            await _until(lambda: not newts(), "it gone again")
 
             # full screen: pages on top, the rail lists agents and the graph's channels
             await engine.add_channel(helper.graph_id, "review", "review requests")
@@ -2168,18 +2224,6 @@ class TestKtuiWorkflow:
             "  - name: bash\n    type: builtin\n",
             encoding="utf-8",
         )
-        set_service(LocalTerrariumService(Terrarium(session_dir=str(sessions))))
-        probe = socket.socket()
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-        probe.close()
-        server = uvicorn.Server(
-            uvicorn.Config(
-                create_app(), host="127.0.0.1", port=port, log_level="warning"
-            )
-        )
-        thread = threading.Thread(target=server.run, daemon=True)
-        thread.start()
         provider = LocalHTTPServer(("127.0.0.1", 0), _ModelList)
         threading.Thread(target=provider.serve_forever, daemon=True).start()
         save_backend(
@@ -2190,14 +2234,7 @@ class TestKtuiWorkflow:
             )
         )
         save_api_key("acme", "test-key")
-        url = f"http://127.0.0.1:{port}"
-        try:
-            for _ in range(200):
-                try:
-                    httpx.get(f"{url}/api/sessions/active", timeout=1)
-                    break
-                except httpx.HTTPError:
-                    time.sleep(0.05)
+        with _served(sessions) as url:
             created = httpx.post(
                 f"{url}/api/sessions/active/agents",
                 json={"config_path": str(creature)},
@@ -2208,11 +2245,7 @@ class TestKtuiWorkflow:
                 url, created["session_id"], tmp_path, slow, ending, monkeypatch
             )
             asyncio.run(story)
-        finally:
-            provider.shutdown()
-            server.should_exit = True
-            thread.join(10)
-            set_service(None)
+        provider.shutdown()
 
     async def _attached(
         self,
@@ -2525,3 +2558,241 @@ async def test_a_message_typed_during_a_turn_outlives_a_killed_ktui(tmp_path):
     session = tmp_path / "alone.kohakutr"
     left = await asyncio.to_thread(read_waiting_inputs, session)
     assert "And the pears?" in [one["content"] for one in left.get("alone", [])]
+
+
+async def _up_to(app: App, mark: str) -> list[int]:
+    """Pages up until ``mark`` is there; the questions on the way, each in its place."""
+    seen: set[int] = set()
+
+    def look() -> str:
+        screen = "\n".join(app.screen())
+        shown = [int(n) for n in re.findall(r"Question (\d+)\.", screen)]
+        assert shown == sorted(set(shown)), shown
+        seen.update(shown)
+        return screen
+
+    for _ in range(300):
+        screen = look()
+        if mark in screen:
+            # the question on top stands over the row below it until the top is reached
+            app.inject({"key": "ctrl+home"})
+            app.sync()
+            look()
+            return sorted(seen)
+        app.inject({"key": "pageup"})
+        await _until(lambda: "\n".join(app.screen()) != screen, f"a page, to {mark}")
+    raise AssertionError(mark)
+
+
+async def _load_older(app: App, shell: KtuiShell) -> None:
+    """Loads older turns from the mark on the screen; the reader stays in place."""
+    shown = shell.focused.view.turns_shown
+    first = re.findall(r"Question \d+\.", "\n".join(app.screen()))[0]
+    messages = shell.focused.view.messages
+    mark = next(i for i, m in messages.items() if m.kind == "older")
+    shell.messages.handle("msg:older", mark)
+    await _until(lambda: shell.focused.view.turns_shown > shown, "older turns")
+    await _until(lambda: first in "\n".join(app.screen()), "the same place")
+
+
+async def _edit(app: App, shell: KtuiShell, asked: str, more: str) -> None:
+    """The message ``asked`` is asked again with ``more`` behind it."""
+    messages = shell.focused.view.messages
+    node = next(i for i, m in messages.items() if m.text == asked)
+    shell.messages.handle("msg:edit", node)
+    await _type(app, more)
+    again = f"{asked}{more}"
+    await _until(lambda: again in "\n".join(app.screen()), again)
+
+
+async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(
+    monkeypatch, tmp_path
+):
+    """A session of 130 turns, resumed in full screen: its end is there, older turns come
+    above it in steps, also while a turn runs, and nothing on the screen is lost by it. An
+    old message is edited, and the session goes on from there."""
+    script: list[ScriptEntry] = []
+    monkeypatch.setattr(
+        _bootstrap_llm_mod, "create_llm_provider", lambda *a, **k: ScriptedLLM(script)
+    )
+    monkeypatch.setattr(
+        _agent_init_mod, "create_llm_provider", lambda *a, **k: ScriptedLLM(script)
+    )
+    folder, path = tmp_path / "solo", tmp_path / "long.kohakutr"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        "name: solo\nsystem_prompt: test\ntool_format: bracket\n", encoding="utf-8"
+    )
+    script[:] = [ScriptEntry(f"Answer {n}.") for n in range(130)]
+    async with Terrarium() as engine:
+        solo = await engine.add_creature(str(folder), session=str(path))
+        for n in range(130):
+            await solo.agent.run(f"Question {n}.")
+
+    script[:] = [
+        ScriptEntry("[/gate]\n[gate/]", match="Wait"),
+        ScriptEntry("Through the gate."),
+        ScriptEntry("Another way."),
+    ]
+    engine = await Terrarium.resume(path)
+    (solo,) = engine.list_creatures()
+    gate = _GateTool()
+    solo.agent.add_tool(gate)
+    whole: list[str] = []
+    read = solo.agent.session_store.get_events
+    monkeypatch.setattr(
+        solo.agent.session_store,
+        "get_events",
+        lambda name, **k: whole.append(name) or read(name, **k),
+    )
+    app = App(
+        backend="test",
+        size=(100, 30),
+        interrupt="event",
+        report_keys=True,
+        mode="fullscreen",
+    )
+    shells: list[KtuiShell] = []
+
+    class Shell(KtuiShell):
+        def __init__(self, engine, focus, config):
+            super().__init__(engine, focus, config, app=app)
+            shells.append(self)
+
+    monkeypatch.setattr(ktui_launch, "KtuiShell", Shell)
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    run = asyncio.create_task(
+        run_engine_with_ktui(engine, solo.creature_id, None, "fullscreen")
+    )
+    try:
+        await _until(lambda: "Answer 129." in screen(), "the end of the session")
+        shell = shells[0]
+        await _type(app, "/channels")
+        await _until(lambda: "no channels" in screen(), "what a command says")
+        await _type(app, "Wait here")
+        await _until(lambda: shell.is_busy(shell.focused), "a turn that runs")
+
+        for _ in range(2):
+            first = (await _up_to(app, "older turns not shown"))[0]
+            assert f"{first} older turns not shown" in screen()
+            await _load_older(app, shell)
+        assert (await _up_to(app, "Question 0."))[0] == 0
+        assert "older turns" not in screen()
+        assert not whole, "the whole history was read"
+
+        gate.gate.set()
+        app.inject({"key": "ctrl+end"})
+        await _until(lambda: "Through the gate." in screen(), "the turn's end")
+        assert "no channels" in screen(), "it was loaded away"
+        assert await _up_to(app, "Question 0.") == list(range(130))
+
+        await _edit(app, shell, "Question 60.", " Or not?")
+        await _until(lambda: "Another way." in screen(), "the new answer")
+        await _until(lambda: "version 2/2" in screen(), "the mark of the new version")
+        assert "Question 60. Or not?" in screen() and "Question 61." not in screen()
+        assert await _up_to(app, "21 older turns not shown") == list(range(21, 61))
+        assert not whole, "the whole history was read"
+    finally:
+        for shell in shells:
+            shell.exit()
+        await asyncio.wait_for(run, 20)
+        await engine.shutdown()
+
+
+def test_a_long_session_in_a_server_is_read_back_to_its_beginning(
+    monkeypatch, tmp_path
+):
+    """The same through ``kt attach``: the history comes in pages, past the turns an edit
+    left behind. Older turns load up to the first one, a lost connection draws nothing
+    twice, and an edit goes on from an old message."""
+    script = [ScriptEntry(f"Answer {n}.") for n in range(130)]
+    script += [ScriptEntry("Another way."), ScriptEntry("A third way.")]
+    llm = ScriptedLLM(script)
+    monkeypatch.setattr(_bootstrap_llm_mod, "create_llm_provider", lambda *a, **k: llm)
+    monkeypatch.setattr(_agent_init_mod, "create_llm_provider", lambda *a, **k: llm)
+    monkeypatch.setattr(ktui_remote, "HISTORY_LIMIT", 50)
+    folder, sessions = tmp_path / "solo", tmp_path / "sessions"
+    folder.mkdir()
+    sessions.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    (folder / "config.yaml").write_text(
+        "name: solo\nsystem_prompt: test\ntool_format: bracket\n", encoding="utf-8"
+    )
+
+    async def talk() -> None:
+        async with Terrarium() as engine:
+            path = str(sessions / "long.kohakutr")
+            solo = await engine.add_creature(str(folder), session=path)
+            for n in range(130):
+                await solo.agent.run(f"Question {n}.")
+            await solo.agent.edit_and_rerun(0, "Question 60. Or not?", turn_index=61)
+
+    asyncio.run(talk())
+    with _served(sessions) as url:
+        resumed = httpx.post(f"{url}/api/sessions/long/resume", timeout=60)
+        assert resumed.status_code == 200, resumed.text
+        asyncio.run(_read_back(url, resumed.json()["session"]["session_id"]))
+
+
+async def _read_back(url: str, session_id: str) -> None:
+    app = App(
+        backend="test",
+        size=(100, 30),
+        interrupt="event",
+        mode="fullscreen",
+        report_keys=True,
+    )
+    session = RemoteSession(url, session_id)
+    await session.open()
+    (solo,) = session.creatures.values()
+    config = KtuiConfig(renderer="fullscreen")
+    shell = KtuiShell(session.engine, solo.creature_id, config, app=app)
+    shell.attach(solo)
+    show_in(shell, session)
+    drawn = []
+
+    async def connected() -> None:
+        await draw(session, shell)
+        drawn.append(shell.focused.view.doc)
+
+    session.on_connect = connected
+    link = asyncio.create_task(session.run())
+    run = asyncio.create_task(shell.run())
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    try:
+        await _until(lambda: "Another way." in screen(), "the end of the session")
+        first = (await _up_to(app, "older turns not shown"))[0]
+        assert first > 0
+        await session.drop()
+        await _until(lambda: len(drawn) == 2, "the link again")
+        while "older turns not shown" in screen():
+            await _load_older(app, shell)
+            await _up_to(
+                app,
+                "older turns not shown" if shell.focused.view.begins else "Question 0.",
+            )
+        app.inject({"key": "ctrl+end"})
+        await _until(lambda: "Another way." in screen(), "the end")
+        assert await _up_to(app, "Question 0.") == list(range(61))
+
+        await session.drop()
+        await _until(lambda: len(drawn) == 3, "the link once more")
+        assert drawn[0] is drawn[1] is drawn[2], "it was drawn anew"
+        app.inject({"key": "ctrl+end"})
+        await _until(lambda: "Another way." in screen(), "the end")
+        assert await _up_to(app, "Question 0.") == list(range(61))
+
+        await _edit(app, shell, "Question 30.", " Why?")
+        await _until(lambda: "A third way." in screen(), "the new answer")
+        assert await _up_to(app, "Question 0.") == list(range(31))
+    finally:
+        shell.exit()
+        await asyncio.wait_for(run, 10)
+        link.cancel()
+        await session.close()

@@ -323,72 +323,6 @@ class TestHandlePendingOp:
         assert q.get_nowait()["type"] == "error"
 
 
-# ── _register_channel_callbacks ─────────────────────────────
-
-
-class TestRegisterChannelCallbacks:
-    async def test_subscribes_to_each_channel(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_channel("chat").build()
-        )
-        try:
-            env = t._environments[t.get_creature("alice").graph_id]
-            q = asyncio.Queue()
-            cbs = chat_mod._register_channel_callbacks(env, q)
-            assert cbs
-            # Fire one and assert callback enqueues a message.
-            ch, cb = cbs[0]
-            msg = ChannelMessage(sender="alice", content="hi", message_id="m1")
-            cb("chat", msg)
-            frame = q.get_nowait()
-            assert frame["type"] == "channel_message"
-            assert frame["sender"] == "alice"
-        finally:
-            await t.shutdown()
-
-    async def test_no_channels_returns_empty(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            env = t._environments[t.get_creature("alice").graph_id]
-            cbs = chat_mod._register_channel_callbacks(env, asyncio.Queue())
-            assert cbs == []
-        finally:
-            await t.shutdown()
-
-
-# ── _send_channel_history ───────────────────────────────────
-
-
-class TestSendChannelHistory:
-    async def test_no_channels_silent(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            env = t._environments[t.get_creature("alice").graph_id]
-            q = asyncio.Queue()
-            chat_mod._send_channel_history(q, env)
-            assert q.empty()
-        finally:
-            await t.shutdown()
-
-    async def test_sends_each_history_message(self):
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_channel("chat").build()
-        )
-        try:
-            env = t._environments[t.get_creature("alice").graph_id]
-            ch = env.shared_channels.get("chat")
-            await ch.send(ChannelMessage(sender="alice", content="hi"))
-            q = asyncio.Queue()
-            chat_mod._send_channel_history(q, env)
-            frame = q.get_nowait()
-            assert (frame["content"], frame["history"]) == ("hi", True)
-            # A replayed message keeps the time at which it was sent.
-            sent = env.shared_channels.get("chat").history[0].timestamp
-            assert frame["ts"] == sent.timestamp()
-        finally:
-            await t.shutdown()
-
-
 # ── attach_io: standalone local path ────────────────────────
 
 
@@ -678,10 +612,10 @@ class TestAttachIoLocal:
             with pytest.raises(RuntimeError):
                 await io_mod.attach_io(ws, svc, gid, "alice")
             # The pre-attach channel message was replayed as history.
-            history_frames = [s for s in ws.sent if s.get("type") == "channel_message"]
-            assert any(
-                f.get("history") and f["content"] == "earlier" for f in history_frames
-            )
+            (earlier,) = [s for s in ws.sent if s.get("type") == "channel_message"]
+            assert (earlier["content"], earlier["history"]) == ("earlier", True)
+            # A replayed message keeps the time at which it was sent.
+            assert earlier["ts"] == ch.history[0].timestamp.timestamp()
         finally:
             await t.shutdown()
 

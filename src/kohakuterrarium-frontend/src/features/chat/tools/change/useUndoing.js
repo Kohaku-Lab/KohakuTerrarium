@@ -44,7 +44,8 @@ export function useUndoing(host, items, report) {
           .join(" "),
       )
     } catch (err) {
-      const detail = err?.response?.data?.detail
+      const { code, detail } = err?.response?.data || {}
+      if (code === "away") return report(t("chat.file.away"))
       report(typeof detail === "string" ? detail : err?.message || String(err))
     } finally {
       busy.value = false

@@ -47,6 +47,25 @@ def attach(sid: str, store: SessionStore, sess_dir: str | Path) -> None:
         )
 
 
+def detach(sid: str) -> None:
+    """Write the last state of a session's row and stop following it (blocking)."""
+    hook = _session_index_hooks.pop(sid, None)
+    if hook is None:
+        return
+    try:
+        try:
+            hook.flush()
+        finally:
+            hook.detach()
+    except Exception as exc:  # noqa: BLE001 - the session itself has ended
+        logger.warning(
+            "Failed to detach session-index hook",
+            session_id=sid,
+            error=str(exc),
+            exc_info=True,
+        )
+
+
 def registry() -> dict[str, Any]:
     """The index hook of each running session, by session id."""
     return _session_index_hooks

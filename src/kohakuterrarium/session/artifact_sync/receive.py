@@ -15,6 +15,7 @@ from kohakuterrarium.session.artifact_sync.names import (
     FileState,
     folder_files,
 )
+from kohakuterrarium.session.pearls.read import hidden_files
 from kohakuterrarium.session.store.records.artifacts import (
     artifact_target,
     put_artifact,
@@ -34,13 +35,18 @@ class _Incoming:
 class ArtifactReceiver:
     """Writes files into the artifact folder ``folder_of`` names for a session.
 
-    A file gets its name once every piece arrived, so half a file is never seen.
+    A file gets its name once every piece arrived, so half a file is never seen. One
+    of a pearl that the user deleted from the copy, which ``store_for`` opens, is not
+    taken again before its machine deleted it too.
     """
 
     TYPES = frozenset({"artifacts", "artifact_piece", "artifact_end"})
 
-    def __init__(self, folder_of: Callable[[str], Path]) -> None:
+    def __init__(
+        self, folder_of: Callable[[str], Path], store_for: Callable[[str], Any]
+    ) -> None:
         self._folder_of = folder_of
+        self._store_for = store_for
         # By the worker that sends and its name for the transfer.
         self._incoming: dict[tuple[str, str], _Incoming] = {}
 
@@ -51,8 +57,10 @@ class ArtifactReceiver:
         folder = self._folder_of(session_id)
         if type_ == "artifacts":
             self._forget(session_id)
+            store = self._store_for(session_id)
+            hidden = await store.run(hidden_files, store)
             missing = await asyncio.to_thread(_missing, folder, body["files"])
-            return {"missing": missing}
+            return {"missing": [name for name in missing if name not in hidden]}
         key = (sender, str(body["transfer"]))
         incoming = self._incoming.get(key)
         if incoming is None:
@@ -68,7 +76,9 @@ class ArtifactReceiver:
         if not body["whole"] or incoming.received != sent.size:
             await asyncio.to_thread(incoming.partial.unlink, missing_ok=True)
             return {"kept": False}
-        kept = await asyncio.to_thread(_keep, folder, incoming, body["name"], sent)
+        # A deletion here is wholly before or after it.
+        store = self._store_for(session_id)
+        kept = await store.run(_keep, store, folder, incoming, body["name"], sent)
         return {"kept": kept}
 
     def _forget(self, session_id: str) -> None:
@@ -101,8 +111,13 @@ def _write(path: Path, offset: int, data: bytes) -> None:
         handle.write(data)
 
 
-def _keep(folder: Path, incoming: _Incoming, name: str, sent: FileState) -> bool:
+def _keep(
+    store: Any, folder: Path, incoming: _Incoming, name: str, sent: FileState
+) -> bool:
     """Give a complete file its name; False when that is not possible now."""
+    if name in hidden_files(store):
+        incoming.partial.unlink(missing_ok=True)
+        return False
     try:
         if not sent.size:
             _write(incoming.partial, 0, b"")

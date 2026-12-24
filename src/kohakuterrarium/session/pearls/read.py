@@ -9,7 +9,10 @@ from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
 from kohakuterrarium.session.pearls.record import own_file
-from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
+from kohakuterrarium.session.store.records.artifacts import (
+    resolve_artifact_file,
+    was_deleted,
+)
 
 _LISTED = (
     "version_id",
@@ -43,6 +46,14 @@ def hidden_pearls(store: Any) -> list[dict[str, Any]]:
         for name in dict.fromkeys(row["creature"] for row in rows)
         for row in _not_in(_recorded(store, name, None, every=True), store, name)
     ]
+
+
+def hidden_files(store: Any) -> set[str]:
+    """The artifacts that went with a deletion this file knows and does not record."""
+    if not store.meta.get(HIDDEN_PEARLS):
+        return set()
+    named = {name for row in hidden_pearls(store) for name in row["artifacts"]}
+    return {name for name in named if was_deleted(store.artifacts_dir, name)}
 
 
 def _not_in(events: list, store: Any, agent: str) -> list[dict[str, Any]]:

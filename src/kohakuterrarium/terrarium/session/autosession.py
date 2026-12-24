@@ -19,9 +19,11 @@ import asyncio
 import os
 from collections.abc import Collection
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.store import SessionStore
@@ -35,7 +37,8 @@ from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
     sweep_partials,
 )
-from kohakuterrarium.terrarium.session.precopy import drain_retired
+from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
+from kohakuterrarium.terrarium.session.precopy import close_retired, drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -204,6 +207,57 @@ async def mint_off_loop(
     created = not path.exists()
     store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
     return MintedSession(store, created, replaces)
+
+
+async def pause_emptied_session(
+    engine: "Terrarium", graph_id: str, last: str | None
+) -> None:
+    """Write into the session of a graph without creatures that it does not run.
+
+    ``last`` is the record key of a creature that ran until it was removed; it
+    runs again when the session is opened again.
+    """
+    store = engine._session_stores.get(graph_id)
+    if store is None or getattr(store, "_closed", False):
+        return
+    try:
+        if last is not None:
+            await store.run(run_state.clear_stopped, store, last)
+        store.update_status("paused")
+    except Exception:
+        logger.warning(
+            "An emptied session is not marked as paused",
+            path=str(store.path),
+            exc_info=True,
+        )
+
+
+async def close_emptied_session(engine: "Terrarium", graph_id: str) -> None:
+    """Close the session of a graph whose last creature was removed.
+
+    A store that the caller of the engine brought stays open for that caller, and
+    one that a running merge or split may read stays open until that is over.
+    """
+    stores = engine._session_stores
+    if graph_id in engine._topology.graphs or graph_id not in stores:
+        return
+    if isinstance(stores, ObservingSessionStores):
+        stores.announce_emptied(graph_id)
+    if graph_id not in engine._owned_sessions:
+        return
+    engine._owned_sessions.discard(graph_id)
+    engine._retired_stores.append(partial(_close_emptied, stores.pop(graph_id)))
+    if not engine._topology_lock.locked():
+        await close_retired(engine)
+
+
+def _close_emptied(store: SessionStore) -> None:
+    try:
+        store.close(update_status=False)
+    except Exception:
+        logger.warning(
+            "An emptied session was not closed", path=str(store.path), exc_info=True
+        )
 
 
 async def end_failed_session(

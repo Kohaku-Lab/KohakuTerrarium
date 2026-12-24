@@ -159,6 +159,12 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
 ## Rules
 
 - A list is checked as a whole before its first step.
+- A `run` that is stopped or runs out of time ends with what works for it, and what it
+  opened stays: on Linux a program with a window or detached with `setsid` or in a sandbox
+  such as flatpak's, with all it started and what reads its output (`linux/hand/ending.py`); on Windows a program with
+  a window or outside the console of the script, as with `Start-Process`
+  (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
+  are still pressed are let go, also those the script pressed.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
 - A click on a text is resolved to a point in `steps/reading.py`, so a screen gets

@@ -98,6 +98,11 @@ describe("what is asked, in one line", () => {
     expect(askOf({ who: "coder", message: null })).toBeNull()
   })
 
+  it("names of a call with several values the first, without its label", () => {
+    const item = { who: "coder", message: ask("e", [arg("a.md", "path"), arg("hi", "content")]) }
+    expect(waitLine(item, "coder", t)).toBe("bash: a.md")
+  })
+
   it("names who asks only where the name is not shown already", () => {
     const item = { who: "coder", message: null, asked }
     expect(waitLine(item, "Nightly", t)).toBe("coder · bash: rm -rf build")

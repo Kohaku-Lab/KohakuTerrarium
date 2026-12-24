@@ -137,7 +137,7 @@ describe("the dock of the chat tab", () => {
   it("has its row above the composer and not in the transcript", () => {
     expect(ChatColumnSource).toMatch(/padding-top: var\(--kt-v2-dock-row, 0\.5rem\)/)
     expect(ChatColumnSource).toMatch(/kt-v2-composer-pad px-4 pb-4/)
-    expect(ChatTabSource).toMatch(/bottom: min\(var\(--kt-v2-dock-floor, 5\.75rem\) \+ 0\.25rem/)
+    expect(ChatTabSource).toMatch(/bottom: calc\(var\(--kt-v2-dock-floor, 5\.75rem\) \+ 0\.25rem\)/)
     expect(ChatColumnSource).toMatch(/defineExpose\(\{ composerColumnEl, empty \}\)/)
   })
 })
