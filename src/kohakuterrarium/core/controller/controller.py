@@ -387,17 +387,12 @@ class Controller:
             events.append(self._events.popleft())
         return events
 
-    def _format_events_for_context(
-        self, events: list[TriggerEvent]
-    ) -> "str | list[ContentPart]":
-        return format_events_for_context(events)
-
     def _build_turn_context(
         self, events: list[TriggerEvent]
     ) -> tuple[str | list[ContentPart], str]:
         """Build user content; combined_text is only for empty-input detection."""
         job = self._job_list(events) if self.config.include_job_status else ""
-        content = self._format_events_for_context(events)
+        content = format_events_for_context(events)
         if isinstance(content, str):
             combined = "\n\n".join([job, content] if job else [content])
             return combined, combined
@@ -775,11 +770,6 @@ class Controller:
             await run_post_llm_call_chain(self, messages)
         await end_assistant(self)
 
-    async def take_pending_events(self) -> None:
-        """Put events that wait for the next round into the conversation now."""
-        if self.has_pending_events():
-            await self._take_events()
-
     async def take_left_events(self, but_for: frozenset[int] = frozenset()) -> None:
         """Put all events that no request took into the conversation.
 
@@ -800,7 +790,7 @@ class Controller:
         origin = message_origin_metadata(self)
         results, others = split_results(events)
         # Results that came with something else are a message of their own.
-        said = self._format_events_for_context(others) if results and others else ""
+        said = format_events_for_context(others) if results and others else ""
         apart = not _is_empty_content(said)
         user_content, combined_text = self._build_turn_context(
             results if apart else events

@@ -19,7 +19,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 WAITING_ACTIVITY = "event_queue"
-COMPLETION_TYPES = (EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT)
 PREVIEW_CHARS = 240
 MAX_WAITING_SHOWN = 100
 
@@ -28,7 +27,7 @@ def _kind(event: TriggerEvent) -> str:
     """Name the kind of a waiting event for the interfaces."""
     if event.type == EventType.USER_INPUT:
         return "user"
-    if event.type in COMPLETION_TYPES:
+    if event.type == EventType.TOOL_COMPLETE:
         return "job"
     if event.type == EventType.CHANNEL_MESSAGE:
         return "channel"
