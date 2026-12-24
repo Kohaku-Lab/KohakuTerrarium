@@ -1,8 +1,8 @@
 <template>
   <div class="h-full overflow-auto px-3 py-2" data-test="widget-surface-list">
-    <div v-if="!items.length" class="h-full flex items-center justify-center text-xs text-warm-400">{{ t("chat.widget.none") }}</div>
+    <div v-if="!items.length" class="h-full flex items-center justify-center kt-text-caption text-warm-400">{{ t("chat.widget.none") }}</div>
     <div v-for="item in items" :key="item.message.eventId" :data-widget-id="item.message.eventId" :class="{ 'widget-focused': item.message.eventId === focusId }">
-      <div v-if="item.widget.title" class="text-[11px] font-medium text-warm-500 mt-2">{{ item.widget.title }}</div>
+      <div v-if="item.widget.title" class="kt-text-caption font-medium text-warm-500 mt-2">{{ item.widget.title }}</div>
       <WidgetBlock :widget="item.widget" :host="item.host" mode="inline" />
     </div>
   </div>

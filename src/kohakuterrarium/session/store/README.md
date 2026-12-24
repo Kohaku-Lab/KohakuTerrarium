@@ -55,7 +55,7 @@ store/
     ├── channels.py      ChannelRecordsMixin
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
-    ├── plugin_state.py  keys of creature-owned plugin state
+    ├── plugin_state.py  PluginStateMixin        what plugins keep: keys, rows, subscribers
     ├── artifacts.py     session-local binary artifacts
     ├── mentions.py                              words found in any record of the file
     ├── rollup.py        denormalized per-turn summaries
@@ -93,7 +93,7 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → `_init_joined` → open
+`_init_channels` → `_init_subagents` → `_init_plugin_state` → `_init_joined` → open
 tables → restore counters → join record names (restores the event counters again if it joined any).
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter

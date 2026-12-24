@@ -9,7 +9,8 @@ so repeated refreshes replace the previous block instead of stacking.
 
 Block content per design.md Section 8:
 
-- caller name + creature_id (``— privileged`` suffix when applicable)
+- the name every other creature reads for the caller (``— privileged`` suffix when
+  applicable), and its id where that differs
 - listen channels (one bullet per channel + description)
 - send channels (with ``use send_channel`` reminder), all if privileged
 - output wires (inbound from / outbound to)
@@ -134,6 +135,14 @@ class RuntimeGraphPrompt:
         for cid in target_ids:
             self._schedule_refresh(cid)
 
+    def name_changed(self, graph_id: str) -> None:
+        """A creature of the graph is called something else from now on."""
+        graph = self._engine._topology.graphs.get(graph_id)
+        if graph is None or not self._attached:
+            return
+        for creature_id in graph.creature_ids:
+            self._schedule_refresh(creature_id)
+
     def _schedule_refresh(self, creature_id: str) -> None:
         try:
             loop = asyncio.get_running_loop()
@@ -194,6 +203,7 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
     output_out: list[str] = []
     self_id = getattr(creature.agent, "_creature_id", creature.creature_id)
     members = graph_members(engine, creature.graph_id)
+    names = {member.creature_id: member.name for member in members}
     for other_cid in sorted(graph.creature_ids):
         other_creature = engine._creatures.get(other_cid)
         if other_creature is None:
@@ -212,7 +222,7 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
     for entry in own_entries:
         target = getattr(entry, "to", "")
         if target == "root" or target in graph.creature_ids:
-            output_out.append(target)
+            output_out.append(names.get(target, target))
 
     team = _build_team_block(engine, creature, graph)
     leads_others = creature.is_privileged and len(graph.creature_ids) > 1
@@ -221,10 +231,15 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
 
     privileged_suffix = " — privileged" if creature.is_privileged else ""
 
+    own_id = (
+        ""
+        if creature.name == creature.creature_id
+        else f" Your id is `{creature.creature_id}`."
+    )
     lines = [
         get_framework_hint(HINT_GROUP_MODEL, _hint_overrides(creature)) or "",
         "",
-        f"You are `{creature.creature_id}` ({creature.name}){privileged_suffix}.",
+        f"You are `{creature.name}`{privileged_suffix}.{own_id}",
         "",
     ]
     if listens:

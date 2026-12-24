@@ -66,7 +66,7 @@ with tables:
 2. Load the saved conversation of the agent → rebuild the agent's
    `Conversation` object.
 3. Load `state[agent]:*` → restore the memory.
-4. Load events with `type == "trigger_state"` → re-create triggers via
+4. Load `state[agent:triggers]` → re-create triggers via
    `from_resume_dict`.
 5. Replay events to the output module's `on_resume` → paints
    scrollback for TTY users.
@@ -150,6 +150,11 @@ is converted the next time it is opened.
 
 The web page and the terminal show the steps while a session is opened; the
 terminal shows them in one line, and only when it takes longer than a second.
+
+Before a file is opened for writing, its format is read. A file of a newer format
+than this installation knows, or with an unreadable one, is refused and stays as it
+is; one without a mark counts as format 1. Reading alone (`read_only=True`) is not
+refused.
 
 ### Search path
 

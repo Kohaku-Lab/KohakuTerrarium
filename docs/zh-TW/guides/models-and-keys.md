@@ -16,12 +16,12 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 連接第一個模型 | 設定 → **設定與導覽** | `/setup` | `kt setup` |
-| 輸入金鑰 | 設定 → **供應商** | `ctrl+k` → **API keys** | `kt config key set <provider>` |
+| 輸入金鑰 | 設定 → **供應商** | `ctrl+k` → **API 金鑰** | `kt config key set <provider>` |
 | 用訂閱登入 | 設定 → **供應商** | `/login <provider>` | `kt login codex` |
-| 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **Providers** | `kt config provider add` |
-| 刪除供應商；每個地方都會問要不要連它的 preset 一起刪 | 設定 → **供應商** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
-| 把模型存成 preset | 設定 → **模型** | `ctrl+k` → **Your models** | `kt config llm add` |
-| 選擇預設模型 | 設定 → **模型** → 那個 preset → **設為預設** | `ctrl+k` → **Default model** | `kt model default <name>` |
+| 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider add` |
+| 刪除供應商；每個地方都會問要不要連它的 preset 一起刪 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider delete <name>` |
+| 把模型存成 preset | 設定 → **模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
+| 選擇預設模型 | 設定 → **模型** → 那個 preset → **設為預設** | `ctrl+k` → **預設模型** | `kt model default <name>` |
 | 更換執行中生物的模型 | 聊天裡的模型名稱 | `/model` | |
 | 只這一次用別的模型啟動 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會送出一次真正的請求 |
@@ -38,7 +38,7 @@ tags:
 
 在工作階段裡選模型只改那一隻生物；工作階段裡的其他生物與新的工作階段都不變。
 
-模型寫成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出全部；推理強度這類變體接在 `@` 後面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
+模型寫成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出你有金鑰可用的，`kt model list --all` 列出全部；推理強度這類變體接在 `@` 後面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
 
 ## 金鑰放在哪裡
 

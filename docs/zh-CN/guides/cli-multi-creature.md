@@ -13,22 +13,22 @@ KT 的终端界面是 [ktui](ktui.md)（`kt-ui`），一只或多只生物都用
 rich CLI，较早的行内前端：`kt run --mode cli`，或 `legacy-cli` 命令。`kt run` 不写
 `--mode` 时，输入为 `cli` 的生物会用它打开。
 
-一只生物时，有带边框的输入框、live 区域、slash 命令与输入历史。**多只生物的生态瓶**
+一只生物时，有输入行、live 区域、slash 命令与输入历史。**多只生物的生态瓶**
 会在输入框上方多一行 **roster**，并提供焦点切换、每只生物各自的草稿、`@name`
 重定向，以及操作关系图的 slash 命令。
 
 ## Roster
 
-加载多只生物时，输入框上方会出现一行：
+加载多只生物时，输入框上方会出现一行，焦点生物排在最前面：
 
 ```
-  ┌─ Creatures ─────────────────────────────────────────────────────┐
-  │ ▸clawd ● Edit src/sprite.py    physics ○ idle 2m   power-up ⚠   │
-  └─────────────────────────────────────────────────────────────────┘
-  [clawd]> _
+  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask_user
+──────────────────────────────────────────────────────────────────────
+› _
+──────────────────────────────────────────────────────────────────────
 ```
 
-每个槽位是 `<焦点标记><名字> <状态符号> <活动摘要>`：
+每个槽位是 `<焦点标记><名字> <新活动> <状态符号> <活动摘要>`：
 
 | 符号 | 状态 | 含义 |
 |---|---|---|
@@ -46,10 +46,8 @@ rich CLI，较早的行内前端：`kt run --mode cli`，或 `legacy-cli` 命令
 如果空间不够，idle / stopped 的生物会折叠为计数：
 
 ```
-  ┌─ Creatures ─────────────────────────────────────────────────────┐
-  │ ▸power-up ⚠ needs choice   ●clawd Edit src...   ●collision...   │
-  │   +2 idle  +1 stopped                                           │
-  └─────────────────────────────────────────────────────────────────┘
+  ▸power-up ⚠ ask_user   clawd ● Edit src...   collision ● bash...
+  +2 idle  +1 stopped
 ```
 
 working 与 waiting 的生物始终以名字可见（它们是需要你注意的）。
@@ -65,7 +63,7 @@ working 与 waiting 的生物始终以名字可见（它们是需要你注意的
 切换焦点时，rich CLI 提供**完整的上下文切换**：你只会看到新焦点
 生物的历史，而不是所有生物的交错日志：
 
-- 输入提示前缀变化：`[clawd]> ` → `[physics]> `
+- roster 里的 `▸` 移到你正在写给的生物
 - live 区域（正在流式输出 + 活跃工具）切到该生物的缓冲
 - **底栏**根据新生物的 agent 重绘：模型名、上下文预算、token
   累计都反映 `physics` 实际在跑的内容，而不是 `clawd` 之前的内容
@@ -90,8 +88,8 @@ working 与 waiting 的生物始终以名字可见（它们是需要你注意的
 `@<name>`：
 
 ```
-  [clawd]> @physics 碰撞检测返回了什么？
-                ↑ 发给 physics，焦点仍在 clawd
+  › @physics 碰撞检测返回了什么？
+    ↑ 发给 physics，画面仍是 clawd
 ```
 
 `@all <msg>` 广播到所有生物，但只有焦点是**特权** 生物
@@ -112,7 +110,7 @@ working 与 waiting 的生物始终以名字可见（它们是需要你注意的
 | `/stop` | 停止焦点生物 |
 | `/stop <name>` | 停止指定生物 |
 | `/start` / `/start <name>` | 启动已停止的生物 |
-| `/spawn <recipe>` | 启动一个新生物（仅特权焦点） |
+| `/spawn <creature>` | 从文件夹或 `@package/creatures/…` 名称启动一个新生物（仅特权焦点） |
 | `/jobs` | 列出焦点生物正在运行的 jobs |
 | `/channels` | 列出焦点生物参与的 channels |
 | `/memory` | 显示焦点生物记忆里的笔记；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看与修改，`share <name>` 分享给整个 graph，`keep <name>` 让以后的会话也有这条笔记 |
@@ -122,27 +120,26 @@ working 与 waiting 的生物始终以名字可见（它们是需要你注意的
 按 `Ctrl+A` 打开按状态分组的完整列表：
 
 ```
-  ┌─ Creatures ────────────────────────────────────────────────────┐
-  │ Filter: [           ]                              Esc to close│
-  ├────────────────────────────────────────────────────────────────┤
-  │ Needs input                                                    │
-  │   ⚠ power-up        needs: double jump or wall climb?    15s   │
-  │ Working                                                        │
-  │   ● clawd           Edit src/sprite.py                    3s   │
-  │   ● collision       bash: pytest tests/collision.py      12s   │
-  │ Idle                                                           │
-  │   ○ physics         idle 2m                                    │
-  │ Stopped                                                        │
-  │   ■ debug-helper    stopped 30m ago                            │
-  ├────────────────────────────────────────────────────────────────┤
-  │ ↑↓ select  Space peek  Enter focus  Esc close                  │
-  └────────────────────────────────────────────────────────────────┘
+╭──────────── Creatures ─────────────╮╭───────── physics (peek) ─────────╮
+│  Filter: (none)                    ││ Last 30s of output:              │
+│                                    ││                                  │
+│  Needs input                       ││   The box is hit from below.     │
+│    ⚠  power-up   ask_user          ││                                  │
+│                                    ││ What you type below goes to this │
+│  Working                           ││ creature.                        │
+│    ●  clawd      Edit src/sprite.py│╰──────────────────────────────────╯
+│                                    │
+│  Idle                              │
+│  ▸ ○  physics    idle              │
+│                                    │
+│  ↑↓ select  Space peek  Enter …    │
+╰────────────────────────────────────╯
 ```
 
 | 按键 | 动作 |
 |---|---|
 | `↑` / `↓` | 移动选择 |
-| `Space` | peek 选中生物（右侧预览，不切焦点） |
+| `Space` | 不切焦点，查看选中的生物；再按一次关闭 |
 | `Enter` | 切到选中生物并关闭总览 |
 | `→` | （peek 时）将 peek 提升为焦点 |
 | `Esc` | 关闭总览 |
@@ -150,9 +147,8 @@ working 与 waiting 的生物始终以名字可见（它们是需要你注意的
 
 ### Peek
 
-`Space` 在选中行打开右侧面板，显示该生物最近 30 秒的输出。
-**peek 打开时键入的内容会发到 peek 的生物**，用于不切焦点回答
-`ask_user` 提示。
+`Space` 会在列表旁（终端较窄时在下方）打开面板，显示选中生物最近 30 秒的输出。
+**peek 打开时键入的内容会发到 peek 的生物**；画面上的生物与你写给它的草稿保持原样。
 
 ## 何时选用此前端
 

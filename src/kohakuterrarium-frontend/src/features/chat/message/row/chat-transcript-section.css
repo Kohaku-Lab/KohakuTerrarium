@@ -15,7 +15,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--kt-attention) 25%, transparent);
   background: color-mix(in srgb, var(--kt-attention) 10%, transparent);
   color: var(--kt-conversation-warning-text, var(--kt-color-amber-shadow, #8b5e00));
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-transcript-reconnect__icon,
@@ -61,12 +61,12 @@
 }
 
 .kt-transcript-empty__title {
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
 }
 
 .kt-transcript-empty__subtitle {
   margin-top: 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-transcript-earlier {
@@ -76,7 +76,7 @@
   color: var(--kt-conversation-accent, var(--kg-ink-iolite));
   cursor: pointer;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-transcript-earlier:hover {
@@ -91,7 +91,7 @@
   justify-content: center;
   gap: 0.5rem;
   color: var(--kt-conversation-muted, var(--kt-color-warm-500, #8a8480));
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 
 .kt-transcript-top__status {
@@ -146,7 +146,7 @@
   gap: 0.625rem;
   padding: 0.5rem 0.25rem;
   color: var(--kg-ink-amber);
-  font-size: 0.875rem;
+  font-size: var(--kt-fs-body);
 }
 
 .kt-transcript-processing__dot {

@@ -162,7 +162,7 @@ plugins:
 - `module`：相對於代理資料夾的路徑。
 - `class`：要實例化的外掛類別。（`class` 與 `class_name` 都可接受。）
 
-若有選項，可透過 `options:`（一個 dict）傳入，並在 `__init__(self, options=...)` 中接收。上面的範例不需要任何選項，因此省略此區塊。
+`options:` 的每一項都會成為 `__init__` 的關鍵字參數：`options: {limit: 5}` 會呼叫 `__init__(self, limit=5)`。上面的範例不需要任何選項，因此省略此區塊。
 
 ## 步驟 5：執行並確認
 

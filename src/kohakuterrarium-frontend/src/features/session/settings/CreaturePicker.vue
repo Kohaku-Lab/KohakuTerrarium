@@ -1,5 +1,5 @@
 <template>
-  <label v-if="names.length > 1" class="flex items-center gap-2 text-sm text-warm-500 shrink-0">
+  <label v-if="names.length > 1" class="flex items-center gap-2 kt-text-body text-warm-500 shrink-0">
     <span>{{ t("set.creature") }}</span>
     <el-select :model-value="modelValue" size="small" class="!w-44" data-test="v2-settings-creature" @change="$emit('update:modelValue', $event)">
       <el-option v-for="name in names" :key="name" :label="name" :value="name" />

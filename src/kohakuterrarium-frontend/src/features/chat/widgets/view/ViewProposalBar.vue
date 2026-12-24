@@ -1,13 +1,13 @@
 <template>
   <!-- The creature's pending proposal for one view, the confirmed change with its Undo, or why a change was undone. -->
-  <div v-if="proposal || undoable || view.notice" class="card px-3 py-2 flex flex-col gap-1.5 text-[12px]" role="status" data-test="view-proposal">
+  <div v-if="proposal || undoable || view.notice" class="card px-3 py-2 flex flex-col gap-1.5 kt-text-caption" role="status" data-test="view-proposal">
     <div v-if="proposal" class="flex flex-wrap items-center gap-2">
       <div class="i-carbon-magic-wand text-iolite" />
       <span class="font-medium">{{ proposal.title }}:</span>
       <span class="font-mono">{{ proposal.from }} → {{ proposal.to }}</span>
       <span class="flex-1" />
-      <button class="px-2 py-0.5 rounded border text-[11px] border-iolite bg-iolite/10 text-iolite hover:bg-iolite/20" data-test="view-proposal-apply" @click="applyProposal(view)">{{ t("viewProposal.apply") }}</button>
-      <button class="px-2 py-0.5 rounded border text-[11px] border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700" data-test="view-proposal-cancel" @click="cancelProposal(view)">{{ t("common.cancel") }}</button>
+      <button class="px-2 py-0.5 rounded border kt-text-caption border-iolite bg-iolite/10 text-iolite hover:bg-iolite/20" data-test="view-proposal-apply" @click="applyProposal(view)">{{ t("viewProposal.apply") }}</button>
+      <button class="px-2 py-0.5 rounded border kt-text-caption border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700" data-test="view-proposal-cancel" @click="cancelProposal(view)">{{ t("common.cancel") }}</button>
     </div>
     <div v-if="undoable" class="flex flex-wrap items-center gap-2">
       <div class="i-carbon-checkmark text-sage" />
@@ -15,7 +15,7 @@
       <span class="font-medium">{{ view.applied.title }}:</span>
       <span class="font-mono">{{ view.applied.from }} → {{ view.applied.to }}</span>
       <span class="flex-1" />
-      <button class="px-2 py-0.5 rounded border text-[11px] border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700 flex items-center gap-1" data-test="view-proposal-undo" @click="undoApplied(view)">
+      <button class="px-2 py-0.5 rounded border kt-text-caption border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700 flex items-center gap-1" data-test="view-proposal-undo" @click="undoApplied(view)">
         <div class="i-carbon-undo" />
         <span>{{ t("viewProposal.undo") }}</span>
       </button>

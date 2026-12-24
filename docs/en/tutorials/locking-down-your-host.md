@@ -158,7 +158,7 @@ unaffected):
 
 ```bash
 HOST=$(kt admin show-host-token --yes)
-ADMIN=$(... save it from set-admin-token output)
+ADMIN="..."   # admin_token in ~/.kohakuterrarium/config.toml
 
 # Friend trying to set a key → 401
 curl -X POST http://localhost:8001/api/settings/keys \
@@ -178,9 +178,8 @@ curl -X POST http://localhost:8001/api/settings/keys \
 ### Step 4: share the host token, keep the admin token
 
 Give friends `$HOST`.  Don't give them `$ADMIN`.  When the frontend
-asks them to log in they paste the host token; when they try to
-edit config, the UI greys out and (when the Vue admin UI lands)
-prompts for the admin password, and only you have it.
+asks them to log in they paste the host token; when they save a
+setting it asks for the admin token, and only you have it.
 
 ---
 
@@ -210,7 +209,7 @@ Restart the server.
 kt admin users add operator --role admin
 # Password: ************
 # Confirm password: ************
-# user created: id=1 username=operator role=admin
+# user created: id=1 username=operator role=admin kind=-
 ```
 
 This writes to `~/.kohakuterrarium/auth.db` (sqlite, bcrypt-hashed).
@@ -221,7 +220,7 @@ Generate an invitation token per person:
 
 ```bash
 kt admin invitations create --role user --expires-in-hours 168
-# invitation created (id=1, role=user):
+# invitation created (id=1, role=user, kind=trusted):
 #   token: 9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
 #   expires_at: 2026-05-29T12:00:00+00:00
 ```
@@ -231,29 +230,35 @@ optionally time-bounded.
 
 ### Step 4: family members register
 
-Each person POSTs once with their invite token:
+Send each person a link with their token:
+
+```
+http://YOUR_HOST:8001/#invite=9f3a8b...
+```
+
+It opens the page where they choose a name and a password; the page asks for the host
+token first.  Afterwards they log in there with that name and password.  You can also
+create the invitations in the page, under **Admin** → **Invitations**; it shows the
+finished link.
+
+A script registers and logs in with `curl`:
 
 ```bash
 curl -X POST http://YOUR_HOST:8001/api/auth/register \
   -H "Authorization: Bearer $HOST" \
   -H "Content-Type: application/json" \
-  -d '{
-    "username": "alice",
-    "password": "their-chosen-password",
-    "invitation_token": "9f3a8b..."
-  }'
-```
+  -d '{"username":"alice","password":"their-chosen-password","invitation_token":"9f3a8b..."}'
 
-Response sets the session cookie + returns user info.  From then on
-they log in with username + password:
-
-```bash
 curl -X POST http://YOUR_HOST:8001/api/auth/login \
   -H "Authorization: Bearer $HOST" \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"their-chosen-password"}' \
   -c alice-cookies.txt
 ```
+
+An account made like this may run commands, and through them it can read everything on the
+host.  `--limited` when you create the invitation gives an account without commands; see
+[what an account may do](../guides/authentication.md#layer-4-user-accounts).
 
 ### Step 5: verify isolation
 
@@ -286,12 +291,11 @@ kt admin migrate --from-shared-state --to-user operator --dry-run
 # (shows what would move; safe, no changes)
 
 kt admin migrate --from-shared-state --to-user operator
-# moves <config_dir>/ui_prefs.json + <config_dir>/sessions/*.kohakutr
+# moves the preferences of the page, the projects and the sessions
 # into users/<operator-id>/
 ```
 
-Run this once before any other user starts using the host so their
-empty namespace isn't accidentally seeded with your data.
+Stop the server first: a session that is open is not moved.
 
 ---
 
@@ -301,8 +305,8 @@ empty namespace isn't accidentally seeded with your data.
 
 ```bash
 kt admin users disable alice
-# user 'alice' disabled
 #   (dropped 2 active session(s))
+# user 'alice' disabled
 ```
 
 Their sessions are revoked immediately; future logins fail until you
@@ -333,29 +337,24 @@ can't lock yourself out.
 
 ```bash
 kt admin users list
-# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN
-# ----------------------------------------------------------------------
-# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00
-# 2     alice                     user      yes       2026-05-22T13:50:11+00:00
-# 3     bob                       user      no        -
+# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN                        KIND
+# ----------------------------------------------------------------------------------------------------
+# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00         -
+# 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
+# 3     bob                       user      no        -                                 limited
 ```
 
 ### Reset a password (admin)
 
-There's no "reset" verb; admin re-issues the user via the API:
-
 ```bash
-# The admin uses the auth API directly with their own session:
-curl -X PATCH http://localhost:8001/api/auth/users/2 \
-  -H "Authorization: Bearer $HOST" \
-  -H "X-Admin-Token: $ADMIN" \
-  -c admin-cookies.txt \
-  -b admin-cookies.txt \
-  -d '{"is_active": false}'
-# Then delete and recreate the user (kt admin users delete / add).
+kt admin users reset-password alice
+# New password: ************
+# Confirm password: ************
+#   (dropped 1 active session(s))
+# user 'alice' has a new password
 ```
 
-A `kt admin users reset-password` verb is on the roadmap. <!-- kt-docs: skip: not implemented yet -->
+The account and its sessions stay; the person has to log in again.
 
 ---
 
@@ -483,8 +482,6 @@ and the frontend's connection state machine.
   token when the server wants one, and the host list keeps each host's
   token.  Scripts use `curl` + cookies, or the API tokens via
   `Authorization: Bearer`.
-- Cross-host session import / export, password reset, 2FA: all
-  deferred to 1.6+.
 
 For the architecture / threat model / why-it-works-this-way reading,
 see the [Authentication guide](../guides/authentication.md).

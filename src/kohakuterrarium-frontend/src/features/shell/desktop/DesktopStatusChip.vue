@@ -1,6 +1,6 @@
 <template>
   <button v-if="visible" class="relative flex items-center justify-center gap-1 shrink-0 hover:text-warm-700 dark:hover:text-warm-300 transition-colors" :class="iconOnly ? '' : 'status-seg'" :title="tooltip" :aria-label="keepingAwake ? t('desktop.chip.awake') : t('desktop.chip.label')" data-test="desktop-chip" @click="openDesktopSettings">
-    <span :class="[keepingAwake ? 'i-carbon-cafe' : 'i-carbon-screen', iconOnly ? '' : 'text-[11px]']" />
+    <span :class="[keepingAwake ? 'i-carbon-cafe' : 'i-carbon-screen', iconOnly ? '' : 'kt-text-caption']" />
     <span v-if="!iconOnly">{{ t("desktop.chip.label") }}</span>
     <span v-if="!settings.firstRunDismissed" class="w-1.5 h-1.5 rounded-full bg-iolite-mark" :class="iconOnly ? 'absolute top-1 right-1' : ''" data-test="desktop-chip-dot" />
   </button>

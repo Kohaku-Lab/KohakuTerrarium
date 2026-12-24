@@ -52,6 +52,22 @@ class PlainWriter(BaseTool):
         return ToolResult(output="")
 
 
+class NamedWriter(PlainWriter):
+    """The same tool with its arguments in the ``parameters`` attribute."""
+
+    parameters = OWN
+
+
+@pytest.mark.parametrize("writer", [EventWriter, NamedWriter])
+def test_the_model_reads_the_arguments_of_the_tool_itself(writer):
+    registry = Registry()
+    registry.register_tool(writer())
+    assert build_tool_schemas(registry)[0].parameters == OWN
+    assert "`title` (string, required): a few words" in (
+        writer().get_full_documentation()
+    )
+
+
 class WiderWriter(WriteTool):
     """The built-in tool with an argument more."""
 

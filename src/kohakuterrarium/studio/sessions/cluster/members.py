@@ -45,6 +45,7 @@ def saved_creatures(path: Path, graph_id: str) -> list[CreatureInfo]:
             send_channels=_channels_of(one.creature_id, manifest.send),
             config_name=one.config_name,
             former_ids=one.former_ids,
+            look=one.look or "",
         )
         for one in manifest.creatures
     ]

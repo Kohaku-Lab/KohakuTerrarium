@@ -31,8 +31,11 @@ const NAMES_WORKING = 3
 
 export const useRoom = () => inject(ROOM_KEY, null)
 
-/** `tabKey` is the column's conversation; `touch` a ref: gestures and sheets instead of hover and menus. */
-export function provideRoom({ ctx, tabKey, touch }) {
+/**
+ * `tabKey` is the column's conversation; `touch` a ref: gestures and sheets instead of hover
+ * and menus; `lands`: a message opened from another conversation is shown in this column.
+ */
+export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   const { chat } = ctx
   const t = useV2T()
   const notes = useNotificationsStore()
@@ -46,7 +49,7 @@ export function provideRoom({ ctx, tabKey, touch }) {
 
   // ── Names ────────────────────────────────────────────────────────
   const creatures = computed(() => (ctx.instance.value?.creatures || []).map((c) => c.name))
-  const openCreature = (name) => chat.openTab(tabKeyFor(name, chat._rootSourceName))
+  const openCreature = (name) => ctx.showConversation(tabKeyFor(name, chat._rootSourceName))
   provideMentions({
     names: () => (channel.value ? creatures.value : []),
     me: () => t("room.you"),
@@ -85,11 +88,15 @@ export function provideRoom({ ctx, tabKey, touch }) {
   let flashTimer = null
   let trip = 0
 
-  async function goTo(row) {
-    await viewport.scrollToMessage(row.id)
+  function light(row) {
     flash.value = messageId(row)
     clearTimeout(flashTimer)
     flashTimer = setTimeout(() => (flash.value = ""), FLASH_MS)
+  }
+
+  async function goTo(row) {
+    await viewport.scrollToMessage(row.id)
+    light(row)
   }
 
   /** Show message `id`, reading older pages until it is there; `from` is the row that led to it. */
@@ -115,26 +122,39 @@ export function provideRoom({ ctx, tabKey, touch }) {
     if (from) void goTo(from)
   }
 
+  /** Open channel `name` at message `id`. */
+  function openMessage(name, id) {
+    const tab = `ch:${name}`
+    chat.landing = { tab, message: id }
+    ctx.showConversation(tab)
+  }
+
   /** Open the chat of creature `name` at the answer it wrote there to message `id`. */
   function openAnswer(name, id) {
     chat.landing = { tab: tabKeyFor(name, chat._rootSourceName), answerTo: id }
     openCreature(name)
   }
 
-  // The column that shows the chat goes to the answer once its history is there.
+  // The column that shows the chat goes to that row once its history is there.
   watch(
     () => {
-      const { landing } = chat
+      const landing = lands ? chat.landing : null
       const here = landing?.tab === tabKey.value && chat.historyPageByTab?.[landing.tab]
       return here?.initialized ? landing : null
     },
     async (landing) => {
       if (!landing) return
       chat.landing = null
+      const { tab, message, answerTo: asked } = landing
+      if (!message && !asked) return
       const now = ++trip
-      const find = () => answerTo(chat.messagesByTab[landing.tab] || [], landing.answerTo)
-      const row = await viewport.openAt(find).catch(() => null)
-      if (!row && trip === now) notes.push({ title: t("room.answerGone") })
+      const rowOf = (all) => (message ? findRow(all, message) : answerTo(all, asked))
+      const row = await viewport
+        .openAt(() => rowOf(chat.messagesByTab[tab] || []))
+        .catch(() => null)
+      if (trip !== now) return
+      if (!row) notes.push({ title: t(message ? "room.gone" : "room.answerGone") })
+      else if (message) light(row)
     },
     { flush: "post" },
   )
@@ -211,6 +231,7 @@ export function provideRoom({ ctx, tabKey, touch }) {
     copy,
     openCreature,
     openAnswer,
+    openMessage,
     insertName: (name) => composer?.insertName(name),
     workingLine,
     unheard,

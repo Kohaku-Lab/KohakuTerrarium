@@ -43,7 +43,7 @@ from kohakuterrarium.studio.catalog.packages import remote as _catalog_remote
 from kohakuterrarium.studio.catalog.packages import scan as _catalog_scan
 from kohakuterrarium.studio.editors import creatures_crud as _editor_creatures
 from kohakuterrarium.studio.editors import modules_crud as _editor_modules
-from kohakuterrarium.studio.facade_persistence import _PersistenceNS
+from kohakuterrarium.studio.facade_persistence import _PersistenceNS, saved_path
 from kohakuterrarium.studio.facade_sessions import _SessionsNS
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity import (
@@ -197,7 +197,8 @@ class Studio:
         missing_images: MissingImagesPolicy = "warn",
         image_repair_confirmation: str | None = None,
     ) -> "Studio":
-        """Construct a Studio from a saved session, adopted into a fresh engine."""
+        """Construct a Studio from a saved session, by its path or its name."""
+        store_or_path = saved_path(store_or_path)
         prepare_resume_workspace(
             store_or_path,
             pwd=pwd,

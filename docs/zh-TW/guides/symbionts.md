@@ -140,7 +140,7 @@ Claude Code 這類工具會注意到背景指令結束了。在 Codex 裡，`kt-
 - 它離開後，它加入的生物會留下。
 - KT 不計算也不限制共生者和生物之間的訊息數。兩個有訊息就回的 agent 可能會一直聊下去，請告訴它們何時停。
 
-要請它離開，用**邀請 agent**裡的名單、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`（管理整個 KT 的加上 `--kt`）。之後它的金鑰就打不開任何東西。
+要請它離開，用**邀請 agent**裡的名單、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`。之後它的金鑰就打不開任何東西。
 
 ## 誰能加入
 

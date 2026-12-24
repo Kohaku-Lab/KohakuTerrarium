@@ -6,13 +6,14 @@ At most one NEW occupant is admitted per path. Callers prove source disposal
 through :meth:`ResourceLease.finish`; this module never opens session files.
 """
 
-import os
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.beside import begin_use, end_use, file_identity
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -42,6 +43,7 @@ __all__ = [
     "ResourceLease",
     "ResourceReleaseError",
     "acquire_legacy",
+    "occupied",
     "resource_gate",
     "try_fast",
 ]
@@ -115,10 +117,6 @@ class _PathRecord:
         )
 
 
-def _normalize_path(path: str | Path) -> str:
-    return os.path.normcase(str(coerce_fs_path(path).expanduser().resolve()))
-
-
 class ResourceGate:
     """In-process occupancy registry for one session file identity."""
 
@@ -130,7 +128,7 @@ class ResourceGate:
 
     def acquire_legacy(self, path: str | Path, operation: str) -> ResourceLease:
         """Enroll a nested legacy occupant, waiting only for NEW occupancy."""
-        key = _normalize_path(path)
+        key = file_identity(path)
         interval = self.wait_log_interval
         wait_timeout = interval if interval > 0 else None
         started = time.monotonic()
@@ -186,7 +184,7 @@ class ResourceGate:
         """Admit one NEW occupant immediately, or decline without waiting."""
         if not eligible:
             return Admission(None, REASON_NOT_ELIGIBLE)
-        key = _normalize_path(path)
+        key = file_identity(path)
         with self._cond:
             rec = self._records.get(key)
             if rec is not None and rec.new_uncertain:
@@ -207,7 +205,7 @@ class ResourceGate:
 
     def snapshot(self, path: str | Path) -> OccupancySnapshot:
         """Return occupancy counts for ``path`` without creating a record."""
-        key = _normalize_path(path)
+        key = file_identity(path)
         with self._cond:
             rec = self._records.get(key)
             if rec is None:
@@ -225,6 +223,7 @@ class ResourceGate:
         self._next_token += 1
         token = self._next_token
         rec.leases[token] = kind
+        begin_use(key)
         return ResourceLease(self, token, kind, key)
 
     def _finish(self, lease: ResourceLease, *, source_released: bool) -> None:
@@ -235,6 +234,7 @@ class ResourceGate:
             kind = rec.leases.pop(lease.token, None)
             if kind is None:
                 return
+            end_use(lease._key)
             if kind == KIND_LEGACY:
                 rec.legacy_active = max(0, rec.legacy_active - 1)
                 if not source_released:
@@ -258,6 +258,16 @@ resource_gate = GATE
 def acquire_legacy(path: str | Path, operation: str) -> ResourceLease:
     """Enroll ``path`` on the process-wide gate."""
     return GATE.acquire_legacy(path, operation)
+
+
+@contextmanager
+def occupied(path: str | Path, operation: str) -> Iterator[None]:
+    """Enroll ``path`` for a block that leaves no handle of its own behind."""
+    lease = acquire_legacy(path, operation)
+    try:
+        yield
+    finally:
+        lease.finish(source_released=True)
 
 
 def try_fast(path: str | Path, *, eligible: bool = False) -> Admission:

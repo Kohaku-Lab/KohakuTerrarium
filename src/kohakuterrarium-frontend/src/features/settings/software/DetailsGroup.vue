@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-6" data-test="software-details">
-    <p v-if="loading && !data" class="text-sm text-warm-500">{{ t("common.loading") }}</p>
-    <p v-else-if="error" class="text-sm text-coral" role="alert">{{ error }}</p>
+    <p v-if="loading && !data" class="kt-text-body text-warm-500">{{ t("common.loading") }}</p>
+    <p v-else-if="error" class="kt-text-body text-coral" role="alert">{{ error }}</p>
     <template v-else-if="data">
       <SettingsGroup :title="t('about.runtime')">
         <SettingsRow v-for="row in runtimeRows" :key="row.label" :title="row.label" inline>

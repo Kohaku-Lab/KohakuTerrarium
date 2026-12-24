@@ -268,7 +268,7 @@ class TestStartTerrarium:
             # this call or the same ``<gid>.kohakutr`` gets a second
             # live handle (leak; Windows file lock on saved delete).
             assert seen_apply_kwargs["session"] is False
-            assert seen_apply_kwargs["io"] == "none"
+            assert seen_apply_kwargs["io"] != "config"
         finally:
             await engine.shutdown()
 

@@ -1150,7 +1150,7 @@ export default {
   "software.status.current": "Du bist auf dem neuesten Stand",
   "software.status.available": "Version {version} ist verfügbar",
   "software.status.unmanaged":
-    "Diese Installation wird nicht vom Launcher verwaltet; aktualisiere sie mit deinem Paketmanager oder kt self-update.",
+    "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.status.unknown": "Noch nicht geprüft",
   "software.status.checked": "Geprüft {time}",
   "software.action.check": "Nach Updates suchen",
@@ -1782,6 +1782,7 @@ export default {
   "lab.new.cancel": "Abbrechen",
   "lab.new.start": "Starten",
   "lab.new.starting": "Wird gestartet…",
+  "lab.new.missing": "Wähle, was starten soll, und den Ordner, in dem es arbeitet.",
   "lab.history.title": "Verlauf",
   "lab.history.recent": "Zuletzt aktiv",
   "lab.history.created": "Neueste",

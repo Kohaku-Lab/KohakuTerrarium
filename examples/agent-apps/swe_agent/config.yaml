@@ -1,10 +1,7 @@
 version: "1.0"
 base_config: "@kt-biome/creatures/swe"
 
-controller:
-  model: gpt-6-sol
-  auth_mode: codex-oauth
-  tool_format: native
+# It runs on your default model; `--llm NAME` picks another one.
 
 input:
   type: tui

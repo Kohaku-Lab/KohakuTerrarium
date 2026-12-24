@@ -152,10 +152,10 @@ Header 是 msgpack（小、schema 彈性、快）。Payload 是任意 bytes，
 
 | 層級 | 關注點 | 關鍵檔案 |
 |------|---------|-----------|
-| **L1** Transport | 節點之間的 byte stream（WebSocket 或行程內） | `_internal/transport_ws.py`, `_internal/transport_inproc.py` |
+| **L1** Transport | 節點之間的 byte stream（WebSocket 或行程內） | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
 | **L2** Envelope | 成幀、路由 metadata、簽章 | `_internal/envelope.py` |
 | **L3** Connection | handshake、heartbeat、定址、成員管理 | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | 使用者可見的傳遞原語 + APP 命名空間 | `verbs.py` (`Channel`, `Topic`), `_internal/app.py` (`AppMessage`) |
+| **L4** Verbs | 使用者可見的傳遞原語 + APP 命名空間 | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
 
 ### Envelope 種類
 
@@ -283,7 +283,13 @@ worker 在掛上 store 的當下，也會安裝一個
    工具及其選項、提示詞修改、所顯示的分支）一儲存就會送出。
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
    同。送出前先詢問鏡像已有什麼。
-6. 送出每個已結束的子代理的對話（type `runs` 和 `run_piece`），一次
+6. 送出外掛用 `set_state` 和 `set_session_state` 保存的內容（type
+   `plugin_state` 和 `plugin_state_piece`），在沒有記錄等待時進行：
+   短時間內的多次寫入合併送出，而且只送鏡像沒有的列。工作階段結束
+   時，這些內容送達之後工作階段才算送完，因為 resume 從鏡像讀取它
+   們。超過 8 MiB 的值，或不是一般資料的值，留在 worker，並寫入其日
+   誌。
+7. 送出每個已結束的子代理的對話（type `runs` 和 `run_piece`），一次
    一小塊，而且只在沒有其他內容等待時送出。中斷的傳輸會從停下的地
    方繼續。
 
@@ -394,9 +400,9 @@ Resume 跑的還是同一個 `engine.adopt_session(path)`，只是在
 生物可以在任何節點 resume，worker 的 `_ensure_store_meta`
 （`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）透過
 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在
-`meta["config_snapshot"]` 下。Resume 路徑
-（`session/resume/resume.py::_rebuild_agent`）有 folder 存在時優先用
-`config_path`，否則回退到 `unpack_agent_config(snapshot)`。
+`meta["config_snapshot"]` 下。工作階段的圖清單替每隻生物保存同樣的
+內容，恢復時照它重建。只有沒有清單的工作階段，才在 folder 存在時用
+`config_path`，否則用快照（`session/resume/resume.py::_rebuild_agent`）。
 
 ### 單生物 resume（CF-6 基準）
 
@@ -409,7 +415,7 @@ host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
         → resume_agent_async (reads meta, rebuilds Agent, injects saved
-          conversation + scratchpad + triggers, attaches store)
+          conversation + memory + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
 worker: WorkerSessionAttacher.attach(creature_id)
@@ -454,36 +460,10 @@ w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推�
 這座橋、刪掉兩個 active session、然後透過 members API resume，
 驗證 `_cluster_links` 被重新填回、chat 仍然正確路由。
 
-### 執行期拓樸變更：快照 + replay
+### 執行期的拓樸變更
 
-Recipe（`terrarium.yaml`）描述圖一開始的拓樸。recipe 載入
-**之後**由使用者（或特權工具）追加的所有東西（透過
-`service.add_channel` 加的頻道、透過 `service.connect` 加的
-接線、透過 `disconnect` / `unwire` 做的移除）只存在於引
-擎記憶體中的 `GraphTopology`。沒有持久化的話，每一次 close
-+ resume 都會遺失。
-
-引擎在每一次變更（`add_channel`、`remove_channel`、
-`connect`、`disconnect`、`wire_creature`、`unwire_creature`）
-之後，把目前拓樸的*完整快照*寫進
-`store.meta["runtime_topology"]`。形狀是：
-
-```
-{
-    "channels":     [{"name": str, "description": str}, ...],
-    "listen_edges": {creature_id: [channel_name, ...]},
-    "send_edges":   {creature_id: [channel_name, ...]}
-}
-```
-
-Resume 時，`_resume_terrarium_into_engine` 先重建 recipe 描
-述的拓樸，再呼叫 `topology_snapshot.replay(engine, sid)`，
-把儲存的快照中尚未出現在圖裡的每一個頻道 + 接線都加進去。
-因為快照是*完整*的（不是 delta log），使用者的移除也會被
-反映出來：任何被使用者移除的東西就是不在快照裡。
-
-實作：`src/kohakuterrarium/terrarium/graph/snapshot.py`。
-測試：`tests/integration/test_runtime_topology_resume.py`。
+套用 recipe 之後，使用者或特權工具加入或移除的東西，會在每次變更後連同整張圖一起寫進工作階段的
+圖清單，恢復時照它重建。見[即時圖清單](impl-notes/graph-and-sessions.md)。
 
 ### 目前的已知限制
 
@@ -499,7 +479,7 @@ Resume 時，`_resume_terrarium_into_engine` 先重建 recipe 描
 
 ## Identity：local-first
 
-LLM 憑證是 per-process，不是 per-cluster。1.5.x 的預設是
+LLM 憑證是 per-process，不是 per-cluster。預設是
 **local-first**：
 
 1. Worker 的 `IdentityCache.sync_api_key(provider)` 首先讀

@@ -62,6 +62,8 @@ async def _bring_in(engine: Any, session_id: str, file: Path) -> None:
         else:
             await _add_live(agent, store, away, rows)
     await store.run(bring_runs, store, file)
+    # Whoever has the part deletes it next, so it has to be in the file.
+    await store.run(store.flush)
 
 
 async def _add_live(agent: Any, store: Any, away: Away, rows: AwayRows) -> None:

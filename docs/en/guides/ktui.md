@@ -11,7 +11,8 @@ tags:
 
 ktui is KT in the terminal: one interface for a single creature, a terrarium, and a session that
 runs in a KT server. `kt-ui` opens it; [Terminal commands](terminal-commands.md) has every way to
-start it, and how to install it.
+start it, and how to install it; with `pip` it is the extra `ktui`:
+`pip install "kohakuterrarium[ktui]"`.
 
 ```sh
 kt-ui                                  # the launcher
@@ -140,7 +141,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/new` | Start another creature or a team in a session of its own. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
-| `/older`, `/copy` | Load older turns; copy the last reply. |
+| `/older`, `/copy` | Load older turns, or older messages of the channel shown; copy the last reply. |
 | `/logs` | The newest log lines. |
 | `/invite` | Invite an agent from outside KT. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |

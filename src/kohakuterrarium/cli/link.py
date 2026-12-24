@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from kohakuterrarium.cli.serve import _current_runtime, loopback_url
+from kohakuterrarium.cli.words import say
 
 
 class _Failed(Exception):
@@ -27,9 +28,8 @@ def _server(url: str) -> str:
     runtime = _current_runtime()
     if runtime["alive"]:
         return loopback_url(str(runtime["state"].get("url", ""))).rstrip("/")
-    raise _Failed(
-        "No KT server is running. Start one with `kt serve`, or name one with --url."
-    )
+    none = "No KT server is running. Start one with `kt serve`, or name one with --url."
+    raise _Failed(say(none))
 
 
 def _request(url: str, method: str, path: str, **kwargs: Any) -> Any:
@@ -45,11 +45,12 @@ def _request(url: str, method: str, path: str, **kwargs: Any) -> Any:
             **kwargs,
         )
     except httpx.HTTPError as exc:
-        raise _Failed(f"KT does not answer at {url} ({exc}).") from exc
+        gone = "KT does not answer at {url} ({reason})."
+        raise _Failed(say(gone, url=url, reason=exc)) from exc
     if answer.is_success:
         return answer.json()
     if answer.status_code == 401:
-        raise _Failed("This server asks for a login. Invite from its web page.")
+        raise _Failed(say("This server asks for a login. Invite from its web page."))
     try:
         detail = answer.json()["detail"]
     except (ValueError, KeyError, TypeError):
@@ -63,101 +64,113 @@ def _session(url: str, wanted: str) -> str:
     if len(found) == 1:
         return found[0]["session_id"]
     if not rows:
-        raise _Failed("No session is open.")
+        raise _Failed(say("No session is open."))
     names = "\n".join(f"  {r['session_id']}  {r['name']}" for r in rows)
-    raise _Failed(f"Say which session with --session:\n{names}")
+    raise _Failed(f"{say('Say which session with --session:')}\n{names}")
 
 
-def _invite(url: str, session: str, args: argparse.Namespace) -> None:
-    made = _request(
-        url,
-        "POST",
-        f"sessions/{session}/guests/invitations",
-        json={"privileged": args.privileged, "at": args.at or url},
-    )
-    _give(made, "privileged" if made["privileged"] else "normal", args)
+def _invite(url: str, args: argparse.Namespace) -> None:
+    at = args.at or url
+    if args.kt:
+        made = _request(url, "POST", "symbionts/invitations", json={"at": at})
+        _give(made, say("manages the whole KT"), args)
+        return
+    path = f"sessions/{_session(url, args.session)}/guests/invitations"
+    body = {"privileged": args.privileged, "at": at}
+    made = _request(url, "POST", path, json=body)
+    _give(made, say("privileged") if made["privileged"] else say("normal"), args)
 
 
 def _give(made: dict[str, Any], kind: str, args: argparse.Namespace) -> None:
-    print("Paste this into your chat with the agent, and add what you want from it")
-    print(f"({kind}, works once, within 10 minutes):\n")
+    paste = "Paste this into your chat with the agent, and add what you want from it"
+    print(say(paste))
+    print(say("({kind}, works once, within 10 minutes):", kind=kind) + "\n")
     print(textwrap.indent(made["text"], "  "))
     if not args.at:
-        print("For an agent on another machine: --at http://ADDRESS:PORT")
+        print(say("For an agent on another machine: --at http://ADDRESS:PORT"))
 
 
-def _list(url: str, session: str, args: argparse.Namespace) -> None:
-    found = _request(url, "GET", f"sessions/{session}/guests")
-    for guest in found["guests"]:
-        kind = "privileged" if guest["privileged"] else "normal"
-        print(f"{guest['name']}  {kind}  {_presence(guest)}")
-    _say_open(found["guests"], found["invitations"])
+def _seats(url: str, args: argparse.Namespace) -> tuple[list[dict[str, Any]], int]:
+    """Everybody invited to where ``args`` points, and how many codes are unused.
+
+    Without ``--session`` and ``--kt`` that is every open session and the whole KT.
+    A seat is ``{who, kind, at, path}``; ``path`` takes it away.
+    """
+    seats: list[dict[str, Any]] = []
+    unused = 0
+    if not args.kt:
+        rows = _request(url, "GET", "sessions/active")
+        if args.session:
+            only = _session(url, args.session)
+            rows = [row for row in rows if row["session_id"] == only]
+        for row in rows:
+            base = f"sessions/{row['session_id']}/guests"
+            found = _request(url, "GET", base)
+            unused += len(found["invitations"])
+            for guest in found["guests"]:
+                kind = say("privileged") if guest["privileged"] else say("normal")
+                path = f"{base}/{guest['guest_id']}"
+                seats.append(
+                    {"who": guest, "kind": kind, "at": row["name"], "path": path}
+                )
+    if not args.session:
+        found = _request(url, "GET", "symbionts")
+        unused += len(found["invitations"])
+        kind = say("manages the whole KT")
+        for one in found["symbionts"]:
+            if not one["left"]:
+                path = f"symbionts/{one['id']}"
+                seats.append({"who": one, "kind": kind, "at": "", "path": path})
+    return seats, unused
+
+
+def _list(url: str, args: argparse.Namespace) -> None:
+    seats, unused = _seats(url, args)
+    for seat in seats:
+        said = (seat["who"]["name"], seat["kind"], seat["at"], _presence(seat["who"]))
+        print("  ".join(part for part in said if part))
+    if unused:
+        print(say("Invitations not used yet: {count}", count=unused))
+    if not seats and not unused:
+        print(say("Nobody was invited."))
 
 
 def _presence(guest: dict[str, Any]) -> str:
     if not guest["here"]:
-        return "away"
+        return say("away")
     minutes = int((time.time() - guest["last_seen"]) / 60)
-    return "waits for messages" if guest["waiting"] else f"seen {minutes}m ago"
+    if guest["waiting"]:
+        return say("waits for messages")
+    return say("seen {minutes} min ago", minutes=minutes)
 
 
-def _say_open(guests: list, invitations: list) -> None:
-    if invitations:
-        print(f"{len(invitations)} invitation(s) not used yet")
-    if not guests and not invitations:
-        print("Nobody was invited.")
-
-
-def _remove(url: str, session: str, args: argparse.Namespace) -> None:
-    guests = _request(url, "GET", f"sessions/{session}/guests")["guests"]
-    guest = _named(args.guest, guests, "guest_id")
-    _request(url, "DELETE", f"sessions/{session}/guests/{guest['guest_id']}")
-    print(f"{guest['name']} is out.")
-
-
-def _named(wanted: str, guests: list[dict[str, Any]], key: str) -> dict[str, Any]:
-    wanted = wanted.removeprefix("@")
-    for guest in guests:
-        if wanted in (guest["name"], guest[key]):
-            return guest
-    names = ", ".join(g["name"] for g in guests) or "nobody"
-    raise _Failed(f"There is no {wanted!r} here. Invited: {names}")
-
-
-def _invite_to_kt(url: str, args: argparse.Namespace) -> None:
-    made = _request(url, "POST", "symbionts/invitations", json={"at": args.at or url})
-    _give(made, "manages the whole KT", args)
-
-
-def _with_key(found: dict[str, Any]) -> list[dict[str, Any]]:
-    return [one for one in found["symbionts"] if not one["left"]]
-
-
-def _list_of_kt(url: str, args: argparse.Namespace) -> None:
-    found = _request(url, "GET", "symbionts")
-    for one in _with_key(found):
-        print(f"{one['name']}  {_presence(one)}")
-    _say_open(_with_key(found), found["invitations"])
-
-
-def _remove_from_kt(url: str, args: argparse.Namespace) -> None:
-    one = _named(args.guest, _with_key(_request(url, "GET", "symbionts")), "id")
-    _request(url, "DELETE", f"symbionts/{one['id']}")
-    print(f"{one['name']} is out.")
+def _remove(url: str, args: argparse.Namespace) -> None:
+    seats, _unused = _seats(url, args)
+    wanted = args.guest.removeprefix("@")
+    found = [
+        seat
+        for seat in seats
+        if wanted in (seat["who"]["name"], seat["path"].rpartition("/")[2])
+    ]
+    if len(found) > 1:
+        places = "\n".join(f"  {seat['at'] or '--kt'}" for seat in found)
+        many = "{name} is in several places. Say which one with --session or --kt:"
+        raise _Failed(f"{say(many, name=wanted)}\n{places}")
+    if not found:
+        names = ", ".join(seat["who"]["name"] for seat in seats) or say("nobody")
+        nobody = "There is no '{name}' here. Invited: {names}"
+        raise _Failed(say(nobody, name=wanted, names=names))
+    _request(url, "DELETE", found[0]["path"])
+    print(say("{name} is out.", name=found[0]["who"]["name"]))
 
 
 _RUN = {"invite": _invite, "list": _list, "remove": _remove}
-_RUN_KT = {"invite": _invite_to_kt, "list": _list_of_kt, "remove": _remove_from_kt}
 
 
 def link_cli(args: argparse.Namespace) -> int:
     """Run ``kt link invite``, ``list`` or ``remove``."""
     try:
-        url = _server(args.url)
-        if args.kt:
-            _RUN_KT[args.link_command](url, args)
-        else:
-            _RUN[args.link_command](url, _session(url, args.session), args)
+        _RUN[args.link_command](_server(args.url), args)
     except _Failed as exc:
         print(exc, file=sys.stderr)
         return 1

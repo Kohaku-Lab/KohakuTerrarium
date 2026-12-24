@@ -13,7 +13,7 @@
     <template #actions>
       <template v-if="editing">
         <el-input :model-value="modelValue" size="small" type="password" show-password :placeholder="t('settings.keys.enterKey')" :aria-label="t('settings.keys.enterKey')" :data-control="`key.field:${backend.name}`" :data-control-as="isNew ? 'provider.key-field' : null" class="provider-key-input" @update:model-value="$emit('update:modelValue', $event)" @keyup.enter="$emit('save')" />
-        <el-button size="small" type="primary" :data-control="`key.save:${backend.name}`" :data-control-as="isNew ? 'provider.key-save' : null" @click="$emit('save')">{{ t("common.save") }}</el-button>
+        <el-button size="small" type="primary" :data-control="`key.save:${backend.name}`" :data-control-as="isNew ? 'provider.key-save' : null" :disabled="!modelValue" @click="$emit('save')">{{ t("common.save") }}</el-button>
         <el-button size="small" @click="$emit('cancel')">{{ t("common.cancel") }}</el-button>
       </template>
       <el-button v-else size="small" :data-control="`key.edit:${backend.name}`" :data-control-as="isNew ? 'provider.key' : null" :type="backend.has_key ? 'default' : 'primary'" @click="$emit('edit')">{{ t(backend.has_key ? "settings.providers.changeKey" : "settings.keys.setKey") }}</el-button>

@@ -1,0 +1,21 @@
+{
+  "aquamarine": {"color": "#26716f", "name": {"en": "Aquamarine", "zh-TW": "海藍寶", "zh-CN": "海蓝宝", "ja": "アクアマリン", "ko": "아콰마린", "de": "Aquamarin"}},
+  "black-jade": {"color": "#5a4630", "name": {"en": "Black jade", "zh-TW": "墨玉", "zh-CN": "墨玉", "ja": "墨翠", "ko": "흑옥", "de": "Schwarze Jade"}},
+  "celestite": {"color": "#4a6c96", "name": {"en": "Celestite", "zh-TW": "天青石", "zh-CN": "天青石", "ja": "セレスタイト", "ko": "셀레스타이트", "de": "Coelestin"}},
+  "coral": {"color": "#9a4a4a", "name": {"en": "Coral", "zh-TW": "珊瑚", "zh-CN": "珊瑚", "ja": "珊瑚", "ko": "산호", "de": "Koralle"}},
+  "fluorite": {"color": "#5f4a7c", "name": {"en": "Fluorite", "zh-TW": "螢石", "zh-CN": "萤石", "ja": "フローライト", "ko": "플루오라이트", "de": "Fluorit"}},
+  "iolite": {"color": "#57407f", "name": {"en": "Iolite", "zh-TW": "菫青石", "zh-CN": "堇青石", "ja": "アイオライト", "ko": "아이올라이트", "de": "Iolith"}},
+  "jade": {"color": "#2f5d43", "name": {"en": "Jade", "zh-TW": "翡翠", "zh-CN": "翡翠", "ja": "翡翠", "ko": "비취", "de": "Jade"}},
+  "kohaku": {"color": "#87501f", "name": {"en": "Amber", "zh-TW": "琥珀", "zh-CN": "琥珀", "ja": "琥珀", "ko": "호박", "de": "Bernstein"}, "given": false},
+  "kt": {"color": "#33507f", "name": {"en": "Kohaku", "zh-TW": "KT", "zh-CN": "KT", "ja": "KT", "ko": "KT", "de": "KT"}},
+  "lapis": {"like": ["sapphire"], "color": "#35406f", "name": {"en": "Lapis lazuli", "zh-TW": "青金石", "zh-CN": "青金石", "ja": "ラピスラズリ", "ko": "라피스 라줄리", "de": "Lapislazuli"}},
+  "moss-agate": {"color": "#5c6a4c", "name": {"en": "Moss agate", "zh-TW": "苔瑪瑙", "zh-CN": "苔玛瑙", "ja": "モスアゲート", "ko": "모스 아게이트", "de": "Moosachat"}},
+  "obsidian": {"color": "#5b2f38", "name": {"en": "Obsidian", "zh-TW": "黑曜石", "zh-CN": "黑曜石", "ja": "黒曜石", "ko": "흑요석", "de": "Obsidian"}},
+  "onyx": {"color": "#4b4652", "name": {"en": "Onyx", "zh-TW": "縞瑪瑙", "zh-CN": "缟玛瑙", "ja": "オニキス", "ko": "오닉스", "de": "Onyx"}},
+  "opal": {"like": ["shell"], "color": "#7c6a90", "name": {"en": "Opal", "zh-TW": "蛋白石", "zh-CN": "蛋白石", "ja": "オパール", "ko": "오팔", "de": "Opal"}},
+  "rubellite": {"color": "#7a2a3c", "name": {"en": "Rubellite", "zh-TW": "紅碧璽", "zh-CN": "红碧玺", "ja": "ルベライト", "ko": "루벨라이트", "de": "Rubellit"}},
+  "sapphire": {"like": ["lapis"], "color": "#2c4a8f", "name": {"en": "Sapphire", "zh-TW": "藍寶石", "zh-CN": "蓝宝石", "ja": "サファイア", "ko": "사파이어", "de": "Saphir"}},
+  "shell": {"like": ["opal"], "color": "#94607a", "name": {"en": "Shell", "zh-TW": "貝殼", "zh-CN": "贝壳", "ja": "貝殻", "ko": "조개", "de": "Muschel"}},
+  "sunstone": {"color": "#8a4a24", "name": {"en": "Sunstone", "zh-TW": "日光石", "zh-CN": "日光石", "ja": "サンストーン", "ko": "선스톤", "de": "Sonnenstein"}},
+  "taaffeite": {"color": "#8a4a70", "name": {"en": "Taaffeite", "zh-TW": "塔菲石", "zh-CN": "塔菲石", "ja": "ターフェアイト", "ko": "타페아이트", "de": "Taaffeit"}}
+}

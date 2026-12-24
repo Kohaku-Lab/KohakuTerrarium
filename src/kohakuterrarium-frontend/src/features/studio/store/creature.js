@@ -34,7 +34,7 @@ function withNamedEntries(data) {
   const config = data?.config
   if (!config) return data
   const lists = {}
-  for (const key of ["subagents", "plugins"]) {
+  for (const key of ["tools", "subagents", "plugins"]) {
     if (!Array.isArray(config[key])) continue
     lists[key] = config[key].map((entry) => (typeof entry === "string" ? { name: entry } : entry))
   }

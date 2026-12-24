@@ -1,33 +1,34 @@
 <template>
-  <aside class="h-full min-h-0 flex flex-col" data-test="v2-file-column">
+  <aside v-text-place="'files'" class="h-full min-h-0 flex flex-col" data-test="v2-file-column">
     <header class="h-9 shrink-0 flex items-center gap-2 px-3 border-b kt-v2-line">
       <span class="i-carbon-folder text-warm-500" />
-      <span class="text-xs font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
-      <button v-if="root" class="i-carbon-add text-base text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
-      <button class="i-carbon-renew text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
-      <button class="i-carbon-side-panel-close text-sm text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.hideFiles')" @click="$emit('collapse')" />
+      <span class="kt-text-body font-medium text-warm-600 dark:text-warm-300 truncate flex-1" :title="root">{{ rootName }}</span>
+      <button v-if="root" class="i-carbon-add kt-text-emphasis text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.file.add')" :aria-label="t('ws.file.add')" aria-haspopup="menu" data-test="v2-file-add" @click="treeEl?.openMenu($event)" />
+      <TextSizeButton place="files" class="kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" />
+      <button class="i-carbon-renew kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.refresh')" @click="refreshAll" />
+      <button class="i-carbon-side-panel-close kt-text-body text-warm-400 hover:text-warm-700 dark:hover:text-warm-200" :title="t('ws.hideFiles')" @click="$emit('collapse')" />
     </header>
 
     <div class="flex-1 min-h-0">
-      <FileTreeView ref="treeEl" :root="root" :node="node" :editable="!!root" :changed="fileMarks.changed" @select="$emit('open-file', $event)" />
+      <FileTreeView ref="treeEl" :style="textZoom('files')" :root="root" :node="node" :editable="!!root" :changed="fileMarks.changed" @select="$emit('open-file', $event)" />
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
-      <button class="h-8 shrink-0 flex items-center gap-2 px-3 text-[11px] uppercase tracking-wider text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" data-test="v2-touched-toggle" @click="setTouchedOpen(!touchedOpen)">
+      <button class="h-8 shrink-0 flex items-center gap-2 px-3 kt-text-micro uppercase tracking-wider text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" data-test="v2-touched-toggle" @click="setTouchedOpen(!touchedOpen)">
         <span :class="touchedOpen ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
         <span class="flex-1 text-left">{{ t("ws.touched") }}</span>
         <span v-if="touchedOpen" class="font-mono normal-case">{{ touchedCount }}</span>
       </button>
-      <div v-if="touchedOpen" class="flex-1 min-h-0 overflow-y-auto px-2 pb-2 text-[11px]">
+      <div v-if="touchedOpen" class="flex-1 min-h-0 overflow-y-auto px-2 pb-2 kt-text-caption" :style="textZoom('files')">
         <div v-if="!touchedCount" class="text-warm-400 text-center py-4">{{ t("ws.touchedEmpty") }}</div>
         <template v-for="action in TOUCHED_ACTIONS" :key="action">
           <div v-if="touched[action].length" class="mb-2">
-            <div class="px-1 mb-0.5 text-[10px] uppercase tracking-wider text-warm-400">{{ t(`ws.action.${action}`) }} · {{ touched[action].length }}</div>
+            <div class="px-1 mb-0.5 kt-text-micro uppercase tracking-wider text-warm-400">{{ t(`ws.action.${action}`) }} · {{ touched[action].length }}</div>
             <button v-for="entry in touched[action]" :key="`${entry.action}\u0000${entry.path}\u0000${entry.command}`" class="w-full flex items-center gap-2 px-1.5 py-1 rounded text-left enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800 disabled:cursor-default" :title="entry.path || entry.command" :disabled="!entry.path" @click="onTouched(entry)">
               <span class="w-3 shrink-0 text-center" :class="ACTION_STYLE[action].cls">{{ ACTION_STYLE[action].glyph }}</span>
               <span class="font-mono text-warm-700 dark:text-warm-300 truncate flex-1">{{ entry.path ? shortPath(entry.path) : entry.command }}</span>
-              <span v-if="entry.diff" class="text-[9px] text-iolite shrink-0">{{ t("ws.diff") }}</span>
-              <span class="text-[9px] font-mono text-warm-400 shrink-0">{{ entry.tool }}</span>
+              <span v-if="entry.diff" class="kt-text-micro text-iolite shrink-0">{{ t("ws.diff") }}</span>
+              <span class="kt-text-micro font-mono text-warm-400 shrink-0">{{ entry.tool }}</span>
             </button>
           </div>
         </template>
@@ -39,6 +40,7 @@
 <script setup>
 import { computed, ref, shallowRef, toRaw } from "vue"
 
+import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { useSettled } from "@/features/session/model/changes/useSettled"
 import { TOUCHED_ACTIONS, collectTouched, shortPath } from "@/features/session/model/workspace/touchedFiles"
@@ -49,6 +51,8 @@ import FileTreeView from "@/features/session/workspace/FileTreeView.vue"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { textZoom } from "@/platform/textSize/sizes"
+import { vTextPlace } from "@/platform/textSize/textPlace"
 
 /**
  * Workspace files: the lazy tree of the session's working directory and

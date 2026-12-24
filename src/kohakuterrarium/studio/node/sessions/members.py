@@ -37,7 +37,7 @@ async def add_creature(
         is_privileged=is_privileged,
         start=False,
         pwd=session_pwd(service, session_id),
-        io="none",
+        io="hosted",
         settings=asking_first() if watched else None,
     )
     creature_id = creature.creature_id
@@ -137,6 +137,7 @@ async def rename_session_op(
     renamed = await asyncio.to_thread(
         rename_session, service, session_id, name, in_team=in_team
     )
+    service.engine._runtime_prompt.name_changed(session_id)
     return renamed.to_dict()
 
 
@@ -144,6 +145,9 @@ async def rename_session_op(
 async def rename_creature_op(
     service: Any, *, creature_id: str, name: str, in_team: bool = False
 ) -> dict[str, Any]:
-    return await asyncio.to_thread(
+    status = await asyncio.to_thread(
         rename_creature, service, creature_id, name, in_team=in_team
     )
+    engine = service.engine
+    engine._runtime_prompt.name_changed(engine.get_creature(creature_id).graph_id)
+    return status

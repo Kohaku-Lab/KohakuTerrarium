@@ -1,6 +1,5 @@
 """A copy of a session file for another machine, without what need not go along."""
 
-import sqlite3
 from contextlib import closing
 from pathlib import Path
 
@@ -9,9 +8,11 @@ from kohakuterrarium.session.migrations.v4.copying import (
     copy_database,
     discard,
     discard_abandoned,
-    reading,
 )
+from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.apart.process import connect_private, run_apart
+from kohakuterrarium.session.vault.whole import needs_its_log
 
 # As much as this of the conversations goes along with the session.
 _LITTLE_BYTES = 1024 * 1024
@@ -33,7 +34,7 @@ def without_runs(path: Path) -> Path | None:
     copy, packed = building_name(light), building_name(light)
     try:
         copy_database(path, copy)
-        with closing(sqlite3.connect(copy, isolation_level=None)) as db:
+        with closing(connect_private(copy, isolation_level=None)) as db:
             db.execute("BEGIN")
             db.executemany("DELETE FROM subagents WHERE key = ?", left_out)
             db.execute("COMMIT")
@@ -44,6 +45,26 @@ def without_runs(path: Path) -> Path | None:
         raise
     finally:
         discard(copy)
+
+
+def whole_copy(path: Path) -> Path | None:
+    """A copy of the session at ``path`` when its file alone lacks something.
+
+    None when the file can be sent as it is. The caller deletes the copy with
+    :func:`discard`. Reads and writes files.
+    """
+    live = live_store_for(path)
+    if live is not None:
+        live.flush()
+    if not needs_its_log(path):
+        return None
+    copy = building_name(path.with_name(f"whole-{path.name}"))
+    try:
+        copy_database(path, copy)
+    except BaseException:
+        discard(copy)
+        raise
+    return copy
 
 
 def _conversations(path: Path) -> list[tuple[bytes]]:
@@ -59,9 +80,9 @@ def _conversations(path: Path) -> list[tuple[bytes]]:
         return []
     found = [(f"{key.prefix}:conversation".encode(),) for key in runs]
     size = "SELECT length(value) FROM subagents WHERE key = ?"
-    with reading(path) as db:
-        sizes = [row[0] for key in found for row in db.execute(size, key)]
-    return found if sum(sizes) > _LITTLE_BYTES else []
+    sizes = run_apart("read", path, [(size, *key) for key in found])
+    total = sum(length for rows in sizes for (length,) in rows)
+    return found if total > _LITTLE_BYTES else []
 
 
-__all__ = ["discard", "without_runs"]
+__all__ = ["discard", "whole_copy", "without_runs"]

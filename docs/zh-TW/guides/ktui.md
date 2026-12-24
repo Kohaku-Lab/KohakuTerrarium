@@ -134,7 +134,7 @@ kt run my-creature --mode ktui         # 從 kt run 啟動，結果相同
 | `/new` | 用另一隻生物或一個團隊開始新的工作階段。 |
 | `/resume` | 繼續另一個已儲存的工作階段。 |
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 為工作階段命名；把對話寫成檔案。 |
-| `/older`、`/copy` | 載入更早的內容；複製最後一則回答。 |
+| `/older`、`/copy` | 載入對話或所看頻道中更早的內容；複製最後一則回答。 |
 | `/logs` | 最新的日誌。 |
 | `/invite` | 邀請 KT 外面的代理。 |
 | `/gems` | 怎麼設定一隻 [Gems](gems.md)：照看你整個 KT 的生物。 |

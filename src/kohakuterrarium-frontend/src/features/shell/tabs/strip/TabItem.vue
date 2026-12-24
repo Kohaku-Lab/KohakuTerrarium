@@ -1,12 +1,13 @@
 <template>
-  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 text-xs border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
+  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 kt-text-body border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
     <GemIcon v-if="gemTab" :tab-id="gemTab" class="-mx-0.5 shrink-0" />
-    <span v-else :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="text-sm shrink-0" />
+    <LookPair v-else-if="faces.length" :creatures="faces" class="-mx-0.5" />
+    <span v-else :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="kt-text-body shrink-0" />
     <InlineName v-if="isSession" class="truncate max-w-32" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
     <span v-else class="truncate max-w-32">{{ label }}</span>
     <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
     <span v-else-if="talksToGem">· {{ t("shell.tab.suffix.talk") }}</span>
-    <span v-if="badge" class="text-xs font-bold" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
+    <span v-if="badge" class="kt-text-body font-bold" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
     <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :title="t('shell.tab.refreshTip')" @click.stop="onRefresh" />
     <button v-if="!isDashboard" :disabled="editingName" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" @click.stop="close" />
   </div>
@@ -17,6 +18,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import LookPair from "@/features/looks/figure/LookPair.vue"
+import { looksShown } from "@/features/looks/store/shown"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabContextMenu from "@/features/shell/tabs/strip/TabContextMenu.vue"
@@ -60,6 +64,12 @@ const sessionTitle = useSessionTitle({
 // The chat with a Gem carries its head like the page of it.
 const talksToGem = computed(() => isSession.value && sessionTitle.keptBy.value?.kind === "gem")
 const gemTab = computed(() => (props.tab.kind === "gem" ? props.tab.id : talksToGem.value ? `gem:${sessionTitle.keptBy.value.id}` : ""))
+// The chat of a session shows who is in it.
+const faces = computed(() => {
+  if (props.tab.kind !== "attach" || !looksShown.value) return []
+  const row = useConversationsStore().rows.find((one) => one.runtime_id === props.tab.target)
+  return (row?.creatures || []).filter((one) => one.look)
+})
 function blockEditingPointer(event) {
   if (!editingName.value || event.target?.closest?.("[data-test=inline-name-input]")) return
   event.preventDefault()

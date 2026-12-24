@@ -3,13 +3,15 @@
  * list of members first. Where the text can stand clear of it by moving left into its
  * free margin, text and composer do so with their width unchanged; else they stay, and
  * the transcript gets room under its end, so that the last lines can be scrolled out
- * from under the window. Sizes are layout px.
+ * from under the window. Sizes are layout px of the tab; what the column is told is in its
+ * own px, which its text size makes larger or smaller.
  *
  * `els`: refs of the tab without the side view (`area`), its first column (`first`),
  * all columns (`columns`), that column's composer (`composer`) and the window
  * (`window`). `open`: a window is open; `second`: two conversations are shown, and
  * the window stays over the first, which it tells of; `empty`: the composer stands in
- * the middle of the column; `floor`: how far the composer lifts the dock, or 0.
+ * the middle of the column; `floor`: how far the composer lifts the dock, or 0;
+ * `size`: the text size of the column.
  */
 
 import { computed, onBeforeUnmount, ref, watch } from "vue"
@@ -17,7 +19,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { reachFromBottom } from "@/features/session/chat/useBottomFootprint"
 
 const REM = 16
-// The reading column, its inner padding and the one of the transcript around it (`transcriptColumn.css`).
+// At the usual text size: the reading column, its inner padding and the one of the transcript around it (`transcriptColumn.css`).
 const READ = 58 * REM
 const PAD = REM
 const AROUND = 1.25 * REM
@@ -32,7 +34,7 @@ const DOCK_BOTTOM = 5.75 * REM
 const DOCK = 38
 const ROW = 2.75 * REM
 
-export function useWindowPlace(els, { open, second, empty, floor }) {
+export function useWindowPlace(els, { open, second, empty, floor, size }) {
   const sizes = ref({
     area: 0,
     height: 0,
@@ -58,7 +60,7 @@ export function useWindowPlace(els, { open, second, empty, floor }) {
       // What stands right of the first column.
       rest: area.offsetWidth - first.offsetLeft - first.offsetWidth,
       reach: composer ? reachFromBottom(area, composer) : 0,
-      composer: composer?.offsetHeight || 0,
+      composer: (composer?.offsetHeight || 0) * size.value,
       window: els.window.value?.offsetHeight || 0,
     }
   }
@@ -66,7 +68,7 @@ export function useWindowPlace(els, { open, second, empty, floor }) {
   let observer = null
   const stop = () => observer?.disconnect()
   watch(
-    () => [...Object.values(els).map((el) => el.value), empty.value, second.value],
+    () => [...Object.values(els).map((el) => el.value), empty.value, second.value, size.value],
     () => {
       stop()
       measure()
@@ -81,7 +83,10 @@ export function useWindowPlace(els, { open, second, empty, floor }) {
   // The members the window may cover; none beside a second conversation.
   const spare = computed(() => (second.value ? 0 : sizes.value.beside))
   // Where the lines end once the text stands at the very left.
-  const textEnd = computed(() => Math.min(sizes.value.column - 2 * AROUND, READ) - PAD)
+  const textEnd = computed(
+    () =>
+      Math.min(sizes.value.column - 2 * AROUND * size.value, READ * size.value) - PAD * size.value,
+  )
   // As wide as the room right of the text then allows.
   const width = computed(() => {
     if (!sizes.value.column) return WIDE
@@ -93,17 +98,18 @@ export function useWindowPlace(els, { open, second, empty, floor }) {
   const frees = computed(() => textEnd.value + GAP <= sizes.value.column - over.value)
   /** How far the right end of the lines has to stay away from the column's paddings. */
   const covered = computed(() =>
-    frees.value && !empty.value ? Math.max(0, over.value + GAP - PAD - AROUND) : 0,
+    frees.value && !empty.value ? Math.max(0, over.value + GAP - (PAD + AROUND) * size.value) : 0,
   )
 
   const overComposer = computed(() => {
-    const room = sizes.value.column - 2 * PAD
-    const box = Math.min(room, READ)
+    const pad = PAD * size.value
+    const room = sizes.value.column - 2 * pad
+    const box = Math.min(room, READ * size.value)
     const middle = (room - box) / 2
     const left = covered.value
-      ? Math.max(0, Math.min(middle, room - GAP / 2 - box - covered.value))
+      ? Math.max(0, Math.min(middle, room - (GAP / 2) * size.value - box - covered.value))
       : middle
-    return over.value > 0 && PAD + left + box > sizes.value.column - over.value
+    return over.value > 0 && pad + left + box > sizes.value.column - over.value
   })
   // How far the window's lower edge stands above the bottom where nothing lifts it.
   const foot = computed(() => (floor.value || DOCK_BOTTOM) + DOCK + GAP)
@@ -128,7 +134,7 @@ export function useWindowPlace(els, { open, second, empty, floor }) {
     const { reach, window: tall } = sizes.value
     if (!over.value || frees.value || empty.value || !reach || !tall) return 0
     const top = Math.max(foot.value, overComposer.value ? reach : 0) + tall
-    return Math.max(0, Math.round(top - reach - (floor.value ? ROW : GAP)))
+    return Math.max(0, Math.round((top - reach) / size.value - (floor.value ? ROW : GAP)))
   })
 
   return {
@@ -141,8 +147,8 @@ export function useWindowPlace(els, { open, second, empty, floor }) {
     column: computed(() =>
       over.value
         ? {
-            "--kt-v2-over": `${over.value}px`,
-            ...(covered.value ? { "--kt-v2-covered": `${covered.value}px` } : {}),
+            "--kt-v2-over": `${over.value / size.value}px`,
+            ...(covered.value ? { "--kt-v2-covered": `${covered.value / size.value}px` } : {}),
           }
         : null,
     ),

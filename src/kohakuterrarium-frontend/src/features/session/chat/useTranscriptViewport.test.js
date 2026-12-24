@@ -24,7 +24,7 @@ function fakeViewport({ scrollHeight = 2000, clientHeight = 400 } = {}) {
   }
 }
 
-function setup({ roomBelow } = {}) {
+function setup({ keeps = () => undefined, roomBelow } = {}) {
   const chat = reactive({
     messagesByTab: { lead: [{ id: 1, role: "user", content: "hi" }] },
     processingByTab: {},
@@ -50,8 +50,12 @@ function setup({ roomBelow } = {}) {
   const showColumn = ref(true)
   const wrapper = mount(
     defineComponent({
-      render: () => h(KeepAlive, null, [showColumn.value ? h(Column) : h(Other)]),
+      render: () =>
+        h(KeepAlive, { include: keeps(showColumn.value) }, [
+          showColumn.value ? h(Column) : h(Other),
+        ]),
     }),
+    { attachTo: document.body },
   )
   return {
     chat,
@@ -146,6 +150,23 @@ describe("useTranscriptViewport with room under the text", () => {
 })
 
 describe("useTranscriptViewport and the way back to the latest message", () => {
+  it("keeps the offset of a reader whose column is dropped as it hides", async () => {
+    const s = setup({ keeps: (shown) => (shown ? ["Column", "Other"] : ["Other"]) })
+    const column = s.wrapper.element
+    // A detached element has no offset.
+    const el = Object.defineProperties(fakeViewport(), {
+      isConnected: { get: () => column.isConnected },
+      scrollTop: { get: () => (column.isConnected ? 300 : 0), set() {} },
+    })
+    s.positions.set("i1:lead", 300)
+    s.viewport.handlers.onViewportReady(el)
+    await settle()
+    s.showColumn.value = false
+    await settle()
+    s.wrapper.unmount()
+    expect(s.positions.get("i1:lead")).toBe(300)
+  })
+
   it("reports a reader above the tail, and follows again once asked for the latest", async () => {
     const s = setup()
     const el = fakeViewport()

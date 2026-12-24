@@ -39,9 +39,9 @@ tags:
 
 `add_slip(text, key=None, in_summary=False, meta=None)` 讓模型在下一次請求時讀到一段文字，使用者看到的對話裡不會出現；回傳的 id 可以交給 `withdraw_slip(id)`，在放進對話之前收回。它不會開始新的回合。同一個 `key` 還在等待的紙條會被取代，離開分支時那個分支的紙條會丟掉。紙條隨工作階段記錄，下次壓縮時離開上下文；`in_summary=True` 讓摘要可以使用它。文字本身要說明它從哪裡來。
 
-在 hook 中讀取 `context.model_identity` 可取得宿主 Controller 目前選用的唯讀 `ModelIdentity`，包括只切換變體的情況。它包含 `provider`（設定識別碼）、`provider_name`（設定的名稱）、`preset`（預設名稱）、`model`（請求的模型名稱）和 `selected_variations`（正規化的變體選擇）。未知值為 `None`；空映射表示已知預設未選擇變體。切換後請重新讀取，先前取得的物件不會改變。此屬性不代表獨立子代理或壓縮請求所用的模型。
+在 hook 中讀取 `context.model_identity` 可取得宿主 Controller 目前選用的唯讀 `ModelIdentity`，包括只切換變體的情況。它包含 `provider`（設定識別碼）、`provider_name`（設定的名稱）、`preset`（預設集名稱）、`model`（請求的模型名稱）和 `selected_variations`（正規化的變體選擇）。未知值為 `None`；空映射表示已知預設集未選擇變體。切換後請重新讀取，先前取得的物件不會改變。此屬性不代表獨立子代理或壓縮請求所用的模型。
 
-沒有預設設定的用戶端可能只提供模型名稱。對於外部生物，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
+沒有預設集設定的用戶端可能只提供模型名稱。對於外部生物，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
 
 ---
 
@@ -184,8 +184,8 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 priority: int       # 越小越早
 name: str
 prompt_renderers: frozenset[str]   # 其附加/移除會改變文字的 renderer id
-def get_prompt_content(self, context: PluginContext) -> str | None
-def presentation_contribution(self, context: PluginContext) -> str | None
+def get_prompt_content(self, context: PluginContext) -> str | None: ...
+def presentation_contribution(self, context: PluginContext) -> str | None: ...
 ```
 
 - `get_prompt_content(context) -> str | None`：回傳要插入的文字區塊；回傳 `None` 代表不提供內容。

@@ -1421,7 +1421,7 @@ export default {
   "software.status.current": "최신 버전입니다",
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
   "software.status.unmanaged":
-    "이 설치는 런처가 관리하지 않습니다. 패키지 관리자나 kt self-update로 업데이트하세요.",
+    "KT가 이 설치를 스스로 업데이트하지 않습니다. 설치했던 방법으로 업데이트하세요. 예: pip install -U kohakuterrarium",
   "software.status.unknown": "아직 확인하지 않음",
   "software.status.checked": "{time}에 확인",
   "software.action.check": "업데이트 확인",
@@ -1716,6 +1716,7 @@ export default {
   "lab.new.cancel": "취소",
   "lab.new.start": "시작",
   "lab.new.starting": "시작하는 중…",
+  "lab.new.missing": "시작할 대상과 작업 폴더를 고르세요.",
   "lab.history.title": "기록",
   "lab.history.recent": "최근 활동순",
   "lab.history.created": "최신순",

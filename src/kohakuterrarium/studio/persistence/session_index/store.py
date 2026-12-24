@@ -42,6 +42,7 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     places_of,
     with_stop_reasons,
 )
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -139,6 +140,7 @@ class SessionIndex:
         # FTS column definitions are fixed at table creation. Purging stale
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
+        self._hold = FileHold(sidecar_path)
         self.replaces_older = self._purge_if_stale_schema(sidecar_path)
         shrink_pages(sidecar_path)
         self._entries = KVault(self._path, table="entries", page_size=PAGE_SIZE)
@@ -155,6 +157,7 @@ class SessionIndex:
         self._pearls.enable_auto_pack()
         self._closed = False
         self._stamp_schema()
+        self._hold.take()
 
     def _stamp_schema(self) -> None:
         """Persist schema telemetry and the authoritative FTS column order.
@@ -575,11 +578,13 @@ class SessionIndex:
 
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
+        self._hold.release()
         for table in (self._entries, self._search, self._meta, self._pearls):
             try:
                 dispose(table)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("close table failed", error=str(exc), exc_info=True)
+        self._hold.close()
 
     @property
     def path(self) -> str:

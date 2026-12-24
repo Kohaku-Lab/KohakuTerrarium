@@ -108,6 +108,8 @@ Fire-and-forget 回呼（沒有回傳值、也無法修改內容）：
 
 要在恢復工作階段後仍然存在的狀態，用 `context.get_state(key)` 與 `context.set_state(key, value)`。寫入的內容只屬於這個生物名稱與這個外掛名稱，即使多隻生物共用一個 session store。沒有連上 store 時，讀取回傳 `None`，寫入不做任何事。
 
+工作階段在另一台機器上開啟時，這些狀態會一起過去。其中的路徑或行程編號在那裡可能沒有意義，或者指向別的東西：使用之前先確認它是你的。
+
 工作階段的分支會得到這些狀態的複本。以 `not-in-forks:` 開頭的 key 只留在原本的工作階段，適合用來指向只有一份的東西。
 
 較舊的工作階段對整個 store 只有一份依外掛與 key 的記錄。沒有屬於這隻生物的記錄時，讀取仍會回傳那個舊值。寫入不會動到舊記錄；明確存下的 `None` 也會蓋過它。舊記錄沒有寫明原本屬於誰，所以已被另一隻生物覆蓋的值無法自動找回。
@@ -264,7 +266,7 @@ class TokenAccountant(BasePlugin):
 | `persistent` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 預設開啟。`/persistent on` 讓代理做到任務完成為止：模型用 `wake_later` 安排自己何時醒來；背景工作在執行而沒有安排時，由外掛喚醒它。見[參考](../reference/builtin-plugins.md#persistent)。 |
 | `permgate` | 外掛 | `pre_tool_execute`、`on_load` | 工具呼叫由使用者核准：把確認送到輸出匯流排並等待回覆。 |
 | `compact.auto` | 外掛 | `post_llm_call`、`on_load` | LLM 呼叫的 token 用量高時觸發上下文壓縮。 |
-| `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：代理可以在網頁介面顯示互動的 HTML 應用。見[聊天小工具](chat-widgets.md)。 |
+| `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁邊的網頁、文件、程式碼與圖片。見[聊天小工具](chat-widgets.md)。 |
 | `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 行內 UI：代理在回答裡寫出表格、圖表、示意圖與控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
 | `auto-compact` | 外掛包 |（無）| 展開為 `compact.auto`。唯一的內建執行期外掛包。 |
 
@@ -354,7 +356,7 @@ Slash 指令：
 /plugin toggle tool_guard
 ```
 
-外掛只在 agent 啟動時載入一次；enable/disable 是執行期的旗標，不是重新載入。重新啟用時，管理器會再執行一次 `on_load()`。修改設定後仍然需要重啟。
+外掛只在 agent 啟動時載入一次；enable/disable 是執行期的旗標，不是重新載入。重新啟用時，管理器會再執行一次 `on_load()`。選項可以在生物執行時更改，在工作階段的**設定** → **工具與外掛**；改過的設定檔從下次啟動起生效。
 
 ## 工具來源與關閉工具
 

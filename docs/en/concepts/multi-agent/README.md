@@ -75,8 +75,8 @@ conditional traffic, **output wiring** for deterministic pipeline
 edges (a framework-level config that auto-delivers a creature's
 turn-end text into a target's event queue, no `send_channel` needed),
 plus hot-plug, observation, and lifecycle pings to root. kt-biome's
-`auto_research`, `deep_research`, `swe_team`, and `pair_programming`
-terrariums exercise these end-to-end.
+`swe_team`, `deep_research` and `adaptive_team` terrariums exercise these
+end-to-end.
 
 What we're still learning is the idiom: when to prefer wiring vs.
 channels, how to express conditional branches without hand-rolled
@@ -101,10 +101,8 @@ the engine supplies identity, persistence, and delivery.
 | [Channel](../modules/channel.md) | identity, wiring, broadcast delivery | what messages mean and whether to act |
 | [Drive](drive.md) | identity, assignment, readiness, durable delivery, recovery | what the commitment means and how to pursue it |
 
-Drive is the newest and the most opt-in: a durable, assignable
-commitment the engine delivers as ordinary events. It exists only when
-the Terrarium is constructed with a Drive config, and a creature is
-fully valid with zero Drives.
+A Drive is a durable, assignable commitment the engine delivers as
+ordinary events. A creature is fully valid with zero Drives.
 
 ## What's in this section
 
@@ -114,8 +112,7 @@ fully valid with zero Drives.
   that carries the group tools; the `root:` recipe keyword promotes
   one to privileged.
 - [Dynamic graph](dynamic-graph.md): auto-merge / auto-split, the
-  in-graph "graph editor", and how the recipe stays the source of
-  truth on resume.
+  in-graph "graph editor", and what a resume rebuilds.
 - [Drive](drive.md): the optional durable-commitment runtime resource
   beside session and channel; at-least-once delivery, ownership
   boundary, and registration enablement.

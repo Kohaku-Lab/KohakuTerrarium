@@ -109,7 +109,7 @@ ChatGPT 的登录页会在浏览器中打开，完成后自动回到 KT；登录
  **兼容 OpenAI 的供应商（API key）** 
 ```bash
 kt config key set openai          # 会提示你输入 key
-kt config llm add                 # 交互式默认建立器
+kt config llm add                 # 交互式创建预设
 kt model default <preset-name>
 ```
 
@@ -184,7 +184,7 @@ kt serve stop
 - **`kt run` 显示 "no model set"**。 还没有连接模型。请执行 `kt setup` 或 `kt model default <name>`，或传入 `--llm <name>`。
 - **生物说没有可用的模型，或说你没有登录 Codex**。 设置好 key 或执行 `kt login codex`，再发送一次消息：已经打开的会话会直接用上，对话会保留。
 - **不确定模型能不能用**。 `kt doctor` 检查凭证是否存在；`kt doctor --ping` 会用它们发出一次真实请求。
-- **`ModuleNotFoundError: pywebview`**。`pywebview` 是核心 PyPI 依赖的一部分；如果缺少它，请重新安装/升级 `kohakuterrarium`，或改用 `kt web`。
+- **`kt app` 说需要 pywebview。** 它是核心 PyPI 依赖的一部分；如果缺少它，请重新安装/升级 `kohakuterrarium`，或改用 `kt web`。
 
 ## 另请参见
 

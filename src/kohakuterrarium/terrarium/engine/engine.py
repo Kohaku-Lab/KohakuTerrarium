@@ -11,7 +11,14 @@ union on graph merge, session-store copy on graph split).
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+)
 from contextlib import AbstractAsyncContextManager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -164,6 +171,8 @@ class Terrarium:
         self._retired_stores: list[Callable[[], None]] = []
         # Unfinished copies of an earlier run are removed from the session dir once.
         self._session_dir_swept = False
+        # The looks a new creature leaves to others while it can.
+        self.looks_taken: Callable[[], Iterable[str]] = tuple
         # Where splits put new session files when there is no session dir.
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.
@@ -203,14 +212,17 @@ class Terrarium:
         recipe: "TerrariumConfig | str",
         *,
         pwd: str | None = None,
+        llm: Any = None,
+        io: str = "config",
+        session: "bool | str | Path | SessionStore | None" = None,
         drive_config: Any = None,
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
     ) -> "Terrarium":
         """Build a Terrarium from a recipe.
 
-        Drive configuration belongs to the engine constructor and is never read
-        from the recipe. See :meth:`apply_recipe`.
+        ``llm``, ``io`` and ``session`` are those of :meth:`apply_recipe`. Drive
+        configuration belongs to the engine constructor, never to the recipe.
         """
         engine = cls(
             pwd=pwd,
@@ -218,7 +230,7 @@ class Terrarium:
             drive_registrations=drive_registrations,
             drive_store=drive_store,
         )
-        await engine.apply_recipe(recipe, pwd=pwd)
+        await engine.apply_recipe(recipe, pwd=pwd, llm=llm, io=io, session=session)
         engine._runtime_prompt.attach()
         return engine
 

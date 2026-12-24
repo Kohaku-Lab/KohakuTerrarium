@@ -3,7 +3,7 @@
     <span class="i-carbon-warning-alt" />
     <div class="min-w-0">
       <div class="font-medium">{{ t("extensions.partFailed", { name: contribution.label, pkg }) }}</div>
-      <pre class="text-[11px] whitespace-pre-wrap break-words">{{ error }}</pre>
+      <pre class="kt-text-caption whitespace-pre-wrap break-words">{{ error }}</pre>
     </div>
   </div>
   <iframe v-else-if="srcdoc" ref="frameEl" :sandbox="FRAME_SANDBOX" :srcdoc="srcdoc" referrerpolicy="no-referrer" :title="contribution.label" class="kt-ext-frame" :style="{ height: inline ? `${frameHeight}px` : '100%' }" data-test="ext-frame" />
@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
   align-items: flex-start;
   padding: 1rem;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
   color: var(--color-text-muted);
 }
 </style>

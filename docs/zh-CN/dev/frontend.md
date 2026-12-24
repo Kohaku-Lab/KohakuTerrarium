@@ -77,13 +77,29 @@ src/kohakuterrarium-frontend/src/
 文件放在它所属主题的 feature 里。`design/` 放没有主题的部件，`platform/` 放每个 feature 都需要、但不认识任何 feature 的东西。
 `platform` 只 import `platform`；`design` 只 import `design` 与 `platform`。一个文件夹大约最多 25 个文件，超过前先按主题拆开。
 
+## 文字大小
+
+文字的大小由它的角色决定，用尺度里的 class（在 `uno.config.js`；大小本身是 `style.css` 里的 `--kt-fs-*`，手机与平板另有一组）。
+样式表里用 token。
+
+| Class | 大小 | 用在 |
+| --- | --- | --- |
+| `kt-text-emphasis` | 16 px | 阅读的内容：消息、文档 |
+| `kt-text-body` | 14 px | 点选或操作的东西：名称、行、标签页、按钮、字段、菜单 |
+| `kt-text-code` | 13.5 px | 代码，以及本身是代码的名称 |
+| `kt-text-caption` | 13 px | 名称下面那行、数值、提示 |
+| `kt-text-micro` | 12 px | 数量、全大写的小标题 |
+| `kt-text-title`、`-h2`、`-h1` | 18、20、24 px | 标题 |
+
+手写的大小会让 `src/style.text-scale.test.js` 失败；有自己大小的地方也列在那里。
+
 ## WebSocket 协议
 
 ### Chat（`/ws/sessions/{session_id}/creatures/{creature_id}/chat`）
 
 由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、token 用量、session info 与压缩事件。
 
-上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`chatRecovery.js` 拒绝过时的 request / sequence 标记，并在回合结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入事件重放环，也不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
+上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在回合结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入事件重放环，也不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
 
 ### Logs（`/ws/logs`）
 
@@ -134,6 +150,6 @@ agent 工作目录下的 PTY shell。消息格式如下：
 
 Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 token，不自己创建另一个配色范围。
 
-在 scoped 的 Vue 样式里使用全域暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
+在 scoped 的 Vue 样式里使用全局暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
 
-Vditor 与 xterm.js 各自有主题系统，两边都 watch `themeStore.dark`、调用它们各自的主题切换 API。
+Vditor 与 xterm.js 各自有主题系统，两边都 watch `theme.dark` (`platform/theme/theme.js`)、调用它们各自的主题切换 API。

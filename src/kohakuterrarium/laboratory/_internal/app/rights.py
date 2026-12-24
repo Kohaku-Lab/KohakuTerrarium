@@ -109,6 +109,8 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "artifact_end",
                 "runs",
                 "run_piece",
+                "plugin_state",
+                "plugin_state_piece",
             ),
             always,
         ),

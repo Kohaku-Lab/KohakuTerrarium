@@ -115,11 +115,11 @@ House rules:
 - when unsure, ask rather than guess
 ```
 
-`base_config` 會把 SWE 生物中的所有內容帶進來：LLM 預設、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 會附加到繼承而來的 prompt 後面（prompt 會沿著繼承鏈串接）。其他未設定的內容都會維持繼承。
+`base_config` 會把 SWE 生物中的所有內容帶進來：LLM 預設集、工具集、sub-agents，以及上游 system prompt。你的 `system.md` 會附加到繼承而來的 prompt 後面（prompt 會沿著繼承鏈串接）。其他未設定的內容都會維持繼承。
 
-## 步驟 6：加入一個工具
+## 步驟 6：加入工具
 
-目標：在繼承的工具清單上多加一個項目。Web 搜尋是一個很實用的選擇。
+目標：在繼承的工具清單上多加項目。SWE 生物沒有處理 Jupyter notebook 的工具，這裡把兩個都加上。
 
 編輯 `creatures/my-swe/config.yaml`：
 
@@ -131,10 +131,11 @@ base_config: "@kt-biome/creatures/swe"
 system_prompt_file: prompts/system.md
 
 tools:
-  - { name: web_search, type: builtin }
+  - { name: notebook_read, type: builtin }
+  - { name: notebook_edit, type: builtin }
 ```
 
-像 `tools:` 與 `subagents:` 這類清單，除非你透過 `no_inherit:` 明確選擇不繼承，否則都會在繼承清單上 **延伸**（並依 `name` 去重）。因此，這裡會把 `web_search` 加進 SWE 的工具集，而不需要重新宣告其他項目。
+像 `tools:` 與 `subagents:` 這類清單，除非你透過 `no_inherit:` 明確選擇不繼承，否則都會在繼承清單上 **延伸**（並依 `name` 去重）。因此，這裡會把兩者加進 SWE 的工具集，而不需要重新宣告其他項目。
 
 ## 步驟 7：執行你的生物
 
@@ -142,13 +143,13 @@ tools:
 kt run creatures/my-swe --mode cli
 ```
 
-問它一個需要上網的問題：
+請它做一件需要新工具的事：
 
 ```text
-> 搜尋網路上的 "kohakuterrarium github"，並摘要第一個結果
+> 建立 demo.ipynb，放一個印出 1 到 5 的平方的儲存格
 ```
 
-你應該會看到 system prompt 中的 house rules 生效，而新的 `web_search` 工具也可供使用。正常結束即可；工作階段會自動儲存。
+你應該會看到 system prompt 中的 house rules 生效，以及新工具 `notebook_edit` 的呼叫。正常結束即可；工作階段會自動儲存。
 
 ## 你學到了什麼
 

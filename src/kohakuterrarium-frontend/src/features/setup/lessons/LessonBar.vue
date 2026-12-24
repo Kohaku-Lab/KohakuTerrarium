@@ -3,11 +3,11 @@
     <template v-if="lesson">
       <div class="flex items-start gap-x-4 gap-y-2 flex-wrap">
         <div class="flex-1 min-w-[15rem]">
-          <h2 class="m-0 flex items-center gap-2 text-sm font-semibold text-warm-800 dark:text-warm-100" data-test="lesson-title">
+          <h2 class="m-0 flex items-center gap-2 kt-text-body font-semibold text-warm-800 dark:text-warm-100" data-test="lesson-title">
             <span class="flex gap-1" aria-hidden="true"><i v-for="n in lesson.total" :key="n" class="w-4 h-1 rounded-full" :class="n < lesson.number || (n === lesson.number && lesson.done) ? 'bg-sage' : n === lesson.number ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-600'" /></span>
             {{ lesson.number }}/{{ lesson.total }} {{ lesson.title.text }}
           </h2>
-          <p class="m-0 mt-1 text-[13px] leading-5 text-warm-600 dark:text-warm-300">{{ lesson.say.text }}</p>
+          <p class="m-0 mt-1 kt-text-caption leading-5 text-warm-600 dark:text-warm-300">{{ lesson.say.text }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button v-if="!lesson.done" type="button" :class="PRIMARY" :disabled="busy || working" data-test="lesson-act" @click="act"><span v-if="busy || (working && !stopped)" class="i-carbon-circle-dash animate-spin" />{{ working && stopped ? t("chat.processingAsk") : lesson.action.text }}</button>
@@ -16,20 +16,20 @@
         </div>
       </div>
       <div v-if="card" class="kt-v2-card p-3 max-h-40 overflow-y-auto flex items-start gap-3" data-test="lesson-card">
-        <div class="flex-1 min-w-0 text-[13px] leading-5 text-warm-700 dark:text-warm-200">
+        <div class="flex-1 min-w-0 kt-text-body leading-5 text-warm-700 dark:text-warm-200">
           <strong>{{ card.title }}</strong>
           <p v-for="line in card.lines" :key="line" class="m-0 break-words">{{ line }}</p>
         </div>
         <button type="button" class="w-9 h-9 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500" :aria-label="t('common.close')" data-test="lesson-card-close" @click="card = null"><span class="i-carbon-close" /></button>
       </div>
-      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500" data-test="lesson-demo">
-        {{ view.demo_text.text }} <button type="button" class="p-0 bg-transparent border-none text-xs text-iolite dark:text-iolite-light hover:underline" data-test="lesson-connect" @click="connectModel">{{ t("setup.connect") }}</button>
+      <p v-if="view.demo_text" class="m-0 kt-text-caption leading-5 text-warm-500" data-test="lesson-demo">
+        {{ view.demo_text.text }} <button type="button" class="p-0 bg-transparent border-none kt-text-body text-iolite dark:text-iolite-light hover:underline" data-test="lesson-connect" @click="connectModel">{{ t("setup.connect") }}</button>
       </p>
     </template>
     <template v-else>
-      <h2 class="m-0 text-sm font-semibold text-warm-800 dark:text-warm-100">{{ t("setup.after.title") }}</h2>
+      <h2 class="m-0 kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ t("setup.after.title") }}</h2>
       <ul class="m-0 p-0 list-none grid gap-2 sm:grid-cols-3" data-test="lesson-after">
-        <li v-for="way in ways" :key="way.id" class="kt-v2-card p-3 text-[13px] leading-5 text-warm-600 dark:text-warm-300" :data-test="`lesson-way-${way.id}`">
+        <li v-for="way in ways" :key="way.id" class="kt-v2-card p-3 kt-text-caption leading-5 text-warm-600 dark:text-warm-300" :data-test="`lesson-way-${way.id}`">
           <strong class="block text-warm-800 dark:text-warm-100">{{ t(`setup.after.${way.id}.title`) }}</strong
           >{{ t(`setup.after.${way.id}.detail`) }}
           <button v-if="way.go && !way.closed" type="button" :class="way.id === 'own_folder' ? [PRIMARY, 'mt-2'] : [LINK, 'block -ml-1']" :disabled="busy" :data-test="`lesson-after-${way.id}`" @click="way.go()">{{ t(way.label) }}</button>

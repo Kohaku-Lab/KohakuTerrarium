@@ -17,7 +17,7 @@ import kohakuterrarium.terrarium.graph.snapshot as _topo_snap
 import kohakuterrarium.terrarium.resume.workspace as _workspace
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.machines import (
     HOST_NODE,
@@ -57,6 +57,7 @@ from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     _safe_creature_id,
+    check_io,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
@@ -160,9 +161,10 @@ async def resume_new_engine(
 
     The copy of a session that a worker ran belongs to this computer from then on.
     """
-    _check_io(io)
-    path = resolve_resume_path(_resolve_store_path(store))
-    prepare_resume_workspace(
+    check_io(io)
+    path = await asyncio.to_thread(resolve_resume_path, _resolve_store_path(store))
+    await asyncio.to_thread(
+        prepare_resume_workspace,
         path,
         pwd=pwd,
         workspace_overrides=workspace_overrides,
@@ -221,11 +223,6 @@ async def _note_unanswered(
             )
 
 
-def _check_io(io: str) -> None:
-    if io not in ("config", "none", "headless"):
-        raise ValueError(f"io= must be 'config', 'none', or 'headless' — got {io!r}")
-
-
 async def resume_into_engine(
     engine: "Terrarium",
     store: SessionStore | str | Path,
@@ -246,7 +243,7 @@ async def resume_into_engine(
     ``graph_id`` is the ID to use unless another live graph has it. The saved
     folders of ``closed_members`` may not be used and need a replacement.
     """
-    _check_io(io)
+    check_io(io)
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
     await asyncio.to_thread(sweep_session_dir, engine)
@@ -422,6 +419,8 @@ async def _resume_agent_into_engine(
         missing_images=missing_images,
         image_repair_confirmation=image_repair_confirmation,
     )
+    if io == "hosted":
+        leave_terminal(agent.output_router)
     created: list[str] = []
     graph: GraphTopology | None = None
     original_workspace = _legacy_workspace_snapshot(store)

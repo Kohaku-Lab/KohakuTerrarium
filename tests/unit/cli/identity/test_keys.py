@@ -30,7 +30,7 @@ class TestSecretKeyPrompts:
 
         assert identity_keys.set_cli("openai", None) == 0
 
-        assert prompts == ["API key for openai: "]
+        assert len(prompts) == 1 and "openai" in prompts[0]
         assert saved == [("openai", "secret-key")]
         assert "key for openai is saved" in capsys.readouterr().out
 

@@ -110,9 +110,8 @@ layer and the result is `kind="merge"`, the engine:
 5. Emits `TOPOLOGY_CHANGED(kind="merge", ...)`.
 
 The new merged store immediately backs every channel persistence
-callback in the surviving environment, because step 2 re-injected the
-triggers (the callback closes over `engine.session_store_for(graph_id)`,
-which now resolves to the merged store).
+callback in the surviving environment: the callback looks the store of its
+graph up at each message.
 
 When stores share an initial event sequence for an agent, `EventCopy`
 skips that shared prefix and appends only the remaining source events. It
@@ -141,7 +140,7 @@ name. `handoff.hand_off_agent` moves the
 running agent: its open round, compaction, sub-agent runs and attached
 agents continue in the new store under the new ids.
 
-### Copying ahead of the change (`session/precopy.py`)
+### Copying ahead of the change (`terrarium/session/session_copy.py`)
 
 A session can be tens of megabytes, so `topology_change` copies it on the
 destination store's own thread before the graph changes:
@@ -233,27 +232,27 @@ channel, and resubscribes against the new live one. The
 `apply_split_bookkeeping` and `_merge_environment_into` paths call
 this for every affected creature × channel pair.
 
-### Recipe as the source of truth on resume (`terrarium/resume/resume.py`, `terrarium/recipe/loader.py`)
+### The live graph manifest (`terrarium/graph/manifest.py`, `terrarium/resume/`)
 
-`resume_into_engine` does **not** persist the live topology to disk
-and play it back. It loads `meta.config_path` (the recipe path
-recorded when the session was created) and re-applies the recipe
-against a fresh engine: declares channels, adds creatures, wires
-listen / send edges, registers output wires, calls `assign_root_to`
-if the recipe declared one. Per-creature saved state (conversation,
-scratchpad, triggers) is then injected by `session.resume.async_flow.inject_saved_state_async`
-on each rebuilt creature.
+`meta["live_graph_manifest"]` describes the graph: every creature with its
+packed `AgentConfig`, folder, rights and creator, the channels, listen and send
+edges, output wires, and the lineage. It is written after a recipe has been
+applied and again after every change of the graph.
 
-A consequence: if the session was in a *split* state at save time,
-resume rebuilds a single graph from the recipe. The lineage metadata
-(`parent_session_ids`, `merged_at`, `split_at`) survives in the
-resumed store, so the audit trail is still readable, but the live
-topology returns to the recipe's natural shape.
+`resume_into_engine` reads it first and rebuilds exactly that graph;
+`session.resume.async_flow.inject_saved_state_async` then puts the
+conversation, memory and triggers back into each creature. The recipe file is
+not read. A manifest that cannot be read is an error, never a reason to fall
+back to the recipe, which would bring removed creatures back.
+
+A session without a manifest is rebuilt from `meta.config_path` or from the
+config snapshot in its metadata, and gets its manifest then.
 
 ## Invariants preserved
 
 - **Connectivity ↔ graph id.** Two creatures are in the same graph if
-  and only if they are connected through channels. Always.
+  and only if a channel, a parent link or a common session member group
+  connects them. Always.
 - **One graph, one store.** A graph id maps to at most one
   `SessionStore`. Cross-graph creatures never share a store.
 - **History is preserved on transition.** Merge unions histories into
@@ -264,9 +263,8 @@ topology returns to the recipe's natural shape.
 - **Trigger objects always point at the live channel.** After any
   merge or split, every channel listen trigger has been torn down
   and re-injected against the surviving environment.
-- **Recipe is canonical for shape.** Topology on resume comes from
-  the recipe; the session contributes per-creature state and lineage
-  metadata, not graph structure.
+- **The session is canonical for shape.** Topology and configs on resume
+  come from its manifest, not from the recipe.
 
 ## Where it lives in the code
 

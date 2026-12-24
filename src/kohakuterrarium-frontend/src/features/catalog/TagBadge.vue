@@ -1,5 +1,5 @@
 <template>
-  <button type="button" :class="['gem-badge', 'kt-tap-around', chipClass, 'cursor-pointer transition-all hover:scale-[1.02]']" @click="$emit('click', tag)">
+  <button type="button" :class="['gem-badge', 'kt-tap-around', chipClass, 'cursor-pointer transition-all hover:scale-[1.02]']">
     {{ tag }}
   </button>
 </template>
@@ -23,8 +23,6 @@ const TAG_COLOR = {
 const props = defineProps({
   tag: { type: String, required: true },
 })
-
-defineEmits(["click"])
 
 const chipClass = computed(() => {
   const color = TAG_COLOR[props.tag] || "warm"

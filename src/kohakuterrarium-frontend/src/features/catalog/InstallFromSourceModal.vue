@@ -1,36 +1,36 @@
 <template>
   <el-dialog v-model="visible" :title="t('library.fromSource')" width="540px" align-center :close-on-click-modal="phase !== 'installing'" :show-close="phase !== 'installing'" @close="onClose">
-    <div class="flex flex-col gap-3 text-[13px]">
-      <p class="text-warm-500 text-[12px]">{{ t("library.source.hint", { names: SPEC_FORMS }) }}</p>
+    <div class="flex flex-col gap-3 kt-text-body">
+      <p class="text-warm-500 kt-text-caption">{{ t("library.source.hint", { names: SPEC_FORMS }) }}</p>
 
       <div>
-        <label class="block text-[12px] uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>
+        <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.label") }}</label>
         <el-input v-model="source" data-control="source.address" size="small" placeholder="@kt-biome  •  https://github.com/owner/repo.git  •  /path/to/pack" @keyup.enter="onInstall" />
-        <p class="text-[12px] text-warm-500 mt-1 font-mono">{{ t("library.source.detected", { kind: detectedKind ? t(`library.source.kind.${detectedKind}`) : "—" }) }}</p>
+        <p class="kt-text-caption text-warm-500 mt-1 font-mono">{{ t("library.source.detected", { kind: detectedKind ? t(`library.source.kind.${detectedKind}`) : "—" }) }}</p>
       </div>
 
       <div>
-        <label class="block text-[12px] uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.name") }}</label>
+        <label class="block kt-text-micro uppercase tracking-wider text-warm-500 mb-1">{{ t("library.source.name") }}</label>
         <el-input v-model="nameOverride" size="small" :placeholder="t('library.source.nameHint')" />
       </div>
 
       <div v-if="detectedKind === 'path'" class="flex items-center gap-2">
         <el-checkbox v-model="editable" />
-        <span class="text-[12px] text-warm-700 dark:text-warm-300">{{ t("library.source.editable", { flag: "-e" }) }}</span>
+        <span class="kt-text-body text-warm-700 dark:text-warm-300">{{ t("library.source.editable", { flag: "-e" }) }}</span>
       </div>
 
-      <section v-if="phase === 'installing'" class="flex items-center gap-2 py-1.5 text-warm-500 text-[12px]">
-        <span class="i-carbon-renew text-[14px] kohaku-pulse" />
+      <section v-if="phase === 'installing'" class="flex items-center gap-2 py-1.5 text-warm-500 kt-text-caption">
+        <span class="i-carbon-renew kt-text-body kohaku-pulse" />
         <span>{{ t("library.installing", { name: source }) }}</span>
       </section>
 
-      <section v-if="phase === 'success'" class="flex items-center gap-2 py-1.5 text-sage-ink text-[12px] font-medium">
-        <span class="i-carbon-checkmark-filled text-[14px]" />
+      <section v-if="phase === 'success'" class="flex items-center gap-2 py-1.5 text-sage-ink kt-text-body font-medium">
+        <span class="i-carbon-checkmark-filled kt-text-body" />
         <span>{{ t("library.installedOk", { name: installedName }) }}</span>
       </section>
 
-      <section v-if="phase === 'error'" class="flex items-start gap-2 py-1.5 text-coral text-[12px]">
-        <span class="i-carbon-warning-alt-filled text-[14px] shrink-0 mt-0.5" />
+      <section v-if="phase === 'error'" class="flex items-start gap-2 py-1.5 text-coral kt-text-caption">
+        <span class="i-carbon-warning-alt-filled kt-text-body shrink-0 mt-0.5" />
         <span class="font-mono break-words">{{ errorMessage }}</span>
       </section>
     </div>
@@ -40,7 +40,7 @@
       <template v-else>
         <el-button size="small" :disabled="phase === 'installing'" @click="onClose">{{ t("library.cancel") }}</el-button>
         <el-button size="small" type="primary" :disabled="phase === 'installing' || !source.trim()" :loading="phase === 'installing'" data-control="source.install" @click="onInstall">
-          <span v-if="phase !== 'installing'" class="i-carbon-download text-[12px] mr-1" />
+          <span v-if="phase !== 'installing'" class="i-carbon-download kt-text-body mr-1" />
           {{ phase === "error" ? t("library.again") : t("library.install") }}
         </el-button>
       </template>

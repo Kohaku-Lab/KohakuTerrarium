@@ -2,31 +2,34 @@
   <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
     <NodePorts :node-id="id" kind="creature" :name="c.name" :direction="data.direction" :lit="data.litPort" />
 
+    <CardFigure :creature="c" :dimmed="!!data.dimmed" :open="!!data.open" />
     <div v-if="lod === 'far'" class="kt-graph-head h-full flex items-center gap-2 px-3 min-w-0">
       <span class="w-3.5 h-3.5 rounded-full shrink-0" :class="status.dot" />
-      <span class="text-2xl font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+      <span data-words class="text-2xl font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
       <span v-if="c.full" class="i-carbon-warning-alt text-2xl text-amber shrink-0 ml-auto" :title="t('graph.team.fullHint', { used: c.below })" />
     </div>
     <div v-else class="kt-graph-head h-full flex flex-col justify-center gap-1 pl-3 pr-4 min-w-0">
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="w-2 h-2 rounded-full shrink-0" :class="status.dot" :title="statusLabel" />
-        <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-        <span v-if="c.privileged" class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
-        <GuestMark v-if="c.guest" class="text-xs" />
+        <span data-words class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+        <span v-if="c.privileged" data-words class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
+        <GuestMark v-if="c.guest" data-words class="text-xs" />
         <span class="flex-1" />
         <GraphSlots variant="badge" kind="creature" :item="c" />
-        <SiteChip v-if="data.showHost" :node-id="c.hostId" />
+        <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" />
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="flex items-center gap-1.5 min-w-0 text-[11px]">
-        <span class="whitespace-nowrap" :class="[status.text, c.status === 'away' ? 'truncate shrink-0 max-w-[75%]' : 'shrink-0']">{{ statusLabel }}</span>
-        <span class="text-warm-300 dark:text-warm-600">·</span>
-        <span class="font-mono text-warm-500 truncate">{{ c.guest ? t("guests.mark") : nameOfModel(c.model) || c.configName || "—" }}</span>
-        <FullBadge :creature="c" class="ml-auto" />
+        <span data-words class="whitespace-nowrap" :class="[status.text, c.status === 'away' ? 'truncate shrink-0 max-w-[75%]' : 'shrink-0']">{{ statusLabel }}</span>
+        <span data-soft class="flex items-center gap-1.5 min-w-0">
+          <span class="text-warm-300 dark:text-warm-600">·</span>
+          <span class="font-mono text-warm-500 truncate">{{ c.guest ? t("guests.mark") : nameOfModel(c.model) || c.configName || "—" }}</span>
+        </span>
+        <FullBadge :creature="c" data-words class="ml-auto" />
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
-        <span v-if="c.subagents.length" class="min-w-0 truncate px-1 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
-        <span v-if="c.status !== 'away'" class="shrink-0 whitespace-nowrap px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
+        <span v-if="c.subagents.length" data-soft class="min-w-0 truncate px-1 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
+        <span v-if="c.status !== 'away'" data-soft class="shrink-0 whitespace-nowrap px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
       </div>
     </div>
     <OpenedNode v-if="data.open" class="rounded-b-xl" :node-id="id" kind="creature" :item="c" />
@@ -41,6 +44,7 @@ import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
+import CardFigure from "@/features/looks/graph/CardFigure.vue"
 import { lodForZoom, shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"

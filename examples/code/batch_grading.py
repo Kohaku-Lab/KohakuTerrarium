@@ -4,6 +4,9 @@
 The canonical batch pattern: N work folders, one Terrarium engine, one
 creature per folder with its own working dir + session file. TurnResult
 makes failures, timeouts, and token cost first-class.
+
+Put one folder for each submission into ``submissions/`` beside this file, with
+what the prompt below names in it.
 """
 
 import asyncio
@@ -38,6 +41,8 @@ async def grade_one(engine: Terrarium, folder: Path, gate: asyncio.Semaphore):
 
 
 async def main() -> None:
+    if not SUBMISSIONS.is_dir():
+        raise SystemExit(f"Put one folder for each submission into {SUBMISSIONS}")
     folders = [
         d
         for d in sorted(SUBMISSIONS.iterdir())

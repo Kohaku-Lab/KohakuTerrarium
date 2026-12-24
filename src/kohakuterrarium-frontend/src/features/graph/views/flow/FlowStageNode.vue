@@ -4,32 +4,33 @@
       <span class="w-1.5 shrink-0" :class="status.dot" />
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
-          <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
-          <GuestMark v-if="c.guest" class="text-xs" />
+          <span data-words class="text-[13px] font-semibold text-warm-800 dark:text-warm-100 truncate">{{ c.name }}</span>
+          <GuestMark v-if="c.guest" data-words class="text-xs" />
           <span class="flex-1" />
-          <SiteChip v-if="data.showHost" :node-id="c.hostId" always-show class="shrink-0" />
+          <SiteChip v-if="data.showHost" data-soft :node-id="c.hostId" always-show class="shrink-0" />
           <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
         </div>
         <div class="flex items-center gap-1.5 text-[11px]">
-          <span v-if="c.privileged" class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
+          <span v-if="c.privileged" data-words class="i-carbon-security text-xs text-iolite shrink-0" :title="t('graph.node.privileged')" />
           <span class="min-w-0 truncate"
-            ><span :class="status.text">{{ statusText(c) }}</span
-            ><span class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span></span
+            ><span data-words :class="status.text">{{ statusText(c) }}</span
+            ><span data-soft class="text-warm-400"> · {{ nameOfModel(c.model) || c.configName }}</span></span
           >
-          <FullBadge :creature="c" class="ml-auto" />
+          <FullBadge :creature="c" data-words class="ml-auto" />
         </div>
         <div v-if="data.rooms?.length" class="flex items-center gap-1 min-w-0 mt-0.5 text-[10px]" :title="t('graph.flow.roomHint')">
           <span class="i-carbon-chat shrink-0 text-aquamarine-shadow dark:text-aquamarine-light" />
-          <span v-for="r in data.rooms" :key="r" class="kt-graph-chiplet kt-graph-chiplet--listen">{{ r }}</span>
+          <span v-for="r in data.rooms" :key="r" data-soft class="kt-graph-chiplet kt-graph-chiplet--listen">{{ r }}</span>
         </div>
         <div v-if="data.inlets?.length || data.outlets?.length || data.wireChips?.length" class="flex items-center gap-1 min-w-0 mt-0.5 text-[10px]" :title="t('graph.flow.privilegedChipHint')">
           <span class="i-carbon-security shrink-0 text-iolite" />
-          <span v-for="r in data.inlets" :key="`in:${r}`" class="kt-graph-chiplet kt-graph-chiplet--control kt-graph-chiplet--full">↓ {{ r }}</span>
-          <span v-for="r in data.outlets" :key="`out:${r}`" class="kt-graph-chiplet kt-graph-chiplet--control kt-graph-chiplet--full">↑ {{ r }}</span>
-          <span v-for="w in data.wireChips" :key="w.id" class="kt-graph-chiplet kt-graph-chiplet--wire kt-graph-chiplet--full" :class="w.ping ? 'border-dashed' : ''" :title="w.ping ? t('graph.legend.ping') : t('graph.legend.wire')">{{ w.entering ? "←" : "→" }} {{ w.name }}</span>
+          <span v-for="r in data.inlets" :key="`in:${r}`" data-soft class="kt-graph-chiplet kt-graph-chiplet--control kt-graph-chiplet--full">↓ {{ r }}</span>
+          <span v-for="r in data.outlets" :key="`out:${r}`" data-soft class="kt-graph-chiplet kt-graph-chiplet--control kt-graph-chiplet--full">↑ {{ r }}</span>
+          <span v-for="w in data.wireChips" :key="w.id" data-soft class="kt-graph-chiplet kt-graph-chiplet--wire kt-graph-chiplet--full" :class="w.ping ? 'border-dashed' : ''" :title="w.ping ? t('graph.legend.ping') : t('graph.legend.wire')">{{ w.entering ? "←" : "→" }} {{ w.name }}</span>
         </div>
       </div>
     </div>
+    <CardFigure :creature="c" :dimmed="!!data.dimmed" :open="!!data.open" />
     <OpenedNode v-if="data.open" :node-id="id" kind="creature" :item="c" />
     <Handle id="in" type="target" v-bind="placeOf('hear')" class="kt-graph-port kt-graph-port--send" />
     <Handle id="take" type="target" v-bind="placeOf('take')" class="kt-graph-port kt-graph-port--wire" />
@@ -47,6 +48,7 @@ import SiteChip from "@/features/cluster/SiteChip.vue"
 import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
+import CardFigure from "@/features/looks/graph/CardFigure.vue"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { PORTS, portSide } from "@/features/graph/model/ports"

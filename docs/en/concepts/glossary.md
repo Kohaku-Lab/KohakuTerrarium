@@ -143,9 +143,9 @@ prompt. A `pre_*` hook can raise
 ## Skill mode
 
 Config knob (`tool_doc_mode: brief | standard | full`) that decides whether the
-system prompt ships full tool documentation up front (`static`,
-bigger) or just names + one-liners that the agent expands on demand
-via the `info` framework command (`dynamic`, smaller). Pure trade-off; nothing else
+system prompt ships full tool documentation up front (`full`,
+bigger) or names and one-liners, with short guidance (`standard`) or without
+(`brief`), that the agent expands on demand with `info`. Pure trade-off; nothing else
 changes. Full: [prompt aggregation](impl-notes/prompt-aggregation.md).
 
 ## Framework commands
@@ -157,7 +157,7 @@ tool calls**: whatever `tool_format` the creature is configured with
 *intent* (talking to the framework rather than running a tool), not
 about a different syntax.
 
-In the default bracket format:
+With `tool_format: bracket` (a `native` creature uses the tools `info` and `skill`):
 
 - `[/info]tool_or_subagent_name[info/]`: load full documentation for a tool or sub-agent on demand.
 - `[/read_job]job_id[read_job/]`: read output from a running or completed background job (supports `--lines N` and `--offset M` flags in the body).
@@ -203,10 +203,9 @@ The YAML config file that populates a fresh [terrarium](#terrarium)
 engine with a specific multi-creature setup. The engine itself is
 always present; a recipe is a sequence of "add these creatures,
 declare these channels, wire these edges, optionally promote one to
-[root](#root)." Recipes are the source of truth on resume: when
-a saved multi-creature session is reopened, the engine rebuilds the
-topology from the recipe path stored in session metadata, not from a
-frozen snapshot of the live graph.
+[root](#root)." A saved session keeps its own
+graph and configs: resuming it does not read the recipe again, so edits
+of a recipe reach new sessions only.
 
 ## Graph
 

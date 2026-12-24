@@ -1,6 +1,6 @@
 ---
 title: Frontend layout
-summary: How the Vue 3 dashboard is organised, where to extend it, and how events flow from backend to UI.
+summary: The pages of a session, what opens beside the chat, the keys, the search, and the phone.
 tags:
   - guides
   - frontend
@@ -55,7 +55,7 @@ The terminal is a PTY shell (bash / PowerShell) in the creature's working direct
 
 ### Two conversations
 
-See [Multi-chat](multi-chat.md).
+See [Two conversations at once](multi-chat.md).
 
 ### Workspace
 
@@ -121,6 +121,7 @@ list down reads it again.
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
+| Ctrl with +, - or 0, or Ctrl and the mouse wheel | Text size of the pane under the pointer: chat, file tree, file, document |
 | ? | List the keys that work on this page |
 
 Ctrl+K and the page keys also work while an input is focused; a terminal keeps Ctrl and a digit for
@@ -144,15 +145,6 @@ few things to begin with. A leading sign asks for one kind: `>` commands, `#` se
 
 The search in Settings leads the other way too: what is not a setting (a Gems, Discord, the canvas,
 the graph) is listed under "Elsewhere in KT".
-
-## Dashboard refresh preference
-
-The Dashboard's auto-refresh selector remembers Off, 5s (default), 15s, or
-60s through the shared UI preference storage, across tab switches and app
-restarts. Opening the Dashboard always loads current data once; Off disables
-its subsequent periodic refreshes. Leaving the Dashboard stops its timer.
-The shell's running-instance poll and the statistics card's metrics poll
-remain independent of this selector.
 
 ## Canvas
 

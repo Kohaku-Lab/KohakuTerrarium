@@ -81,6 +81,26 @@ def test_an_unknown_command_is_answered_with_the_nearest_and_where_all_are(
     assert "marketplace" not in said
 
 
+@pytest.mark.parametrize(
+    "argv, names_mcp_serve",
+    [
+        (["mcp", "serve"], True),
+        (["mcp", "serve", "setup", "--mode", "ngrok"], True),
+        (["mcp", "lsit"], False),
+    ],
+)
+def test_a_command_written_with_a_space_is_answered_with_its_name(
+    monkeypatch, capsys, argv, names_mcp_serve
+):
+    monkeypatch.setattr("sys.argv", ["kt", *argv])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main()
+    assert stopped.value.code == 2
+    said = capsys.readouterr().err
+    assert argv[1] in said and "logout" in said
+    assert ("kt mcp-serve" in said) is names_mcp_serve
+
+
 @pytest.mark.parametrize("argv", [["--version"], ["--version", "list"]])
 def test_version_wins_over_a_command(monkeypatch, capsys, argv):
     monkeypatch.setattr(cli, "format_version_report", lambda verbose: f"v {verbose}")

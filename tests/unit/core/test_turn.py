@@ -329,6 +329,18 @@ class TestAttach:
         finally:
             await agent.stop()
 
+    async def test_an_observer_ends_with_its_agent(self, tmp_path):
+        agent = await _build(tmp_path, ScriptedLLM(["last words"]))
+        async with AgentEventStream(agent) as stream:
+            await agent.run("hi")
+            await agent.stop()
+            async with asyncio.timeout(5):
+                seen = [ev async for ev in stream]
+            assert "last words" in "".join(
+                ev.text for ev in seen if isinstance(ev, TextChunk)
+            )
+            assert [ev async for ev in stream] == []
+
     async def test_close_stops_iteration(self, tmp_path):
         agent = await _build(tmp_path, ScriptedLLM(["x"]))
         try:

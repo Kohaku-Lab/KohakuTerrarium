@@ -241,7 +241,7 @@ export default {
   "software.status.current": "You're up to date",
   "software.status.available": "Version {version} is available",
   "software.status.unmanaged":
-    "This install is not managed by the launcher; update it with your package manager or kt self-update.",
+    "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.status.unknown": "Not checked yet",
   "software.status.checked": "Checked {time}",
   "software.action.check": "Check for updates",

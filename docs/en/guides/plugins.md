@@ -128,6 +128,10 @@ should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
 
+The state goes along when the session is opened on another machine. A path or a
+process number in it may mean nothing there, or something else: check that it is
+yours before you use it.
+
 A fork of the session gets a copy of this state. A key that starts with
 `not-in-forks:` stays with the original, for state that names something which
 exists once.
@@ -449,7 +453,7 @@ Slash command:
 /plugin toggle tool_guard
 ```
 
-Plugins are loaded once at agent start; enable/disable is a runtime flag, not a reload. Re-enabling runs `on_load()` again through the manager's pending-load path. Configuration changes still require a restart.
+Plugins are loaded once at agent start; enable/disable is a runtime flag, not a reload. Re-enabling runs `on_load()` again through the manager's pending-load path. Options can be changed while the creature runs, in the session's **Settings** → **Tools & Plugins**; a changed config file counts from the next start.
 
 ## Tool origins and turning tools off
 

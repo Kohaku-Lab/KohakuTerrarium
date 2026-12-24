@@ -1,20 +1,20 @@
 <template>
   <button type="button" class="drive-row w-full text-left flex flex-col gap-1 px-3 py-2 border-l-3 transition-colors" :class="[selected ? 'bg-iolite/10 border-l-iolite' : `${TONE_BORDER[status.tone]} hover:bg-warm-100/60 dark:hover:bg-warm-800/60`]" @click="$emit('select', record.drive_id)">
     <div class="flex items-center gap-2 min-w-0">
-      <span :class="[status.icon, TONE_TEXT[status.tone], 'shrink-0 text-sm']" />
-      <span class="font-medium text-[13px] text-warm-700 dark:text-warm-200 truncate flex-1">{{ record.title || record.drive_id }}</span>
+      <span :class="[status.icon, TONE_TEXT[status.tone], 'shrink-0 kt-text-body']" />
+      <span class="font-medium kt-text-body text-warm-700 dark:text-warm-200 truncate flex-1">{{ record.title || record.drive_id }}</span>
       <el-tag size="small" effect="plain" class="shrink-0">{{ record.kind }}</el-tag>
     </div>
-    <div class="flex items-center gap-2 text-[11px] text-warm-500 min-w-0">
+    <div class="flex items-center gap-2 kt-text-caption text-warm-500 min-w-0">
       <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
       <span class="truncate">{{ actorLabel(record.owner) }} → {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>
     </div>
-    <div v-if="change" class="text-[11px] text-warm-500 truncate" data-test="drive-change">{{ change }}</div>
+    <div v-if="change" class="kt-text-caption text-warm-500 truncate" data-test="drive-change">{{ change }}</div>
     <!-- Attention badges: never rendered as success -->
     <div v-if="badges.length" class="flex flex-wrap gap-1">
-      <span v-for="b in badges" :key="b.label" class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded" :class="TONE_CHIP[b.tone]"> <span :class="b.icon" />{{ b.label }} </span>
+      <span v-for="b in badges" :key="b.label" class="inline-flex items-center gap-1 kt-text-micro px-1.5 py-0.5 rounded" :class="TONE_CHIP[b.tone]"> <span :class="b.icon" />{{ b.label }} </span>
     </div>
   </button>
 </template>
