@@ -34,6 +34,8 @@ _TABLES = (
     "notes",
     "answers",
     "children",
+    "loose",
+    "rewinds",
 )
 _FOLDED_FIELDS = (
     "event_id",
@@ -264,6 +266,8 @@ class EventDigestMixin:
                 "notes": digest.notes,
                 "answers": digest.answers,
                 "children": digest.children,
+                "loose": digest.loose,
+                "rewinds": digest.rewinds,
             }
             writes: list[tuple[str, Any]] = []
             for table, rows in tables.items():
@@ -413,6 +417,13 @@ class EventDigestMixin:
         """``agent``'s events with ``start <= seq < stop``, in sequence order."""
         self._flush_events_cache()
         return [event for _, event in self._seq_events(agent, start, stop)]
+
+    def get_events_with_seqs(
+        self, agent: str, start: int, stop: int
+    ) -> dict[int, dict]:
+        """``agent``'s events with ``start <= seq < stop`` by their sequence."""
+        self._flush_events_cache()
+        return dict(self._seq_events(agent, start, stop))
 
     def iter_events_reversed(self, agent: str) -> Iterator[dict]:
         """``agent``'s events newest first, read in chunks so an early stop reads little."""

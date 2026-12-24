@@ -11,11 +11,13 @@ from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.former_names import current_type
 from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
 
-VERSION = 7
+VERSION = 8
 MARK_EVERY = 256
 CHUNK_ROWS = 1024
 STUB_TYPE = "digest_stub"
 STUB_FLAG = "_digest_stub"
+# Id of the last event a stand-in for a whole turn and branch stands for.
+STUB_LAST = "_digest_last"
 USER_TYPES = ("user_message", "user_input")
 CALL_TYPES = ("tool_call", "subagent_call")
 RESULT_TYPES = ("tool_result", "subagent_result", "background_result")
@@ -23,6 +25,8 @@ COMPACT_TYPES = ("compact_replace", "compact_complete")
 PEARL_TYPE = "pearl_version"
 CHILD_TYPES = ("subagent_call", "subagent_token_usage", "subagent_result")
 MEMORY_TYPES = ("memory_changed", "memory_seen")
+# Messages from a place in a turn onward were taken out of the conversation.
+REWOUND_EVENT = "context_rewound"
 ANSWER_TYPE = "processing_complete"
 APP_RENDERER = "kt.app"
 QUESTION_KINDS = frozenset({"ask_text", "confirm", "selection", "card"})
@@ -79,6 +83,10 @@ class EventDigest(LineageTree):
         self.answers: list[list[Any]] = []
         # [seq] of every event that says what a sub-agent used.
         self.children: list[list[int]] = []
+        # [seq] of every event outside the numbered turns.
+        self.loose: list[list[int]] = []
+        # [seq] of every event that took messages out of the conversation.
+        self.rewinds: list[list[int]] = []
         # App widget id -> sequence of its newest recorded state, 0 without one.
         self.apps: dict[str, int] = {}
         # Question id -> sequence of its row, while its end is not recorded.
@@ -137,10 +145,14 @@ class EventDigest(LineageTree):
             self.notes.append([seq])
         if kind in CHILD_TYPES:
             self.children.append([seq])
+        if kind == REWOUND_EVENT:
+            self.rewinds.append([seq])
         self._fold_pearl(seq, kind, event)
         self._fold_question(seq, kind, event)
         turn, branch = event.get("turn_index"), event.get("branch_id")
         paired = isinstance(turn, int) and isinstance(branch, int)
+        if not paired or turn <= 0 or branch <= 0:
+            self.loose.append([seq])
         if kind == ANSWER_TYPE:
             where = [turn, branch] if paired else [None, None]
             ids = event.get("answered") or ()
@@ -298,12 +310,25 @@ class EventDigest(LineageTree):
         found = (self.calls.get(job) for job in jobs)
         return sorted({seq for seq in found if seq is not None and seq < floor})
 
+    def late_results(self, seq: int) -> tuple[list[int], set[str]]:
+        """Results from ``seq`` on whose call came before it, and their jobs."""
+        rows = [
+            (at, job)
+            for at, is_result, job, *_ in self.jobs
+            if is_result and at >= seq and self.calls.get(job, seq) < seq
+        ]
+        return [at for at, _ in rows], {job for _, job in rows}
+
     def summaries_below(self, floor: int | None = None) -> list[int]:
         """Sequences of the compaction summaries, below ``floor`` when given."""
         return [seq for seq, _ in self.compacts if floor is None or seq < floor]
 
     def seq_floor(self, event_id: int) -> int:
         """A sequence below which every folded event has an id of at most ``event_id``."""
+        return self.floor_mark(event_id)[0]
+
+    def floor_mark(self, event_id: int) -> tuple[int, int]:
+        """``seq_floor`` with the largest event id below it."""
         low, high = 0, len(self.marks)
         while low < high:
             mid = (low + high) // 2
@@ -311,7 +336,8 @@ class EventDigest(LineageTree):
                 low = mid + 1
             else:
                 high = mid
-        return self.marks[low - 1][0] if low else 0
+        seq, max_id = self.marks[low - 1] if low else (0, 0)
+        return seq, max_id
 
     def select(self, branch_view: dict[int, int] | None) -> dict[int, int]:
         """The live branch of every turn, as replay selection resolves it."""
@@ -332,13 +358,16 @@ class EventDigest(LineageTree):
             }
         )
 
-    def stubs(self, below_seq: int, selected: dict[int, int]) -> list[tuple[int, dict]]:
+    def stubs(
+        self, below_seq: int, selected: dict[int, int], below_id: int | None = None
+    ) -> list[tuple[int, dict]]:
         """``(seq, stand-in)`` for the folded events below ``below_seq``.
 
         One per turn/branch pair plus one per user message, in sequence order,
         carrying type, id, turn, branch and a one-step lineage: a selected pair
         names the selected pair before it, any other pair names a branch that
         ``selected`` cannot contain, so replay selection resolves to ``selected``.
+        ``below_id`` is the largest id that is stood in for, when that ends earlier.
         """
         turns = sorted(selected)
         before = {turn: turns[i - 1] for i, turn in enumerate(turns) if i}
@@ -360,6 +389,11 @@ class EventDigest(LineageTree):
                     "branch_id": branch,
                     "parent_branch_path": lineage(turn, branch),
                     STUB_FLAG: True,
+                    STUB_LAST: (
+                        entry[5]
+                        if below_id is None
+                        else max(entry[1], min(entry[5], below_id))
+                    ),
                 }
         for seq, eid, kind, turn, branch, _ in self.users:
             if seq < below_seq:
@@ -420,6 +454,8 @@ class EventDigest(LineageTree):
             "notes": len(self.notes),
             "answers": len(self.answers),
             "children": len(self.children),
+            "loose": len(self.loose),
+            "rewinds": len(self.rewinds),
             "apps": dict(self.apps),
             "questions": dict(self.questions),
         }
@@ -442,6 +478,8 @@ class EventDigest(LineageTree):
         notes: list,
         answers: list,
         children: list,
+        loose: list,
+        rewinds: list,
     ) -> "EventDigest":
         """Rebuild a digest from its persisted head record and row tables."""
         digest = cls()
@@ -468,6 +506,8 @@ class EventDigest(LineageTree):
         digest.notes = [list(row) for row in notes]
         digest.answers = [list(row) for row in answers]
         digest.children = [list(row) for row in children]
+        digest.loose = [list(row) for row in loose]
+        digest.rewinds = [list(row) for row in rewinds]
         digest.apps = dict(header["apps"])
         digest.questions = dict(header["questions"])
         return digest

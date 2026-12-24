@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.history.message_history import (
     snapshot_needs_settled_tool_replay,
 )
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import TargetUserMessageLineageError
 from kohakuterrarium.session.resume import images
@@ -362,14 +363,18 @@ async def test_random_sessions_resume_the_same_windowed_as_whole(tmp_path, seed)
         elif op in ("regen", "edit") and _busy(agent):
             continue
         elif op == "regen":
-            await agent.regenerate_last_response()
+            turns = [None, *agent._live_user_turns()]
+            await agent.regenerate_last_response(turn_index=rng.choice(turns))
         elif op == "edit":
             turns = agent._live_user_turns()
             if turns:
                 # A turn whose lineage the live view no longer selects is refused.
                 try:
                     await agent.edit_and_rerun(
-                        0, f"question edited {asked}", turn_index=rng.choice(turns)
+                        0,
+                        f"question edited {asked}",
+                        turn_index=rng.choice(turns),
+                        branch_view=rng.choice([None, selected_branch_view(agent)]),
                     )
                 except TargetUserMessageLineageError:
                     pass
