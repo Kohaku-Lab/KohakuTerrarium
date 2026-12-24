@@ -382,13 +382,16 @@ def _fresh_model_registry():
     """Isolate the models.dev registry cache around every test.
 
     A cached success or failure from one test must not change what another
-    test (unit or integration) sees from ``load_index``.
+    test (unit or integration) sees from ``load_index``. Nor does the default model
+    that the host of a worker lent it.
     """
     from kohakuterrarium.llm import model_registry
+    from kohakuterrarium.llm.presets.store import set_remote_default
 
     model_registry.reset()
     yield
     model_registry.reset()
+    set_remote_default("")
 
 
 @pytest.fixture(autouse=True)

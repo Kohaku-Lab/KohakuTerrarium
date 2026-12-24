@@ -601,7 +601,10 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
         print(f"Also looking after KT: {', '.join(here['managers'])}")
     for session in here["sessions"]:
         states = "; ".join(f"{c['name']} {c['state']}" for c in session["creatures"])
-        print(f'"{session["title"]}" in {session["folder"]}: {states}')
+        place = session["folder"]
+        if machine := session.get("machine"):
+            place += f" on {machine}"
+        print(f'"{session["title"]}" in {place}: {states}')
         print(f"    in commands: {session['name']}")
     if not here["sessions"]:
         print("No session is running.")

@@ -6,6 +6,11 @@
         <p class="text-warm-700 dark:text-warm-300">{{ t("library.confirm.risk") }}</p>
 
         <dl class="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1 kt-text-caption">
+          <template v-if="remote">
+            <dt class="text-warm-500">{{ t("library.machine") }}</dt>
+            <dd class="font-medium text-warm-700 dark:text-warm-300 break-all" data-test="install-machine">{{ onNode }}</dd>
+          </template>
+
           <dt class="text-warm-500">{{ t("library.confirm.package") }}</dt>
           <dd class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ pkg.name }}</dd>
 
@@ -87,7 +92,10 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   open: { type: Boolean, default: false },
   pkg: { type: Object, default: null },
+  /** The machine that gets the package. */
+  onNode: { type: String, default: "_host" },
 })
+const remote = computed(() => props.onNode !== "_host")
 const emit = defineEmits(["close", "installed"])
 
 const { t } = useI18n()
@@ -142,7 +150,7 @@ async function onInstall() {
   // Name the version only when it is not the suggested one: a named version stays pinned.
   const spec = selectedTag.value && selectedTag.value !== suggested.value?.tag ? `@${props.pkg.name}@${selectedTag.value}` : `@${props.pkg.name}`
   try {
-    const name = await marketplace.install(spec)
+    const name = await marketplace.install(spec, { onNode: props.onNode })
     installedName.value = name
     phase.value = "success"
     emit("installed", { name })

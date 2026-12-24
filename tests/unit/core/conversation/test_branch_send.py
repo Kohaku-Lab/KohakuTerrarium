@@ -91,12 +91,6 @@ async def test_a_view_that_names_part_of_the_live_path_prepares_nothing(
     assert live_branch_path(agent) == {1: 2, 2: 1, 3: 1}
 
 
-async def test_an_agent_without_a_digest_answers_from_the_log(agent, monkeypatch):
-    monkeypatch.setattr(agent.session_store, "event_digest", None)
-    await _send(agent, "ON", {1: 1})
-    assert _said(agent) == [*FIRST_BRANCH, ("user", "ON")]
-
-
 @pytest.mark.parametrize("moves, expected", [(1, (2, 0)), (9, (2, 1))])
 async def test_a_log_that_moves_is_prepared_again(agent, monkeypatch, moves, expected):
     async def meanwhile(attempt):

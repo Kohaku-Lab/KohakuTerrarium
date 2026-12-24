@@ -275,6 +275,7 @@ class LivingSymbiont:
                 "name": view.word,
                 "title": view.title,
                 "folder": view.folder,
+                "machine": view.folder_on,
                 "creatures": [
                     {"name": one.name, "state": _state(one)} for one in view.members
                 ],

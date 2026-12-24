@@ -14,8 +14,8 @@ import os
 import platform
 import signal
 import sys
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,7 +24,7 @@ from kohakuterrarium.cli._config_layers import load_layered_config
 from kohakuterrarium.cli.login_service import login_note
 from kohakuterrarium.cli.worker_address import address_meant
 from kohakuterrarium.laboratory import ClientConfig
-from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.client import ClientConnector, LinkChange
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
@@ -41,6 +41,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
 )
+from kohakuterrarium.llm.presets.store import set_remote_default
 from kohakuterrarium.llm.profiles.compact_model import follow_host
 from kohakuterrarium.llm.codex.auth import (
     clear_codex_lender,
@@ -118,8 +119,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
         args.session_dir = cfg.get("session_dir") or ""
     if args.heartbeat_interval == 5.0 and cfg.get("heartbeat_interval"):
         args.heartbeat_interval = float(cfg["heartbeat_interval"])
-    if args.log_level == "INFO" and cfg.get("log_level"):
-        args.log_level = cfg["log_level"]
+    args.log_level = args.log_level or cfg.get("log_level") or ""
 
     # Set the config home before any configuration consumer first resolves it.
     if args.home_dir:
@@ -128,6 +128,8 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     if _lacks_settings(args):
         return 2
     set_worker(RunningHere(config_path(), _settings_to_keep(args), environment))
+    # A person at a terminal gets the lines of :func:`_tell`.
+    args.log_level = args.log_level or ("WARNING" if sys.stderr.isatty() else "INFO")
 
     # The logger may initialize before this command sets the environment, so
     # install stderr logging explicitly rather than relying on KT_LOG_STDERR.
@@ -166,13 +168,17 @@ async def running_worker(
     *,
     session_dir: str | None = None,
     drive_kwargs: dict[str, Any] | None = None,
+    on_change: Callable[[LinkChange, str], None] = lambda _change, _reason: None,
 ) -> AsyncIterator[RunningWorker]:
     """A worker of the host that ``config`` names, connected while the block runs.
 
     ``drive_kwargs`` are the engine's Drive settings, else those of this machine.
     """
     client = ClientConnector(
-        config, WebSocketTransport(), framework_version=__version__
+        config,
+        WebSocketTransport(),
+        framework_version=__version__,
+        on_change=on_change,
     )
     # Drive settings are node-local; invalid or disabled settings resolve to a
     # Drive-disabled engine rather than preventing worker startup.
@@ -209,7 +215,7 @@ async def running_worker(
         client,
         session_attacher=session_attacher,
         prepare_model=parts.runtime.prepare_model,
-        prepare_compactions=parts.runtime.prepare_compactions,
+        prepare_shared_models=parts.runtime.prepare_shared_models,
     )
     follow_host(parts.runtime.host_compact_model)
     StudioCatalogAdapter(client)
@@ -240,11 +246,46 @@ async def running_worker(
         except Exception:  # pragma: no cover - defensive
             pass
         follow_host(None)
+        set_remote_default("")
         await parts.end_streams()
         await client.stop()
         parts.close()
         session_attacher.shelf.close()
         await engine.shutdown()
+
+
+def _tell(host: str, change: LinkChange, reason: str, *, first: bool) -> None:
+    """Say at the terminal what happened to the connection to ``host``."""
+    match change:
+        case LinkChange.LOST:
+            text = f"The connection to {host} is lost. What runs here goes on."
+        case LinkChange.NOT_YET:
+            said = f"{reason[:1].upper()}{reason[1:]}"
+            text = f"{said}. KT tries again until it works; Ctrl+C stops."
+        case LinkChange.CONNECTED if not first:
+            text = f"Connected to {host} again."
+        case _:
+            return
+    print(text, file=sys.stderr, flush=True)
+
+
+async def _work(args: argparse.Namespace, config: ClientConfig) -> None:
+    """Connect to the host and serve it until this is cancelled."""
+    joined = False
+
+    def on_change(change: LinkChange, reason: str) -> None:
+        nonlocal joined
+        _tell(args.host, change, reason, first=not joined)
+        joined = joined or change is LinkChange.CONNECTED
+
+    session_dir = args.session_dir or None
+    async with running_worker(config, session_dir=session_dir, on_change=on_change):
+        # ``name`` is reserved by LogRecord, so the context uses client_name.
+        logger.info("lab-client connected", client_name=args.name, host=args.host)
+        print(f"lab-client {args.name!r} connected to {args.host}", flush=True)
+        if sys.stdout.isatty() and (note := login_note(args.name, bool(args.home_dir))):
+            print(note)
+        await asyncio.Event().wait()
 
 
 async def _run_worker(args: argparse.Namespace) -> None:
@@ -290,42 +331,19 @@ async def _run_worker(args: argparse.Namespace) -> None:
             f"use --host {meant}",
             file=sys.stderr,
         )
-    joined = asyncio.Event()
-
-    async def work() -> None:
-        """Be a worker of the host until the stop."""
-        async with running_worker(config, session_dir=args.session_dir or None):
-            joined.set()
-            # ``name`` is reserved by LogRecord, so the context uses client_name.
-            logger.info("lab-client connected", client_name=args.name, host=args.host)
-            print(f"lab-client {args.name!r} connected to {args.host}")
-            if sys.stdout.isatty() and (
-                note := login_note(args.name, bool(args.home_dir))
-            ):
-                print(note)
-            try:
-                await stop_event.wait()
-            except (asyncio.CancelledError, KeyboardInterrupt):
-                # Some platforms still surface Ctrl+C directly; defer it so
-                # cleanup can await.
-                pass
-
     watchdog = LoopWatchdog()
     watchdog.start()
-    working = asyncio.create_task(work())
-    stopping = asyncio.create_task(stop_event.wait())
+    work = asyncio.create_task(_work(args, config))
+    stop = asyncio.create_task(stop_event.wait())
     try:
-        await asyncio.wait({working, stopping}, return_when=asyncio.FIRST_COMPLETED)
-        if stopping.done() and not joined.is_set():
-            # The host was not there yet, or not set up.
-            working.cancel()
-            await asyncio.wait({working})
-        else:
-            await working
+        # Ctrl+C arrives as a cancellation on some platforms.
+        with suppress(asyncio.CancelledError):
+            await asyncio.wait({work, stop}, return_when=asyncio.FIRST_COMPLETED)
+        work.cancel()
+        with suppress(asyncio.CancelledError):
+            await work
     finally:
-        stopping.cancel()
-        working.cancel()
-        await asyncio.gather(working, return_exceptions=True)
+        stop.cancel()
         watchdog.stop()
 
 

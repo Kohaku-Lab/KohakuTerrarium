@@ -12,12 +12,19 @@
       <div class="rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-3" data-control="machine.command">
         <div class="flex items-center justify-between mb-2">
           <span class="kt-text-micro text-warm-500 uppercase tracking-wider">{{ t("cluster.wizard.command") }}</span>
-          <KButton size="sm" icon="i-carbon-copy" @click="copy">{{ t("cluster.wizard.copy") }}</KButton>
+          <KButton size="sm" icon="i-carbon-copy" :disabled="!command" @click="copy">{{ t("cluster.wizard.copy") }}</KButton>
         </div>
         <pre class="m-0 font-mono kt-text-caption whitespace-pre-wrap break-all select-all text-warm-700 dark:text-warm-200">{{ command }}</pre>
       </div>
       <p v-if="encryption" class="kt-text-caption text-warm-500">{{ t(`cluster.wizard.${encryption}`) }}</p>
       <p class="kt-text-caption text-warm-500">{{ t("cluster.wizard.runHint") }}</p>
+      <details class="kt-text-caption text-warm-500" data-test="join-install">
+        <summary class="cursor-pointer">{{ t("joining.command.install") }}</summary>
+        <p v-for="line in INSTALL" :key="line.system" class="mt-2 mb-0">
+          {{ line.system }}
+          <code class="block mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200">{{ line.command }}</code>
+        </p>
+      </details>
     </div>
   </el-dialog>
 </template>
@@ -32,6 +39,11 @@ import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useI18n } from "@/platform/i18n/i18n"
 
+const RELEASE = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable"
+const INSTALL = [
+  { system: "Linux, macOS", command: `curl -fsSL ${RELEASE}/install.sh | sh` },
+  { system: "Windows (PowerShell)", command: `irm ${RELEASE}/install.ps1 | iex` },
+]
 /** The same line with a name for the machine, or one that also starts it at login. */
 const visible = defineModel({ type: Boolean, default: false })
 

@@ -36,6 +36,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [第一個自訂工具](tutorials/first-custom-tool.md)
 - [第一個外掛](tutorials/first-plugin.md)
 - [第一個套件](tutorials/first-package.md)
+- [在 Studio 做第一個套件](tutorials/first-package-in-studio.md)
 - [給你的主機加鎖](tutorials/locking-down-your-host.md)
 
 ### Guides
