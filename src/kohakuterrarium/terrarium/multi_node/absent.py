@@ -8,7 +8,12 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
-from kohakuterrarium.terrarium.multi_node.record import Link, record_of, teams_changed
+from kohakuterrarium.terrarium.multi_node.record import (
+    HostRecord,
+    Link,
+    record_of,
+    teams_changed,
+)
 from kohakuterrarium.terrarium.multi_node.returns import FailedReturn, Place
 
 if TYPE_CHECKING:
@@ -41,6 +46,7 @@ def known_row(info: "CreatureInfo", node: str) -> dict[str, Any]:
         "guest": info.guest,
         "look": info.look,
         "screens": list(info.screens),
+        "pwd": info.pwd,
     }
 
 
@@ -49,6 +55,7 @@ def absent_rows(
 ) -> list[dict[str, Any]]:
     """The creatures of these graphs whose machine is away or that did not come back.
 
+    One whose machine is there again and brings it back just now is still away.
     ``away_since`` is when it left, in seconds since the epoch, 0 when that is not
     known. ``held`` is what it does to the creature once it is back (``stop``,
     ``kill`` or ``pause``), empty for nothing. Those that did not come back have
@@ -62,7 +69,16 @@ def absent_rows(
         for told in (why.told(),)
         for info in why.creatures
     ]
-    return failed + [
+    coming = [
+        {
+            **_away_row(record, info, node),
+            "away_since": record.returns.left.get(node, 0.0),
+        }
+        for (node, graph_id), creatures in _coming(service).items()
+        if graph_id in graph_ids
+        for info in creatures
+    ]
+    return [*failed, *coming] + [
         {**row, "away_since": record.left.get(row["home_node"], 0.0)}
         for row in _known(service, record.left)
         if row["graph_id"] in graph_ids
@@ -80,6 +96,19 @@ def _missed(service: "MultiNodeTerrariumService") -> dict[Place, FailedReturn]:
         if place in record.awaited
         and place[1] not in running
         and record.team_of(service, place[1]) & running
+    }
+
+
+def _coming(
+    service: "MultiNodeTerrariumService",
+) -> dict[Place, tuple["CreatureInfo", ...]]:
+    """The graphs that a machine is bringing back to a team that runs."""
+    record = record_of(service)
+    running = graph_homes(service).keys()
+    return {
+        place: creatures
+        for place, creatures in record.returns.had.items()
+        if place[1] not in running and record.is_expected(place)
     }
 
 
@@ -192,10 +221,13 @@ def _known(
         for info in record.creatures.get(node, ()):
             if record.is_elsewhere(info.graph_id, node):
                 continue
-            held = record.removed_creatures.held_back(info.graph_id)
-            action = held.get(info.creature_id, "")
-            rows.append({**known_row(info, node), "held": action})
+            rows.append(_away_row(record, info, node))
     return rows
+
+
+def _away_row(record: "HostRecord", info: "CreatureInfo", node: str) -> dict[str, Any]:
+    held = record.removed_creatures.held_back(info.graph_id)
+    return {**known_row(info, node), "held": held.get(info.creature_id, "")}
 
 
 def absent_graphs(
@@ -208,7 +240,8 @@ def absent_graphs(
     """
     record = record_of(service)
     away = {graph for _node, graph in record.away.values()}
-    rows = absent_rows(service, away | {graph for _node, graph in _missed(service)})
+    places = {*_missed(service), *_coming(service)}
+    rows = absent_rows(service, away | {graph for _node, graph in places})
     unheard = set(silent) - set(record.left)
     rows += [{**row, "silent": True} for row in _known(service, unheard)]
     graphs: dict[tuple[str, str], list[dict[str, Any]]] = {}

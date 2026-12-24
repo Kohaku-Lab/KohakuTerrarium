@@ -261,7 +261,7 @@ def check_stock(item: str) -> str:
     """Look up how many units of an item are in stock."""
     return f"{item}: 3 in stock"
 
-agent = await kt.Agent.build(cfg, tools=[check_stock])
+agent = await kt.Agent.build("@kt-biome/creatures/general", tools=[check_stock])
 ```
 
 ---
@@ -311,14 +311,15 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
   `TurnEnded(result)`。要提早离开循环，请用 `contextlib.aclosing` 包住它，轮次才会立刻中断。
 
 ```python
-async for ev in agent.run_stream("Refactor utils.py"):
-    match ev:
-        case kt.TextChunk(text=t):
-            print(t, end="", flush=True)
-        case kt.Activity(kind="tool_start", detail=d):
-            print(f"\n[tool] {d}")
-        case kt.TurnEnded(result=r):
-            print(f"\n[done: {r.status}]")
+async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as agent:
+    async for ev in agent.run_stream("Refactor utils.py"):
+        match ev:
+            case kt.TextChunk(text=t):
+                print(t, end="", flush=True)
+            case kt.Activity(kind="tool_start", detail=d):
+                print(f"\n[tool] {d}")
+            case kt.TurnEnded(result=r):
+                print(f"\n[done: {r.status}]")
 ```
 
 ---
@@ -468,14 +469,14 @@ async for ev in agent.run_stream("Refactor utils.py"):
 import kohakuterrarium as kt
 
 async with kt.Terrarium(session_dir="runs/") as engine:
-    alice = await engine.add_creature("@kt-biome/creatures/general")
-    bob = await engine.add_creature("@kt-biome/creatures/general")
+    alice = await engine.add_creature("@kt-biome/creatures/general", name="alice")
+    bob = await engine.add_creature("@kt-biome/creatures/general", name="bob")
 
-    # Subscribe BEFORE mutating: events emitted between subscribe()
-    # and the first await are buffered, so none are lost.
+    # 先订阅再改动：subscribe() 到第一个 await 之间的事件会先存着，
+    # 不会漏掉。
     events = engine.subscribe(kt.EventFilter(kinds={kt.EventKind.TOPOLOGY_CHANGED}))
     result = await engine.connect(alice, bob, channel="alice_to_bob")
-    assert result.delta_kind == "merge"   # two graphs became one
+    assert result.delta_kind == "merge"   # 两张图合而为一
     ev = await anext(events)
     print(ev.kind, ev.payload)
 ```
@@ -502,9 +503,10 @@ async with kt.Terrarium(session_dir="runs/") as engine:
   观察者；带外轮次（触发器、频道消息）也能捕获：
 
   ```python
-  async with creature.attach() as stream:
-      async for ev in stream:
-          ...
+  async def listen(creature):
+      async with creature.attach() as stream:
+          async for ev in stream:
+              print(ev)
   ```
 
 - `creature.chat(message) -> AsyncIterator[str]`：只有文字 (`async for piece in
@@ -556,6 +558,12 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 
 ```python
 import kohakuterrarium as kt
+
+async with kt.Terrarium() as engine:
+    creature = await engine.add_creature(
+        "@kt-biome/creatures/general", session="runs/student-42.kohakutr", io="headless"
+    )
+    await creature.run("Hello")
 
 with kt.SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
@@ -704,6 +712,7 @@ Agent 共享的会话：
 `NavigationBlockedError`（同时是 `PermissionError`）、`NavigationError`、
 `PageNavigatingError`。
 
+<!-- kt-docs: not run: opens example.com -->
 ```python
 from kohakuterrarium import browser
 
@@ -820,9 +829,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 ```python
 import kohakuterrarium as kt
 
-kt.validate.config("./scoring-agent")
+kt.validate.config("@kt-biome/creatures/general")
 kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
-report = kt.validate.creature("./scoring-agent")
+report = kt.validate.creature("@kt-biome/creatures/general")
 await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
@@ -859,7 +868,9 @@ await kt.validate.ping("openai/gpt-6.2-sol")
 import kohakuterrarium as kt
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["Hello!"]), io="headless")
+agent = await kt.Agent.build(
+    "@kt-biome/creatures/general", llm=ScriptedLLM(["Hello!"]), io="headless"
+)
 await agent.start()
 result = await agent.run("hi")
 assert result.text == "Hello!"

@@ -24,9 +24,10 @@ through the `TerrariumService` abstraction in `service/`.
   `is_privileged`, `listen_channels`, `send_channels`, `parent_creature_id`).
 - **Channels** are broadcast-only: every listener receives every send.
   **Output wiring** provides deterministic pipeline edges for turn-end output.
-- **Privileged node**: a normal creature promoted with `assign_root` (or
-  `is_privileged=True` at add time). It carries the `group_*` mutation tools
-  and, with root-style wiring, is user-facing.
+- **Privileged node**: every creature has the `group_*` tools and acts with them
+  on the creatures it spawned; a privileged one acts on the whole graph
+  (`tools/permission.py`). A creature the user adds is privileged, one spawned
+  by a creature is not. `assign_root` adds the user-facing wiring.
 - **Drive**: a durable per-graph work resource delivered to creatures; see
   `drive/README.md`.
 - Topology is pure data (`graph/topology.py`). Live changes go through topology
@@ -78,7 +79,7 @@ terrarium/
 ├── recipe/                apply a TerrariumConfig recipe
 │   └── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
 ├── tools/                 the group_* tool surface
-│   ├── group.py           registration (communication tools for all, mutation tools by privilege)
+│   ├── group.py           registration; every creature has them all
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py
 ├── service/               TerrariumService abstraction
 │   ├── service.py         the Protocol and LocalTerrariumService

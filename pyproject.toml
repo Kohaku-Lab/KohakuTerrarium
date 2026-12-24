@@ -207,6 +207,7 @@ exclude = ["kohakuterrarium-frontend*"]
 
 [tool.setuptools.package-data]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
+"kohakuterrarium.builtins.module_words" = ["*.json"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
 "kohakuterrarium.studio.gems" = ["creature/*"]
 "kohakuterrarium.studio.raising.keeper" = ["creature/*"]

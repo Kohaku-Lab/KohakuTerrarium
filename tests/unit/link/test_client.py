@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -41,6 +42,8 @@ def kt(tmp_path, monkeypatch):
     for name in ("KT_LINK", "KT_LINK_URL", *inside):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)
+    # A clock of its own: threads of other tests sleep and ask the time too.
+    monkeypatch.setattr(client, "time", SimpleNamespace(**vars(time)))
     monkeypatch.setattr(client.time, "sleep", lambda seconds: None)
 
     class Server:
@@ -271,7 +274,9 @@ class TestCodex:
             "    print(os.environ.get('CODEX_HELP', 'Usage: codex queue --thread ID'))\n"
             "    print(os.environ.get('CODEX_WARNS', ''), file=sys.stderr)\n"
             f"else:\n    open({str(log)!r}, 'a').write("
-            "json.dumps(sys.argv[1:]) + '\\n')\n",
+            "json.dumps(sys.argv[1:]) + '\\n')\n"
+            f"    busy = {str(folder / 'busy')!r}\n"
+            "    if os.path.exists(busy):\n        os.remove(busy)\n        sys.exit(1)\n",
             encoding="utf-8",
         )
         if os.name == "nt":
@@ -312,6 +317,23 @@ class TestCodex:
         assert codex() == [
             ["queue", "--thread", "thread-1", "--message", text] for text in told
         ]
+
+    def test_a_prompt_that_codex_does_not_take_is_given_again(
+        self, kt, codex, tmp_path, monkeypatch
+    ):
+        """The waker runs where nobody sees it end: one failure would silence it for good."""
+        slept = []
+        monkeypatch.setattr(client.time, "sleep", slept.append)
+        monkeypatch.setattr(client.time, "time", lambda: 1000.0 + sum(slept))
+        main(["join", "a", "--name", "codex"])
+        kt.answers["wait"] = [
+            *[news(message("one"), at=1)] * 3,
+            LinkError("You were removed.", 403, "link_void"),
+        ]
+        (tmp_path / "bin" / "busy").touch()
+        assert main(["wait", "--wake", "codex"]) == 1
+        refused, taken, last = [call[-1] for call in codex()]
+        assert refused == taken and last == "You were removed."
 
     def test_a_second_wait_leaves_the_news_to_the_one_that_wakes(
         self, kt, codex, capsys

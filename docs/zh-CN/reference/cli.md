@@ -515,7 +515,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。这台电脑上运行中的 KT 会在下一轮采用。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。没给 `value` 时会遮罩提示输入。这台电脑上运行中的 KT 会在下一轮采用。`<provider>` 也可以是对话里那一行给出的名称（如 `session-key:…`），用来补上[会话缺少的密钥](../guides/sessions.md#会话里的密钥和密码)。
 
 ```
 kt config key set <provider> [value]

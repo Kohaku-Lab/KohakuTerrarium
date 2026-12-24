@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 import numpy as np
 
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.core.config.secrets.home import filled_options
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.session.search.index_files import model_of
@@ -366,6 +367,7 @@ def create_embedder(config: dict[str, Any] | None = None) -> BaseEmbedder:
     """
     if not config:
         return NullEmbedder()
+    config = filled_options(config)[0]
 
     provider = config.get("provider", "auto")
 

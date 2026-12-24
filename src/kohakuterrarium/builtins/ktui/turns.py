@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
@@ -91,6 +92,12 @@ def shown_branches(agent: Any) -> dict[int, int]:
     """The version chosen per turn: a remote proxy's own copy, else the agent's."""
     remote = getattr(agent, "_branch_view", None)
     return dict(selected_branch_view(agent) if remote is None else remote)
+
+
+def is_open(agent: Any) -> bool:
+    """Whether the end of its history may still go on: a turn runs, or its machine is away
+    and nobody knows."""
+    return bool(getattr(agent, "processing", False)) or absence_of(agent) is not None
 
 
 def in_background(agent: Any, jobs: dict[str, Any]) -> set[str]:
