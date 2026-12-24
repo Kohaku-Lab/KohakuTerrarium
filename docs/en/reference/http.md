@@ -329,7 +329,9 @@ open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
 (`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
-`kept_by` as there. A live
+`kept_by` as there. A list calls the session by the first of `title`, `summary` and
+`preview` (what was said first) that has text, as in `GET /api/sessions`, else by
+`config_name`; without a title a running one may have only one of the other two. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
 the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
