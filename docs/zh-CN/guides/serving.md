@@ -174,7 +174,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **port 8001 被占用。** `kt web` 与 `kt serve` 会用下一个空着的 port，并打印网址。要自己选就用 `--port`。
 - **`kt web` 没有自动打开浏览器**。 它只会打印 URL，请自己打开。
 - **从另一台主机连不到 daemon**。 你绑的是 `127.0.0.1`。请先设置登录（见[身份验证](authentication.md)），再用 `--host 0.0.0.0` 重启。启动信息会列出其他设备可用的地址；未设置登录时会警告：能连到服务器的任何人都能在这台电脑上执行命令。
-- **`kt app` 没有打开窗口。** `~/.kohakuterrarium/app.log` 写着原因。缺少 `pywebview` 时执行 `pip install "kohakuterrarium[desktop]"`，或改用 `kt web`。
+- **`kt app` 没有打开窗口。** 缺少 `pywebview` 时，终端会写出安装它的命令；其他原因写在 `~/.kohakuterrarium/app.log`。`kt web` 不需要窗口。
 
 ## 延伸阅读
 

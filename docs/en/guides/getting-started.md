@@ -186,7 +186,7 @@ See [Serving](serving.md) for when each surface is appropriate.
 - **`kt run` says "no model set".** No model is connected. Run `kt setup`, or `kt model default <name>`, or pass `--llm <name>`.
 - **The creature says it has no usable model, or that you are not signed in to Codex.** Set up the key or run `kt login codex`, then send the message again: a session that is already open picks it up and keeps the conversation.
 - **You are not sure the model works.** `kt doctor` checks that credentials are there; `kt doctor --ping` makes one real request with them.
-- **`kt app` opens no window.** A pip install needs `pip install "kohakuterrarium[desktop]"` for it. On Linux it also needs a [webview of the system](desktop-app.md#kt-app-on-linux) and opens the browser without one. `kt web` works without either.
+- **`kt app` says that it needs pywebview.** Run the command it names. On Linux the window also needs a [webview of the system](desktop-app.md#kt-app-on-linux) and `kt app` opens the browser without one. `kt web` works without either.
 
 ## See also
 
