@@ -1508,10 +1508,10 @@ class TestKtuiWorkflow:
             picture = tmp_path / "a shot.png"
             picture.write_bytes(b"an image")
             app.inject({"paste": f'"{picture}"'})
-            await _until(lambda: "a shot.png]" in screen(), "the image")
+            await _until(lambda: "a shot.png · 8 B]" in screen(), "the image")
             assert str(tmp_path) not in "".join(screen().split())
             app.inject({"key": "backspace"})
-            await _until(lambda: "a shot.png]" not in screen(), "no image")
+            await _until(lambda: "a shot.png · 8 B]" not in screen(), "no image")
 
             # F2 opens one that only just came up too; what is pressed with it is lost
             monkeypatch.setattr(interactions, "SETTLE_SECONDS", 600)
@@ -2666,21 +2666,48 @@ class TestKtuiWorkflow:
             await _until(lambda: not shell.palette.covers, "the chat again")
             assert not run.done() and shell.next_creature is None
 
-            # /resume: a session is found by words said in it, and takes this one's place
+            # /resume: a session is found by what was said in the middle of it, and shows
+            # where; one that another terminal has open says so, else it takes this one's place
             sessions = tmp_path / "sessions"
             monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
-            store = SessionStore(sessions / "earlier.kohakutr")
-            store.init_meta("earlier", "agent", "x", str(tmp_path), ["coder"])
-            said = [("user", "the limiter bug"), ("assistant", "it is in window.py")]
-            store.save_conversation("coder", [dict(role=r, content=c) for r, c in said])
-            store.close()
+            held = {}
+            for name, place in (("earlier", "window.py"), ("open", "a walrus")):
+                store = SessionStore(sessions / f"{name}.kohakutr", writer_lock=True)
+                store.init_meta(name, "agent", "x", str(tmp_path), ["coder"])
+                talk = [f"the {name} limiter", f"it is in {place}", "thanks", "gladly"]
+                roles = ["user", "assistant"] * 2
+                store.save_conversation(
+                    "coder", [dict(role=r, content=c) for r, c in zip(roles, talk)]
+                )
+                for role, content in zip(roles, talk):
+                    kind = "user_input" if role == "user" else "text"
+                    store.append_event("coder", kind, {"content": content})
+                held[name] = store
+            held["earlier"].close()
             await _type(app, "/resume")
             await _until(
-                lambda: "the limiter bug" in "\n".join(app.screen()),
+                lambda: "the earlier limiter" in "\n".join(app.screen()),
                 "the saved session",
             )
+            app.inject({"text": "walrus"})
+            await _until(
+                lambda: "it is in a walrus" in "\n".join(app.screen()), "the place"
+            )
+            assert "the earlier limiter" not in "\n".join(app.screen())
+            app.inject({"key": "enter"})
+            await _until(
+                lambda: "open in another window" in "\n".join(app.screen()), "why not"
+            )
+            assert not run.done() and shell.next_session is None
+            held["open"].close()
+            await _type(app, "/resume")
+            await _until(
+                lambda: "the earlier limiter" in "\n".join(app.screen()), "the list"
+            )
             app.inject({"text": "window"})
-            await asyncio.sleep(0.2)
+            await _until(
+                lambda: "it is in window.py" in "\n".join(app.screen()), "the place"
+            )
             app.inject({"key": "enter"})
             await asyncio.wait_for(run, 10)
             assert shell.next_session == str(sessions / "earlier.kohakutr")

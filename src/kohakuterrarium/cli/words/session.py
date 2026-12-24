@@ -16,6 +16,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "번호 또는 제목 (Enter: 1): ",
         "Nummer oder Titel (Enter: 1): ",
     ),
+    "Reading what was said in the sessions, once. Left: {count}": (
+        "正在讀工作階段裡說過的話，只需要一次。還有 {count} 個",
+        "正在读会话里说过的话，只需要一次。还有 {count} 个",
+        "セッションでの発言を読み込んでいます(初回のみ)。残り {count} 件",
+        "세션에서 한 말을 읽는 중입니다(처음 한 번만). {count}개 남음",
+        "Das in den Sitzungen Gesagte wird einmal gelesen. Verbleibend: {count}",
+    ),
     "Several sessions fit '{query}':": (
         "符合「{query}」的工作階段有好幾個：",
         "符合“{query}”的会话有好几个：",

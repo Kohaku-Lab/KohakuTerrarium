@@ -1,4 +1,4 @@
-"""Session commands: ``/resume`` (the saved sessions, found by the words said in them; the
+"""Session commands: ``/resume`` (the saved sessions, found by what was said in them; the
 chosen one replaces this one), ``/rename <title>`` and ``/export [md|html|jsonl] [path]``.
 
 A resume cannot happen inside the running engine: the picker records the choice and leaves
@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.format import age, one_line
-from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.files import normalize_session_stem, same_session
@@ -59,7 +59,7 @@ def session_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
-def saved_sessions(limit: int | None = None) -> list[Entry]:
+def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     """The sessions, the newest first: what each is about, who and how far, on which other
     machine, when. One that was merged into another is found under that one. Blocking.
     """
@@ -74,23 +74,25 @@ def saved_sessions(limit: int | None = None) -> list[Entry]:
         entry = _entry(row, seconds, known)
         inside = (*row.parts[1:], *row.joined)
         more = [_words(saved) for p in inside if (saved := known.of(p))]
-        entries.append(replace(entry, words=" ".join((entry.words, *more))))
+        words = " ".join((entry.words, *more))
+        files = tuple(path.name for path in (*row.parts, *row.joined))
+        entries.append(replace(entry, words=words, files=files))
     return entries
 
 
 def _words(saved: SessionIndexEntry) -> str:
-    """What a search in the list finds the session by."""
-    said = (saved.title, saved.summary, saved.preview, saved.last_user, saved.said)
+    """What finds the session at once, before what was said in it is looked through."""
+    said = (saved.title, saved.summary, saved.preview, saved.last_user)
     return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
-def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
+def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     path, where = row.path, ", ".join(row.machines)
     where = say("on {machine}", machine=where) if where else ""
     parts = [saved for part in row.parts if (saved := known.of(part))]
     if not parts:
         name = normalize_session_stem(path)
-        return Entry(name=name, about=where, kind=age(seconds), action=str(path))
+        return SavedEntry(name=name, about=where, kind=age(seconds), action=str(path))
     saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
     agents = [name for one in parts for name in one.creatures or one.agents]
@@ -99,7 +101,7 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> Entry:
     said = (to_decide(parts), who, turns if about else say("nothing said yet"), where)
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
-    return Entry(
+    return SavedEntry(
         name=one_line(about, 60) or normalize_session_stem(path),
         about=" · ".join(p for p in said if p),
         kind=age(seconds),
@@ -119,17 +121,9 @@ def count_to_decide(count: int) -> str:
     )
 
 
-def recent_sessions() -> list[dict]:
-    """The newest of :func:`saved_sessions` as picker items (the launcher). Blocking."""
-    return [
-        {
-            "label": e.name,
-            "detail": " · ".join(p for p in (e.about, e.kind) if p),
-            "value": e.action,
-            "words": e.words,
-        }
-        for e in saved_sessions(RECENT)
-    ]
+def recent_sessions() -> list[SavedEntry]:
+    """The newest of :func:`saved_sessions`, for the launcher. Blocking."""
+    return saved_sessions(RECENT)
 
 
 def _called(row: Row) -> str:
@@ -210,16 +204,20 @@ class Sessions:
         shell = self.shell
         current = str(getattr(self._store(), "path", None) or "")
 
-        def others() -> list[Entry]:
+        def others() -> list[SavedEntry]:
             return [
                 e
                 for e in saved_sessions()
                 if not current or not same_session(e.action, current)
             ]
 
+        def changed() -> None:
+            shell.palette.relist([*search.entries, *search.last_row])
+
+        search = SaidSearch(session_dir(), changed)
         hint = say("words from a session · this one is saved first")
         picked = await shell.palette.pick(
-            hint, say("reading the saved sessions…"), others
+            hint, say("reading the saved sessions…"), others, search
         )
         if not picked:
             return
