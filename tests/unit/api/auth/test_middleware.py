@@ -2,7 +2,6 @@
 
 import pytest
 from fastapi import FastAPI, WebSocket
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
@@ -27,7 +26,6 @@ def _client(config=ON, peer="192.168.1.9"):
         await websocket.send_text("open")
         await websocket.close()
 
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"])
     app.add_middleware(HostTokenMiddleware)
     return TestClient(app, client=(peer, 5000))
 
@@ -82,14 +80,10 @@ def test_a_socket(query, offered, chosen):
         assert socket.accepted_subprotocol == chosen
 
 
-def test_the_page_the_probes_and_a_preflight_need_none():
+def test_the_page_and_the_probes_need_none():
     client = _client()
     for path in ("/", "/assets/app.js", "/healthz", "/api/auth/capabilities"):
         assert client.get(path).status_code == 200, path
-    asked = {"Origin": "https://a.example", "Access-Control-Request-Method": "GET"}
-    preflight = client.options(PING, headers=asked)
-    assert preflight.status_code == 200
-    assert preflight.headers["access-control-allow-origin"] == "*"
 
 
 @pytest.mark.parametrize(
