@@ -15,10 +15,8 @@ Notes on the source of each signal:
 - ``working`` — ``creature.agent._processing_task`` exists and isn't
   done (the canonical "controller turn in flight" handle used by
   :meth:`Agent.interrupt` at ``core/agent.py:566``).
-- ``waiting`` — ``creature.agent.output_router._pending_replies``
-  is non-empty (the interactive-bus pending-reply map from
-  ``modules/output/router/router.py:98``). Covers ``ask_user`` tools and
-  the ``permgate`` plugin's held-tool prompts.
+- ``waiting`` — ``creature.agent.output_router.widgets.pending_question()``:
+  what an ``ask_user`` tool or the ``permgate`` plugin asks.
 - ``failed`` — ``creature._last_turn_failed`` flag (default False
   on legacy creatures; set by future error-capture hook).
 - ``stopped`` — ``not creature.is_running``.
@@ -103,15 +101,10 @@ def _is_processing(agent: Any) -> bool:
     return task is not None and not task.done()
 
 
-def _pending_replies(agent: Any) -> list[Any]:
-    """The interactive-bus pending-reply list (may be empty)."""
+def _pending_question(agent: Any) -> dict[str, Any] | None:
+    """The oldest question of the creature that waits for the user."""
     router = getattr(agent, "output_router", None)
-    if router is None:
-        return []
-    pending = getattr(router, "_pending_replies", None)
-    if not pending:
-        return []
-    return list(pending.values())
+    return router.widgets.pending_question() if router is not None else None
 
 
 def _last_event_time(agent: Any) -> float | None:
@@ -120,39 +113,16 @@ def _last_event_time(agent: Any) -> float | None:
 
 
 def _running_job_summary(agent: Any) -> str:
-    """Summarize the most recently added active job."""
-    handles = getattr(agent, "_active_handles", None)
-    if not handles:
-        return ""
-    # A stale ordering can only affect one frame of best-effort status text.
-    try:
-        handle = next(reversed(list(handles.values())))
-    except (StopIteration, TypeError):
-        return ""
-    name = getattr(handle, "name", None) or getattr(handle, "tool_name", "") or "?"
-    args = getattr(handle, "args", None) or getattr(handle, "args_preview", "")
-    if isinstance(args, dict):
-        for value in args.values():
-            if isinstance(value, str) and value:
-                return _truncate(f"{name}: {value}")
-            if value is not None:
-                return _truncate(f"{name}: {value!r}")
-    if isinstance(args, str) and args:
-        return _truncate(f"{name}: {args}")
-    return _truncate(name)
+    """The name of the tool or sub-agent that started last and still runs."""
+    executor = getattr(agent, "executor", None)
+    jobs = executor.get_running_jobs() if executor is not None else []
+    return _truncate(jobs[-1].type_name) if jobs else ""
 
 
-def _pending_reply_summary(replies: list[Any]) -> str:
-    """Short prompt/question text from the first pending reply."""
-    if not replies:
-        return "needs input"
-    reply = replies[0]
-    # Pending reply shapes vary across interactive event types.
-    for attr in ("prompt", "question", "detail", "message"):
-        text = getattr(reply, attr, "")
-        if isinstance(text, str) and text:
-            return _truncate(f"needs: {text}")
-    text = str(reply)
+def _question_summary(question: dict[str, Any]) -> str:
+    """The tool that asks to run, or the question itself, in short."""
+    asks = f"{question['tool']}: {question['text']}" if question["tool"] else ""
+    text = asks or question["text"]
     return _truncate(f"needs: {text}") if text else "needs input"
 
 
@@ -190,13 +160,13 @@ def derive_status(creature: Any, now: float | None = None) -> CreatureStatus:
             model=model,
         )
 
-    replies = _pending_replies(agent)
-    if replies:
+    question = _pending_question(agent)
+    if question is not None:
         return CreatureStatus(
             creature_id=cid,
             name=name,
             state="waiting",
-            activity=_pending_reply_summary(replies),
+            activity=_question_summary(question),
             model=model,
         )
 
