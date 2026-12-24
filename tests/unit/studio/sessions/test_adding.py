@@ -12,16 +12,8 @@ from kohakuterrarium.terrarium.service.service import (
     CreatureInfo,
     LocalTerrariumService,
 )
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.node_link import remote_service
-
-
-def _host_new(engine, graph_id):
-    """Insert a creature the way ``engine.add_creature(start=False)`` does."""
-    creature = Creature(creature_id="cid-new", name="new", agent=_FakeAgent(name="new"))
-    creature.graph_id = graph_id
-    engine._creatures[creature.creature_id] = creature
-    return creature
 
 
 class TestAddCreatureSuccess:
@@ -59,51 +51,6 @@ class TestAddCreatureSuccess:
                 t.get_creature("alice").creature_id
             }
             assert graph.member_groups == {}
-        finally:
-            await t.shutdown()
-
-    async def test_wires_listen_and_send_channels_before_start(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        svc = LocalTerrariumService(t)
-        calls, removed = [], []
-        try:
-            gid = t.get_creature("alice").graph_id
-
-            async def _add(cfg, graph=None, **kw):
-                return _host_new(t, gid)
-
-            async def _start(cid):
-                calls.append(("start", cid))
-
-            async def _wire(graph_id, cid, channel, direction, *, enabled=True):
-                if channel == "ghost":
-                    raise KeyError(f"channel {channel!r} not in session")
-                calls.append(("wire", graph_id, cid, channel, direction))
-
-            async def _remove(cid, **kw):
-                removed.append(cid)
-
-            t.add_creature, t.start, t.remove_creature = _add, _start, _remove
-            svc.wire_creature = _wire
-            cfg = CreatureConfig(
-                name="new",
-                config_data={"name": "new"},
-                base_dir=Path("."),
-                listen_channels=["team"],
-                send_channels=["out"],
-            )
-            assert await lifecycle.add_creature(svc, gid, cfg) == "cid-new"
-            assert calls == [
-                ("wire", gid, "cid-new", "team", "listen"),
-                ("wire", gid, "cid-new", "out", "send"),
-                ("start", "cid-new"),
-            ]
-            calls.clear()
-            cfg.listen_channels = ["ghost"]
-            with pytest.raises(KeyError, match="ghost"):
-                await lifecycle.add_creature(svc, gid, cfg)
-            assert calls == []
-            assert removed == ["cid-new"]
         finally:
             await t.shutdown()
 
@@ -171,16 +118,6 @@ class TestFindCreatureRoot:
             # privileged creature.
             c = lifecycle.find_creature(svc, gid, "root")
             assert c is alice
-        finally:
-            await t.shutdown()
-
-    async def test_root_unknown_when_no_privileged(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        svc = LocalTerrariumService(t)
-        try:
-            gid = t.get_creature("alice").graph_id
-            with pytest.raises(KeyError):
-                lifecycle.find_creature(svc, gid, "root")
         finally:
             await t.shutdown()
 

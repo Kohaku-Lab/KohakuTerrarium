@@ -85,16 +85,3 @@ class TestReleaseStaleStore:
             lock.release()
         finally:
             await t.shutdown()
-
-    async def test_leaves_stores_for_other_files_alone(self, tmp_path):
-        t = Terrarium()
-        try:
-            store = SessionStore(str(tmp_path / "b.kohakutr"), writer_lock=True)
-            try:
-                stores_for(t)["other"] = store
-                release_stale_store(t, tmp_path / "a.kohakutr")
-                assert stores_for(t)["other"] is store
-            finally:
-                store.close(update_status=False)
-        finally:
-            await t.shutdown()

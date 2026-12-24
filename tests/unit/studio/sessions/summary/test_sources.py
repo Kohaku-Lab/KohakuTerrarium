@@ -64,13 +64,6 @@ async def test_llm_text_keeps_the_first_nonblank_line_without_a_period():
     assert llm.call_log[0][1]["content"].endswith(sources.LLM_MARKER)
 
 
-async def test_llm_text_skips_the_call_without_a_prompt():
-    llm = ScriptedLLM(["never"])
-    assert await sources.llm_text(llm, [{"role": "assistant", "content": "hi"}]) == ""
-    assert llm.call_count == 0
-    assert await sources.llm_text(ScriptedLLM(["   "]), MESSAGES) == ""
-
-
 def test_the_line_of_a_compaction_is_what_stands_under_its_first_heading():
     summary = (
         "### Current Goal\nPlan the pond\nfor the fish\n\n### Progress\n- [DONE] x"

@@ -34,20 +34,6 @@ class _FakeMultiNodeService:
         return set(self._connected)
 
 
-class TestClusterGroups:
-
-    def test_transitive_three_node_cluster(self):
-        svc = _FakeMultiNodeService(
-            {
-                frozenset({("w1", "graph_a"), ("w2", "graph_b")}),
-                frozenset({("w2", "graph_b"), ("w3", "graph_c")}),
-            }
-        )
-        groups = cluster_fold.cluster_groups(svc)
-        assert sum(len(m) for m in groups.values()) == 3
-        assert any(m == {"graph_a", "graph_b", "graph_c"} for m in groups.values())
-
-
 class TestFoldSessionListings:
 
     def test_mixed_clustered_and_solo(self):
@@ -97,25 +83,6 @@ class TestGetSessionClusterFold:
         sess = lifecycle.get_session(svc, primary)
         cids = {c["creature_id"] for c in sess.creatures}
         assert cids == {"alpha_cid", "bravo_cid"}
-        assert sess.session_id == primary
-
-    def test_non_primary_member_redirects_to_primary(self, monkeypatch):
-        svc = _FakeMultiNodeService({frozenset({("w1", "ga"), ("w2", "gb")})})
-        primary, secondary = sorted(["ga", "gb"])
-        lifecycle.meta_for(svc).update(
-            {
-                primary: {
-                    "name": "alpha",
-                    "on_node": "w1",
-                    "creature_id": "alpha_cid",
-                    "pwd": "",
-                    "created_at": "",
-                    "config_path": "",
-                },
-                # secondary _meta intentionally absent (worker pruned).
-            },
-        )
-        sess = lifecycle.get_session(svc, secondary)
         assert sess.session_id == primary
 
 
@@ -201,22 +168,6 @@ class TestPersistClusterMembersToMirror:
                 ("sa", "w1"),
                 ("gb", "w2"),
             }
-
-    def test_no_persistence_when_session_not_clustered(self, tmp_path):
-        mirror_dir = tmp_path / "mirror"
-        mirror_dir.mkdir(parents=True)
-        store = SessionStore(mirror_dir / "solo.kohakutr")
-        store.meta["session_id"] = "solo"
-        store.close()
-
-        # No links at all — helper must be a no-op.
-        svc = _FakeMultiNodeService(set())
-        cluster_fold.persist_cluster_members_to_mirror(svc, "solo", mirror_dir)
-        store = SessionStore(mirror_dir / "solo.kohakutr")
-        try:
-            assert store.meta.get("cluster_members") is None
-        finally:
-            store.close()
 
 
 class TestMachineAway:

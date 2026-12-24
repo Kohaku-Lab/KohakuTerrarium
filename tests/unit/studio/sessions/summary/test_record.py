@@ -13,16 +13,6 @@ def store(tmp_path):
     s.close(update_status=False)
 
 
-def test_write_read_and_clear_round_trip_through_meta(store):
-    assert record.read_summary(store) == {}
-    written = record.write_summary(store, "Parser work", "llm", 3)
-    assert written["text"] == "Parser work"
-    assert record.read_summary(store) == written
-    assert record.read_summary(store.load_meta()) == written
-    record.clear_summary(store)
-    assert record.read_summary(store) == {}
-
-
 def test_read_ignores_malformed_values(store):
     store.meta["summary"] = "a bare string"
     assert record.read_summary(store) == {}

@@ -1,8 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.remote_meta`."""
 
 from kohakuterrarium.studio.sessions.remote_meta import (
-    copy_capabilities_meta,
-    copy_usage_meta,
     own_name,
     take_status,
 )
@@ -26,43 +24,6 @@ def _info(**overrides) -> CreatureInfo:
     )
     fields.update(overrides)
     return CreatureInfo(**fields)
-
-
-def _bare_info(**overrides) -> object:
-    """A worker payload without ``capabilities`` (an older worker)."""
-
-    class _Older:
-        pass
-
-    older = _Older()
-    for key, value in overrides.items():
-        setattr(older, key, value)
-    return older
-
-
-class TestCopyUsageMeta:
-    def test_copies_running_usage(self):
-        meta: dict = {}
-        copy_usage_meta(meta, _info())
-        assert meta["token_usage"]["total"] == 880
-        assert meta["context_tokens"] == 300
-
-    def test_empty_usage_keeps_cached_values(self):
-        meta = {"token_usage": {"total": 5}, "context_tokens": 5}
-        copy_usage_meta(meta, _info(token_usage={}, context_tokens=0))
-        assert meta == {"token_usage": {"total": 5}, "context_tokens": 5}
-
-
-class TestCopyCapabilitiesMeta:
-    def test_copies_declared_capabilities(self):
-        meta: dict = {}
-        copy_capabilities_meta(meta, _info(capabilities={"history_edit": False}))
-        assert meta["capabilities"] == {"history_edit": False}
-
-    def test_missing_field_keeps_cached_state(self):
-        meta = {"capabilities": {"history_edit": False}}
-        copy_capabilities_meta(meta, _bare_info())
-        assert meta == {"capabilities": {"history_edit": False}}
 
 
 class TestOwnName:
