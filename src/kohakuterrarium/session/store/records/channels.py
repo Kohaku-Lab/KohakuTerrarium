@@ -101,7 +101,6 @@ class ChannelRecordsMixin:
 
     def get_channel_message_keys(self, channel: str) -> list[str]:
         """Ordered physical message keys in the channel's current rename view."""
-        self.channels.flush_cache()
         records = self.load_meta().get("channel_renames", [])
 
         def view(name: str, before: int, upto: int | None = None) -> list[str]:
