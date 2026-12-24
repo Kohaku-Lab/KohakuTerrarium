@@ -1,10 +1,18 @@
-"""Hear when the node process of this computer runs other sessions than before."""
+"""Hear when the running sessions are others than before, and of their turns."""
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.studio.node.sessions.here import directory_of
+from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.terrarium.service.dto import CreatureInfo
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+_TURNS = EventFilter(kinds={EventKind.CREATURE_TURN})
 
 
 def _what_runs(directory: OwnDirectory) -> dict[str, Any]:
@@ -18,41 +26,75 @@ def _what_runs(directory: OwnDirectory) -> dict[str, Any]:
     }
 
 
-class SessionNews:
-    """Calls ``tell`` when sessions of a node process begin, end or change members.
+def _turn_of(creature: CreatureInfo) -> tuple[Any, ...]:
+    """Which turn it is in or had last, how that stands, and what it asks."""
+    turn = creature.turn or {}
+    asked = (turn.get("ask") or {}).get("id")
+    return turn.get("state"), turn.get("started_at"), turn.get("ended_at"), asked
 
-    It is also told when the process has started. A service whose creatures run in
-    this process has no such news.
+
+def _turns(directory: OwnDirectory) -> dict[str, tuple[Any, ...]]:
+    return {one.creature_id: _turn_of(one) for one in directory.creatures()}
+
+
+class SessionNews:
+    """Calls ``tell`` for other sessions and ``tell_turn`` for a turn in one of them.
+
+    ``tell``: sessions of the node process began, ended or changed members, or the
+    process has started. ``tell_turn``: a turn began, asks the user, goes on or
+    ended, on any machine. The turns of the node process are heard from its
+    directory, where the lists read them, those of others from their engine.
     """
 
-    def __init__(self, tell: Callable[[], None]) -> None:
+    def __init__(self, tell: Callable[[], None], tell_turn: Callable[[], None]) -> None:
         self._tell = tell
+        self._tell_turn = tell_turn
+        self._service: Any = None
         self._directory: OwnDirectory | None = None
         self._runs: dict[str, Any] = {}
+        self._turns: dict[str, tuple[Any, ...]] = {}
+        self._hearing: asyncio.Task | None = None
 
     def follow(self, service: Any) -> None:
-        """Listen to the node process of ``service``, and to no other."""
-        directory = directory_of(service)
-        if directory is self._directory:
-            return
-        self.stop()
-        self._directory = directory
-        if directory is not None:
-            self._runs = _what_runs(directory)
-            directory.on_change.append(self._changed)
-            directory.on_start.append(self._tell)
+        """Listen to ``service``, and to no other; again when its stream has ended."""
+        if service is not self._service:
+            self.stop()
+            self._service = service
+            self._directory = directory_of(service)
+            if self._directory is not None:
+                self._runs = _what_runs(self._directory)
+                self._turns = _turns(self._directory)
+                self._directory.on_change.append(self._changed)
+                self._directory.on_start.append(self._tell)
+        if self._hearing is None or self._hearing.done():
+            self._hearing = asyncio.create_task(self._hear(service, self._directory))
 
     def stop(self) -> None:
-        directory, self._directory = self._directory, None
+        directory, self._directory, self._service = self._directory, None, None
         if directory is not None:
             directory.on_change.remove(self._changed)
             directory.on_start.remove(self._tell)
+        hearing, self._hearing = self._hearing, None
+        if hearing is not None:
+            hearing.cancel()
+
+    async def _hear(self, service: Any, directory: OwnDirectory | None) -> None:
+        """Tell of the turns of every creature that ``directory`` does not know."""
+        try:
+            async for event in service.subscribe(_TURNS):
+                if directory is None or directory.creature(event.creature_id) is None:
+                    self._tell_turn()
+        except Exception as exc:
+            logger.debug("Turns are not heard", error=str(exc))
 
     def _changed(self, _session_ids: set[str]) -> None:
-        runs = _what_runs(self._directory)
+        runs, turns = _what_runs(self._directory), _turns(self._directory)
         if runs != self._runs:
             self._runs = runs
             self._tell()
+        if turns != self._turns:
+            self._turns = turns
+            self._tell_turn()
 
 
 __all__ = ["SessionNews"]

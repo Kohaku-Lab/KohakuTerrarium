@@ -18,6 +18,7 @@ from tests.helpers.waiting import wait_until_sync
 START_LIMIT = 90.0
 # The source under test, whatever else this Python has installed.
 SOURCE = Path(kohakuterrarium.__file__).resolve().parents[1]
+TESTS = Path(__file__).resolve().parents[2]
 
 
 def free_port() -> int:
@@ -50,6 +51,8 @@ class Kt:
         self.work = home / "work"
         self.work.mkdir(parents=True)
         self._logs = 0
+        # The module that is the ``kt`` command.
+        self.command = "kohakuterrarium"
         # A key and a default model, as after the first-run setup; the key is of nobody.
         (home / "kt").mkdir()
         (home / "kt" / "api_keys.yaml").write_text("openai: not-a-key\n")
@@ -67,7 +70,7 @@ class Kt:
             "KT_CONFIG_DIR": str(home / "kt"),
             "KT_SESSION_DIR": str(home / "sessions"),
             "KT_TEST_LLM_SCRIPT": str(answers),
-            "PYTHONPATH": str(SOURCE),
+            "PYTHONPATH": os.pathsep.join((str(SOURCE), str(TESTS))),
             "PYTHONIOENCODING": "utf-8",
             "NO_COLOR": "1",
         }
@@ -77,7 +80,7 @@ class Kt:
     ) -> subprocess.CompletedProcess:
         """Run one command to its end, without a terminal; ``lines`` are its input."""
         return subprocess.run(
-            [sys.executable, "-m", "kohakuterrarium", *args],
+            [sys.executable, "-m", self.command, *args],
             env=self.env,
             cwd=self.work,
             input=lines,
@@ -117,7 +120,7 @@ class Running:
         self.log = log
         with open(log, "w", encoding="utf-8") as out:
             self.process = subprocess.Popen(
-                [sys.executable, "-m", "kohakuterrarium", *args],
+                [sys.executable, "-m", kt.command, *args],
                 env=kt.env,
                 cwd=kt.work,
                 stdin=subprocess.DEVNULL,

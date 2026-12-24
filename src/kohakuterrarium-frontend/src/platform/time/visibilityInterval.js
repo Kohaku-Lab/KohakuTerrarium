@@ -38,7 +38,8 @@
  * @param {boolean} [opts.immediate=false]
  *   If true, invoke `callback` immediately on start().
  * @returns {{ start: () => void, stop: () => void, isRunning: () => boolean, run: () => void }}
- *   `run` ticks now, outside the beat, unless hidden, stopped or still in flight.
+ *   `run` ticks outside the beat, unless hidden or stopped: now, or once what is in flight
+ *   has settled.
  */
 export function createVisibilityInterval(callback, intervalMs, opts = {}) {
   const { immediate = false } = opts
@@ -46,9 +47,11 @@ export function createVisibilityInterval(callback, intervalMs, opts = {}) {
   let started = false
   let onVisibility = null
   let pending = null
+  let owed = false
 
   function tick() {
     if (pending !== null) return
+    owed = false
     let result
     try {
       result = callback()
@@ -59,7 +62,9 @@ export function createVisibilityInterval(callback, intervalMs, opts = {}) {
     if (result && typeof result.then === "function") {
       pending = result
       const settled = () => {
-        if (pending === result) pending = null
+        if (pending !== result) return
+        pending = null
+        if (owed && timer !== null) tick()
       }
       result.then(settled, settled)
     }
@@ -103,6 +108,7 @@ export function createVisibilityInterval(callback, intervalMs, opts = {}) {
     // A request left in flight by the previous run must not suppress
     // the first ticks after a restart.
     pending = null
+    owed = false
     if (onVisibility) {
       document.removeEventListener("visibilitychange", onVisibility)
       onVisibility = null
@@ -114,7 +120,9 @@ export function createVisibilityInterval(callback, intervalMs, opts = {}) {
     stop,
     isRunning: () => started,
     run: () => {
-      if (timer !== null) tick()
+      if (timer === null) return
+      if (pending === null) tick()
+      else owed = true
     },
   }
 }

@@ -5,7 +5,8 @@ the functions below the HTTP routes, for the same user, and sends the kinds
 whose answer differs. It carries no content: the page asks the normal route.
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
 The lists of running sessions are also read when the node process of the user says
-that its sessions changed.
+that its sessions changed, and the open conversations when an engine tells of a turn:
+that it began, asks the user, goes on or ended.
 
 Wire format:
 
@@ -56,7 +57,7 @@ BEAT_SECONDS = 4.0
 ALIVE_SECONDS = 20.0
 # How long a beat waits for its readings; later ones count on the next beat.
 SETTLE_SECONDS = 0.5
-# At least this long between two readings for news of the node process.
+# At least this long between two readings for news of sessions and turns.
 NEWS_SECONDS = 0.5
 MAX_KINDS = 64
 _MAX_KIND_LENGTH = 512
@@ -149,19 +150,21 @@ async def _packages(caller: Caller, _: str) -> Any:
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session.
 
-    With ``news`` it is also read when the sessions of the node process changed.
+    With ``news`` it is also read when the sessions of the node process changed,
+    with ``turns`` when a turn of any session began, asks, goes on or ended.
     """
 
     read: Callable[[Caller, str], Awaitable[Any]]
     beats: int = 1
     of_session: bool = False
     news: bool = False
+    turns: bool = False
 
 
 KINDS: dict[str, Kind] = {
     "runtime_graph": Kind(_runtime_graph, news=True),
     "active_sessions": Kind(_active_sessions, news=True),
-    "open_sessions": Kind(_open_sessions, news=True),
+    "open_sessions": Kind(_open_sessions, news=True, turns=True),
     "session": Kind(_session, of_session=True, news=True),
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
@@ -223,13 +226,16 @@ async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
 class Watch:
     """The kinds one socket watches: their last reading and the readings under way.
 
-    ``tell_news`` is called when the kinds with ``news`` are to be read by :meth:`look`.
+    ``tell_news`` is called when kinds are to be read before their beat by :meth:`look`.
     """
 
     def __init__(self, caller: Caller, tell_news: Callable[[], None]) -> None:
         self._caller = caller
         self._tell_news = tell_news
-        self._news = SessionNews(self._hear)
+        self._news = SessionNews(
+            lambda: self._hear(lambda kind: kind.news),
+            lambda: self._hear(lambda kind: kind.turns),
+        )
         # Kinds to read for news, and those whose reading for it is not taken yet.
         self._due: set[str] = set()
         self._awaited: set[str] = set()
@@ -258,12 +264,12 @@ class Watch:
         self._follow()
         self._read(name for name in self._names if not count % _split(name)[0].beats)
 
-    def _with_news(self) -> list[str]:
-        return [name for name in self._names if _split(name)[0].news]
+    def _those(self, which: Callable[[Kind], bool]) -> set[str]:
+        return {name for name in self._names if which(_split(name)[0])}
 
     def _follow(self) -> None:
-        """Hear the node process that the caller has now."""
-        if not self._with_news():
+        """Hear of the sessions that the caller has now."""
+        if not self._those(lambda kind: kind.news or kind.turns):
             self._news.stop()
             return
         try:
@@ -271,9 +277,10 @@ class Watch:
         except Exception as exc:
             logger.debug("No news of sessions", error=str(exc))
 
-    def _hear(self) -> None:
-        already, self._due = bool(self._due), set(self._with_news())
-        if not already:
+    def _hear(self, which: Callable[[Kind], bool]) -> None:
+        already = bool(self._due)
+        self._due |= self._those(which)
+        if self._due and not already:
             self._tell_news()
 
     def look(self) -> None:

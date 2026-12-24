@@ -33,6 +33,9 @@ over to `studio/attach/` or to the service.
 - Frames are JSON objects with a `type`; `daemon_logs.py` sends plain
   `{"line"}` objects.
 - A turn goes on when its client disconnects.
+- `changes.py` reads its lists on a beat, and before it when `SessionNews`
+  (`studio/node/sessions/news.py`) tells that sessions or turns changed. A list that
+  shows where a turn stands says so with `turns` in `KINDS`; it needs no poll of its own.
 
 ## See also
 

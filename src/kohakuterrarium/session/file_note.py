@@ -68,6 +68,7 @@ def other_branch(note: Mapping[str, Any]) -> tuple[str, bool] | None:
     turn, branch = note["last"]
     return f"/branch {turn} {branch}", True
 
+
 # What a running session sends once its file takes writes again. It is not recorded.
 SAVED_AGAIN = "session_saved"
 

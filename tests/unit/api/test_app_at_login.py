@@ -45,7 +45,7 @@ def home(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def serve(home, monkeypatch):
+def serve(home, tmp_path, monkeypatch):
     """Start a server up to the moment where it would listen; returns its app."""
 
     def start(**options):
@@ -55,6 +55,10 @@ def serve(home, monkeypatch):
             server.started = True
             apps.append(server.config.app)
 
+        page = tmp_path / "page"
+        page.mkdir(exist_ok=True)
+        (page / "index.html").write_text("<html></html>", encoding="utf-8")
+        monkeypatch.setattr(web, "WEB_DIST_DIR", page)
         monkeypatch.setattr(web, "enable_stderr_logging", lambda _level: None)
         monkeypatch.setattr(web, "set_level", lambda _level: None)
         monkeypatch.setattr(web, "find_free_port", lambda **_options: 9123)
