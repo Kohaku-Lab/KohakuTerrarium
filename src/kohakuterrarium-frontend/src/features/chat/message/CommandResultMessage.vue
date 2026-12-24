@@ -1,5 +1,5 @@
 <template>
-  <section class="max-w-[90%] overflow-hidden rounded-lg border bg-warm-50 dark:bg-warm-800" :class="message.error ? 'border-coral/35 dark:border-coral/40' : 'border-iolite/20 dark:border-iolite/25'" aria-live="polite">
+  <section class="kt-answer-width max-w-[90%] overflow-hidden rounded-lg border bg-warm-50 dark:bg-warm-800" :class="message.error ? 'border-coral/35 dark:border-coral/40' : 'border-iolite/20 dark:border-iolite/25'" aria-live="polite">
     <header class="flex items-center gap-2 border-b px-3 py-2" :class="message.error ? 'border-coral/20 dark:border-coral/25' : 'border-iolite/15 dark:border-iolite/20'">
       <span class="i-carbon-terminal kt-text-body" :class="message.error ? 'text-coral' : 'text-iolite dark:text-iolite-light'" />
       <code class="min-w-0 truncate kt-text-body font-semibold text-warm-700 dark:text-warm-200">{{ message.command }}</code>
