@@ -261,7 +261,9 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
             assert await asyncio.wait_for(run, 10) == 0
 
 
-PEARL = "[/canvas]\n@@action=make\n@@kind=doc\n@@title=Kelp\n@@content=# Kelp\n[canvas/]"
+PEARL = (
+    "[/canvas]\n@@action=make\n@@kind=doc\n@@title=Kelp\n@@content=# Kelp\n[canvas/]"
+)
 
 
 @contextlib.contextmanager
