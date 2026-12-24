@@ -100,6 +100,16 @@ describe("conversations store", () => {
     expect(store.ownRows.map((row) => row.id)).toEqual(["a"])
     expect([...store.keptRuntimeIds]).toEqual(["gb"])
   })
+  it("lists a team once while one of its machines is away", async () => {
+    const store = useConversationsStore()
+    sessionAPI.listOpen.mockResolvedValue([
+      { id: "a", runtime_id: "team", is_live: true },
+      { id: "b", runtime_id: null, is_live: false, part_of: "team" },
+      { id: "c", runtime_id: null, is_live: false, part_of: null },
+    ])
+    await store.fetchAll()
+    expect(store.ownRows.map((row) => row.id)).toEqual(["a", "c"])
+  })
   it("knows once the server was asked, also when that failed, and forgets it with another server", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const store = useConversationsStore()

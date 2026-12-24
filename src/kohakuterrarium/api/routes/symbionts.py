@@ -1,10 +1,11 @@
 """Agents outside KT that manage the caller's whole KT: invite, see, write to, end."""
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import (
@@ -14,18 +15,27 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.auth.first_admin import owned_ids
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.link.lines import invitation_text
+from kohakuterrarium.studio.attach.workspace.source import file_here
 
 router = Router()
 
 
 class SayBody(BaseModel):
     text: str
+
+
+class AnswerBody(BaseModel):
+    """What was pressed on a question, and what was typed or picked with it."""
+
+    action: str
+    values: dict[str, Any] = Field(default_factory=dict)
 
 
 class InvitationBody(BaseModel):
@@ -142,6 +152,36 @@ async def write_to_symbiont(
 ) -> dict[str, Any]:
     """Words of the user; they wake it if it waits, else it reads them later."""
     return await symbionts.ask("user_says", symbiont_id=symbiont_id, text=body.text)
+
+
+@router.post("/{symbiont_id}/questions/{question}")
+async def answer_symbiont(
+    symbiont_id: str,
+    question: str,
+    body: AnswerBody,
+    symbionts: AccountManagers = Depends(get_symbionts),
+) -> dict[str, Any]:
+    """The answer of the user to one version of a question it put."""
+    return await symbionts.ask(
+        "user_answers",
+        symbiont_id=symbiont_id,
+        question=question,
+        action=body.action,
+        values=body.values,
+    )
+
+
+@router.get("/{symbiont_id}/files/{path:path}")
+async def symbiont_file(
+    symbiont_id: str,
+    path: str,
+    request: Request,
+    symbionts: AccountManagers = Depends(get_symbionts),
+):
+    """The copy of a file it showed with a question."""
+    found = await symbionts.ask("shown_file", symbiont_id=symbiont_id, path=path)
+    source = await asyncio.to_thread(file_here, Path(found))
+    return file_answer(source, request.headers)
 
 
 @router.post("/{symbiont_id}/read")

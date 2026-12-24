@@ -12,6 +12,8 @@ import { useChatStore } from "@/features/chat/store/chat"
 import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
+import { messageOf } from "@/features/symbionts/model/questions"
+import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
@@ -26,6 +28,7 @@ function create() {
   const conversations = useConversationsStore()
   const { nameOf } = useSessionNames()
   const tabs = useTabsStore()
+  const symbionts = useSymbiontsStore()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -82,7 +85,22 @@ function create() {
       settledAt: (key) => settled.get(key) || 0,
       answered: (key) => answered.value.has(key),
     })
-  const all = computed(() => list(conversations.rows))
+  // An agent that manages KT from outside asks on its own page, in no session.
+  const outside = computed(() =>
+    symbionts.symbionts.flatMap((one) =>
+      (one.questions || []).map((entry) => ({
+        key: entry.id,
+        sessionId: `symbiont:${one.id}`,
+        symbiont: one.id,
+        scope: null,
+        tab: null,
+        who: one.name,
+        machine: "",
+        message: messageOf(entry),
+      })),
+    ),
+  )
+  const all = computed(() => [...list(conversations.rows), ...outside.value])
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
@@ -98,13 +116,18 @@ function create() {
     { flush: "sync" },
   )
 
-  /** What the session with this id is called. */
+  /** What the session with this id is called, or the agent whose page it is. */
   function sessionName(id) {
+    if (id.startsWith("symbiont:")) return symbionts.byId(id.slice(9))?.name || ""
     return nameOf(id)
   }
 
   /** Answer `item`; false, and said so, when the session cannot be reached now. */
   function answer(item, actionId, values = {}) {
+    if (item.symbiont) {
+      void symbionts.answer(item.symbiont, item.key, actionId, values)
+      return true
+    }
     const sent = useChatStore(item.scope).submitUIReply(item.tab, item.key, actionId, values)
     if (!sent) {
       ElMessage.error(translate(useLocaleStore().current || "en", "touch.ask.notSent"))
@@ -115,6 +138,11 @@ function create() {
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
   async function show(item, shown = "") {
     open.value = false
+    if (item.symbiont) {
+      wantedQuestions[item.sessionId] = { id: item.key, show: shown }
+      tabs.openTab({ kind: "symbiont", id: item.sessionId, name: item.who })
+      return
+    }
     const asleep = item.row && !item.row.is_live
     const target = asleep
       ? await conversations.openSurface(item.row, "chat")
@@ -140,7 +168,9 @@ function create() {
     }
   }
 
-  const stop = subscribeAttention(read)
+  const stops = [subscribeAttention(read), symbionts.watch()]
+  const stop = () => stops.forEach((end) => end())
+
   return { open, all, items, unsent, unsentCount, finished, sessionName, answer, show, stop }
 }
 

@@ -1836,6 +1836,9 @@ export const settingsAPI = {
 const DEPENDENCY_INSTALL = { timeout: 0 }
 
 /** Registry browser */
+/** `on_node` of a machine that is not the one KT runs on. */
+const elsewhere = (node) => (node && node !== "_host" ? { on_node: node } : {})
+
 export const registryAPI = {
   async listLocal() {
     const { data } = await api.get("/registry")
@@ -1845,21 +1848,26 @@ export const registryAPI = {
     const { data } = await api.post("/registry/install", { url, name }, DEPENDENCY_INSTALL)
     return data
   },
-  async uninstall(name) {
+  async uninstall(name, { onNode } = {}) {
     const { data } = await api.post(
       "/registry/uninstall",
-      { name },
+      { name, ...elsewhere(onNode) },
       { timeout: SLOW_READ_TIMEOUT_MS },
     )
     return data
   },
+  /** Install a package of this KT on the machine `onNode`, as it is here. */
+  async bring(name, onNode) {
+    const body = { name, on_node: onNode }
+    const { data } = await api.post("/registry/bring", body, DEPENDENCY_INSTALL)
+    return data
+  },
   /** Update a single git-backed installed package. */
-  async update(name) {
-    const { data } = await api.post(
-      `/registry/${encodeURIComponent(name)}/update`,
-      undefined,
-      DEPENDENCY_INSTALL,
-    )
+  async update(name, { onNode } = {}) {
+    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/update`, undefined, {
+      ...DEPENDENCY_INSTALL,
+      params: elsewhere(onNode),
+    })
     return data
   },
   /** Aggregated list of plugin / tool / trigger / etc. extensions
@@ -1929,9 +1937,10 @@ export const registryAPI = {
  *  Backend: ``/api/studio/packages`` (wraps ``packages.walk.list_packages``).
  */
 export const packagesAPI = {
-  /** With the linked packages whose folder is not there, marked ``missing``. */
-  async list() {
-    const { data } = await api.get("/studio/packages", { params: { with_missing: true } })
+  /** The packages of this machine, or of `onNode`, with the linked ones whose folder is not there, marked ``missing``. */
+  async list({ onNode } = {}) {
+    const params = { with_missing: true, ...elsewhere(onNode) }
+    const { data } = await api.get("/studio/packages", { params })
     return data
   },
   async summary(name) {

@@ -347,7 +347,8 @@ New sessions of a user are saved in the user's own folder in every mode.
 (Settings → **Machines**, or ``kt serve start --mode lab-host``), a worker belongs to one account, and only
 that account sees it, its creatures and its sessions. The token the worker shows
 decides: the main one (``--lab-token``) belongs to the first active
-administrator. An administrator makes the token of another account with
+administrator. An administrator copies the command for the machine of another account
+under **Name and start…** in Settings → **Machines**, or makes its token with
 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>``; it is kept in
 ``users/<user_id>/worker-token``. A new token does not disconnect workers that
 are connected. ``?account=<user_id>`` also works on ``GET /api/lab/status`` and

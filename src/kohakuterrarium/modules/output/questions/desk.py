@@ -17,6 +17,7 @@ from kohakuterrarium.modules.output.questions.model import (
     YES,
     answer_message,
     is_proposal,
+    may_answer_hint,
     named,
     read_answer,
     split_version_id,
@@ -76,6 +77,10 @@ class QuestionDesk:
         self._noted: Any = None
         # Gives the creature a message under an id; set by who hosts it.
         self.deliver: Callable[[str, str], Any] = self._inject
+        # Whether the asker sits outside KT and reads messages only, no slips.
+        self.outside = False
+        # How it says that words of the user answered the question ``{id}``.
+        self.closes_with = "call `ask` with `id` and `close`"
 
     @property
     def _agent(self) -> Any:
@@ -219,7 +224,8 @@ class QuestionDesk:
         )
         self.note_answer(question, reply)
         message = answer_message(question.id, question.spec, answer, reply.user or "")
-        if answer.kind == NO and not (answer.text or answer.remarks):
+        bare_no = answer.kind == NO and not (answer.text or answer.remarks)
+        if bare_no and not self.outside:
             self._agent.add_slip(
                 message,
                 source=SOURCE,
@@ -265,6 +271,12 @@ class QuestionDesk:
             return
         self._widgets.close_legacy(question.id, "replaced")
         self._over(question)
+
+    def cancel_all(self) -> None:
+        """End what is open: nobody is left who would read an answer."""
+        for question in self.own():
+            self._widgets.close_legacy(question.id, "cancelled")
+            self._over(question)
 
     def taken_back(self, input_id: str) -> None:
         """The user took an answer back before the creature read it: ask again."""
@@ -320,8 +332,7 @@ class QuestionDesk:
         if len(found) == 1:
             question = found[0]
             self._agent.add_slip(
-                f"[Your question {named(question.id, question.spec)} is open. If this "
-                "answers it, call `ask` with `id` and `close`.]",
+                may_answer_hint(named(question.id, question.spec), self.closes_with),
                 source=SOURCE,
                 key=_OPEN,
             )
@@ -329,7 +340,7 @@ class QuestionDesk:
     def reminders(self, held: Callable[[str], bool]) -> list[Slip]:
         """A slip about the open questions the creature's context does not hold."""
         lost = [one for one in self.open() if not held(one.question_id)]
-        if not lost:
+        if not lost or self.outside:
             return []
         names = "\n".join(f"- {named(one.id, one.spec)}" for one in lost)
         text = f"[Your open questions to the user:\n{names}]"
