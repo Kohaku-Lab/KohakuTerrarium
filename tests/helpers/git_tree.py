@@ -1,8 +1,23 @@
 """A real Git working tree for tests, made with the real Git program."""
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
+
+# A commit starts no upkeep that goes on beside the test.
+_SETTINGS = """[user]
+\temail = t@example.com
+\tname = t
+[core]
+\tautocrlf = false
+[commit]
+\tgpgsign = false
+[maintenance]
+\tauto = false
+[gc]
+\tauto = 0
+"""
 
 
 class Tree:
@@ -11,14 +26,16 @@ class Tree:
     def __init__(self, root: Path, *init: str) -> None:
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
-        self.git("init", "-q", "-b", "main", *init, ".")
-        self.git("config", "user.email", "t@example.com")
-        self.git("config", "user.name", "t")
-        self.git("config", "core.autocrlf", "false")
-        self.git("config", "commit.gpgsign", "false")
-        # A commit starts no upkeep that goes on beside the test.
-        self.git("config", "maintenance.auto", "false")
-        self.git("config", "gc.auto", "0")
+        self.git("init", "-q", "-b", "main", "--template=", *init, ".")
+        with open(root / ".git/config", "a", encoding="utf-8") as config:
+            config.write(_SETTINGS)
+
+    def copy(self, root: Path) -> "Tree":
+        """The same tree, its repository included, in another folder."""
+        shutil.copytree(self.root, root)
+        copied = object.__new__(Tree)
+        copied.root = root
+        return copied
 
     def git(self, *args: str, check: bool = True) -> str:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
