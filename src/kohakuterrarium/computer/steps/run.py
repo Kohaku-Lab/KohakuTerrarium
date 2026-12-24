@@ -195,6 +195,9 @@ class StepRun:
                 said = await self._doer.perform(step) or {}
                 self.report.notes.append(f"{where} open: {said.get('text', '')}")
                 await self._judge.wait_for({"still": OPENED_STILL_MS}, OPENED_S)
+            case "type":
+                if said := await self._doer.perform(step):
+                    self.report.notes.append(f"{where} type: {said['text']}")
             case _:
                 await self._doer.perform(step)
 

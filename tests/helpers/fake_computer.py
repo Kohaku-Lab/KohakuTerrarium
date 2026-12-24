@@ -153,7 +153,7 @@ class FakeScreen:
             answer = await answer
         if step["do"] == "run":
             return answer or {"exit": 0, "text": "", "cut": False}
-        return None
+        return answer if step["do"] == "type" else None
 
     async def let_go(self) -> None:
         self.desktop.let_go += 1
