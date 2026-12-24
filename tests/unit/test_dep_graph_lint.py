@@ -6,40 +6,31 @@ Re-runs the same checks the CI lint job runs:
 3. Every in-function import is either auto-allowed (optional/platform/
    try-except ImportError) or explicitly listed in
    ``scripts/dep_graph_allowlist.json`` with a reason.
-
-The script lives outside ``src/``; load it by path so the test runs from
-the in-place layout without requiring a pip install of ``scripts``.
 """
 
 import ast
 import functools
-import importlib.util
 from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT_PATH = REPO_ROOT / "scripts" / "dep_graph.py"
+from tests.helpers.scripts import ROOT, load_script
 
+dep_graph = load_script("scripts/dep_graph.py")
 
-def _load_dep_graph():
-    spec = importlib.util.spec_from_file_location("dep_graph", SCRIPT_PATH)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
+# One worker reads the sources, once for all tests of this group.
+over_the_sources = pytest.mark.xdist_group("dep_graph")
 
 
 @functools.cache
 def _source_facts():
-    """What the linter reads in src/, read once; call it from ``REPO_ROOT``."""
-    return _load_dep_graph().collect_facts()
+    """What the linter reads in src/, read once; call it from ``ROOT``."""
+    return dep_graph.collect_facts()
 
 
+@over_the_sources
 def test_dep_graph_passes_all_gates(monkeypatch):
-    monkeypatch.chdir(REPO_ROOT)
-    dep_graph = _load_dep_graph()
-
+    monkeypatch.chdir(ROOT)
     facts, parse_errors, all_modules = _source_facts()
     assert parse_errors == [], f"unexpected parse errors: {parse_errors}"
 
@@ -82,7 +73,6 @@ def test_dep_graph_passes_all_gates(monkeypatch):
     ],
 )
 def test_a_deferred_import_is_an_edge_of_the_graph(source):
-    dep_graph = _load_dep_graph()
     facts = dep_graph.extract_imports(
         ast.parse(source), "kohakuterrarium.core.events", Path("events.py")
     )
@@ -95,13 +85,13 @@ def test_a_deferred_import_is_an_edge_of_the_graph(source):
     assert not eager
 
 
+@over_the_sources
 def test_browser_and_computer_import_only_errors_and_utils(monkeypatch):
     """No ``browser/`` or ``computer/`` module imports the rest of the framework, at any depth.
 
     Imports inside functions and under ``TYPE_CHECKING`` count too.
     """
-    monkeypatch.chdir(REPO_ROOT)
-    dep_graph = _load_dep_graph()
+    monkeypatch.chdir(ROOT)
     facts, _, all_modules = _source_facts()
     assert dep_graph.check_allowed_tiers(facts, all_modules) == []
     for tier in ("browser", "computer"):
@@ -109,7 +99,6 @@ def test_browser_and_computer_import_only_errors_and_utils(monkeypatch):
 
 
 def test_the_browser_boundary_check_sees_every_kind_of_import():
-    dep_graph = _load_dep_graph()
     modules = {
         "kohakuterrarium",
         "kohakuterrarium.browser.x",
@@ -161,6 +150,7 @@ def test_the_browser_boundary_check_sees_every_kind_of_import():
     )
 
 
+@over_the_sources
 def test_allowlist_entries_are_line_free_and_live(monkeypatch):
     """Every allowlist entry matches by file+function+target and still
     covers a real in-function import.
@@ -169,9 +159,7 @@ def test_allowlist_entries_are_line_free_and_live(monkeypatch):
     rewrites shifted 22 entries at once), and stale entries accumulate
     silently because the linter never reports unused ones.
     """
-    monkeypatch.chdir(REPO_ROOT)
-    dep_graph = _load_dep_graph()
-
+    monkeypatch.chdir(ROOT)
     facts, parse_errors, _ = _source_facts()
     assert parse_errors == []
     fn_facts = [f for f in facts if f["in_function"]]
