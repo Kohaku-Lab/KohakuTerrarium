@@ -3,6 +3,7 @@
 import asyncio
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
@@ -60,12 +61,22 @@ async def world(tmp_path, monkeypatch):
         await restoring
 
 
-async def test_it_waits_and_answers_with_the_session_that_was_opened(world):
+async def test_it_waits_and_answers_with_the_session_that_was_opened(
+    world, monkeypatch
+):
     engine, client, url, gate, restoring = world
+    tried = set()
+
+    async def pause(_seconds):
+        tried.add(asyncio.current_task())
+        await asyncio.sleep(0.01)
+
+    monkeypatch.setattr(opening, "asyncio", SimpleNamespace(sleep=pause))
     asked = [asyncio.create_task(client.post(f"{url}/preflight", json={}))]
     asked.append(asyncio.create_task(client.post(url, json={})))
-    done, _ = await asyncio.wait(asked, timeout=0.5)
-    assert not done, [task.result().text for task in done]
+    await wait_until(lambda: len(tried) == 2 or any(task.done() for task in asked))
+    early = [task.result().text for task in asked if task.done()]
+    assert not early
     gate.set()
     check, resumed = await asyncio.gather(*asked)
     assert (check.status_code, check.json()["ready"]) == (200, True)

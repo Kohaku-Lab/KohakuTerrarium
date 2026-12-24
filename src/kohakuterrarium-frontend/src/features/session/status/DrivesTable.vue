@@ -12,7 +12,7 @@
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
-    <table v-else class="w-full kt-text-body">
+    <table v-else class="w-full kt-text-body whitespace-nowrap">
       <thead class="kt-text-caption text-warm-500 text-left">
         <tr class="border-b kt-v2-line">
           <th class="font-medium px-4 py-2">{{ t("status.col.title") }}</th>
@@ -30,8 +30,8 @@
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="kt-text-caption px-2 py-1.5 text-warm-500">{{ row.kind || "—" }}</td>
-          <td class="px-2 py-1.5 text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner) }}</td>
-          <td class="px-4 py-1.5 text-warm-600 dark:text-warm-300">{{ assigneeName(row.assignee_creature_id) }}</td>
+          <td class="px-2 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ actorLabel(row.owner) }}</td>
+          <td class="px-4 py-1.5 max-w-40 truncate text-warm-600 dark:text-warm-300">{{ assigneeName(row.assignee_creature_id) }}</td>
         </tr>
       </tbody>
     </table>

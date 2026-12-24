@@ -8,7 +8,7 @@ the admin role or ``FOR_USERS`` says why they may call it.
 
 import fastapi.routing
 import pytest
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, WebSocket
 from fastapi.testclient import TestClient
 from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
@@ -137,6 +137,19 @@ FOR_USERS = {
 }
 
 
+# What the admin token protects also where nobody has an account.
+HOST_SETTINGS = (
+    "/api/settings/keys",
+    "/api/settings/backends",
+    "/api/settings/profiles",
+    "/api/settings/default-model",
+    "/api/settings/mcp",
+    "/api/settings/config-files/",
+    "/api/registry/",
+    "/api/extensions/ui/",
+)
+
+
 class _Reached:
     """Stand in for every handler, so no request of the table does anything."""
 
@@ -201,8 +214,8 @@ def _ask(client, method, path, headers=None):
     return answer.status_code, body, answer.headers.get("x-auth-required")
 
 
-@pytest.mark.parametrize("lab_mode", ["standalone", "lab-host"])
 class TestEveryRoute:
+    @pytest.mark.parametrize("lab_mode", ["standalone", "lab-host"])
     def test_anonymous_callers_are_refused(self, accounts, lab_mode):
         app = _app(lab_mode)
         served = served_routes(app)
@@ -221,19 +234,14 @@ class TestEveryRoute:
             }
         assert open_paths == PUBLIC | OUTSIDE
 
-    def test_a_signed_in_user_passes_everywhere(self, accounts, lab_mode):
-        app = _app(lab_mode)
+    @pytest.mark.parametrize("mode", ["required", "optional", "off"])
+    def test_nobody_else_is_refused(self, accounts, mode):
+        """A signed-in user with accounts on, anybody where they are not required."""
+        app = _app("lab-host", mode)
         served = served_routes(app)
-        user = _bearer()
+        login = _bearer() if mode == "required" else {}
         with _behind_the_gate(app, one_loop_client) as client:
-            assert [r for r in served if _ask(client, *r, user)[0] != 299] == []
-
-    @pytest.mark.parametrize("mode", ["optional", "off"])
-    def test_other_modes_refuse_nobody(self, accounts, lab_mode, mode):
-        app = _app(lab_mode, mode)
-        served = served_routes(app)
-        with _behind_the_gate(app, one_loop_client) as client:
-            assert [r for r in served if _ask(client, *r)[0] != 299] == []
+            assert [r for r in served if _ask(client, *r, login)[0] != 299] == []
 
 
 def _for_users(path) -> str | None:
@@ -367,7 +375,13 @@ class TestHostWideRoutes:
                 r for r in routes if _refusal(client, *r, {}) == (401, "admin_required")
             }
             assert self.LAB not in asked and ("WS", "/ws/app/update") not in asked
-            assert (("POST", "/api/settings/keys") in asked) == bool(admin_token)
+            settings = {
+                r
+                for r in routes
+                if r[1].startswith(HOST_SETTINGS) and not _for_users(r[1])
+            }
+            assert len(settings) > 15
+            assert settings - asked == (set() if admin_token else settings)
             assert bool(asked) == bool(admin_token)
 
 
@@ -409,8 +423,11 @@ class TestCredentials:
         for path in ("/api/ext/pkg/ui/forged/main.js", "/api/ext/pkg/data"):
             assert _ask(client, "GET", path)[0] == 401
 
-    def test_a_page_of_another_origin_can_ask_and_read_the_refusal(self, accounts):
-        client = _behind_the_gate(_app())
+    @pytest.mark.parametrize("auth", [{}, {"mode": "off", "host_token": "t"}])
+    def test_a_page_of_another_origin_can_ask_and_read_the_refusal(
+        self, accounts, auth
+    ):
+        client = _behind_the_gate(_app(**auth))
         origin = {"Origin": "http://elsewhere.test"}
         preflight = client.options(
             self.PATH,
@@ -447,10 +464,17 @@ def test_a_multi_node_service_is_not_handed_to_anonymous_callers(accounts, mode)
     def probe(found=Depends(get_service)):
         return {"shared": found is service}
 
+    @app.websocket("/probe")
+    async def socket(websocket: WebSocket, found=Depends(get_service)):
+        await websocket.accept()
+        await websocket.send_json({"shared": found is service})
+
     client = TestClient(app)
     assert client.get("/probe", headers=_bearer()).json() == {"shared": True}
-    anonymous = _ask(client, "GET", "/probe")
     if mode == "required":
-        assert anonymous == (401, REFUSAL, "user")
+        for method in ("GET", "WS"):
+            assert _ask(client, method, "/probe") == (401, REFUSAL, "user")
     else:
-        assert anonymous == (200, {"shared": True}, None)
+        assert client.get("/probe").json() == {"shared": True}
+        with client.websocket_connect("/probe") as opened:
+            assert opened.receive_json() == {"shared": True}

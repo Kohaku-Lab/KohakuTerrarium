@@ -107,10 +107,12 @@ export const useJoiningStore = defineStore("joining", () => {
   function command({ name = "", atLogin = false } = {}) {
     if (!address.value || !token.value) return ""
     const called = name ? `--name ${name} ` : ""
+    // zsh would look for files with the brackets of an IPv6 address.
+    const at = address.value.includes("[") ? `"${address.value}"` : address.value
     // What starts at login is known by its name from then on.
     if (atLogin)
-      return `kt service install --client ${called || "--name worker-1 "}--host-url ${address.value} --host-token ${token.value}`
-    return `kt client ${called}--host ${address.value} --token ${token.value}`
+      return `kt service install --client ${called || "--name worker-1 "}--host-url ${at} --host-token=${token.value}`
+    return `kt client ${called}--host ${at} --token=${token.value}`
   }
 
   return {

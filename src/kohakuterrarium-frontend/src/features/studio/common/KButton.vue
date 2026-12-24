@@ -1,5 +1,5 @@
 <template>
-  <button :type="type" :disabled="disabled" :class="['inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors select-none', sizeClasses, variantClasses, disabled && 'opacity-50 cursor-not-allowed', !disabled && 'cursor-pointer']" @click="$emit('click', $event)">
+  <button :type="type" :disabled="disabled" :class="['inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors select-none', sizeClasses, variantClasses, disabled && 'opacity-50 cursor-not-allowed', !disabled && 'cursor-pointer']" @click="$emit('click', $event)">
     <div v-if="icon" :class="[icon, 'shrink-0', iconSizeClass]" />
     <slot />
   </button>

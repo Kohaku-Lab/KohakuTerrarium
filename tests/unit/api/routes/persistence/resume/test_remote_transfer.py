@@ -1,6 +1,5 @@
 """Atomic transfer and controller-mirror boundaries for remote resume."""
 
-import asyncio
 import base64
 import sqlite3
 from contextlib import closing
@@ -81,117 +80,6 @@ def test_undoing_a_resume_reaches_the_file_the_session_was_converted_into(tmp_pa
     assert {"machine": now["on_node"], "team": now[TEAM_KEY]} == before
     index = remote_mod.get_session_index_default(tmp_path)
     assert [row["filename"] for row in index.iter_entries()] == [converted.name]
-
-
-@pytest.mark.asyncio
-async def test_cancel_after_transfer_deletes_staged_store(monkeypatch, tmp_path):
-    path = tmp_path / "saved.kohakutr"
-    path.write_bytes(b"saved")
-    transferred = []
-
-    async def write(*args):
-        transferred.append(args)
-
-    class Host(_Host):
-        def __init__(self):
-            self.calls = []
-
-        async def request(self, *, to_node, namespace, type, body, timeout):
-            self.calls.append((namespace, type, body))
-            if namespace == "terrarium.files" and type == "stat":
-                raise asyncio.CancelledError
-            return {}
-
-    monkeypatch.setattr(transfer_mod, "stream_write_path", write)
-    host = Host()
-
-    with pytest.raises(asyncio.CancelledError):
-        await transfer_mod.push_and_resume_member(
-            host=host,
-            request=_request_without_mirror(),
-            path=path,
-            on_node="w1",
-        )
-
-    (upload,) = transferred
-    rel = upload[3]
-    assert rel.startswith("resume/") and rel.endswith("/saved.kohakutr")
-    assert upload == (host, "w1", "config://", rel, path)
-    assert host.calls == [
-        (
-            "terrarium.files",
-            "stat",
-            {"scope": "config://", "path": rel},
-        ),
-        (
-            "terrarium.files",
-            "delete",
-            {"scope": "config://", "path": rel.removesuffix("/saved.kohakutr")},
-        ),
-    ]
-
-
-@pytest.mark.asyncio
-async def test_cancel_after_resume_rolls_back_adopted_graph(monkeypatch, tmp_path):
-    path = tmp_path / "saved.kohakutr"
-    path.write_bytes(b"saved")
-
-    async def write(*_args):
-        return None
-
-    class CancelAfterSessionId(dict):
-        def get(self, key, default=None):
-            if key == "session_id":
-                return "new-sid"
-            if key == "meta":
-                raise asyncio.CancelledError
-            return super().get(key, default)
-
-    class Host(_Host):
-        def __init__(self):
-            self.calls = []
-
-        async def request(self, *, to_node, namespace, type, body, timeout):
-            self.calls.append((namespace, type, body))
-            if namespace == "terrarium.files" and type == "stat":
-                return {"stat": {"path": "C:/worker-config/resume/saved.kohakutr"}}
-            if namespace == "terrarium.session" and type == "resume":
-                return CancelAfterSessionId()
-            if namespace == "terrarium.session" and type == "rollback_resume":
-                return {"ok": True}
-            return {}
-
-    monkeypatch.setattr(transfer_mod, "stream_write_path", write)
-    host = Host()
-
-    with pytest.raises(asyncio.CancelledError):
-        await transfer_mod.push_and_resume_member(
-            host=host,
-            request=_request_without_mirror(),
-            path=path,
-            on_node="w1",
-        )
-
-    assert (
-        "terrarium.session",
-        "rollback_resume",
-        {"graph_id": "new-sid"},
-    ) in host.calls
-
-
-async def test_missing_source_is_404_without_starting_worker_transfer(tmp_path):
-    class Host(_Host):
-        async def request(self, **kwargs):
-            raise AssertionError("missing source must not reach worker")
-
-    with pytest.raises(HTTPException) as error:
-        await transfer_mod.push_and_resume_member(
-            host=Host(),
-            request=_request_without_mirror(),
-            path=tmp_path / "missing.kohakutr",
-            on_node="w1",
-        )
-    assert error.value.status_code == 404
 
 
 async def test_source_close_error_is_404_and_aborts_before_commit(

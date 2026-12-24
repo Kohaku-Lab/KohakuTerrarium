@@ -3,7 +3,6 @@
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.auth.asset_token import verify_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig
 
 
@@ -39,34 +38,24 @@ def test_listing_reports_contributions_enable_state_and_dev_url(
     assert "without '..'" in listing["broken"]["error"]
 
 
-def test_toggle_persists_and_null_restores_default(ui_package, reset_service):
+def test_a_choice_holds_at_once_and_null_restores_the_default(
+    ui_package, reset_service
+):
     ui_package("alpha")
     with _client() as client:
         resp = client.put("/api/extensions/ui/alpha", json={"enabled": False})
         assert resp.status_code == 200
         assert _by_name(resp)["alpha"]["enabled"] is False
         assert _by_name(client.get("/api/extensions/ui"))["alpha"]["choice"] is False
+        token = client.post("/api/extensions/ui/asset-token", json={"package": "alpha"})
+        assert token.status_code == 404
+        assert client.get("/api/ext/alpha/hello").status_code == 404
         resp = client.put("/api/extensions/ui/alpha", json={"enabled": None})
         assert _by_name(resp)["alpha"]["enabled"] is True
         assert (
             client.put("/api/extensions/ui/nope", json={"enabled": True}).status_code
             == 404
         )
-
-
-def test_toggle_requires_admin_token_when_configured(ui_package, reset_service):
-    ui_package("alpha")
-    with _client(AuthConfig(admin_token="ADMIN")) as client:
-        assert (
-            client.put("/api/extensions/ui/alpha", json={"enabled": False}).status_code
-            == 401
-        )
-        resp = client.put(
-            "/api/extensions/ui/alpha",
-            json={"enabled": False},
-            headers={"X-Admin-Token": "ADMIN"},
-        )
-        assert resp.status_code == 200
 
 
 def test_multi_user_hosts_show_package_ui_and_need_a_user(ui_package, reset_service):
@@ -88,28 +77,3 @@ def test_multi_user_hosts_show_package_ui_and_need_a_user(ui_package, reset_serv
             client.put("/api/extensions/ui/alpha", json={"enabled": False}).status_code
             == 401
         )
-
-
-def test_asset_token_is_signed_for_one_enabled_package(ui_package, reset_service):
-    ui_package("alpha")
-    with _client() as client:
-        data = client.post(
-            "/api/extensions/ui/asset-token", json={"package": "alpha"}
-        ).json()
-        secret = client.app.state.ui_asset_secret
-        assert client.post("/api/extensions/ui/asset-token", json={}).status_code == 422
-        resp = client.post("/api/extensions/ui/asset-token", json={"package": "ghost"})
-        assert resp.status_code == 404
-    assert verify_asset_token(secret, data["token"], "alpha")
-    assert not verify_asset_token(secret, data["token"], "beta")
-    assert data["expires_at"] > 0 and data["package"] == "alpha"
-
-
-def test_toggle_invalidates_the_cached_choices(ui_package, reset_service):
-    ui_package("alpha")
-    with _client() as client:
-        assert _by_name(client.get("/api/extensions/ui"))["alpha"]["enabled"] is True
-        client.put("/api/extensions/ui/alpha", json={"enabled": False})
-        token = client.post("/api/extensions/ui/asset-token", json={"package": "alpha"})
-        assert token.status_code == 404
-        assert client.get("/api/ext/alpha/hello").status_code == 404

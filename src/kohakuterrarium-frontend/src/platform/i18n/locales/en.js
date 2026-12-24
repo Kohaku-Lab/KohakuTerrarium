@@ -1249,7 +1249,6 @@ export default {
     `${n} machine${n === 1 ? "" : "s"} connected to this lab — click for details`,
   "cluster.popover.title": "Connected machines",
   "cluster.popover.close": "Close",
-  "cluster.site.host": "host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "creature" : "creatures"}`,
   "cluster.chat.crossSiteBadge": "cross-machine",
   "cluster.spawn.label": "Run on",
