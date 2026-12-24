@@ -52,7 +52,7 @@
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
                   </template>
                 </component>
-                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 pt-3">
+                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 py-3">
                   <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="true" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
                 </div>
               </div>

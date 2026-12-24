@@ -149,7 +149,6 @@ export default {
   "advanced.description":
     "Direkter Zugriff auf die YAML- / JSON-Konfigurationsdateien des Frameworks. Änderungen werden vor dem Speichern validiert und Caches neu geladen.",
   "advanced.colName": "Name",
-  "advanced.colPath": "Pfad",
   "advanced.colKind": "Typ",
   "advanced.colSize": "Größe",
   "advanced.colMtime": "Geändert",
@@ -320,12 +319,11 @@ export default {
   "settings.keys.deleted": ({ provider }) => `API-Schlüssel für ${provider} gelöscht`,
   "settings.keys.deleteFailed": "Löschen des API-Schlüssels fehlgeschlagen",
   "settings.models.storageHint":
-    "Benutzerdefinierte Modellprofile werden in ~/.kohakuterrarium/llm_profiles.yaml gespeichert",
+    "Eigene Vorgaben werden in ~/.kohakuterrarium/llm_profiles.yaml gespeichert",
   "settings.models.deleteConfirm": "Diese Vorgabe löschen?",
 
-  "settings.models.update": "Aktualisieren",
   "settings.models.saved": "Vorgabe „{name}“ gespeichert",
-  "settings.models.saveFailed": "Speichern des Profils fehlgeschlagen",
+  "settings.models.saveFailed": "Speichern der Vorgabe fehlgeschlagen",
   "settings.models.deleted": "Vorgabe „{name}“ gelöscht",
   "settings.models.setAsDefault": "Als Standard festlegen",
   "settings.models.setDefaultHint": "Diese Vorgabe zum Standard für Kreaturen machen.",
@@ -611,7 +609,7 @@ export default {
   "studio.model.letUserChooseHint":
     "Kein Modell festlegen – es gilt der eingestellte Standard (`kt model default`).",
   "studio.model.letUserChooseShort": "Standard der Nutzer",
-  "studio.model.orPick": "Oder ein bestimmtes Profil wählen",
+  "studio.model.orPick": "Oder eine bestimmte Vorgabe wählen",
   "studio.model.userDefault": "Standard",
   "studio.model.notAvailable": "(nicht verfügbar)",
   "studio.model.noMatch": "Keine passenden Modelle.",
