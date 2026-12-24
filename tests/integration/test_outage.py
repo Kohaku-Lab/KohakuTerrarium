@@ -294,11 +294,10 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             # Waiting is no work, for the limits of the creature and for who looks at
             # it, and each further try leaves nothing in the session.
             work = SimpleNamespace(now=1000.0)
-            work.monotonic = lambda: work.now
             limits = TerminationConfig(max_duration=600, idle_timeout=300)
             world.agent._termination_checker = checker = TerminationChecker(limits)
             with monkeypatch.context() as patch:
-                patch.setattr(work_clock, "time", work)
+                patch.setattr(work_clock, "awake", lambda: work.now)
                 checker.attach_waits(world.agent.outage.waits)
                 checker.start()
                 script += [DOWN, DOWN, DOWN, Answer("worked")]

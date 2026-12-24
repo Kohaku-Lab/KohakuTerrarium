@@ -59,20 +59,18 @@ def stored(name):
 
 def test_the_tokens_of_a_server(home, capsys):
     token = lambda name="host_token": read_config_toml()["auth"][name]
-    assert kt("show-host-token", "--yes") == 0
+    assert kt("show-host-token") == 0
     assert "(host_token is not set)" in capsys.readouterr().out
-    assert kt("show-host-qr", "--yes") == 1
+    assert kt("show-host-qr") == 1
     assert kt("set-admin-token") == kt("set-host-token") == 0
     first, admin = token(), token("admin_token")
     assert len(first) == 64
     capsys.readouterr()
 
-    # Nothing secret is shown to who has not said so.
-    assert kt("show-host-token") == kt("show-host-qr") == 1
-    seen = capsys.readouterr()
-    assert first not in seen.out + seen.err
-    assert kt("show-host-token", "--yes") == 0
-    assert capsys.readouterr().out.strip() == first
+    # Old scripts say --yes, which means nothing any more.
+    for said in ((), ("--yes",)):
+        assert kt("show-host-token", *said) == 0
+        assert capsys.readouterr().out.strip() == first
 
     assert kt("rotate-host-token") == 0
     assert token() != first and token("admin_token") == admin
@@ -81,7 +79,7 @@ def test_the_tokens_of_a_server(home, capsys):
     write_auth_section({"host_token": "abc def/+="})
     capsys.readouterr()
     url = "https://kt.home.lan:8001"
-    assert kt("show-host-qr", "--yes", "--url", url) == 0
+    assert kt("show-host-qr", "--url", url) == 0
     shown = capsys.readouterr().out
     assert "ktconnect://kt.home.lan:8001/?token=abc%20def%2F%2B%3D" in shown
     assert "scheme=https" in shown

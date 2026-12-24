@@ -82,11 +82,10 @@ const FAILED = { id: "failed", text: "history.failed", dot: "bg-coral", words: "
 /**
  * Where a session stands, or null when there is nothing to say: the text key,
  * the full colour of its dot (or an icon instead) and the class of its words.
- * Of a running one whose last turn went wrong the dot says that it runs.
  */
 export function standingOf(row) {
   if (row.live || row.status === "running") {
-    if (row.failed) return { ...FAILED, dot: "bg-aquamarine" }
+    if (row.failed) return FAILED
     return {
       id: "running",
       text: "lab.rail.running",

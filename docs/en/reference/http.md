@@ -232,6 +232,9 @@ Cut the conversation off at a message without answering. Returns
 | `GET {creature}/jobs` | The running jobs. |
 | `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
 | `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
+| `POST {creature}/shell-lines` | Run a shell line of the user in the creature's folder, on its machine: `{id, line}`, with an `id` of your own; the same `id` again runs nothing. Returns `machine` and `folder`. Not for limited accounts, like the two below. |
+| `GET {creature}/shell-lines/{id}?after=` | Its output from character `after` on: `{start, text, cursor, running}`, at the end also `code`, `stopped` or `error`. Waits some seconds for something new. A line that nobody asks for during ten minutes is ended. |
+| `DELETE {creature}/shell-lines/{id}` | End it and what it started. |
 
 ### Settings of a running creature
 
@@ -919,18 +922,19 @@ Read a text file.
 - Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
 
-With `session` and `creature` the read is confined to that creature: `path` may
-be relative to its working directory, or be an artifact URL of its session, and
-anything outside (through `..`, links, network shares or URLs) is refused as
-`outside`, and a text over 2 MB as `too_large`. The creature is looked up in the
+With `session` and `creature` the file is one that this creature names: `path` may
+be relative to its working directory, or be an artifact URL of its session. It may
+lie outside that directory, as far as the caller may read files there. A network
+share outside it is refused as `outside`, a URL as `invalid`, and a text over 2 MB
+as `too_large`. The creature is looked up in the
 requesting user's own engine, and the file is read on the machine that runs it.
 
 ### `GET /api/files/raw`
 
-A file's bytes with its media type. Same query params, confinement and errors as
-`GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
+A file's bytes with its media type. Same query params and errors as
+`GET /api/files/read`, with a 32 MB limit for a file of a creature, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
-`Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+`Content-Security-Policy`, and HTML of a creature is returned as `text/plain`.
 
 - `conversation` and `speaker` name the session and creature that show the file. It
   is then read on the machine of that session; `503` with the code `away` when that
@@ -1375,7 +1379,9 @@ From the client:
   `superseded` (answered elsewhere) or `unknown` (nobody waits for it any more).
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
-  and what happens in them.
+  and what happens in them. With a `confirm` of your own a `widget_msg` is taken once, however
+  often it comes, and each of them is answered by a `widget_ack` with the same `confirm` and a
+  `status`.
 - `{"type": "ping"}`: answered with `{"type": "pong"}`. A phone that lost its network
   for a while keeps a connection that carries nothing any more; this finds out.
 

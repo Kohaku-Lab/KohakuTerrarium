@@ -5,11 +5,11 @@
       <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-headline">{{ digest?.summary || name }}</span>
       <span class="mt-px flex items-center gap-1.5 min-w-0 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
         <template v-if="digest?.summary"
-          ><span class="min-w-0 truncate" :class="asks.length ? 'max-w-[40%] shrink-0' : 'shrink'">{{ beside }}</span
+          ><span class="min-w-0 truncate">{{ beside }}</span
           ><span>·</span></template
         >
-        <template v-if="asks.length"
-          ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="min-w-0 truncate font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ waitLine(asks[0], name, t) }}</span></template
+        <template v-if="waits.length"
+          ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
         >
         <template v-else-if="silent"
           ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
@@ -17,8 +17,11 @@
         <template v-else-if="busy"
           ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template
         >
-        <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light">{{ t("touch.lab.failed") }}</span>
-        <span v-else class="shrink-0">{{ t("touch.lab.idle") }}</span>
+        <span v-else-if="state === 'failed'" class="shrink-0 text-coral-shadow dark:text-coral-light" data-test="lab-failed">{{ [t("touch.lab.failed"), rested].filter(Boolean).join(" · ") }}</span>
+        <template v-else-if="asks.length"
+          ><span class="i-carbon-help shrink-0" /><span class="shrink-0" data-test="lab-asked">{{ t("question.list") }}</span></template
+        >
+        <span v-else class="shrink-0" data-test="lab-rested">{{ rested || t("touch.lab.idle") }}</span>
         <template v-if="row?.started_by"
           ><span>·</span><span class="min-w-0 truncate" data-test="lab-started-by">{{ t("symbionts.startedBy", { name: row.started_by }) }}</span></template
         >
@@ -33,14 +36,15 @@ import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import { nameBeside } from "@/features/lab/model/labSessions"
+import { whenLabel } from "@/features/history/list/historyRows"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
-import { waitLine } from "@/features/shell/waiting/approval"
+import { isPatient } from "@/features/shell/waiting/model"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One running session: what it is about, its name, and what is asked of the
- * user (`asks`) or being done now. `row` is its entry in the open-sessions list. A tap emits
+ * One running session: what it is about, its name, and that it waits for the
+ * user (`asks`, told in full above), what is being done now, or when it last was at work. `row` is its entry in the open-sessions list. A tap emits
  * `open`, a held finger `more`.
  */
 const props = defineProps({
@@ -56,7 +60,8 @@ const emit = defineEmits(["open", "more"])
 const { t } = useI18n()
 const name = computed(() => props.session.name)
 const beside = computed(() => nameBeside(props.session, props.digest?.summary))
-const waits = computed(() => props.asks.map((ask) => ask.who))
+const waits = computed(() => props.asks.filter((ask) => !isPatient(ask)).map((ask) => ask.who))
+const rested = computed(() => whenLabel(props.row?.turn?.ended_at || props.digest?.lastActive, t))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))
 const silent = computed(() => {

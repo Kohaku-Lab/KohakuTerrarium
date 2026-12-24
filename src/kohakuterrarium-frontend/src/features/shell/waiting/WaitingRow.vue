@@ -7,6 +7,7 @@
       <span v-else-if="line" class="block truncate kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>
+    <span v-if="since" class="shrink-0 kt-text-caption text-warm-500" data-test="waiting-since">{{ since }}</span>
     <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
   </button>
 </template>
@@ -16,14 +17,16 @@ import { computed } from "vue"
 
 import PathText from "@/design/PathText.vue"
 import { parseLocalPath } from "@/features/chat/markdown/localPaths"
+import { whenLabel } from "@/features/history/list/historyRows"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { askOf } from "@/features/shell/waiting/approval"
-import { isPatient, openCount } from "@/features/shell/waiting/model"
+import { askedAt, isPatient, openCount } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One waiting question as a row: who asks for what, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. */
+/** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. */
 const props = defineProps({ item: { type: Object, required: true }, session: { type: String, default: "" } })
 const { t } = useI18n()
+const since = computed(() => whenLabel(askedAt(props.item), t))
 const more = computed(() => openCount([props.item]) - 1)
 const ask = computed(() => askOf(props.item))
 const line = computed(() => ask.value?.text || (props.session === props.item.who ? "" : props.session))

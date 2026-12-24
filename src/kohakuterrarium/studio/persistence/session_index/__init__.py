@@ -153,6 +153,7 @@ def open_session_index(session_dir: Path | None = None) -> SessionIndex:
     with _singleton_lock:
         cached = _singletons.get(cache_key)
         if cached is not None:
+            cached.ready()
             return cached
         sidecar = sidecar_path_for(folder.expanduser().resolve(strict=False))
         instance = SessionIndex(sidecar)

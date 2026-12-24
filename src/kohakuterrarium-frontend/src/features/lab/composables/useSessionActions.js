@@ -1,6 +1,6 @@
 /**
  * What the lab does to one running session: open its chat or inspector tab,
- * and stop it after the user confirms.
+ * and stop it, after asking while a creature works.
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -27,18 +27,20 @@ export function useSessionActions() {
   }
 
   async function stop(session) {
-    try {
-      await ElMessageBox.confirm(
-        t("graph.confirm.stopSessionBody", { n: session.size }),
-        t("graph.confirm.stopSession", { name: session.name }),
-        {
-          type: "warning",
-          confirmButtonText: t("graph.action.stopSession"),
-          cancelButtonText: t("graph.action.cancel"),
-        },
-      )
-    } catch {
-      return
+    if (session.counts.busy) {
+      try {
+        await ElMessageBox.confirm(
+          t("graph.confirm.stopSessionBody", { n: session.size }),
+          t("graph.confirm.stopSession", { name: session.name }),
+          {
+            type: "warning",
+            confirmButtonText: t("graph.action.stopSession"),
+            cancelButtonText: t("graph.action.cancel"),
+          },
+        )
+      } catch {
+        return
+      }
     }
     try {
       const stopped = await sessionAPI.stopActive(session.id)

@@ -13,6 +13,7 @@ from kohakuterrarium.core.termination import (
     TerminationConfig,
     TerminationDecision,
 )
+from kohakuterrarium.utils import work_clock
 from kohakuterrarium.utils.work_clock import WaitGroup
 
 # ── helpers ─────────────────────────────────────────────────────────
@@ -37,6 +38,7 @@ def clock(monkeypatch):
 
     c = _Clock()
     monkeypatch.setattr(t.time, "monotonic", c)
+    monkeypatch.setattr(work_clock, "awake", c)
     return c
 
 

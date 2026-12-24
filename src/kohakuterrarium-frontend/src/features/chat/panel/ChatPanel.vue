@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col bg-warm-100 dark:bg-[#211F1D]">
     <div role="tablist" class="flex items-end gap-0 px-4 pt-2 shrink-0 min-w-0">
-      <div class="flex items-end overflow-x-auto scrollbar-none min-w-0">
+      <div ref="strip" class="flex items-end overflow-x-auto scrollbar-none min-w-0" @wheel="wheelAlong">
         <div v-for="tab in chat.tabs" :key="tab" role="tab" tabindex="0" :aria-selected="viewActiveTab === tab" class="relative flex items-center gap-1.5 px-3.5 py-2 kt-text-body font-medium cursor-pointer select-none rounded-t-lg -mb-px transition-colors shrink-0" :class="[isCompact ? 'min-h-11' : '', viewActiveTab === tab ? 'bg-white dark:bg-warm-900 text-warm-800 dark:text-warm-200 border border-warm-200 dark:border-warm-700 border-b-white dark:border-b-warm-900 z-10' : `${isCompact ? 'text-warm-600 dark:text-warm-400' : 'text-warm-400 dark:text-warm-500'} hover:text-warm-600 dark:hover:text-warm-400 border border-transparent`]" @click="chat.setActiveTab(tab)" @keydown.enter="chat.setActiveTab(tab)" @keydown.space.prevent="chat.setActiveTab(tab)" @dragover.prevent @drop.prevent.stop>
           <template v-if="tab === 'root'">
             <span class="w-2 h-2 rounded-full bg-amber shrink-0" />
@@ -14,7 +14,7 @@
           </template>
           <template v-else>
             <StatusDot :status="getCreatureStatus(tab)" />
-            <span>{{ tab }}</span>
+            <span>{{ labelOf(tab) }}</span>
             <SiteChip v-if="getCreatureHomeNode(tab)" :node-id="getCreatureHomeNode(tab)" />
           </template>
         </div>
@@ -53,17 +53,19 @@ import { h, inject, provide } from "vue"
 
 import StatusDot from "@/design/StatusDot.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { chatViewState, isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER_EXPAND_MESSAGE_LIMIT, CHAT_RENDER_EXPAND_UNIT_BUDGET, CHAT_RENDER_MESSAGE_LIMIT, CHAT_RENDER_UNIT_BUDGET } from "@/features/chat/transcript/chatRenderWindow"
 import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX, EMPTY_BATCH } from "@/features/chat/transcript/chatHistoryExpand"
 import { createChatScrollScheduler } from "@/features/chat/transcript/chatScrollScheduler"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
+import { isUpKey, isWriting } from "@/features/session/chat/readerGesture"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
 import { useChatStore } from "@/features/chat/store/chat"
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** A saved conversation to read, with a tab for each creature and channel; the open session's is `ChatColumn`. */
@@ -71,6 +73,8 @@ const props = defineProps({
   instance: { type: Object, required: true },
   emptyTitle: { type: String, default: "" },
   emptySubtitle: { type: String, default: "" },
+  // What the reader sees for the tab of a creature.
+  labelOf: { type: Function, default: (tab) => tab },
 })
 
 const injectedChat = inject("chatStore", null)
@@ -81,6 +85,8 @@ const { t } = useI18n()
 const { isCompact } = useDensity()
 const messagesEl = ref(null)
 const viewActiveTab = computed(() => chat.activeTab)
+const strip = ref(null)
+watch(viewActiveTab, () => strip.value?.querySelector("[aria-selected=true]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" }), { flush: "post" })
 const viewInstanceId = computed(() => props.instance?.id || chat._instanceId || null)
 const scrollScope = computed(() => ({
   instanceId: viewInstanceId.value,
@@ -352,7 +358,7 @@ function onMessagesWheel(event) {
   }
 }
 function onMessagesKeydown(event) {
-  if (["ArrowUp", "PageUp", "Home"].includes(event.key)) {
+  if (isUpKey(event) && !isWriting(event.target)) {
     historyExpander.cancelInitialFill(true)
     nudgeHistoryAtTop()
   }

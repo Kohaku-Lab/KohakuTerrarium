@@ -31,7 +31,7 @@ _BUILTIN_DRIVE_REGISTRATIONS: tuple[dict, ...] = (
         "type": "drive-registration",
         "module": None,
         "class_name": None,
-        "description": "Any other task that takes longer. The creature says itself when it is done.",
+        "description": "Does what you write in it until the creature reports it done.",
     },
     {
         "name": "goal",
@@ -41,7 +41,7 @@ _BUILTIN_DRIVE_REGISTRATIONS: tuple[dict, ...] = (
         "type": "drive-registration",
         "module": "kohakuterrarium.terrarium.drive.goal",
         "class_name": "GoalDriveRegistration",
-        "description": "The creature keeps at a goal until it is reached.",
+        "description": "Keeps a creature at one goal until it is reached.",
     },
 )
 

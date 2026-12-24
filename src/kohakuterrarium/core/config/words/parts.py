@@ -158,7 +158,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Invalid config value for tool '{name}': {said}": (
         "工具「{name}」的設定不對：{said}",
-        "工具“{name}”的设置不对：{said}",
+        "工具“{name}”的配置不对：{said}",
         "ツール「{name}」の設定が正しくありません: {said}",
         "도구 '{name}'의 설정이 올바르지 않습니다: {said}",
         "Eine Einstellung des Werkzeugs '{name}' stimmt nicht: {said}",

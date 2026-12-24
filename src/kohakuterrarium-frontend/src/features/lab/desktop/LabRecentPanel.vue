@@ -1,6 +1,6 @@
 <template>
   <aside ref="panelEl" class="kt-v2-panel kt-v2-edge shrink-0 border-l flex flex-col min-h-0" :style="collapsed ? null : { width: `${width}px` }" :class="[collapsed ? 'w-12' : '', floating ? 'absolute inset-y-0 right-0 z-5 max-w-full shadow-lg' : 'relative']" data-test="lab-recent">
-    <div v-if="!collapsed" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="t('lab.recentPanel.resize')" data-test="lab-recent-grip" @pointerdown="startDrag" @dblclick="resetWidth" />
+    <div v-if="!collapsed" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="t('shell.rail.resize')" data-test="lab-recent-grip" @pointerdown="startDrag" @dblclick="resetWidth" />
     <template v-if="collapsed">
       <div class="flex flex-col items-center gap-1 py-2">
         <button type="button" class="w-8 h-8 rounded-md flex items-center justify-center text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-700/50" :title="t('lab.recentPanel.expand')" data-test="lab-recent-collapse" @click="toggle"><span class="i-carbon-side-panel-open" /></button>
@@ -21,16 +21,16 @@
         <div v-if="recent.error.value" class="kt-v2-line border-t px-3.5 py-3 kt-text-caption text-coral" role="alert">{{ recent.error.value }}</div>
         <div v-else-if="!recent.rows.value.length" class="kt-v2-line border-t px-3.5 py-3 kt-text-caption text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value ? line : t("sessions.noSaved") }}</div>
         <template v-else>
-          <LabRecentRow v-for="r in recent.rows.value" :key="r.key" :row="r" :open="openKey === r.key" :resuming="recent.resuming.value" @toggle="openKey = openKey === $event ? null : $event" @view="recent.view" @resume="recent.resume" />
+          <LabRecentRow v-for="r in rested" :key="r.key" :row="r" :open="openKey === r.key" :resuming="recent.resuming.value" @toggle="openKey = openKey === $event ? null : $event" @view="recent.view" @resume="recent.resume" />
         </template>
       </div>
-      <footer v-if="recent.rows.value.length" class="kt-v2-edge shrink-0 border-t px-3.5 py-2"><LabStatsLine :saved="recent.total.value" /></footer>
+      <footer v-if="recent.rows.value.length" class="kt-v2-edge shrink-0 border-t px-3.5 py-2"><LabStatsLine /></footer>
     </template>
   </aside>
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { computed, ref } from "vue"
 
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import LabRecentRow from "@/features/lab/desktop/LabRecentRow.vue"
@@ -40,7 +40,7 @@ import { useSidePanel } from "@/design/split/useSidePanel"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The lab's right panel: the latest saved sessions, one open at a time for
+ * The lab's right panel: the latest saved sessions that do not run, one open at a time for
  * its details, All history, and the lab's numbers at the foot. Resizable by
  * its grip (double-click resets) or collapsed to an icon strip; both choices
  * are remembered. A lab of little width has the strip.
@@ -54,5 +54,7 @@ const { width, dragging, startDrag, reset: resetWidth } = useResizableWidth({ ke
 const panelEl = ref(null)
 const { collapsed, floating, toggle } = useSidePanel({ key: "kt.lab.recent.collapsed", panel: panelEl, room: ROOM })
 const openKey = ref(null)
+// One that runs stands beside the panel.
+const rested = computed(() => props.recent.rows.value.filter((row) => !row.live))
 const { line } = useIndexReading(() => props.recent.loading.value)
 </script>

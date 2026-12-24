@@ -2,13 +2,6 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("element-plus", async (importOriginal) => {
-  const real = await importOriginal()
-  return { ...real, ElMessageBox: { confirm: vi.fn() } }
-})
-
-import { ElMessageBox } from "element-plus"
-
 import { installExternalLinkGuard } from "@/platform/links/openLinks.js"
 
 import { readMarkup } from "./markup/index.js"
@@ -33,7 +26,6 @@ const stack = (...children) => ({ type: "stack", children })
 afterEach(() => {
   document.body.innerHTML = ""
   vi.restoreAllMocks()
-  ElMessageBox.confirm.mockReset()
 })
 
 describe("kt.ui html", () => {
@@ -86,9 +78,8 @@ describe("kt.ui math, link, icon, copy", () => {
     expect(math.find(".katex").exists()).toBe(true)
   })
 
-  it("opens an outward link only after the user confirms, and refuses other schemes", async () => {
+  it("opens an outward link, and refuses other schemes", async () => {
     const open = vi.spyOn(globalThis, "open").mockImplementation(() => null)
-    ElMessageBox.confirm.mockResolvedValueOnce("confirm")
     const { w } = mountSpec(
       stack(
         { type: "link", href: "https://example.org/?q={{ q }}", label: "Docs" },
@@ -99,31 +90,18 @@ describe("kt.ui math, link, icon, copy", () => {
     const [good, bad] = w.findAll('[data-test="ktui-link"]')
     expect(good.text()).toContain("Docs")
     await good.trigger("click")
-    await flushPromises()
-    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
-      "https://example.org/?q=kt",
-      expect.any(String),
-      expect.any(Object),
-    )
     expect(open).toHaveBeenCalledWith("https://example.org/?q=kt", "_blank", "noopener,noreferrer")
     expect(bad.attributes("href")).toBeUndefined()
     await bad.trigger("click")
-    expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+    expect(open).toHaveBeenCalledTimes(1)
   })
 
-  it("opens a link once, only after the confirm, under the app's external-link guard", async () => {
+  it("opens a link once under the app's external-link guard", async () => {
     const open = vi.spyOn(globalThis, "open").mockImplementation(() => null)
     const uninstall = installExternalLinkGuard()
     try {
-      ElMessageBox.confirm.mockRejectedValueOnce("cancel").mockResolvedValueOnce("confirm")
       const { w } = mountSpec({ type: "link", href: "https://example.org/", label: "Docs" })
-      const link = w.find('[data-test="ktui-link"]')
-      await link.trigger("click")
-      await flushPromises()
-      expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
-      expect(open).not.toHaveBeenCalled()
-      await link.trigger("click")
-      await flushPromises()
+      await w.find('[data-test="ktui-link"]').trigger("click")
       expect(open).toHaveBeenCalledTimes(1)
       expect(open).toHaveBeenCalledWith("https://example.org/", "_blank", "noopener,noreferrer")
     } finally {

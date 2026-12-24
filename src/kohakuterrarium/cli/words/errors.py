@@ -2,7 +2,7 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "There is no command '{name}'.": (
-        "沒有「{name}」這個命令。",
+        "沒有「{name}」這個指令。",
         "没有“{name}”这个命令。",
         "「{name}」というコマンドはありません。",
         "'{name}' 명령은 없습니다.",
@@ -23,7 +23,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Vielleicht meintest du: {command}",
     ),
     "All commands: {command}": (
-        "所有命令：{command}",
+        "所有指令：{command}",
         "所有命令：{command}",
         "すべてのコマンド: {command}",
         "모든 명령: {command}",

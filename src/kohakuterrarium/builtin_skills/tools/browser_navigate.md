@@ -14,7 +14,7 @@ text with element refs.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| url | string | for goto | `http` or `https` URL; ignored by other actions |
+| url | string | for goto | `http`, `https` or `file` URL; ignored by other actions |
 | action | string | no | `goto` (default), `back`, `forward` or `reload` |
 | tab | string | no | Tab id such as `t2`; `""` for the active tab |
 
@@ -30,8 +30,8 @@ text with element refs.
 
 ## Limits
 
-- Pages reach only the hosts the browser's network policy allows; loopback
-  and private addresses are off unless the plugin options allow them.
+- Pages reach only the hosts the browser's network policy allows. In a sandbox no
+  `file` URL opens and no URL with a login in it.
 
 ## Reference
 

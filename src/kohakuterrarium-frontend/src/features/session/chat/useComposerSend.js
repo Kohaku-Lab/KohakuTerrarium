@@ -17,7 +17,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from "vue"
 
 import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
-import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
+import { guestOfTab, hasCreatureTab } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"

@@ -24,18 +24,8 @@
 
 import { absenceOf } from "@/features/cluster/away/absent"
 import { countTeams } from "@/features/graph/model/data/spawn"
-
-export const HOST_SITE = "_host"
-
-/**
- * Whether `channel` is a creature's direct channel. The server's `direct`
- * flag decides; without one (an older server), a name shared with a creature
- * in `creatureNames` does.
- */
-export function isDirectChannel(channel, creatureNames) {
-  if (typeof channel?.direct === "boolean") return channel.direct
-  return creatureNames.has(channel?.name)
-}
+import { isDirectChannel } from "@/features/session/model/sessionChannels"
+import { HOST_SITE, sortHosts } from "@/features/cluster/hosts"
 
 export function channelNodeId(sessionId, name) {
   return `ch:${sessionId}:${name}`
@@ -49,8 +39,13 @@ const BACKEND_STATUS = {
   error: "error",
 }
 
-/** Map backend creature fields onto busy | idle | paused | stopped | error, or away while its machine cannot be asked. */
+/** Map backend creature fields onto busy | idle | paused | stopped | error (also when its last turn failed), or away while its machine cannot be asked. */
 export function creatureStatus(raw) {
+  const status = statusOf(raw)
+  return status === "idle" && raw.turn?.state === "failed" ? "error" : status
+}
+
+function statusOf(raw) {
   if (absenceOf(raw)) return "away"
   if (raw.killed) return "stopped"
   if (raw.paused) return "paused"
@@ -60,9 +55,6 @@ export function creatureStatus(raw) {
   return "idle"
 }
 
-/** Whether a creature of the model waits for the user. */
-export const asksUser = ({ asks, status }) => !!asks && (status === "busy" || status === "idle")
-
 function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
   return {
     id: raw.creature_id || raw.agent_id,
@@ -71,7 +63,7 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     hostId: raw.home_node || sessionHost,
     status: creatureStatus(raw),
     // It waits for an answer of the user.
-    asks: raw.turn?.state === "waiting",
+    asks: raw.turn?.state === "waiting" || !!raw.turn?.questions?.some((one) => one.wait),
     // The service of its model does not answer.
     outage: !!raw.turn?.outage && !raw.turn.outage.who,
     ...absenceOf(raw),
@@ -298,16 +290,6 @@ export function buildGraphModel(snapshot) {
     hosts: sortHosts([...new Set(creatures.map((c) => c.hostId))]),
     memberToSession,
   }
-}
-
-/** Host first, then workers alphabetically. */
-export function sortHosts(ids) {
-  return [...ids].sort((a, b) => {
-    if (a === b) return 0
-    if (a === HOST_SITE) return -1
-    if (b === HOST_SITE) return 1
-    return a.localeCompare(b)
-  })
 }
 
 /** Index lookups the views need repeatedly. */

@@ -16,12 +16,12 @@
       </header>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <div class="kt-v2-edge kt-v2-card !rounded-lg flex items-center gap-2 px-3 h-9 flex-1 min-w-56">
+        <div class="kt-v2-edge kt-v2-card !rounded-lg flex items-center gap-2 px-3 h-9 flex-1 min-w-56 focus-within:!border-iolite">
           <span class="i-carbon-search text-warm-400" />
           <input v-model="search" class="flex-1 min-w-0 bg-transparent border-none outline-none kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('history.search')" :title="t('sessions.searchPlaceholder')" data-test="history-search" data-control="history.search" @keydown.escape="search = ''" />
         </div>
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden kt-text-body" role="radiogroup" :aria-label="t('sessions.sortBy')">
-          <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
+          <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
         <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" placement="bottom-end" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
@@ -51,7 +51,7 @@
             <span class="truncate font-medium">{{ head.id ? head.name || head.id : t("lab.history.noProject") }}</span>
             <span class="font-mono text-warm-500">{{ head.rows.length }}</span>
           </li>
-          <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
+          <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
             <span v-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
             <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="history-expand" @click="toggle(r.key)">
               <span :class="expanded.has(r.key) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />

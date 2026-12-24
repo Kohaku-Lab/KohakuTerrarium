@@ -1,6 +1,6 @@
 <template>
   <template v-for="action in shown" :key="action.key">
-    <button v-if="variant === 'menu'" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`ext-action-${action.id}`" @click="run(action)">
+    <button v-if="variant === 'menu'" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800" :data-test="`ext-action-${action.id}`" @click="run(action)">
       <span :class="action.icon" />
       {{ action.label }}
     </button>

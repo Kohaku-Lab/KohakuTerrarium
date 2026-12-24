@@ -174,7 +174,12 @@ async def get_session_exchanges(
     """The last ``limit`` quoted exchanges of the primary (or given) agent."""
     args = {"agent": agent, "limit": limit}
     return await session_view(
-        service, folders, session_name, "exchanges", args, merge=merge_exchanges
+        service,
+        folders,
+        session_name,
+        "exchanges",
+        args,
+        merge=lambda parts: merge_exchanges(parts, session_name),
     )
 
 

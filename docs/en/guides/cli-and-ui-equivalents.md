@@ -83,7 +83,7 @@ Legend:
 | `kt self-update` | Settings → **Version and updates** | ✅ |
 | `kt self-update --channel/--feed-url/--pin` | Settings → Version and updates → release source | ✅ |
 | `kt self-update --check-only / --dry-run` | Settings → Version and updates → **Check for updates** | ⚠️ (no dry-run UI; rare enough to keep CLI-only) |
-| `kt self-uninstall` | None: for an install by the one-line command | 🔧 |
+| `kt self-uninstall` | None: it ends the server that shows the page | 🔧 |
 
 ## About / diagnostics
 

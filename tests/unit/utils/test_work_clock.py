@@ -28,7 +28,7 @@ def now(monkeypatch):
             return self.t
 
     clock = _Now()
-    monkeypatch.setattr(work_clock.time, "monotonic", clock)
+    monkeypatch.setattr(work_clock, "awake", clock)
     return clock
 
 

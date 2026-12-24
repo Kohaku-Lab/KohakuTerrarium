@@ -84,7 +84,7 @@ tags:
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile 参照 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可带上行内的 variation selector，例如 `anthropic/claude-opus-4.7@reasoning=xhigh`。`llm_profile` 是它的另一个名称。 |
+| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile 参照 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。可带上行内的 variation selector，例如 `anthropic/claude-opus-5.6@reasoning=xhigh`。`llm_profile` 是它的另一个名称。 |
 | `model` | str | `""` | 没设 `llm` 时用的行内 model id。也接受 `name@group=option` 形式的 selector。 |
 | `provider` | str | `""` | 当 `model` 同一个 id 绑到多个 backend 时 (例如 `openai` vs `openrouter`) 用来消除歧义。 |
 | `variation_selections` | dict[str,str] | `{}` | 每个 group 的 variation 覆盖：`{group_name: option_name}`。见 [Variation selector](#variation-selector)。 |
@@ -101,7 +101,7 @@ tags:
 | `extra_body` | dict | `{}` | 深层合并到解析后 preset 的 `extra_body` 上 (后者可能已经带有 variation patch)。 |
 | `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`sanitize_orphan_tool_calls`、`pwd_guard` | | | 对映顶层同名字段。 |
 
-标准的模型识别字是 `provider/name[@group=option,...]`。运行时保存并显示这个完整识别字（用于 `/model`、会话信息事件与界面），所以 `/model openai/gpt-5.4@reasoning=high` 来回之后仍相同。
+标准的模型识别字是 `provider/name[@group=option,...]`。运行时保存并显示这个完整识别字（用于 `/model`、会话信息事件与界面），所以 `/model openai/gpt-6.2-sol@reasoning=high` 来回之后仍相同。
 
 每回合解析顺序 (见 `llm/profiles/resolve.py:resolve_controller_llm`)：
 
@@ -118,9 +118,9 @@ Preset 可以暴露 **variation groups**：两层 dict `{group_name: {option_nam
 简写形式 (`--llm`、`controller.llm`、或 `controller.model` 都能用)：
 
 ```text
-anthropic/claude-opus-4.7@reasoning=xhigh                 # 单一 group = option
-codex/gpt-6-sol@reasoning=xhigh,speed=fast      # 多 group，用逗号分隔
-anthropic/claude-opus-4.7@xhigh                           # 裸 option；自动解析到
+anthropic/claude-opus-5.6@reasoning=xhigh                 # 单一 group = option
+codex/gpt-6.2-sol@reasoning=xhigh,speed=fast      # 多 group，用逗号分隔
+anthropic/claude-opus-5.6@xhigh                           # 裸 option；自动解析到
                                                 # 唯一符合的 group
                                                 # (有歧义会失败)
 ```
@@ -129,7 +129,7 @@ anthropic/claude-opus-4.7@xhigh                           # 裸 option；自动�
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: anthropic/claude-opus-5.6
   variation_selections:
     reasoning: xhigh
   # 或者，单一 option 简写：
@@ -146,8 +146,8 @@ controller:
 `context=<size>` 对所有 preset 都能用，不需要 group。它设置 `max_context`，也就是 KT 压缩历史所依据的预算；它不会送给 provider。大小可以是整数 token 数，或 `<n>k` / `<n>m` (不分大小写，`k` = 1,000，`m` = 1,000,000，结果为整数时可以带小数：`1.5m`)。它可以和其他 group 组合：
 
 ```text
-codex/gpt-6.1-sol@reasoning=high,context=500k
-codex/gpt-6.1-sol@context=500000                # 同一个预算
+codex/gpt-6.2-sol@reasoning=high,context=500k
+codex/gpt-6.2-sol@context=500000                # 同一个预算
 ```
 
 标准识别字用最短形式写大小 (`context=500k`、`context=1m`)，所以保存的 selector 会解析回同一个数字。每个 option 都只设置 `max_context` 的 `context` group (旧的 `200k` / `1m` 写法，有些包仍在使用) 按这个数字选择处理：它不再作为 group 列出，`context_window` 默认取最大的 option，名字不是大小的 option (`long`) 仍解析到它的数字。option 还修改其他字段的 `context` group 保留它的命名 option；其他值当成大小解析。Preset 带有一个仅供参考的 `context_window` (KT 已知的模型窗口大小)。它不限制任何值：UI 用它在 `max_context` 比较大时给出提示。
@@ -160,13 +160,14 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 
 | Provider | 标准路径 | 说明 |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | GPT-6 Sol 文件位：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它会对映到 `service_tier: priority`。直接写 `service_tier: fast` 会被 OpenAI API 拒绝。 |
-| OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 完整级距 `none\|low\|medium\|high\|xhigh`。 |
-| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 每个模型有自己的级距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型选择器里建立的 preset 提供 OpenRouter 为该模型列出的级别。 |
+| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | 强度：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6.2-sol` 上用 `speed=fast` variation，它会对映到 `service_tier: priority`。直接写 `service_tier: fast` 会被 OpenAI API 拒绝。 |
+| OpenAI direct | `extra_body.reasoning.effort` | 完整级距 `none\|low\|medium\|high\|xhigh\|max`。 |
+| OpenRouter | `extra_body.reasoning.effort` | 每个模型有自己的级距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型选择器里建立的 preset 提供 OpenRouter 为该模型列出的级别。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 会默默丢掉顶层 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 用较旧的 `thinking.budget_tokens`。 |
-| Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
+| Gemini direct | `extra_body.extra_body.google.thinking_config.thinking_level` | `MINIMAL` 到 `XHIGH`；每个模型有自己的级距。 |
+| DeepSeek、Qwen、MiniMax | `extra_body.reasoning_effort` | 每个模型有自己的级距。 |
 
-Anthropic-via-OpenRouter (`claude-*-or`) preset 出厂已带有 `extra_body.cache_control: {type: ephemeral}`；你在 `controller.extra_body` 行内写的东西会深层合并叠在上面，可以关掉或替换它。
+Anthropic-via-OpenRouter preset 出厂已带有 `extra_body.cache_control: {type: ephemeral}`；你在 `controller.extra_body` 行内写的东西会深层合并叠在上面，可以关掉或替换它。
 
 兼容 Anthropic 的端点还会自动在 system 消息与最后三则非工具的对话消息加上提示缓存标记，除非设置 `extra_body.disable_prompt_caching: true`。
 
@@ -234,6 +235,8 @@ controller:
 OpenAI 与 Codex 的 provider 超时默认是 **300 秒**，或传给 provider Python 构造函数的 `timeout`。在这里设置 `open_timeout` 或 `ping_timeout` 只覆盖对应的连接期限。这些是连接与心跳的设置，不是完成生成的期限：有响应的 WebSocket 可以继续生成更久；上游的生成期限仍然适用。
 
 布尔值、非有限的数字、零或负的限制，以及 `proxy` 或 `additional_headers` 这类无关的连接参数都会被拒绝。
+
+服务器会在 60 分钟后结束连接，所以遇到超过 50 分钟的连接时，下一次请求会建立新连接并发送完整历史。
 
 恢复机制随 WebSocket 模式打开。provider 把非空的文字交给调用端（通常是控制器）之前，传输失败或 `websocket_connection_limit_reached` 允许在新连接上以完整历史最多重送一次结果不明的请求。`response.created` 这类内部 metadata、推理与暂存的客户端函数调用不会结束这个时段；失败尝试的状态会丢弃。工具默认允许重送请求，包括图片生成与不认识的服务器工具类型。原本的生成可能已经开始，所以这一次有限的重试可能使远程重复生成；它不保证恰好运行一次。
 
@@ -312,7 +315,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 | `class` | str |（无）| `custom`/`package` 要 instantiate 的类。YAML key 是 `class`；存到 dataclass 属性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用于这个工具。 |
 | `doc` | str | — | 没有作用。旧 config 写了它会加载并给出警告。要给工具写自己的文档，放在生物文件夹的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`working_dir` 是 `bash` 与 `python` 命令运行的文件夹：相对路径以生物的工作目录为准，`~` 与变量会展开，指到的不是文件夹时生物不会加载，并说明原因；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；`timeout` 默认 60 秒，`max_output` 默认 262144 字节；其余的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具专属选项。对内置工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 与 `notify_controller_on_background_complete` 这类顶层 key 会对映到 `ToolConfig`；`working_dir` 是 `bash` 与 `python` 命令运行的文件夹：相对路径以生物的工作目录为准，`~` 与变量会展开，指到的不是文件夹时生物不会加载，并说明原因；`background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的 `bash` 或 `python` 转到后台的时间；`timeout` 默认 60 秒，`max_output` 默认 262144 字节，`bash` 与 `python` 为 32768（开头与结尾）；其余的 key 留在 `config.extra`。 |
 
 工具类型：
 
@@ -476,6 +479,8 @@ subagents:
 模板变量 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
 来源的回合失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行，除非它一句话也没说就结束了：那时这行会说明这一点。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
+
+回合结束时，如果它的子代理或后台工具还在工作，就不发送任何东西；拿到它们结果的那个回合才会发送。继续运行的命令（例如服务器）不会挡住任何东西。
 
 简写：裸字符串等同于 `{to: <str>, with_content: true}`：
 
@@ -929,13 +934,13 @@ compact_model: <preset name>   # 选用：压缩用的模型
 # 选用：依 subagent 最终名称精确匹配的默认模型 selector。
 subagent_models:
   explore: openrouter/mimo-v2.6-pro
-  worker: codex/gpt-6-sol
+  worker: codex/gpt-6.2-sol
 
 # 选用：group_add_node 的子 creature 默认模型。
 # 键是正规化后的 @pkg/...；default 是全局 child 默认。
 child_models:
   default: openrouter/mimo-v2.6-pro
-  "@kt-biome/creatures/swe": codex/gpt-6-sol
+  "@kt-biome/creatures/swe": codex/gpt-6.2-sol
 
 backends:
   <provider-name>:
@@ -979,7 +984,7 @@ presets:
 ```yaml
 presets:
   openai:
-    gpt-5.5:
+    gpt-6.2-sol:
       changes:
         max_context: 200000
         extra_body: {reasoning: {effort: low}}
@@ -1012,7 +1017,7 @@ backends:
 presets:
   gateway:
     Gemini:
-      model: google-ai-studio/gemini-4-argon
+      model: google-ai-studio/gemini-4-carbon
       api_dialect: gemini
     Other:
       model: other-model
@@ -1107,8 +1112,8 @@ backends:
 
 presets:
   minimax-anthropic:
-    minimax-m2.7:
-      model: MiniMax-M2.7
+    minimax-m4:
+      model: MiniMax-M4
       max_context: 200000
       max_output: 2048
 ```

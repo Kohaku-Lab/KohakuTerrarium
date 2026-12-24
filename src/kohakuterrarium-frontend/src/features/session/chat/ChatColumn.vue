@@ -39,6 +39,7 @@
 <script setup>
 import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, toRef, useSlots, watch } from "vue"
 
+import { creatureNames } from "@/features/session/model/creatureNames"
 import RoomEmpty from "@/features/room/RoomEmpty.vue"
 import RoomComposer from "@/features/room/composer/RoomComposer.vue"
 import RoomActions from "@/features/room/message/RoomActions.vue"
@@ -58,7 +59,7 @@ import { helpersOf } from "@/features/looks/helpers/animals"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import { startsTurn } from "@/features/chat/message/answers"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import RoomScreens from "@/features/room/RoomScreens.vue"
 import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
@@ -85,7 +86,7 @@ import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
-import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/sessionModel"
+import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
@@ -94,9 +95,9 @@ import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
+import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
-import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
@@ -304,6 +305,10 @@ async function loadHistoryDetail(key) {
 }
 
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(
+  CREATURE_NAMES_KEY,
+  computed(() => creatureNames(ctx.instance.value)),
+)
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)

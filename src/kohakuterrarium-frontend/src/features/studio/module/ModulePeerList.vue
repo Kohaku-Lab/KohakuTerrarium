@@ -12,7 +12,7 @@
       </div>
       <ul v-else class="list-none py-1">
         <li v-for="peer in peers" :key="peer.name">
-          <button :class="['w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors', peer.name === current ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : isEditable(peer) ? 'hover:bg-warm-100 dark:hover:bg-warm-900 text-warm-700 dark:text-warm-300' : 'opacity-60 cursor-default text-warm-500']" :title="peer.path || peer.name" @click="isEditable(peer) && $emit('open', peer.name)">
+          <button :class="['w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors', peer.name === current ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : isEditable(peer) ? 'hover:bg-warm-200/60 dark:hover:bg-warm-900 text-warm-700 dark:text-warm-300' : 'opacity-60 cursor-default text-warm-500']" :title="peer.path || peer.name" @click="isEditable(peer) && $emit('open', peer.name)">
             <div v-if="isEditable(peer)" class="i-carbon-document kt-text-body shrink-0" />
             <div v-else class="i-carbon-locked kt-text-body shrink-0 opacity-60" />
             <span class="font-mono kt-text-caption truncate flex-1">{{ peer.name }}</span>

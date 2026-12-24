@@ -27,6 +27,7 @@ into the destination graph(s).
   cloning is unsupported in v1.
 """
 
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -42,8 +43,7 @@ from kohakuterrarium.terrarium.drive.policy import (
     select_split_placement,
 )
 from kohakuterrarium.terrarium.drive.split_intent import (
-    complete_split_intent,
-    write_split_intent,
+    journaled_split,
 )
 from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
 from kohakuterrarium.terrarium.drive.wire import (
@@ -231,7 +231,7 @@ async def _apply_split(
     source_idem = payload.get("idempotency", [])
     for gid in live_children:
         per_child[gid]["idempotency"] = list(source_idem)
-    intent = None
+    record = nullcontext()
     stores = getattr(engine, "_session_stores", {})
     child_sessions = {
         gid: str(stores[gid].path)
@@ -247,12 +247,11 @@ async def _apply_split(
         and len(child_sessions) == len(live_children)
         and all(repo_paths.values())
     ):
-        intent = write_split_intent(
+        record = journaled_split(
             source.store_path, repo_paths, child_sessions, per_child
         )
-    await _install_children_atomic(engine, registry, live_children, per_child)
-    if intent is not None:
-        complete_split_intent(intent)
+    with record:
+        await _install_children_atomic(engine, registry, live_children, per_child)
     for gid in live_children:
         await _reconcile_graph(engine, registry, gid)
 

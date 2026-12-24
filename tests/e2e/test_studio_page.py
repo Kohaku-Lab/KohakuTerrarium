@@ -35,6 +35,15 @@ def _read(file):
         return ""
 
 
+def _renamed(path, new) -> bool:
+    """Whether ``path`` has its new name; Windows refuses while somebody reads it."""
+    try:
+        path.rename(new)
+    except PermissionError:
+        return False
+    return True
+
+
 def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
     package = tmp_path / "home" / "kt" / "packages" / "crew"
@@ -86,7 +95,9 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
         # A save the disk refuses is said, and nothing typed is lost.
         config, kept = mine / "config.yaml", mine / "kept"
-        config.rename(kept)
+        wait_until_sync(
+            lambda: _renamed(config, kept), what="the file, let go by the server"
+        )
         config.mkdir()
         about.fill("Helps us all.")
         save = page.get_by_role("button", name="Save", exact=True)

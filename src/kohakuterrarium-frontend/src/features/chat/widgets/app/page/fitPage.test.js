@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { fitPage } from "./fitPage.js"
 
 /** A page in a frame: its window, and what reached the host. */
-function framed(state = {}, inside = {}) {
+function framed(state = {}, { fetch, ...inside } = {}) {
   const iframe = document.body.appendChild(document.createElement("iframe"))
   const win = iframe.contentWindow
   const kt = {
@@ -13,6 +13,7 @@ function framed(state = {}, inside = {}) {
     on: vi.fn(),
   }
   win.kt = kt
+  win.fetch = fetch
   const call = vi.fn()
   const note = vi.fn()
   fitPage(win, { call, note, ...inside })
@@ -23,6 +24,49 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
   document.body.innerHTML = ""
+})
+
+describe("what the frame tells of a page", () => {
+  it.each([
+    ["https://tiles.example/1.png", "img-src", false],
+    ["https://data.example/now", "connect-src", false],
+    ["wss://data.example/now", "connect-src", false],
+    ["http://data.example/now", "connect-src", true],
+    ["https://data.example:8443/now", "connect-src", true],
+    ["https://video.example/1", "frame-src", true],
+  ])("a blocked host, once, and whether it can be allowed: %s %s", (blockedURI, part, closed) => {
+    const { win, note } = framed()
+    for (let times = 0; times < 2; times++) {
+      const event = new win.Event("securitypolicyviolation")
+      win.document.dispatchEvent(Object.assign(event, { blockedURI, effectiveDirective: part }))
+    }
+    const { host } = new URL(blockedURI)
+    expect(note.mock.calls).toEqual([["kt/error", expect.objectContaining({ host, closed })]])
+  })
+
+  it("a request that fails, once and without its query, and the page still gets its answer", async () => {
+    const answers = {
+      "https://a.example/old?key=1": { ok: false, type: "cors", status: 404 },
+      "https://a.example/now": { ok: true, type: "cors", status: 200 },
+      "https://a.example/far": { ok: false, type: "opaque", status: 0 },
+    }
+    const { win, note } = framed(
+      {},
+      {
+        fetch: async (address) => answers[address] || Promise.reject(new TypeError("no")),
+      },
+    )
+    for (const [address, answer] of Object.entries(answers)) {
+      expect(await win.fetch(address)).toBe(answer)
+      await win.fetch(address)
+    }
+    await expect(win.fetch("https://b.example/x")).rejects.toThrow("no")
+    vi.runAllTimers()
+    expect(note.mock.calls.map(([, { message, quiet }]) => [message, quiet])).toEqual([
+      ["the request to https://a.example/old failed: status 404", true],
+      [expect.stringContaining("https://b.example/x failed: no answer"), true],
+    ])
+  })
 })
 
 describe("what the frame gives a page", () => {

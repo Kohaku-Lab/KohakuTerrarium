@@ -157,7 +157,7 @@ class CanvasTool(BaseTool):
             network = (
                 "Scripts, styles and fonts load only from "
                 + ", ".join(self.allowed_hosts)
-                + " (pin versions); no other network."
+                + " (pin versions)."
             )
         else:
             network = "There is no network: inline every script and style."
@@ -165,15 +165,15 @@ class CanvasTool(BaseTool):
             "A page is a self-contained HTML document, seen in a pane of about "
             "400px, in the chat or full screen (`kt.viewport`): build it responsive. "
             + network
-            + " `<img src>` also takes a picture's path in the working folder. Pass "
+            + " `<img src>` also takes a path in the working folder. Pass "
             "large data as `data` (`kt.data`); `kt.send(name, data)` brings you "
-            "results to act on. The theme may be dark: take a ground and its words "
-            "both from `--kt-bg`, `--kt-card`, `--kt-fg`, `--kt-muted`, "
-            "`--kt-border`, `--kt-accent`, or set both. Begin with the work or the "
-            "answer, no slogan or banner; say each thing once. Before your first page "
-            "read `info` on `canvas`: how much is enough, how it looks. A `doc` is "
-            "Markdown with Mermaid and formulas. Change a pearl with `edits`, not by "
-            "writing it again."
+            "results to act on. When the user named no look, take KT's: "
+            '`<link rel="stylesheet" href="kohaku-gems">`, light and dark itself; '
+            "in a look of your own set each ground with its words. Before your first "
+            "page read `info` on `canvas` (how much is enough) and `canvas:gems` (its "
+            "pieces). Begin with the work or the answer, no slogan or "
+            "banner; say each thing once. A `doc` is Markdown with Mermaid and "
+            "formulas. Change a pearl with `edits`, not by writing it again."
         )
 
     def compact_arguments(self, args: dict[str, Any]) -> dict[str, Any] | None:

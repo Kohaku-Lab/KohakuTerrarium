@@ -12,7 +12,7 @@ import { ElMessage } from "element-plus"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { onShownAgain } from "@/features/session/settings/useSectionTarget"
+import { onShownAgain } from "@/design/settings/useSectionLoad"
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"

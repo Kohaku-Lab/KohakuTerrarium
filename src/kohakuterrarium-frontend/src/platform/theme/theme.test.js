@@ -9,8 +9,10 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import { settingsAPI } from "@/platform/api/api"
-import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded, keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { DEFAULT_READING_SIZE, READING_SIZES, useThemeStore } from "./theme"
+
+keepPrefsOn(settingsAPI)
 
 const READING_SIZE_KEY = "kt-reading-size"
 

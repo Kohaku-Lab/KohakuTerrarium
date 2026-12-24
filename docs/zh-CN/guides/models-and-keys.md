@@ -16,12 +16,12 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 连接第一个模型 | 设置 → **供应商** → **连接模型** | `/setup` | `kt setup` |
-| 输入密钥 | 设置 → **供应商** | `ctrl+k` → **API 密钥** | `kt config key set <provider>` |
+| 输入密钥 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config key set <provider>` |
 | 用订阅登录 | 设置 → **供应商** | `/login <provider>` | `kt login codex` |
 | 加入供应商，或自己的模型服务器 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config provider add` |
 | 删除供应商；每个地方都会问要不要连它的模型一起删 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config provider delete <name>` |
-| 选择[服务没有响应时](#模型没有回答时)怎么做 | 设置 → **供应商** | | `kt config provider outage` |
-| 新增模型 | 设置 → **模型** → **新增模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
+| 选择[服务没有响应时](#模型没有回答时)怎么做 | 设置 → **供应商** | `ctrl+k` → **供应商** → 那个供应商 | `kt config provider outage` |
+| 新增模型 | 设置 → **模型** → **新增模型** | `ctrl+k` → **模型** | `kt config llm add` |
 | 选择默认模型 | 设置 → **模型** → **默认模型** | `ctrl+k` → **默认模型** | `kt model default <name>` |
 | 更换运行中生物的模型 | 聊天里的模型名称 | `/model` | |
 | 只这一次用别的模型启动 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |
@@ -67,7 +67,7 @@ DeepSeek 与 Qwen 已经在供应商列表里，直接输入密钥。其他的�
 
 在会话里选模型只改那一只生物；会话里的其他生物与新的会话都不变。
 
-模型写成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出你有密钥可用的，`kt model list --all` 列出全部；推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
+模型写成 `provider/name`，例如 `codex/gpt-6.2-sol`。`kt model list` 列出你有密钥的供应商里 KT 推荐的几个，`kt model list --all` 列出全部。界面和 ktui 的列表也一样：其他的在“更多”后面，搜索能找到全部。已有后继的模型仍可使用，旁边写着较新的。推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-5.6@reasoning=xhigh`。
 
 ## 密钥放在哪里
 

@@ -13,11 +13,12 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from kohakutui.ui import Card, Picker, Prompt
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.ktui import asked
-from kohakuterrarium.builtins.ktui.asked import (
+from kohakuterrarium.builtins.ktui.asked import card as asked
+from kohakuterrarium.builtins.ktui.asked.card import (
     LATER,
     REPORTS_DRAFT,
     SHOW_ALL,
+    Former,
     brief,
     is_asked,
     said,
@@ -73,6 +74,10 @@ class Pending:
     typed: str | None = None
     # whether its dialog takes words now and not one of the answers it offers
     in_words: bool = False
+    # what the user said to lines of its files, ``{place, text}``; it goes with the answer
+    remarks: list[dict[str, str]] = field(default_factory=list)
+    # the version before this one, if this ktui saw it
+    former: Former | None = None
 
     @property
     def spec(self) -> dict | None:
@@ -240,7 +245,7 @@ class Pending:
         payload = self.event.payload or {}
         titled = self.head(place)
         if self.spec is not None and not self.in_words:
-            return asked.dialog(self.spec, titled, clipped)
+            return asked.dialog(self.spec, titled, clipped, len(self.remarks))
         if self.spec is not None:
             return asked.words_dialog(titled, self.spec, self.typed)
         match self.event.type:

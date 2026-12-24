@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 MANIFEST_KEY = "live_graph_manifest"
+# The names of creatures that left the graph, by id.
+LEFT_KEY = "left_creatures"
 MANIFEST_KIND = "kohakuterrarium.live_graph"
 MANIFEST_VERSION = 1
 
@@ -780,14 +782,31 @@ def checkpoint_graph(engine: "Terrarium", graph_id: str) -> GraphManifest | None
     previous = load_manifest(store) if raw is not None else None
     revision = previous.revision + 1 if previous is not None else 1
     manifest = capture_manifest(engine, graph_id, revision=revision)
+    if previous is not None:
+        _remember_left(store, previous, manifest)
     save_manifest(store, manifest)
     return manifest
+
+
+def _remember_left(
+    store: "SessionStore", before: GraphManifest, now: GraphManifest
+) -> None:
+    """Keep the names of the creatures that are no longer in the graph."""
+    there = {one.creature_id for one in now.creatures}
+    left = {
+        one.creature_id: one.display_name or one.name
+        for one in before.creatures
+        if one.creature_id not in there
+    }
+    if left:
+        store.meta[LEFT_KEY] = {**(store.meta.get(LEFT_KEY) or {}), **left}
 
 
 __all__ = [
     "ChannelManifest",
     "CreatureManifest",
     "GraphManifest",
+    "LEFT_KEY",
     "MANIFEST_KEY",
     "MANIFEST_KIND",
     "MANIFEST_VERSION",

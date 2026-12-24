@@ -4,11 +4,12 @@ import json
 import sqlite3
 import threading
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.computer import is_cut_off
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
@@ -48,7 +49,7 @@ class MessageShelf:
         self._db: sqlite3.Connection | None = None
         self._hold: FileHold | None = None
         self._closed = False
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
 
     def line(self, name: str) -> "ShelfLine":
         """The messages of one kind."""
@@ -91,13 +92,21 @@ class MessageShelf:
     def close(self) -> None:
         with self._lock:
             self._closed = True
-            if self._db is not None:
-                self._hold.release()
-                self._db.close()
-                self._hold.close()
-                self._db = None
+            self._let_go()
 
-    def _run(self, order: str, *values: Any, make: bool = False) -> Any:
+    def _let_go(self) -> None:
+        db, self._db = self._db, None
+        if db is None:
+            return
+        try:
+            self._hold.release()
+            db.close()
+        finally:
+            self._hold.close()
+
+    def _run(
+        self, order: str, *values: Any, make: bool = False, again: bool = True
+    ) -> Any:
         """Run one statement; ``None`` without a file, unless ``make`` makes it."""
         with self._lock:
             if self._closed or not (self._db or make or self.path.exists()):
@@ -109,6 +118,12 @@ class MessageShelf:
                     hold.take()
                 return self._db.execute(order, values)
             except (OSError, sqlite3.Error) as exc:
+                if self._db is not None and is_cut_off(exc, self.path):
+                    # Its file had gone away, and may be back.
+                    with suppress(OSError, sqlite3.Error):
+                        self._let_go()
+                    if again:
+                        return self._run(order, *values, make=make, again=False)
                 logger.warning(
                     "waiting messages on disk cannot be used",
                     path=str(self.path),

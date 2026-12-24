@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "Sitzungen sortieren",
   "settings.oauth.login": "Anmelden",
@@ -157,8 +159,6 @@ export default {
   "advanced.newFileHint": "Diese Datei existiert noch nicht — Speichern erstellt sie.",
   "advanced.saved": ({ name }) => `${name} gespeichert`,
   "advanced.notExist": "(nicht erstellt)",
-  "advanced.unsaved": "Ungespeicherte Änderungen",
-  "advanced.discardConfirm": "Ungespeicherte Änderungen verwerfen?",
   "about.installWrapper": "(wrapper-verwaltetes venv)",
   "about.installUser": "(Benutzerinstallation)",
   "about.platform": "Plattform",
@@ -500,11 +500,6 @@ export default {
   "studio.newModule.create": "Erstellen",
   "studio.newModule.creating": "Wird erstellt…",
   "studio.newModule.created": "{kind}/{name} angelegt",
-  "studio.newModule.manifestSyncTitle": "In kohaku.yaml eintragen?",
-  "studio.newModule.manifestSyncBody": ({ kind, name }) =>
-    `${kind}/${name} in die kohaku.yaml des Arbeitsbereichs eintragen, damit andere Kreaturen und der Katalog es finden? Das ist sicher: vorhandene Einträge und Kommentare bleiben erhalten.`,
-  "studio.newModule.manifestSyncConfirm": "Zu kohaku.yaml hinzufügen",
-  "studio.newModule.manifestSyncCancel": "Überspringen",
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name} zu kohaku.yaml hinzugefügt`,
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} ist bereits in kohaku.yaml eingetragen`,
@@ -574,7 +569,6 @@ export default {
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.pickerTitle": "Modell wählen",
-  "studio.model.search": "Modell oder Anbieter suchen…",
   "studio.model.refresh": "Neu laden",
   "studio.model.letUserChoose": "Beim Start wählen lassen (Standard übernehmen)",
   "studio.model.letUserChooseHint":
@@ -583,7 +577,6 @@ export default {
   "studio.model.orPick": "Oder eine bestimmte Vorgabe wählen",
   "studio.model.userDefault": "Standard",
   "studio.model.notAvailable": "(nicht verfügbar)",
-  "studio.model.noMatch": "Keine passenden Modelle.",
 
   // ─── Module options dialog ──────────────────────────────────
   "studio.moduleOptions.module": "Modulpfad",
@@ -877,11 +870,10 @@ export default {
   "cluster.settings.headers.actions": "Aktionen",
   "cluster.settings.disconnect": "Trennen",
   "cluster.settings.disconnectConfirm":
-    "{node} trennen? Sie kann sich mit einem gültigen Token wieder verbinden.",
+    "Auf {node} arbeitet noch eine Kreatur. Trotzdem trennen? Die Maschine kann sich mit einem gültigen Token wieder verbinden.",
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
-  "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann die Maschine unter keinem Namen wieder beitreten.",
+  "cluster.settings.blockNote": "Sie kann bis zum Entsperren unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
   "cluster.settings.isBlocked": "Gesperrt",
   "cluster.settings.unblock": "Entsperren",
@@ -923,22 +915,18 @@ export default {
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
   "app.errorAtLine": "Zeile {line}: {message}",
-  "app.notLoaded":
-    "Von {host} wird nichts geladen: Eine Seite hat kein Netz und nur bekannte Hosts.",
+  "app.notLoaded": "Von {host} wird nichts geladen: Nur https-Adressen lassen sich erlauben.",
   "app.errorTold": "Die Kreatur erfährt davon.",
-  "app.notAllowed": "{hosts} wurde nicht geladen: kein erlaubter Host.",
+  "app.notAllowed":
+    "{hosts} wurde nicht geladen; wenn du es erlaubst, kann die Seite von dort laden und dorthin senden.",
   "app.allowHere": "Hier erlauben",
   "app.allowAlways": "Immer erlauben",
-  "app.allowHint": "Diese Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
-  "app.allowAlwaysHint": "Jede Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
-  "app.hosts": "Hosts, von denen jede Seite laden darf",
-  "app.hostsHint":
-    "Du hast sie über einer Seite erlaubt. Seiten dürfen Bilder, Stile, Schriften und Skripte von ihnen laden.",
+  "app.allowHint": "Diese Seite darf von {hosts} laden und dorthin senden",
+  "app.allowAlwaysHint": "Jede Seite darf von {hosts} laden und dorthin senden",
+  "app.hosts": "Hosts, von denen jede Seite laden und an die sie senden darf",
+  "app.hostsHint": "Du hast sie über einer Seite erlaubt.",
   "app.hostRemove": "Entfernen",
   "app.dismiss": "Ausblenden",
-  "app.openLinkTitle": "Link aus der App öffnen?",
-  "app.open": "Öffnen",
-  "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
   "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
   "chat.answerEnded": "Nicht gesendet: Die Frage ist beendet",
@@ -974,7 +962,6 @@ export default {
     "{name} ist {size} groß, mehr als die {limit}, die ein Anhang haben darf.",
   "chat.attachmentNotImage": "{name} ist kein erkanntes Bild.",
   "chat.disconnected": "Verbindung getrennt – wird neu verbunden…",
-  "chat.dropToAttach": "Dateien zum Anhängen ablegen",
   "chat.queueShowMore": "+{count} weitere warten",
   "chat.showEarlier": ({ count }) =>
     `${count} ${count === 1 ? "frühere Nachricht" : "frühere Nachrichten"} zeigen`,
@@ -1006,9 +993,6 @@ export default {
     "Dieser Block ist unvollständig: Die Antwort endete, bevor er fertig war.",
   "chat.inlineUi.copy": "Kopieren",
   "chat.inlineUi.copied": "Kopiert",
-  "chat.inlineUi.openLink": "Diesen Link öffnen?",
-  "chat.inlineUi.open": "Öffnen",
-  "chat.inlineUi.cancel": "Abbrechen",
   "chat.inlineUi.check": "Prüfen",
   "chat.inlineUi.correct": "Richtig",
   "chat.inlineUi.wrong": "Nicht ganz. Die Antwort ist {answer}.",
@@ -1195,7 +1179,8 @@ export default {
   "shell.rail.closeInspector": "Inspektor schließen",
   "shell.rail.detachAll": "Ihre Tabs schließen",
   "shell.rail.endConversation": "Sitzung beenden",
-  "shell.rail.endConfirm": "Diese Sitzung beenden? Du kannst sie später im Verlauf fortsetzen.",
+  "shell.rail.endConfirm":
+    "Eine Kreatur arbeitet noch. Diese Sitzung trotzdem beenden? Du kannst sie später im Verlauf fortsetzen.",
   "shell.rail.endError": "Die Sitzung konnte nicht beendet werden",
   "shell.rail.commandPalette": "Suche und Befehle (Cmd/Strg+K)",
   "shell.rail.themeToLight": "Zum hellen Modus wechseln",
@@ -1399,7 +1384,10 @@ export default {
   "graph.channel.postPlaceholder": "Selbst in diesen Kanal schreiben…",
   "graph.channel.noMembers": "Mit diesem Kanal ist keine Kreatur verbunden.",
   "graph.group.counts": ({ n, busy }) =>
-    `${n === 1 ? "1 Kreatur" : `${n} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`,
+    counted(
+      [n, n === 1 ? "1 Kreatur" : `${n} Kreaturen`],
+      [busy, `${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`],
+    ),
   "graph.group.collapse": "Gruppe einklappen",
   "graph.group.expand": "Gruppe ausklappen",
   "graph.empty.title": "Nichts anzuzeigen",
@@ -1501,7 +1489,7 @@ export default {
     `${n === 1 ? "1 Kreatur wird" : `${n} Kreaturen werden`} von ${name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.`,
   "graph.confirm.stopSession": "Sitzung {name} stoppen?",
   "graph.confirm.stopSessionBody": ({ n }) =>
-    `${n === 1 ? "Ihre Kreatur stoppt" : `Alle ${n} Kreaturen stoppen`}. Du kannst die Sitzung später fortsetzen.`,
+    `Eine Kreatur arbeitet noch. ${n === 1 ? "Sie stoppt" : `Alle ${n} Kreaturen stoppen`}; du kannst die Sitzung später fortsetzen.`,
   "graph.action.remove": "Entfernen",
   "graph.action.stopSession": "Sitzung stoppen",
   "graph.action.cancel": "Abbrechen",
@@ -1532,7 +1520,12 @@ export default {
   "graph.section.lineage": "Abstammung",
   "graph.section.members": "Mitglieder",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+    counted(
+      [creatures, creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`],
+      [busy, `${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`],
+      [channels, channels === 1 ? "1 Kanal" : `${channels} Kanäle`],
+      [wires, wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`],
+    ),
   "graph.asks.count": ({ n }) => (n === 1 ? "1 wartet auf dich" : `${n} warten auf dich`),
   "graph.asks.next": "Chat der nächsten Kreatur öffnen, die auf dich wartet",
   "graph.summary.sample": "Beispieldaten",
@@ -1740,10 +1733,7 @@ export default {
   "lab.running": "Aktiv",
   "lab.recent": "Zuletzt",
   "lab.nothingRunning": "Nichts läuft",
-  "lab.count.runningWord": "aktiv",
-  "lab.count.creaturesWord": ({ n }) => (n === 1 ? "Kreatur" : "Kreaturen"),
   "lab.count.workingWord": "bei der Arbeit",
-  "lab.count.machinesWord": ({ n }) => (n === 1 ? "Maschine" : "Maschinen"),
   "lab.count.creatures": ({ n }) => (n === 1 ? "1 Kreatur" : `${n} Kreaturen`),
   "lab.count.working": "{n} bei der Arbeit",
   "lab.count.machines": ({ n }) => (n === 1 ? "1 Maschine" : `${n} Maschinen`),
@@ -1758,7 +1748,6 @@ export default {
   "lab.session.open": "Chat öffnen",
   "lab.session.chat": "Chat",
   "lab.session.noSummary": "Noch keine Zusammenfassung",
-  "lab.recentPanel.resize": "Ziehen ändert die Breite · Doppelklick setzt sie zurück",
   "lab.recentPanel.collapse": "Letzte Sitzungen ausblenden",
   "lab.recentPanel.expand": "Letzte Sitzungen zeigen",
   "lab.recentRow.viewHistory": "Verlauf ansehen",
@@ -1768,7 +1757,6 @@ export default {
   "lab.hero.hint":
     "Eine Kreatur oder ein Team, das über Kanäle miteinander spricht. Eine Kreatur kann später ihr eigenes Team aufbauen.",
   "lab.stats.open": "Statistik öffnen",
-  "lab.stats.saved": "{n} gespeichert",
   "lab.stats.disk": "{n} auf der Platte",
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",

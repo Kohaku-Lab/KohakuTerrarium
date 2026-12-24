@@ -385,9 +385,7 @@ class GenericDriveRegistration:
     name = "generic"
     kind = "generic"
     schema_version = 1
-    description = (
-        "Any other task that takes longer. The creature says itself when it is done."
-    )
+    description = "Does what you write in it until the creature reports it done."
 
     def __init__(self, *, spec_max_bytes: int | None = None) -> None:
         # Without an explicit cap, runtime configuration remains authoritative;
