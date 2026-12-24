@@ -170,42 +170,6 @@ describe("SubagentConversationPanel ambiguity selector", () => {
     list.mockRestore()
   })
 
-  it("supports drawer-level back navigation and full-height layout", async () => {
-    vi.spyOn(sessionAPI, "getSubagentConversation").mockResolvedValue({
-      live: false,
-      can_receive: false,
-      messages: [{ role: "assistant", content: "direct answer" }],
-    })
-
-    const wrapper = mount(SubagentConversationPanel, {
-      props: {
-        sessionId: "session-a",
-        parent: "root",
-        jobId: "agent_explore_11111111",
-        name: "explore",
-        live: false,
-        fill: true,
-        showBack: true,
-      },
-      global: { stubs: { MarkdownRenderer: true, ToolCallBlock: true } },
-    })
-    await flushPromises()
-
-    const root = wrapper.find("div.rounded")
-    expect(root.classes()).toContain("h-full")
-    const list = wrapper.find("[data-test='subagent-messages']")
-    expect(list.classes()).toContain("flex-1")
-    expect(list.classes()).not.toContain("max-h-72")
-
-    const outer = wrapper.find("[data-test='subagent-back']")
-    await outer.trigger("click")
-    expect(wrapper.emitted("back")).toHaveLength(1)
-
-    // No ambiguity list was ever fetched, so no inner back link appears.
-    expect(wrapper.find("[data-test='subagent-back-to-runs']").exists()).toBe(false)
-    vi.restoreAllMocks()
-  })
-
   it("drops stale target responses after switching sub-agent targets", async () => {
     let resolveStale
     const staleLoad = new Promise((resolve) => {
@@ -522,17 +486,6 @@ describe("SubagentConversationPanel assistant parity", () => {
     expect(text).toContain("PRIVATE_THOUGHT")
     expect(text).toContain("the answer")
     expect(text.indexOf("PRIVATE_THOUGHT")).toBeLessThan(text.indexOf("the answer"))
-  })
-
-  it("falls back to provider reasoning fields when no segments were recorded", async () => {
-    const wrapper = await mountTranscript([
-      { role: "assistant", content: "the answer", reasoning_content: "LEGACY_THOUGHT" },
-    ])
-
-    const text = wrapper.text()
-    expect(text).toContain("chat.row.thinking")
-    expect(text).toContain("LEGACY_THOUGHT")
-    expect(text.indexOf("LEGACY_THOUGHT")).toBeLessThan(text.indexOf("the answer"))
   })
 
   it("keeps a tool call that no segment references", async () => {

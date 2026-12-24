@@ -68,7 +68,7 @@ and `playwright install chromium`. There is no browser for Android.
 Creatures share one browser with one kept profile, each with its own tabs. Where one
 creature signs in, the others are signed in too, and it stays so after a restart.
 
-- **Sign in to websites** opens a window of that browser on the computer
+- **Sign in in a window** opens a window of that browser on the computer
   KohakuTerrarium runs on. Sign in there and close it; creatures wait with the
   browser meanwhile. Tick "stay signed in" where a website offers it: a login that
   a website keeps only until the browser closes ends with the window.
@@ -836,7 +836,7 @@ kt run examples/agent-apps/web_tester --llm <model>
   the button under **Settings > Computer and browser**, or point `executable_path` or
   `channel` at an installed Chromium-based browser.
 - **"the user is signing in to websites in the browser right now".** The window opened
-  by **Sign in to websites** is still open. Close it, or press **Done** on the page.
+  by **Sign in in a window** is still open. Close it, or press **Done** on the page.
 - **"a browser window with the kept logins is still open on this computer".** Close
   that window first; two browsers on one profile would damage it.
 - **"the browser needs the Proactor event loop on Windows".** Playwright starts

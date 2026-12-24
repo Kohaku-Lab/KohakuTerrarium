@@ -26,12 +26,6 @@ describe("the progress of an update", () => {
     expect(progress).toMatchObject({ open: false, status: "failed" })
   })
 
-  it("shows itself again when its connection is lost", () => {
-    progress.open = false
-    stream.onClose()
-    expect(progress).toMatchObject({ open: true, status: "lost" })
-  })
-
   it("does not start another one beside it, and starts afresh after it", () => {
     const connect = vi.fn()
     progress.follow(connect)

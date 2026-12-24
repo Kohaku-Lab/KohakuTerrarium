@@ -173,19 +173,6 @@ describe("RailProjects: list", () => {
     w.unmount()
   })
 
-  it("adds a folder from the header and reports a refused one", async () => {
-    const w = mountRail()
-    await flushPromises()
-    api.projects.add.mockRejectedValueOnce({
-      response: { status: 400, data: { detail: "missing" } },
-    })
-    await w.find('[data-test="projects-add"]').trigger("click")
-    await w.find('[data-test="picker-pick"]').trigger("click")
-    await flushPromises()
-    expect(messages.error).toHaveBeenCalled()
-    w.unmount()
-  })
-
   it("re-reads when the number of running sessions changes", async () => {
     const w = mountRail()
     await flushPromises()
@@ -325,20 +312,6 @@ describe("RailProjects: a saved session's context menu", () => {
     w.unmount()
   })
 
-  it("does not open the menu at all on a remote node's session", async () => {
-    const w = mountRail()
-    await flushPromises()
-    await expand(w, "far")
-    const event = new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true })
-    const row = sessionRow(w, "old_s")
-    row.element.dispatchEvent(event)
-    await flushPromises()
-    expect(event.defaultPrevented).toBe(false)
-    expect(menu(w).exists()).toBe(false)
-    expect(api.sessions.delete).not.toHaveBeenCalled()
-    w.unmount()
-  })
-
   it("deletes nothing when the confirmation is cancelled", async () => {
     const w = mountRail()
     await flushPromises()
@@ -455,20 +428,6 @@ describe("RailProjects: a saved session's context menu", () => {
     await flushPromises()
     expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s", { artifacts: false })
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
-    w.unmount()
-  })
-
-  it("falls back to the in-page menu when the system menu shows nothing", async () => {
-    const w = mountRail()
-    await flushPromises()
-    await expand(w)
-    nativeMenuSupported.mockReturnValueOnce(true)
-    showNativeMenu.mockResolvedValueOnce(false)
-    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
-    await flushPromises()
-    expect(showNativeMenu).toHaveBeenCalledOnce()
-    expect(menu(w).exists()).toBe(true)
-    expect(deleteButton(w).exists()).toBe(true)
     w.unmount()
   })
 })

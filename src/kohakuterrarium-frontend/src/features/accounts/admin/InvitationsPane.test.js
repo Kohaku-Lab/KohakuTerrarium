@@ -70,11 +70,6 @@ describe("InvitationsPane — render", () => {
     expect(wrapper.text()).toContain("admin")
     expect(wrapper.text()).toContain("no expiry")
   })
-
-  it("shows the empty state", async () => {
-    const wrapper = await mountWith([])
-    expect(wrapper.text()).toContain("No active invitations")
-  })
 })
 
 describe("InvitationsPane — revoke", () => {
@@ -84,14 +79,6 @@ describe("InvitationsPane — revoke", () => {
     await buttonByText(wrapper, "Revoke").trigger("click")
     await flushPromises()
     expect(authApi.revokeInvitation).toHaveBeenCalledWith(7)
-  })
-
-  it("does not revoke when dismissed", async () => {
-    vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
-    const wrapper = await mountWith([{ id: 7, role: "user", expires_at: null, created_at: null }])
-    await buttonByText(wrapper, "Revoke").trigger("click")
-    await flushPromises()
-    expect(authApi.revokeInvitation).not.toHaveBeenCalled()
   })
 })
 

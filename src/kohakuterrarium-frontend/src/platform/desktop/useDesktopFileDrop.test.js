@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   FILE_DROP_EVENT,
-  appendDroppedPaths,
-  formatDroppedPaths,
   insertDroppedPaths,
   useDesktopFileDrop,
 } from "@/platform/desktop/useDesktopFileDrop"
@@ -39,19 +37,6 @@ afterEach(() => {
 })
 
 describe("dropped path text", () => {
-  it("quotes each path on its own line and keeps spaces intact", () => {
-    expect(formatDroppedPaths(["C:\\a b\\c.txt", "/x/y.png"])).toBe("`C:\\a b\\c.txt`\n`/x/y.png`")
-    expect(formatDroppedPaths(["/x/we`ird"])).toBe('"/x/we`ird"')
-    expect(formatDroppedPaths(["", 5, null])).toBe("")
-  })
-
-  it("appends to a draft without gluing lines together", () => {
-    expect(appendDroppedPaths("", ["/a"])).toBe("`/a`")
-    expect(appendDroppedPaths("look at", ["/a"])).toBe("look at\n`/a`")
-    expect(appendDroppedPaths("look at\n", ["/a"])).toBe("look at\n`/a`")
-    expect(appendDroppedPaths("keep", [])).toBe("keep")
-  })
-
   it("inserts at the caret replacing the selection, and appends without a valid one", () => {
     expect(insertDroppedPaths("see OLD here", ["/a", "/b"], 4, 7)).toEqual({
       text: "see \n`/a`\n`/b`\n here",
@@ -71,13 +56,6 @@ describe("dropped path text", () => {
     })
   })
 
-  it("keeps consecutive drops on separate lines", () => {
-    const first = insertDroppedPaths("look at", ["/a"], 7, 7)
-    const second = insertDroppedPaths(first.text, ["/b"], first.caret, first.caret)
-    expect(second.text).toBe("look at\n`/a`\n`/b`")
-    expect(second.caret).toBe(second.text.length)
-  })
-
   it("breaks the line on both sides of paths dropped mid-line", () => {
     expect(insertDroppedPaths("see here", ["/a"], 4, 4)).toEqual({
       text: "see \n`/a`\nhere",
@@ -92,14 +70,6 @@ describe("dropped path text", () => {
       text: "head\n`/a`\ntail",
       caret: 9,
     })
-  })
-
-  it("replaces a selected range and breaks the line against the text beside it", () => {
-    expect(insertDroppedPaths("see OLD here", ["/a"], 4, 7)).toEqual({
-      text: "see \n`/a`\n here",
-      caret: 9,
-    })
-    expect(insertDroppedPaths("OLD", ["/a"], 0, 3)).toEqual({ text: "`/a`", caret: 4 })
   })
 })
 

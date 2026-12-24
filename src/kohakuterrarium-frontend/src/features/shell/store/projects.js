@@ -40,17 +40,6 @@ export function isRemoteProject(project) {
   return Boolean(project?.node && project.node !== "_host")
 }
 
-/** The server's order: pinned first, then most recently active, then name. */
-export function sortProjects(list) {
-  return [...list].sort((a, b) => {
-    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1
-    const la = a.last_active || ""
-    const lb = b.last_active || ""
-    if (la !== lb) return la < lb ? 1 : -1
-    return String(a.name || "").localeCompare(String(b.name || ""))
-  })
-}
-
 export function projectNode(project) {
   return isRemoteProject(project) ? project.node : null
 }

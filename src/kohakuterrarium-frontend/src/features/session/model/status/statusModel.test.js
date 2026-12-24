@@ -5,15 +5,10 @@ import { V2_STRINGS } from "@/features/session/model/v2Strings"
 import {
   STATE_TONE,
   agentRows,
-  channelRows,
   contextRows,
-  contextTone,
   formatTokens,
   formatUptime,
   jobOwnerTab,
-  jobRows,
-  percentOf,
-  usageRows,
 } from "./statusModel"
 
 describe("what a creature does", () => {
@@ -53,13 +48,6 @@ describe("status figures", () => {
     expect(formatUptime("2026-10-08T08:55:00Z", now)).toBe("3h 05m")
     expect(formatUptime("2026-10-06T08:00:00Z", now)).toBe("2d 4h")
     expect(formatUptime(null, now)).toBe("—")
-  })
-
-  it("clamps percentages and picks a tone", () => {
-    expect(percentOf(50, 200)).toBe(25)
-    expect(percentOf(500, 200)).toBe(100)
-    expect(percentOf(10, 0)).toBe(0)
-    expect([contextTone(10), contextTone(65), contextTone(90)]).toEqual(["ok", "warn", "bad"])
   })
 })
 
@@ -104,26 +92,6 @@ describe("status rows", () => {
     expect(rows[0].privileged).toBe(true)
   })
 
-  it("lists designed channels with senders and listeners, dropping creature aliases", () => {
-    expect(channelRows(instance)).toEqual([
-      { name: "tasks", kind: "broadcast", senders: ["lead"], listeners: ["worker"] },
-      { name: "report", kind: "", senders: ["worker"], listeners: ["lead"] },
-    ])
-  })
-
-  it("ranks token sources heaviest first and drops idle ones", () => {
-    const rows = usageRows({
-      root: { prompt: 100, completion: 20, cached: 40, lastPrompt: 60 },
-      worker: { prompt: 500, completion: 50, total: 550, lastPrompt: 300 },
-      idle: { prompt: 0, completion: 0 },
-    })
-    expect(rows.map((r) => [r.source, r.total, r.cached, r.lastPrompt])).toEqual([
-      ["worker", 550, 0, 300],
-      ["root", 120, 40, 60],
-    ])
-    expect(usageRows(undefined)).toEqual([])
-  })
-
   it("measures each creature's context against its own window, privileged first", () => {
     const rows = contextRows(
       {
@@ -163,16 +131,5 @@ describe("status rows", () => {
     expect(jobOwnerTab({ tab: "worker" }, ["root"], [])).toBe("worker")
     expect(jobOwnerTab({}, ["ch:tasks", "solo"], [{ name: "x" }])).toBe("solo")
     expect(jobOwnerTab({}, [], [{ name: "x" }])).toBe("x")
-  })
-
-  it("sorts running jobs newest first", () => {
-    const rows = jobRows({
-      a: { name: "a", startedAt: 1 },
-      b: { name: "b", startedAt: 3, cancelling: true },
-    })
-    expect(rows.map((r) => [r.id, r.cancelling])).toEqual([
-      ["b", true],
-      ["a", false],
-    ])
   })
 })

@@ -86,6 +86,22 @@ class TestGetSessionClusterFold:
         assert sess.session_id == primary
 
 
+@pytest.mark.parametrize(
+    ("began", "home"), [(("1", "2"), "ga"), (("2", "1"), "gb"), (("", "1"), "gb")]
+)
+def test_a_team_on_other_machines_is_where_it_began(began, home):
+    svc = _FakeMultiNodeService({frozenset({("w1", "ga"), ("w2", "gb")})})
+    metas = lifecycle.meta_for(svc)
+    for sid, node, at in (("ga", "w1", began[0]), ("gb", "w2", began[1])):
+        metas[sid] = {"name": sid, "on_node": node, "pwd": f"/{sid}", "created_at": at}
+    session = lifecycle.get_session(svc, "gb")
+    (listing,) = lifecycle.list_sessions(svc)
+    # Its id and name stay those of the first one.
+    assert (session.session_id, session.name) == ("ga", "ga")
+    assert (session.home_node, session.pwd) == (metas[home]["on_node"], f"/{home}")
+    assert (listing.session_id, listing.node_id) == ("ga", session.home_node)
+
+
 class TestPersistClusterMembersToMirror:
     """CF-6 — persistence helper writes cluster_members to each member's
     mirror SessionStore meta so a subsequent resume can rebuild the

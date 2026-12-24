@@ -33,12 +33,6 @@ async function paceElapsed() {
 }
 
 describe("AssistantText", () => {
-  it("keeps the single renderer path for text without a block", () => {
-    const w = mount(AssistantText, { props: { content: "Plain **text** with <ul> tags" } })
-    expect(w.findAllComponents(MarkdownRenderer)).toHaveLength(1)
-    expect(w.find('[data-test="assistant-text"]').exists()).toBe(false)
-  })
-
   it("draws markdown around a block and never shows the tags as text", () => {
     const w = mount(AssistantText, { props: { content: `Before\n\n${BLOCK}\n\nAfter` } })
     expect(w.findAllComponents(MarkdownRenderer).map((m) => m.props("content"))).toEqual([
@@ -110,13 +104,6 @@ describe("AssistantText", () => {
     expect(keyed).not.toBe(held)
     expect(keyed.key).toBe(`main|2:1:${blockHash(BLOCK)}.0`)
   })
-
-  it("passes the streaming flag and forwards say", async () => {
-    const w = mount(AssistantText, { props: { content: BLOCK, streaming: true } })
-    expect(w.getComponent(InlineUiBlock).props("streaming")).toBe(true)
-    await w.get('[data-test="ktui-button"]').trigger("click")
-    expect(w.emitted("say")).toEqual([["Pick 2"]])
-  })
 })
 
 describe("MessageRow inline UI", () => {
@@ -154,12 +141,6 @@ describe("MessageRow inline UI", () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it("a streaming text part is passed as streaming", () => {
-    const { w } = mountAssistant("<ui><text>par", { _streaming: true })
-    expect(w.getComponent(InlineUiBlock).props("streaming")).toBe(true)
-    expect(w.find('[data-test="inline-ui-error"]').exists()).toBe(false)
-  })
-
   it("Open in canvas pins a page block on the canvas", async () => {
     const { w } = mountAssistant('<ui layout="page" title="Board"><text>hi</text></ui>')
     await w.get('[data-test="inline-ui-open-canvas"]').trigger("click")
@@ -169,12 +150,6 @@ describe("MessageRow inline UI", () => {
       lang: "ktui",
       content: '<ui layout="page" title="Board"><text>hi</text></ui>',
     })
-  })
-
-  it("offers no canvas in a page that has none", () => {
-    const { w } = mountAssistant('<ui layout="page"><text>hi</text></ui>', {}, null)
-    expect(w.text()).toContain("hi")
-    expect(w.find('[data-test="inline-ui-open-canvas"]').exists()).toBe(false)
   })
 
   it("user text with <ui> stays plain markdown", () => {

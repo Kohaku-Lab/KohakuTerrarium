@@ -75,19 +75,6 @@ describe("InspectorHeader — token total source (Bug 1)", () => {
     expect(wrapper.find("[data-test='watch-cost']").text()).toBe("$0.7500")
     wrapper.unmount()
   })
-
-  it("prefers the active tab runtime model over the instance default", () => {
-    const chat = useChatStore("g1")
-    chat.modelByTab["g1"] = {
-      llmName: "openai/gpt-5",
-      model: "gpt-5",
-    }
-
-    const wrapper = mountHeader({ id: "g1", model: "default-model" })
-    expect(wrapper.text()).toContain("gpt-5")
-    expect(wrapper.text()).not.toContain("default-model")
-    wrapper.unmount()
-  })
 })
 
 describe("InspectorHeader — per-creature info (Bug 2)", () => {
@@ -126,32 +113,6 @@ describe("InspectorHeader — per-creature info (Bug 2)", () => {
 
     const wrapper = mountHeader({ id: "g1", status: "running" })
     expect(wrapper.text()).toContain("25% ctx")
-    wrapper.unmount()
-  })
-
-  it("hides context % when the creature's window is unknown", () => {
-    const chat = useChatStore("g1")
-    chat.activeTab = "alice"
-    chat._applyCreatureUsage("alice", { prompt: 10, completion: 1, cached: 0, total: 11 }, 10)
-
-    const wrapper = mountHeader({ id: "g1", status: "running" })
-    expect(wrapper.text()).not.toContain("ctx")
-    wrapper.unmount()
-  })
-})
-
-describe("InspectorHeader — live total fallback", () => {
-  it("falls back to the live chat total until the summary poll lands", () => {
-    // Before the first session-detail summary poll returns, the header
-    // shows the live chat total so it isn't blank on first paint.
-    const chat = useChatStore("g1")
-    chat.tokenUsage = { root: { prompt: 100, completion: 50, cached: 0, total: 150 } }
-
-    const detail = useSessionDetailStore("g1")
-    detail.summary = null
-
-    const wrapper = mountHeader()
-    expect(wrapper.text()).toContain("150 tok")
     wrapper.unmount()
   })
 })

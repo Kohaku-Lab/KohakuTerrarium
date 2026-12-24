@@ -9,7 +9,17 @@ from urllib.parse import urlparse
 import httpx
 
 from kohakuterrarium.errors import LLMNotConfiguredError
-from kohakuterrarium.llm.grok.auth import GROK_CLI_SOURCE, GrokToken, GrokTokens
+from kohakuterrarium.llm.grok.auth import (
+    GROK_CLI_SOURCE,
+    GrokAuthError,
+    GrokToken,
+    GrokTokens,
+)
+from kohakuterrarium.llm.profiles.companies import info
+from kohakuterrarium.llm.recovery.service import service_refusal, told_of
+from kohakuterrarium.utils.refusal import Refusal
+
+_PROVIDER = "grok-subscription"
 
 
 class GrokMediaError(RuntimeError):
@@ -24,6 +34,7 @@ class GrokMediaError(RuntimeError):
         request_id: str | None = None,
     ) -> None:
         self.status_code = status_code
+        self.body = {"message": _safe_error_field(code)} if code else None
         detail = f"HTTP {status_code}" if status_code is not None else "transport error"
         safe_code = _safe_error_field(code)
         safe_request_id = _safe_error_field(request_id)
@@ -39,6 +50,19 @@ class GrokMediaError(RuntimeError):
         if self.status_code is None:
             return isinstance(self.__cause__, httpx.TransportError)
         return self.status_code in (408, 429) or self.status_code >= 500
+
+
+def said_no(exc: Exception) -> str:
+    """The text of a failed request: what it means, then what KT knows of it."""
+    grok = info(_PROVIDER).name
+    if isinstance(exc, GrokAuthError):
+        refusal = Refusal("sign_in", grok, _PROVIDER)
+    else:
+        refusal = service_refusal(exc, grok, _PROVIDER, signed_in=True)
+    if refusal is None and getattr(exc, "status_code", 0) is None:
+        refusal = Refusal("away", grok, _PROVIDER)
+    told = told_of(refusal, exc)
+    return f"{told}\n{exc}" if isinstance(exc, GrokMediaError) and refusal else told
 
 
 @dataclass(frozen=True)
@@ -242,4 +266,4 @@ def _safe_error_field(value: str | None) -> str | None:
     return safe or None
 
 
-__all__ = ["GrokMediaClient", "GrokMediaError", "GrokMediaResponse"]
+__all__ = ["GrokMediaClient", "GrokMediaError", "GrokMediaResponse", "said_no"]

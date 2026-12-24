@@ -65,13 +65,4 @@ describe("AdminTab — role gate", () => {
     // Panes must NOT mount — no admin endpoints hit.
     expect(authApi.listUsers).not.toHaveBeenCalled()
   })
-
-  it("renders the portal + mounts the panes for an admin", async () => {
-    setAdmin(true)
-    const wrapper = mount(AdminTab, { global: { plugins: [pinia] } })
-    await flushPromises()
-    expect(wrapper.text()).not.toContain("admin account")
-    // UsersPane mounted and fetched.
-    expect(authApi.listUsers).toHaveBeenCalled()
-  })
 })

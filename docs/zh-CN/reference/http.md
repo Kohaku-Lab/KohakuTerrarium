@@ -360,7 +360,7 @@ Query 参数：
 | `type` | str，可重复 | （无） | 只要这些类型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值返回 `400`。 |
 | `tool` | str | （无） | 只要这个工具的调用与结果。 |
 
-Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
+Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 说明为什么只用关键字搜索。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会用 live embedder，否则从 config 加载。
 
@@ -719,8 +719,9 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
+`node` 指定一台已连接的机器，列出那台机器的文件夹，而不是这台服务器的。
 
-Query 参数：`path` (选用)。
+Query 参数：`path` (选用)、`node` (选用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
@@ -1038,7 +1039,7 @@ body 为 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意字段�
 
 #### `POST /api/settings/mcp/{name}/test`
 
-连线、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`，`error` 里是可读的原因（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+连线、列出工具、断开。Response 为 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失败时 `ok: false`。KT 知道原因时，`error` 的第一行说明那是什么意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接着是细节（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 

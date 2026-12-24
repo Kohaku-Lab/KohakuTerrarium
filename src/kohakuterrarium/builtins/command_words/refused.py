@@ -2,8 +2,9 @@
 
 from collections.abc import Callable
 
-from kohakuterrarium.llm.recovery.refusal import TITLES, Refusal, told_apart
+from kohakuterrarium.builtins.command_words import refused_tools
 from kohakuterrarium.utils.config_dir import to_run
+from kohakuterrarium.utils.refusal import NOTICED_HERE, TITLES, Refusal, told_apart
 
 _AGAIN = "Enter it again with {command}."
 _SIGN_IN = "Sign in again with {command}."
@@ -52,7 +53,11 @@ def said_refusal(
     ``setup`` is the command that connects a model there; a ``script`` has no
     conversation to go on with and chooses its model with an option.
     """
-    kind, help_text, provider = refusal.kind, _HELP[refusal.kind], refusal.provider
+    kind, provider = refusal.kind, refusal.provider
+    if kind not in _HELP:
+        title, *lines = refused_tools.said_service(refusal, say)
+        return title, "\n".join(lines)
+    help_text = _HELP[kind]
     names = {"service": refusal.service, "model": refusal.model}
     command = setup
     if kind in ("key", "sign_in") and provider and not setup.startswith("/"):
@@ -84,7 +89,9 @@ def said_in_result(text: str, say: Callable[..., str]) -> str:
     refusal, rest = found
     title = say(TITLES[refusal.kind], service=refusal.service, model=refusal.model)
     told = [f"{label}{mark}{title}"]
-    if refusal.said and refusal.service:
+    if refusal.kind in NOTICED_HERE:
+        told += refused_tools.said_service(refusal, say)[1:]
+    elif refusal.said and refusal.service:
         told.append(say(_SAID, service=refusal.service, said=refusal.said))
     elif refusal.said:
         told.append(refusal.said)
@@ -308,7 +315,8 @@ _WORDS = {
 
 def words(place: int) -> dict[str, str]:
     """The sentences of the language at ``place`` in ``_WORDS``."""
-    return {sentence: said[place] for sentence, said in _WORDS.items()}
+    ours = {sentence: said[place] for sentence, said in _WORDS.items()}
+    return ours | refused_tools.words(place)
 
 
 __all__ = ["said_in_result", "said_refusal", "words"]

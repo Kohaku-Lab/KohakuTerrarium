@@ -27,6 +27,12 @@ export const awayActions = {
     return this.awayMachine || this.awayByTab[tab] || ""
   },
 
+  /** The machine the creature of `tab` runs on, when that is another one than the server; else "". */
+  machineOfTab(tab) {
+    const machine = this.awayByTab[tab] || this._machineByTab[tab] || ""
+    return machine === "_host" ? "" : machine
+  },
+
   /** Note which creatures of the session, as last read, are away or left; rest them, or ask what they got. */
   _noteAway(instance) {
     const away = {}

@@ -448,7 +448,8 @@ Query params:
 | `type` | str, repeatable | (none) | Only these types of event: `user`, `text`, `tool_call`, `tool_result`, `trigger`, `channel`, `subagent`. Another value is a `400`. |
 | `tool` | str | (none) | Only calls and results of this tool. |
 
-Response: `{"session_name", "query", "mode", "k", "count", "results"}`.
+Response: `{"session_name", "query", "mode", "k", "count", "results", "warning"?}`.
+`warning` says why the search went by keywords only.
 Each result: `{content, round, block, agent, block_type, score, ts, tool_name, channel}`.
 
 Side effects: unindexed events get indexed (idempotent); uses the live
@@ -876,9 +877,10 @@ Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
-folder is the first of the `roots`.
+folder is the first of the `roots`. `node` names a connected machine whose folders are
+listed instead of this server's.
 
-Query params: `path` (optional).
+Query params: `path` (optional), `node` (optional).
 
 Response:
 `{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`.
@@ -1252,7 +1254,7 @@ Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`
 
 #### `POST /api/settings/mcp/{name}/test`
 
-Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false` with the readable cause in `error` (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
+Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false`. The first line of `error` says what it means (`sandbox (MCP) does not let KT in without a valid sign-in.`) when KT knows it, then comes the cause (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 

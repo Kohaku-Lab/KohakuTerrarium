@@ -223,6 +223,8 @@ Agent 執行時底層就是用這套機制。
 
 ## 疑難排解
 
+連不上某個伺服器時，生物還是會啟動；聊天裡有一行說明是哪個伺服器、為什麼，以及怎麼處理。
+
 連線失敗時會拋出一個帶型別的錯誤（`kohakuterrarium.errors.MCPConnectionError`、
 `MCPTimeoutError` 或 `MCPCommandNotFoundError`，都屬於 `MCPError`），訊息裡寫明伺服器名稱、
 URL（不含查詢字串和憑證）以及原因。**測試連線**按鈕、`mcp_connect`

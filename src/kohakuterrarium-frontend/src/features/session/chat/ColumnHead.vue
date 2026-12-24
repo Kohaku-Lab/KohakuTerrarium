@@ -3,7 +3,9 @@
     <span v-if="option?.kind === 'channel'" class="text-aquamarine-shadow dark:text-aquamarine-light">#</span>
     <CreatureMark v-else-if="option" :state="creatureState(option.status, creatureWork(ctx.chat, tabKey))" />
     <LookFace v-if="option?.creature" :id="option.creature.look" :size="22" />
-    <span class="truncate flex-1">{{ option?.name || "" }}</span>
+    <span class="truncate">{{ option?.name || "" }}</span>
+    <SiteChip v-if="otherMachine(option?.creature)" :node-id="otherMachine(option.creature)" always-show data-test="v2-column-machine" />
+    <span class="flex-1" />
     <button v-if="option?.kind === 'channel' && membersShown !== null" type="button" class="h-7 px-2 rounded-md flex items-center gap-1.5 hover:bg-warm-100 dark:hover:bg-warm-800" :class="membersShown ? 'text-iolite dark:text-iolite-light' : 'text-warm-500'" :aria-pressed="membersShown" :title="t('members.show')" data-test="v2-column-members" @click="$emit('members')"><span class="i-carbon-user-multiple" />{{ memberCount }}</button>
     <button v-if="closable" type="button" class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('rail.closeBeside')" :aria-label="t('rail.closeBeside')" data-test="v2-second-close" @click="$emit('close')"><span class="i-carbon-close" /></button>
   </header>
@@ -13,9 +15,10 @@
 import { computed } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
+import SiteChip from "@/features/cluster/SiteChip.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { channelMembers, conversationOptions, creatureState, creatureWork } from "@/features/session/model/sessionModel"
+import { channelMembers, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /** Names the conversation of one column while two are shown. */

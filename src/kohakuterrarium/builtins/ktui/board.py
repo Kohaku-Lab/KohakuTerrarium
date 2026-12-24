@@ -8,7 +8,6 @@ calls, esc goes back to the input), a job's Stop / Background card.
 """
 
 import shutil
-import time
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Node, Picker
@@ -124,7 +123,7 @@ class Board:
                 items.append(
                     {
                         "label": f"{icon} {job.name}  {one_line(job.detail, 50)}",
-                        "detail": f"{entry.view.name} · {job.where} · {duration(time.monotonic() - job.started)}",
+                        "detail": f"{entry.view.name} · {job.where} · {duration(job.so_far())}",
                         "value": f"job:{cid}:{job.job_id}",
                         "group": say("jobs"),
                     }
@@ -190,7 +189,7 @@ class Board:
         if not (job.background or job.by_user):
             actions.append({"id": "background", "label": say("Move to background")})
         actions.append({"id": "back", "label": say("Back")})
-        runs = say("running {time}", time=duration(time.monotonic() - job.started))
+        runs = say("running {time}", time=duration(job.so_far()))
         body = f"`{job.detail}`\n\n{entry.view.name} · {runs}"
         if holder:
             body += f"\n\n{job.where}"

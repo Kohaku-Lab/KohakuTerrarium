@@ -42,7 +42,8 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
         for graph_id, node in graph_homes(service).items()
     }
     for row in every:
-        node = row.get("node_id")
+        # A team stands as its leading part does.
+        node = (row.get(PARTS) or (row,))[0].get("node_id")
         place = (node, row.get("name"))
         if row.get("stop_reason") == run_state.STOP_AWAY and node in listed:
             row["stop_reason"] = None if place in running else run_state.STOP_CRASH

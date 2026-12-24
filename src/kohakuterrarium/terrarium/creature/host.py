@@ -149,6 +149,8 @@ class Creature:
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
+    # What the recipe that added it and its team says in vain; one of them has it.
+    recipe_notes: list[str] = field(default_factory=list)
     # Names shown before a rename, oldest first; they still resolve to this
     # creature while no other one is called by them.
     former_names: list[str] = field(default_factory=list)
@@ -236,6 +238,11 @@ class Creature:
         if self._input_loop_error is not None:
             return str(self._input_loop_error)
         return self._turn_observer.why if self._turn_observer is not None else ""
+
+    @property
+    def config_notes(self) -> list[str]:
+        """What its config, and the recipe it leads, say and KT cannot use."""
+        return [*getattr(self.agent, "config_notes", ()), *self.recipe_notes]
 
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
@@ -841,6 +848,10 @@ class Creature:
             "config_notes": [
                 {"text": note, "said": in_all_languages(note)}
                 for note in getattr(agent, "config_notes", ())
+            ]
+            + [
+                {"text": note, "said": in_all_languages(note), "of_recipe": True}
+                for note in self.recipe_notes
             ],
             "capabilities": creature_capabilities(agent),
             **({"guest": agent.presence()} if is_guest(agent) else {}),

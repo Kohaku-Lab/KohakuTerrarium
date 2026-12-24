@@ -314,8 +314,12 @@ def own_words(exc: BaseException) -> str:
         ),
         "",
     )
-    if not said:
-        said = _CODE.sub("", str(exc))
+    return said_words(said or str(exc))
+
+
+def said_words(said: str) -> str:
+    """``said`` in one line, without the wrapping of a client library or a web page."""
+    said = _CODE.sub("", said)
     if title := _TITLE.search(said):
         said = title[1]
     said = " ".join(_TAG.sub(" ", _HIDDEN.sub(" ", said)).split())

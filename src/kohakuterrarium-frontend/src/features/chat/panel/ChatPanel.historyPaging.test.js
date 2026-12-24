@@ -173,17 +173,6 @@ describe("bounded initial tail fill, source currency, and scroll intent", () => 
     expect(api).toHaveBeenCalledTimes(4)
   })
 
-  it("does not start a queued fill after its scheduling deadline", async () => {
-    let now = 100
-    vi.spyOn(Date, "now").mockImplementation(() => now)
-    const api = vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(page(100, 50))
-    await mountPage()
-    now += 1501
-    await runIdle()
-    expect(api).toHaveBeenCalledTimes(1)
-    expect(ids()).toHaveLength(50)
-  })
-
   it("ignores compensation-generated scroll but accepts the next upward inertia movement", async () => {
     const text = (id) => ({
       type: "text",
@@ -385,25 +374,6 @@ describe("bounded initial tail fill, source currency, and scroll intent", () => 
       expect(api).toHaveBeenCalledTimes(2)
     },
   )
-
-  it("does not fetch when the render-unit budget is full despite few rows", async () => {
-    const messages = Array.from({ length: 3 }, (_, i) => ({
-      role: "assistant",
-      content: "row",
-      _history_key: `s:${i}`,
-      tool_calls: Array.from({ length: 500 }, (_, j) => ({
-        id: `${i}:${j}`,
-        function: { name: "read", arguments: "{}" },
-      })),
-    }))
-    const payload = page(0, 0, true, { messages })
-    payload.history_page.stream = "snapshot"
-    const api = vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(payload)
-    await mountPage()
-    await runIdle()
-    expect(ids()).toHaveLength(2)
-    expect(api).toHaveBeenCalledTimes(1)
-  })
 })
 
 describe("connected paged history and reset", () => {

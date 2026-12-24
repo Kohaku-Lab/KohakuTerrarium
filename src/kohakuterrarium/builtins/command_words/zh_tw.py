@@ -586,5 +586,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再試一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再試一次（第 {nth} 次）。",
+    "The conversation could not be compacted; it is unchanged": "對話無法壓縮，內容沒有變動",
     "The service answers again at {time}.": "服務會在 {time} 恢復。",
 }
