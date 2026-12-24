@@ -79,6 +79,7 @@ export default {
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
   "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
   "sessions.resuming": "Wird fortgesetzt...",
+  "sessions.resumeConverts": "Diese lange Sitzung wird einmalig in das neue Format gebracht",
   "sessions.resumePhase.starting": "Wird gestartet",
   "sessions.resumePhase.opening": "Sitzung wird geöffnet",
   "sessions.resumePhase.copying": "Sitzung wird kopiert",

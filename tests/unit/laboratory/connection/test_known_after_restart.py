@@ -135,6 +135,27 @@ async def test_the_time_of_a_quiet_machine_is_kept_up(tmp_path, monkeypatch):
             )
 
 
+async def test_the_sessions_of_a_machine_are_kept_as_they_come_and_go(
+    tmp_path, monkeypatch
+):
+    """A host may be killed before anybody asks again what the machine runs."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        file = one.sessions / ".kt-machines.json"
+
+        def kept():
+            rows = json.loads(file.read_text("utf-8")) if file.exists() else []
+            return {session_id for row in rows for session_id in row["sessions"]}
+
+        first = await _session(one, "far")
+        await wait_until(lambda: kept() == {first}, timeout=10)
+        # What was asked when the machine joined is answered by now.
+        second = await _session(one, "farther")
+        await wait_until(lambda: kept() == {first, second}, timeout=10)
+        (gone,) = [c for c in one.engine.list_creatures() if c.graph_id == second]
+        await one.service.remove_creature(gone.creature_id)
+        await wait_until(lambda: kept() == {first}, timeout=10)
+
+
 @pytest.mark.parametrize("what", ["ended", "deleted", "taken"])
 async def test_who_has_no_session_left_is_not_expected(tmp_path, monkeypatch, what):
     async with host_and_worker(tmp_path, monkeypatch) as one:

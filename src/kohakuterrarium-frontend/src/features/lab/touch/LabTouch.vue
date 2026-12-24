@@ -48,6 +48,7 @@
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
           <span v-if="r.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="lab-saved-asked">{{ r.asked }}</span>
           <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
+          <span v-if="recent.resuming.value === r.key && resumeNote(t, r.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="lab-resume-note">{{ resumeNote(t, r.key) }}</span>
         </button>
         <button type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
@@ -110,7 +111,7 @@ import { usePaletteStore } from "@/features/shell/palette/palette"
 import { railGroups } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
-import { resumeLabel } from "@/platform/api/resumeProgress"
+import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 
 /**
  * The Lab on a phone, one column in the order things need the user: what waits

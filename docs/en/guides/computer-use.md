@@ -39,7 +39,7 @@ creature has them.
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 2.5 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
-| Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.1 GB |
+| Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.2 GB |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
 All but the last are set up by a button on the page. On the Linux desktops the creature
@@ -47,6 +47,12 @@ can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
+
+A place that is set up keeps working after an update of KohakuTerrarium. When something
+newer can be had for it, such as better reading of words, its row says so and has a
+button **Set up again**. The same button tries a download again that did not work. Your
+desktops stay; a Docker desktop that exists already keeps what it has, new ones get the
+newer parts. In WSL the desktops that run end first, and their files stay.
 
 On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
 Only what holds up the place itself stays closed: it is not root on the phone, and a
@@ -78,7 +84,8 @@ keys directly. Your mouse, your keyboard and the window you are in stay yours.
 | Works | Mostly does not work |
 | --- | --- |
 | Clicks, straight drags, typing, single keys | Shortcuts with Ctrl or Alt, the mouse wheel, menus |
-| Dialogs, buttons, tool bars | Curved drags in one stroke, reading words out of the picture |
+| Dialogs, buttons, tool bars | Curved drags in one stroke |
+| Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
 
 When something does not get through, the creature is told so and what to use instead.
 

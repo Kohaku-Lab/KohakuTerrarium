@@ -6,6 +6,7 @@
       </template>
     </el-popconfirm>
     <KButton v-if="place.status === 'can_set_up'" size="sm" variant="primary" :disabled="busy" data-action="set-up" @click="$emit('set-up')">{{ t("computer.setUp") }}</KButton>
+    <KButton v-if="place.status === 'ready' && place.reason" size="sm" :disabled="busy" data-action="set-up-again" @click="$emit('set-up')">{{ t("computer.setUpAgain") }}</KButton>
     <el-switch v-if="place.status === 'ready' || place.chosen" :model-value="place.chosen" :disabled="busy" :aria-label="t(`computer.place.${place.id}`)" @change="$emit('choose', $event)" />
   </SettingsRow>
 </template>
@@ -18,7 +19,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { stageText } from "@/features/settings/computer/stageText"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One place: what kind of computer it is, what it still needs, and its switch. */
+/** One place: what kind of computer it is, what it still needs or could get, and its switch. */
 const props = defineProps({ place: { type: Object, required: true }, busy: { type: Boolean, default: false } })
 defineEmits(["choose", "set-up", "clear"])
 
@@ -26,13 +27,17 @@ defineEmits(["choose", "set-up", "clear"])
 const TELLS_HOW = new Set(["programs_missing", "xlib_missing"])
 
 const { t } = useI18n()
-const failed = computed(() => props.place.status === "can_set_up" && Boolean(props.place.detail))
+const failed = computed(() => ["can_set_up", "ready"].includes(props.place.status) && Boolean(props.place.detail))
 const status = computed(() => {
   const { status: now, reason, detail, size_mb: size, walled, shared } = props.place
-  if (now === "ready") return [shared && t("computer.shared"), !walled && t("computer.unwalled")].filter(Boolean).join(" ")
+  const gigabytes = ((size || 0) / 1000).toFixed(1)
+  if (now === "ready") {
+    const newer = reason && t(`computer.reason.${reason}`, { size: gigabytes })
+    return [newer, failed.value && t("computer.failed", { detail }), shared && t("computer.shared"), !walled && t("computer.unwalled")].filter(Boolean).join(" ")
+  }
   if (now === "setting_up") return [t("computer.settingUp"), stageText(detail, t)].filter(Boolean).join(" ")
   if (failed.value) return t("computer.failed", { detail })
-  const said = t(`computer.reason.${reason}`, { size: ((size || 0) / 1000).toFixed(1) })
+  const said = t(`computer.reason.${reason}`, { size: gigabytes })
   return TELLS_HOW.has(reason) ? `${said} ${detail}` : said
 })
 const tone = computed(() => {

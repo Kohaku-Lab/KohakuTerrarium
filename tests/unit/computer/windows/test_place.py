@@ -1,5 +1,6 @@
 """The place ``windows.background``: getting the driver, and desks that only run."""
 
+import asyncio
 import io
 import json
 import sys
@@ -10,9 +11,15 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.protocol import CAN_SET_UP, NOT_HERE, READY, Desk
+from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
+    NOT_HERE,
+    READY,
+    Desk,
+    PlaceState,
+)
 from kohakuterrarium.computer.shared.connection import HandConnection
-from kohakuterrarium.computer.windows import package
+from kohakuterrarium.computer.windows import package, reader
 from kohakuterrarium.computer.windows import place as module
 from kohakuterrarium.computer.windows.place import WindowsPlace
 
@@ -28,6 +35,9 @@ for line in sys.stdin:
         said["left"] = []
     if asked["op"] == "picture":
         said["data"] = "%s"
+    if asked["op"] == "words":
+        word = {"text": "Save", "x": 7, "y": 8, "width": 30, "height": 9}
+        said["words"] = [{**word, "parts": [word]}]
     print(json.dumps(said), flush=True)
 """
 PNG = (
@@ -36,23 +46,44 @@ PNG = (
 )
 
 
+WHEELS = {
+    "cua_driver": ["cua_driver/__init__.py"],
+    "onnxruntime": ["onnxruntime/__init__.py"],
+    "rapidocr": [
+        "rapidocr/main.py",
+        *(f"rapidocr/models/{name}" for name in (reader.FINDS, reader.READS)),
+        "rapidocr-3.dist-info/licenses/LICENSE",
+    ],
+}
+
+
+@pytest.fixture
+def broken():
+    """The packages that cannot be fetched."""
+    return set()
+
+
 @pytest.fixture
 def started():
     return []
 
 
 @pytest.fixture
-def place(tmp_path, monkeypatch, started):
+def place(tmp_path, monkeypatch, started, broken):
     monkeypatch.setattr(
         module, "sys", SimpleNamespace(platform="win32", executable=sys.executable)
     )
     monkeypatch.setattr(package.platform, "machine", lambda: "AMD64")
+    monkeypatch.setattr(reader, "sys", SimpleNamespace(version_info=(3, 13)))
 
     async def fetch(url, target, checksum, progress):
-        assert checksum == package.WHEELS["amd64"].sha256 and url.endswith("amd64.whl")
+        name = url.rpartition("/")[2].partition("-")[0]
+        if name in broken:
+            raise PlaceUnavailableError(f"could not get {url}")
         packed = io.BytesIO()
         with zipfile.ZipFile(packed, "w") as archive:
-            archive.writestr("cua_driver/__init__.py", "")
+            for path in WHEELS[name]:
+                archive.writestr(path, "")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(packed.getvalue())
         progress(31_000_000)
@@ -66,14 +97,35 @@ def place(tmp_path, monkeypatch, started):
     return WindowsPlace(tmp_path / "windows", start)
 
 
-async def test_it_gets_the_driver_once_and_deletes_it(place):
+async def test_it_gets_its_programs_once_and_deletes_them(place):
     said = []
     assert (await place.state()).status == CAN_SET_UP
     await place.set_up(said.append)
-    assert said == ["downloading cua-driver, 31 of 31 MB"]
-    assert (await place.state()).status == READY
-    assert [path.name for path in place.folder.iterdir()] == [place.package.path.name]
+    assert said[0] == "downloading cua-driver, 31 of 31 MB"
+    assert (await place.state()).status == READY and place.features.words
+    kept = {path.name for path in place.folder.iterdir()}
+    assert kept == {place.package.path.name, place.reader.path.name}
     await place.clear()
+    assert (await place.state()).status == CAN_SET_UP and not place.features.words
+
+
+@pytest.mark.parametrize("missing", ["onnxruntime", "rapidocr"])
+async def test_without_the_reader_it_works_and_can_get_it(place, broken, missing):
+    broken.add(missing)
+    with pytest.raises(PlaceUnavailableError, match="could not get"):
+        await place.set_up(lambda said: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "words_missing")
+    assert "could not get" in state.detail and not place.features.words
+    broken.clear()
+    await place.set_up(lambda said: None)
+    assert await place.state() == PlaceState(READY) and place.features.words
+
+
+async def test_the_driver_is_needed(place, broken):
+    broken.add("cua_driver")
+    with pytest.raises(PlaceUnavailableError):
+        await place.set_up(lambda said: None)
     assert (await place.state()).status == CAN_SET_UP
 
 
@@ -91,6 +143,8 @@ async def test_two_screens_of_a_desk_share_one_hand(place, started, tmp_path):
     assert len(started) == 1 and screen.size == (1600, 1000)
     assert await viewer.view() and await viewer.view() is None
     assert await viewer.view(fresh=True)
+    (line,) = await screen.words()
+    assert (line.text, line.center, line.parts[0].text) == ("Save", (22, 12), "Save")
     await viewer.close()
     assert screen.alive
     (listed,) = await place.desks()
@@ -125,3 +179,59 @@ async def test_it_cannot_keep_programs_from_the_network(place, started, tmp_path
     with pytest.raises(PlaceUnavailableError, match="network"):
         await place.open(Desk("s", "painter", tmp_path, network=False))
     assert not started
+
+
+DRIVER = """
+class CuaDriver:
+    @classmethod
+    def create(cls):
+        return cls()
+
+    async def call_tool(self, *args, **values):
+        return self
+"""
+# Finds nothing in any picture.
+RUNTIME = """
+import numpy
+from types import SimpleNamespace
+
+def disable_telemetry_events():
+    pass
+
+class SessionOptions:
+    def add_session_config_entry(self, *args):
+        pass
+
+class InferenceSession:
+    def __init__(self, *args, **values):
+        pass
+
+    def get_inputs(self):
+        return [SimpleNamespace(name="x")]
+
+    def get_modelmeta(self):
+        return SimpleNamespace(custom_metadata_map={"character": "a"})
+
+    def run(self, names, given):
+        return [numpy.zeros_like(given["x"][:, :1])]
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the hand runs on Windows")
+async def test_the_real_hand_answers_its_first_reading(tmp_path):
+    """On Windows, a library loaded while a thread waits for the input never loads."""
+    place, desk = WindowsPlace(tmp_path / "windows"), Desk("s", "reader", tmp_path)
+    for package_path, name, code in (
+        (place.package.path, "cua_driver", DRIVER),
+        (place.reader.path, "onnxruntime", RUNTIME),
+    ):
+        (package_path / name).mkdir(parents=True)
+        (package_path / name / "__init__.py").write_text(code, encoding="utf-8")
+    place.reader.networks.mkdir()
+    for name in (reader.FINDS, reader.READS):
+        (place.reader.networks / name).write_bytes(b"")
+    try:
+        screen = await asyncio.wait_for(place.open(desk), 30)
+        assert await asyncio.wait_for(screen.words(), 10) == []
+    finally:
+        await place.stop(desk)

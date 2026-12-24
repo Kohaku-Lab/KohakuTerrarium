@@ -17,7 +17,7 @@ const DOCS_URL: &str = "https://github.com/Kohaku-Lab/KohakuTerrarium";
 const PAGE_ACTIONS: &[(&str, &str, Option<&str>)] = &[
     ("settings", "Settings…", Some("CmdOrCtrl+,")),
     ("new-session", "New Session…", Some("CmdOrCtrl+N")),
-    ("palette", "Command Palette…", Some("CmdOrCtrl+K")),
+    ("palette", "Search…", Some("CmdOrCtrl+K")),
     ("popout", "Pop Out Session", None),
 ];
 

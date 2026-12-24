@@ -104,6 +104,7 @@ export default {
   "sessions.noMatch": 'No sessions match "{query}"',
   "sessions.agentCount": ({ count }) => `${count} creature${count === 1 ? "" : "s"}`,
   "sessions.resuming": "Resuming...",
+  "sessions.resumeConverts": "Bringing this long session into the new format, once",
   "sessions.resumePhase.starting": "Starting",
   "sessions.resumePhase.opening": "Opening session",
   "sessions.resumePhase.copying": "Copying session",

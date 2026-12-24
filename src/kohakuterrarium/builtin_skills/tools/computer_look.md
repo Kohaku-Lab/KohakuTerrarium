@@ -45,6 +45,11 @@ One line per window: title, `[x, y, width, height]`, and `active` for the one
 that gets the keys; `the user's own` marks one of the user's. The last one lies in front. Menus, hints and dialogs that a
 program draws inside its own window are not listed.
 
+### Words
+
+`[text that cannot be read]` marks a line in letters it does not know, such as Korean
+or Russian; look at the picture there.
+
 ### Errors
 
 - **is still being set up** / **is not set up yet**: the user has to finish the

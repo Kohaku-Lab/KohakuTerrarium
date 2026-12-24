@@ -14,6 +14,7 @@ from kohakuterrarium.computer.places.holds import KEPT_S, Holds
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     NOT_HERE,
+    READY,
     SETTING_UP,
     Desk,
     PlaceState,
@@ -127,6 +128,15 @@ async def test_a_place_that_is_not_ready_says_why(place, session, state, says):
         await session.look()
     assert says in str(caught.value)
     assert place.screens == [] and not session.running
+
+
+@pytest.mark.parametrize(
+    "state",
+    [PlaceState(READY, "image_older"), PlaceState(SETTING_UP, "building", usable=True)],
+)
+async def test_a_place_that_gets_something_newer_works_on(place, session, state):
+    place.status = state
+    assert (await session.look()).size == (400, 300)
 
 
 async def test_a_lost_desktop_is_opened_again_at_the_next_call(place, session):

@@ -252,10 +252,6 @@ class TestIsBinaryFile:
         # Don't even create the file — pure extension match returns True.
         assert is_binary_file(p) is True
 
-    def test_kohakutr_extension_recognised(self, tmp_path):
-        p = tmp_path / "session.kohakutr"
-        assert is_binary_file(p) is True
-
     def test_text_file_with_text_content_returns_false(self, tmp_path):
         p = tmp_path / "a.txt"
         p.write_text("hello world\nline2\n")

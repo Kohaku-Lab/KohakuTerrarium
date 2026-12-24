@@ -5,10 +5,11 @@ import base64
 import io
 from typing import Any
 
-from kohakuterrarium.computer.errors import ScreenError, UserWorksHereError
+from kohakuterrarium.computer.errors import UserWorksHereError
 from kohakuterrarium.computer.pictures import opened
 from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
+from kohakuterrarium.computer.shared.words import words_of
 
 VIEW_QUALITY = 70
 
@@ -65,7 +66,7 @@ class WindowsScreen:
         return bool(found)
 
     async def words(self, region: Region | None = None) -> list[Words]:
-        raise ScreenError("this place cannot read words; look at the picture")
+        return words_of((await self._hand.ask("words", region=region))["words"])
 
     async def exists(self, path: str) -> bool:
         return (await self._hand.ask("exists", path=path))["exists"]
