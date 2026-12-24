@@ -1,6 +1,9 @@
 """Unit tests for ``laboratory/node/apart/process.py``, with real processes."""
 
+import asyncio
 import os
+import signal
+import sys
 
 import psutil
 import pytest
@@ -49,6 +52,21 @@ async def test_the_process_that_started_early_is_used_unless_its_surroundings_ch
         assert early.wait(20) in (0, None)
     finally:
         await other.stop(20)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+async def test_a_signal_to_every_process_leaves_the_end_to_the_host(tmp_path):
+    node = NodeProcess(NodeOrder(str(tmp_path)))
+    log = node.log_path
+    await wait_until(
+        lambda: log.exists() and "node process starts" in log.read_text("utf-8"),
+        timeout=40,
+    )
+    for name in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+        os.kill(node.pid, name)
+    with pytest.raises(asyncio.TimeoutError):
+        await asyncio.wait_for(asyncio.shield(node.ended), 1)
+    assert await node.stop(20) == 0
 
 
 async def test_nothing_starts_early_where_creatures_run_in_the_server(monkeypatch):

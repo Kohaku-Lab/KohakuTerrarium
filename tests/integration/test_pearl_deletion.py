@@ -125,7 +125,7 @@ def _start(client, tmp_path) -> tuple[str, str]:
 
 
 def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path):
-    _, base = _start(client, tmp_path)
+    session, base = _start(client, tmp_path)
 
     def cards(**asked) -> list[tuple[str, int]]:
         """The title of each card, and for how many sessions it stands."""
@@ -211,6 +211,13 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     assert (cards(refresh=True, search="magpie"), listed["cut"]) == ([], 1)
     assert (cards(search="magpie", kind="doc"), listed["cut"]) == ([], 0)
     assert (cards(search="tick"), listed["cut"]) == ([("Log", 1)], 0)
+
+    # A window that still shows a deleted session deletes no pearl of its fork.
+    assert client.delete(f"/api/sessions/active/{session}").status_code == 200
+    assert client.delete(f"/api/sessions/{first}").status_code == 200
+    gone = client.delete(f"/api/pearls/{first}/alice/{chart['pearl_id']}")
+    assert gone.status_code == 404
+    assert cards(refresh=True, kind="image") == [("chart.png", 1)]
 
 
 def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(

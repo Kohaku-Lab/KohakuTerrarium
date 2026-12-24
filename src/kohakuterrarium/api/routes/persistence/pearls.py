@@ -115,7 +115,7 @@ async def delete_pearl(
     With ``node_waits``, the machines in ``node`` delete it from their copies of the
     session once they are back.
     """
-    path, folder = await asyncio.to_thread(folders.locate, session_name)
+    path, folder = await asyncio.to_thread(folders.locate, session_name, exact=True)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     try:

@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from kohakuterrarium import tool as kt_tool
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.outage import GO_ON_TEXT
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.outage import save_outage
@@ -25,6 +26,7 @@ from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.clock import FakeClock
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.waiting import wait_until
@@ -270,9 +272,27 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path):
             assert (await world.say("ninth thing")).status == "error"
             assert world.creature.turn_status()["cut_off"]
 
+            # Another model is chosen while half an answer waits: it goes on from it,
+            # and who gets the answer of the creature gets both halves.
+            save_outage("relay", None)
+            reads = ScriptedLLM(["thank you"])
+            config = AgentConfig(name="reader", system_prompt="You read.", tools=[])
+            here = {"graph": creature.graph_id, "io": "headless"}
+            await engine.add_creature(config, llm=reads, **here)
+            await engine.wire_output(creature, "reader")
+            script += [Answer("Roses are red,", cut=True), Answer(" violets blue.")]
+            turn = world.say("a poem")
+            await world.waiting(1)
+            world.agent.switch_model("relay/one")
+            assert (await turn).text == "Roses are red, violets blue."
+            *_, half, event = server.chats[-1]["messages"]
+            assert (half["role"], half["content"]) == ("assistant", "Roses are red,")
+            assert event["content"] == GO_ON_TEXT
+            await wait_until(lambda: reads.call_log, timeout=20)
+            assert "Roses are red, violets blue." in json.dumps(reads.call_log[-1])
+
             # A tool that a broken answer had started runs on, once, and the next
             # answer reads what it gave.
-            save_outage("relay", None)
             config = _write_config(server, tmp_path, tool_format="bracket")
             other = await engine.add_creature(config, pwd=str(tmp_path))
             world = _World(server, engine, other)
@@ -288,6 +308,19 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path):
             asked = json.dumps(server.chats[-1]["messages"])
             assert asked.count("noted two") == asked.count("I note it.") == 1
             assert asked.count(json.dumps(GO_ON_TEXT)[1:-1]) == 1
+
+            # So it does when the user stops the tries and continues later.
+            call = "Once more. [/note]\n@@text=three\n[note/] And"
+            script += [Answer(call, cut=True), Answer(" finished.")]
+            turn = world.say("eleventh thing")
+            await world.waiting(1)
+            assert await world.press(stop=True)
+            assert (await turn).status == "error"
+            assert world.creature.go_on()
+            await wait_until(lambda: world.state() == "completed", timeout=20)
+            assert runs == ["one", "two", "three"]
+            asked = json.dumps(server.chats[-1]["messages"])
+            assert asked.count("noted three") == asked.count("Once more.") == 1
 
 
 async def test_a_creature_that_waits_when_kt_ends_goes_on_with_the_next_start(

@@ -12,7 +12,6 @@ import shutil
 import time
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import ExitStack, contextmanager
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +41,6 @@ from kohakuterrarium.studio.persistence.session_index import (
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     all_versions_for_session,
-    normalize_session_stem,
     pick_canonical_per_session,
     resolve_session_path,
 )
@@ -348,15 +346,10 @@ def default_session_dir() -> Path:
 def session_targets_of(
     session_name: str, session_dir: Path | None = None
 ) -> list[Path]:
-    """Every file of the session that a name or a part of it stands for."""
-    versions, resolve = all_versions_for_session_default, resolve_session_path_default
-    if session_dir is not None:
-        versions = partial(all_versions_for_session, session_dir=session_dir)
-        resolve = partial(resolve_session_path, session_dir=session_dir)
-    targets = versions(session_name)
-    if not targets and (resolved := resolve(session_name)) is not None:
-        targets = versions(normalize_session_stem(resolved)) or [resolved]
-    return targets
+    """Every file of the session called ``session_name``; none for a part of a name."""
+    if session_dir is None:
+        return all_versions_for_session_default(session_name)
+    return all_versions_for_session(session_name, session_dir)
 
 
 @contextmanager
@@ -402,11 +395,11 @@ def delete_session_files(
 
     With ``artifacts`` its pictures, videos and other files go too, unless
     another saved session may show them, which ``shared`` says when it is known.
-    Legacy raw stems use fuzzy resolution. An empty result means no matching
-    session exists. Index entries are purged immediately so list and stats
-    views do not retain deleted sessions until reconciliation. Occupancy uses
-    canonical source identities; writer/Drive locks protect listed targets without
-    adding file-symlink referents. Mutation and index cleanup retain original targets.
+    An empty result means that no session has exactly this name. Index entries are
+    purged immediately so list and stats views do not retain deleted sessions until
+    reconciliation. Occupancy uses canonical source identities; writer/Drive locks
+    protect listed targets without adding file-symlink referents. Mutation and index
+    cleanup retain original targets.
     """
     targets = session_targets_of(session_name, session_dir)
     if not targets:
