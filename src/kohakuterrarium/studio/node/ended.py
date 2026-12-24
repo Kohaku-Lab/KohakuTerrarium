@@ -5,16 +5,22 @@ from pathlib import Path
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.sessions.live.after_start import at_work, rows_of
+from kohakuterrarium.studio.sessions.live.registry import path_key
 
 
 def was_doing(session_dir: str | Path, boot_id: str) -> list[str]:
     """What ``boot_id`` brought back or had at work when it ended (requires blocking)."""
-    found = [
-        f"brought back the session {Path(row['path']).stem}"
-        for row in rows_of(session_dir)
-        if row.get("coming") == boot_id
-    ]
-    working = sorted(Path(path).stem for path in at_work(session_dir, boot_id))
+    found, named = [], set()
+    for row in rows_of(session_dir):
+        if row.get("coming") == boot_id:
+            did = "brought back"
+        elif (row.get("starting") or {}).get("boot") == boot_id:
+            did = "started"
+        else:
+            continue
+        found.append(f"{did} the session {Path(row['path']).stem}")
+        named.add(path_key(row["path"]))
+    working = sorted(Path(path).stem for path in at_work(session_dir, boot_id) - named)
     found += [f"a turn in the session {name}" for name in working]
     for path in saved_gems(gems_folder(Path(session_dir))):
         gem = GemFolder(path).load()

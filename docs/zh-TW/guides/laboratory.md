@@ -124,6 +124,9 @@ KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
 
+還在執行 KohakuTerrarium 2 的 worker 可以連線，它的工作階段也能閱讀，
+但要等那台機器更新 KohakuTerrarium 之後，上面的 creature 才會回應。
+
 ## 登入時啟動 worker
 
 在 Windows、macOS 和 Linux 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開

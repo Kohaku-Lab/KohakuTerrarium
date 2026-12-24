@@ -53,15 +53,20 @@ function repeats(line, label) {
 
 /**
  * Whether a saved session runs now: `running`, `crashed` (the server went
- * down under it), `shutdown` (the server was stopped), `away` (its machine is
- * not connected), or "" (stopped by the user, or a session too old to say).
+ * down under it), `shutdown` (the server was stopped), `coming` (the server is
+ * bringing it back), `away` (its machine is not connected), or "" (stopped by the user, or a session too old to say).
  */
 export function sessionStatus(session) {
   const reason = session?.stop_reason
   if (reason === "crash") return "crashed"
-  if (reason === "shutdown" || reason === "away") return reason
+  if (["shutdown", "coming", "away"].includes(reason)) return reason
   if (!reason && session?.lifecycle?.live) return "running"
   return ""
+}
+
+/** The status of a listed session now: one that runs says so before the list is read again. */
+export function statusNow({ status }, live) {
+  return live && status ? "running" : status
 }
 
 /** The machine a session is on or last ran on, all of a team; "" for the computer of the server. */

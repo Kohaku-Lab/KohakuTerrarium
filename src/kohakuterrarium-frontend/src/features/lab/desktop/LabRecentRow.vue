@@ -54,6 +54,7 @@ const STATUS_CHIP = {
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
+  coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 const { t } = useI18n()
 

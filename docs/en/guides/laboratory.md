@@ -130,6 +130,9 @@ is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
+A worker that still runs KohakuTerrarium 2 connects and its sessions can be
+read, but its creatures do not answer until KohakuTerrarium is updated there.
+
 ## Start a worker when you log in
 
 On Windows, macOS and Linux a worker can come back by itself whenever you log in to its

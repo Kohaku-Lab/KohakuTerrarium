@@ -780,16 +780,16 @@ class TestSockets:
         with connection() as conn:
             changes.learn(list_users(conn))
             touch_last_login(conn, TESS)
-            changes.compare(conn)
+            assert not changes.compare(conn)
             assert ended == []
             set_folders(conn, ANN, [])
             changes.apply(ANN, get_user_by_id(conn, ANN))
             assert ended == [ANN]
-            changes.compare(conn)
+            assert changes.compare(conn), "what waits for an administrator is told"
             assert ended == [ANN], "the change of a request is followed once"
             set_role(conn, BEN, "admin")
-            changes.compare(conn)
-            changes.compare(conn)
+            assert changes.compare(conn)
+            assert not changes.compare(conn)
         assert ended == [ANN, BEN]
 
     async def test_an_ended_socket_that_only_sends_closes_once(self):

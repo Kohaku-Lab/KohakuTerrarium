@@ -37,6 +37,7 @@ from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.saved_folders import saved_folders
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import (
+    drop_merged,
     hosted_by_another_server,
     restore_live_sessions,
 )
@@ -208,8 +209,15 @@ async def take_over(app: Any) -> None:
     moved = await asyncio.to_thread(settle_rows, app)
     if not moved or not auto_resume_enabled():
         return
-    if (first_restore := getattr(app.state, "restore_task", None)) is not None:
-        await asyncio.wait([first_restore])
+    before = getattr(app.state, "restore_task", None)
+    app.state.restore_task = asyncio.create_task(_bring_over(app, moved, before))
+    await app.state.restore_task
+
+
+async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -> None:
+    """Restore the sessions of the files ``moved`` once the restore ``before`` ended."""
+    if before is not None:
+        await asyncio.wait([before])
     rows = [row for path in moved if (row := live_sessions().get(path)) is not None]
     with _gathering(app) as resolve:
         if runs_separate():
@@ -219,12 +227,12 @@ async def take_over(app: Any) -> None:
                 resolve, partial(folder_refusal, app), rows=rows
             )
         known = {path_key(outcome["path"]) for outcome in outcomes}
-        before = [
+        others = [
             outcome
             for outcome in app.state.restore_outcomes
             if path_key(outcome["path"]) not in known
         ]
-        app.state.restore_outcomes = [*before, *outcomes]
+        app.state.restore_outcomes = [*others, *outcomes]
         restored = [o for o in outcomes if o.get("status") == "restored"]
         await _rejoin_teams(resolve, restored)
     logger.info("The first administrator has the sessions", restored=len(restored))
@@ -232,7 +240,7 @@ async def take_over(app: Any) -> None:
 
 async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> list[dict]:
     """Have a node process that may run already bring back these rows."""
-    outcomes = []
+    rows, outcomes = await asyncio.to_thread(drop_merged, rows)
     for row in rows:
         service = await asyncio.to_thread(resolve, row["session_dir"])
         # What it brought back when it started is not brought back twice.
