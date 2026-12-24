@@ -25,7 +25,7 @@ import StripTabs from "@/features/session/touch/StripTabs.vue"
 import { isOpenPrompt } from "@/features/questions/open"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
-import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 
 /**
  * What was said in a saved session, drawn as the chat of a phone draws it:

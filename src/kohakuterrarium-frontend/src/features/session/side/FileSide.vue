@@ -46,7 +46,7 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
-import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace, quoteText } from "@/features/canvas/pointing/fileReference"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
