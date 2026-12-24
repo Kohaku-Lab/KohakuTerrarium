@@ -47,6 +47,11 @@ def join_indexes(
         },
         "summary": next((i["summary"] for _part, i in read if i.get("summary")), ""),
         "targets": _targets(read),
+        "names": {
+            own: name
+            for _part, index in reversed(read)
+            for own, name in (index.get("names") or {}).items()
+        },
         "viewer_agents": _once(index.get("viewer_agents") for _part, index in read),
         "parts": [_describe(part, index, is_here) for part, index in parts],
     }
