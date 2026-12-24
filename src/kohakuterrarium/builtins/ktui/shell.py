@@ -61,6 +61,7 @@ from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
 from kohakuterrarium.core.token_ledger import context_figures
+from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
@@ -415,6 +416,7 @@ class KtuiShell(ShellInput):
                 note = wide_lines(os.environ)
                 self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
+            self.spawn(keep_looking())
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())

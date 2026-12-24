@@ -53,6 +53,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `name` | str | the folder's name | no | Creature name. A member of a terrarium needs one. |
 | `description` | str | `""` | no | Shown in the lists of creatures. |
 | `version` | str | `"1.0"` | no | Informational. |
+| `look` | str | at random | no | The [picture](../guides/settings.md#the-pictures-of-creatures) the creature starts with: `aquamarine`, `black-jade`, `celestite`, `coral`, `fluorite`, `iolite`, `jade`, `kohaku`, `kt`, `lapis`, `moss-agate`, `obsidian`, `onyx`, `opal`, `rubellite`, `sapphire`, `shell`, `sunstone`, `taaffeite`, or the id of one of your own (`own-…`). A look chosen in the session goes before. |
 | `base_config` | str | `null` | no | Parent config to inherit from (`@package/path`, `creatures/<name>`, or relative). |
 | `controller` | dict | `{}` | no | LLM/controller block. See [Controller](#controller-block). |
 | `system_prompt` | str | `"You are a helpful assistant."` | no | Inline system prompt. |

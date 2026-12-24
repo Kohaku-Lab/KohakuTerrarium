@@ -130,6 +130,8 @@ class AgentConfig:
 
     name: str
     version: str = "1.0"
+    # The id of the picture it starts with; empty for one at random.
+    look: str = ""
 
     # LLM profile reference (resolves from ~/.kohakuterrarium/llm_profiles.yaml)
     llm_profile: str = (

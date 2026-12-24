@@ -644,6 +644,19 @@ async def _rename_creature_now(
     return await rename_remote_creature(service, creature_id, name)
 
 
+async def set_look(
+    service: "TerrariumService", creature_id: str, look: str
+) -> dict[str, str]:
+    """Show a creature of any machine with another look, from now on."""
+    asked = {"creature_id": creature_id, "look": look}
+    async with one_resume(
+        *_being_resumed(service, _missed_graph(service, creature_id))
+    ):
+        if is_creature_here(service, creature_id):
+            return await ask_here(service, "sessions.set_look", **asked)
+        return await service.node_call("sessions.set_look", asked, creature=creature_id)
+
+
 async def stop_session(
     service: "TerrariumService", session_id: str
 ) -> list[dict[str, str]]:

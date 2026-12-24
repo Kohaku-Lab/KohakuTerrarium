@@ -16,6 +16,7 @@ _NEWS = EventFilter(
     kinds={
         EventKind.CREATURE_TURN,
         EventKind.CREATURE_ADDED,
+        EventKind.CREATURE_LOOK,
         EventKind.CREATURE_STARTED,
         EventKind.CREATURE_STOPPED,
         EventKind.TOPOLOGY_CHANGED,
@@ -25,10 +26,13 @@ _NEWS = EventFilter(
 
 
 def _what_runs(directory: OwnDirectory) -> dict[str, Any]:
-    """Of each session what decides whether and how it is listed as running."""
+    """Of each session what decides whether and how it is listed and drawn as running."""
     return {
         session_id: (
-            {one.creature_id: one.is_running for one in graph.creatures.values()},
+            {
+                one.creature_id: (one.is_running, one.look)
+                for one in graph.creatures.values()
+            },
             graph.facts.get("path"),
         )
         for session_id, graph in directory.graphs.items()
@@ -49,8 +53,8 @@ def _turns(directory: OwnDirectory) -> dict[str, tuple[Any, ...]]:
 class SessionNews:
     """Calls ``tell`` for other sessions and ``tell_turn`` for a turn in one of them.
 
-    ``tell``: sessions began, ended or changed members, or the node process has
-    started. ``tell_turn``: a turn began, asks the user, goes on or ended. Both on
+    ``tell``: sessions began, ended, changed members or the look of one, or the node
+    process has started. ``tell_turn``: a turn began, asks the user, goes on or ended. Both on
     any machine: what the node process does is heard from its directory, where the
     lists read it, the rest from the engines.
     """

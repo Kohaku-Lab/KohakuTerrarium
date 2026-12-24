@@ -49,6 +49,22 @@ afterEach(() => {
 })
 
 describe("useSwitcherCatalog", () => {
+  it("knows that the package of a provider without a list is behind", async () => {
+    const { api, open, provider, catalog, scope } = setup(["mimo"])
+    const newer = { installed: "0.3.2", version: "0.4.8", linked: false }
+    api.getBackends.mockResolvedValue({
+      backends: [{ name: "claude", package: "kt-claude", newer }, { name: "mimo" }],
+    })
+    provider.value = "claude"
+    open.value = true
+    await flushPromises()
+    expect(catalog.behind.value).toMatchObject({ package: "kt-claude", newer, listed: false })
+    expect(catalog.visible.value).toBe(false)
+    provider.value = "mimo"
+    expect(catalog.behind.value).toBe(null)
+    scope.stop()
+  })
+
   it.each([
     ["user preset", [{ provider: "mimo", name: "mine", source: "user" }], 0],
     ["empty inventory", [], 1],

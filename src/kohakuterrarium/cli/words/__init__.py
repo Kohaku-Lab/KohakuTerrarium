@@ -21,6 +21,7 @@ from kohakuterrarium.cli.words import (
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.core.config import words as config_words
+from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.session import machine_words
 from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.utils.deferred import deferred
@@ -51,6 +52,7 @@ WORDS: Table = (
     | errors.WORDS
     | link.WORDS
     | machine_words.WORDS
+    | newer_words.WORDS
     | packages.WORDS
     | run.WORDS
     | serve.WORDS

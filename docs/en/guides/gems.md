@@ -156,7 +156,7 @@ An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT doe
 ## A picture of your own
 
 KT draws a Gems as one of its small dragon girls. To use your own drawing, open its row →
-**Settings** → **Picture** → **Your own** (the first step when you set one up). Choose a
+**Settings** → **Look** → **Your own** (the first step when you set one up). Choose a
 zip file with all pictures, or one picture after the other; on a phone that is easier.
 You see it act before you take it. **Download an example** on that page gives you a zip
 file that works, to replace the pictures in.

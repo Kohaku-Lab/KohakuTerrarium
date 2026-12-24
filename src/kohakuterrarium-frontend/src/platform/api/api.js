@@ -134,9 +134,13 @@ async function followOperation(config, onStatus) {
   return response
 }
 
-/** Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``. */
+/**
+ * Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``.
+ * ``onStatus`` hears how far a post is.
+ */
 export const detached = {
-  post: (url, data, config = {}) => followOperation({ ...config, method: "post", url, data }),
+  post: (url, data, config = {}, onStatus) =>
+    followOperation({ ...config, method: "post", url, data }, onStatus),
   delete: (url, config = {}) => followOperation({ ...config, method: "delete", url }),
 }
 
@@ -1079,9 +1083,19 @@ export const sessionAPI = {
     return data
   },
 
-  /** Conversations that are still open, whether live or dormant; `running` gives the live ones. */
-  async listOpen({ running = false } = {}) {
-    const { data } = await api.get("/sessions/open", running ? { params: { running } } : undefined)
+  /**
+   * Conversations that are still open, whether live or dormant; `running` gives the live ones.
+   * With the mark `since` the answer is what changed, `{mark, whole, rows, gone}`, or of an older
+   * server the whole list. `told`: the change feed has said that something did.
+   */
+  async listOpen(ask = {}) {
+    const { data } = await api.get("/sessions/open", { params: ask })
+    return data
+  },
+
+  /** `{open, projects, recent}`: what a page that begins reads of the session files. */
+  async sidebar() {
+    const { data } = await api.get("/sidebar")
     return data
   },
 
@@ -1401,6 +1415,22 @@ export const sessionAPI = {
   async delete(sessionName, { artifacts = false } = {}) {
     const params = { artifacts, team: true }
     const { data } = await detached.delete(`/sessions/${sessionName}`, { params })
+    return data
+  },
+
+  /** What deleting several sessions in one go concerns. */
+  async describeDeletions(names) {
+    const { data } = await api.post("/sessions/deletion", { names })
+    return data
+  },
+
+  /**
+   * Delete several sessions as `delete` does; answers which are gone and which `failed`.
+   * `onStatus` gets the running operation, with its `done` of `total` once it knows them.
+   */
+  async deleteSeveral(names, { artifacts = false } = {}, onStatus) {
+    const body = { names, artifacts }
+    const { data } = await detached.post("/sessions/delete", body, {}, onStatus)
     return data
   },
 

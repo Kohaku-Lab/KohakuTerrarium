@@ -126,6 +126,7 @@ class AgentConfigIn(_ConfigIn):
     # Without a name a creature has that of its folder.
     name: str | None = None
     version: str = "1.0"
+    look: str = ""
     base_config: str | None = None
 
     llm_profile: str = ""
