@@ -20,7 +20,7 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
-from kohakuterrarium.computer.session import control as control_module
+from kohakuterrarium.screen import control as control_module
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import run
 from tests.helpers.fake_computer import FakePlace

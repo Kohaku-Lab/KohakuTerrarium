@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.computer.desks import (
@@ -33,12 +33,13 @@ from kohakuterrarium.computer.places.protocol import (
     Window,
     Words,
 )
-from kohakuterrarium.computer.session.control import USER, Control
 from kohakuterrarium.computer.steps.beside import NOBODY, Tell
 from kohakuterrarium.computer.steps.check import checked_region, checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
 from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
+from kohakuterrarium.screen.control import USER, Control
+from kohakuterrarium.screen.steps import Steps
 
 # The part of the screen around a point that must still look the same.
 AROUND_POINT = 48
@@ -51,6 +52,9 @@ STARTS_AGAIN = (
     "that were open"
 )
 STARTS_NEW = "the user has deleted this desktop; the next call starts a new, empty one"
+
+# What the user can do on the live picture.
+INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "type"})
 
 USER_HOLDS = "you have the control of the screen"
 USED = "The user has worked on this screen since your last call."
@@ -86,10 +90,14 @@ class ComputerSession:
     model wrote them without knowing.
     """
 
+    # a desk that was deleted is made anew under the same session
+    over = False
+
     def __init__(self, place: Place, desk: Desk, holds: Holds = HOLDS) -> None:
         self.place = place
         self.desk = desk
         self.control = Control()
+        self.steps = Steps()
         self.round = 0
         # whether there may be a desk to remove
         self.used = False
@@ -102,6 +110,18 @@ class ComputerSession:
         self._screen: Screen | None = None
         self._shown: bytes | None = None
         self._stopped_round = -1
+
+    @property
+    def where(self) -> str:
+        return self.place.id
+
+    def about(self) -> dict[str, Any]:
+        """The window worked in, on a desktop the user works at too."""
+        return {"window": asdict(self.at_work) if self.at_work else None}
+
+    def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
+        """An input of the user as steps for the screen."""
+        return checked_steps(step, size, INPUTS)
 
     @property
     def size(self) -> tuple[int, int] | None:
@@ -118,6 +138,7 @@ class ComputerSession:
     ) -> Look:
         """The screen, a region of it, or the window whose title holds ``window``."""
         async with self._turn(tell) as screen:
+            self.steps.begin("look", window)
             if window:
                 await self._show(screen, window)
                 part: Region | None = await _window_region(screen, window)
@@ -145,7 +166,11 @@ class ComputerSession:
                 )
             checked = checked_steps(steps, screen.size, self.place.features.steps)
             run = StepRun(
-                screen, on_new_window=on_new_window, gate=self._gate, tell=tell
+                screen,
+                on_new_window=on_new_window,
+                gate=self._gate,
+                tell=tell,
+                shown=self.steps,
             )
             try:
                 report = await run.go(checked, self._still_the_same(screen))
@@ -219,6 +244,7 @@ class ComputerSession:
                         raise ScreenLostError(f"{exc}; {then}") from exc
             finally:
                 self.doing = False
+                self.steps.end()
 
     @contextmanager
     def _held(self):

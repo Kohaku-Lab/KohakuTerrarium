@@ -1,6 +1,6 @@
 """The ``attach.screen`` stream: the computer a creature works at, for the user."""
 
-from kohakuterrarium.computer.session.panel import Panel
+from kohakuterrarium.screen.panel import Panel
 from kohakuterrarium.terrarium.creature.screens import PLUGIN, screens_of
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
