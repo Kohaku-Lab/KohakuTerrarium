@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.serving.ending import PHONE_REQUESTS_SECONDS, wait_ended
+from kohakuterrarium.session import run_state
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir, ensure_extracted
 
@@ -54,7 +55,6 @@ def _serve_and_report() -> int:
         WEB_DIST_DIR,
         start_uvicorn_with_port_fallback,
     )
-    from kohakuterrarium.session import run_state
 
     # The WebView depends on the bundled SPA being mounted at the host root;
     # without ``static_dir``, startup succeeds but GET / returns 404.
