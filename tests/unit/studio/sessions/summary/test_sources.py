@@ -38,6 +38,13 @@ def test_who_sent_the_first_prompt_is_not_what_it_is_about():
     assert sources.heuristic_text(asked) == "Tidy the notes"
 
 
+def test_a_sticker_does_not_name_a_session():
+    hug = {"role": "user", "content": "[sticker: Cat hugs you]"}
+    asked = {"role": "user", "content": "Tidy the notes [sticker: Dog is tired]"}
+    assert sources.heuristic_text([hug]) == ""
+    assert sources.heuristic_text([hug, asked]) == "Tidy the notes"
+
+
 def test_compaction_text_takes_the_first_sentence():
     text = "## The user is building a parser. They asked for tests. More."
     assert sources.compaction_text(text) == "The user is building a parser."
