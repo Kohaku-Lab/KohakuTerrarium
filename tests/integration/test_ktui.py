@@ -260,9 +260,11 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         except AssertionError as late:
             raise AssertionError(f"{late}; it shows:\n{screen()}")
 
-    def chosen(language: str) -> bool:
-        row = next((r for r in app.screen() if r.startswith("  ›")), "")
-        return f"‹ {language} ›" in row
+    def chosen(row: str = "") -> str:
+        """The value of the row the page is on (only if that is ``row``), as shown."""
+        rows = (r[3:].strip() for r in app.screen() if r.startswith("  ›"))
+        at = next((r for r in rows if r.startswith(row)), "")
+        return at.partition("‹ ")[2].partition(" ›")[0]
 
     async def turn_to(row: str, language: str) -> None:
         """Finds the setting by its present name and goes on to ``language``."""
@@ -273,14 +275,15 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         app.inject({"text": row})
         await shows(f"› {row}")
         app.inject({"key": "enter"})
-        await _until(lambda: "╭" not in screen(), "the row")
+        await _until(lambda: "╭" not in screen() and chosen(row), "the row")
         for _ in LANGUAGES:
-            if chosen(language):
+            before = chosen()
+            if before == language:
                 break
-            before = screen()
             app.inject({"key": "right"})
-            await _until(lambda: screen() != before, "the next language")
-        await _until(lambda: chosen(language), language)
+            # the value itself: a notice that goes by changes the screen too
+            await _until(lambda: chosen() not in ("", before), "the next language")
+        assert chosen() == language, screen()
 
     async def deny(prompt: str, no: str) -> None:
         event = OutputEvent(
