@@ -336,6 +336,8 @@ export default {
   "settings.mcp.args": "引数（スペース区切り）",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "サーバーを追加",
+  "settings.mcp.nameTaken": "同じ名前のサーバーが既にあります。保存すると置き換えられます。",
+  "settings.mcp.replace": "置き換える",
   "settings.mcp.added": "MCP サーバー「{name}」を追加しました",
   "settings.mcp.addFailed": "MCP サーバーの追加に失敗しました",
   "settings.mcp.removed": "MCP サーバー「{name}」を削除しました",

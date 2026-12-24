@@ -433,6 +433,8 @@ export default {
   "settings.mcp.args": "Args (space-separated)",
   "settings.mcp.url": "URL *",
   "settings.mcp.addServerButton": "Add Server",
+  "settings.mcp.nameTaken": "There is already a server with this name; saving replaces it.",
+  "settings.mcp.replace": "Replace",
   "settings.mcp.added": 'MCP server "{name}" added',
   "settings.mcp.addFailed": "Failed to add MCP server",
   "settings.mcp.removed": 'MCP server "{name}" removed',
