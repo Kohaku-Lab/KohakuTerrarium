@@ -35,12 +35,6 @@ export function registerMessageRenderer(id, component, { key, version = 1 } = {}
   return true
 }
 
-export function unregisterMessageRenderersByKey(keys) {
-  const drop = new Set(keys)
-  for (const [id, entry] of [...messageRenderers.entries()])
-    if (drop.has(entry.key)) messageRenderers.delete(id)
-}
-
 export function clearMessageRenderers() {
   messageRenderers.clear()
 }

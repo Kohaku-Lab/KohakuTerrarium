@@ -11,7 +11,7 @@ vi.mock("@/platform/scope/useScope", () => ({
 }))
 
 import { useTabsStore } from "./tabs.js"
-import { registerTabKind, tabKinds, inspectorInnerTabs, railGroups } from "./tabKindRegistry.js"
+import { registerTabKind, tabKinds, railGroups } from "./tabKindRegistry.js"
 
 let storage
 
@@ -29,7 +29,6 @@ beforeEach(() => {
   })
   setActivePinia(createPinia())
   tabKinds.clear()
-  inspectorInnerTabs.clear()
   railGroups.clear()
   for (const kind of ["dashboard", "attach", "inspector", "catalog", "settings", "code-editor"]) {
     registerTabKind({ kind, component: { template: "<div />" } })

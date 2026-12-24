@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
 import { useTabsStore } from "./tabs.js"
-import { registerTabKind, tabKinds, inspectorInnerTabs, railGroups } from "./tabKindRegistry.js"
+import { registerTabKind, tabKinds, railGroups } from "./tabKindRegistry.js"
 
 let storage
 
@@ -21,7 +21,6 @@ beforeEach(() => {
   setActivePinia(createPinia())
   // Clear registries between tests
   tabKinds.clear()
-  inspectorInnerTabs.clear()
   railGroups.clear()
   // Register the 8 built-in kinds with placeholder components so
   // ``loadFromStorage`` doesn't drop them when the snapshot is

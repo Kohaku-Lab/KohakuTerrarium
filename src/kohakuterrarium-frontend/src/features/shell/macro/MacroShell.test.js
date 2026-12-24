@@ -54,11 +54,7 @@ import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { sessionAPI } from "@/platform/api/api"
-import {
-  tabKinds,
-  inspectorInnerTabs,
-  railGroups,
-} from "@/features/shell/tabs/store/tabKindRegistry"
+import { tabKinds, railGroups } from "@/features/shell/tabs/store/tabKindRegistry"
 import { _resetAppModeForTests } from "@/features/shell/rail/useAppMode"
 
 enableAutoUnmount(afterEach)
@@ -88,7 +84,6 @@ beforeEach(() => {
   setActivePinia(createPinia())
   _resetAppModeForTests()
   tabKinds.clear()
-  inspectorInnerTabs.clear()
   railGroups.clear()
 })
 

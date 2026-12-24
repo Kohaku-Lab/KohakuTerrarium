@@ -16,7 +16,7 @@ const messages = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ projectsAPI: api.projects, sessionAPI: api.sessions }))
 vi.mock("element-plus", () => ({ ElMessage: { error: messages.error } }))
 
-import { folderName, isRemoteProject, sortProjects, useProjectsStore } from "./projects"
+import { folderName, isRemoteProject, useProjectsStore } from "./projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const P = (id, extra = {}) => ({
@@ -424,18 +424,11 @@ describe("projects store: polling", () => {
 })
 
 describe("projects helpers", () => {
-  it("names folders, tells remote projects, and sorts like the server", () => {
+  it("names folders and tells remote projects", () => {
     expect(folderName("/a/b/c/")).toBe("c")
     expect(folderName("C:\\work\\repo")).toBe("repo")
     expect(isRemoteProject({ node: "worker-1" })).toBe(true)
     expect(isRemoteProject({ node: "_host" })).toBe(false)
     expect(isRemoteProject({ node: null })).toBe(false)
-    const sorted = sortProjects([
-      { name: "b", last_active: "2026-01-01" },
-      { name: "a", last_active: "2026-01-01" },
-      { name: "z", pinned: true, last_active: null },
-      { name: "c", last_active: "2026-05-01" },
-    ])
-    expect(sorted.map((p) => p.name)).toEqual(["z", "c", "a", "b"])
   })
 })
