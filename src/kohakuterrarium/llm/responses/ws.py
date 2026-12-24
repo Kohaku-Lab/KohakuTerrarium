@@ -8,6 +8,7 @@ HTTP-path detour, or failed turn falls back to a full resend.
 
 import asyncio
 import json
+import time
 from contextlib import aclosing
 from copy import deepcopy
 from importlib import metadata
@@ -39,6 +40,9 @@ def event_bytes(event: dict[str, Any]) -> int:
 
 # Longest a waiting close() blocks on handshakes; unfinished ones stay owned.
 SHUTDOWN_CLOSE_TIMEOUT = 10.0
+
+# Servers end a connection after 60 minutes, also in the middle of an answer.
+CONNECTION_SECONDS = 50 * 60.0
 
 # Hosted tools accepted only on a connection whose first request declared them.
 CONNECTION_GATED_TOOLS = frozenset({"image_generation"})
@@ -77,6 +81,9 @@ class ResponsesWSSession:
         self._sdk_incompatible = False
         self._manager: Any = None
         self._connection: Any = None
+        # Age from which the next request goes over a new connection.
+        self.connection_seconds = CONNECTION_SECONDS
+        self._opened_at = 0.0
         self._lock = asyncio.Lock()
         self._prev_id: str | None = None
         self._sent_items: list[dict[str, Any]] = []
@@ -363,8 +370,10 @@ class ResponsesWSSession:
         if self._connection is not None:
             socket = getattr(self._connection, "_connection", self._connection)
             state = getattr(socket, "state", None)
-            if getattr(state, "name", None) in ("CLOSING", "CLOSED") or (
-                getattr(socket, "closed", False) is True
+            if (
+                getattr(state, "name", None) in ("CLOSING", "CLOSED")
+                or getattr(socket, "closed", False) is True
+                or time.monotonic() - self._opened_at >= self.connection_seconds
             ):
                 await self.close()
         if self._connection is None:
@@ -373,6 +382,7 @@ class ResponsesWSSession:
             except TypeError as exc:
                 self._reject_sdk(exc)
             self._connection = await self._manager.enter()
+            self._opened_at = time.monotonic()
             self._connection_tools = None
             self.invalidate()
         return self._connection

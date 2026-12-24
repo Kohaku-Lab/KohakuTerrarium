@@ -57,6 +57,8 @@ const _sessionDetailOptions = {
     targets: [],
     /** The parts of a team on several machines, `{name, node_id, agents, state}`. */
     parts: [],
+    /** The name behind each creature id of the session, also of those that left it. */
+    names: {},
     /** How the list says it stands: `running`, `away`, … or "" (see `sessionStatus`). */
     standing: "",
     /** The machine it last ran on, "" for this computer. */
@@ -113,6 +115,18 @@ const _sessionDetailOptions = {
       for (const n of state.targets || []) add(n)
       for (const n of (state.meta && state.meta.agents) || []) add(n)
       return names
+    },
+    /** What the reader sees for a creature of the session: its name, numbered when several had it. */
+    labelOf() {
+      const labels = new Map()
+      const times = new Map()
+      for (const agent of this.agents) {
+        const name = this.names[agent] || agent
+        const time = (times.get(name) || 0) + 1
+        times.set(name, time)
+        labels.set(agent, time > 1 ? `${name} (${time})` : name)
+      }
+      return (agent) => labels.get(agent) || this.names[agent] || agent
     },
     traceDiscovery(state) {
       if (["idle", "pending"].includes(state.summaryStatus)) return { status: "pending", agent: "" }
@@ -194,6 +208,7 @@ const _sessionDetailOptions = {
         this.meta = null
         this.targets = []
         this.parts = []
+        this.names = {}
         this.standing = ""
         this.origin = ""
         this.viewerAgents = []
@@ -224,6 +239,7 @@ const _sessionDetailOptions = {
         this.firstSaid = data.preview || ""
         this.targets = data.targets || []
         this.parts = data.parts || []
+        this.names = data.names || {}
         this.standing = sessionStatus(data)
         this.origin = originNode(data.meta)
         this.viewerAgents = agentNames(data.viewer_agents || [])

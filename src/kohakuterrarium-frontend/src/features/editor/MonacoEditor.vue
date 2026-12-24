@@ -82,6 +82,9 @@ function replaceContent(content) {
   }
 }
 
+/** What it is for a screen reader, and how the keys get out of it. */
+const spoken = () => `${props.filePath.split(/[\\/]/).pop()}. ${t("keys.editor")}`
+
 const monacoTheme = computed(() => gemMonacoTheme(theme.dark))
 
 /** Map common language identifiers to Monaco language IDs */
@@ -128,6 +131,7 @@ onMounted(async () => {
 
   editor = monaco.editor.create(containerEl.value, {
     value: props.content,
+    ariaLabel: spoken(),
     language: mapLanguage(props.language),
     theme: monacoTheme.value,
     automaticLayout: true,
@@ -178,7 +182,7 @@ watch(
         replaceContent(props.content)
         lineMark.clear()
         const language = mapLanguage(props.language)
-        editor.updateOptions(suggestionOptions(language))
+        editor.updateOptions({ ...suggestionOptions(language), ariaLabel: spoken() })
         loadMonaco().then((m) => {
           if (!disposed && editor?.getModel() === model) m.editor.setModelLanguage(model, language)
         })

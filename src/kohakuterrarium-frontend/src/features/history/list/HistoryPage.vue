@@ -77,12 +77,12 @@
           <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
             <input v-if="choosing" type="checkbox" :class="BOX" class="mx-0.5" :checked="isChosen(r)" :aria-label="r.label" data-test="history-pick" @change="pick(r)" />
             <span v-else-if="r.damage" class="i-carbon-warning-alt mx-0.5" :class="r.damage === 'unreadable' ? 'text-coral' : 'text-amber'" />
-            <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="history-expand" @click="toggle(r.key)">
+            <button v-else type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" :aria-describedby="`history-label-${r.key}`" data-test="history-expand" @click="toggle(r.key)">
               <span :class="expanded.has(r.key) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
             </button>
             <div class="min-w-0">
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
-                <span class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
+                <span :id="`history-label-${r.key}`" class="history-label kt-text-body font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status && !r.damage" class="shrink-0 kt-text-micro px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
                   ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ r.status === "away" && awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
                 >
@@ -120,13 +120,13 @@
               <button v-if="r.damage" type="button" :class="GHOST" :title="t('history.damage.download')" data-test="history-download" @click="act('download', r)">
                 <span class="i-carbon-download" /><span class="history-word">{{ t("history.damage.download") }}</span>
               </button>
-              <button v-else type="button" :class="GHOST" data-test="history-view" @click="act('view', r)">
+              <button v-else type="button" :class="GHOST" :aria-label="`${t('common.view')}: ${r.label}`" data-test="history-view" @click="act('view', r)">
                 <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button v-if="r.damage !== 'unreadable'" type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button v-if="r.damage !== 'unreadable'" type="button" class="h-8 px-3 rounded-lg kt-text-body bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" :aria-describedby="`history-label-${r.key}`" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <button v-if="r.damage" type="button" :class="GHOST" data-test="history-delete" @click="act('delete', r)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</button>
               <el-dropdown v-else trigger="click" :persistent="false" @command="(command) => act(command, r)">
-                <button type="button" :class="GHOST" :title="t('common.more')" :data-control="`history.more:${r.key}`" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
+                <button type="button" :class="GHOST" :title="t('common.more')" :aria-label="`${t('common.more')}: ${r.label}`" :data-control="`history.more:${r.key}`" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="resumeInspector" :disabled="!!resuming"><span class="i-carbon-radar mr-1" />{{ t(r.live ? "lab.history.openInspector" : "lab.history.resumeInspector") }}</el-dropdown-item>

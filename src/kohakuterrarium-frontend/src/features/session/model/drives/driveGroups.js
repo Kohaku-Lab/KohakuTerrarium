@@ -4,16 +4,16 @@ export const UNASSIGNED = "__unassigned"
 
 /**
  * `records` as [{key, name, rows}], one group per assignee: the session's
- * creatures in their order, then assignees that are gone (by id), then the
+ * creatures in their order, then assignees that are gone (`names` by id), then the
  * unassigned ones under UNASSIGNED with an empty name.
  */
-export function groupDrives(records, creatures = []) {
+export function groupDrives(records, creatures = [], names = new Map()) {
   const members = new Map(creatures.map((c, rank) => [c.creature_id, { rank, name: c.name }]))
   const groups = new Map()
   for (const record of records) {
     const key = record.assignee_creature_id || UNASSIGNED
     if (!groups.has(key)) {
-      const name = key === UNASSIGNED ? "" : members.get(key)?.name || key
+      const name = key === UNASSIGNED ? "" : members.get(key)?.name || names.get(key) || key
       groups.set(key, { key, name, rows: [] })
     }
     groups.get(key).rows.push(record)

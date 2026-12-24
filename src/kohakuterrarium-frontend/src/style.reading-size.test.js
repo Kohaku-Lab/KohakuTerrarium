@@ -21,13 +21,13 @@ describe("reading-size CSS contracts", () => {
     expect(settingsRowSource).not.toMatch(/text-\[\d+px\]/)
   })
 
-  it("makes 16px the default root size, with 14px as the smaller scale", () => {
-    expect(styleSource).toContain("font-size: var(--kt-reading-root-size, 16px);")
+  it("follows the size of text set in the browser, with the smaller scale at 14px of 16", () => {
+    expect(styleSource).toContain("font-size: var(--kt-reading-root-size, 100%);")
     expect(styleSource).toMatch(
-      /html\[data-reading-size="smaller"\] \{\s*--kt-reading-root-size: 14px;/,
+      /html\[data-reading-size="smaller"\] \{\s*--kt-reading-root-size: 87\.5%;/,
     )
     expect(styleSource).toMatch(
-      /html:not\(\[data-reading-size="smaller"\]\):not\(\[data-reading-size="larger"\]\) \{\s*--kt-reading-root-size: 16px;/,
+      /html:not\(\[data-reading-size="smaller"\]\):not\(\[data-reading-size="larger"\]\) \{\s*--kt-reading-root-size: 100%;/,
     )
   })
 })

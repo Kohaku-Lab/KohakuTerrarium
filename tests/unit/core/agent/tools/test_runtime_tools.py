@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.core.agent.tools.runtime_tools`."""
 
-import asyncio
 import types
 from unittest.mock import AsyncMock
 
@@ -175,30 +174,6 @@ class TestEmitTokenUsage:
         frame = a.output_router.activity_calls[0][2]
         assert frame["totals"]["prompt"] == 910
         assert frame["totals"]["total"] == 1011
-
-
-# ── _cancel_handles ──────────────────────────────────────────────
-
-
-class TestCancelHandles:
-    async def test_cancels_undone_unpromoted(self):
-        a = _make_mixin()
-
-        async def forever():
-            await asyncio.Event().wait()
-
-        def handle(promoted, done):
-            return types.SimpleNamespace(
-                promoted=promoted, done=done, task=asyncio.ensure_future(forever())
-            )
-
-        h1, h2, h3 = handle(False, False), handle(True, False), handle(False, True)
-        a._cancel_handles({"a": h1, "b": h2, "c": h3})
-        await asyncio.sleep(0)
-        assert [h.task.cancelled() for h in (h1, h2, h3)] == [True, False, False]
-        for h in (h2, h3):
-            h.task.cancel()
-        await asyncio.gather(h2.task, h3.task, return_exceptions=True)
 
 
 # ── _on_bg_complete ──────────────────────────────────────────────

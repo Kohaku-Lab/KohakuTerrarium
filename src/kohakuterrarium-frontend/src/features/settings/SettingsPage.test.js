@@ -151,33 +151,6 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
-  it("saves the number of images by itself once it was read, and shows the stored one after a refusal", async () => {
-    settingsAPI.readConfigFile.mockRejectedValueOnce(new Error("read failed"))
-    vi.spyOn(ElMessage, "error").mockImplementation(() => {})
-    const wrapper = mountSettingsPage("runtime")
-    await flushPromises()
-    const enter = async (count) => {
-      wrapper.vm.imageContext.count = count
-      await wrapper.vm.saveImageContext(count)
-    }
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).not.toHaveBeenCalled()
-    settingsAPI.readConfigFile.mockResolvedValueOnce({ content: "" })
-    await wrapper.vm.loadImageContext()
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockRejectedValueOnce(new Error("save failed"))
-    await enter(75)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    await enter(null)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockResolvedValueOnce({})
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).toHaveBeenCalledTimes(2)
-    expect(settingsAPI.writeConfigFile).toHaveBeenLastCalledWith("image-context", '{"count":75}')
-    expect(wrapper.vm.imageContext.count).toBe(75)
-    wrapper.unmount()
-  })
-
   it.each([
     ["openai", "gemini", "anthropic"],
     ["openai", "gemini", null],

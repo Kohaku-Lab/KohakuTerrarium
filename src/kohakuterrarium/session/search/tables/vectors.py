@@ -220,6 +220,13 @@ class VectorTable:
         keys = [self._pack_key(space, number) for number in range(space["packs"])]
         return VectorScan(self._vault, keys, query, allowed, k)
 
+    def vectors(self, space: dict) -> Iterator[tuple[int, np.ndarray, float]]:
+        """``(row id, signed bytes, scale factor)`` of every vector of a space."""
+        for number in range(space["packs"]):
+            if pack := self._vault.get(self._pack_key(space, number)):
+                scales = np.frombuffer(pack["scales"], dtype=np.float32)
+                yield from zip(_facts(pack)[0].tolist(), _data(pack), scales.tolist())
+
     def spaces(self) -> Iterator[dict]:
         """Every stored space."""
         for key in list(self._vault.keys(prefix=space_row(""))):

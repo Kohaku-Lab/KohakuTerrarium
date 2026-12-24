@@ -18,7 +18,7 @@
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
       <span class="flex-1" />
-      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden shrink-0">{{ t("graph.summary.keys") }}</span>
+      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden min-w-0 truncate">{{ t("graph.summary.keys") }}</span>
     </footer>
 
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />

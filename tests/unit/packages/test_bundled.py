@@ -5,11 +5,8 @@ import json
 import pytest
 
 from kohakuterrarium.packages import bundled
-from kohakuterrarium.packages.install import (
-    can_update,
-    install_package,
-    update_package,
-)
+from kohakuterrarium.packages.install import install_package, update_package
+from kohakuterrarium.packages.installed.record import can_update
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.marketplace import marketplace
 

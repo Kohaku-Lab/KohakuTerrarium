@@ -21,6 +21,32 @@ FILE_BYTES = 4_000_000
 _SET_SPARSE, _SET_ZERO = 0x900C4, 0x980C8
 
 
+class NewestText:
+    """The newest part of a text that grows without an end."""
+
+    def __init__(self) -> None:
+        self._kept = ""
+        # How long the whole text is, in characters.
+        self.end = 0
+
+    def add(self, text: str) -> None:
+        self.end += len(text)
+        self._kept = "".join(
+            (self._kept + text)[-KEPT_BYTES:].splitlines(keepends=True)[-LINES:]
+        )
+
+    def skip(self, count: int) -> None:
+        """So much of the text is not known."""
+        self.end += count
+        self._kept = ""
+
+    def since(self, after: int | None) -> tuple[int, str]:
+        """The kept text from ``after`` on (None: all of it), and where it begins."""
+        first = self.end - len(self._kept)
+        start = first if after is None else min(max(after, first), self.end)
+        return start, self._kept[start - first :]
+
+
 class NewestOutput:
     """A file that a command writes to through ``writer``; what was read gives its space
     back each time that is much.
@@ -45,9 +71,7 @@ class NewestOutput:
         # Up to here the file is empty (Windows).
         self._freed = 0
         self._decoder = _new_decoder()
-        self._kept = ""
-        # Where the kept text ends in all that was written, in characters.
-        self._end = 0
+        self.text = NewestText()
 
     def started(self) -> None:
         """The command has the file: no other program gets it from here."""
@@ -59,8 +83,8 @@ class NewestOutput:
         skipped = max(0, size - self._at - KEPT_BYTES)
         if skipped:
             self._at += skipped
-            self._end += skipped
-            self._decoder, self._kept = _new_decoder(), ""
+            self.text.skip(skipped)
+            self._decoder = _new_decoder()
         self._file.seek(self._at)
         new = self._file.read(max(0, size - self._at))
         self._at += len(new)
@@ -69,10 +93,7 @@ class NewestOutput:
         text = self._decoder.decode(new)
         if skipped:
             text = text[text.find("\n") + 1 :]
-        self._end += len(text)
-        self._kept = "".join(
-            (self._kept + text)[-KEPT_BYTES:].splitlines(keepends=True)[-LINES:]
-        )
+        self.text.add(text)
         return bool(skipped)
 
     def _free(self) -> None:
@@ -86,10 +107,8 @@ class NewestOutput:
             self._at = 0
 
     def since(self, after: int | None) -> tuple[int, str]:
-        """The kept text from ``after`` on (None: all of it), and where it begins."""
-        first = self._end - len(self._kept)
-        start = first if after is None else min(max(after, first), self._end)
-        return start, self._kept[start - first :]
+        """As :meth:`NewestText.since` has it."""
+        return self.text.since(after)
 
     def close(self) -> None:
         """Let go of the file; the kept text stays."""

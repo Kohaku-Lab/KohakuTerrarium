@@ -39,11 +39,15 @@ def replace_once(note: NoteChange, old: str, new: str) -> str:
 
 
 class NoteConflict(Exception):
-    """The note changed after the writer last saw it; ``current`` is what it says."""
+    """The writer has not seen what the note says now, which is ``current``.
 
-    def __init__(self, current: NoteChange) -> None:
+    ``was_read`` says whether the writer has read an earlier text of it.
+    """
+
+    def __init__(self, current: NoteChange, was_read: bool = True) -> None:
         super().__init__(f"Note '{current.name}' was changed since you last saw it")
         self.current = current
+        self.was_read = was_read
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,9 +305,11 @@ class Notes:
             return
         stale = base is not None and base != current.id
         if stale or (by == CREATURE and not self.has_seen(current)):
+            earlier = (c for c in self._changes if c.name == name and c is not current)
+            was_read = any(self.has_seen(change) for change in earlier)
             if by == CREATURE:
                 self.mark_seen([current], self.now())
-            raise NoteConflict(current)
+            raise NoteConflict(current, was_read)
 
     def _add(
         self,

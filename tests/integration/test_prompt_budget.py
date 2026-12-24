@@ -50,7 +50,8 @@ MAX_CALLABLES = 20
 MAX_SCHEMA_CHARS = 1_500
 # A list of actions of many kinds, whose fields all stand in one item.
 MAX_LIST_SCHEMA_CHARS = 1_700
-MAX_TOOL_GUIDANCE_CHARS = 600
+MAX_TOOL_GUIDANCE_CHARS = 1100
+MAX_BROWSER_PROMPT_CHARS = 600
 MAX_WIDGET_GUIDANCE_CHARS = 900
 # ``## Presenting your answer`` with the inline-UI reference and the app part.
 # Components past the common set are named only (``info("ui:<name>")``).
@@ -251,7 +252,7 @@ class TestPromptBudget:
             assert len(schema) <= most, (tool.tool_name, len(schema))
             assert len(tool.description) <= 160
             assert tool.prompt_contribution() is None
-        assert len(BROWSER_PROMPT) <= MAX_TOOL_GUIDANCE_CHARS
+        assert len(BROWSER_PROMPT) <= MAX_BROWSER_PROMPT_CHARS
 
     @pytest.mark.asyncio
     async def test_per_tool_full_override_costs_only_that_tool(

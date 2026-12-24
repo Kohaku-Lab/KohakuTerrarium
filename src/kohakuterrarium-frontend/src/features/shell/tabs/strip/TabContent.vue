@@ -1,5 +1,5 @@
 <template>
-  <div class="flex-1 overflow-hidden">
+  <div ref="pageEl" class="flex-1 overflow-hidden" data-region data-page>
     <!--
       ``:key`` includes the tab id and its revision counter; bumping
       the revision via ``tabs.refreshTab(id)`` forces Vue to tear
@@ -14,11 +14,12 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref, watch } from "vue"
 
 import UnderDensityPlaceholder from "@/features/shell/macro/UnderDensityPlaceholder.vue"
 import PlaceholderTab from "@/features/shell/tabs/kinds/PlaceholderTab.vue"
 import { useDensity, meetsDensity } from "@/platform/device/useDensity"
+import { enterOpened } from "@/platform/keyboard/focus/regions"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { tabKindRegistry } from "@/features/shell/tabs/store/tabKindRegistry"
 
@@ -47,6 +48,14 @@ const contentKey = computed(() => {
   if (!t) return "no-tab"
   return `${t.id}@${tabs.revisions[t.id] ?? 0}`
 })
+
+// A page that was opened by a key gets the focus.
+const pageEl = ref(null)
+watch(
+  () => activeTab.value?.id,
+  () => enterOpened(pageEl.value),
+  { flush: "post" },
+)
 
 // `null` when the active tab is allowed at current density. Otherwise
 // `{ required, label }` describing what to render in the placeholder.

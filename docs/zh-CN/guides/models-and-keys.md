@@ -15,7 +15,7 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 连接第一个模型 | 设置 → **设置与导览** | `/setup` | `kt setup` |
+| 连接第一个模型 | 设置 → **供应商** → **连接模型** | `/setup` | `kt setup` |
 | 输入密钥 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config key set <provider>` |
 | 用订阅登录 | 设置 → **供应商** | `/login <provider>` | `kt login codex` |
 | 加入供应商，或自己的模型服务器 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config provider add` |
@@ -33,11 +33,11 @@ tags:
 
 ### 订阅
 
-ChatGPT、Grok、Kimi Code、GLM Coding 与 OpenCode Go 都不用填地址。ChatGPT：`kt login codex`，或在「设置 → **供应商**」点**登录**。Grok：KT 使用 Grok CLI 的登录。其他几家在自己的页面给你密钥，填在它的名字旁边。Claude 与 Antigravity 通过包 `kt-claude-code` 与 `kt-agy` 使用。订阅还剩多少，在「设置 → **账户**」。
+ChatGPT、Grok、Kimi Code、GLM Coding 与 OpenCode Go 都不用填地址。ChatGPT：`kt login codex`，或在「设置 → **供应商**」点**登录**。Grok：KT 使用 Grok CLI 的登录。其他几家在自己的页面给你密钥，填在它的名字旁边。Claude 与 Antigravity 通过包 `kt-claude-code` 与 `kt-agy` 使用。订阅还剩多少，在「设置 → **供应商**」。
 
 ### OpenRouter
 
-一把密钥就能用许多公司的模型。在**设置与导览**里到 OpenRouter 的页面登录，KT 会自己拿到密钥；也可以在 **OpenRouter** 那一行输入密钥。然后在「设置 → **模型** → **新增模型**」选模型。
+一把密钥就能用许多公司的模型。在**连接模型**里到 OpenRouter 的页面登录，KT 会自己拿到密钥；也可以在 **OpenRouter** 那一行输入密钥。然后在「设置 → **模型** → **新增模型**」选模型。
 
 ### 有地址和密钥的其他供应商
 
@@ -51,7 +51,7 @@ DeepSeek 与 Qwen 已经在供应商列表里，直接输入密钥。其他的�
 
 ### 自己电脑上的模型
 
-先启动服务器；**设置与导览**会自己找到这台电脑上的 Ollama、LM Studio、vLLM 与 llama.cpp。在别的电脑上的，请在那里输入地址，例如 `http://192.168.1.5:8000/v1`。
+先启动服务器；**连接模型**会自己找到这台电脑上的 Ollama、LM Studio、vLLM 与 llama.cpp。在别的电脑上的，请在那里输入地址，例如 `http://192.168.1.5:8000/v1`。
 
 - **空间。** 生物需要 32,000 个 token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：加载模型时的上下文长度；vLLM：`--max-model-len`。
 - **工具。** 没有工具，生物只能聊天。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，加上模型的 `--tool-call-parser`；Ollama：选标有 *tools* 的模型。
@@ -67,7 +67,7 @@ DeepSeek 与 Qwen 已经在供应商列表里，直接输入密钥。其他的�
 
 在会话里选模型只改那一只生物；会话里的其他生物与新的会话都不变。
 
-模型写成 `provider/name`，例如 `codex/gpt-6-sol`。`kt model list` 列出你有密钥可用的，`kt model list --all` 列出全部；推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-4.7@reasoning=xhigh`。
+模型写成 `provider/name`，例如 `codex/gpt-6.2-sol`。`kt model list` 列出你有密钥的供应商里 KT 推荐的几个，`kt model list --all` 列出全部。界面和 ktui 的列表也一样：其他的在“更多”后面，搜索能找到全部。已有后继的模型仍可使用，旁边写着较新的。推理强度这类变体接在 `@` 后面：`anthropic/claude-opus-5.6@reasoning=xhigh`。
 
 ## 密钥放在哪里
 

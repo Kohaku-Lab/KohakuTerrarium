@@ -10,6 +10,8 @@ from collections.abc import Callable
 
 # A sleeping machine and a changed clock are noticed after this long at the latest.
 LOOK_AGAIN_S = 60.0
+# Less than this is a correction that every computer makes now and then.
+SET_BACK_S = 60.0
 # How often a process looks whether it stood still, and how late a look proves it.
 _LOOK_S = 2.0
 _LATE_S = 5.0
@@ -97,8 +99,14 @@ class Clock:
                 continue
 
     async def wait_until(self, at: float, changed: asyncio.Event) -> None:
-        """Return when it is ``at`` or ``changed`` is set."""
+        """Return when it is ``at`` or ``changed`` is set.
+
+        Also when the clock was set back: ``at`` was counted from a wrong time then.
+        """
+        began = self.now() - elapsed()
         while (left := at - self.now()) > 0 and not changed.is_set():
+            if self.now() - elapsed() < began - SET_BACK_S:
+                return
             try:
                 await asyncio.wait_for(changed.wait(), min(left, LOOK_AGAIN_S))
             except asyncio.TimeoutError:

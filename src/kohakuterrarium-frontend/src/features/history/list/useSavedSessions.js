@@ -17,6 +17,7 @@ import { useNarrowing } from "@/features/history/list/useNarrowing"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
+import { useListInStep } from "@/features/shell/store/useListInStep"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -176,6 +177,11 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     }
   }
 
+  useListInStep(sessions, (held) => {
+    if (!held) return
+    total.value = Math.max(0, total.value - 1)
+    read.value = Math.max(0, read.value - 1)
+  })
   useComingBack(rows, () => fetchSessions(false, true))
   useServerChanged(["returns"], () => fetchSessions(false, true))
   // An endless list is read again by its own page whenever a session starts or ends.

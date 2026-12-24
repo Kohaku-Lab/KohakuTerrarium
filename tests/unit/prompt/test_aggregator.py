@@ -87,12 +87,13 @@ class TestInventoryGate:
         assert "## Available Functions" in out
         assert "- `read`: Read a file" in out
 
-    def test_present_in_native_when_doc_mode_is_full(self):
+    def test_full_docs_in_native_repeat_no_description(self):
         reg = _registry(_tool("read", "Read a file"))
         out = aggregate_system_prompt(
             "base", reg, tool_format="native", tool_doc_mode="full"
         )
-        assert "## Available Functions" in out
+        assert "## Function Documentation" in out
+        assert "## Available Functions" not in out
 
     def test_subagents_listed_for_text_formats(self):
         reg = _registry(_tool("read", "Read"), subagents=["explore"])
@@ -269,7 +270,7 @@ TOOL_BACKGROUND_SOLO = "Tools that accept `run_in_background` start in the backg
 TOOL_BACKGROUND_WITH_SUBAGENTS = (
     "Tools that accept `run_in_background` start the same way."
 )
-BACKGROUND_WORK = "Starting background work returns no result"
+BACKGROUND_WORK = "Background work reports once"
 DAEMON = "server, watcher, or daemon"
 ISOLATION = "Sub-agent calls are context-isolated"
 NATIVE_DISCIPLINE = "Call only the tools available to you."

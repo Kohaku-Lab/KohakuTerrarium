@@ -38,15 +38,26 @@ export function useChosenSessions(t, rows, read) {
     const { deleteSessions } = await loadPart(
       () => import("@/features/history/list/deletion/deleteSessions"),
     )
+    // Each deleted one leaves the list at once.
+    const asked = chosen.value
     try {
-      const left = await deleteSessions(t, chosen.value, (step) => (deleting.value = step))
+      const left = await deleteSessions(t, asked, (step) => (deleting.value = step))
       if (left === null) return
-      await read(chosen.value.filter((row) => !left.includes(row)))
+      await read(asked.filter((row) => !left.includes(row)))
       if (!left.length) choosing.value = false
     } finally {
       deleting.value = null
     }
   }
 
-  return { choosing, chosen, all, deleting, isChosen: (row) => keys.value.has(row.key), toggle, toggleAll, remove }
+  return {
+    choosing,
+    chosen,
+    all,
+    deleting,
+    isChosen: (row) => keys.value.has(row.key),
+    toggle,
+    toggleAll,
+    remove,
+  }
 }

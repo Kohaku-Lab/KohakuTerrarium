@@ -48,6 +48,10 @@ class JobState(Enum):
     CANCELLED = "cancelled"
 
 
+# What a job waits for that asked the user something, as for an approval.
+WAITS_FOR_USER = "user"
+
+
 @dataclass
 class JobStatus:
     """Track lifecycle, output statistics, and context for one job."""
@@ -66,7 +70,7 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
-    # the job before this one that has to be done first
+    # the job before this one that has to be done first, or ``WAITS_FOR_USER``
     waiting_for: str = ""
     # its call was answered without it: nobody gets its result any more
     answered: bool = False
@@ -156,6 +160,8 @@ FINAL_STATE_LABELS = {
 AGENT_STOPPED = "Agent stopped while this job was still running."
 # The error of a job that the user stopped.
 USER_STOPPED = "User manually interrupted this job."
+# The error of a job that its creature stopped with ``stop_task``.
+CREATURE_STOPPED = "The creature stopped this job."
 
 
 def failed_final_state(

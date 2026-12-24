@@ -113,8 +113,10 @@ async def test_cancelled_fork_open_closes_unclaimed_store(tmp_path, monkeypatch)
     vaults = []
     pipelines = []
 
+    opened = SessionStore.open_to_read
+
     def gated_open(*args, **kwargs):
-        store = SessionStore(*args, **kwargs)
+        store = opened(*args, **kwargs)
         vaults.append(weakref.ref(store.events))
         pipelines.append(store._flush)
         entered.set()
@@ -122,7 +124,7 @@ async def test_cancelled_fork_open_closes_unclaimed_store(tmp_path, monkeypatch)
         returned.set()
         return store
 
-    monkeypatch.setattr(fork_mod, "SessionStore", gated_open)
+    monkeypatch.setattr(SessionStore, "open_to_read", gated_open)
     task = asyncio.create_task(
         fork_mod.fork_session_handler(
             path, at_event_id=eid, mutate_kind=None, mutate_args=None, name="cancelled"

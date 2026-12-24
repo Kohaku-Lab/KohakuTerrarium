@@ -28,11 +28,11 @@ _OPEN_PATHS = frozenset({"/healthz"})
 REFUSED = "page_not_allowed"
 _OTHER_WAYS = (
     "Setting a host token or accounts there works too, and so does 'I protect it "
-    "myself' under Settings > Use from outside."
+    "myself' under Settings > Phone and remote."
 )
 _UNKNOWN = (
     "This KohakuTerrarium does not know the website {page}: on its computer, open "
-    "Settings > Use from outside, press 'Show a code' at 'Allow another page', and "
+    "Settings > Phone and remote, press 'Show a code' at 'Allow another page', and "
     "enter that code on this page. " + _OTHER_WAYS
 )
 _NAMELESS = (

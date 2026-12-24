@@ -372,13 +372,8 @@ class AgentLifecycleMixin:
 
         await self._cancel_executor_tasks(state)
         await self._cancel_subagents(state)
-        settlement_error = None
-        try:
-            await self._await_interrupt_finalizers(state)
-        except RuntimeError as exc:
-            settlement_error = exc
-            state.errors.append(exc)
-        if had_direct_jobs and settlement_error is None and not state.abandoned:
+        await self._await_interrupt_finalizers(state)
+        if had_direct_jobs and not state.abandoned:
             session_output = getattr(self, "_session_output", None)
             persist_snapshot = getattr(session_output, "on_processing_end", None)
             if callable(persist_snapshot):
@@ -577,10 +572,6 @@ class AgentLifecycleMixin:
         if finalizers:
             labelled = {task: f"finalizer:{task.get_name()}" for task in finalizers}
             await self._join_work(state, labelled, "finalizers")
-        if getattr(self, "_interrupt_finalizer_error", None):
-            raise RuntimeError(
-                f"Interrupted job settlement failed: {self._interrupt_finalizer_error}"
-            )
 
     async def _cancel_executor_tasks(self, state: ShutdownState | None = None) -> None:
         """Request cancellation of running tool jobs once and join them."""

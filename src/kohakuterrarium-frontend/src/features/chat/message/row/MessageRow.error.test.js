@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { activeSection } from "@/features/settings/store/settingsNav"
-import { registryAPI } from "@/platform/api/api"
+import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -188,6 +188,14 @@ describe("an error in the chat", () => {
       expect(bring.mock.lastCall).toEqual(["harbour", "desk"])
       expect([button().exists(), row.find("[role=alert]").exists()]).toEqual([false, false])
       bring.mockRestore()
+
+      // The same row after a reload, when the machine has it already.
+      const list = vi.spyOn(packagesAPI, "list").mockResolvedValue([{ name: "harbour" }])
+      const again = mounted(said(lacks))
+      await flushPromises()
+      expect(list.mock.lastCall).toEqual([{ onNode: "desk" }])
+      expect(again.find("[data-action=install-package]").exists()).toBe(false)
+      list.mockRestore()
     })
   })
 

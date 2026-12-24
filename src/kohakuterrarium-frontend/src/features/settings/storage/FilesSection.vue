@@ -1,0 +1,27 @@
+<template>
+  <SectionShell :title="t('settings.section.storage')" :hint="t('settings.desc.storage')" bare>
+    <div class="flex flex-col gap-6" data-test="settings-files">
+      <FoldersGroup v-if="auth.mayChangeHost" />
+      <LeftFilesGroup />
+      <template v-if="auth.mayChangeHost">
+        <LogFilesGroup />
+        <SettingsFold :inside="[t('files.settings')]" :places="['config-files']"><AdvancedPanel data-place="config-files" /></SettingsFold>
+      </template>
+    </div>
+  </SectionShell>
+</template>
+
+<script setup>
+import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
+import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
+import FoldersGroup from "@/features/settings/storage/FoldersGroup.vue"
+import LeftFilesGroup from "@/features/settings/storage/LeftFilesGroup.vue"
+import LogFilesGroup from "@/features/settings/storage/LogFilesGroup.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/** Settings: where KT keeps its files, and what of them may go. */
+const { t } = useI18n()
+const auth = useAuthStore()
+</script>

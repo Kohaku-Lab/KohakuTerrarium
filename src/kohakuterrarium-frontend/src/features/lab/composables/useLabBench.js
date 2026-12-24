@@ -1,13 +1,13 @@
 /**
  * The running sessions the lab shows, from the shared live graph feed:
- * sessions, which carried channel traffic lately, what each is about (its
- * digest) and the bench totals. The session a Gem lives in is left out. Holds the feed
- * while the calling component lives.
+ * sessions, which carried channel traffic lately, what each is about (`digests`: its summary
+ * and when it was last active, by session id) and how many creatures work. The session a Gem lives in
+ * is left out. Holds the feed while the calling component lives.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { useSessionDigests } from "@/features/lab/composables/useSessionDigests"
+import { plainLine } from "@/features/chat/message/plainText"
 import { activeSessionIds } from "@/features/lab/model/labActivity"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
@@ -34,13 +34,15 @@ export function useLabBench() {
     )
   })
   const active = computed(() => activeSessionIds(sessions.value, live.pulses, now.value))
-  const digests = useSessionDigests(sessions)
-  const totals = computed(() => ({
-    running: sessions.value.length,
-    creatures: sessions.value.reduce((n, s) => n + s.size, 0),
-    busy: sessions.value.reduce((n, s) => n + (s.counts.busy || 0), 0),
-    machines: new Set(sessions.value.flatMap((s) => s.hosts)).size,
-  }))
+  const digests = computed(() =>
+    Object.fromEntries(
+      conversations.liveRows.map((row) => [
+        row.runtime_id,
+        { summary: plainLine(row.summary), lastActive: row.last_active },
+      ]),
+    ),
+  )
+  const busy = computed(() => sessions.value.reduce((n, s) => n + (s.counts.busy || 0), 0))
   // Null until the feed's first snapshot, so that snapshot is not read as the running set changing.
   const runningKey = computed(() =>
     live.snapshot && conversations.runningKnown ? sessions.value.map((s) => s.id).join(",") : null,
@@ -61,7 +63,7 @@ export function useLabBench() {
     sessions,
     active,
     digests,
-    totals,
+    busy,
     runningKey,
     loading: computed(() => live.loading || !conversations.runningKnown),
   }

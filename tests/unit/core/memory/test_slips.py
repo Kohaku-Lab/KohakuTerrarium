@@ -133,7 +133,9 @@ async def test_the_first_message_brings_the_kept_notes(agent):
     await agent.kept_notes.write("build", "USE-UV", CREATURE)
     async with _agent(None, name="b") as other:
         await other.run("start")
-        assert "## build (kept since " in _last(other) and "USE-UV" in _last(other)
+        assert "## build (kept, last changed " in _last(other) and "USE-UV" in _last(
+            other
+        )
         await other.run("go on")
         assert _last(other) == "go on"
 

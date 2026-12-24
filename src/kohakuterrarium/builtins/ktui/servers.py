@@ -7,7 +7,7 @@ every other server of this user on this machine, the desktop app included, is as
 import asyncio
 import json
 import os
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -15,15 +15,25 @@ from urllib.parse import quote, urlsplit
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.host_api import is_loopback, ports
+from kohakuterrarium.utils.logging import get_logger
 
 httpx = deferred_module("httpx")
 AppPass = deferred("kohakuterrarium.builtins.ktui.app_pass:AppPass")
 # kohakutui, which the words of ktui need, is optional for ``kt resume``
 say = deferred("kohakuterrarium.builtins.ktui.words:say")
+list_api_keys = deferred("kohakuterrarium.llm.profiles.api_keys:list_api_keys")
+save_api_key = deferred("kohakuterrarium.llm.profiles.api_keys:save_api_key")
+stored_key = deferred("kohakuterrarium.llm.profiles.api_keys:stored_key")
+
+logger = get_logger(__name__)
 
 DEFAULT_URL = "http://127.0.0.1:8001"
 # A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
 _LOOPBACK_CONNECT_S = 0.5
+# Before the address of a server: the name its sign-in has among the stored keys.
+_KEPT = "kt-server:"
+# the value of X-Auth-Required on a refusal: what the server wants to know first
+HOST, USER = "host", "user"
 
 
 @dataclass
@@ -49,23 +59,78 @@ class Way:
         return [f"kt-token.{self.token}"] if self.token else None
 
 
-# what was typed in this run, by the server's address
+# what is known of each server's sign-in, by its address: typed in this run, or kept
 _ways: dict[str, Way] = {}
 
 
+def _way(url: str) -> Way:
+    url = url.rstrip("/")
+    if url not in _ways:
+        try:
+            known = json.loads(stored_key(_KEPT + url) or "{}")
+            _ways[url] = Way(str(known.get("token") or ""), dict(known["account"]))
+        except (KeyError, TypeError, ValueError):
+            _ways[url] = Way()
+    return _ways[url]
+
+
 def way_in(url: str, token: str | None = None) -> Way:
-    """What was typed for the server at ``url``, else ``KT_HOST_TOKEN`` for any server.
-    ``token`` goes before both."""
-    typed = _ways.get(url.rstrip("/")) or Way()
+    """What was typed for the server at ``url``, now or in an earlier run, else
+    ``KT_HOST_TOKEN`` for any server. ``token`` goes before both."""
+    typed = _way(url)
     if token is None:
         token = typed.token or os.environ.get("KT_HOST_TOKEN") or ""
     return Way(token, typed.account)
 
 
 def let_in(url: str, *, token: str = "", cookies: dict[str, str] | None = None) -> None:
-    """Keep what the user typed for the server at ``url``, for this run."""
-    way = _ways.setdefault(url.rstrip("/"), Way())
+    """Use what the user typed for the server at ``url``."""
+    way = _way(url)
     way.token, way.account = token or way.token, cookies or way.account
+
+
+def keep(url: str) -> bool:
+    """Keep the sign-in of the server at ``url`` among the keys of this computer; whether
+    that worked. Blocking."""
+    try:
+        save_api_key(_KEPT + url.rstrip("/"), json.dumps(asdict(_way(url))))
+    except Exception as exc:
+        logger.warning("a sign-in was not kept", server=url, error=str(exc))
+        return False
+    return True
+
+
+def turned_away(url: str, wants: str) -> bool:
+    """The server asks for ``wants``: what was known of that is forgotten. Whether there
+    was any. Blocking."""
+    way = _way(url)
+    if not (way.token if wants == HOST else way.account):
+        return False
+    if wants == HOST:
+        way.token = ""
+    else:
+        way.account = {}
+    if way.token or way.account:
+        keep(url)
+    else:
+        forget(url)
+    return True
+
+
+def forget(url: str) -> bool:
+    """Forget the sign-in kept for the server at ``url``; False when there is none.
+    Blocking."""
+    name = _KEPT + url.rstrip("/")
+    if not stored_key(name):
+        return False
+    save_api_key(name, "")
+    return True
+
+
+def kept_servers() -> list[str]:
+    """The addresses of the servers whose sign-in is kept here. Blocking."""
+    known = (name for name in list_api_keys() if name.startswith(_KEPT))
+    return sorted(name.removeprefix(_KEPT) for name in known)
 
 
 def server_url(explicit: str | None = None) -> str:

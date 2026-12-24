@@ -553,7 +553,8 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 - `reader.search(query, *, mode="fts", k=10, agent=None) -> list[SearchResult]`：
   `mode` 是 `"fts"` (文字)、`"semantic"` (向量，建過才有)、`"hybrid"` (兩者) 或
   `"auto"`；沒有索引的工作階段不會有結果。
-- `reader.index() -> int`：臨時替 `search` 建 FTS 索引。
+- `reader.index() -> int`：臨時替 `search` 建 FTS 索引，寫在工作階段旁邊
+  `.kt-search` 裡單獨的檔案。
 - `reader.close()`：或用 `with SessionReader(...) as r:`。
 
 ```python
@@ -821,9 +822,9 @@ async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5.5@reasoning=high")
+kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5.5")
+await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
 ---

@@ -20,22 +20,6 @@
   <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
     <div class="flex-1 min-h-0 overflow-hidden px-3 py-3">
       <div class="h-full min-h-0 flex flex-col gap-3 lg:gap-4">
-        <div class="flex items-center gap-3 shrink-0">
-          <div class="min-w-0">
-            <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ title || sessionName }}</div>
-            <div class="text-secondary kt-text-caption">{{ t("sessionViewer.conv.title") }}</div>
-          </div>
-        </div>
-
-        <div class="shrink-0 card p-2.5 lg:p-3">
-          <div class="kt-text-micro uppercase tracking-wider text-warm-400 mb-2 px-1">{{ t("sessionViewer.conv.targets") }}</div>
-          <div class="flex gap-2 overflow-x-auto lg:grid lg:grid-cols-1 lg:gap-1 lg:overflow-visible">
-            <button v-for="tab in chat.tabs" :key="tab" class="text-left px-3 py-2 rounded-lg border transition-colors whitespace-nowrap lg:w-full" :class="chat.activeTab === tab ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800'" @click="selectTab(tab)">
-              <span class="font-medium text-warm-800 dark:text-warm-200">{{ tabLabel(tab) }}</span>
-            </button>
-          </div>
-        </div>
-
         <div v-if="activeReasoningEntries.length" class="shrink-0 card p-3">
           <button class="flex items-center gap-2 kt-text-body font-medium text-iolite dark:text-iolite-light" @click="showReasoning = !showReasoning">
             <span class="i-carbon-chevron-down transition-transform" :class="{ 'rotate-180': showReasoning }" />
@@ -58,7 +42,7 @@
             <button class="btn-secondary" @click="loadSession">{{ t("common.retry") }}</button>
           </div>
           <div v-else class="h-full min-h-0 overflow-hidden">
-            <ChatPanel :instance="viewerInstance" :empty-title="t('sessionViewer.conv.empty')" :empty-subtitle="t('sessionViewer.conv.emptyHint')" />
+            <ChatPanel :instance="viewerInstance" :label-of="detail.labelOf" :empty-title="t('sessionViewer.conv.empty')" :empty-subtitle="t('sessionViewer.conv.emptyHint')" />
           </div>
         </div>
       </div>
@@ -74,10 +58,10 @@ import ReadingChat from "@/features/history/viewer/touch/ReadingChat.vue"
 import { provideQuestionHost } from "@/features/questions/questionHost"
 import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
+import { CREATURE_NAMES_KEY } from "@/features/chat/message/row/senderScope"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
@@ -88,9 +72,12 @@ const { t } = useI18n()
 const { isCompact } = useDensity()
 const detail = useSessionDetailStore()
 provideQuestionHost({ reading: true })
+provide(
+  CREATURE_NAMES_KEY,
+  computed(() => new Map(Object.entries(detail.names))),
+)
 
 const sessionName = computed(() => detail.name)
-const title = inject(SAVED_SESSION_TITLE, "")
 
 const conversations = useConversationsStore()
 /** The machine of each creature, as far as it is known. */
@@ -223,11 +210,7 @@ async function loadSession() {
   }
 }
 
-function selectTab(tab) {
-  chat.activeTab = tab
-}
-
-// The tabs of the conversation itself choose a target too.
+// The tabs of the conversation choose whose is read.
 watch(
   () => chat.activeTab,
   async (tab) => {
@@ -239,12 +222,6 @@ watch(
     }
   },
 )
-
-function tabLabel(tab) {
-  if (tab === "root") return t("common.rootAgent")
-  if (tab.startsWith("ch:")) return `# ${tab.slice(3)}`
-  return tab
-}
 
 watch(
   sessionName,

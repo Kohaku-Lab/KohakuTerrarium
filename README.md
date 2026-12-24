@@ -164,7 +164,7 @@ See [`docs/en/guides/packages.md`](docs/en/guides/packages.md) for sources, vers
 
 ```bash
 kt login codex                       # Codex OAuth (ChatGPT subscription)
-kt model default codex/gpt-6-sol
+kt model default codex/gpt-6.2-sol
 # Or API-key providers via `kt config key set <provider>`
 ```
 

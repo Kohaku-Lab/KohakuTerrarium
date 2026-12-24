@@ -84,7 +84,7 @@ tags:
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 裡的 profile 參照 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可帶上行內的 variation selector，例如 `anthropic/claude-opus-4.7@reasoning=xhigh`。`llm_profile` 是它的另一個名稱。 |
+| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 裡的 profile 參照 (例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`)。可帶上行內的 variation selector，例如 `anthropic/claude-opus-5.6@reasoning=xhigh`。`llm_profile` 是它的另一個名稱。 |
 | `model` | str | `""` | 沒設 `llm` 時用的行內 model id。也接受 `name@group=option` 形式的 selector。 |
 | `provider` | str | `""` | 當 `model` 同一個 id 綁到多個 backend 時 (例如 `openai` vs `openrouter`) 用來消除歧義。 |
 | `variation_selections` | dict[str,str] | `{}` | 每個 group 的 variation 覆寫：`{group_name: option_name}`。見 [Variation selector](#variation-selector)。 |
@@ -101,7 +101,7 @@ tags:
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
 | `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`sanitize_orphan_tool_calls`、`pwd_guard` | | | 對映頂層同名欄位。 |
 
-標準的模型識別字是 `provider/name[@group=option,...]`。執行期儲存並顯示這個完整識別字（用於 `/model`、工作階段資訊事件與介面），所以 `/model openai/gpt-5.4@reasoning=high` 來回之後仍相同。
+標準的模型識別字是 `provider/name[@group=option,...]`。執行期儲存並顯示這個完整識別字（用於 `/model`、工作階段資訊事件與介面），所以 `/model openai/gpt-6.2-sol@reasoning=high` 來回之後仍相同。
 
 每回合解析順序 (見 `llm/profiles/resolve.py:resolve_controller_llm`)：
 
@@ -118,9 +118,9 @@ Preset 可以暴露 **variation groups**：兩層 dict `{group_name: {option_nam
 簡寫形式 (`--llm`、`controller.llm`、或 `controller.model` 都能用)：
 
 ```text
-anthropic/claude-opus-4.7@reasoning=xhigh                 # 單一 group = option
-codex/gpt-6-sol@reasoning=xhigh,speed=fast      # 多 group，用逗號分隔
-anthropic/claude-opus-4.7@xhigh                           # 裸 option；自動解析到
+anthropic/claude-opus-5.6@reasoning=xhigh                 # 單一 group = option
+codex/gpt-6.2-sol@reasoning=xhigh,speed=fast      # 多 group，用逗號分隔
+anthropic/claude-opus-5.6@xhigh                           # 裸 option；自動解析到
                                                 # 唯一符合的 group
                                                 # (有歧義會失敗)
 ```
@@ -129,7 +129,7 @@ anthropic/claude-opus-4.7@xhigh                           # 裸 option；自動�
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: anthropic/claude-opus-5.6
   variation_selections:
     reasoning: xhigh
   # 或者，單一 option 簡寫：
@@ -146,8 +146,8 @@ controller:
 `context=<size>` 對所有 preset 都能用，不需要 group。它設定 `max_context`，也就是 KT 壓縮歷史所依據的預算；它不會送給 provider。大小可以是整數 token 數，或 `<n>k` / `<n>m` (不分大小寫，`k` = 1,000，`m` = 1,000,000，結果為整數時可以帶小數：`1.5m`)。它可以和其他 group 組合：
 
 ```text
-codex/gpt-6.1-sol@reasoning=high,context=500k
-codex/gpt-6.1-sol@context=500000                # 同一個預算
+codex/gpt-6.2-sol@reasoning=high,context=500k
+codex/gpt-6.2-sol@context=500000                # 同一個預算
 ```
 
 標準識別字用最短形式寫大小 (`context=500k`、`context=1m`)，所以儲存的 selector 會解析回同一個數字。每個 option 都只設定 `max_context` 的 `context` group (舊的 `200k` / `1m` 寫法，有些套件仍在使用) 按這個數字選擇處理：它不再作為 group 列出，`context_window` 預設取最大的 option，名字不是大小的 option (`long`) 仍解析到它的數字。option 還修改其他欄位的 `context` group 保留它的命名 option；其他值當成大小解析。Preset 帶有一個僅供參考的 `context_window` (KT 已知的模型視窗大小)。它不限制任何值：UI 用它在 `max_context` 比較大時給出提示。
@@ -160,13 +160,14 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 
 | Provider | 標準路徑 | 說明 |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | GPT-6 Sol 檔位：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
-| OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 完整級距 `none\|low\|medium\|high\|xhigh`。 |
-| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 每個模型有自己的級距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型選擇器裡建立的 preset 提供 OpenRouter 為該模型列出的級別。 |
+| Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | 強度：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6.2-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
+| OpenAI direct | `extra_body.reasoning.effort` | 完整級距 `none\|low\|medium\|high\|xhigh\|max`。 |
+| OpenRouter | `extra_body.reasoning.effort` | 每個模型有自己的級距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型選擇器裡建立的 preset 提供 OpenRouter 為該模型列出的級別。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 會默默丟掉頂層 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 用較舊的 `thinking.budget_tokens`。 |
-| Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
+| Gemini direct | `extra_body.extra_body.google.thinking_config.thinking_level` | `MINIMAL` 到 `XHIGH`；每個模型有自己的級距。 |
+| DeepSeek、Qwen、MiniMax | `extra_body.reasoning_effort` | 每個模型有自己的級距。 |
 
-Anthropic-via-OpenRouter (`claude-*-or`) preset 出廠已帶有 `extra_body.cache_control: {type: ephemeral}`；你在 `controller.extra_body` 行內寫的東西會深層合併疊在上面，可以關掉或替換它。
+Anthropic-via-OpenRouter preset 出廠已帶有 `extra_body.cache_control: {type: ephemeral}`；你在 `controller.extra_body` 行內寫的東西會深層合併疊在上面，可以關掉或替換它。
 
 相容 Anthropic 的端點還會自動在 system 訊息與最後三則非工具的對話訊息加上提示快取標記，除非設定 `extra_body.disable_prompt_caching: true`。
 
@@ -187,9 +188,13 @@ Responses 傳輸（`codex` 用 HTTP 或 WebSocket，`openai` 設了 `websocket_m
 
 一次回答可以有幾則訊息，先是進度，再是結果。它們顯示為同一段文字裡的不同段落。送回 ChatGPT 訂閱、OpenAI 與 Azure OpenAI 時，每則各自成為一則訊息，並帶著自己的 `phase`（`commentary` 或 `final_answer`）；其他端點收到的文字不帶它。
 
+這三者也會交出加密的推理（`reasoning.encrypted_content`）。KT 把它和回答一起儲存，並放回原來的位置送回，所以重新啟動之後、換了連線或在 fork 裡重新送出整段對話時，內容和服務端原本持有的對話相同。如果服務端讀不了它（例如它是用另一個帳號產生的），就會收到不帶推理的對話。provider 自己執行的工具（例如網頁搜尋）的輸出不會再送回。
+
 這項設定不會打開模型的思考、不會補回缺少的推理，也不會把推理摘要或加密狀態變成純文字。它在送出請求前移除，不影響 Chat Completions 的推理處理，包括退回 HTTP 時。把它設在目標 preset 上；換到不接受純文字推理的目標時用 `false`。程式中的 `with_model()` 會保留 `extra_body`，所以新模型的能力不同時要更新這項設定。
 
 從 GPT-6.2 起，OpenAI 不快取 Responses 請求頂層的 `instructions`。對這些模型，KT 把 system prompt 當作 input 的第一則 `developer` 訊息送出，它在那裡和其餘內容一樣會被快取。使用 ChatGPT 訂閱（沒有 API key 的 `codex`）時，它仍在 `instructions` 裡。
+
+重新啟動、換到另一個行程、匯入檔案或 fork 之後繼續的工作階段，從開頭起送出和之前相同的位元組，並使用同一個 `prompt_cache_key`；creature 加入或離開 graph 時也保留自己的 key。快取還在不在由 provider 決定：過一段時間就會失效，它的另一台機器上也可能沒有。
 
 ### Responses WebSocket 傳輸
 
@@ -234,6 +239,8 @@ controller:
 OpenAI 與 Codex 的 provider 逾時預設是 **300 秒**，或傳給 provider Python 建構式的 `timeout`。在這裡設定 `open_timeout` 或 `ping_timeout` 只覆寫對應的連線期限。這些是連線與心跳的設定，不是完成生成的期限：有回應的 WebSocket 可以繼續生成更久；上游的生成期限仍然適用。
 
 布林值、非有限的數字、零或負的限制，以及 `proxy` 或 `additional_headers` 這類無關的連線參數都會被拒絕。
+
+伺服器會在 60 分鐘後結束連線，所以遇到超過 50 分鐘的連線時，下一次請求會建立新連線並送出完整歷史。
 
 恢復機制隨 WebSocket 模式打開。provider 把非空的文字交給呼叫端（通常是控制器）之前，傳輸失敗或 `websocket_connection_limit_reached` 允許在新連線上以完整歷史最多重送一次結果不明的請求。`response.created` 這類內部 metadata、推理與暫存的用戶端函式呼叫不會結束這個時段；失敗嘗試的狀態會丟棄。工具預設允許重送請求，包括圖片生成與不認識的伺服器工具類型。原本的生成可能已經開始，所以這一次有限的重試可能使遠端重複生成；它不保證恰好執行一次。
 
@@ -312,7 +319,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `class` | str |（無）| `custom`/`package` 要 instantiate 的類別。YAML key 是 `class`；存到 dataclass 屬性 `class_name`。 |
 | `doc_mode` | str | 生物的 `tool_doc_mode` | `brief`、`standard` 或 `full`，只用於這個工具。 |
 | `doc` | str | — | 沒有作用。舊 config 寫了它會載入並給出警告。要替工具寫自己的文件，放在生物資料夾的 `prompts/tools/<name>.md`。 |
-| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 預設 262144 位元組；其餘的 key 留在 `config.extra`。 |
+| `options` | dict | `{}` | 工具專屬選項。對內建工具，`timeout`、`background_after`、`max_output`、`working_dir`、`env` 與 `notify_controller_on_background_complete` 這類頂層 key 會對映到 `ToolConfig`；`working_dir` 是 `bash` 與 `python` 指令執行的資料夾：相對路徑以生物的工作目錄為準，`~` 與變數會展開，指到的不是資料夾時生物不會載入，並說明原因；`background_after`（預設 60 秒，0 = 關閉）是沒給 `timeout` 的 `bash` 或 `python` 轉到背景的時間；`timeout` 預設 60 秒，`max_output` 是生物拿到的回答最多多少位元組，0 為全部：預設 98304（約 25,000 token；每位元組 token 較多的文字，如中文或數字，會更早截斷），`bash` 與 `python` 預設 32768，給出開頭與結尾，截斷時回答裡會寫明存有全部內容的檔案；其餘的 key 留在 `config.extra`。 |
 
 工具類型：
 
@@ -476,6 +483,8 @@ subagents:
 模板變數 (兩種格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
 來源的回合失敗、被外掛停止或被中斷時，不論用哪個模板，結果後面都會接一行說明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常結束的回合沒有這行，除非它一句話也沒說就結束了：那時這行會說明這一點。接成一圈的生物不會一直互相喚醒：因為自己通報過的失敗而再次失敗的生物，不會再通知別人。
+
+回合結束時，如果它的子代理或背景工具還在工作，就不送出任何東西；拿到它們結果的那個回合才會送出。繼續執行的命令（例如伺服器）不會擋住任何東西。
 
 簡寫：裸字串等同於 `{to: <str>, with_content: true}`：
 
@@ -641,7 +650,7 @@ spawn:
   生物生成的那隻。沒寫的就用整個 KT 的值。
 - `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
 
-整個 KT 的值在設定裡 (網頁的「生物執行」、`kt ui` 的 Spawned creatures)，也可以用
+整個 KT 的值在設定裡 (網頁的「行為」、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
@@ -656,7 +665,7 @@ spawn:
 ## 節點程序 (`node.json`)
 
 伺服器（`kt web`、`kt serve`、`kt app`）讓生物在單獨的程序裡執行，也可以在伺服器自己的程序裡執行。
-在設定（生物執行 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
+在設定（行為 → 進階 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
 或在 `~/.kohakuterrarium/node.json` 裡選擇：
 
 ```json
@@ -693,7 +702,7 @@ spawn:
 
 KT 的每個程序有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡建立一個檔案。會執行一段時間的
 程式（伺服器、worker、終端機裡的工作階段）在啟動半分鐘後、之後每天一次，在背景刪掉舊的檔案。
-在設定（網頁：軟體；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
+在設定（網頁：檔案；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
 或在 `~/.kohakuterrarium/logs.json` 裡改天數：
 
 ```json
@@ -870,7 +879,7 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 
 `unconditional_wake` 是框架的規則，和擴充自己的 `options` 分開。預設 `false`：沒有 `not_before` 或 `dependency_ids` 時，Drive 停在 `waiting`，直到明確恢復。設為 `true` 時，那個註冊項的 kind 會自動從 `waiting` 進入 `active`。明確的時間與相依條件仍然決定何時進入；`paused` 與送達的就緒狀態不受影響。就緒 callback 仍會收到 active 的記錄，即使它們自己的送達條件還沒滿足。
 
-設定 → 生物執行會在每張註冊卡片顯示 **無條件自動喚醒**。儲存會保存選擇；只改這一項時，套用 不需重新啟動就發布新的執行中 registry 快照。停用註冊項或修改執行期調校仍依一般規則需要重新啟動。
+設定 → 行為 → 進階 → 驅力，每個已啟用的種類都有 **自己開始**。選擇會立刻儲存；只改這一項時，不需重新啟動就發布新的執行中 registry 快照。停用註冊項或修改執行期調校仍依一般規則需要重新啟動。
 
 自己建立引擎時，先設定註冊項，再傳給 `Terrarium(drive_registrations=[registration])`：
 
@@ -887,7 +896,8 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 ### 儲存不是套用
 
 持久化設定和把它們套用到一個執行中的引擎是 **兩個分離的操作**，所以 UI
-絕不能把「已為下次啟動儲存」冒充成「現在正在執行」：
+絕不能把「已為下次啟動儲存」冒充成「現在正在執行」。網頁在每次更改後
+兩件都做，並在更改要等下次啟動時說明：
 
 - **儲存** 校驗並原子寫入檔案（`save_settings`）。它由一個內容雜湊
   `revision` 做樂觀並行保護；一次陳舊的寫會丟衝突錯誤，呼叫者必須重新
@@ -928,13 +938,13 @@ compact_model: <preset name>   # 選用：壓縮用的模型
 # 選用：依 subagent 最終名稱精確匹配的預設模型 selector。
 subagent_models:
   explore: openrouter/mimo-v2.6-pro
-  worker: codex/gpt-6-sol
+  worker: codex/gpt-6.2-sol
 
 # 選用：group_add_node 的子 creature 預設模型。
 # 鍵是正規化後的 @pkg/...；default 是全域 child 預設。
 child_models:
   default: openrouter/mimo-v2.6-pro
-  "@kt-biome/creatures/swe": codex/gpt-6-sol
+  "@kt-biome/creatures/swe": codex/gpt-6.2-sol
 
 backends:
   <provider-name>:
@@ -978,7 +988,7 @@ presets:
 ```yaml
 presets:
   openai:
-    gpt-5.5:
+    gpt-6.2-sol:
       changes:
         max_context: 200000
         extra_body: {reasoning: {effort: low}}
@@ -1011,7 +1021,7 @@ backends:
 presets:
   gateway:
     Gemini:
-      model: google-ai-studio/gemini-4-argon
+      model: google-ai-studio/gemini-4-carbon
       api_dialect: gemini
     Other:
       model: other-model
@@ -1106,8 +1116,8 @@ backends:
 
 presets:
   minimax-anthropic:
-    minimax-m2.7:
-      model: MiniMax-M2.7
+    minimax-m4:
+      model: MiniMax-M4
       max_context: 200000
       max_output: 2048
 ```
@@ -1119,7 +1129,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成供應商的大小錯誤。
 
-若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `bootstrap/llm.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
+若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `llm/create.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
 
 自訂 backend 還可以宣告：
 

@@ -3,7 +3,7 @@
     <!-- Picker row -->
     <div class="flex flex-wrap items-center gap-2 kt-text-caption">
       <span class="text-warm-400">{{ t("sessionViewer.diff.pickOther") }}:</span>
-      <el-select v-model="otherName" filterable remote :remote-method="find" size="small" :placeholder="t('sessionViewer.diff.pickOther')" :loading="listLoading" class="flex-1 min-w-56 max-w-md" data-test="diff-other" @visible-change="(open) => open && find('')">
+      <el-select v-model="otherName" :aria-label="t('sessionViewer.diff.pickOther')" filterable remote :remote-method="find" size="small" :placeholder="t('sessionViewer.diff.pickOther')" :loading="listLoading" class="flex-1 min-w-56 max-w-md" data-test="diff-other" @visible-change="(open) => open && find('')">
         <el-option-group v-for="group in choices" :key="group.title" :label="group.title">
           <el-option v-for="s in group.sessions" :key="s.name" :value="s.name" :label="s.label">
             <span class="flex items-baseline gap-3"
@@ -15,7 +15,7 @@
       </el-select>
       <span v-if="agents.length > 1" class="text-warm-400 ml-2">{{ t("sessionViewer.diff.agent") }}:</span>
       <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px">
-        <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
+        <el-option v-for="a in agents" :key="a" :value="a" :label="detail.labelOf(a)" />
       </el-select>
       <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.run") }}</el-button>
     </div>

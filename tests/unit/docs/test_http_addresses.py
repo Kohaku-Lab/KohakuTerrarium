@@ -19,7 +19,7 @@ _VARIABLE = re.compile(r"\{[^{}]*\}|<[^<>]*>|\$\w+")
 # Written by scripts/http_routes.py, or a record of an earlier version.
 _NOT_BY_HAND = re.compile(r"http-routes\.md$|release-notes-|module-layout-")
 # Addresses of other companies.
-_ELSEWHERE = ("openai.com",)
+_ELSEWHERE = ("openai.com", "z.ai")
 # Routes a package brings itself.
 _OF_PACKAGES = "/api/ext/"
 

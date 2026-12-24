@@ -79,7 +79,7 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 - **這台電腦上的第二個 KT**：選了 **在我家的網路裡** 時，要用頁面上顯示的位址加入，不能用
   `127.0.0.1`。`kt client` 在 `127.0.0.1` 找不到時，會說出正確的位址。
 
-啟用使用者帳戶時，只有管理員看得到開關，也只有管理員能改。設定 → **檢查** 會列出在你網路上
+啟用使用者帳戶時，只有管理員看得到開關，也只有管理員能改。設定 → **安全檢查** 會列出在你網路上
 開著的位址，旁邊就有關掉它的按鈕。
 
 用 `--mode lab-host` 啟動的 KT 會照它的旗標開著，直到不加這個旗標重新啟動；這時頁面沒有開關。
@@ -438,7 +438,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-5.4-mini",
+    llm_profile="openai/gpt-6-luna",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```

@@ -10,9 +10,9 @@ import {
 // Discovery is an optional host capability. Only the provider being viewed
 // contacts its upstream, and only an explicit save can create a preset.
 // Catalogs come from the shared provider-models cache: cached rows show at
-// once and a stale list revalidates in the background. A provider opens on its saved
-// models where the user has some, with `savedFirst` where KT has any.
-export function useSwitcherCatalog(inventory, open, provider, savedFirst = false) {
+// once and a stale list revalidates in the background. A provider opens on the models
+// KT has for it, and on its own list where KT has none.
+export function useSwitcherCatalog(inventory, open, provider) {
   const t = useSharedT()
   const { catalog: api, models: presets, hasLoaded } = inventory
   const providers = ref([])
@@ -38,11 +38,7 @@ export function useSwitcherCatalog(inventory, open, provider, savedFirst = false
     get: () =>
       sourceOverride.value ??
       (hasLoaded?.value === false ||
-        presets.value.some(
-          (p) =>
-            (p.provider || p.login_provider) === provider.value &&
-            (savedFirst || p.source === "user"),
-        )),
+        presets.value.some((p) => (p.provider || p.login_provider) === provider.value)),
     set: (saved) => {
       sourceOverride.value = saved
     },

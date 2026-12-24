@@ -1,5 +1,6 @@
 """Test agent builder for constructing agents with test doubles."""
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +128,7 @@ class TestAgentBuilder:
             ephemeral=self._ephemeral,
         )
         controller = Controller(llm, config, executor=executor, registry=registry)
+        controller.make_file_reader = partial(get_builtin_tool, "read")
 
         router = OutputRouter(
             default_output=output,

@@ -12,7 +12,11 @@ from kohakuterrarium.builtins.tools.files.read import (
     ReadTool,
     encode_page,
 )
-from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
+from kohakuterrarium.modules.tool.base import (
+    DEFAULT_MAX_OUTPUT,
+    ToolConfig,
+    ToolContext,
+)
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 
 
@@ -182,9 +186,6 @@ class TestReadDefaultLineGuard:
         )
 
     async def test_byte_cap_aligned_with_executor_max_output(self, tmp_path):
-        # A file under the default line guard but over the byte cap must
-        # truncate at 256 * 1024 bytes (aligned with the executor's
-        # max_output default).
         path = tmp_path / "wide.txt"
         path.write_text(
             "\n".join(f"row {i} " + "x" * 400 for i in range(1000)),
@@ -195,5 +196,5 @@ class TestReadDefaultLineGuard:
         result = await ReadTool().execute({"path": str(path)}, context=ctx)
 
         assert result.success is True
-        assert len(result.output.encode()) <= 256 * 1024
+        assert len(result.output.encode()) <= DEFAULT_MAX_OUTPUT
         assert "of 1000; offset=" in result.output

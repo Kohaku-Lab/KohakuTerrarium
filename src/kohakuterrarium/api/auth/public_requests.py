@@ -45,9 +45,9 @@ _PRIVATE_SUFFIXES = (
 )
 REFUSAL = (
     "This KohakuTerrarium has no login, so it does not answer requests from the "
-    "internet. If something else already checks who gets in, open Settings > Use from "
-    "outside on the computer and press 'I protect it myself', or run "
-    "`{command}`. Otherwise use 'Use from outside' there, or set a "
+    "internet. If something else already checks who gets in, open Settings > Phone "
+    "and remote on the computer and press 'I protect it myself', or run "
+    "`{command}`. Otherwise use 'Phone and remote' there, or set a "
     "login. {hint}"
 )
 # A page is told again about the same name only after this long.

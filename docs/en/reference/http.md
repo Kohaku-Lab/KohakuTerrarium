@@ -232,6 +232,9 @@ Cut the conversation off at a message without answering. Returns
 | `GET {creature}/jobs` | The running jobs. |
 | `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
 | `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
+| `POST {creature}/shell-lines` | Run a shell line of the user in the creature's folder, on its machine: `{id, line}`, with an `id` of your own; the same `id` again runs nothing. Returns `machine` and `folder`. Not for limited accounts, like the two below. |
+| `GET {creature}/shell-lines/{id}?after=` | Its output from character `after` on: `{start, text, cursor, running}`, at the end also `code`, `stopped` or `error`. Waits some seconds for something new. A line that nobody asks for during ten minutes is ended. |
+| `DELETE {creature}/shell-lines/{id}` | End it and what it started. |
 
 ### Settings of a running creature
 
@@ -270,7 +273,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 ## What is open
 
-The list of **Settings → Check**; with accounts it takes the admin role or the admin
+The list of **Settings → Security check**; with accounts it takes the admin role or the admin
 token. Nothing is refused because of a finding.
 
 | Route | |
@@ -584,9 +587,11 @@ note also `creature:<name>`, and `outside` when a kept note's file was edited by
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
 content from the web was read. `where` is `session`, `team` or `kept`. Beside the
 notes, `kept` says who shares the kept ones and in which folder they lie:
-`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
-nothing can be kept; `team` is true while others in the graph would see a team
-note.
+`{"kind": "project" | "creature" | "folder", "name", "path", "unread",
+"former"}`, or `null` when nothing can be kept. `unread` names files that are no
+readable note, `former` (`[{"name", "folder", "notes"}]`) projects beside this one whose folder
+is gone, while this one has no kept notes; `POST .../memory/take-over` with
+`{"folder"}` gives it theirs. `team` is true while others in the graph would see a team note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
 the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
@@ -1412,7 +1417,9 @@ From the client:
   `superseded` (answered elsewhere) or `unknown` (nobody waits for it any more).
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
-  and what happens in them.
+  and what happens in them. With a `confirm` of your own a `widget_msg` is taken once, however
+  often it comes, and each of them is answered by a `widget_ack` with the same `confirm` and a
+  `status`.
 - `{"type": "ping"}`: answered with `{"type": "pong"}`. A phone that lost its network
   for a while keeps a connection that carries nothing any more; this finds out.
 

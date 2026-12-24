@@ -36,14 +36,14 @@ Legend:
 | `kt login <openai/anthropic/...>` | Settings → Providers → inline key field (those providers use API keys, not OAuth) | ✅ |
 | `kt config mcp list/add/delete` | Settings → **MCP Servers** | ✅ |
 | `kt config mcp edit` | Settings → MCP Servers → row **Edit** button → modal | ✅ |
-| `kt config spawn show/set` | Settings → **Creature runtime** → Room for spawned creatures | ✅ |
-| `kt config node show/set` | Settings → **Creature runtime** → Where creatures run | ✅ |
-| `kt config logs show/set` | Settings → **Software** → Log files | ✅ |
+| `kt config spawn show/set` | Settings → **Behaviour** → How many creatures a creature may add | ✅ |
+| `kt config node show/set` | Settings → **Behaviour** → **Advanced** → Where creatures run | ✅ |
+| `kt config logs show/set` | Settings → **Files** → Log files | ✅ |
 | `kt config moved` | **Library** → **Installed** marks a linked package whose folder is missing | CLI only |
-| `kt config show / path` | Settings → **Storage** → file table | ✅ |
-| `kt config edit <name>` | Settings → Storage → **Edit** on a file row | ✅ |
-| `kt setup` | Settings → **Setup and tutorial** | ✅ |
-| `kt config drive` | Settings → Creature runtime → **Kinds of Drives** | ✅ |
+| `kt config show / path` | Settings → **Files** → file table | ✅ |
+| `kt config edit <name>` | Settings → Files → **Edit** on a file row | ✅ |
+| `kt setup` | Settings → **Learn KT** | ✅ |
+| `kt config drive` | Settings → Behaviour → **Advanced** → **Drives** | ✅ |
 
 ## Sessions
 
@@ -80,23 +80,23 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt self-update` | Settings → **Software** | ✅ |
-| `kt self-update --channel/--feed-url/--pin` | Settings → Software → release source | ✅ |
-| `kt self-update --check-only / --dry-run` | Settings → Software → **Check for updates** | ⚠️ (no dry-run UI; rare enough to keep CLI-only) |
-| `kt self-uninstall` | None: for an install by the one-line command | 🔧 |
+| `kt self-update` | Settings → **Version and updates** | ✅ |
+| `kt self-update --channel/--feed-url/--pin` | Settings → Version and updates → release source | ✅ |
+| `kt self-update --check-only / --dry-run` | Settings → Version and updates → **Check for updates** | ⚠️ (no dry-run UI; rare enough to keep CLI-only) |
+| `kt self-uninstall` | None: it ends the server that shows the page | 🔧 |
 
 ## About / diagnostics
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt --version --verbose` | Settings → **Software** → details | ✅ |
-| `kt serve logs --follow --lines` | Settings → Software → **View server log** | ✅ |
-| `kt serve status` | Settings → Software → details | ✅ |
+| `kt --version --verbose` | Settings → **Version and updates** → details | ✅ |
+| `kt serve logs --follow --lines` | Settings → Version and updates → **Show the log** | ✅ |
+| `kt serve status` | Settings → Version and updates → details | ✅ |
 | `kt serve start/stop/restart` | The app **is** the daemon; runs implicitly | ✅ |
-| `kt doctor` | Settings → **Check** shows what is open to others or runs without asking; the test of models and folders is CLI-only | ⚠️ |
+| `kt doctor` | Settings → **Security check** shows what is open to others or runs without asking; the test of models and folders is CLI-only | ⚠️ |
 | `kt serve at-login` | Settings → **Startup** | ✅ |
-| `kt serve tunnel` | Settings → **Use from outside** | ✅ |
-| `kt mcp-serve` | Settings → Use from outside → **Agents** | ✅ |
+| `kt serve tunnel` | Settings → **Phone and remote** | ✅ |
+| `kt mcp-serve` | Settings → Phone and remote → **Agents** | ✅ |
 | `kt shims` | Settings → Desktop → **Terminal command** | ✅ |
 
 ## Lab / multi-node

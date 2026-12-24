@@ -31,7 +31,7 @@ tags:
 | 一次删除多个 | **历史** → **选择多个**；手机上在搜索旁边的面板里 | | |
 | 把会话放在别的文件夹 | | | `KT_SESSION_DIR`，或这一次加 `--session <文件>` |
 | 这一次不保存 | | | `--no-session` |
-| 选择那一行摘要由谁撰写 | 设置 → **生物运行** → **会话摘要** | | |
+| 选择那一行摘要由谁撰写 | 设置 → **行为** → **高级** → **会话摘要** | | |
 
 ## 生物为什么停了
 
@@ -91,12 +91,13 @@ tags:
 
 打开旧格式的会话并继续时，会在旁边写出新文件 `<name>.kohakutr-v4`，并在新文件上
 继续。旧文件保持原样，所以两份文件会多占硬盘空间。很长的会话要花几秒转换，只有这一次。
-在“历史”里查看旧会话不会改动它的文件；在里面搜索会在文件里加上搜索索引，2.x 不会读它。KohakuTerrarium 2.x 会在旧
+在“历史”里查看旧会话、在里面搜索、从它分支，都不会改动它的文件。已保存会话的搜索索引
+是会话旁边 `.kt-search` 里单独的文件，随时可以删除。KohakuTerrarium 2.x 会在旧
 文件上继续，旧文件里是转换前的会话；在那里写下的内容，等新版打开或列出这个会话时，
 会成为另一个会话。2.2 会拒绝旁边还有 `.kohakutr.v3` 文件的会话，请先把那个文件
 移走。用新版创建的会话只能用新版打开。
 
-“设置 > 存储”会列出这些旧文件和它们占用的空间，并可以在那里删除。删除后 2.x 就无法再
+“设置 > 文件”会列出这些旧文件和它们占用的空间，并可以在那里删除。删除后 2.x 就无法再
 打开这些会话，会话损坏时 KohakuTerrarium 也无法再用旧文件修复。旧文件后来又被写入过的
 会话不在列表里。
 
@@ -153,7 +154,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由 KT 生成，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表内容：要找会话就用标题。`kt run` 与 `kt resume` 结束时会打印这个名称。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
+`<name>` 由 KT 生成，例如 `graph_1a2b3c4d5e6f_7a8b9c0d`，不代表内容：要找会话就用标题。`kt run` 与 `kt resume` 结束时会打印这个名称。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **文件**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
 
 什么都没发生的 `kt run` 不会留下会话文件。只要有过一个回合、频道里有消息、有 Drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
 
@@ -507,7 +508,7 @@ compact:
   threshold: 0.8              # compact when context hits 80% of window
   target: 0.5                 # aim for 50% after compaction
   keep_recent_turns: 5        # always preserve the last N turns verbatim
-  compact_model: openai/gpt-5.4-mini  # cheaper model for the summarization pass
+  compact_model: openai/gpt-6-luna  # cheaper model for the summarization pass
 ```
 
 压缩在后台运行（见 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)）：

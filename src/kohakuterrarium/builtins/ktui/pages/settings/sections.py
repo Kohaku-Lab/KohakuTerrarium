@@ -62,12 +62,14 @@ PLUGINS = "plugins"
 LOOK = "look"
 PROVIDERS = "providers"
 MODELS = "models"
-CREATURES = "creatures"
+BEHAVIOUR = "behaviour"
 KT_ITSELF = "KT itself"
 PACKAGES = "packages"
 LAYOUT = "renderer"
 READING = "…"
 NONE = "none"
+# the action of the row that stands for the folded models of a provider
+MORE = "more"
 
 # what enter does with a row of the kinds ``/config`` lists too
 ENTER = {"cfg": "actions", "model": "choose", "setup": "open", "page": "open"}
@@ -76,10 +78,12 @@ ADDS = {ADD_PROVIDER, "cfg:model:", "cfg:mcp:"}
 
 @dataclass(frozen=True)
 class Reading:
-    """What a section says now: its value beside its name, and its rows."""
+    """What a section says now: its value beside its name, and its rows. ``folded`` are
+    those that are only counted until their group is opened."""
 
     value: str = ""
     rows: list[Row] = field(default_factory=list)
+    folded: dict[str, list[Row]] = field(default_factory=dict)
 
 
 class Source:
@@ -91,6 +95,8 @@ class Source:
         self.modules = modules
         # installed packages; None until they are read
         self.packages: list[Any] | None = None
+        # the providers of which every model is shown
+        self.unfolded: set[str] = set()
 
     def forget(self) -> None:
         self.shell.models.forget()
@@ -127,12 +133,20 @@ def short(model: str) -> str:
 # -- models -------------------------------------------------------------
 
 
-def _model_rows(listed: Listed, current: str) -> list[Row]:
-    """The variations of the model in use, every model there is a key for, then what each
+def _model_reading(source: Source, value: str, listed: Listed, current: str) -> Reading:
+    """The variations of the model in use, the models there is a key for, then what each
     provider itself lists."""
     items = model_items(listed.presets, current)
     used = next((i for i in items if i["current"]), None)
     rows: list[Row] = []
+    folded: dict[str, list[Row]] = {}
+
+    def end_group(name: str | None) -> None:
+        if rest := folded.get(name or ""):
+            label = say("{n} more", n=len(rest))
+            action = f"{MORE}:{name or ''}"
+            rows.append(Row(label, action=action, enter=say("open"), faint=True))
+
     if used is not None:
         rows += [
             Row(group, choice=Choice(group, tuple(options), used["chosen"][group]))
@@ -143,17 +157,21 @@ def _model_rows(listed: Listed, current: str) -> list[Row]:
         if not (item["available"] or item["current"]):
             continue
         if item["group"] != group:
+            end_group(group)
             group = item["group"]
             rows.append(Row(str(group or say("models")), head=True))
-        rows.append(
-            Row(
-                item["label"],
-                item["detail"] or "",
-                action=f"use:{item['value']}",
-                enter=say("use it"),
-                current=item["current"],
-            )
+        row = Row(
+            item["label"],
+            item["detail"] or "",
+            action=f"use:{item['value']}",
+            enter=say("use it"),
+            current=item["current"],
         )
+        if item["front"] or (group or "") in source.unfolded:
+            rows.append(row)
+        else:
+            folded.setdefault(group or "", []).append(row)
+    end_group(group)
     if listed.why:
         rows.append(Row(say("not read: {why}", why=listed.why), faint=True))
     gone = [i["value"] for i in items if i["provider_missing"]]
@@ -178,7 +196,7 @@ def _model_rows(listed: Listed, current: str) -> list[Row]:
         )
     for got in listed.lists.values():
         rows += _listed_rows(got, current)
-    return rows
+    return Reading(value, rows, folded)
 
 
 def _listed_rows(got: ProviderList, current: str) -> list[Row]:
@@ -222,7 +240,8 @@ def with_variation(listed: Listed, current: str, group: str, option: str) -> str
 def _model(source: Source, entry: "Entry") -> Reading:
     current = model_id(entry.agent)
     value = short(current or entry.view.usage.model) or say(NONE)
-    return Reading(value, _model_rows(source.shell.models.listed(entry), current))
+    listed = source.shell.models.listed(entry)
+    return _model_reading(source, value, listed, current)
 
 
 # -- this session -------------------------------------------------------
@@ -312,8 +331,8 @@ def _models(source: Source, entry: "Entry") -> Reading:
     return Reading(short(get_default_model()) or say(NONE), rows)
 
 
-def _creatures(source: Source, entry: "Entry") -> Reading:
-    rows = _listed(source.shell.settings.items_of(CREATURES))
+def _behaviour(source: Source, entry: "Entry") -> Reading:
+    rows = _listed(source.shell.settings.items_of(BEHAVIOUR))
     asking = source.shell.kept.now(ASKING)
     said = say("ask first") if asking.get("ask") else say("never ask")
     return Reading(said if asking else "", rows)
@@ -454,17 +473,17 @@ SECTIONS = (
         here=True,
     ),
     Section(
-        CREATURES,
-        "Creatures",
+        BEHAVIOUR,
+        "Behaviour",
         "What holds for every creature of this KT.",
         YOUR_KT,
-        _creatures,
-        listed="creatures",
+        _behaviour,
+        listed=BEHAVIOUR,
         seen=_kept(ASKING, SPAWNING, SUMMARIES, PICTURES),
     ),
     Section(
         LOOK,
-        "Look",
+        "Appearance",
         "Layout, colours and notices of this terminal.",
         YOUR_KT,
         _look,

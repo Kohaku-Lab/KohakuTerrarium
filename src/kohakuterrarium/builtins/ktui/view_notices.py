@@ -25,7 +25,16 @@ FINDS_SHOWN = "ctrl+f finds only what is loaded here"
 
 
 # What a creature is told or does, after which a question of before is not open any more.
-SAID = {"user_message", "status_on", "text", "tool_start", "subagent_start", "inbound"}
+SAID = {
+    "user_message",
+    "status_on",
+    "text",
+    "tool_start",
+    "subagent_start",
+    "tool_runs",
+    "subagent_runs",
+    "inbound",
+}
 
 
 def _marked(text: str) -> tuple[str | None, str]:

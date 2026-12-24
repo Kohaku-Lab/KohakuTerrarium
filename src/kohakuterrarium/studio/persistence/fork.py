@@ -208,7 +208,7 @@ async def fork_session_handler(
     owned = store is None
     try:
         if store is None:
-            store = await open_owned_store(SessionStore, str(session_path))
+            store = await open_owned_store(SessionStore.open_to_read, session_path)
         if at_event_id is None:
             at_event_id = await store.run(end_of_turn, store, agent, at_turn, branch)
         fork_point_event = await store.run(find_fork_point, store, at_event_id)

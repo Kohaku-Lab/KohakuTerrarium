@@ -100,7 +100,7 @@ All fields may also be set at the top level for backward compatibility.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). May carry an inline variation selector, e.g. `anthropic/claude-opus-4.7@reasoning=xhigh`. `llm_profile` is another name of it. |
+| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `codex/gpt-6.2-sol`, `anthropic/claude-opus-5.6`). May carry an inline variation selector, e.g. `anthropic/claude-opus-5.6@reasoning=xhigh`. `llm_profile` is another name of it. |
 | `model` | str | `""` | Inline model id if `llm` unset. Also accepts a `name@group=option` selector. |
 | `provider` | str | `""` | Disambiguator when `model` is set and the same model id is bound to multiple backends (e.g. `openai` vs `openrouter`). |
 | `variation_selections` | dict[str,str] | `{}` | Per-group variation overrides, `{group_name: option_name}`. See [Variation selector](#variation-selector). |
@@ -117,7 +117,7 @@ All fields may also be set at the top level for backward compatibility.
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `background_jobs`, `mcp_tool_listing`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format`, `sanitize_orphan_tool_calls`, `pwd_guard` | | | Mirror top-level fields. |
 
-Canonical model identifiers are `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-5.4@reasoning=high` is stable.
+Canonical model identifiers are `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-6.2-sol@reasoning=high` is stable.
 
 Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`):
 
@@ -138,9 +138,9 @@ on the controller.
 Shorthand forms (usable in `--llm`, `controller.llm`, or `controller.model`):
 
 ```text
-anthropic/claude-opus-4.7@reasoning=xhigh                 # one group = option
-codex/gpt-6-sol@reasoning=xhigh,speed=fast      # multiple groups, comma-separated
-anthropic/claude-opus-4.7@xhigh                           # bare option; auto-resolves
+anthropic/claude-opus-5.6@reasoning=xhigh                 # one group = option
+codex/gpt-6.2-sol@reasoning=xhigh,speed=fast      # multiple groups, comma-separated
+anthropic/claude-opus-5.6@xhigh                           # bare option; auto-resolves
                                                 # to the single matching group
                                                 # (fails if ambiguous)
 ```
@@ -149,7 +149,7 @@ Explicit form (preferred when the selector is assembled in config):
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: anthropic/claude-opus-5.6
   variation_selections:
     reasoning: xhigh
   # or, single-option shorthand:
@@ -174,8 +174,8 @@ the provider. The size is a whole number of tokens or `<n>k` / `<n>m`
 result is whole: `1.5m`). It combines with other groups:
 
 ```text
-codex/gpt-6.1-sol@reasoning=high,context=500k
-codex/gpt-6.1-sol@context=500000                # same budget
+codex/gpt-6.2-sol@reasoning=high,context=500k
+codex/gpt-6.2-sol@context=500000                # same budget
 ```
 
 The canonical identifier writes the size in its shortest form
@@ -201,13 +201,14 @@ different path:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
-| OpenAI direct (`-api` presets) | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh`. |
-| OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Each model has its own scale out of `none\|minimal\|low\|medium\|high\|xhigh\|max`; a preset made in the model picker offers what OpenRouter reports for the model. |
+| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | Effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6.2-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
+| OpenAI direct | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh\|max`. |
+| OpenRouter | `extra_body.reasoning.effort` | Each model has its own scale out of `none\|minimal\|low\|medium\|high\|xhigh\|max`; a preset made in the model picker offers what OpenRouter reports for the model. |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Every Claude preset from Opus 4.7, Sonnet 5 and Haiku 5.5 on: `low\|medium\|high\|xhigh\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |
-| Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) or `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite). |
+| Gemini direct | `extra_body.extra_body.google.thinking_config.thinking_level` | `MINIMAL` to `XHIGH`; each model has its own scale. |
+| DeepSeek, Qwen, MiniMax | `extra_body.reasoning_effort` | Each model has its own scale. |
 
-Anthropic-via-OpenRouter (`claude-*-or`) presets ship with
+Anthropic-via-OpenRouter presets ship with
 `extra_body.cache_control: {type: ephemeral}` pre-set; your inline
 `controller.extra_body` is deep-merged over it and can disable or replace
 it.
@@ -266,6 +267,14 @@ are shown as paragraphs of one text. To the ChatGPT subscription, OpenAI and Azu
 OpenAI each goes back as its own message with its `phase` (`commentary` or
 `final_answer`); other endpoints get the text without it.
 
+The same three hand over the reasoning of an answer encrypted
+(`reasoning.encrypted_content`). KT saves it with the answer and sends it back in its
+place, so that a request that tells everything again, after a restart, on a new
+connection or in a fork, has the same conversation as the one the service held. A
+service that cannot read it, because it was made with another account, gets the
+conversation without it. What hosted tools of the provider put out, such as a web
+search, is not sent again.
+
 This setting does not enable model thinking, reconstruct missing reasoning,
 or convert reasoning summaries or encrypted state into plaintext. It is
 removed before sending a request and does not change Chat Completions
@@ -278,6 +287,12 @@ OpenAI does not cache the top-level `instructions` of a Responses request from G
 on. For these models KT sends the system prompt as the first `developer` message of the
 input, where it is cached like the rest. With a ChatGPT subscription (`codex` without an
 API key) it stays in `instructions`.
+
+A session that goes on after a restart, in another process, from an imported file or in a
+fork sends the same bytes from the beginning as before, under the same
+`prompt_cache_key`; a creature that joins or leaves a graph keeps its key too. Whether the
+provider still has them cached is up to the provider: it forgets them after a time, and
+another of its machines may not have them.
 
 ### Responses WebSocket transport
 
@@ -346,6 +361,9 @@ beyond them; upstream generation deadlines still apply.
 
 Boolean values, nonfinite numbers, zero or negative limits, and unrelated
 connection arguments such as `proxy` or `additional_headers` are rejected.
+The server ends a connection after 60 minutes, so a request that finds one older
+than 50 minutes opens a new one and sends the full history.
+
 Recovery is enabled with WebSocket mode. Before the provider delivers nonempty
 text to its caller (normally the controller), a transport failure or
 `websocket_connection_limit_reached` permits at most one uncertain replay on a
@@ -476,7 +494,7 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `doc_mode` | str | the creature's `tool_doc_mode` | `brief`, `standard` or `full`, for this tool alone. |
 | `doc` | str | — | No effect. An older config that sets it loads with a warning. Documentation of your own for a tool goes into `prompts/tools/<name>.md` of the creature's folder. |
-| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; `timeout` is 60 seconds and `max_output` 262144 bytes by default; remaining keys stay in `config.extra`. |
+| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `working_dir` is the folder in which the commands of `bash` and `python` run: a relative one lies in the creature's working directory, `~` and variables are expanded, and one that is not a folder stops the creature from loading with a message; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; `timeout` is 60 seconds by default; `max_output` is how many bytes of an answer the creature gets, 0 for all of it: 98304 by default (about 25,000 tokens; text with more tokens per byte, such as Chinese or numbers, is cut sooner), and 32768 for `bash` and `python`, of which the beginning and the end are given; a cut answer names the file with all of it; remaining keys stay in `config.extra`. |
 
 Tool types:
 
@@ -687,6 +705,10 @@ it ended without a word: then the note says that. Creatures
 wired in a circle do not keep waking each other: one that fails again because of a
 failure it reported itself tells nobody.
 
+A turn that ends while its sub-agents or background tools still work delivers
+nothing; the turn that has their results does. A command that runs on, such as a
+server, holds back nothing.
+
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 
 ```yaml
@@ -885,7 +907,7 @@ spawns are generation 1. At 0 a creature has no `group_add_node`.
 - `limit`: the number for this creature alone, in place of the rule. A
   privileged creature has no limit and ignores it.
 
-The values of the whole KT are in Settings (web: Creature runtime; `kt ui`: Spawned
+The values of the whole KT are in Settings (web: Behaviour; `kt ui`: Spawned
 creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
 `~/.kohakuterrarium/spawn.json`:
 
@@ -902,7 +924,7 @@ the rule gives. See
 ## Node process (`node.json`)
 
 A server (`kt web`, `kt serve`, `kt app`) runs its creatures in a process of their own or
-in itself. Choose in Settings (Creature runtime → Where creatures run), with
+in itself. Choose in Settings (Behaviour → Advanced → Where creatures run), with
 [`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
 
 ```json
@@ -946,7 +968,7 @@ the folders told with [`kt config moved`](cli.md#kt-config-moved):
 Each process of KT that has something to log makes a file in `~/.kohakuterrarium/logs/`.
 Programs that run for a while (servers, workers, sessions in a terminal) delete old ones in
 the background, half a minute after their start and then once a day. Change the number in
-Settings (web: Software; `kt ui`: Log files), with [`kt config logs`](cli.md#kt-config-logs)
+Settings (web: Files; `kt ui`: Log files), with [`kt config logs`](cli.md#kt-config-logs)
 or in `~/.kohakuterrarium/logs.json`:
 
 ```json
@@ -1148,10 +1170,10 @@ dependency conditions still gate the transition; `paused` and delivery readiness
 are unaffected. Readiness callbacks continue receiving active records, even if
 their own delivery condition is not yet satisfied.
 
-Settings → Creature runtime shows **Auto-wake without conditions** on each registration
-card. **Save** persists the choice; **Apply** publishes a new running registry
-snapshot without a restart when only this policy changes. Disabling a registration
-or changing runtime tuning follows the general restart rules.
+Settings → Behaviour → Advanced → Drives has **Begins by itself** for each kind that is on.
+The choice is saved at once, and a new running registry snapshot is published without a
+restart when only this policy changes. Disabling a registration or changing runtime tuning
+follows the general restart rules.
 
 For an explicitly constructed engine, configure the registration before passing it
 to `Terrarium(drive_registrations=[registration])`:
@@ -1172,7 +1194,8 @@ a new snapshot; changing an instance alone does not alter a running snapshot.
 
 Persisting settings and applying them to a running engine are **two
 distinct operations**, so a UI can never pass off "saved for next start"
-as "running now":
+as "running now". The web page does both after every change, and says when a change waits
+for the next start:
 
 - **Save** validates and atomically writes the file
   (`save_settings`). It is optimistic-concurrency protected by a
@@ -1222,13 +1245,13 @@ compact_model: <preset name>   # optional: model for compaction
 # Optional exact sub-agent name → default model selector mapping.
 subagent_models:
   explore: openrouter/mimo-v2.6-pro
-  worker: codex/gpt-6-sol
+  worker: codex/gpt-6.2-sol
 
 # Optional defaults for creatures spawned by group_add_node.
 # Keys are normalized @pkg/... refs; default is global.
 child_models:
   default: openrouter/mimo-v2.6-pro
-  "@kt-biome/creatures/swe": codex/gpt-6-sol
+  "@kt-biome/creatures/swe": codex/gpt-6.2-sol
 
 backends:
   <provider-name>:
@@ -1276,7 +1299,7 @@ as a whole.
 ```yaml
 presets:
   openai:
-    gpt-5.5:
+    gpt-6.2-sol:
       changes:
         max_context: 200000
         extra_body: {reasoning: {effort: low}}
@@ -1322,7 +1345,7 @@ backends:
 presets:
   gateway:
     Gemini:
-      model: google-ai-studio/gemini-4-argon
+      model: google-ai-studio/gemini-4-carbon
       api_dialect: gemini
     Other:
       model: other-model
@@ -1494,8 +1517,8 @@ backends:
 
 presets:
   minimax-anthropic:
-    minimax-m2.7:
-      model: MiniMax-M2.7
+    minimax-m4:
+      model: MiniMax-M4
       max_context: 200000
       max_output: 2048
 ```
@@ -1529,7 +1552,7 @@ To add a new transport implementation in code, create a `BaseLLMProvider`
 subclass under `src/kohakuterrarium/llm/`, implement `_stream_chat()` and
 `_complete_chat()` using KohakuTerrarium's OpenAI-shaped internal message
 dicts, add the backend type to `validate_backend_type()`, and extend
-`bootstrap/llm.py` so resolved `LLMProfile.backend_type` instantiates it.
+`llm/create.py` so resolved `LLMProfile.backend_type` instantiates it.
 Keep provider-specific request/response conversion at that boundary; do not
 change controller or conversation storage for one provider.
 

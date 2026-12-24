@@ -8,7 +8,7 @@ import { removeSaved } from "@/features/history/list/deletion/removeSaved"
 import "@/platform/i18n/deletionTexts"
 
 /**
- * Resolves to whether the session kept as `name` was deleted, and closes its tabs; says itself how it went.
+ * Resolves to whether the session kept as `name` was deleted, closes its tabs and takes it off the lists; says itself how it went.
  * `label` is what the row that was pressed calls it.
  */
 export async function deleteSession(t, name, label = name) {

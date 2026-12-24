@@ -1,7 +1,7 @@
 export default {
   "settings.section.modules": "Tools & Plugins",
   "settings.desc.modules":
-    "Defaults for new sessions only. Explicit creature settings take precedence; existing sessions keep their configuration.",
+    "How tools and plugins work in new sessions. What a creature sets itself comes first.",
   "settings.modules.sessionHint":
     "Edit the selected creature’s current session configuration. Changes are saved with this session.",
   "settings.modules.tools": "Tools",

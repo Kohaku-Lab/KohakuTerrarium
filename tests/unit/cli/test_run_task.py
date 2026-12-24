@@ -313,12 +313,12 @@ def test_a_server_left_running_is_ended_with_the_run(
     replies = [
         ScriptEntry(f"Starting.{calls}", match="go"),
         ScriptEntry("It is built and serves.", match="built"),
-        ScriptEntry("Still building."),
+        ScriptEntry("It is started."),
     ]
     model(ScriptedLLM(replies))
     code, out, err = kt(folder, "--no-session", "--task", "go")
     assert code == 0
-    assert out.rstrip().endswith("built and serves." if beside else "Starting.")
+    assert out.rstrip().endswith("built and serves." if beside else "started.")
     assert "only waiting for requests: bash" in err
     assert "--task-background-wait inf" in err
     port = int((folder / "port").read_text())

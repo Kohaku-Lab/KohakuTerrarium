@@ -183,6 +183,26 @@ async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypat
         await engine.shutdown()
 
 
+async def test_the_older_models_are_one_row_until_it_is_opened(tmp_path):
+    save_api_key("openai", SECRET)
+    engine, shell, page = await _shown(tmp_path, inside("model"))
+    try:
+
+        def offered():
+            return {r.key for r in page._rows() if r.enter == "use it"}
+
+        few = offered()
+        more = next(r for r in page._rows() if r.action == "more:openai")
+        page.picked(page._tree.id, more.key)
+        page.picked(page._tree.id, more.key)
+        await shell.settle()
+        assert offered() > few
+        assert page.row().key in offered() - few
+        assert more.key not in {r.key for r in page._rows()}
+    finally:
+        await engine.shutdown()
+
+
 async def test_the_models_of_every_creature_are_chosen_in_one_section(tmp_path):
     save_api_key("openai", SECRET)
     engine, shell, page = await _shown(tmp_path, inside("models"))
@@ -206,7 +226,7 @@ async def test_the_models_of_every_creature_are_chosen_in_one_section(tmp_path):
 
 
 async def test_what_holds_for_every_creature_is_switched_or_set_in_a_form(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("creatures", "switch:asking"))
+    engine, shell, page = await _shown(tmp_path, inside("behaviour", "switch:asking"))
     try:
         # space and enter do the same to a switch
         for press in (lambda: page.key("switch"), lambda: _enter(page)):
@@ -222,7 +242,7 @@ async def test_what_holds_for_every_creature_is_switched_or_set_in_a_form(tmp_pa
             ("pictures:", {"count": "many"}, {"count": "20"}),
         ):
             shell.answers += answers
-            page.show(inside("creatures", action))
+            page.show(inside("behaviour", action))
             _enter(page)
             await shell.settle()
             said[action] = page.row().detail
