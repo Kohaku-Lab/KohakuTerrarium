@@ -30,6 +30,7 @@ from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.turns import (
     RESUME_TURNS,
     Part,
+    part_of,
     shown_branches,
 )
 from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -211,8 +212,12 @@ class KtuiOutput(BaseOutputModule):
             "context_limit": before.context_limit,
         }
         recorded = Recorded(Usage(**known))
-        branches = shown_branches(self.agent)
-        replay(recorded, events, branches, dividers=False, running=running)
+        store = getattr(self.agent, "session_store", None)
+        how = {
+            "branches": shown_branches(self.agent),
+            "unread": getattr(store, "unread", False),
+        }
+        draw(recorded, part_of(events, **how), running=running)
         new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
         for method, args in recorded.calls:
             if method == "user_message" and args[1]:
@@ -222,7 +227,7 @@ class KtuiOutput(BaseOutputModule):
             view.usage = Usage(**known)
             view.reset(self.shell.chrome.chatting)
             view.jobs.clear()
-            await self.on_resume(events)
+            self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             return True
         view.versions = recorded.versions

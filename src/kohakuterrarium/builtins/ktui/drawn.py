@@ -43,7 +43,8 @@ class Recorded:
         self.calls: list[Call] = []
 
     def render(self, method: str, *args: Any) -> None:
-        self.calls.append((method, args))
+        if method != "older":
+            self.calls.append((method, args))
 
 
 class Drawn:

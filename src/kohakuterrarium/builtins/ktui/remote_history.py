@@ -1,0 +1,88 @@
+"""The history of a creature in a KT server, as an attached ktui holds it: the last turns,
+and further back what was asked for."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+
+from kohakuterrarium.builtins.ktui.turns import RESUME_TURNS, USER_KINDS, turns_in
+from kohakuterrarium.core.conversation.continuation import normalize_branch_view
+
+# most pages one reading asks for
+PAGES = 25
+
+Ask = Callable[[str | None], Awaitable[dict]]
+
+
+class RemoteHistory:
+    """``agent.session_store`` of a remote creature: the newest part of its events."""
+
+    def __init__(self) -> None:
+        self.events: list[dict] = []
+        # the version chosen per turn, as the server said last
+        self.branches: dict[int, int] = {}
+        # where the server goes on before the first event held; None when it is the first
+        self._before: str | None = None
+        self._id: str | None = None
+        self._lock = asyncio.Lock()
+
+    @property
+    def unread(self) -> bool:
+        """Whether the history has more before the events held."""
+        return self._before is not None
+
+    def get_events(self, name: str) -> list[dict]:
+        return list(self.events)
+
+    async def read(self, ask: Ask, anew: bool = False) -> None:
+        """What came since the last reading, or the last turns the first time. ``anew``
+        also reads again what is held. ``ask(before)`` gives a page of the history."""
+        async with self._lock:
+            events: list[dict] = []
+            before: str | None = None
+            held = {e.get("event_id"): i for i, e in enumerate(self.events)}
+            start = self.events[0].get("event_id") if self.events else None
+            for count in range(PAGES):
+                body = await ask(before)
+                page = body.get("history_page") or {}
+                if not count:
+                    branches = normalize_branch_view(body.get("branch_view")) or {}
+                    history_id = page.get("history_id")
+                    if history_id != self._id:
+                        held = {}
+                elif page.get("reset_required"):
+                    break
+                events = list(body.get("events") or []) + events
+                before = page.get("before") if page.get("has_older") else None
+                if before is None or not events:
+                    break
+                ids = [event.get("event_id") for event in events]
+                if held:
+                    if start in ids or (ids[0] in held and not anew):
+                        break
+                elif self._holds(events, branches, RESUME_TURNS):
+                    break
+            place = held.get(events[0].get("event_id")) if events else None
+            if place:
+                events, before = self.events[:place] + events, self._before
+            self.events, self.branches = events, branches
+            self._before, self._id = before, history_id
+
+    async def read_back(self, ask: Ask, turns: int) -> None:
+        """Reads further back until ``turns`` turns are held, or all of them."""
+        async with self._lock:
+            for _ in range(PAGES):
+                if not self.unread or self._holds(self.events, self.branches, turns):
+                    return
+                body = await ask(self._before)
+                page = body.get("history_page") or {}
+                if page.get("reset_required"):
+                    # another history by now: the next reading begins at its end
+                    self._id = None
+                    return
+                self.events = list(body.get("events") or []) + self.events
+                self._before = page.get("before") if page.get("has_older") else None
+
+    @staticmethod
+    def _holds(events: list[dict], branches: dict[int, int], turns: int) -> bool:
+        said = sum(event.get("type") in USER_KINDS for event in events)
+        return said >= turns and turns_in(events, branches) >= turns

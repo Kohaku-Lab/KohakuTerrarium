@@ -74,6 +74,13 @@ class Part:
     counted: list[dict] = field(default_factory=list)
     # calls whose results come after the part
     later: set[str] = field(default_factory=set)
+    # the history goes on before the events that were at hand
+    unread: bool = False
+
+    @property
+    def is_cut(self) -> bool:
+        """Whether there are turns before it."""
+        return bool(self.older) or self.unread
 
 
 def shown_branches(agent: Any) -> dict[int, int]:
@@ -89,11 +96,13 @@ def part_of(
     until: Until = None,
     turns: int | None = None,
     before: int | None = None,
+    unread: bool = False,
 ) -> Part:
     """The last ``turns`` of ``events`` on ``branches`` (the latest of every turn without).
 
     ``until`` = (turn, keep its messages) stops at that turn; ``before`` stops at the event
-    with that id.
+    with that id. ``unread``: the history has more before ``events``, which may begin
+    within a turn.
     """
     events = dedupe_adjacent_duplicate_events(events)
     finished = {_job(e) for e in events if e.get("type") in RESULT_TYPES}
@@ -111,17 +120,25 @@ def part_of(
         ids = [event.get("event_id") for event in events]
         events = events[: ids.index(before) if before in ids else 0]
     starts = [i for i, e in enumerate(events) if e.get("type") in USER_KINDS]
-    if turns is None or len(starts) <= turns:
+    older = 0 if turns is None else max(0, len(starts) - turns)
+    if not starts or not (older or unread):
         part = Part(events, versions=versions)
     else:
-        older = len(starts) - turns
         cut = starts[older]
         begins = events[cut].get("event_id")
         counted = [e for e in events[:cut] if e.get("type") in _COUNTED]
         part = Part(events[cut:], older, begins, versions, counted)
+    part.unread = unread
     if before is not None:
         part.later = _later(part.events, finished)
     return part
+
+
+def turns_in(events: list[dict], branches: Branches) -> int:
+    """How many turns of the user ``events`` show on ``branches``."""
+    live = select_live_event_ids(events, branch_view=branches)
+    said = (e for e in events if e.get("type") in USER_KINDS)
+    return sum(e.get("event_id") in live for e in said)
 
 
 _COUNTED = CHILD_KINDS | set(COMPACTION_ENDS) | {"token_usage", "session_info"}
@@ -214,7 +231,8 @@ def current_part(agent: Any, **which: Any) -> Part:
         store, partial(read_part, store, agent.config.name, branches, **which)
     )
     if part is None:
-        part = part_of(whole_history(agent), branches, **which)
+        unread = getattr(store, "unread", False)
+        part = part_of(whole_history(agent), branches, unread=unread, **which)
     return part
 
 

@@ -56,7 +56,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
 | `remote_news.py` | The server's change feed: the members of a session in a server are read again as soon as they change |
-| `remote_parts.py` | Smaller stand-ins: history events, triggers, widget and `<ui>` state, a channel, modules |
+| `remote_history.py` | The history of a creature in a server as it is held here: its last turns, what came since, and further back when older turns are asked for |
+| `remote_parts.py` | Smaller stand-ins: triggers, widget and `<ui>` state, a channel, modules |
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
 | `servers.py` | Finding a KT server, its running sessions (and stopping one) and its log file |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |

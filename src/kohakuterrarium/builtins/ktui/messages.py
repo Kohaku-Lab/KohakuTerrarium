@@ -93,6 +93,8 @@ class MessageActions:
         self._loading.add(cid)
         try:
             more = max(RESUME_TURNS, view.turns_shown)
+            if (read_back := getattr(entry.agent, "read_back", None)) is not None:
+                await read_back(view.turns_shown + more)
             if view.begins is not None and view.above() is not None:
                 part = await part_beside(entry.agent, turns=more, before=view.begins)
                 if part.events:

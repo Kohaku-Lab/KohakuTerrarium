@@ -158,6 +158,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.versions: dict[int, tuple[int, int]] = {}
         # the event its history begins with here, when older turns are not shown
         self.begins: int | None = None
+        # whether that history has turns which are not even counted
+        self.goes_back = False
         # what stands in the document, to be compared with the history
         self.drawn = Drawn()
 

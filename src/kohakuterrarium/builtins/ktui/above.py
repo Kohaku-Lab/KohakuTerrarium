@@ -46,8 +46,9 @@ class Above:
             place.end
         )
 
-    def done(self, older: int) -> None:
-        """Everything is drawn; ``older`` turns are before it still."""
+    def done(self, older: int, unread: bool) -> None:
+        """Everything is drawn; ``older`` turns are before it still, and more if some are
+        ``unread``."""
         shown, view, place = self.shown, self.view, self.place
         view.render("status_off")
         place.doc.count_turns(place.turns)
@@ -57,5 +58,6 @@ class Above:
         shown.artifacts = view.artifacts + shown.artifacts
         shown.take_open(view)
         shown.drawn.precede(view.drawn, older)
-        if older:
+        shown.goes_back = unread
+        if older or unread:
             shown.mark_older(older, place.index)

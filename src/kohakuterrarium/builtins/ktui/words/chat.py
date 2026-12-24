@@ -207,6 +207,13 @@ WORDS = {
         "버전 {shown}/{count} · [ ] 전환",
         "Fassung {shown}/{count} · [ ] wechselt",
     ),
+    "older turns not shown": (
+        "更早的內容沒有顯示",
+        "更早的内容没有显示",
+        "以前のターンは表示していません",
+        "이전 턴은 표시하지 않음",
+        "ältere Durchgänge nicht gezeigt",
+    ),
     "{turns} older turns not shown": (
         "更早的 {turns} 輪沒有顯示",
         "更早的 {turns} 轮没有显示",

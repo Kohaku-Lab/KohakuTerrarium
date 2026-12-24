@@ -93,11 +93,16 @@ class NoticeCells:
 
     def mark_older(self, turns: int, index: int | None = None) -> None:
         """The mark where a long history starts (``index``: its place in the document): its
-        keys load turns before it."""
+        keys load turns before it. Without their number while not all of them are read.
+        """
         spec = Cell(
             role="system",
             icon="↑",
-            title=say("{turns} older turns not shown", turns=turns),
+            title=(
+                say("older turns not shown")
+                if self.goes_back
+                else say("{turns} older turns not shown", turns=turns)
+            ),
             detail=say(
                 "/older (or a click, or ctrl+↑ then l) loads more · /export saves all"
             ),

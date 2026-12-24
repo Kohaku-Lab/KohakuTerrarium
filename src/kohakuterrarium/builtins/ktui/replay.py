@@ -58,15 +58,16 @@ def draw(
     """Draws a part of a history at the end of ``view``. ``running``: the last turn goes on,
     so its reply and its calls stay open. ``dividers`` frame what was said, if anything
     was; above it the mark of older turns stands instead."""
-    said = part.older or any(e.get("type") in SAID_KINDS for e in part.events)
+    said = part.is_cut or any(e.get("type") in SAID_KINDS for e in part.events)
     dividers = dividers and bool(said)
     view.versions, view.begins = part.versions, part.begins
+    view.goes_back = part.unread
     state = _Replay(view)
-    if dividers and not part.older:
+    if dividers and not part.is_cut:
         view.render("divider", say("resumed session"))
     for event in part.counted:
         state.count(event)
-    if part.older:
+    if part.is_cut:
         view.render("older", part.older)
     for event in part.events:
         state.handle(event)
@@ -96,7 +97,7 @@ async def draw_above(view: "CreatureView", part: Part) -> None:
                     break
             else:
                 state.finish(later=part.later)
-                above.done(part.older)
+                above.done(part.older, part.unread)
                 break
         await asyncio.sleep(0)
         if not above.goes_on():
