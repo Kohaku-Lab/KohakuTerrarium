@@ -49,7 +49,7 @@ tags:
 | Codex 登入 | `~/.kohakuterrarium/codex-auth.json` |
 | 模型、供應商、預設模型 | `~/.kohakuterrarium/llm_profiles.yaml` |
 
-你存下的金鑰優先於環境變數裡的（例如 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`）。`kt config key list` 顯示哪些供應商已有金鑰。
+你存下的金鑰優先於環境變數裡的（例如 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`）。`kt config key list` 顯示哪些供應商已有金鑰。執行中的生物會在下一回合採用改過的金鑰。
 
 ## 模型沒有回答時
 

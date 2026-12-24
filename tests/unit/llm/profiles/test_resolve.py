@@ -38,6 +38,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     list_all,
     load_backends,
     load_profiles,
+    near_models,
     profile_to_identifier,
     resolve_controller_llm,
     save_backend,
@@ -386,6 +387,40 @@ class TestResolveControllerLlm:
         profile = resolve_controller_llm(config, llm=picked)
         assert profile.reasoning_effort == effort
         assert profile.selected_variations == {"reasoning": named}
+
+    @pytest.mark.parametrize(
+        ("model", "written", "level"),
+        [
+            ("openrouter/claude-haiku-4.5", "high", "high"),
+            ("openrouter/claude-haiku-4.5", "max", "high"),
+            ("openrouter/claude-haiku-4.5", "none", "off"),
+            ("openrouter/glm-5.2", "low", "high"),
+            ("openrouter/glm-5.3", "medium", "low"),
+            ("anthropic/claude-opus-4.7", "minimal", "low"),
+            ("anthropic/claude-opus-4.7", "sometimes", None),
+            ("anthropic/claude-opus-4.7@reasoning=max", "low", "low"),
+        ],
+    )
+    def test_a_written_effort_is_the_nearest_level_of_the_model(
+        self, model, written, level
+    ):
+        config = {"llm": model, "reasoning_effort": written}
+        found = resolve_controller_llm(config)
+        same = model.partition("@")[0] + (f"@reasoning={level}" if level else "")
+        by_name = resolve_controller_llm({"llm": same})
+        assert found.selected_variations == by_name.selected_variations
+        assert found.extra_body == by_name.extra_body
+
+    @pytest.mark.parametrize(
+        ("asked", "meant"),
+        [
+            ("codex/gpt-6-sool", "codex/gpt-6-sol"),
+            ("anthropic/claude-opus-47", "anthropic/claude-opus-4.7"),
+            ("qqqqqq", None),
+        ],
+    )
+    def test_the_models_that_an_unknown_name_may_mean(self, asked, meant):
+        assert near_models(asked)[:1] == ([meant] if meant else [])
 
     def test_max_tokens_override_maps_to_max_output(self):
         profile = resolve_controller_llm({"llm": "codex/gpt-6-sol", "max_tokens": 4096})

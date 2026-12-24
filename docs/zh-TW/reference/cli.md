@@ -488,7 +488,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一回合採用。
 
 ```
 kt config key set <provider> [value]
@@ -555,8 +555,9 @@ kt config drive {show | registrations | set <field> <value> | apply}
 - `registrations`：列出已安裝的 Drive 註冊項及其 enabled / 載入狀態。
 - `set <field> <value>`：設一個執行期欄位或切換一個註冊項，然後儲存
   （CAS 檢查）。欄位形式：執行期欄位（`enabled true`、
-  `max_active_per_creature 8`）或 `registration:<name> on|off`（例如
-  `registration:generic on`）。
+  `max_active_per_creature 8`、`retry.max_attempts 3`）或
+  `registration:<name> on|off`（例如 `registration:generic on`）。不存在的名稱會報錯，
+  並列出可用的名稱。
 - `apply`：校驗已儲存設定能否解析；報告
   `restart_required` / `rejected`（執行中的伺服器在重啟時，或在設定頁按**套用**後，才拾取有效檔案）。
 
@@ -1063,6 +1064,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每個 provider 的 `api_key_env` 指到的變數。 |
 | `KT_LOOP_STALL_MS` | 伺服器行程：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器行程：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_SECRET_STORE` | API 金鑰存放的位置：`file` 或 `keychain`。優先於設定裡的開關，此時開關會鎖住。 |
 | `KT_NODE_PROCESS` | 伺服器行程：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在沒有指定 shell 專用覆寫時，覆寫 `bash` 工具使用的 shell executable。 |

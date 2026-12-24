@@ -23,7 +23,6 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
-from kohakuterrarium.bootstrap.subagents import unavailable_builtin, unused_settings
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -45,7 +44,6 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 )
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
-    missing_provider,
     profile_to_identifier,
     resolve_controller_llm,
     unresolved_model,
@@ -104,13 +102,10 @@ def llm(selector: str | None = None) -> str:
     """
     profile = resolve_controller_llm({}, llm=selector)
     if profile is None:
-        named = selector or get_default_model()
-        if missing_provider(named):
+        if named := selector or get_default_model():
             raise unresolved_model(named)
         raise LLMNotConfiguredError(
-            f"No LLM profile resolves for {selector!r}"
-            if selector
-            else f"No model is connected yet — run: {to_run('kt setup')}"
+            f"No model is connected yet — run: {to_run('kt setup')}"
         )
     if bound_backend(profile.backend_type) is not None:
         cls = load_creature_class(profile.backend_type)
@@ -169,13 +164,7 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=cfg.notes
-        + [
-            note
-            for item in cfg.subagents
-            for note in (unavailable_builtin(item), *unused_settings(item))
-            if note
-        ],
+        warnings=agent.config_notes,
     )
 
 

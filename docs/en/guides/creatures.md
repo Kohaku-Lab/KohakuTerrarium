@@ -64,7 +64,7 @@ Reuse an existing creature as the base:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high      # Codex; elsewhere: llm: <model>@reasoning=high
+  reasoning_effort: high
 tools:
   - name: my_tool          # new tool, appended
     type: custom

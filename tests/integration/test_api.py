@@ -549,6 +549,21 @@ class TestApiIntegration:
         ):
             assert resp.status_code == 400
             assert "line 3" in resp.json()["detail"]["message"]
+            assert "第 3 行" in resp.json()["said"]["zh-TW"]
+        resp = client.get("/api/studio/creatures")
+        said = {row["name"]: row.get("said") for row in resp.json()}
+        assert said["wsbot"] is None and "第 3 行" in said["broken"]["zh-TW"]
+        # So does a session that is to start from it.
+        for config, wrong in (("tools: 5\n", "`tools`"), ("tools: [read,\n", "YAML")):
+            (broken / "config.yaml").write_text(config, "utf-8")
+            resp = client.post(
+                "/api/sessions/active/creature", json={"config_path": str(broken)}
+            )
+            assert resp.status_code == 400
+            answer = resp.json()
+            assert str(broken) in answer["detail"] and wrong in answer["detail"]
+            assert set(answer["said"]) == {"zh-TW", "zh-CN", "ja", "ko", "de"}
+            assert all(str(broken) in said for said in answer["said"].values())
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",
