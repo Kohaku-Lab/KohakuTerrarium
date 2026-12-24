@@ -92,7 +92,7 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
     return str(answer) if answer else None
 
 
-async def _saved(app: App, path: str) -> tuple[str, str] | None:
+async def _saved(app: App, path: str, called: str) -> tuple[str, str] | None:
     """Resume / rename / delete for one saved session; None goes back to the list."""
     name = normalize_session_stem(Path(path))
     choice = await app.run_dialog_async(
@@ -103,7 +103,7 @@ async def _saved(app: App, path: str) -> tuple[str, str] | None:
                 {"label": say("delete"), "value": "delete", "tone": "error"},
                 {"label": say("‹ back"), "value": "back"},
             ],
-            title=say("Session {name}", name=name),
+            title=say("Session {name}", name=called),
         )
     )
     match choice:
@@ -111,7 +111,7 @@ async def _saved(app: App, path: str) -> tuple[str, str] | None:
             return ("resume", path)
         case "rename":
             title = await app.run_dialog_async(
-                Prompt(question=say("New title for {name}", name=name))
+                Prompt(question=say("New title for {name}", name=called))
             )
             if title and str(title).strip():
                 store = await asyncio.to_thread(SessionStore, path)
@@ -263,7 +263,8 @@ async def launch(
                     running = await running_sessions(base)
                     continue
             else:
-                chosen = await _saved(app, value)
+                called = next(i["label"] for i in items if i["value"] == picked)
+                chosen = await _saved(app, value, called)
             if chosen is not None:
                 return chosen
     finally:

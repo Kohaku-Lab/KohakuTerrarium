@@ -13,8 +13,10 @@ from kohakuterrarium.builtins.ktui.shell import KtuiShell
 from kohakuterrarium.builtins.ktui.turns import saved_part
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    keep_full_screen,
     request_creature,
     request_session,
+    take_full_screen,
     take_next_draft,
 )
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
@@ -49,7 +51,8 @@ async def run_engine_with_ktui(
     if not focus.is_running and reads_terminal(agent.input):
         replace_input(agent, KtuiInput())
 
-    shell = KtuiShell(engine, focus_creature_id, config)
+    full_screen = take_full_screen() and config.renderer == "hybrid"
+    shell = KtuiShell(engine, focus_creature_id, config, full_screen=full_screen)
     for creature in [focus, *(c for c in graph if c is not focus)]:
         entry = shell.attach(creature)
         entry.view.wait_for(creature.agent.waiting_events)
@@ -73,6 +76,8 @@ async def run_engine_with_ktui(
                     entry.output.on_saved(part)
         shell.draft = take_next_draft()
         await shell.run(saved=saved)
+        if shell.next_session or shell.next_creature:
+            keep_full_screen(shell.mode == "fullscreen")
         if shell.next_session:
             request_session(shell.next_session)
         if shell.next_creature:

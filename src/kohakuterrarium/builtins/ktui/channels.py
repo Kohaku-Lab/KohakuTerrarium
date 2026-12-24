@@ -320,6 +320,8 @@ class ChannelView:
         if channel is None:
             self.shell.app.notify(say("#{name} is gone", name=self.name), "warning")
             return
+        if self.focused and self.shell.mode == "fullscreen":
+            self.shell.app.scroll_to(top=False)
         sent = await channel.send(ChannelMessage(sender=HUMAN, content=text))
         if missing := sent and _missing(sent):
             self.shell.app.notify(missing, "warning")
