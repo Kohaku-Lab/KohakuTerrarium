@@ -355,10 +355,16 @@ class NotebookEditTool(BaseTool):
                 final_content = _normalized_notebook_json(notebook.data)
                 file_changed = final_content != original
 
+            metadata = {}
             if file_changed:
-                final_content = await asyncio.to_thread(
-                    write_notebook, file_path, notebook.data
+                change = await asyncio.to_thread(
+                    text_change, file_path, original, final_content
                 )
+                if stale := _check_notebook_edit_guards(file_path, context):
+                    return stale
+                # Nothing is awaited from here on: a written file has its change.
+                final_content = write_notebook(file_path, notebook.data)
+                metadata["change"] = change
                 if context and context.file_read_state:
                     mtime_ns = os.stat(file_path).st_mtime_ns
                     context.file_read_state.record_read(
@@ -375,15 +381,6 @@ class NotebookEditTool(BaseTool):
                 original,
                 final_content,
                 file_changed=file_changed,
-            )
-            metadata = (
-                {
-                    "change": await asyncio.to_thread(
-                        text_change, file_path, original, final_content
-                    )
-                }
-                if file_changed
-                else {}
             )
             if stats.failed:
                 return ToolResult(

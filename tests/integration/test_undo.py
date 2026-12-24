@@ -1,6 +1,11 @@
 """The user takes back what a creature changed in files, over HTTP."""
 
 import json
+import threading
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import pytest
@@ -11,6 +16,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.bootstrap import agent_init, llm as bootstrap_llm
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.file import change as file_change
 from kohakuterrarium.utils.file.change import CannotTakeBack, take_back, text_change
 
 _CONFIG = """\
@@ -23,6 +29,7 @@ tools:
   - {name: read, type: builtin}
   - {name: write, type: builtin}
   - {name: multi_edit, type: builtin}
+  - {name: edit, type: builtin}
 subagents:
   - name: helper
     type: custom
@@ -69,13 +76,22 @@ class _User:
         answer = self.client.post(f"{self.base}/chat", json={"message": text})
         assert answer.status_code == 200, answer.text
 
+    def events(self) -> list[dict]:
+        return self.client.get(f"{self.base}/history").json()["events"]
+
+    def reads(self, text: str) -> None:
+        """Waits until the creature has said ``text``."""
+        _until(lambda: any(e.get("content") == text for e in self.events()), text)
+
     def changes(self) -> list[dict]:
-        events = self.client.get(f"{self.base}/history").json()["events"]
         return [
             {**event["change"], "by": event.get("subagent", "")}
-            for event in events
+            for event in self.events()
             if event.get("change")
         ]
+
+    def jobs(self) -> list[str]:
+        return [j["job_id"] for j in self.client.get(f"{self.base}/jobs").json()]
 
     def undo(self, *changes: dict, **more) -> dict:
         answer = self.client.post(
@@ -88,7 +104,18 @@ class _User:
         return self.client.get(f"{self.base}/undone").json()["undone"]
 
 
-def test_the_user_takes_back_what_a_creature_changed(tmp_path, monkeypatch) -> None:
+def _until(reached: Callable[[], bool], what: str) -> None:
+    end = time.monotonic() + 20
+    while not reached():
+        assert time.monotonic() < end, f"waited for {what}"
+        time.sleep(0.02)
+
+
+@contextmanager
+def _at_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: list[str]
+) -> Iterator[tuple[_User, ScriptedLLM, Path]]:
+    """A user of a creature that follows ``script``, and the file it works on."""
     config, work, sessions = (tmp_path / n for n in ("coder", "work", "sessions"))
     for folder in (config, work, sessions):
         folder.mkdir()
@@ -97,19 +124,76 @@ def test_the_user_takes_back_what_a_creature_changed(tmp_path, monkeypatch) -> N
     # A file with Windows line endings keeps them.
     cart.write_bytes(_CART.replace("\n", "\r\n").encode())
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
-    llm = ScriptedLLM(_SCRIPT)
+    llm = ScriptedLLM(script)
     for place in (bootstrap_llm, agent_init):
         monkeypatch.setattr(place, "create_llm_provider", lambda *a, **k: llm)
     set_service(LocalTerrariumService(Terrarium(session_dir=str(sessions))))
     try:
         with TestClient(create_app()) as client:
-            _undo_story(_User(client, config, work), llm, cart)
+            yield _User(client, config, work), llm, cart
     finally:
         set_service(None)
 
 
+def test_the_user_takes_back_what_a_creature_changed(tmp_path, monkeypatch) -> None:
+    with _at_work(tmp_path, monkeypatch, _SCRIPT) as (user, llm, cart):
+        _undo_story(user, llm, cart)
+
+
+_READ = "[/read]\n@@path=cart.py\n[read/]"
+_FIRST, _SECOND = (_edit("cart.py", (f"line {n}\n", f"LINE {n}\n")) for n in (3, 9))
+_PATCH = "[/edit]\n@@path=cart.py\n@@old=line 3\n@@new=LINE 3\n[edit/]"
+
+
+@pytest.mark.parametrize(
+    ("script", "held", "kept"),
+    [
+        pytest.param([_READ, _FIRST], 1, 0, id="its own edit"),
+        pytest.param([_READ, _PATCH], 1, 0, id="its own patch"),
+        pytest.param(
+            ["[/helper]\ngo\n[helper/]", _READ, f"{_FIRST}\n{_SECOND}"],
+            2,
+            1,
+            id="the second edit of a helper",
+        ),
+    ],
+)
+def test_what_a_stopped_creature_changed_can_be_taken_back(
+    tmp_path, monkeypatch, script, held, kept
+) -> None:
+    """The user stops it at the moment the lines of an edit are compared."""
+    comparing, go_on, compared = threading.Event(), threading.Event(), []
+
+    def compare(*args):
+        compared.append(args)
+        if len(compared) == held:
+            comparing.set()
+            go_on.wait(20)
+        return SequenceMatcher(*args)
+
+    monkeypatch.setattr(file_change, "SequenceMatcher", compare)
+    with _at_work(tmp_path, monkeypatch, [*script, "over", "over"]) as (user, _, cart):
+        before = cart.read_bytes()
+        turn = threading.Thread(target=user.say, args=("change it",))
+        turn.start()
+        assert comparing.wait(20)
+        user.client.post(f"{user.base}/interrupt")
+        for job in user.jobs():
+            user.client.post(f"{user.base}/tasks/{job}/stop")
+        go_on.set()
+        turn.join(20)
+        _until(lambda: not user.jobs(), "the end of its work")
+        changes = user.changes()
+        assert len(changes) == kept
+        if changes:
+            user.undo(*changes)
+        assert cart.read_bytes() == before
+
+
 def _undo_story(user: _User, llm: ScriptedLLM, cart: Path) -> None:
     user.say("change it")
+    # The helper works on after the turn; its answer starts the next one.
+    user.reads("all done")
     edited, made, helped = user.changes()
     assert [len(edited["hunks"]), helped["by"]] == [2, "helper"]
     # The session holds the changed lines, never the file.
@@ -168,6 +252,20 @@ def _undo_story(user: _User, llm: ScriptedLLM, cart: Path) -> None:
     made["made"]["text"] = "fresh"
     user.undo(made, again=True)
     assert new.read_text().strip() == "fresh"
+
+
+def test_what_the_user_saves_during_an_edit_stays(tmp_path, monkeypatch) -> None:
+    def compare(*args):
+        cart.write_text("saved by the user\n")
+        return SequenceMatcher(*args)
+
+    monkeypatch.setattr(file_change, "SequenceMatcher", compare)
+    script = [_READ, _FIRST, "over"]
+    with _at_work(tmp_path, monkeypatch, script) as (user, llm, cart):
+        user.say("change it")
+        assert cart.read_text() == "saved by the user\n"
+        assert user.changes() == []
+        assert "Read it again" in str(llm.call_log[-1])
 
 
 @pytest.mark.parametrize(
