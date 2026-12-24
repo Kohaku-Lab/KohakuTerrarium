@@ -4,6 +4,7 @@
 """
 
 import asyncio
+import contextlib
 import sqlite3
 import threading
 from collections.abc import Awaitable, Callable, Iterable
@@ -34,6 +35,10 @@ class AccountChanges:
         self._app = app
         self._lock = threading.Lock()
         self._known: dict[int, User] = {}
+        # Whether one was followed since the last comparison.
+        self._followed = False
+        # Ends the pause of the watcher; there is one while a server runs.
+        self.look_soon: Callable[[], None] = lambda: None
 
     def apply(self, user_id: int, user: User | None) -> None:
         """Follow the account as it is now; ``None`` was deleted."""
@@ -46,19 +51,24 @@ class AccountChanges:
             self._known = {user.id: _rights(user) for user in users}
 
     def compare(self, conn: sqlite3.Connection) -> bool:
-        """Follow every account that differs from what is known; whether one does."""
+        """Follow every account that differs from what is known.
+
+        Says whether there is a new one or one was followed since the last time.
+        """
         with self._lock:
-            before = self._known
             now = {user.id: user for user in list_users(conn)}
-            for user_id, known in list(before.items()):
+            changed = not now.keys() <= self._known.keys()
+            for user_id, known in list(self._known.items()):
                 user = now.get(user_id)
                 if user is None or _rights(user) != known:
                     logger.info("an account was changed", user_id=user_id)
                     self._apply(user_id, user)
             self._known = {user.id: _rights(user) for user in now.values()}
-            return self._known != before
+            changed, self._followed = changed or self._followed, False
+            return changed
 
     def _apply(self, user_id: int, user: User | None) -> None:
+        self._followed = True
         if user is None:
             self._known.pop(user_id, None)
         else:
@@ -113,13 +123,19 @@ async def watch_accounts(
     ``then`` runs after every look that found a changed or a new one.
     """
     watch = await asyncio.to_thread(_Watch, changes)
-    return asyncio.create_task(_keep_looking(watch, then))
+    soon, loop = asyncio.Event(), asyncio.get_running_loop()
+    changes.look_soon = lambda: loop.call_soon_threadsafe(soon.set)
+    return asyncio.create_task(_keep_looking(watch, then, soon))
 
 
-async def _keep_looking(watch: _Watch, then: Callable[[], Awaitable[None]]) -> None:
+async def _keep_looking(
+    watch: _Watch, then: Callable[[], Awaitable[None]], soon: asyncio.Event
+) -> None:
     try:
         while True:
-            await asyncio.sleep(LOOK_SECONDS)
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(soon.wait(), LOOK_SECONDS)
+            soon.clear()
             try:
                 if await asyncio.to_thread(watch.look):
                     await then()

@@ -1,7 +1,7 @@
 <template>
   <div ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="emit('close')" @contextmenu.prevent.stop="emit('close')">
-    <div ref="menuEl" class="rail-menu absolute w-48 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" @click.stop @contextmenu.prevent.stop>
-      <div class="px-3 py-1 text-warm-400 truncate text-[10px] uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">
+    <div ref="menuEl" class="rail-menu absolute w-48 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" @click.stop @contextmenu.prevent.stop>
+      <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">
         {{ instance.config_name }}
       </div>
       <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="emitAndClose('toggle-chat')">

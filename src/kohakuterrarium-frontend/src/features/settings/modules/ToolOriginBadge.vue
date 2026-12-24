@@ -1,6 +1,6 @@
 <template>
   <el-tooltip v-if="label" :content="t(originTooltipKey(kind))" placement="top" :show-after="300" popper-class="kt-hint-tooltip">
-    <span class="inline-flex items-center px-1.5 py-px rounded border font-mono text-[10px] leading-4 whitespace-nowrap cursor-help" :class="originBadgeClass(kind)" :data-origin-kind="kind" data-test="origin-badge">{{ label }}</span>
+    <span class="inline-flex items-center px-1.5 py-px rounded border font-mono kt-text-micro leading-4 whitespace-nowrap cursor-help" :class="originBadgeClass(kind)" :data-origin-kind="kind" data-test="origin-badge">{{ label }}</span>
   </el-tooltip>
 </template>
 

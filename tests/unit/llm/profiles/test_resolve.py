@@ -425,6 +425,22 @@ class TestResolveControllerLlm:
         assert profile.provider == "anthropic"
         assert profile.name == "claude-opus-4.7"
 
+    def test_the_word_default_names_the_default_model(self):
+        assert get_profile("default") is None
+        set_default_model("codex/gpt-6-sol@reasoning=low")
+        assert get_profile("default").name == "gpt-6-sol"
+        chosen = resolve_controller_llm({"llm": "nonexistent-xyz"}, llm="default")
+        assert chosen.selected_variations == {"reasoning": "low"}
+        louder = get_profile("default@reasoning=high")
+        assert louder.selected_variations == {"reasoning": "high"}
+        save_yaml_store({"default_model": "default"})
+        assert get_profile("default") is None
+        save_backend(
+            LLMBackend(name="mine", backend_type="openai", base_url="http://x")
+        )
+        save_profile(LLMProfile(name="default", model="m", provider="mine"))
+        assert get_profile("default").model == "m"
+
     def test_retry_policy_override_deep_copied(self):
         policy = {"max_attempts": 5, "backoff": [1, 2]}
         profile = resolve_controller_llm(

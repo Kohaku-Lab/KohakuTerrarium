@@ -1,6 +1,6 @@
 <template>
   <div class="room-pill-rest sticky h-0 z-[6]">
-    <button v-if="shown" type="button" class="room-pill kt-v2-float kt-v2-edge absolute left-1/2 flex items-center gap-1.5 rounded-full border shadow-md whitespace-nowrap text-warm-700 dark:text-warm-200 hover:text-iolite dark:hover:text-iolite-light" :disabled="shown.kind === 'finding'" :data-test="`room-pill-${shown.kind}`" @click="shown.run"><span :class="shown.icon" />{{ shown.text }}</button>
+    <button v-if="shown" type="button" class="room-pill kt-v2-float kt-v2-edge absolute flex items-center gap-1.5 rounded-full border shadow-md whitespace-nowrap text-warm-700 dark:text-warm-200 hover:text-iolite dark:hover:text-iolite-light" :disabled="shown.kind === 'finding'" :data-test="`room-pill-${shown.kind}`" @click="shown.run"><span :class="shown.icon" />{{ shown.text }}</button>
   </div>
 </template>
 
@@ -32,11 +32,13 @@ const shown = computed(() => {
 }
 .room-pill {
   bottom: 0.5rem;
+  /* In the middle, or left of an open window. */
+  left: min(50%, 100% - var(--kt-v2-over, 0px) - 5.5rem);
   min-height: 2.125rem;
   padding: 0 0.875rem;
   transform: translateX(-50%);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--kt-fs-body);
   cursor: pointer;
 }
 @media (pointer: coarse) {

@@ -16,7 +16,11 @@ vi.mock("@/features/models/inventory/useModelInventory", async () => {
 })
 vi.mock("@/platform/api/api", () => ({
   terrariumAPI: { switchCreatureModel: vi.fn() },
-  settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
+  settingsAPI: {
+    getUIPrefs: vi.fn(),
+    updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }),
+    setDefaultModel: vi.fn(async (name) => ({ default_model: name })),
+  },
 }))
 vi.mock("element-plus", () => ({ ElMessage: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("@/platform/navigation/useOpeningTap", () => ({ useOpeningTap: () => () => {} }))
@@ -25,7 +29,7 @@ import ModelSheet from "./ModelSheet.vue"
 import { rememberModels } from "./recentModels"
 import { mountInSession, PHONE_INSTANCE, phoneChat } from "@/features/session/testing/phoneHost"
 import { __inventory } from "@/features/models/inventory/useModelInventory"
-import { terrariumAPI } from "@/platform/api/api"
+import { settingsAPI, terrariumAPI } from "@/platform/api/api"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
 const MODELS = [
@@ -181,6 +185,17 @@ describe("the phone's model sheet", () => {
       "worker",
       "codex/gpt-6@reasoning=low,context=200000",
     )
+  })
+
+  it("gives new creatures the model in use with its options", async () => {
+    const instance = workerOn("codex/gpt-6@reasoning=high,context=200000")
+    const { wrapper } = await open("worker", { instance })
+    await $(wrapper, "model-for-new").trigger("click")
+    await flushPromises()
+    expect(settingsAPI.setDefaultModel).toHaveBeenCalledWith(
+      "codex/gpt-6@reasoning=high,context=200000",
+    )
+    expect(switched).not.toHaveBeenCalled()
   })
 
   it("searches all providers at once", async () => {

@@ -1,9 +1,12 @@
 """Close the programs of a desk, except those that ask about unsaved work."""
 
 import time
+from pathlib import Path
 
 CLOSE_S = 3.0
 ASK_EVERY_S = 0.1
+# they end the program they started when they are ended themselves
+LAUNCHERS = frozenset({"py.exe", "pyw.exe", "uv.exe", "uvx.exe"})
 
 
 def close_programs(api, desk) -> list[str]:
@@ -35,3 +38,29 @@ def with_what_they_started(api, processes: set[int]) -> set[int]:
     while more := {child for child, by in parents.items() if by in found} - found:
         found |= more
     return found
+
+
+def with_their_launchers(api, processes: set[int]) -> set[int]:
+    """``processes`` and the launchers of Python above them: a program does not outlive
+    its launcher."""
+    parents, found = api.parents(), set(processes)
+    while (
+        more := {
+            parents[one]
+            for one in found
+            if one in parents and _is_launcher(Path(api.path(parents[one])))
+        }
+        - found
+    ):
+        found |= more
+    return found
+
+
+def _is_launcher(program: Path) -> bool:
+    """Whether this is ``py``, ``uv``, or in the ``Scripts`` folder of a Python."""
+    if program.name.lower() in LAUNCHERS:
+        return True
+    home = program.parent.parent
+    return program.parent.name.lower() == "scripts" and any(
+        (home / name).exists() for name in ("pyvenv.cfg", "python.exe")
+    )

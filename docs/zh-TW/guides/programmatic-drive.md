@@ -20,10 +20,10 @@ tags:
 [概念 / Drive](../concepts/multi-agent/drive.md)。如果你想要 `/goal`，那是
 建在這裡一切之上的一個組合——見 [Goal](goal.md)。
 
-## 啟用執行期
+## 引擎的執行期
 
-不傳 `drive_config`，一個生態瓶就沒有任何 Drive 機制。啟用是顯式的
-相依注入：設定加上一份具體的、非空的註冊項清單。
+每個 `Terrarium` 都有 Drive 執行期，帶 `generic` 與 `goal` 兩種。
+`drive_config` 調整它，`drive_registrations` 選擇種類：
 
 ```python
 import asyncio
@@ -38,22 +38,19 @@ from kohakuterrarium.terrarium.drive.config import (
 async def main():
     async with Terrarium(
         session_dir="runs/",                       # autosession：Drive 會持久化
-        drive_config=DriveRuntimeConfig(enabled=True),
-        drive_registrations=default_registrations(),  # == [GenericDriveRegistration()]
+        drive_config=DriveRuntimeConfig(max_active_per_creature=2),
+        drive_registrations=default_registrations(),  # generic 與 goal，和不寫時相同
     ) as engine:
-        assert engine.drives is not None           # 執行期已啟用
+        assert engine.drives is not None
         ...
 
 asyncio.run(main())
 ```
 
-建構函式強制的規則：
-
-- **`drive_config=None`（預設）意味著沒有 Drive 執行期。** 引擎不建構
-  manager、tools、prompt 或分發器，`engine.drives` 為 `None`。
-- **`enabled=True` 卻不給註冊項會校驗失敗。** 低層引擎絕不掃描套件，也不
-  憑空發明一套啟用集。你要麼顯式傳 `default_registrations()`（generic
-  kind），要麼傳你自己的實例。
+- **`DriveRuntimeConfig(enabled=False)` 拿掉執行期**：沒有 manager、tools、
+  prompt 或分發器，`engine.drives` 為 `None`。
+- 執行期啟用時，**空的 `drive_registrations=[]` 是錯誤**。引擎絕不掃描套件：
+  套件帶來的種類是你傳入的實例。
 - 註冊項在任何生物啟動之前會被衝突檢查（`name` 重複或 `kind` 衝突都是
   硬錯誤）。
 - 每個便捷建構函式都轉發這同樣的三個參數：
@@ -249,7 +246,7 @@ assignment ID 和 readiness generation 去重。
 與 session 配對的 **sidecar** 裡：
 
 ```text
-runs/run.kohakutr          <- 對話、事件、scratchpad（KohakuVault）
+runs/run.kohakutr          <- 對話、事件、記憶（KohakuVault）
 runs/run.kohakutr.drives   <- Drive 倉庫（它自己的 SQLite 資料庫）
 ```
 
@@ -280,7 +277,7 @@ engine = await Terrarium.resume(
 ```
 
 resume 時，在生物通過 [還原屏障](../concepts/multi-agent/drive.md)
-之前不投遞任何 Drive：conversation / scratchpad / 外掛 / session 狀態
+之前不投遞任何 Drive：conversation / 記憶 / 外掛 / session 狀態
 已還原、Drive 倉庫已附著、拓樸已重放、生物已啟動、其啟動 trigger
 已落定。只有到那時管理器才校正指派並重新引入仍然當前的 Drive——乾淨停止
 用 `drive_resume`，半途被打斷的嘗試用 `drive_recovery`（帶「可能已執行

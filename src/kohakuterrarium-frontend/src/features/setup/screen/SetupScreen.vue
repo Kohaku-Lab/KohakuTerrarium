@@ -4,20 +4,20 @@
 
     <template v-else-if="attempt.request.value">
       <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
-      <AttemptCard :state="attempt.state" :request="attempt.request.value" :apis="apis" @act="act" @code="sendCode" @by-code="byCode" @cancel="attemptOver" />
+      <AttemptCard :state="attempt.state" :request="attempt.request.value" :apis="apis" :closable="!again" @act="act" @code="sendCode" @by-code="byCode" @cancel="attemptOver" />
     </template>
 
     <template v-else-if="stage === 'model'">
       <header>
         <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
-        <p class="m-0 mt-1 text-sm leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
-        <p v-if="remote" class="m-0 mt-1 text-[13px] leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
+        <p class="m-0 mt-1 kt-text-body leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
+        <p v-if="remote" class="m-0 mt-1 kt-text-caption leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
         <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
       </header>
       <LessonList v-if="showing" @pick="lead" />
       <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search"><LessonsCard v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
       <template v-else>
-        <p v-if="searching" class="m-0 flex items-center gap-2 text-sm text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
+        <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
         <LessonsCard v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">
@@ -27,7 +27,7 @@
     </template>
 
     <template v-else>
-      <p v-if="connected" class="m-0 flex items-start gap-2 text-sm text-warm-700 dark:text-warm-200" data-control="setup.done" data-test="setup-connected"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" />{{ connected }}</p>
+      <p v-if="connected" class="m-0 flex items-start gap-2 kt-text-body text-warm-700 dark:text-warm-200" data-control="setup.done" data-test="setup-connected"><span class="i-carbon-checkmark-filled text-sage mt-0.5 shrink-0" />{{ connected }}</p>
       <ChoiceList v-if="stage === 'approvals'" :question="view.approvals" :busy="busy" test-id="setup-approvals" @pick="answer" />
       <ChoiceList v-else-if="stage === 'start'" :question="beginning" :busy="busy" test-id="setup-start" @pick="start" />
       <div v-else class="flex flex-wrap items-center gap-3" data-test="setup-done">
@@ -61,14 +61,19 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * Setup in a page, from no model to the first session: the ways to a model,
  * one attempt, whether creatures ask, and how to begin. `again` starts over
- * with the model.
+ * with the model, on a page that has a Back of its own.
  */
 const props = defineProps({ again: { type: Boolean, default: false } })
 
-const TITLE = "m-0 text-lg font-semibold text-warm-800 dark:text-warm-100"
+const TITLE = "m-0 kt-text-title font-semibold text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
 const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
+defineExpose({
+  /** Whether an attempt is shown, which `back` leaves. */
+  trying: computed(() => Boolean(attempt.request.value)),
+  back: attemptOver,
+})
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
 
 async function lead(id) {

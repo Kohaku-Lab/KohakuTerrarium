@@ -37,6 +37,10 @@ LOCAL_COMMANDS = [
     },
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
     {"name": "keys", "desc": "every key (also ? or F1)"},
+    {
+        "name": "new",
+        "desc": "start another creature or a team in a session of its own (this one is saved)",
+    },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
     {"name": "older", "desc": "load the older turns not shown"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
@@ -45,7 +49,7 @@ LOCAL_COMMANDS = [
         "name": "invite",
         "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
     },
-    {"name": "gem", "desc": "a creature that looks after your whole KT by itself"},
+    {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
@@ -138,6 +142,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     entry = shell.focused
     view = entry.view
     name, args = parse_slash_command(text)
+    if name == "older" and shell.chrome.channel is not None:
+        await shell.chrome.channel.load_older()
+        return
     section = SECTION_OF.get(name)
     if section is not None and not args.strip() and shell.mode == "fullscreen":
         area = DETAIL if section else MAIN
@@ -178,6 +185,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "keys":
             shell.spawn(shell.show_help())
             return
+        case "new":
+            await shell.starting.choose()
+            return
         case "resume" if not args.strip():
             await shell.sessions.resume()
             return
@@ -194,7 +204,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "invite":
             await shell.guests.open()
             return
-        case "gem":
+        case "gems" | "gem":
             await show_how(shell)
             return
         case "older":

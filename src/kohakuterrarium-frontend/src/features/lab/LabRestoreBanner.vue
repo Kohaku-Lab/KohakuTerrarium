@@ -1,14 +1,14 @@
 <template>
-  <div v-if="running || failed.length || showKilled" class="kt-v2-card !rounded-lg shrink-0 w-full overflow-hidden text-[12px]" role="status" data-test="lab-restore">
+  <div v-if="running ? pending : failed.length || showKilled" class="kt-v2-card !rounded-lg shrink-0 w-full overflow-hidden kt-text-caption" role="status" data-test="lab-restore">
     <div v-if="running" class="px-3 py-2 flex items-center gap-2 text-warm-700 dark:text-warm-200"><span class="i-carbon-renew animate-spin text-iolite" />{{ t("lab.restore.restoring", { n: pending }) }}</div>
     <template v-else>
       <div v-if="showKilled" class="px-3 py-2 flex flex-col gap-1" data-test="lab-restore-killed">
         <div class="flex items-center gap-2 text-amber-shadow dark:text-amber-light">
           <span class="i-carbon-time" />
           <span class="flex-1">{{ t("lab.restore.killed", { n: killedCount }) }}</span>
-          <button type="button" class="shrink-0 h-6 px-2 rounded-md text-[11px] text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" data-test="lab-restore-killed-dismiss" @click="hideKilled">{{ t("lab.restore.dismiss") }}</button>
+          <button type="button" class="shrink-0 h-6 px-2 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" data-test="lab-restore-killed-dismiss" @click="hideKilled">{{ t("lab.restore.dismiss") }}</button>
         </div>
-        <div v-for="item in killed" :key="`${item.sessionId}:${item.agent}`" class="text-[11px] text-warm-600 dark:text-warm-300 truncate" :title="item.jobs.join(', ')">
+        <div v-for="item in killed" :key="`${item.sessionId}:${item.agent}`" class="kt-text-caption text-warm-600 dark:text-warm-300 truncate" :title="item.jobs.join(', ')">
           <span class="font-medium">{{ item.agent }}</span
           >: <span class="font-mono">{{ item.jobs.join(", ") }}</span>
         </div>
@@ -17,11 +17,11 @@
       <ul v-if="failed.length" class="kt-v2-line border-t">
         <li v-for="row in failed" :key="row.path" class="flex items-center gap-2 px-3 py-1.5" :data-test="`lab-restore-${row.session_id}`">
           <div class="min-w-0 flex-1">
-            <div class="font-mono text-[11px] text-warm-700 dark:text-warm-200 truncate" :title="row.path">{{ fileName(row.path) }}</div>
-            <div class="text-[10px] text-warm-500 truncate" :title="row.failed">{{ row.failed }}</div>
+            <div class="font-mono kt-text-caption text-warm-700 dark:text-warm-200 truncate" :title="row.path">{{ fileName(row.path) }}</div>
+            <div class="kt-text-micro text-warm-500 truncate" :title="row.failed">{{ row.failed }}</div>
           </div>
-          <button type="button" class="shrink-0 h-6 px-2 rounded-md text-[11px] bg-iolite/10 text-iolite dark:text-iolite-light hover:bg-iolite hover:text-white disabled:opacity-50" :disabled="busy === row.path" data-test="lab-restore-retry" @click="retry(row)">{{ t("lab.restore.retry") }}</button>
-          <button type="button" class="shrink-0 h-6 px-2 rounded-md text-[11px] text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :disabled="busy === row.path" data-test="lab-restore-dismiss" @click="dismiss(row)">{{ t("lab.restore.dismiss") }}</button>
+          <button type="button" class="shrink-0 h-6 px-2 rounded-md kt-text-body bg-iolite/10 text-iolite dark:text-iolite-light hover:bg-iolite hover:text-white disabled:opacity-50" :disabled="busy === row.path" data-test="lab-restore-retry" @click="retry(row)">{{ t("lab.restore.retry") }}</button>
+          <button type="button" class="shrink-0 h-6 px-2 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :disabled="busy === row.path" data-test="lab-restore-dismiss" @click="dismiss(row)">{{ t("lab.restore.dismiss") }}</button>
         </li>
       </ul>
     </template>

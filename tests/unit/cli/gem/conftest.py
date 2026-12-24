@@ -1,4 +1,4 @@
-"""A server in memory for ``kt gem``."""
+"""A server in memory for ``kt gems``."""
 
 import argparse
 import json
@@ -18,7 +18,7 @@ def server(monkeypatch):
     def handle(request):
         body = json.loads(request.content) if request.content else None
         asked.append((request.method, request.url.raw_path.decode(), body))
-        answer = answers.get(request.url.path, (404, {"detail": "no Gem"}))
+        answer = answers.get(request.url.path, (404, {"detail": "no Gems"}))
         status, value = answer() if callable(answer) else answer
         return httpx.Response(status, json=value)
 
@@ -35,4 +35,4 @@ def server(monkeypatch):
 def run(*words):
     parser = argparse.ArgumentParser()
     add_gem_subparser(parser.add_subparsers())
-    return gem_module.gem_cli(parser.parse_args(["gem", *words]))
+    return gem_module.gem_cli(parser.parse_args(["gems", *words]))

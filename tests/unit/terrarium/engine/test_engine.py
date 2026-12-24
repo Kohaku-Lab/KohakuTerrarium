@@ -1085,6 +1085,22 @@ class TestDriveRuntime:
         finally:
             await t.shutdown()
 
+    async def test_from_recipe_keeps_a_quiet_team_in_one_file(self, tmp_path, capsys):
+        path = tmp_path / "team.yaml"
+        path.write_text(
+            "terrarium:\n  creatures:\n"
+            "    - {name: a, system_prompt: x}\n    - {name: b, system_prompt: x}\n"
+        )
+        saved = tmp_path / "team.kohakutr"
+        engine = await Terrarium.from_recipe(
+            str(path), llm=ScriptedLLM(["said"]), io="headless", session=saved
+        )
+        async with engine:
+            assert (await engine["a"].run("hi")).text == "said"
+        assert "said" not in capsys.readouterr().out
+        async with await Terrarium.resume(str(saved), llm=ScriptedLLM([])) as again:
+            assert {c.name for c in again.list_creatures()} == {"a", "b"}
+
     async def test_with_creature_forwards_drive_args(self):
         c = Creature(creature_id="w", name="w", agent=_FakeAgent(name="w"))
         t, creature = await Terrarium.with_creature(c, **self._enabled())

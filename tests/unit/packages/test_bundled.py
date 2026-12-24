@@ -5,7 +5,11 @@ import json
 import pytest
 
 from kohakuterrarium.packages import bundled
-from kohakuterrarium.packages.install import can_update, update_package
+from kohakuterrarium.packages.install import (
+    can_update,
+    install_package,
+    update_package,
+)
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.marketplace import marketplace
 
@@ -30,6 +34,21 @@ def test_it_is_copied_once_and_the_users_own_copy_wins(bundle):
     assert bundled.ensure_bundled("kt-demo")
     assert (root / "mine.txt").read_text() == "kept"
     assert not list(root.parent.glob("*.tmp-*"))
+
+
+def test_it_is_as_kt_brought_it_until_somebody_changes_it(bundle, tmp_path):
+    bundled.ensure_bundled("kt-demo")
+    root = get_package_root("kt-demo")
+    (root / "creatures" / "__pycache__").mkdir()
+    (root / "creatures" / "__pycache__" / "x.pyc").write_bytes(b"made by running it")
+    assert bundled.is_as_brought("kt-demo")
+    (root / "creatures" / "tool.py").write_text("print()")
+    assert not bundled.is_as_brought("kt-demo")
+    source = tmp_path / "kt-demo"
+    source.mkdir()
+    (source / "kohaku.yaml").write_text("name: kt-demo\nversion: 1.0.0\n")
+    install_package(str(source))
+    assert not bundled.is_as_brought("kt-demo"), "installed over it by the user"
 
 
 def test_a_build_without_the_package_says_so(bundle):

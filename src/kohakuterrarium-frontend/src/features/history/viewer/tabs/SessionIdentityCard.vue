@@ -2,11 +2,11 @@
   <div class="card p-4 flex flex-col gap-2" data-test="viewer-identity">
     <div class="flex flex-wrap items-start gap-2">
       <div class="min-w-48 flex-1">
-        <div class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="viewer-title">{{ displayName }}</div>
-        <div class="text-[12px] text-warm-600 dark:text-warm-300" data-test="viewer-summary">
+        <div class="kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="viewer-title">{{ displayName }}</div>
+        <div class="kt-text-caption text-warm-600 dark:text-warm-300" data-test="viewer-summary">
           <span v-if="!summary" class="italic text-warm-400">{{ t("sessionViewer.overview.noSummary") }}</span>
           <span v-else-if="summary !== displayName">{{ summary }}</span>
-          <span v-if="summary && info.summary_source" class="text-[11px] text-warm-400">{{ summary === displayName ? "" : " · " }}{{ t(`lab.history.summary.${info.summary_source}`) }}</span>
+          <span v-if="summary && info.summary_source" class="kt-text-caption text-warm-400">{{ summary === displayName ? "" : " · " }}{{ t(`lab.history.summary.${info.summary_source}`) }}</span>
         </div>
       </div>
       <div class="kt-identity-actions flex flex-wrap items-center gap-2">
@@ -15,7 +15,7 @@
         <el-button size="small" plain :loading="regenerating" data-test="viewer-regenerate" @click="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-button>
       </div>
     </div>
-    <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.latestExchange") }}</div>
+    <div class="kt-text-micro uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.latestExchange") }}</div>
     <HistoryQuote :session-key="sessionName" :limit="1" :reload-key="reload" />
   </div>
 </template>

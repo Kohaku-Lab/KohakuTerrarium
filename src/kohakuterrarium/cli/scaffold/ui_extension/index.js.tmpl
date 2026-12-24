@@ -1,9 +1,10 @@
 // {{name}} dashboard UI. No build step: the dashboard supplies `vue` and the SDK.
 import { ref } from "vue"
-import { defineExtension, notify, useExtension, useOwner } from "@kohakuterrarium/ui-sdk"
+import { ActionButton, defineExtension, notify, useExtension, useOwner } from "@kohakuterrarium/ui-sdk"
 
 export const SettingsSection = {
   name: "{{module}}Settings",
+  components: { ActionButton },
   setup() {
     const kt = useExtension()
     const owner = useOwner()
@@ -18,12 +19,13 @@ export const SettingsSection = {
     <div class="{{module}}-card">
       <p>{{ kt.t("greeting", { greeting: owner.state.value?.greeting || "" }) }}</p>
       <input v-model="draft" placeholder="New greeting" />
-      <button @click="save">Save</button>
+      <ActionButton @click="save">Save</ActionButton>
     </div>`,
 }
 
 export const PluginPanel = {
   name: "{{module}}Panel",
+  components: { ActionButton },
   setup() {
     const owner = useOwner()
     return { owner, reset: () => owner.call("reset") }
@@ -31,7 +33,7 @@ export const PluginPanel = {
   template: `
     <div class="{{module}}-card">
       <p>Turns: {{ owner.state.value?.turns ?? 0 }}</p>
-      <button @click="reset">Reset</button>
+      <ActionButton @click="reset">Reset</ActionButton>
     </div>`,
 }
 

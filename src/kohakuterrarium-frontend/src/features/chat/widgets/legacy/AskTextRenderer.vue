@@ -1,23 +1,23 @@
 <template>
   <div class="ui-event-card" :class="{ 'ui-event-done': isResolved }">
     <div class="ui-event-header">
-      <span class="i-carbon-chat text-iolite text-sm" />
-      <span class="text-xs font-medium text-iolite">{{ t("chat.widget.inputRequested") }}</span>
-      <span v-if="isResolved" class="text-[10px] text-warm-400 ml-auto">{{ resolvedLabel }}</span>
+      <span class="i-carbon-chat text-iolite kt-text-body" />
+      <span class="kt-text-body font-medium text-iolite">{{ t("chat.widget.inputRequested") }}</span>
+      <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="spec.prompt" class="text-sm py-2 px-1">{{ spec.prompt }}</div>
+    <div v-if="spec.prompt" class="kt-text-body py-2 px-1">{{ spec.prompt }}</div>
     <!-- At a narrow sidebar width the input + Send + Cancel cannot share a
          row; ``flex-wrap`` drops the buttons below the input instead of
          overflowing the card, and the min-width floor stops the flex-1
          input from collapsing to 0px. -->
-    <div v-if="!isResolved" class="flex gap-2 items-stretch flex-wrap">
+    <div v-if="!isResolved" class="flex gap-2 items-stretch flex-wrap" data-kept-typing>
       <el-input v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :type="spec.multiline ? 'textarea' : 'text'" :autosize="spec.multiline ? { minRows: 3, maxRows: 12 } : false" autofocus class="flex-1 !min-w-[4rem]" @keydown.enter.exact.prevent="onSubmit" />
       <el-button type="primary" :disabled="!textValue.trim()" @click="onSubmit">{{ t("chat.widget.send") }}</el-button>
       <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
     </div>
-    <div v-else-if="repliedValues?.text" class="text-sm text-warm-500 italic px-1 whitespace-pre-wrap break-words" data-test="ui-event-answer">→ {{ repliedValues.text }}</div>
-    <div v-else-if="unsent" class="text-sm px-1" data-test="ui-event-unsent">
-      <div class="text-xs text-warm-500 dark:text-warm-400">{{ t("chat.widget.unsent") }}</div>
+    <div v-else-if="repliedValues?.text" class="kt-text-body text-warm-500 italic px-1 whitespace-pre-wrap break-words" data-test="ui-event-answer">→ {{ repliedValues.text }}</div>
+    <div v-if="isResolved && unsent" class="kt-text-body px-1" data-test="ui-event-unsent">
+      <div class="kt-text-caption text-warm-500 dark:text-warm-400">{{ t("chat.widget.unsent") }}</div>
       <div class="whitespace-pre-wrap break-words select-text">{{ unsent }}</div>
     </div>
   </div>
@@ -42,7 +42,10 @@ const { isResolved, resolvedLabel, repliedActionId, repliedValues } = useResolut
 const textValue = ref(typedAnswer(props.widget.id) || spec.value.default || "")
 watch(textValue, (text) => keepTypedAnswer(props.widget.id, text))
 // What was typed when the question ended without this answer; pressing Cancel gave it up.
-const unsent = computed(() => (repliedActionId.value ? "" : typedAnswer(props.widget.id)))
+const unsent = computed(() => {
+  const text = typedAnswer(props.widget.id)
+  return repliedActionId.value === "cancel" || text === repliedValues.value?.text ? "" : text
+})
 
 function onSubmit() {
   if (!textValue.value.trim()) return

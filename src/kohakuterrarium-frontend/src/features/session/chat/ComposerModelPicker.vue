@@ -16,6 +16,7 @@ import { switchCreatureModel } from "@/features/session/phone/switchCreatureMode
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/features/shell/palette/layoutEvents"
+import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
 import { accessOf } from "@/features/models/inventory/modelAccess"
 
 /**
@@ -62,6 +63,7 @@ provideModelSwitcherContext({
   modelAccess: computed(() => accessOf(creature.value)),
   selectTarget: () => {},
   switchModel,
+  saveForNew: useForNewCreatures(),
   inventory: useModelInventory(),
   onHostChange: (callback) => watch(() => hosts.activeHostId, callback),
   onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => tab.value === chat.activeTab && asksForMe(event) && callback(event)),

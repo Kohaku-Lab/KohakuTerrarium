@@ -27,6 +27,7 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作�
 
 - 继承 `BaseTool`
 - 实现 `tool_name`、`description` 与 `_execute(args, **kwargs) -> ToolResult`
+- 在 `parameters` 用 JSON schema 向模型说明参数 (或由 `get_parameters_schema()` 返回)
 - 需要 `context=ToolContext` 时设 `needs_context = True`
 - 选用：覆盖 `execution_mode`
 - 选用：以 `prompt_contribution()` 提供简短的 prompt 提示
@@ -40,19 +41,21 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作�
 
 ```python
 # tools/my_tool.py
-from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
+from kohakuterrarium.modules.tool.base import (
+    BaseTool, ExecutionMode, ToolContext, ToolResult,
+)
 
 
 class MyTool(BaseTool):
+    tool_name = "my_tool"
+    description = "Do the thing."
+    execution_mode = ExecutionMode.DIRECT
     needs_context = True
-
-    @property
-    def tool_name(self) -> str:
-        return "my_tool"
-
-    @property
-    def description(self) -> str:
-        return "Do the thing."
+    parameters = {
+        "type": "object",
+        "properties": {"target": {"type": "string", "description": "What to do it to."}},
+        "required": ["target"],
+    }
 
     async def _execute(self, args: dict, *, context: ToolContext | None = None) -> ToolResult:
         target = args["target"]
@@ -73,7 +76,7 @@ tools:
 工具运行模式（以 `BaseTool.execution_mode` 设置）：
 
 - **direct**：在同一回合 await，结果变成 `tool_complete` 事件。
-- **background**：发送后返回 job id，结果晚点再到。
+- **background** (默认)：发送后返回 job id，结果晚点再到。
 - **stateful**：类似 generator，跨回合 yield 中间结果。
 
 并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会用一把共享的锁让它们依序运行。
@@ -180,15 +183,18 @@ web UI 则通过 `GET /api/files/raw?path=…` 提供；文件是否存在、内
 测试：
 
 ```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
-env = (
-    TestAgentBuilder()
-    .with_llm_script(["[/my_tool]@@target=x\n[my_tool/]", "Done."])
-    .with_tool(MyTool())
-    .build()
-)
-await env.inject("do it")
-assert "Did the thing to x" in env.output.all_text
+from kohakuterrarium import Agent
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+llm = ScriptedLLM(["[/my_tool]@@target=x\n[my_tool/]", "Done."])
+config = AgentConfig(name="test", tool_format="bracket")
+agent = await Agent.build(config, llm=llm, tools=[MyTool()], io="headless")
+await agent.start()
+result = await agent.run("do it")
+await agent.stop()
+assert result.text == "Done."
+assert "Did the thing to x" in llm.last_user_message
 ```
 
 ## 输入
@@ -198,7 +204,8 @@ assert "Did the thing to x" in env.output.all_text
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
 
-当输入用完时回传 `None` (会触发代理关闭)。
+返回 `None` 表示目前没有输入，代理会再问一次。之后不会再有输入时，先设置
+`self.exit_requested = True` 再返回：代理会做完手上的事并停止。
 
 ```python
 # inputs/line_file.py
@@ -226,6 +233,7 @@ class LineFileInput(BaseInputModule):
     async def get_input(self) -> TriggerEvent | None:
         line = await self._lines.get()
         if line is None:
+            self.exit_requested = True
             return None
         return create_user_input_event(line, source="line_file")
 
@@ -370,7 +378,7 @@ triggers:
 ## 聊天应用
 
 聊天应用让人从 KT 之外和生物说话：Discord、Telegram 或公司自己的聊天软件。
-目前可以这样联系的是 [Gem](gems.md)。你的类只负责说该应用的协议，其余由 KT 处理：听谁的话、
+目前可以这样联系的是 [Gems](gems.md)。你的类只负责说该应用的协议，其余由 KT 处理：听谁的话、
 把相隔很近的消息合并、什么内容发到哪里，以及断线或 KT 重启时不丢失、不重复发送。
 
 ```yaml
@@ -585,28 +593,14 @@ python_dependencies:
 
 ## 测试自定义模块
 
-`kohakuterrarium.testing` 的 `TestAgentBuilder` 会给你一只完整代理，配好 `ScriptedLLM` 跟 `OutputRecorder`。你可以直接把模块注入进去：
+建一只真的 agent，模型换成一份脚本，把你的模块交给它，就像上面[工具的测试](#工具)。`Agent.build` 接受 `tools=[...]`、`plugins=[...]`、`subagents=[...]`、`outputs={"name": ...}` 与 `input_module=`；触发器单独测，用 `await trigger.wait_for_trigger()`。
 
-```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
-
-env = (
-    TestAgentBuilder()
-    .with_llm_script([...])
-    .with_tool(MyTool())
-    .build()
-)
-await env.inject("...")
-assert env.output.all_text == "..."
-```
-
-触发器的话：用 `EventRecorder` 验证 `TriggerEvent` 的形状。
+`ScriptedLLM`、`OutputRecorder` 与其他工具见[测试](../dev/testing.md)。
 
 ## 疑难排解
 
 - **Module not found**。 `module:` 路径是相对于生物目录。如果会有歧义就用绝对路径。
 - **工具没有出现在 prompt 里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模组里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
-- **`needs_context=True` 但测试里 `context` 是 `None`**。 `TestAgentBuilder` 会提供 context；如果要用频道或记忆，确认你有调用 `.with_session(...)`。
 - **触发器不会 resume**。 在类别将 `resumable = True` 并实作 `to_resume_dict()`。
 
 ## 延伸阅读

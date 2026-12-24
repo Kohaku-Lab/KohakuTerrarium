@@ -53,7 +53,7 @@ def add_config_subparser(subparsers):
         "--all",
         dest="include_builtins",
         action="store_true",
-        help="Include the built-in models",
+        help="Include the models of providers without a key",
     )
     l_show = llm_sub.add_parser("show", help="Show one model")
     l_show.add_argument("name")

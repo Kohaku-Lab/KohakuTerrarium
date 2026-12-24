@@ -70,6 +70,6 @@ async def run_command(
         raise
     text = out.decode("utf-8", "replace")
     if code:
-        last = " ".join(said[-3:]) or text.strip()
+        last = " ".join((said or text.split("\n"))[-3:]).strip()
         raise failure(f"{name}: {last[-SHOWN_CHARS:] or code}")
     return text

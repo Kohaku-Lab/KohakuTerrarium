@@ -151,7 +151,7 @@ kt admin set-admin-token
 
 ```bash
 HOST=$(kt admin show-host-token --yes)
-ADMIN=$(... 從 set-admin-token 的輸出儲存)
+ADMIN="..."   # ~/.kohakuterrarium/config.toml 裡的 admin_token
 
 # 朋友嘗試改 key → 401
 curl -X POST http://localhost:8001/api/settings/keys \
@@ -171,8 +171,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
 ### 步驟 4：分享主機權杖,保留管理員權杖
 
 把 `$HOST` 發給朋友。**不要**給 `$ADMIN`。前端要求他們登入時,
-他們貼上主機權杖；他們想編輯設定時,UI 會灰掉（等 Vue 管理介面
-上線後會跳「管理員密碼」提示框），而那個只有你有。
+他們貼上主機權杖；他們儲存設定時,前端會要求管理員權杖,而那個只有你有。
 
 ---
 
@@ -201,7 +200,7 @@ loopback_bypass = false         # 在代理後面就關掉
 kt admin users add operator --role admin
 # Password: ************
 # Confirm password: ************
-# user created: id=1 username=operator role=admin
+# user created: id=1 username=operator role=admin kind=-
 ```
 
 寫入 `~/.kohakuterrarium/auth.db`（sqlite、bcrypt 雜湊）。
@@ -212,7 +211,7 @@ kt admin users add operator --role admin
 
 ```bash
 kt admin invitations create --role user --expires-in-hours 168
-# invitation created (id=1, role=user):
+# invitation created (id=1, role=user, kind=trusted):
 #   token: 9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
 #   expires_at: 2026-05-29T12:00:00+00:00
 ```
@@ -221,28 +220,32 @@ kt admin invitations create --role user --expires-in-hours 168
 
 ### 步驟 4：家庭成員註冊
 
-每人用自己的邀請權杖 POST 一次:
+把帶著權杖的連結發給每個人:
+
+```
+http://你的主機:8001/#invite=9f3a8b...
+```
+
+它會打開選擇使用者名稱與密碼的頁面；頁面會先要求主機權杖。之後他們就在那裡用這組名稱
+與密碼登入。你也可以在頁面的**管理** → **邀請**建立邀請，它會直接顯示完整的連結。
+
+腳本可以用 `curl` 註冊與登入:
 
 ```bash
 curl -X POST http://你的主機:8001/api/auth/register \
   -H "Authorization: Bearer $HOST" \
   -H "Content-Type: application/json" \
-  -d '{
-    "username": "alice",
-    "password": "他們選的密碼",
-    "invitation_token": "9f3a8b..."
-  }'
-```
+  -d '{"username":"alice","password":"他們選的密碼","invitation_token":"9f3a8b..."}'
 
-回應設定 session cookie + 回傳使用者資訊。之後他們用使用者名稱 + 密碼登入:
-
-```bash
 curl -X POST http://你的主機:8001/api/auth/login \
   -H "Authorization: Bearer $HOST" \
   -H "Content-Type: application/json" \
   -d '{"username":"alice","password":"他們選的密碼"}' \
   -c alice-cookies.txt
 ```
+
+這樣建立的帳號可以執行指令，因此能讀到主機上的所有東西。建立邀請時加上 `--limited`，
+帳號就不能執行指令；參見[帳號能做什麼](../guides/authentication.md#第-4-層使用者帳戶)。
 
 ### 步驟 5：驗證隔離
 
@@ -274,12 +277,11 @@ kt admin migrate --from-shared-state --to-user operator --dry-run
 # （展示會被移動的內容；安全，不改檔案）
 
 kt admin migrate --from-shared-state --to-user operator
-# 把 <config_dir>/ui_prefs.json + <config_dir>/sessions/*.kohakutr
+# 把網頁的偏好設定、專案與工作階段
 # 移到 users/<operator-id>/
 ```
 
-在任何其他使用者開始用主機之前跑一次,避免他們的空命名空間被你的資料
-意外填入。
+請先停止伺服器：開著的工作階段不會被搬走。
 
 ---
 
@@ -289,8 +291,8 @@ kt admin migrate --from-shared-state --to-user operator
 
 ```bash
 kt admin users disable alice
-# user 'alice' disabled
 #   (dropped 2 active session(s))
+# user 'alice' disabled
 ```
 
 他們的工作階段立即撤銷；之後登入失敗,直到你 `kt admin users enable alice`。
@@ -318,29 +320,24 @@ CLI 拒絕降級 / 停用最後一個活躍管理員,避免你把自己鎖在外
 
 ```bash
 kt admin users list
-# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN
-# ----------------------------------------------------------------------
-# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00
-# 2     alice                     user      yes       2026-05-22T13:50:11+00:00
-# 3     bob                       user      no        -
+# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN                        KIND
+# ----------------------------------------------------------------------------------------------------
+# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00         -
+# 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
+# 3     bob                       user      no        -                                 limited
 ```
 
 ### 重設密碼（管理員）
 
-目前沒有「重設」動詞，管理員透過 API 重新發:
-
 ```bash
-# 管理員用自己的工作階段直接呼叫 auth API：
-curl -X PATCH http://localhost:8001/api/auth/users/2 \
-  -H "Authorization: Bearer $HOST" \
-  -H "X-Admin-Token: $ADMIN" \
-  -c admin-cookies.txt \
-  -b admin-cookies.txt \
-  -d '{"is_active": false}'
-# 然後刪除並重建該使用者（kt admin users delete / add）。
+kt admin users reset-password alice
+# New password: ************
+# Confirm password: ************
+#   (dropped 1 active session(s))
+# user 'alice' has a new password
 ```
 
-`kt admin users reset-password` 在路線圖上。 <!-- kt-docs: skip: not implemented yet -->
+帳號與工作階段都保留；這個人需要重新登入。
 
 ---
 
@@ -464,7 +461,6 @@ curl http://你的主機:8001/api/auth/capabilities
 - Web UI 支援以上每一層：伺服器要求時，它會請你登入或輸入管理員權杖；
   各主機的權杖則存在主機清單裡。腳本可以用 `curl` + cookies，
   或者 `Authorization: Bearer` 配 API 權杖。
-- 跨主機工作階段匯入 / 匯出、密碼重設、2FA，都推到 1.6+。
 
 架構 / 威脅模型 / 為什麼這麼設計的閱讀,參見
 [身份驗證指南](../guides/authentication.md)。

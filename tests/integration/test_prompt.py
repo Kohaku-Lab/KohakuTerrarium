@@ -350,7 +350,8 @@ class TestPromptIntegration:
             # ``info`` delivers both tiers in one round-trip, including the
             # reference material no prompt mode inlines.
             assert "## Reference" in convo
-            assert llm.call_count == 1
+            # The model reads the document in the same turn and goes on.
+            assert llm.call_count == 2
 
             # 4. ``build_context_message`` — the helper the controller uses
             # to wrap event content (+ optional running-job status) into a

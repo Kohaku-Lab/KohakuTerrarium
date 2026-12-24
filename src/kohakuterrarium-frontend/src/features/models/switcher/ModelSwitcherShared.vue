@@ -12,11 +12,13 @@
          viewport, which pushed the popover off-screen at zoom > 1.
          Drawer positions relative to the viewport itself. -->
     <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" @click="popoverVisible = !popoverVisible">
-      <span v-if="loading && !models.length" class="text-warm-400 text-[11px]">{{ t("switcher.loadingModels") }}</span>
+      <span v-if="loading && !models.length" class="text-warm-400 kt-text-caption">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
-        <span class="font-mono text-[11px] truncate max-w-[18rem]">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
-        <span v-if="currentVariationSummary" class="model-pill-variation text-[10px] text-warm-400 shrink-0">
-          {{ currentVariationSummary }}
+        <span class="flex items-center gap-x-2 min-w-0" :class="ctx.setting && 'flex-wrap'">
+          <span class="font-mono kt-text-caption truncate max-w-[18rem]">{{ currentLabel || toValue(ctx.noModel) || t("switcher.noModel") }}</span>
+          <span v-if="currentVariationSummary" class="model-pill-variation kt-text-micro text-warm-400 shrink-0">
+            {{ currentVariationSummary }}
+          </span>
         </span>
         <el-icon class="shrink-0 ml-auto text-warm-400"><ArrowDown /></el-icon>
       </template>
@@ -48,39 +50,39 @@
             </div>
             <div v-else class="model-switcher-heading">{{ t("switcher.savedPresets") }}</div>
             <div :id="`${uid}-list`" :key="[draftProvider, showCatalog].join('/')" :role="catalogBackend ? 'tabpanel' : 'region'" :aria-label="t(showCatalog ? 'switcher.providerModels' : 'switcher.savedPresets')" class="min-h-0 flex-1 overflow-y-auto">
-              <div v-if="providersError" class="text-warm-500 text-[11px] p-2" role="status">{{ providersError }}</div>
-              <div v-if="inventoryError" class="text-coral text-[11px] p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
+              <div v-if="providersError" class="text-warm-500 kt-text-caption p-2" role="status">{{ providersError }}</div>
+              <div v-if="inventoryError" class="text-coral kt-text-caption p-2" role="alert">{{ t("switcher.savedFailed", { error: inventoryError }) }}</div>
               <template v-if="showCatalog">
-                <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 text-[11px] p-2">{{ t("switcher.configureProvider") }}</div>
+                <div v-if="!catalogBackend.available && filteredCatalog.length" class="text-warm-500 kt-text-caption p-2">{{ t("switcher.configureProvider") }}</div>
                 <template v-for="row in filteredCatalog.slice(0, catalogLimit)" :key="row.id">
                   <button type="button" class="model-row" :class="{ 'is-active': selectedId === row.id }" @click="row.stalePreset ? refreshCatalogSelection() : (selectedId = row.id)">
-                    <span class="font-medium text-[12px] truncate">{{ row.preset?.model && row.preset.model !== row.id ? row.preset.name : row.name || row.id }}</span>
-                    <span v-if="row.stalePreset" class="text-[10px] text-warm-500">{{ t("switcher.refreshPreset") }}</span>
-                    <span v-else-if="row.preset?.model && row.preset.model !== row.id" class="text-[10px] text-warm-400 font-mono truncate">{{ row.preset.model }}</span>
-                    <span v-else-if="row.name && row.name !== row.id" class="text-[10px] text-warm-400 font-mono truncate">{{ row.id }}</span>
+                    <span class="font-medium kt-text-body truncate">{{ row.preset?.model && row.preset.model !== row.id ? row.preset.name : row.name || row.id }}</span>
+                    <span v-if="row.stalePreset" class="kt-text-micro text-warm-500">{{ t("switcher.refreshPreset") }}</span>
+                    <span v-else-if="row.preset?.model && row.preset.model !== row.id" class="kt-text-micro text-warm-400 font-mono truncate">{{ row.preset.model }}</span>
+                    <span v-else-if="row.name && row.name !== row.id" class="kt-text-micro text-warm-400 font-mono truncate">{{ row.id }}</span>
                   </button>
                   <div v-if="selectedId === row.id && row.preset_choices?.length" class="px-2 py-1.5 flex items-center flex-wrap gap-1">
-                    <span class="text-[11px] text-warm-500">{{ t("switcher.choosePreset") }}</span>
+                    <span class="kt-text-caption text-warm-500">{{ t("switcher.choosePreset") }}</span>
                     <button v-for="name in row.preset_choices" :key="name" type="button" class="variation-chip" @click="selectSavedAlias(name)">{{ name }}</button>
                   </div>
                 </template>
                 <button v-if="filteredCatalog.length > catalogLimit" type="button" class="variation-chip" @click="catalogLimit += 50">{{ t("switcher.showMore", { count: filteredCatalog.length - catalogLimit }) }}</button>
-                <div v-if="catalogBusy || catalogError || !filteredCatalog.length" class="text-warm-500 text-[11px] p-2" role="status">
+                <div v-if="catalogBusy || catalogError || !filteredCatalog.length" class="text-warm-500 kt-text-caption p-2" role="status">
                   {{ catalogBusy ? t("switcher.loadingProvider") : catalogError || t("switcher.noProviderMatch") }}
                 </div>
               </template>
               <template v-else>
                 <button v-for="preset in filteredPresets" :key="preset.name" type="button" class="model-row" :class="{ 'is-active': draftPreset === preset.name, 'is-unavailable': !preset.available }" @click="selectPreset(preset.name)">
                   <div class="flex items-center gap-2 w-full">
-                    <span class="font-medium text-[12px] truncate">{{ preset.name }}</span>
-                    <span v-if="preset.is_default" class="text-[9px] px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
-                    <span v-if="hasVariations(preset)" class="text-[9px] text-warm-400 shrink-0">{{ t("switcher.options", { count: Object.keys(preset.variation_groups).length }) }}</span>
+                    <span class="font-medium kt-text-body truncate">{{ preset.name }}</span>
+                    <span v-if="preset.is_default" class="kt-text-micro px-1 rounded bg-iolite/20 text-iolite uppercase shrink-0">{{ t("switcher.default") }}</span>
+                    <span v-if="hasVariations(preset)" class="kt-text-micro text-warm-400 shrink-0">{{ t("switcher.options", { count: Object.keys(preset.variation_groups).length }) }}</span>
                   </div>
-                  <div class="text-[10px] text-warm-400 font-mono truncate w-full">
+                  <div class="kt-text-micro text-warm-400 font-mono truncate w-full">
                     {{ preset.model }}<span v-if="preset.provider_missing"> · {{ t("switcher.providerMissing") }}</span>
                   </div>
                 </button>
-                <div v-if="!filteredPresets.length && !inventoryError" class="text-warm-400 text-[11px] italic p-2 text-center">{{ loading ? t("switcher.loadingSaved") : t("switcher.noPresetMatch") }}</div>
+                <div v-if="!filteredPresets.length && !inventoryError" class="text-warm-400 kt-text-caption italic p-2 text-center">{{ loading ? t("switcher.loadingSaved") : t("switcher.noPresetMatch") }}</div>
               </template>
             </div>
           </div>
@@ -96,31 +98,33 @@
           </div>
         </div>
 
-        <div v-if="draftPresetData && !contextClash && !ctx.setting" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
+        <div v-if="draftPresetData && !contextClash && !ctx.noContext" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[10px] uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
+            <span class="kt-text-micro uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
             <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
             <button v-for="count in contextSuggestions" :key="count" type="button" class="variation-chip" :class="{ 'is-active': contextPinned && contextValue === count }" :aria-pressed="contextPinned && contextValue === count" :data-context-pick="count" @click="contextDraft.pick(count)">{{ count === contextWindow ? t("switcher.sizeOfModel", { size: formatContext(count) }) : formatContext(count) }}</button>
           </div>
-          <div class="text-[10px]" data-test="model-context-note">
+          <div class="kt-text-micro" data-test="model-context-note">
             <span v-if="contextInvalid" class="text-coral" role="alert">{{ t("switcher.contextInvalid") }}</span>
             <span v-else-if="contextExceeds" class="text-amber" role="status" data-test="model-context-warning">{{ t("switcher.contextOver", { size: formatContext(contextWindow) }) }}</span>
             <span v-else-if="contextWindow" class="text-warm-400">{{ t("switcher.contextWindow", { size: formatContext(contextWindow) }) }}</span>
-            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t("switcher.contextHint") }}</span>
+            <span v-if="!contextInvalid && !contextPinned" class="text-warm-400"> {{ t(ctx.setting ? "switcher.contextHintNew" : "switcher.contextHint") }}</span>
           </div>
         </div>
+
+        <el-checkbox v-if="saveForNew" v-model="alsoForNew" class="self-start !h-auto max-md:min-h-9" data-test="model-for-new">{{ t("switcher.alsoForNew") }}</el-checkbox>
 
         <!-- Footer: selector preview + actions -->
         <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-2 border-t border-warm-100 dark:border-warm-800">
           <div class="flex-1 min-w-0">
-            <div class="text-[10px] text-warm-400">{{ t("switcher.selector") }}</div>
-            <code class="font-mono text-[11px] text-warm-700 dark:text-warm-300 break-all sm:truncate block">
+            <div class="kt-text-micro text-warm-400">{{ t("switcher.selector") }}</div>
+            <code class="font-mono kt-text-caption text-warm-700 dark:text-warm-300 break-all sm:truncate block">
               {{ draftSelector || "—" }}
             </code>
           </div>
           <div class="flex items-center gap-2 justify-end shrink-0">
             <el-button size="small" @click="popoverVisible = false">{{ t("common.cancel") }}</el-button>
-            <el-button size="small" type="primary" :disabled="!canPickModel || applying || !draftSelector || (!needsUpdate && isCurrent(draftSelector)) || contextInvalid || draftPresetData?.provider_missing || (showCatalog && !catalogBackend.available)" :loading="applying" @click="applySelection">{{ buttonLabel }}</el-button>
+            <el-button size="small" type="primary" :disabled="applying || !canApply" :loading="applying" @click="applySelection">{{ buttonLabel }}</el-button>
           </div>
         </div>
       </div>
@@ -130,7 +134,7 @@
 
 <script setup>
 import { computed, ref, reactive, toValue, useId, watch, onMounted, onUnmounted } from "vue"
-import { ElButton, ElDrawer, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from "element-plus"
+import { ElButton, ElCheckbox, ElDrawer, ElIcon, ElInput, ElMessage, ElOption, ElSelect } from "element-plus"
 import { ArrowDown } from "@element-plus/icons-vue"
 
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
@@ -528,7 +532,18 @@ function onPickTarget(target) {
   ctx.selectTarget(target)
 }
 
+// A tick in the picker of a creature: the model also becomes the one new creatures start with.
+const saveForNew = computed(() => toValue(ctx.saveForNew) || null)
+const alsoForNew = ref(false)
+const switches = computed(() => needsUpdate.value || !isCurrent(draftSelector.value))
+const canApply = computed(() => {
+  if (!canPickModel.value || !draftSelector.value || contextInvalid.value || draftPresetData.value?.provider_missing) return false
+  if (showCatalog.value && !catalogBackend.value.available) return false
+  return switches.value || (!!saveForNew.value && alsoForNew.value)
+})
+
 const buttonLabel = computed(() => {
+  if (!switches.value && alsoForNew.value) return t("common.save")
   if (needsUpdate.value) return t("switcher.updateSwitch")
   if (ctx.setting) return t("switcher.use")
   return needsSave.value ? t("switcher.saveSwitch") : t("switcher.switch")
@@ -578,7 +593,8 @@ async function updateCatalogSelection(row) {
 
 async function applySelection() {
   const modelName = draftSelector.value
-  if (!canPickModel.value || applying.value || !modelName || (!needsUpdate.value && isCurrent(modelName)) || contextInvalid.value || draftPresetData.value?.provider_missing || (showCatalog.value && !catalogBackend.value.available)) return
+  if (applying.value || !canApply.value) return
+  const keep = alsoForNew.value && saveForNew.value
   const target = selectedTarget.value
   const wasTerrarium = isTerrarium.value
   applying.value = true
@@ -588,10 +604,13 @@ async function applySelection() {
     // The host context owns the route/session/target resolution and state
     // update; it returns the canonical ``provider/name[@variations]`` the
     // backend accepted so the pill matches what ``/model`` would show.
-    const canonical = await ctx.switchModel({ target, selector: modelName })
-    const label = wasTerrarium ? t("switcher.switchedTarget", { target, model: canonical }) : t("switcher.switched", { model: canonical })
-    // A host that keeps a setting says itself what was saved.
-    if (!ctx.setting) ElMessage.success(label)
+    if (switches.value) {
+      const canonical = await ctx.switchModel({ target, selector: modelName })
+      const label = wasTerrarium ? t("switcher.switchedTarget", { target, model: canonical }) : t("switcher.switched", { model: canonical })
+      // A host that keeps a setting says itself what was saved.
+      if (!ctx.setting) ElMessage.success(label)
+    }
+    if (keep) await keepForNew(keep, modelName)
     popoverVisible.value = false
   } catch (err) {
     ElMessage.error(t("switcher.switchFailed", { error: err?.response?.data?.detail || err?.message || err }))
@@ -600,10 +619,20 @@ async function applySelection() {
   }
 }
 
+async function keepForNew(save, selector) {
+  try {
+    ElMessage.success(t("switcher.savedForNew", { model: await save(selector) }))
+    await refreshModels()
+  } catch (err) {
+    ElMessage.error(t("switcher.newNotSaved", { error: err?.response?.data?.detail || err?.message || err }))
+  }
+}
+
 let selectionVersion = 0
 watch([activeInstanceId, selectedTarget, popoverVisible, draftProvider, showSaved, selectedId, draftSelector], () => selectionVersion++, { flush: "sync" })
 watch(popoverVisible, (open) => {
   if (!open) return
+  alsoForNew.value = false
   resetDraftFromCurrent()
   revalidateIfStale().then(() => reconcileDraft())
 })
@@ -684,7 +713,7 @@ onUnmounted(() => {
 
 .model-switcher-heading {
   margin-bottom: 0.25rem;
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -783,7 +812,7 @@ html.dark .provider-tabs {
   border: 0;
   border-radius: 4px 4px 0 0;
   background: transparent;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
   line-height: 1;
   white-space: nowrap;
   text-align: left;
@@ -816,7 +845,7 @@ html.dark .provider-tabs {
 }
 .provider-tab-count {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--kg-muted);
@@ -886,7 +915,7 @@ html.dark .source-tabs {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  font-size: 11px;
+  font-size: var(--kt-fs-caption);
   line-height: 1;
   white-space: nowrap;
   color: #6a645f;
@@ -954,7 +983,7 @@ html.dark .source-tab.is-active {
 .variation-group-title {
   margin-bottom: 0.25rem;
   overflow: hidden;
-  font-size: 10px;
+  font-size: var(--kt-fs-micro);
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -968,7 +997,7 @@ html.dark .source-tab.is-active {
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 30%, transparent);
   background: transparent;
-  font-size: 11px;
+  font-size: var(--kt-fs-caption);
   line-height: 1.3;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -990,12 +1019,12 @@ html.dark .source-tab.is-active {
 @media (pointer: coarse) {
   .variation-chip {
     padding: 0.4rem 0.8rem;
-    font-size: 13px;
+    font-size: var(--kt-fs-body);
   }
   .provider-tab,
   .source-tab {
     height: 2.25rem;
-    font-size: 13px;
+    font-size: var(--kt-fs-body);
   }
   .model-row {
     padding: 0.6rem 0.5rem;

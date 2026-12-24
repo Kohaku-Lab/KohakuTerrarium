@@ -122,6 +122,21 @@ describe("buildAddPlan", () => {
     expect(JSON.stringify(steps)).not.toMatch(/privileged|start/)
   })
 
+  it("puts everybody of the session into a channel that comes with the creature", () => {
+    const joining = form("creature", {
+      name: "rev",
+      configPath: "p",
+      newChannels: ["findings"],
+      listen: ["tasks", "findings"],
+    })
+    const wires = buildAddPlan(joining, ["root", "swe"]).filter((s) => s.op === "wire")
+    const on = (channel, direction) =>
+      wires.filter((s) => s.channel === channel && s.direction === direction).map((s) => s.creature)
+    expect(on("findings", "listen")).toEqual(["root", "swe", NEW])
+    expect(on("findings", "send")).toEqual(["root", "swe"])
+    expect(on("tasks", "listen")).toEqual([NEW])
+  })
+
   it("sends inline YAML instead of a path for the inline kind", () => {
     const [step] = buildAddPlan(form("inline", { name: "x", configYaml: "system_prompt: hi" }))
     expect(step).toEqual({

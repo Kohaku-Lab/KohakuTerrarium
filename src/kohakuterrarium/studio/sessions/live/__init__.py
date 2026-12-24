@@ -11,6 +11,7 @@ from kohakuterrarium.studio.sessions.live.registry import (
     path_key,
     registry_file,
 )
+from kohakuterrarium.studio.sessions.live.starting import starting
 from kohakuterrarium.studio.sessions.live.tracking import (
     forget,
     mark_live,
@@ -26,6 +27,7 @@ __all__ = [
     "mark_live",
     "path_key",
     "registry_file",
+    "starting",
     "track",
     "untrack_store",
 ]

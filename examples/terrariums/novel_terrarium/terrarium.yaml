@@ -32,11 +32,6 @@ terrarium:
     seed:       { description: "User's story seed prompt" }
     ideas:      { description: "Story concept from brainstorm to planner" }
     outline:    { description: "Chapter outlines from planner to writer" }
-    draft:      { description: "Completed chapter summaries" }
+    draft:      { description: "Announcement of the finished book" }
     feedback:   { description: "Feedback from writer back to brainstorm" }
     team_chat:  { description: "Team-wide shared context and announcements" }
-
-  interface:
-    type: cli
-    observe: [seed, ideas, outline, draft, feedback, team_chat]
-    inject_to: [seed, feedback]

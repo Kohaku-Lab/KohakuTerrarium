@@ -31,11 +31,11 @@ Legend:
 | `kt config llm default <name>` | Settings → Models → **Default model** | ✅ |
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
 | `kt config key list/set` | Settings → Providers → inline key field | ✅ |
-| `kt config key delete` | Settings → Providers → trashcan next to a saved key | ✅ |
+| `kt config key delete` | Settings → Providers → **···** beside the key → **Delete API key** | ✅ |
 | `kt login codex` | Settings → Providers → Codex row → **Log in** | ✅ |
 | `kt login <openai/anthropic/...>` | Settings → Providers → inline key field (those providers use API keys, not OAuth) | ✅ |
-| `kt config mcp list/add/delete` | Settings → **MCP servers** | ✅ |
-| `kt config mcp edit` | Settings → MCP servers → row **Edit** button → modal | ✅ |
+| `kt config mcp list/add/delete` | Settings → **MCP Servers** | ✅ |
+| `kt config mcp edit` | Settings → MCP Servers → row **Edit** button → modal | ✅ |
 | `kt config spawn show/set` | Settings → **Creature runtime** → Room for spawned creatures | ✅ |
 | `kt config node show/set` | Settings → **Creature runtime** → Where creatures run | ✅ |
 | `kt config logs show/set` | Settings → **Software** → Log files | ✅ |
@@ -63,7 +63,7 @@ Legend:
 | `kt edit @pkg/...` | Library → Installed → **Edit files**, or **Open in Studio** for a linked package | ✅ |
 | `kt extension list` | Library → **Modules** | ✅ |
 | `kt extension info <name>` | Library → Modules → the module | ✅ |
-| `kt mcp list --agent <path>` | Settings → MCP → row **Edit** modal → "Used by" list | ✅ |
+| `kt mcp list --agent <path>` | Settings → MCP Servers → row **Edit** → the creatures that use it | ✅ |
 
 ## Update / self-update
 

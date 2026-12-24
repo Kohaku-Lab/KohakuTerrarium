@@ -26,8 +26,6 @@ function create() {
   const instances = useInstancesStore()
   const tabs = useTabsStore()
   const open = ref(false)
-  // The session tab `show` led to, until that session takes it.
-  const led = ref("")
   const targets = shallowRef([])
   const finished = shallowRef({})
   const settled = reactive(new Map())
@@ -87,8 +85,7 @@ function create() {
   function show(item) {
     const target = item.scope || item.sessionId
     open.value = false
-    led.value = target
-    tabs.openTab({ kind: "attach", id: `attach:${target}`, target })
+    void tabs.openSurface(target, "chat")
     const chat = useChatStore(target)
     // A session opened just now names its conversations once it is loaded.
     const loaded = watch(
@@ -106,7 +103,7 @@ function create() {
     }
   }
 
-  return { open, led, items, finished, sessionName, answer, show, stop: subscribeAttention(read) }
+  return { open, items, finished, sessionName, answer, show, stop: subscribeAttention(read) }
 }
 
 /** What waits for the user in any session, shared by the pill, the sheet, the Lab and the session. */

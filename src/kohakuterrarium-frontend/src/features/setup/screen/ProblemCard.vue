@@ -1,18 +1,18 @@
 <template>
   <section class="kt-v2-b rounded-xl border border-coral/40 bg-coral/5 p-4 flex flex-col gap-3" role="alert" data-control="setup.problem" :data-test="`setup-problem-${problem.id}`">
     <div>
-      <h3 class="m-0 text-sm font-semibold text-warm-800 dark:text-warm-100 break-words">{{ problem.title.text }}</h3>
-      <p class="m-0 mt-1 text-[13px] leading-5 text-warm-600 dark:text-warm-300 break-words">{{ problem.cause.text }}</p>
+      <h3 class="m-0 kt-text-body font-semibold text-warm-800 dark:text-warm-100 break-words">{{ problem.title.text }}</h3>
+      <p class="m-0 mt-1 kt-text-caption leading-5 text-warm-600 dark:text-warm-300 break-words">{{ problem.cause.text }}</p>
     </div>
-    <details v-if="problem.detail" class="text-[13px] text-warm-500">
+    <details v-if="problem.detail" class="kt-text-caption text-warm-500">
       <summary class="min-h-8 flex items-center gap-1 cursor-pointer">{{ t("setup.details") }}<span class="i-carbon-chevron-down" aria-hidden="true" /></summary>
-      <pre class="m-0 mt-1 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">{{ problem.detail }}</pre>
+      <pre class="m-0 mt-1 font-mono kt-text-code leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">{{ problem.detail }}</pre>
     </details>
     <div v-if="open" class="flex flex-col gap-2" data-test="setup-problem-open">
       <PickList v-if="rows" :rows="rows" @pick="$emit('act', open.id, $event)" />
       <AddressForm v-else-if="open.id === 'edit_address'" :apis="apis" :start="request" @send="$emit('act', open.id, $event)" />
       <ValueForm v-else-if="FORMS[open.id]" :key="open.id" :kind="FORMS[open.id]" @send="$emit('act', open.id, $event)" />
-      <p v-else class="m-0 text-[13px] leading-5 text-warm-600 dark:text-warm-300 break-words select-text">{{ open.text }}</p>
+      <p v-else class="m-0 kt-text-caption leading-5 text-warm-600 dark:text-warm-300 break-words select-text">{{ open.text }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
       <button v-for="(action, i) in problem.actions" :key="action.id" type="button" :class="i || form ? SECONDARY : PRIMARY" :data-test="`setup-act-${action.id}`" @click="act(action)">{{ action.label }}</button>

@@ -58,8 +58,8 @@ tags:
 前兩個會為 pipeline 生出一隻生物，吃同樣的關鍵字參數：
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
+await agent(config, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`：`AgentConfig`、檔案系統路徑，或
@@ -81,7 +81,7 @@ factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentF
 ```python
 from kohakuterrarium.compose import agent, factory
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     r1 = await swe("Read the repo.")
     r2 = await swe("Now fix the auth bug.")   # 同一段對話
 
@@ -95,8 +95,8 @@ r2 = await coder("Task 2")                    # 又是另一個全新的 agent
 `LLMNotConfiguredError`，在 `agent()` / 第一次呼叫 `factory`
 的當下就拋，而不是之後變成一個空回覆。
 
-第三個 `step(creature)` 用的是已經住在生態瓶裡的生物。牠保有自己的對話、
-session 和在生態瓶裡的位置，pipeline 只決定什麼時候問牠：
+第三個 `step(creature)` 用的是已經住在生態瓶裡的生物。它保有自己的對話、
+session 和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -198,12 +198,12 @@ Product 結果是一個 tuple，按分支順序排列。某個分支拋錯時，
 其他分支會先被取消 (並等待完成)，例外才往上傳，
 不會留下脫韁的 agent 繼續燒 LLM 輪次。
 
-只要有一個好答案就行時，用最先答好的：
+只要有一個好答案就行時，問兩個模型（名稱見 `kt model list`），用最先答好的：
 
 ```python
 from kohakuterrarium.compose import first
 
-quick = first(factory(config, llm="fast"), factory(config, llm="other"))
+quick = first(factory(config, llm="claude-haiku-5.5"), factory(config, llm="gpt-6-luna"))
 answer = await quick("What is recursion?")
 ```
 
@@ -324,7 +324,7 @@ pipeline = (
 - 你想要原生的 Python 控制流 (`for`、`if`、`try`、`gather`)。
 
 兩者可以混搭：`step()` 用的是運行中生態瓶裡的生物；給 `agent()` /
-`factory()` 傳 `engine=`，牠們的生物就會加進同一個引擎。
+`factory()` 傳 `engine=`，它們的生物就會加進同一個引擎。
 
 ## 疑難排解
 

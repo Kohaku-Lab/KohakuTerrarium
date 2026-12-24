@@ -32,7 +32,9 @@ from kohakuterrarium.studio.sessions.summary.record import (
 from kohakuterrarium.studio.sessions.summary.sources import one_line
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
 from kohakuterrarium.studio.setup.readiness import stay_open
-from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
+from kohakuterrarium.terrarium.creature.modules import (
+    agent_toggle_plugin,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -77,6 +79,7 @@ class GemSession:
                 await self._engine.start(creature.creature_id)
             if creature.agent.paused:
                 creature.agent.resume()
+            creature.look = self._gem.look or creature.look
             await self._equip(creature.agent)
             self._desk.places.look()
             return creature
@@ -138,7 +141,7 @@ class GemSession:
             try:
                 session = await resume_session(self._service, saved, restore_runs=False)
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
-                logger.exception("The session of a Gem cannot be loaded", gem=path)
+                logger.exception("The session of a Gems cannot be loaded", gem=path)
                 self._replaced = f"its session could not be loaded ({exc})"
             else:
                 await self._enter(session.session_id)
@@ -161,6 +164,7 @@ class GemSession:
             pwd=await asyncio.to_thread(self._folder),
             name=self._gem.name,
             watched=False,
+            comes_back=False,
         )
         await self._enter(session.session_id)
         store = self._engine._session_stores[session.session_id]

@@ -189,6 +189,8 @@ async def _resume_reserved_manifest(
             creature.config_ref = item.config_ref
             creature.source_ref = item.source_ref
             creature.former_ids = item.former_ids
+            creature.unsettled = item.unsettled
+            creature.look = item.look or creature.look
             created.append(creature)
 
         graph = engine._topology.graphs[manifest.graph_id]
@@ -264,6 +266,9 @@ async def _resume_reserved_manifest(
         # succeeds so a failed resume cannot append startup state or events.
         with _checkpoint.suppress(engine):
             await engine.attach_session(manifest.graph_id, store)
+            # Their turns are still held.
+            for creature in created:
+                await engine.settle(creature)
         engine._restoring_stores.pop(manifest.graph_id, None)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:

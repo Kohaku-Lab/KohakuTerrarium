@@ -54,21 +54,30 @@ def run_command(args: argparse.Namespace) -> int:
         )
 
     return run_and_follow(
-        start, llm=args.llm, log_level=args.log_level, log_stderr=args.log_stderr
+        start,
+        llm=args.llm,
+        log_level=args.log_level or "INFO",
+        log_stderr=args.log_stderr,
     )
 
 
 def resume_command(args: argparse.Namespace) -> int:
     """``kt resume``."""
-    return resume_cli(
-        args.session,
-        args.pwd,
-        args.log_level,
-        last=args.last,
-        io_mode=args.mode,
-        llm=args.llm,
-        log_stderr=args.log_stderr,
-        missing_images=args.missing_images,
+
+    def start() -> int:
+        return resume_cli(
+            args.session,
+            args.pwd,
+            args.log_level,
+            last=args.last,
+            io_mode=args.mode,
+            llm=args.llm,
+            log_stderr=args.log_stderr,
+            missing_images=args.missing_images,
+        )
+
+    return run_and_follow(
+        start, llm=args.llm, log_level=args.log_level, log_stderr=args.log_stderr
     )
 
 

@@ -1205,16 +1205,36 @@ export const sessionAPI = {
    * Search what a session has said and done.
    * @param {string} sessionName
    * @param {{q: string, mode?: string, k?: number, agent?: string,
-   *          types?: string[]}} opts  ``types``: only these types of event
+   *          types?: string[], wait?: number}} opts  ``types``: only these types of
+   *          event; ``wait``: seconds until it answers with what is read so far, and
+   *          ``reading: {done, total}``
    */
-  async searchHistory(sessionName, { q, mode = "auto", k = 10, agent = null, types = [] } = {}) {
+  async searchHistory(
+    sessionName,
+    { q, mode = "auto", k = 10, agent = null, types = [], wait } = {},
+  ) {
     const params = new URLSearchParams({ q, mode, k })
     if (agent) params.set("agent", agent)
     for (const type of types) params.append("type", type)
+    if (wait !== undefined) params.set("wait", wait)
     return historySearchRequest(sessionName, ["/search", "/memory/search"], {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
+  },
+
+  /**
+   * Have a session's history read for the searches to come.
+   * @param {string} sessionName
+   * @param {number} wait  seconds until it answers
+   * @returns {Promise<{done?: number, total?: number}>}  how far it is, empty when complete
+   */
+  async prepareSearch(sessionName, wait = 0) {
+    const { data } = await api.post(`/sessions/${sessionName}/search/prepare`, null, {
+      params: { wait },
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
   },
 
   /**
@@ -2030,7 +2050,7 @@ const NODE_STATUS_CALLS = 3
  * Cluster (lab-host) nodes API.
  *
  * The lab-host mode exposes a list of connected sites (host + workers).
- * In standalone mode every endpoint returns 404 — callers must catch.
+ * In standalone mode every endpoint but `labStatus` returns 404: ask that one first.
  * See ``api/routes/nodes.py`` for the backend.
  *
  * Wire field is ``node_id`` (immutable contract).  Frontend code uses

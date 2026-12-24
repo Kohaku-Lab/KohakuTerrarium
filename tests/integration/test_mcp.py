@@ -64,7 +64,7 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.errors import MCPConfigError, MCPConnectionError
+from kohakuterrarium.errors import MCPConfigError, MCPConnectionError, MCPError
 from kohakuterrarium.mcp import oauth
 from kohakuterrarium.mcp.client import (
     MCPClientManager,
@@ -77,7 +77,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.runtime_prompt import apply_managed_section
 from kohakuterrarium.testing import mcp_http
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from kohakuterrarium.testing.mcp_http import bearer_mcp_server, closed_loopback_port
+from kohakuterrarium.testing.mcp_http import bearer_mcp_server, refused_loopback_port
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.logging import ColoredFormatter
 
@@ -90,6 +90,8 @@ from tests.helpers.waiting import wait_until
 # ---------------------------------------------------------------------------
 
 _GREETER_SERVER = '''\
+import os
+
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP(
@@ -129,6 +131,8 @@ def card(name: str) -> str:
 @mcp.tool()
 def shout(text: str) -> str:
     """Return text uppercased."""
+    if text == "crash":
+        os._exit(3)
     return text.upper()
 
 
@@ -599,6 +603,17 @@ class TestMcpIntegration:
         err_result = await manager.call_tool("greeter", "explode", {"reason": "kaboom"})
         assert err_result.startswith("[MCP Error]")
         assert "boom: kaboom" in err_result
+
+        # A server that dies fails the call that was running, once; the next
+        # one, also a read of a resource, is answered by a new process.
+        for ask in (
+            lambda: manager.call_tool("greeter", "shout", {"text": "back"}),
+            lambda: manager.read_resource("greeter", "greeter://last"),
+        ):
+            with pytest.raises(MCPError, match="greeter ended during this call"):
+                await manager.call_tool("greeter", "shout", {"text": "crash"})
+            assert await ask() in ("BACK", "last greeted: nobody")
+            assert manager.servers["greeter"].status == "connected"
 
         # Unknown tool on a connected server is rejected before any I/O.
         with pytest.raises(ValueError, match="not found on server 'greeter'"):
@@ -1308,7 +1323,10 @@ class TestMcpIntegration:
         env, reuses the stored grant in another manager, and refreshes an
         expired grant from two managers without reopening the browser."""
         token = "kt-it-s3cret-bearer"
-        with bearer_mcp_server(token) as base:
+        with (
+            bearer_mcp_server(token) as base,
+            refused_loopback_port() as closed_port,
+        ):
             url = f"{base}/mcp"
             manager = MCPClientManager()
 
@@ -1328,7 +1346,7 @@ class TestMcpIntegration:
             await manager.disconnect("remote")
 
             loop = asyncio.get_running_loop()
-            closed = f"http://127.0.0.1:{closed_loopback_port()}/mcp"
+            closed = f"http://127.0.0.1:{closed_port}/mcp"
             cases = [
                 (
                     "streamable_http",

@@ -25,7 +25,7 @@ Pick a preset from `~/.kohakuterrarium/llm_profiles.yaml` (or add one with `kt c
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: codex/gpt-6.1-sol
   reasoning_effort: high
 ```
 
@@ -51,6 +51,16 @@ Or override at the command line for one run:
 
 ```bash
 kt run path/to/creature --llm codex/gpt-6-sol
+```
+
+If you want fully inline settings (no profile file), use `model` + `api_key_env` + `base_url`:
+
+```yaml
+controller:
+  model: gpt-4o
+  api_key_env: OPENAI_API_KEY
+  base_url: https://api.openai.com/v1
+  temperature: 0.3
 ```
 
 ### Browse a provider’s models and add one
@@ -82,6 +92,11 @@ used. A built-in model you changed keeps its name and is marked **changed**. KT 
 only what you changed: everything else goes on following later KT versions, and
 **Back to the original** in its **…** menu removes your changes.
 **All settings** has the other fields, the options to choose from and `extra_body`.
+
+The default model carries its own reasoning, speed and context length. Choose them with it in
+**Settings → Models → Default model**, tick **Also for new creatures** in the model menu of a
+session, or write them in the terminal: `kt model default openai/gpt-5.6-sol@reasoning=high,context=200k`.
+They come before what the model usually does.
 
 A provider whose address is on this computer or in its network, for example Ollama,
 needs no key. For a server elsewhere that asks for none, choose **Set Key → Needs no
@@ -138,8 +153,8 @@ to date with the provider's present limits (the row says `updates <name>`), and
 switches the creature. In a session that runs in a server, the lists and the
 saved models are the server's.
 
-In `kt-cli` or `kt-tui`, open `/config`, choose **Browse provider models**,
-filter the provider’s catalog, and confirm the model. Open `/model` to select it.
+To add models without switching, open `/config`, choose **Browse provider models**,
+filter the provider’s catalog, and confirm the model.
 
 The same workflow is available from the CLI. Replace `MODEL_ID` with an ID
 from the first command.
@@ -200,23 +215,13 @@ the approved identity, workspace, model, and product surface under
 The Daybreak Blue alias currently resolves to `gpt-5.6-sol`, so provider
 responses may report that resolved model name.
 
-If you want fully inline settings (no profile file), use `model` + `api_key_env` + `base_url`:
-
-```yaml
-controller:
-  model: gpt-4o
-  api_key_env: OPENAI_API_KEY
-  base_url: https://api.openai.com/v1
-  temperature: 0.3
-```
-
 ## How do I inherit from an OOTB creature?
 
 ```yaml
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: xhigh
+  reasoning_effort: xhigh     # Codex; elsewhere: llm: <model>@reasoning=xhigh
 tools:
   - name: my_tool
     type: custom
@@ -277,10 +282,10 @@ Use `/module set web_search backend deepseek_api` and
 `/module set web_fetch backend deepseek` to switch a running creature.
 In the web and desktop GUI:
 
-- **Session Settings → Tools & Plugins** edits the selected creature's current
+- **Settings → Tools & Plugins** of a session edits the selected creature's current
   configuration. Changes save automatically, apply to subsequent calls, and
   persist across save/resume.
-- **Global Settings → Tools & Plugins** sets defaults for new Studio sessions,
+- **Settings → Tools & Plugins** in the sidebar sets defaults for new Studio sessions,
   including terrarium members and sessions created on laboratory workers.
   Explicit creature options and plugin enablement take precedence.
 
@@ -458,7 +463,7 @@ compact:
   threshold: 0.8
   target: 0.5
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini
+  compact_model: openai/gpt-5.4-mini
 ```
 
 See [Sessions](sessions.md) for what compaction does.
@@ -531,7 +536,7 @@ mcp_servers:
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
-    env: { API_KEY: "${DOCS_API_KEY}" }
+    headers: { Authorization: "Bearer ${DOCS_API_KEY}" }
 ```
 
 Global (`~/.kohakuterrarium/mcp_servers.yaml`) uses the same schema. See [MCP](mcp.md).
@@ -539,7 +544,7 @@ Global (`~/.kohakuterrarium/mcp_servers.yaml`) uses the same schema. See [MCP](m
 ## How do I change the tool call format?
 
 ```yaml
-tool_format: bracket        # default: [/name]@@arg=value\n[name/]
+tool_format: bracket        # [/name]@@arg=value\n[name/]
 # or
 tool_format: xml            # <name arg="value"></name>
 # or
@@ -586,7 +591,7 @@ cannot be parsed or a required entry is invalid, the agent logs a discovery
 warning and continues with an empty skill registry. The Studio catalog reports
 discovery errors instead of listing skills from unselected directories.
 
-## How do I choose dynamic vs static skill mode?
+## How much tool documentation goes into the prompt?
 
 ```yaml
 tool_doc_mode: standard   # default; `info` loads the full docs on demand

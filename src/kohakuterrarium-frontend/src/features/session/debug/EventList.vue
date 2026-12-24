@@ -1,10 +1,10 @@
 <template>
-  <div ref="viewport" class="h-full overflow-y-auto font-mono text-[11px] outline-none" tabindex="0" data-test="v2-debug-list" @scroll="onScroll" @keydown="onKeydown">
-    <div v-if="!rows.length" class="py-10 text-center text-warm-400 font-sans text-xs">{{ emptyLabel }}</div>
+  <div ref="viewport" class="h-full overflow-y-auto font-mono kt-text-caption outline-none" tabindex="0" data-test="v2-debug-list" @scroll="onScroll" @keydown="onKeydown">
+    <div v-if="!rows.length" class="py-10 text-center text-warm-400 font-sans kt-text-caption">{{ emptyLabel }}</div>
     <template v-else>
       <div :style="{ height: `${range.padTop}px` }" />
       <button v-for="(row, i) in shown" :key="row.key" type="button" class="w-full flex items-center gap-2 px-3 text-left border-x-0 border-t-0 border-b kt-v2-line" :class="row.key === selectedKey ? 'bg-iolite/10 text-warm-900 dark:text-warm-100' : 'hover:bg-warm-100 dark:hover:bg-warm-800/50'" :style="{ height: `${rowHeight}px` }" :data-index="range.start + i" @click="$emit('select', row.key)">
-        <span class="text-warm-400 shrink-0 w-20 truncate">{{ timeLabel(row.ts) }}</span>
+        <span class="text-warm-400 shrink-0 w-24 truncate">{{ timeLabel(row.ts) }}</span>
         <span class="shrink-0 px-1.5 rounded max-w-24 truncate" :class="kindClass(row.kind)">{{ row.kind }}</span>
         <span v-if="row.tab || row.module || row.name" class="shrink-0 max-w-40 truncate text-iolite dark:text-iolite-light">{{ row.tab || row.module || row.name }}</span>
         <span class="truncate text-warm-700 dark:text-warm-300">{{ row.preview }}</span>

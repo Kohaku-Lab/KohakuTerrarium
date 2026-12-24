@@ -1,26 +1,26 @@
 <template>
   <section class="kt-prompt kt-v2-b flex flex-col min-h-0 rounded-[14px] border border-amber/50 shadow-lg text-warm-800 dark:text-warm-100" :data-test="`prompt-${item.key}`">
-    <div class="shrink-0 min-h-11 flex items-center gap-2 pl-3.5 pr-0.5 text-[15px]">
+    <div class="shrink-0 min-h-11 flex items-center gap-2 pl-3.5 pr-0.5 kt-text-emphasis">
       <span class="i-carbon-warning-alt text-amber shrink-0" />
-      <h3 class="flex-1 min-w-0 truncate text-[15px] font-normal"><PromptTitle :item="item" /></h3>
+      <h3 class="flex-1 min-w-0 truncate kt-text-emphasis font-normal"><PromptTitle :item="item" /></h3>
       <button v-if="collapsible" type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.ask.collapse')" data-test="prompt-collapse" @click="$emit('collapse')"><span class="i-carbon-chevron-down" /></button>
     </div>
     <template v-if="approval">
       <div class="kt-prompt-body kt-v2-card kt-v2-line shrink min-h-[42px] mx-3 border !rounded-[9px] px-3 py-2" data-test="prompt-body">
         <pre :class="TEXT" data-test="prompt-head">{{ excerpt ? excerpt.head : approval.text }}</pre>
         <template v-if="excerpt">
-          <button type="button" class="w-full flex items-center gap-2 text-left text-[13px] font-medium text-iolite dark:text-iolite-light" data-test="prompt-read" @click="guard(() => $emit('read'))"><span class="i-carbon-overflow-menu-vertical shrink-0" />{{ readLabel }}</button>
+          <button type="button" class="w-full flex items-center gap-2 text-left kt-text-body font-medium text-iolite dark:text-iolite-light" data-test="prompt-read" @click="guard(() => $emit('read'))"><span class="i-carbon-overflow-menu-vertical shrink-0" />{{ readLabel }}</button>
           <pre v-if="excerpt.tail" :class="TEXT" data-test="prompt-tail">{{ excerpt.tail }}</pre>
-          <p v-else class="m-0 text-[13px] leading-5 text-coral-shadow dark:text-coral-light" data-test="prompt-card-cut">{{ t("interaction.cut") }}</p>
+          <p v-else class="m-0 kt-text-body leading-5 text-coral-shadow dark:text-coral-light" data-test="prompt-card-cut">{{ t("interaction.cut") }}</p>
         </template>
       </div>
       <div class="shrink-0 flex gap-2.5 px-3 pt-2.5" :class="ready ? '' : 'opacity-60'">
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
       </div>
-      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3.5 text-left text-[13.5px] text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
+      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3.5 text-left kt-text-body text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
       <!-- A second tap on the line this card grew from lands here, and only opens the details. -->
-      <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 px-3.5 text-left text-[12.5px] text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
+      <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 px-3.5 text-left kt-text-body text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
         <span class="flex-1 min-w-0 truncate">{{ approval.cwd ? t("touch.ask.runsIn", { path: pathEnd(approval.cwd) }) : t("touch.ask.details") }}</span>
         <span class="i-carbon-chevron-right shrink-0" />
       </button>
@@ -50,9 +50,9 @@ const props = defineProps({
 })
 const emit = defineEmits(["answer", "read", "collapse"])
 
-const BUTTON = "kt-v2-b min-h-[46px] px-3.5 rounded-[11px] text-[15.5px] font-medium flex items-center justify-center whitespace-nowrap"
+const BUTTON = "kt-v2-b min-h-[46px] px-3.5 rounded-[11px] kt-text-emphasis font-medium flex items-center justify-center whitespace-nowrap"
 const PRIMARY = "flex-[1.7] bg-iolite text-white active:bg-iolite-shadow"
-const TEXT = "m-0 font-mono text-[13px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
+const TEXT = "m-0 font-mono kt-text-body leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
 
 const { t } = useI18n()
 const { ready, guard } = useSettledTap()

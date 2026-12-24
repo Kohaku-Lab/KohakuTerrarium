@@ -28,7 +28,8 @@ version, and you can go back to any of them.
 | Give it to a creature in every client | **Studio** → the creature | | `canvas` under `tools:` in its config |
 
 It is on by default. The creatures of `kt-biome` can also make pearls while you talk to them in the
-terminal; ktui does not draw them, so open the session in the web page to see them.
+terminal; ktui does not draw them; the line of the call says where to see them: the address of the
+KT server, or `kt serve` and then **Library** → **Pearls**.
 
 ## What a pearl can be
 

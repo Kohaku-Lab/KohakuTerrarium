@@ -67,8 +67,8 @@
   "library.from-source": {"place": "library/browse", "done": "click", "what": "Opens the form for a package that no library has", "opens": true},
   "source.address": {"place": "library/browse", "done": "filled", "what": "The address or folder of that package", "behind": "library.from-source"},
   "source.install": {"place": "library/browse", "done": "click", "what": "Installs that package", "behind": "library.from-source"},
-  "gem.settings": {"place": "gems", "done": "click", "what": "Opens the settings of the Gem: its rhythm, its model, its chat apps", "opens": true},
-  "chat.add": {"place": "gems", "done": "click", "what": "Opens the form that connects a chat app with the Gem; there once a package with a chat app is installed", "opens": true, "behind": "gem.settings"},
+  "gem.settings": {"place": "gems", "done": "click", "what": "Opens the settings of the Gems: its rhythm, its model, its chat apps", "opens": true},
+  "chat.add": {"place": "gems", "done": "click", "what": "Opens the form that connects a chat app with the Gems; there once a package with a chat app is installed", "opens": true, "behind": "gem.settings"},
   "chat.token": {"place": "gems", "done": "filled", "what": "The token of the bot", "behind": "chat.add"},
   "chat.connect": {"place": "gems", "done": "click", "what": "Connects the bot", "behind": "chat.add"}
 }

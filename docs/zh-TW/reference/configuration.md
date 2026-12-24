@@ -56,7 +56,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 送出歷史給 provider 前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目錄之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作目錄只是預設位置，不是沙箱；需要真正的能力限制請用 `sandbox` 外掛。 |
-| `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自訂 dict 格式。`native` 需要設定的 LLM provider 支援結構化的 tool calling。 |
+| `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自訂 dict 格式。`native` 需要設定的 LLM provider 支援結構化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每隻代理的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
@@ -638,7 +638,6 @@ terrarium:
   max_creatures: int     # 預設 0：不限
   root:                  # 選用：指定圖中面向使用者的特權節點
     base_config: str     # 或任何 AgentConfig 欄位直接行內寫
-    ...
   creatures:
     - name: str
       base_config: str   # 舊別名：`config:`
@@ -648,7 +647,7 @@ terrarium:
         can_send: [str]
       output_log: bool         # 預設 false
       output_log_size: int     # 預設 100
-      ...                      # 任何 AgentConfig 覆寫
+                               # 以及任何 AgentConfig 覆寫
   channels:
     <name>:
       description: str
@@ -727,7 +726,7 @@ Root（面向使用者的特權節點）：
 - 由 `kohakuterrarium.studio.identity.drive_settings.settings` 載入 / 校驗。
 - 只存可序列化的選擇和選項——絕不存活的 Python 物件，也絕不存 Drive
   記錄（那些活在 Drive 倉庫 / session sidecar 裡）。
-- **缺失** 的檔案解析為執行期 **停用** 的預設。**格式錯誤** 的檔案丟一個
+- 沒有這個檔案時執行期是 **開啟** 的，帶內建的 `generic` 與 `goal` 兩種。**格式錯誤** 的檔案丟一個
   型別化校驗錯誤，最後一個有效檔案保持不動——一個壞設定絕不會悄悄啟用
   程式碼。
 
@@ -736,7 +735,7 @@ Root（面向使用者的特權節點）：
 ```yaml
 schema_version: 1
 runtime:
-  enabled: false                  # 預設關閉；在變 true 之前什麼都不跑
+  enabled: true                   # false：完全沒有 Drive
   max_active_per_creature: 8
   max_pending_per_graph: 100
   max_consecutive_drive_turns: 3
@@ -757,12 +756,14 @@ runtime:
     dead_letter_days: 90
     progress_max_count: 500
     progress_max_age_days: 90
-registrations:
+registrations:                    # 省略：這兩項；寫出：只有寫到的
   generic:                        # 一個註冊項以它的穩定 name 為鍵
     enabled: true
+    unconditional_wake: false     # 等到條件滿足或明確恢復
     options: {}
   goal:
-    enabled: false                # 已安裝 != 已啟用（見下）
+    enabled: true
+    unconditional_wake: false
     options: {}
 ```
 
@@ -773,7 +774,7 @@ registrations:
 
 | 欄位 | 型別 | 預設 | 含義 |
 |---|---|---|---|
-| `enabled` | bool | `false` | 主開關。`false` = 引擎不擁有 Drive manager、tools、prompt 或分發器。 |
+| `enabled` | bool | `true` | 主開關。`false` = 引擎不擁有 Drive manager、tools、prompt 或分發器。 |
 | `max_active_per_creature` | int ≥ 1 | `8` | 每個受指派者並行活躍 Drive 的上限。 |
 | `max_pending_per_graph` | int ≥ 1 | `100` | 每個圖待投遞的背壓上限。 |
 | `max_consecutive_drive_turns` | int ≥ 1 | `3` | 連續這麼多個 Drive 回合後，分發讓出一個位置給排隊的 user / 頻道 / trigger 工作。 |
@@ -911,7 +912,23 @@ presets:
 
 舊值 `codex-oauth` 為了向後相容仍會被接受，讀取時會正規化為 `codex`。
 
-`backend_type: openai` 的後端可用 `api_dialect` 指定閘道實際接受的請求格式。模型預設中的同名欄位優先於後端；兩者皆省略時，沿用原有的 URL 偵測。`generic` 明確停用廠商專屬處理；`gemini` 省略工作階段快取鍵、還原工具呼叫的思考簽章，並將工具傳回的圖片移到使用者訊息；`anthropic` 加上提示快取標記；`opencode-go` 使用 Go 工作階段路由。這些選項不會更換客戶端或憑證。同一閘道服務多種模型時，可只在 Gemini 預設中設定 `api_dialect: gemini`，其他預設繼續繼承後端設定。
+`backend_type: openai` 的後端可用 `api_dialect` 指定閘道實際接受的請求格式。模型預設集中的同名欄位優先於後端；兩者皆省略時，沿用原有的 URL 偵測。`generic` 明確停用廠商專屬處理；`gemini` 省略工作階段快取鍵、還原工具呼叫的思考簽章，並將工具傳回的圖片移到使用者訊息；`anthropic` 加上提示快取標記；`opencode-go` 使用 Go 工作階段路由。這些選項不會更換客戶端或憑證。同一閘道服務多種模型時，可只在 Gemini 預設集中設定 `api_dialect: gemini`，其他預設集繼續繼承後端設定。
+
+```yaml
+backends:
+  gateway:
+    backend_type: openai
+    base_url: https://gateway.example/v1
+    api_key_env: GATEWAY_API_KEY
+    api_dialect: generic
+presets:
+  gateway:
+    Gemini:
+      model: google-ai-studio/gemini-4-argon
+      api_dialect: gemini
+    Other:
+      model: other-model
+```
 
 兩個選填的標記說明外掛可以怎麼在生物旁邊使用模型（[外掛 hook](plugin-hooks.md)）：preset 上的 `background: true` 讓它成為該供應商做這類工作的小模型，`background: false` 則排除它。backend 上的 `parallel: false` 表示它的伺服器不該同時收到另一個請求；沒寫時，本機或私人網路上的伺服器視為如此。
 
@@ -998,7 +1015,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: ${MCP_API_KEY} }
+  env: { API_KEY: "${MCP_API_KEY}" }
 ```
 
 欄位：

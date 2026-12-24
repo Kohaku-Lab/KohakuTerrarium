@@ -1,9 +1,9 @@
 <template>
   <StatusSection id="compactions" :title="t('status.compactions')" icon="i-carbon-collapse-all" :count="rows.length" :empty="!rows.length && !error" :loading="loading || rosterPending(ctx.instance.value)" :empty-label="t('status.none.compactions')">
-    <div v-if="error" class="px-4 py-2 text-xs text-coral" role="alert">{{ t("status.compactionsFailed", { error }) }}</div>
+    <div v-if="error" class="px-4 py-2 kt-text-caption text-coral" role="alert">{{ t("status.compactionsFailed", { error }) }}</div>
     <ol class="max-h-96 overflow-y-auto m-0 p-0 list-none">
       <li v-for="row in rows" :key="row.key" class="kt-v2-line border-b last:border-b-0" data-test="status-compaction">
-        <button type="button" class="w-full flex flex-col gap-0.5 px-4 py-2 text-left text-xs hover:bg-warm-50 dark:hover:bg-warm-800/40 disabled:cursor-default" :disabled="!row.summary" :aria-expanded="row.summary ? open === row.key : undefined" @click="open = open === row.key ? '' : row.key">
+        <button type="button" class="w-full flex flex-col gap-0.5 px-4 py-2 text-left kt-text-body hover:bg-warm-50 dark:hover:bg-warm-800/40 disabled:cursor-default" :disabled="!row.summary" :aria-expanded="row.summary ? open === row.key : undefined" @click="open = open === row.key ? '' : row.key">
           <span class="w-full flex flex-wrap items-center gap-x-2">
             <span class="font-medium text-warm-800 dark:text-warm-100">{{ row.creature }}</span>
             <span class="font-mono text-warm-500"

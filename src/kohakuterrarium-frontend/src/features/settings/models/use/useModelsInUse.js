@@ -10,6 +10,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 export function useModelsInUse() {
   const { t } = useI18n()
   const standard = ref("")
+  const unknownOption = ref(false) // the default names an option its model does not have
   const compaction = ref("")
   const ready = ref(false)
 
@@ -20,6 +21,7 @@ export function useModelsInUse() {
         settingsAPI.getCompactModel(),
       ])
       standard.value = first.default_model || ""
+      unknownOption.value = !!first.unknown_option
       compaction.value = second.compact_model || ""
       ready.value = true
     } catch (err) {
@@ -29,6 +31,7 @@ export function useModelsInUse() {
 
   async function saveStandard(model) {
     standard.value = (await settingsAPI.setDefaultModel(model)).default_model
+    unknownOption.value = false
     ElMessage.success(t("settings.models.defaultSet", { name: standard.value }))
     return standard.value
   }
@@ -56,5 +59,16 @@ export function useModelsInUse() {
     }
   }
 
-  return { standard, compaction, ready, keys, load, saveStandard, saveCompaction, usesOf, choose }
+  return {
+    standard,
+    unknownOption,
+    compaction,
+    ready,
+    keys,
+    load,
+    saveStandard,
+    saveCompaction,
+    usesOf,
+    choose,
+  }
 }

@@ -12,7 +12,7 @@
     <!-- module editor — entityKind === "module" — moduleKind in tab.module_kind -->
     <StudioModulePage v-else-if="kind === 'module'" :module-kind-prop="tab.module_kind || tab.entityKind" :module-name-prop="tab.entity" />
 
-    <div v-else class="p-8 text-center text-warm-500 text-sm">
+    <div v-else class="p-8 text-center text-warm-500 kt-text-body">
       {{ t("studio.unknownKind", { kind }) }}
     </div>
   </div>

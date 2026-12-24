@@ -27,12 +27,14 @@ export function inboundOf(message) {
       from: message.sender || "",
       channel: message.channel,
       text: extractTextPreview(message.triggerContent, Infinity),
+      replyTo: message.replyTo || "",
+      quote: message.quote || null,
     }
   }
   return null
 }
 
-/** The same for an event that waits (`{id, kind, from, channel, preview}`). */
+/** The same for an event that waits (`{id, kind, from, channel, preview, replyTo, quote}`). */
 export function waitingInboundOf(event) {
   if (!WAITING_KINDS.has(event?.kind)) return null
   return {
@@ -40,6 +42,8 @@ export function waitingInboundOf(event) {
     from: event.from || "",
     channel: event.channel || "",
     text: event.preview || "",
+    replyTo: event.replyTo || "",
+    quote: event.quote || null,
   }
 }
 

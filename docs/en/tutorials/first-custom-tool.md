@@ -109,7 +109,7 @@ Key points:
   it to build the tool schema the LLM sees.
 - `_execute` is async. Return a `ToolResult`. `output` is either a
   string or a list of `ContentPart` for multimodal results.
-- If your tool needs working directory / session / scratchpad, set
+- If your tool needs working directory / session / memory, set
   `needs_context = True` on the class and accept `context` as a
   keyword argument in `_execute`. See
   [tool concept](../concepts/modules/tool.md) for the full
@@ -197,31 +197,34 @@ For unit tests, drive the controller with a deterministic LLM. The
 ```python
 import asyncio
 
-from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium import Agent
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 async def test_wordcount() -> None:
-    agent = Agent.from_path("creatures/tutorial-creature")
-    agent.llm = ScriptedLLM([
-        ScriptEntry('[/wordcount]{"text": "one two three"}[wordcount/]'),
-        ScriptEntry("Done: 3 words."),
+    config = load_agent_config("creatures/tutorial-creature")
+    config.tool_format = "bracket"
+    llm = ScriptedLLM([
+        '[/wordcount]{"text": "one two three"}[wordcount/]',
+        "Done: 3 words.",
     ])
-
+    agent = await Agent.build(config, llm=llm, io="headless")
     await agent.start()
     try:
-        await agent.inject_input("count words in 'one two three'")
+        result = await agent.run("count words in 'one two three'")
     finally:
         await agent.stop()
+    assert [call.kind for call in result.tool_calls] == ["tool_start", "tool_done"]
+    assert result.text.endswith("Done: 3 words.")
 
 
 asyncio.run(test_wordcount())
 ```
 
-The tool-call syntax in the script depends on the creature's
-`tool_format` (`bracket` / `xml` / `native`). For native function
-calling, use the provider-shaped call; for `bracket` (default in the
-SWE creature's ancestor), use `[/name]{json}[name/]`.
+A scripted reply is plain text, so the test sets `tool_format` to
+`bracket`: the tool call is then text of the form `[/name]{json}[name/]`.
+The creature itself keeps the default, `native`.
 
 See `src/kohakuterrarium/testing/` for `OutputRecorder`,
 `EventRecorder`, and `TestAgentBuilder`.

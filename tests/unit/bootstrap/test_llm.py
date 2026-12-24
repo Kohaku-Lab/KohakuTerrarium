@@ -232,7 +232,7 @@ class TestCoerceLLMProvider:
 class TestCreateLLMFromProfileName:
     def test_unknown_profile_raises(self, monkeypatch):
         monkeypatch.setattr(llm_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        with pytest.raises(ValueError, match="Model profile not found"):
+        with pytest.raises(LLMNotConfiguredError, match="Model profile not found"):
             create_llm_from_profile_name("ghost")
 
     def test_known_profile_builds_provider(self, monkeypatch):

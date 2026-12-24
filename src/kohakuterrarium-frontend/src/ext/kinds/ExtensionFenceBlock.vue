@@ -39,6 +39,6 @@ provide(MESSAGE_BLOCK_INJECT_KEY, {
 .kt-ext-fence-raw {
   margin: 0.5rem 0;
   white-space: pre-wrap;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
 }
 </style>

@@ -16,9 +16,9 @@ tags:
 
 - `kt`：安装后的 console script。
 - `python -m kohakuterrarium`：同上。
-- 不加子指令时，`kt` 打开终端界面（`kt ui`）；新安装会先接上模型。没有终端时（脚本、管道）打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版也一样。
+- 不加子指令时，`kt` 打开终端界面（`kt ui`）；新安装会先连接模型。没有终端时（脚本、管道）打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版也一样。
 
-## 全域旗标
+## 全局旗标
 
 | 旗标 | 用途 |
 |---|---|
@@ -46,11 +46,11 @@ Positional：
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
 | `--log-level` | `DEBUG\|INFO\|WARNING\|ERROR` | `INFO` | Root logger 等级。 |
-| `--log-stderr` | `auto\|on\|off` | `auto` | 把 log 镜像到 stderr。`auto` = I/O 模式不是 cli/tui 时开启 (例如 `plain`、`stdout`、`custom`、`package`)；`off` = 永不开启；`on` = 永远开启。 |
+| `--log-stderr` | `auto\|on\|off` | `auto` | 把日志也显示在终端（stderr）；日志一定会写进 `~/.kohakuterrarium/logs/` 里的文件。`auto` = 给了 `--log-level`，而且 `--mode` 不是 `cli`、`tui`、`ktui` 时显示；没给 `--log-level` 就只显示错误，而运行任务、输入文字或用管道传入文字时连错误的日志也不显示，因为运行本身会打印错误。`on` = 永远显示；`off` = 永不。需要在 stderr 看到完整日志的服务，用 `--log-stderr on` 启动。 |
 | `--session` | path | 自动 | 会话档；绝对路径或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。`plain`：输入一行行的文字、输出纯文本，不管配置写什么输入与输出；recipe 则由 root（或第一只生物）对话。不给这个旗标或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。 |
 | `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
 | `--task` | str | （无） | 让一只生物处理这段输入，工作完成后退出。见下文。 |
@@ -77,7 +77,7 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
   失败、输入无法读取时为 `1`。`/exit` 会在它前面的回合之后立刻退出。
 - 还会被触发器唤醒的生物，或另有自己输入来源的团队，会继续运行到你停止为止；
   除非那些行里有 `/exit`。
-- 答案写到 stdout；错误、日志与会话提示写到 stderr。`ask_user` 的问题会得到“没有人在”
+- 答案写到 stdout；错误与会话提示写到 stderr。`ask_user` 的问题会得到“没有人在”
   的回复；`permgate` 的问题会等待，stderr 会写出是哪一个。
 
 执行一个任务后退出（`--task` / `--task-file`）：
@@ -91,7 +91,7 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。只剩后台
   作业在运行时，stderr 会列出它们的名字，之后每小时再列一次；自己不会结束的作业（例如开发服务器）
   会让进程一直等到你停下它，或给定的 `--task-background-wait` 到期。
-- stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。生物配置的输入和
+- stdout 只输出最后一段有内容的回复。错误和会话提示输出到 stderr。生物配置的输入和
   默认输出不会挂载。
 - 退出码：`0` 运行完成；`1` 运行失败（或生物无法启动，包括模型没有凭证）；
   `124` `--task-timeout` 或 `--task-background-wait` 超时；`130` 被中断；
@@ -119,8 +119,8 @@ Positional：
 | `--pwd` | path | 会话记录的 cwd | 覆盖工作目录。 |
 | `--last` | flag | （无） | 直接 resume 最近一个，不弹选单。 |
 | `--log-level` | 同 `kt run` | | |
-| `--log-stderr` | 同 `kt run` | `auto` | 把 log 镜像到 stderr。 |
-| `--mode` | `cli\|plain\|tui\|ktui` | `tui` | `cli` 与 `plain` 开 rich CLI，`ktui` 开 `kt ui` 的前端。没有终端时，`plain` 或不给旗标会读标准输入的每一行，和 `kt run` 一样。 |
+| `--log-stderr` | 同 `kt run` | `auto` | `on` 把日志也显示在终端。 |
+| `--mode` | `cli\|plain\|tui\|ktui` | `ktui` | `ktui` 开 `kt ui` 的前端，`cli` 与 `plain` 开 rich CLI，`tui` 开全屏 TUI。没有终端时，`plain` 或不给旗标会读标准输入的每一行，和 `kt run` 一样。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
 | `--llm` | str | | 覆盖这次 resume 的 LLM profile。支持 variation 选择器简写。 |
 
@@ -189,7 +189,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 
 ### `kt setup`
 
-接上模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
+连接模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
 
 ```
 kt setup
@@ -213,13 +213,13 @@ kt setup --check [--json]
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
 - `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/asking-before-changes.md)。
 - `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
-- `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
+- `--check`：只说明是否已连接模型。已连接时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。
 - `--forget NAME`：不再使用另一个程序的登录。
 - `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。默认为系统语言。
 
-保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已接上，`1` 失败或离开，`2` 缺少信息。
+保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已连接，`1` 失败或离开，`2` 缺少信息。
 
 ### `kt doctor`
 
@@ -252,12 +252,12 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
-- `list`：邀请了谁，以及最后一次看到的时间。
+- `list`：邀请了谁、在哪个会话或管理整个 KT，以及最后一次看到的时间。
 - `remove`：请 Agent 离开；它的密钥随即失效。
 - `--privileged`：Agent 可以改动整张图，和你自己加入的生物相同。
 - `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
-- `--session`：会话的 id 或名称；只开着一个时不必写。
-- `--kt`：不是一个会话，而是整个 KT：Agent 和 Gem 一样管理它。
+- `--session`：会话的 id 或名称；开着好几个时，`invite` 需要它。
+- `--kt`：不是一个会话，而是整个 KT：Agent 和 Gems 一样管理它。
 - `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
 
 Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
@@ -407,7 +407,7 @@ kt config provider edit <name>
 kt config provider delete <name> [--presets | --no-presets]
 ```
 
-`--presets` 会一起删除该 provider 的 preset，`--no-presets` 会保留它们。两者都没给时，在终端里会列出名称并询问，在脚本里则保留。保留的 preset 在重新添加同名 provider 后就能继续使用。命令会说明哪些设置（例如默认模型或某个 Gem）现在没有可用的模型。
+`--presets` 会一起删除该 provider 的 preset，`--no-presets` 会保留它们。两者都没给时，在终端里会列出名称并询问，在脚本里则保留。保留的 preset 在重新添加同名 provider 后就能继续使用。命令会说明哪些设置（例如默认模型或某个 Gems）现在没有可用的模型。
 
 ### `kt config llm` (别名：`kt config model`、`kt config preset`)
 
@@ -415,11 +415,11 @@ kt config provider delete <name> [--presets | --no-presets]
 
 #### `kt config llm list`
 
-显示 Name、Provider、Model、Groups 栏位 (该 preset 的 variation group 名称，以逗号分隔；没有就空) 以及 Default 标记。默认只列使用者定义的 preset。
+每个模型一行：`provider/name`、供应商自己的名称、可用的变体（在 `@` 后面），以及哪一个是默认。列出你自己的 preset，加上已有密钥或已登录的供应商的内置 preset。
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--all` | flag | （无） | 也包含所有内置 preset。会分组显示 (Your models / Built-in models)；Legend 会标示哪些条目已配置 API key / OAuth。 |
+| `--all` | flag | （无） | 列出所有内置 preset。`✓` 表示可以使用，`·` 表示它的供应商还没有密钥。 |
 
 #### `kt config llm show`
 
@@ -487,7 +487,7 @@ kt config key delete <provider>
 
 ### `kt config mcp`
 
-管理全域 MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)。
+管理全局 MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)。
 
 - `list`：显示文件路径与 server 清单。
 - `add [name]`：互动式。会问 transport（`stdio`、`streamable_http` 或 `sse`；`http` 作为 `sse` 的旧名称仍被接受）、command、args JSON、env JSON、URL、headers JSON。未知的 transport 会被拒绝并列出可选值。
@@ -560,10 +560,10 @@ kt login <provider> [--device-auth]
 
 ### `kt model`
 
-`kt config llm` 的薄向后兼容包装。新文件请优先使用 `kt config llm` 形式；`kt model` 保留作为一行别名。
+`kt config llm list`、`default`、`show` 的简短写法。
 
 ```
-kt model list
+kt model list [--all]
 kt model default <name>
 kt model show <name>
 ```
@@ -651,31 +651,31 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ---
 
-## Gem：`kt gem`
+## Gems：`kt gems`
 
-[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的生物。Gem 住在 KT server
+[Gems](../guides/gems.md) 是照看你整个 KT、会自己醒来的生物。Gems 住在 KT server
 里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
+kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
-- `--json`：打印 server 的回答。`<gem>` 是名称或 id。
+- `--json`：打印 server 的回答。`<name>` 是名称或 id。
 
 | 子命令 | 形式 | 说明 |
 |---|---|---|
-| `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
+| `list` | `list` | 所有 Gems 与各自下次醒来的时间。默认子命令。 |
 | `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。它看得到整个 KT；`--folder` 是请它特别留意的文件夹，可以给多次。 |
-| `show` | `show <gem>` | 状态与所有设置。 |
-| `open` | `open <gem>` | 在终端 UI 里和它说话。 |
-| `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |
-| `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
-| `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
-| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
-| `connect` | `connect <gem> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；在终端里会问是哪一个；`--app` 直接指定。见[指南](../guides/gems.md#在-discord-里)。 |
-| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
-| `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
-| `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
+| `show` | `show <name>` | 状态与所有设置。 |
+| `open` | `open <name>` | 在终端 UI 里和它说话。 |
+| `wake` | `wake <name>` | 立刻叫醒，休息中也一样。 |
+| `rest` | `rest <name> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
+| `diary` | `diary <name> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
+| `work` | `work <name> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `connect` | `connect <name> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；在终端里会问是哪一个；`--app` 直接指定。见[指南](../guides/gems.md#在-discord-里)。 |
+| `chat` | `chat <name> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
+| `set` | `set <name> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
+| `remove` | `remove <name>` | 连同清单与日记一起移除。它的会话留着。 |
 
 ---
 
@@ -705,7 +705,7 @@ kt app [--port 8001] [--log-level ...]
 kt app --quit
 ```
 
-- 里面住着 Gem 时，关闭窗口后 KT 会继续运行；下一次 `kt app` 会打开它的窗口。见[指南](../guides/desktop-app.md#kt-app-与-gem)。
+- 里面住着 Gems 时，关闭窗口后 KT 会继续运行；下一次 `kt app` 会打开它的窗口。见[指南](../guides/desktop-app.md#kt-app-与-gems)。
 - `--quit`：结束没有窗口的 KT。窗口还开着时不做任何事，并以 1 结束；请在窗口里退出。
 
 ### `kt serve`
@@ -726,7 +726,7 @@ kt serve start [flags]
 | `--port` | int | `8001` | 绑定 port。 |
 | `--dev` | flag | （无） | 只起 API，同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
-| `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。 |
+| `-f`、`--foreground` | flag | （无） | 在这个终端里运行，不 detach。`status` 与 `stop` 也找得到它。 |
 | `--no-resume` | flag | （无） | 不恢复 server 上次停止时正在运行的会话。 |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` 另外接受其他机器上的 worker；见[多台机器](#多台机器)。 |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`：worker 连接的地址。 |
@@ -747,7 +747,7 @@ kt serve stop [--timeout 30]
 
 #### `kt serve restart`
 
-先 `stop` 再 `start`。接受 `stop` 的 `--timeout` 与 `start` 的所有旗标；运行中 server 的旗标不会被记住，请再给一次。
+先 `stop`，再用运行中的 server 启动时的旗标 `start`。接受 `stop` 的 `--timeout` 与 `start` 的所有旗标；这次给的旗标会取代之前的。`--no-resume` 只对这次重新启动有效。
 
 ```
 kt serve restart [--timeout 30] [flags of start]
@@ -884,12 +884,13 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
 | `kt admin users trust <username>` | 这个账户什么都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的生物会停止。 |
+| `kt admin users reset-password <username>` | 询问两次新密码，并让该用户登出。会话都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API token。`--yes` 跳过确认。 |
 | `kt admin invitations list` | 未使用的邀请。 |
 | `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 默认不会过期。`--limited` 和 `--folder` 与 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
-| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好与会话移给某个用户。`--dry-run` 只打印会移动什么。 |
+| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好、项目与会话移给某个用户。开着的会话留在原处，退出码为 `1`。`--dry-run` 只打印会移动什么。 |
 
 ### `kt self-update`
 
@@ -958,7 +959,7 @@ kt extension new <name> [--ui] [--dir .]
 kt mcp list --agent <path>
 ```
 
-MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 全域目录，由 [`kt config mcp`](#kt-config-mcp) 管理。两边登记互不相干：per-agent 条目在代理启动时挂上；目录条目不会自动挂，但可以依名称参照。
+MCP server 也可以放在 `~/.kohakuterrarium/mcp_servers.yaml` 全局目录，由 [`kt config mcp`](#kt-config-mcp) 管理。两边登记互不相干：per-agent 条目在代理启动时挂上；目录条目不会自动挂，但可以依名称参照。
 
 ### `kt mcp logout`
 
@@ -1012,7 +1013,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/` | Home。 |
 | `~/.kohakuterrarium/llm_profiles.yaml` | LLM preset 与 provider。 |
 | `~/.kohakuterrarium/api_keys.yaml` | 存储的 API key。 |
-| `~/.kohakuterrarium/mcp_servers.yaml` | 全域 MCP server 目录。 |
+| `~/.kohakuterrarium/mcp_servers.yaml` | 全局 MCP server 目录。 |
 | `~/.kohakuterrarium/ui_prefs.json` | UI 偏好配置。 |
 | `~/.kohakuterrarium/codex-auth.json` | Codex OAuth token。 |
 | `~/.kohakuterrarium/sessions/*.kohakutr` | 存起来的会话 (旧的 `*.kt` 也接受)。 |

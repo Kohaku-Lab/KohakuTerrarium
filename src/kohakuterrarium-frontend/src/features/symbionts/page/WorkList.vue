@@ -5,7 +5,7 @@
       <li v-for="item in ordered" :key="item.id" class="kt-v2-line border-b last:border-b-0 py-2 flex items-start gap-2">
         <span class="mt-[3px] shrink-0" :class="ICONS[item.state] || 'i-carbon-circle-outline text-warm-500'" />
         <span class="min-w-0">
-          <span class="block text-[13.5px] leading-[19px] break-words" :class="isOpen(item) ? 'text-warm-800 dark:text-warm-100' : 'text-warm-500 line-through'">{{ item.what }}</span>
+          <span class="block kt-text-body leading-[19px] break-words" :class="isOpen(item) ? 'text-warm-800 dark:text-warm-100' : 'text-warm-500 line-through'">{{ item.what }}</span>
           <span v-if="item.note" class="block kt-text-caption text-warm-600 dark:text-warm-400 break-words">{{ item.note }}</span>
         </span>
       </li>

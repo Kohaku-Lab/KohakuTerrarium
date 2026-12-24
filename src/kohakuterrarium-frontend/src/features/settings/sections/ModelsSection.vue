@@ -28,6 +28,7 @@ import ModelEditor from "@/features/settings/models/ModelEditor.vue"
 import ModelList from "@/features/settings/models/ModelList.vue"
 import ModelsInUse from "@/features/settings/models/use/ModelsInUse.vue"
 import { useModelsInUse } from "@/features/settings/models/use/useModelsInUse"
+import { optionsText } from "@/features/settings/models/presetModel"
 import { useModelPresets } from "@/features/settings/models/useModelPresets"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
@@ -59,11 +60,13 @@ const groups = computed(() =>
   }),
 )
 const list = computed(() => ({ groups: groups.value, usesOf: inUse.usesOf }))
+const uses = computed(() => (models.mode.value === "edit" ? inUse.usesOf(models.editing.value) : []))
 const editor = computed(() => ({
   preset: models.editing.value,
   backends: props.backends,
   mode: models.mode.value,
-  uses: models.mode.value === "edit" ? inUse.usesOf(models.editing.value) : [],
+  uses: uses.value,
+  startsWith: uses.value.includes("default") ? optionsText(inUse.standard.value) : "",
 }))
 useInnerPage({ title: () => models.editing.value?.name || t("settings.models.newModel"), back: models.back, isOpen: () => open.value })
 

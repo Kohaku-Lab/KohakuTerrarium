@@ -15,7 +15,7 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 整个 KT 都先问，或都不问 | 设置 → **设置与导览** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` 或 `free` |
+| 整个 KT 都先问，或都不问 | 设置 → **设置与导览** | `ctrl+k` → **更改前先询问** | `kt setup --approvals ask` 或 `free` |
 | 回答问题 | 在聊天里 | `F2` | |
 | 选择哪些工具不需要回答 | 设置 → **工具与插件** → **插件** → `permgate` | | |
 | 为运行中的一只生物切换 | 会话的设置 → **工具与插件** → **插件** → `permgate` | `/plugin` → `permgate` | |

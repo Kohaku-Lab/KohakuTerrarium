@@ -61,7 +61,10 @@ program that attacks the Linux kernel.
 there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
 the last step in WSL, so the desktop is there when only the reader of words cannot be
 fetched. Bringing the WSL distribution up to date ends its desks first, as they are layers
-over what changes; their files stay.
+over what changes; their files stay. `system/packages.sh` may be cut off at any point, by a
+lost network or the end of Windows: run again, it first finishes what `dpkg` had begun.
+WSL gives each distribution a start menu entry, a folder there and a terminal profile;
+`wsl/entries.py` deletes them, and `wsl.conf` keeps its programs out of the start menu.
 
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
@@ -163,7 +166,7 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   opened stays: on Linux a program with a window or detached with `setsid` or in a sandbox
   such as flatpak's, with all it started and what reads its output (`linux/hand/ending.py`); on Windows a program with
   a window or outside the console of the script, as with `Start-Process`
-  (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
+  with the launcher of the Python it runs in (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
   are still pressed are let go, also those the script pressed.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.

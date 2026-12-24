@@ -108,7 +108,7 @@ KohakuTerrarium 把那套底層放在一個地方，這樣下一個新形態的 
 
 ### 1. 安裝 KohakuTerrarium
 
-> 已安裝桌面應用程式（Windows 安裝包或 macOS `.dmg`）？終端機指令 `kt`、`kt-cli` 和 `kt-tui`
+> 已安裝桌面應用程式（Windows 安裝包或 macOS `.dmg`）？終端機指令 `kt`、`kt-ui` 和其他
 > 隨應用一起提供，但預設關閉，需要手動打開一個開關——見下文[桌面 app](#桌面-app)。
 
 一行指令，只裝給目前的使用者，不需要系統管理員權限，也不需要先裝 Python（下載約 150 MB，占用約 600 MB 磁碟空間）：
@@ -418,7 +418,7 @@ kt serve start               # 長期常駐
 
 `kt app` 把網頁 UI 開在原生桌面視窗裡 (需要 `pywebview`)。
 
-已安裝桌面應用程式（Windows 安裝包或 macOS `.dmg`）？終端機指令 `kt`、`kt-cli` 和 `kt-tui` 預設關閉。在首次啟動時顯示的「設定桌面應用程式」卡片上打開**終端機指令**開關，或稍後在**設定 → 桌面應用程式 → 終端機指令**中打開；兩種方式都會把這些命令加入你的 PATH，之後請開新的終端機使用。
+已安裝桌面應用程式（Windows 安裝包或 macOS `.dmg`）？終端機指令 `kt`、`kt-ui` 和其他幾個預設關閉。在首次啟動時顯示的「設定桌面應用程式」卡片上打開**終端機指令**開關，或稍後在**設定 → 桌面應用程式 → 終端機指令**中打開；兩種方式都會把這些命令加入你的 PATH，之後請開新的終端機使用。
 
 ### 部署 (Docker / systemd / 多節點)
 
@@ -456,7 +456,7 @@ sudo systemctl enable --now kohakuterrarium-host kohakuterrarium-client@worker-a
 ```bash
 kt resume            # 互動選擇
 kt resume --last     # 接最近的一個
-kt resume swe_team   # 用名稱前綴恢復
+kt resume "fix the login"   # 用標題，或標題的一部分
 ```
 
 同一個 store 也驅動可搜尋的歷史：

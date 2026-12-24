@@ -15,7 +15,7 @@ vi.mock("@/platform/api/api", async (original) => ({
 import SessionShellV2 from "./SessionShellV2.vue"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { _resetWaitingForTests, useWaiting } from "@/features/shell/waiting/useWaiting"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
 import { useChatStore } from "@/features/chat/store/chat"
 
@@ -36,8 +36,7 @@ it("a creature at work before the chat connected counts as working", async () =>
   expect(chat.processingByTab.worker).toBe(true)
 })
 
-it("a question leads to the chat of its own session, open or opened just now", async () => {
-  _resetWaitingForTests()
+it("'open chat' leads to the chat of its own session, open or opened just now", async () => {
   conversations.liveRows = []
   const pages = {}
   const mountSession = (id) => {
@@ -57,19 +56,26 @@ it("a question leads to the chat of its own session, open or opened just now", a
   mountSession("s2")
   pages.s1.setTab("status")
   pages.s2.setTab("status")
-  const { led } = useWaiting()
-  led.value = "s1"
+  const tabs = useTabsStore()
+  tabs.openSurface("s1", "chat")
   await flushPromises()
-  expect([pages.s1.tab.value, pages.s2.tab.value, led.value]).toEqual(["chat", "status", ""])
+  expect([pages.s1.tab.value, pages.s2.tab.value]).toEqual(["chat", "status"])
 
-  led.value = "s2"
+  // Asked for once more it leads there again, and to the conversation that was named.
+  pages.s1.setTab("graph")
+  const chat = useChatStore()
+  chat._instanceId = "s1"
+  tabs.openSurface("s1", "chat", { initialTab: "coder" })
+  await flushPromises()
+  expect([pages.s1.tab.value, chat.activeTab]).toEqual(["chat", "coder"])
+
+  tabs.openSurface("s2", "chat")
   await flushPromises()
   pages.s2.setTab("status")
-  led.value = "s2"
+  tabs.openSurface("s2", "chat")
   mountSession("s2")
   await flushPromises()
   expect(pages.s2.tab.value).toBe("chat")
-  _resetWaitingForTests()
 })
 
 it("a message left for the session is sent in its chat, whatever page is open", async () => {

@@ -148,9 +148,8 @@ def _parse_creature_detail(config_dir: Path) -> CatalogEntry | None:
                 description=data.get("description", ""),
                 model=data.get("model", data.get("controller", {}).get("model", "")),
                 tools=[
-                    t.get("name", "")
+                    t if isinstance(t, str) else t.get("name", "")
                     for t in data.get("tools", [])
-                    if isinstance(t, dict)
                 ],
             )
         except Exception as e:

@@ -61,6 +61,8 @@ loop:
   同一个发送者后来的事件会排在它后面。
 - **工具在串流中途派发**。 控制器不会等 LLM 整段说完才触发工具。
   见 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
+- **可以插手的地方**。 工具调用可以在 executor 看到之前改写，回答可以在 LLM
+  说完之后改写，控制器命令也可以增加。
 
 ## 我们怎么实现它
 
@@ -69,6 +71,9 @@ loop:
 `Registry`（工具）、`SubAgentManager`、`Executor` 与
 `OutputRouter` 的参照。
 
+控制器也有自己的命令表。内置的 `info`、`jobs`、`read_job`、`wait` 一直都在；包与插件
+可以再加，有程序性技能的生物会自动得到 `skill` 命令。
+
 关键不变条件：
 
 - `_processing_lock` 会在整个「collect → stream → dispatch → await
@@ -76,6 +81,9 @@ loop:
 - 不可堆叠事件（错误、优先讯号）会中断当前 batch，自己拿到独立回合。
 - 控制器绝不直接调用工具；它会把工作交给 `Executor`，由后者产生
   `asyncio.Task`。
+- Provider-native 工具会向 LLM 声明，但不交给 executor 执行。
+- `post_llm_call` 插件改写最后的回答时，画面上的文字会跟着更新，并发出一条可供审计的
+  活动事件。
 
 ## 因此你可以做什么
 
@@ -88,7 +96,7 @@ loop:
   状态重新执行上一个 LLM 调用。该回合中在这个回答之前的内容会保留，对话与日志的新分支
   都有：先前的回答及其工具、中途加入的消息，以及后台任务送达的结果。
 - **从任何地方注入事件**。 因为一切都经过事件队列，plugin、工具，
-  或外部 Python 程序都可以调用 `Agent.inject_event(...)`，控制器会
+  或外部 Python 程序都可以调用 `agent.inject_event(...)`，控制器会
   按顺序处理它。
 
 ## 不要被它框住

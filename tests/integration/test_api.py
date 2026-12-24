@@ -2686,6 +2686,25 @@ class TestApiIntegration:
         resp = client.get("/api/sessions/no-such-session/search", params={"q": "x"})
         assert resp.status_code == 404
 
+        # A long session nobody searched yet: a page that does not wait gets what is
+        # read so far and how far that is, has the rest read, and then finds all.
+        long_store = SessionStore(tmp_path / "sessions" / "long-one.kohakutr")
+        long_store.init_meta("long-one", "agent", "/cfg", str(tmp_path), ["alice"])
+        for number in range(700):
+            said = {0: "the first lantern", 699: "the last lantern"}.get(number, "calm")
+            long_store.append_event("alice", "user_input", {"content": said})
+        long_store.close(update_status=False)
+        early = {"q": "lantern", "mode": "auto", "wait": 0}
+        found = client.get("/api/sessions/long-one/search", params=early).json()
+        assert [hit["content"] for hit in found["results"]] == ["the first lantern"]
+        assert 0 < found["reading"]["done"] < found["reading"]["total"] == 700
+        prepare = "/api/sessions/long-one/search/prepare"
+        assert client.post(prepare, params={"wait": 20}).json() == {}
+        found = client.get("/api/sessions/long-one/search", params=early).json()
+        assert found["count"] == 2 and "reading" not in found
+        assert client.post("/api/sessions/no-such/search/prepare").status_code == 404
+        assert client.delete("/api/sessions/long-one").status_code == 200
+
         # Fork the saved session at event 1 into a new .kohakutr.
         resp = client.post(f"/api/sessions/{saved_name}/fork", json={"at_event_id": 1})
         assert resp.status_code == 201

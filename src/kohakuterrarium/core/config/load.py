@@ -15,6 +15,7 @@ from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.merge import (
     merge_configs as _merge_configs,
     _merge_identity_list as _merge_identity_list,
+    with_written_names,
 )
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -184,7 +185,7 @@ def _load_base_config_data(base_path: Path) -> dict[str, Any] | None:
         return None
 
     raw = _load_config_file(config_file)
-    data = _expand(raw, base_path)
+    data = with_written_names(_expand(raw, base_path))
     move_former_embedding(data)
 
     if "base_config" in data and data["base_config"]:
@@ -209,6 +210,17 @@ def _load_base_config_data(base_path: Path) -> dict[str, Any] | None:
     return data
 
 
+def _options(data: dict[str, Any], reserved: set[str]) -> dict[str, Any]:
+    """The settings of an entry: beside its other keys, which win, or in ``options:``."""
+    own = {k: v for k, v in data.items() if k not in reserved}
+    nested = own.get("options")
+    return (
+        {**nested, **{k: v for k, v in own.items() if k != "options"}}
+        if isinstance(nested, dict)
+        else own
+    )
+
+
 def _parse_input_config(data: dict[str, Any] | None) -> InputConfig:
     """Parse input configuration."""
     if data is None:
@@ -219,7 +231,7 @@ def _parse_input_config(data: dict[str, Any] | None) -> InputConfig:
         module=data.get("module"),
         class_name=data.get("class"),
         prompt=data.get("prompt", "> "),
-        options={k: v for k, v in data.items() if k not in reserved},
+        options=_options(data, reserved),
     )
 
 
@@ -232,7 +244,7 @@ def _parse_trigger_config(data: dict[str, Any]) -> TriggerConfig:
         class_name=data.get("class"),
         prompt=data.get("prompt"),
         name=data.get("name"),
-        options={k: v for k, v in data.items() if k not in reserved},
+        options=_options(data, reserved),
     )
 
 
@@ -251,7 +263,7 @@ def _parse_tool_config(data: dict[str, Any]) -> ToolConfigItem:
         type=data.get("type", "builtin"),
         module=data.get("module"),
         class_name=data.get("class"),
-        options={k: v for k, v in data.items() if k not in reserved},
+        options=_options(data, reserved),
         doc_mode=doc_mode,
     )
 
@@ -268,7 +280,7 @@ def _parse_output_config_item(data: dict[str, Any]) -> OutputConfigItem:
         type=data.get("type", "stdout"),
         module=data.get("module"),
         class_name=data.get("class"),
-        options={k: v for k, v in data.items() if k not in reserved},
+        options=_options(data, reserved),
     )
 
 
@@ -288,7 +300,7 @@ def _parse_output_config(data: dict[str, Any] | None) -> OutputConfig:
         module=data.get("module"),
         class_name=data.get("class"),
         controller_direct=data.get("controller_direct"),
-        options={k: v for k, v in data.items() if k not in reserved},
+        options=_options(data, reserved),
         named_outputs=named_outputs,
     )
 
@@ -687,7 +699,7 @@ def build_agent_config(
         config_data = dict(config_data)
         config_data.setdefault("name", "agent")
         agent_path = Path.cwd()
-    config_data = _expand(config_data, agent_path)
+    config_data = with_written_names(_expand(config_data, agent_path))
     move_former_embedding(config_data)
     config_data = _resolve_inheritance(config_data, agent_path)
     config_data = _merge_global_mcp_servers(config_data)

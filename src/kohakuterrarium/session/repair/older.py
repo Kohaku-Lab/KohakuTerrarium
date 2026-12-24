@@ -161,6 +161,7 @@ def _copy_as_own(store: SessionStore, old: Path, target: Path) -> str:
                     },
                 }
             )
+            copy.flush()
         finally:
             copy.close(update_status=False)
         copy_artifacts(old, target, Path(f"{building}.artifacts"))

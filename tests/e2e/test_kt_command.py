@@ -54,6 +54,19 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     answer = said("run", "@helpers/creatures/helper", "--task", "What is new?")
     assert answer.strip() == "The meeting moved to Friday."
 
+    # The terminal holds what a person needs; the log is there when it is asked for.
+    task = (
+        "run",
+        "@helpers/creatures/helper",
+        "--no-session",
+        "--task",
+        "What is new?",
+    )
+    quiet = kt.run(*task).stderr
+    assert not quiet, quiet
+    for asked in (("--log-level", "INFO"), ("--log-stderr", "on")):
+        assert "[INFO]" in kt.run(*task, *asked).stderr
+
     # The run left one session, and what was said is found in it.
     [saved] = (kt.home / "sessions").glob("*.kohakutr")
     assert "moved to Friday" in said("history", "search", saved.stem, "meeting")
@@ -96,6 +109,32 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         said("serve", "stop")
     with pytest.raises(httpx.ConnectError):
         httpx.get(f"http://127.0.0.1:{port}/healthz")
+
+    # One in a terminal is found by the same commands; a second one leaves it be.
+    with kt.serve() as server:
+        assert server.url in said("serve", "status")
+        with kt.serve() as beside:
+            shown = said("serve", "status")
+            assert server.url in shown and beside.url not in shown
+        said("serve", "stop")
+        assert server.process.wait(20) == 0
+    assert server.url not in said("serve", "status")
+
+    # What stops a run is said once.
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "config.yaml").write_text(
+        "name: broken\ntools: [{name: bash, doc_mode: sideways}]\n"
+    )
+    done = kt.run("run", str(broken))
+    assert done.returncode == 1
+    assert (done.stdout + done.stderr).count("sideways") == 1, done.stderr
+
+    # A creature with an input of its own shows its errors there too.
+    (broken / "config.yaml").write_text(
+        "name: broken\ninput: {type: custom, module: ./gone.py, class: Gone}\n"
+    )
+    assert "gone.py" in kt.run("run", str(broken), "--no-session").stderr
 
     said("uninstall", "helpers")
     assert "helper" not in said("list")

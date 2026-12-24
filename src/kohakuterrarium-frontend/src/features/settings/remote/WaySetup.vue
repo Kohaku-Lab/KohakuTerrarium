@@ -8,7 +8,7 @@
       </p>
     </template>
     <template v-else-if="setup.step === 'name'">
-      <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
+      <label class="w-full max-w-md kt-text-body text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.name.label") }}
         <el-input v-model="name" size="small" placeholder="kt.example.com" spellcheck="false" autocomplete="off" data-control="way.name" data-field="name" />
       </label>
@@ -18,11 +18,11 @@
         {{ t("remote.setup.key.hint") }}
         <a href="https://dashboard.ngrok.com/get-started/your-authtoken" target="_blank" rel="noopener noreferrer" class="text-iolite dark:text-iolite-light">dashboard.ngrok.com</a>
       </p>
-      <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
+      <label class="w-full max-w-md kt-text-body text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.label") }}
         <el-input v-model="key" size="small" type="password" autocomplete="off" data-control="way.key" data-field="key" />
       </label>
-      <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
+      <label class="w-full max-w-md kt-text-body text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.name") }}
         <el-input v-model="name" size="small" spellcheck="false" autocomplete="off" data-control="way.name" data-field="name" />
       </label>

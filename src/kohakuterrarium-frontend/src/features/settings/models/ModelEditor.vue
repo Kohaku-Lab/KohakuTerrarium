@@ -2,7 +2,7 @@
   <div class="flex flex-col" data-test="model-editor">
     <div class="flex flex-col gap-5" data-editor-body>
       <header class="flex items-start gap-3 flex-wrap">
-        <div class="flex-1 min-w-48 max-md:basis-full">
+        <div class="flex-1 min-w-48" :class="usable && !uses.includes('default') && 'max-md:basis-full'">
           <div class="flex items-center gap-2 flex-wrap">
             <h3 v-if="!saved || !isCompact" class="kt-text-title font-semibold text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ saved ? form.name : t("settings.models.newModel") }}</h3>
             <span v-if="uses.includes('default')" class="chip-aqua" data-default-tag>{{ t("settings.models.isDefault") }}</span>
@@ -41,6 +41,8 @@
           <el-input-number v-model="form.max_output" size="small" :min="1" :step="1024" :precision="0" controls-position="right" class="!w-36" :aria-label="t('settings.models.field.output')" data-field="max_output" @change="(value) => keepNumber('max_output', value)" />
         </SettingsRow>
       </SettingsGroup>
+
+      <p v-if="startsWith" class="m-0 kt-text-caption text-warm-500" data-starts-with>{{ t("settings.models.startsWith", { options: startsWith }) }}</p>
 
       <button type="button" class="self-start flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100" :aria-expanded="advancedOpen" data-all-settings @click="advancedOpen = !advancedOpen"><span :class="advancedOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />{{ t("settings.models.allSettings") }}</button>
       <template v-if="advancedOpen">
@@ -117,6 +119,7 @@ const props = defineProps({
   backends: { type: Array, default: () => [] },
   mode: { type: String, default: "new" }, // "new" | "edit"
   uses: { type: Array, default: () => [] }, // "default" | "compaction"
+  startsWith: { type: String, default: "" }, // the options it has as the default model
 })
 const emit = defineEmits(["save", "cancel", "clone", "delete", "use", "configure"])
 

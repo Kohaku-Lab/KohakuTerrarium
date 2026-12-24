@@ -19,7 +19,12 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.users import create_user, get_user_by_username
+from kohakuterrarium.api.auth.sessions import create_session, delete_user_sessions
+from kohakuterrarium.api.auth.users import (
+    create_user,
+    get_user_by_username,
+    verify_user_password,
+)
 from kohakuterrarium.cli.admin.admin import admin_cli
 from kohakuterrarium.cli.parser.admin import add_admin_subparser
 
@@ -229,6 +234,34 @@ class TestUsersAdd:
         assert rc == 1
         with connection() as conn:
             assert get_user_by_username(conn, "alice") is None
+
+
+class TestUsersResetPassword:
+    def test_the_account_stays_and_only_the_new_password_opens_it(
+        self, cli_env, monkeypatch, capsys
+    ):
+        with connection() as conn:
+            alice = create_user(conn, "alice", "old", bcrypt_rounds=_TEST_ROUNDS)
+            create_session(conn, alice.id, expire_hours=1)
+        parser = argparse.ArgumentParser()
+        add_admin_subparser(parser.add_subparsers())
+        typed = iter(["one", "two", "new", "new"])
+        monkeypatch.setattr("getpass.getpass", lambda _prompt="": next(typed))
+
+        def reset(name: str) -> int:
+            return admin_cli(
+                parser.parse_args(["admin", "users", "reset-password", name])
+            )
+
+        assert reset("nobody") == 1 and reset("alice") == 1
+        with connection() as conn:
+            assert verify_user_password(conn, "alice", "old")
+        assert reset("alice") == 0
+        assert "1 active session" in capsys.readouterr().out
+        with connection() as conn:
+            assert verify_user_password(conn, "alice", "old") is None
+            assert verify_user_password(conn, "alice", "new").id == alice.id
+            assert delete_user_sessions(conn, alice.id) == 0
 
 
 class TestUsersList:

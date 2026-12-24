@@ -1,10 +1,10 @@
 <template>
-  <InboundMessages v-if="row.messages" :messages="row.messages" waiting data-testid="waiting-event" />
-  <div v-else class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" data-testid="waiting-event">
-    <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
+  <InboundMessages v-if="messages" :messages="messages" waiting data-testid="waiting-event" />
+  <div v-else class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 kt-text-body" data-testid="waiting-event">
+    <span class="i-carbon-time text-amber/60 kt-text-body shrink-0" />
     <span class="text-warm-500 shrink-0 max-w-[45%] truncate">{{ title }}</span>
     <span class="text-warm-500 truncate flex-1">{{ row.kind === "job" ? "" : row.preview }}</span>
-    <span class="text-warm-500 text-xs shrink-0">{{ t("chat.queued") }}</span>
+    <span class="text-warm-500 kt-text-caption shrink-0">{{ t("chat.queued") }}</span>
   </div>
 </template>
 
@@ -12,6 +12,7 @@
 import { computed } from "vue"
 
 import InboundMessages from "./InboundMessages.vue"
+import { waitingInboundOf } from "@/features/chat/store/inbound/inboundGroups"
 import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -19,6 +20,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ row: { type: Object, required: true } })
 const { t } = useI18n()
 
+const messages = computed(() => props.row.messages || (props.row.quote ? [waitingInboundOf(props.row)] : null))
 const title = computed(() => {
   const { kind, from, channel, preview } = props.row
   if (kind === "channel") return from ? `#${channel} · ${from}` : `#${channel}`

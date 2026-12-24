@@ -17,7 +17,7 @@ tags:
 
 觀念預備：[生態瓶](../concepts/multi-agent/terrarium.md)、[特權節點](../concepts/multi-agent/privileged-node.md)、[動態圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
 
-我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報 lifecycle)，kt-biome 的四個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報 lifecycle)，kt-biome 的三個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 在哪裡設定
 
@@ -27,7 +27,7 @@ tags:
 | 啟動 | **新工作階段** → **由配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
 | 在執行中的工作階段加入生物或頻道 | 工作階段裡 **生物** 或 **頻道** 旁的 **+**；關係圖 → **新增** | Graph 頁（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
 | 改變誰聽得到誰 | 頻道的成員；關係圖 | Graph 頁 | 配方裡的 `channels` 與 `output_wiring` |
-| 設定團隊能長多大 | 設定 → **生物執行**；單隻生物則在關係圖裡它的詳細資料 | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
+| 設定團隊能長多大 | 設定 → **生物執行**；單隻生物則在關係圖裡它的詳細資料 | `ctrl+k` → **生成的生物** | `kt config spawn` |
 
 ## 設定結構
 
@@ -72,7 +72,7 @@ webhook 或聊天機器人可以啟動整個團隊。讀終端機的輸入（`cl
 [CLI 參考](../reference/cli.md)的 `--mode`）。Studio 與 `kt serve` 啟動的工作階段，
 以及恢復的工作階段，不執行宣告的輸入，訊息來自連線的用戶端。
 
-如果生物自帶輸入，而你只想把牠當普通成員，就在 recipe 裡去掉這個輸入：
+如果生物自帶輸入，而你只想把它當普通成員，就在 recipe 裡去掉這個輸入：
 
 ```yaml
 creatures:
@@ -193,7 +193,7 @@ from kohakuterrarium import Terrarium
 async with Terrarium() as engine:
     await engine.apply_recipe("@kt-biome/terrariums/swe_team")
     tester = await engine.add_creature(
-        "@kt-biome/creatures/swe", creature_id="tester",
+        "@kt-biome/creatures/swe", name="tester",
     )
     # tester 落在自己的 singleton graph；connect() 會把它合進來。
     swe = engine["swe"]
@@ -211,7 +211,7 @@ async with Terrarium() as engine:
 
 ## 觀察模式 (debug 用)
 
-頻道觀察是對頻道流量的非破壞性旁聽：observer 讀訊息，但不會跟 queue 消費者競爭。寫程式時可以訂閱引擎的事件流，只留頻道訊息：
+觀察頻道不會拿走任何訊息：每個 listener 仍會收到全部。寫程式時可以訂閱引擎的事件流，只留頻道訊息：
 
 ```python
 from kohakuterrarium import EventFilter, EventKind
@@ -220,7 +220,7 @@ async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE}))
     print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-Dashboard 以 attach policy 的形式提供同樣的觀察，不會消費底下的頻道訊息。
+在網頁和 ktui 裡，打開頻道就能即時看到流量。
 
 ## 程式化生態瓶
 
@@ -283,7 +283,7 @@ asyncio.run(main())
 - 流量是廣播 / status / team-chat：選擇性、多人觀察。
 - 你要的是 group-chat 形狀：多人可送、多人可聽。
 
-同一個生態瓶裡兩種機制可以自由搭配。kt-biome 的 `auto_research` 在線性邊 (ideator → coder → runner → analyzer) 用接線，在 analyzer 的保留/丟棄決定與 team-chat status 用頻道。
+同一個生態瓶裡兩種機制可以自由搭配。[`auto_research`](examples.md) 在線性邊 (ideator → coder → runner → analyzer) 用接線，在 analyzer 的保留/丟棄決定與 team-chat status 用頻道。
 
 ### 接收端看到接線事件時會怎樣
 

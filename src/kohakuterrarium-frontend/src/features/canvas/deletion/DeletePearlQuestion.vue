@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-col gap-2" data-test="delete-pearl-question">
     <p class="m-0 break-words">{{ t("pearl.delete.ask", { name: title || t("pearl.name") }) }}</p>
-    <p class="m-0 text-xs text-secondary break-words" data-test="delete-pearl-where">{{ session ? t("pearl.delete.where", { creature, session }) : t("pearl.delete.here", { creature }) }}</p>
-    <p v-if="inChat" class="m-0 text-xs text-secondary" data-test="delete-pearl-chat">{{ t("pearl.delete.inChat") }}</p>
+    <p class="m-0 kt-text-caption text-secondary break-words" data-test="delete-pearl-where">{{ session ? t("pearl.delete.where", { creature, session }) : t("pearl.delete.here", { creature }) }}</p>
+    <p v-if="inChat" class="m-0 kt-text-caption text-secondary" data-test="delete-pearl-chat">{{ t("pearl.delete.inChat") }}</p>
   </div>
 </template>
 

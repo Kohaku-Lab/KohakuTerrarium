@@ -28,10 +28,14 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class PearlDeletion:
-    """What the session records of a deletion, and the files that go with it."""
+    """What the session records of a deletion, and the files that go with it.
+
+    ``recorded`` says that the session has the record already.
+    """
 
     record: dict[str, Any]
     files: tuple[str, ...]
+    recorded: bool = False
 
 
 def deletion_in(
@@ -40,7 +44,8 @@ def deletion_in(
     """What deleting ``agent``'s pearl means on every branch (requires blocking).
 
     A file that another pearl shows stays, and so does a picture that belongs to a
-    message of the chat.
+    message of the chat. The deletion ``version_id`` that was recorded and not carried
+    to its end is found again.
     """
     pearl, elsewhere = None, set()
     for name in session_agents(store, agent):
@@ -49,12 +54,18 @@ def deletion_in(
                 pearl = one
             else:
                 elsewhere.update(version["artifact"] for version in one["versions"])
-    if pearl is None:
-        raise NotFoundError("This pearl is not in the session.")
-    artifacts = {version["artifact"] for version in pearl["versions"]}
-    record = deletion_of(pearl_id, pearl["kind"], pearl["title"], artifacts, version_id)
+    begun = None
+    if pearl is not None:
+        artifacts = {version["artifact"] for version in pearl["versions"]}
+        what = pearl["kind"], pearl["title"], artifacts, version_id
+        record = deletion_of(pearl_id, *what)
+    else:
+        begun = recorded_version(store, agent, version_id) if version_id else None
+        if begun is None:
+            raise NotFoundError("This pearl is not in the session.")
+        artifacts, record = set(begun["artifacts"]), begun
     files = sorted(name for name in artifacts - elsewhere if own_file(name))
-    return PearlDeletion(record, tuple(files))
+    return PearlDeletion(record, tuple(files), begun is not None)
 
 
 def delete_files(
@@ -80,12 +91,15 @@ def delete_saved_pearl(
     The creature reads of it with its next message.
     """
     found = deletion_in(store, agent, pearl_id, version_id)
-    _record(store, agent, found.record)
+    _record(store, agent, found.record, recorded=found.recorded)
     delete_files(store, found.files)
 
 
-def _record(store: Any, agent: str, record: dict[str, Any]) -> None:
-    store.append_event(agent, EVENT_TYPE, record)
+def _record(
+    store: Any, agent: str, record: dict[str, Any], *, recorded: bool = False
+) -> None:
+    if not recorded:
+        store.append_event(agent, EVENT_TYPE, record)
     if record["kind"] == "page":
         store.append_event(agent, "widget_close", {"widget_id": record["pearl_id"]})
     leave_slip(store, agent, deletion_slip(record), instead_of=NOTED_BY)
@@ -97,7 +111,8 @@ def hide_pearl(store: Any, agent: str, pearl_id: str, version_id: str) -> None:
     The files go; the pearl reads as deleted until that machine's record arrives.
     """
     found = deletion_in(store, agent, pearl_id, version_id)
-    _hide(store, agent, found.record)
+    if not found.recorded:
+        _hide(store, agent, found.record)
     delete_files(store, found.files)
 
 

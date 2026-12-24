@@ -18,6 +18,10 @@
       </template>
       <template v-else>
         <CurrentModel v-if="current" :selector="current" :entry="currentEntry" :live="contextOfCreature(ctx.instance.value, ctx.chat, agent)" :busy="going === current" @change="switchTo($event, current)" />
+        <button v-if="currentEntry && saveForNew" type="button" class="kt-v2-line w-full min-h-11 px-4 border-b flex items-center gap-2 text-left text-sm text-warm-700 dark:text-warm-200 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-50" :disabled="!!going" data-test="model-for-new" @click="keepForNew">
+          <span class="flex-1">{{ t("switcher.alsoForNew") }}</span
+          ><span class="i-carbon-add text-warm-400" />
+        </button>
         <template v-if="recents.length">
           <h3 :class="CAP">{{ t("touch.model.recent") }}</h3>
           <ModelRow v-for="r in recents" :key="r.selector" :name="r.name" :detail="r.detail" :busy="going === r.selector" :disabled="!!going" :data-test="`model-recent-${r.name}`" @click="switchTo(r.selector)" />
@@ -52,6 +56,7 @@ import { switchCreatureModel } from "@/features/session/phone/switchCreatureMode
 import CurrentModel from "@/features/session/touch/pick/CurrentModel.vue"
 import ModelRow from "@/features/session/touch/pick/ModelRow.vue"
 import { eachModelOnce, recentModels } from "@/features/session/touch/pick/recentModels"
+import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { providerName } from "@/features/models/inventory/providerName"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -78,6 +83,7 @@ const query = ref("")
 const picked = ref("")
 const going = ref("")
 const error = ref("")
+const saveForNew = useForNewCreatures()
 const used = ref(recentModels())
 
 // Only what the creature may run (backend flags of its class).
@@ -120,6 +126,20 @@ async function switchTo(selector, within = "") {
     ctx.closeSheet()
   } catch (err) {
     error.value = t("touch.model.failed", { error: err?.response?.data?.detail || err?.message || String(err) })
+  } finally {
+    going.value = ""
+  }
+}
+
+/** New creatures start with the model in use, its variations and context included. */
+async function keepForNew() {
+  going.value = "new"
+  error.value = ""
+  try {
+    ElMessage.success(t("switcher.savedForNew", { model: await saveForNew.value(current.value) }))
+    await inventory.refresh()
+  } catch (err) {
+    error.value = t("switcher.newNotSaved", { error: err?.response?.data?.detail || err?.message || String(err) })
   } finally {
     going.value = ""
   }

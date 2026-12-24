@@ -21,8 +21,8 @@ from kohakuterrarium.studio.identity.llm.backends import (
 from kohakuterrarium.studio.identity.llm.catalog import provider_models
 from kohakuterrarium.studio.identity.llm.default import (
     choose_compact_model,
-    get_default,
     list_all_models_combined,
+    read_default,
     resolve_and_set_default,
     set_default,
 )
@@ -222,8 +222,9 @@ async def delete_profile_route(provider: str, name: str):
 
 @router.get("/default-model")
 async def get_default_model_route():
-    """Return the configured default model profile name."""
-    return {"default_model": get_default()}
+    """The default model with its options, and whether it has one that is unknown."""
+    default, unknown = await asyncio.to_thread(read_default)
+    return {"default_model": default, "unknown_option": unknown}
 
 
 @router.post("/default-model", dependencies=[Depends(verify_admin_token)])

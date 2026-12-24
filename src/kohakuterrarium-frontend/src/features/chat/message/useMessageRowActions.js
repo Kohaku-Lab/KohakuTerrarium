@@ -17,6 +17,8 @@ import { snapshotContent } from "./contentSnapshot.js"
 import { useMessageActions } from "./messageActions.js"
 import { fitPicture, isPictureOver } from "./pictureFit.js"
 
+const COPIED_MS = 2000
+
 /** Extract plain text from content that may be a string or array of content parts. */
 export function contentToText(content) {
   if (typeof content === "string") return content
@@ -46,9 +48,13 @@ function logicalKey(message) {
 }
 
 export function useMessageRowActions({ props, chat, messageTab, writeClipboard, t, getViewOwner }) {
+  // Whether the row's copy button shows that its text is in the clipboard.
+  const copied = ref(false)
+  let copiedTimer = 0
   let alive = true
   onScopeDispose(() => {
     alive = false
+    clearTimeout(copiedTimer)
   })
 
   const { getViewOwner: seamOwner, saverFor } = useMessageActions() || {}
@@ -139,13 +145,20 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     }
   }
 
+  async function _copyAndShow(text) {
+    const done = await _writeClipboard(text)
+    clearTimeout(copiedTimer)
+    copied.value = done
+    if (done) copiedTimer = setTimeout(() => (copied.value = false), COPIED_MS)
+    return done
+  }
+
   function copyMessage() {
-    const text = contentToText(props.message.contentParts || props.message.content)
-    return _writeClipboard(text)
+    return _copyAndShow(contentToText(props.message.contentParts || props.message.content))
   }
 
   function copyAssistantText() {
-    return _writeClipboard(wholeAnswer())
+    return _copyAndShow(wholeAnswer())
   }
 
   /** What the answer that ends at this row says, or the row alone when its place is not known. */
@@ -453,6 +466,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     branchOperationError,
     branchOperationPhase,
     ownsBranchOperation,
+    copied,
     copyMessage,
     copyAssistantText,
     wholeAnswer,

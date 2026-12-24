@@ -8,6 +8,7 @@ packaged triggers to be referenced without repeating module and class paths.
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.bootstrap.packaged import from_package
 from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLoadError
@@ -37,6 +38,7 @@ def create_trigger(
     An entry that cannot be used raises :class:`ConfigError` in strict mode and
     is None otherwise.
     """
+    trigger_config = from_package(trigger_config, resolve_package_trigger)
     shown = trigger_config.name or trigger_config.type
     match trigger_config.type:
         case "timer":
@@ -63,7 +65,13 @@ def create_trigger(
         case "custom" | "package":
             if not trigger_config.module or not trigger_config.class_name:
                 config_problem(
-                    strict, f"Custom trigger {shown!r} is missing module or class"
+                    strict,
+                    (
+                        f"No installed package has a trigger {shown!r}"
+                        if trigger_config.type == "package"
+                        and not trigger_config.module
+                        else f"Custom trigger {shown!r} is missing module or class"
+                    ),
                 )
                 return None
             return _load_trigger(

@@ -125,7 +125,7 @@ class TestProgStudioJourney:
     """Each method is one fat end-to-end Studio journey."""
 
     async def test_workspace_session_persistence_journey(
-        self, scripted_llm, isolated_paths
+        self, scripted_llm, isolated_paths, capsys
     ):
         """The headline programmatic-Studio arc, start to finish.
 
@@ -322,6 +322,8 @@ class TestProgStudioJourney:
             assert out1 == "First reply."
             out2 = await _drain_chat(studio, session_id, creature_id, "ping two")
             assert out2 == "Second reply."
+            # What a creature says goes to its clients, not to the server's terminal.
+            assert "reply." not in capsys.readouterr().out
             history = await studio.sessions.chat.history(session_id, creature_id)
             user_msgs = [
                 m["content"] for m in history["messages"] if m["role"] == "user"
@@ -569,10 +571,11 @@ class TestProgStudioJourney:
             }
             assert saved_path.name in expected_saved
             close_session_index()
-            resumed = await studio.persistence.resume(saved_path)
+            resumed = await studio.persistence.resume(saved_stem)
             assert {
                 row["filename"] for row in studio.persistence.list(search="scout")
             } == expected_saved
+            assert "ping one" not in capsys.readouterr().out
             assert len(resumed.creatures) == 1
             resumed_cid = resumed.creatures[0]["creature_id"]
             assert resumed_cid == creature_id

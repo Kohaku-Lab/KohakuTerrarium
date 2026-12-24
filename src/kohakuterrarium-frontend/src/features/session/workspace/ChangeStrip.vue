@@ -37,7 +37,7 @@ const who = computed(() => props.mark.item.change.by || props.mark.item.creature
   background: var(--kg-card);
   color: var(--kg-text);
   font-family: var(--font-sans, system-ui, sans-serif);
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .kt-change-strip__row {
   display: flex;
@@ -70,7 +70,7 @@ const who = computed(() => props.mark.item.change.by || props.mark.item.creature
   background: color-mix(in srgb, var(--kg-mark-coral) 14%, transparent);
   color: var(--kg-text);
   font-family: var(--font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
-  font-size: 13px;
+  font-size: var(--kt-fs-body);
   line-height: 1.25rem;
   white-space: pre;
 }

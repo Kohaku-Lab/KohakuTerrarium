@@ -8,6 +8,7 @@ once whether the task is finished when a turn ends with nothing pending.
 
 import asyncio
 import time
+from collections import deque
 from typing import Any
 from uuid import uuid4
 from collections.abc import Callable
@@ -78,6 +79,8 @@ class PersistentPlugin(BasePlugin):
         self._scheduler: asyncio.Task | None = None
         self._turn_kind = ""
         self._turn_tool_calls = 0
+        # The last wakes given to the agent, by the id of their event.
+        self._delivered: deque[tuple[str, list[Wake]]] = deque(maxlen=32)
         self._tool = WakeLaterTool(self)
 
     @property
@@ -136,6 +139,7 @@ class PersistentPlugin(BasePlugin):
         if on == state.on:
             return self.status(say)
         now = self._clock()
+        self._delivered.clear()
         if on:
             self._state = PersistentState(on=True, since=now, last_turn_end=now)
         else:
@@ -202,7 +206,7 @@ class PersistentPlugin(BasePlugin):
         state.last_turn_end = now
         state.clear_check()
         if interrupted or (event.context or {}).get("turn_stopped"):
-            state.paused = True
+            self._pause()
         elif state.wakes:
             pass
         elif self._running_jobs():
@@ -219,9 +223,19 @@ class PersistentPlugin(BasePlugin):
         # An interrupted turn pauses the mode itself when it ends.
         if not state.on or state.paused or self._in_turn():
             return
-        state.paused = True
+        self._pause()
         self._save()
         self._changed.set()
+
+    def _pause(self) -> None:
+        """Hold every wake until the user's next message, queued ones included."""
+        state = self._state
+        state.paused = True
+        agent = self._agent()
+        for event_id, wakes in self._delivered:
+            if agent is not None and agent.withdraw_queued(event_id):
+                state.wakes.extend(wakes)
+        self._delivered.clear()
 
     async def on_compact_end(self, summary: str, messages_removed: int) -> None:
         state = self._state
@@ -328,14 +342,20 @@ class PersistentPlugin(BasePlugin):
             kind, due, state, self._running_jobs(), now, self._fallback_s
         )
         self._save()
-        self._inject(kind, text)
+        event_id = f"persistent_{uuid4().hex[:8]}"
+        self._delivered.append((event_id, due))
+        self._inject(kind, text, event_id)
 
-    def _inject(self, kind: str, text: str) -> None:
+    def _inject(self, kind: str, text: str, event_id: str) -> None:
         agent = self._agent()
         event = TriggerEvent(
             type=EventType.TIMER,
             content=text,
-            context={"trigger": "persistent", WAKE_CONTEXT_KEY: kind},
+            context={
+                "trigger": "persistent",
+                WAKE_CONTEXT_KEY: kind,
+                "correlation_id": event_id,
+            },
             notice=EventNotice(
                 "trigger_fired",
                 f"[persistent] {kind}",

@@ -166,7 +166,7 @@ class Composer:
         picker_key_handler: Callable[[str], bool] | None = None,
         picker_text_handler: Callable[[str], bool] | None = None,
         picker_captures_input: Callable[[], bool] | None = None,
-        on_focus_next: Callable[[], None] | None = None,
+        on_focus_next: Callable[[], bool] | None = None,
         on_focus_prev: Callable[[], None] | None = None,
         on_open_overlay: Callable[[], None] | None = None,
     ):
@@ -222,6 +222,14 @@ class Composer:
         else:
             self._paste_burst_count = 1
         self._last_text_change_ts = now
+
+    def _is_pasting(self) -> bool:
+        """Rapid, sustained changes are a Win32 paste, not a person's keys."""
+        since = time.monotonic() - self._last_text_change_ts
+        return (
+            since < self._paste_burst_window
+            and self._paste_burst_count >= self._paste_burst_min_count
+        )
 
     @property
     def paste_store(self) -> PasteStore:
@@ -296,10 +304,12 @@ class Composer:
             if buf.complete_state:
                 buf.complete_next()
                 return
-            # Empty input makes Tab unambiguous for creature focus cycling.
-            if not buf.text and self._on_focus_next is not None:
-                self._on_focus_next()
+            if buf.text.startswith("/"):
+                buf.start_completion(select_first=True)
                 return
+            if self._on_focus_next is not None and not self._is_pasting():
+                if self._on_focus_next() or not buf.text:
+                    return
             buf.insert_text("\t")
 
         @kb.add("s-tab")
@@ -310,7 +320,7 @@ class Composer:
             if buf.complete_state:
                 buf.complete_previous()
                 return
-            if not buf.text and self._on_focus_prev is not None:
+            if self._on_focus_prev is not None:
                 self._on_focus_prev()
 
         @kb.add("c-a")
@@ -326,12 +336,7 @@ class Composer:
             if buf.complete_state and buf.complete_state.current_completion:
                 buf.apply_completion(buf.complete_state.current_completion)
                 return
-            # Rapid, sustained changes identify Win32 paste newlines, not human Enter.
-            now = time.monotonic()
-            if (
-                now - self._last_text_change_ts < self._paste_burst_window
-                and self._paste_burst_count >= self._paste_burst_min_count
-            ):
+            if self._is_pasting():
                 buf.insert_text("\n")
                 return
             text = buf.text

@@ -10,6 +10,7 @@ from kohakuterrarium.cli.identity.backend import delete_cli
 from kohakuterrarium.cli.identity.llm import list_cli
 from kohakuterrarium.cli.parser.config import add_config_subparser
 from kohakuterrarium.llm.presets.store import load_presets
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
@@ -56,6 +57,17 @@ def test_its_presets_go_only_when_wanted(
     assert ("Deleted models: acme/fast" in out) is not kept
     list_cli()
     assert ("its provider is gone" in capsys.readouterr().out) is kept
+
+
+def test_the_models_of_a_provider_are_listed_once_it_has_its_key(capsys):
+    list_cli()
+    before = capsys.readouterr().out
+    assert "acme/fast" in before and "anthropic/" not in before
+    save_api_key("anthropic", "sk-test")
+    list_cli()
+    assert "✓ anthropic/claude-opus" in capsys.readouterr().out
+    list_cli(include_builtins=True)
+    assert "· openai/" in capsys.readouterr().out
 
 
 def test_a_built_in_provider_is_refused_without_a_question(monkeypatch, capsys):

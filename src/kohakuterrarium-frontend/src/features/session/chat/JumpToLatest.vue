@@ -1,7 +1,7 @@
 <template>
   <div class="jump-latest-rest sticky h-0 z-[5]">
     <Transition name="jump-latest">
-      <button v-if="show" type="button" class="jump-latest kt-v2-float kt-v2-edge absolute bottom-2 left-1/2 flex items-center justify-center rounded-full border shadow-md text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/50" :title="t('chat.jumpToLatest')" :aria-label="t('chat.jumpToLatest')" data-test="jump-to-latest" @click="$emit('jump')"><span class="i-carbon-arrow-down text-lg" /></button>
+      <button v-if="show" type="button" class="jump-latest kt-v2-float kt-v2-edge absolute bottom-2 flex items-center justify-center rounded-full border shadow-md text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/50" :title="t('chat.jumpToLatest')" :aria-label="t('chat.jumpToLatest')" data-test="jump-to-latest" @click="$emit('jump')"><span class="i-carbon-arrow-down kt-text-title" /></button>
     </Transition>
   </div>
 </template>
@@ -23,6 +23,8 @@ const { t } = useI18n()
 .jump-latest {
   width: 36px;
   height: 36px;
+  /* In the middle, or left of an open window. */
+  left: min(50%, 100% - var(--kt-v2-over, 0px) - 0.5rem);
   transform: translateX(-50%);
 }
 @media (pointer: coarse) {

@@ -6,7 +6,6 @@ vector size, with its cursors in ``memory_state`` under each agent's name.
 
 import hashlib
 import re
-import sqlite3
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -22,8 +21,6 @@ _STATE_KEY = re.compile(
     re.S,
 )
 _VECTOR_KEY = re.compile(r".*:(?:cursor:|indexed_)vectors:(\d+)", re.S)
-_VECTOR_TABLE = re.compile(r"memory_vec_\d+d\Z")
-_CHUNK_TABLE = re.compile(r"_(?:chunks|vector_chunks\d+|metadatachunks\d+)\Z")
 _DIMENSIONS_KEY = "vec_dimensions"
 # A table up to this size is emptied in one step, a larger one row by row.
 _CLEAR_ROWS = 2_000
@@ -32,23 +29,6 @@ _CLEAR_ROWS = 2_000
 def text_digest(text: str) -> bytes:
     """A short key for one block text."""
     return hashlib.sha256(text.encode("utf-8", "replace")).digest()[:16]
-
-
-def release_vector_space(db: sqlite3.Connection) -> None:
-    """Give back what emptied vector tables still hold, as if newly created.
-
-    The vector extension keeps the chunks of deleted rows. ``db`` must have
-    the file to itself.
-    """
-    names = [name for (name,) in db.execute("SELECT name FROM sqlite_master")]
-    for table in filter(_VECTOR_TABLE.match, names):
-        if db.execute(f'SELECT 1 FROM "{table}_rowids" LIMIT 1').fetchone():
-            continue
-        for name in names:
-            if name.startswith(f"{table}_") and _CHUNK_TABLE.search(name):
-                db.execute(f'DELETE FROM "{name}"')
-        db.execute("DELETE FROM sqlite_sequence WHERE name = ?", (f"{table}_chunks",))
-    db.commit()
 
 
 class PreviousIndex:

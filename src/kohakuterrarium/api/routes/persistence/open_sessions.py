@@ -20,6 +20,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
@@ -32,7 +33,6 @@ from kohakuterrarium.studio.persistence.projects import (
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
-    open_session_index,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
@@ -360,15 +360,15 @@ def _look_again(session_dir: Path) -> None:
 
 def build_open_rows_with_projects(
     service: TerrariumService,
-    session_dir: Path,
+    folders: SessionFolders,
     facts: dict[str, dict[str, Any]],
     user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``)."""
     with one_look():
-        rows = build_open_session_rows(service, session_dir, facts)
+        rows = build_open_session_rows(service, folders.own, facts)
         view = build_view(
-            get_session_index_default(session_dir),
+            folders.index(),
             user_id=user_id,
             live=live_locations(rows),
             strict=False,
@@ -379,7 +379,7 @@ def build_open_rows_with_projects(
 
 def build_running_rows(
     service: TerrariumService,
-    session_dir: Path,
+    folders: SessionFolders,
     facts: dict[str, dict[str, Any]],
     user_id: int | None = None,
 ) -> list[dict[str, Any]]:
@@ -388,7 +388,7 @@ def build_running_rows(
         rows, _paths, _ids = _live_rows(service, facts)
         rows.sort(key=lambda row: str(row.get("last_active", "")), reverse=True)
         view = build_view(
-            open_session_index(session_dir),
+            folders.index(ready=False),
             user_id=user_id,
             live=live_locations(rows),
             strict=False,
@@ -486,7 +486,7 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
 
 async def open_session_rows(
     service: TerrariumService,
-    session_dir: Path,
+    folders: SessionFolders,
     user_id: int | None,
     *,
     running: bool = False,
@@ -498,7 +498,7 @@ async def open_session_rows(
     rows = await run_in_persistence_executor(
         build_running_rows if running else build_open_rows_with_projects,
         service,
-        session_dir,
+        folders,
         await live_facts(service),
         user_id,
     )
@@ -514,7 +514,7 @@ async def open_session_rows(
 
 @router.get("/open")
 async def list_open_sessions(
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
     running: bool = False,
@@ -525,4 +525,4 @@ async def list_open_sessions(
     being read after a start.
     """
     user_id = user.id if user is not None else None
-    return await open_session_rows(service, session_dir, user_id, running=running)
+    return await open_session_rows(service, folders, user_id, running=running)

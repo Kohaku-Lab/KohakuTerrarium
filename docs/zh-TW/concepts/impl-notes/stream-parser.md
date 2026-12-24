@@ -36,7 +36,7 @@ tags:
 LLM 輸出的串流會逐塊送入 parser 狀態機。Parser 會依照目前設定的
 `tool_format`，追蹤三種巢狀區塊：
 
-- **工具呼叫**：例如在 bracket（預設）格式中是
+- **工具呼叫**：例如在 bracket 格式中是
   `[/bash]@@command=ls\n[bash/]`；在 XML 中是 `<bash command="ls"></bash>`；
   在 native 中則是 LLM provider 自己的 function-calling envelope。
 - **子代理派送**：使用相同的格式家族，只是改用 agent tag。

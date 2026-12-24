@@ -118,7 +118,7 @@ class LivingGem:
             try:
                 again = await self._round()
             except Exception:  # noqa: BLE001 - whatever happens, it wakes again
-                logger.exception("A round of a Gem failed", gem=self.gem.name)
+                logger.exception("A round of a Gems failed", gem=self.gem.name)
                 again = self._clock.now() + AGAIN_AFTER_ERROR_S
             await self._clock.wait_until(again, self._changed)
 
@@ -130,7 +130,7 @@ class LivingGem:
             await self.session.ready()
         except Exception as exc:  # noqa: BLE001 - the next wake tries it again
             logger.warning(
-                "The session of a Gem is not loaded", gem=self.name, error=str(exc)
+                "The session of a Gems is not loaded", gem=self.name, error=str(exc)
             )
         finally:
             self.gem.state.loads = False
@@ -184,7 +184,7 @@ class LivingGem:
             self._look_when_over()
             return min(end, now + BUSY_LOOK_S)
         self._busy_since, self._too_long = None, True
-        logger.warning("A turn of a Gem takes too long and is stopped", gem=self.name)
+        logger.warning("A turn of a Gems takes too long and is stopped", gem=self.name)
         creature = self.session.creature
         try:
             if creature is not None:
@@ -315,7 +315,7 @@ class LivingGem:
                 pictures = symbol_parts(creature.agent, symbols)
                 report = await run_turn(creature, store, text, reasons, pictures)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
-            logger.warning("A wake of a Gem failed", gem=self.name, error=str(exc))
+            logger.warning("A wake of a Gems failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
         if report.outcome == "interrupted" and self._too_long:
             report.outcome, report.error = "failed", TOO_LONG

@@ -14,7 +14,7 @@ export default {
     "deleteProvider.use.child": "Child creatures: {name} ({model})",
     "deleteProvider.use.compact": "Model for compaction ({model})",
     "deleteProvider.use.summary": "Session summaries ({model})",
-    "deleteProvider.use.gem": "Gem {name} ({model})",
+    "deleteProvider.use.gem": "Gems {name} ({model})",
     "deleteProvider.use.plugin": "Plugin {name} ({model})",
     "deleteProvider.use.tool": "Tool {name} ({model})",
     "deleteProvider.gone":
@@ -34,7 +34,7 @@ export default {
     "deleteProvider.use.child": "子生物：{name}（{model}）",
     "deleteProvider.use.compact": "壓縮用的模型（{model}）",
     "deleteProvider.use.summary": "工作階段摘要（{model}）",
-    "deleteProvider.use.gem": "Gem {name}（{model}）",
+    "deleteProvider.use.gem": "Gems {name}（{model}）",
     "deleteProvider.use.plugin": "外掛 {name}（{model}）",
     "deleteProvider.use.tool": "工具 {name}（{model}）",
     "deleteProvider.gone":
@@ -54,7 +54,7 @@ export default {
     "deleteProvider.use.child": "子生物：{name}（{model}）",
     "deleteProvider.use.compact": "压缩用的模型（{model}）",
     "deleteProvider.use.summary": "会话摘要（{model}）",
-    "deleteProvider.use.gem": "Gem {name}（{model}）",
+    "deleteProvider.use.gem": "Gems {name}（{model}）",
     "deleteProvider.use.plugin": "插件 {name}（{model}）",
     "deleteProvider.use.tool": "工具 {name}（{model}）",
     "deleteProvider.gone":
@@ -74,7 +74,7 @@ export default {
     "deleteProvider.use.child": "子クリーチャー：{name}（{model}）",
     "deleteProvider.use.compact": "圧縮に使うモデル（{model}）",
     "deleteProvider.use.summary": "セッションの要約（{model}）",
-    "deleteProvider.use.gem": "Gem {name}（{model}）",
+    "deleteProvider.use.gem": "Gems {name}（{model}）",
     "deleteProvider.use.plugin": "プラグイン {name}（{model}）",
     "deleteProvider.use.tool": "ツール {name}（{model}）",
     "deleteProvider.gone":
@@ -94,7 +94,7 @@ export default {
     "deleteProvider.use.child": "자식 크리처: {name} ({model})",
     "deleteProvider.use.compact": "압축에 쓰는 모델 ({model})",
     "deleteProvider.use.summary": "세션 요약 ({model})",
-    "deleteProvider.use.gem": "Gem {name} ({model})",
+    "deleteProvider.use.gem": "Gems {name} ({model})",
     "deleteProvider.use.plugin": "플러그인 {name} ({model})",
     "deleteProvider.use.tool": "도구 {name} ({model})",
     "deleteProvider.gone":
@@ -114,7 +114,7 @@ export default {
     "deleteProvider.use.child": "Kind-Kreaturen: {name} ({model})",
     "deleteProvider.use.compact": "Modell für die Verdichtung ({model})",
     "deleteProvider.use.summary": "Sitzungszusammenfassungen ({model})",
-    "deleteProvider.use.gem": "Gem {name} ({model})",
+    "deleteProvider.use.gem": "Gems {name} ({model})",
     "deleteProvider.use.plugin": "Plugin {name} ({model})",
     "deleteProvider.use.tool": "Werkzeug {name} ({model})",
     "deleteProvider.gone":

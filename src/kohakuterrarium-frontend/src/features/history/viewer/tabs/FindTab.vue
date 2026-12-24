@@ -18,13 +18,13 @@
     </div>
 
     <!-- Type chips -->
-    <div class="flex items-center gap-1 flex-wrap text-[11px]">
+    <div class="flex items-center gap-1 flex-wrap kt-text-caption">
       <span class="text-warm-400 mr-1">{{ t("sessionViewer.trace.filters.types") }}:</span>
       <button v-for="(_, chip) in TYPE_CHIPS" :key="chip" class="px-1.5 py-0.5 rounded border" :class="activeChip === chip ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleChip(chip)">{{ t(`sessionViewer.type.${chip}`) }}</button>
     </div>
 
     <!-- Empty-state banner: Semantic/Hybrid on an un-indexed session -->
-    <div v-if="needsIndex" class="card p-3 flex items-center gap-3 text-[12px] border-iolite/30 bg-iolite/5">
+    <div v-if="needsIndex" class="card p-3 flex items-center gap-3 kt-text-caption border-iolite/30 bg-iolite/5">
       <span class="i-carbon-information text-iolite shrink-0" />
       <div class="flex-1">
         <p class="text-warm-700 dark:text-warm-300">{{ t("sessionViewer.find.noIndex") }}</p>
@@ -34,21 +34,23 @@
 
     <!-- Results -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light text-sm">{{ error }}</div>
-      <div v-else-if="loading && !results.length" class="card p-4 text-secondary text-sm">{{ t("common.loading") }}</div>
-      <div v-else-if="!results.length" class="card p-4 text-secondary text-sm">{{ submitted ? t("sessionViewer.find.empty") : t("sessionViewer.find.hint") }}</div>
+      <SearchReading :reading="reading" :meaning="meaning" :found="!!results.length" class="pb-2" />
+      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body">{{ t("sessionViewer.find.failed") }}: {{ error }}</div>
+      <template v-else-if="(reading !== null || meaning !== null) && !results.length" />
+      <div v-else-if="loading && !results.length" class="card p-4 text-secondary kt-text-body">{{ t("common.loading") }}</div>
+      <div v-else-if="!results.length" class="card p-4 text-secondary kt-text-body">{{ searched ? t("sessionViewer.find.empty") : t("sessionViewer.find.hint") }}</div>
 
       <div v-else class="flex flex-col gap-2">
-        <div class="text-[11px] text-warm-400">{{ t("sessionViewer.find.foundN", { n: filteredResults.length }) }}</div>
-        <button v-for="r in filteredResults" :key="`${r.agent || ''}-${r.round}-${r.block}`" class="text-left card p-2 flex flex-col gap-1 hover:bg-warm-50 dark:hover:bg-warm-800/40 transition-colors" @click="openTurn(r)">
-          <div class="flex items-center gap-2 text-[11px] text-warm-400 font-mono">
+        <div class="kt-text-caption text-warm-400">{{ t("sessionViewer.find.foundN", { n: filteredResults.length }) }}</div>
+        <button v-for="r in filteredResults" :key="`${r.agent || ''}-${r.round}-${r.block}`" class="text-left card p-2 flex flex-col gap-1 enabled:hover:bg-warm-50 dark:enabled:hover:bg-warm-800/40 transition-colors" :disabled="r.round == null" @click="openTurn(r)">
+          <div class="flex items-center gap-2 kt-text-caption text-warm-400 font-mono">
             <span v-if="r.agent">{{ r.agent }}</span>
             <span v-if="r.block_type" :class="badgeClass(r.block_type)">{{ r.block_type }}</span>
             <span v-if="r.tool_name">{{ t("sessionViewer.find.inTool", { name: r.tool_name }) }}</span>
             <span v-if="r.channel">{{ t("sessionViewer.find.inChannel", { name: r.channel }) }}</span>
             <span v-if="r.round != null" class="ml-auto">{{ t("sessionViewer.turn", { n: r.round }) }}</span>
           </div>
-          <div class="text-[12px] text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words line-clamp-3">{{ formatContent(r.content) }}</div>
+          <div class="kt-text-body text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words line-clamp-3">{{ formatContent(r.content) }}</div>
         </button>
       </div>
     </div>
@@ -60,6 +62,8 @@
 import { computed, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import SearchReading from "@/features/history/search/SearchReading.vue"
+import { useHistorySearch } from "@/features/history/search/useHistorySearch"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
@@ -92,14 +96,10 @@ const query = ref("")
 const mode = ref("auto")
 const agent = ref("")
 const activeChip = ref("")
-const loading = ref(false)
-const error = ref("")
-const submitted = ref(false)
-const results = ref([])
 const hasIndex = ref(false)
 const buildModalOpen = ref(false)
-// The latest search; answers to earlier ones are dropped.
-let searches = 0
+const search = useHistorySearch(() => detail.name)
+const { results, loading, error, searched, reading, meaning } = search
 
 const agents = computed(() => detail.agents || [])
 
@@ -140,7 +140,7 @@ const filteredResults = computed(() => {
 
 function toggleChip(chip) {
   activeChip.value = activeChip.value === chip ? "" : chip
-  if (submitted.value) runSearch()
+  if (searched.value) runSearch()
 }
 
 function badgeClass(type) {
@@ -151,37 +151,19 @@ function badgeClass(type) {
   return "text-warm-500"
 }
 
-async function runSearch() {
-  const q = query.value.trim()
-  if (!q || !detail.name) return
-  const mine = ++searches
-  loading.value = true
-  submitted.value = true
-  error.value = ""
-  try {
-    const data = await sessionAPI.searchHistory(detail.name, {
-      q,
-      mode: mode.value,
-      k: 50,
-      agent: agent.value || null,
-      types: TYPE_CHIPS[activeChip.value],
-    })
-    if (mine === searches) results.value = data.results || []
-  } catch (e) {
-    if (mine !== searches) return
-    error.value = `${t("sessionViewer.find.failed")}: ${e?.message || e}`
-    results.value = []
-  } finally {
-    if (mine === searches) loading.value = false
-  }
+function runSearch() {
+  return search.run({
+    q: query.value.trim(),
+    mode: mode.value,
+    k: 50,
+    agent: agent.value || null,
+    types: TYPE_CHIPS[activeChip.value],
+  })
 }
 
 function onClear() {
-  searches++
-  loading.value = false
-  results.value = []
-  submitted.value = false
-  error.value = ""
+  search.reset()
+  search.prepare()
 }
 
 function openTurn(r) {

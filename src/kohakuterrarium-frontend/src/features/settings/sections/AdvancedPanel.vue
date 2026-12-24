@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-pane flex flex-col gap-3 max-w-4xl text-[13px]">
+  <div class="settings-pane flex flex-col gap-3 max-w-4xl kt-text-body">
     <p class="kt-text-caption text-warm-400 mb-2">{{ t("advanced.description") }}</p>
 
     <div class="kt-v2-card overflow-x-auto">

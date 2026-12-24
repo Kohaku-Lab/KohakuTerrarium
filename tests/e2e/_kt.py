@@ -44,9 +44,12 @@ def wait_until_free(path: Path) -> None:
 
 
 class Kt:
-    """The ``kt`` command of one user on one machine; ``script`` is what the model says."""
+    """The ``kt`` command of one user on one machine; ``script`` is what the model says.
 
-    def __init__(self, home: Path, script: list) -> None:
+    Without a script it has no key and no model: the test gives it a provider of its own.
+    """
+
+    def __init__(self, home: Path, script: list | None) -> None:
         self.home = home
         self.work = home / "work"
         self.work.mkdir(parents=True)
@@ -55,7 +58,8 @@ class Kt:
         self.command = "kohakuterrarium"
         # A key and a default model, as after the first-run setup; the key is of nobody.
         (home / "kt").mkdir()
-        (home / "kt" / "api_keys.yaml").write_text("openai: not-a-key\n")
+        if script is not None:
+            (home / "kt" / "api_keys.yaml").write_text("openai: not-a-key\n")
         answers = home / "script.json"
         answers.write_text(json.dumps({"script": script}), encoding="utf-8")
         kept = {
@@ -74,6 +78,8 @@ class Kt:
             "PYTHONIOENCODING": "utf-8",
             "NO_COLOR": "1",
         }
+        if script is None:
+            del self.env["KT_TEST_LLM_SCRIPT"]
 
     def run(
         self, *args: str, limit: float = 120, lines: str = ""
@@ -154,6 +160,7 @@ class Server(Running):
             kt.home / f"process-{kt._logs}.log",
         )
         self.port = port
+        self._model = "scripted" if "KT_TEST_LLM_SCRIPT" in kt.env else None
         self.url = f"http://127.0.0.1:{port}"
         self.http = httpx.Client(base_url=self.url, timeout=60)
         try:
@@ -165,7 +172,7 @@ class Server(Running):
     def _answers(self) -> bool:
         assert self.process.poll() is None, f"kt serve ended:\n{self.said()[-3000:]}"
         try:
-            return self.http.get("/healthz").json()["model"] == "scripted"
+            return self.http.get("/healthz").json().get("model") == self._model
         except httpx.HTTPError:
             return False
 

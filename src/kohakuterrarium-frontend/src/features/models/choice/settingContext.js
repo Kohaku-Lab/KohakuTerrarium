@@ -7,9 +7,9 @@ import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 /**
  * Let the usual model picker choose the model of a setting: `value` is the selector it has,
  * `save(selector)` keeps another, and `none` is what the picker reads without one. Answers
- * a function that opens the picker.
+ * a function that opens the picker. With `context` the length of the context is chosen too.
  */
-export function useSettingPicker({ value, save, disabled = false, none = "" }) {
+export function useSettingPicker({ value, save, disabled = false, none = "", context = false }) {
   let open = () => {}
   provideModelSwitcherContext({
     instance: computed(() => (toValue(disabled) ? null : { id: "setting" })),
@@ -27,6 +27,7 @@ export function useSettingPicker({ value, save, disabled = false, none = "" }) {
       return () => (open = () => {})
     },
     setting: true,
+    noContext: !context,
   })
   return () => open()
 }

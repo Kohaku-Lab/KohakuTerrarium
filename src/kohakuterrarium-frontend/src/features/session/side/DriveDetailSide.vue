@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-drive">
-    <div v-if="!record" class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ store.loading ? t("side.drive.loading") : t("side.drive.missing") }}</div>
+    <div v-if="!record" class="flex-1 flex items-center justify-center kt-text-caption text-warm-400">{{ store.loading ? t("side.drive.loading") : t("side.drive.missing") }}</div>
     <DriveDetail v-else :record="record" :names="names" :detail="store.selectedId === driveId ? store.detail : null" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" :pending-proposal="store.pendingProposals[driveId] || null" @transition="actions.onTransition" @wake="actions.onWake" @assign="actions.onAssign" @unassign="actions.onUnassign" @transfer-owner="actions.onTransferOwner" @report-progress="actions.onProgress" @propose-terminal="actions.onProposeTerminal" @verify-terminal="actions.onVerifyTerminal" @replay="actions.onReplay" @edit="edit" />
     <DriveEditor v-model="editing" mode="edit" :record="record" :conflict="store.conflict" :saving="actions.saving.value" @save="save" @load-server="store.dismissConflict()" />
   </div>

@@ -117,7 +117,8 @@ except kt.errors.KTError as e:
   - `config`：設定資料夾路徑、`@pkg/...` 參照，或一個
     `AgentConfig` 實例。
   - `llm`：provider 實例 (例如 `ScriptedLLM`)、選擇器字串
-    (profile / preset 名稱或 `provider/model[@variations]`)、
+    (profile / preset 名稱、`provider/model[@variations]`，或代表使用者
+    預設模型的 `default`)、
     `LLMProfile`，或 `None` (從設定解析)。
   - `io`：`"config"` (依宣告啟動 I/O)、`"none"` (停用輸入)、
     `"headless"` (停用輸入且靜音預設輸出；批次任務的預設)。
@@ -132,9 +133,9 @@ except kt.errors.KTError as e:
 
 生命週期：
 
-- `await agent.start()` / `await agent.stop()`：一定要成對呼叫
-  (`Agent` 沒有 `async with`)。
-- `await agent.run_forever()`：舊式的自主主迴圈
+- `async with agent:` 會啟動它並在最後停止；也可以自己成對呼叫
+  `await agent.start()` / `await agent.stop()`。
+- `await agent.run_forever()`：自主主迴圈
   (由輸入模組 + 觸發器驅動 agent，直到輸入結束)。
   `kt run` 走的就是這條路；一次性腳本請改用 `run`。
 - `agent.interrupt()`：取消進行中的輪次 (非阻塞)。加上 `send_now=True` 時，模型會隨使用者的下一則訊息得知哪些請求被打斷，以便回到那裡。
@@ -248,9 +249,9 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   帶有 `url` 的 `assistant_image`…)。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的終結事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：串流產出的 union。
-- `AgentEventStream`：`Creature.attach()` 背後的開放式觀察者：
+- `AgentEventStream`：`Creature.attach()` 背後的觀察者：
   async context manager + `TurnEvent` 的 async iterator；
-  非破壞性、可多消費者。
+  非破壞性、可多消費者。生物停止時它就結束。
 
 值得知道的語意：
 
@@ -290,8 +291,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
   指定 `session_dir` 會開啟 **autosession**：每張新圖自動拿到一個
   `<session_dir>/<graph_id>.kohakutr` store (合併 / 分割產生的
   子圖也存在那裡)。
-- `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`：
-  套用配方的引擎 (`TerrariumConfig` 或 YAML 路徑 / `@pkg` 參照)。
+- `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`：
+  套用配方的引擎 (`TerrariumConfig` 或 YAML 路徑 / `@pkg` 參照)；
+  參數與 `apply_recipe` 相同。
 - `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`：
   新引擎 + 認領一個已儲存的工作階段 (`SessionStore` 或路徑；
   `llm` 是選擇器字串覆寫)。`io` 與 `add_creature` 相同；預設不啟動
@@ -314,7 +316,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
     不會把已建好的生物降權。
   - `spawn_limit`：它底下可以活著多少生物；只能降低它在這條線的位置與設定給它的數字。
   - `io`：路徑或 `AgentConfig` 預設為 `"config"` (執行宣告的輸入與輸出)，
-    `CreatureConfig` 預設為 `"none"`，傳 `io="config"` 才使用它宣告的輸入。
+    `CreatureConfig` 預設為 `"none"`，傳 `io="config"` 才使用它宣告的輸入。`"hosted"` 等於 `"none"`，
+    但不把內容印到終端機：`Studio` 與伺服器用的就是它。
   - `llm` / `strict` / `tools` / `plugins`：契約同 `Agent.build`。
   - `name`：生成時的顯示名稱覆寫。
 - `await engine.remove_creature(creature, *, subtree=False)`：停止 + 移除；可能觸發
@@ -349,7 +352,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`：
   `io` 取 `"config"` (每隻生物宣告的輸入都會執行，讀終端機的除外)、
-  `"none"` 或 `"headless"`，意義同 `add_creature`。
+  `"none"`、`"hosted"` 或 `"headless"`，意義同 `add_creature`。
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
   生態瓶型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
@@ -705,7 +708,7 @@ Agent 包裝器：
 ```python
 from kohakuterrarium.compose import agent, factory, pure
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     pipeline = swe >> pure(str.strip) >> (lambda t: f"Review:\n{t}")
     result = await (pipeline.retry(3, backoff=1.0))("Implement the feature")
 ```
@@ -738,9 +741,9 @@ async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5@reasoning=high")
+kt.validate.llm("openai/gpt-5.5@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5")
+await kt.validate.ping("openai/gpt-5.5")
 ```
 
 ---
@@ -758,8 +761,8 @@ await kt.validate.ping("openai/gpt-5")
   `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10)`。
 - `OutputRecorder` (`testing.output`)：捕捉 `chunks`、`writes`、
   `activities`、`all_text`。
-- `EventRecorder` (`testing.events`)：`record`、`get_all`、
-  `get_by_type`、`clear`。
+- `EventRecorder` (`testing.events`)：`record`、`of_type`、
+  `of_source`、`types_in_order`、`count`、`clear`、`assert_order`、`assert_before`。
 - `TestAgentBuilder` (`testing.agent`)：流暢式的單元測試 harness
   (`with_llm_script`、`with_builtin_tools`、`build()`)。
 

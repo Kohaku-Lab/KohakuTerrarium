@@ -2,7 +2,7 @@
   <section>
     <header v-if="title || $slots.action" class="mb-2">
       <div class="flex items-center gap-3">
-        <h3 v-if="title" class="flex-1 min-w-0 kt-text-caption uppercase tracking-wider text-warm-500">{{ title }}</h3>
+        <h3 v-if="title" class="flex-1 min-w-0 kt-text-micro uppercase tracking-wider text-warm-500">{{ title }}</h3>
         <slot name="action" />
       </div>
       <p v-if="description" class="kt-text-caption text-warm-500 mt-0.5">{{ description }}</p>

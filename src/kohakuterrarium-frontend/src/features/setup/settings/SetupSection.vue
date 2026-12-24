@@ -1,9 +1,9 @@
 <template>
   <div class="flex flex-col gap-6" data-test="setup-section">
-    <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
+    <p v-if="!view" class="m-0 kt-text-body" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
     <template v-else-if="view.audience === 'guest' || connecting">
-      <button v-if="view.audience !== 'guest' && !isCompact" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="leave"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
-      <SetupScreen again class="!mx-0" />
+      <button v-if="view.audience !== 'guest' && !isCompact" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none kt-text-body text-iolite" data-test="setup-section-back" @click="leave"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
+      <SetupScreen ref="screen" again class="!mx-0" />
     </template>
     <template v-else>
       <SettingsGroup data-place="first-model" :title="t('setup.model')">
@@ -17,7 +17,7 @@
 
       <SettingsGroup data-place="approvals" :title="view.approvals.title.text" :description="view.approvals.detail.text">
         <SettingsRow v-for="option in view.approvals.options" :key="option.id" :title="option.title.text" :hint="option.detail.text" inline>
-          <span v-if="view.approvals.chosen === option.id" class="flex items-center gap-1.5 text-sm text-iolite" :data-test="`setup-asks-${option.id}`"><span class="i-carbon-checkmark-filled" />{{ t("setup.now") }}</span>
+          <span v-if="view.approvals.chosen === option.id" class="flex items-center gap-1.5 kt-text-body text-iolite" :data-test="`setup-asks-${option.id}`"><span class="i-carbon-checkmark-filled" />{{ t("setup.now") }}</span>
           <KButton v-else :data-test="`setup-choose-${option.id}`" :disabled="busy" @click="run(() => setupAPI.approvals(option.id))">{{ t("setup.choose") }}</KButton>
         </SettingsRow>
       </SettingsGroup>
@@ -33,7 +33,7 @@
           <KButton data-test="setup-remove-practice" :disabled="busy" @click="removePractice">{{ t("setup.removePractice") }}</KButton>
         </SettingsRow>
       </SettingsGroup>
-      <p v-if="error" class="m-0 text-sm text-[var(--kg-ink-coral)]" role="alert" data-test="setup-section-error">{{ error }}</p>
+      <p v-if="error" class="m-0 kt-text-body text-[var(--kg-ink-coral)]" role="alert" data-test="setup-section-error">{{ error }}</p>
     </template>
   </div>
 </template>
@@ -72,9 +72,11 @@ function again() {
   leaveConnecting()
   connecting.value = true
 }
-const leave = () => backToBefore() || leaveConnecting()
+const screen = ref(null)
+const trying = computed(() => Boolean(screen.value?.trying))
+const leave = () => (trying.value ? screen.value.back() : backToBefore() || leaveConnecting())
 
-useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value })
+useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value, levels: () => (trying.value ? 2 : 1) })
 onBeforeUnmount(leaveConnecting)
 
 // A guide to a model points at what stands on that page.

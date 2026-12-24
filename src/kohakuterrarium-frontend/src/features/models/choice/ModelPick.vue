@@ -12,6 +12,7 @@ const props = defineProps({
   save: { type: Function, required: true },
   none: { type: String, default: "" }, // what is shown without a model
   disabled: { type: Boolean, default: false },
+  context: Boolean, // the length of the context is part of the choice
 })
 
 useSettingPicker({
@@ -19,5 +20,6 @@ useSettingPicker({
   save: (selector) => props.save(selector),
   none: () => props.none,
   disabled: () => props.disabled,
+  context: props.context,
 })
 </script>

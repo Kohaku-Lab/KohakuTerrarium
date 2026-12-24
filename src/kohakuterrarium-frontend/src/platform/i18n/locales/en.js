@@ -242,7 +242,7 @@ export default {
   "software.status.current": "You're up to date",
   "software.status.available": "Version {version} is available",
   "software.status.unmanaged":
-    "This install is not managed by the launcher; update it with your package manager or kt self-update.",
+    "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.status.unknown": "Not checked yet",
   "software.status.checked": "Checked {time}",
   "software.action.check": "Check for updates",
@@ -364,12 +364,12 @@ export default {
   "settings.desktop.summonUnavailable":
     "That shortcut could not be used. Another app may already own it.",
   "settings.desktop.trayTitle": "Keep running in the tray",
-  "settings.desktop.trayGem": "A Gem lives here, so KT stays in the tray even with this off.",
-  "settings.desktop.stayTitle": "A Gem lives here",
+  "settings.desktop.trayGem": "A Gems lives here, so KT stays in the tray even with this off.",
+  "settings.desktop.stayTitle": "A Gems lives here",
   "settings.desktop.stayHint":
-    "KT keeps running when you close the window. Quitting ends everything, the Gem too, until you open KT again.",
+    "KT keeps running when you close the window. Quitting ends everything, your Gems too, until you open KT again.",
   "settings.desktop.stayQuit": "Quit KT",
-  "settings.desktop.stayAsk": "KT ends and the Gem here sleeps until you open KT again. Quit?",
+  "settings.desktop.stayAsk": "KT ends, and the Gems here sleeps until you open KT again. Quit?",
   "settings.desktop.trayHint":
     "Closing the window hides it instead of quitting, so creatures keep working. The tray icon shows what is waiting for you; use its menu to quit.",
   "settings.desktop.updateTitle": "App updates",

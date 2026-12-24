@@ -25,6 +25,10 @@ export default {
     "settings.models.defaultTitle": "Default model",
     "settings.models.defaultHint": "New creatures use it unless they name another.",
     "settings.models.defaultGone": "This model is no longer there. Choose another one.",
+    "settings.models.defaultOption":
+      "The model does not have this option any more. Choose again, or new creatures cannot start.",
+    "settings.models.startsWith":
+      "New creatures start with {options}, as chosen under Default model.",
     "settings.models.defaultLocked":
       "Its provider is not connected, so new creatures cannot use it now.",
     "settings.models.ownModel": "Use the creature's own",
@@ -180,6 +184,9 @@ export default {
     "settings.models.defaultTitle": "默认模型",
     "settings.models.defaultHint": "新的生物没有指定模型时，就用这个。",
     "settings.models.defaultGone": "这个模型已经不在了，请另选一个。",
+    "settings.models.defaultOption":
+      "这个模型已经没有这个选项了。请重新选择，否则新的生物无法启动。",
+    "settings.models.startsWith": "新的生物会用 {options}，这是在“默认模型”选的。",
     "settings.models.defaultLocked": "它的供应商尚未连接，新的生物目前无法使用。",
     "settings.models.ownModel": "改用生物自己的",
     "settings.models.setForCompaction": "用于压缩",
@@ -326,6 +333,9 @@ export default {
     "settings.models.defaultTitle": "預設模型",
     "settings.models.defaultHint": "新的生物沒有指定模型時，就用這個。",
     "settings.models.defaultGone": "這個模型已經不在了，請另選一個。",
+    "settings.models.defaultOption":
+      "這個模型已經沒有這個選項了。請重新選擇，否則新的生物無法啟動。",
+    "settings.models.startsWith": "新的生物會用 {options}，這是在「預設模型」選的。",
     "settings.models.defaultLocked": "它的供應商尚未連接，新的生物目前無法使用。",
     "settings.models.ownModel": "改用生物自己的",
     "settings.models.setForCompaction": "用於壓縮",
@@ -473,6 +483,10 @@ export default {
     "settings.models.defaultTitle": "既定のモデル",
     "settings.models.defaultHint": "モデルを指定していない新しいクリーチャーが使います。",
     "settings.models.defaultGone": "このモデルはもうありません。別のモデルを選んでください。",
+    "settings.models.defaultOption":
+      "このモデルにこのオプションはもうありません。選び直すまで、新しいクリーチャーは起動できません。",
+    "settings.models.startsWith":
+      "新しいクリーチャーは {options} で始まります（「既定のモデル」での選択）。",
     "settings.models.defaultLocked":
       "プロバイダーが未接続のため、新しいクリーチャーは今は使えません。",
     "settings.models.ownModel": "クリーチャー自身のモデルにする",
@@ -628,6 +642,10 @@ export default {
     "settings.models.defaultTitle": "기본 모델",
     "settings.models.defaultHint": "모델을 지정하지 않은 새 크리처가 사용합니다.",
     "settings.models.defaultGone": "이 모델은 더 이상 없습니다. 다른 모델을 선택하세요.",
+    "settings.models.defaultOption":
+      "이 모델에는 이 옵션이 더 이상 없습니다. 다시 선택해야 새 크리처를 시작할 수 있습니다.",
+    "settings.models.startsWith":
+      "새 크리처는 {options}(으)로 시작합니다. '기본 모델'에서 선택한 값입니다.",
     "settings.models.defaultLocked":
       "제공자가 연결되지 않아 새 크리처가 지금은 사용할 수 없습니다.",
     "settings.models.ownModel": "크리처 자신의 모델 사용",
@@ -782,6 +800,10 @@ export default {
     "settings.models.defaultTitle": "Standardmodell",
     "settings.models.defaultHint": "Neue Kreaturen nutzen es, wenn sie kein anderes nennen.",
     "settings.models.defaultGone": "Dieses Modell gibt es nicht mehr. Wähle ein anderes.",
+    "settings.models.defaultOption":
+      "Das Modell hat diese Option nicht mehr. Wähle neu, sonst können neue Kreaturen nicht starten.",
+    "settings.models.startsWith":
+      "Neue Kreaturen starten mit {options}, gewählt unter Standardmodell.",
     "settings.models.defaultLocked":
       "Sein Anbieter ist nicht verbunden, neue Kreaturen können es gerade nicht nutzen.",
     "settings.models.ownModel": "Modell der Kreatur nutzen",
