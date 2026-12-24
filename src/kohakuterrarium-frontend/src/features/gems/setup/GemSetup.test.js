@@ -271,18 +271,21 @@ it("says what each rhythm costs, or how often it wakes when the price is not kno
   await step(2)
   expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
   expect(wrapper.text()).not.toContain("subscription")
+  await flushPromises()
   wrapper.unmount()
   config.model = "codex/gpt-6-sol"
   await open()
   await step(2)
   expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
   expect(wrapper.text()).toContain("Part of your subscription")
+  await flushPromises()
   wrapper.unmount()
   config.model = "local/some-model"
   await open()
   await step(2)
   expect(part("gem-rhythm-day").text()).toContain("about 5 wakes a day")
   expect(wrapper.text()).not.toContain("$")
+  await flushPromises()
 })
 
 it("asks last how it tells: no notifications, a chat app next", async () => {
