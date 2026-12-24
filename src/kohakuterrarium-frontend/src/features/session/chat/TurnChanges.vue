@@ -4,7 +4,8 @@
       <button type="button" class="kt-turn-changes__head" :aria-expanded="open" data-test="turn-changes-toggle" @click="open = !open">
         <span class="i-carbon-document-multiple-01 shrink-0" aria-hidden="true" />
         <span class="truncate">{{ t("change.files", { n: turn.files.length }) }}</span>
-        <ChangeCounts :counts="counts" />
+        <span v-if="undone" class="shrink-0 text-warm-500" data-test="turn-changes-undone">{{ t("change.undone") }}</span>
+        <ChangeCounts v-else :counts="counts" />
         <span class="i-carbon-chevron-down shrink-0 kt-text-micro transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
       </button>
       <UndoButton :host="host" :items="items" :label="t('change.undoTurn')" @problem="problem = $event" />
@@ -30,6 +31,7 @@ import { useFileLinks } from "@/features/chat/markdown/fileLinks"
 import ChangeCounts from "@/features/chat/tools/change/ChangeCounts.vue"
 import UndoButton from "@/features/chat/tools/change/UndoButton.vue"
 import { useChangeHost } from "@/features/chat/tools/change/changeHost"
+import { useUndoing } from "@/features/chat/tools/change/useUndoing"
 import CommandsStay from "@/features/session/chat/CommandsStay.vue"
 import { useTurnChanges } from "@/features/session/model/changes/useTurnChanges"
 import { pathBelow } from "@/features/session/touch/files/changes"
@@ -48,6 +50,11 @@ const openFile = useFileLinks()
 const open = ref(false)
 const problem = ref("")
 const { turn, items, counts, pwd } = useTurnChanges(props, host)
+const { undone } = useUndoing(
+  host,
+  () => items.value,
+  () => {},
+)
 </script>
 
 <style scoped>
@@ -68,6 +75,10 @@ const { turn, items, counts, pwd } = useTurnChanges(props, host)
   min-height: 2rem;
   padding-inline: 0.75rem 0.25rem;
 }
+/* Undo goes below what changed where both have no room. */
+.kt-turn-changes__row:has(> .kt-turn-changes__head) {
+  flex-wrap: wrap;
+}
 .kt-turn-changes__head,
 .kt-turn-changes__file {
   display: flex;
@@ -81,6 +92,10 @@ const { turn, items, counts, pwd } = useTurnChanges(props, host)
   color: var(--kg-text);
   text-align: start;
   cursor: pointer;
+}
+.kt-turn-changes__head {
+  flex: 1 1 auto;
+  min-height: 2rem;
 }
 .kt-turn-changes__file {
   font-family: var(--font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
