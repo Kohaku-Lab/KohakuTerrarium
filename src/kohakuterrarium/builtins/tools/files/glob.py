@@ -21,6 +21,18 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
+def split_pattern(folder: str, pattern: str) -> tuple[str, str]:
+    """The folder to search and the pattern below it; a pattern may name both."""
+    parts = pattern.replace("\\", "/").split("/")
+    drive = os.name == "nt" and parts[0].endswith(":")
+    if not drive and not pattern.startswith(("/", "\\", "~")):
+        return folder, pattern
+    fixed = 0
+    while fixed < len(parts) - 1 and not any(sign in parts[fixed] for sign in "*?["):
+        fixed += 1
+    return "/".join(parts[:fixed]) + "/", "/".join(parts[fixed:])
+
+
 @register_builtin("glob")
 class GlobTool(BaseTool):
     """Find files by glob pattern and sort them by modification time."""
@@ -51,7 +63,7 @@ class GlobTool(BaseTool):
         if not pattern:
             return ToolResult(error="No pattern provided")
 
-        base_path = args.get("path", ".")
+        base_path, pattern = split_pattern(args.get("path") or ".", pattern)
         base = resolve_tool_path(base_path, context)
 
         if context and context.path_guard:
@@ -133,7 +145,10 @@ class GlobTool(BaseTool):
                 f"capped at {cap}; more may exist — narrow your pattern)"
             )
         elif total > len(entries):
-            output += f"\n\n... ({total} total, showing {len(entries)})"
+            output += (
+                f"\n\n... ({total} total, showing {len(entries)}; a larger limit "
+                "shows more)"
+            )
 
         logger.debug(
             "Glob search",

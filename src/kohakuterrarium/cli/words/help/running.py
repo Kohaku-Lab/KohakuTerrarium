@@ -71,12 +71,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "세션을 저장하지 않음",
         "Die Sitzung nicht speichern",
     ),
-    "The model to use, for example codex/gpt-6-sol, gemini or anthropic/claude-sonnet-5.6": (
-        "使用的模型，例如 codex/gpt-6-sol、gemini 或 anthropic/claude-sonnet-5.6",
-        "使用的模型，例如 codex/gpt-6-sol、gemini 或 anthropic/claude-sonnet-5.6",
-        "使うモデル。例：codex/gpt-6-sol、gemini、anthropic/claude-sonnet-5.6",
-        "사용할 모델. 예: codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6",
-        "Das Modell, zum Beispiel codex/gpt-6-sol, gemini oder anthropic/claude-sonnet-5.6",
+    "The model to use, for example codex/gpt-6.2-sol, gemini or anthropic/claude-sonnet-5.6": (
+        "使用的模型，例如 codex/gpt-6.2-sol、gemini 或 anthropic/claude-sonnet-5.6",
+        "使用的模型，例如 codex/gpt-6.2-sol、gemini 或 anthropic/claude-sonnet-5.6",
+        "使うモデル。例：codex/gpt-6.2-sol、gemini、anthropic/claude-sonnet-5.6",
+        "사용할 모델. 예: codex/gpt-6.2-sol, gemini, anthropic/claude-sonnet-5.6",
+        "Das Modell, zum Beispiel codex/gpt-6.2-sol, gemini oder anthropic/claude-sonnet-5.6",
     ),
     "Where you talk to it. ktui: inline, hybrid or full screen, as it was last; cli: inline; tui: full screen; plain: standard input and output; none: nowhere, only its own input and output modules run. Without this option the config of the creature decides. Without a terminal, the lines of standard input are the input and their end ends the run.": (
         "在哪裡和它對話。ktui：和上次一樣的顯示方式；cli：直接顯示在終端機的內容裡；tui：全螢幕；plain：標準輸入與輸出；none：不開介面，只用它自己的輸入輸出模組。不寫就看生物的設定。沒有終端機時，標準輸入的每一行就是輸入，讀完就結束。",
@@ -113,12 +113,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 시간이 지나면 그만둠(기본값: 제한 없음)",
         "Nach dieser Zeit aufgeben (Standard: keine Grenze)",
     ),
-    "Give up when only background jobs have been running for this long (default: no limit; 0 = exit after the first turn).": (
-        "只剩背景工作時，最多再等這麼久（預設：不限；0 表示第一輪結束就離開）",
-        "只剩后台任务时，最多再等这么久（默认：不限；0 表示第一轮结束就离开）",
-        "バックグラウンドのジョブだけになってから待つ時間（既定：制限なし、0 は最初のターンで終了）",
-        "백그라운드 작업만 남았을 때 기다리는 시간(기본값: 제한 없음, 0은 첫 차례 뒤 종료)",
-        "So lange warten, wenn nur noch Hintergrundaufgaben laufen (Standard: keine Grenze; 0 = nach der ersten Runde enden)",
+    "Give up when only background jobs have been running for this long (0 = exit after the first turn, inf = no limit). Default: wait for all of them but servers without any work.": (
+        "只剩背景工作時，最多再等這麼久（0 表示第一輪結束就離開，inf 表示不限）。預設：全部都等，只有閒著的伺服器不等",
+        "只剩后台任务时，最多再等这么久（0 表示第一轮结束就离开，inf 表示不限）。默认：全部都等，只有闲着的服务器不等",
+        "バックグラウンドのジョブだけになってから待つ時間（0 は最初のターンで終了、inf は制限なし）。既定：すべて待ち、何もしていないサーバーだけは待たない",
+        "백그라운드 작업만 남았을 때 기다리는 시간(0은 첫 차례 뒤 종료, inf는 제한 없음). 기본값: 모두 기다리되 할 일이 없는 서버는 기다리지 않음",
+        "So lange warten, wenn nur noch Hintergrundaufgaben laufen (0 = nach der ersten Runde enden, inf = keine Grenze). Standard: auf alle warten, nur nicht auf Server ohne Arbeit",
     ),
     "Start one more creature in the same session, like the first one. May be repeated.": (
         "在同一個工作階段再啟動一個生物，和第一個一樣。可以重複使用。",

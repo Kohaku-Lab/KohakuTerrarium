@@ -14,8 +14,8 @@ from uuid import uuid4
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory.file_transfer import stream_write_path
 from kohakuterrarium.session.artifact_sync.names import folder_files
+from kohakuterrarium.session.building import discard, place
 from kohakuterrarium.session.machines import HOST_NODE
-from kohakuterrarium.session.migrations.v4.copying import discard, place
 from kohakuterrarium.session.parts import (
     COMPLETE_KEY,
     PART_KEY,

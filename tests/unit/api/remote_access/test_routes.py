@@ -1,4 +1,4 @@
-"""Who may use the switch: whoever runs this KT; a new device is allowed at the computer."""
+"""Who may use the switch: whoever runs this KT; a new device is allowed by somebody KT knows."""
 
 import time
 
@@ -79,7 +79,7 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
         ("127.0.0.1", {"X-Forwarded-Host": "192.168.1.5"}),
     ],
 )
-def test_a_new_device_is_allowed_at_the_computer_only(app, caller, headers):
+def test_a_stranger_allows_no_new_device(app, caller, headers):
     # Also where the owner lets everybody in.
     app.state.auth_config = AuthConfig(refuse_public_without_login=False)
     client = _client(app, caller)
@@ -88,10 +88,11 @@ def test_a_new_device_is_allowed_at_the_computer_only(app, caller, headers):
             f"{BASE}/requests/x", json={"allow": allow}, headers=headers
         )
         assert answer.status_code == 403
-        assert answer.json()["detail"]["error"] == "only_at_computer"
+        assert answer.json()["detail"]["error"] == "not_known_here"
     assert client.get(BASE, headers=headers).status_code == 200
     assert client.get(f"{BASE}/self", headers=headers).json() == {
         "can_manage": True,
+        "can_answer": False,
         "at_computer": False,
         "device": None,
         "page": None,
@@ -109,12 +110,15 @@ def test_with_accounts_only_an_admin_may(app):
     seen = client.get(f"{BASE}/self", headers=admin).json()
     assert seen == {
         "can_manage": True,
+        "can_answer": True,
         "at_computer": True,
         "device": None,
         "page": None,
     }
     away = _client(app, "192.168.1.9")
     assert away.get(BASE, headers=admin).status_code == 200
+    answer = away.post(f"{BASE}/requests/x", json={"allow": True}, headers=admin)
+    assert answer.json()["detail"]["error"] == "request_over", "a login counts anywhere"
     app.state.auth_config = AuthConfig(multi_user="optional")
     assert client.post(f"{BASE}/public", json={"allow": True}).status_code == 401
 
@@ -127,6 +131,7 @@ def test_a_device_learns_who_it_is_and_can_leave(app, tmp_path):
     with entrance.client() as client:
         assert client.get(f"{BASE}/self", headers=paired).json() == {
             "can_manage": True,
+            "can_answer": True,
             "at_computer": False,
             "device": {"id": device.id, "name": "iPad, Safari"},
             "page": None,

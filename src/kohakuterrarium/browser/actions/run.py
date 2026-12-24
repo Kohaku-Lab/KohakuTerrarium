@@ -15,7 +15,6 @@ from kohakuterrarium.browser.actions.find import (
 )
 from kohakuterrarium.browser.actions.kinds import (
     LONG_LIST_S,
-    WAIT_MAX_S,
     Action,
     Condition,
     Control,
@@ -45,6 +44,7 @@ from kohakuterrarium.errors import KTError
 # An action that has not ended after this long hangs, whatever it waits for.
 HUNG_S = 60.0
 HUNG_SLOW_ACTIONS = 3
+HUNG_MARGIN_S = 10.0
 SLOW_KEY_S = 0.05
 # How long a text that a round may have brought is looked for.
 TEXT_NOW_S = 0.3
@@ -125,7 +125,7 @@ class ActionContext(Finder, Protocol):
 
 def hung_after_s(action_timeout: float) -> float:
     """Seconds after which an action hangs, besides the time it asked for itself."""
-    return max(HUNG_S, HUNG_SLOW_ACTIONS * (action_timeout + WAIT_MAX_S))
+    return max(HUNG_S, HUNG_SLOW_ACTIONS * (action_timeout + HUNG_MARGIN_S))
 
 
 class _Stopped(Exception):
@@ -265,7 +265,7 @@ class _Batch:
                 f"not started: the list has run for {self._list_s:g} s, which is its limit"
             )
         opens = self._ctx.nav_timeout if action.kind == "open" else 0
-        own = self._hung_s + opens + (action.timeout or 0)
+        own = self._hung_s + opens + (action.timeout or action.seconds or 0)
         task = asyncio.ensure_future(operation())
         try:
             done, _ = await asyncio.wait({task}, timeout=min(own, remaining))
@@ -361,7 +361,8 @@ async def _do(action: Action, ctx: ActionContext) -> str:
             if action.ref is not None:
                 await ctx.call(lambda: page.scroll_into_view(action.ref, t), t)
             else:
-                await ctx.call(lambda: page.wheel(action.dx, action.dy, t), t)
+                at = None if action.x is None else (action.x, action.y)
+                await ctx.call(lambda: page.wheel(action.dx, action.dy, t, at), t)
             return ""
         case "drag" if action.ref is not None and action.to is not None:
             await ctx.call(lambda: page.drag(action.ref, action.to, t), t)
@@ -408,6 +409,9 @@ async def _type_text(action: Action, ctx: ActionContext) -> str:
     value = action.text or ""
     if action.secret:
         await ctx.type_secret(action.secret, action.ref)
+    elif action.ref is None:
+        slow = t + len(value) * SLOW_KEY_S
+        await ctx.call(lambda: page.type_text(None, value, slow), slow)
     elif action.slowly:
         slow = t + len(value) * SLOW_KEY_S
         await ctx.call(lambda: page.fill(action.ref, "", t), t)
@@ -417,18 +421,42 @@ async def _type_text(action: Action, ctx: ActionContext) -> str:
     if action.submit:
         await ctx.call(lambda: page.press(action.ref, "Enter", t), t)
     what = f"secret {action.secret}" if action.secret else f"{len(value)} characters"
+    if action.ref is None:
+        what += " where the focus was"
     return f"typed {what}" + (" and pressed Enter" if action.submit else "")
 
 
 async def _upload(action: Action, ctx: ActionContext) -> str:
     page, t = ctx.page, ctx.timeout
     paths = [ctx.files[i] for i in action.files]
+    said = f"{len(paths)} file{'' if len(paths) == 1 else 's'}"
+    if action.ref is None:
+        place = (action.x, action.y)
+        await ctx.call(lambda: page.drop_files(place, paths, t), t)
+        return f"{said} dropped"
     try:
         await ctx.call(lambda: page.set_input_files(action.ref, paths, t), t)
     except NotFileInputError:
-        await ctx.call(lambda: page.choose_files(action.ref, paths, t), t)
-        return f"{len(paths)} file{'' if len(paths) == 1 else 's'} chosen via the file dialog"
-    return f"{len(paths)} file{'' if len(paths) == 1 else 's'} attached"
+        return await _choose_or_drop(action.ref, paths, said, ctx)
+    return f"{said} attached"
+
+
+async def _choose_or_drop(
+    ref: str, paths: list[str], said: str, ctx: ActionContext
+) -> str:
+    """Files for what is no file input: in the dialog it opens, or dropped on it."""
+    page, t = ctx.page, ctx.timeout
+    try:
+        await ctx.call(lambda: page.choose_files(ref, paths, t), t)
+    except DriverTimeoutError as exc:
+        try:
+            await ctx.call(lambda: page.drop_files(ref, paths, t), t)
+        except NotFileInputError:
+            raise ActionFailedError(
+                "a click on it opened no file dialog, and it takes no dropped files"
+            ) from exc
+        return f"{said} dropped"
+    return f"{said} chosen via the file dialog"
 
 
 async def _wait_action(action: Action, ctx: ActionContext) -> str:

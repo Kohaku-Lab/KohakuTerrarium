@@ -1,3 +1,5 @@
+import { counted } from "../counted"
+
 export default {
   "sessions.sortBy": "Sort sessions",
 
@@ -550,9 +552,6 @@ export default {
   "chat.inlineUi.incomplete": "This block is incomplete: the reply ended before it was finished.",
   "chat.inlineUi.copy": "Copy",
   "chat.inlineUi.copied": "Copied",
-  "chat.inlineUi.openLink": "Open this link?",
-  "chat.inlineUi.open": "Open",
-  "chat.inlineUi.cancel": "Cancel",
   "chat.inlineUi.check": "Check",
   "chat.inlineUi.correct": "Correct",
   "chat.inlineUi.wrong": "Not quite. The answer is {answer}.",
@@ -589,6 +588,8 @@ export default {
     "KohakUwUing... (recovering model connection… + background jobs: {n})",
   "chat.processingRetry": "KohakUwUing... (waiting to retry…)",
   "chat.processingRetryBg": "KohakUwUing... (waiting to retry… + background jobs: {n})",
+  "chat.processingLoading": "KohakUwUing... (the server loads its model…)",
+  "chat.processingLoadingBg": "KohakUwUing... (the server loads its model… + background jobs: {n})",
   "chat.processingStreaming": "KohakUwUing... (streaming)",
   "chat.processingStreamingBg": "KohakUwUing... (streaming + background jobs: {n})",
   "chat.writingCanvas": "Writing for the canvas… {size}",
@@ -624,14 +625,27 @@ export default {
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
   "app.errorAtLine": "line {line}: {message}",
-  "app.notLoaded": "Nothing loads from {host}: a page has no network and only known hosts.",
+  "app.notLoaded": "Nothing loads from {host}: only https addresses can be allowed.",
   "app.errorTold": "The creature reads this too.",
+  "app.notAllowed":
+    "{hosts} did not load; once you allow it, the page can load from there and send to it.",
+  "app.allowHere": "Allow here",
+  "app.allowAlways": "Always allow",
+  "app.allowHint": "This page may load from {hosts} and send to it",
+  "app.allowAlwaysHint": "Every page may load from {hosts} and send to it",
+  "app.hosts": "Hosts that every page may load from and send to",
+  "app.hostsHint": "You allowed them above a page.",
+  "app.hostRemove": "Remove",
   "app.dismiss": "Dismiss",
-  "app.openLinkTitle": "Open link from the app?",
-  "app.open": "Open",
-  "app.cancel": "Cancel",
   "chat.processingWaitingBg": "KohakUwUing... (waiting on background jobs: {n})",
   "chat.row.serverRestarted": "The server restarted. The creature goes on from there.",
+  "chat.answerEnded": "Not sent: the question has ended",
+  "chat.answerEndedHint":
+    "Your answer was not sent: the question ended while KT could not be reached.",
+  "question.takeBack": "Take the answer back",
+  "remote.silentUnsent": "Waiting to be sent: {n}.",
+  "chat.awaitsLink": "sent when connected",
+  "chat.awaitsLinkHint": "KT does not answer now. This is sent by itself as soon as it does.",
   "chat.unsent": "not sent",
   "chat.unsentHint": "This message has not reached the creature. Send it, or take it back.",
   "chat.unsentSend": "Send this message",
@@ -753,11 +767,6 @@ export default {
   "studio.newModule.create": "Create",
   "studio.newModule.creating": "Creating…",
   "studio.newModule.created": "Scaffolded {kind}/{name}",
-  "studio.newModule.manifestSyncTitle": "List in kohaku.yaml?",
-  "studio.newModule.manifestSyncBody": ({ kind, name }) =>
-    `List ${kind}/${name} in the workspace's kohaku.yaml so other creatures and the catalog can discover it? This is safe — existing entries and comments are preserved.`,
-  "studio.newModule.manifestSyncConfirm": "Add to kohaku.yaml",
-  "studio.newModule.manifestSyncCancel": "Skip",
   "studio.newModule.manifestSyncAdded": ({ name }) => `Added ${name} to kohaku.yaml`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name} is already listed in kohaku.yaml`,
 
@@ -1122,7 +1131,8 @@ export default {
   "shell.rail.closeInspector": "Close inspector",
   "shell.rail.detachAll": "Close its tabs",
   "shell.rail.endConversation": "End session",
-  "shell.rail.endConfirm": "End this session? You can continue it later from History.",
+  "shell.rail.endConfirm":
+    "A creature is still working. End this session anyway? You can continue it later from History.",
   "shell.rail.endError": "Failed to end the session",
   "shell.rail.commandPalette": "Search and commands (Cmd/Ctrl+K)",
   "shell.rail.themeToLight": "Switch to light mode",
@@ -1290,11 +1300,10 @@ export default {
   "cluster.settings.headers.actions": "Actions",
   "cluster.settings.disconnect": "Disconnect",
   "cluster.settings.disconnectConfirm": ({ node }) =>
-    `Disconnect ${node}? It can reconnect with a valid token.`,
+    `A creature on ${node} is still working. Disconnect it anyway? It can reconnect with a valid token.`,
   "cluster.settings.disconnected": ({ node }) => `Disconnected ${node}`,
   "cluster.settings.block": "Block",
-  "cluster.settings.blockConfirm": ({ node }) =>
-    `Block ${node}? Its machine cannot join again under any name until you unblock it.`,
+  "cluster.settings.blockNote": "It cannot join again, under any name, until you unblock it.",
   "cluster.settings.blocked": ({ node }) => `Blocked ${node}`,
   "cluster.settings.isBlocked": "Blocked",
   "cluster.settings.unblock": "Unblock",
@@ -1378,7 +1387,8 @@ export default {
   "graph.channel.latest": ({ sender }) => `Latest from ${sender}`,
   "graph.channel.postPlaceholder": "Post to this channel as you…",
   "graph.channel.noMembers": "No creature is wired to this channel.",
-  "graph.group.counts": ({ n, busy }) => `${n} creature${n === 1 ? "" : "s"} · ${busy} working`,
+  "graph.group.counts": ({ n, busy }) =>
+    counted([n, `${n} creature${n === 1 ? "" : "s"}`], [busy, `${busy} working`]),
   "graph.group.collapse": "Collapse group",
   "graph.group.expand": "Expand group",
   "graph.empty.title": "Nothing to show",
@@ -1477,7 +1487,7 @@ export default {
     `${n === 1 ? "1 creature is" : `${n} creatures are`} unwired from ${name}. Its history stays in the session file.`,
   "graph.confirm.stopSession": ({ name }) => `Stop session ${name}?`,
   "graph.confirm.stopSessionBody": ({ n }) =>
-    `${n === 1 ? "Its creature stops" : `All ${n} creatures stop`}. You can resume the session later.`,
+    `A creature is still working. ${n === 1 ? "It stops" : `All ${n} creatures stop`}; you can resume the session later.`,
   "graph.action.remove": "Remove",
   "graph.action.stopSession": "Stop session",
   "graph.action.cancel": "Cancel",
@@ -1508,7 +1518,12 @@ export default {
   "graph.section.lineage": "Lineage",
   "graph.section.members": "Members",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures} creature${creatures === 1 ? "" : "s"} · ${busy} working · ${channels} channel${channels === 1 ? "" : "s"} · ${wires} wire${wires === 1 ? "" : "s"}`,
+    counted(
+      [creatures, `${creatures} creature${creatures === 1 ? "" : "s"}`],
+      [busy, `${busy} working`],
+      [channels, `${channels} channel${channels === 1 ? "" : "s"}`],
+      [wires, `${wires} wire${wires === 1 ? "" : "s"}`],
+    ),
   "graph.asks.count": "{n} waiting for you",
   "graph.asks.next": "Open the chat of the next one that waits for you",
   "graph.summary.sample": "sample data",

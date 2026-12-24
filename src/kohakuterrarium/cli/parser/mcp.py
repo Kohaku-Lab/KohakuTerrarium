@@ -101,7 +101,7 @@ def add_mcp_serve_subparser(subparsers):
             child.add_argument(
                 "--download",
                 action="store_true",
-                help="Get cloudflared for a temporary address without asking",
+                help=argparse.SUPPRESS,
             )
         if command == "start":
             child.add_argument(

@@ -1,4 +1,4 @@
-"""Time limits on work that stand still while a person is being waited for.
+"""Time limits on work that stand still while a person is waited for or the computer sleeps.
 
 A limit measures its work with a :class:`WorkClock`. Code that asks a person
 something wraps the wait in :func:`waiting_for_person`, which stops every clock
@@ -7,10 +7,11 @@ the asking task runs under (``asyncio`` tasks inherit them from their creator).
 
 import asyncio
 import contextvars
-import time
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from typing import Any, Protocol, TypeVar
+
+from kohakuterrarium.utils.clock import awake
 
 T = TypeVar("T")
 
@@ -28,7 +29,7 @@ class WorkClock:
 
     def __init__(self) -> None:
         self._spent = 0.0
-        self._since = time.monotonic()
+        self._since = awake()
         self._pauses = 0
         self._listeners: list[Callable[[], None]] = []
 
@@ -40,7 +41,7 @@ class WorkClock:
     def spent(self) -> float:
         if self.paused:
             return self._spent
-        return self._spent + time.monotonic() - self._since
+        return self._spent + awake() - self._since
 
     def pause(self) -> None:
         if not self.paused:
@@ -53,7 +54,7 @@ class WorkClock:
             return
         self._pauses -= 1
         if not self.paused:
-            self._since = time.monotonic()
+            self._since = awake()
         self._notify()
 
     def _notify(self) -> None:

@@ -248,7 +248,8 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         in_lab.wait_for(timeout=SHOWN)
         assert in_lab.inner_text() == "writers"
         look.locator("[data-test=rail-view-running]").click()
-        look.locator("aside").get_by_text("writers", exact=True).wait_for(timeout=SHOWN)
+        in_rail = look.locator("[draggable]", has_text="writers")
+        in_rail.get_by_text("writers", exact=True).wait_for(timeout=SHOWN)
         look.locator("[data-test=lab-tile-open]").click()
         its_tab = look.locator("[data-tab-id^='attach:']")
         its_tab.get_by_text("writers", exact=True).wait_for(timeout=SHOWN)

@@ -52,6 +52,11 @@ class KeyState:
         return self.page == "chat" and not taken
 
     @property
+    def empty(self) -> bool:
+        """The input box has the keys and nothing is written in it."""
+        return self.typing and not (self.draft or self.picking)
+
+    @property
     def inside(self) -> bool:
         """A control of an inline block has the keys."""
         return bool(self.block) and not (self.dialog or self.form or self.picking)

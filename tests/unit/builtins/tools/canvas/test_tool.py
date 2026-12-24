@@ -228,7 +228,7 @@ class TestPageWithoutASession:
         bad = await tool._execute(
             {**edit, "edits": [{"find": "zz", "replace": ""}]}, ctx
         )
-        assert "not found" in bad.error
+        assert "is not in the current text" in bad.error
         await agent.output_router.widgets.close(pearl)
         closed = await tool._execute({**edit, "content": "<b>"}, ctx)
         assert "closed" in closed.error

@@ -233,6 +233,9 @@ class _Peers(_FakeLabNode):
         super().__init__()
         self.answers = {}
         self.old = False
+        # While it is closed, answers that are given arrive later.
+        self.gate = None
+        self.is_asked = False
 
     async def request(self, *, to_node, namespace, type, body, timeout):
         if to_node not in self.answers:
@@ -242,6 +245,9 @@ class _Peers(_FakeLabNode):
         answer = self.answers[to_node]
         if "error" not in answer:
             self.requests.append((to_node, type, body))
+        if self.gate is not None:
+            self.is_asked = True
+            await self.gate.wait()
         return answer
 
     def told(self):
@@ -324,6 +330,25 @@ class TestWaitingMessages:
             node.answers["p"] = {"ok": True}
             await self._hear(adapter, "p")
             await adapter._dispatch(_app_msg("try_now", {}, HOST_NODE_ID))
+            await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
+
+    @pytest.mark.parametrize("kind", ["not_running", "not_found"])
+    async def test_who_subscribes_while_an_old_answer_is_on_its_way_hears(
+        self, tmp_path, kind
+    ):
+        """Fault: the answer from before the session ran put the message off for good."""
+        async with self._process(tmp_path) as (adapter, node):
+            await self._hear(adapter, "p")
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.gate = asyncio.Event()
+            node.answers |= {
+                "p": {"error": {"kind": kind}},
+                HOST_NODE_ID: {"awaited": False},
+            }
+            await wait_until(lambda: node.is_asked, timeout=5)
+            await self._hear(adapter, "p")
+            node.answers["p"] = {"ok": True}
+            node.gate.set()
             await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
 
     async def test_a_host_of_an_older_version_loses_nothing(self, tmp_path):

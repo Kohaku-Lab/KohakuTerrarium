@@ -59,3 +59,10 @@ class TestPythonToolSubprocess:
 
         # The cancel handler must reap the child before re-raising.
         assert spawned[0].returncode is not None
+
+
+async def test_code_that_takes_too_long_keeps_what_it_printed():
+    tool = PythonTool(ToolConfig(timeout=3))
+    code = "import time; print('建好了'); time.sleep(60)"
+    result = await tool.execute({"code": code})
+    assert "timed out" in result.error and "建好了" in result.output

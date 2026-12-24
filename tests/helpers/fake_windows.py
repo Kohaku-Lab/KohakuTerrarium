@@ -410,7 +410,8 @@ def own_ways(api: FakeApi) -> dict[str, Any]:
 @dataclass
 class FakePrint:
     """How a window looks, drawn by Windows: those in ``black`` are black inside, and
-    those in ``frozen`` stay as they were."""
+    those in ``frozen`` stay as they were, until the driver looks where it is ``woken``.
+    """
 
     api: FakeApi
     window: int
@@ -418,14 +419,17 @@ class FakePrint:
     frozen: set[int]
     asked: list[int]
     freed: list[int]
+    woken: set[int] = field(default_factory=set)
     last: tuple[Any, ...] | None = None
 
     def take(self, frame):
         self.asked.append(self.window)
         there = self.api.there[self.window]
         now = there.colour, frame[2:]
-        if now == self.last or (self.last and self.window in self.frozen):
+        old = self.window in self.frozen - self.woken
+        if now == self.last or (self.last and old):
             return False, None
+        self.woken.discard(self.window)
         self.last = now
         image = Image.new("RGB", frame[2:], there.colour)
         if self.window in self.black:

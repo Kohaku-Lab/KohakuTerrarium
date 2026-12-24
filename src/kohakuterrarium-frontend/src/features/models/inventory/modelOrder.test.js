@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { byFamily } from "./modelOrder"
+import { byFamily, fold } from "./modelOrder"
 
 it.each([
   [
@@ -36,4 +36,19 @@ it("keeps the families in place when a model of a later one was changed and is l
     "claude-opus-5",
     "my-own",
   ])
+})
+
+it("folds what is not recommended, but not the chosen one, and never everything", () => {
+  const names = ({ front, rest }) => [front, rest].map((part) => part.map((one) => one.name))
+  const [best, old, chosen] = [
+    { name: "best", front: true },
+    { name: "old", front: false },
+    { name: "chosen", front: false },
+  ]
+  const other = { name: "of an older KT" }
+  expect(names(fold([best, old, chosen, other], (one) => one === chosen))).toEqual([
+    ["best", "chosen", "of an older KT"],
+    ["old"],
+  ])
+  expect(names(fold([old, chosen]))).toEqual([["old", "chosen"], []])
 })

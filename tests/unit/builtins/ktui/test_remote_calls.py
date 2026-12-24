@@ -174,12 +174,13 @@ async def test_a_command_is_answered_in_the_language_of_the_computer(monkeypatch
     session = SimpleNamespace(
         post=AsyncMock(return_value={"output": "ok"}), refresh_creatures=AsyncMock()
     )
-    agent = RemoteAgent.__new__(RemoteAgent)
-    agent.session, agent._path = session, lambda route: route
+    session.session_id = "s1"
+    agent = RemoteAgent(session, {"creature_id": "c1", "name": "alice"})
     result = await agent._try_slash_command_text("/status now")
     assert result.output == "ok"
     session.post.assert_awaited_once_with(
-        "command", {"command": "status", "args": "now", "language": "ko"}
+        "/api/sessions/s1/creatures/c1/command",
+        {"command": "status", "args": "now", "language": "ko"},
     )
 
 
@@ -188,7 +189,8 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
         {"message_id": "m1", "held_for": ["desk"], "not_delivered_to": ["lab"]},
         {"message_id": "m2"},
     ]
-    session = SimpleNamespace(session_id="s1", post=AsyncMock(side_effect=answers))
+    session = RemoteSession("http://kt", "s1")
+    session.post = AsyncMock(side_effect=answers)
     channel, notify = RemoteChannel(session, "news", []), Mock()
     view = SimpleNamespace(
         _channel=lambda: channel,
@@ -196,9 +198,9 @@ async def test_a_channel_message_names_the_machines_that_do_not_have_it():
         shell=SimpleNamespace(app=Mock(notify=notify)),
     )
     await ChannelView.send(view, "hello")
-    path, body = session.post.await_args.args
+    path, body = session.post.await_args_list[0].args[:2]
     assert path == "/api/sessions/topology/s1/channels/news/send"
-    assert body == {"content": "hello", "sender": "human"}
+    assert (body["content"], body["sender"]) == ("hello", "human")
     [(said, level)] = [call.args for call in notify.call_args_list]
     assert "not on desk yet" in said and "not delivered to lab" in said
     assert level == "warning"

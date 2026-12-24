@@ -19,7 +19,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { formatTokens } from "@/features/session/model/status/statusModel"
+import { formatTokens } from "@/design/format/usage"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /** One creature's context fill, with the compaction mark or, when it is kept shorter than its model holds, both sizes. */

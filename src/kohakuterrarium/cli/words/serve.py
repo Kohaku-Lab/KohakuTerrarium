@@ -29,6 +29,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT 서버가 이미 실행 중입니다.",
         "Der KT-Server läuft schon.",
     ),
+    "It still runs as KT {running}; installed is {installed}. To change over: {command}": (
+        "執行中的還是 KT {running}，安裝的是 {installed}。要換過去：{command}",
+        "运行中的还是 KT {running}，安装的是 {installed}。要换过去：{command}",
+        "動いているのはまだ KT {running} で、インストール済みは {installed} です。切り替えるには: {command}",
+        "아직 KT {running}(으)로 실행 중이고, 설치된 것은 {installed}입니다. 바꾸려면: {command}",
+        "Er läuft noch als KT {running}, installiert ist {installed}. Zum Umstieg: {command}",
+    ),
     "It was started for a command and stops by itself when nobody uses it. To make it stay: {command}": (
         "它是某個命令順便啟動的，沒人使用就會自己停止。要讓它留著：{command}",
         "它是某个命令顺便启动的，没人使用就会自己停止。要让它留着：{command}",

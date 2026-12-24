@@ -132,7 +132,7 @@ test("serves Vite and proxies HTTP and WebSocket without rewriting browser autho
     await writeFile(join(root, "index.html"), "<main>source frontend</main>")
     await vite.listen()
     assert.match(await (await fetch(origin)).text(), /source frontend/)
-    assert.match(await (await fetch(origin + "/__kt_desktop_boot")).text(), /Restart backend/)
+    assert.match(await (await fetch(origin + "/__kt_desktop_boot")).text(), /"Restart", "Repair"/)
     const exchange = await fetch(origin + "/__kt_desktop_launch?kt_launch=test", {
       redirect: "manual",
     })

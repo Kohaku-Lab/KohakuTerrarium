@@ -1,6 +1,6 @@
 /**
  * Turn a raw sub-agent conversation (OpenAI-shaped messages) into render
- * blocks for the chat-ui ConversationMessage: system prompts, user turns,
+ * blocks for ConversationMessage: system prompts, user turns,
  * and assistant turns with their tool calls and results joined. Pure.
  */
 

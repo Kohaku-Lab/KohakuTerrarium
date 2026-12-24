@@ -81,7 +81,7 @@
         {{ t("auth.account.noTokens") }}
       </div>
       <ul v-else class="flex flex-col gap-1">
-        <li v-for="tok in tokens" :key="tok.id" class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800">
+        <li v-for="tok in tokens" :key="tok.id" class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-warm-200/60 dark:hover:bg-warm-800">
           <span class="i-carbon-api text-warm-400 shrink-0" aria-hidden="true" />
           <span class="flex-1 min-w-0">
             <span class="block truncate text-warm-700 dark:text-warm-300 kt-text-body">{{ tok.name }}</span>

@@ -3,12 +3,8 @@
 from contextlib import closing
 from pathlib import Path
 
-from kohakuterrarium.session.migrations.v4.copying import (
-    building_name,
-    copy_database,
-    discard,
-    discard_abandoned,
-)
+from kohakuterrarium.session.building import building_name, discard, discard_abandoned
+from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.apart.process import connect_private, run_apart

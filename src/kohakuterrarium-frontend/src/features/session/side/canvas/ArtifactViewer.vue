@@ -12,7 +12,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import CanvasWidgetView from "@/features/chat/widgets/CanvasWidgetView.vue"
 import InlineUiBlock from "@/features/chat/widgets/ktui/InlineUiBlock.vue"

@@ -18,7 +18,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Bump when the rows of ``pearls_of_file`` change.
-ROWS_VERSION = 5
+ROWS_VERSION = 6
 RETRY_SECONDS = 600
 
 

@@ -7,8 +7,9 @@ setting of its host.
 from collections.abc import Awaitable, Callable
 
 from kohakuterrarium.llm.demo.profile import is_demo
+from kohakuterrarium.llm.presets import store
+from kohakuterrarium.llm.presets.names import renewed
 from kohakuterrarium.llm.presets.store import (
-    get_compact_model,
     load_presets,
     model_settings,
     serialize_user_data,
@@ -28,6 +29,11 @@ CREATURES_OWN = frozenset({"inherit", "default", "parent"})
 
 HostSetting = Callable[[], Awaitable[str]]
 _host_setting: HostSetting | None = None
+
+
+def get_compact_model() -> str:
+    """The saved model for the compactions of every creature, ``""`` for its own."""
+    return renewed(store.get_compact_model())
 
 
 @profile_update()

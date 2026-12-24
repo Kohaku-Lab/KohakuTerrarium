@@ -38,7 +38,8 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { lineDiff, rowPayload, safeJson } from "@/features/session/model/debug/debugModel"
+import { rowPayload, safeJson } from "@/features/session/model/debug/debugModel"
+import { lineDiff } from "@/design/diff/lineDiff"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useCopy } from "@/platform/clipboard/useCopy"
 

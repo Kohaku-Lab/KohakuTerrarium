@@ -86,7 +86,7 @@ import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
-import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/sessionModel"
+import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/creatures"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
@@ -95,9 +95,9 @@ import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
+import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
-import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { useDensity } from "@/platform/device/useDensity"
 import { scopeOfStoreId } from "@/platform/scope/useScope"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
@@ -231,7 +231,8 @@ const outage = useOutage(
   (tab) => openModel(ctx, tab),
 )
 // Nothing is known of the work while the server does not answer.
-const showProcessing = computed(() => !serverSilent.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value))))
+const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
+const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value))))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   if (outage.line.value) return outage.line.value

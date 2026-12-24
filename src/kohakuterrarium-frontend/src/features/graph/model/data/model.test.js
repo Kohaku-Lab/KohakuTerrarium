@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  HOST_SITE,
-  buildGraphModel,
-  channelNodeId,
-  isDirectChannel,
-  predictChannelRemoval,
-  predictRemoval,
-} from "./model"
+import { buildGraphModel, channelNodeId, predictChannelRemoval, predictRemoval } from "./model"
+import { HOST_SITE } from "../../../cluster/hosts"
+import { isDirectChannel } from "../../../session/model/sessionChannels"
 
 function creature(id, extra = {}) {
   return {

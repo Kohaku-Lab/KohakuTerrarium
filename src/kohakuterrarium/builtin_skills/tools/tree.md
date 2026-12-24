@@ -23,4 +23,5 @@ Renders a directory as an indented tree.
 
 - `.gitignore` and common noise directories are excluded, so the output
   reflects the project rather than its build artifacts.
-- Output is truncated at `limit` lines with a notice.
+- Folders are opened level by level until `limit` lines are used, so every top folder
+  is seen; `... N more` stands where entries are missing.

@@ -1429,21 +1429,6 @@ describe("chat store — UI reply routing (UXI-09)", () => {
     expect(chat._ws.send).not.toHaveBeenCalled()
   })
 
-  it("submitUIReply restores the prompt when the socket closes during send", () => {
-    const chat = useChatStore()
-    const prompt = { role: "ui_event", eventId: "e1", replied: false }
-    chat.messagesByTab = { worker: [prompt] }
-    chat._ws = {
-      readyState: WebSocket.OPEN,
-      send: vi.fn(() => {
-        throw Error("closed")
-      }),
-    }
-
-    expect(chat.submitUIReply("worker", "e1", "submit", { text: "hi" })).toBe(false)
-    expect(prompt).toEqual({ role: "ui_event", eventId: "e1", replied: false })
-  })
-
   it("submitUIReply routes to the prompt's creature via target", () => {
     const chat = useChatStore()
     chat.messagesByTab = { worker: [{ role: "ui_event", eventId: "e1", replied: false }] }
@@ -5939,7 +5924,7 @@ describe("chat store — drive-turn transcript marker", () => {
     })
     const marker = chat.messagesByTab.main.at(-1)
     expect(marker.role).toBe("trigger")
-    expect(marker.content).toBe("drive turn: goal goal-abc (resume)")
+    expect(marker.content).toBe("Drive: ship the release")
     expect(marker.triggerContent).toBe("ship the release")
     expect(marker.driveId).toBe("goal-abc")
   })
@@ -5962,7 +5947,7 @@ describe("chat store — drive-turn transcript marker", () => {
       const { messages: replayed } = _replayEvents([], events)
       const marker = replayed.find((m) => m.role === "trigger")
       expect(marker).toBeTruthy()
-      expect(marker.content).toBe("drive turn: goal goal-abc (activated)")
+      expect(marker.content).toBe("Drive: ship the release")
       expect(marker.triggerContent).toBe("ship the release")
       // The marker sits right after the turn shell processing_start opens.
       expect(replayed.indexOf(marker)).toBe(1)

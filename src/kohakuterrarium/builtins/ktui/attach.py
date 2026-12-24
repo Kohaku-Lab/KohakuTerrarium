@@ -1,13 +1,15 @@
 """The composer's helpers: ``@`` completion, attachments, pasted images, the external editor.
 
 * ``@`` completes creature names (several creatures) and paths under the focused creature's
-  working directory; a folder keeps completing.
+  working directory; a folder keeps completing. In a session of a server they are read from
+  the machine the creature works on.
 * Every ``@path`` in a message that names an existing file tells the creature where that
   file is; its content is not sent.
 * ``/attach <path>`` and alt+v (an image on the clipboard) attach files, as the web's
   paperclip. They show as chips on the input box; backspace in an empty input drops the last
   one. On send they become content parts the way the web builds them: images as
-  ``image_url`` data URLs, text files inline, other files by path.
+  ``image_url`` data URLs, text files inline, other files by path (attached to a server they
+  are put into the creature's folder first: ``remote_files.py``).
 * ctrl+g opens the draft in ``$VISUAL`` / ``$EDITOR``.
 * Each conversation keeps its own unsent draft: switching creature or channel swaps it.
 """
@@ -17,7 +19,8 @@ import base64
 import json
 import os
 import tempfile
-from pathlib import Path
+from collections.abc import Iterable, Iterator
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import size_text
@@ -65,26 +68,32 @@ def working_dir(agent: Any) -> Path:
 
 def path_suggestions(root: Path, query: str) -> list[dict]:
     """Entries under ``root`` completing ``query`` (``src/ma`` → ``src/main.py``)."""
-    folder, _, stem = query.replace("\\", "/").rpartition("/")
-    base = (root / folder) if folder else root
+    folder = query.replace("\\", "/").rpartition("/")[0]
     try:
-        entries = sorted(base.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+        entries = sorted(
+            (root / folder).iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())
+        )
     except OSError:
         return []
+    return completions(((p.name, p.is_dir(), _size(p)) for p in entries), query)
+
+
+def completions(entries: Iterable[tuple[str, bool, str]], query: str) -> list[dict]:
+    """The ``entries`` (name, whether a folder, size) of the folder that ``query`` names
+    which complete it."""
+    folder, _, stem = query.replace("\\", "/").rpartition("/")
     out = []
-    for entry in entries:
-        name = entry.name
+    for name, is_dir, size in entries:
         if name.startswith(".") and not stem.startswith("."):
             continue
         if stem and not name.lower().startswith(stem.lower()):
             continue
         rel = f"{folder}/{name}" if folder else name
-        is_dir = entry.is_dir()
         out.append(
             {
                 "label": rel + ("/" if is_dir else ""),
                 "value": rel + ("/" if is_dir else ""),
-                "detail": say("folder") if is_dir else _size(entry),
+                "detail": say("folder") if is_dir else size,
             }
         )
         if len(out) >= MAX_SUGGESTIONS:
@@ -102,17 +111,21 @@ def _size(path: Path) -> str:
 def mentioned_files(text: str, root: Path) -> list[Path]:
     """Existing files named by ``@path`` words in ``text``."""
     out = []
-    for word in text.split():
-        if not word.startswith("@") or len(word) < 2:
-            continue
-        candidate = Path(word[1:].rstrip(".,;:!?)"))
-        path = candidate if candidate.is_absolute() else root / candidate
+    for word in file_words(text):
+        path = root / word
         if path.is_file() and path not in out:
             out.append(path)
     return out
 
 
-def place_part(path: Path, root: Path) -> FilePart:
+def file_words(text: str) -> Iterator[str]:
+    """What the ``@path`` words in ``text`` name."""
+    for word in text.split():
+        if word.startswith("@") and (named := word[1:].rstrip(".,;:!?)")):
+            yield named
+
+
+def place_part(path: PurePath, root: PurePath) -> FilePart:
     """A content part that says where ``path`` is, relative to ``root`` when it is below."""
     place = path.relative_to(root) if path.is_relative_to(root) else path
     said = {"target": "file", "path": place.as_posix()}
@@ -175,6 +188,8 @@ class ComposerHelper:
         self._completed = ""
         # a submit clears the box: that report belongs to the conversation it was sent in
         self._sent = False
+        # what was asked to be completed last
+        self._asked = ""
 
     def _conversation(self) -> str:
         channel = self.shell.chrome.channel
@@ -313,7 +328,7 @@ class ComposerHelper:
         return True
 
     def _complete(self, ask: dict) -> None:
-        query = str(ask.get("query", ""))
+        query = self._asked = str(ask.get("query", ""))
         shell = self.shell
         items: list[dict] = []
         if shell.multi and "/" not in query:
@@ -323,9 +338,23 @@ class ComposerHelper:
                     items.append(
                         {"label": name, "value": name, "detail": say("creature")}
                     )
-        items += path_suggestions(self.root(), query)
-        self._completed = f"{ask.get('trigger') or '@'}{query}" if items else ""
+        there = getattr(shell.focused.agent, "files", None)
+        word = f"{ask.get('trigger') or '@'}{query}"
+        if there is not None:
+            shell.spawn(self._complete_there(there, word, items))
+        else:
+            items += path_suggestions(self.root(), query)
+        self._completed = word if items else ""
         shell.composer.update(suggestions=items)
+
+    async def _complete_there(self, files: Any, word: str, items: list[dict]) -> None:
+        """The files of the creature's machine, unless something else is typed by then."""
+        query = self._asked
+        found = await files.suggestions(query)
+        if query == self._asked:
+            self._completed = word if items or found else ""
+            self.shell.composer.update(suggestions=items + found)
+            self.shell.keys.refresh()
 
     async def _edit(self, text: str) -> None:
         edited = await asyncio.to_thread(self.shell.app.edit_text, text)
@@ -344,6 +373,9 @@ class ComposerHelper:
             self.shell.app.notify(say("usage: /attach <path>"), "info")
             return
         path = Path(raw).expanduser()
+        if getattr(self.shell.focused.agent, "files", None) is not None:
+            # the creature's folder is on the server: from the folder ktui was started in
+            path = path.absolute()
         if not path.is_absolute():
             path = self.root() / path
         if not path.is_file():
@@ -387,10 +419,12 @@ class ComposerHelper:
 
     def content(self, text: str, entry: "Entry") -> str | list:
         """The message to send: plain text, or text plus the attached files and the places
-        of the mentioned ones."""
+        of the mentioned ones, which a server is asked for on the way."""
         files = list(self.files)
         root = working_dir(entry.agent)
-        named = [path for path in mentioned_files(text, root) if path not in files]
+        there = getattr(entry.agent, "files", None) is not None
+        found = [] if there else mentioned_files(text, root)
+        named = [path for path in found if path not in files]
         self.files.clear()
         self.show()
         if not files and not named:

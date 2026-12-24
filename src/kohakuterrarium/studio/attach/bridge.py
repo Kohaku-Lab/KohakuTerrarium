@@ -73,9 +73,21 @@ async def bridge_stream(
         await websocket.close()
 
 
+async def next_frame(websocket: WebSocket) -> dict[str, Any]:
+    """The next frame of the client; a ``ping`` is answered with a ``pong`` here.
+
+    A client whose network was gone asks this way whether its connection still works.
+    """
+    while True:
+        frame = await websocket.receive_json()
+        if not isinstance(frame, dict) or frame.get("type") != "ping":
+            return frame
+        await websocket.send_json({"type": "pong"})
+
+
 async def _receive_frames(websocket: WebSocket, take: TakeFrame) -> None:
     while True:
-        await take(await websocket.receive_json())
+        await take(await next_frame(websocket))
 
 
 async def _send_frames(
@@ -99,4 +111,4 @@ async def _send_frames(
             )
 
 
-__all__ = ["NODE_LOST_CLOSE_CODE", "bridge_stream", "refuse_client"]
+__all__ = ["NODE_LOST_CLOSE_CODE", "bridge_stream", "next_frame", "refuse_client"]

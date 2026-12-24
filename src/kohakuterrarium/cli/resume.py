@@ -162,7 +162,10 @@ def resume_cli(
         print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
     if io_mode is None and not _reads_lines(None):
-        io_mode = "tui" if ktui_unavailable() else "ktui"
+        io_mode = "ktui"
+        if missing := ktui_unavailable():
+            print(missing, file=sys.stderr)
+            io_mode = "tui"
     mark_startup("session_found", surface=io_mode or "lines")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:

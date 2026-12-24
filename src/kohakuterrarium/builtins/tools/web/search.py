@@ -44,6 +44,7 @@ from kohakuterrarium.builtins.tools.web.search_types import (
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 from kohakuterrarium.llm.codex.image.budget import CODEX_HOST
 from kohakuterrarium.llm.codex.web_search import (
+    CODEX_SEARCH_ALIASES,
     CODEX_SEARCH_MODELS,
     DEFAULT_CODEX_SEARCH_MODEL,
     CodexSearchOperationalError,
@@ -77,6 +78,13 @@ def _has_ddg() -> bool:
     return ddgs_package.DDGS is not None
 
 
+_SAID_CHARS = 200
+_NOT_SEARCHED = (
+    "Nothing was searched, so this says nothing about what the web has. Try again "
+    "later, or read an address you know with web_fetch."
+)
+
+
 class DuckDuckGoSearchBackend:
     """Use the optional DDGS package, then the HTTP endpoint as fallback."""
 
@@ -97,10 +105,11 @@ class DuckDuckGoSearchBackend:
                 results = await _search_httpx_ddg(query, max_results, region)
             except Exception as exc:
                 refusal = service_refusal(exc, "DuckDuckGo")
-                detail = f"DuckDuckGo search failed: {ddgs_error or exc}"
-                raise SearchBackendOperationalError(
-                    f"{refusal.plain()}\n{detail}" if refusal else detail
-                ) from exc
+                said = str(ddgs_error or exc).partition("\n")[0][:_SAID_CHARS]
+                why = (
+                    refusal.plain() if refusal else f"DuckDuckGo search failed: {said}"
+                )
+                raise SearchBackendOperationalError(f"{why}\n{_NOT_SEARCHED}") from exc
         if not results:
             return SearchResponse(
                 output="No results found.", metadata={"backend": "duckduckgo"}
@@ -254,6 +263,7 @@ class WebSearchTool(BaseTool):
             "codex_model": {
                 "type": "enum",
                 "values": list(CODEX_SEARCH_MODELS),
+                "aliases": CODEX_SEARCH_ALIASES,
                 "default": DEFAULT_CODEX_SEARCH_MODEL,
                 "doc": "Codex subscription model used for standalone web search.",
             },
@@ -287,6 +297,7 @@ class WebSearchTool(BaseTool):
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
         self.backend = str(options.get("backend", "duckduckgo"))
         self.codex_model = str(options.get("codex_model", DEFAULT_CODEX_SEARCH_MODEL))
+        self.codex_model = CODEX_SEARCH_ALIASES.get(self.codex_model, self.codex_model)
         self.deepseek_model = str(options.get("deepseek_model", DEFAULT_DEEPSEEK_MODEL))
         self.deepseek_model = DEEPSEEK_MODEL_ALIASES.get(
             self.deepseek_model, self.deepseek_model

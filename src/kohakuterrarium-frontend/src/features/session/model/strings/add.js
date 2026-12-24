@@ -39,7 +39,6 @@ export default {
     "add.importFile": "Import from file…",
     "add.importedFrom":
       "Imported from {file}. Relative paths resolve against the session's working folder.",
-    "add.importTooLarge": "That file is larger than 512 KB.",
     "add.wiring.nobody": "Talks with nobody yet",
     "add.wiring.listens": "Listens to {channels}",
     "add.wiring.sends": "Sends to {channels}",
@@ -131,7 +130,6 @@ export default {
       "任何生物設定欄位：system_prompt、controller、tools、base_config…相對路徑以工作階段的工作資料夾為準。",
     "add.importFile": "從檔案匯入…",
     "add.importedFrom": "已從 {file} 匯入。相對路徑以工作階段的工作資料夾為準。",
-    "add.importTooLarge": "檔案超過 512 KB。",
     "add.wiring.nobody": "還沒有對象可以交談",
     "add.wiring.listens": "收聽 {channels}",
     "add.wiring.sends": "發送到 {channels}",
@@ -222,7 +220,6 @@ export default {
       "任意生物配置字段：system_prompt、controller、tools、base_config…相对路径以会话的工作文件夹为准。",
     "add.importFile": "从文件导入…",
     "add.importedFrom": "已从 {file} 导入。相对路径以会话的工作文件夹为准。",
-    "add.importTooLarge": "文件超过 512 KB。",
     "add.wiring.nobody": "还没有对象可以交谈",
     "add.wiring.listens": "收听 {channels}",
     "add.wiring.sends": "发送到 {channels}",
@@ -315,7 +312,6 @@ export default {
     "add.importFile": "ファイルから読み込む…",
     "add.importedFrom":
       "{file} から読み込みました。相対パスはセッションの作業フォルダーを基準にします。",
-    "add.importTooLarge": "このファイルは 512 KB を超えています。",
     "add.wiring.nobody": "まだ話し相手がいません",
     "add.wiring.listens": "{channels} を受信",
     "add.wiring.sends": "{channels} へ送信",
@@ -407,7 +403,6 @@ export default {
       "크리처 설정의 모든 항목을 쓸 수 있습니다: system_prompt, controller, tools, base_config… 상대 경로는 세션의 작업 폴더를 기준으로 합니다.",
     "add.importFile": "파일에서 가져오기…",
     "add.importedFrom": "{file}에서 가져왔습니다. 상대 경로는 세션의 작업 폴더를 기준으로 합니다.",
-    "add.importTooLarge": "파일이 512 KB보다 큽니다.",
     "add.wiring.nobody": "아직 대화 상대가 없습니다",
     "add.wiring.listens": "{channels} 듣기",
     "add.wiring.sends": "{channels}(으)로 보내기",
@@ -502,7 +497,6 @@ export default {
     "add.importFile": "Aus Datei einlesen…",
     "add.importedFrom":
       "Aus {file} eingelesen. Relative Pfade gelten ab dem Arbeitsordner der Sitzung.",
-    "add.importTooLarge": "Diese Datei ist größer als 512 KB.",
     "add.wiring.nobody": "Spricht noch mit niemandem",
     "add.wiring.listens": "Hört {channels}",
     "add.wiring.sends": "Sendet an {channels}",

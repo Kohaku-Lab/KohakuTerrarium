@@ -36,6 +36,7 @@ export default {
     "settings.models.forCompaction": "compaction",
     "settings.models.mark.yours": "yours",
     "settings.models.mark.changed": "changed",
+    "settings.models.newer": "newer: {model}",
     "settings.models.restore": "Back to the original",
     "settings.models.restoreConfirm":
       "Your changes to this model are deleted and it is as KT ships it again.",
@@ -195,6 +196,7 @@ export default {
     "settings.models.forCompaction": "压缩",
     "settings.models.mark.yours": "自定义",
     "settings.models.mark.changed": "已修改",
+    "settings.models.newer": "有更新的：{model}",
     "settings.models.restore": "恢复原样",
     "settings.models.restoreConfirm": "你对这个模型的修改会删除，恢复成 KT 内置的样子。",
     "settings.models.restored": "{name} 已恢复成 KT 内置的样子",
@@ -345,6 +347,7 @@ export default {
     "settings.models.forCompaction": "壓縮",
     "settings.models.mark.yours": "自訂",
     "settings.models.mark.changed": "已修改",
+    "settings.models.newer": "有較新的：{model}",
     "settings.models.restore": "恢復原樣",
     "settings.models.restoreConfirm": "你對這個模型的修改會刪除，恢復成 KT 內建的樣子。",
     "settings.models.restored": "{name} 已恢復成 KT 內建的樣子",
@@ -498,6 +501,7 @@ export default {
     "settings.models.forCompaction": "圧縮",
     "settings.models.mark.yours": "追加分",
     "settings.models.mark.changed": "変更あり",
+    "settings.models.newer": "新しいもの: {model}",
     "settings.models.restore": "元に戻す",
     "settings.models.restoreConfirm": "このモデルへの変更を削除し、KT に付属の状態に戻します。",
     "settings.models.restored": "{name} を KT に付属の状態に戻しました",
@@ -659,6 +663,7 @@ export default {
     "settings.models.forCompaction": "압축",
     "settings.models.mark.yours": "직접 추가",
     "settings.models.mark.changed": "변경됨",
+    "settings.models.newer": "더 새 모델: {model}",
     "settings.models.restore": "원래대로",
     "settings.models.restoreConfirm":
       "이 모델에 대한 변경을 삭제하고 KT에 포함된 상태로 되돌립니다.",
@@ -818,6 +823,7 @@ export default {
     "settings.models.forCompaction": "Verdichtung",
     "settings.models.mark.yours": "eigenes",
     "settings.models.mark.changed": "geändert",
+    "settings.models.newer": "neuer: {model}",
     "settings.models.restore": "Zurück zum Original",
     "settings.models.restoreConfirm":
       "Deine Änderungen an diesem Modell werden gelöscht; es ist dann wieder so, wie KT es mitbringt.",

@@ -6,7 +6,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { asksUser, shownStatus, statusStyle } from "@/features/graph/graphTheme"
+import { asksUser, shownStatus, statusStyle } from "@/features/session/model/creatureStatus"
 import { useStatusText } from "@/features/graph/useStatusText"
 
 /** The sign of a creature beside its name: a warning sign while it waits for the user, else the dot of its status (none with `asksOnly`). */

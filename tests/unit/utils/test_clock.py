@@ -4,7 +4,7 @@ import asyncio
 import time
 
 from kohakuterrarium.utils import clock as clock_module
-from kohakuterrarium.utils.clock import Clock
+from kohakuterrarium.utils.clock import AwakeTime, Clock
 from kohakuterrarium.testing.clock import FakeClock
 
 
@@ -24,6 +24,24 @@ async def test_the_real_clock_looks_again_after_the_computer_slept(monkeypatch):
     times = iter([now, now, now + 7200])
     monkeypatch.setattr(clock, "now", lambda: next(times))
     await asyncio.wait_for(clock.wait_until(now + 3600, asyncio.Event()), 5)
+
+
+async def test_a_sleep_counts_for_what_lasts_a_while(monkeypatch):
+    monkeypatch.setattr(clock_module, "LOOK_AGAIN_S", 0.02)
+    times = iter([0, 1, 7200])
+    monkeypatch.setattr(clock_module, "elapsed", lambda: next(times))
+    await asyncio.wait_for(Clock().wait(3600, asyncio.Event()), 5)
+
+
+def test_a_time_in_which_nobody_looked_is_left_out():
+    now = [100.0]
+    awake = AwakeTime(lambda: now[0])
+    began = awake()
+    now[0] += 4
+    assert awake() - began == 4 and awake.stood_still() == 0
+    now[0] += 3 * 3600
+    assert awake() - began < 10
+    assert 3 * 3600 - 10 < awake.stood_still() <= 3 * 3600
 
 
 async def test_the_fake_clock_stops_at_every_time_somebody_waits_for():

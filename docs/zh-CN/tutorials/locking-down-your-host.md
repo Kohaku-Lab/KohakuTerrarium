@@ -87,7 +87,7 @@ curl http://你的局域网IP:8001/api/sessions/active
 带上正确令牌：
 
 ```bash
-TOKEN=$(kt admin show-host-token --yes)
+TOKEN=$(kt admin show-host-token)
 curl -H "Authorization: Bearer $TOKEN" http://你的局域网IP:8001/api/sessions/active
 # → 200 OK
 ```
@@ -150,7 +150,7 @@ kt admin set-admin-token
 ### 步骤 3：验证
 
 ```bash
-HOST=$(kt admin show-host-token --yes)
+HOST=$(kt admin show-host-token)
 ADMIN="..."   # ~/.kohakuterrarium/config.toml 里的 admin_token
 
 # 朋友尝试改 key → 401
@@ -450,7 +450,7 @@ curl http://你的主机:8001/api/auth/capabilities
 
 | 现象 | 原因 | 修复 |
 |---|---|---|
-| 所有调用都 `401 unauthorized` | 主机令牌错 / 缺 | 重跑 `kt admin show-host-token --yes`，仔细核对 header |
+| 所有调用都 `401 unauthorized` | 主机令牌错 / 缺 | 重跑 `kt admin show-host-token`，仔细核对 header |
 | 保存设置时 `401 admin_required` | L3 启用，没带 `X-Admin-Token` | 加上管理员令牌 header |
 | 切换认证后浏览器一直在重连 | localStorage 里的令牌与新配置不匹配 | 清浏览器存储 / 重粘令牌 |
 | `/me` 返回 `multi_user_disabled` | L4 没开；`/me` 没意义 | 要么开 L4，要么别调 `/me` |

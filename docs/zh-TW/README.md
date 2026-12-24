@@ -64,7 +64,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 **自己工作的生物**
 
 - [Gems](guides/gems.md)：照看你整個 KT、會自己醒來的生物。
-- [Goal](guides/goal.md)：`/goal`：生物會跨越許多輪持續進行、直到達成的事。
+- [驅力與 /goal](guides/goal.md)：生物會跨越許多輪持續進行、直到達成目標的事。
 - [電腦操作](guides/computer-use.md)：生物自己的螢幕，在 Docker、WSL 裡，或 Linux 上你的螢幕旁邊。
 - [瀏覽器](guides/browser.md)：`browser` 外掛：真正的 Chromium、六個工具、網路政策、sandbox 與 permgate。
 - [共生者](guides/symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的 agent 進入工作階段，或讓它管理整個 KT。
@@ -97,7 +97,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [程式化使用](guides/programmatic-usage.md)：在你自己的 Python 程式碼裡驅動 `Terrarium`、`Creature`、`Studio` 與底層 `Agent`。
 - [組合代數](guides/composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 與 async callable 串起來。
 - [Studio](guides/studio.md)：目錄、身分、工作階段、儲存與編輯器的管理層。
-- [Programmatic Drive](guides/programmatic-drive.md)：目標與其他長期工作背後的執行期，從 Python 使用：建立/管理 Drive、提議完成、sidecar 持久化、resume。
+- [Programmatic Drive](guides/programmatic-drive.md)：長期工作背後的執行期，從 Python 使用：建立/管理 Drive、提議完成、sidecar 持久化、resume。
 - [範例](guides/examples.md)：內附範例生物、生態瓶、程式碼的導覽：先看哪個、為什麼。
 
 ### Concepts

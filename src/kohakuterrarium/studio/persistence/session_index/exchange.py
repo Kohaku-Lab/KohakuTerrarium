@@ -22,6 +22,7 @@ from kohakuterrarium.session.history.speaker import (
     with_breaks,
 )
 from kohakuterrarium.session.run_state import RUN_PREFIX
+from kohakuterrarium.stickers.marks import without_marks
 
 QUOTE_LIMIT = 400
 # The source of a summary that a person wrote.
@@ -135,12 +136,18 @@ def _prompts(messages: list) -> list[tuple[int, Said]]:
     return [(i, said) for i, said in found if said.text]
 
 
+def _in_words(message: dict) -> Said:
+    said = said_by(message)
+    return replace(said, text=without_marks(said.text).strip())
+
+
 def first_words(messages: Iterable[Any] | None) -> Said:
     """The first words of the user that these messages still have, else the first
-    order of a creature or Gem; without words when there is neither."""
+    order of a creature or Gem; without words when there is neither. A sticker is none.
+    """
     order = Said("")
     for message in messages or []:
-        if is_prompt(message) and (said := said_by(message)).text:
+        if is_prompt(message) and (said := _in_words(message)).text:
             if said.by_user:
                 return said
             if said.way == DIRECT and not order.text:

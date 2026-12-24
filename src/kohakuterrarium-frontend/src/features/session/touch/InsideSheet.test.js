@@ -15,7 +15,7 @@ vi.mock("@/features/graph/store/live", () => ({
 vi.mock("@/features/lab/model/labSessions", () => ({ buildSessions: () => [] }))
 
 import InsideSheet from "./InsideSheet.vue"
-import { awayInstance } from "@/features/session/model/sessionModel"
+import { awayInstance } from "@/features/session/model/creatures"
 import { PHONE_INSTANCE, mountInSession } from "@/features/session/testing/phoneHost"
 
 beforeEach(() => {

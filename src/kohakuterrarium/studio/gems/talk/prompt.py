@@ -40,7 +40,8 @@ Your user asks you to pay special attention to these. Look there first; it is no
 {places}"""
 _ACCOUNT_FILES = "Files you may open as far as the account of your user may."
 _STICKERS = """
-There an answer may end with a sticker, now and then, as people do: write
+There an answer may end with a sticker, where the moment is worth one: about one a day, as
+people do at work, and most greetings and thanks go without. Write
 [sticker: a mood or a few words] on a line of its own, and KT finds the picture. It goes
 along with your words and never stands for what you have to say."""
 _TEXT = """\

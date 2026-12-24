@@ -5,12 +5,6 @@ import { clockTime } from "@/platform/time/clockTime"
 
 const isQuiet = (entry) => entry.nothing && !entry.error
 
-/** The words for why a Gem woke up. */
-export const whyText = (why, t) =>
-  why.kind === "other"
-    ? why.text
-    : t(`gems.why.${why.kind}${why.text ? "Text" : ""}`, { text: why.text })
-
 /** The words for what kept a wake from its end; `whole` adds what the error itself says. */
 export function troubleText(trouble, t, { whole = false } = {}) {
   if (!trouble) return ""

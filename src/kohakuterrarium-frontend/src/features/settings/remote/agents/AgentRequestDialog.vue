@@ -25,7 +25,7 @@ import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"
 
-/** Asks at the computer whether an agent may use it. Closing it leaves the answer for later. */
+/** Asks whether an agent may use the computer. Closing it leaves the answer for later. */
 const props = defineProps({ request: { type: Object, required: true } })
 
 const { t } = useI18n()

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
+from weakref import WeakValueDictionary
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.tools.execution_context import (
@@ -22,9 +23,11 @@ from kohakuterrarium.core.jobs.job import (
     JobStatus,
     JobStore,
     JobType,
+    WAITS_FOR_USER,
     generate_job_id,
 )
 from kohakuterrarium.core.jobs.label import call_subject
+from kohakuterrarium.core.jobs.output import output_so_far
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.output import (
     cut_error,
@@ -77,6 +80,10 @@ class Executor(ExecutorContextMixin):
         # Tools that change shared state run in the order of the answer; the others
         # remain parallel.
         self._order = CallOrder(self._show_wait)
+        # Seconds a call started for the background stays in its turn, so that the
+        # model reads what it printed first, or how it ended at once.
+        self.start_seconds = 3.0
+        self._stop_reasons: dict[str, str] = {}
         # Given a job id, returns what moves that job to the background, or
         # ``None`` when the job has to end within its turn.
         self.background_mover: Callable[[str], Callable[[], Any] | None] | None = None
@@ -93,6 +100,7 @@ class Executor(ExecutorContextMixin):
         self._memory_path: Path | None = None
         self._file_read_state: Any = None  # FileReadState, set by agent
         self._path_guard: Any = None  # PathBoundaryGuard, set by agent
+        self._processes: WeakValueDictionary[str, Any] = WeakValueDictionary()
 
     def register_tool(self, tool: Tool) -> None:
         """Register a tool for execution; under limits, not one that runs code."""
@@ -120,13 +128,14 @@ class Executor(ExecutorContextMixin):
         job_id: str | None = None,
         is_direct: bool = False,
         asker: str = "",
+        beside: bool = False,
     ) -> str:
         """Submit a tool for execution and return its job id.
 
         ``is_direct`` skips the completion callback and event queue, for tools
         the processing loop awaits itself. ``asker`` tells several clients apart:
-        their calls have no order among each other. Raises ValueError for an unknown
-        tool.
+        their calls have no order among each other. ``beside`` moves a direct call to
+        the background once it has started. Raises ValueError for an unknown tool.
         """
         tool = self._tools.get(tool_name)
         if tool is None:
@@ -160,7 +169,7 @@ class Executor(ExecutorContextMixin):
                 self.let_go(job_id)
 
         task = asyncio.create_task(
-            self._run_tool(job_id, tool, args, is_direct, call, asker)
+            self._run_tool(job_id, tool, args, is_direct, call, asker, beside)
         )
         self._tasks[job_id] = task
         task.add_done_callback(
@@ -174,11 +183,15 @@ class Executor(ExecutorContextMixin):
         return job_id
 
     async def submit_from_event(
-        self, event: ToolCallEvent, is_direct: bool = False, asker: str = ""
+        self,
+        event: ToolCallEvent,
+        is_direct: bool = False,
+        asker: str = "",
+        beside: bool = False,
     ) -> str:
         """Submit a parsed tool-call event and return its job id."""
         return await self.submit(
-            event.name, event.args, is_direct=is_direct, asker=asker
+            event.name, event.args, is_direct=is_direct, asker=asker, beside=beside
         )
 
     def begin_answer(self) -> None:
@@ -198,6 +211,10 @@ class Executor(ExecutorContextMixin):
         if status is not None:
             status.output_file = path
 
+    def process_of(self, job_id: str) -> Any:
+        """The process of a command that runs as this job, if it is one."""
+        return self._processes.get(job_id)
+
     async def _wait_for_turn(self, call: OrderedCall) -> None:
         """Wait for the calls before ``call``; that takes nothing from its time limit."""
         started = time.monotonic()
@@ -210,11 +227,33 @@ class Executor(ExecutorContextMixin):
                 self._emit_tool_wait(call.tool_name, wait_ms, "call_order")
 
     def background_note(self, job_id: str) -> str:
-        """Where the output of a job that goes on is."""
+        """What a job that goes on waits for, or has printed so far, and into which file."""
+        if self.waits_for_user(job_id):
+            return " It waits for the user to answer or to allow it."
         status = self.job_store.get_status(job_id)
         if status is None or status.output_file is None:
             return ""
-        return f" Its output so far: {status.output_file}."
+        so_far = output_so_far(status)
+        printed = f":\n{so_far}\n" if so_far else " is empty."
+        return f" Its output so far ({status.output_file}){printed}"
+
+    def waits_for_user(self, job_id: str) -> bool:
+        """Whether this job has asked the user something and has no answer yet."""
+        status = self.job_store.get_status(job_id)
+        return status is not None and status.waiting_for == WAITS_FOR_USER
+
+    @contextmanager
+    def _noting_waits_for_user(self, job_id: str):
+        """Keep ``waiting_for`` of the job while the block waits for a person."""
+        clock = WorkClock()
+
+        def note() -> None:
+            status = self.job_store.get_status(job_id)
+            if status is not None:
+                status.waiting_for = WAITS_FOR_USER if clock.paused else ""
+
+        with clock.on_change(note), counting(clock):
+            yield
 
     def _show_wait(self, call: OrderedCall, other: OrderedCall | None) -> None:
         """Tell the user interfaces whom ``call`` waits for, or that it goes on."""
@@ -272,6 +311,7 @@ class Executor(ExecutorContextMixin):
         is_direct: bool = False,
         call: OrderedCall | None = None,
         asker: str = "",
+        beside: bool = False,
     ) -> JobResult:
         """Run a tool and update status."""
         try:
@@ -300,6 +340,7 @@ class Executor(ExecutorContextMixin):
             context = self._build_tool_context(asker)
             context.job_id = job_id
             context.report_output_file = partial(self._set_output_file, job_id)
+            context.report_process = partial(self._processes.__setitem__, job_id)
 
             # Call-site wrapping keeps shared tool instances free of agent-specific
             # plugin state.
@@ -316,14 +357,20 @@ class Executor(ExecutorContextMixin):
             ):
                 move = self._mover_of(job_id, tool, args)
                 context.open_ended = move is not None
+                seconds = tool.config.background_after if move else 0.0
+                if beside and self.background_mover is not None:
+                    move = self.background_mover(job_id)
+                    seconds = self.start_seconds
 
                 def move_on() -> None:
                     move()
                     self.let_go(job_id)
 
                 async def execute(call_args: dict[str, Any]) -> ToolResult:
-                    seconds = tool.config.background_after if move else 0.0
-                    with self._moving_to_background(move and move_on, seconds):
+                    with (
+                        self._noting_waits_for_user(job_id),
+                        self._moving_to_background(move and move_on, seconds),
+                    ):
                         return await exec_fn(call_args, context=context)
 
                 timeout_error = None
@@ -342,7 +389,7 @@ class Executor(ExecutorContextMixin):
             made_of = None
             if isinstance(result.metadata, dict):
                 made_of = result.metadata.pop(MADE_OF, None)
-            max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            max_output = tool.output_limit if isinstance(tool, BaseTool) else 0
             if result.error is not None:
                 result.error = cut_error(result.error, max_output)
             normalized, metadata = normalize_tool_result(
@@ -392,7 +439,7 @@ class Executor(ExecutorContextMixin):
             return job_result
 
         except asyncio.CancelledError as cancelled:
-            error_msg = USER_STOPPED
+            error_msg = self._stop_reasons.pop(job_id, USER_STOPPED)
             if isinstance(cancelled, NobodyAnsweredError):
                 error_msg = f"This call was stopped: {cancelled}"
             logger.info("Tool cancelled", job_id=job_id, reason=error_msg)
@@ -422,7 +469,7 @@ class Executor(ExecutorContextMixin):
             return self._refuse(job_id, str(block), "", is_direct)
 
         except (Exception, SystemExit) as e:
-            limit = tool.config.max_output if isinstance(tool, BaseTool) else 0
+            limit = tool.output_limit if isinstance(tool, BaseTool) else 0
             error = cut_error(fault_text(e), limit)
             logger.error("Tool execution failed", job_id=job_id, error=error[:500])
 
@@ -480,10 +527,12 @@ class Executor(ExecutorContextMixin):
         self.let_go(job_id)
         if self._tasks.get(job_id) is task:
             self._tasks.pop(job_id, None)
+        if not task.cancelled():
+            self._stop_reasons.pop(job_id, None)
         if not task.cancelled() or self.job_store.get_result(job_id) is not None:
             return
 
-        error_msg = USER_STOPPED
+        error_msg = self._stop_reasons.pop(job_id, USER_STOPPED)
         self.job_store.update_status(
             job_id,
             state=JobState.CANCELLED,
@@ -549,6 +598,12 @@ class Executor(ExecutorContextMixin):
             if pending:
                 logger.warning("Wait all timed out")
         return self._retained_results()
+
+    def stopped_because(self, job_id: str, reason: str) -> None:
+        """Note what the result of a running job says once it is cancelled."""
+        task = self._tasks.get(job_id)
+        if task is not None and not task.done():
+            self._stop_reasons[job_id] = reason
 
     async def cancel(self, job_id: str) -> bool:
         """Request cancellation without waiting for execution or result delivery.
