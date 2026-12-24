@@ -1,55 +1,46 @@
-"""Unit tests for ``PythonTool``'s default subprocess execution path."""
+"""On Android ``python`` runs in KT's own process, which cannot start another."""
 
 import asyncio
+import os
+import sys
 
 import pytest
 
-from kohakuterrarium.builtins.tools import python as python_mod
 from kohakuterrarium.builtins.tools.python import PythonTool
-from kohakuterrarium.modules.tool.base import ToolConfig
-from tests.helpers.waiting import wait_until
+from kohakuterrarium.modules.tool.base import ToolContext
 
 
-def _make_tool() -> PythonTool:
-    tool = PythonTool()
-    tool.config = ToolConfig()
-    return tool
+@pytest.fixture
+def run(tmp_path, monkeypatch):
+    async def no_program(*_args, **_kwargs):
+        raise AssertionError("a program was started")
+
+    monkeypatch.setenv("KT_PROFILE", "mobile")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", no_program)
+    context = ToolContext(agent_name="a", session=None, working_dir=tmp_path)
+    return lambda code: PythonTool().execute({"code": code}, context=context)
 
 
-class TestPythonToolSubprocess:
-    @pytest.mark.asyncio
-    async def test_runs_code_and_captures_output(self):
-        tool = _make_tool()
+@pytest.mark.parametrize(
+    ("code", "exit_code", "output"),
+    [
+        ("print('out'); import sys; print('err', file=sys.stderr)", 0, "out\nerr\n"),
+        ("import sys; sys.exit(0)", 0, ""),
+        ("import sys; sys.exit(3)", 3, ""),
+        ("raise RuntimeError('boom')", 1, "RuntimeError: boom\n"),
+        ("input()", 1, "EOFError: EOF when reading a line\n"),
+    ],
+)
+async def test_what_the_code_says_and_how_it_ends(run, code, exit_code, output):
+    before = sys.stdin
+    result = await run(code)
+    assert result.exit_code == exit_code and result.output.endswith(output)
+    assert sys.stdin is before
 
-        result = await tool._execute({"code": "print(2**16)"})
 
-        assert result.error is None
-        assert result.exit_code == 0
-        assert "65536" in result.output
-
-    @pytest.mark.asyncio
-    async def test_cancel_kills_the_spawned_interpreter(self, monkeypatch):
-        spawned: list[asyncio.subprocess.Process] = []
-        real_exec = asyncio.create_subprocess_exec
-
-        async def recording_exec(*args, **kwargs):
-            process = await real_exec(*args, **kwargs)
-            spawned.append(process)
-            return process
-
-        monkeypatch.setattr(
-            python_mod.asyncio, "create_subprocess_exec", recording_exec
-        )
-        tool = _make_tool()
-
-        task = asyncio.create_task(
-            tool._execute({"code": "import time; time.sleep(60)"})
-        )
-        await wait_until(lambda: spawned, what="subprocess spawn")
-
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-
-        # The cancel handler must reap the child before re-raising.
-        assert spawned[0].returncode is not None
+async def test_one_call_leaves_nothing_to_the_next_or_to_kt(run, tmp_path):
+    before = os.getcwd()
+    first = await run("import os; x = 1; print(os.getcwd())")
+    assert first.output.strip() == str(tmp_path) and os.getcwd() == before
+    assert (await run("print('x' in dir())")).output == "False\n"
+    assert (await run("")).error

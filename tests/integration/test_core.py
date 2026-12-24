@@ -43,6 +43,7 @@ import kohakuterrarium.core.jobs.serial_lock as serial_lock
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
+from kohakuterrarium.builtins.tools.delete_trigger import DeleteTriggerTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
@@ -5489,11 +5490,20 @@ class TestCoreIntegration:
             assert agent._turn_index == 1
 
             # --- Remove the trigger on the running creature -------------
-            removed = await agent.remove_trigger(trigger_id)
-            assert removed is True
+            # The creature does it with its own tool.
+            agent.executor.register_tool(DeleteTriggerTool())
+
+            async def delete(given):
+                call = {"trigger_id": given}
+                job = await agent.executor.submit(
+                    "delete_trigger", call, is_direct=True
+                )
+                return await agent.executor.wait_for(job)
+
+            assert trigger_id in (await delete(trigger_id)).output
             assert agent.trigger_manager.get(trigger_id) is None
-            # Removing a non-existent trigger is a clean False.
-            assert await agent.remove_trigger("trigger_nonexistent") is False
+            assert "not found: trigger_no" in (await delete("trigger_no")).error
+            assert (await delete(" ")).error == "trigger_id is required"
 
             # --- post_llm_call plugin rewrites the assistant text ------
             # Register a plugin whose ``post_llm_call`` appends a suffix.
