@@ -349,9 +349,8 @@ class _SlowBackgroundTool(BaseTool):
 class _FailingTool(BaseTool):
     """DIRECT tool that always returns an error result.
 
-    Drives the executor's error-result path and the
-    ``_emit_direct_completion_activity`` / ``_format_text_results``
-    error branches — distinct from a tool that *raises*.
+    Drives the executor's error-result path and the error branches of
+    ``_emit_direct_completion_activity``, distinct from a tool that *raises*.
     """
 
     @property

@@ -47,11 +47,13 @@ A sub-agent is a creature config + a parent registry. When spawned:
 
 - it inherits the parent's LLM and tool format,
 - it is given a subset of tools (the `tools` list in its sub-agent config),
-- it runs a full Agent lifecycle (start → event-loop → stop),
+- it asks its model and runs its tools the way a creature does, until an answer
+  has no more calls,
 - it may have its own unified `budget` plugin options (`turn_budget`, `tool_call_budget`, optional `walltime_budget`),
 - it can additionally inherit the parent's legacy iteration budget, get its own
   `budget_allocation`, or run without a shared budget at all,
-- its result is delivered as a `subagent_output` event on the parent.
+- its result reaches the parent like that of a tool: within the turn when the
+  parent waits for it, otherwise as a `tool_complete` event.
 
 A sub-agent runs to completion and returns once. The user reads the parent's
 answer; the web UI's sub-agent panel shows the sub-agent's own conversation.
@@ -66,8 +68,9 @@ them, and the sub-agent reads them before its next model call.
 job id, and delivers completions as `TriggerEvent`s.
 
 A sub-agent is a tool of its parent and cannot spawn sub-agents itself;
-nested collaboration belongs to the terrarium graph. Cancellation is cooperative: the parent can invoke
-`stop_task` to interrupt a running sub-agent. Runtime budgets are enforced by
+nested collaboration belongs to the terrarium graph. The parent can stop one with
+`stop_task` and the user from the interface: its open tool calls are stopped, and the
+result holds what it said so far. Runtime budgets are enforced by
 the unified `budget` plugin, configured through `plugins[].options` with axes
 such as `turn_budget`, `tool_call_budget`, and optional `walltime_budget`.
 Auto-compaction is enabled separately with the `auto-compact` pack (which expands

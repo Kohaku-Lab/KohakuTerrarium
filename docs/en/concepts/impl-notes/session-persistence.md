@@ -50,8 +50,8 @@ with tables:
   Team notes are one `team_note:<name>` row each, with the ids of the changes
   each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
-- `subagents`: conversation snapshots for spawned sub-agents, saved
-  before destruction.
+- `subagents`: the conversation of each sub-agent, saved when it starts, at most
+  every 15 seconds while it runs, and when it ends.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
 - `.kt-search/<session>.kohakutr.search`, a file of its own beside the session: the
