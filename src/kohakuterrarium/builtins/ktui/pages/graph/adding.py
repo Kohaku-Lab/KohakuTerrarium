@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
+from kohakuterrarium.utils.language import other_languages, system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -125,7 +126,10 @@ def _installed() -> list[dict[str, str]]:
     except Exception as exc:
         logger.warning("installed creatures not listed", error=str(exc))
         return []
-    return [_item(e.name, e.description, str(e.path), e.source) for e in entries]
+    return [
+        _item(e.name, e.described(system_language()), str(e.path), e.source)
+        for e in entries
+    ]
 
 
 async def _offered(adding: Any, machine: str) -> list[dict[str, str]]:
@@ -134,7 +138,8 @@ async def _offered(adding: Any, machine: str) -> list[dict[str, str]]:
         path = str(one["path"])
         package = path[1:].partition("/")[0] if path.startswith("@") else ""
         group = say("brought from the server") if one.get("from_here") else package
-        items.append(_item(str(one["name"]), one.get("description"), path, group))
+        about = other_languages(one).get(system_language()) or one.get("description")
+        items.append(_item(str(one["name"]), about, path, group))
     return items
 
 

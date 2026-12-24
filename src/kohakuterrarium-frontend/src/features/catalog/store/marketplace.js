@@ -80,11 +80,12 @@ export const useMarketplaceStore = defineStore("marketplace", {
       }
     },
 
-    search({ query = "", tag = null }) {
+    /** The packages with `query` in their name or in what `describe` says of them. */
+    search({ query = "", tag = null, describe = (p) => p.description }) {
       const q = (query || "").trim().toLowerCase()
       const tagN = (tag || "").trim().toLowerCase()
       return this.packages.filter((p) => {
-        if (q && !p.name.toLowerCase().includes(q) && !p.description.toLowerCase().includes(q))
+        if (q && !p.name.toLowerCase().includes(q) && !describe(p).toLowerCase().includes(q))
           return false
         if (tagN && !(p.tags || []).map((t) => t.toLowerCase()).includes(tagN)) return false
         return true

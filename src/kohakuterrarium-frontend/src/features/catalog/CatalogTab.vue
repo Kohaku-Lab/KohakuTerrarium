@@ -75,7 +75,7 @@
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -143,7 +143,7 @@ const props = defineProps({ initialTab: { type: String, default: "browse" }, ini
 
 const emit = defineEmits(["view"])
 
-const { t, locale } = useI18n()
+const { t, locale, describe } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
 const { openWorkspace } = useStudioWorkspace()
@@ -221,6 +221,9 @@ const installedByName = computed(() => {
   return found
 })
 // What "Update all" has to do; without any the button is disabled.
+/** What an entry of the marketplace says it is for; an installed package may say it in more languages. */
+const about = (pkg) => describe([pkg, installedByName.value.get(pkg.name)].find((one) => one?.description_i18n?.[locale.value]) || pkg)
+
 const gitInstalled = computed(() => installed.value.filter((p) => p.updates))
 
 const searchPlaceholder = computed(() => {
@@ -231,12 +234,12 @@ const searchPlaceholder = computed(() => {
 
 const currentList = computed(() => {
   if (activeTab.value === "browse") {
-    return marketplace.search({ query: query.value, tag: activeTag.value })
+    return marketplace.search({ query: query.value, tag: activeTag.value, describe: about })
   }
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return `${packageName(pkg, t)} ${describe(pkg)}`.toLowerCase().includes(q)
   })
 })
 

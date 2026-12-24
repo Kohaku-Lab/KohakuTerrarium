@@ -239,3 +239,34 @@ it("draws only links and bold text of a step", () => {
     { text: ", not [x](javascript:1)" },
   ])
 })
+
+it("asks for each part of a token", async () => {
+  const app = { ...APP, name: "qq", title: "QQ", token_parts: ["AppID", "AppSecret"] }
+  gems.chat.mockResolvedValue({ apps: [app], links: [] })
+  gems.addBot.mockResolvedValue({})
+  await open()
+  await part("gem-chat-add").trigger("click")
+  expect(part("gem-chat-token").attributes()).toMatchObject({ type: "text", placeholder: "AppID" })
+  expect(part("gem-chat-token-1").attributes()).toMatchObject({
+    type: "password",
+    placeholder: "AppSecret",
+  })
+  await part("gem-chat-token").setValue(" 1020 ")
+  await part("gem-chat-token-1").setValue(" s3cret ")
+  await part("gem-chat-connect").trigger("submit")
+  await flushPromises()
+  expect(gems.addBot.mock.calls.at(-1)[1]).toMatchObject({ app: "qq", token: "1020:s3cret" })
+})
+
+it("says what waits in a place, and how to link a group", async () => {
+  const why = { text: "Only after you wrote.", key: "window", values: {} }
+  const place = { ...PLACE, waits: { count: 2, why } }
+  gems.chat.mockResolvedValue({
+    apps: [APP],
+    links: [{ ...BOT, place_code: "c0de42", places: [place] }],
+  })
+  await open()
+  expect(part("gem-chat-waits").text()).toContain("to be sent: 2.")
+  expect(part("gem-chat-waits").text()).toContain("Only after you wrote.")
+  expect(part("gem-chat-place-code").text()).toContain(`@${BOT.name} c0de42`)
+})

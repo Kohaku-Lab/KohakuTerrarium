@@ -19,7 +19,7 @@ vi.mock("@/platform/api/api", () => {
 
 import { useHostsStore } from "@/platform/hosts/hosts"
 
-import { sessionAPI } from "@/platform/api/api"
+import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { useInstancesStore } from "./instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useProjectsStore } from "./projects"
@@ -100,6 +100,21 @@ describe("instances store", () => {
       await useSessionTitle({ target: () => "g" }).rename("")
       expect(store.current.config_name).toBe("Team")
       expect(tabs.byId.tab.config_name).toBe("Team")
+    },
+  )
+  it.each(["agent", "terrarium"])(
+    "closes the practice that the server ended when a real %s begins",
+    async (mode) => {
+      const store = useInstancesStore()
+      const tabs = useTabsStore()
+      tabs.openTab({ id: "attach:practice", kind: "attach", target: "practice" })
+      store.list = [{ id: "practice", status: "running" }]
+      sessionAPI.listActive.mockResolvedValue([])
+      const api = mode === "agent" ? agentAPI : terrariumAPI
+      api.create.mockResolvedValue({ session_id: "g", terrarium_id: "g", put_away: "practice" })
+      expect(await store.create(mode, "@p/x", "/w")).toBe("g")
+      expect(store.list).toEqual([])
+      expect(tabs.tabs.some((tab) => tab.target === "practice")).toBe(false)
     },
   )
   it("invalidates a pre-stop list request and removes the stopped runtime immediately", async () => {
