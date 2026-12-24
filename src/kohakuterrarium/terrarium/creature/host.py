@@ -28,7 +28,6 @@ from kohakuterrarium.core.config.load import (
 )
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
-from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
@@ -60,7 +59,10 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 

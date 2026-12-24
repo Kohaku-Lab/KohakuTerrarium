@@ -1,7 +1,7 @@
 <template>
-  <section data-place="version" class="kt-v2-card p-5 max-md:p-3 flex flex-col gap-4" data-test="software-version-card">
+  <section data-place="version" class="kt-v2-card p-5 tight:p-3 flex flex-col gap-4" data-test="software-version-card">
     <div class="flex items-center gap-4 min-w-0">
-      <BrandMark class="w-14 h-14 max-md:w-11 max-md:h-11 rounded-full shrink-0" />
+      <BrandMark class="w-14 h-14 tight:w-11 tight:h-11 rounded-full shrink-0" />
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">KohakuTerrarium</h3>

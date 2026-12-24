@@ -1,5 +1,6 @@
 """Have one machine hear a channel of another; the host asks it to."""
 
+from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.utils.logging import get_logger
@@ -25,8 +26,13 @@ class SubscribesOthers:
         graph_id: str,
         channel: str,
         target_graph_id: str,
+        others: Collection[str] = (),
     ) -> None:
-        """Ask ``proxy_node`` to feed its ``target_graph_id`` from ``peer_node``."""
+        """Ask ``proxy_node`` to feed its ``target_graph_id`` from ``peer_node``.
+
+        ``others`` are graphs there that begin to hear the same with it: no message
+        reaches one of them alone.
+        """
         resp = await self._node.request(
             to_node=proxy_node,
             namespace=NAMESPACE,
@@ -36,6 +42,7 @@ class SubscribesOthers:
                 "graph_id": graph_id,
                 "channel": channel,
                 "target_graph_id": target_graph_id,
+                "others": sorted(others),
             },
             timeout=REQUEST_SECONDS,
         )

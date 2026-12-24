@@ -15,7 +15,7 @@ cluster-link and cross-subscription caches.
 """
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.channels.channels import channel_between
@@ -101,8 +101,12 @@ async def subscribe(
     hearer: tuple[str, str],
     sender: tuple[str, str],
     channel: str,
+    others: Collection[str] = (),
 ) -> str:
-    """Let one worker graph hear another's channel; why it failed, or empty."""
+    """Let one worker graph hear another's channel; why it failed, or empty.
+
+    ``others`` of its machine begin to hear the same with it.
+    """
     (my_node, my_graph), (peer_node, peer_graph) = hearer, sender
     key = (my_node, peer_node, peer_graph, channel)
     bcast = await local_broadcast_adapter(service)
@@ -116,6 +120,7 @@ async def subscribe(
             graph_id=peer_graph,
             channel=channel,
             target_graph_id=my_graph,
+            others=others,
         )
     except Exception as exc:
         logger.exception("cross-node broadcast subscribe failed", channel=channel)

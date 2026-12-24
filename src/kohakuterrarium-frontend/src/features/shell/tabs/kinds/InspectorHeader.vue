@@ -10,7 +10,7 @@
       >
       <span class="text-warm-600 dark:text-warm-400" data-test="watch-status">{{ statusLabel }}</span>
     </div>
-    <div class="flex items-center gap-3 kt-text-caption text-warm-500 mt-1">
+    <div class="flex flex-wrap items-center gap-x-3 kt-text-caption text-warm-500 mt-1">
       <span v-if="model" :title="model">{{ nameOfModel(model) }}</span>
       <span v-if="contextPercent > 0">{{ t("shell.watch.context", { n: contextPercent }) }}</span>
       <span v-if="tokenCount > 0">{{ t("shell.watch.tokens", { n: tokenCount.toLocaleString() }) }}</span>
