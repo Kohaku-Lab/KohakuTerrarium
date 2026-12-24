@@ -11,9 +11,9 @@ from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.know import usage as page
 from kohakuterrarium.studio.manage.know.look import know
-from kohakuterrarium.studio.manage.know.usage import money
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.usage.plans import Plan, Window
+from kohakuterrarium.studio.usage.report import money
 
 MILLION = 1_000_000
 

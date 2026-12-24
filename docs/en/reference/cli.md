@@ -713,6 +713,18 @@ kt model show <name>
 
 ---
 
+## Use and cost: `kt usage`
+
+```bash
+kt usage [days]
+```
+
+What the sessions of this computer used in the last days (default 7, today included), in tokens and
+money: in total, and by day, model, purpose, creature and session. Below it stands what is left of the subscriptions
+KT is signed in to. See [Cost](../guides/cost.md).
+
+---
+
 ## History search: `kt history`
 
 `kt search` and `kt embedding` are short forms of `kt history search` and

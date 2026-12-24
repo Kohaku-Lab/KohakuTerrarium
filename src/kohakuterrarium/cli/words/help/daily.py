@@ -1,6 +1,20 @@
 """``--help`` of setting KT up, of packages and of the web page."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "What your sessions used and cost in the last days": (
+        "最近幾天各個工作階段用了多少、花了多少",
+        "最近几天各个会话用了多少、花了多少",
+        "ここ数日のセッションの使用量と費用",
+        "최근 며칠 동안 세션이 쓴 양과 비용",
+        "Was deine Sitzungen in den letzten Tagen brauchten und kosteten",
+    ),
+    "How many days, today included (default: 7)": (
+        "幾天，包含今天（預設 7）",
+        "几天，包含今天（默认 7）",
+        "日数、今日を含む（既定: 7）",
+        "며칠 동안인지, 오늘 포함(기본값: 7)",
+        "Wie viele Tage, mit heute (Vorgabe: 7)",
+    ),
     # kt setup
     "Connect a model. Asks in a terminal; with --source it asks nothing.": (
         "連接模型。在終端機裡會一步步問你；加上 --source 就不問。",

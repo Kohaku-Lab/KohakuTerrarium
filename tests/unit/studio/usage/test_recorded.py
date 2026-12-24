@@ -71,6 +71,13 @@ def test_the_sum_is_the_one_the_cost_page_shows(tmp_path):
     for name in ("cost_usd", "covered_usd", "covered_tokens", "unpriced_tokens"):
         assert sum(r.costs[name] for r in rows) == pytest.approx(shown[name] or 0)
     assert {r.creature for r in rows} == {"ann"}
+    assert {(r.what, r.tokens_in) for r in rows} == {
+        ("", 1000),
+        ("look", 70),
+        ("", 5),
+        ("compaction", 40),
+        ("", 8),
+    }
     assert {(r.model, r.tokens_in) for r in rows} >= {
         ("codex/gpt-6-sol", 1000),
         ("claude-haiku-5-5", 70),
@@ -140,5 +147,5 @@ def test_a_file_is_read_again_only_when_it_changed(tmp_path, monkeypatch):
     store.append_event("ann", "turn_token_usage", {"ts": 1.0, "prompt_tokens": 2})
     store.flush()
     # The writer still has it open.
-    assert len(recorded_in(path)) == len(first) + 1
+    assert len(recorded_in(path).rows) == len(first.rows) + 1
     store.close()

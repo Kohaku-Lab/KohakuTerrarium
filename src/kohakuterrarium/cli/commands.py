@@ -73,6 +73,7 @@ COMMANDS: dict[str, Command] = {
     "history": _HISTORY,
     "search": _HISTORY,
     "embedding": _HISTORY,
+    "usage": Command("history:add_usage", "usage:usage_cli"),
     "memory": _HISTORY,
     "web": Command("server:add_web", "entry.command:web_command"),
     "app": Command("server:add_app", "entry.command:app_command"),

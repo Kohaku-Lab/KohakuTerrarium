@@ -35,6 +35,8 @@ class Used:
     cached: int
     cost: tuple[float, ...]
     mark: tuple[Any, ...]
+    # The sub-agent or helper that used them, "compaction", or empty for the answers.
+    what: str = ""
 
     @property
     def costs(self) -> dict[str, float]:
@@ -44,6 +46,12 @@ class Used:
 def _number(event: dict[str, Any], *names: str) -> int:
     value = next((event[name] for name in names if event.get(name)), 0)
     return int(value) if isinstance(value, (int, float)) else 0
+
+
+def _what(kind: Any, event: dict[str, Any]) -> str:
+    if kind in _CHILD:
+        return str(event.get("name") or "?")
+    return "compaction" if kind in COMPACTION_ENDS else ""
 
 
 def _used(event: dict[str, Any], creature: str) -> Used:
@@ -62,6 +70,7 @@ def _used(event: dict[str, Any], creature: str) -> Used:
         cached=_number(event, "cached_tokens", "tokens_cached"),
         cost=tuple(cost.get(name, 0) for name in COST_FIELDS),
         mark=(at, kind, job, tokens_in, tokens_out),
+        what=_what(kind, event),
     )
 
 
@@ -111,7 +120,15 @@ def recorded(store: SessionStore) -> list[Used]:
     return rows
 
 
-_kept: dict[str, tuple[tuple[int, ...], list[Used]]] = {}
+@dataclass(frozen=True)
+class Recorded:
+    """What a session file used, and the id of the Gems or agent that started it."""
+
+    rows: list[Used]
+    started_by: str = ""
+
+
+_kept: dict[str, tuple[tuple[int, ...], Recorded]] = {}
 _lock = Lock()
 
 
@@ -128,7 +145,7 @@ def _state_of(path: Path) -> tuple[int, ...]:
     return tuple(state)
 
 
-def recorded_in(path: Path) -> list[Used]:
+def recorded_in(path: Path) -> Recorded:
     """:func:`recorded` of a session file, read again only when it has changed."""
     key, state = str(path), _state_of(path)
     with _lock:
@@ -137,15 +154,16 @@ def recorded_in(path: Path) -> list[Used]:
         return kept[1]
     store = SessionStore.open_readonly(path)
     try:
-        rows = recorded(store)
+        manager = store.meta.get("started_by") or {}
+        found = Recorded(recorded(store), str(manager.get("id") or ""))
     finally:
         store.close(update_status=False)
     with _lock:
         _kept.pop(key, None)
-        _kept[key] = (state, rows)
+        _kept[key] = (state, found)
         while len(_kept) > _KEPT_FILES:
             del _kept[next(iter(_kept))]
-    return rows
+    return found
 
 
-__all__ = ["Used", "counting", "recorded", "recorded_in"]
+__all__ = ["Recorded", "Used", "counting", "recorded", "recorded_in"]

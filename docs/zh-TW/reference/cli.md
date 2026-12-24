@@ -605,6 +605,17 @@ kt model show <name>
 
 ---
 
+## 用量與費用：`kt usage`
+
+```bash
+kt usage [days]
+```
+
+這台電腦的工作階段最近幾天（預設 7 天，包含今天）用了多少 token、花了多少錢：總計，以及依日期、模型、用途、
+生物與工作階段分開。下面列出 KT 已登入的訂閱還剩多少。見[費用](../guides/cost.md)。
+
+---
+
 ## 歷史搜尋：`kt history`
 
 `kt search` 與 `kt embedding` 是 `kt history search` 與 `kt history index` 的簡寫。

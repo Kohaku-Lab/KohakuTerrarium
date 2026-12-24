@@ -17,6 +17,7 @@ from kohakuterrarium.cli.words import (
     serve,
     session,
     tunnel,
+    usage,
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.core.config import words as config_words
@@ -71,6 +72,7 @@ WORDS: Table = (
     | serve.WORDS
     | session.WORDS
     | tunnel.WORDS
+    | usage.WORDS
 )
 say = speaker(WORDS)
 _REASONS: Table = (
