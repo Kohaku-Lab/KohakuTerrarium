@@ -498,8 +498,8 @@ replaces that field of the preset or module; the rest stays. `system_prompt` or
 added after it, and a list such as `tools` or `plugins` replaces the whole list. An
 empty field changes nothing; `model:` left empty means the parent's model.
 
-A field that means nothing is named in a warning when the creature loads, by
-`kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
+A field that means nothing is named in a warning when the creature loads, in a line
+above the chat, by `kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
 and `temperature`, `stateless: false`, `modifying_tools` and `context_mode`, which
 nothing reads.
 

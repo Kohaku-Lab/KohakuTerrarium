@@ -336,7 +336,7 @@ subagents:
 
 對內建名稱，以及帶 `module` 與 `config` 的條目，寫出的每個欄位會取代 preset 或模組裡的同一欄位，其餘保持不變。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它後面；`tools`、`plugins` 這類清單會取代整個清單。留空的欄位不改變任何東西；`model:` 留空表示使用父代理的模型。
 
-沒有意義的欄位會在生物載入時的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
+沒有意義的欄位會在生物載入時的警告、聊天上方的一行提示、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
 
 純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會保留在 `SubAgentConfig.extra`。條目有自己的 prompt、module 或 tools 卻沒有 `type: custom` 時，嚴格模式會拋出 `ConfigError`：
 

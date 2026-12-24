@@ -168,7 +168,7 @@ def create_subagent_config(
     is None otherwise. The bare name of an unknown builtin is None in both.
     """
     for note in unused_settings(item):
-        logger.warning(note, subagent_name=item.name)
+        config_problem(False, note, subagent_name=item.name)
     match item.type:
         case "builtin":
             config = get_builtin_subagent_config(item.name)
@@ -181,7 +181,9 @@ def create_subagent_config(
                         subagent_name=item.name,
                     )
                     return None
-                logger.warning(unavailable_builtin(item), subagent_name=item.name)
+                config_problem(
+                    False, unavailable_builtin(item), subagent_name=item.name
+                )
                 return None
 
             return _with_entry(config, item)

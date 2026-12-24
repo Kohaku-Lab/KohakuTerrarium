@@ -165,6 +165,11 @@ def in_turn(info: dict) -> bool:
     return (info.get("turn") or {}).get("state") in ("running", "waiting")
 
 
+def _config_notes(info: dict) -> list[str]:
+    """What the config of a creature says in vain; an older server names nothing."""
+    return [str(note.get("text", "")) for note in info.get("config_notes") or []]
+
+
 class RemoteAgent:
     def __init__(self, session: "RemoteSession", info: dict):
         self.session = session
@@ -174,6 +179,7 @@ class RemoteAgent:
         )
         self.llm_name = str(info.get("llm_name", "") or "")
         self.access: dict[str, Any] = _access(info)
+        self.config_notes = _config_notes(info)
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
         self.processing = in_turn(info)
@@ -203,6 +209,7 @@ class RemoteAgent:
         self.config.model = str(info.get("model", "") or self.config.model)
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
         self.access = _access(info)
+        self.config_notes = _config_notes(info)
         self.pwd = str(info.get("pwd", "") or self.pwd)
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))

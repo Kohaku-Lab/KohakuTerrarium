@@ -4,7 +4,7 @@ import difflib
 from collections.abc import Iterable, Iterator
 from typing import Any
 
-from kohakuterrarium.core.config.check.wording import is_name, is_number
+from kohakuterrarium.core.config.check.wording import is_name
 
 # Close enough to be the same word with a slip in it.
 _CLOSE = 0.8
@@ -107,13 +107,6 @@ def _trigger_notes(place: str, entry: Any) -> Iterator[str]:
         )
 
 
-def _compact_notes(block: Any) -> Iterator[str]:
-    for key in ("target", "keep_recent_turns", "cooldown_seconds"):
-        value = block.get(key) if isinstance(block, dict) else None
-        if value is not None and not is_number(value):
-            yield f"`compact.{key}` is not a number, so compaction fails: {value!r}"
-
-
 def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[str]:
     """One sentence for each part of a config file that has no effect.
 
@@ -138,7 +131,6 @@ def creature_notes(data: dict[str, Any], servers: Iterable[str] = ()) -> list[st
         for _, entry in _entries(data, "triggers")
         if isinstance(entry, dict)
     )
-    notes += _compact_notes(data.get("compact"))
     for key in _NAMES:
         if (value := data.get(key)) and isinstance(value, dict):
             names = ", ".join(map(str, value))

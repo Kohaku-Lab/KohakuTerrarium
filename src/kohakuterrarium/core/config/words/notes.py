@@ -1,6 +1,13 @@
 """What is said of a part of a config that has no effect."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "`{key}` names {path}, which is not there": (
+        "`{key}` 指定的 {path} 不存在",
+        "`{key}` 指定的 {path} 不存在",
+        "`{key}` に書かれた {path} がありません",
+        "`{key}`에 적힌 {path}이(가) 없습니다",
+        "{path} aus `{key}` gibt es nicht",
+    ),
     "`{where}` is a key KT does not know; did you mean `{meant}`?": (
         "KT 不認得 `{where}` 這個鍵；你是不是要寫 `{meant}`？",
         "KT 不认得 `{where}` 这个键；你是不是要写 `{meant}`？",
@@ -14,13 +21,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{key}` がマッピングなので、名前しか使われません。リストで書いてください: `{key}: [{names}]`",
         "`{key}`이(가) 매핑이라 이름만 쓰입니다. 목록으로 쓰세요: `{key}: [{names}]`",
         "`{key}` ist eine Zuordnung, nur ihre Namen zählen; schreib eine Liste: `{key}: [{names}]`",
-    ),
-    "`{key}` is not a number, so compaction fails: {value}": (
-        "`{key}` 不是數字，所以壓縮對話會失敗：{value}",
-        "`{key}` 不是数字，所以压缩对话会失败：{value}",
-        "`{key}` が数値ではないため、会話の圧縮に失敗します: {value}",
-        "`{key}`이(가) 숫자가 아니어서 대화 압축이 실패합니다: {value}",
-        "`{key}` ist keine Zahl, deshalb scheitert das Zusammenfassen: {value}",
     ),
     "`{place}` is a channel trigger that names no `channel`, so nothing fires it": (
         "`{place}` 是頻道觸發器，但沒有寫 `channel`，所以永遠不會觸發",

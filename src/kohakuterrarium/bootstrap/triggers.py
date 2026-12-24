@@ -191,9 +191,9 @@ def init_triggers(
 ) -> None:
     """Register configured triggers for later manager-controlled startup."""
     for note in shared_names(entry.name for entry in config.triggers):
-        # The notes of a config file are in the log already.
+        # The notes of a config file are told already.
         if not any(known.endswith(note) for known in config.notes):
-            logger.warning(note, agent_name=config.name)
+            config_problem(False, note, agent_name=config.name)
     ids = _trigger_ids(config.triggers)
     for trigger_config, trigger_id in zip(config.triggers, ids):
         trigger = create_trigger(trigger_config, session, loader, strict=strict)

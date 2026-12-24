@@ -124,7 +124,11 @@ def _found(table: Table, text: str, language: str) -> str | None:
 
 def translated(text: str, language: str | None = None) -> str:
     """``text`` in ``language``, or in that of the terminal; unknown text stays."""
-    language = language or system_language()
+    return _translated(text, language or system_language())
+
+
+@lru_cache(maxsize=512)
+def _translated(text: str, language: str) -> str:
     if language not in LANGUAGES or len(text) > _LONGEST:
         return text
     if (whole := _found(SENTENCES, text, language)) is not None:
