@@ -12,15 +12,12 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 )
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.projects import build_view
-from kohakuterrarium.studio.persistence.session_index import (
-    SessionIndex,
-    get_session_index_default,
-)
+from kohakuterrarium.studio.persistence.session_index import SessionIndex
+from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.session_index.joined import (
     JoinedIndex,
     as_one_index,
 )
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 
 OWN_KIND = Path(__file__).resolve().parent.parent / "gems" / "creature"
 TEAM_FILES = ("terrarium.yaml", "terrarium.yml")
@@ -69,9 +66,7 @@ def saved_sessions(reach: Reach) -> SessionIndex | JoinedIndex:
     """The saved sessions of the account as they are now (requires blocking)."""
     found = []
     for folder in reach.session_dirs:
-        index = get_session_index_default(folder)
-        reconcile_guarded(folder, index, full_rescan=False)
-        found.append((index, None))
+        found.append((current_index(folder), None))
     return as_one_index(*found)
 
 

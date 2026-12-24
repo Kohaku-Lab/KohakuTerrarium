@@ -8,8 +8,7 @@ from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.session.repair.damage import shows_damage
-from kohakuterrarium.studio.persistence.session_index import get_session_index_default
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.usage.recorded import Used, recorded_in
 from kohakuterrarium.utils.logging import get_logger
 
@@ -90,8 +89,7 @@ def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
     start = out.since.timestamp()
     rows = []
     for folder in session_dirs:
-        index = get_session_index_default(folder)
-        reconcile_guarded(folder, index, full_rescan=False)
+        index = current_index(folder)
         rows += [
             (index.path_of(row["filename"]), row)
             for row in index.matching(every_file=True)
