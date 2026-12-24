@@ -232,16 +232,21 @@ function kin() {
 
 /** Where each part is in the drawing, in its hundredths, and on which side its name stands. */
 const PARTS = {
-  subagents: [2, 10, 'left'],
+  subagents: [6, 11, 'left'],
   triggers: [43, 52, 'left'],
-  plugins: [19, 80, 'left'],
+  plugins: [30, 72, 'left'],
   tools: [40, 87, 'left'],
   controller: [74, 16, 'right'],
-  memory: [85, 37, 'right'],
+  memory: [79, 34, 'right'],
   input: [81, 56, 'right'],
   output: [52, 61, 'right'],
   prompt: [51, 84, 'right'],
 }
+
+/** The heights of the names, in parts of the picture: on a narrow one each stands near its own part. */
+const ROWS = tall
+  ? { left: [0.1, 0.37, 0.63, 0.9], right: [0.1, 0.29, 0.45, 0.61, 0.84] }
+  : { left: [0.1, 0.367, 0.633, 0.9], right: [0.1, 0.3, 0.5, 0.7, 0.9] }
 
 function body() {
   const [w, h, wide] = tall ? [324, 300, 150] : [830, 392, 370]
@@ -255,15 +260,14 @@ function body() {
   const side = { left: Object.keys(PARTS).filter((p) => PARTS[p][2] === 'left'), right: Object.keys(PARTS).filter((p) => PARTS[p][2] === 'right') }
   let lines = ''
   for (const [name, [px, py, where]] of Object.entries(PARTS)) {
-    const list = side[where]
-    const y = h * (0.1 + (list.indexOf(name) * 0.8) / (list.length - 1))
+    const y = h * ROWS[where][side[where].indexOf(name)]
     const x = where === 'left' ? w * (tall ? 0.268 : 0.22) : w * (tall ? 0.745 : 0.75)
     note(x, y, `<b>${t(`part.${name}`)}</b>${tall ? '' : `<span>${t(`part.${name}.p`)}</span>`}`, where)
     const [tx, ty] = [box.left + (box.width * px) / 100, box.top + (box.height * py) / 100]
     const from = where === 'left' ? x + 8 : x - 8
     const turn = tall ? 6 : 20
     const bend = where === 'left' ? from + turn : from - turn
-    lines += `<path class="line" d="M${from} ${y}H${bend}L${tx} ${ty}"/><circle class="end" cx="${tx}" cy="${ty}" r="3.4"/>`
+    lines += `<path class="lead" d="M${from} ${y}H${bend}L${tx} ${ty}"/><circle class="end" cx="${tx}" cy="${ty}" r="3.4"/>`
   }
   stage.insertAdjacentHTML('beforeend', `<svg class="sheet">${lines}</svg>`)
   return { step() {} }

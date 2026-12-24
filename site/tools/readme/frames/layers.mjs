@@ -30,12 +30,14 @@ export function layers({ theme, lang, tall }) {
     box(x + 22, y + 62, 126, 46, { colour: 'aquamarine', round: 23, wide: 2, tint: true }),
     [0, 1, 2].map((n) => dot(x + 35 + n * 50, y + 85, 7, 'amber')),
   ]
+  // The one that is drawn large next stands where the dashed lines begin.
+  const [right, low] = tall ? ['rubellite', 'kt'] : ['kt', 'rubellite']
   const jar = (x, y) => [
     box(x, y, SIDE, SIDE, { colour: 'aquamarine', round: 34, wide: 2, tint: true }),
     line(`M${x + 66} ${y + 54}H${x + 104}`, { colour: 'aquamarine', arrow: 'start end' }),
     line(`M${x + 58} ${y + 79}L${x + 72} ${y + 99}`, { colour: 'aquamarine', arrow: 'end' }),
     line(`M${x + 112} ${y + 79}L${x + 98} ${y + 99}`, { colour: 'aquamarine', arrow: 'start' }),
-    creature(x + 42, y + 54, 22, 'kt'), creature(x + 128, y + 54, 22, 'fluorite'), creature(x + 85, y + 122, 22, 'rubellite'),
+    creature(x + 42, y + 54, 22, 'fluorite'), creature(x + 128, y + 54, 22, right), creature(x + 85, y + 122, 22, low),
   ]
   const one = (x, y) => [box(x, y, SIDE, SIDE, { colour: 'amber', round: 85, wide: 2, tint: true }), creature(x + 85, y + 85, 58, 'kt', { bare: true })]
   const parts = (x, y) =>

@@ -29,7 +29,7 @@
 
 KohakuTerrarium（KT）養一隊一隊的 AI agent，也是你蓋自己東西的地基。怎麼想、怎麼用工具、怎麼跟彼此說話、停下來怎麼接著做，底下都有了；你只寫跟別人不一樣的地方。
 
-要認識的只有三樣：[生物](#生物creature)是一個 agent，[生態瓶](#生態瓶terrarium)是一隊生物，[laboratory](#laboratory) 是牠們住的那幾台電腦。
+要認識的只有三樣：[生物](#生物creature)是一個 agent，[生態瓶](#生態瓶terrarium)是一隊生物，[laboratory](#laboratory) 是它們住的那幾台電腦。
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/layers-tall-dark-zh.svg">
@@ -109,13 +109,13 @@ asyncio.run(main())
 
 生態瓶是生物住的那張 graph：裡面有誰，誰用頻道和連線接著誰。它自己沒有模型，想事情的是裡面的生物。
 
-這張 graph 會邊跑邊變。需要幫手，生物就自己再生一隻，做完再讓牠走：
+這張 graph 會邊跑邊變。需要幫手，生物就自己再生一隻，做完再讓它走：
 
 <picture>
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/spawn-tall-dark-zh.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/spawn-tall-light-zh.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/spawn-wide-dark-zh.webp">
-  <img src="images/readme/spawn-wide-light-zh.webp" width="100%" alt="寫手說牠需要一隻會寫德文的，旁邊就多了一隻新的生物">
+  <img src="images/readme/spawn-wide-light-zh.webp" width="100%" alt="寫手說它需要一隻會寫德文的，旁邊就多了一隻新的生物">
 </picture>
 
 兩隊之間拉一條頻道，就接成一隊，兩邊的紀錄都在。剪斷之後各走各的：
@@ -151,9 +151,9 @@ async with Terrarium() as engine:
 
 Laboratory 是生物住的那幾台電腦，合起來像一台。其中一台當主機，其他的連過來，一隊生物可以分住在每一台。
 
-每隻生物用的是牠那台電腦的檔案和指令，頻道自己會跨過去。[怎麼接第二台](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/laboratory)
+每隻生物用的是它那台電腦的檔案和指令，頻道自己會跨過去。[怎麼接第二台](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/laboratory)
 
-## 在 Python 裡把牠們組起來
+## 在 Python 裡把它們組起來
 
 步驟要由你決定的時候，寫成一條式子就好。生物和你自己的函式可以混著接：
 
@@ -180,8 +180,8 @@ print(await label("幫蕨類寫一張盆栽標籤，最多 30 個字。"))
 
 | 部分 | 有什麼 |
 |---|---|
-| **工具** | 檔案、shell、Python、notebook、網路搜尋、圖片和影片；[瀏覽器](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/browser)，還有[牠自己的 Linux 桌面或 Android 手機](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/computer-use) |
-| **子代理** | [派出去探路、挑錯、整理重點](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/sub-agents)，過程不佔牠的對話 |
+| **工具** | 檔案、shell、Python、notebook、網路搜尋、圖片和影片；[瀏覽器](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/browser)，還有[它自己的 Linux 桌面或 Android 手機](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/computer-use) |
+| **子代理** | [派出去探路、挑錯、整理重點](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/sub-agents)，過程不佔它的對話 |
 | **外掛** | [改東西前先問](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/asking-before-changes)、[限制花費](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/cost)、沙盒、發現鬼打牆就停、[做到目標達成為止](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/goal) |
 | **記憶** | [長對話濃縮](https://terrarium.kohaku-lab.org/zh-TW/docs/concepts/modules/history-and-compaction)之後筆記一字不改，還能[搜尋整段歷史](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/history-search) |
 | **Session** | [一個 session 一個檔案](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/sessions)：重開機接著做、開分支、搜尋 |
@@ -201,7 +201,7 @@ print(await label("幫蕨類寫一張盆栽標籤，最多 30 個字。"))
 | 桌面程式 | 想要一個視窗，什麼都不用先開 | [下載](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) |
 | 手機 | 人在外面，家裡那隊有事要問 | [掃 QR code](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/use-from-outside) |
 | VS Code | 想在程式碼旁邊問 | [擴充功能](extensions/vscode/README.md) |
-| Python | 牠是你程式的一部分 | [放進你的程式](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/programmatic-usage) |
+| Python | 它是你程式的一部分 | [放進你的程式](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/programmatic-usage) |
 | HTTP 和 WebSocket | 你的程式是用別的語言寫的 | [所有呼叫](https://terrarium.kohaku-lab.org/zh-TW/docs/reference/http) |
 
 ## 部署
@@ -217,7 +217,7 @@ print(await label("幫蕨類寫一張盆栽標籤，最多 30 個字。"))
 | 你想要 | 你要寫 | 從這裡開始 |
 |---|---|---|
 | 另一種生物 | 一個資料夾，放一段提示詞 | [養第一隻生物](https://terrarium.kohaku-lab.org/zh-TW/docs/tutorials/first-creature) |
-| 牠多會做一件事 | 一個 Python 函式 | [第一個工具](https://terrarium.kohaku-lab.org/zh-TW/docs/tutorials/first-custom-tool) |
+| 它多會做一件事 | 一個 Python 函式 | [第一個工具](https://terrarium.kohaku-lab.org/zh-TW/docs/tutorials/first-custom-tool) |
 | 每一步都照的規矩：先問過你、限制花費、擋下來 | 一個外掛 | [第一個外掛](https://terrarium.kohaku-lab.org/zh-TW/docs/tutorials/first-plugin) |
 | 分工固定的團隊 | 一個資料夾，寫上有哪些生物 | [養第一個團隊](https://terrarium.kohaku-lab.org/zh-TW/docs/tutorials/first-terrarium) |
 | 別人寫好的工具 | 一個 MCP 伺服器的位址 | [MCP](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/mcp) |

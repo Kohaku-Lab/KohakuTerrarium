@@ -18,7 +18,7 @@ LOOPS = ("work", "busy", "wait", "idle")
 STILL = 320
 FRAME = 232
 ANIMAL = 72
-# The one that is drawn large.
+# The one that is drawn large, made from the drawing beside this file.
 LARGE = "sapphire"
 
 
@@ -80,7 +80,7 @@ def main() -> None:
         },
         "animals": {name: animal(name, one) for name, one in animals.items()},
     }
-    small(PICTURES / f"girls/{LARGE}/still.webp", f"{LARGE}-large", (480, 480), 88)
+    small(Path(__file__).parent / f"{LARGE}.webp", f"{LARGE}-large", (960, 960), 84)
     text = json.dumps(said, separators=(",", ":")) + "\n"
     (SITE / "src/data/looks.json").write_text(text, encoding="utf-8", newline="\n")
 

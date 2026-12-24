@@ -51,6 +51,17 @@ body {
   stroke-width: 1.5;
 }
 
+/* From a name to its part: seen on the figure as well as beside it. */
+.sheet .lead {
+  fill: none;
+  stroke: #8f867b;
+  stroke-width: 1.5;
+}
+
+[data-theme='dark'] .sheet .lead {
+  stroke: #857d75;
+}
+
 .sheet .arrow {
   fill: none;
   stroke: var(--kg-muted);

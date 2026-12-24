@@ -65,11 +65,11 @@ export default {
   'toy.on': ['Let me connect them', '換我來接', '换我来接'],
   'toy.off': ['Back to the story', '看故事', '看故事'],
   'toy.add': ['Add a creature', '放一隻新的', '放一只新的'],
-  'toy.spawn': ['Let it spawn one', '讓牠生一隻', '让它生一只'],
-  'toy.start': ['Pick two creatures to join them with a channel. Pick them again to cut it.', '點兩隻生物，用頻道把牠們接起來。再點一次就剪斷。', '点两只生物，用频道把它们接起来。再点一次就剪断。'],
-  'toy.picked': ['{id} is picked. Pick another, or let it spawn one.', '選了 {id}。再點另一隻，或讓牠生一隻。', '选了 {id}。再点另一只，或让它生一只。'],
+  'toy.spawn': ['Let it spawn one', '讓它生一隻', '让它生一只'],
+  'toy.start': ['Pick two creatures to join them with a channel. Pick them again to cut it.', '點兩隻生物，用頻道把它們接起來。再點一次就剪斷。', '点两只生物，用频道把它们接起来。再点一次就剪断。'],
+  'toy.picked': ['{id} is picked. Pick another, or let it spawn one.', '選了 {id}。再點另一隻，或讓它生一隻。', '选了 {id}。再点另一只，或让它生一只。'],
   'toy.split': ['Cut. There are two terrariums now, each with the full record.', '剪斷了，生態瓶分成兩個，各帶一份完整紀錄。', '剪断了，生态瓶分成两个，各带一份完整记录。'],
-  'toy.still': ['That channel is gone, but they are still joined another way.', '這條頻道沒了，但牠們還連在一起。', '这条频道没了，但它们还连在一起。'],
+  'toy.still': ['That channel is gone, but they are still joined another way.', '這條頻道沒了，但它們還連在一起。', '这条频道没了，但它们还连在一起。'],
   'toy.merged': ['Two terrariums became one, and so did their records.', '兩個生態瓶接成一個，紀錄也合在一起。', '两个生态瓶接成一个，记录也合在一起。'],
   'toy.channel': ['One more channel.', '多了一條頻道。', '多了一条频道。'],
   'toy.count': ['Sessions now: {n}.', '現在有 {n} 個 session。', '现在有 {n} 个 session。'],
@@ -88,7 +88,7 @@ export default {
   'dev.h': ['Put one in your own program', '放一隻進你的程式', '放一只进你的程序'],
   'dev.p': [
     'A creature runs inside your Python, behind your website or in a chat bot. Asking one a question takes {n} lines.',
-    '生物可以住在你的 Python 程式、網站後面，或群組機器人裡。問牠一件事只要 {n} 行。',
+    '生物可以住在你的 Python 程式、網站後面，或群組機器人裡。問它一件事只要 {n} 行。',
     '生物可以住在你的 Python 程序、网站后面，或群聊机器人里。问它一件事只要 {n} 行。',
   ],
   'dev.all': ['For developers: all the code', '給開發者：全部的寫法', '给开发者：全部的写法'],
@@ -96,7 +96,7 @@ export default {
   'fam.h': ['A few lines make a new creature', '寫幾行，就是一種新的生物', '写几行，就是一种新的生物'],
   'fam.p': [
     'It inherits from one that exists and says only what is different. A purple gem is its own. A grey one came from its parent.',
-    '從一隻既有的生物繼承，只寫不一樣的地方。紫色的寶石是牠自己的，灰色的都來自上一代。',
+    '從一隻既有的生物繼承，只寫不一樣的地方。紫色的寶石是它自己的，灰色的都來自上一代。',
     '从一只既有的生物继承，只写不一样的地方。紫色的宝石是它自己的，灰色的都来自上一代。',
   ],
   'fam.general': ['The base creature of kt-biome.', 'kt-biome 的基底生物。', 'kt-biome 的基底生物。'],
@@ -104,7 +104,7 @@ export default {
   'fam.researcher': ['One prompt more, and it is another kind.', '只多一段提示詞，就是另一種生物。', '只多一段提示词，就是另一种生物。'],
   'fam.root': [
     'The lead of adaptive_team dropped every tool and took three. It cannot do the work itself, so it has to lead.',
-    'adaptive_team 的領隊：丟掉所有工具，只留三個。牠不能自己動手，只能帶隊。',
+    'adaptive_team 的領隊：丟掉所有工具，只留三個。它不能自己動手，只能帶隊。',
     'adaptive_team 的领队：丢掉所有工具，只留三个。它不能自己动手，只能带队。',
   ],
   'fam.reviewer': ['A line of coders, turned reviewer in swe_team.', '會寫程式的一支，在 swe_team 裡改當審查者。', '会写代码的一支，在 swe_team 里改当审查者。'],
@@ -123,7 +123,7 @@ export default {
     '每隻生物的長相由 KT 隨機給，和設定無關。設定檔有刪節；`my-swe` 是[指南](/docs/guides/creatures)裡的例子。',
     '每只生物的样子由 KT 随机给，和配置无关。配置文件有删节；`my-swe` 是[指南](/docs/guides/creatures)里的例子。',
   ],
-  'birth.h': ['It can write one itself', '牠也可以自己寫一隻', '它也可以自己写一只'],
+  'birth.h': ['It can write one itself', '它也可以自己寫一隻', '它也可以自己写一只'],
   'birth.p': [
     'A creature writes a config into a folder, inherits from a base, and spawns the new one into the same terrarium.',
     '生物把設定寫進資料夾，繼承基底，再把新的這隻生進同一個生態瓶。',
@@ -157,7 +157,7 @@ export default {
   ],
   'why.2': [
     '**The job is not only code.** A creature is a prompt, tools and whatever wakes it. A chat bot is as much at home here as a coder.',
-    '**工作不只是寫程式。** 一隻生物就是提示詞、工具，加上會叫醒牠的東西。聊天機器人和寫程式的一樣自在。',
+    '**工作不只是寫程式。** 一隻生物就是提示詞、工具，加上會叫醒它的東西。聊天機器人和寫程式的一樣自在。',
     '**工作不只是写代码。** 一只生物就是提示词、工具，加上会叫醒它的东西。聊天机器人和写代码的一样自在。',
   ],
   'why.3': [

@@ -40,7 +40,7 @@ export default {
   'ses.3': ['The reviewer says no', '審查者說不行', '审查者说不行'],
   'ses.3.p': [
     'Nobody had to ask for a review. The wire brought the draft to `reviewer`, who found that it ends lines differently from the old function.',
-    '沒有人需要開口請牠審。接線把初稿送到 `reviewer` 面前，牠發現換行字元和舊函式不一樣。',
+    '沒有人需要開口請它審。接線把初稿送到 `reviewer` 面前，它發現換行字元和舊函式不一樣。',
     '没有人需要开口请它审。接线把初稿送到 `reviewer` 面前，它发现换行字符和旧函数不一样。',
   ],
   'ses.3.c': [
@@ -53,7 +53,7 @@ export default {
     '手機上，每次回答下面會列出寫了哪些檔案。點一下就能復原一個檔案，或整次回答。',
     '手机上，每次回答下面会列出写了哪些文件。点一下就能撤销一个文件，或整次回答。',
   ],
-  'ses.4': ['It wants to run a command, and you are on your phone', '牠要執行指令，而你手上只有手機', '它要运行命令，而你手上只有手机'],
+  'ses.4': ['It wants to run a command, and you are on your phone', '它要執行指令，而你手上只有手機', '它要运行命令，而你手上只有手机'],
   'ses.4.p': [
     'This team has the `permgate` plugin added, so a command waits for a yes. The question shows on every screen. The first answer counts, and the question leaves the others.',
     '這個團隊加裝了 `permgate` 外掛，執行指令前要等你點頭。每個螢幕都會看到這個問題，先答的算數，其他螢幕上的問題就跟著消失。',
@@ -70,7 +70,7 @@ export default {
   'ses.6': ['After the server was stopped', '伺服器關掉之後', '服务器关掉之后'],
   'ses.6.p': [
     'The session is a file. One command brings back the three creatures and everything they said.',
-    'Session 是一個檔案。一行指令，三隻生物和牠們說過的話都回來了。',
+    'Session 是一個檔案。一行指令，三隻生物和它們說過的話都回來了。',
     'Session 是一个文件。一行指令，三只生物和它们说过的话都回来了。',
   ],
   'ses.7': ['You want to try it yourself', '你想自己試試看', '你想自己试试看'],
