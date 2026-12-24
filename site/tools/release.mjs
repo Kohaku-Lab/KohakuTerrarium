@@ -3,16 +3,17 @@ import fs from 'node:fs/promises'
 
 const REPOSITORY = 'Kohaku-Lab/KohakuTerrarium'
 const IMAGE = 'kohaku-lab/kohakuterrarium'
+// The names of the desktop app: a release also has `kt` as .deb and .rpm.
 const FILES = [
   ['windows', 'exe', /_x64-setup\.exe$/],
   ['windows', 'msi', /_x64_en-US\.msi$/],
   ['macos', 'dmg', /_aarch64\.dmg$/],
   ['linux', 'appimage-x64', /_amd64\.AppImage$/],
   ['linux', 'appimage-arm64', /_aarch64\.AppImage$/],
-  ['linux', 'deb-x64', /_amd64\.deb$/],
-  ['linux', 'deb-arm64', /_arm64\.deb$/],
-  ['linux', 'rpm-x64', /\.x86_64\.rpm$/],
-  ['linux', 'rpm-arm64', /\.aarch64\.rpm$/],
+  ['linux', 'deb-x64', /^KohakuTerrarium_.*_amd64\.deb$/],
+  ['linux', 'deb-arm64', /^KohakuTerrarium_.*_arm64\.deb$/],
+  ['linux', 'rpm-x64', /^KohakuTerrarium-.*\.x86_64\.rpm$/],
+  ['linux', 'rpm-arm64', /^KohakuTerrarium-.*\.aarch64\.rpm$/],
 ]
 
 async function read(url, headers = {}) {
