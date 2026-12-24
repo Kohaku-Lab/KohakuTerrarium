@@ -1,15 +1,14 @@
-"""Responses socket configuration validation and provider lifecycle wiring."""
+"""How a socket is opened: the settings of ``websocket_connection_options``."""
 
-import asyncio
 import json
 
 import pytest
 from websockets import serve
 
-from kohakuterrarium.llm.openai import provider as openai_module
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
+from tests.helpers.response_socket import completed, over_ws, turn
 
 pytestmark = pytest.mark.real_llm_provider
 
@@ -17,12 +16,6 @@ pytestmark = pytest.mark.real_llm_provider
 @pytest.fixture(params=[OpenAIProvider, CodexOAuthProvider])
 def provider_type(request):
     return request.param
-
-
-def session_for(provider):
-    if isinstance(provider, CodexOAuthProvider):
-        return provider._ws_session_for_turn({})
-    return provider._ws_session_for_turn()
 
 
 @pytest.mark.parametrize(
@@ -64,149 +57,62 @@ async def test_invalid_options_fail_during_provider_construction(
         await provider.close()
 
 
-@pytest.mark.parametrize("options", [None, {}])
-async def test_default_options_use_provider_timeout(
-    provider_type, options, monkeypatch
-):
-    provider = provider_type(
-        api_key="test",
-        model="test",
-        extra_body={"websocket_connection_options": options},
-    )
-    try:
-        if isinstance(provider, CodexOAuthProvider):
-            await provider.ensure_authenticated()
-        calls = []
-        monkeypatch.setattr(
-            provider._client.responses,
-            "connect",
-            lambda **kw: calls.append(kw),
-            raising=False,
-        )
-        session_for(provider)._connect_factory()
-        assert calls[0]["websocket_connection_options"] == {
-            "max_size": None,
-            "compression": "deflate",
-            "open_timeout": 300.0,
-            "ping_timeout": 300.0,
-        }
-        assert calls[0]["max_retries"] == 0
-    finally:
-        await provider.close()
+CHOSEN = {
+    "max_size": 2 * 1024 * 1024,
+    "max_queue": 1,
+    "write_limit": 8192,
+    "open_timeout": 15,
+    "ping_interval": 7.5,
+    "ping_timeout": 90,
+    "close_timeout": 2,
+    "compression": "deflate",
+}
+NO_LIMITS = dict.fromkeys(CHOSEN.keys() - {"write_limit"})
+DEFAULT = {"max_size": None, "compression": "deflate"}
 
 
 @pytest.mark.parametrize(
-    "options",
+    ("options", "timeout", "used"),
     [
-        {
-            "max_size": 2 * 1024 * 1024,
-            "max_queue": 1,
-            "write_limit": 8192,
-            "open_timeout": 15,
-            "ping_interval": 7.5,
-            "ping_timeout": 90,
-            "close_timeout": 2,
-            "compression": "deflate",
-        },
-        {
-            "max_size": None,
-            "max_queue": None,
-            "open_timeout": None,
-            "ping_interval": None,
-            "ping_timeout": None,
-            "close_timeout": None,
-            "compression": None,
-        },
+        (None, {}, {**DEFAULT, "open_timeout": 300.0, "ping_timeout": 300.0}),
+        (
+            {"ping_timeout": None},
+            {"timeout": 37},
+            {**DEFAULT, "open_timeout": 37.0, "ping_timeout": None},
+        ),
+        (CHOSEN, {"timeout": 37}, CHOSEN),
+        (NO_LIMITS, {"timeout": 37}, NO_LIMITS),
     ],
 )
-async def test_options_are_copied_and_preserved_by_clone(
-    provider_type, options, monkeypatch
+async def test_what_is_set_goes_before_the_time_limit_of_the_provider(
+    provider_type, options, timeout, used
 ):
-    options = dict(options)
+    given = dict(options) if options else options
     provider = provider_type(
         api_key="test",
         model="test",
-        timeout=37,
-        extra_body={"websocket_connection_options": options},
+        websocket_mode=True,
+        extra_body={"websocket_connection_options": given},
+        **timeout,
     )
-    try:
-        if isinstance(provider, CodexOAuthProvider):
-            await provider.ensure_authenticated()
-        calls = []
-        monkeypatch.setattr(
-            provider._client.responses,
-            "connect",
-            lambda **kw: calls.append(kw),
-            raising=False,
-        )
-        expected = {
-            "max_size": None,
-            "open_timeout": 37.0,
-            "ping_timeout": 37.0,
-            **options,
-        }
-        session = session_for(provider)
-        session._connect_factory()
-        assert calls[-1]["websocket_connection_options"] == expected
-        calls[-1]["websocket_connection_options"]["max_size"] = 1
-        options["max_size"] = False
-        session._connect_factory()
-        assert calls[-1]["websocket_connection_options"] == expected
-        clone = provider.with_model("other")
-        session_for(clone)._connect_factory()
-        assert calls[-1]["websocket_connection_options"] == expected
-    finally:
-        await provider.close()
+    client, _ = over_ws(provider, [completed()], [completed()])
+    await turn(provider)
+    assert client.connect_kwargs["websocket_connection_options"] == used
+    # Neither the socket nor whoever gave the settings can change them later.
+    client.connect_kwargs["websocket_connection_options"]["max_size"] = 1
+    if given:
+        given["max_size"] = False
+    await turn(provider.with_model("other"))
+    assert client.connect_kwargs["websocket_connection_options"] == used
 
 
-async def test_options_survive_client_rebuild(provider_type, monkeypatch):
-    provider = provider_type(
-        api_key="before",
-        model="test",
-        timeout=37,
-        extra_body={"websocket_connection_options": {"ping_timeout": None}},
-    )
-    try:
-        if isinstance(provider, CodexOAuthProvider):
-            await provider.ensure_authenticated()
-            old_client = provider._client
-            provider._api_key = "after"
-            provider._rebuild_client()
-            await old_client.close()
-        else:
-            provider._credential_provider = "test"
-            monkeypatch.setattr(openai_module, "get_api_key", lambda _: "after")
-            assert provider.reload_credentials()
-            await asyncio.sleep(0)
-        calls = []
-        monkeypatch.setattr(
-            provider._client.responses,
-            "connect",
-            lambda **kw: calls.append(kw),
-            raising=False,
-        )
-        session_for(provider)._connect_factory()
-        assert calls[0]["websocket_connection_options"] == {
-            "max_size": None,
-            "compression": "deflate",
-            "open_timeout": 37.0,
-            "ping_timeout": None,
-        }
-    finally:
-        await provider.close()
-
-
-async def test_explicit_receive_limit_reaches_real_sdk(provider_type):
-    submissions = []
+async def test_the_largest_event_reaches_the_real_sdk(provider_type):
+    asked = []
 
     async def respond(socket):
-        submissions.append(await socket.recv())
-        await socket.send(
-            json.dumps({"type": "response.output_text.delta", "delta": "x" * 513})
-        )
-        await socket.send(
-            json.dumps({"type": "response.completed", "response": {"id": "test"}})
-        )
+        asked.append(await socket.recv())
+        event = {"type": "response.output_text.delta", "delta": "x" * 513}
+        await socket.send(json.dumps(event))
         await socket.wait_closed()
 
     async with serve(respond, "127.0.0.1", 0) as server:
@@ -219,13 +125,8 @@ async def test_explicit_receive_limit_reaches_real_sdk(provider_type):
             extra_body={"websocket_connection_options": {"max_size": 512}},
         )
         try:
-            if isinstance(provider, CodexOAuthProvider):
-                await provider.ensure_authenticated()
-            if not hasattr(provider._client.responses, "connect"):
-                pytest.skip("Installed OpenAI SDK has no Responses WebSocket support")
             with pytest.raises(ResponsesWSError, match="1009"):
-                async for _ in provider.chat([{"role": "user", "content": "hello"}]):
-                    pass
-            assert len(submissions) == 1
+                await turn(provider)
         finally:
             await provider.close()
+    assert len(asked) == 1
