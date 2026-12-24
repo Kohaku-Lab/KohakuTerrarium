@@ -47,6 +47,8 @@
   "model.search": {"place": "settings/models", "done": "filled", "what": "Searches the models"},
   "model.pick:": {"place": "settings/models", "done": "click", "what": "Opens a model; NAME is PROVIDER/MODEL of kt_look at='settings/models'"},
   "model.default": {"place": "settings/models", "done": "click", "what": "Makes the open model the one that new creatures start with"},
+  "mcp.paste": {"place": "settings/mcp", "done": "filled", "what": "What the README of an MCP server gives for Claude or Cursor, its command line or its address; the shortest way to add one"},
+  "mcp.addPasted": {"place": "settings/mcp", "done": "click", "what": "Adds what was pasted; asks first for a key or folder that the text leaves open"},
   "mcp.name": {"place": "settings/mcp", "done": "filled", "what": "The name of a new MCP server"},
   "mcp.transport": {"place": "settings/mcp", "done": "next", "what": "Whether it is a command or an address"},
   "mcp.command": {"place": "settings/mcp", "done": "filled", "what": "The command of a new MCP server"},

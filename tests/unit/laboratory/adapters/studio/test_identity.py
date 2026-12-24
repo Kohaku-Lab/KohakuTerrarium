@@ -137,11 +137,25 @@ class TestMcpServers:
         out = await adapter._dispatch(_msg("get_mcp_server", {}))
         assert out["error"]["kind"] == "invalid"
 
-    async def test_list_mcp_servers(self, monkeypatch):
-        monkeypatch.setattr(mod, "load_servers", lambda: [{"n": 1}])
+    async def test_the_host_edits_the_servers_of_this_machine(self, monkeypatch):
+        """Added, changed, not changed from an old state, and taken away again."""
         adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("list_mcp_servers"))
-        assert out == {"servers": [{"n": 1}]}
+
+        async def ask(op, **body):
+            return await adapter._dispatch(_msg(op, body))
+
+        server = {"name": "fs", "transport": "stdio", "command": "npx"}
+        await ask("save_mcp_server", server=server)
+        [row] = (await ask("list_mcp_servers"))["servers"]
+        assert (row["command"], row["probe_timeout"]) == ("npx", 185.0)
+        change = {"name": "fs", "based_on": row}
+        await ask("change_mcp_server", **change, changes={"command": "uvx"})
+        late = await ask("change_mcp_server", **change, changes={"command": "bun"})
+        assert late["error"]["kind"] == "changed"
+        [row] = (await ask("list_mcp_servers"))["servers"]
+        assert row["command"] == "uvx"
+        await ask("remove_mcp_server", name="fs")
+        assert await ask("list_mcp_servers") == {"servers": []}
 
 
 # ── codex sign-in by code ───────────────────────────────────────

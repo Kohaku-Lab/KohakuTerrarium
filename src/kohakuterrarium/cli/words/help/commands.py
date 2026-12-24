@@ -222,6 +222,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "TerrariumMarket 둘러보기와 출처 관리(kt install @<이름>이 사용)",
         "TerrariumMarket ansehen und Quellen verwalten (für kt install @<Name>)",
     ),
+    "Start an MCP server once": (
+        "把 MCP 伺服器啟動一次試試",
+        "把 MCP 服务器启动一次试试",
+        "MCP サーバーを一度起動して試す",
+        "MCP 서버를 한 번 시작해 보기",
+        "Einen MCP-Server einmal starten",
+    ),
+    "what the README of the server gives; without it, kt asks": (
+        "伺服器的 README 給的內容；不給的話 kt 會問",
+        "服务器的 README 给的内容；不给的话 kt 会问",
+        "サーバーの README にある内容。なければ kt が尋ねます",
+        "서버의 README에 있는 내용. 없으면 kt가 묻습니다",
+        "was die README des Servers angibt; ohne das fragt kt",
+    ),
     "MCP server management": (
         "管理 MCP 伺服器",
         "管理 MCP 服务器",
