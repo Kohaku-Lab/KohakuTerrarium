@@ -125,7 +125,11 @@ export const useThemeStore = defineStore("theme", {
     },
 
     apply() {
-      document.documentElement.classList.toggle("dark", this.dark)
+      const root = document.documentElement
+      root.classList.toggle("dark", this.dark)
+      // The browser paints its own bar, and the clock's line of a home-screen page, like the top bar.
+      const bar = document.querySelector('meta[name="theme-color"]')
+      if (bar) bar.content = getComputedStyle(root).getPropertyValue("--v2-chrome").trim()
     },
 
     /** Take the system's light / dark setting until the user has chosen one. */

@@ -68,6 +68,23 @@ IN_VIEW = """(words) => {
   })
 }"""
 
+# The Enter that takes a Chinese word, as Safari sends it once the word stands in the field.
+TAKES_WORD = """(field) => field.dispatchEvent(new KeyboardEvent("keydown", {
+  key: "Enter", keyCode: 229, bubbles: true, cancelable: true
+}))"""
+
+# The icons a home screen may take, each with the size it says and the one it has.
+HOME_ICONS = """async () => {
+  const link = (rel) => document.querySelector(`link[rel=${rel}]`)
+  const manifest = await (await fetch(link("manifest").href)).json()
+  const touch = link("apple-touch-icon")
+  const icons = [...manifest.icons, { src: touch.href, sizes: touch.sizes.value }]
+  return Promise.all(icons.map(async ({ src, sizes }) => {
+    const { width, height } = await createImageBitmap(await (await fetch(src)).blob())
+    return [sizes, `${width}x${height}`]
+  }))
+}"""
+
 # Each page of the app: the place that a link names, and what shows that it stands.
 PLACES = {
     "history": "history-headline",
@@ -89,6 +106,7 @@ INSIDE = {
     "usage": (["inside-tool-usage"], "v2-widget-usage"),
     "a new drive": (["inside-tile-drives", "drive-new"], "drive-kind-goal"),
     "a new channel": (["inside-add-channel"], "add-submit"),
+    "a new creature": (["inside-add-creature", "add-wiring-toggle"], "add-new-channel"),
 }
 
 
@@ -202,6 +220,14 @@ def test_the_pages_of_the_phone(tmp_path, browser):
                     tap(step)
                 look(name, mark)
 
+            # The key that takes a word of an input method does nothing else in the page.
+            channel = part("add-new-channel")
+            channel.fill("tea")
+            channel.evaluate(TAKES_WORD)
+            assert channel.input_value() == "tea"
+            channel.press("Enter")
+            assert channel.input_value() == ""
+
             if screen == "finger":
                 # Without a network the page says so soon, and what is written stays.
                 page.goto(f"{server.url}/?open=history")
@@ -247,6 +273,8 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         )
         page = context.new_page()
         page.goto(server.url)
+        icons = page.evaluate(HOME_ICONS)
+        assert len(icons) == 4 and all(said == real for said, real in icons), icons
         page.locator("[data-test=lab-headline]:visible").first.click()
         page.locator("[data-test=edge-figure][data-up=true]").wait_for(timeout=SHOWN)
         page.locator("[data-test=touch-main] textarea").tap()
