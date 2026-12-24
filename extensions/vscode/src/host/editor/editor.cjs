@@ -50,6 +50,12 @@ class Editor {
     await this.bring({ kt: 'ask', file: placeOf(editor, selection), say })
   }
 
+  /** Have the selected lines repaired, or a reported problem: its `range` and the words `said` of it. A menu gives the file instead. */
+  async fix(range, said) {
+    if (range instanceof this.vscode.Range) await this.ask({ what: 'fix', about: said }, range)
+    else await this.ask({ what: 'fix' })
+  }
+
   /** Answer what `page` asks of the editor. */
   async take(page, message) {
     switch (message.kt) {
