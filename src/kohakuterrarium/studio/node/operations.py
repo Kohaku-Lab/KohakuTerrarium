@@ -113,12 +113,31 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.show",
             "gems.stop",
             "gems.tend",
+            "gems.used",
             "gems.user_answers",
             "gems.wake",
             "gems.work",
         ),
         (),
     ),
+    "kohakuterrarium.studio.raising.ops": (
+        (
+            "raising.before",
+            "raising.forget",
+            "raising.look",
+            "raising.open",
+            "raising.rename",
+            "raising.restore",
+            "raising.start_over",
+            "raising.work_in",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.raising.from_session": (
+        ("raising.creature_from", "raising.save_team", "raising.team_of"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.sessions.rereading": (("sessions.reread",), ()),
     "kohakuterrarium.studio.symbionts.ops": (
         (
             "symbionts.dismiss",

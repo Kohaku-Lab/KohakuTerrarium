@@ -59,8 +59,7 @@ class AgentExtensionsMixin:
             self.plugins.disable(name)
         if enabled and self._running and name:
             # load_all already ran at start() — queue + drain on_load now.
-            self.plugins._needs_load.add(name)
-            await self.plugins.load_pending()
+            await self.plugins.load_pending(name)
         # Prompt and command updates are atomic so collisions leave no partial install.
         try:
             self.refresh_plugin_tools()

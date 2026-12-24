@@ -39,6 +39,9 @@ export function workspaceModules(summary) {
   return out
 }
 
+/** The name of a listed creature's folder, which it is opened by. */
+export const folderOf = (creature) => creature.folder || creature.name
+
 export const TERRARIUM_ICON = "i-carbon-network-4"
 
 /** A short label for a workspace: the local project, a package ref, or the folder name. */

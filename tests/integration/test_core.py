@@ -157,7 +157,7 @@ def _said_by_user(rows):
         for row in rows
         if row[0] == "user"
         and "background-finished" not in row[1]
-        and not row[1].startswith("[")
+        and not row[1].startswith("[Tool ")
     ]
 
 
@@ -5154,15 +5154,15 @@ class TestCoreIntegration:
                 )
                 await creature.run("third", timeout=8)
                 if compact_origin != "known":
-                    # A result and something else in one message: origin unknown.
+                    # A result that came together with a message of the user: the real
+                    # producer marks its origin unknown.
                     await asyncio.gather(
+                        agent.inject_input("and this"),
                         agent.inject_event(
                             create_tool_complete_event(
-                                "elsewhere", "subagent feedback before compact"
+                                job_id="agent_late",
+                                content="subagent feedback before compact",
                             )
-                        ),
-                        agent.inject_event(
-                            TriggerEvent(EventType.CONTEXT_UPDATE, "a word beside it")
                         ),
                     )
                     feedback = next(
@@ -5731,7 +5731,7 @@ class TestCoreIntegration:
 
             # --- multimodal user input through inject_input ------------
             # ``inject_input`` accepts a list of ContentParts; the
-            # controller's ``_format_events_for_context`` keeps the text
+            # controller's ``format_events_for_context`` keeps the text
             # part and threads image parts through as multimodal content.
             mm_llm = ScriptedLLM(
                 [ScriptEntry("saw the picture", match="describe-this")]

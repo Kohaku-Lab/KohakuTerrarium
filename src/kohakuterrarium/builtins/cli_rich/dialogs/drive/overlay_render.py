@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
     status_meta,
     warning_badges,
 )
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.cli_rich.dialogs.drive.overlay import DriveOverlay
@@ -116,7 +117,7 @@ def _render_list(overlay: "DriveOverlay") -> RenderableType:
 
 
 def _render_row(row: dict[str, Any], selected: bool) -> Text:
-    icon, label, style = status_meta(row["status"])
+    icon, label, style = status_meta(standing_word(row))
     line = Text()
     line.append(
         "  › " if selected else "    ", style="bold bright_cyan" if selected else "dim"
@@ -142,7 +143,7 @@ def _render_detail(overlay: "DriveOverlay") -> RenderableType:
     row = overlay._detail_row
     if row is None:
         return Text("  (drive unavailable)", style="dim")
-    icon, label, style = status_meta(row["status"])
+    icon, label, style = status_meta(standing_word(row))
     rows: list[RenderableType] = []
     title_line = Text()
     title_line.append(f"  {icon} ", style=style)
@@ -156,6 +157,10 @@ def _render_detail(overlay: "DriveOverlay") -> RenderableType:
     if row.get("status_reason"):
         status_field.append(f"  — {row['status_reason']}", style="dim")
     rows.append(status_field)
+    if stopped := row.get("stopped"):
+        rows.append(_field("why", stop_text(stopped)))
+        if stopped["last"]:
+            rows.append(_field("last result", stopped["last"]))
     if change := last_change_at(row):
         rows.append(_field("last change", change))
     rows.append(_field("owner → assignee", owner_assignee(row)))

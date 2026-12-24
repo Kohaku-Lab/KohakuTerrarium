@@ -119,7 +119,8 @@ def build_index(
     embedder ctor (matches the lazy-init behaviour in
     :mod:`session.embedding`).
 
-    The index is a file beside the session, whose own file is only read.
+    The index is a file beside the session, whose own file is only read; what a
+    service counted for the vectors is recorded there.
     """
 
     def emit(phase: str, percent: int, agent: str = "", **extra: Any) -> None:

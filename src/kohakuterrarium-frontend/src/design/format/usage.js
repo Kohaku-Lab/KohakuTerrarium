@@ -9,9 +9,9 @@ export function formatTokens(n) {
   return String(v)
 }
 
-/** "42s", "17m", "3h 05m", "2d 4h" since `createdAt` (ISO or ms); "—" when unknown. */
-export function formatUptime(createdAt, now = Date.now()) {
-  const start = typeof createdAt === "number" ? createdAt : createdAt ? Date.parse(createdAt) : NaN
+/** "42s", "17m", "3h 05m", "2d 4h" since `startedAt` (ISO or ms); "—" when unknown. */
+export function formatUptime(startedAt, now = Date.now()) {
+  const start = typeof startedAt === "number" ? startedAt : startedAt ? Date.parse(startedAt) : NaN
   if (!Number.isFinite(start)) return "—"
   const sec = Math.max(0, Math.floor((now - start) / 1000))
   if (sec < 60) return `${sec}s`

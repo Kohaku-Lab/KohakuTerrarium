@@ -222,7 +222,7 @@ class TestBatchingInvariants:
             await agent.stop()
 
     async def test_mixed_busy_batch_one_banner_and_queue_drains(self, make_agent):
-        # two results + user_input arriving DURING a
+        # Results of a tool and a sub-agent, and a message, arriving DURING a
         # turn fold into it: one combined delivery banner for the two
         # completions, and all three reach the conversation in the turn.
         started = asyncio.Event()
