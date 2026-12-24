@@ -482,10 +482,11 @@ class TestNodeProcessIntegration:
             _until(lambda: turn_of(sid).get("cut_off"))
             time.sleep(1)
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
-            # One log shows the server and what the processes wrote, the ended ones too.
+            # One log shows the server and what the processes wrote, the ended ones too: of
+            # the first one its last lines, of the two after it also how they start.
             with client.websocket_connect("/ws/logs") as ws:
                 frames = []
-                while sum("node process starts" in one["text"] for one in frames) < 3:
+                while not any("why=after_crash" in one["text"] for one in frames):
                     frame = ws.receive_json()
                     if frame["type"] == "line":
                         frames.append(frame)
@@ -496,7 +497,13 @@ class TestNodeProcessIntegration:
             ended = [
                 i for i, one in enumerate(frames) if "process ended" in one["text"]
             ]
-            starts = [i for i, one in enumerate(frames) if "starts" in one["text"]]
+            starts = [
+                i
+                for i, one in enumerate(frames)
+                if "node process starts" in one["text"]
+            ]
+            assert "why=again" in frames[starts[-2]]["text"]
+            assert "creatures" in {one["source"] for one in frames[: starts[-2]]}
             assert frames[ended[-1]]["source"] == "server"
             assert (
                 ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
