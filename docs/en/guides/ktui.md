@@ -41,7 +41,7 @@ kt run my-creature --mode ktui         # the same from kt run
 | **Graph** `alt+2` | Which creature sends to which channel and listens to it, as a table you change in place. |
 | **Work** `alt+3` | What waits for your answer, what runs, the drives, the creatures' notes, and what is finished. |
 | **Debug** `alt+4` | The log, the recorded events, the parts of the system prompt, and the tool calls. |
-| **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (keys, providers, MCP servers, spawned creatures, look), and what can only be read (environment, cost, packages). |
+| **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (models, providers and their keys, MCP servers, what holds for every creature, look, KT itself), and what can only be read (environment, cost, packages). |
 
 The width of the terminal decides what stands beside the chat:
 
@@ -85,8 +85,10 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
 letters. `/` in an empty input lists the commands alone.
 
-`ctrl+k` and the name of a setting, such as `API keys`, opens it in every layout, and `/settings` lists
+`ctrl+k` and the name of a setting, such as `Default model` or `Log files`, opens it in every layout, and `/settings` lists
 them. What the Settings page only shows (environment, cost, packages) is there in full screen.
+Accounts, other devices and machines, screens, drives and updates are set in the web page: **KT itself** →
+**More on the page** opens it when the session runs in a server.
 
 What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
 

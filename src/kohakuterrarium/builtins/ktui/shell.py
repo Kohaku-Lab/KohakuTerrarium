@@ -36,6 +36,7 @@ from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
 from kohakuterrarium.builtins.ktui.guests import Guests
 from kohakuterrarium.builtins.ktui.interactions import Interactions
+from kohakuterrarium.builtins.ktui.kept import Kept
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT
 from kohakuterrarium.builtins.ktui.models.book import ModelBook
@@ -54,7 +55,6 @@ from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
-from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
 from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
@@ -131,6 +131,7 @@ class KtuiShell(ShellInput):
         self.tool_widgets = ToolWidgets(self.app)
         self.board = Board(self)
         self.chrome = Chrome(self)
+        self.kept = Kept(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
         self.composing = ComposerHelper(self)
@@ -200,8 +201,7 @@ class KtuiShell(ShellInput):
             cid,
             creature.name,
             self.refresh,
-            collapse_tools=self.config.verbosity != "high",
-            batch_size=0 if self.config.verbosity == "high" else BATCH_SIZE,
+            **self.config.calls,
             ui=self._ui_context(creature),
             focused=cid == self.focus_id,
             row=self.chrome.live,

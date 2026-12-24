@@ -13,7 +13,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `stickers.py` | `/sticker`: choose one by its words, download the pack first when there is none |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
 | `everywhere.py` | `Everywhere`: takes what the user had set for all screens, the language too (`kt_set` of a Gems or an outside agent), and reads the Settings page again when a setting changed |
-| `settings.py` | `Settings`: what is set now (display, models, approvals, spawn limits, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
+| `settings.py` | `Settings`: what is set now (display, models, creatures, providers with their keys, MCP, KT itself) and setting it; inline, `/config`, `/model` and `/theme` as lists |
+| `kept.py` | `Kept`: what holds for the whole KT (asking first, spawn limits, summaries, pictures, process, log files), read and saved where the session runs |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `edited.py` | `Edited`: the files the calls of a run changed, for its folded line |
@@ -42,7 +43,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own); a sentence also in `command_words` is taken from there |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
-| `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
+| `config_edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in the session or managing the whole KT: the line that lets one join, who was invited, taking one out |
 | `managers.py` | `Managers`: what agents that manage the whole KT ask the user, read from the server into the same queue as the questions of creatures |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |

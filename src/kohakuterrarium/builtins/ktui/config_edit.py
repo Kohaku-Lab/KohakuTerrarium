@@ -15,18 +15,20 @@ Each entry opens a menu of its actions, then a form (``forms.py``).
 import asyncio
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.look import tell_look
 from kohakuterrarium.builtins.ktui.models.offers import model_label
+from kohakuterrarium.builtins.ktui.pages.settings.options import parse
 from kohakuterrarium.builtins.ktui.words import many, reason_of, say
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.presets.groups import REASONING_ORDER
 from kohakuterrarium.llm.profiles.backend_registry import MODEL_FIELDS, model_fields
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
+from kohakuterrarium.llm.profiles.outage import outage_policy, save_outage
 from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.llm.profiles.resolve import (
     delete_profile,
@@ -36,9 +38,13 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.recovery.outage import LIMITS, OutagePolicy
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, choice_for_transport
 from kohakuterrarium.studio.identity.api_keys import get_existing_key
-from kohakuterrarium.studio.identity.llm.backends import remove_backend
+from kohakuterrarium.studio.identity.llm.backends import (
+    list_backend_types,
+    remove_backend,
+)
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 from kohakuterrarium.studio.identity.llm.uses import told
@@ -50,34 +56,9 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-BACKEND_TYPES = ["openai", "codex", "anthropic", "gemini"]
+ADD_PROVIDER = "cfg:provider:"
 TRANSPORTS = list(MCP_TRANSPORT_CHOICES)
 EFFORTS = ["", *(level for level in REASONING_ORDER if level != "off")]
-
-
-def provider_rows() -> list[dict]:
-    rows = []
-    for name, b in sorted(load_backends().items()):
-        built_in = is_builtin_backend(b)
-        rows.append(
-            {
-                "label": name,
-                "detail": " · ".join(
-                    p
-                    for p in (
-                        b.backend_type,
-                        b.base_url or "",
-                        say("built in") if built_in else "",
-                    )
-                    if p
-                ),
-                "value": f"cfg:provider:{name}",
-            }
-        )
-    rows.append(
-        {"label": say("+ add a provider"), "value": "cfg:provider:", "tone": "info"}
-    )
-    return rows
 
 
 def model_rows() -> list[dict]:
@@ -121,6 +102,18 @@ def mcp_rows() -> list[dict]:
     return rows
 
 
+# what the number fields of a provider that does not answer take
+_OUTAGE = {
+    name: {
+        "type": "int" if name == "tries" else "number",
+        "min": int(low),
+        "max": int(high),
+        "default": getattr(OutagePolicy(), name),
+    }
+    for name, (low, high) in LIMITS.items()
+}
+
+
 def _number(text: str) -> float | None:
     """An optional number; raises ``ValueError`` for what is none."""
     return float(text) if text.strip() else None
@@ -136,7 +129,7 @@ async def _check_model(values: dict[str, str]) -> dict[str, str]:
 
 
 async def _check_server(values: dict[str, str]) -> dict[str, str]:
-    wrong = {} if values["name"].strip() else {"name": "is needed"}
+    wrong = {} if values["name"].strip() else {"name": say("is needed")}
     return wrong | _check_number(values, "connect_timeout", say("takes seconds"))
 
 
@@ -186,12 +179,18 @@ class ConfigEdit:
         backend = load_backends().get(name) if name else None
         if backend is not None:
             built_in = is_builtin_backend(backend)
-            actions = [("login", say("sign in / set the key"))]
+            actions = [
+                ("login", say("sign in / set the key")),
+                ("outage", say("when it does not answer…")),
+            ]
             if not built_in:
                 actions += [("edit", say("edit")), ("delete", say("delete"))]
             choice = await self._menu(say("Provider {name}", name=name), actions)
             if choice == "login":
                 await shell.sign_in.provider(name)
+                return None
+            if choice == "outage":
+                await self._outage(name)
                 return None
             if choice == "delete":
                 await self._delete_provider(name)
@@ -223,7 +222,7 @@ class ConfigEdit:
                     "name": "backend_type",
                     "label": say("Backend type"),
                     "control": "select",
-                    "options": BACKEND_TYPES,
+                    "options": [row["name"] for row in list_backend_types()],
                     "value": backend.backend_type if backend else "openai",
                 },
                 {
@@ -256,6 +255,53 @@ class ConfigEdit:
         if not (keyless and await shell.sign_in.key(new)):
             shell.spawn(tell_look(shell, new))
         return new
+
+    async def _outage(self, name: str) -> None:
+        """Whether creatures wait while the provider does not answer, and how long."""
+        now = outage_policy(name)
+
+        def waits(values: dict[str, str]) -> bool:
+            return values["enabled"] == "on"
+
+        fields = [
+            {
+                "name": "enabled",
+                "label": say("Wait and ask again"),
+                "control": "select",
+                "options": [{"label": say(o), "value": o} for o in ("on", "off")],
+                "value": "on" if now.enabled else "off",
+            },
+            {
+                "name": "tries",
+                "label": say("Tries"),
+                "value": str(now.tries),
+                "hint": say("0: without end"),
+                "when": waits,
+            },
+            {
+                "name": "first_wait",
+                "label": say("First wait"),
+                "value": f"{now.first_wait:g}",
+                "hint": say("seconds; each later wait is longer"),
+                "when": waits,
+            },
+        ]
+
+        async def save(values: dict[str, str]) -> dict[str, str]:
+            given: dict[str, Any] = {"enabled": waits(values)}
+            for key, spec in _OUTAGE.items():
+                try:
+                    if key in values:
+                        given[key] = parse(spec, values[key])
+                except ValueError as exc:
+                    return {key: str(exc)}
+            await asyncio.to_thread(save_outage, name, given)
+            return {}
+
+        title = say("When {name} does not answer", name=name)
+        if await self.shell.forms.ask(title, fields, save) is not None:
+            told = say("{name}: saved, from the next fault on", name=name)
+            self.shell.app.notify(told, "success")
 
     async def _delete_provider(self, name: str) -> None:
         """Ask, with its models by name and as a choice when it has any."""

@@ -157,8 +157,9 @@ def test_a_first_press_says_in_the_language_what_the_second_does():
 def test_a_word_nobody_translated_stays_and_a_number_chooses_its_sentence():
     prefer("de")
     assert say("somebody's own word") == "somebody's own word"
-    assert many(1, "{n} day", "{n} days") == "1 Tag"
-    assert many(3, "{n} day", "{n} days") == "3 Tage"
+    kept = "deleted {n} day after their last line"
+    for n, days in ((1, "1 Tag "), (3, "3 Tage ")):
+        assert days in many(n, kept, "deleted {n} days after their last line")
 
 
 @pytest.mark.parametrize("say_refusal", [said_by_server, refused])

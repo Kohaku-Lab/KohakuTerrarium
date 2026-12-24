@@ -2,8 +2,6 @@
 says, where the keys are, and what they do, over real creatures and a real configuration.
 """
 
-from types import SimpleNamespace
-
 import pytest
 from rich.cells import cell_len
 
@@ -17,16 +15,20 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     whole,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
+from kohakuterrarium.laboratory.node import settings as node
+from kohakuterrarium.llm.codex.image.budget import global_image_count
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
+    get_all_presets,
     get_default_model,
     load_presets,
     save_backend,
     save_profile,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, load_settings
 from kohakuterrarium.utils import log_files
@@ -88,7 +90,7 @@ async def test_w_goes_to_the_next_creature_and_changes_only_that_one(tmp_path):
         await shell.settle()
         assert not shell.entries["bob"].agent.is_tool_enabled("info")
         assert shell.entries["alice"].agent.is_tool_enabled("info")
-        page.show(inside("keys"))
+        page.show(inside("providers"))
         assert "whose" not in page.can(), "not one creature's"
         # opened again it starts at the conversation's creature
         page.hide()
@@ -162,7 +164,7 @@ async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypat
     engine, shell, page = await _shown(tmp_path, Place(page="settings", item="look"))
     try:
         assert not asked, "nobody looks at models yet"
-        page.show(inside("default"))
+        page.show(inside("model"))
         await shell.settle()
         rows = page._rows()
         head = next(i for i, r in enumerate(rows) if r.label == "acme · all")
@@ -175,111 +177,84 @@ async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypat
         page.picked(page._tree.id, listed.key)
         page.picked(page._tree.id, listed.key)
         await shell.settle()
-        assert get_default_model() == "acme/m"
+        assert shell.notices[-1] == ("alice uses acme/m", "success")
         assert load_presets()[("acme", "m")].model == "m"
     finally:
         await engine.shutdown()
 
 
-async def test_the_default_model_and_its_variations_are_saved(tmp_path):
+async def test_the_models_of_every_creature_are_chosen_in_one_section(tmp_path):
     save_api_key("openai", SECRET)
-    engine, shell, page = await _shown(tmp_path, inside("default"))
+    engine, shell, page = await _shown(tmp_path, inside("models"))
     try:
-        row = [r for r in page._rows() if r.enter == "use it"][1]
-        page.picked(page._tree.id, row.key)
-        page.picked(page._tree.id, row.key)
-        await shell.settle()
-        name = row.action.partition(":")[2]
-        assert get_default_model().split("@")[0] == name
-        assert page.row().current
-        choice = next(r for r in page._rows() if r.choice)
-        page.picked(page._tree.id, choice.key)
-        page.key("right")
-        await shell.settle()
-        now = page.row()
-        assert now.choice.value == choice.choice.step(1)
-        assert f"{choice.label}={now.choice.value}" in get_default_model()
-    finally:
-        await engine.shutdown()
-
-
-async def test_a_model_for_compaction_and_the_creatures_own_again(tmp_path):
-    save_api_key("openai", SECRET)
-    engine, shell, page = await _shown(tmp_path, inside("compaction"))
-    try:
-        assert page.frame.values["compaction"] == "its own"
-        default = get_default_model()
-        own, other = [r for r in page._rows() if r.enter == "use it"][:2]
-        assert own.current
-        for row in (other, own):
-            page.picked(page._tree.id, row.key)
-            page.picked(page._tree.id, row.key)
+        ids = [f"{p}/{m}" for p, m in get_all_presets() if p == "openai"][:2]
+        shell.choices += [ids[0], "other", ids[1], "own"]
+        assert "enter:choose" in page.can()
+        for kept, wanted in (
+            (get_default_model, ids[0]),
+            (get_compact_model, ids[1]),
+            (get_compact_model, ""),
+        ):
+            page.picked(page._tree.id, page.row().key)
             await shell.settle()
-            assert get_compact_model().split("@")[0] == row.action.partition(":")[2]
-            assert page.row().current
-        assert get_default_model() == default
+            assert kept() == wanted
+            page.show(inside("models", "model:compaction"))
+        assert get_default_model() == ids[0]
+        assert page.frame.values["models"] in ids[0]
     finally:
         await engine.shutdown()
 
 
-async def test_never_ask_again_and_back(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("approvals"))
+async def test_what_holds_for_every_creature_is_switched_or_set_in_a_form(tmp_path):
+    engine, shell, page = await _shown(tmp_path, inside("creatures", "switch:asking"))
     try:
-        assert page.frame.values["approvals"] == "on"
-        for label, value in (("Never ask again", "off"), ("Ask again", "on")):
-            row = page.row()
-            assert row.label == label
-            page.picked(page._tree.id, row.key)
+        # space and enter do the same to a switch
+        for press in (lambda: page.key("switch"), lambda: _enter(page)):
+            before = approvals.asks()
+            assert page.row().on is before and "switch" in page.can()
+            press()
             await shell.settle()
-            assert page.frame.values["approvals"] == value
-            assert approvals.asks() is (value == "on")
-    finally:
-        await engine.shutdown()
-
-
-async def test_the_room_for_spawned_creatures_is_set_in_a_form(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("spawning"))
-    asked = []
-
-    async def ask(title, fields, save=None):
-        asked.append({f["name"]: f["value"] for f in fields})
-        return {"first": "8", "ratio": "0.25"}
-
-    shell.forms = SimpleNamespace(ask=ask, is_open=False)
-    try:
-        assert page.frame.values["spawning"] == "16"
-        assert page.row().detail == "16, 8, 4, 2, 1, 0" and "enter:change" in page.can()
-        page.picked(page._tree.id, page.row().key)
-        await shell.settle()
-        assert asked == [{"first": "16", "ratio": "0.5"}]
+            assert approvals.asks() is (not before) and page.row().on is not before
+        said = {}
+        for action, *answers in (
+            ("spawning:", {"first": "8", "ratio": "0.25"}),
+            ("summaries:", {"every_n_turns": "0"}, {"every_n_turns": "3"}),
+            ("pictures:", {"count": "many"}, {"count": "20"}),
+        ):
+            shell.answers += answers
+            page.show(inside("creatures", action))
+            _enter(page)
+            await shell.settle()
+            said[action] = page.row().detail
         assert load_settings() == SpawnSettings(8, 0.25)
-        assert page.row().detail == "8, 2, 0"
+        assert said["spawning:"].endswith("8, 2, 0")
+        assert session_summary.load_settings().every_n_turns == 3
+        assert global_image_count() == 20
+        assert [list(wrong) for wrong in shell.wrong] == [["every_n_turns"], ["count"]]
     finally:
         await engine.shutdown()
 
 
-async def test_how_long_log_files_are_kept_is_set_in_a_form(tmp_path):
-    engine, shell, page = await _shown(tmp_path, inside("logs"))
-    typed = iter(["soon", "0"])
-    refused = []
+def _enter(page):
+    page.picked(page._tree.id, page.row().key)
 
-    async def ask(title, fields, save=None):
-        assert fields[0]["value"] == "30"
-        for text in typed:
-            wrong = await save({"keep_days": text})
-            if not wrong:
-                return {"keep_days": text}
-            refused.append(wrong)
 
-    shell.forms = SimpleNamespace(ask=ask, is_open=False)
+async def test_what_kt_itself_does_is_set_in_one_section(tmp_path, monkeypatch):
+    monkeypatch.delenv("KT_NODE_PROCESS", raising=False)
+    engine, shell, page = await _shown(tmp_path, inside("KT itself", "logs:"))
+    shell.answers += [{"keep_days": "soon"}, {"keep_days": "0"}]
     try:
-        assert page.frame.values["logs"] == "30 days"
-        page.picked(page._tree.id, page.row().key)
+        _enter(page)
         await shell.settle()
-        assert refused == [{"keep_days": "is a whole number of days, or 0"}]
+        assert list(shell.wrong[0]) == ["keep_days"]
         assert log_files.load_settings().keep_days == 0
-        assert page.frame.values["logs"] == "all kept"
         assert page.row().detail == "all are kept"
+        page.show(inside("KT itself", "switch:process"))
+        before = node.load_settings().process
+        page.key("switch")
+        await shell.settle()
+        assert node.load_settings().process != before
+        assert page.row().on is (before != node.SEPARATE)
     finally:
         await engine.shutdown()
 
@@ -294,7 +269,7 @@ async def test_a_key_is_never_shown_whole(tmp_path):
             drawn.append(repr(page._tree.props) + page.frame.said)
         text = "\n".join(drawn)
         assert "sk-p…ghij" in text and SECRET not in text and SECRET[6:20] not in text
-        assert page.frame.values["keys"].startswith("1 of ")
+        assert page.frame.values["providers"].startswith("1 of ")
     finally:
         await engine.shutdown()
 

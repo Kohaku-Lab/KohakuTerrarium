@@ -44,6 +44,7 @@ from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui import remote as ktui_remote
+from kohakuterrarium.builtins.ktui import kept
 from kohakuterrarium.builtins.ktui.notices import KEYED
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.setup import lessons
@@ -97,6 +98,16 @@ from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.local_http import LocalHTTPServer
 from tests.helpers.outside_agent import Machine
 from tests.helpers.stickers import TIRED, packed
+
+# a value for each group of what holds for a whole KT
+KEPT_IN_SERVER = {
+    kept.ASKING: {"ask": False},
+    kept.SPAWNING: {"first": 5},
+    kept.SUMMARIES: {"every_n_turns": 9},
+    kept.PICTURES: {"count": 12},
+    kept.PROCESS: {"process": "separate"},
+    kept.LOGS: {"keep_days": 21},
+}
 
 
 class _EchoTool(BaseTool):
@@ -1992,7 +2003,7 @@ class TestKtuiWorkflow:
                 lambda: any("Settings" in line for line in app.screen()), "/config"
             )
             screen = "\n".join(app.screen())
-            for section in ("display", "models", "keys"):
+            for section in ("display", "models", "creatures"):
                 assert section in screen, screen
             app.inject({"text": "tool calls"})
             await asyncio.sleep(0.3)
@@ -2008,6 +2019,14 @@ class TestKtuiWorkflow:
             assert not KtuiConfig.load().attention["bell"]
             app.inject({"key": "enter"})
             await _until(lambda: "on · a bell with" in _page_text(app), "and on")
+            # what holds for the whole KT is switched in the list as well
+            assert approvals.asks()
+            app.inject({"key": "ctrl+u"}, {"text": "ask first"}, {"key": "enter"})
+            await _until(lambda: not approvals.asks(), "no asking")
+            await _until(lambda: "off · before they" in _page_text(app), "said there")
+            app.inject({"key": "enter"})
+            await _until(approvals.asks, "asking again")
+            await _until(lambda: "on · before they" in _page_text(app), "said again")
             # every group is there in another language too
             app.inject({"text": "language"}, {"key": "enter"})
             await _until(lambda: "auto follows" in _page_text(app), "the languages")
@@ -2367,7 +2386,7 @@ class TestKtuiWorkflow:
             await _until(lambda: KtuiConfig.load().theme != theme, "the theme saved")
             app.inject({"key": "left"})
             await _until(lambda: KtuiConfig.load().theme == theme, "the theme back")
-            await find("API keys/openai", "API keys")
+            await find("Providers/openai", "Where models come from")
             await says("sk-p…ghij")
             assert secret[4:20] not in _seen(app) + "".join(app.screen()), "masked"
             # a key of another page does nothing here
@@ -2386,7 +2405,7 @@ class TestKtuiWorkflow:
                 app.inject({"key": "enter"})
 
             # ctrl+k on a page: esc gives the keys back to the control that had them
-            await says("Your KT", "Plugins", "API keys")
+            await says("Your KT", "Plugins", "Providers")
             await asyncio.sleep(0.2)
             before = _page(app)
             app.inject({"key": "ctrl+k"})
@@ -3071,8 +3090,14 @@ class TestKtuiWorkflow:
         assert "[ ] repeat_guard" in screen() and "back again" not in screen()
         listed = await session.engine.remote_service.list_modules(focus.creature_id)
         assert not next(m for m in listed if m["name"] == "repeat_guard")["enabled"]
-        before = focus.agent.pwd
+        # what holds for the whole KT is read and saved there too
         page = shell.chrome.pages.settings
+        for name, values in KEPT_IN_SERVER.items():
+            assert shell.kept.now(name), name
+            await shell.kept.save(name, values)
+            assert values.items() <= shell.kept.now(name).items()
+        assert not shell.kept.elsewhere
+        before = focus.agent.pwd
         await _until(lambda: not shell.is_busy(shell.focused), "the turn over")
         why = await page._set_folder(shell.focused, str(tmp_path / "nope"))
         assert "exist" in why, why

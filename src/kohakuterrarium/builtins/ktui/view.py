@@ -338,6 +338,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self.begins = None
         self._turn = None
 
+    def show_calls(self, collapse_tools: bool, batch_size: int) -> None:
+        """How the tool calls that are still to come are drawn."""
+        self.collapse_tools, self.batch_size = collapse_tools, batch_size
+        self._runs.size = batch_size
+
     def heading(self) -> str | None:
         """The line with its name if it is still to be written, for ``show_document``: it
         belongs to the terminal, so it outlives a document taken away before a frame."""

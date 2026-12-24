@@ -3,11 +3,20 @@ rows are read.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.command_words.trigger import trigger_kind, trigger_name
 from kohakuterrarium.builtins.ktui.attach import working_dir
+from kohakuterrarium.builtins.ktui.config_edit import ADD_PROVIDER
+from kohakuterrarium.builtins.ktui.kept import (
+    ASKING,
+    LOGS,
+    PICTURES,
+    PROCESS,
+    SPAWNING,
+    SUMMARIES,
+)
 from kohakuterrarium.builtins.ktui.models.book import Listed
 from kohakuterrarium.builtins.ktui.models.items import (
     model_id,
@@ -37,12 +46,8 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     Row,
     option_name,
 )
-from kohakuterrarium.builtins.ktui.words import many, say
-from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.profiles.resolve import get_default_model
-from kohakuterrarium.studio.setup import approvals
-from kohakuterrarium.terrarium.spawn.settings import load_settings
-from kohakuterrarium.utils import log_files
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -55,20 +60,18 @@ GROUPS = (THIS_SESSION, YOUR_KT, READ_ONLY)
 MODEL = "model"
 PLUGINS = "plugins"
 LOOK = "look"
-KEYS = "keys"
-APPROVALS = "approvals"
-SPAWNING = "spawning"
-LOGS = "logs"
-DEFAULT_MODEL = "default"
-COMPACT_MODEL = "compaction"
+PROVIDERS = "providers"
+MODELS = "models"
+CREATURES = "creatures"
+KT_ITSELF = "KT itself"
 PACKAGES = "packages"
 LAYOUT = "renderer"
 READING = "…"
 NONE = "none"
 
 # what enter does with a row of the kinds ``/config`` lists too
-ENTER = {"key": "set the key", "login": "sign in", "cfg": "actions"}
-ADDS = {"cfg:provider:", "cfg:model:", "cfg:mcp:"}
+ENTER = {"cfg": "actions", "model": "choose", "setup": "open", "page": "open"}
+ADDS = {ADD_PROVIDER, "cfg:model:", "cfg:mcp:"}
 
 
 @dataclass(frozen=True)
@@ -99,6 +102,8 @@ Read = Callable[[Source, "Entry"], Reading]
 @dataclass(frozen=True)
 class Section:
     """``listed`` is its group in the ``/config`` list (inline), empty when it has none there.
+    ``words`` find it too. ``here``: it is about this computer also when the session runs in
+    the KT of another.
     ``whose``: it belongs to one creature. ``seen`` returns what tells that it has to be read
     again though nothing on the page changed it."""
 
@@ -109,11 +114,9 @@ class Section:
     read: Read
     listed: str = ""
     whose: bool = False
+    here: bool = False
+    words: str = ""
     seen: Callable[[Source, "Entry"], Any] = lambda source, entry: None
-
-
-# the row that chooses no model for compaction
-OWN_MODEL = "The creature's own model"
 
 
 def short(model: str) -> str:
@@ -161,8 +164,8 @@ def _model_rows(listed: Listed, current: str) -> list[Row]:
     if locked:
         more = Row(
             say("{locked} more need a key", locked=locked),
-            action=f"section:{KEYS}",
-            enter=say("API keys"),
+            action=f"section:{PROVIDERS}",
+            enter=say("Providers"),
             faint=True,
         )
         rows += [Row(say("without a key"), head=True), more]
@@ -222,25 +225,6 @@ def _model(source: Source, entry: "Entry") -> Reading:
     return Reading(value, _model_rows(source.shell.models.listed(entry), current))
 
 
-def _default_model(source: Source, entry: "Entry") -> Reading:
-    current = get_default_model()
-    rows = _model_rows(source.shell.models.listed(None), current)
-    return Reading(short(current) or say(NONE), rows)
-
-
-def _compact_model(source: Source, entry: "Entry") -> Reading:
-    current = get_compact_model()
-    own = Row(
-        say(OWN_MODEL),
-        say("no other model is asked"),
-        action="use:",
-        enter=say("use it"),
-        current=not current,
-    )
-    rows = _model_rows(source.shell.models.listed(None), current)
-    return Reading(short(current) or say("its own"), [own, *rows])
-
-
 # -- this session -------------------------------------------------------
 
 
@@ -298,55 +282,67 @@ def _listed(items: list[dict]) -> list[Row]:
     """Rows of the entries ``/config`` lists."""
     rows = []
     for item in items:
-        action = item["value"]
-        word = ENTER.get(action.partition(":")[0], "")
+        action, switch = item["value"], item.get("on")
+        word = ENTER.get(action.partition(":")[0], "change")
         if action in ADDS:
-            word = say("add one")
+            word = "add one"
         elif action == "cfg:catalog:":
             word = "browse"
         rows.append(
-            Row(item["label"], item.get("detail") or "", action=action, enter=word)
+            Row(
+                item["label"],
+                item.get("detail") or "",
+                action=action,
+                enter="" if switch is not None else word,
+                on=switch,
+                current=bool(item.get("known")),
+            )
         )
     return rows
 
 
-def _approvals(source: Source, entry: "Entry") -> Reading:
-    [item] = source.shell.settings.items_of(APPROVALS)
-    row = Row(item["label"], item["detail"], action=item["value"], enter="choose")
-    return Reading(say("on" if approvals.asks() else "off"), [row])
+def _models(source: Source, entry: "Entry") -> Reading:
+    settings = source.shell.settings
+    used = [i for i in settings.items_of(MODELS) if i["value"] != "model:session"]
+    rows = [
+        *_listed(used),
+        Row(say("Your models"), head=True),
+        *_listed(settings.items_of("your models")),
+    ]
+    return Reading(short(get_default_model()) or say(NONE), rows)
 
 
-def _spawning(source: Source, entry: "Entry") -> Reading:
-    [item] = source.shell.settings.items_of(SPAWNING)
-    row = Row(item["label"], item["detail"], action=item["value"], enter="change")
-    return Reading(str(load_settings().first), [row])
+def _creatures(source: Source, entry: "Entry") -> Reading:
+    rows = _listed(source.shell.settings.items_of(CREATURES))
+    asking = source.shell.kept.now(ASKING)
+    said = say("ask first") if asking.get("ask") else say("never ask")
+    return Reading(said if asking else "", rows)
 
 
-def _logs(source: Source, entry: "Entry") -> Reading:
-    [item] = source.shell.settings.items_of(LOGS)
-    row = Row(item["label"], item["detail"], action=item["value"], enter="change")
-    days = log_files.load_settings().keep_days
-    kept = many(days, "{n} day", "{n} days")
-    return Reading(say("all kept") if days == log_files.KEEP_ALL else kept, [row])
+def _kt_itself(source: Source, entry: "Entry") -> Reading:
+    return Reading("", _listed(source.shell.settings.items_of(KT_ITSELF)))
 
 
-def _keys(source: Source, entry: "Entry") -> Reading:
-    items = source.shell.settings.items_of(KEYS)
-    known = [bool(item.get("known")) for item in items]
-    rows = [replace(r, current=k) for r, k in zip(_listed(items), known)]
-    return Reading(say("{done} of {all}", done=sum(known), all=len(items)), rows)
+def _kept(*names: str) -> Callable[[Source, "Entry"], Any]:
+    return lambda source, entry: [source.shell.kept.now(name) for name in names]
 
 
-def _list_of(group: str) -> Read:
-    def read(source: Source, entry: "Entry") -> Reading:
-        items = source.shell.settings.items_of(group)
-        own = sum(
-            item["value"] not in ADDS and item["value"] != "cfg:catalog:"
-            for item in items
-        )
-        return Reading(str(own) if own else say(NONE), _listed(items))
+def _providers(source: Source, entry: "Entry") -> Reading:
+    """Those that can be used, then the others."""
+    rows = _listed(source.shell.settings.items_of(PROVIDERS))
+    [*all_of_them, add] = rows
+    known = [row for row in all_of_them if row.current]
+    others = [row for row in all_of_them if not row.current]
+    if others:
+        others = [Row(say("not set up"), head=True), *others]
+    said = say("{done} of {all}", done=len(known), all=len(all_of_them))
+    return Reading(said, [*known, add, *others])
 
-    return read
+
+def _mcp(source: Source, entry: "Entry") -> Reading:
+    rows = _listed(source.shell.settings.items_of("mcp"))
+    own = sum(row.action not in ADDS for row in rows)
+    return Reading(str(own) if own else say(NONE), rows)
 
 
 def _look(source: Source, entry: "Entry") -> Reading:
@@ -430,70 +426,41 @@ SECTIONS = (
         seen=_trigger_rows,
     ),
     Section(
-        DEFAULT_MODEL,
-        "Default model",
-        "For new creatures that name none.",
+        MODELS,
+        "Models",
+        "What new creatures start with, and models you added to the built-in ones.",
         YOUR_KT,
-        _default_model,
+        _models,
         listed="models",
+        here=True,
     ),
     Section(
-        COMPACT_MODEL,
-        "Model for compaction",
-        "Summarizes older messages when a conversation gets long. A creature may name another.",
-        YOUR_KT,
-        _compact_model,
-        listed="models",
-    ),
-    Section(
-        APPROVALS,
-        "Ask before changes",
-        "Whether creatures ask before they run a command or change something.",
-        YOUR_KT,
-        _approvals,
-        listed="approvals",
-        seen=lambda source, entry: approvals.asks(),
-    ),
-    Section(
-        SPAWNING,
-        "Spawned creatures",
-        "How many may live below one that a creature made. Privileged ones have no limit.",
-        YOUR_KT,
-        _spawning,
-        listed="spawning",
-        seen=lambda source, entry: load_settings(),
-    ),
-    Section(
-        KEYS,
-        "API keys",
-        "Keys and sign-ins, one per provider. Kept on this computer.",
-        YOUR_KT,
-        _keys,
-        listed="keys",
-    ),
-    Section(
-        "providers",
+        PROVIDERS,
         "Providers",
-        "Where models are served from.",
+        "Where models come from: keys, sign-ins and servers of your own.",
         YOUR_KT,
-        _list_of("providers"),
+        _providers,
         listed="providers",
-    ),
-    Section(
-        "models",
-        "Your models",
-        "Models you added to the built-in ones.",
-        YOUR_KT,
-        _list_of("your models"),
-        listed="your models",
+        here=True,
+        words="API keys",
     ),
     Section(
         "mcp",
         "MCP servers",
         "Tool servers new sessions can use.",
         YOUR_KT,
-        _list_of("mcp"),
+        _mcp,
         listed="mcp",
+        here=True,
+    ),
+    Section(
+        CREATURES,
+        "Creatures",
+        "What holds for every creature of this KT.",
+        YOUR_KT,
+        _creatures,
+        listed="creatures",
+        seen=_kept(ASKING, SPAWNING, SUMMARIES, PICTURES),
     ),
     Section(
         LOOK,
@@ -504,13 +471,13 @@ SECTIONS = (
         listed="display",
     ),
     Section(
-        LOGS,
-        "Log files",
-        "KT deletes its own old log files; sessions are not touched.",
+        KT_ITSELF,
+        "KT itself",
+        "Setup, its process and files, and what only the page can set.",
         YOUR_KT,
-        _logs,
-        listed="logs",
-        seen=lambda source, entry: log_files.load_settings(),
+        _kt_itself,
+        listed=KT_ITSELF,
+        seen=_kept(PROCESS, LOGS),
     ),
     Section(
         "environment",

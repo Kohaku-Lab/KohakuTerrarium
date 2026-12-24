@@ -33,7 +33,7 @@ _GROWTH = (1, 2, 4, 10, 20)
 _LONGEST_TOLD_S = 31 * 24 * 3600.0
 # A turn is not held open longer than this for a time that a service tells.
 LONGEST_WAIT_S = 6 * 3600.0
-_LIMITS = {"tries": (0, 10_000), "first_wait": (0.0, 24 * 3600.0)}
+LIMITS = {"tries": (0, 10_000), "first_wait": (0.0, 24 * 3600.0)}
 
 # By module, so that nothing is imported that has not raised an error yet.
 _TRANSPORT_ERRORS = {
@@ -107,9 +107,9 @@ def outage_fields(value: Any) -> dict[str, Any]:
         if key == "enabled" and isinstance(given, bool):
             fields[key] = given
             continue
-        if key not in _LIMITS:
+        if key not in LIMITS:
             raise ConfigError(f"outage.{key}: known are enabled, tries, first_wait")
-        low, high = _LIMITS[key]
+        low, high = LIMITS[key]
         kinds = int if key == "tries" else (int, float)
         if isinstance(given, bool) or not isinstance(given, kinds):
             raise ConfigError(f"outage.{key}: {given!r} is not a number")
@@ -243,6 +243,7 @@ class Turns:
 
 
 __all__ = [
+    "LIMITS",
     "LONGEST_WAIT_S",
     "OutagePolicy",
     "PassingFault",
