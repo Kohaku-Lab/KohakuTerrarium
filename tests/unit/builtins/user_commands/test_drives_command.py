@@ -4,59 +4,30 @@ import pytest
 
 from kohakuterrarium.builtins.user_commands import get_builtin_user_command
 from kohakuterrarium.modules.user_command.base import UserCommandContext
-from kohakuterrarium.studio.sessions.drives import drives as facade
-from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.drive.config import (
-    DriveRuntimeConfig,
-    default_registrations,
-)
-from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.terrarium import _FakeAgent
+from tests.helpers.drive_graph import drive_graph
 
 
 class _Drives:
     """The command in the graph of one creature, and its records."""
 
-    def __init__(self, engine, root):
-        self.service = LocalTerrariumService(engine)
-        self.root = root
+    def __init__(self, graph):
+        self.graph = graph
 
     async def __call__(self, args, principal="user:ops", **extra):
         extra = {
-            "service": self.service,
-            "creature_id": self.root.creature_id,
+            "service": self.graph.service,
+            "creature_id": "alice",
             "principal": principal,
             **extra,
         }
         command = get_builtin_user_command("drives")
         return await command.execute(args, UserCommandContext(extra=extra))
 
-    async def records(self):
-        return await facade.list_records(
-            self.service,
-            graph_id=self.root.graph_id,
-            actor=ActorRef("user", "ops"),
-            is_privileged=True,
-        )
-
 
 @pytest.fixture
 async def drives():
-    async with Terrarium(
-        drive_config=DriveRuntimeConfig(enabled=True),
-        drive_registrations=default_registrations(),
-    ) as engine:
-        root = await engine.add_creature(
-            Creature(
-                creature_id="root",
-                name="root",
-                agent=_FakeAgent(name="root"),
-                is_privileged=True,
-            )
-        )
-        yield _Drives(engine, root)
+    async with drive_graph() as graph:
+        yield _Drives(graph)
 
 
 async def test_a_drive_is_made_listed_shown_and_paused_by_who_may(drives):
@@ -64,8 +35,10 @@ async def test_a_drive_is_made_listed_shown_and_paused_by_who_may(drives):
     assert "Drive created" in made.output
     listing = await drives("list", is_operator=True)
     assert "watch-deploy" in listing.output and listing.data["type"] == "list"
-    (record,) = await drives.records()
-    drive, revision = record["drive_id"], record["revision"]
+    (drive,) = await drives.graph.ids()
+    assert drive in listing.output
+    record = (await drives.graph.drive(drive)).record
+    revision = record.revision
     shown = await drives(f"show {drive}", is_operator=True)
     assert drive in shown.output and shown.data["type"] == "info_panel"
 
@@ -77,12 +50,12 @@ async def test_a_drive_is_made_listed_shown_and_paused_by_who_may(drives):
             f"pause {drive} --revision {revision}", principal="user:bob", **right
         )
         assert "permission" in refused.error.lower()
-    assert (await drives.records())[0]["status"] == record["status"]
+    assert (await drives.graph.drive(drive)).record == record
 
     paused = await drives(f"pause {drive} --revision {revision}", is_operator=True)
     fields = {field["key"]: field["value"] for field in paused.data["fields"]}
     assert fields["last change"].startswith("Paused by the user, ")
-    assert (await drives.records())[0]["status"] == "paused"
+    assert (await drives.graph.drive(drive)).record.status.value == "paused"
 
 
 async def test_without_a_creature_or_an_engine_it_says_so(drives):

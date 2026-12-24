@@ -1,6 +1,8 @@
-"""A confirm panel in the terminal: the whole detail can be read, the options stay in view."""
+"""A question in the inline terminal: all of it can be read, and it stays until answered."""
 
 import re
+
+import pytest
 
 from kohakuterrarium.builtins.cli_rich.dialogs.bus_overlay import BusInteractiveOverlay
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -11,27 +13,30 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 class Router:
     def __init__(self):
         self.replies = []
+        self.answers = {}
 
-    def submit_reply(self, reply):
-        self.replies.append(reply)
-        return True
+    def submit_reply_with_status(self, reply):
+        self.replies.append(reply.action_id)
+        return self.answers.get(reply.action_id, (True, "accepted"))
+
+
+def _question(detail, event_id="e1"):
+    return OutputEvent(
+        type="confirm",
+        id=event_id,
+        interactive=True,
+        payload={
+            "prompt": "Allow tool: bash?",
+            "detail": detail,
+            "options": [{"id": "allow_once", "label": "Allow once"}],
+        },
+    )
 
 
 def _open(detail):
     router = Router()
     overlay = BusInteractiveOverlay(lambda: router)
-    overlay.open(
-        OutputEvent(
-            type="confirm",
-            id="e1",
-            interactive=True,
-            payload={
-                "prompt": "Allow tool: bash?",
-                "detail": detail,
-                "options": [{"id": "allow_once", "label": "Allow once"}],
-            },
-        )
-    )
+    overlay.open(_question(detail))
     return overlay, router
 
 
@@ -76,18 +81,24 @@ def test_one_long_command_is_wrapped_not_cut():
 
 def test_the_next_prompt_starts_at_its_first_line():
     overlay, _ = _open("\n".join(f"a-{i}" for i in range(90)))
-    overlay.open(
-        OutputEvent(
-            type="confirm",
-            id="e2",
-            interactive=True,
-            payload={
-                "detail": "\n".join(f"b-{i}" for i in range(90)),
-                "options": [{"id": "ok"}],
-            },
-        )
-    )
+    overlay.open(_question("\n".join(f"b-{i}" for i in range(90)), "e2"))
     overlay.handle_key("pagedown")
     _text(overlay)
     overlay.handle_key("enter")
     assert "b-0 " in _text(overlay)
+
+
+@pytest.mark.parametrize(
+    "answer, open_still",
+    [((True, "accepted"), False), (True, False), ((False, "unknown"), True)],
+)
+def test_a_question_is_asked_once_and_stays_until_its_answer_is_taken(
+    answer, open_still
+):
+    overlay, router = _open("one")
+    router.answers = {"allow_once": answer}
+    overlay.open(_question("one"))
+    overlay.handle_key("enter")
+    assert router.replies == ["allow_once"]
+    assert overlay.visible is open_still
+    assert overlay.pending_event_ids == ({"e1"} if open_still else set())
