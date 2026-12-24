@@ -91,6 +91,14 @@ def quote_of(message: Any) -> dict[str, Any]:
     }
 
 
+def quoted(message: dict[str, Any]) -> dict[str, Any]:
+    """What a view of ``message`` shows of the one it answers: ``reply_to`` and ``quote``;
+    empty when it answers none."""
+    if not message.get("quote"):
+        return {}
+    return {"reply_to": message.get("reply_to") or "", "quote": message["quote"]}
+
+
 @dataclass
 class ChannelMessage:
     """A channel message with display and stable routing identities.

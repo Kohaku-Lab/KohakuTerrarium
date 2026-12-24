@@ -1784,6 +1784,7 @@ export default {
   "lab.new.cancel": "Abbrechen",
   "lab.new.start": "Starten",
   "lab.new.starting": "Wird gestartet…",
+  "lab.new.missing": "Wähle, was starten soll, und den Ordner, in dem es arbeitet.",
   "lab.history.title": "Verlauf",
   "lab.history.recent": "Zuletzt aktiv",
   "lab.history.created": "Neueste",

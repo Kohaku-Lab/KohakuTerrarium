@@ -688,7 +688,7 @@ logged in gets 401.
 | Method + path | Purpose |
 |---|---|
 | `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results, and `ringing` (`id`, `at`, `text`), the unread results whose time to ring has come. |
-| `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `color`, `settings`. It wakes at once. |
+| `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `look`, `settings`. It wakes at once. |
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
 | `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |

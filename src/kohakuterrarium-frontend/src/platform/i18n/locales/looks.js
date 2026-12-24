@@ -1,0 +1,81 @@
+// Texts of the pictures of creatures and Gems.
+export default {
+  en: {
+    "looks.title": "Pictures of creatures and Gems",
+    "looks.shown": "Show them",
+    "looks.hint":
+      "In the chat and in the graph a small figure acts out what a creature is doing. Without them plain signs stand there.",
+    "looks.size": "Size in the chat",
+    "looks.sizeHint": "How large the figure on the message box is. On a phone it is always small.",
+    "looks.size.small": "Small",
+    "looks.size.medium": "Medium",
+    "looks.size.large": "Large",
+    "looks.pick": "Picture",
+    "looks.command": "{name} runs in the background",
+  },
+  "zh-TW": {
+    "looks.title": "生物和 Gems 的圖",
+    "looks.shown": "顯示",
+    "looks.hint": "在聊天和關係圖裡，會有小人物演出生物正在做的事。關閉時只顯示簡單的圖示。",
+    "looks.size": "聊天裡的大小",
+    "looks.sizeHint": "輸入框上那個人物的大小。手機上固定用小的。",
+    "looks.size.small": "小",
+    "looks.size.medium": "中",
+    "looks.size.large": "大",
+    "looks.pick": "樣子",
+    "looks.command": "{name} 在背景執行",
+  },
+  "zh-CN": {
+    "looks.title": "生物和 Gems 的图",
+    "looks.shown": "显示",
+    "looks.hint": "在聊天和关系图里，会有小人物演出生物正在做的事。关闭时只显示简单的图标。",
+    "looks.size": "聊天里的大小",
+    "looks.sizeHint": "输入框上那个人物的大小。手机上固定用小的。",
+    "looks.size.small": "小",
+    "looks.size.medium": "中",
+    "looks.size.large": "大",
+    "looks.pick": "样子",
+    "looks.command": "{name} 在后台运行",
+  },
+  ja: {
+    "looks.title": "クリーチャーと Gems の絵",
+    "looks.shown": "表示する",
+    "looks.hint":
+      "チャットとグラフで、小さなキャラクターがクリーチャーの今の様子を演じます。オフにすると、簡単なアイコンだけになります。",
+    "looks.size": "チャットでの大きさ",
+    "looks.sizeHint":
+      "入力欄の上にいるキャラクターの大きさです。スマートフォンではいつも小さく表示します。",
+    "looks.size.small": "小",
+    "looks.size.medium": "中",
+    "looks.size.large": "大",
+    "looks.pick": "見た目",
+    "looks.command": "{name} をバックグラウンドで実行中",
+  },
+  ko: {
+    "looks.title": "크리처와 Gems의 그림",
+    "looks.shown": "표시",
+    "looks.hint":
+      "채팅과 그래프에서 작은 캐릭터가 크리처가 하는 일을 보여 줍니다. 끄면 간단한 아이콘만 보입니다.",
+    "looks.size": "채팅에서의 크기",
+    "looks.sizeHint": "입력창 위에 있는 캐릭터의 크기입니다. 휴대전화에서는 항상 작게 표시합니다.",
+    "looks.size.small": "작게",
+    "looks.size.medium": "보통",
+    "looks.size.large": "크게",
+    "looks.pick": "모습",
+    "looks.command": "{name}이(가) 백그라운드에서 실행 중",
+  },
+  de: {
+    "looks.title": "Bilder von Kreaturen und Gems",
+    "looks.shown": "Anzeigen",
+    "looks.hint":
+      "Im Chat und im Graphen spielt eine kleine Figur vor, was eine Kreatur gerade tut. Ohne sie stehen dort einfache Zeichen.",
+    "looks.size": "Größe im Chat",
+    "looks.sizeHint":
+      "Wie groß die Figur auf dem Eingabefeld ist. Auf dem Handy ist sie immer klein.",
+    "looks.size.small": "Klein",
+    "looks.size.medium": "Mittel",
+    "looks.size.large": "Groß",
+    "looks.pick": "Bild",
+    "looks.command": "{name} läuft im Hintergrund",
+  },
+}

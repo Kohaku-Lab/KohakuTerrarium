@@ -13,7 +13,7 @@
     <div v-if="snippet" class="flex flex-col gap-1">
       <div class="flex items-center gap-2 text-[11px] text-warm-500">
         <span class="flex-1">{{ t("studioApp.create.wiring") }}</span>
-        <button type="button" class="hover:text-iolite flex items-center gap-1" data-test="wiring-copy" @click="copy"><span class="i-carbon-copy" />{{ copied ? t("studioApp.wiring.copied") : t("studioApp.wiring.copy") }}</button>
+        <button type="button" class="hover:text-iolite flex items-center gap-1" data-test="wiring-copy" @click="copy(snippet)"><span class="i-carbon-copy" />{{ copied ? t("studioApp.wiring.copied") : t("studioApp.wiring.copy") }}</button>
       </div>
       <pre class="kt-v2-card px-2.5 py-2 text-[11px] font-mono text-warm-700 dark:text-warm-200 whitespace-pre overflow-x-auto" data-test="wiring-snippet">{{ snippet }}</pre>
     </div>
@@ -25,7 +25,7 @@ import { computed, ref, watch } from "vue"
 
 import { wiringSnippet } from "@/features/studio/app/studioKinds"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
-import { copyText } from "@/platform/clipboard/clipboard"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { moduleAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -47,7 +47,7 @@ const info = ref(null)
 const users = ref([])
 const busy = ref("")
 const error = ref("")
-const copied = ref(false)
+const { copied, copy } = useCopy()
 
 const creatures = computed(() => ws.creatures)
 const snippet = computed(() => (info.value ? wiringSnippet(props.kind, info.value.name, info.value.entry) : ""))
@@ -76,16 +76,6 @@ async function toggle(creature, plugged) {
     error.value = err?.message || String(err)
   } finally {
     busy.value = ""
-  }
-}
-
-async function copy() {
-  try {
-    await copyText(snippet.value)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 1500)
-  } catch {
-    /* the clipboard is unavailable */
   }
 }
 

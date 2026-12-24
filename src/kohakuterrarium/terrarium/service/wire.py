@@ -114,6 +114,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "config_name": c.config_name,
         "former_names": list(c.former_names),
         "former_ids": list(c.former_ids),
+        "look": c.look,
         "token_usage": dict(c.token_usage),
         "context_tokens": c.context_tokens,
         "turn": c.turn,
@@ -145,6 +146,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         # Older workers omit earlier names and ids.
         former_names=tuple(str(name) for name in d.get("former_names") or ()),
         former_ids=tuple(str(item) for item in d.get("former_ids") or ()),
+        look=str(d.get("look") or ""),
         # Older workers omit running usage; they decode as zero.
         token_usage={
             # The costs among them are fractions of a dollar.

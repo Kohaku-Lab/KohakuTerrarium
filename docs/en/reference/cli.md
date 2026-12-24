@@ -1014,7 +1014,7 @@ Access tokens, user accounts and invitations of the web server. See
 | `kt admin invitations list` | Unused invitations. |
 | `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | Never expires by default. `--limited` and `--folder` as in `users add`. |
 | `kt admin invitations revoke <id>` | |
-| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | Move the shared UI preferences and sessions to a user. `--dry-run` only prints what would move. |
+| `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | Move the shared UI preferences, projects and sessions to a user. A session that is open stays, and the exit code is `1`. `--dry-run` only prints what would move. |
 
 ### `kt self-update`
 

@@ -1750,6 +1750,7 @@ export default {
   "lab.new.cancel": "キャンセル",
   "lab.new.start": "開始",
   "lab.new.starting": "開始しています…",
+  "lab.new.missing": "起動するものと作業フォルダーを選んでください。",
   "lab.history.title": "履歴",
   "lab.history.recent": "最近の活動順",
   "lab.history.created": "新しい順",

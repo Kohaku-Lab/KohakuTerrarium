@@ -41,7 +41,7 @@ _GEM_TAKES = {
     "model": "the model it uses, as provider/name; empty: the default model",
     "looks_after": "the full paths of the folders it looks after, all of them",
     "creature": "the creature it is made of",
-    "color": "the color it is drawn in",
+    "look": "the id of its picture",
     "settings": "an object of its settings: rhythm (day, patrol, steady), slots (times "
     "such as 09:00), quiet_from, quiet_to and more; settings/gems/NAME of kt_look "
     "shows all",

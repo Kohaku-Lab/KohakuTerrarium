@@ -18,10 +18,12 @@
 
 <script setup>
 import { computed, ref } from "vue"
+import { ElMessage } from "element-plus"
 
 import ModalShell from "@/design/ModalShell.vue"
 import { stopRuntime } from "@/features/shell/store/runtimeLifecycle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 
@@ -41,7 +43,7 @@ async function onStop() {
     await tabs.detach(props.instance.id)
     emit("stopped")
   } catch (err) {
-    console.error("Stop failed:", err)
+    ElMessage.error(t("stopDialog.failed", { name: props.instance.config_name, error: apiErrorDetail(err) }))
   } finally {
     stopping.value = false
   }

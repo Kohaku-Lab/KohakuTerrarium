@@ -204,7 +204,7 @@ class TestBuildRuntimeGraphSection:
                 parent_creature_id="alice",
             )
             out = rp.build_runtime_graph_section(t, c)
-            assert "You are `alice` (alice) — privileged." in out
+            assert "You are `alice` — privileged." in out
         finally:
             await t.shutdown()
 

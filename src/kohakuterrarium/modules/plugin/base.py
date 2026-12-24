@@ -23,7 +23,10 @@ from kohakuterrarium.plugins_context import (
     spawn_child_agent as _default_spawn_child_agent_helper,
 )
 from kohakuterrarium.session.history.conversation_log import ConversationRecord
-from kohakuterrarium.session.store.records.plugin_state import PLUGIN_STATE_PREFIX
+from kohakuterrarium.session.store.records.plugin_state import (
+    PLUGIN_STATE_PREFIX,
+    keep_plugin_state,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.plugin_data import plugin_data_dir
 from kohakuterrarium.utils.project_key import project_key
@@ -315,10 +318,15 @@ class PluginContext:
 
     def set_state(self, key: str, value: Any) -> None:
         """Write private creature/plugin state without changing legacy records."""
-        state = self._saved_state
-        if state is None:
-            return
-        state[self._state_key(key)] = value
+        self._save_state(self._state_key(key), value)
+
+    def _save_state(self, row: str, value: Any) -> None:
+        """Write one row of the saved state, if there is a session."""
+        hold = getattr(self._host_agent, "_restore_hold", None)
+        if hold is not None:
+            hold[row] = value
+        elif (store := self.session_store) is not None:
+            keep_plugin_state(store, row, value)
 
     @property
     def _shared_state(self) -> Any:
@@ -340,9 +348,11 @@ class PluginContext:
 
     def set_session_state(self, key: str, value: Any) -> None:
         """Write plugin state that all creatures of the session share."""
-        state = self._shared_state
-        if state is not None:
-            state[f"plugin:{self._plugin_name}:{key}"] = value
+        row = f"plugin:{self._plugin_name}:{key}"
+        if self._saved_state is not None:
+            self._save_state(row, value)
+        elif (state := self._shared_state) is not None:
+            state[row] = value
 
     async def conversation(self) -> list[ConversationRecord]:
         """What happened on the creature's current branch, oldest first.

@@ -377,23 +377,23 @@ before. Outside, an id only means the live creature that has it. The graph id
 follows the same idea: it is kept when free and replaced otherwise, which lets a
 fork or a copy open beside its source.
 
-## Open conversations in the web UI
+## Open sessions in the web UI
 
-**Running**, at the left of the page, lists the conversations whose runtime is
-attached. The persisted conversation lifecycle remains a separate concern:
+**Running**, at the left of the page, lists the sessions whose runtime is
+attached. The persisted session lifecycle remains a separate concern:
 
-- **Live and open:** a runtime is attached, so the conversation appears in the rail.
-- **Dormant and open:** no runtime is attached. The saved conversation remains
+- **Live and open:** a runtime is attached, so the session appears in the rail.
+- **Dormant and open:** no runtime is attached. The saved session remains
   available from **History** but is not in that list.
-- **Ended:** the user explicitly ended the conversation. Its saved history remains
+- **Ended:** the user explicitly ended the session. Its saved history remains
   available from **History**.
 
 Closing a Chat or Inspector tab only detaches that view. It never stops or ends
-the conversation, so a still-live runtime remains in the rail. After the backend
+the session, so a still-live runtime remains in the rail. After the backend
 reports a stopped or disconnected creature as inactive, the row disappears on
 the next refresh. **View** on the **History** page only reads; **Resume** starts the session again.
 
-Every newly persisted conversation has a stable `conversation_id`. Runtime graph
+Every newly persisted session has a stable `conversation_id`. Runtime graph
 IDs may change after restart or resume, and filenames may be moved or renamed,
 but those changes do not create duplicate records. `GET /api/sessions/open`
 merges live runtimes with saved open markers using this identity and lets the
@@ -407,7 +407,7 @@ open marker and records a paused/dormant state. Explicit **End** clears the
 marker and records a terminal state. Local, remote, and clustered operations
 synchronize this marker with the saved store before the rail refreshes.
 
-Resume is singleflight per saved conversation: concurrent browser requests share
+Resume is singleflight per saved session: concurrent browser requests share
 one server operation, while cancellation of one waiter does not cancel the
 shared resume. A failed operation can be retried. Cluster resume is all-or-error:
 if any member cannot resume or any saved link cannot be restored, the server

@@ -8,7 +8,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, deletion_made
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, noted_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.deleting import files_of
 from kohakuterrarium.studio.node.sessions.open_store import (
@@ -130,7 +130,10 @@ def _delete_in_file(path: Path, creature: str, pearl_id: str, version_id: str) -
 def _successors(path: Path) -> dict[Path, str]:
     """The files of the sessions that went on with the one at ``path``."""
     marker = read_session_meta(path, keys=(SUCCESSOR_KEY,)).get(SUCCESSOR_KEY) or {}
-    found = [path.parent / target["path"] for target in marker.get("targets") or ()]
+    found = [
+        noted_file(target["path"], path.parent)
+        for target in marker.get("targets") or ()
+    ]
     return {one: normalize_session_stem(one) for one in found}
 
 

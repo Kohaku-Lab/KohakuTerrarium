@@ -61,7 +61,7 @@ import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
 import { fullPath as wholePath } from "@/features/session/touch/files/changes"
 import { useDensity } from "@/platform/device/useDensity"
-import { copyText } from "@/platform/clipboard/clipboard"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
@@ -98,7 +98,7 @@ const error = ref(null)
 const loading = ref(false)
 const source = ref(false)
 const actualSize = ref(false)
-const copied = ref(false)
+const { copied, copy } = useCopy()
 const foundPath = ref("")
 
 const kind = computed(() => fileKind(props.payload.path))
@@ -232,15 +232,7 @@ provideFileMedia(
 )
 provideFileLinks((target) => ctx.openSide("file", { ...target, scope: props.payload.scope, from: shownPath.value, back: { kind: "file", payload: props.payload } }))
 
-async function copyPath() {
-  try {
-    await copyText(fullPath.value)
-  } catch {
-    return
-  }
-  copied.value = true
-  setTimeout(() => (copied.value = false), 1200)
-}
+const copyPath = () => copy(fullPath.value)
 
 async function download() {
   try {

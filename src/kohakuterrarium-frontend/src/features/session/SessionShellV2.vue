@@ -28,7 +28,7 @@ import { useSessionCommands } from "@/features/session/model/useSessionCommands"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
 import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
 import { TouchSession } from "@/features/shell/touch/lazyParts"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useChatStore } from "@/features/chat/store/chat"
 
@@ -72,15 +72,24 @@ useUnseenWork(ctx)
 useEditorLink(ctx)
 useSessionCommands(ctx, { phone: isCompact })
 
-// Who waits is answered in the chat, whatever page of the session is open.
-const { led } = useWaiting()
+// "Open chat" leads to the chat, whatever page of the session is open.
+const tabs = useTabsStore()
 watch(
-  led,
-  (id) => {
-    if (!id || id !== props.instanceId) return
-    led.value = ""
+  () => tabs.wantedChats[props.instanceId],
+  (wanted) => {
+    if (!wanted) return
+    const { conversation } = tabs.takeWantedChat(props.instanceId)
     ctx.setTab("chat")
+    // A chat that is not loaded yet begins with the conversation its tab names.
+    if (conversation && chat._instanceId) chat.openTab(conversation)
   },
+  { immediate: true },
+)
+
+// A conversation opened from elsewhere is shown where conversations are.
+watch(
+  () => chat.landing,
+  (landing) => landing && !["chat", "workspace"].includes(ctx.tab.value) && ctx.setTab("chat"),
   { immediate: true },
 )
 

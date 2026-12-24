@@ -19,6 +19,9 @@ export default {
     "chat.editUnsupportedParts":
       "This message contains unsupported content blocks and cannot be edited. The original history is unchanged.",
     "chat.copyFailed": "Copy failed — the clipboard is not available.",
+    "chat.stopFailed": "Could not stop it: {error}",
+    "chat.promoteFailed": "Could not move it to the background: {error}",
+    "settings.listNotLoaded": "Could not load the list: {error}",
     "chat.replaceAttachment": ({ name }) => `Replace ${name}`,
     "chat.removeAttachment": ({ name }) => `Remove ${name}`,
     "chat.editMergedTextDisabled":
@@ -42,6 +45,9 @@ export default {
     "chat.conflict.not_running": "这个会话未在运行。",
     "chat.editUnsupportedParts": "此消息含有尚不支持的内容块，无法编辑。原始历史保持不变。",
     "chat.copyFailed": "复制失败 — 剪贴板不可用。",
+    "chat.stopFailed": "无法停止：{error}",
+    "chat.promoteFailed": "无法移到后台：{error}",
+    "settings.listNotLoaded": "无法加载列表：{error}",
     "chat.replaceAttachment": ({ name }) => `替换 ${name}`,
     "chat.removeAttachment": ({ name }) => `移除 ${name}`,
     "chat.editMergedTextDisabled":
@@ -65,6 +71,9 @@ export default {
     "chat.conflict.not_running": "這個工作階段未在執行。",
     "chat.editUnsupportedParts": "此訊息含有尚未支援的內容區塊，無法編輯。原始歷史保持不變。",
     "chat.copyFailed": "複製失敗 — 剪貼簿無法使用。",
+    "chat.stopFailed": "無法停止：{error}",
+    "chat.promoteFailed": "無法移到背景：{error}",
+    "settings.listNotLoaded": "無法載入清單：{error}",
     "chat.replaceAttachment": ({ name }) => `取代 ${name}`,
     "chat.removeAttachment": ({ name }) => `移除 ${name}`,
     "chat.editMergedTextDisabled":
@@ -94,6 +103,9 @@ export default {
     "chat.editUnsupportedParts":
       "このメッセージには対応していない内容が含まれているため、編集できません。元の履歴は変わりません。",
     "chat.copyFailed": "コピーできませんでした。クリップボードを使えません。",
+    "chat.stopFailed": "停止できませんでした：{error}",
+    "chat.promoteFailed": "バックグラウンドに移せませんでした：{error}",
+    "settings.listNotLoaded": "一覧を読み込めませんでした：{error}",
     "chat.phase.stopping": "今の返答を停止しています…",
   },
   ko: {
@@ -119,6 +131,9 @@ export default {
     "chat.editUnsupportedParts":
       "지원하지 않는 내용이 들어 있어 이 메시지는 편집할 수 없습니다. 원래 기록은 바뀌지 않습니다.",
     "chat.copyFailed": "복사하지 못했습니다. 클립보드를 사용할 수 없습니다.",
+    "chat.stopFailed": "중지하지 못했습니다: {error}",
+    "chat.promoteFailed": "백그라운드로 옮기지 못했습니다: {error}",
+    "settings.listNotLoaded": "목록을 불러오지 못했습니다: {error}",
     "chat.phase.stopping": "현재 답변을 중지하는 중…",
   },
   de: {
@@ -144,6 +159,9 @@ export default {
     "chat.editUnsupportedParts":
       "Diese Nachricht enthält Inhalte, die sich nicht bearbeiten lassen. Der ursprüngliche Verlauf bleibt unverändert.",
     "chat.copyFailed": "Kopieren fehlgeschlagen – die Zwischenablage ist nicht verfügbar.",
+    "chat.stopFailed": "Anhalten fehlgeschlagen: {error}",
+    "chat.promoteFailed": "Konnte nicht in den Hintergrund verschoben werden: {error}",
+    "settings.listNotLoaded": "Die Liste konnte nicht geladen werden: {error}",
     "chat.phase.stopping": "Die laufende Antwort wird gestoppt…",
   },
 }

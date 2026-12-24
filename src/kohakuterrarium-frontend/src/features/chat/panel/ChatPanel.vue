@@ -1165,18 +1165,6 @@ async function triggerClear() {
   }
 }
 
-async function stopTask(jobId, jobName) {
-  try {
-    const tab = viewActiveTab.value
-    const sid = chat._instanceGraphId || chat._instanceId
-    await terrariumAPI.stopCreatureTask(sid, tab || "root", jobId)
-    const job = chat.runningJobs[jobId]
-    if (job) job.cancelling = true
-  } catch (err) {
-    console.error("Failed to stop task:", err)
-  }
-}
-
 function onGlobalKeydown(e) {
   if (props.readOnly) return
   if (e.defaultPrevented) return

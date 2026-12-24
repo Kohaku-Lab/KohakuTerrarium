@@ -525,6 +525,8 @@ class KtuiShell(ShellInput):
                 self.spawn(self.show_help())
             case "toggle_mode":
                 self.set_mode("inline" if self.mode == "fullscreen" else "fullscreen")
+            case "channel:older" if self.chrome.channel is not None:
+                self.spawn(self.chrome.channel.load_older())
             case "toggle_rail" | "toggle_side" | "next_chat" | "prev_chat":
                 self.chrome.action(name)
             case _ if name.startswith("page_"):

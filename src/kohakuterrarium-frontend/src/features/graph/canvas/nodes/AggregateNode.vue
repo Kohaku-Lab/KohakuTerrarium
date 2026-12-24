@@ -7,7 +7,7 @@
       <div class="flex items-center gap-1.5 min-w-0">
         <span :class="[groupIcon(g.kind), g.kind === 'control' ? 'text-iolite' : 'text-warm-500']" class="text-sm shrink-0" />
         <SiteChip v-if="g.kind === 'host'" :node-id="g.key" always-show />
-        <span v-else class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate">{{ groupTitle(g, t) }}</span>
+        <span v-else data-words class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate">{{ groupTitle(g, t) }}</span>
         <span class="flex-1" />
         <button class="nodrag text-warm-500 hover:text-iolite p-0.5 rounded" :title="t('graph.group.expand')" @click.stop="data.onToggleCollapse(g.id)">
           <span class="i-carbon-expand-categories text-sm" />

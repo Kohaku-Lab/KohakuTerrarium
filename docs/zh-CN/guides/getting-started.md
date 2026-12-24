@@ -109,7 +109,7 @@ ChatGPT 的登录页会在浏览器中打开，完成后自动回到 KT；登录
  **兼容 OpenAI 的供应商（API key）** 
 ```bash
 kt config key set openai          # 会提示你输入 key
-kt config llm add                 # 交互式默认建立器
+kt config llm add                 # 交互式创建预设
 kt model default <preset-name>
 ```
 
