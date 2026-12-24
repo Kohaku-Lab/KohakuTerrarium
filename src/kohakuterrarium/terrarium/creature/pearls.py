@@ -19,7 +19,9 @@ from kohakuterrarium.session.pearls.deletion import (
     delete_files,
     deletion_in,
     hidden_record,
+    leave_untold,
     record_hidden,
+    untold_deletions,
 )
 from kohakuterrarium.session.pearls.failed import tell_failure
 from kohakuterrarium.session.pearls.own import (
@@ -33,6 +35,7 @@ from kohakuterrarium.session.pearls.read import (
     pearl_with_content,
     read_content,
     read_version,
+    session_agents,
 )
 from kohakuterrarium.session.pearls.record import (
     image_pearl_id,
@@ -156,7 +159,8 @@ async def delete_pearl(
 async def delete_hidden_pearls(creatures: Iterable[Any], store: Any) -> None:
     """Delete what was hidden in a copy of a session that goes on from here.
 
-    ``creatures`` are the running ones of it; each reads of it with its next message.
+    ``creatures`` are the running ones of it; each reads of it with its next message,
+    and of what was deleted before without a word to it.
     """
     agents = {record_key(creature): creature.agent for creature in creatures}
     for row in await store.run(hidden_pearls, store):
@@ -164,6 +168,11 @@ async def delete_hidden_pearls(creatures: Iterable[Any], store: Any) -> None:
             async with pearl_book(agent).lock:
                 await _record_deletion(agent, hidden_record(row))
     await store.run(record_hidden, store)
+    for name, agent in agents.items():
+        for record in await store.run(untold_deletions, store, name):
+            tell_deletion(agent, record)
+    everyone = await store.run(session_agents, store, next(iter(agents), ""))
+    await store.run(leave_untold, store, [n for n in everyone if n and n not in agents])
 
 
 async def _record_deletion(agent: Any, record: dict[str, Any]) -> None:

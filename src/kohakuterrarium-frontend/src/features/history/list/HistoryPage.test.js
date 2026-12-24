@@ -37,7 +37,10 @@ vi.mock("@/platform/api/api", () => ({
   projectsAPI: projectsApi,
 }))
 vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => instances }))
-vi.mock("@/features/cluster/store/cluster", () => ({ useClusterStore: () => cluster }))
+vi.mock("@/features/cluster/store/cluster", () => ({
+  readsRunning: () => {},
+  useClusterStore: () => cluster,
+}))
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({
     t: (key, { done, total } = {}) => (total ? `${key} ${done}/${total}` : key),
