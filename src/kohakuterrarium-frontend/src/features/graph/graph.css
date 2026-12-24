@@ -78,6 +78,9 @@ html.dark .kt-graph-surface .vue-flow__controls-button:hover {
   z-index: 30;
   container-type: inline-size;
 }
+.kt-graph-toolbar .kt-graph-chip {
+  height: 1.75rem;
+}
 @container (max-width: 1080px) {
   .kt-graph-toolbar-roomy {
     display: none;

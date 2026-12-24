@@ -51,7 +51,7 @@
 
       <div class="relative flex-1 min-w-28 max-w-64">
         <span class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 kt-text-body text-warm-400" />
-        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
+        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.searchShort')" :title="t('graph.toolbar.search')" :aria-label="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
       </div>
 
       <div class="ml-auto flex items-center gap-2 shrink-0">
