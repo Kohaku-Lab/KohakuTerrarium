@@ -12,6 +12,7 @@ import os
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.input import KtuiInput
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
+from kohakuterrarium.builtins.ktui.turns import saved_part
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
@@ -66,16 +67,14 @@ async def run_engine_with_ktui(
 
         # every attached creature's saved history goes into its own view: the focus one once
         # the terminal is ours, the others now (unfocused views keep it until shown)
-        pending = getattr(agent, "_pending_resume_events", None)
-        agent._pending_resume_events = None
+        saved = await saved_part(agent)
         for entry in shell.entries.values():
-            other = entry.agent
-            history = getattr(other, "_pending_resume_events", None)
-            if other is not agent and history:
-                other._pending_resume_events = None
-                await entry.output.on_resume(history)
+            if entry.agent is not agent:
+                part = await saved_part(entry.agent)
+                if part is not None:
+                    entry.output.on_saved(part)
         shell.draft = take_next_draft()
-        await shell.run(resume_events=pending or None)
+        await shell.run(saved=saved)
         if shell.next_session:
             request_session(shell.next_session)
         if shell.next_creature:

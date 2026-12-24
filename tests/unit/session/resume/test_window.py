@@ -17,14 +17,18 @@ from kohakuterrarium.core.agent.history.message_history import (
     snapshot_needs_settled_tool_replay,
 )
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import TargetUserMessageLineageError
 from kohakuterrarium.session.resume import images
 from kohakuterrarium.session.resume.resume import inject_saved_state
+from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.snapshot import load_records
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+from tests.helpers.shown_turns import assert_index_shows_the_same
 
 NAME = "alice"
 
@@ -227,13 +231,13 @@ async def _compacted_session(path, turns: int = 12) -> None:
     await _close(agent, store)
 
 
-def _count_whole_reads(store: SessionStore, monkeypatch) -> list[str]:
-    reads: list[str] = []
+def _count_whole_reads(store, monkeypatch, reads: list | None = None) -> list[str]:
+    reads = [] if reads is None else reads
     whole = store.get_events
 
-    def counted(agent, since_event_id=None):
-        reads.append(agent)
-        return whole(agent, since_event_id)
+    def counted(*args, **kwargs):
+        reads.append(args[0])
+        return whole(*args, **kwargs)
 
     monkeypatch.setattr(store, "get_events", counted)
     return reads
@@ -282,6 +286,31 @@ async def test_turn_content_and_regeneration_copy_no_event_twice(tmp_path, monke
             "question 3"
         ]
         assert store.user_message_events(NAME, 4, 7) == []
+    finally:
+        await _close(agent, store)
+
+
+@pytest.mark.parametrize("again", ["edit", "retry"])
+async def test_a_message_before_a_compaction_is_run_again_from_a_part_of_the_log(
+    tmp_path, monkeypatch, again
+):
+    path = tmp_path / "s.kohakutr"
+    await _compacted_session(path)
+    agent, store = await _open(path)
+    try:
+        asked = store.user_message_events(NAME, 2, 1)[0]["content"]
+        first = store.user_message_events(NAME, 1, 1)[0]["content"]
+        reads = _count_whole_reads(store, monkeypatch)
+        _count_whole_reads(LiveReadView, monkeypatch, reads)
+        before = len(agent.llm.call_log)
+        if again == "edit":
+            asked = "asked otherwise"
+            await agent.edit_and_rerun(0, asked, turn_index=2, branch_view={1: 1, 2: 1})
+        else:
+            await agent.regenerate_last_response(turn_index=2)
+        said = [m["content"] for m in agent.llm.call_log[before] if m["role"] == "user"]
+        assert said == [first, asked]
+        assert reads == []
     finally:
         await _close(agent, store)
 
@@ -362,14 +391,18 @@ async def test_random_sessions_resume_the_same_windowed_as_whole(tmp_path, seed)
         elif op in ("regen", "edit") and _busy(agent):
             continue
         elif op == "regen":
-            await agent.regenerate_last_response()
+            turns = [None, *agent._live_user_turns()]
+            await agent.regenerate_last_response(turn_index=rng.choice(turns))
         elif op == "edit":
             turns = agent._live_user_turns()
             if turns:
                 # A turn whose lineage the live view no longer selects is refused.
                 try:
                     await agent.edit_and_rerun(
-                        0, f"question edited {asked}", turn_index=rng.choice(turns)
+                        0,
+                        f"question edited {asked}",
+                        turn_index=rng.choice(turns),
+                        branch_view=rng.choice([None, selected_branch_view(agent)]),
                     )
                 except TargetUserMessageLineageError:
                     pass
@@ -381,4 +414,7 @@ async def test_random_sessions_resume_the_same_windowed_as_whole(tmp_path, seed)
     await _close(agent, store)
     agent, store = await _open(path)
     await agent.run("question after the last resume")
+    branches = {turn: 1 for turn in range(1, 1 + len(agent._live_user_turns()))}
+    views = [None, selected_branch_view(agent), {min(branches, default=1): 1}]
+    assert assert_index_shows_the_same(store, NAME, views)
     await _close(agent, store)

@@ -67,6 +67,7 @@ from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
+from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
@@ -541,6 +542,28 @@ class TestLaboratoryMultiNodeService:
                 await service.chat_history_page(
                     alpha_info.creature_id, before="malformed"
                 )
+            # With shared paths a page holds what fits when each path is sent once.
+            with monkeypatch.context() as patch:
+                patch.setattr(paging, "MAX_PAGE_BYTES", 6000)
+                for index in range(20):
+                    paging_store.submit(
+                        paging_store.append_event,
+                        alpha.name,
+                        "text",
+                        {"content": f"long-{index}"},
+                        turn_index=100,
+                        branch_id=1,
+                        parent_branch_path=[(turn, 1) for turn in range(1, 100)],
+                    )
+                whole, shared = [
+                    await service.chat_history_page(
+                        alpha_info.creature_id, limit=20, shared_paths=share
+                    )
+                    for share in (False, True)
+                ]
+                assert len(whole["events"]) < 8 < len(shared["events"])
+                kept = len(whole["events"])
+                assert with_paths(shared)["events"][-kept:] == whole["events"]
 
             # The worker's pearls are listed, read and restored over the link.
             for body in (b"\x89one", b"\x89two"):
