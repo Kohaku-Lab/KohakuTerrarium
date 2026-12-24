@@ -93,7 +93,7 @@ triggers:
 
 兩格要一樣：觸發器看的 `inbox` 在 `inbox_trigger.py` 旁邊，生物讀的 `inbox/a.txt` 從「工作目錄」算起。
 
-先看它有沒有在等：打開對話上方的「設定」，選「觸發器」，有一個 `InboxTrigger`，下面是名字 `inbox`，後面寫著「執行中」。資料夾裡也多了 `inbox`。
+先看它有沒有在等：打開對話上方的「設定」，選「觸發器」，有一個 `inbox`，下面寫著 `InboxTrigger`，後面寫著「執行中」。資料夾裡也多了 `inbox`。
 
 回到「聊天」，什麼都不要打。在 `inbox-keeper` 裡（不是 `inbox` 裡）寫好一個檔案 `a.txt`，再把它搬進 `inbox`（用拖的，或剪下再貼上）。內容是：
 

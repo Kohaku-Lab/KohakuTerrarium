@@ -15,8 +15,8 @@ tags:
 
 ## 开始
 
-- [从这里开始](start-here.md)：直接使用、自己组一只，或放进你的程序，选一条路。
-- [从零组一只生物](creature-from-scratch.md)：从一个只有名字和说明的文件开始，每次加一样。
+- [从这里开始](start-here.md)：直接使用、自己做一只，或放进你的程序，选一条路。
+- [从零做一只生物](creature-from-scratch.md)：从一个只有名字和说明的文件开始，每次加一样。
 - [行为该放在哪里](thinking-in-modules.md)：分清楚听到、决定要不要说、说出去了没有，以及每次都要发生的事。
 - [第一个 Trigger](first-trigger.md)：有新文件时叫醒生物。
 - [第一只生物](first-creature.md)：拿一只现成的生物来运行，再改成自己的。

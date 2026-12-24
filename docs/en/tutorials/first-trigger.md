@@ -93,7 +93,7 @@ Start a new session with `kt web`: choose "From a config", then enter the full p
 
 Both have to be the same. The `inbox` the trigger watches is beside `inbox_trigger.py`, and the `inbox/a.txt` the creature reads starts from the "Working directory".
 
-First see whether it is waiting. Open "Settings" above the conversation and choose "Triggers". There is an `InboxTrigger`, with the name `inbox` below it, marked "running". The folder now has an `inbox` too.
+First see whether it is waiting. Open "Settings" above the conversation and choose "Triggers". There is an `inbox`, with `InboxTrigger` below it, marked "running". The folder now has an `inbox` too.
 
 Go back to "Chat" and type nothing. Write a file `a.txt` in `inbox-keeper` (not in `inbox`), then move it into `inbox` (drag it, or cut and paste). It says:
 

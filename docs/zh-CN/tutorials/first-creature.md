@@ -162,7 +162,7 @@ kt run creatures/my-swe --mode cli
 ## 接下来读什么
 
 - [行为该放在哪里](thinking-in-modules.md)：让一只生物待在群里，每条消息都读，但不必每条都回。
-- [从零组一只生物](creature-from-scratch.md)：想知道每个部分各管什么，从一个空文件开始。
+- [从零做一只生物](creature-from-scratch.md)：想知道每个部分各管什么，从一个空文件开始。
 - [生物指南](../guides/creatures.md)：帮助你在上下文中理解各个配置字段。
 - [配置参考](../guides/configuration.md)：精确说明 schema 与继承规则。
 - [第一个自定义工具](first-custom-tool.md)：当 `builtin` 不够用时该怎么做。
