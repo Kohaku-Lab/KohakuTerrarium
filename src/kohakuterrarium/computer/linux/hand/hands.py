@@ -30,6 +30,8 @@ class Hands:
         self._held_keys: list[int] = []
         self._held_buttons: list[int] = []
         self._spare: int | None = None
+        # when the next key or button may come after the last key
+        self._next_at = 0.0
 
     def position(self) -> tuple[int, int]:
         at = self._root.query_pointer()
@@ -82,7 +84,7 @@ class Hands:
             code = self._keycode(name)
             self._fake(X.KeyPress, code)
             self._held_keys.append(code)
-            time.sleep(KEY_GAP_S)
+            self._next_at = time.monotonic() + KEY_GAP_S
 
     def keys_up(self, names: Iterable[str]) -> None:
         for name in reversed(list(names)):
@@ -90,7 +92,7 @@ class Hands:
             self._fake(X.KeyRelease, code)
             if code in self._held_keys:
                 self._held_keys.remove(code)
-            time.sleep(KEY_GAP_S)
+            self._next_at = time.monotonic() + KEY_GAP_S
 
     def type_text(self, text: str, gap_ms: float) -> None:
         """Type ``text``; characters the keyboard lacks borrow a spare key."""
@@ -168,5 +170,6 @@ class Hands:
         return code
 
     def _fake(self, kind: int, detail: int = 0, **where: int) -> None:
+        time.sleep(max(0.0, self._next_at - time.monotonic()))
         xtest.fake_input(self._display, kind, detail, **where)
         self._display.sync()

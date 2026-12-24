@@ -147,11 +147,6 @@ litellm = [
     "litellm>=1.60.0,<2.0.0",
 ]
 
-# Full browser rendering for web_fetch (heavy: lxml).
-browser = [
-    "crawl4ai>=0.8.0",
-]
-
 # The browser plugin's interactive Chromium (then: playwright install chromium).
 browser-use = [
     "playwright>=1.64",
@@ -179,7 +174,7 @@ ktui = [
 ]
 
 full = [
-    "KohakuTerrarium[demo,browser,browser-use,embeddings-heavy,desktop,litellm,ktui]",
+    "KohakuTerrarium[demo,browser-use,embeddings-heavy,desktop,litellm,ktui]",
 ]
 
 # Testing and linting.

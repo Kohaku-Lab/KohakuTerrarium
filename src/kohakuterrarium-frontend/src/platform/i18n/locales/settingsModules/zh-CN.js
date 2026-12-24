@@ -13,6 +13,18 @@ export default {
   "settings.modules.groupByOrigin": "按来源分组",
   "settings.modules.originHint":
     "标为 builtin 的工具在本机运行。若其他来源替换了同名工具，列表显示当前生效的那个。",
+  "settings.modules.standing.browser.shared": "使用共用的浏览器，有设置里的登录。",
+  "settings.modules.standing.browser.limited":
+    "使用自己的空白浏览器，因为它的网络受到限制。设置里的登录在这里不算数。",
+  "settings.modules.standing.browser.own":
+    "按照自己的选项，使用自己的浏览器。设置里的登录在这里不算数。",
+  "settings.modules.standing.browser.apart":
+    "使用自己的空白浏览器，因为它的账号不能使用这台电脑的程序。",
+  "settings.modules.standing.browser.closed": "浏览器没有打开。",
+  "settings.modules.standing.browser.missing": "浏览器已经打开，但这里还没有浏览器程序。",
+  "settings.modules.standing.computer.closed": "没有打开任何可以工作的电脑。",
+  "settings.modules.standing.on": "这只生物在 {machine} 上运行，以那台机器的开关为准。",
+  "settings.modules.standing.open": "打开设置",
   "settings.modules.off": "已关闭",
   "settings.modules.toggleWarning": "{name} 已关闭。{warning}",
   "settings.modules.toggleMissing": "{name} 已不在此生物上，列表已刷新。",

@@ -95,8 +95,8 @@ def test_a_deferred_import_is_an_edge_of_the_graph(source):
     assert not eager
 
 
-def test_browser_and_computer_import_only_errors_and_utils(monkeypatch):
-    """No ``browser/`` or ``computer/`` module imports the rest of the framework, at any depth.
+def test_browser_and_computer_import_only_the_screen_errors_and_utils(monkeypatch):
+    """No ``browser/``, ``computer/`` or ``screen/`` module imports the rest of the framework, at any depth.
 
     Imports inside functions and under ``TYPE_CHECKING`` count too.
     """
@@ -104,8 +104,9 @@ def test_browser_and_computer_import_only_errors_and_utils(monkeypatch):
     dep_graph = _load_dep_graph()
     facts, _, all_modules = _source_facts()
     assert dep_graph.check_allowed_tiers(facts, all_modules) == []
-    for tier in ("browser", "computer"):
-        assert dep_graph.ALLOWED_TIER_TARGETS[tier] == {tier, "errors", "utils"}
+    shared = {"screen", "errors", "utils"}
+    for tier in ("browser", "computer", "screen"):
+        assert dep_graph.ALLOWED_TIER_TARGETS[tier] == {tier, *shared}
 
 
 def test_the_browser_boundary_check_sees_every_kind_of_import():

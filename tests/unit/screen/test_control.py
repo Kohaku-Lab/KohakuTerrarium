@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.computer.session import control as module
-from kohakuterrarium.computer.session.control import CREATURE, USER, Control
+from kohakuterrarium.screen import control as module
+from kohakuterrarium.screen.control import CREATURE, USER, Control
 
 
 class Clock:
