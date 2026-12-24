@@ -77,7 +77,8 @@ person watches it in KT and can write to you there.
     kt-link ask user "The login is repaired" --show fix.diff --show new.png \\
         --yes "I merge it" --undo "git revert"
   --show takes a file or picture of yours, a link or a pearl, --text says more, --until
-  when it is too late, --ran a command that proves it. It prints an id and ends at once:
+  when it is too late, --undo how to take it back once it is done, --ran a command that
+  proves it. It prints an id and ends at once:
   go on with the rest. The card stays open until they answer, which comes through
   `kt-link wait`, with remarks on lines and pictures. Changed as they said, hand in the
   next version with `--id ID`. If they answered in a message, end the card with
@@ -835,8 +836,8 @@ def _ask_user(args: argparse.Namespace, said: dict[str, Any]) -> None:
 
 
 def _option(text: str) -> dict[str, str]:
-    name, _, note = text.partition(": ")
-    return {"name": name, "note": note}
+    name, *note = re.split(r": |：", text, maxsplit=1)
+    return {"name": name, "note": "".join(note)}
 
 
 def _shown(words: list[str]) -> tuple[list[Any], list[str]]:
@@ -1091,7 +1092,7 @@ def _parser() -> argparse.ArgumentParser:
         card.add_argument(name, action="append", default=[], help=about)
     for name, about in (
         ("--yes", "what a yes means"),
-        ("--undo", "how to undo it"),
+        ("--undo", "how to take it back once it is done"),
         ("--until", "when it is too late"),
         ("--id", "question this is the next version of"),
         ("--close", "what the user said to it elsewhere; ends --id"),

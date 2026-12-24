@@ -740,15 +740,31 @@ class TestTheWholeKt:
         }
         assert second["args"]["title"] == "Bug"
 
-    def test_only_the_name_of_a_file_too_large_for_one_request_is_sent(
+    def test_a_card_for_the_user_has_options_and_files_that_fit_one_request(
         self, seat, tmp_path, capsys
     ):
         for name, size in (("clip.mp4", 11 << 20), ("fix.diff", 5)):
             (tmp_path / name).write_bytes(b"+" * size)
         seat.answers["ask_user"] = [{"id": "q_00000a", "version": 1}]
         shown = ("--show", "clip.mp4", "--show", "fix.diff", "--show", "https://a.b/c")
-        main(["ask", "user", "Good?", *shown])
-        assert seat.asked[-1][1]["show"] == [
+        main(
+            [
+                "ask",
+                "user",
+                "Good?",
+                *shown,
+                "--option",
+                "藍色：穩重",
+                "--option",
+                "Red",
+            ]
+        )
+        sent = seat.asked[-1][1]
+        assert sent["options"] == [
+            {"name": "藍色", "note": "穩重"},
+            {"name": "Red", "note": ""},
+        ]
+        assert sent["show"] == [
             {"name": "clip.mp4", "size": 11 << 20},
             {"name": "fix.diff", "size": 5, "data": "KysrKys="},
             "https://a.b/c",
