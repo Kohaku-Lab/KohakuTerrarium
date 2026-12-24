@@ -247,6 +247,19 @@ describe("DesktopAppSettings", () => {
     expect(wrapper.find("[data-setting='keychain'] .switch").attributes("data-on")).toBe("false")
   })
 
+  it("locks the switch and names the variable when the environment decides", async () => {
+    shimsApi.status.mockResolvedValue(status({ supported: false }))
+    const store = { mode: "keychain", available: true, backend: "Vault" }
+    secretsApi.status.mockResolvedValue({ ...store, locked_by: "KT_SECRET_STORE" })
+    const wrapper = mountSettings()
+    await flushPromises()
+
+    const toggle = wrapper.find("[data-setting='keychain'] .switch")
+    expect(toggle.attributes("data-on")).toBe("true")
+    expect(toggle.attributes("disabled")).toBeDefined()
+    expect(wrapper.find("[data-keychain-locked]").text()).toContain("KT_SECRET_STORE")
+  })
+
   it("offers keep-running-in-the-tray only when the shell has a tray, and applies its answer", async () => {
     shimsApi.status.mockResolvedValue(status({ supported: false }))
     const api = {

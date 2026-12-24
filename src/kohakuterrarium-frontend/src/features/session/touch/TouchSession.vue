@@ -19,6 +19,7 @@
     </TouchHeader>
     <MachineNotice v-if="machine && !room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice v-show="!room.keyboard.value" />
+    <ConfigNotes v-show="!room.keyboard.value" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <ChatTab class="absolute inset-0">
         <template #above="{ atEnd, find }">
@@ -45,6 +46,7 @@ import { channelMembers, rosterPending, soleConfigName } from "@/features/sessio
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
+import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
 import StripBar from "@/features/session/touch/StripBar.vue"
 import TouchLayers from "@/features/session/touch/TouchLayers.vue"

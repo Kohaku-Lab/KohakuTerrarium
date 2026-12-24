@@ -757,9 +757,11 @@ is worse than a missing one — it teaches the model something false.
 4. **`## Tool guidance`** — `BaseTool.prompt_contribution()`, cache-stable order.
 5. **Plugin contributions** — `modules/plugin/manager/manager.py`.
 6. **`## Skills`** — byte-budgeted procedural-skill index.
-7. **`## Working with the group`** / **`## Your team`** — injected by
+7. **`## Working with the group`** / **`## Your place in the group`** (what changes with
+   each channel or wire) / **`## Your team`** — injected by
    `terrarium/runtime_prompt.py` only when the creature is on channels or wires /
-   shares its graph with others. A solo creature costs zero bytes for both.
+   shares its graph with others. A solo creature costs zero bytes for them; what the
+   descriptions of the group tools say is not repeated there.
 8. **`## Untrusted content`**, **`## Calling functions`** (text formats only),
    **`## Output format`** (text formats only), **`## Execution model`**.
 

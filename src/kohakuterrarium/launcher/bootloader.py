@@ -34,6 +34,7 @@ from kohakuterrarium.launcher.tree_ops import (
     read_active_pointer,
     read_manifest,
 )
+from kohakuterrarium.launcher.trust import trust_as_windows_does
 from kohakuterrarium.launcher.update_runner import (
     ProgressCallback,
     UpdateResult,
@@ -129,6 +130,7 @@ def prepare(
     log = get_logger()
 
     runtime_dir().mkdir(parents=True, exist_ok=True)
+    trust_as_windows_does()
 
     if args.reset_settings:
         _settings.reset()

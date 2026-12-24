@@ -163,8 +163,8 @@
       <div v-else role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none" data-test="error-row" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
         <span v-if="message.stopped" class="i-carbon-stop-outline kt-text-body shrink-0 self-center" />
         <span v-else class="font-bold kt-text-body">&#x2717;</span>
-        <span class="font-semibold kt-text-body flex-1">{{ errorTitle(t, message) }}</span>
-        <span v-if="errorFirstLine" class="kt-text-caption font-mono truncate max-w-[60%]" :class="errorDetailTone">{{ errorFirstLine }}</span>
+        <span class="font-semibold kt-text-body flex-1 shrink-0">{{ errorTitle(t, message) }}</span>
+        <span v-if="errorFirstLine" class="kt-text-caption font-mono" :class="[errorDetailTone, message.stopped ? 'min-w-0 break-words' : 'truncate max-w-[60%]']">{{ errorFirstLine }}</span>
         <span class="i-carbon-chevron-down opacity-60 transition-transform kt-text-micro" :class="{ 'rotate-180': errorExpanded }" />
       </div>
       <div v-if="noModel === null && !refused && errorHasMore && errorExpanded" class="px-3 pb-2 kt-text-caption font-mono whitespace-pre-wrap" :class="errorDetailTone">
@@ -352,7 +352,8 @@ const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shad
 const errorHasMore = computed(() => errorText.value !== errorFirstLine.value)
 const errorFirstLine = computed(() => {
   const firstLine = errorText.value.split("\n")[0]
-  return firstLine.length > 80 ? firstLine.slice(0, 80) + "…" : firstLine
+  const most = props.message.stopped ? 200 : 80
+  return firstLine.length > most ? firstLine.slice(0, most) + "…" : firstLine
 })
 
 function toggleTool(id) {

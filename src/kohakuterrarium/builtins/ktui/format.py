@@ -47,6 +47,17 @@ def literal(text: Any) -> str:
 BATCH_TITLE = "tool calls"
 
 
+# "400: C:/a/config.yaml: ", as a refusal about a config file begins.
+_FILE_IN_FRONT = re.compile(
+    r"^(?:\d+: )?(?:(?!: ).)*[\\/]([^\\/:]+\.(?:ya?ml|json|toml)): "
+)
+
+
+def reason_line(text: str) -> str:
+    """A reason for a notice of one line: a config file in front by its name alone."""
+    return _FILE_IN_FRONT.sub(r"\1: ", one_line(text, 600))
+
+
 def one_line(text: Any, limit: int = 80) -> str:
     """First line of ``text``, cut to ``limit`` columns of a terminal."""
     line = str(text or "").strip().split("\n", 1)[0]

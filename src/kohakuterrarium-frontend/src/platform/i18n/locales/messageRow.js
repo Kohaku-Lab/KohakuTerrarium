@@ -86,6 +86,12 @@ export default {
     "chat.row.stopped": "Stopped",
     "chat.row.error": "Error",
     "chat.stopped.repeat_refused": "The same call was refused {count} times ({tool})",
+    "chat.stopped.budget.model_calls":
+      "The limit of model calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.budget.tool_calls":
+      "The limit of tool calls ({count}) is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.budget.seconds":
+      "The limit of seconds ({count}) is reached (session → Settings → Tools & Plugins → budget)",
     "chat.stopped.max_turns": "The creature has ended: it reached the limit of its turns ({count})",
     "chat.stopped.max_tokens": "The creature has ended: it reached its limit of {limit} tokens",
     "chat.stopped.max_duration":
@@ -174,6 +180,12 @@ export default {
     "chat.row.stopped": "已停止",
     "chat.row.error": "錯誤",
     "chat.stopped.repeat_refused": "同一個呼叫被拒絕了 {count} 次（{tool}）",
+    "chat.stopped.budget.model_calls":
+      "模型呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.tool_calls":
+      "工具呼叫已達上限 {count} 次（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.budget.seconds":
+      "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.max_turns": "生物已結束：到了 {count} 個回合的上限",
     "chat.stopped.max_tokens": "生物已結束：到了 {limit} 個 token 的上限",
     "chat.stopped.max_duration": "生物已結束：到了工作 {seconds} 秒的上限",
@@ -260,6 +272,12 @@ export default {
     "chat.row.stopped": "已停止",
     "chat.row.error": "错误",
     "chat.stopped.repeat_refused": "同一个调用被拒绝了 {count} 次（{tool}）",
+    "chat.stopped.budget.model_calls":
+      "模型调用已达上限 {count} 次（会话的「设置」→ 工具与插件 → budget）",
+    "chat.stopped.budget.tool_calls":
+      "工具调用已达上限 {count} 次（会话的「设置」→ 工具与插件 → budget）",
+    "chat.stopped.budget.seconds":
+      "运行时间已达上限 {count} 秒（会话的「设置」→ 工具与插件 → budget）",
     "chat.stopped.max_turns": "生物已结束：到了 {count} 个回合的上限",
     "chat.stopped.max_tokens": "生物已结束：到了 {limit} 个 token 的上限",
     "chat.stopped.max_duration": "生物已结束：到了工作 {seconds} 秒的上限",
@@ -351,6 +369,12 @@ export default {
     "chat.row.stopped": "停止しました",
     "chat.row.error": "エラー",
     "chat.stopped.repeat_refused": "同じ呼び出しが {count} 回拒否されました（{tool}）",
+    "chat.stopped.budget.model_calls":
+      "モデル呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.budget.tool_calls":
+      "ツール呼び出しが上限の {count} 回に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.budget.seconds":
+      "実行時間が上限の {count} 秒に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
     "chat.stopped.max_turns": "クリーチャーは終了しました：{count} ターンの上限に達しました",
     "chat.stopped.max_tokens": "クリーチャーは終了しました：{limit} トークンの上限に達しました",
     "chat.stopped.max_duration":
@@ -443,6 +467,12 @@ export default {
     "chat.row.stopped": "중지됨",
     "chat.row.error": "오류",
     "chat.stopped.repeat_refused": "같은 호출이 {count}번 거부되었습니다({tool})",
+    "chat.stopped.budget.model_calls":
+      "모델 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.budget.tool_calls":
+      "도구 호출이 한도 {count}회에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.budget.seconds":
+      "실행 시간이 한도 {count}초에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 상한 {count}에 도달했습니다",
     "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 상한 {limit}에 도달했습니다",
     "chat.stopped.max_duration":
@@ -541,6 +571,12 @@ export default {
     "chat.row.stopped": "Gestoppt",
     "chat.row.error": "Fehler",
     "chat.stopped.repeat_refused": "Derselbe Aufruf wurde {count}-mal abgelehnt ({tool})",
+    "chat.stopped.budget.model_calls":
+      "Die Grenze von {count} Modellaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.budget.tool_calls":
+      "Die Grenze von {count} Werkzeugaufrufen ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.budget.seconds":
+      "Die Grenze von {count} Sekunden ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
     "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Token erreicht",
     "chat.stopped.max_duration":

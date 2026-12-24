@@ -572,7 +572,8 @@ masked value.
 #### `kt config key set`
 
 Save an API key to `~/.kohakuterrarium/api_keys.yaml`. Prompts
-(masked) if `value` is omitted.
+(masked) if `value` is omitted. A KT that runs on this computer takes it at
+its next turn.
 
 ```
 kt config key set <provider> [value]
@@ -648,8 +649,9 @@ kt config drive {show | registrations | set <field> <value> | apply}
   enabled / load status.
 - `set <field> <value>`: set a runtime field or toggle a registration,
   then save (CAS-checked). Field forms: a runtime field (`enabled true`,
-  `max_active_per_creature 8`) or `registration:<name> on|off` (e.g.
-  `registration:generic on`).
+  `max_active_per_creature 8`, `retry.max_attempts 3`) or
+  `registration:<name> on|off` (e.g. `registration:generic on`). A name that
+  does not exist is an error that lists the names that do.
 - `apply`: validate that the saved settings resolve; reports
   `restart_required` / `rejected` (a running server picks up a valid file
   on restart, or with **Apply** in Settings).
@@ -1091,6 +1093,9 @@ kt self-uninstall [--purge] [-y|--yes]
   `~/.kohakuterrarium`).
 - `-y`, `--yes`: do not ask.
 
+A KohakuTerrarium that pip or pipx installed stays; remove it with
+`pip uninstall kohakuterrarium` or `pipx uninstall kohakuterrarium`.
+
 ---
 
 ## Extensions
@@ -1211,6 +1216,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
 | `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
 | `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
+| `KT_SECRET_STORE` | Where API keys are kept: `file` or `keychain`. Goes before the switch in Settings, which is then locked. |
 | `KT_NODE_PROCESS` | Server processes: `separate` runs the creatures in a process of their own, `same` in the server. Goes before `node.json`; see [Node process](configuration.md#node-process-nodejson). |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |
 | `KT_SHELL_PATH` | Generic shell executable override used by the `bash` tool when no per-shell override is set. |

@@ -19,6 +19,7 @@ from kohakuterrarium.session.search.rebuild import (
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import build_index
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
@@ -115,7 +116,7 @@ def rebuild_index_cli(
             return 0
 
         if vectors == "auto" and current.vectors_present:
-            if not sys.stdin.isatty():
+            if not is_terminal(sys.stdin):
                 print(
                     "Existing semantic index requires a choice: "
                     "--vectors rebuild (may incur model/API cost), or "

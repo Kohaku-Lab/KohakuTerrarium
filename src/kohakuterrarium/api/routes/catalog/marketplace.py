@@ -26,6 +26,7 @@ from kohakuterrarium.packages.marketplace.types import (
 )
 from kohakuterrarium.studio.catalog.packages.packages import install_package_op
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import hide_logins
 
 logger = get_logger(__name__)
 
@@ -47,7 +48,7 @@ class InstallSpecRequest(BaseModel):
 def _entry_to_dict(entry: MarketplaceEntry) -> dict[str, Any]:
     return {
         "name": entry.name,
-        "repo": entry.repo,
+        "repo": hide_logins(entry.repo),
         "description": entry.description,
         "tags": list(entry.tags),
         "author": entry.author,
@@ -85,9 +86,9 @@ async def list_packages() -> dict[str, Any]:
         raise HTTPException(503, str(exc)) from exc
     return {
         "packages": [_entry_to_dict(e) for e in entries],
-        "sources": [s.to_dict() for s in marketplace.list_sources()],
+        "sources": [s.shown() for s in marketplace.list_sources()],
         "unanswered": [
-            {**source.to_dict(), "error": why}
+            {**source.shown(), "error": why}
             for source, why in marketplace.unanswered_sources()
         ],
     }
@@ -136,7 +137,7 @@ async def refresh() -> dict[str, Any]:
 @router.get("/sources")
 async def get_sources() -> dict[str, Any]:
     """Configured source list (in lookup order)."""
-    return {"sources": [s.to_dict() for s in marketplace.list_sources()]}
+    return {"sources": [s.shown() for s in marketplace.list_sources()]}
 
 
 @router.post("/sources", dependencies=[Depends(verify_admin_token)])
@@ -146,8 +147,8 @@ async def add_source(req: AddSourceRequest) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return {
-        "added": added.to_dict(),
-        "sources": [s.to_dict() for s in marketplace.list_sources()],
+        "added": added.shown(),
+        "sources": [s.shown() for s in marketplace.list_sources()],
     }
 
 
@@ -159,8 +160,8 @@ async def remove_source(target: str) -> dict[str, Any]:
     ambiguous path routing.
     """
     if not marketplace.remove_source(target):
-        raise HTTPException(404, f"No source matches {target!r}")
-    return {"sources": [s.to_dict() for s in marketplace.list_sources()]}
+        raise HTTPException(404, f"No source matches {hide_logins(target)!r}")
+    return {"sources": [s.shown() for s in marketplace.list_sources()]}
 
 
 @router.post("/install", dependencies=[Depends(verify_admin_token)])
@@ -193,5 +194,5 @@ async def install_by_spec(req: InstallSpecRequest) -> dict[str, Any]:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         logger.error("Marketplace install failed", spec=spec, error=str(exc))
-        raise HTTPException(500, f"Install failed: {exc}") from exc
-    return {"status": "installed", "name": name, "spec": spec}
+        raise HTTPException(500, f"Install failed: {hide_logins(str(exc))}") from exc
+    return {"status": "installed", "name": name, "spec": hide_logins(spec)}

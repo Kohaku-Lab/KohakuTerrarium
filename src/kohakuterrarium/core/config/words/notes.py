@@ -1,6 +1,27 @@
-"""What ``kt doctor`` says of a config that has a part without effect."""
+"""What is said of a part of a config that has no effect."""
 
 WORDS: dict[str, tuple[str, ...]] = {
+    "`{key}` names {path}, which is not there": (
+        "`{key}` 指定的 {path} 不存在",
+        "`{key}` 指定的 {path} 不存在",
+        "`{key}` に書かれた {path} がありません",
+        "`{key}`에 적힌 {path}이(가) 없습니다",
+        "{path} aus `{key}` gibt es nicht",
+    ),
+    "`{place}` sets {names}, without effect: commands get every environment variable and the temporary folder of the system": (
+        "`{place}` 設了 {names}，但沒有作用：指令會取得全部環境變數與系統的暫存目錄",
+        "`{place}` 设了 {names}，但没有作用：命令会得到全部环境变量与系统的临时目录",
+        "`{place}` の {names} は効きません。コマンドはすべての環境変数とシステムの一時フォルダーを使います",
+        "`{place}`의 {names}은(는) 효과가 없습니다. 명령은 모든 환경 변수와 시스템의 임시 폴더를 씁니다",
+        "`{place}` setzt {names}, ohne Wirkung: Befehle erhalten alle Umgebungsvariablen und den temporären Ordner des Systems",
+    ),
+    "Sub-agent '{name}' sets `{key}` to {file}, which is not there; it runs without that text": (
+        "子代理「{name}」的 `{key}` 寫的 {file} 不存在；它會在沒有這段文字的情況下執行",
+        "子代理“{name}”的 `{key}` 写的 {file} 不存在；它会在没有这段文字的情况下运行",
+        "サブエージェント「{name}」の `{key}` に書かれた {file} がありません。その文章なしで動きます",
+        "하위 에이전트 '{name}'의 `{key}`에 적힌 {file}이(가) 없습니다. 그 글 없이 실행됩니다",
+        "{file} aus `{key}` des Sub-Agenten „{name}“ gibt es nicht; er läuft ohne diesen Text",
+    ),
     "`{where}` is a key KT does not know; did you mean `{meant}`?": (
         "KT 不認得 `{where}` 這個鍵；你是不是要寫 `{meant}`？",
         "KT 不认得 `{where}` 这个键；你是不是要写 `{meant}`？",
@@ -15,19 +36,26 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`{key}`이(가) 매핑이라 이름만 쓰입니다. 목록으로 쓰세요: `{key}: [{names}]`",
         "`{key}` ist eine Zuordnung, nur ihre Namen zählen; schreib eine Liste: `{key}: [{names}]`",
     ),
-    "`{key}` is not a number, so compaction fails: {value}": (
-        "`{key}` 不是數字，所以壓縮對話會失敗：{value}",
-        "`{key}` 不是数字，所以压缩对话会失败：{value}",
-        "`{key}` が数値ではないため、会話の圧縮に失敗します: {value}",
-        "`{key}`이(가) 숫자가 아니어서 대화 압축이 실패합니다: {value}",
-        "`{key}` ist keine Zahl, deshalb scheitert das Zusammenfassen: {value}",
+    "`{place}` is a channel trigger that names no `channel`, so nothing fires it": (
+        "`{place}` 是頻道觸發器，但沒有寫 `channel`，所以永遠不會觸發",
+        "`{place}` 是频道触发器，但没有写 `channel`，所以永远不会触发",
+        "`{place}` はチャンネルのトリガーですが `channel` がないため、動くことがありません",
+        "`{place}`은(는) 채널 트리거인데 `channel`이 없어 아무것도 실행하지 못합니다",
+        "`{place}` ist ein Kanal-Auslöser ohne `channel`, nichts löst ihn aus",
     ),
-    "`{place}` is a channel trigger that names no `channel`, so nothing fires it; write for example `{example}`": (
-        "`{place}` 是頻道觸發器，但沒有寫 `channel`，所以永遠不會觸發；例如寫成 `{example}`",
-        "`{place}` 是频道触发器，但没有写 `channel`，所以永远不会触发；例如写成 `{example}`",
-        "`{place}` はチャンネルのトリガーですが `channel` がないため、動くことがありません。例: `{example}`",
-        "`{place}`은(는) 채널 트리거인데 `channel`이 없어 아무것도 실행하지 못합니다. 예: `{example}`",
-        "`{place}` ist ein Kanal-Auslöser ohne `channel`, nichts löst ihn aus; schreib zum Beispiel `{example}`",
+    "`{key}` has no effect; put the text in `{path}` of the creature's folder": (
+        "`{key}` 沒有作用；請把文字放進生物資料夾的 `{path}`",
+        "`{key}` 没有作用；请把文本放进生物文件夹的 `{path}`",
+        "`{key}` は効きません。テキストはクリーチャーのフォルダーの `{path}` に置いてください",
+        "`{key}`은(는) 효과가 없습니다. 텍스트를 크리처 폴더의 `{path}`에 넣으세요",
+        "`{key}` hat keine Wirkung; leg den Text in `{path}` im Ordner der Kreatur ab",
+    ),
+    "More than one trigger has the `name` '{name}'; only the last of them runs, so give each its own": (
+        "不只一個觸發器的 `name` 是「{name}」；只有最後一個會運作，請各取不同的名稱",
+        "不止一个触发器的 `name` 是“{name}”；只有最后一个会运作，请各取不同的名称",
+        "`name` が「{name}」のトリガーが複数あります。動くのは最後の一つだけなので、別々の名前を付けてください",
+        "`name`이 '{name}'인 트리거가 여러 개입니다. 마지막 것만 작동하니 서로 다른 이름을 붙이세요",
+        "Mehrere Trigger haben den `name` '{name}'; nur der letzte läuft, gib jedem einen eigenen",
     ),
     "`mcp_servers` is not a list, so it adds no server": (
         "`mcp_servers` 不是清單，所以沒有加入任何伺服器",
@@ -36,12 +64,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "`mcp_servers`이(가) 목록이 아니어서 서버가 추가되지 않습니다",
         "`mcp_servers` ist keine Liste und fügt deshalb keinen Server hinzu",
     ),
-    "`{place}` adds no server; write for example `{example}`": (
-        "`{place}` 沒有加入任何伺服器；例如寫成 `{example}`",
-        "`{place}` 没有加入任何服务器；例如写成 `{example}`",
-        "`{place}` はサーバーを追加しません。例: `{example}`",
-        "`{place}`은(는) 서버를 추가하지 않습니다. 예: `{example}`",
-        "`{place}` fügt keinen Server hinzu; schreib zum Beispiel `{example}`",
+    "`{place}` adds no server": (
+        "`{place}` 沒有加入任何伺服器",
+        "`{place}` 没有加入任何服务器",
+        "`{place}` はサーバーを追加しません",
+        "`{place}`은(는) 서버를 추가하지 않습니다",
+        "`{place}` fügt keinen Server hinzu",
     ),
     "Skipping unavailable builtin sub-agent '{name}'. The remaining configuration will still load. Update kt-biome or remove this entry; use explore/critic for bounded inspection and graph creatures for substantial delegated work.": (
         "沒有「{name}」這個內建子代理，已略過，其餘設定照常載入。請更新 kt-biome 或移除這一項；小範圍的查看用 explore 或 critic，較大的工作交給圖上的生物。",

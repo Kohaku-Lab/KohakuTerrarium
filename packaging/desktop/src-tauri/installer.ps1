@@ -56,7 +56,22 @@ function Remove-Compiled {
     }
 }
 
+# Removes the releases the app unpacked, unless the commands of the one-line installer run from there.
+# What a running KT of another installation keeps beside them stays.
+function Remove-Releases {
+    $settings = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.kohakuterrarium' }
+    $runtime = [IO.Path]::GetFullPath((Join-Path $settings 'runtime'))
+    if (-not (Test-Path -LiteralPath $runtime) -or (Test-Path -LiteralPath (Join-Path $runtime 'terminal'))) { return }
+    # Unlike Remove-Item of Windows PowerShell, rd neither follows links nor stops at long paths.
+    foreach ($name in 'versions', 'manifest-cache') {
+        $one = Join-Path $runtime $name
+        if (Test-Path -LiteralPath $one) { cmd /d /c rd /s /q "\\?\$one" }
+    }
+    Remove-Item -LiteralPath (Join-Path $runtime 'active') -Force -ErrorAction SilentlyContinue
+    if (-not (Get-ChildItem -LiteralPath $runtime -Force)) { Remove-Item -LiteralPath $runtime -Force }
+}
+
 switch ($Action) {
     'before' { Stop-Workers }
-    'removed' { Remove-Starts; Remove-Commands; Remove-Compiled }
+    'removed' { Remove-Starts; Remove-Commands; Remove-Compiled; Remove-Releases }
 }

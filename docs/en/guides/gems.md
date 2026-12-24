@@ -86,6 +86,12 @@ creatures, channels and wires), `kt_set` (change a setting you asked for),
 next time).
 Besides them it has the tools of the creature it is made from.
 
+When other [machines](laboratory.md) have joined, it can start a session on one of them:
+"run the tests on gpu-box, in /srv/app". The folder is one of that machine. A creature from
+an installed package must be installed there too; the files of any other are sent along.
+Without your word for it, a session starts on this computer, and one of a project on
+another machine starts there.
+
 Nothing in a Gems waits for you. Tool approval is off in its own session and in
 those it starts; if you switch the `permgate` plugin on in one of them, it stays
 on. A question that you do not answer within 30 minutes closes, and the creature

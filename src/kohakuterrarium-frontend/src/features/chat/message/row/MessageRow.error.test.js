@@ -206,6 +206,17 @@ describe("an error in the chat", () => {
       }
     })
 
+    it("says first which budget is used up and where it is set", () => {
+      const why =
+        "Budget exhausted: the limit of 3 tool calls is reached (option tool_call_budget of the plugin budget)."
+      for (const text of texts({ ...end, stop_parts: { ...parts, why } })) {
+        expect(text).toMatch(
+          /^Gestoppt\s*Die Grenze von 3 Werkzeugaufrufen.*Werkzeuge & Plugins → budget/,
+        )
+        expect(text).not.toContain("exhausted")
+      }
+    })
+
     it("shows the server's sentence for a reason without parts or with an unknown code", () => {
       for (const stop_parts of [undefined, { code: "someone_elses" }])
         for (const text of texts({ ...end, stop_parts })) {

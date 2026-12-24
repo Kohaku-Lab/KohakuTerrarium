@@ -21,6 +21,7 @@ from kohakuterrarium.studio.identity.llm.backends import (
     save_backend_record,
 )
 from kohakuterrarium.studio.identity.llm.uses import told
+from kohakuterrarium.utils.console import is_terminal
 
 
 def list_cli() -> int:
@@ -88,7 +89,7 @@ def delete_cli(name: str, presets: bool | None = None) -> int:
     """
     backend = get_backend(name)
     own = presets_of(name) if backend and not is_builtin_backend(backend) else []
-    if presets is None and own and sys.stdin.isatty():
+    if presets is None and own and is_terminal(sys.stdin):
         print(f"Models of {name}: {', '.join(own)}")
         presets = _confirm("Delete them too?")
     try:

@@ -1975,13 +1975,45 @@ class TestKtuiWorkflow:
 
             fields = [
                 {"name": "a", "label": "First", "value": "x"},
-                {"name": "b", "label": "Second", "control": "select", "options": ["y"]},
+                {
+                    "name": "b",
+                    "label": "Second",
+                    "control": "select",
+                    "options": ["y", "z"],
+                    "value": "y",
+                },
+                {
+                    "name": "c",
+                    "label": "Only with z",
+                    "hint": "what c is for",
+                    "when": lambda values: values["b"] == "z",
+                },
             ]
             form = asyncio.create_task(shell.forms.ask("A form", fields))
             await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
             await tab_shows("form", 3)
             app.inject({"key": "esc"}, {"key": "esc"})
             assert await asyncio.wait_for(form, 10) is None
+            await _until(lambda: "A form" not in "\n".join(app.screen()), "it closed")
+            # a field that a choice brings along comes and goes with it, and so does
+            # what was typed there
+            form = asyncio.create_task(shell.forms.ask("A form", fields))
+            await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
+            assert "Only with z" not in "\n".join(app.screen())
+            app.inject({"key": "tab"}, {"key": "right"})
+            await _until(
+                lambda: "Only with z" in "\n".join(app.screen())
+                and "what c is for" in "\n".join(app.screen()),
+                "the field of z",
+            )
+            app.inject({"key": "tab"}, {"text": "typed"})
+            await _until(lambda: "typed" in "\n".join(app.screen()), "what is typed")
+            app.inject({"key": "backtab"}, {"key": "left"})
+            await _until(
+                lambda: "Only with z" not in "\n".join(app.screen()), "without it"
+            )
+            app.inject({"key": "tab"}, {"key": "enter"})
+            assert await asyncio.wait_for(form, 10) == {"a": "x", "b": "y"}
             # the Settings page: every value on the left, the section's rows beside it
             secret = "sk-proj-0123456789abcdefghij"
             save_api_key("openai", secret)

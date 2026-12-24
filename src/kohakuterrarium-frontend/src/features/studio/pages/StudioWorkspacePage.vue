@@ -68,7 +68,7 @@
             </div>
             <div v-if="c.error" class="kt-text-caption text-coral mt-2 flex items-center gap-1">
               <div class="i-carbon-warning kt-text-micro" />
-              <span class="truncate">{{ c.error }}</span>
+              <span class="truncate">{{ inPageLanguage(c, "error") }}</span>
             </div>
           </div>
         </div>
@@ -130,6 +130,7 @@ import NewModuleDialog from "@/features/studio/dashboard/NewModuleDialog.vue"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { creatureAPI, manifestAPI } from "@/features/studio/api/api"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/studioTexts"
 

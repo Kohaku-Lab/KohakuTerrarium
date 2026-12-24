@@ -78,7 +78,7 @@ async def test_an_entry_with_a_session_listens_to_it(life, ruby):
     assert f'{name} "Mine": Mine has finished its turn > "All done."' in (
         life.minds.read[-1]
     )
-    assert f"session {name}: Mine completed" in life.minds.read[-1]
+    assert f"session {name}: Mine ready" in life.minds.read[-1]
 
 
 async def test_letters_reach_only_the_gems_of_that_engine(life, ruby):
