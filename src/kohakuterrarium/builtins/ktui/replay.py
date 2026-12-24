@@ -255,8 +255,7 @@ class _Replay:
                 view.render("inbound", inbound_of(data))
             case "trigger_fired":
                 self.flush_text()
-                line = trigger_line(data, str(data.get("trigger_id") or ""))
-                view.render("notice", line, "attention", None)
+                view.render("notice", trigger_line(data), "attention", None)
             case "activity:page_message":
                 self.flush_text()
                 view.render("notice", page_line(data), "attention", None)

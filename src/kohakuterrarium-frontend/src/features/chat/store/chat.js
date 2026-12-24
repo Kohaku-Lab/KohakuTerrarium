@@ -109,6 +109,7 @@ function _triggerMessage(data, id, timestamp) {
     triggerContent: extractTextPreview(data.content, Infinity),
     triggerName: data.trigger_id || "",
     triggerUiName: data.ui_name || "",
+    triggerKind: data.event_type || "",
     why,
     channel,
     sender,
