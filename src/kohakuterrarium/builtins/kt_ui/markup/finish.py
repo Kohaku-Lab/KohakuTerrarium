@@ -388,6 +388,8 @@ def _is_series(item: dict, made: dict) -> bool:
 def _from_rows(rows: list[dict], x: Any) -> tuple[list, list]:
     """``[{month: "Jan", sales: 3}]``: a label and a number for each series in every row."""
     keys = list(dict.fromkeys(key for row in rows for key in row))
+    if not keys:
+        return [], []
     first = (
         x
         if x in keys
