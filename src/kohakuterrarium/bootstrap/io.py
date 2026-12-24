@@ -18,14 +18,23 @@ from kohakuterrarium.builtins.outputs import (
     is_builtin_output,
 )
 from kohakuterrarium.bootstrap.packaged import io_from_package
+from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader, ModuleLoadError
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_package_io
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _type_of(key: str, kind: Any) -> Any:
+    """``kind`` when it can name an input or output."""
+    if not is_name(kind):
+        raise ConfigError(wrong_kind(f"{key}.type", kind, A_NAME))
+    return kind
 
 
 def create_input(
@@ -38,7 +47,7 @@ def create_input(
         return input_override
 
     entry = io_from_package(config.input, resolve_package_io)
-    input_type = entry.type
+    input_type = _type_of("input", entry.type)
     options = {
         "prompt": entry.prompt,
         **entry.options,
@@ -182,6 +191,7 @@ def create_output(
     else:
         output = io_from_package(config.output, resolve_package_io)
         out_options = output.options.copy()
+        _type_of("output", config.output.type)
         # TUI input and output must attach to the same agent session.
         if config.output.type == "tui" and "session_key" not in out_options:
             out_options["session_key"] = config.session_key or config.name
@@ -197,7 +207,7 @@ def create_output(
     for name, declared in config.output.named_outputs.items():
         output_config = io_from_package(declared, resolve_package_io)
         output_module = _create_output_module(
-            output_type=output_config.type,
+            output_type=_type_of(f"output.named_outputs.{name}", output_config.type),
             module_path=output_config.module,
             class_name=output_config.class_name,
             options=output_config.options.copy(),

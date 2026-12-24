@@ -32,6 +32,18 @@ describe("provider key editing", () => {
     await cancel.trigger("click")
     expect(wrapper.emitted("cancel")).toHaveLength(1)
   })
+  it("offers to go without a key only where a server of one's own does not say so itself", async () => {
+    const own = { ...backend, has_key: false, masked_key: "", available: false }
+    const wrapper = row({ backend: own, editing: true })
+    expect(wrapper.text()).toContain("settings.providers.unconfigured")
+    await wrapper.get("[data-testid=no-key]").trigger("click")
+    expect(wrapper.emitted("no-key")).toHaveLength(1)
+    await wrapper.setProps({ backend: { ...own, available: true } })
+    expect(wrapper.text()).toContain("settings.providers.noKeyNeeded")
+    expect(wrapper.find("[data-testid=no-key]").exists()).toBe(false)
+    await wrapper.setProps({ backend: { ...own, built_in: true } })
+    expect(wrapper.find("[data-testid=no-key]").exists()).toBe(false)
+  })
   it("only removes a key after confirmation", async () => {
     const confirm = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
     const wrapper = row()

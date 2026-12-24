@@ -704,6 +704,12 @@ logged in gets 401.
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |
+| `GET /api/looks` | The pictures the account made for its Gems, `{looks, limits}`: `id` (for `look`), `name`, `color`, `pictures`, `loops`, `version`, and how large files may be. |
+| `POST /api/looks/drafts` | Begin one. The body is a zip file with the pictures, or empty. Every answer about a draft says all of it: `id`, `parts` (by picture `file`, `fault`, `notes`), `missing`, `unused`, `look`. `fault` (`code`, `text`) says why a zip file is of no use. |
+| `PUT \| DELETE /api/looks/drafts/{draft}/{part}` | Take the body as one picture (`still`, `work`, `wait`, `idle`, `sleep`, `face`; `?name=` its file name), or take it out. |
+| `POST /api/looks` | Keep a draft: `{draft, name}`. |
+| `GET /api/looks/{look}/{picture}.webp` | One picture of a look or a draft, drawn anew by KT. |
+| `DELETE /api/looks/{look}` | Delete one; `gems` names the new look of each Gems that had it. |
 
 ---
 

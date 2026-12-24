@@ -18,6 +18,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session.history.records import history_detail, history_page
 from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.session.pearls.read import (
+    find_version,
     pearl_lists,
     read_content,
     read_version,
@@ -89,6 +90,19 @@ class KeptCopy:
                 lambda store: pearl_lists(store, self.record_key, branch_view)
             )
         return await self._read_shown(pearl_lists)
+
+    async def pearl_version(
+        self, pearl_id: str, version_id: str
+    ) -> dict[str, Any] | None:
+        """What the copy records of one version of a pearl."""
+
+        def read(store: SessionStore) -> dict[str, Any] | None:
+            try:
+                return find_version(store, self.record_key, pearl_id, version_id)[1]
+            except NotFoundError:
+                return None
+
+        return await self._read(read)
 
     async def read_pearl_version(
         self, pearl_id: str, version_id: str

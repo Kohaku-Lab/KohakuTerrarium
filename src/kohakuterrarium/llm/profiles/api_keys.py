@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
@@ -29,6 +30,9 @@ def _keys_path() -> Path:
     """Resolve the API key store against the current configuration root."""
     return config_path() / "api_keys.yaml"
 
+
+# Sent and stored for a server that asks for no key, because every client sends one.
+NO_KEY = "not-needed"
 
 # Standalone fallback environment variables for built-in providers.
 PROVIDER_KEY_MAP: dict[str, str] = {
@@ -210,6 +214,18 @@ def backend_api_key(name: str, env_var: str) -> str:
     if _resolver is not None:
         return get_api_key(name) or (get_api_key(env_var) if env_var else "")
     return local_backend_key(name, env_var)
+
+
+def usable_key(name: str, env_var: str, base_url: str) -> str:
+    """The key to use a provider with, empty when it needs one that is not there.
+
+    A server on this computer or in its network needs none, unless the provider
+    names the variable that holds it.
+    """
+    key = backend_api_key(name, env_var)
+    if key or env_var or not is_near(interpolate_env_vars(base_url or "")):
+        return key
+    return NO_KEY
 
 
 def list_api_keys() -> dict[str, str]:

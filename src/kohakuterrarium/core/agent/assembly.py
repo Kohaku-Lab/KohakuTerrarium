@@ -31,6 +31,7 @@ from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
 from kohakuterrarium.core.agent.turn.requests import AgentRequestsMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.core.agent.turn.waiting import AgentWaitingMixin
+from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.session import Session
@@ -195,14 +196,20 @@ class Agent(
         self._loader = ModuleLoader(agent_path=config.agent_path)
 
         # Initialize termination checker
-        self._termination_checker = self._init_termination()
+        with told_with(config.config_place):
+            self._termination_checker = self._init_termination()
+        for note in config.notes:
+            logger.warning(note, agent_name=config.name)
 
         # Extra slash commands merged in by _init_user_commands.
         self._extra_user_commands = dict(user_commands or {})
 
         # Initialize components (methods from AgentInitMixin)
         # Order matters: output before controller (need known_outputs for parser)
-        with package_snapshot(seed=self.__dict__.pop("_package_seed", None)):
+        with (
+            told_with(config.config_place),
+            package_snapshot(seed=self.__dict__.pop("_package_seed", None)),
+        ):
             self._init_llm()
             attach_recovery_hooks(self, self.llm)
             self._init_registry()

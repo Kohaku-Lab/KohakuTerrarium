@@ -3,6 +3,7 @@ Agent subsystem initialization delegated to focused bootstrap factories.
 """
 
 import importlib
+from dataclasses import fields
 from pathlib import Path
 from typing import Any, Callable
 
@@ -18,6 +19,7 @@ from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.budget import IterationBudget
+from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.jobs.executor import Executor
@@ -25,12 +27,13 @@ from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session, get_session
-from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
+from kohakuterrarium.core.termination import TerminationChecker, termination_config
 from kohakuterrarium.core.tools.gate import (
     is_subagent_visible,
     router_renderers,
     visible_catalog,
 )
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -205,14 +208,7 @@ class AgentInitMixin:
 
     def _init_termination(self) -> TerminationChecker:
         """Build the checker of the config's limits; plugins vote through it too."""
-        limits = self.config.termination or {}
-        tc = TerminationConfig(
-            max_turns=limits.get("max_turns", 0),
-            max_tokens=limits.get("max_tokens", 0),
-            max_duration=limits.get("max_duration", 0),
-            idle_timeout=limits.get("idle_timeout", 0),
-            keywords=limits.get("keywords", []),
-        )
+        tc = termination_config(self.config.termination)
         checker = TerminationChecker(tc)
         if checker.is_active:
             logger.info("Termination conditions configured", config=str(tc))
@@ -233,6 +229,9 @@ class AgentInitMixin:
         if explicit is not None:
             self.session = explicit
         elif self.config.session_key:
+            if not is_name(self.config.session_key):
+                wrong = wrong_kind("session_key", self.config.session_key, A_NAME)
+                raise ConfigError(wrong)
             self.session = get_session(self.config.session_key)
         else:
             self.session = Session(key=self.config.name)
@@ -329,6 +328,13 @@ class AgentInitMixin:
                     )
                     return BRACKET_FORMAT
         elif isinstance(fmt, dict):
+            known = {field.name for field in fields(ToolCallFormat)}
+            for key in fmt:
+                if key not in known:
+                    raise ConfigError(
+                        f"`tool_format.{key}` is not a part of a call format; "
+                        f"there are {', '.join(sorted(known))}"
+                    )
             return ToolCallFormat(**fmt)
         return BRACKET_FORMAT
 

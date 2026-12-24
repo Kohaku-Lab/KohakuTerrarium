@@ -204,6 +204,7 @@ const iconClass = computed(
       inspector: "i-carbon-radar",
       "session-viewer": "i-carbon-recently-viewed",
       "saved-sessions": "i-carbon-recently-viewed",
+      pearls: "i-carbon-paint-brush",
       "studio-editor": "i-carbon-tool-box",
       catalog: "i-carbon-catalog",
       extensions: "i-carbon-catalog",

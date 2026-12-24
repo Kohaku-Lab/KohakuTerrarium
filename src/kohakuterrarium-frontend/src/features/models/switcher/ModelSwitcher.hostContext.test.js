@@ -105,16 +105,16 @@ describe("shared ModelSwitcher host context", () => {
     await openDrawer(wrapper)
     const list = wrapper.get('[role="tabpanel"][aria-label="Provider models"]')
     expect(list.findAll(".model-row")).toHaveLength(50)
-    expect(list.element.contains(buttonByText(wrapper, "Saved presets").element)).toBe(false)
+    expect(list.element.contains(buttonByText(wrapper, "In KT").element)).toBe(false)
     await buttonByText(list, "Show more models (15)").trigger("click")
     const last = list.findAll(".model-row").at(-1)
     expect(last.text()).toContain("Model 65")
     await last.trigger("click")
     expect(wrapper.get("code").text()).toBe("codex/model-65")
-    await buttonByText(wrapper, "Saved presets").trigger("click")
-    expect(
-      wrapper.get('[role="tabpanel"][aria-label="Saved presets"]').findAll(".model-row"),
-    ).toHaveLength(2)
+    await buttonByText(wrapper, "In KT").trigger("click")
+    expect(wrapper.get('[role="tabpanel"][aria-label="In KT"]').findAll(".model-row")).toHaveLength(
+      2,
+    )
     wrapper.unmount()
   })
 
@@ -150,7 +150,7 @@ describe("shared ModelSwitcher host context", () => {
     expect(wrapper.findAll(".model-row").map((r) => r.text())).toEqual([
       "DeepSeek-V4.1-Flashdeepseek-flash",
     ])
-    await buttonByText(wrapper, "Saved presets").trigger("click")
+    await buttonByText(wrapper, "In KT").trigger("click")
     expect(wrapper.findAll(".model-row").map((r) => r.text())).toEqual([
       "flash-fastdeepseek-v4-flash",
       "flash-thinkdeepseek-v4-flash",
@@ -202,7 +202,7 @@ describe("shared ModelSwitcher host context", () => {
       selector: "codex/first",
     })
     await openDrawer(wrapper)
-    expect(wrapper.get('[aria-label="Saved presets"] .model-row').text()).toContain("first")
+    expect(wrapper.get('[aria-label="In KT"] .model-row').text()).toContain("first")
     wrapper.unmount()
   })
 
@@ -274,7 +274,7 @@ describe("shared ModelSwitcher host context", () => {
     }
     const wrapper = mountShared(context)
     await openDrawer(wrapper)
-    expect(wrapper.get(".model-row").text()).toContain("Refresh saved preset")
+    expect(wrapper.get(".model-row").text()).toContain("Refresh this model")
     await wrapper.get(".model-row").trigger("click")
     await flushPromises()
     expect(context.inventory.catalog.discoverModels.mock.calls).toEqual([
@@ -310,13 +310,13 @@ describe("shared ModelSwitcher host context", () => {
     const w = mountShared(context)
     await flushPromises()
     await openDrawer(w)
-    expect(w.get('[aria-label="Saved presets"]').text()).toContain("inkling2-fly")
+    expect(w.get('[aria-label="In KT"]').text()).toContain("inkling2-fly")
     expect(discoverModels).not.toHaveBeenCalled()
     await buttonByText(w, "Provider models").trigger("click")
     await buttonByText(w, "kimi").trigger("click")
     await flushPromises()
     expect(w.get('[aria-label="Provider models"]').text()).toContain("Could not load")
-    await buttonByText(w, "Saved presets").trigger("click")
+    await buttonByText(w, "In KT").trigger("click")
     expect(w.get(".model-row").text()).toContain("kimi-local")
     await buttonByText(w, "Switch").trigger("click")
     await flushPromises()
@@ -435,8 +435,8 @@ describe("shared ModelSwitcher host context", () => {
     const wrapper = mountShared(context)
     await flushPromises()
     await openDrawer(wrapper)
-    await buttonByText(wrapper, "mimo").trigger("click")
-    await buttonByText(wrapper, "qwen").trigger("click")
+    await buttonByText(wrapper, "MiMo").trigger("click")
+    await buttonByText(wrapper, "Qwen · DashScope").trigger("click")
     await flushPromises()
     finishMimo({ models: [{ id: "stale", name: "Wrong provider" }] })
     await flushPromises()
@@ -449,8 +449,8 @@ describe("shared ModelSwitcher host context", () => {
     expect(refreshPresets).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain("Provider is offline")
     expect(wrapper.text()).toContain("Version one")
-    await buttonByText(wrapper, "Saved presets").trigger("click")
-    expect(wrapper.text()).toContain("No matching presets.")
+    await buttonByText(wrapper, "In KT").trigger("click")
+    expect(wrapper.text()).toContain("No matching models.")
   })
 
   it("does not switch a different creature after a pending preset save", async () => {
@@ -601,14 +601,14 @@ describe("shared ModelSwitcher host context", () => {
       ]),
     ).toEqual([
       ["Provider models", "true", "0"],
-      ["Saved presets", "false", "-1"],
+      ["In KT", "false", "-1"],
     ])
     const panel = wrapper.get('[role="tabpanel"][aria-label="Provider models"]')
     expect(sourceTabs[0].attributes("aria-controls")).toBe(panel.attributes("id"))
     const providerTab = wrapper.get(
       '[data-test="model-provider-tabs"] [role="tab"][aria-selected="true"]',
     )
-    expect(providerTab.text()).toBe("codex")
+    expect(providerTab.text()).toBe("Codex")
     expect(providerTab.attributes("tabindex")).toBe("0")
 
     expect(wrapper.get(".model-row.is-active").text()).toContain("Sol")
@@ -641,7 +641,7 @@ describe("shared ModelSwitcher host context", () => {
       "false",
       "true",
     ])
-    expect(wrapper.find('[role="tabpanel"][aria-label="Saved presets"]').exists()).toBe(true)
+    expect(wrapper.find('[role="tabpanel"][aria-label="In KT"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -766,7 +766,7 @@ describe("shared ModelSwitcher host context", () => {
       .trigger("click")
     await pickOtherContext()
     expect(wrapper.get("code").text()).not.toBe(current)
-    await buttonByText(wrapper, "Saved presets").trigger("click")
+    await buttonByText(wrapper, "In KT").trigger("click")
     expect(wrapper.get(".model-row.is-active").text()).toContain("sol")
     expect(pressed()).toEqual(["high"])
     expect(wrapper.get("code").text()).toBe(current)
@@ -785,7 +785,7 @@ describe("shared ModelSwitcher host context", () => {
     expect(pressed()).toEqual(["high"])
     expect(wrapper.get("code").text()).toBe(current)
 
-    await buttonByText(wrapper, "Saved presets").trigger("click")
+    await buttonByText(wrapper, "In KT").trigger("click")
     await wrapper
       .findAll(".model-row")
       .find((row) => row.text().startsWith("luna"))
@@ -798,7 +798,7 @@ describe("shared ModelSwitcher host context", () => {
     expect(wrapper.get("code").text()).toMatch(/^codex\/luna@effort=low/)
     await buttonByText(wrapper, "Provider models").trigger("click")
     await flushPromises()
-    await buttonByText(wrapper, "Saved presets").trigger("click")
+    await buttonByText(wrapper, "In KT").trigger("click")
     expect(wrapper.get(".model-row.is-active").text()).toContain("luna")
     expect(pressed()).toEqual([])
     expect(wrapper.get("code").text()).toMatch(/^codex\/luna(@context=\d+)?$/)
@@ -841,7 +841,7 @@ describe("shared ModelSwitcher host context", () => {
     expect(wrapper.findAll('.variation-chip[aria-pressed="true"]')).toHaveLength(0)
     expect(wrapper.get("code").text()).toBe("codex/sol")
     expect(buttonByText(wrapper, "Save & switch")).toBeDefined()
-    await buttonByText(wrapper, "Saved presets").trigger("click")
+    await buttonByText(wrapper, "In KT").trigger("click")
     expect(
       wrapper.findAll('.variation-chip[aria-pressed="true"]').map((chip) => chip.text()),
     ).toEqual(["high"])
@@ -914,7 +914,7 @@ describe("shared ModelSwitcher backend selection flags", () => {
   it("hides an exclusive backend from a creature of another class", async () => {
     for (const creatureClass of [null, "pkg.mod:Other"]) {
       const wrapper = await open(FLAGGED, { creatureClass, lockedBackend: null })
-      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["codex", "disc"])
+      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["Codex", "disc"])
     }
   })
 
@@ -924,7 +924,7 @@ describe("shared ModelSwitcher backend selection flags", () => {
       { creatureClass: "pkg.mod:Ext", lockedBackend: null },
       "ext/e-1",
     )
-    expect(tabs(free).map((t) => t.replace(/\d+$/, ""))).toEqual(["codex", "disc", "ext"])
+    expect(tabs(free).map((t) => t.replace(/\d+$/, ""))).toEqual(["Codex", "disc", "ext"])
     const locked = await open(
       FLAGGED,
       { creatureClass: "pkg.mod:Ext", lockedBackend: "ext" },
@@ -939,7 +939,7 @@ describe("shared ModelSwitcher backend selection flags", () => {
     const catalog = { ...CATALOG, getBackends: async () => ({ backends }) }
     for (const access of [undefined, { creatureClass: null, lockedBackend: null }]) {
       const wrapper = await open(FLAGGED.map(strip), access, "codex/current", catalog)
-      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["codex", "disc", "ext"])
+      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["Codex", "disc", "ext"])
     }
   })
 })

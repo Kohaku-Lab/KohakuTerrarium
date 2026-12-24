@@ -1,4 +1,4 @@
-"""The user deletes pearls: in the open session and, once it is saved, in the Library.
+"""The user deletes pearls: in the open session and, once it is saved, on their page.
 
 What another machine still sends, or recorded alone, brings nothing deleted back.
 """
@@ -129,7 +129,7 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
     def titles() -> list[str]:
         return [one["title"] for one in client.get(f"{base}/pearls").json()["pearls"]]
 
-    def library() -> dict[str, dict]:
+    def listed_everywhere() -> dict[str, dict]:
         found = client.get("/api/pearls", params={"refresh": True}).json()
         return {one["title"]: one for one in found["pearls"]}
 
@@ -168,24 +168,24 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
     assert sorted(titles()) == ["Clock", "Plan", "chart.png", "map.png"]
     assert (artifacts / version["artifact"]).exists()
 
-    # From the Library, while the session runs and after it was closed.
-    def delete_in_library(title: str) -> int:
-        row = library()[title]
+    # On the page of the pearls, while the session runs and after it was closed.
+    def delete_on_page(title: str) -> int:
+        row = listed_everywhere()[title]
         place = f"{row['session']}/{row['creature']}/{row['pearl_id']}"
         return client.delete(f"/api/pearls/{place}").status_code
 
-    assert delete_in_library("Plan") == 200
+    assert delete_on_page("Plan") == 200
     assert sorted(titles()) == ["Clock", "chart.png", "map.png"]
     assert client.delete(f"/api/sessions/active/{session}").status_code == 200
-    row = library()["Clock"]
+    row = listed_everywhere()["Clock"]
     place = f"{row['session']}/{row['creature']}"
     saved = client.get(f"/api/pearls/{place}/{clock}").json()
     assert (saved["html"], saved["number"]) == ("<p>noon</p>", 1)
     assert client.delete(f"/api/pearls/{place}/{plan}").status_code == 404
     assert client.delete("/api/pearls/nowhere/alice/x").status_code == 404
     for title in ("map.png", "Clock"):
-        assert delete_in_library(title) == 200
-    assert list(library()) == ["chart.png"]
+        assert delete_on_page(title) == 200
+    assert list(listed_everywhere()) == ["chart.png"]
     assert client.get(f"/api/pearls/{place}/{clock}").status_code == 404
 
     # Resumed, the creature reads of all that was deleted meanwhile.
@@ -201,8 +201,8 @@ def test_a_deleted_pearl_is_gone_everywhere_and_the_creature_learns_of_it(
 
 
 @asynccontextmanager
-async def _library(one):
-    """The routes of the Library and of a resume, of the server ``one``."""
+async def _pages(one):
+    """The routes of the pearls' page and of a resume, of the server ``one``."""
     app = FastAPI()
     add_error_handlers(app)
     app.dependency_overrides[deps.get_service] = lambda: one.service
@@ -249,7 +249,7 @@ async def wait_until_true(ask, expected, tries=100) -> None:
 async def test_a_pearl_of_another_machine_is_deleted_there_and_in_the_copy_here(
     tmp_path, monkeypatch
 ):
-    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -327,7 +327,7 @@ async def test_what_a_stopped_session_still_sends_brings_no_deleted_pearl_back(
     tmp_path, monkeypatch, late
 ):
     """Its machine compares the files, or sends one, while the pearl is deleted here."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -376,13 +376,13 @@ async def test_what_a_stopped_session_still_sends_brings_no_deleted_pearl_back(
         assert [*shown, texts(folder), texts(copy)] == [{"# Kept"}] * 4
 
 
-@pytest.mark.parametrize("asked", ["library", "session"])
+@pytest.mark.parametrize("asked", ["page", "session"])
 @pytest.mark.parametrize("line", ["breaks after", "breaks before", "holds"])
 async def test_the_answer_is_true_when_the_line_to_the_running_session_breaks(
     tmp_path, monkeypatch, asked, line
 ):
     """The line breaks around the answer, or a file crosses with the deletion."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -400,7 +400,7 @@ async def test_the_answer_is_true_when_the_line_to_the_running_session_breaks(
         in_session = f"/api/sessions/{sid}/creatures/{cid}/pearls"
 
         async def shown() -> set[str]:
-            """What the Library and the session list."""
+            """What the page and the session list."""
             found = await http.get("/api/pearls", params={"refresh": True})
             listed = {row["title"] for row in found.json()["pearls"]}
             here = await http.get(in_session)
@@ -454,7 +454,7 @@ async def test_the_answer_is_true_when_the_line_to_the_running_session_breaks(
 
         monkeypatch.setattr(one.service, "node_call", cut_call)
 
-        at = f"/api/pearls/{sid}/far" if asked == "library" else in_session
+        at = f"/api/pearls/{sid}/far" if asked == "page" else in_session
         gone = (await http.delete(f"{at}/{ids['Old']}")).json()
         waits = line == "breaks before"
         assert bool(gone.get("node_waits")) == waits
@@ -480,7 +480,7 @@ async def test_the_answer_is_true_when_the_line_to_the_running_session_breaks(
 
 async def test_the_same_text_kept_again_before_the_answer_stays(tmp_path, monkeypatch):
     """Its file has the name of the deleted one, and is already in the copy."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
         there = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -510,7 +510,7 @@ async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
     tmp_path, monkeypatch, llm
 ):
     """Its machine ended it, lost its file, or a session goes on here meanwhile."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
         away = LocalTerrariumService(one.engine)
 
         async def start(name: str) -> tuple[str, str, Path]:
@@ -589,7 +589,7 @@ async def test_a_session_that_stops_while_its_pearl_is_deleted_loses_it_too(
     tmp_path, monkeypatch, away, before
 ):
     """Its machine stops it before the deletion is recorded, or before the file goes."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
         made = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )
@@ -664,7 +664,7 @@ async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_r
     """A deletion that waits, then a resume that fails here and on another machine."""
     async with (
         host_and_worker(tmp_path, monkeypatch) as one,
-        _library(one) as http,
+        _pages(one) as http,
         another_worker(one, "w2", tmp_path / "w2") as second,
     ):
         made = await lifecycle.start_creature(
@@ -737,7 +737,7 @@ async def test_what_a_machine_recorded_alone_brings_no_deleted_pearl_back(
     tmp_path, monkeypatch, llm
 ):
     """Its session goes on here, and its own folder still has the text."""
-    async with host_and_worker(tmp_path, monkeypatch) as one, _library(one) as http:
+    async with host_and_worker(tmp_path, monkeypatch) as one, _pages(one) as http:
         made = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
         )

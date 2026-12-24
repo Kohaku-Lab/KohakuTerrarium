@@ -1,7 +1,7 @@
 <template>
   <div ref="edge" class="edge-figure" :style="{ height: `${size * TALLEST}px` }" aria-hidden="true" data-test="edge-figure" :data-up="up">
     <span class="edge-figure__seat" :class="{ 'is-down': !up }" :style="{ right: `${right}px`, width: `${size}px`, height: `${size}px` }">
-      <ActingFigure :look="look" :situation="situation" :rests="!up" :size="size" />
+      <ActingFigure :look="look" :situation="situation" :rests="!up" :size="size" @greeted="$emit('greeted')" />
     </span>
     <HelperAnimals v-if="up" class="edge-figure__helpers" :style="{ right: `${right + size + BESIDE}px` }" :subagents="helpers.subagents" :commands="helpers.commands" :height="animals" />
   </div>
@@ -32,6 +32,7 @@ const props = defineProps({
   greeting: { type: Object, default: null },
   reading: { type: Boolean, default: false },
 })
+defineEmits(["greeted"])
 
 // The height of the largest loop, in sizes of the leaning picture.
 const TALLEST = 1.4

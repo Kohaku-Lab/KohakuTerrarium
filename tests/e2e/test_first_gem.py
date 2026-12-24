@@ -17,6 +17,7 @@ import pytest
 
 from tests.e2e._kt import Kt
 from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.look_files import EXAMPLE
 from tests.helpers.market import market
 from tests.helpers.waiting import wait_until_sync
 
@@ -109,7 +110,16 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
             part("lab-search").wait_for()
             look_for_a_gem()
             part("gem-setup").wait_for()
-            part("gem-look-jade").tap()
+            # They give it a picture of their own: the example of the page as it comes.
+            part("gem-look-own").tap()
+            page.locator("[data-test=look-file-still]").set_input_files(
+                files={"name": "me.txt", "mimeType": "image/png", "buffer": b"hello"}
+            )
+            part("look-fault-still").get_by_text("不是 PNG、WebP 或 GIF").wait_for()
+            page.locator("[data-test=look-zip-file]").set_input_files(EXAMPLE)
+            page.locator("[data-test=look-preview] [data-playing=work]").wait_for()
+            part("look-keep").tap()
+            part("own-look").wait_for(state="detached")
             for _ in range(3):
                 part("gem-next").tap()
             part("gem-wants-chat").tap()
@@ -135,8 +145,10 @@ def test_a_new_user_sets_up_a_gem_with_a_chat_app(tmp_path, browser):
                 ("hello", "Hellobot")
             ]
 
-            # Opened again, its row on the first page has the face that was chosen.
+            # Opened again, its row on the first page has the face they gave it.
             page.goto(server.url)
             part("touch-back").tap()
-            part(f"gem-row-{gem['id']}").locator("[data-look=jade] img").wait_for()
+            part(f"gem-row-{gem['id']}").locator(
+                "[data-look=own-kt-look-example] img[src]"
+            ).wait_for()
             assert not errors

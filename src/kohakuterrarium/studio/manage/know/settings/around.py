@@ -204,6 +204,16 @@ ENTRIES = (
         by_user=SESSIONS,
     ),
     Entry(
+        "pearls",
+        "pearls",
+        "What the creatures made: pages, documents, code and pictures, of every session.",
+        lambda here: "all are listed there, newest first; one opens in its session",
+        "canvas",
+        host=False,
+        words=("canvas", "made", "document", "picture", "file"),
+        by_user=f"{NOTHING} The page also searches them and deletes one.",
+    ),
+    Entry(
         "spent",
         "",
         "Tokens used and what they cost.",

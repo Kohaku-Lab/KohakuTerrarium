@@ -13,6 +13,9 @@ const saved = ({ session, creature, pearl_id: pearlId }) =>
 const one = (scope, pearlId, versionId) =>
   `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
 
+// The contents being read, by address.
+const onTheWay = new Map()
+
 /** Where the picture of an image pearl of a saved session is. */
 export const savedPicture = ({ session, artifact }) =>
   `/api/sessions/${encodeURIComponent(session)}/artifacts/${artifact.split("/").map(encodeURIComponent).join("/")}`
@@ -35,9 +38,17 @@ export const pearlsAPI = {
   async version(scope, pearlId, versionId) {
     return (await api.get(one(scope, pearlId, versionId))).data
   },
-  async blob(scope, pearlId, versionId) {
+  /** The bytes of a version, of any size; those who ask while it is on its way share one answer. */
+  blob(scope, pearlId, versionId) {
     const url = `${one(scope, pearlId, versionId)}/content`
-    return (await api.get(url, { responseType: "blob" })).data
+    if (!onTheWay.has(url)) {
+      const asked = api.get(url, { responseType: "blob", timeout: 0 })
+      onTheWay.set(
+        url,
+        asked.then(({ data }) => data).finally(() => onTheWay.delete(url)),
+      )
+    }
+    return onTheWay.get(url)
   },
   /** A URL an `<img>` can load; revoke it when it is a `blob:` URL. */
   async image(scope, pearlId, versionId) {

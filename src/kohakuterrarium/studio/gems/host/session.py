@@ -79,10 +79,15 @@ class GemSession:
                 await self._engine.start(creature.creature_id)
             if creature.agent.paused:
                 creature.agent.resume()
-            creature.look = self._gem.look or creature.look
+            self.dress()
             await self._equip(creature.agent)
             self._desk.places.look()
             return creature
+
+    def dress(self) -> None:
+        """Give the loaded creature the look of the Gem."""
+        if (creature := self.creature) is not None:
+            creature.look = self._gem.look or creature.look
 
     async def follow(self) -> None:
         """Know the file again when its graph was joined with another one, or split."""
