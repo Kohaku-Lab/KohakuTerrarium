@@ -1,5 +1,7 @@
 """The windows of one desk: which belong on it, where they lie, and which is on top."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from kohakuterrarium.computer.windows.hand.arrivals import CREATURES, USERS, Arrivals
@@ -77,6 +79,19 @@ class WindowsDesk:
 
     def acted_on(self, window: int) -> bool:
         return self._arrivals.acted_on(window)
+
+    def is_at_work(self) -> bool:
+        """Whether something is being done now that can bring a window forward."""
+        return self._arrivals.is_at_work()
+
+    @contextmanager
+    def acting_on(self, window: int) -> Iterator[None]:
+        """While something is done in a window, it does not get the front by it."""
+        step = self._arrivals.begin(on=window)
+        try:
+            yield
+        finally:
+            self._arrivals.end(step)
 
     def is_closing_menu(self, window: int) -> bool:
         """Whether it has no title and is of a program in which a step does something:

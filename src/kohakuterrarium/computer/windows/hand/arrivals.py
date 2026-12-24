@@ -143,6 +143,11 @@ class Arrivals:
             if step.on
         )
 
+    def is_at_work(self) -> bool:
+        """Whether a step is being done now, or ended a moment ago."""
+        now = self._clock()
+        return any(now <= s.until - GRACE_S + ACTS_ON_S for s in list(self._steps))
+
     def went_back(self, window: int) -> None:
         """The window gave the front back to the user."""
         for step in self._steps:

@@ -7,6 +7,8 @@ from collections.abc import Callable
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 
 LOOK_EVERY_S = 0.015
+# A letter typed while another window has the front goes there.
+LOOK_CLOSELY_S = 0.002
 # So long after a key or a click the user still counts as working in a window.
 WORKS_S = 2.0
 # A window that comes to the front this soon after an input was wanted by the user.
@@ -45,15 +47,18 @@ class FrontGuard:
         if not ours or self._is_wanted(front, called_up or acted_on):
             self._users = front
             return False
+        put_away = called_up and self._desk.was_put_away(front)
         if self._api.bring_front(self._users):
             self._desk.went_back(front)
+            if put_away:
+                self._api.minimise(front)
             return True
         # Windows allows that to a process once; a minimised window passes the front on
         if not (called_up or acted_on or self._desk.is_own(front)):
             return False
         self._desk.went_back(front)
         self._api.minimise(front)
-        if not (called_up and self._desk.was_put_away(front)):
+        if not put_away:
             self._stepped_back.add(front)
         return True
 
@@ -114,13 +119,16 @@ class UserWatch:
         return recent and self._api.main_of(window) == self._window
 
 
-def keep_looking(*lookers: Callable[[], object]) -> None:
-    """Ask each of them many times a second, for as long as this process runs."""
+def keep_looking(
+    *lookers: Callable[[], object], closely: Callable[[], bool] = lambda: False
+) -> None:
+    """Ask each of them many times a second, for as long as this process runs; more
+    often while ``closely`` says so."""
 
     def loop() -> None:
         while True:
             for look in lookers:
                 look()
-            time.sleep(LOOK_EVERY_S)
+            time.sleep(LOOK_CLOSELY_S if closely() else LOOK_EVERY_S)
 
     threading.Thread(target=loop, daemon=True).start()

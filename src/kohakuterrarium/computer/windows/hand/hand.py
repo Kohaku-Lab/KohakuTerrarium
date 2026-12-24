@@ -258,11 +258,8 @@ class Hand:
         self._fresh.clear()
         main = self._desk.main_of(window)
         self._desk.documents.before(main)
-        came = self._arrivals.begin(on=main)
-        try:
+        with self._desk.acting_on(main):
             said = await self._driver.act(tool, window.process, window.id, **values)
-        finally:
-            self._arrivals.end(came)
         self._desk.documents.after(main)
         if said.ok:
             return

@@ -76,7 +76,9 @@ async def main() -> None:
     read = WordReader(Path(networks)).lines
     script = partial(run_script, api)
     hand = Hand(desk, user, driver, script, stop, arrivals, read)
-    keep_looking(arrivals.look, FrontGuard(api, desk).look, user.look)
+    keep_looking(
+        arrivals.look, FrontGuard(api, desk).look, user.look, closely=desk.is_at_work
+    )
     # apart from the others, as a program may be slow to answer
     keep_looking(desk.meet_new)
     reader = (asyncio.get_running_loop(), requests, stop)

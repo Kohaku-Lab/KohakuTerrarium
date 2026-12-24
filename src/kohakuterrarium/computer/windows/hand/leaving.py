@@ -7,6 +7,7 @@ CLOSE_S = 3.0
 # After this no further tab is closed; those that are left stay.
 TABS_S = 6.0
 ASK_EVERY_S = 0.1
+FRONT_S = 0.4
 # they end the program they started when they are ended themselves
 LAUNCHERS = frozenset({"py.exe", "pyw.exe", "uv.exe", "uvx.exe"})
 
@@ -19,6 +20,7 @@ def close_programs(api, desk) -> list[str]:
     is ended.
     """
     asked = _close_what_is_its_own(api, desk)
+    _let_the_front_go(api, asked)
     until = time.monotonic() + CLOSE_S
     while (left := _still_there(api, desk, asked)) and time.monotonic() < until:
         time.sleep(ASK_EVERY_S)
@@ -45,11 +47,20 @@ def _close_what_is_its_own(api, desk) -> dict[int, set[tuple[int, ...]] | None]:
             asked[window] = {document.key for document in mine}
             for document in mine:
                 if time.monotonic() < until:
-                    desk.documents.close(window, document)
+                    with desk.acting_on(window):
+                        desk.documents.close(window, document)
         else:
             asked[window] = None
-            api.ask_to_close(window)
+            with desk.acting_on(window):
+                api.ask_to_close(window)
     return asked
+
+
+def _let_the_front_go(api, asked) -> None:
+    """Wait a moment while a window that was asked still has the front."""
+    until = time.monotonic() + FRONT_S
+    while api.main_of(api.front()) in asked and time.monotonic() < until:
+        time.sleep(ASK_EVERY_S)
 
 
 def _still_there(api, desk, asked) -> list[int]:

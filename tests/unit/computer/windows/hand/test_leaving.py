@@ -7,6 +7,7 @@ import pytest
 from kohakuterrarium.computer.windows.hand import leaving
 from kohakuterrarium.computer.windows.hand.arrivals import GRACE_S, Arrivals
 from kohakuterrarium.computer.windows.hand.documents import Document
+from kohakuterrarium.computer.windows.hand.user import FrontGuard
 from tests.helpers.fake_windows import OURS, USERS, FakeApi, FakeTabs, desk_of
 
 
@@ -50,7 +51,7 @@ def notepad(api):
     """Notepad came with the file of the creature and the tabs of the user."""
     api.close(2)
     tabs = FakeTabs()
-    arrivals = Arrivals(api)
+    arrivals = Arrivals(api, lambda: api.now)
     desk = desk_of(api, arrivals, tabs)
     step = arrivals.begin("notepad C:/work/notes.txt")
     api.open(5, "notes.txt - Notepad", (0, 0, 800, 600), 20)
@@ -102,6 +103,25 @@ def test_old_tabs_that_come_late_during_a_step_stay_the_users(api, notepad):
     settle(desk)
     leaving.close_programs(api, desk)
     assert tabs.there[5] == [THEIRS, SAME_NAME]
+
+
+def test_closing_its_tab_does_not_take_the_keyboard_from_the_user(api, notepad):
+    """They type elsewhere; the letters must not go into their old documents."""
+    desk, tabs = notepad
+    settle(desk)
+    api.now = 60.0
+    api.front_window, api.idle, api.may_set_front = 1, 20, 0
+    guard = FrontGuard(api, desk)
+    fronts = []
+
+    def comes_forward(window):
+        api.raise_front(window)
+        guard.look()
+        fronts.append(api.front_window)
+
+    tabs.on_close = comes_forward
+    leaving.close_programs(api, desk)
+    assert tabs.there[5] == [THEIRS, SAME_NAME] and fronts == [1]
 
 
 def test_a_tab_the_user_opens_between_two_steps_is_theirs(api, notepad):

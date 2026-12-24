@@ -109,12 +109,13 @@ def test_typing_and_clicking_is_work_in_a_window_and_moving_is_not(api):
     assert watch.works_in(1)
 
 
+@pytest.mark.parametrize("may_set_front", [0, 1])
 @pytest.mark.parametrize("was_put_away", [True, False])
-def test_a_script_that_calls_up_a_window_of_the_user(api, was_put_away):
+def test_a_script_that_calls_up_a_window_of_the_user(api, was_put_away, may_set_front):
     """Their Notepad was open; the file of the creature opens as a tab in it."""
     arrivals = Arrivals(api)
     guard = FrontGuard(api, desk_of(api, arrivals))
-    api.may_set_front, api.files[20] = 0, "C:/Notepad.exe"
+    api.may_set_front, api.files[20] = may_set_front, "C:/Notepad.exe"
     api.open(4, "Mail", (0, 0, 90, 70), USERS)
     api.open(5, "diary.txt - Notepad", (0, 0, 90, 70), 20, minimised=was_put_away)
     api.order = [1, 5, 4]
@@ -124,7 +125,7 @@ def test_a_script_that_calls_up_a_window_of_the_user(api, was_put_away):
         guard.look()
     assert api.front_window == 1 and api.is_minimised(5) == was_put_away
     # one that was open lies where it was, not under everything
-    assert was_put_away or api.order == [1, 5, 4]
+    assert was_put_away or api.order.index(5) < api.order.index(4)
 
 
 @pytest.mark.parametrize("own", [True, False])

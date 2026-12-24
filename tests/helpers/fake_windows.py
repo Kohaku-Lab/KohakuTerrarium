@@ -45,6 +45,8 @@ class FakeApi:
     # Windows lets a process that is not in front set the front once
     may_set_front: int = 1
     idle: int = 60_000
+    # the clock, in seconds
+    now: float = 0.0
     pointer_at: tuple[int, int] = (0, 0)
     button: bool = False
     running: dict[int, int] = field(default_factory=lambda: {OURS: 1})
@@ -192,6 +194,8 @@ class FakeTabs:
     unsaved: set[str] = field(default_factory=set)
     # windows of programs that do not answer
     silent: set[int] = field(default_factory=set)
+    # what a program does when one of its tabs closes
+    on_close: Callable[[int], None] = lambda window: None
 
     def read(self, window):
         if window in self.silent:
@@ -201,6 +205,7 @@ class FakeTabs:
     def close(self, window, document):
         if document.name not in self.unsaved:
             self.there[window].remove(document)
+        self.on_close(window)
         return True
 
 
