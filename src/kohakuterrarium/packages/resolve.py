@@ -241,6 +241,15 @@ def resolve_package_tool(tool_name: str) -> tuple[str, str] | None:
     return None
 
 
+def resolve_package_subagent(name: str) -> tuple[str, str | None] | None:
+    """The module of a sub-agent that an installed package lists, and the object in it.
+
+    Returns ``(module_path, config_name)``, or None. An entry need not name the object.
+    """
+    _package, entry = declared_by("subagents", name) or ("", {})
+    return (entry["module"], entry.get("config")) if entry.get("module") else None
+
+
 def _resolve_manifest_entry(
     kind: str,
     entry_name: str,

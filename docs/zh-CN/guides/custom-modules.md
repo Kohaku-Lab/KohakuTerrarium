@@ -77,6 +77,8 @@ tools:
     class: MyTool
 ```
 
+`class` 也可以写上面有 `@kohakuterrarium.tool` 的函数（适合没有选项的工具），或模块里已经做好的对象，例如 `MY_TOOL = MyTool(limit=3)`。每只生物会得到自己的一份。插件、触发器、输入、输出和命令也一样，写在这里或 `kohaku.yaml` 都行。见 [`@kt.tool`](../reference/python.md#kttool--functiontool)。
+
 工具运行模式（以 `BaseTool.execution_mode` 设置）：
 
 - **direct** (默认)：在同一轮 await，结果变成 `tool_complete` 事件。

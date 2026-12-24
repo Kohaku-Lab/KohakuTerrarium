@@ -344,7 +344,7 @@ tools:
 |---|---|---|---|
 | `name` | str |（無）| 子代理識別字。 |
 | `type` | str | `"builtin"` | `builtin`、`custom`、`package`。 |
-| `module` | str |（無）| 給 `custom`/`package` 用。 |
+| `module` | str |（無）| 給 `custom`/`package` 用。 用 `package` 而不寫它時，由已安裝套件的 manifest 說明 `name` 在哪裡。 |
 | `config` | str |（無）| 模組裡具名的 config 物件 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 屬性 `config_name`。 |
 | `description` | str |（無）| 父代理提示詞裡用到的描述。 |
 | `tools` | list[str] | preset 的值，否則 `[]` | 子代理被允許使用的工具。對內建子代理寫 `[]` 表示沒有工具。 |
@@ -1239,6 +1239,7 @@ python_dependencies:
 | `terrariums` | list | `[{name, path?, description?}]`：生態瓶 config，沒寫 `path` 時在 `terrariums/<name>/` 下。 |
 | `tools` | list | `[{name, module, class}]`：提供的工具類別。 |
 | `plugins` | list | `[{name, module, class}]`：提供的外掛。 |
+| `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 是模組裡 `SubAgentConfig` 的名稱；沒有寫時，用名稱和 `name` 相同的，或模組裡唯一的一個。 |
 | `io` | list | `[{name, module, class}]`：提供的輸入／輸出模組，以套件名稱解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的觸發器類別。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用)。 |
@@ -1254,6 +1255,7 @@ python_dependencies:
 | `llm_presets` | list | `[{name, provider, model, ...}]`：提供的 LLM preset，欄位與 [LLM profile](#llm-profile-kohakuterrariumllm_profilesyaml) 的 preset 相同。 |
 | `python_dependencies` | list[str] | Pip requirement 字串。 |
 
+`class` 可以是類別、上面有 `@kohakuterrarium.tool` 的函式，或模組裡已經做好的物件。
 條目裡的 `class` 也可以寫成 `class_name`，`chat_apps` 除外。
 
 安裝模式：
