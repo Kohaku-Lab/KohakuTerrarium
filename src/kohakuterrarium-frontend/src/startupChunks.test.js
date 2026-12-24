@@ -8,6 +8,7 @@ import { describe, expect, it, onTestFinished } from "vitest"
 import {
   foreignAssets,
   lazyAtStartup,
+  missingAssets,
   assetsOf,
   shellAssets,
   startupAssets,
@@ -321,6 +322,16 @@ describe("startup check", () => {
     expect(foreignAssets(put.dist)).toEqual([])
     put("index.html", '<link href="https://fonts.example/css"><script src="//cdn.example/x.js">')
     expect(foreignAssets(put.dist)).toEqual(["https://fonts.example/css", "//cdn.example/x.js"])
+  })
+
+  it("finds a file that a script names and the build does not have", () => {
+    const put = files()
+    put("index.html", '<script src="/assets/index-a.js"></script>')
+    put("assets/index-a.js", 'load("assets/view-b.js", ["assets/utilities-c.css"])')
+    put("assets/view-b.js", "")
+    expect(missingAssets(put.dist)).toEqual(["utilities-c.css"])
+    put("assets/utilities-c.css", "")
+    expect(missingAssets(put.dist)).toEqual([])
   })
 
   it("finds a lazy chunk another startup chunk pulls in", () => {
