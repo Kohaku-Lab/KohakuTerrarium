@@ -9,6 +9,7 @@ from collections.abc import Collection
 from functools import lru_cache
 
 from kohakuterrarium.core.config.words import (
+    checks,
     computer,
     files,
     kinds,
@@ -39,7 +40,8 @@ def _ordered(table: Table) -> Table:
 
 
 SENTENCES = _ordered(
-    computer.WORDS
+    checks.WORDS
+    | computer.WORDS
     | files.WORDS
     | kinds.WORDS
     | notes.WORDS

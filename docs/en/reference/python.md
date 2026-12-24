@@ -898,6 +898,10 @@ on the first problem; `kt doctor` is the CLI wrapper.
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`: the same
   for the whole team of a recipe, wired as it would run. `TeamReport`: `name`,
   `config_path`, `creatures` (a `ValidationReport` each), `channels`, `warnings`.
+- `validate.package(path=".") -> Checked`: a package folder with all that it lists, its
+  creatures and its recipes; it need not be installed, and its code is imported. Raises a
+  `PackageError` with one line for each fault. `Checked`: `name`, `parts` (how many of each
+  kind), `faults`, `warnings` (each with `file`, `line`, `text`).
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`:
   makes one minimal LLM round-trip and returns the reply text.
 - `await validate.answers(selector, *, timeout=20.0) -> str`: sends one short request and

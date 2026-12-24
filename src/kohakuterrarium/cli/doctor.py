@@ -15,6 +15,7 @@ from kohakuterrarium.cli.entry.window import installed_app
 from kohakuterrarium.cli.installs import several_lines
 from kohakuterrarium.cli.open_things import open_things_lines
 from kohakuterrarium.cli.shims import shims_summary
+from kohakuterrarium.cli.validate import fault_line, summary
 from kohakuterrarium.cli.words import WORDS, say, told
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.errors import KTError, PackageError
@@ -27,6 +28,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     resolve_controller_llm,
 )
 from kohakuterrarium.llm.recovery.refusal import stated_refusal
+from kohakuterrarium.package_check import check, is_package
 from kohakuterrarium.packages.libraries.restore import bring_back
 from kohakuterrarium.packages.locations import missing_links, shown_name
 from kohakuterrarium.packages.resolve import link_missing, resolve_any_path
@@ -113,6 +115,13 @@ def _package_backend_type(selector: str | None) -> str:
     return profile.backend_type
 
 
+def _names_package(target: str) -> bool:
+    try:
+        return is_package(target)
+    except (KTError, ValueError, OSError):
+        return False
+
+
 def _names_recipe(target: str) -> bool:
     try:
         return is_recipe(resolve_any_path(target))
@@ -129,14 +138,15 @@ def doctor_cli(
     """Run the doctor report.
 
     Args:
-        target: Optional folder / ``@pkg`` ref of a creature, or a recipe,
-            to dry-run build with full strictness.
+        target: Optional folder / ``@pkg`` ref of a creature, a recipe or a
+            whole package, to dry-run build with full strictness.
         llm: Optional model selector to validate (defaults to the
             configured default model).
         ping: Also make one real LLM round-trip (network).
     """
     results: list[tuple[str, bool, str]] = []
     warnings: list[str] = []
+    in_package: list[str] = []
 
     def run(label: str, fn) -> bool:
         """Execute and record one doctor check."""
@@ -210,7 +220,17 @@ def doctor_cli(
                 channels=len(report.channels),
             )
 
-        if _names_recipe(target):
+        def _package():
+            """Check the requested package with all it lists."""
+            checked = check(target)
+            in_package.extend(fault_line(one) for one in checked.found)
+            if checked.faults:
+                raise PackageError(summary(checked))
+            return summary(checked)
+
+        if _names_package(target):
+            run(say("package works ({name})", name=target), _package)
+        elif _names_recipe(target):
             run(say("recipe builds ({name})", name=target), _build_team)
         else:
             run(say("creature builds ({name})", name=target), _build)
@@ -232,6 +252,8 @@ def doctor_cli(
         all_ok = all_ok and ok
     for warning in warnings:
         print(f" ! {told(warning, WORDS, say)}")
+    for line in in_package:
+        print(f" ! {line}")
 
     if several := several_lines():
         print("\n".join([f" ! {several[0]}", *several[1:]]))

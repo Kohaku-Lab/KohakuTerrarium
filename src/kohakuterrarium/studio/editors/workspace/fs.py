@@ -23,7 +23,7 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.codegen.module_class import (
     class_of_module,
-    classes_of,
+    loadable_names,
 )
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
 from kohakuterrarium.studio.editors.utils_paths import (
@@ -484,7 +484,7 @@ class LocalWorkspace:
 
 
 def _class_names(path: Path) -> set[str]:
-    return {klass.name for klass in classes_of(path.read_text(encoding="utf-8"))}
+    return loadable_names(path.read_text(encoding="utf-8"))
 
 
 def _find_config_file(creature_dir: Path) -> Path | None:

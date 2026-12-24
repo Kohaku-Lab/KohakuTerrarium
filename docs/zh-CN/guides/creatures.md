@@ -161,6 +161,8 @@ KT 会自动加上生物需要知道的事：它的工具、运行方式与工�
 
 程序性的 skill 和工具文档是分开的。找到的包 skill 默认停用，由生物用 `skills:` 打开；提示词只得到一份有字节上限的 skill 索引，不会放入每份 `SKILL.md` 的全文。
 
+skill 是一个放着 `SKILL.md` 的文件夹：两行 `---` 之间写 `name` 和 `description`，接着是正文。模型靠 `description` 决定要不要用，所以什么时候该用要写在那里。skill 可以放在生物的 `prompts/skills/`、项目或用户的 [skill 文件夹](configuration.md#怎么选择生物会扫描哪些-skill-目录)，或包里（[例子](../tutorials/first-package.md#第-5-步技能)）。
+
 用 `skill`、`info` 或 `/<skill-name>` 加载从文件读取的 skill 时，会附上它的绝对目录。它附带的参考资料、脚本与素材以那个目录为准，工具调用请用绝对路径。明确写出的项目相对路径仍指项目；加载 skill 不会改变工作目录。`/skill show <name>` 显示同样的说明。附带文件只在需要时读取。
 
 `skill` 工具也能不加载内文就找 skill。`skill()` 浏览已启用且模型看得到的 skill；`skill(query="...")` 要求每个以空白分开的字都出现在完整名称或说明里（不分大小写，名称完全相同的排最前）。隐藏与停用的 skill 不列出；每个条目一行，完整名称加上截短的说明，并附总数与下一页的调用；`offset`（默认 0）与 `limit`（默认 10，最多 50）分页。加上 `name` 与选用的 `arguments` 就是使用一个 skill。提示词里的索引放不下时，会提示改用浏览与搜索。

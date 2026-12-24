@@ -293,7 +293,7 @@ def _load_package_skills(
                 package=pkg_name,
             )
             continue
-        skill_path = _resolve_skill_md(pkg_root / path_str)
+        skill_path = skill_file(pkg_root / path_str)
         if skill_path is None:
             logger.debug(
                 "Package skill path not found",
@@ -330,7 +330,7 @@ def _resolve_package_root(pkg_name: str, entry: dict | None) -> Path | None:
     return None
 
 
-def _resolve_skill_md(candidate: Path) -> Path | None:
+def skill_file(candidate: Path) -> Path | None:
     """Resolve a manifest path to folder-form or flat-form skill Markdown."""
     if candidate.is_file():
         return candidate

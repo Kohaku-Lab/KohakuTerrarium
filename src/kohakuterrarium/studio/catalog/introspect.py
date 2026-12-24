@@ -19,6 +19,7 @@ from kohakuterrarium.packages.resolve import (
     resolve_package_path,
 )
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.studio.editors.codegen.module_class import tool_functions
 
 # Framework plumbing is not part of the user-editable constructor surface.
 _HIDDEN_PARAMS = {"config", "self"}
@@ -163,6 +164,8 @@ def custom_schema(
             if isinstance(node, ast.ClassDef) and node.name == class_name:
                 target = node
                 break
+        if target is None and class_name in tool_functions(source):
+            return {"params": [], "warnings": []}
         if target is None:
             return {
                 "params": [],

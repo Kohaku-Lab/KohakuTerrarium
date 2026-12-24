@@ -306,13 +306,29 @@ command that removes each; `kt --version` lists them too.
 kt doctor [target] [--llm NAME] [--ping] [--home-dir PATH]
 ```
 
-- `target`: a creature folder, a recipe or a package reference to build with strict checks. A
+- `target`: a creature folder, a recipe, a package or a package reference to build with strict checks. A
   key that KT does not know but that looks like one it knows, a sub-agent setting
   that means nothing, or a built-in sub-agent that KT does not have, is listed with `!` and fails nothing. So is
   a channel or a creature that a recipe names and its team does not have.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 - `--home-dir`: folder of the server, when it was started with one of its own (`--home-dir` or `KT_CONFIG_DIR`).
+
+### `kt validate`
+
+Check a package, a creature or a recipe before you share it, without a model.
+
+```
+kt validate [target]
+```
+
+- `target`: the folder of a package (default: the current one), of a creature or of a recipe, or a
+  reference such as `@package` or `@package/creatures/name`. It need not be installed.
+
+Each fault is one line, `file:line: what is wrong`. A line with `note:` is no fault. The exit
+code is `0` without faults, else `1`. The code of the package is imported. `kt doctor PACKAGE`
+does the same check beside those of this computer. See
+[Checking a package](../guides/packages.md#checking-a-package).
 
 ### `kt open`
 
