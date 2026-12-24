@@ -14,8 +14,8 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
-| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files), `lenient` (damaged rows read as absent), `held` (rows wait in memory while the file cannot be written) |
-| `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores; on Linux and macOS closing any handle on a file drops the locks of the whole process, which `utils/file/hold.py` withstands on Linux; elsewhere a second handle beside an open store ends with `close_beside`), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
+| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files), `lenient` (damaged rows read as absent), `held` (rows wait in memory while the file cannot be written), `apart/` (Python's own SQLite on these files, see below) |
+| `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
 | `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution) |
@@ -31,6 +31,29 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`, `artifacts`             |
+
+## Opening a file that somebody may have open
+
+Python's `sqlite3` and KohakuVault each carry a SQLite of their own. On Linux and
+macOS a file lock belongs to the process, so inside one process the two do not see
+each other: opening the file with the second cuts the shared memory the first is
+using (the process dies with SIGBUS), and a copy taken during a write is damaged.
+Closing any plain handle on the file drops the locks of the process too. Between
+processes, and on Windows, the locks hold.
+
+One rule for session files, the session index and every other KohakuVault file:
+
+| What is needed                                   | Goes through                                                      |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| a query, check, copy or repair by `sqlite3`      | `vault/apart/process.py`: a small process of its own (about 25 ms) |
+| `sqlite3` on a file nobody else can have open    | `connect_private` in the same module                              |
+| plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `open_beside`, `close_beside` |
+| opening it with KohakuVault                      | under an occupancy lease, a `FileHold` or `beside.using`          |
+
+`tests/unit/test_database_files.py` fails on any other place that opens one. On
+Linux `utils/file/hold.py` also locks an open file by handle, so a tool or plugin
+that opens a running session by itself does no harm; macOS has no such second line.
+Where no process can be started (Android) the work is done in the same process.
 
 ## Known limits
 
