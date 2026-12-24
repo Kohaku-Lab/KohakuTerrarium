@@ -7,25 +7,30 @@ same markup and expression rules; both run the shared conformance files
 ``tests/fixtures/kt_ui_markup.json`` and ``tests/fixtures/kt_ui_expressions.json``.
 """
 
-from kohakuterrarium.builtins.kt_ui.expr import (
-    ExprError,
-    evaluate,
-    interpolate,
-    parse,
-    to_display,
-)
-from kohakuterrarium.builtins.kt_ui.fallback import render_fallback
-from kohakuterrarium.builtins.kt_ui.markup import (
-    Reading,
-    convert_block,
-    read_block,
-    split_message,
-)
-from kohakuterrarium.builtins.kt_ui.spec import (
-    SpecError,
-    ValidatedSpec,
-    json_schema,
-    validate_spec,
+from kohakuterrarium.utils.deferred import lazy_exports
+
+_EXPR = "kohakuterrarium.builtins.kt_ui.expr"
+_MARKUP = "kohakuterrarium.builtins.kt_ui.markup"
+_SPEC = "kohakuterrarium.builtins.kt_ui.spec"
+
+__getattr__, __dir__ = lazy_exports(
+    __name__,
+    {
+        "ExprError": _EXPR,
+        "Reading": _MARKUP,
+        "SpecError": _SPEC,
+        "ValidatedSpec": _SPEC,
+        "convert_block": _MARKUP,
+        "evaluate": _EXPR,
+        "interpolate": _EXPR,
+        "json_schema": _SPEC,
+        "parse": _EXPR,
+        "read_block": _MARKUP,
+        "render_fallback": "kohakuterrarium.builtins.kt_ui.fallback",
+        "split_message": _MARKUP,
+        "to_display": _EXPR,
+        "validate_spec": _SPEC,
+    },
 )
 
 __all__ = [

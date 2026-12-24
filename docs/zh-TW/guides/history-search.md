@@ -48,14 +48,13 @@ tags:
 | `api` | 網路 + API key | 相容 OpenAI 的遠端 embedder。品質最好，但按次計費。 |
 | `auto`（預設） |（無）| `model2vec`，它隨 KT 一起安裝；沒有它就用 `sentence-transformer`，兩者都沒有就只用關鍵字。不會用到付費服務。 |
 
-預設集的模型名稱（可跨 provider 使用）：
+預設集的模型名稱。每個名稱屬於一個 provider，provider 沒有的名稱會出錯：
 
-- `@tiny`：最小、最快
-- `@base`：預設平衡
-- `@retrieval`：為檢索調校
-- `@best`：最高品質
-- `@multilingual`, `@multilingual-best`：非英文工作階段
-- `@science`, `@nomic`, `@gemma`：特化用途
+- `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、
+  `@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
+- `sentence-transformer`：`@tiny`、`@small`、`@base`（沒有選擇時用它）、`@nomic`、`@gemma`、
+  `@multilingual`（70 多種語言）。
+- `api`：服務自己的模型名稱；沒有選擇時用 `text-embedding-3-small`。
 
 你也可以直接傳入 Hugging Face 路徑。
 
@@ -70,7 +69,7 @@ kt embedding "fix the login"
 ```bash
 kt embedding "fix the login" \
   --provider sentence-transformer \
-  --model @best \
+  --model @nomic \
   --dimensions 384
 ```
 
@@ -87,7 +86,7 @@ kt embedding "fix the login" \
 kt history rebuild SESSION
 kt history rebuild SESSION --dry-run
 kt history rebuild SESSION --vectors drop
-kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
+kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @base
 ```
 
 已有向量時必須明確選擇（參數或互動提示）：重新計算 embedding，可能會下載模型或產生 API
@@ -149,8 +148,9 @@ history:
 都繼續有效；模型只會看到新名稱。
 
 搜尋最多等待索引 30 秒，然後用已索引的部分回答並說明比例。索引在背景繼續，
-搜尋被取消時也一樣，重啟後從中斷處接著做。模型失敗或太慢時，`auto` 和 `hybrid`
-改用關鍵字並說明原因（頁面會顯示在結果上方）；明確指定 `semantic` 時則回傳錯誤。
+搜尋被取消時也一樣，重啟後從中斷處接著做。`fts` 從不載入模型。模型失敗或太慢時，`auto` 和
+`hybrid` 改用關鍵字並說明；明確指定 `semantic` 時則回傳錯誤，網頁上的搜尋則改用關鍵字並附上
+`warning`。還在執行的模型呼叫不會重複：在它結束之前，後面的搜尋都用關鍵字。
 
 工具參數（形狀；實際語法取決於你的 `tool_format`，下面以 bracket 格式示範）：
 
@@ -163,7 +163,7 @@ history:
 [search_history/]
 ```
 
-每個命中都顯示在前後事件之間（`before` 和 `after`，預設各 1 個）。工具呼叫或
+每個命中都顯示在前後事件之間（`before` 和 `after`，預設各 1 個，最多 10 個）；`k` 預設 5，最多 50。工具呼叫或
 結果只佔一行：工具、主要參數、狀態、長度和命中的文字；`full` 顯示全部。
 `types`、`tool` 和 `rounds`（`7`、`5-9`、`5-`、`-9`）縮小搜尋範圍，並先於排名生效。
 
@@ -222,7 +222,8 @@ store.close()
 
 ## 延伸閱讀
 
+- [生物的記憶](../concepts/modules/history-and-compaction.md#生物的記憶)：生物自己保存的筆記，不需要搜尋。
 - [工作階段](sessions.md)：歷史搜尋建立在 `.kohakutr` 格式之上。
 - [外掛](plugins.md)：seamless-memory 外掛模式（`pre_llm_call` 檢索）。
-- [參考 / CLI](../reference/cli.md)：`kt embedding`、`kt search` 的旗標。
+- [參考 / CLI](../reference/cli.md)：`kt embedding`、`kt search`、`kt history rebuild` 的旗標。
 - [概念 / 歷史與壓縮](../concepts/modules/history-and-compaction.md)：背後的設計理由。

@@ -33,7 +33,7 @@ tags:
 
 ## 已安裝的應用程式包含什麼
 
-一個直譯器、啟動器，以及一個 KohakuTerrarium 發佈版本。首次啟動時，它會把該版本解壓縮到 `~/.kohakuterrarium/runtime`，並在視窗中顯示進度。之後的啟動直接重用；更新會換入較新的版本，而不需要重新安裝應用程式。會啟動 Python 的工具（`python` 工具、MCP 伺服器、套件的相依安裝）使用隨應用程式打包的直譯器。
+一個直譯器、啟動器，以及一個 KohakuTerrarium 發佈版本。首次啟動時，它會把該版本解壓縮到 `~/.kohakuterrarium/runtime`，並在視窗中顯示進度。之後的啟動直接重用；更新會換入較新的版本，而不需要重新安裝應用程式。會啟動 Python 的工具（`python` 工具、MCP 伺服器、套件的相依安裝）使用隨應用程式打包的直譯器。`.AppImage` 只在應用程式執行時開啟，所以那裡的直譯器是 `~/.kohakuterrarium/runtime/image` 中的一份副本。
 
 ## 更新
 

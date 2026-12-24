@@ -65,6 +65,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_content,
     unpack_creature_build_input,
 )
+from kohakuterrarium.terrarium.creature.status_read import status_read
 from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.errors import (
@@ -85,10 +86,13 @@ class _NotHostedHere(KeyError):
     """
 
 
-def _added(creature: Creature, defaults: dict[str, Any] | None) -> dict[str, Any]:
-    """What the host is told of a creature it asked for, with ``defaults`` or without."""
-    info = replace(creature_to_info(creature), prepared=bool(defaults))
-    return pack_creature_info(info)
+async def _added(
+    creatures: list[Creature], defaults: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """What the host is told of creatures it asked for, with ``defaults`` or without."""
+    async with status_read(creatures):
+        infos = [creature_to_info(creature) for creature in creatures]
+    return [pack_creature_info(replace(i, prepared=bool(defaults))) for i in infos]
 
 
 class TerrariumRuntimeAdapter:
@@ -463,7 +467,7 @@ class TerrariumRuntimeAdapter:
                     await self._start_recipe(members, graph.graph_id)
                 return {
                     "graph": pack_graph_topology(graph),
-                    "creatures": [_added(one, defaults) for one in members],
+                    "creatures": await _added(members, defaults),
                 }
             case "discard_recipe":
                 graph_id = str(msg.body.get("graph_id") or "")
@@ -506,7 +510,8 @@ class TerrariumRuntimeAdapter:
                     await self._attach_then_start(creature, start)
                 if msg.body.get("enroll"):
                     await self._engine.enroll_members(creature.graph_id)
-                return {"creature_info": _added(creature, defaults)}
+                (info,) = await _added([creature], defaults)
+                return {"creature_info": info}
 
             case "spawn_creature":
                 creature = await spawn_creature(
@@ -516,7 +521,8 @@ class TerrariumRuntimeAdapter:
                     prewarm=self._prewarm_identity,
                     start=self._start_added,
                 )
-                return {"creature_info": pack_creature_info(creature_to_info(creature))}
+                (info,) = await _added([creature])
+                return {"creature_info": info}
 
             case "remove_creature":
                 cid = msg.body["creature_id"]

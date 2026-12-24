@@ -124,7 +124,7 @@ class CLIInput(BaseInputModule):
         self._stopped.set()
         if self._command_answer is not None and not self._command_answer.done():
             self._command_answer.cancel()
-        prompt_line.leave()
+        prompt_line.end()
         logger.debug("CLI input stopped")
 
     async def get_input(self) -> TriggerEvent | None:
@@ -306,7 +306,7 @@ class NonBlockingCLIInput(BaseInputModule):
 
     async def _on_stop(self) -> None:
         """Leave any Windows blocking read to finish in its daemon thread."""
-        prompt_line.leave()
+        prompt_line.end()
 
     @property
     def exit_requested(self) -> bool:
