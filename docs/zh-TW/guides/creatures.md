@@ -274,7 +274,7 @@ triggers:
     class: WebhookTrigger
 ```
 
-可以用的種類：`timer`、`context`、`channel`、`custom`、`package`。要在固定的鐘點執行，用 `add_schedule`（見[工具與子代理](#工具與子代理)）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
+可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與子代理](#工具與子代理)）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
 
 ## 啟動觸發器
 

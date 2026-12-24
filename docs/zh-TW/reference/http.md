@@ -1260,7 +1260,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）。未知的 kind 不會出現在回應中。
+  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`returns`（其他機器上沒能恢復的工作階段）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存工作階段的內容，不含最後使用時間）、`pearls`（所有已儲存工作階段的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
   `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；工作階段開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台機器上的
   輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。

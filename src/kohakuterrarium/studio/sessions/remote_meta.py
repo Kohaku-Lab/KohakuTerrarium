@@ -44,6 +44,15 @@ def is_missing(
     return is_away(service, meta) or record_of(service).is_expected(place)
 
 
+def missing_error(
+    service: "TerrariumService", session_id: str, meta: dict[str, Any]
+) -> KeyError:
+    """What a caller hears about the session of ``meta`` that ``is_missing``."""
+    if is_away(service, meta):
+        return KeyError(f"machine {meta['on_node']!r} is not connected")
+    return KeyError(f"session {session_id!r} does not run on {meta['on_node']!r} now")
+
+
 def update_remote_creature_model_meta(
     meta_registry: dict[str, dict[str, Any]],
     creature_id: str,

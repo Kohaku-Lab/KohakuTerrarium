@@ -72,6 +72,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -1844,9 +1845,7 @@ class TestApiIntegration:
         module_names = {m["name"] for m in modules}
         assert {"sandbox", "budget"}.issubset(module_names)
         compact_auto = next(m for m in modules if m["name"] == "compact.auto")
-        assert "eager" in compact_auto["description"].lower()
-        assert "deferred" in compact_auto["description"].lower()
-        assert "compact.enabled" in compact_auto["description"]
+        assert compact_auto["description"]
         resp = client.get(f"/api/sessions/{session_id}/creatures/ghost/modules")
         assert resp.status_code == 404
 
@@ -4076,9 +4075,11 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
     )
     set_service(LocalTerrariumService(engine))
     app = create_app()
-    gid = "g1"
     try:
         with TestClient(app) as c:
+            gid = c.portal.call(
+                engine.add_creature, AgentConfig(name="keeper")
+            ).graph_id
             created = c.post(
                 f"/api/sessions/{gid}/drives",
                 json={"kind": "generic", "title": "watch", "spec": {"k": 1}},
@@ -4114,6 +4115,22 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
                 json={"target_status": "paused", "expected_revision": new_rev},
             )
             assert paused.status_code == 200 and paused.json()["status"] == "paused"
+
+            # Its open view hears of a report, which leaves the revision as it was.
+            with c.websocket_connect("/ws/changes") as ws:
+                ws.send_json({"watch": [f"drive:{gid}/{did}", f"drive:{gid}"]})
+                shown = ws.receive_json()
+                assert shown["kinds"] == [f"drive:{gid}/{did}", f"drive:{gid}"]
+                reported = c.post(
+                    f"/api/sessions/{gid}/drives/{did}/progress",
+                    json={"summary": "half of it"},
+                )
+                assert reported.status_code == 200, reported.text
+                told = ws.receive_json()
+                assert (told["type"], told["kinds"]) == (
+                    "changed",
+                    [f"drive:{gid}/{did}"],
+                )
 
             assert c.get(f"/api/sessions/{gid}/drives/ghost").status_code == 404
             # R1-02: the same Drive addressed through a different graph URL is

@@ -209,8 +209,14 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
 
         # Asking nothing it is only away after a restart; it finds the merged session, of
         # which its key does not know the name, and waits on through the next restart.
-        waiting = asyncio.create_task(agent.run("wait"))
-
+        # The page that shows it hears that it listens.
+        shown = f"guests:{(await kt.open())['runtime_id']}"
+        async with connect(kt.url.replace("http", "ws") + "/ws/changes") as page:
+            await page.send(json.dumps({"watch": [shown]}))
+            assert json.loads(await page.recv())["type"] == "watching"
+            waiting = asyncio.create_task(agent.run("wait"))
+            told = json.loads(await asyncio.wait_for(page.recv(), 30))
+            assert (told["type"], told["kinds"]) == ("changed", [shown])
         await kt.hears()
         await kt.restart(name)
         await kt.hears()

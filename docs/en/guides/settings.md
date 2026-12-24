@@ -65,12 +65,12 @@ window and stays with the session.
 A creature you write starts with the same look every time when you choose one on its page
 in Studio, or with [`look:`](../reference/configuration.md#top-level-fields) in its config.
 
-## Files
+## Files and log files
 
 The settings are files in `~/.kohakuterrarium/`, or in the folder that
 `KT_CONFIG_DIR` names. [Configuration](../reference/configuration.md) describes each.
-Sessions are in `sessions/` below it, logs in `logs/`. Deleting old log files never
-touches a session.
+Sessions are in `sessions/` below it, logs in `logs/`. KT keeps its log
+files for 30 days, or as long as you set. Deleting old log files never touches a session.
 
 ## The Check page
 
