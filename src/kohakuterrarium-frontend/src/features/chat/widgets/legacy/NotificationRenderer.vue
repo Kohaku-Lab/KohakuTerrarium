@@ -3,10 +3,10 @@
        inline ``surface=chat`` form. -->
   <div class="ui-event-card" :class="['accent-' + (spec.level || 'info')]">
     <div class="ui-event-header">
-      <span :class="notificationIconClass(spec.level)" class="text-sm" />
-      <span class="text-xs font-medium">{{ spec.title || levelLabel }}</span>
+      <span :class="notificationIconClass(spec.level)" class="kt-text-body" />
+      <span class="kt-text-body font-medium">{{ spec.title || levelLabel }}</span>
     </div>
-    <div class="text-sm py-1 px-1">{{ spec.text || "" }}</div>
+    <div class="kt-text-body py-1 px-1">{{ spec.text || "" }}</div>
     <div v-if="spec.action && !isResolved" class="mt-2">
       <el-button :type="confirmButtonType(spec.action.style)" size="small" @click="host.send(spec.action.id, {})">
         {{ spec.action.label || spec.action.id }}

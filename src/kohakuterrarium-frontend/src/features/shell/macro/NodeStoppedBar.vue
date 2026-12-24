@@ -1,5 +1,5 @@
 <template>
-  <div v-if="node.isStopped" ref="bar" class="kt-stopped-bar kt-tap fixed top-0 inset-x-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 text-xs border-b border-coral/40 text-warm-800 dark:text-warm-100" role="alert" data-test="node-stopped">
+  <div v-if="node.isStopped" ref="bar" class="kt-stopped-bar kt-tap fixed top-0 inset-x-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 kt-text-body border-b border-coral/40 text-warm-800 dark:text-warm-100" role="alert" data-test="node-stopped">
     <span class="min-w-0 break-words text-center"><span class="i-carbon-warning-alt inline-block align-[-2px] mr-1.5 text-coral" aria-hidden="true" />{{ node.nextTry ? t("node.stoppedUntil", { time: node.nextTry }) : t("node.stopped") }}</span>
     <button type="button" class="shrink-0 px-3 py-0.5 rounded-md bg-[var(--kg-solid-coral)] text-white font-medium disabled:opacity-60" :disabled="node.asking" data-test="node-start" @click="start">{{ t("node.start") }}</button>
   </div>

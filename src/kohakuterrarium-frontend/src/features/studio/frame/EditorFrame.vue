@@ -30,7 +30,7 @@
       </Splitpanes>
     </div>
 
-    <footer v-if="$slots.status" class="kt-v2-chrome kt-v2-line shrink-0 h-7 flex items-center gap-2 px-4 text-[11px] whitespace-nowrap text-warm-500 border-t">
+    <footer v-if="$slots.status" class="kt-v2-chrome kt-v2-line shrink-0 h-7 flex items-center gap-2 px-4 kt-text-caption whitespace-nowrap text-warm-500 border-t">
       <slot name="status" />
     </footer>
   </div>
@@ -51,7 +51,7 @@ const props = defineProps({
   /** Open views [{ id, label, icon?, dirty?, pinned? }]; the strip shows from two. */
   tabs: { type: Array, default: () => [] },
   activeTab: { type: String, default: "" },
-  defaultLeft: { type: Number, default: 220 },
+  defaultLeft: { type: Number, default: 240 },
   defaultRight: { type: Number, default: 320 },
   minLeft: { type: Number, default: 160 },
   minRight: { type: Number, default: 220 },

@@ -13,7 +13,7 @@ import { pointingAttachment } from "@/features/canvas/pointing/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { artifactFileName } from "@/features/session/model/widgets/widgetData"
+import { artifactFileName, artifactViewer } from "@/features/session/model/widgets/widgetData"
 import { copyImage, copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { useI18n } from "@/platform/i18n/i18n"
 import { pearlFile } from "@/features/canvas/store/pearlFile"
@@ -55,6 +55,13 @@ export function useCanvasView() {
         active.value?.local?.type === "markdown") &&
       !(comparing.value && older.value && active.value?.pearl?.kind !== "page"),
   )
+  // Whether it shows a text, which has a size of its own; a page and a picture have none.
+  const hasText = computed(() => {
+    const { pearl, draft, local } = active.value || {}
+    if (editing.value || (hasSource.value && source.value) || (draft && !pearl)) return true
+    if (pearl) return ["doc", "code"].includes(pearl.kind)
+    return !!local && ["markdown", "code"].includes(artifactViewer(local))
+  })
   const canPoint = computed(
     () =>
       !!active.value?.pearl &&
@@ -315,6 +322,7 @@ export function useCanvasView() {
     togglePointing,
     pointed,
     hasSource,
+    hasText,
     sourceLabel,
     actions,
     lists,

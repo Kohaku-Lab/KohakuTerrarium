@@ -1,5 +1,5 @@
 <template>
-  <div v-if="said" class="flex items-start gap-1.5 text-[12px] text-warm-600 dark:text-warm-300" role="status" data-test="search-reading">
+  <div v-if="said" class="flex items-start gap-1.5 kt-text-caption text-warm-600 dark:text-warm-300" role="status" data-test="search-reading">
     <span class="i-carbon-circle-dash animate-spin shrink-0 mt-0.5 text-amber" />
     <span>{{ said }}</span>
   </div>

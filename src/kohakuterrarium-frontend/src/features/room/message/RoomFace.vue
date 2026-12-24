@@ -1,7 +1,7 @@
 <template>
   <span class="room-face relative shrink-0 rounded-full flex items-center justify-center font-semibold uppercase bg-warm-200 dark:bg-warm-700 text-warm-700 dark:text-warm-200" aria-hidden="true">
     <LookFace :id="look" :size="28" class="room-face__look">{{ Array.from(name)[0] || "" }}</LookFace>
-    <span v-if="state" class="room-face__mark absolute flex items-center justify-center rounded-full"><CreatureMark :state="state" class="text-[10px]" /></span>
+    <span v-if="state" class="room-face__mark absolute flex items-center justify-center rounded-full"><CreatureMark :state="state" class="kt-text-micro" /></span>
   </span>
 </template>
 
@@ -22,7 +22,7 @@ const look = computed(() => (ctx?.instance.value?.creatures || []).find((one) =>
 .room-face {
   width: 1.75rem;
   height: 1.75rem;
-  font-size: 0.75rem;
+  font-size: var(--kt-fs-caption);
 }
 .room-face__look {
   width: 100% !important;

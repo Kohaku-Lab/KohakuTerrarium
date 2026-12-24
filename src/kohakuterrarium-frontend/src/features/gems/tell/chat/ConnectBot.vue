@@ -7,7 +7,7 @@
       <li v-for="(step, i) in steps" :key="i"><MarkedText :text="step" /></li>
     </ol>
     <div class="flex items-center gap-2">
-      <input v-model="token" data-control="chat.token" type="password" autocomplete="off" class="kt-v2-card kt-v2-b flex-1 min-w-0 h-9 px-3 !rounded-lg border outline-none focus:!border-iolite font-mono text-[13px] text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('gems.chat.token')" :aria-label="t('gems.chat.token')" data-test="gem-chat-token" />
+      <input v-model="token" data-control="chat.token" type="password" autocomplete="off" class="kt-v2-card kt-v2-b flex-1 min-w-0 h-9 px-3 !rounded-lg border outline-none focus:!border-iolite font-mono kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('gems.chat.token')" :aria-label="t('gems.chat.token')" data-test="gem-chat-token" />
       <button type="submit" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!token.trim() || busy" data-control="chat.connect" data-test="gem-chat-send">{{ t(busy ? "gems.chat.connecting" : "gems.chat.connect") }}</button>
     </div>
   </form>

@@ -1,44 +1,44 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col text-xs" data-test="creature-memory">
+  <div class="h-full min-h-0 flex flex-col kt-text-caption" data-test="creature-memory">
     <div v-if="!creature" class="px-3 py-6 text-center text-warm-400">{{ t("memory.noCreature") }}</div>
     <template v-else>
-      <div v-if="away" class="shrink-0 px-3 py-1.5 text-[11px] leading-relaxed text-warm-500" role="status" data-test="memory-away">{{ t("memory.away", { machine: away }) }}</div>
-      <div v-if="error" class="shrink-0 px-3 py-1 text-[11px] text-coral" role="alert">{{ error }}</div>
+      <div v-if="away" class="shrink-0 px-3 py-1.5 kt-text-caption leading-relaxed text-warm-500" role="status" data-test="memory-away">{{ t("memory.away", { machine: away }) }}</div>
+      <div v-if="error" class="shrink-0 px-3 py-1 kt-text-caption text-coral" role="alert">{{ error }}</div>
       <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-1.5">
         <div v-if="!notes.length && !loading && !adding" class="py-4 px-2 text-center text-warm-400">
           <div class="text-warm-500">{{ t("memory.empty") }}</div>
-          <div class="mt-1 text-[11px] leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
+          <div class="mt-1 kt-text-caption leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
         </div>
         <MemoryNote v-for="note in own" :key="note.name" :note="note" :write="write" :can-share="hasTeam" :can-keep="!!keptFor" />
         <template v-if="team.length">
-          <div class="mt-1.5 text-[10px] text-warm-500" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
+          <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
           <MemoryNote v-for="note in team" :key="`team:${note.name}`" :note="note" :write="write" :can-keep="!!keptFor" />
         </template>
         <template v-if="kept.length">
-          <div class="mt-1.5 text-[10px] text-warm-500" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
+          <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
           <MemoryNote v-for="note in kept" :key="`kept:${note.name}`" :note="note" :write="write" :can-share="hasTeam" />
-          <div v-if="keptFor?.path" class="text-[10px] leading-relaxed text-warm-500" data-test="memory-files">
+          <div v-if="keptFor?.path" class="kt-text-micro leading-relaxed text-warm-500" data-test="memory-files">
             {{ t("memory.kept.files") }} <span class="font-mono break-all select-all">{{ keptFor.path }}</span>
           </div>
         </template>
       </div>
-      <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-[11px] text-warm-500" role="status" data-test="memory-deleted">
+      <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="memory-deleted">
         <span class="truncate">{{ t("memory.deleted", { name: deleted.name }) }}</span>
         <button class="shrink-0 text-iolite dark:text-iolite-light hover:underline" @click="undo">{{ t("memory.undo") }}</button>
       </div>
       <form v-if="adding" class="shrink-0 kt-v2-line border-t px-3 py-2 flex flex-col gap-1.5" data-test="memory-new" @submit.prevent="add" @keydown.esc.stop.prevent="stopAdding">
         <input ref="nameInput" v-model="name" :placeholder="t('memory.name')" :aria-label="t('memory.name')" class="kt-memory-field font-mono" maxlength="200" />
         <textarea v-model="text" rows="3" :placeholder="t('memory.text')" :aria-label="t('memory.text')" class="kt-memory-field" @keydown.ctrl.enter.prevent="add" @keydown.meta.enter.prevent="add" />
-        <div v-if="places.length > 1" class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-warm-600 dark:text-warm-300" role="radiogroup" :aria-label="t('memory.for')">
+        <div v-if="places.length > 1" class="flex flex-wrap gap-x-3 gap-y-1 kt-text-caption text-warm-600 dark:text-warm-300" role="radiogroup" :aria-label="t('memory.for')">
           <label v-for="one in places" :key="one" class="flex items-center gap-1"><input v-model="place" type="radio" class="accent-iolite" :value="one" :data-test="`memory-for-${one}`" />{{ t(`memory.for.${one}`) }}</label>
         </div>
         <MemoryConflict v-if="taken" :note="taken" exists @mine="add(taken)" @theirs="stopAdding" />
         <div v-else class="flex justify-end gap-1">
-          <button type="button" class="h-6 px-2 rounded text-[11px] text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" @click="stopAdding">{{ t("memory.cancel") }}</button>
-          <button type="submit" class="h-6 px-2 rounded text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/10 disabled:opacity-40" :disabled="!name.trim() || !text.trim()">{{ t("memory.save") }}</button>
+          <button type="button" class="h-6 px-2 rounded kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" @click="stopAdding">{{ t("memory.cancel") }}</button>
+          <button type="submit" class="h-6 px-2 rounded kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/10 disabled:opacity-40" :disabled="!name.trim() || !text.trim()">{{ t("memory.save") }}</button>
         </div>
       </form>
-      <button v-else class="shrink-0 kt-v2-line border-t px-3 py-2 flex items-center gap-1.5 text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="memory-add" @click="startAdding"><span class="i-carbon-add" />{{ t("memory.add") }}</button>
+      <button v-else class="shrink-0 kt-v2-line border-t px-3 py-2 flex items-center gap-1.5 kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="memory-add" @click="startAdding"><span class="i-carbon-add" />{{ t("memory.add") }}</button>
     </template>
   </div>
 </template>
@@ -152,6 +152,7 @@ watch(
 
 <style>
 .kt-memory-field {
-  @apply w-full min-w-0 rounded border border-solid border-warm-300 dark:border-warm-700 bg-transparent px-1.5 py-1 text-[11px] text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite;
+  @apply w-full min-w-0 rounded border border-solid border-warm-300 dark:border-warm-700 bg-transparent px-1.5 py-1 text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite;
+  font-size: var(--kt-fs-body);
 }
 </style>

@@ -3,7 +3,7 @@
   <div v-else-if="ready" class="m-auto flex flex-col items-center">
     <LabEmptyHero :starts="starts" @new="$emit('new', $event)">
       <template v-if="offers" #default
-        ><button type="button" class="mt-1.5 min-h-11 sm:min-h-8 px-3 rounded-lg text-xs font-medium border-none bg-iolite text-white hover:bg-iolite-shadow" data-test="lab-setup" @click="connectModel">{{ t("setup.connect") }}</button></template
+        ><button type="button" class="mt-1.5 min-h-11 sm:min-h-8 px-3 rounded-lg kt-text-body font-medium border-none bg-iolite text-white hover:bg-iolite-shadow" data-test="lab-setup" @click="connectModel">{{ t("setup.connect") }}</button></template
       >
     </LabEmptyHero>
   </div>

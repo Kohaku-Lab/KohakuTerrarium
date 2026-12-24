@@ -55,6 +55,11 @@
       </button>
     </div>
 
+    <div class="kt-v2-line mt-3 min-h-[52px] flex items-center gap-3 px-4 border-t text-[15.5px] text-warm-800 dark:text-warm-100" data-test="inside-text-size">
+      <span class="i-carbon-text-scale w-5 text-[17px] shrink-0" /><span class="flex-1 min-w-0">{{ t("textSize.of", { place: t("textSize.place.chat") }) }}</span
+      ><TextSizeSteps place="chat" />
+    </div>
+
     <div :class="HEAD">{{ t("touch.session.actions") }}</div>
     <button v-for="action in actions" :key="action.id" type="button" :class="[ROW, 'kt-v2-line w-full !min-h-[52px] border-x-0 border-b-0 border-t disabled:opacity-40', action.danger ? '!text-coral-shadow dark:!text-coral-light' : '']" :disabled="action.disabled" :data-test="`inside-${action.id}`" @click="action.run"><span :class="action.icon" class="w-5 text-[17px] shrink-0" />{{ action.label }}</button>
     <div class="h-3" />
@@ -67,6 +72,7 @@ import { computed, onBeforeUnmount, onMounted } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
+import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"

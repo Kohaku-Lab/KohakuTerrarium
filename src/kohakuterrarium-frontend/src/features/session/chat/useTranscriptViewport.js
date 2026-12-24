@@ -417,7 +417,8 @@ export function useTranscriptViewport({
   function savePosition(inst = instanceId.value, tab = tabKey.value) {
     const el = viewportEl.value
     const key = scrollKey(inst, tab)
-    if (!el || !key || !shown) return
+    // A column that hides and goes at once is told so before `shown` is.
+    if (!el || !key || !shown || el.isConnected === false) return
     // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
     if (isNearBottom.value && !isHistoryMode.value) scrollPositions.delete(key)
     else scrollPositions.set(key, el.scrollTop)

@@ -2,23 +2,23 @@
   <div class="space-y-3" data-test="overlays-settings">
     <p class="kt-text-caption text-warm-500">{{ t("overlays.description") }}</p>
     <section v-if="pets.length" class="kt-v2-card space-y-3 p-4" :aria-label="t('overlays.pet.title')" data-test="pet-selection">
-      <h3 class="text-sm font-semibold">{{ t("overlays.pet.title") }}</h3>
+      <h3 class="kt-text-body font-semibold">{{ t("overlays.pet.title") }}</h3>
       <p class="kt-text-caption text-warm-500">{{ t("overlays.pet.hint") }}</p>
       <div class="flex flex-wrap items-end gap-4">
-        <label class="flex min-w-48 flex-1 flex-col gap-2 text-sm"
+        <label class="flex min-w-48 flex-1 flex-col gap-2 kt-text-body"
           >{{ t("overlays.pet.type") }}
           <select :value="choice.selected || ''" class="min-h-10 rounded border border-warm-300 bg-transparent px-3 dark:border-warm-600" data-test="pet-type" @change="selectPet($event.target.value)">
             <option v-if="!pets.some((o) => o.key === choice.selected)" :value="choice.selected || ''" disabled>{{ t("overlays.pet.unavailable") }}</option>
             <option v-for="pet in pets" :key="pet.key" :value="pet.key">{{ pet.label }}</option>
           </select>
         </label>
-        <label class="flex min-h-10 items-center gap-3 text-sm">{{ t("overlays.pet.show") }}<el-switch :model-value="choice.visible" :disabled="!pets.some((o) => o.key === choice.selected)" data-test="pet-switch" @change="setPetVisible" /></label>
+        <label class="flex min-h-10 items-center gap-3 kt-text-body">{{ t("overlays.pet.show") }}<el-switch :model-value="choice.visible" :disabled="!pets.some((o) => o.key === choice.selected)" data-test="pet-switch" @change="setPetVisible" /></label>
       </div>
     </section>
     <div v-for="overlay in list" :key="overlay.key" class="kt-v2-card px-4 py-3" data-test="overlay-row">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <div class="truncate text-sm font-medium">{{ overlay.label }}</div>
+          <div class="truncate kt-text-body font-medium">{{ overlay.label }}</div>
           <div class="truncate kt-text-caption text-warm-500">{{ overlay.pkg }}</div>
         </div>
         <div class="flex items-center gap-2">
@@ -34,7 +34,7 @@
         {{ windowFailure(overlay.key) }} <button type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>
       </p>
       <details v-if="settingsFor(overlay)" class="mt-3 border-t border-warm-200 pt-3 dark:border-warm-700" data-test="overlay-settings" @toggle="(event) => (expanded[overlay.key] = event.target.open)">
-        <summary class="cursor-pointer text-sm">{{ settingsFor(overlay).label }}</summary>
+        <summary class="cursor-pointer kt-text-body">{{ settingsFor(overlay).label }}</summary>
         <component :is="settingsFor(overlay).component" v-if="expanded[overlay.key]" :active="true" />
       </details>
     </div>

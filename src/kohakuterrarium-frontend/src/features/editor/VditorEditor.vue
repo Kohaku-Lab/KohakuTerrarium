@@ -1,18 +1,22 @@
 <template>
-  <div ref="editorEl" class="h-full w-full overflow-hidden" @input.capture="onInput" @keydown.capture="onKeydown" @click.capture="onClick" />
+  <div ref="editorEl" class="h-full w-full overflow-hidden" :style="{ '--kt-editor-text': textSize }" @input.capture="onInput" @keydown.capture="onKeydown" @click.capture="onClick" />
 </template>
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 import Vditor from "vditor"
 import "vditor/dist/index.css"
+import { version } from "vditor/package.json"
 
+import "@/features/chat/message/code-theme.css"
 import { useThemeStore } from "@/platform/theme/theme"
 
 const props = defineProps({
   buffer: { type: Object, default: null },
   content: { type: String, default: "" },
   filePath: { type: String, default: "" },
+  // How much larger than usual the text is.
+  textSize: { type: Number, default: 1 },
 })
 
 const emit = defineEmits(["edit", "change", "save"])
@@ -76,9 +80,19 @@ function onClick(event) {
   if (event.target.closest?.(".vditor-toolbar")) Promise.resolve().then(flushChange)
 }
 
+/** Fill the place where Vditor puts its colours of code: they would replace those of every code on the page. */
+function keepCodeColours() {
+  if (document.getElementById("vditorHljsStyle")) return
+  const place = document.createElement("link")
+  place.id = "vditorHljsStyle"
+  place.setAttribute("href", `https://unpkg.com/vditor@${version}/dist/js/highlight.js/styles/github.min.css`)
+  document.head.append(place)
+}
+
 onMounted(() => {
   if (!editorEl.value) return
   const initialContent = props.content
+  keepCodeColours()
 
   vd = new Vditor(editorEl.value, {
     mode: "ir", // instant rendering (WYSIWYG-ish)
@@ -151,13 +165,13 @@ onBeforeUnmount(() => {
 .vditor {
   border: none !important;
   border-radius: 0 !important;
-  font-size: 13px !important;
+  font-size: var(--kt-fs-body) !important;
   max-width: 100% !important;
 }
 .vditor-ir pre.vditor-reset,
 .vditor-sv pre.vditor-reset,
 .vditor-wysiwyg pre.vditor-reset {
-  font-size: 13px !important;
+  font-size: calc(1rem * var(--kt-editor-text, 1)) !important;
   line-height: 1.5 !important;
   padding: 8px 16px !important;
   word-wrap: break-word !important;
@@ -173,7 +187,7 @@ onBeforeUnmount(() => {
   font-size: 1.1em !important;
 }
 .vditor-toolbar {
-  font-size: 12px !important;
+  font-size: var(--kt-fs-caption) !important;
   padding: 2px 4px !important;
 }
 .vditor-toolbar__item {

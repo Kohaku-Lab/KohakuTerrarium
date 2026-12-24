@@ -33,7 +33,7 @@
         ><el-switch :model-value="hasQuiet" data-test="gem-quiet" @change="setQuiet"
       /></label>
       <div v-if="hasQuiet" class="flex items-center gap-2 kt-text-body text-warm-600 dark:text-warm-400">
-        <input v-for="key in ['quiet_from', 'quiet_to']" :key="key" type="time" class="kt-v2-card kt-v2-b h-9 px-2 border dark:[color-scheme:dark] font-mono text-[13px] text-warm-800 dark:text-warm-100" :class="key === 'quiet_to' ? 'order-2' : ''" :value="draft.settings[key]" :aria-label="t(`gems.tell.${key}`)" :data-test="`gem-${key}`" @change="setTime(key, $event.target.value)" />
+        <input v-for="key in ['quiet_from', 'quiet_to']" :key="key" type="time" class="kt-v2-card kt-v2-b h-9 px-2 border dark:[color-scheme:dark] font-mono kt-text-body text-warm-800 dark:text-warm-100" :class="key === 'quiet_to' ? 'order-2' : ''" :value="draft.settings[key]" :aria-label="t(`gems.tell.${key}`)" :data-test="`gem-${key}`" @change="setTime(key, $event.target.value)" />
         <span class="order-1">–</span>
       </div>
       <span :class="HINT">{{ t(hasQuiet ? "gems.tell.quietHint" : "gems.tell.noQuietHint") }}</span>
