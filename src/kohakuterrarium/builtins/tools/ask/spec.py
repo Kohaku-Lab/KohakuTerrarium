@@ -107,7 +107,7 @@ async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, A
 
 
 def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
-    entries = [str(one) for one in _entries(raw)]
+    entries = [_written(one) for one in _entries(raw)]
     if len(entries) > MAX_CALLS:
         raise ValueError(f"`then` takes up to {MAX_CALLS} calls")
     registry = getattr(shelf.agent, "registry", None)
@@ -121,6 +121,20 @@ def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
         read_call(one, cwd, current_call, lambda args: describe_args(shown_args(args)))
         for one in entries
     ]
+
+
+def _written(entry: Any) -> str:
+    """An entry of ``then`` as text, also when it is given as an object."""
+    if not isinstance(entry, dict):
+        return str(entry)
+    if entry.keys() == {"command"}:
+        return str(entry["command"])
+    rest = dict(entry)
+    tool = rest.pop("tool", None) or rest.pop("name", None)
+    args = rest.pop("args", None) or rest.pop("arguments", None) or rest
+    if not tool:
+        raise ValueError("an entry of `then` is a command, or TOOL {json arguments}")
+    return f"{tool} {args if isinstance(args, str) else json.dumps(args)}"
 
 
 def _entries(raw: Any) -> list[Any]:

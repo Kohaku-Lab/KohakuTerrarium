@@ -49,11 +49,12 @@ function makeContext({
   current = "codex/gpt-6@reasoning=high",
   maxContext = 300000,
   window = 400000,
+  models = MODELS,
 } = {}) {
   const switchModel = vi.fn(async ({ selector }) => selector)
   const inventory = createModelInventory({
     getHostKey: () => `context-${Math.random()}`,
-    fetchModels: async () => MODELS,
+    fetchModels: async () => models,
   })
   return {
     instance: ref({
@@ -82,8 +83,9 @@ const ElInputStub = {
   template: `<input :value="modelValue" :placeholder="placeholder" @input="$emit('update:modelValue', $event.target.value)" />`,
 }
 
-async function openSwitcher(context) {
+async function openSwitcher(context, { stubs = {}, ...options } = {}) {
   const wrapper = mount(ModelSwitcher, {
+    ...options,
     global: {
       provide: { [MODEL_SWITCHER_CONTEXT]: context },
       stubs: {
@@ -97,6 +99,7 @@ async function openSwitcher(context) {
         ElSelect: true,
         ElIcon: { template: "<span><slot /></span>" },
         ArrowDown: true,
+        ...stubs,
       },
     },
   })
@@ -227,5 +230,47 @@ describe("model switcher context length", () => {
     expect(field(wrapper).exists()).toBe(false)
     expect(selector(wrapper)).toBe("codex/legacy@context=1m")
     expect(wrapper.findAll(".variation-chip").some((chip) => chip.text() === "1m")).toBe(true)
+  })
+
+  it("finds a model of another provider and takes it, by keyboard alone", async () => {
+    const local = ["alpha", "beta", "gamma"].map((name) => ({
+      provider: "local",
+      name,
+      model: name,
+      available: true,
+    }))
+    const context = makeContext({ models: [...MODELS, ...local] })
+    const wrapper = await openSwitcher(context, {
+      attachTo: document.body,
+      stubs: { ElInput: false },
+    })
+    const press = (key) =>
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }))
+    const rows = () => wrapper.findAll(".model-row")
+    const search = wrapper.find("input")
+
+    await search.setValue("local")
+    await flushPromises()
+    expect(rows()).toHaveLength(3)
+    expect(rows().filter((row) => row.attributes("tabindex") === "0")).toHaveLength(1)
+
+    search.element.focus()
+    press("ArrowDown")
+    press("End")
+    expect(document.activeElement).toBe(rows()[2].element)
+    press("Home")
+    press("ArrowUp")
+    expect(document.activeElement).toBe(search.element)
+    press("ArrowDown")
+    press("ArrowDown")
+    const taken = rows()[1]
+    expect(document.activeElement).toBe(taken.element)
+    await taken.trigger("click")
+    press("Enter")
+    await flushPromises()
+    const [{ selector: sent }] = context.switchModel.mock.calls[0]
+    expect(sent).toMatch(/^local\//)
+    expect(taken.text()).toContain(sent.split("/")[1])
+    wrapper.unmount()
   })
 })

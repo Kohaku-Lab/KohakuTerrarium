@@ -254,6 +254,8 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     here, elsewhere = tmp_path / "a.txt", tmp_path / "b.txt"
     listed = {"path": here.as_posix(), "content": "one"}
     entry = f"write {json.dumps(listed)}"
+    # The same call, written the way a model writes its own calls.
+    as_object = {"tool": "write", "args": listed}
     call = f"[/write]\n@@path={here.as_posix()}\none\n[write/]"
     await talk.begin(
         _ask(title="Put it in?", then=[entry]),
@@ -267,7 +269,7 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     await talk.rests()
     talk.llm.script[2:] = ScriptedLLM(
         [
-            _ask(id=first.id.split("-")[0], title="Put it in now?", then=[entry]),
+            _ask(id=first.id.split("-")[0], title="Put it in now?", then=[as_object]),
             "New version.",
             call,
             call,
