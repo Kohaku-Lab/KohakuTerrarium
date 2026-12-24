@@ -25,7 +25,10 @@ it("opens a copy up to that version of the answer, and is not offered without a 
   const Host = defineComponent({
     setup() {
       provideContinueApart(() => saved.value)
-      return () => ["alice", "ch:team"].map((tabId) => h(ChatMessage, { message, messageIdx: 0, tabId, key: tabId }))
+      return () =>
+        ["alice", "ch:team"].map((tabId) =>
+          h(ChatMessage, { message, messageIdx: 0, tabId, key: tabId }),
+        )
     },
   })
   const w = mount(Host)

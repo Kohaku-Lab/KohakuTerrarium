@@ -4,9 +4,12 @@ import io
 from pathlib import Path
 
 from fastapi.responses import Response
-from PIL import Image, UnidentifiedImageError
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.utils.deferred import deferred_module
+
+PIL = deferred_module("PIL")
+Image = deferred_module("PIL.Image")
 
 # Enough for a card on a screen with two points to the pixel.
 SIDE = 720
@@ -30,7 +33,7 @@ def small_answer(path: Path) -> Response | None:
             image.draft("RGB", (SIDE, SIDE))
             has_holes = image.has_transparency_data
             picture = image.convert("RGBA" if has_holes else "RGB")
-    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+    except (OSError, ValueError, PIL.UnidentifiedImageError, Image.DecompressionBombError):
         return None
     picture.thumbnail((SIDE, SIDE), Image.Resampling.LANCZOS)
     made = io.BytesIO()
