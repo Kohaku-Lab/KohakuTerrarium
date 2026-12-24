@@ -489,7 +489,7 @@ class _ClusterSvc(_Svc):
         self._roster: list = []
         self.disconnect_calls: list[tuple[str, str, str | None]] = []
 
-    async def connect(self, sender_id, receiver_id, *, channel=None):
+    async def connect(self, sender_id, receiver_id, *, channel=None, into=None):
         self.connect_calls.append((sender_id, receiver_id))
         return SimpleNamespace(channel=channel or "auto", graph_id=sender_id)
 

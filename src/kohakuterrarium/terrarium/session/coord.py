@@ -24,12 +24,19 @@ import time
 from collections.abc import Iterable, Mapping
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.drive.topology as _drive_topology
 import kohakuterrarium.terrarium.graph.leftovers as _topo_leftovers
 from kohakuterrarium.terrarium.session.event_ids import EventIdMap
 from kohakuterrarium.terrarium.session.handoff import hand_off_agent
+from kohakuterrarium.terrarium.session.joined_name import (
+    NAME_KEYS,
+    Named,
+    is_chosen,
+    name_that_stays,
+    write_name,
+)
 from kohakuterrarium.terrarium.session.merge_keys import (
     KeyChanges,
     clashing_keys,
@@ -41,6 +48,7 @@ from kohakuterrarium.terrarium.session.precopy import (
     split_paths_for,
     store_path_for,
 )
+from kohakuterrarium.terrarium.session.shown_name import name_in_meta
 from kohakuterrarium.terrarium.session.split_name import (
     base_name,
     keep_name,
@@ -385,10 +393,13 @@ def apply_merge(
     engine: "Terrarium",
     delta: "TopologyDelta",
     renames: KeyChanges | None = None,
+    *,
+    into: str = "",
 ) -> None:
     """Coordinate session-store side of a graph merge.
 
-    ``renames`` is what :func:`separate_merged_keys` returned.
+    ``renames`` is what :func:`separate_merged_keys` returned; ``into`` is the graph
+    that the other one joins, empty where nobody says it.
     """
     if delta.kind != "merge" or not delta.new_graph_ids:
         return
@@ -429,6 +440,8 @@ def apply_merge(
     if not source_stores:
         return
     old_stores = list(source_stores.values())
+    metas = {gid: _meta_of(store) for gid, store in source_stores.items()}
+    named = _name_that_stays(engine, delta, metas, into)
     changed = {
         store: dict((renames or {}).get(gid, {}))
         for gid, store in source_stores.items()
@@ -512,7 +525,9 @@ def apply_merge(
             kept_owned = True
     # Observers read the metadata when the graph gets its store.
     try:
-        name_joined(kept, [_meta_of(old) for old in old_stores if old is not kept])
+        if source_stores.get(named.graph_id) is not kept:
+            _call_like(kept, named, metas.get(named.graph_id, {}))
+        name_joined(kept, [m for gid, m in metas.items() if gid != named.graph_id])
         _refresh_graph_meta(engine, keep_gid, kept)
     except BaseException:
         prepared.abandon()
@@ -646,6 +661,37 @@ def _meta_of(store: SessionStore) -> dict:
     except Exception:
         logger.warning("session meta unreadable", exc_info=True)
         return {}
+
+
+def _name_that_stays(
+    engine: "Terrarium",
+    delta: "TopologyDelta",
+    metas: Mapping[str, Mapping[str, Any]],
+    into: str,
+) -> Named:
+    """The graph of a merge whose name the joined session keeps."""
+    sides = []
+    for gid in delta.old_graph_ids:
+        ids, meta = delta.old_creature_ids_by_graph.get(gid, ()), metas.get(gid, {})
+        members = [engine._creatures[cid] for cid in ids if cid in engine._creatures]
+        names = [name for c in members if (name := getattr(c, "name", ""))]
+        name = name_in_meta(
+            meta, next(iter(names), gid), creatures=[{"name": name} for name in names]
+        )
+        created = str(meta.get("created_at") or "")
+        sides.append(Named(gid, name, is_chosen(meta), len(ids), created))
+    return name_that_stays(sides, into)
+
+
+def _call_like(store: SessionStore, named: Named, meta: Mapping[str, Any]) -> None:
+    """Give the session of ``store`` the name of ``named``, whose metadata is ``meta``."""
+    for key in NAME_KEYS:
+        if meta.get(key):
+            store.meta[key] = meta[key]
+        else:
+            _delete_meta(store, key)
+    if not meta.get("name"):
+        write_name(store.meta, named.name, chosen=False)
 
 
 def _shown_names(engine: "Terrarium", graph_id: str) -> list[str]:

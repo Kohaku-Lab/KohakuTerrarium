@@ -302,6 +302,7 @@ class TerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        into: str | None = None,
     ) -> ConnectionResult: ...
 
     async def disconnect(
@@ -811,8 +812,11 @@ class LocalTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        into: str | None = None,
     ) -> ConnectionResult:
-        return await self._engine.connect(sender_id, receiver_id, channel=channel)
+        return await self._engine.connect(
+            sender_id, receiver_id, channel=channel, into=into
+        )
 
     async def disconnect(
         self,

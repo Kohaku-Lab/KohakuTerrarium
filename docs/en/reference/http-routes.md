@@ -23,14 +23,14 @@ server shows the types.
 |---|---|---|
 | `GET /api/sessions/active` | Return every active session in the unified shape. |  |
 | `GET /api/sessions/active/agents` | Return single-creature sessions in the legacy agent shape. |  |
-| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/agents` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `DELETE /api/sessions/active/agents/{creature_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/agents/{creature_id}` | Return a graph or creature identifier in the legacy agent shape. |  |
 | `POST /api/sessions/active/agents/{creature_id}/rename` |  | `{name*}` |
-| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
-| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/creature` | Start a single-creature session on the host or a selected worker. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
+| `POST /api/sessions/active/terrarium` | Start the complete recipe on the explicitly selected runtime node. | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `GET /api/sessions/active/terrariums` | Return multi-creature sessions in the legacy terrarium shape. |  |
-| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, on_node, watched}` |
+| `POST /api/sessions/active/terrariums` |  | `?wait, operation` `{config_path*, llm, pwd, name, name_suggested, on_node, watched}` |
 | `DELETE /api/sessions/active/terrariums/{session_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/terrariums/{session_id}` | Return a graph or creature identifier in the legacy terrarium shape. |  |
 | `POST /api/sessions/active/terrariums/{session_id}/rename` |  | `{name*}` |

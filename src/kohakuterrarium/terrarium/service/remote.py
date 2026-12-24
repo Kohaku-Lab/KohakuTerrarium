@@ -992,6 +992,7 @@ class RemoteTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        into: str | None = None,
     ) -> ConnectionResult:
         body = _maybe_raise(
             await self._req(
@@ -1000,6 +1001,7 @@ class RemoteTerrariumService(
                     "sender_id": sender_id,
                     "receiver_id": receiver_id,
                     "channel": channel,
+                    "into": into,
                 },
             )
         )

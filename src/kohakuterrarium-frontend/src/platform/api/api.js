@@ -337,6 +337,7 @@ export const terrariumAPI = {
     const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
+    if (name && opts.nameSuggested) body.name_suggested = true
     // Lab cluster site — backend defaults to "_host" if absent, so
     // standalone mode is unaffected.
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
@@ -722,6 +723,7 @@ export const agentAPI = {
     const body = { config_path: configPath, watched: true }
     if (pwd) body.pwd = pwd
     if (name) body.name = name
+    if (name && opts.nameSuggested) body.name_suggested = true
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
     const { data } = await detached.post("/sessions/active/agents", body)
     return data
