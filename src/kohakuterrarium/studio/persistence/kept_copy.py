@@ -84,11 +84,11 @@ class KeptCopy:
 
     async def list_pearls(self, branch_view: dict | None = None) -> dict[str, Any]:
         """Its pearls, on the branch it shows unless another one is given."""
-        return await self._read(
-            lambda store: pearl_lists(
-                store, self.record_key, branch_view or self._view(store)
+        if branch_view:
+            return await self._read(
+                lambda store: pearl_lists(store, self.record_key, branch_view)
             )
-        )
+        return await self._read_shown(pearl_lists)
 
     async def read_pearl_version(
         self, pearl_id: str, version_id: str
@@ -146,12 +146,25 @@ class KeptCopy:
 
     async def memory(self) -> dict[str, Any]:
         """Its notes and those of its team."""
-        return await self._read(
-            lambda store: saved_memory(store, self.record_key, self._view(store))
-        )
+        return await self._read_shown(saved_memory)
 
     def _view(self, store: SessionStore) -> dict[int, int] | None:
         return load_persisted_branch_view(store, self.record_key)
+
+    async def _read_shown(self, read: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+        """What ``read`` finds on the branch that is shown.
+
+        Rows of a branch that is not shown are written after the view that says so.
+        """
+
+        def settled(store: SessionStore) -> dict[str, Any]:
+            now = self._view(store)
+            while True:
+                view, found = now, read(store, self.record_key, now)
+                if (now := self._view(store)) == view:
+                    return found
+
+        return await self._read(settled)
 
     async def _read(self, read: Callable[[SessionStore], Any]) -> Any:
         def run() -> Any:
@@ -171,26 +184,29 @@ async def kept_copy(service: Any, session_id: str, name: str) -> KeptCopy | None
     absent = unheard_creature(service, name, session_id)
     if absent is None or absent.connected:
         return None
-    return await _copy(service, absent.node, absent.graph_id, absent.creature_id)
+    return await copy_from(service, absent.node, absent.graph_id, absent.creature_id)
 
 
 async def copy_of_connected(service: Any, creature_id: str) -> KeptCopy | None:
     """The copy for a creature that runs on a connected machine; None for one here."""
     home = getattr(service, "home_of", lambda _creature_id: None)(creature_id)
-    if home in (None, HOST_NODE) or getattr(service, "mirror", None) is None:
+    if home in (None, HOST_NODE):
         return None
     graph_id = await creature_graph_id(service, creature_id)
-    return await _copy(service, home, graph_id, creature_id) if graph_id else None
+    return await copy_from(service, home, graph_id, creature_id) if graph_id else None
 
 
-async def _copy(
+async def copy_from(
     service: Any, node: str, graph_id: str, creature_id: str
 ) -> KeptCopy | None:
-    service.mirror.checkpoint(graph_id)
-    path = service.mirror.path_of(graph_id)
+    """The copy for a creature of ``node``, whether that is there or not."""
+    if (mirror := getattr(service, "mirror", None)) is None:
+        return None
+    mirror.checkpoint(graph_id)
+    path = mirror.path_of(graph_id)
     meta = await asyncio.to_thread(_meta, path)
-    key = _record_key(service, node, creature_id, meta) if meta is not None else None
-    return key and KeptCopy(path, node, graph_id, creature_id, key)
+    key = meta and _record_key(service, node, creature_id, meta)
+    return KeptCopy(path, node, graph_id, creature_id, key) if key else None
 
 
 async def kept_copies(service: Any, session_id: str) -> list[KeptCopy]:
@@ -221,4 +237,4 @@ def _record_key(
     return next((name for name in names if name in recorded), None)
 
 
-__all__ = ["KeptCopy", "copy_of_connected", "kept_copies", "kept_copy"]
+__all__ = ["KeptCopy", "copy_from", "copy_of_connected", "kept_copies", "kept_copy"]

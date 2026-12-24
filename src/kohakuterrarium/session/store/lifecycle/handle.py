@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store.records.artifacts import (
+    FileState,
     artifacts_dir_for,
     delete_artifact_file,
     write_artifact_bytes,
@@ -138,9 +139,13 @@ class StoreHandleMixin:
         self._tell_artifact(path)
         return path
 
-    def delete_artifact(self, filename: str) -> None:
-        """Delete ``artifacts_dir/<filename>``; an empty mark says that it is gone."""
-        self._tell_artifact(delete_artifact_file(self.artifacts_dir, filename))
+    def delete_artifact(self, filename: str, known: FileState | None = None) -> None:
+        """Delete ``artifacts_dir/<filename>``; a mark says that it is gone.
+
+        ``known`` is the state it had on the machine that deleted it first.
+        """
+        mark = delete_artifact_file(self.artifacts_dir, filename, known)
+        self._tell_artifact(mark)
 
     def _tell_artifact(self, path: Path) -> None:
         for told in tuple(self._artifact_subscribers):

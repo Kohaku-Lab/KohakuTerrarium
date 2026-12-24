@@ -6,7 +6,7 @@ import { loadSetup, setup, unfinished } from "@/features/setup/state"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { spokenLocale } from "@/platform/i18n/browserLocale"
-import { DEFAULT_LOCALE, LOCALE_PREF_KEY, useLocaleStore } from "@/platform/i18n/locale"
+import { LOCALE_PREF_KEY, useLocaleStore } from "@/platform/i18n/locale"
 import { getHybridPref } from "@/platform/prefs/uiPrefs"
 
 const isChosen = async () => (await getHybridPref(LOCALE_PREF_KEY)) != null
@@ -17,7 +17,7 @@ export async function followBrowserLanguage() {
   const store = useLocaleStore()
   const before = store.locale
   const wanted = spokenLocale()
-  if (!wanted || (wanted === before && wanted === DEFAULT_LOCALE)) return false
+  if (!wanted) return false
   await store.setLocale(wanted)
   return wanted !== before
 }

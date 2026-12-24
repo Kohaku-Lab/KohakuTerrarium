@@ -14,17 +14,11 @@ class RemoteError(RuntimeError):
         self.detail = detail
 
 
-class AddCutOff(RemoteError):
-    """The server lost the machine a creature was being added on: it may be there."""
+class Unanswered(RemoteError):
+    """A machine did not answer the server in time or at all: it may be done or not."""
 
-    def __init__(self, machine: str, status: int) -> None:
-        super().__init__(
-            say(
-                "The connection to {machine} broke while this creature was being added. "
-                "If it was added, it appears in the session when {machine} is back.",
-                machine=machine,
-            )
-        )
+    def __init__(self, detail: str, status: int) -> None:
+        super().__init__(detail)
         self.status = status
 
 

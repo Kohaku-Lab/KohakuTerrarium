@@ -38,7 +38,7 @@
             <span class="kt-text-caption font-mono text-warm-700 dark:text-warm-300 truncate" :title="preset.model">{{ preset.model }}</span>
             <span class="kt-text-caption text-warm-700 dark:text-warm-300 truncate">{{ meta(preset) }}</span>
           </button>
-          <el-dropdown trigger="click" class="absolute top-2 right-2" @command="(command) => onRow(command, preset)">
+          <el-dropdown trigger="click" class="!absolute top-2 right-2" @command="(command) => onRow(command, preset)">
             <button type="button" class="btn-icon !w-7 !h-7 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100" :aria-label="t('settings.models.actions')" data-model-menu><span class="i-carbon-overflow-menu-horizontal" /></button>
             <template #dropdown>
               <el-dropdown-menu>

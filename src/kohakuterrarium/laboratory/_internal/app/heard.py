@@ -25,7 +25,9 @@ async def while_heard(sender: Any, node_id: str, request: Awaitable[Any]) -> Any
         while not asking.done():
             left = patience(node_id)
             if left <= 0:
-                raise NodeSilentError(f"machine {node_id!r} does not answer")
+                raise NodeSilentError(
+                    f"machine {node_id!r} does not answer", node=node_id
+                )
             await asyncio.wait({asking}, timeout=left)
         return asking.result()
     finally:

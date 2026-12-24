@@ -12,8 +12,11 @@ import pytest
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import NAMESPACE, SessionMirrorWriter
+from kohakuterrarium.studio.persistence.artifact_use import count_files
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.session.record_copy import RecordCopy
 from tests.helpers.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
 from tests.unit.laboratory.connection.test_artifacts import running
@@ -211,4 +214,35 @@ async def test_nothing_but_the_talk_of_its_own_session_is_kept(
                 pass
             assert at_host(runs_of) == {}
             assert not list(tmp_path.rglob("out*"))
+        mirror.close()
+
+
+async def test_half_a_run_is_no_file_of_the_session(tmp_path, at_host):
+    """Neither a fork nor a merged session takes it along, and it is not counted."""
+    async with laboratory() as (host,), Wire(host) as wire:
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        worker = await join(host, "w1", over=wire)
+        async with running(tmp_path, worker) as (store, _):
+            store.save_subagent(**run(0), conv_json=talk(10))
+            await wait_until(lambda: at_host(runs_of) == runs_of(store))
+            store.append_event("alice", "user_message", {"content": "hi"})
+            await wait_until(lambda: at_host(lambda s: s.event_ends()) == {"alice": 1})
+            wire.pace = (65536, 0.02)
+            store.save_subagent(**run(1), conv_json=talk(2_000_000))
+            half = tmp_path / "mirror"
+            await wait_until(lambda: list(half.rglob("*incoming*/*")), timeout=20)
+            wire.go_dead()
+            whole = runs_of(store)[0]
+        copy = mirror.store_for("s1")
+        assert count_files([half / "s1.kohakutr"]) == (0, 0)
+        with (
+            closing(copy.fork(str(tmp_path / "fork.kohakutr"), at_event_id=1)) as fork,
+            closing(SessionStore(tmp_path / "merged.kohakutr")) as merged,
+        ):
+            RecordCopy(copy, merged).finish(["alice"], {}, duplicate=True)
+            assert runs_of(fork) == runs_of(merged) == {0: whole}
+        for name in ("fork", "merged"):
+            folder = artifacts_folder(tmp_path / f"{name}.kohakutr")
+            assert not [path for path in folder.rglob("*") if path.is_file()]
+        await worker.stop()
         mirror.close()

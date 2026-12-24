@@ -10,7 +10,6 @@ files outside a tool call.
 import asyncio
 import os
 import shlex
-import sys
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Any
@@ -23,8 +22,8 @@ from kohakuterrarium.builtins.plugins.sandbox.confine import (
 )
 from kohakuterrarium.builtins.plugins.sandbox.roots import workspace_roots
 from kohakuterrarium.builtins.tools.subprocess.shell_utils import (
+    start_process_tree,
     terminate_process_tree,
-    windows_process_kwargs,
 )
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -40,6 +39,7 @@ from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxP
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
 from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
 logger = get_logger(__name__)
@@ -70,7 +70,7 @@ NETWORK_DENIED = "network access denied"
 HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
 DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 
-UNLOCK_ENV = "KT_SANDBOX_ALLOW_UNLOCK"
+UNLOCK_ENV = SANDBOX_UNLOCK.name
 
 
 class SandboxPlugin(BasePlugin):
@@ -233,7 +233,7 @@ class SandboxPlugin(BasePlugin):
         return self._enabled and self._locked()
 
     def _locked(self) -> bool:
-        return bool(self.options.get("locked")) and os.environ.get(UNLOCK_ENV) != "1"
+        return bool(self.options.get("locked")) and not SANDBOX_UNLOCK.read(False)
 
     def options_for_child(
         self, configured: dict[str, Any], working_dir: str, *, active: bool
@@ -784,14 +784,8 @@ async def _run_plain_subprocess(
     pass_fds: tuple[int, ...] = (),
 ) -> dict[str, Any]:
     """Run a subprocess and return bounded byte streams and timeout state."""
-    spawn_kwargs: dict[str, Any] = (
-        windows_process_kwargs()
-        if sys.platform == "win32"
-        else {"start_new_session": True}
-    )
-    if pass_fds:
-        spawn_kwargs["pass_fds"] = pass_fds
-    process = await asyncio.create_subprocess_exec(
+    spawn_kwargs: dict[str, Any] = {"pass_fds": pass_fds} if pass_fds else {}
+    process = await start_process_tree(
         *argv,
         cwd=str(cwd) if cwd is not None else None,
         env=env,

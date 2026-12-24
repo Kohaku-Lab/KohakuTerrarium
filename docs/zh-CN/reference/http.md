@@ -36,6 +36,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 - `404` 带有标头 `X-KT-Unknown-Route: <版本>` 时，表示这个版本的 KT 没有这条路由；没有这个标头的 `404` 说的是要找的东西不存在。
 - Payload 除非另注明，都是 JSON。
 - 错误体为 `{"detail": "<message>"}`。Studio 层抛类型化的 `kohakuterrarium.errors` 异常；`api/app.py` 里的单一适配器负责映射（`NotFoundError` → 404、`ConflictError` → 409、`InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500）。
+- 该做事的机器没有回应时，错误体是 `{"code", "detail", "machine"}`，没有人知道事情做了没有：`machine_lost` (`502`，它不在了)、`machine_slow` (`504`，太久没有回应，可能还会完成)。`machine_starting` (`503`) 表示什么都还没做。启动时的 code 是 `start_cut_off` 与 `start_slow`，生物加入会话时是 `add_cut_off` 与 `add_slow`。`machine` 为 `_host` 时，是这台电脑上运行生物的进程；KT 会自己重新启动它。它一再结束而停下时，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再试的时间。
 - 启动、恢复、结束与汇入会话可能需要一段时间。这些路由接受 `wait=false`：回答会是 `202` 和一个 `operation` id，
   之后用同一个请求加上 `operation=<id>` 读取进度，完成时读到结果。不写时，请求会等到完成。
 - 设置了管理令牌时，修改设置、包、机器或这份安装的路由需要 `X-Admin-Token` 请求头；见
@@ -100,7 +101,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。`on_node` 那台机器在回答之前断线时返回 `502` 和 `{"code": "start_cut_off", "detail", "machine"}`：没有人知道它是否已经启动；如果启动了，机器回来后它就会出现在列表里。 |
+| `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。负责启动的机器没有回应时，code 为 `start_cut_off` 或 `start_slow`（见 [Response 惯例](#response-惯例)）：如果启动了，机器回来或做完后它就会出现在列表里。 |
 | `POST /api/sessions/active/terrarium` | 启动一份配方，内容相同。 |
 | `GET /api/sessions/active` | 所有运行中的会话：`[{"session_id", "name", "running", "creatures", "node_id"}]`，其中 `creatures` 是数量。机器没有回答时，它的会话以最后已知的状态列出，响应头 `X-KT-Unanswered-Nodes` 写出那台机器。 |
 | `GET /api/sessions/active/{session_id}` | 一个会话，用它的 id，或其中一只生物的 id。 |
@@ -108,7 +109,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用于可能没有在运行的对话；不会为此恢复它。 |
 | `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。 |
-| `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。断线时与启动相同，返回 `502`，code 为 `add_cut_off`。 |
+| `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。没有回应时与启动相同，code 为 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。 |

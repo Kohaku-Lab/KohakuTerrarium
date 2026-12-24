@@ -12,12 +12,14 @@ from typing import Any
 
 from kohakuterrarium.session.run_sync.marks import (
     HELD,
-    INCOMING_RUNS,
     fingerprint,
     standing,
 )
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.artifacts import (
+    INCOMING_RUNS,
+    artifacts_folder,
+)
 from kohakuterrarium.session.store.records.subagents import RunKey
 from kohakuterrarium.utils.logging import get_logger
 

@@ -30,9 +30,9 @@ from kohakuterrarium.builtins.ktui.absence import (
     session_away,
 )
 from kohakuterrarium.builtins.ktui.remote_errors import (
-    AddCutOff,
     NotRunning,
     RemoteError,
+    Unanswered,
 )
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_news import follow_news
@@ -80,6 +80,8 @@ class RemoteSession(FrameDispatch):
         self._has_mail = asyncio.Event()
         self._closing = asyncio.Event()
         self._seen_messages: set[str] = set()
+        # texts typed for questions, until the server has taken them
+        self.typed_answers: dict[str, str] = {}
         # pictures fetched from the server, by URL
         self._media: dict[str, str] = {}
         self._subscribers: list[tuple[Any, asyncio.Queue]] = []
@@ -135,8 +137,8 @@ class RemoteSession(FrameDispatch):
                 detail = said.get("detail")
             except Exception:
                 said, detail = {}, response.text
-            if said.get("code") == "add_cut_off":
-                raise AddCutOff(str(said.get("machine")), response.status_code)
+            if said.get("code") and said.get("machine"):
+                raise Unanswered(said_by_server(str(detail)), response.status_code)
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
             raise RemoteError(said_by_server(str(detail)), response.status_code)

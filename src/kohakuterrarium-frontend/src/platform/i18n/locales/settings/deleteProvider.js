@@ -22,11 +22,11 @@ export default {
   },
   "zh-TW": {
     "deleteProvider.question": "要刪除供應商「{name}」嗎？",
-    "deleteProvider.presets": "一併刪除它的預設（{n} 個）",
+    "deleteProvider.presets": "一併刪除它的預設集（{n} 個）",
     "deleteProvider.presetsStay":
       "不勾選的話，它們會留在清單裡，重新加入同名的供應商後就能繼續使用。",
-    "deleteProvider.deletedToo": "已刪除的預設：{names}",
-    "deleteProvider.waiting": "現在沒有供應商的預設：{names}",
+    "deleteProvider.deletedToo": "已刪除的預設集：{names}",
+    "deleteProvider.waiting": "現在沒有供應商的預設集：{names}",
     "deleteProvider.choose": "以下項目現在沒有可用的模型，請另選一個：",
     "deleteProvider.follows": "以下項目會改回使用生物自己的模型：",
     "deleteProvider.use.default": "預設模型（{model}）",

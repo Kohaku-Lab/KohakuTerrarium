@@ -204,8 +204,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "이 설정 화면에는 터미널이 필요합니다. 여기서는 앱의 설정 페이지를 여세요."
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "설정 화면은 Rich CLI에서만 쓸 수 있습니다.\n셸에서 `kt config`로 같은 변경을 하거나\n~/.kohakuterrarium/*.yaml을 직접 편집하세요."
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "설정 화면은 Rich CLI에서만 쓸 수 있습니다.\n셸에서 `kt config`로 같은 변경을 하거나\n{files}을 직접 편집하세요."
     ),
     "Settings overlay unavailable in this frontend": "이 화면에서는 설정을 열 수 없습니다",
     "This creature does not expose get_system_prompt.": (

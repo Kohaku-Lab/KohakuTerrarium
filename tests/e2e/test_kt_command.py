@@ -72,9 +72,11 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
 
     # A server in the background goes on with it.
     port = free_port()
-    said("serve", "start", "--port", str(port))
+    kt.env["KT_AUTH_MULTI_USER"] = "requierd"
+    assert "KT_AUTH_MULTI_USER=requierd" in said("serve", "start", "--port", str(port))
     try:
         assert str(port) in said("serve", "status")
+        assert said("doctor").count("KT_AUTH_MULTI_USER=requierd") == 1
         with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=60) as http:
             resumed = http.post(f"/api/sessions/{saved.stem}/resume", json={})
             assert resumed.status_code == 200, resumed.text

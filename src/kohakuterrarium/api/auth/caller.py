@@ -8,7 +8,13 @@ from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.public_requests import came_from_public, host_name
 
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
-_PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")
+_PROXY_HEADERS = (
+    "forwarded",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-real-ip",
+    "via",
+)
 
 
 def is_at_the_computer(conn: HTTPConnection) -> bool:
@@ -25,6 +31,8 @@ def is_at_the_computer(conn: HTTPConnection) -> bool:
         and not came_from_public(conn.scope)
         and all(host_name(name) in _LOOPBACK for name in names)
         and not any(name in conn.headers for name in _PROXY_HEADERS)
+        # Browsers speak 1.1; a proxy that adds no header often speaks 1.0.
+        and conn.scope.get("http_version") != "1.0"
     )
 
 

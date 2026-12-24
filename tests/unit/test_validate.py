@@ -77,7 +77,7 @@ class TestValidateLLM:
         import kohakuterrarium.validate as v_mod
 
         monkeypatch.setattr(v_mod, "resolve_controller_llm", lambda *a, **kw: None)
-        with pytest.raises(LLMNotConfiguredError, match="kt model default"):
+        with pytest.raises(LLMNotConfiguredError, match="kt setup"):
             validate.llm(None)
 
     def test_resolvable_returns_identifier(self, monkeypatch):

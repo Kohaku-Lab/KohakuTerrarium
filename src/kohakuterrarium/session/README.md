@@ -49,6 +49,9 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
   then opens the file for writing and closes it, and KT is killed later, what was said
   after that is lost. The file view, a download, and hashing or sending the file to
   another machine can do it; the file tools of a creature leave such files closed.
+- **A deleted session of which another machine recorded a part alone.** The part becomes
+  a saved session of its own if the last machine with a copy deletes that and the host
+  restarts within about 30 seconds after it, before it looked at the waiting part again.
 
 ## Dependencies
 

@@ -12,6 +12,7 @@ from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.artifacts import (
     DELETED_SUFFIX,
     artifacts_folder,
+    is_incoming,
     was_deleted,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -112,10 +113,12 @@ def count_files(paths: Iterable[Path]) -> tuple[int, int]:
 def session_files_in(folder: Path) -> Iterator[Path]:
     """The files of a session in its artifact folder.
 
-    The records KT keeps of the pages, and marks of deleted files, are left out.
+    The records KT keeps of the pages, marks of deleted files, and what is still on
+    its way in are left out.
     """
     for root, _folders, files in os.walk(folder):
-        if Path(root) == folder / "apps" / "widgets":
+        place = Path(root).relative_to(folder).as_posix()
+        if place == "apps/widgets" or is_incoming(place):
             continue
         for name in files:
             if not name.endswith(DELETED_SUFFIX):

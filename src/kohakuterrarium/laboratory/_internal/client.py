@@ -78,7 +78,18 @@ class BlockedError(ClientError):
 
 
 class RequestTimeoutError(TimeoutError):
-    """Raised by :meth:`ClientConnector.request` when no response arrives."""
+    """Raised by :meth:`ClientConnector.request` when no response arrives.
+
+    ``node`` is the asked one, empty where that is not known.
+    """
+
+    def __init__(self, message: str = "", *, node: str = "") -> None:
+        super().__init__(message)
+        self.node = node
+
+
+class NodeStartingError(RequestTimeoutError):
+    """The node process of this computer was still starting, so nothing was asked."""
 
 
 class RequestEndedError(RequestTimeoutError):
@@ -132,7 +143,7 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
             raise RequestFailedError(f"{namespace}/{type} failed on node {to_node!r}")
         case "not_connected":
             raise RequestAbortedError(
-                f"node {to_node!r} is not connected ({namespace}/{type})"
+                f"node {to_node!r} is not connected ({namespace}/{type})", node=to_node
             )
         case "not_allowed":
             raise RequestRefusedError(
@@ -401,7 +412,8 @@ class ClientConnector:
             )
             raise RequestTimeoutError(
                 f"no response for {namespace}/{type} (request_id={request_id})"
-                f" within {timeout}s"
+                f" within {timeout}s",
+                node=to_node,
             ) from exc
         finally:
             self._pending_requests.pop(request_id, None)
@@ -792,6 +804,7 @@ __all__ = [
     "RequestFailedError",
     "RequestRefusedError",
     "LinkLostError",
+    "NodeStartingError",
     "RequestTimeoutError",
     "ServiceNotAvailableError",
     "checked_reply",

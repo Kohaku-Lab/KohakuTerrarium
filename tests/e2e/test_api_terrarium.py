@@ -728,6 +728,15 @@ class TestApiTerrariumJourney:
                 _stream_turn(chat_ws, "keep Carol's history", target="carol")
                 == _REPLY_TWO
             )
+            # A channel made while the chat is open: its first message arrives there.
+            topology = f"/api/sessions/topology/{session_id}/channels"
+            assert client.post(topology, json={"name": "late"}).status_code == 200
+            resp = client.post(
+                f"{topology}/late/send", json={"content": "hello", "sender": "human"}
+            )
+            assert resp.status_code == 200
+            late = _drain_until(chat_ws, lambda f: f.get("channel") == "late")
+            assert (late["type"], late["content"]) == ("channel_message", "hello")
 
         with SessionReader(tmp_path / "sessions" / f"{session_id}.kohakutr") as reader:
             carol_events = reader.events("carol")

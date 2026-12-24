@@ -78,11 +78,11 @@ describe("RailItem endConversation", () => {
 
       expect(browserConfirm).not.toHaveBeenCalled()
       expect(confirm).toHaveBeenCalledWith(
-        "End this conversation? Its saved history will remain available.",
-        "End conversation",
+        "End this session? Its saved history will remain available.",
+        "End session",
         expect.objectContaining({
           type: "warning",
-          confirmButtonText: "End conversation",
+          confirmButtonText: "End session",
           cancelButtonText: "Cancel",
         }),
       )
@@ -137,7 +137,7 @@ describe("RailItem endConversation", () => {
     await flushPromises()
 
     expect(browserAlert).not.toHaveBeenCalled()
-    expect(toastError).toHaveBeenCalledWith("Failed to end conversation")
+    expect(toastError).toHaveBeenCalledWith("Failed to end the session")
     expect(detachSpy).not.toHaveBeenCalled()
   })
 })

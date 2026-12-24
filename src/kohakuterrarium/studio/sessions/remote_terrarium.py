@@ -82,10 +82,12 @@ async def start_remote_terrarium(
                 pwd=pwd,
                 llm=llm,
                 persist=True,
-                start=not defaults,
                 taken_ids=taken_ids,
                 models=models,
+                defaults=defaults,
             )
+        # A worker too old to do so leaves the defaults and the start to the host.
+        staged = bool(defaults) and not all(one.prepared for one in creatures)
         registered_ids: list[str] = []
 
         async def undo() -> None:
@@ -113,9 +115,11 @@ async def start_remote_terrarium(
                 for creature in creatures:
                     service.take_in(creature, on_node)
                     registered_ids.append(creature.creature_id)
-                for creature in creatures:
-                    await initialize_modules(service, creature.creature_id, defaults)
-                if defaults:
+                if staged:
+                    for creature in creatures:
+                        await initialize_modules(
+                            service, creature.creature_id, defaults
+                        )
                     with cut_off_told(service, on_node):
                         for creature in creatures:
                             await service.start_creature(creature.creature_id)

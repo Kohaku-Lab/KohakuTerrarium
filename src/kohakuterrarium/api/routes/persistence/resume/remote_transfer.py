@@ -21,6 +21,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
+from kohakuterrarium.terrarium.service.node.unanswered import told
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -278,6 +279,8 @@ async def push_and_resume_member(
             raise
         if not isinstance(exc, Exception):
             raise
+        if (said := told(exc)) is not None:
+            raise said from exc
         raise HTTPException(
             status_code=502, detail=f"lab transport error: {error_text(exc)}"
         ) from exc

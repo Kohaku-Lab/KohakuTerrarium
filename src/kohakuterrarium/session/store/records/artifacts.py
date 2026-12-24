@@ -9,6 +9,7 @@ import re
 import threading
 from contextlib import suppress
 from pathlib import Path
+from typing import NamedTuple
 
 from kohakuterrarium.errors import (
     ArtifactDeletedError,
@@ -18,13 +19,37 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session.files import lasting_path, version_in_name
 from kohakuterrarium.utils.file.path import real_path
 
-# The empty file that stays where the user deleted an artifact ends its name so.
+# The small file that stays where the user deleted an artifact ends its name so. It
+# says which content was deleted, when that is known.
 DELETED_SUFFIX = ".deleted"
+# Files on their way in, below the artifact folder they belong to.
+INCOMING_FOLDER = ".incoming"
+# Conversations of sub-agents on their way into the session, in the same place.
+INCOMING_RUNS = ".incoming-runs"
 
 _FIRST_RETRY_SECONDS = 0.05
 _LAST_RETRY_SECONDS = 10.0
 # Held where a file and its mark change together.
 _marking = threading.Lock()
+
+
+class FileState(NamedTuple):
+    """Tells a file's present content from an earlier one."""
+
+    size: int
+    # Whole milliseconds, which every filesystem here keeps.
+    modified: int
+
+
+def state(path: Path) -> FileState:
+    """The state of the file at ``path``."""
+    found = path.stat()
+    return FileState(found.st_size, found.st_mtime_ns // 1_000_000)
+
+
+def is_incoming(name: str) -> bool:
+    """Whether ``name``, in an artifact folder, is still on its way in."""
+    return name.partition("/")[0] in (INCOMING_FOLDER, INCOMING_RUNS)
 
 
 def carried_name(path: str) -> str:
@@ -168,13 +193,31 @@ def was_deleted(artifacts_dir: Path, filename: str) -> bool:
     return _mark_of(path).is_file()
 
 
-def delete_artifact_file(artifacts_dir: Path, filename: str) -> Path:
-    """Delete an artifact; returns the empty file that says so in its place."""
+def deleted_state(artifacts_dir: Path, filename: str) -> FileState | None:
+    """The state a deleted artifact had, None when that is not known."""
+    try:
+        said = _mark_of(artifact_target(artifacts_dir, filename)).read_text("ascii")
+        size, modified = map(int, said.split())
+    except (OSError, ValueError):
+        return None
+    return FileState(size, modified)
+
+
+def delete_artifact_file(
+    artifacts_dir: Path, filename: str, known: FileState | None = None
+) -> Path:
+    """Delete an artifact; returns the small file that says so in its place.
+
+    ``known`` is the state it had on the machine that deleted it first.
+    """
     path = artifact_target(artifacts_dir, filename)
     mark = _mark_of(path)
     mark.parent.mkdir(parents=True, exist_ok=True)
     with _marking:
-        mark.write_bytes(b"")
+        if known is None and not mark.is_file() and path.is_file():
+            known = state(path)
+        if known is not None or not mark.is_file():
+            mark.write_text(" ".join(map(str, known or ())), "ascii")
     _remove_marked(path)
     return mark
 

@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.kinds import TRUSTED, checked_kind, pack_folders
 from kohakuterrarium.api.auth.models import User, user_from_row
 
 _VALID_ROLES: frozenset[str] = frozenset({"user", "admin"})
+_WITHOUT_ADMIN = " WHERE NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')"
 _USERNAME_RE = re.compile(r"^[a-zA-Z0-9_-]{2,64}$")
 
 
@@ -28,6 +29,10 @@ class UsernameInUseError(UserError):
 
 class InvalidUsernameError(UserError):
     """Raised when a username doesn't match the documented charset."""
+
+
+class AdminExistsError(UserError):
+    """Raised when somebody else became the first administrator meanwhile."""
 
 
 class UserNotFoundError(UserError):
@@ -65,8 +70,12 @@ def create_user(
     kind: str = TRUSTED,
     folders: Sequence[str] = (),
     bcrypt_rounds: int = 12,
+    only_first_admin: bool = False,
 ) -> User:
-    """Validate and create a user, rejecting cheap failures before bcrypt work."""
+    """Validate and create a user, rejecting cheap failures before bcrypt work.
+
+    ``only_first_admin``: nobody is created once there is an administrator.
+    """
     cleaned = validate_username(username)
     kind = checked_kind(kind)
     role_clean = _normalize_role(role)
@@ -83,10 +92,13 @@ def create_user(
     created_at = _iso_now()
     cur = conn.execute(
         "INSERT INTO users(username, password_hash, role, is_active, created_at, "
-        "kind, folders) VALUES (?, ?, ?, 1, ?, ?, ?)",
+        "kind, folders) SELECT ?, ?, ?, 1, ?, ?, ?"
+        + (_WITHOUT_ADMIN if only_first_admin else ""),
         (cleaned, pw_hash, role_clean, created_at, kind, pack_folders(folders)),
     )
     conn.commit()
+    if not cur.rowcount:
+        raise AdminExistsError("there is an administrator already")
     return User(
         id=int(cur.lastrowid),
         username=cleaned,
@@ -221,6 +233,7 @@ def count_admins(conn: sqlite3.Connection) -> int:
 
 
 __all__: Iterable[str] = (
+    "AdminExistsError",
     "InvalidUsernameError",
     "UserError",
     "UserNotFoundError",

@@ -7,9 +7,10 @@ from kohakuterrarium.cli.words import speaker, told as said_of
 from kohakuterrarium.laboratory.node.apart import words as node_words
 from kohakuterrarium.studio.gems.talk import kinds
 from kohakuterrarium.studio.gems.talk.kinds import LINKED, TROUBLE
+from kohakuterrarium.terrarium.service.node import words as unanswered_words
 from kohakuterrarium.utils.language import system_language
 
-REFUSALS = refusals.WORDS | node_words.WORDS
+REFUSALS = refusals.WORDS | node_words.WORDS | unanswered_words.WORDS
 WORDS = connect.WORDS | kinds.WORDS | lines.WORDS | REFUSALS
 
 

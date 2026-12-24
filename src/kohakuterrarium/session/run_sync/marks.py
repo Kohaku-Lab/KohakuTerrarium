@@ -8,9 +8,6 @@ from typing import Any
 
 from kohakuterrarium.session.json_safe import json_safe
 
-# In the artifact folder: the conversations on their way in.
-INCOMING_RUNS = ".incoming-runs"
-
 # What a controller says of a run it was asked about.
 HELD = "held"
 OTHER_META = "other_meta"
@@ -44,7 +41,6 @@ def fingerprint(path: Path) -> str:
 
 __all__ = [
     "HELD",
-    "INCOMING_RUNS",
     "MISSING",
     "OTHER_META",
     "fingerprint",

@@ -520,7 +520,7 @@ export default {
     "pearl.change.changed": "Geändert",
     "pearl.change.edited": "{n} Änderungen",
     "pearl.change.editedOne": "1 Änderung",
-    "pearl.change.replaced": "Neu gemacht",
+    "pearl.change.replaced": "Ersetzt",
     "pearl.change.updated": "Aktualisiert",
     "pearl.change.data": "Neue Daten",
     "pearl.change.renamed": "Umbenannt",

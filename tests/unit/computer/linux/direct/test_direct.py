@@ -27,6 +27,24 @@ RUNS_HERE = (
     and importlib.util.find_spec("Xlib") is not None
 )
 
+# A script that opens a program, holds a button and a key, and does not end.
+HOLDS = """
+import subprocess, time
+from Xlib import X, display
+from Xlib.ext import xtest
+subprocess.Popen(["xev"], stdout=subprocess.DEVNULL)
+screen = display.Display()
+xtest.fake_input(screen, X.ButtonPress, 1)
+xtest.fake_input(screen, X.KeyPress, screen.keysym_to_keycode(ord("a")))
+screen.sync()
+time.sleep(60)
+"""
+PRESSED = """
+from Xlib import display
+screen = display.Display()
+print(screen.screen().root.query_pointer().mask & 0x700, sum(screen.query_keymap()))
+"""
+
 
 @pytest.fixture
 def linux(monkeypatch):
@@ -146,6 +164,13 @@ async def test_two_desks_and_a_stop_that_keeps_the_files(tmp_path, monkeypatch):
             done = await session.do(write)
             assert done.report.notes[0].endswith("0")
         assert await (await place.open(alice.desk)).words() == []
+        held = [{"do": "run", "language": "python", "code": HOLDS, "timeout": 2}]
+        stopped = await alice.do(held)
+        alice.round += 1
+        assert stopped.report.stopped and stopped.report.opened == ["Event Tester"]
+        asked = {"do": "run", "language": "python", "code": PRESSED}
+        assert (await alice.do([asked])).report.notes == ["1 run: 0 0"]
+        assert [w.title for w in (await alice.look()).windows] == ["Event Tester"]
         homes = [tmp_path / place.desk_id(s.desk) / "home" for s in (alice, bob)]
         screens = {(home / "screen").read_text() for home in homes}
         assert len(screens) == 2
