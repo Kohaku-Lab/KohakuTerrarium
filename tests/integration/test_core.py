@@ -38,8 +38,8 @@ from PIL import Image
 
 import kohakuterrarium.core.agent.history.message_history as branch_history
 import kohakuterrarium.core.compact.writing as compact_writing
+import kohakuterrarium.core.agent.tools.dispatch as tools_dispatch
 import kohakuterrarium.core.jobs.call_order as call_order
-import kohakuterrarium.core.jobs.executor as executor_module
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -3545,7 +3545,7 @@ class TestCoreIntegration:
             assert order.read_text().split() == ["one", "two"]
 
             # The one before never ends: the order holds for a while only.
-            monkeypatch.setattr(executor_module, "ORDER_AFTER_MESSAGE", 0.2)
+            monkeypatch.setattr(tools_dispatch, "ORDER_AFTER_MESSAGE_S", 0.2)
             await wait_until(
                 lambda: set(agent._active_handles) == {server}
                 and not agent.is_processing,

@@ -216,7 +216,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(dispatch, "STOP_WAIT_S", 0.05)
-    release, begun = asyncio.Event(), asyncio.Event()
+    release, begun, marked = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
     @kt_tool
     async def deaf() -> str:
@@ -228,6 +228,14 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
             except asyncio.CancelledError:
                 pass
         return "at last"
+
+    @kt_tool
+    async def mark() -> str:
+        """Change something."""
+        marked.set()
+        return "marked"
+
+    deaf.is_concurrency_safe = mark.is_concurrency_safe = False
 
     @kt_tool
     async def look() -> str:
@@ -244,6 +252,7 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         agent = plugin.agent = creature.agent
         agent.add_tool(deaf)
         agent.add_tool(look)
+        agent.add_tool(mark)
         agent.plugins.register(plugin)
         agent.output_router.default_output = output
 
@@ -282,7 +291,23 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         await turn
         await answered("fifth")
         assert [job.type_name for job in agent.executor.get_running_jobs()] == ["deaf"]
+
+        # Nor does one that is stopped alone, for the call behind it.
+        before = {job.job_id for job in agent.executor.get_running_jobs()}
+        begun.clear()
+        llm.replies["once more"] = "[/deaf][deaf/]\n[/mark][mark/]"
+        turn = asyncio.create_task(agent.run("once more"))
+        await asyncio.wait_for(begun.wait(), 10)
+        (alone,) = [
+            job.job_id
+            for job in agent.executor.get_running_jobs()
+            if job.type_name == "deaf" and job.job_id not in before
+        ]
+        assert not marked.is_set()
+        agent._cancel_job(alone, "deaf")
+        await asyncio.wait_for(marked.wait(), 10)
         release.set()
+        await turn
         await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
 
         # An output that breaks while a tool runs: its result is not lost.
