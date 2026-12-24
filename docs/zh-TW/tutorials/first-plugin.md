@@ -41,6 +41,8 @@ mkdir -p creatures/tutorial-creature/plugins
 > 很久都不變的文字，例如一條規則，用 `get_prompt_content(context)` 放進系統提示詞。
 > 時間每次呼叫都不同，所以用下面的 `pre_llm_call` hook。
 
+<a id="步驟-2撰寫脈絡注入外掛"></a>
+
 ## 步驟 2：撰寫報時外掛
 
 `creatures/tutorial-creature/plugins/utc_injector.py`：
@@ -71,6 +73,8 @@ class UTCInjectorPlugin(BasePlugin):
 - 請加在最後面，不要動前面的訊息：供應商的快取從對話開頭算起，改了哪裡，從那裡開始的全部都要重新計費。角色用 `user`，因為 `system` 會被當成系統提示詞的一部分。
 - `priority` 是整數，小的先執行；`pre_*` 和 `post_*` 都一樣。
 - 開頭寫上 `[utc_injector]` 是習慣：之後看紀錄，就知道哪一段是哪個外掛加的。
+
+<a id="步驟-3撰寫工具守衛外掛"></a>
 
 ## 步驟 3：撰寫守衛外掛
 
@@ -122,6 +126,8 @@ class BashGuardPlugin(BasePlugin):
 - 丟出 `PluginBlockError(message)` 就擋下這次呼叫，模型會把 message 當成工具的結果讀到。所以要寫清楚為什麼，它才知道換個做法。
 - 回傳 `None` 就照原樣執行；回傳改過的 dict，工具就用新的參數執行，例如加上比較安全的選項。
 
+<a id="步驟-4把兩者接進生物設定"></a>
+
 ## 步驟 4：把兩個外掛寫進設定檔
 
 `creatures/tutorial-creature/config.yaml`：
@@ -159,6 +165,8 @@ plugins:
 kt ui creatures/tutorial-creature
 ```
 
+<a id="確認注入器"></a>
+
 ### 看它知不知道時間
 
 問一個要知道現在幾點才答得出來的問題：
@@ -168,6 +176,8 @@ kt ui creatures/tutorial-creature
 ```
 
 它自己沒有時鐘，但會答出和*現在*差不多的時間。
+
+<a id="確認守衛"></a>
 
 ### 看守衛有沒有擋下
 
@@ -180,6 +190,8 @@ kt ui creatures/tutorial-creature
 它會呼叫工具，守衛丟出 `PluginBlockError`，模型把那段話當成結果讀到，多半會說它不能這樣做，再提別的辦法。檔案都沒有動到。
 
 什麼都沒發生的話，執行 `kt doctor creatures/tutorial-creature`：它不用模型就能建立這隻生物，並說出哪裡不對，例如寫了 KT 沒有的 hook。hook 自己出錯（不是 `PluginBlockError`）時，對話裡會寫出來，那次呼叫會照常執行。完整的 traceback 在 `~/.kohakuterrarium/logs/` 底下最新的檔案裡。
+
+<a id="步驟-6了解其他-hook-介面"></a>
 
 ## 步驟 6：還有哪些 hook
 

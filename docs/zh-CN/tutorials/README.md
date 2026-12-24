@@ -33,6 +33,8 @@ tags:
 
 每篇教程都假设你已经做完[快速开始](../guides/getting-started.md)。
 
+<a id="参考"></a>
+
 ## 接着看
 
 - [使用指南](../guides/README.md)：怎么完成一件具体的事。

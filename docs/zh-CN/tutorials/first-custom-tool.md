@@ -17,6 +17,8 @@ tags:
 
 例子是很简单的 `wordcount`，数一段文字有几个词。要看的是工具长什么样子，不是它做了什么。工具还*能*做哪些事，看[工具](../concepts/modules/tool.md)。
 
+<a id="第-1-步选择目录"></a>
+
 ## 第 1 步：选一个文件夹
 
 建一只生物文件夹 `creatures/tutorial-creature/`，工具的代码和配置文件放在一起：

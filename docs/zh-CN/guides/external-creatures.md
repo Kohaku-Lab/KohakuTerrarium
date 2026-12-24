@@ -130,6 +130,8 @@ llm_presets:
 - 外部生物的 `agent.llm` 是一个身份句柄（模型名、标识符、上下文大小），供状态显示使用。任何把它当作模型使用的尝试都会抛出 `ExternalBackendBindingError`。存在时，供应商 `class` 用于模型列表（`model_discovery`）和 `kt doctor`；KT 从不把它构建为模型。
 - KT 在其他地方都拒绝把绑定后端当作模型：普通生物的模型、压缩或摘要模型、子代理模型、`validate.ping`。`validate.llm` / `kt doctor` 改为检查生物类能否导入。
 
+<a id="模型选择标志"></a>
+
 ### 选择模型的选项
 
 已绑定条目可以设置两个可选布尔值，限制生物可以选择的模型。两者默认都是 `false`，且都需要 `creature_class`：

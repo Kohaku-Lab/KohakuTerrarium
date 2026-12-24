@@ -168,6 +168,8 @@ curl -X POST http://localhost:8001/api/settings/keys \
   -d '{"provider":"openai","key":"sk-..."}'
 ```
 
+<a id="步驟-4分享主機權杖保留管理員權杖"></a>
+
 ### 步驟 4：主機權杖給朋友，管理員權杖自己留著
 
 把 `$HOST` 給朋友，**不要**給 `$ADMIN`。頁面要他們登入時，
@@ -197,6 +199,8 @@ loopback_bypass = false         # 前面有反向代理時才要
 
 重新啟動伺服器。
 
+<a id="步驟-2建立第一個管理員使用者"></a>
+
 ### 步驟 2：建立第一個管理員帳號
 
 ```bash
@@ -207,6 +211,8 @@ kt admin users add operator --role admin
 ```
 
 帳號存在 `~/.kohakuterrarium/auth.db`（SQLite，密碼以 bcrypt 雜湊）。
+
+<a id="步驟-3邀請家庭成員"></a>
 
 ### 步驟 3：邀請家人
 
@@ -220,6 +226,8 @@ kt admin invitations create --role user --expires-in-hours 168
 ```
 
 把每一份邀請用安全的方式交給那個人。每份只能用一次，也可以設定期限。
+
+<a id="步驟-4家庭成員註冊"></a>
 
 ### 步驟 4：家人註冊
 
@@ -250,6 +258,8 @@ curl -X POST http://你的主機:8001/api/auth/login \
 這樣建立的帳號可以執行指令，因此能讀到主機上的所有東西。建立邀請時加上 `--limited`，
 帳號就不能執行指令；參見[帳號能做什麼](../guides/authentication.md#第-4-層使用者帳戶)。
 
+<a id="步驟-5驗證隔離"></a>
+
 ### 步驟 5：看看是不是真的分開了
 
 每個人在磁碟上有自己的一塊：
@@ -271,6 +281,8 @@ curl -X POST http://你的主機:8001/api/auth/login \
             └── *.kohakutr  # alice 的對話，operator 看不到
 ```
 
+<a id="把現有工作階段遷到你的使用者命名空間"></a>
+
 ### 把原本的工作階段搬到你的帳號
 
 主機原本只有你一個人用，現在想把以前的對話留在新帳號裡：
@@ -290,6 +302,8 @@ kt admin migrate --from-shared-state --to-user operator
 
 ## 常用操作
 
+<a id="停用一個使用者比如孩子發現了密碼"></a>
+
 ### 停用一個人（例如孩子發現了密碼）
 
 ```bash
@@ -299,6 +313,8 @@ kt admin users disable alice
 ```
 
 他會馬上被登出，之後也登入不了，直到你執行 `kt admin users enable alice`。
+
+<a id="刪除使用者"></a>
 
 ### 刪除一個人
 
@@ -318,6 +334,8 @@ kt admin users demote alice   # alice → 普通使用者
 ```
 
 最後一個管理員不能降級，也不能停用，免得你把自己鎖在外面。
+
+<a id="列出主機上的人"></a>
 
 ### 看有哪些人
 
@@ -344,9 +362,13 @@ kt admin users reset-password alice
 
 ---
 
+<a id="部署專屬配方"></a>
+
 ## 依部署方式放權杖
 
 四個級別的設定都一樣，不同的只是權杖放在哪裡。
+
+<a id="docker-compose透過-secrets-檔案傳遞"></a>
 
 ### Docker compose：用 secrets 檔案
 
@@ -414,6 +436,8 @@ sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrariu
 
 ## 速查表
 
+<a id="環境變數覆寫最高優先級覆寫-configtoml"></a>
+
 ### 環境變數（最優先，會蓋過 config.toml）
 
 ```bash
@@ -423,6 +447,8 @@ export KT_AUTH_MULTI_USER=required        # off | optional | required
 export KT_AUTH_REGISTRATION=invite_only   # open | invite_only | admin_only
 export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 始終要權杖
 ```
+
+<a id="前端傳送的請求格式"></a>
 
 ### 前端怎麼送出這些權杖
 
@@ -435,6 +461,8 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 始終要權杖
 | WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1（WebSocket） |
 | WS `?kt_ticket=<ticket>` | 每一層都可以：給位址不同的網頁開一個 WebSocket（只能用一次，30 秒內） |
 | WS `?token=<host_token>`（備用） | L1（WebSocket，會寫進日誌） |
+
+<a id="探測啟用了哪些層無需認證"></a>
 
 ### 看主機開了哪些層（不用登入）
 

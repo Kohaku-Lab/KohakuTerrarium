@@ -24,6 +24,8 @@ tags:
 | 选择生物用的嵌入模型 | **Studio** → 该生物 → **历史搜索 / 嵌入** | | 生物设置的 `history.embedding` |
 | 让生物自己搜索 | 直接请它找；它的工具是 `search_history` | 相同 | |
 
+<a id="哪些内容可搜索"></a>
+
 ## 搜索得到什么
 
 目前这个分支里的这些内容：你说的话、AI 的回答、工具调用和结果、触发器的内容、子代理的任务和输出、频道里的话。每一项是一个“区块”，依轮次分组。
@@ -36,6 +38,8 @@ tags:
 - `round_num`、`block_num`：在会话里的位置
 - `score`：有多符合
 - `ts`：时间
+
+<a id="embedding-供应商"></a>
 
 ## 嵌入向量从哪里来
 
@@ -99,6 +103,8 @@ kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --m
 
 平常不需要重建。旧版本的索引会在第一次搜索时自动换新。旧索引占的空间会留给新数据，文件不会自己变小；重建才会全部收回。切换分支不需要动索引。
 
+<a id="从-cli-搜索"></a>
+
 ## 在命令行搜索
 
 ```bash
@@ -118,6 +124,8 @@ kt search "fix the login" "auth bug" --type tool_result --tool bash
 - **`auto`**：能用什么就用什么。
 
 `-k` 设置最多几个结果。`--agent` 只搜索一只生物，`--type`（可以写好几次）只搜索某种事件，`--tool` 只搜索某个工具的调用和结果。
+
+<a id="从-agent-搜索"></a>
 
 ## 让生物自己搜索
 
@@ -177,6 +185,8 @@ history:
 以前写在 `memory:` 下面的 `embedding` 也还能用。
 
 搜索时会顺便更新这只生物的索引；用关键字搜索不需要嵌入模型。
+
+<a id="用程式检查"></a>
 
 ## 在 Python 里搜索
 

@@ -36,6 +36,8 @@ uv pip install -e .[dev]
 
 `[dev]` 附加项会带上之后可能用到的测试辅助工具。
 
+<a id="第-2-步一个-agent一个轮次"></a>
+
 ## 第 2 步：一只 Agent，一轮
 
 目标：建立一只 Agent，问它一次，拿到结果。
@@ -81,6 +83,8 @@ python demo.py
    `usage`、`duration_s`。失败的轮次默认抛 `kt.errors.TurnError`；
    写 `raise_on_error=False` 就不抛，由你自己看 `result.status`。
 3. 时间到了，`timeout=` 会真的停下这一轮，不会在后台继续花 Token。
+
+<a id="第-3-步流式输出"></a>
 
 ## 第 3 步：边生成边显示
 
@@ -157,6 +161,8 @@ asyncio.run(main())
 一般函数在线程里跑，async 函数直接 await。运行中的 Agent
 也能再加东西（`agent.add_tool(...)`、`await agent.add_plugin(...)`），
 模型下一次就看得到。
+
+<a id="第-5-步托管进引擎带会话文件"></a>
 
 ## 第 5 步：交给引擎运行，并存下会话
 

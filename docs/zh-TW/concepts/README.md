@@ -12,9 +12,13 @@ tags:
 
 讀完之後，你看到一份沒見過的設定檔，也能大致猜到它要做什麼。
 
+<a id="讀的順序"></a>
+
 ## 先看哪些
 
 不用從頭讀到尾，選一條適合你的。
+
+<a id="評估的人20-分鐘"></a>
 
 ### 想知道這是什麼（20 分鐘）
 
@@ -25,6 +29,8 @@ KT 是什麼，適不適合你。
 3. [組合 agent](foundations/composing-an-agent.md)
 4. [適用範圍](boundaries.md)
 
+<a id="建造的人1-小時"></a>
+
 ### 想自己做一隻生物（1 小時）
 
 `kt-biome` 裡沒有你要的。
@@ -34,6 +40,8 @@ KT 是什麼，適不適合你。
 3. [Agent 作為 Python 物件](python-native/agent-as-python-object.md)
 4. [用法模式](patterns.md)
 5. [組合代數](python-native/composition-algebra.md)（想用程式把 agent 串起來時）
+
+<a id="使用多隻生物的人"></a>
 
 ### 想讓好幾隻生物一起工作
 
@@ -47,6 +55,8 @@ KT 是什麼，適不適合你。
 6. [頻道](modules/channel.md)（它們怎麼互相說話）
 7. [驅力](multi-agent/drive.md)（要做好幾輪的事）
 
+<a id="嵌入或做介面的人"></a>
+
 ### 想放進自己的程式或介面
 
 在自己的 Python 程式、服務或介面裡執行 KT。
@@ -55,6 +65,8 @@ KT 是什麼，適不適合你。
 2. [Studio](studio.md)：引擎上面的管理層。
 3. [Agent 作為 Python 物件](python-native/agent-as-python-object.md)：一隻生物在程式裡是什麼。
 4. [工作階段與環境](modules/session-and-environment.md)：哪些是自己的，哪些是大家共用的。
+
+<a id="跨機器部署"></a>
 
 ### 想用好幾台機器
 
@@ -65,6 +77,8 @@ KT 是什麼，適不適合你。
 3. [多台機器怎麼連在一起](laboratory.md)：機器之間怎麼連線、怎麼同步和恢復工作階段。
 4. 怎麼設定：[使用多台機器](../guides/laboratory.md)。
 
+<a id="貢獻者--深入閱讀"></a>
+
 ### 想改 KT 本身
 
 或想知道得更深。
@@ -73,6 +87,8 @@ KT 是什麼，適不適合你。
 2. 每一份模組文件。
 3. [實作筆記](impl-notes/README.md)裡的每一篇。
 4. 再看開發文件的[內部結構](../dev/internals.md)。
+
+<a id="結構"></a>
 
 ## 有哪些文件
 
@@ -92,12 +108,16 @@ concepts/
 
 遇到不懂的詞，查[詞彙表](glossary.md)最快。
 
+<a id="概念文件盡量做到的事"></a>
+
 ## 這些文件怎麼寫
 
 - **說明理由。** 每個部分為什麼需要，都會說清楚。
 - **沒有哪個部分是一定要的。** 每篇最後都說明什麼時候可以不用它。
 - **還不成熟的地方直接說。** 並連到 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 - **不列清單。** 清單在[參考](../reference/README.md)。
+
+<a id="另見"></a>
 
 ## 延伸閱讀
 

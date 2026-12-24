@@ -168,6 +168,8 @@ curl -X POST http://localhost:8001/api/settings/keys \
   -d '{"provider":"openai","key":"sk-..."}'
 ```
 
+<a id="步骤-4分享主机令牌保留管理员令牌"></a>
+
 ### 步骤 4：主机令牌给朋友，管理员令牌自己留着
 
 把 `$HOST` 给朋友，**不要**给 `$ADMIN`。页面要他们登录时，
@@ -197,6 +199,8 @@ loopback_bypass = false         # 前面有反向代理时才要
 
 重新启动服务器。
 
+<a id="步骤-2创建第一个管理员用户"></a>
+
 ### 步骤 2：建立第一个管理员账号
 
 ```bash
@@ -207,6 +211,8 @@ kt admin users add operator --role admin
 ```
 
 账号存在 `~/.kohakuterrarium/auth.db`（SQLite，密码以 bcrypt 哈希）。
+
+<a id="步骤-3邀请家庭成员"></a>
 
 ### 步骤 3：邀请家人
 
@@ -220,6 +226,8 @@ kt admin invitations create --role user --expires-in-hours 168
 ```
 
 把每一份邀请用安全的方式交给那个人。每份只能用一次，也可以设置期限。
+
+<a id="步骤-4家庭成员注册"></a>
 
 ### 步骤 4：家人注册
 
@@ -250,6 +258,8 @@ curl -X POST http://你的主机:8001/api/auth/login \
 这样创建的账号可以执行命令，因此能读到主机上的所有东西。创建邀请时加上 `--limited`，
 账号就不能执行命令；参见[账号能做什么](../guides/authentication.md#第-4-层用户账户)。
 
+<a id="步骤-5验证隔离"></a>
+
 ### 步骤 5：看看是不是真的分开了
 
 每个人在磁盘上有自己的一块：
@@ -271,6 +281,8 @@ curl -X POST http://你的主机:8001/api/auth/login \
             └── *.kohakutr  # alice 的对话，operator 看不到
 ```
 
+<a id="把现有会话迁到你的用户命名空间"></a>
+
 ### 把原本的会话搬到你的账号
 
 主机原本只有你一个人用，现在想把以前的对话留在新账号里：
@@ -290,6 +302,8 @@ kt admin migrate --from-shared-state --to-user operator
 
 ## 常用操作
 
+<a id="禁用一个用户比如孩子发现了密码"></a>
+
 ### 停用一个人（例如孩子发现了密码）
 
 ```bash
@@ -299,6 +313,8 @@ kt admin users disable alice
 ```
 
 他会马上被登出，之后也登录不了，直到你运行 `kt admin users enable alice`。
+
+<a id="删除用户"></a>
 
 ### 删除一个人
 
@@ -319,6 +335,8 @@ kt admin users demote alice   # alice → 普通用户
 
 最后一个管理员不能降级，也不能停用，免得你把自己锁在外面。
 
+<a id="列出主机上的人"></a>
+
 ### 看有哪些人
 
 ```bash
@@ -329,6 +347,8 @@ kt admin users list
 # 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
 # 3     bob                       user      no        -                                 limited
 ```
+
+<a id="重置密码管理员"></a>
 
 ### 重设密码（管理员）
 
@@ -344,9 +364,13 @@ kt admin users reset-password alice
 
 ---
 
+<a id="部署专属配方"></a>
+
 ## 依部署方式放令牌
 
 四个级别的设置都一样，不同的只是令牌放在哪里。
+
+<a id="docker-compose通过-secrets-文件传递"></a>
 
 ### Docker compose：用 secrets 文件
 
@@ -414,6 +438,8 @@ sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrariu
 
 ## 速查表
 
+<a id="环境变量覆盖最高优先级覆盖-configtoml"></a>
+
 ### 环境变量（最优先，会盖过 config.toml）
 
 ```bash
@@ -423,6 +449,8 @@ export KT_AUTH_MULTI_USER=required        # off | optional | required
 export KT_AUTH_REGISTRATION=invite_only   # open | invite_only | admin_only
 export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 始终要令牌
 ```
+
+<a id="前端发送的请求格式"></a>
 
 ### 前端怎么发出这些令牌
 
@@ -435,6 +463,8 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 始终要令牌
 | WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1（WebSocket） |
 | WS `?kt_ticket=<ticket>` | 每一层都可以：给地址不同的网页开一个 WebSocket（只能用一次，30 秒内） |
 | WS `?token=<host_token>`（备用） | L1（WebSocket，会写进日志） |
+
+<a id="探测启用了哪些层无需认证"></a>
 
 ### 看主机开了哪些层（不用登录）
 

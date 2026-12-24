@@ -235,7 +235,7 @@ restored = ContextSnapshot.from_dict(serialized)
 side_context = restored.conversation()
 ```
 
-擷取快照本身不呼叫 LLM。預設啟用的 `fork` 子代理在派發時使用一份快照，並要求隔離的供應商（沿用的模型以 `fork()` 回傳不同實例）；沒有這種隔離的供應商會被拒絕，不會重用。`/btw` 開啟一個保留下來、給使用者看的旁支對話；問題與回答都不會進入父代理的 LLM 輸入。限制、接續、持久化與 `fork_enabled: false` 見[子代理指南](../guides/sub-agents.md#上下文-fork-與-btw)。
+擷取快照本身不呼叫 LLM。預設啟用的 `fork` 子代理在派發時使用一份快照，並要求隔離的供應商（沿用的模型以 `fork()` 回傳不同實例）；沒有這種隔離的供應商會被拒絕，不會重用。`/btw` 開啟一個保留下來、給使用者看的旁支對話；問題與回答都不會進入父代理的 LLM 輸入。限制、接續、持久化與 `fork_enabled: false` 見[子代理指南](../guides/sub-agents.md#fork-與-btw)。
 
 ### `@kt.tool` / `FunctionTool`
 

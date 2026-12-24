@@ -24,6 +24,8 @@ tags:
 | 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
 | 只改运行中的这一只 | 会话的**设置** | 全屏（`ctrl+t`）的设置（`alt+5`）的 **这个会话** 部分 | |
 
+<a id="结构"></a>
+
 ## 有哪些文件
 
 一只生物就是一个文件夹：
@@ -41,6 +43,8 @@ creatures/my-agent/
 
 配置文件依次找 `config.yaml`、`config.yml`、`config.json`、`config.toml`。任何地方都可以用环境变量（`${VAR}` 或 `${VAR:default}`）。子文件夹的名称只是习惯：KT 不会自动加载 `tools/` 或 `subagents/` 里的东西，要在设置里用 `module:` 写出路径，路径从生物的文件夹算起。
 
+<a id="最小设置"></a>
+
 ### 最简单的设置
 
 ```yaml
@@ -55,6 +59,8 @@ tools:
 ```
 
 照要做的事找，看[配置文件](configuration.md)；每个字段的说明在[配置文件参考](../reference/configuration.md)。
+
+<a id="继承"></a>
 
 ## 从另一只生物改起
 
@@ -94,6 +100,8 @@ prompt_mode: replace
 system_prompt_file: prompts/brand_new.md
 ```
 
+<a id="何时使用-prompt_mode-replace"></a>
+
 ### 什么时候用 `prompt_mode: replace`
 
 好几只生物从同一只改起，但说话方式和职责完全不同时，例如团队里的专家：
@@ -109,6 +117,8 @@ creatures:
 ```
 
 默认是 `prompt_mode: concat`，接在原来的提示词后面，适合只想多加几句的时候。
+
+<a id="覆盖与扩展列表项目"></a>
 
 ### 换掉或加上一项
 
@@ -271,6 +281,8 @@ startup_trigger:
   prompt: "Review the project status and plan today's work."
 ```
 
+<a id="终止条件"></a>
+
 ## 什么时候停止
 
 ```yaml
@@ -295,6 +307,8 @@ session_key: shared_workspace
 
 没有写时各用各的。用 `kt run`、网页或应用运行的生物，不管怎么写都是各用各的。在生态瓶里，每只生物有自己的 `Session`，大家共用一个 `Environment`；见[概念：会话与 Environment](../concepts/modules/session-and-environment.md)。
 
+<a id="框架命令"></a>
+
 ## 模型可以用的命令
 
 用 bracket 或 XML 格式时，模型可以在回答里直接写命令给 KT。有哪些，KT 会写在提示词里。
@@ -310,6 +324,8 @@ session_key: shared_workspace
 读后台任务的命令叫 `read_job`，因为 `read` 已经是读文件的工具。
 
 Agent 用这些命令读取流式传输的工具输出、查询没记住的文档，以及和自己的后台工作同步。
+
+<a id="用户命令"></a>
 
 ## 你可以用的命令
 
@@ -351,6 +367,8 @@ output:
 ```
 
 `named_outputs` 让工具或子代理把内容送到特定的地方，例如 Discord、语音或文件。见[概念：输出](../concepts/modules/output.md)。
+
+<a id="每只生物的-mcp-server"></a>
 
 ## MCP 服务器
 
@@ -395,6 +413,8 @@ plugins:
 ```
 
 见[插件](plugins.md)。
+
+<a id="封装生物给别人用"></a>
 
 ## 给别人用
 

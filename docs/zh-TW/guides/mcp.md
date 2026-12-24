@@ -28,7 +28,11 @@ MCP 是一種讓程式提供工具給 AI 使用的通用協定。你把伺服器
 
 生物在啟動時連線。改了設定之後，正在執行的生物還是用原來的伺服器，要結束並重新打開它的工作階段才會換。
 
+<a id="宣告伺服器的兩個位置"></a>
+
 ## 寫在哪裡
+
+<a id="每個-agent-各自宣告"></a>
 
 ### 只給一隻生物
 
@@ -51,6 +55,8 @@ mcp_servers:
 `headers` 用於 `sse` 和 `streamable_http`；`env` 用於 `stdio`。
 
 只有這隻生物會連上這些伺服器。
+
+<a id="全域宣告"></a>
 
 ### 給所有生物
 
@@ -95,6 +101,8 @@ kt config mcp delete sqlite
 
 每次連線時才換成環境變數的值：生物啟動、用 `mcp_connect` 連到寫好的伺服器，或在設定 → **MCP 伺服器**按**測試連線**。用的是 KT 自己的環境變數。檔案和 `GET /api/settings/mcp` 裡一直是 `${VAR}`，不會出現真正的值。變數沒有設定、也沒有預設值時，不會連線，並告訴你 `environment variable SANDBOX_TOKEN is not set (used in headers of server sandbox)`；生物還是會啟動，只是少了那個伺服器。`${VAR:}` 表示沒有設定時留空。模型自己在 `mcp_connect` 裡寫的內容不會代換。
 
+<a id="傳輸方式"></a>
+
 ## 連線方式
 
 - **stdio**：在這台電腦上啟動一個程式（`command`、`args`、`env`）。適合本機的伺服器，速度快，每隻生物各有一個。
@@ -108,6 +116,8 @@ kt config mcp delete sqlite
 ### 需要登入的伺服器
 
 有些遠端伺服器要你在瀏覽器登入，不用權杖。這時只填網址，選 `streamable_http`，不寫 `Authorization`。伺服器要求登入時，KT 會在執行它的那台電腦上打開登入頁。登入資訊存在系統的鑰匙圈，用 `pip` 安裝時需要 `kohakuterrarium[keychain]`。要清除，用 `kt mcp logout <name>`。
+
+<a id="mcp-工具如何進到-llm"></a>
 
 ## 生物怎麼使用這些工具
 
@@ -158,6 +168,8 @@ disable_provider_tools: [mcp_read_resource]
 
 它們和 `mcp_call` 用同一條連線，所以先用工具選好編輯器，之後讀到的就是那一個的內容。伺服器沒有資源時會回傳錯誤，工具還是能用。
 
+<a id="列出已連線伺服器"></a>
+
 ## 看一隻生物有哪些伺服器
 
 針對特定 agent：
@@ -167,6 +179,8 @@ kt mcp list --agent path/to/creature
 ```
 
 會列出名稱、連線方式、指令、URL、參數和環境變數的名稱。
+
+<a id="程式化使用"></a>
 
 ## 在 Python 裡使用
 

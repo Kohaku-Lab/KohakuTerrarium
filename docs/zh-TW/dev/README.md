@@ -10,6 +10,8 @@ tags:
 
 給想改 KT 本身的人。只是想使用的話，看[使用指南](../guides/README.md)。
 
+<a id="章節"></a>
+
 ## 有哪些文件
 
 - [內部結構](internals.md)：執行時各部分怎麼接在一起：事件佇列、控制器、工具、子代理和外掛。
@@ -18,10 +20,14 @@ tags:
 - [測試](testing.md)：三種測試（unit、integration、e2e）各測什麼，以及 `ScriptedLLM` 等工具怎麼用。
 - [Tauri 原始碼開發模式](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md)（英文）：在真正的桌面視窗裡試你的修改。
 
+<a id="專案治理"></a>
+
 ## 參與專案
 
 - 行為準則和貢獻方式在儲存庫的根目錄。
 - 做完了什麼、接下來做什麼，見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+
+<a id="什麼時候讀什麼"></a>
 
 ## 先看哪個
 

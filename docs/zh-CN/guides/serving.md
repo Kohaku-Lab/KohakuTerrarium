@@ -108,12 +108,16 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 这样改前端时页面会马上更新，关掉终端后服务器也还在。
 
+<a id="什么时候适合用-daemon"></a>
+
 ## 什么时候用 `kt serve`
 
 - SSH 常常断开：用 `kt serve start` 运行，再用 `ssh -L 8001:localhost:8001` 连回来。
 - 在远程机器上，不想一直开着一个终端。
 - 要长时间运行的生物，不该因为终端关掉就停下。
 - 好几个人要用同一个 KT。先设置[登录](authentication.md)，再加上 `--host 0.0.0.0`。
+
+<a id="api-本身"></a>
 
 ## API
 

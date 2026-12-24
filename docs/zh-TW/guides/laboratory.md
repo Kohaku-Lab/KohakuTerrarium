@@ -281,6 +281,8 @@ curl -X POST http://localhost:8001/api/sessions/active/creature \
 
 從 Python 使用有兩種做法，看你要做的是什麼：
 
+<a id="a-你身處執行中的-kt-serve-start---mode-lab-host-內部"></a>
+
 #### A) 你的程式碼**就在** `kt serve start --mode lab-host` 裡面執行
 
 例如自己的 HTTP 路由、外掛，或同一個程序裡的背景工作。用 FastAPI 的相依注入取得正在使用的 service：
@@ -304,6 +306,8 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
 ```
 
 被注入的 `service` 是發出請求的帳號的 `MultiNodeTerrariumService`；沒有帳號的伺服器只有一個。每種模式下都是同一個 class，沒有 worker 連線時 `connected_nodes()` 是空的。**你不能在 module load 時就呼叫 `get_service()`**：它要有一個請求才知道是誰在問。
+
+<a id="b-你正在把-lab-host-嵌入自己的-python-程式"></a>
 
 #### B) 你要把 lab-host **放進**自己的 Python 程式
 

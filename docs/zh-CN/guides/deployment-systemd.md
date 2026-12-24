@@ -12,6 +12,8 @@ tags:
 
 不想用 Docker 的 Linux 主机，可以把 KohakuTerrarium 装成 systemd 服务。`kt service` 会写好 unit 文件、放进 `/etc/systemd/system/`、重新加载 systemd，需要时也设成开机启动。
 
+<a id="前置条件"></a>
+
 ## 需要什么
 
 - Linux（systemd ≥ 240 的任意发行版，Ubuntu 20.04+、Debian 11+、Fedora 36+、RHEL 9+ 均可）。
@@ -32,9 +34,13 @@ tags:
 
 KohakuTerrarium 也可以装在你自己的家目录里，例如用一行命令安装时就是这样。这时 `sudo` 找不到它，请写完整路径：`sudo ~/.local/bin/kt service install …`。别的用户读不到你的家目录，所以这样装的服务会用你的身分运行，没有自己的用户。
 
+<a id="三种部署模式"></a>
+
 ## 三种方式
 
 和 Docker 的三种一样，选一种就好。
+
+<a id="模式-1aio"></a>
 
 ### 方式 1：AIO
 
@@ -60,6 +66,8 @@ sudo systemctl status kohakuterrarium-all.service
 ```bash
 curl http://localhost:8001/healthz
 ```
+
+<a id="模式-2host--同机-n-个-worker"></a>
 
 ### 方式 2：主机加上同一台电脑的几个 worker
 
@@ -100,11 +108,15 @@ sudo systemctl enable --now kohakuterrarium-client@worker-b.service
 
 `client.env` 里是 `KT_HOST_URL` 和 `KT_HOST_TOKEN`。用 `--client` 时，`--home-dir` 是上一层的文件夹：每个 worker 的数据放在它下面、以 worker 命名的文件夹里。只想改某一个 worker 的变量，就自己创建 `/etc/kohakuterrarium/client.<name>.env`，有这个文件时服务会读它。
 
+<a id="模式-3分布式host-在边缘-vpsworker-在别处"></a>
+
 ### 方式 3：主机在云端，worker 在别的地方
 
 命令和方式 2 一样，只是在不同的机器上运行：云端主机只装 `--host`，放 worker 的机器只装 `--client`，并给它 `--host-url wss://your-host/lab` 和同一个令牌。
 
 主机的 `8001` 前面放 nginx，`8100` 要让互联网连到时也一样，见[反向代理](deployment-reverse-proxy.md)。
+
+<a id="加固模板自带的设置"></a>
 
 ## 安全设置
 
@@ -132,6 +144,8 @@ SystemCallArchitectures=native
 
 要改设置，例如用 `ReadWritePaths=` 加一个共用的文件夹，请用 `sudo systemctl edit kohakuterrarium-host.service`。不要直接改装好的文件，下次运行 `kt service install --host` 会盖掉。
 
+<a id="自定义渲染"></a>
+
 ## 只看文件，不安装
 
 加上 `--no-install`，文件只会写到目前的文件夹：
@@ -145,6 +159,8 @@ cat ./kohakuterrarium-host.service
 
 可以先看看会写什么，或把文件放进你自己的设置库，用 Ansible、Chef、Salt 发到每台机器。
 
+<a id="更换设置"></a>
+
 ## 换令牌或地址
 
 用新的令牌或地址再运行一次 `kt service install`。运行中的服务要重新启动才会用新的，命令会印在画面上。同一台电脑的所有 worker 共用 `client.env`：
@@ -152,6 +168,8 @@ cat ./kohakuterrarium-host.service
 ```bash
 sudo systemctl restart 'kohakuterrarium-client@*.service'
 ```
+
+<a id="状态--日志"></a>
 
 ## 状态和日志
 
@@ -178,6 +196,8 @@ sudo kt service uninstall --host
 - **服务以 `status=203/EXEC` 失败** → 服务读不到 `kt` 或它的 Python，例如装在 `/root` 下面。请装在所有用户都读得到的地方。
 - **`/healthz` 回 200，`/readyz` 超过 30 秒还是 503** → worker 要连的端口没有打开。用 `journalctl -u kohakuterrarium-host -e` 看有没有 `address already in use`，`8100` 可能被别的程序用了。
 - **worker 连不上** → 看它的设置：`sudo cat /etc/kohakuterrarium/client.env`，以及你自己创建的 `client.<name>.env`。地址和令牌要和主机的一样，改完请重新启动 worker。
+
+<a id="锁定-api通过-systemd-credentials-启用-auth"></a>
 
 ## 限制谁能使用：用 systemd 提供密码档
 

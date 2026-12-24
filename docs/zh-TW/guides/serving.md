@@ -108,12 +108,16 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 這樣改前端時頁面會馬上更新，關掉終端機後伺服器也還在。
 
+<a id="什麼時候適合用-daemon"></a>
+
 ## 什麼時候用 `kt serve`
 
 - SSH 常常斷線：用 `kt serve start` 執行，再用 `ssh -L 8001:localhost:8001` 連回來。
 - 在遠端機器上，不想一直開著一個終端機。
 - 要長時間執行的生物，不該因為終端機關掉就停下。
 - 好幾個人要用同一個 KT。先設定[登入](authentication.md)，再加上 `--host 0.0.0.0`。
+
+<a id="api-本身"></a>
 
 ## API
 

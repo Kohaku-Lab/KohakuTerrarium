@@ -13,6 +13,8 @@ tags:
 
 只想知道驅力是什麼，先讀[概念：驅力](../concepts/multi-agent/drive.md)。想用 `/goal`，看[驅力與 /goal](goal.md)，它就是用這一頁的東西做成的。
 
+<a id="引擎的執行期"></a>
+
 ## 打開和設定
 
 每個 `Terrarium` 都能用驅力，一開始就有 `generic` 和 `goal` 兩種。`drive_config` 調整設定，`drive_registrations` 決定有哪幾種：
@@ -61,6 +63,8 @@ engine = await Terrarium.resume(
 
 排程、重試和內容大小的限制都在 `DriveRuntimeConfig`，每個欄位和預設值見[設定檔](../reference/configuration.md)。
 
+<a id="建立與管理-drive"></a>
+
 ## 建立與管理
 
 建立和管理都透過 `TerrariumService`。在自己的程式裡，就是 `LocalTerrariumService(engine)`。Studio 用的也是它，所以行為和錯誤都一樣。
@@ -98,11 +102,15 @@ drive_id = view.record.drive_id
 
 `create_drive` 和每一次變更都回傳 **`DriveView`**。裡面有 `record`、指派給誰（`assignee_creature_id`、`assignment_state`）、現在能不能用（`availability`）、會不會留下來（`durability`），以及這個 actor 能做的事（`allowed_actions`），做介面時照著它顯示按鈕就好。
 
+<a id="actor所有權與-operator-旗標"></a>
+
 ### actor、擁有者和 operator
 
 - 驅力的範圍是**一隻生物**、而且屬於呼叫的人時，不需要額外的權限。每隻生物都做得到，下面的工具也是這樣。
 - 範圍是**整個圖**、指派給另一隻生物，或把驅力交給別人，都需要圖的權限。一般的 `user:` actor 沒有。你的程式可以傳 `operator=True` 來取得，每次都會留下紀錄；它不會讓任何生物變成特權。
 - 指派**不等於**擁有。驅力屬於別人時，被指派的生物可以讀它、回報進度、在它停下時讓它繼續、*提議*完成；不能修改、取消、改派或移除它。
+
+<a id="讀更新轉換"></a>
 
 ### 讀取、更新、改變狀態
 
@@ -139,6 +147,8 @@ await service.report_drive_progress(
 
 每次變更都要帶 `expected_revision`，也可以帶 `idempotency_key`。別人已經先改過時會丟出 `DriveConflictError`；同一個 `idempotency_key` 用在不同的內容上會丟出 `DriveIdempotencyConflictError`。只有 `report_drive_progress` 不需要 `expected_revision`，因為它只會往後加。
 
+<a id="propose--verify-完成"></a>
+
 ## 提議完成，再驗證
 
 生物和 operator 都**不能**直接把驅力標成完成或失敗。它們只能**提議**，等該檢查的都檢查過了才算：
@@ -162,6 +172,8 @@ else:
 
 要不要驗證，由這種驅力自己決定。`generic` 會直接接受有權限的提議。其他種類可以要求某個驗證器、某一類 actor 同意，或由另一方同意。需要的驗證器不在時，一律**拒絕**，不會放行。引擎不判斷目標是不是真的達成了，只看提議有沒有權限、有沒有通過驗證。
 
+<a id="自服務工具面向生物"></a>
+
 ## 生物自己用的工具
 
 打開驅力之後，引擎裡**每隻**生物都有五個工具，特權生物再多一個。模型呼叫它們時，KT 知道是哪隻生物，每次都檢查權限，所以給一般生物也沒有問題。
@@ -177,11 +189,15 @@ else:
 
 `group_drive` 用來管理整個圖，只有[特權生物](../concepts/multi-agent/privileged-node.md)有；特權生物衍生出來的生物沒有。打開驅力時，系統提示詞會多一小段，說明驅力是什麼，以及每一種該怎麼用。目前有哪些驅力不寫在提示詞裡，生物從送來的事件和 `drive_status` 知道。
 
+<a id="你能倚靠和不能倚靠的投遞"></a>
+
 ## 什麼時候送到，會不會重複
 
 驅力要生物做事時，會送出一般的 `TriggerEvent`（`drive_ready`、`drive_resume`、`drive_recovery`），就像使用者說了一句話，生物做完一輪。每件事**至少送到一次**；同一件事重複送到時，KT 會認出來。
 
 **但是不保證只做一次。** 有些工具絕對不能重複執行，這時請自己加上防重複的鍵，事件裡的 `delivery_id` 就是給你這樣用的。做到一半被打斷時，生物之後會收到一個事件，告訴它上一次*可能*已經做了一部分，先確認再繼續，不會叫它盲目重做。見[概念：驅力](../concepts/multi-agent/drive.md)。
+
+<a id="持久化與-sidecar-檔案"></a>
 
 ## 存在哪裡
 
@@ -207,6 +223,8 @@ runs/run.kohakutr.drives   <- 驅力
 
 你要求留下來、但沒有地方可以存時，建立引擎就會失敗（`DrivePersistenceRequiredError`），不會等到驅力已經在跑了才出錯。
 
+<a id="resume-與校正"></a>
+
 ## 恢復
 
 `Terrarium.resume(...)` 接受和建立時**一樣的**驅力參數，打開存下的驅力，再和現在的圖對一遍。配方不會建立驅力，所以恢復時也不會多出新的。
@@ -222,6 +240,8 @@ engine = await Terrarium.resume(
 恢復時，要等[生物完全準備好](../concepts/multi-agent/drive.md)才會送出驅力的事件：對話、記憶、外掛和工作階段都還原了，圖也接好了，生物啟動了，啟動時的觸發器也做完了。這之後才核對指派、繼續送：上次好好停下的用 `drive_resume`，做到一半被打斷的用 `drive_recovery`，並提醒它可能已經做了一部分。
 
 這個引擎沒有打開某一種驅力時，存下的**不會**刪掉。它只是暫時不送，`availability` 會寫 `registration_disabled`、`registration_unavailable` 或 `registration_incompatible`，仍然看得到；打開相容的那一種之後就會繼續。見[概念：驅力](../concepts/multi-agent/drive.md)。
+
+<a id="生態瓶不會做什麼"></a>
 
 ## 引擎不會做的事
 

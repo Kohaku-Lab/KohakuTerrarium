@@ -27,6 +27,8 @@ cosign verify ghcr.io/kohaku-lab/kohakuterrarium:latest \
 
 下面用到的 compose 檔案都在原始碼的 `examples/deployment/` 裡。挑最接近你情況的一份來改就好。
 
+<a id="模式-1aio單容器"></a>
+
 ## 方式 1：AIO（一個容器）
 
 最小的部署：一個容器，主機和一個 worker 在裡面，全部資料存在同一個磁碟區。
@@ -67,16 +69,22 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 
 打開 `http://localhost:8001`，會看到一台已經連上的 worker，叫 `local-1`。
 
+<a id="何時使用-aio"></a>
+
 ### 什麼時候用 AIO
 
 - 在一台機器上開發或試用，不想規劃好幾台機器。
 - 你想把整套東西包成一個容器交給別人。
 - 展示：一行 `docker run` 就好。
 
+<a id="局限"></a>
+
 ### 限制
 
 - 用不到其他機器的 CPU 和記憶體。
 - 容器裡的 worker 和主機共用檔案和登入，沒有隔開。
+
+<a id="模式-2host--n-個同機-worker"></a>
 
 ## 方式 2：主機加上同一台電腦的幾個 worker
 
@@ -140,17 +148,25 @@ docker compose -f compose-host-clients.yml up -d
 
 `secrets` 資料夾放在 compose 檔案旁邊。KT 在容器裡用 id 1000 的使用者執行，它必須讀得到這些檔案。如果你用的是別的使用者（例如伺服器上的 root），請執行 `sudo chown -R 1000 secrets`。
 
+<a id="為何兩個-worker-找得到-host"></a>
+
 ### worker 怎麼找到主機
 
 兩個 worker 的 `KT_HOST_URL` 都寫**服務名稱** `host`，Docker 會在 compose 的網路裡找到它。worker 要連的連接埠因此不必對外開放，對外的只有網頁的 `8001`。
+
+<a id="擴充"></a>
 
 ### 再加幾個 worker
 
 照樣加上 `worker-c`、`worker-d`，各有自己的 `KT_CLIENT_NAME` 和磁碟區。每個 worker 有自己的 `~/.kohakuterrarium/`，所以模型設定和金鑰可以各不相同。
 
+<a id="模式-3分散式host-在邊緣-vpsworker-在家中機器"></a>
+
 ## 方式 3：主機在雲端，worker 在家裡
 
 把主機放在有固定公開位址的小型雲端主機上，worker 放在有 GPU 或模型額度的機器上。worker 只需要連得到主機的那一個 WebSocket 位址。
+
+<a id="host-端邊緣-vps"></a>
 
 ### 主機這邊（雲端）
 
@@ -176,6 +192,8 @@ volumes:
 
 在 `8001` 和 `8100` 前面放 nginx 或 Cloudflare Tunnel 來處理 TLS。nginx 的完整設定見[反向代理](deployment-reverse-proxy.md)。
 
+<a id="worker-端家中機器"></a>
+
 ### worker 這邊（家裡的機器）
 
 ```yaml
@@ -195,6 +213,8 @@ volumes:
 
 經過網際網路時請用 `wss://`（有加密）。`ws://` 也連得上，但途中的人讀得到權杖、對話和模型登入：權杖只證明 worker 是誰，不會把內容加密。
 
+<a id="健康檢測"></a>
+
 ## 檢查是否正常
 
 主機和 AIO 的映像檔在網頁的連接埠上有 `/healthz` 和 `/readyz`，可以用在：
@@ -204,6 +224,8 @@ volumes:
 - 反向代理判斷要不要把請求送過來，例如重新啟動期間先不送。
 
 `/healthz` 表示程式活著。`/readyz` 表示 worker 已經可以連進來，負載平衡請看這一個。
+
+<a id="持久化狀態"></a>
 
 ## 要保留的資料
 
@@ -227,6 +249,8 @@ docker compose up -d
 ```
 
 Compose 會重新建立每個服務。主機重新啟動時 worker 會斷線，之後自己連回來。
+
+<a id="鎖定-apiauth-設定"></a>
 
 ## 限制誰能使用：`[auth]` 設定
 

@@ -12,6 +12,8 @@ tags:
 
 還沒有用過的話，先看[教學](../tutorials/README.md)。要查每一個欄位，看[參考](../reference/README.md)；指南只講怎麼選、怎麼做。
 
+<a id="入門"></a>
+
 ## 第一步
 
 - [快速開始](getting-started.md)：安裝 KT 與 kt-biome，跑起第一隻生物。
@@ -22,6 +24,8 @@ tags:
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
+
+<a id="撰寫"></a>
 
 ## 做生物，讓它們工作
 
@@ -36,10 +40,14 @@ tags:
 - [驅力與身分](drive-identity-recovery.md)：停止工作階段時驅力留下什麼，以及逾時後怎麼再停止一次。
 - [Gems](gems.md)：照看你整個 KT、會自己醒來的生物。
 
+<a id="存續"></a>
+
 ## 保存與找回
 
 - [工作階段與恢復](sessions.md)：`.kohakutr` 檔案裡有什麼、怎麼恢復生物、怎麼回看對話。
 - [歷史搜尋](history-search.md)：用關鍵字或意思搜尋以前的對話。
+
+<a id="擴充"></a>
 
 ## 加上新的能力
 
@@ -52,6 +60,8 @@ tags:
 - [MCP 伺服器](mcp-server.md)：讓別的程式使用 KT 的工具，或把工作交給 KT。
 - [瀏覽器](browser.md)：讓生物用真正的瀏覽器，以及它能連到哪些網站。
 - [電腦操作](computer-use.md)：讓生物操作畫面：它自己的螢幕（在 Docker、WSL 裡，或 Linux 上你的螢幕旁邊）、背景中的 Windows 程式，或 Android 手機。
+
+<a id="發佈與部署"></a>
 
 ## 介面、分享與部署
 

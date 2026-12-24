@@ -19,6 +19,8 @@ tags:
 
 完整的寫法見[Python API](../reference/python.md)。
 
+<a id="入口"></a>
+
 ## 從哪裡開始
 
 | 介面 | 什麼時候用 |
@@ -71,6 +73,8 @@ asyncio.run(main())
 `agent.run_forever()` 是自主主迴圈 (由輸入模組 + 觸發器
 驅動 agent，直到輸入結束)，`kt run` 走的就是它。
 腳本幾乎都該改用 `run` / `run_stream`。
+
+<a id="並行的請求與取消"></a>
 
 ## 同時好幾個請求，以及取消
 
@@ -382,6 +386,8 @@ await agent.stop()
 ```
 
 `engine.add_creature(path, llm=ScriptedLLM([...]))` 用法相同。
+
+<a id="乾淨地收尾"></a>
 
 ## 用完怎麼關
 

@@ -328,7 +328,7 @@ plugins:
 
 这个插件没有插件专属 options。请通过 host 的
 [`compact:` 设置块](configuration.md#压缩)设置 manager；SubAgent 的内联
-写法见 [SubAgent 指南](../guides/sub-agents.md#父代理预算与压缩)。
+写法见 [SubAgent 指南](../guides/sub-agents.md#额度和压缩)。
 
 ### 行为
 

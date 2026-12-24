@@ -27,6 +27,8 @@ cosign verify ghcr.io/kohaku-lab/kohakuterrarium:latest \
 
 下面用到的 compose 文件都在原始码的 `examples/deployment/` 里。挑最接近你情况的一份来改就好。
 
+<a id="模式-1aio单容器"></a>
+
 ## 方式 1：AIO（一个容器）
 
 最小的部署：一个容器，主机和一个 worker 在里面，全部数据存在同一个卷。
@@ -67,16 +69,22 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 
 打开 `http://localhost:8001`，会看到一台已经连上的 worker，叫 `local-1`。
 
+<a id="何时使用-aio"></a>
+
 ### 什么时候用 AIO
 
 - 在一台机器上开发或试用，不想规划好几台机器。
 - 你想把整套东西包成一个容器交给别人。
 - 展示：一行 `docker run` 就好。
 
+<a id="局限"></a>
+
 ### 限制
 
 - 用不到其他机器的 CPU 和内存。
 - 容器里的 worker 和主机共用文件和登录，没有隔开。
+
+<a id="模式-2host--n-个同机-worker"></a>
 
 ## 方式 2：主机加上同一台电脑的几个 worker
 
@@ -140,17 +148,25 @@ docker compose -f compose-host-clients.yml up -d
 
 `secrets` 文件夹放在 compose 文件旁边。KT 在容器里用 id 1000 的用户运行，它必须读得到这些文件。如果你用的是别的用户（例如服务器上的 root），请运行 `sudo chown -R 1000 secrets`。
 
+<a id="为何两个-worker-能找到-host"></a>
+
 ### worker 怎么找到主机
 
 两个 worker 的 `KT_HOST_URL` 都写**服务名称** `host`，Docker 会在 compose 的网络里找到它。worker 要连的端口因此不必对外开放，对外的只有网页的 `8001`。
+
+<a id="扩容"></a>
 
 ### 再加几个 worker
 
 照样加上 `worker-c`、`worker-d`，各有自己的 `KT_CLIENT_NAME` 和卷。每个 worker 有自己的 `~/.kohakuterrarium/`，所以模型设置和密钥可以各不相同。
 
+<a id="模式-3分布式host-在边缘-vpsworker-在家中机器"></a>
+
 ## 方式 3：主机在云端，worker 在家里
 
 把主机放在有固定公开地址的小型云端主机上，worker 放在有 GPU 或模型额度的机器上。worker 只需要连得到主机的那一个 WebSocket 地址。
+
+<a id="host-端边缘-vps"></a>
 
 ### 主机这边（云端）
 
@@ -176,6 +192,8 @@ volumes:
 
 在 `8001` 和 `8100` 前面放 nginx 或 Cloudflare Tunnel 来处理 TLS。nginx 的完整设置见[反向代理](deployment-reverse-proxy.md)。
 
+<a id="worker-端家中机器"></a>
+
 ### worker 这边（家里的机器）
 
 ```yaml
@@ -195,6 +213,8 @@ volumes:
 
 经过互联网时请用 `wss://`（有加密）。`ws://` 也连得上，但途中的人读得到令牌、对话和模型登录：令牌只证明 worker 是谁，不会把内容加密。
 
+<a id="健康检测"></a>
+
 ## 检查是否正常
 
 主机和 AIO 的镜像在网页的端口上有 `/healthz` 和 `/readyz`，可以用在：
@@ -204,6 +224,8 @@ volumes:
 - 反向代理判断要不要把请求送过来，例如重新启动期间先不送。
 
 `/healthz` 表示程序活着。`/readyz` 表示 worker 已经可以连进来，负载均衡请看这一个。
+
+<a id="持久化状态"></a>
 
 ## 要保留的数据
 
@@ -227,6 +249,8 @@ docker compose up -d
 ```
 
 Compose 会重新创建每个服务。主机重新启动时 worker 会断开，之后自己连回来。
+
+<a id="锁定-apiauth-配置"></a>
 
 ## 限制谁能使用：`[auth]` 设置
 

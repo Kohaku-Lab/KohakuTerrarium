@@ -20,6 +20,8 @@ KohakuTerrarium 的伺服器本身不加密。只在自己信任的區域網路�
 
 兩種都可以，選你熟悉的。
 
+<a id="你要代理的內容"></a>
+
 ## 要轉送什麼
 
 主機有兩個連接埠：
@@ -34,6 +36,8 @@ KohakuTerrarium 的伺服器本身不加密。只在自己信任的區域網路�
 - 轉送 `Connection` 和 `Upgrade` 標頭（WebSocket 的一般做法）。
 - 不要緩衝回應，收到什麼就馬上送出去。
 - 不要在 `/lab` 設定逾時，連線開著好幾天是正常的。
+
+<a id="方案-1nginx"></a>
 
 ## 做法 1：nginx
 
@@ -125,6 +129,8 @@ sudo certbot --nginx -d kt.example.com --redirect --hsts
 
 certbot 會自己安排續期。
 
+<a id="限制-studio-僅-vpn-存取"></a>
+
 ### 網頁只給 VPN 使用
 
 沒有設定[登入](authentication.md)時，連得到 `8001` 的人都看得到網頁，而且 KT 會拒絕送到公開主機名稱的請求。如果由代理決定誰能進來，請執行 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。建議這樣做：`/` 和 `/api/*` 只讓 WireGuard 或 Tailscale 連（或用 `allow … deny all;` 限定固定 IP），`/lab` 對外開放給 worker。兩者可以放在同一個 `server { }` 裡，只要 `location` 分開寫：
@@ -138,6 +144,8 @@ location / {
     # ... 標頭同上
 }
 ```
+
+<a id="方案-2cloudflare-tunnel"></a>
 
 ## 做法 2：Cloudflare Tunnel
 
@@ -178,6 +186,8 @@ sudo systemctl enable --now cloudflared
 - Cloudflare 的 DNS 紀錄要打開橘色雲朵（proxied），WebSocket 才能用。灰色雲朵（DNS-only）不會經過通道。
 - 免費方案的 WebSocket 閒置 100 秒就會被斷開。worker 會自己連回來，但日誌裡偶爾會有 `connection reset by peer`。不能接受的話，用付費方案或做法 1。
 
+<a id="驗證"></a>
+
 ## 確認可以用
 
 從外面的網路執行：
@@ -192,6 +202,8 @@ curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websock
      https://kt.example.com/lab
 # 應該看到 HTTP/1.1 101 Switching Protocols。之後 curl 會等著，3 秒後結束。
 ```
+
+<a id="強化清單"></a>
 
 ## 安全檢查清單
 

@@ -59,6 +59,8 @@ controller:
   temperature: 0.3
 ```
 
+<a id="瀏覽供應商的模型並加入"></a>
+
 ### 看供應商有哪些模型，並加入
 
 先在 **設定 → 供應商** 設定金鑰或登入。之後 KT 向供應商讀取它有哪些模型：自己加的相容 OpenAI 或 Anthropic 的供應商，從你填的位址讀；Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 和 OpenCode Go 從各自的服務讀。Qwen（阿里雲 Model Studio）要選發出金鑰的區域，預設是維吉尼亞，其他區域還要填 Model Studio 的 workspace ID。OpenRouter 和 OpenCode Go 沒有金鑰也看得到公開的清單。
@@ -120,6 +122,8 @@ controller:
 ```
 
 只有通過 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的帳號能用。回答裡可能會出現它背後的模型名稱。
+
+<a id="怎麼繼承-ootb-生物"></a>
 
 ## 怎麼從現成的生物改起？
 
@@ -321,6 +325,8 @@ compact:
 
 壓縮做了什麼，見[工作階段](sessions.md)。
 
+<a id="怎麼加自訂-input"></a>
+
 ## 怎麼加自己的輸入？
 
 ```yaml
@@ -334,6 +340,8 @@ input:
 ```
 
 內建的有 `cli`、`cli_nonblocking`、`tui`、`none`。語音輸入要自己寫，或用套件裡的；寫法見[自訂模組](custom-modules.md)和範例 conversational。
+
+<a id="怎麼加-named-output-sink"></a>
 
 ## 怎麼把輸出送到別的地方？
 
@@ -355,6 +363,8 @@ output:
 
 內建的有 `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。`console_tts` 和 `dummy_tts` 不會真的發出聲音；要有聲音，請自己寫，或用套件裡的。
 
+<a id="怎麼用外掛擋工具"></a>
+
 ## 怎麼用外掛擋下某些工具呼叫？
 
 例如擋下危險的指令：
@@ -370,6 +380,8 @@ plugins:
 ```
 
 外掛怎麼寫，見[外掛](plugins.md)；完整的例子在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
+
+<a id="怎麼註冊-mcp-server"></a>
 
 ## 怎麼加 MCP 伺服器？
 
@@ -389,6 +401,8 @@ mcp_servers:
 
 給所有生物：寫在 `~/.kohakuterrarium/mcp_servers.yaml`，格式相同。見 [MCP](mcp.md)。
 
+<a id="怎麼換工具呼叫格式"></a>
+
 ## 怎麼換工具呼叫的格式？
 
 ```yaml
@@ -400,6 +414,8 @@ tool_format: native         # 供應商自己的工具呼叫
 ```
 
 每種格式長什麼樣子，見[做一隻生物](creatures.md)；自己定義格式，見[設定檔參考：`tool_format`](../reference/configuration.md)。
+
+<a id="怎麼選擇生物會掃描哪些-skill-目錄"></a>
 
 ## 怎麼選擇從哪些資料夾找技能？
 
@@ -443,6 +459,8 @@ skill_index_budget_bytes: 4096
 
 執行中，你可以用 `/skill ...` 打開或關掉；生物用 `skill` 工具：`skill()` 列出，`skill(query=...)` 搜尋，`skill(name=..., arguments=...)` 使用。
 
+<a id="怎麼讓生物沒有使用者輸入也能持續運作"></a>
+
 ## 怎麼讓生物不用等人說話，自己做事？
 
 ```yaml
@@ -455,6 +473,8 @@ triggers:
 ```
 
 輸入設為 `none`，再加上任何一種觸發器，就能做成定時檢查或監看的生物。
+
+<a id="怎麼設執行上限"></a>
 
 ## 怎麼讓它到了某個時候就停？
 
@@ -476,6 +496,8 @@ max_iterations: 30
 
 生物和寫了 `budget_inherit: true` 的子代理（預設）都從這一份扣。
 
+<a id="怎麼接一條確定性的-pipeline-邊"></a>
+
 ## 怎麼讓一隻的結果一定送到另一隻？
 
 在生態瓶裡，`output_wiring` 會在每一輪結束時，把這隻生物的輸出直接送給另一隻，不經過頻道，也不用靠模型記得傳：
@@ -489,6 +511,8 @@ output_wiring:
 ```
 
 不在生態瓶裡時，它沒有作用。所有寫法見[設定檔參考：輸出接線](../reference/configuration.md#輸出接線)，怎麼用在團隊裡，見[生態瓶](terrariums.md#輸出接線)。
+
+<a id="怎麼讓多隻生物共用狀態-不透過生態瓶"></a>
 
 ## 怎麼讓好幾隻生物共用記憶（不用生態瓶）？
 
@@ -504,6 +528,8 @@ session_key: shared-workspace
 
 在同一個程式裡用 `Agent.build` 建立的這兩隻，現在共用記憶和頻道。
 
+<a id="怎麼設定歷史搜尋與-embedding"></a>
+
 ## 怎麼設定歷史搜尋？
 
 ```yaml
@@ -514,6 +540,8 @@ history:
 ```
 
 見[歷史搜尋](history-search.md)。
+
+<a id="怎麼把生物釘在特定工作目錄"></a>
 
 ## 怎麼選擇工作資料夾？
 

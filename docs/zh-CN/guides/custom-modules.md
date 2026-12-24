@@ -15,6 +15,8 @@ tags:
 
 先读概念：[模块](../concepts/modules/README.md)，以及 `../concepts/modules/` 下面每种模块各自的一页。
 
+<a id="自定义模块长什么样"></a>
+
 ## 长什么样子
 
 一个模块就是一个 Python 文件，放在哪里都可以，通常在生物的文件夹或包里。设置里用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（每一种都写 `class`。插件另外也接受旧的写法 `class_name`，见[插件](plugins.md)。）

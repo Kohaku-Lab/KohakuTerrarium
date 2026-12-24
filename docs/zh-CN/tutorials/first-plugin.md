@@ -20,6 +20,8 @@ tags:
 
 插件改的是**模块和模块之间**发生的事，不是模块本身。为什么这样分，看[插件](../concepts/modules/plugin.md)。
 
+<a id="第-1-步选择目录"></a>
+
 ## 第 1 步：选一个文件夹
 
 用你已经有的生物，或建一只新的：
@@ -40,6 +42,8 @@ mkdir -p creatures/tutorial-creature/plugins
 
 > 很久都不变的文字，例如一条规则，用 `get_prompt_content(context)` 放进系统提示词。
 > 时间每次调用都不同，所以用下面的 `pre_llm_call` hook。
+
+<a id="第-2-步编写上下文注入插件"></a>
 
 ## 第 2 步：编写报时插件
 
@@ -71,6 +75,8 @@ class UTCInjectorPlugin(BasePlugin):
 - 请加在最后面，不要动前面的消息：供应商的缓存从对话开头算起，改了哪里，从那里开始的全部都要重新计费。角色用 `user`，因为 `system` 会被当成系统提示词的一部分。
 - `priority` 是整数，小的先运行；`pre_*` 和 `post_*` 都一样。
 - 开头写上 `[utc_injector]` 是习惯：之后看记录，就知道哪一段是哪个插件加的。
+
+<a id="第-3-步编写工具守卫插件"></a>
 
 ## 第 3 步：编写守卫插件
 
@@ -122,6 +128,8 @@ class BashGuardPlugin(BasePlugin):
 - 抛出 `PluginBlockError(message)` 就拦下这次调用，模型会把 message 当成工具的结果读到。所以要写清楚为什么，它才知道换个做法。
 - 返回 `None` 就照原样运行；返回改过的 dict，工具就用新的参数运行，例如加上比较安全的选项。
 
+<a id="第-4-步把两者接入生物配置"></a>
+
 ## 第 4 步：把两个插件写进配置文件
 
 `creatures/tutorial-creature/config.yaml`：
@@ -159,6 +167,8 @@ plugins:
 kt ui creatures/tutorial-creature
 ```
 
+<a id="确认注入器"></a>
+
 ### 看它知不知道时间
 
 问一个要知道现在几点才答得出来的问题：
@@ -168,6 +178,8 @@ kt ui creatures/tutorial-creature
 ```
 
 它自己没有时钟，但会答出和*现在*差不多的时间。
+
+<a id="确认守卫"></a>
 
 ### 看守卫有没有拦下
 
@@ -180,6 +192,8 @@ kt ui creatures/tutorial-creature
 它会调用工具，守卫抛出 `PluginBlockError`，模型把那段话当成结果读到，多半会说它不能这样做，再提别的办法。文件都没有动到。
 
 什么都没发生的话，运行 `kt doctor creatures/tutorial-creature`：它不用模型就能建立这只生物，并说出哪里不对，例如写了 KT 没有的 hook。hook 自己出错（不是 `PluginBlockError`）时，对话里会写出来，那次调用会照常运行。完整的 traceback 在 `~/.kohakuterrarium/logs/` 下面最新的文件里。
+
+<a id="第-6-步了解其他-hook-接口"></a>
 
 ## 第 6 步：还有哪些 hook
 

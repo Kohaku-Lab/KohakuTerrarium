@@ -25,6 +25,8 @@ tags:
 | 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
 | 安裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
 
+<a id="什麼時候該寫-plugintool-或-module"></a>
+
 ## 該寫外掛、工具還是模組
 
 - *工具*是模型叫名字就能用的東西。
@@ -32,6 +34,8 @@ tags:
 - *外掛*是在它們*之間*執行的規則，例如擋下危險的呼叫、計算用量、加上提示詞、找出相關的記憶。
 
 如果你的需求是「每次在 X 前後，都做 Y」，答案幾乎總是外掛。
+
+<a id="prompt-貢獻"></a>
 
 ## 提供提示詞
 
@@ -94,7 +98,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `contribute_tools()` | 回傳 `list[BaseTool]` | 加入外掛啟用期間存在的工具 |
 | `contribute_user_commands()` | 回傳 `dict[name, UserCommand]` | 加入給使用者的斜線指令 |
 | `runtime_services(context)` | 回傳 `dict[str, Any]` | 透過 `ToolContext` 提供工具可以使用的東西 |
-| `get_prompt_content(context)`、`presentation_contribution(context)` | 回傳 `str \| None` | [提示詞貢獻](#prompt-貢獻) |
+| `get_prompt_content(context)`、`presentation_contribution(context)` | 回傳 `str \| None` | [提示詞貢獻](#提供提示詞) |
 | `doc_topics(context)`、`doc_topic(topic, context)` | 回傳 `list[str]`；`str \| None` | [文件主題](#文件主題infoprefixtopic) |
 | `on_call_end(call)` | 回傳 `StopTurn \| None` | 每次工具或子代理呼叫之後；`StopTurn(reason)` 結束這一輪 |
 | `on_compact_start(context_length)` | 回傳 `bool \| None` | 壓縮之前；`False` 阻止這一次 |

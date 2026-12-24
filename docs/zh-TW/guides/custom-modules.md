@@ -15,6 +15,8 @@ tags:
 
 先讀概念：[模組](../concepts/modules/README.md)，以及 `../concepts/modules/` 底下每種模組各自的一頁。
 
+<a id="自訂模組長什麼樣"></a>
+
 ## 長什麼樣子
 
 一個模組就是一個 Python 檔案，放在哪裡都可以，通常在生物的資料夾或套件裡。設定裡用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（每一種都寫 `class`。外掛另外也接受舊的寫法 `class_name`，見[外掛](plugins.md)。）

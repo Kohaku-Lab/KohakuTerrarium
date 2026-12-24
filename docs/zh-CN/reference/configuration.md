@@ -1103,6 +1103,8 @@ controller:
   outage: { tries: 0 }
 ```
 
+<a id="新增自定义-llm-backend-provider"></a>
+
 ### 新增自己的模型供应商
 
 多数供应商只需要一个 backend entry 加上一个 preset：

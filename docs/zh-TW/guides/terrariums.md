@@ -78,6 +78,8 @@ creatures:
     input: { type: none }
 ```
 
+<a id="recipe-只管圖結構"></a>
+
 ## 配方只管圖的結構
 
 配方只寫有哪些生物、哪些頻道、怎麼連，不寫引擎的設定。所以配方裡**沒有任何[驅力](../concepts/multi-agent/drive.md)的欄位**：不能打開或關掉它，不能選種類，也不能先建立幾個。舊的配方照樣能用。
@@ -104,6 +106,8 @@ async with Terrarium(
 
 `from_recipe`、`resume` 和 `with_creature` 也接受同樣的參數。同一份配方放進兩個設定不同的引擎，能用的驅力可能不同。網頁、TUI 和 `kt` 會從 [`drive-settings.yaml`](../reference/configuration.md)讀這些設定，直接使用引擎時則不會。見[從 Python 使用驅力](programmatic-drive.md)。
 
+<a id="自動建立的頻道"></a>
+
 ## 自動多出來的頻道
 
 KT 一定會建立：
@@ -112,6 +116,8 @@ KT 一定會建立：
 - 有 `root` 時，再加一條 `report_to_root`：每隻生物都能在那裡說話，只有 root 在聽。
 
 這些不用自己寫。
+
+<a id="頻道怎麼接起來"></a>
 
 ## 頻道怎麼運作
 
@@ -131,6 +137,8 @@ KT 一定會建立：
 
 在 ktui 裡，頻道是其中一個對話，用 `alt+↑` 與 `alt+↓` 切換過去。
 
+<a id="跑生態瓶"></a>
+
 ## 啟動生態瓶
 
 ```bash
@@ -147,6 +155,8 @@ kt-ui @kt-biome/terrariums/swe_team
 - `--add <creature>` / `--channel <name>`：這一次多加幾隻生物或幾條頻道
 
 `/channels` 會列出正在對話的生物聽哪些頻道、能在哪些頻道說話。`--mode tui` 和 `--mode cli` 是比較舊的介面，見[在終端機裡用好幾隻生物](cli-multi-creature.md)。
+
+<a id="特權節點root模式"></a>
 
 ## 帶領團隊的生物（`root:`）
 
@@ -171,6 +181,8 @@ terrarium:
 kt-biome 沒有通用的 `root`。每個生態瓶有自己的 `root:` 和 `prompts/root.md`，所以提示詞裡可以直接寫團員的名字（「寫程式的事交給 `driver`」）。管理用的工具和團隊的現況由 KT 自動加上。
 
 為什麼這樣設計，見[概念：特權生物](../concepts/multi-agent/privileged-node.md)。
+
+<a id="執行期熱插拔"></a>
 
 ## 執行中加人、換人
 
@@ -200,6 +212,8 @@ async with Terrarium() as engine:
 
 這樣可以臨時加一隻專門做某件事的生物，不必重新啟動。它馬上就能聽到頻道裡的話，提示詞裡也寫著自己在團隊裡的位置。
 
+<a id="觀察模式-debug-用"></a>
+
 ## 從旁觀察（除錯用）
 
 看頻道不會拿走裡面的話，該收到的生物照樣收到。在程式裡可以訂閱引擎的事件，只留頻道訊息：
@@ -212,6 +226,8 @@ async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE}))
 ```
 
 在網頁和 ktui 裡，打開頻道就看得到。
+
+<a id="程式化生態瓶"></a>
 
 ## 在 Python 裡使用
 
@@ -276,9 +292,13 @@ asyncio.run(main())
 
 兩種可以一起用。[`auto_research`](examples.md) 固定的步驟（ideator → coder → runner → analyzer）用接線，analyzer 決定留下還是丟掉，以及團隊的進度，用頻道。
 
+<a id="接收端看到接線事件時會怎樣"></a>
+
 ### 收到接線的輸出時
 
 對方正在忙的時候，會在下一次用完工具時讀到；閒著的時候，會馬上開始一輪。畫面上看起來和一般的一輪一樣。對方的外掛可以在 `on_event` 裡看到這個事件。
+
+<a id="如實定位"></a>
 
 ## 現在到哪裡了
 

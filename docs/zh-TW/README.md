@@ -14,6 +14,8 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 
 文件分成四種：教學帶你一步一步做，指南回答「我要怎麼做某件事」，概念說明為什麼是這樣，參考列出每個欄位、指令和方法。
 
+<a id="選擇你的路徑"></a>
+
 ## 從哪裡開始
 
 | 你想…… | 看這些 |
@@ -23,6 +25,8 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 | **自己做生物** | [生物](guides/creatures.md) · [設定檔](guides/configuration.md) · [自訂模組](guides/custom-modules.md) |
 | **放進自己的 Python 程式** | [從 Python 使用](guides/programmatic-usage.md) · [組合代數](guides/composition.md) · [Python API](reference/python.md) |
 | **幫忙開發框架本身** | [開發](dev/README.md) · [框架內部](dev/internals.md) · [測試](dev/testing.md) |
+
+<a id="文件結構"></a>
 
 ## 有哪些文件
 
@@ -135,6 +139,8 @@ KohakuTerrarium 是用來打造 agent 的框架：agent 會自己決定下一步
 - [框架內部](dev/internals.md)
 - [前端架構](dev/frontend.md)
 
+<a id="程式碼庫地圖"></a>
+
 ## 原始碼在哪裡
 
 每個資料夾裡的 `README.md` 說明它負責什麼、依賴誰。
@@ -163,6 +169,8 @@ kt-biome (separate repo)        展示用套件：creatures、terrariums、plugi
 examples/                       可執行範例
 docs/                           這份文件
 ```
+
+<a id="這份文件的承諾"></a>
 
 ## 每種文件該做到的事
 

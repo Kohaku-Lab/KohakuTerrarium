@@ -49,6 +49,8 @@ engine = Terrarium()
 studio = Studio(engine=engine)
 ```
 
+<a id="建構模式"></a>
+
 ## 幾種開始的方式
 
 ### 空的 Studio
@@ -103,6 +105,8 @@ async with Studio() as studio:
 
 可以給完整的路徑，也可以只給名稱，KT 會在平常存放的資料夾裡找。
 
+<a id="活動工作階段"></a>
+
 ## 執行中的工作階段
 
 引擎裡的一張圖，在 Studio 裡就是一個**工作階段**。只有一隻生物的是生物工作階段，用配方建立的是生態瓶工作階段。
@@ -150,6 +154,8 @@ handle = studio.sessions.get(session.session_id)
 creature = studio.sessions.find_creature(session.session_id, "swe")
 print(creature.agent.config.name)
 ```
+
+<a id="聊天與生物範圍的操作"></a>
 
 ## 聊天和對一隻生物做的事
 
@@ -204,6 +210,8 @@ studio.sessions.model.switch(sid, cid, "openai/gpt-6.2-sol")
 options = studio.sessions.model.native_tool_options(sid, cid)
 await studio.sessions.command.execute(sid, cid, "status")
 ```
+
+<a id="拓樸管理"></a>
 
 ## 改變團隊
 
@@ -261,6 +269,8 @@ creatures = studio.catalog.creatures.list(workspace)
 modules = studio.catalog.modules.list(workspace, "tools")
 ```
 
+<a id="身份"></a>
+
 ## 設定與登入
 
 這一組包括模型設定和供應商、API 金鑰、Codex 登入、MCP 伺服器和介面偏好。
@@ -295,6 +305,8 @@ studio.identity.mcp.upsert({
 })
 print(studio.identity.mcp.list())
 ```
+
+<a id="已儲存工作階段的持久化"></a>
 
 ## 存下的工作階段
 
@@ -340,6 +352,8 @@ finally:
     store.close()
 ```
 
+<a id="attach-政策"></a>
+
 ## 可以怎麼連上
 
 問問看一隻生物或一個工作階段可以用哪些方式連上：
@@ -350,6 +364,8 @@ session_policies = studio.attach.policies_for_session(sid)
 ```
 
 這裡只回答可不可以。真正的即時內容在 HTTP 伺服器的 WebSocket（`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、`/ws/sessions/.../pty`）；在 Python 裡請用生物的 `run_stream()` 和 `attach()`。
+
+<a id="編輯器"></a>
 
 ## 編輯生物和模組
 
@@ -374,6 +390,8 @@ studio.editors.creatures.write_prompt(
 workspace.scaffold_module("tools", "my_tool", None)     # None：用第一個範本
 workspace.save_module_doc("tools", "my_tool", "# My tool")
 ```
+
+<a id="錯誤是型別化的-python-例外"></a>
 
 ## 出錯時
 
@@ -415,6 +433,8 @@ async with Studio() as studio:
 ```
 
 要直接用引擎時，隨時可以用 `Studio.engine`。
+
+<a id="常見陷阱"></a>
 
 ## 容易弄錯的地方
 

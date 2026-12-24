@@ -89,6 +89,8 @@ subagents:
 
 `plugins` 會整個取代原本的清單。同時設了模型呼叫的硬限制和 `max_turns` 時，兩個數字之間要留一點空間，它才寫得完報告。`timeout` 算的是整次執行的時間，等人回答的時間不算。`budget` 的 `walltime_budget` 只算模型呼叫的時間，不含工具，所以不能當成整次執行的計時。
 
+<a id="上下文-fork-與-btw"></a>
+
 ## `fork` 與 `/btw`
 
 每隻生物都有 `fork`，設定裡沒有 `subagents:` 也一樣。它帶著目前對話的一份複本，去做一件小事。`explore` 和 `critic` 則不同，它們什麼都不知道，要把問題和已知的事寫清楚。
@@ -113,6 +115,8 @@ subagents:
     timeout: 300
 ```
 
+<a id="不打斷主要任務地提問"></a>
+
 ### 不打斷工作，另外問一件事
 
 ```text
@@ -132,15 +136,21 @@ subagents:
 
 在程式裡取得這份複本，見 [`Agent.capture_context()`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/python.md#context-snapshots)（英文）。
 
+<a id="服務型-preset"></a>
+
 ## 其他內建的子代理
 
 `summarize`、`memory_read` 和 `memory_write` 也能用，要自己加到生物裡。它們的預設額度是 40/60 次模型呼叫、75/100 次工具呼叫，並且會自動壓縮。
+
+<a id="從舊設定遷移"></a>
 
 ## 舊的設定
 
 `worker`、`plan`、`research`、`coordinator` 和 `response` 已經不是內建的子代理。設定裡寫了不存在的內建名稱時，KT 會警告並跳過，其他的照常，生物也能執行。所以先更新 KT、再更新 kt-biome 沒有問題。
 
 更新 kt-biome，或把這些條目刪掉就好。計畫交給生物自己，大量的工作交給團隊裡的生物，真的需要時再自己寫一個。在 Python 裡 import 這些模組的程式則一定要改。
+
+<a id="自訂子代理"></a>
 
 ## 自己寫一個
 
@@ -178,6 +188,8 @@ subagents:
 - `default_plugins` 裡的 `permgate` 只留在父代理；子代理遵循父代理的那一個，不會得到自己的副本。寫在子代理自己 `plugins:` 裡的 `permgate` 沒有人可問：所以要問的工具一律拒絕，啟動時日誌會說明。請寫在生物身上。
 
 等你回答的時候規則改了，那次呼叫會被擋下，可以再試一次。自己寫的外掛要加入，設 `inherit_fork_policy = True`，見[子代理的授權策略](../reference/plugin-hooks.md#子代理的授權策略)。這些檢查只管 KT 認識的工具，不是作業系統的沙箱，擋不住工具自己的程式碼想做的事。
+
+<a id="父代理預算與壓縮"></a>
 
 ## 額度和壓縮
 

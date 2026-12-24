@@ -24,6 +24,8 @@ tags:
 | 啟動它 | **新工作階段** → **由設定** | 在工作階段裡 `/spawn <資料夾>` | `kt-ui <資料夾>` |
 | 只改執行中的這一隻 | 工作階段的**設定** | 全螢幕（`ctrl+t`）的設定（`alt+5`）的 **這個工作階段** 部分 | |
 
+<a id="結構"></a>
+
 ## 有哪些檔案
 
 一隻生物就是一個資料夾：
@@ -41,6 +43,8 @@ creatures/my-agent/
 
 設定檔依序找 `config.yaml`、`config.yml`、`config.json`、`config.toml`。任何地方都可以用環境變數（`${VAR}` 或 `${VAR:default}`）。子資料夾的名稱只是習慣：KT 不會自動載入 `tools/` 或 `subagents/` 裡的東西，要在設定裡用 `module:` 寫出路徑，路徑從生物的資料夾算起。
 
+<a id="最小設定"></a>
+
 ### 最簡單的設定
 
 ```yaml
@@ -55,6 +59,8 @@ tools:
 ```
 
 照要做的事找，看[設定檔](configuration.md)；每個欄位的說明在[設定檔參考](../reference/configuration.md)。
+
+<a id="繼承"></a>
 
 ## 從另一隻生物改起
 
@@ -94,6 +100,8 @@ prompt_mode: replace
 system_prompt_file: prompts/brand_new.md
 ```
 
+<a id="何時使用-prompt_mode-replace"></a>
+
 ### 什麼時候用 `prompt_mode: replace`
 
 好幾隻生物從同一隻改起，但說話方式和職責完全不同時，例如團隊裡的專家：
@@ -109,6 +117,8 @@ creatures:
 ```
 
 預設是 `prompt_mode: concat`，接在原來的提示詞後面，適合只想多加幾句的時候。
+
+<a id="覆寫與擴充列表項目"></a>
 
 ### 換掉或加上一項
 
@@ -271,6 +281,8 @@ startup_trigger:
   prompt: "Review the project status and plan today's work."
 ```
 
+<a id="終止條件"></a>
+
 ## 什麼時候停止
 
 ```yaml
@@ -295,6 +307,8 @@ session_key: shared_workspace
 
 沒有寫時各用各的。用 `kt run`、網頁或應用程式執行的生物，不管怎麼寫都是各用各的。在生態瓶裡，每隻生物有自己的 `Session`，大家共用一個 `Environment`；見[概念：工作階段與 Environment](../concepts/modules/session-and-environment.md)。
 
+<a id="框架指令"></a>
+
 ## 模型可以用的指令
 
 用 bracket 或 XML 格式時，模型可以在回答裡直接寫指令給 KT。有哪些，KT 會寫在提示詞裡。
@@ -310,6 +324,8 @@ session_key: shared_workspace
 讀背景工作的指令叫 `read_job`，因為 `read` 已經是讀檔案的工具。
 
 agent 用這些指令讀取串流的工具輸出、查詢沒記住的文件，以及和自己的背景工作同步。
+
+<a id="使用者指令"></a>
 
 ## 你可以用的指令
 
@@ -351,6 +367,8 @@ output:
 ```
 
 `named_outputs` 讓工具或子代理把內容送到特定的地方，例如 Discord、語音或檔案。見[概念：輸出](../concepts/modules/output.md)。
+
+<a id="每隻生物的-mcp-server"></a>
 
 ## MCP 伺服器
 
@@ -395,6 +413,8 @@ plugins:
 ```
 
 見[外掛](plugins.md)。
+
+<a id="封裝生物給別人用"></a>
 
 ## 給別人用
 

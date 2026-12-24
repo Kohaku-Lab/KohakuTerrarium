@@ -25,6 +25,8 @@ tags:
 | 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
 | 安装包里的插件 | **资源库** → **浏览** | | `kt install @<name>` |
 
+<a id="什么时候该写-plugintool-或-module"></a>
+
 ## 该写插件、工具还是模块
 
 - *工具*是模型叫名字就能用的东西。
@@ -32,6 +34,8 @@ tags:
 - *插件*是在它们*之间*运行的规则，例如拦下危险的调用、计算用量、加上提示词、找出相关的记忆。
 
 如果你的需求是“每次在 X 前后，都做 Y”，答案几乎总是插件。
+
+<a id="prompt-贡献"></a>
 
 ## 提供提示词
 
@@ -94,7 +98,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `contribute_tools()` | 返回 `list[BaseTool]` | 加入插件启用期间存在的工具 |
 | `contribute_user_commands()` | 返回 `dict[name, UserCommand]` | 加入给用户的斜线命令 |
 | `runtime_services(context)` | 返回 `dict[str, Any]` | 通过 `ToolContext` 提供工具可以使用的东西 |
-| `get_prompt_content(context)`、`presentation_contribution(context)` | 返回 `str \| None` | [提示词贡献](#prompt-贡献) |
+| `get_prompt_content(context)`、`presentation_contribution(context)` | 返回 `str \| None` | [提示词贡献](#提供提示词) |
 | `doc_topics(context)`、`doc_topic(topic, context)` | 返回 `list[str]`；`str \| None` | [文档主题](#文档主题infoprefixtopic) |
 | `on_call_end(call)` | 返回 `StopTurn \| None` | 每次工具或子代理调用之后；`StopTurn(reason)` 结束这一轮 |
 | `on_compact_start(context_length)` | 返回 `bool \| None` | 压缩之前；`False` 阻止这一次 |

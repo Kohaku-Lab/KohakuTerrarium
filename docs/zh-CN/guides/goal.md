@@ -28,6 +28,8 @@ tags:
 | 开始一个驱力 | 在聊天里输入 `/goal <objective>`，或 **驱力** → **新建驱力** | `/goal <objective>`，或在工作页（`alt+3`）按 `n` | |
 | 暂停、修改或结束 | **驱力** | 工作 | `kt drive` |
 
+<a id="两个独立开关"></a>
+
 ## 两个开关
 
 这种驱力有**两个开关**，默认都打开，关掉一个不影响另一个。
@@ -73,6 +75,8 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
     creature = await engine.add_creature("@kt-biome/creatures/general")
 ```
 
+<a id="goal-命令集"></a>
+
 ## `/goal` 的所有命令
 
 ```text
@@ -115,6 +119,8 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 只有 `objective` 必填，其他不写就用默认：`manual`、`self_propose`、没有额度限制。KT 不会去理解目标或判断标准，那是生物的事。每一轮都会提醒生物：这是同一件要持续做的事，不要自己另订目标；进度要有根据，做完时要拿出证据。
 
+<a id="autonomy-驱动续跑并没有-goalrunner"></a>
+
 ### 谁决定要不要做下一轮
 
 - `manual`：每叫一次做一轮，然后等着。要用 `/goal resume` 或界面上的**继续**再叫它，或等它依赖的事完成。
@@ -123,6 +129,8 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 驱力变成等待（`waiting`）时就停下来。只有设置了 `not_before` 或 `dependency_ids`，而且时间到了或依赖的事完成了，KT 才会叫醒它；没有设置的话就一直等。等的东西到了时，负责的生物可以自己用 `drive_transition(status="active")` 让它继续。`manual` 的驱力如果已经做过那一轮，还要再用 `/goal resume` 叫一次。
 
 `continue_when_ready` 不会跳过等待。要让驱力没有这些条件也自己醒来，用 [`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-设置-drive-settingsyaml)。
+
+<a id="所有权"></a>
 
 ## 驱力是谁的
 
@@ -138,6 +146,8 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 
 把你的驱力交给一只生物，等于替整张图做决定，所以 `/goal set` 和 `/goal assign` 需要操作这个 KT 的人的权限，而且会留下记录。其他命令只要驱力是你的就能用。
 
+<a id="完成是权威的依策略而定"></a>
+
 ## 怎样才算完成
 
 完成都要先**提出**，`/goal complete` 也一样。能不能定案，看 `completion_policy`：
@@ -147,6 +157,8 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 - **`verifier`**：提出时一定要附证据，没有就不接受。
 
 KT 不会判断目标是不是真的达成，只检查提出的人能不能提、有没有照规则。暂停中的驱力也可以直接完成，不必先继续。
+
+<a id="预算会暂停绝不完成"></a>
 
 ## 额度用完是暂停，不是完成
 
@@ -158,11 +170,15 @@ KT 不会判断目标是不是真的达成，只检查提出的人能不能提�
 
 额度用完的意思是“停下来问你”，不是做成了。
 
+<a id="中断会暂停-drive"></a>
+
 ## 按停止会暂停驱力
 
 生物正在做驱力的一轮时，你按了停止，驱力就会暂停，原因记为 `user_interrupted`。它**不会**过一会儿又自己开始，已经排队的下一轮也一起取消。
 
 你下一次传消息给那只生物（或编辑、重新生成）时，驱力会在那一轮之后继续，所以停掉一次回答，不会让它从此没了下文。想让它一直停着，请用 `/goal pause`；这样暂停的，要你自己用 `/goal resume` 才会继续。每次因为驱力而开始的一轮，聊天里都会标出来，写明是哪个驱力、为什么。
+
+<a id="恢复是诚实的"></a>
 
 ## 做到一半被打断
 
@@ -171,6 +187,8 @@ KT 不会判断目标是不是真的达成，只检查提出的人能不能提�
 > 先前那一次可能已经做了一部分。再做一次之前，先看看现在是什么情况。
 
 KT 不会叫生物直接重做一次。如果某个步骤绝对不能做两次（例如付款），那个工具要自己记得做过没有，可以用每次附上的 `delivery_id` 来分辨。同一轮[至少会送到一次，但可能不只一次](../concepts/multi-agent/drive.md)。
+
+<a id="没有-goalplugin-时"></a>
 
 ## 关掉插件之后
 

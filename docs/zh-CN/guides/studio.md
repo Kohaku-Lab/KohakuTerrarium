@@ -49,6 +49,8 @@ engine = Terrarium()
 studio = Studio(engine=engine)
 ```
 
+<a id="构造方式"></a>
+
 ## 几种开始的方式
 
 ### 空 Studio
@@ -103,6 +105,8 @@ async with Studio() as studio:
 
 可以给完整的路径，也可以只给名称，KT 会在平常存放的文件夹里找。
 
+<a id="活动会话"></a>
+
 ## 运行中的会话
 
 引擎里的一张图，在 Studio 里就是一个**会话**。只有一只生物的是生物会话，用配方创建的是生态瓶会话。
@@ -150,6 +154,8 @@ handle = studio.sessions.get(session.session_id)
 creature = studio.sessions.find_creature(session.session_id, "swe")
 print(creature.agent.config.name)
 ```
+
+<a id="聊天与生物级操作"></a>
 
 ## 聊天和对一只生物做的事
 
@@ -204,6 +210,8 @@ studio.sessions.model.switch(sid, cid, "openai/gpt-6.2-sol")
 options = studio.sessions.model.native_tool_options(sid, cid)
 await studio.sessions.command.execute(sid, cid, "status")
 ```
+
+<a id="拓扑管理"></a>
 
 ## 改变团队
 
@@ -261,6 +269,8 @@ creatures = studio.catalog.creatures.list(workspace)
 modules = studio.catalog.modules.list(workspace, "tools")
 ```
 
+<a id="身份"></a>
+
 ## 设置与登录
 
 这一组包括模型设置和供应商、API 密钥、Codex 登录、MCP 服务器和界面偏好。
@@ -295,6 +305,8 @@ studio.identity.mcp.upsert({
 })
 print(studio.identity.mcp.list())
 ```
+
+<a id="已保存会话的持久化"></a>
 
 ## 存下的会话
 
@@ -340,6 +352,8 @@ finally:
     store.close()
 ```
 
+<a id="挂载策略"></a>
+
 ## 可以怎么连上
 
 问问看一只生物或一个会话可以用哪些方式连上：
@@ -350,6 +364,8 @@ session_policies = studio.attach.policies_for_session(sid)
 ```
 
 这里只回答可不可以。真正的实时内容在 HTTP 服务器的 WebSocket（`/ws/sessions/...`、`/ws/logs`、`/ws/files/...`、`/ws/sessions/.../pty`）；在 Python 里请用生物的 `run_stream()` 和 `attach()`。
+
+<a id="编辑器"></a>
 
 ## 编辑生物和模块
 
@@ -374,6 +390,8 @@ studio.editors.creatures.write_prompt(
 workspace.scaffold_module("tools", "my_tool", None)     # None：用第一个模板
 workspace.save_module_doc("tools", "my_tool", "# My tool")
 ```
+
+<a id="错误是类型化的-python-异常"></a>
 
 ## 出错时
 
@@ -415,6 +433,8 @@ async with Studio() as studio:
 ```
 
 要直接用引擎时，随时可以用 `Studio.engine`。
+
+<a id="常见误区"></a>
 
 ## 容易弄错的地方
 
