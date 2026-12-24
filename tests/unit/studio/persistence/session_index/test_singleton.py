@@ -173,45 +173,16 @@ class TestSingleton:
             assert instances[0]._closed is False
         close_session_index()
 
-    def test_restart_picks_up_new_sessions(self, tmp_path):
-        # The scenario the user asked about: API server starts, listing
-        # populates the sidecar.  Server stops.  Meanwhile, a CLI
-        # ``kt run`` writes a brand-new ``.kohakutr`` to disk.  Server
-        # starts again — the new session must appear in the next list
-        # without a manual ``?refresh=true``.
-        sdir = tmp_path / "s"
-        sdir.mkdir()
-        _make_session(sdir, "alice")
-        idx1 = get_session_index_default(sdir)
-        assert idx1.list().total == 1
+    def test_a_restart_finds_what_came_and_went_meanwhile(self, tmp_path):
+        path = _make_session(tmp_path, "alice")
+        assert get_session_index_default(tmp_path).list().total == 1
         close_session_index()
-
-        # Simulate cross-process activity while server was down.
-        _make_session(sdir, "bob", preview="cli-created")
-
-        # New server start: incremental reconcile picks bob up.
-        idx2 = get_session_index_default(sdir)
-        names = {r["name"] for r in idx2.list().rows}
-        assert names == {"alice", "bob"}
-        close_session_index()
-
-    def test_restart_drops_externally_deleted_sessions(self, tmp_path):
-        # Symmetric case: a session on disk is gone (user ran
-        # ``rm`` or the file was deleted in another window).
-        # Incremental reconcile on startup drops it.
-        sdir = tmp_path / "s"
-        sdir.mkdir()
-        path = _make_session(sdir, "alice")
-        idx1 = get_session_index_default(sdir)
-        assert idx1.list().total == 1
-        close_session_index()
-
         path.unlink()
-        for sf in sdir.glob("alice.kohakutr-*"):
-            sf.unlink()
-
-        idx2 = get_session_index_default(sdir)
-        assert idx2.list().total == 0
+        for beside in tmp_path.glob("alice.kohakutr-*"):
+            beside.unlink()
+        _make_session(tmp_path, "bob", preview="cli-created")
+        rows = get_session_index_default(tmp_path).list().rows
+        assert [row["name"] for row in rows] == ["bob"]
         close_session_index()
 
     def test_aborted_bootstrap_leaves_flag_unset(self, tmp_path, monkeypatch):
