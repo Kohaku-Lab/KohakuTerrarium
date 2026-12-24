@@ -1,6 +1,6 @@
 ---
 title: Goal
-summary: /goal 作為 Drive 執行期之上的選用組合——兩個獨立開關（一個 goal 註冊項與 GoalPlugin）、命令集、所有權、user-confirm 完成、只會暫停而不會完成的預算，以及誠實的復原。
+summary: 交給生物一件會跨越許多輪持續進行的事。/goal 命令、誰可以修改目標、何時算完成、預算，以及停止或當機之後會怎樣。
 tags:
   - guides
   - goal
@@ -9,40 +9,39 @@ tags:
 
 # Goal
 
-`/goal` **不是** 一個框架功能。它是完全建在通用
-[Drive](../concepts/multi-agent/drive.md) 執行期之上的一個選用組合，作為
-**內建** 外掛 + 註冊項發布：`GoalPlugin`
-（`kohakuterrarium.builtins.plugins.goal`）與 `GoalDriveRegistration`
-（`kohakuterrarium.terrarium.drive.goal`）。兩者都內建於程式碼樹，但
-**預設停用**——你按生物逐一啟用它們，就和其它內建外掛（sandbox /
-budget / permgate / compact）一樣。Drive 做持久的工作；Goal 加上一個
-人類友善的斜線命令和一個叫 `goal` 的 kind。因為它只是一個組合，`/goal`
-所做的一切也都能透過 [programmatic 指南](programmatic-drive.md)裡的通用
-Drive 工具和 API 觸達。
+目標是生物會跨越許多輪持續進行、直到達成的事。在任何生物的聊天裡輸入：
+
+```text
+/goal set autonomy=continue_when_ready 讓這個資料夾的測試全部通過
+```
+
+沒有 `autonomy=continue_when_ready` 時，它做一輪就等待 `/goal resume`。
+
+`/goal` 不需要設定：在網頁、桌面應用程式、ktui、`kt run` 與你自己的
+`Terrarium` 裡都是開啟的。它是建在通用 [Drive](../concepts/multi-agent/drive.md)
+執行期之上的組合：`GoalPlugin`（`kohakuterrarium.builtins.plugins.goal`）加上
+這個命令，`GoalDriveRegistration`（`kohakuterrarium.terrarium.drive.goal`）加上
+叫 `goal` 的 Drive 種類。`/goal` 所做的一切也都能透過
+[programmatic 指南](programmatic-drive.md)裡的 Drive 工具和 API 做到。
 
 ## 在哪裡設定
 
-目標是生物會跨越許多輪持續進行、直到達成的事。
-
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
-| 在這個 KT 允許目標 | 設定 → **生物執行** → **註冊項** → `goal` | | `kt config drive set registration:goal on` |
-| 讓生物有 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
+| 在這個 KT 允不允許目標 | 設定 → **生物執行** → **註冊項** → `goal` | | `kt config drive set registration:goal off` |
+| 拿掉一隻生物的 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
 | 設定目標 | 在聊天裡輸入 `/goal <objective>`，或 **驅動** → **新增目標** | `/goal <objective>`，或在 Work 頁（`alt+3`）按 `n` | |
 | 暫停、修改或結束 | **驅動** | Work | `kt drive` |
 
 ## 兩個獨立開關
 
-要理解的最重要一點：Goal 是 **兩個分離的開關**，而且任一個都不蘊含
-另一個。
+Goal 是 **兩個分離的開關**，兩個都是開啟的。關掉一個不影響另一個。
 
-| 開關 | 它是什麼 | 你如何啟用它 |
+| 開關 | 它是什麼 | 在哪裡切換 |
 |---|---|---|
-| `goal` **註冊項** | 確定性的 `kind="goal"` 策略：schema、感知 autonomy 的就緒、投影、終態驗證器。 | 在 [Drive 設定](../reference/configuration.md)裡啟用內建的 `goal` 註冊項，或把 `GoalDriveRegistration()` 傳給 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 選用的內建外掛，貢獻 `/goal` 命令和一段簡短的 Goal 語義 prompt。 | 在外掛面板（`/plugin`、工作階段的設定）裡啟用它，或把它列進某隻生物的 `plugins:` 設定，或 `agent.add_plugin(GoalPlugin())`。 |
+| `goal` **註冊項** | 確定性的 `kind="goal"` 策略：schema、感知 autonomy 的就緒、投影、終態驗證器。 | [Drive 設定](../reference/configuration.md#drive-設定-drive-settingsyaml)；在 Python 裡是不含它的 `Terrarium(drive_registrations=[...])`。 |
+| `GoalPlugin` | 內建外掛，貢獻 `/goal` 命令和一段簡短的 Goal 語義 prompt。 | 外掛面板（`/plugin`、工作階段的設定），或生物 `plugins:` 裡的 `enabled: false`。不在 `Terrarium` 裡的單獨 `Agent` 啟動時沒有它。 |
 
-- **啟用 `GoalPlugin` 不會啟用 `goal` 註冊項**，反之亦然。它們是兩個獨立的
-  內建開關——一個在外掛面板，另一個在 Drive 設定。
 - **註冊項被停用** → `drive_create(kind="goal")` 和 `/goal set` 會帶著
   清晰的訊息 fail closed；store 裡已有的任何 Goal 記錄保持可檢視。
 - **外掛被停用** → `/goal` 從每份命令清單裡消失；先前建立的 Goal Drive
@@ -52,46 +51,35 @@ Drive 工具和 API 觸達。
 決定，而 `/goal` 的 UX 是一個按生物的外掛決定。一個是*這個節點可以
 執行哪些 kind*；另一個是*這隻生物是否提供斜線命令*。
 
-## 啟用
+## 關掉它
 
-兩個開關都內建於程式碼樹；**沒有安裝步驟**。為執行期啟用註冊項——透過被
-托管的設定介面（它寫 `drive-settings.yaml`）：
+對這個 KT 的一切，在設定裡，或在設定所寫的檔案裡：
 
 ```yaml
 # ~/.kohakuterrarium/drive-settings.yaml
-runtime:
-  enabled: true
 registrations:
-  goal:
+  generic:
     enabled: true
+  goal:
+    enabled: false
 ```
 
-然後透過啟用內建外掛來讓某隻生物啟用 `/goal`——在外掛面板（`/plugin`、
-工作階段的設定），或把它列進生物設定：
+對一隻生物，在它的設定裡：
 
 ```yaml
-# 一隻 creature 的 config.yaml
 plugins:
-  - name: goal          # 解析到內建的 GoalPlugin
+  - name: goal
+    enabled: false
 ```
 
-或者在 Python 裡顯式地兩者都做，完全不用設定檔：
+在 Python 裡，列出引擎可以執行的種類：
 
 ```python
 from kohakuterrarium import Terrarium
-from kohakuterrarium.builtins.plugins.goal import GoalPlugin
-from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-from kohakuterrarium.terrarium.drive.goal import GoalDriveRegistration
+from kohakuterrarium.terrarium.drive.registration.registration import GenericDriveRegistration
 
-async with Terrarium(
-    drive_config=DriveRuntimeConfig(enabled=True),
-    drive_registrations=[GoalDriveRegistration()],   # 註冊項開關
-) as engine:
-    creature = await engine.add_creature(
-        "@kt-biome/creatures/general",
-        plugins=[GoalPlugin()],                       # 外掛開關
-        start=True,
-    )
+async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine:
+    creature = await engine.add_creature("@kt-biome/creatures/general")
 ```
 
 ## `/goal` 命令集

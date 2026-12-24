@@ -101,10 +101,8 @@ the engine supplies identity, persistence, and delivery.
 | [Channel](../modules/channel.md) | identity, wiring, broadcast delivery | what messages mean and whether to act |
 | [Drive](drive.md) | identity, assignment, readiness, durable delivery, recovery | what the commitment means and how to pursue it |
 
-Drive is the newest and the most opt-in: a durable, assignable
-commitment the engine delivers as ordinary events. It exists only when
-the Terrarium is constructed with a Drive config, and a creature is
-fully valid with zero Drives.
+A Drive is a durable, assignable commitment the engine delivers as
+ordinary events. A creature is fully valid with zero Drives.
 
 ## What's in this section
 

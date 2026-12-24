@@ -1,6 +1,6 @@
 ---
 title: Drive
-summary: 引擎以普通事件投遞的持久、可指派執行期承諾。它是與 session、頻道並列的生態瓶資源，選用性質，絕不是一個推理迴圈。
+summary: 引擎以普通事件投遞的持久、可指派執行期承諾。它是與 session、頻道並列的生態瓶資源，絕不是一個推理迴圈。
 tags:
   - concepts
   - multi-agent
@@ -17,11 +17,11 @@ tags:
 承諾，決定它*何時*可以被推進，向持有它的生物投遞一個喚醒事件，能挺過
 重啟，並在圖在它腳下變化時自我校正。
 
-Drive 是一種 **選用的、由生態瓶管理的執行期資源**，與
+Drive 是一種 **由生態瓶管理的執行期資源**，與
 [session](../modules/session-and-environment.md) 或
 [頻道](../modules/channel.md) 同屬一族。引擎擁有這套設施；每個圖就像擁有
 它的 session store 一樣擁有自己的 Drive 記錄。一隻生物在零個 Drive 下也能
-正常執行，一個不帶 Drive 設定建構的生態瓶根本沒有任何 Drive 機制。
+正常執行，以 `DriveRuntimeConfig(enabled=False)` 建構的生態瓶沒有任何 Drive 機制。
 
 Drive 刻意 **不是**：
 
@@ -200,15 +200,15 @@ store 附著之前就啟動生物；Drive 要求一個顯式的次序：
 一個 Drive 的 `kind` 由一個 **Drive 註冊項** 服務，它是一個確定性的
 執行期擴充，為那個 kind 提供 schema 校驗、就緒規則、事件投影、可選的
 完成驗證器，以及一段有界的 prompt 貢獻。註冊項不執行 LLM、不寫倉庫、也
-不分發事件；它只回答核心問過來的確定性問題。框架自帶一個內建的
-`generic` 註冊項（不透明 spec、手動終態提議）；其他 kind——例如
-`goal`——以已安裝的套件形式到來。
+不分發事件；它只回答核心問過來的確定性問題。框架自帶兩個，都已啟用：
+`generic`（不透明 spec、手動終態提議）與 [`goal`](../../guides/goal.md)。其他
+kind 以已安裝的套件形式到來。
 
 兩個容易混淆的獨立概念：
 
 - **發現** —— 一個套件宣告 `drive_registrations:` manifest 槽位使某註冊項
   *可用*。Studio 目錄可以列出它而無需 import 它的程式碼。
-- **啟用** —— 一個註冊項只有被顯式啟用（在 Drive 設定裡，或把實例傳給
+- **啟用** —— 套件的註冊項只有被顯式啟用（在 Drive 設定裡，或把實例傳給
   `Terrarium(drive_registrations=[...])`）才變得可用。**已安裝絕不會被
   自動啟用。** 只有已啟用的註冊項才能為它的 kind 建立、校驗、投影、
   排程或貢獻 prompt 文字。

@@ -20,10 +20,10 @@ tags:
 [概念 / Drive](../concepts/multi-agent/drive.md)。如果你想要 `/goal`，那是
 建在这里一切之上的一个组合——见 [Goal](goal.md)。
 
-## 启用运行时
+## 引擎的运行时
 
-不传 `drive_config`，一个 Terrarium 就没有任何 Drive 机制。启用是显式的
-依赖注入：配置加上一份具体的、非空的注册项列表。
+每个 `Terrarium` 都有 Drive 运行时，带 `generic` 与 `goal` 两种。
+`drive_config` 调整它，`drive_registrations` 选择种类：
 
 ```python
 import asyncio
@@ -38,24 +38,21 @@ from kohakuterrarium.terrarium.drive.config import (
 async def main():
     async with Terrarium(
         session_dir="runs/",                       # autosession：Drive 会持久化
-        drive_config=DriveRuntimeConfig(enabled=True),
-        drive_registrations=default_registrations(),  # == [GenericDriveRegistration()]
+        drive_config=DriveRuntimeConfig(max_active_per_creature=2),
+        drive_registrations=default_registrations(),  # generic 与 goal，和不写时相同
     ) as engine:
-        assert engine.drives is not None           # 运行时已启用
+        assert engine.drives is not None
         ...
 
 asyncio.run(main())
 ```
 
-构造函数强制的规则：
-
-- **`drive_config=None`（默认）意味着没有 Drive 运行时。** 引擎不构建
-  manager、tools、prompt 或分发器，`engine.drives` 为 `None`。
-- **`enabled=True` 却不给注册项会校验失败。** 低层引擎绝不扫描包，也不
-  凭空发明一套启用集。你要么显式传 `default_registrations()`（generic
-  kind），要么传你自己的实例。
-- 注册项在任何生物启动之前会被冲突检查（`name` 重复或 `kind` 冲突
-  都是硬错误）。
+- **`DriveRuntimeConfig(enabled=False)` 去掉运行时**：没有 manager、tools、
+  prompt 或分发器，`engine.drives` 为 `None`。
+- 运行时启用时，**空的 `drive_registrations=[]` 是错误**。引擎绝不扫描包：
+  包带来的种类是你传入的实例。
+- 注册项在任何生物启动之前会被冲突检查（`name` 重复或 `kind` 冲突都是
+  硬错误）。
 - 每个便捷构造函数都转发这同样的三个参数：
 
 ```python

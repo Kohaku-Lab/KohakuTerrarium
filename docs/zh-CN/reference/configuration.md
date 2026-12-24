@@ -726,7 +726,7 @@ Root（面向用户的特权节点）：
 - 由 `kohakuterrarium.studio.identity.drive_settings.settings` 加载 / 校验。
 - 只存可序列化的选择和选项——绝不存活的 Python 对象，也绝不存 Drive
   记录（那些活在 Drive 仓库 / session sidecar 里）。
-- **缺失** 的文件解析为运行时 **停用** 的默认。**格式错误** 的文件丢一个
+- 没有这个文件时运行时是 **开启** 的，带内置的 `generic` 与 `goal` 两种。**格式错误** 的文件丢一个
   类型化校验错误，最后一个有效文件保持不动——一个坏设置绝不会悄悄启用
   代码。
 
@@ -735,7 +735,7 @@ Root（面向用户的特权节点）：
 ```yaml
 schema_version: 1
 runtime:
-  enabled: false                  # 默认关闭；在变 true 之前什么都不跑
+  enabled: true                   # false：完全没有 Drive
   max_active_per_creature: 8
   max_pending_per_graph: 100
   max_consecutive_drive_turns: 3
@@ -756,12 +756,14 @@ runtime:
     dead_letter_days: 90
     progress_max_count: 500
     progress_max_age_days: 90
-registrations:
+registrations:                    # 省略：这两项；写出：只有写到的
   generic:                        # 一个注册项以它的稳定 name 为键
     enabled: true
+    unconditional_wake: false     # 等到条件满足或明确恢复
     options: {}
   goal:
-    enabled: false                # 已安装 != 已启用（见下）
+    enabled: true
+    unconditional_wake: false
     options: {}
 ```
 
@@ -772,7 +774,7 @@ registrations:
 
 | 字段 | 类型 | 默认 | 含义 |
 |---|---|---|---|
-| `enabled` | bool | `false` | 主开关。`false` = 引擎不拥有 Drive manager、tools、prompt 或分发器。 |
+| `enabled` | bool | `true` | 主开关。`false` = 引擎不拥有 Drive manager、tools、prompt 或分发器。 |
 | `max_active_per_creature` | int ≥ 1 | `8` | 每个受指派者并发活跃 Drive 的上限。 |
 | `max_pending_per_graph` | int ≥ 1 | `100` | 每个图待投递的背压上限。 |
 | `max_consecutive_drive_turns` | int ≥ 1 | `3` | 连续这么多个 Drive 回合后，分发让出一个位置给排队的 user / 频道 / trigger 工作。 |

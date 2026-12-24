@@ -956,7 +956,8 @@ explicit arguments:
 - Stores serializable selections and options only — never live Python
   objects and never Drive records (those live in the Drive repository /
   session sidecar).
-- An **absent** file resolves to a runtime-**disabled** default. A
+- Without the file the runtime is **on**, with the built-in kinds `generic` and
+  `goal`. A
   **malformed** file raises a typed validation error and the last valid
   file is left untouched — a bad setting never silently enables code.
 
@@ -966,7 +967,7 @@ defaults shown):
 ```yaml
 schema_version: 1
 runtime:
-  enabled: false                  # off by default; nothing runs until true
+  enabled: true                   # false: no Drives at all
   max_active_per_creature: 8
   max_pending_per_graph: 100
   max_consecutive_drive_turns: 3
@@ -987,13 +988,13 @@ runtime:
     dead_letter_days: 90
     progress_max_count: 500
     progress_max_age_days: 90
-registrations:
+registrations:                    # left out: these two; written: only what it names
   generic:                        # a registration is keyed by its stable name
     enabled: true
     unconditional_wake: false     # keep waiting until conditions or explicit resume
     options: {}
   goal:
-    enabled: false                # installed != enabled (see below)
+    enabled: true
     unconditional_wake: false
     options: {}
 ```
@@ -1006,7 +1007,7 @@ is already active.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `enabled` | bool | `false` | Master switch. `false` = the engine owns no Drive manager, tools, prompt, or dispatcher. |
+| `enabled` | bool | `true` | Master switch. `false` = the engine owns no Drive manager, tools, prompt, or dispatcher. |
 | `max_active_per_creature` | int ≥ 1 | `8` | Cap on concurrently active Drives per assignee. |
 | `max_pending_per_graph` | int ≥ 1 | `100` | Backpressure cap on pending deliveries per graph. |
 | `max_consecutive_drive_turns` | int ≥ 1 | `3` | After this many back-to-back Drive turns, dispatch yields one slot to queued user / channel / trigger work. |

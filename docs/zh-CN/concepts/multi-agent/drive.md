@@ -1,6 +1,6 @@
 ---
 title: Drive
-summary: 引擎以普通事件投递的持久、可指派的运行时承诺。它是与 session、频道并列的 Terrarium 资源，选用性质，绝不是一个推理循环。
+summary: 引擎以普通事件投递的持久、可指派的运行时承诺。它是与 session、频道并列的 Terrarium 资源，绝不是一个推理循环。
 tags:
   - concepts
   - multi-agent
@@ -17,11 +17,11 @@ tags:
 承诺，决定它*何时*可以被推进，向持有它的生物投递一个唤醒事件，能
 挺过重启，并在图在它脚下变化时自我校正。
 
-Drive 是一种 **选用的、由 Terrarium 管理的运行时资源**，与
+Drive 是一种 **由 Terrarium 管理的运行时资源**，与
 [session](../modules/session-and-environment.md) 或
 [频道](../modules/channel.md) 同属一族。引擎拥有这套设施；每个图像拥有它
 的 session store 一样拥有自己的 Drive 记录。一只生物在零个 Drive
-下也能正常运行，一个不带 Drive 配置构建的 Terrarium 根本没有任何 Drive
+下也能正常运行，以 `DriveRuntimeConfig(enabled=False)` 构建的 Terrarium 没有任何 Drive
 机制。
 
 Drive 刻意 **不是**：
@@ -203,15 +203,15 @@ store 附着之前就启动生物；Drive 要求一个显式的次序：
 一个 Drive 的 `kind` 由一个 **Drive 注册项** 服务，它是一个确定性的
 运行时扩展，为那个 kind 提供 schema 校验、就绪规则、事件投影、可选的
 完成验证器，以及一段有界的 prompt 贡献。注册项不运行 LLM、不写仓库、也
-不分发事件；它只回答核心问过来的确定性问题。框架自带一个内置的
-`generic` 注册项（不透明 spec、手动终态提议）；其他 kind——例如
-`goal`——以已安装的包的形式到来。
+不分发事件；它只回答核心问过来的确定性问题。框架自带两个，都已启用：
+`generic`（不透明 spec、手动终态提议）与 [`goal`](../../guides/goal.md)。其他
+kind 以已安装的包的形式到来。
 
 两个容易混淆的独立概念：
 
 - **发现** —— 一个包声明 `drive_registrations:` manifest 槽位使某注册项
   *可用*。Studio 目录可以列出它而无需 import 它的代码。
-- **启用** —— 一个注册项只有被显式启用（在 Drive 设置里，或把实例传给
+- **启用** —— 包的注册项只有被显式启用（在 Drive 设置里，或把实例传给
   `Terrarium(drive_registrations=[...])`）才变得可用。**已安装绝不会被
   自动启用。** 只有已启用的注册项才能为它的 kind 创建、校验、投影、
   调度或贡献 prompt 文本。
