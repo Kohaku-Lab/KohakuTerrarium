@@ -111,6 +111,8 @@ class RemoteRouter:
         return away.machine if away is not None else ""
 
     def submit_reply_with_status(self, reply: Any) -> tuple[bool, str]:
+        if text := (reply.values or {}).get("text"):
+            self.agent.session.typed_answers[reply.event_id] = str(text)
         self.agent.session.send_frame(
             {
                 "type": "ui_reply",

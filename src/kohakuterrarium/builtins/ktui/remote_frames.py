@@ -83,6 +83,16 @@ class FrameDispatch:
             ),
         )
 
+    def _answer_settled(self, frame: dict) -> None:
+        """An answer arrived; what was typed for one that did not is shown again."""
+        typed = self.typed_answers.pop(frame.get("event_id"), "")
+        if frame.get("status") in (None, "accepted", "ok"):
+            return
+        said = say("reply not taken ({status})", status=frame.get("status"))
+        if typed:
+            said = say("your answer did not arrive: {text}", text=typed)
+        self.on_state("warning", said)
+
     async def _look_for(self, name: str) -> None:
         """Read who is in the session; frames of one that is not are dropped."""
         try:
@@ -112,6 +122,9 @@ class FrameDispatch:
             return
         if kind == "input_waits":
             self.input_waits(frame.get("machine", ""))
+            return
+        if kind == "ui_reply_ack":
+            self._answer_settled(frame)
             return
         refused = str(frame.get("event_id") or "") if kind == "error" else ""
         if refused:
@@ -229,11 +242,6 @@ class FrameDispatch:
                 )
             case "ui_supersede":
                 out.on_supersede(frame.get("event_id"))
-            case "ui_reply_ack" if frame.get("status") not in (None, "accepted", "ok"):
-                self.on_state(
-                    "warning",
-                    say("reply not taken ({status})", status=frame.get("status")),
-                )
             case "error":
                 self.on_state("error", f"{creature.name}: {frame.get('content', '')}")
 

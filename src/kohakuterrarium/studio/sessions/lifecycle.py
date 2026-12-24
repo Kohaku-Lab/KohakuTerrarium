@@ -5,6 +5,7 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
+from contextlib import suppress
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -125,16 +126,17 @@ async def start_creature(
             raise ValueError("this service has no engine of its own; pass on_node")
         if config is not None and directory_of(service) is not None:
             config = pack_agent_config(config)
-        started = await ask_here(
-            service,
-            "sessions.start_creature",
-            config_path=config_path,
-            config=config,
-            llm=llm,
-            pwd=pwd,
-            name=name,
-            watched=watched,
-        )
+        with cut_off_told(service, on_node, asked=False):
+            started = await ask_here(
+                service,
+                "sessions.start_creature",
+                config_path=config_path,
+                config=config,
+                llm=llm,
+                pwd=pwd,
+                name=name,
+                watched=watched,
+            )
         return Session(**started)
 
     defaults = session_defaults(watched)
@@ -152,10 +154,10 @@ async def start_creature(
             llm=llm,
             on_node=on_node,
             name=name.strip() if name and name.strip() else None,
-            start=not defaults,
+            defaults=defaults,
         )
     sid = info.graph_id
-    if defaults:
+    if defaults and not info.prepared:
         await _start_added(service, info.creature_id, defaults, on_node)
     remote_session_path = ""
     conversation_id = ""
@@ -235,6 +237,11 @@ async def start_creature(
     )
 
 
+async def _take_back(service: Any, creature_id: str) -> None:
+    with suppress(KeyError):  # it is not there any more
+        await service.remove_creature(creature_id)
+
+
 async def _start_added(
     service: Any,
     creature_id: str,
@@ -244,9 +251,9 @@ async def _start_added(
     start: bool = True,
     joins: bool = False,
 ) -> None:
-    """Give a creature just added on a worker its defaults, then start it."""
+    """Do for a worker too old to do it what :attr:`CreatureInfo.prepared` says."""
     with cut_off_told(service, on_node, joins=joins):
-        async with undone_on_failure(lambda: service.undo_start(creature_id)):
+        async with undone_on_failure(lambda: _take_back(service, creature_id)):
             await initialize_modules(service, creature_id, defaults)
             if start:
                 with cut_off_told(service, on_node, joins=joins):
@@ -281,17 +288,18 @@ async def start_terrarium(
             watched=watched,
         )
 
-    started = await ask_here(
-        service,
-        "sessions.start_terrarium",
-        config_path=config_path,
-        config=config,
-        pwd=pwd,
-        name=name,
-        llm=llm,
-        watched=watched,
-        apart=ids_taken(service),
-    )
+    with cut_off_told(service, "_host", asked=False):
+        started = await ask_here(
+            service,
+            "sessions.start_terrarium",
+            config_path=config_path,
+            config=config,
+            pwd=pwd,
+            name=name,
+            llm=llm,
+            watched=watched,
+            apart=ids_taken(service),
+        )
     return Session(**started)
 
 
@@ -682,15 +690,16 @@ async def add_creature(
     if is_session_here(service, session_id):
         if directory_of(service) is not None:
             config = stringify_paths(asdict(config))
-        return await ask_here(
-            service,
-            "sessions.add_creature",
-            session_id=session_id,
-            config=config,
-            is_privileged=is_privileged,
-            start=start,
-            watched=watched,
-        )
+        with cut_off_told(service, "_host", joins=True, asked=False):
+            return await ask_here(
+                service,
+                "sessions.add_creature",
+                session_id=session_id,
+                config=config,
+                is_privileged=is_privileged,
+                start=start,
+                watched=watched,
+            )
 
     meta = meta_for(service).get(session_id)
     if meta is None or not meta.get("on_node"):
@@ -702,6 +711,7 @@ async def add_creature(
             "a worker-hosted session takes a config path only; wire channels after adding"
         )
     on_node = meta["on_node"]
+    defaults = gate_defaults() if watched else {}
     with cut_off_told(service, on_node, joins=True, asked=False):
         info = await service.add_creature(
             data["base_config"],
@@ -709,15 +719,16 @@ async def add_creature(
             on_node=on_node,
             name=config.name,
             is_privileged=is_privileged,
-            start=start and not watched,
+            start=start,
             pwd=session_pwd(service, session_id),
             enroll=True,
+            defaults=defaults,
         )
-    if watched:
+    if defaults and not info.prepared:
         await _start_added(
             service,
             info.creature_id,
-            gate_defaults(),
+            defaults,
             on_node,
             start=start,
             joins=True,

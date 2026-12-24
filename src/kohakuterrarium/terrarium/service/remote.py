@@ -42,7 +42,10 @@ from kohakuterrarium.laboratory._internal.protocol import (
     MESSAGE_IDS_SINCE,
     host_can_serve,
 )
-from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
+from kohakuterrarium.laboratory.config import (
+    DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    SPAWN_TIMEOUT,
+)
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -83,6 +86,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     TopologyDelta,
 )
 from kohakuterrarium.terrarium.service.wire import (
+    with_defaults,
     pack_content,
     pack_creature_build_input,
     pack_event_filter,
@@ -104,8 +108,6 @@ logger = get_logger(__name__)
 # the worker — they need a far larger ceiling than the 30s
 # control-plane default.
 TURN_REQUEST_TIMEOUT = 3600.0
-# Building a creature may fetch credentials and load modules first.
-SPAWN_TIMEOUT = 120.0
 
 # Requests that change nothing, so they need not outlast a machine that is silent.
 _READS = frozenset("""
@@ -311,7 +313,12 @@ class RemoteTerrariumService(
         on_node: str | None = None,
         name: str | None = None,
         enroll: bool = False,
+        defaults: dict[str, Any] | None = None,
     ) -> CreatureInfo:
+        """Add a creature there and start it, with the module ``defaults`` first.
+
+        A worker too old for them leaves it stopped, and ``prepared`` is not set.
+        """
         if isinstance(config, Creature):
             raise TypeError(
                 "RemoteTerrariumService.add_creature does not accept "
@@ -345,7 +352,9 @@ class RemoteTerrariumService(
         }
         if enroll:
             payload["enroll"] = True
-        body = await self._making_req("add_creature", payload)
+        if defaults:
+            payload |= with_defaults(defaults, start)
+        body = await self._making_req("add_creature", payload, SPAWN_TIMEOUT)
         return unpack_creature_info(body["creature_info"])
 
     async def spawn_creature(self, order: dict[str, Any]) -> CreatureInfo:
@@ -370,10 +379,6 @@ class RemoteTerrariumService(
 
     async def start_creature(self, creature_id: str) -> None:
         _maybe_raise(await self._req("start_creature", {"creature_id": creature_id}))
-
-    async def undo_start(self, creature_id: str) -> None:
-        """Remove a creature that was just added, with the session made for it."""
-        await self._checked_req("undo_start", {"creature_id": creature_id})
 
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         _maybe_raise(await self._req("stop_creature", {"creature_id": creature_id}))
@@ -1066,7 +1071,10 @@ class RemoteTerrariumService(
                 if token is not None:
                     yield token
             if rs.disconnected:
-                raise NodeLostError(f"{self._target_node} left during the answer")
+                raise NodeLostError(
+                    f"{self._target_node} left during the answer",
+                    node=self._target_node,
+                )
 
     def subscribe(
         self,
@@ -1119,7 +1127,8 @@ class RemoteTerrariumService(
     ) -> dict[str, Any]:
         """A request that makes creatures: the limits of its caller go along."""
         type_, body = addressed(self._target_node, type_, body)
-        answer = await self._req(type_, body, timeout=timeout)
+        patience = max(timeout or 0.0, self._timeout)
+        answer = await self._req(type_, body, timeout=patience)
         require_limits_known(self._target_node, type_, answer)
         return _maybe_raise(answer)
 
