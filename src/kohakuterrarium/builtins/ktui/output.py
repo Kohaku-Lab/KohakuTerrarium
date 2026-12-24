@@ -378,8 +378,8 @@ class KtuiOutput(BaseOutputModule):
             case "tool_waiting":
                 job = view.jobs.get(job_id)
                 if job is not None:
-                    job.waiting_for = _waited_for(md)
-                    job.holder = str(md.get("waiting_for") or "")
+                    holder = str(md.get("waiting_for") or "")
+                    job.now(waiting_for=_waited_for(md), holder=holder)
                     view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
@@ -543,7 +543,7 @@ def _waited_for(md: dict) -> str:
 
 
 def _took(job: Job | None) -> float:
-    return time.monotonic() - job.started if job is not None else 0.0
+    return job.took() if job is not None else 0.0
 
 
 def _command(md: dict) -> str:
