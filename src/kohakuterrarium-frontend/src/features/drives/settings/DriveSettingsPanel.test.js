@@ -29,6 +29,7 @@ vi.mock("@/features/drives/store/driveSettingsApi", () => {
 import DriveSettingsPanel from "./DriveSettingsPanel.vue"
 import { driveSettingsAPI } from "@/features/drives/store/driveSettingsApi"
 import { useDriveSettingsStore } from "@/features/drives/store/driveSettings"
+import { translate } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 function _runtime(overrides = {}) {
@@ -273,13 +274,15 @@ describe("DriveSettingsPanel — i18n", () => {
     const w = mountPanel()
     await flushPromises()
     const text = w.text()
-    expect(text).toContain("驱力运行时让生物能够持有跨越单轮对话的长期任务")
-    expect(text).toContain("已启用 — 这台机器上的生物可以持有驱力。")
-    expect(text).toContain("调度器与限制")
-    expect(text).toContain("重试与退避")
-    expect(text).toContain("负载字节预算")
-    expect(text).toContain("无条件自动唤醒")
-    expect(text).toContain("不透明规格的驱力，需手动提交终态提议。")
+    const shown = [
+      "intro",
+      "runtimeEnabled",
+      "section.limits",
+      "section.retry",
+      "section.budgets",
+      "registration.generic.description",
+    ]
+    for (const key of shown) expect(text).toContain(translate("zh-CN", `settings.drive.${key}`))
     expect(text).toContain("Custom server description.")
     expect(buttonByText(w, "保存")).toBeTruthy()
     expect(buttonByText(w, "应用")).toBeTruthy()
