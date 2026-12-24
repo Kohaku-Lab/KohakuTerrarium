@@ -20,17 +20,15 @@ from tests.helpers.pet_archive import pet_archive
 
 async def test_shared_mutation_reopen_and_failure_atomicity(tmp_path):
     library = await PetLibrary(tmp_path).load()
-    other = library
     first_archive = pet_archive()
     second_archive = pet_archive(metadata={"displayName": "Second"})
     await asyncio.gather(
-        library.import_archive(first_archive), other.import_archive(second_archive)
+        library.import_archive(first_archive), library.import_archive(second_archive)
     )
     assert len(library.snapshot()["pets"]) == 2
-    assert other.snapshot() == library.snapshot()
     first = parse_pet(first_archive)
     second = parse_pet(second_archive)
-    await other.select(first.key)
+    await library.select(first.key)
     assert library.snapshot()["selected"] == first.key
     assert (
         base64.b64decode((await library.sprite(first.key)).split(",", 1)[1])
@@ -42,9 +40,9 @@ async def test_shared_mutation_reopen_and_failure_atomicity(tmp_path):
     initial = library.snapshot()
     for key in (None, "../private", "a" * 64):
         with pytest.raises(PetFormatError):
-            await other.select(key)
+            await library.select(key)
         with pytest.raises(PetFormatError):
-            await other.sprite(key)
+            await library.sprite(key)
     with patch("os.replace", side_effect=OSError("disk full")):
         with pytest.raises(OSError, match="disk full"):
             await library.select(second.key)

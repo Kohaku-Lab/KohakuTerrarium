@@ -1,16 +1,13 @@
 """Only runs that failed purely for want of a runner are re-run, a bounded number of times."""
 
-import importlib.util
 import subprocess
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "rerun_lost_jobs.py"
-_spec = importlib.util.spec_from_file_location("rerun_lost_jobs", SCRIPT)
-rerun = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rerun)
+from tests.helpers.scripts import load_script
+
+rerun = load_script("scripts/rerun_lost_jobs.py")
 
 LOST = "The job was not acquired by Runner of type hosted even after multiple attempts"
 CANCELLED = "The run was canceled by @someone."

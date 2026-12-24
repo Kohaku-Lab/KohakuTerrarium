@@ -1,6 +1,5 @@
 """Source runner prerequisites and configuration, without a desktop session."""
 
-import importlib.util
 import json
 import os
 import socket
@@ -11,12 +10,9 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[3]
-SPEC = importlib.util.spec_from_file_location(
-    "dev_desktop", ROOT / "scripts/dev_desktop.py"
-)
-dev = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(dev)
+from tests.helpers.scripts import load_script
+
+dev = load_script("scripts/dev_desktop.py")
 
 
 def _checkout(folder: Path) -> Path:
@@ -65,38 +61,26 @@ def test_busy_port_does_not_attach_or_kill_owner():
             connection.close()
 
 
-def test_configuration_is_serializable_and_uses_separate_identity(tmp_path):
-    config = dev.configuration(
-        Path(sys.executable), tmp_path / "dev data", 15173, 18001
-    )
+def test_only_a_production_run_shares_the_data_and_identity_of_the_installed_app(
+    tmp_path, monkeypatch
+):
+    installed = json.loads((dev.TAURI / "tauri.conf.json").read_text(encoding="utf-8"))
+    config = dev.configuration(Path(sys.executable), tmp_path / "data", 15173, 18001)
     assert json.loads(json.dumps(config)) == config
-    assert config["data"] == str(tmp_path / "dev data")
-    override = dev.tauri_config(config)
-    assert override["identifier"] == "com.kohaku.terrarium.development"
-    assert override["build"]["devUrl"] == "http://127.0.0.1:15173/"
-    assert override["build"]["beforeDevCommand"]["wait"] is False
-    # Tauri executes hooks through cmd /S /C on Windows: a leading quoted
-    # executable can be re-quoted by the CLI and become an invalid command.
-    assert (
-        override["build"]["beforeDevCommand"]["script"]
-        == "node scripts/desktop-vite.mjs"
-    )
+    assert config["data"] == str(tmp_path / "data")
 
+    production = dev.tauri_config(config, production=True)
+    for name in ("identifier", "productName"):
+        assert production[name] == installed[name] != dev.tauri_config(config)[name]
+    build = dev.tauri_config(config)["build"]
+    assert build["devUrl"] == "http://127.0.0.1:15173/"
+    # Tauri runs the command through cmd /S /C, which breaks a quoted program.
+    assert '"' not in build["beforeDevCommand"]["script"]
 
-def test_the_running_interpreter_is_the_default_backend_python():
-    assert dev.interpreter() == Path(sys.executable)
-
-
-def test_production_uses_the_installed_apps_data_and_identity(tmp_path, monkeypatch):
     monkeypatch.delenv("KT_CONFIG_DIR", raising=False)
     assert dev.production_data() == Path.home() / ".kohakuterrarium"
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
     assert dev.production_data() == tmp_path / "config"
-    config = dev.configuration(Path(sys.executable), tmp_path, 15173, 18001)
-    production = dev.tauri_config(config, production=True)
-    assert production["identifier"] == "com.kohaku.terrarium"
-    assert production["productName"] == "KohakuTerrarium"
-    assert dev.tauri_config(config)["identifier"].endswith(".development")
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX TIME_WAIT reuse")

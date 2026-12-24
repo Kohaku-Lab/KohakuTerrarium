@@ -9,8 +9,8 @@ from kohakuterrarium.browser.errors import BrowserTimeoutError
 from tests.helpers.waiting import finish_within
 
 
-async def raising(error: BaseException, after: float = 0.01):
-    await asyncio.sleep(after)
+async def raising(error: BaseException):
+    await asyncio.sleep(0)
     raise error
 
 
@@ -50,24 +50,25 @@ async def test_a_call_past_the_limit_fails_and_is_cancelled():
 
     started = time.monotonic()
     with pytest.raises(
-        AssertionError, match=r"^slow call did not finish within 0.2 s$"
+        AssertionError, match=r"^slow call did not finish within 0.02 s$"
     ):
-        await finish_within(forever(), "slow call", 0.2)
+        await finish_within(forever(), "slow call", 0.02)
     assert ended.is_set()
     assert time.monotonic() - started < 5.0
 
 
 async def test_cancelling_the_wait_cancels_the_call():
-    ended = asyncio.Event()
+    began, ended = asyncio.Event(), asyncio.Event()
 
     async def forever():
+        began.set()
         try:
             await asyncio.Event().wait()
         finally:
             ended.set()
 
     waiting = asyncio.ensure_future(finish_within(forever(), "call", 30.0))
-    await asyncio.sleep(0.05)
+    await asyncio.wait_for(began.wait(), 5)
     waiting.cancel()
     with pytest.raises(asyncio.CancelledError):
         await waiting
