@@ -42,6 +42,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Browser](browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
 - [Computer use](computer-use.md): screens for creatures: one of their own in Docker, in WSL or beside yours on Linux, Windows programs in the background, or an Android phone.
 - [Packages](packages.md): `kohaku.yaml` manifests, install modes, publishing.
+- [From 2.2 to 3.0](from-2-to-3.md): what an author changes in a package, creature or program written for 2.2.
 - [UI extensions](ui-extensions.md): package-owned settings/overlays, owner RPC, shared controls and observed session work.
 
 ## Multi-agent and composition
