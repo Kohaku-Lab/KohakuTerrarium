@@ -129,11 +129,14 @@ secrets:
 生成 token 后启动：
 
 ```bash
+cd examples/deployment
 mkdir -p secrets
 openssl rand -hex 24 > secrets/kt_host_token
 chmod 600 secrets/kt_host_token
-docker compose -f examples/deployment/compose-host-clients.yml up -d
+docker compose -f compose-host-clients.yml up -d
 ```
+
+`secrets` 文件夹放在 compose 文件旁边。KT 在容器里以 id 1000 的用户运行，它必须读得到这些文件：如果你是别的用户（例如服务器上的 root），请执行 `sudo chown -R 1000 secrets`。
 
 ### 为何两个 worker 能找到 host
 
@@ -156,10 +159,8 @@ services:
     image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     ports:
       - "127.0.0.1:8001:8001"  # 绑定 loopback；由 nginx 前置
+      - "127.0.0.1:8100:8100"
     environment:
-      # Lab WS 绑定所有接口以便外部 worker 接入；nginx 前置 TLS 终止
-      # （详见 deployment-reverse-proxy 指南）。
-      KT_LAB_BIND: 0.0.0.0:8100
       KT_HOST_TOKEN_FILE: /run/secrets/kt_host_token
     secrets: [kt_host_token]
     volumes:
@@ -167,6 +168,8 @@ services:
 secrets:
   kt_host_token:
     file: ./secrets/kt_host_token
+volumes:
+  kt-host-data: {}
 ```
 
 在端口 `8001` / `8100` 前部署 nginx（或 Cloudflare Tunnel）以提供 TLS。完整 nginx 配置见[反向代理指南](deployment-reverse-proxy.md)。
@@ -184,6 +187,8 @@ services:
       KT_CLIENT_NAME: home-gpu-1
     volumes:
       - kt-worker-home-data:/home/kt/.kohakuterrarium
+volumes:
+  kt-worker-home-data: {}
 ```
 
 跨公网请使用 `wss://`（TLS-WebSocket）。`ws://` 地址也能连上，但途中的其他人能读到 token、对话和模型登录信息：共享 token 仅验证 worker 身份，不加密信道。
@@ -202,7 +207,7 @@ services:
 
 每个容器需要可写的 `/home/kt/.kohakuterrarium` 卷，其中包含：
 
-- LLM 配置 + API key（`api_keys.yaml`、`llm_profiles.json`）
+- LLM 配置 + API key（`api_keys.yaml`、`llm_profiles.yaml`）
 - MCP server 注册表（`mcp_servers.yaml`）
 - Codex OAuth token（`codex-auth.json`）
 - Session store（`sessions/*.kohakutr`）
@@ -212,7 +217,7 @@ services:
 
 ## 升级
 
-生产环境请把 `KT_VERSION` 设成一个版本，例如 `KT_VERSION=2.2.7`，不要用 `latest`。阅读 release notes、改好版本后：
+生产环境请把 `KT_VERSION` 设成一个版本，例如 `KT_VERSION=3.0.0`，不要用 `latest`。阅读 release notes、改好版本后：
 
 ```bash
 docker compose pull
@@ -263,8 +268,11 @@ python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
 chmod 600 secrets/*
 ```
 
-容器内 ``kt admin users add operator --role admin`` 会在
-``kt-config`` volume 上的共享 ``auth.db`` 中创建第一个用户。
+接着打开网页：它会要求主机令牌，然后让你创建第一个管理员。也可以用命令：
+
+```bash
+docker compose exec kohakuterrarium kt admin users add operator --role admin
+```
 
 完整的四层模型、所有 CLI 动词（``kt admin set-host-token`` /
 ``set-admin-token`` / ``invitations create`` 等）以及前端连接状态

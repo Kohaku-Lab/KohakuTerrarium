@@ -453,7 +453,7 @@ Slash command:
 /plugin toggle tool_guard
 ```
 
-Plugins are loaded once at agent start; enable/disable is a runtime flag, not a reload. Re-enabling runs `on_load()` again through the manager's pending-load path. Configuration changes still require a restart.
+Plugins are loaded once at agent start; enable/disable is a runtime flag, not a reload. Re-enabling runs `on_load()` again through the manager's pending-load path. Options can be changed while the creature runs, in the session's **Settings** → **Tools & Plugins**; a changed config file counts from the next start.
 
 ## Tool origins and turning tools off
 

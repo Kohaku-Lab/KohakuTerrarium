@@ -120,7 +120,13 @@ def add_device_auth(parser: Any) -> None:
 def add_model(subparsers: Any) -> None:
     parser = subparsers.add_parser("model", help="Manage LLM profiles")
     model_sub = parser.add_subparsers(dest="model_command")
-    model_sub.add_parser("list", help="List all profiles and presets")
+    model_list_parser = model_sub.add_parser("list", help="List the models")
+    model_list_parser.add_argument(
+        "--all",
+        dest="include_builtins",
+        action="store_true",
+        help="Include the models of providers without a key",
+    )
     model_default_parser = model_sub.add_parser("default", help="Set default model")
     model_default_parser.add_argument("name", help="Model/profile name")
     model_show_parser = model_sub.add_parser("show", help="Show profile details")

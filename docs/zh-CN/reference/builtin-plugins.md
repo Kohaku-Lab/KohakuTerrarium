@@ -24,16 +24,17 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：让 agent 持续处理任务、自行唤醒，直到任务完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 调用之后触发 context 压缩。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 交互式用户批准工具调用。 |
-| [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：模型写的 HTML 应用，显示在网页界面。 |
+| [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁边的网页、文档、代码与图片。 |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行内 UI：回答里的 `<ui>` 组件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户套用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
 | [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 与 `computer_do` 操作。 |
+| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物会跨越许多轮持续进行的事。见 [Goal](../guides/goal.md)。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gems 打开；在其他生物里不增加任何东西。 |
 
 `pre_*` hook 由 priority 低的先运行。上面的顺序是默认的注册顺序。
 
-`computer`、`persistent`、`repeat_guard`、`ui.apps` 与 `ui.declarative` **默认打开**，其他插件默认关闭。`computer` 在设置里打开一个地方之前不加入任何东西。`persistent` 只有在用户用 `/persistent on` 打开模式期间才加入提示词与工具。`repeat_guard` 不加入提示词，也不加入工具；两个 `ui.*` 在连着的客户端画得出它们的渲染器之前不加入任何东西，所以无头的生物不会从它们得到提示词或工具。在 `plugins:` 里加一项就能关闭：
+`computer`、`persistent`、`repeat_guard`、`ui.apps` 与 `ui.declarative` **默认打开**，生态瓶里每只生物的 `goal` 也是；其他插件默认关闭。`computer` 在设置里打开一个地方之前不加入任何东西。`persistent` 只有在用户用 `/persistent on` 打开模式期间才加入提示词与工具。`repeat_guard` 不加入提示词，也不加入工具；两个 `ui.*` 在连着的客户端画得出它们的渲染器之前不加入任何东西，所以无头的生物不会从它们得到提示词或工具。在 `plugins:` 里加一项就能关闭：
 
 ```yaml
 plugins:
@@ -194,8 +195,6 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合数上限。soft = 警告；hard = 阻挡。hard 为 `0` 时不阻挡，每 `soft` 个回合再警告一次；其他轴也一样。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 总工具调用数上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型调用所花秒数的上限；不含工具与等待审批的时间。 |
-| `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 单一子代理运行的回合数上限。 |
-| `inject_alert` | bool | true | 越过 soft 阈值时把警告注入下一条 system / user 消息。 |
 
 任何轴跨越 hard 阈值时，下一个 `pre_tool_execute` /
 `pre_llm_call` / `pre_subagent_run` 会抛 `PluginBlockError`，错误消息
@@ -417,15 +416,15 @@ plugins:
 
 ## `ui.apps`
 
-加入 `show_app` 工具：代理把一份 HTML 文档当作交互应用，显示在网页界面的 canvas 或聊天里。行内 UI 不够用时，用这个整页的方式。工具、它的指引与它在 `## Presenting your answer` 里的部分，只有在连着的客户端画得出 `kt.app` 时模型才看得到。实现：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 与 `src/kohakuterrarium/builtins/tools/app/show.py`。
+加入 `canvas` 工具：代理在网页界面的 canvas 上制作网页（交互的 HTML）、文档、代码与图片，每次修改都是一个版本。行内 UI 不够用时，用网页这个整页的方式。工具、它的指引与它在 `## Presenting your answer` 里的部分，只有在连着的客户端画得出 `kt.app` 时模型才看得到；在 `tools:` 里写一个 `canvas` 条目，工具就在每个客户端都保留，没写的选项沿用这里的。实现：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 与 `src/kohakuterrarium/builtins/tools/canvas/tool.py`。
 
 ### Options
 
 | Option | 类型 | 默认 | 用途 |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | 应用可以从哪些主机加载脚本、样式、字体与图片：预设组名称（`common`、`fonts`、`tailwind`）与主机名称。`[]` = 没有网络。`connect-src` 一律是 `'none'`。 |
-| `default_surface` | `canvas` / `chat` | `canvas` | 新的应用在哪里打开。 |
-| `max_document_kb` | int | 256 | 应用文档的大小上限。 |
+| `allowed_hosts` | str / list[str] | `common` | 网页可以从哪些主机加载脚本、样式、字体与图片：预设组名称（`common`、`fonts`、`tailwind`）与主机名称。`[]` = 没有网络。`connect-src` 一律是 `'none'`。 |
+| `default_surface` | `canvas` / `chat` | `canvas` | 新的网页在哪里打开。 |
+| `max_document_kb` | int | 256 | 网页、文档或代码的大小上限。 |
 
 ### 示例
 

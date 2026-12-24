@@ -21,10 +21,15 @@ import types
 
 import pytest
 
+from kohakuterrarium.cli import main
 from kohakuterrarium.cli.entry import cli as entry_cli
+from kohakuterrarium.cli.entry import follow
 from kohakuterrarium.cli.entry import tui as entry_tui
 from kohakuterrarium.cli.entry import ui as entry_ui
-from kohakuterrarium.terrarium.engine.cli.ktui_support import RENDERER_ENV
+from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    RENDERER_ENV,
+    request_creature,
+)
 from kohakuterrarium.cli import resume as resume_mod
 from kohakuterrarium.terrarium.engine import engine as engine_mod
 from kohakuterrarium.core.config.types import AgentConfig
@@ -141,8 +146,8 @@ class TestResumeRunRouting:
         assert rc == 0
         assert [(name, focus) for name, focus, _ in calls] == [("rich", "focus-1")]
 
-    @pytest.mark.parametrize("io_mode", ["tui", "none", None])
-    def test_tui_and_default_route_to_tui(self, monkeypatch, io_mode):
+    @pytest.mark.parametrize("io_mode", ["tui", "none"])
+    def test_tui_routes_to_tui(self, monkeypatch, io_mode):
         calls = _install_run_fakes(monkeypatch)
         rc = asyncio.run(resume_mod._run("s.kohakutr", None, None, io_mode))
         assert rc == 0
@@ -214,6 +219,40 @@ class TestFrontDoorsOpenKtui:
         monkeypatch.setattr(entry_ui, "remembered_renderer", lambda: "hybrid")
         assert entry_tui.main(["general", "--inline"]) == 0
         assert os.environ[RENDERER_ENV] == "inline"
+
+
+class TestResumeCommand:
+    """``kt resume`` without ``--mode``, the command every saved session is told with."""
+
+    @pytest.mark.parametrize(
+        ("missing", "opens"), [(None, "ktui"), ("kohakutui is not installed", "tui")]
+    )
+    def test_opens_ktui_and_follows_what_is_chosen_there(
+        self, tmp_path, monkeypatch, missing, opens
+    ):
+        path = tmp_path / "s.kohakutr"
+        opened, started = [], []
+
+        async def surface(engine, focus, store):
+            opened.append("ktui")
+            request_creature("@helpers/creatures/next")
+
+        async def legacy(engine, focus, store):
+            opened.append("tui")
+
+        _install_run_fakes(monkeypatch)
+        monkeypatch.setattr(resume_mod, "run_engine_with_ktui", surface)
+        monkeypatch.setattr(resume_mod, "run_engine_with_tui", legacy)
+        monkeypatch.setattr(resume_mod, "ktui_unavailable", lambda: missing)
+        monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
+        monkeypatch.setattr(resume_mod, "resolve_resume_path", lambda found: found)
+        monkeypatch.setattr(
+            follow, "run_agent_cli", lambda ref, *_a, **_k: started.append(ref) or 0
+        )
+        monkeypatch.setattr(sys, "argv", ["kt", "resume", "s"])
+        assert main() == 0
+        assert opened == [opens]
+        assert started == ([] if missing else ["@helpers/creatures/next"])
 
 
 class TestFrontDoorResumeVerb:

@@ -100,8 +100,8 @@ async def main() -> None:
         async for event in agent.run_stream("Plan a tropical terrarium."):
             if isinstance(event, TextChunk):
                 print(event.text, end="", flush=True)
-            elif isinstance(event, Activity):
-                print(f"\n[{event.kind}] {event.detail}")
+            elif isinstance(event, Activity) and event.kind.startswith("tool_"):
+                print(f"\n[{event.kind}] {event.metadata['tool_name']}")
             elif isinstance(event, TurnEnded):
                 print(f"\n[done: {event.result.status}]")
     finally:
@@ -113,7 +113,8 @@ asyncio.run(main())
 
 `run_stream` 產出一個有型別的 union（`TextChunk | Activity | TurnEnded`），
 而且串流途中永遠不拋錯：錯誤會以
-`Activity(kind="processing_error")` 出現，並寫進最終結果。
+`Activity(kind="processing_error")` 出現，並寫進最終結果。其他種類的
+Activity 回報子代理、token 用量等等。
 
 ## 步驟 4：用普通函式給它一個工具
 
@@ -144,7 +145,8 @@ async def main() -> None:
     try:
         result = await agent.run("Do we have ferns in stock?")
         print(result.text)
-        print(f"[tools used: {[t.detail for t in result.tool_calls]}]")
+        used = [t.metadata["tool_name"] for t in result.tool_calls if t.kind == "tool_start"]
+        print(f"[tools used: {used}]")
     finally:
         await agent.stop()
 
@@ -174,6 +176,7 @@ async def main() -> None:
             "@kt-biome/creatures/general",
             pwd="workdir",                        # 生物的 cwd
             session="runs/clerk.kohakutr",        # 自動建立 + 自動關閉
+            io="headless",                        # 答案由腳本印出
         )
         result = await clerk.run("Summarize the files in this directory.")
         print(result.text)
@@ -217,7 +220,7 @@ from kohakuterrarium import Terrarium
 
 
 async def main() -> None:
-    async with await Terrarium.resume("runs/clerk.kohakutr") as engine:
+    async with await Terrarium.resume("runs/clerk.kohakutr", io="headless") as engine:
         clerk = engine.list_creatures()[0]
         result = await clerk.run("Continue where you left off.")
         print(result.text)
@@ -226,8 +229,8 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-`Terrarium.resume` 從 session metadata 記錄的 config path 重建拓樸，
-並回灌已儲存的對話。`engine.adopt_session(...)` 做同樣的事，
+`Terrarium.resume` 照工作階段檔案裡保存的樣子重建生物（含設定與頻道），
+再放回已儲存的對話。`engine.adopt_session(...)` 做同樣的事，
 但對象是一個已經在跑其他圖的引擎。
 
 ## 你學到了什麼

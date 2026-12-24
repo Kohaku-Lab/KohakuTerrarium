@@ -19,10 +19,16 @@ def _builtin_class(tool: Any) -> type | None:
     return None
 
 
+def own_schema(tool: Any) -> dict[str, Any]:
+    """The arguments a tool names itself: by its method, else in ``parameters``."""
+    method = getattr(tool, "get_parameters_schema", None)
+    return (method() if callable(method) else getattr(tool, "parameters", None)) or {}
+
+
 def brings_own_schema(tool: Any) -> bool:
     """Whether the tool's own schema holds, not the packaged one of its name."""
     if not callable(getattr(tool, "get_parameters_schema", None)):
-        return False
+        return bool(getattr(tool, "parameters", None))
     builtin = _builtin_class(tool)
     if builtin is None:
         return True

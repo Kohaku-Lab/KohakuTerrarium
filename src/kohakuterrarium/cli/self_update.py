@@ -18,6 +18,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
     FeedError,
@@ -69,14 +70,17 @@ def _apply_overrides(args: argparse.Namespace) -> None:
         _launcher_settings.save(cfg)
 
 
-def _refuse_non_launcher() -> int:
-    """Explain why unmanaged installations cannot self-update."""
-    _print("kt self-update: this process is not running inside a launcher install.")
-    _print(
-        "  - Developer checkout?  Run `git pull` (or `pip install -e .`) in your tree."
+def _tell_other_ways(version: str) -> int:
+    """Say how an install that is not the launcher's is updated."""
+    own = (
+        "KT {version} was not installed by its own installer, so it does not "
+        "update itself."
     )
-    _print("  - Worker node?         Update the host's launcher install separately.")
-    _print("  - pipx / system pip?   Use those tools' own update commands.")
+    _print(say(own, version=version))
+    _print(say("Update it the way you installed it:"))
+    _print("  pip install -U kohakuterrarium")
+    _print("  pipx upgrade kohakuterrarium")
+    _print(f"  git pull  ({say('in your checkout')})")
     return 2
 
 
@@ -85,12 +89,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
     cur = _current_version() or "unknown"
 
     if not is_launcher_install():
-        if args.check_only:
-            _print(
-                f"kt self-update: current={cur}; not running inside a launcher install"
-            )
-            return 2
-        return _refuse_non_launcher()
+        return _tell_other_ways(cur)
 
     _apply_overrides(args)
 

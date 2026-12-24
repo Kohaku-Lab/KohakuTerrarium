@@ -29,7 +29,7 @@ class StatusCommand(BaseUserCommand):
             return UserCommandResult(error=say("No agent context."))
 
         agent = context.agent
-        model = getattr(agent.llm, "model", "unknown")
+        model = agent.llm_identifier() or getattr(agent.llm, "model", "") or "unknown"
         msgs = len(agent.controller.conversation.get_messages())
         tools = len(agent.registry.list_tools())
         running_jobs = len(agent.executor.get_running_jobs())

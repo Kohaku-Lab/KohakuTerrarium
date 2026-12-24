@@ -18,10 +18,10 @@ tags:
 - Python（只有 Python 3.12 以上经过测试），并已安装 `kohakuterrarium` 与 `kt` / `kt-aio` 命令脚本（在 `PATH` 中）：
 
   ```bash
-  sudo pip install --break-system-packages kohakuterrarium==1.5.0
+  sudo pip install --break-system-packages kohakuterrarium
   # 或
   python3 -m venv /opt/kohakuterrarium
-  /opt/kohakuterrarium/bin/pip install kohakuterrarium==1.5.0
+  /opt/kohakuterrarium/bin/pip install kohakuterrarium
   sudo ln -s /opt/kohakuterrarium/bin/kt /usr/local/bin/kt
   sudo ln -s /opt/kohakuterrarium/bin/kt-aio /usr/local/bin/kt-aio
   ```
@@ -198,9 +198,12 @@ python -c "import secrets;print(secrets.token_hex(32))" | \
 
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
+```
 
-# 创建第一个管理员（交互式密码提示）。
-sudo -u kohakuterrarium-host kt admin users add operator --role admin
+接着打开网页：它会要求主机令牌，然后让你创建第一个管理员。也可以用命令，文件夹是 `--home-dir` 指定的那个：
+
+```bash
+sudo env KT_CONFIG_DIR=/var/lib/kohakuterrarium/host kt admin users add operator --role admin
 ```
 
 drop-in 使用 systemd 的 ``LoadCredential=`` 指令：密钥读入 unit

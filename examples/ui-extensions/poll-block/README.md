@@ -2,6 +2,23 @@
 
 A package that pairs a backend plugin with a dashboard `message-renderer`.
 
+## Try it
+
+```bash
+kt install ./examples/ui-extensions/poll-block -e
+kt serve
+```
+
+Add the plugin to a creature's `config.yaml`, start it in the web page and tell it to ask
+you something with a poll:
+
+```yaml
+plugins:
+  - name: poll_block
+```
+
+## How it works
+
 - `poll_block/plugin.py` adds a `## Presenting your answer` part that teaches the
   model a fenced block named `demo.poll`. The part appears only while a client that
   announces the `demo.poll` renderer is attached (`prompt_renderers`).

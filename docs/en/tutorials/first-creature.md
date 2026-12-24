@@ -25,7 +25,7 @@ shortest path that touches all the relevant moving parts.
 
 ## Step 1: Install the default package
 
-Goal: get the shipped creatures (swe, general, reviewer, root, …) onto
+Goal: get the shipped creatures (general, swe, researcher) onto
 your machine so you can reference them with `@kt-biome/...`.
 
 ```bash
@@ -142,10 +142,10 @@ That includes provider-native tools too. If the inherited creature runs on a
 backend that advertises native capabilities, those can appear automatically
 without being listed under `tools:`.
 
-## Step 6: Add one tool
+## Step 6: Add tools
 
-Goal: extend the inherited tool list by one entry. Web search is a
-useful one.
+Goal: extend the inherited tool list. The SWE creature has no tools for
+Jupyter notebooks; add the two.
 
 Edit `creatures/my-swe/config.yaml`:
 
@@ -157,13 +157,13 @@ base_config: "@kt-biome/creatures/swe"
 system_prompt_file: prompts/system.md
 
 tools:
-  - { name: web_search, type: builtin }
+  - { name: notebook_read, type: builtin }
+  - { name: notebook_edit, type: builtin }
 ```
 
 Lists like `tools:` and `subagents:` **extend** the inherited list
 (deduplicated by `name`) unless you opt out via `no_inherit:`. So this
-adds `web_search` to the SWE tool set without re-declaring the other
-entries.
+adds both to the SWE tool set without re-declaring the other entries.
 
 ## Step 7: Run your creature
 
@@ -171,14 +171,14 @@ entries.
 kt run creatures/my-swe --mode cli
 ```
 
-Ask it something that needs the web:
+Ask it for something that needs the new tools:
 
 ```text
-> search the web for "kohakuterrarium github" and summarise the top result
+> create demo.ipynb with one cell that prints the squares of 1 to 5
 ```
 
 You should see the house rules from your system prompt take effect,
-and the new `web_search` tool become available. Exit cleanly; the
+and a call of the new `notebook_edit` tool. Exit cleanly; the
 session saves automatically.
 
 ## What you learned

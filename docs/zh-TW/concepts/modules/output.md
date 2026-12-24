@@ -34,8 +34,8 @@ sink 可以不只一個。生物可以同時輸出到 stdout、串流到 TTS、�
 ## 我們怎麼定義它
 
 `OutputModule` 是一個非同步 consumer，具有像是
-`on_text(chunk)`、`on_tool_start(...)`、`on_tool_complete(...)`、
-`on_resume(events)`、`start()`、`stop()` 等方法。`OutputRouter`
+`write(text)`、`write_stream(chunk)`、`flush()`、
+`on_activity(type, detail)`（工具開始與結束）、`on_resume(events)`、`start()`、`stop()` 等方法。`OutputRouter`
 持有一組這類模組（一個預設輸出，以及任意數量的 `named_outputs`），
 並把事件扇出出去。
 

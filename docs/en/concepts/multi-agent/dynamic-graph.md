@@ -143,27 +143,23 @@ sessions diverge from the same starting point.
 Members of one session member group are never split from each other:
 they leave only through an explicit remove.
 
-## Resume: the recipe is the source of truth
+## Resume: the session holds the graph
 
-When a saved multi-creature session is resumed, the engine **rebuilds
-the topology from the recipe**, not from a frozen snapshot of the
-graph. The session metadata records `config_path`, `agents`, and
-lineage (`parent_session_ids`, `merged_at`, `split_at`); the recipe
-on disk is what the engine plays back to reconstruct creatures,
-channels, and wiring before injecting the saved conversation.
+A session keeps the graph as it was last: its creatures with the config each
+one runs on, their folders and rights, who created whom, the channels, who
+listens and sends, and the output wiring. `kt resume` and every other way to
+resume rebuild exactly that, and then put the saved conversations back.
 
 This means:
 
-- Editing the recipe between runs is a supported change. New channels
-  appear, removed creatures are gone, output wiring is updated.
-- A snapshot of a *split* state is **not** preserved. Resume
-  reconstructs the recipe's natural shape; if the session was in a
-  split state at save time, the resume rebuilds the original merged
-  graph.
-- Lineage metadata survives. Even though a resumed graph reuses the
-  recipe's topology, you can still trace through `parent_session_ids`
-  to find the histories that were merged or split into the current
-  store.
+- What changed at runtime is still there: creatures that were added or
+  removed, new channels, what a merge joined or a split parted.
+- The recipe and the creature folders are not read again. Editing them changes
+  sessions started afterwards, not saved ones.
+- A session without this record, from an older version, is rebuilt from the
+  recipe or config path in its metadata, and gets the record then.
+- `parent_session_ids`, `merged_at` and `split_at` lead to the sessions that
+  were merged or split into this one.
 
 ## Who may change what
 
@@ -185,7 +181,7 @@ Every topology mutation emits an `EngineEvent`:
 - `PARENT_LINK_CHANGED`
 - `TOPOLOGY_CHANGED` (merge / split / nothing, with old + new graph
   ids and affected creatures)
-- `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
+- `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 A subscriber filters with an `EventFilter` over kinds, creature ids,
 graph ids, and channels. The web dashboard uses this stream for live

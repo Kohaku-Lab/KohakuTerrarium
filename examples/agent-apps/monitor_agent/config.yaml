@@ -4,12 +4,9 @@
 name: monitor_agent
 version: "1.0"
 
+# It runs on your default model; `--llm NAME` picks another one.
 controller:
-  model: "${OPENROUTER_MODEL:google/gemini-4-argon}"
   temperature: 0.3
-  max_tokens: 65536
-  api_key_env: OPENROUTER_API_KEY
-  base_url: https://openrouter.ai/api/v1
 
 system_prompt_file: prompts/system.md
 
@@ -60,6 +57,3 @@ output:
       type: custom
       module: ./custom/alert_output.py
       class: WebhookAlertOutput
-
-compact:
-  max_tokens: 1000000

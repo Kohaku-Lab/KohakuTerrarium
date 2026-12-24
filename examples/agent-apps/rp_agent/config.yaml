@@ -4,13 +4,9 @@
 name: rp_agent
 version: "1.0"
 
-# LLM Configuration
+# It runs on your default model; `--llm NAME` picks another one.
 controller:
-  model: "${OPENROUTER_MODEL:google/gemini-4-argon}"
   temperature: 0.7
-  max_tokens: 65536
-  api_key_env: OPENROUTER_API_KEY
-  base_url: https://openrouter.ai/api/v1
 
 # System prompt (loaded from file)
 system_prompt_file: prompts/system.md
@@ -61,6 +57,3 @@ memory:
     - context.md
     - facts.md
     - preferences.md
-
-compact:
-  max_tokens: 1000000

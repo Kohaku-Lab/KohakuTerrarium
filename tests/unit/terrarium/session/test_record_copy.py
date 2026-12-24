@@ -342,7 +342,9 @@ class TestJobsRollupsArtifacts:
         assert (dst.artifacts_dir / "shots" / "both.png").read_bytes() == b"from dst"
         assert (dst.artifacts_dir / "shots" / "one.png").read_bytes() == b"pixels"
 
-    def test_one_failing_part_does_not_stop_the_others(self, stores, monkeypatch):
+    def test_one_failing_part_is_told_in_the_chat_and_the_others_come(
+        self, stores, monkeypatch
+    ):
         src, dst = stores
         src.save_job("j1", {"state": "done"})
 
@@ -351,5 +353,9 @@ class TestJobsRollupsArtifacts:
 
         monkeypatch.setattr(dst, "append_channel_messages", refuse)
         src.save_channel_message("ops", {"sender": "a", "content": "x"})
-        RecordCopy(src, dst).finish([], {}, duplicate=False)
+        copy = RecordCopy(src, dst, {"alice": "alice-2"})
+        copy.finish(["alice"], {}, duplicate=False)
         assert dst.load_job("j1")["state"] == "done"
+        [note] = dst.get_events("alice-2")
+        assert (note["type"], note["others"]) == ("file_note", 1)
+        assert note["file"] == str(src.path)

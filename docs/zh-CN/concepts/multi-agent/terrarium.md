@@ -111,26 +111,26 @@ tags:
 ```yaml
 terrarium:
   name: my-team
-  root:  # 可选；位于团队外、面向用户的 Agent
-  base_config: "@pkg/creatures/general"
-  system_prompt_file: prompts/root.md  # 团队专用的委派提示词
+  root:                         # 可选；面向用户的成员，有特权
+    base_config: "@kt-biome/creatures/general"
+    system_prompt_file: prompts/root.md   # 团队专用的委派提示词
   creatures:
-  - name: swe
-  base_config: "@pkg/creatures/swe"
-  output_wiring: [reviewer]  # 确定性边 → reviewer
+    - name: swe
+      base_config: "@kt-biome/creatures/swe"
+      output_wiring: [reviewer]           # 确定性边 → reviewer
+      channels:
+        listen:    [tasks, feedback]
+        can_send:  [status]
+    - name: reviewer
+      base_config: "@kt-biome/creatures/swe"   # reviewer 角色来自 prompt，而不是专用生物
+      system_prompt_file: prompts/reviewer.md
+      channels:
+        listen:    [status]
+        can_send:  [feedback, status]     # 条件式：approve vs. revise 仍走频道
   channels:
-  listen:  [tasks, feedback]
-  can_send:  [status]
-  - name: reviewer
-  base_config: "@pkg/creatures/swe"  # reviewer 角色来自 prompt，而不是专用Creature
-  system_prompt_file: prompts/reviewer.md
-  channels:
-  listen:  [status]
-  can_send:  [feedback, status]  # 条件式：approve vs. revise 仍走频道
-  channels:
-  tasks:    "团队拉取的工作项"
-  feedback: "送回写者的审阅备注"
-  status:   "广播的状态 ping"
+    tasks:    "团队拉取的工作项"
+    feedback: "送回写者的审阅备注"
+    status:   "广播的状态 ping"
 ```
 
 所有频道都是广播：每个监听者都收到每一次 send。运行时会自动为每个
@@ -160,7 +160,7 @@ terrarium:
 - **明确分工的专家团队**。 两只 `swe` 生物透过 `tasks` / `review` / `feedback` 频道拓扑协作，而 reviewer 角色则由 prompt 驱动。
 - **面向用户的特权节点**。 见 [privileged-node](privileged-node.md)。它让用户只和一只 Agent 对话，再由那只 Agent 去编排整个团队。
 - **透过输出接线建立确定性的 pipeline 边**。 在生物配置里宣告它的回合结束输出要自动流向下一阶段，不需要依赖 LLM 记得调用 `send_channel`。
-- **热插拔专家**。 不需重启，就能在会话中途加入新生物；现有频道会直接接上。可以透过命令式 API（`Terrarium.add_creature`、`connect`、`disconnect`）使用，也可以由图中的生物透过[组工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
+- **热插拔专家**。 不需重启，就能在会话中途加入新生物；现有频道会直接接上。可以透过命令式 API（`engine.add_creature`、`connect`、`disconnect`）使用，也可以由图中的生物透过[组工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
 - **非破坏式监控**。 用 `EventFilter` 订阅引擎事件流：频道讯息会和拓扑、生命周期、工具事件一起流过来，而不会与任何 consumer 竞争。
 
 ## 与频道并存的输出接线
@@ -169,7 +169,7 @@ terrarium:
 
 输出接线则是另一条框架层级的路径：生物在配置里宣告 `output_wiring`，运行时就会在回合结束时，把 `creature_output` TriggerEvent 直接送进目标的事件队列。没有频道、没有工具调用，这个事件走的是和其他 trigger 相同的路径。
 
-把连线用在 **确定性的 pipeline 边**（「下一步一定要交给 runner」）。把频道留给连线无法表达的条件式 / 广播 / 观察情境。两者可以在同一个生态瓶里自然组合，kt-biome 的 `auto_research` 与 `deep_research` 生态瓶正是这样做的。
+把连线用在 **确定性的 pipeline 边**（「下一步一定要交给 runner」）。把频道留给连线无法表达的条件式 / 广播 / 观察情境。两者可以在同一个生态瓶里自然组合，kt-biome 的 `deep_research` 与 `swe_team` 生态瓶正是这样做的。
 
 连线的配置形状与混合模式，请见 [生态瓶指南](../../guides/terrariums.md#输出接线)。
 

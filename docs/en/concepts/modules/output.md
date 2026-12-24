@@ -35,8 +35,9 @@ router that treats every sink as a named output.
 ## How we define it
 
 An `OutputModule` is an async consumer with methods like
-`on_text(chunk)`, `on_tool_start(...)`, `on_tool_complete(...)`,
-`on_resume(events)`, `start()`, `stop()`. The `OutputRouter` owns a set
+`write(text)`, `write_stream(chunk)`, `flush()`,
+`on_activity(type, detail)` for tool starts and ends, `on_resume(events)`,
+`start()`, `stop()`. The `OutputRouter` owns a set
 of them (a default and any number of `named_outputs`) and fans
 events out.
 

@@ -81,7 +81,7 @@ kt serve logs --follow          # 持续 tail daemon log
 kt serve logs --lines 200
 kt serve stop                   # 有序结束，30 秒后强制结束
 kt serve stop --timeout 60       # 给它更多时间
-kt serve restart                # 先 stop 再 start
+kt serve restart                # 先 stop，再用同样的选项 start
 kt serve at-login on            # 登录时自动启动；默认关闭
 ```
 

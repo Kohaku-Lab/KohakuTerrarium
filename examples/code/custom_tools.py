@@ -47,7 +47,8 @@ async def main() -> None:
             "reserve what's available, then summarize."
         )
         print(result.text)
-        print(f"\n[tools used: {[t.detail for t in result.tool_calls]}]")
+        calls = [call for call in result.tool_calls if call.kind == "tool_start"]
+        print(f"\n[tools used: {[call.metadata['tool_name'] for call in calls]}]")
 
     # SessionReader inspects the persisted run without a live engine or provider.
     with kt.SessionReader(session_file) as reader:

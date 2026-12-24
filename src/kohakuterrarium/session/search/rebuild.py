@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections.abc import Iterator
 from contextlib import ExitStack, closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,10 +19,9 @@ from kohakuterrarium.session.search.embedding import (
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 from kohakuterrarium.session.search.tables import keywords as keyword_table
-from kohakuterrarium.session.search.tables.previous import release_vector_space
 from kohakuterrarium.session.search.tables.vectors import TABLE as VECTORS
 from kohakuterrarium.session.search.tables.vectors import VectorTable
-from kohakuterrarium.session.occupancy.gate import acquire_legacy, resource_gate
+from kohakuterrarium.session.occupancy.gate import occupied, resource_gate
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -30,6 +30,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     unique_lock_authorities,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.vault.apart.process import database_copy, run_apart
 from kohakuterrarium.session.vault.read import (
     is_snapshot_target,
     open_read_table_or_absent,
@@ -70,8 +71,8 @@ class RebuildResult:
 
 
 @contextmanager
-def _offline_database(path: Path):
-    """Read inventory or make a backup with no concurrent native handles."""
+def _offline(path: Path) -> Iterator[None]:
+    """Keep every handle of this process off the file, or refuse."""
     if live_store_for(path) is not None:
         raise RebuildRefused("Session is currently open; close it before rebuilding.")
     admission = resource_gate.try_fast(path, eligible=True)
@@ -80,65 +81,56 @@ def _offline_database(path: Path):
             f"Session has active or uncertain native occupancy ({admission.reason}); "
             "close Store and index handles before rebuilding."
         )
-    db = None
-    released = False
     try:
-        source = path.resolve(strict=True)
-        mode = "immutable=1" if is_snapshot_target(source, True) else "mode=ro"
-        db = sqlite3.connect(source.as_uri() + "?" + mode, uri=True, timeout=0)
-        yield db
+        yield
     finally:
-        try:
-            if db is not None:
-                db.close()
-            released = True
-        finally:
-            admission.lease.finish(source_released=released)
+        admission.lease.finish(source_released=True)
 
 
-def _inventory(db, source: Path) -> IndexInventory:
-    names = {name for (name,) in db.execute("SELECT name FROM sqlite_master")}
-    fts_rows = sum(
-        int(db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
-        for table in _TEXT_TABLES
-        if table in names
-    )
-    vectors: dict[int, int] = {}
+def _inventory(source: Path) -> IndexInventory:
+    still = is_snapshot_target(source, True)
+    [found] = run_apart("read", source, [("SELECT name FROM sqlite_master",)], still)
+    names = {name for (name,) in found}
+    texts = [table for table in _TEXT_TABLES if table in names]
+    sizes = {}
     for name in sorted(names):
-        found = _VECTOR_TABLE.fullmatch(name)
-        if not found:
+        if (match := _VECTOR_TABLE.fullmatch(name)) is None:
             continue
-        shadow = name + "_rowids"
+        sizes[int(match[1])] = shadow = name + "_rowids"
         if shadow not in names:
             raise RebuildRefused(f"Cannot account for vector table {name!r}.")
-        count = int(db.execute(f'SELECT COUNT(*) FROM "{shadow}"').fetchone()[0])
-        vectors[int(found.group(1))] = count
+    counted = [*texts, *sizes.values()]
+    queries = [(f'SELECT COUNT(*) FROM "{table}"',) for table in counted]
+    counts = [rows[0][0] for rows in run_apart("read", source, queries, still)]
+    vectors = dict(zip(sizes, counts[len(texts) :], strict=True))
     with closing(open_read_table_or_absent(source, VECTORS, snapshot=True)) as table:
         for space in VectorTable(table).spaces():
             size = space["dimensions"]
             vectors[size] = vectors.get(size, 0) + space["vectors"]
     return IndexInventory(
-        fts_rows, tuple(sorted(vectors.items())), source.stat().st_size
+        sum(counts[: len(texts)]),
+        tuple(sorted(vectors.items())),
+        source.stat().st_size,
     )
 
 
 def inspect_index(path: Path) -> IndexInventory:
     """Inspect existing index counts without opening writable Vaults."""
     source = coerce_fs_path(path)
-    with _offline_database(source) as db:
-        return _inventory(db, source)
+    with _offline(source):
+        return _inventory(source)
 
 
-def _backup(db, source: Path) -> Path:
+def _backup(source: Path) -> Path:
     """Create and validate a logical SQLite backup, including committed WAL data."""
     path = source.with_name(
         f"{source.name}.before-index-rebuild-{uuid4().hex[:12]}.bak"
     )
     try:
-        with closing(sqlite3.connect(path)) as writer:
-            db.backup(writer)
-            if writer.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                raise RebuildRefused("Backup verification failed.")
+        database_copy(source, path)
+    except sqlite3.DatabaseError as exc:
+        path.unlink(missing_ok=True)
+        raise RebuildRefused(f"No whole backup could be made: {exc}") from exc
     except BaseException:
         path.unlink(missing_ok=True)
         raise
@@ -212,33 +204,13 @@ def _rebuild_indexes(store, history, names, policy, embedder, config):
     return stats["fts_blocks"], stats["vec_blocks"]
 
 
-def _merge_words(db: sqlite3.Connection, table: str) -> None:
-    """Merge a keyword table's word lists, which drops those of deleted rows."""
-    try:
-        db.execute(f"INSERT INTO {table}({table}) VALUES ('optimize')")
-        db.commit()
-    except sqlite3.OperationalError as exc:
-        # The table is missing, or this Python has no full-text module.
-        logger.debug("Word lists were not merged", table=table, error=str(exc))
-
-
 def _compact(path: Path) -> None:
     """Give the space of the replaced index back; a failure keeps the file as is."""
-    lease = acquire_legacy(path, "search_compact")
-    released = False
     try:
-        with closing(sqlite3.connect(path)) as db:
-            release_vector_space(db)
-            for table in ("memory_fts", keyword_table.TABLE):
-                _merge_words(db, table)
-            db.execute("VACUUM")
-            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        released = True
+        with occupied(path, "search_compact"):
+            run_apart("compact", path, ("memory_fts", keyword_table.TABLE))
     except sqlite3.Error as exc:
-        released = True
         logger.warning("Session was not compacted", path=str(path), error=str(exc))
-    finally:
-        lease.finish(source_released=released)
 
 
 def rebuild_history_index(
@@ -272,14 +244,14 @@ def rebuild_history_index(
             guards.callback(release_writer_lock, acquire_writer_lock(authority))
         # The same admission used by Store opens, before creating a backup.
         require_writable_format(source)
-        with _offline_database(source) as db:
-            inventory = _inventory(db, source)
+        with _offline(source):
+            inventory = _inventory(source)
             if vectors == "auto" and inventory.vectors_present:
                 raise RebuildRefused(
                     "Existing vectors require --vectors rebuild (may incur model/API "
                     "cost) or --vectors drop (disable semantic search)."
                 )
-            backup = _backup(db, source)
+            backup = _backup(source)
 
         policy = "fts" if vectors == "auto" else vectors
         with ExitStack() as stack:

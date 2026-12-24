@@ -20,7 +20,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.summary.tracking import track
-from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.resume.not_restored import NotRestoredWarning
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
@@ -263,7 +263,7 @@ async def test_a_helper_inherits_a_model_that_only_the_config_describes(
         folder = tmp_path / "boss"
         folder.mkdir()
         (folder / "config.yaml").write_text(
-            "name: boss\nsystem_prompt: You are boss.\ncontroller:\n"
+            "name: boss\nsystem_prompt: 'You are boss on {{ model }}.'\ncontroller:\n"
             f"  model: house-model\n  base_url: {mine.base_url}\n"
             "  api_key_env: HOUSE_KEY\n",
             encoding="utf-8",
@@ -272,7 +272,13 @@ async def test_a_helper_inherits_a_model_that_only_the_config_describes(
             boss = await engine.add_creature(folder, pwd=str(tmp_path))
             child = await _hire(engine, boss, kid, "kid")
             await child.run("hello kid")
+            await boss.run("hello boss")
+            told = await LocalTerrariumService(engine).execute_command(
+                boss.creature_id, "status"
+            )
+            assert "house-model" in told["output"]
         assert _heard(mine, "hello kid")
+        assert _heard(mine, "You are boss on house-model.")
         assert theirs.chats == []
 
 

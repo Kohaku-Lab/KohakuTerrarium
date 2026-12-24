@@ -62,8 +62,9 @@ terrarium:
       base_config: "@kt-biome/creatures/general"
       system_prompt: |
         You critique drafts. When you receive a message on `review`,
-        reply with one or two concrete improvement suggestions on
-        `feedback` using send_channel. If the draft is good, say so.
+        send one or two concrete improvement suggestions on `feedback`
+        using send_channel. If the draft is good, say so in your answer
+        and send nothing.
       channels:
         listen:    [review]
         can_send:  [feedback]
@@ -149,15 +150,16 @@ terrarium:
       base_config: "@kt-biome/creatures/general"
       system_prompt: |
         You are a strict reviewer. The writer's draft will arrive as a
-        creature_output event. If the draft is good, send "APPROVED:
-        <draft>" on `feedback`. If not, send specific revision requests
-        on `feedback`.
+        creature_output event. If the draft is good, send it on
+        `approved`. If not, send specific revision requests on
+        `feedback`.
       channels:
         listen: []                # receives writer's output via wiring
-        can_send: [feedback]      # reviewer's decision is conditional; keep on channel
+        can_send: [feedback, approved]  # the decision is conditional; keep it on channels
   channels:
     tasks:    "Incoming work for the writer"
     feedback: "Review notes sent back"
+    approved: "Finished copy"
 ```
 
 What changed:
@@ -165,11 +167,15 @@ What changed:
 - Writer's `output_wiring: [reviewer]` replaces the need for the
   writer to emit on a `review` channel.
 - The `review` channel itself is gone; wiring carries the edge.
-- Reviewer still uses `feedback` (channel) because "approve vs.
-  revise" is a conditional branch that wiring can't express.
+- Reviewer still uses channels because "approve vs. revise" is a
+  conditional branch that wiring can't express.
+- Nobody listens to `approved`, and that ends the exchange. An approval
+  on `feedback` would wake the writer, whose next turn goes to the
+  reviewer again, and so on without an end.
 
-Re-run and the ratchet completes without the writer ever having to
-remember to call `send_channel`; wiring fires regardless.
+Re-run it and give the task in `#tasks` again: the drafts reach the
+reviewer without the writer having to remember `send_channel`, and the
+finished text stands in the `#approved` tab.
 
 ## Step 6: Add a root for interactive use (optional)
 
@@ -184,7 +190,7 @@ terrarium:
     base_config: "@kt-biome/creatures/general"
     system_prompt_file: prompts/root.md   # team-specific delegation prompt
   creatures:
-    - ...
+    # writer and reviewer as in step 5
 ```
 
 Create `prompts/root.md` next to the terrarium yaml; it only needs
