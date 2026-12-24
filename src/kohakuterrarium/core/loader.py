@@ -2,6 +2,7 @@
 
 import importlib
 import importlib.util
+import inspect
 import sys
 from pathlib import Path
 from typing import Any, TypeVar
@@ -23,6 +24,20 @@ class ModuleLoadError(Exception):
     """Raised when a configured module or object cannot be loaded."""
 
     pass
+
+
+def _as_taken(cls: Any, options: dict[str, Any]) -> dict[str, Any]:
+    """The arguments for ``cls``: a class with a parameter ``options`` gets there
+    every setting that is no parameter of its own."""
+    try:
+        taken = inspect.signature(cls).parameters
+    except (TypeError, ValueError):
+        return options
+    if "options" not in taken or "options" in options:
+        return options
+    named = {key: value for key, value in options.items() if key in taken}
+    rest = {key: value for key, value in options.items() if key not in taken}
+    return {**named, "options": rest} if rest else named
 
 
 class CodeLeftOutError(ModuleLoadError):
@@ -80,8 +95,7 @@ class ModuleLoader:
     ) -> T:
         """Load a class and instantiate it with configured options."""
         cls = self.load_class(module_path, class_name, module_type)
-        options = options or {}
-        return cls(**options)
+        return cls(**_as_taken(cls, options or {}))
 
     def load_config_object(
         self,
