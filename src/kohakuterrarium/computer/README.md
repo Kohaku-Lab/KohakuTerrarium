@@ -153,8 +153,19 @@ picture is put together from the windows of the desk alone.
   Such a program ends itself, with everything unsaved, when the other side of its
   entrance closes. It therefore gets a copy of that side too and goes on without KT.
   The pipe has room for 16 MB, as a full one would keep it from ending later. One that
-  already runs takes over the new start, without an entrance; Chrome and Edge keep it
-  shut on the user's own profile.
+  already runs takes over the new start, without an entrance, and is driven like any
+  other program.
+- **Websites.** Chrome and Edge keep their entrance shut on the user's own profile. A
+  website, a page on disk or a browser that an `open` step names therefore opens in a
+  window of KohakuTerrarium's own browser (`windows/browser.py`, `browser/kept/`), which
+  the desk shows and drives like any other window. The `Desk` brings what opens it, so
+  nothing here imports the browser. With switches in `arguments`, without a part in that
+  browser, or while it cannot open, the user's browser opens, and the creature is told.
+- **What the driver leaves out.** `hand/own/` posts keys, text and clicks to the part of
+  a window that listens, with Ctrl, Shift and Alt set only for its thread; scrolls pages
+  through UI Automation; and draws menus the driver gives no picture of. Typed text
+  counts only when it is seen in the picture. The pointer, the front and the keyboard of
+  the user are not used.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
