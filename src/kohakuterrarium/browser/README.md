@@ -253,7 +253,7 @@ and runs at most one browser on them.
 - `open_window` shows a `KeptWindow` on the desktop for the computer tools. The browser
   runs with windows from then on, so one without them starts again first; the tabs
   of sessions are minimized windows meanwhile. `fresh` windows get an empty browser of
-  their own. A dialog of a page is not drawn there: it waits in `KeptWindow.dialog`.
+  their own. A dialog of a page is drawn and answered there.
 - A file lock holds the folder. Another KohakuTerrarium that finds it held gives its
   sessions a browser of their own without the logins, and says so in the next result.
 - One browser has one network policy, the default one. A session with rules of its
