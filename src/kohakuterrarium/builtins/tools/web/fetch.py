@@ -4,6 +4,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.builtins.tools.network import (
     HOP_HOOKS,
@@ -23,9 +24,11 @@ from kohakuterrarium.builtins.tools.web.deepseek import (
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.builtins.tools.web.missing import unusable
+from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger, log_dir
+from kohakuterrarium.utils.refusal import Refusal
 
 if TYPE_CHECKING:
     from kohakuterrarium.browser.proxy import FilteringProxy
@@ -39,6 +42,15 @@ blocked_hops = deferred("kohakuterrarium.browser.egress:blocked_hops")
 
 logger = get_logger(__name__)
 
+_ASK_THE_SITE = ("trafilatura", "httpx")
+_BY_STATUS = {
+    401: "blocked",
+    403: "blocked",
+    404: "gone",
+    410: "gone",
+    429: "busy",
+    451: "blocked",
+}
 MAX_CONTENT_SIZE = 100_000  # Bound fetched pages before adding them to context.
 FETCH_TIMEOUT = 30.0
 USER_AGENT = "Mozilla/5.0 (compatible; KohakuTerrarium/1.0)"
@@ -151,6 +163,8 @@ class WebFetchTool(BaseTool):
         return result
 
     async def _fetch_auto(self, url: str) -> ToolResult:
+        # What the site itself answered; the reader service speaks of itself.
+        site_error: Exception | None = None
         for backend_name, backend_fn in [
             ("crawl4ai", _fetch_crawl4ai),
             ("trafilatura", _fetch_trafilatura),
@@ -174,6 +188,8 @@ class WebFetchTool(BaseTool):
             except HopRefused as exc:
                 return ToolResult(error=f"SandboxViolation[network]: web_fetch: {exc}")
             except Exception as e:
+                if backend_name in _ASK_THE_SITE:
+                    site_error = e
                 logger.debug(
                     "Web fetch backend failed, trying next",
                     backend=backend_name,
@@ -182,7 +198,22 @@ class WebFetchTool(BaseTool):
                 )
                 continue
 
-        return ToolResult(error=f"Failed to fetch {url}. All backends failed.")
+        refusal = _refusal_of(url, site_error)
+        return ToolResult(error=f"{refusal.plain()}\nNot read: {url}")
+
+
+def _refusal_of(url: str, error: Exception | None) -> Refusal:
+    """What the site of ``url`` said no with; without an error it has no text."""
+    host = urlsplit(url).netloc
+    if error is None:
+        return Refusal("empty", host)
+    if isinstance(error, httpx.HTTPStatusError):
+        status = error.response.status_code
+        kind = _BY_STATUS.get(status, "away" if status >= 500 else "refused")
+        return Refusal(kind, host, said=f"HTTP {status}")
+    return service_refusal(error, host) or Refusal(
+        "unreached", host, said=str(error) or type(error).__name__
+    )
 
 
 class _SkipBackend(Exception):

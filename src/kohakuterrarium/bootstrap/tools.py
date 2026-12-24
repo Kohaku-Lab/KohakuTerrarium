@@ -135,8 +135,8 @@ def create_tool(
                 except ValueError as exc:
                     config_problem(
                         strict,
-                        f"Invalid runtime options for tool "
-                        f"{tool_config.name!r}: {exc}",
+                        f"The options of the tool {tool_config.name!r} do not work: "
+                        f"{exc}",
                         tool_name=tool_config.name,
                     )
             return tool

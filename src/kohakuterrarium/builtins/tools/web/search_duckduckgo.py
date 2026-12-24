@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.tools.network import (
     active_policy,
     refusal,
 )
+from kohakuterrarium.llm.recovery.service import ServiceAnswer
 from kohakuterrarium.utils.deferred import deferred_module
 
 ddgs_package = deferred_module("kohakuterrarium.builtins.tools.web.ddgs_package")
@@ -128,4 +129,16 @@ async def _search_httpx_ddg(
     ) as client:
         response = await client.post(url, data=payload)
         response.raise_for_status()
-        return _parse_ddg_html(response.text, max_results)
+        results = _parse_ddg_html(response.text, max_results)
+        if not results and _asks_who_it_is(response):
+            raise ServiceAnswer(429)
+        return results
+
+
+# Names in that page; the bare word may be in what was searched for.
+_ROBOT_TEST = re.compile(r"anomaly(?:-modal|\.js)")
+
+
+def _asks_who_it_is(response: "httpx.Response") -> bool:
+    """Whether the page is a test for robots and not a list of results."""
+    return response.status_code == 202 or bool(_ROBOT_TEST.search(response.text))

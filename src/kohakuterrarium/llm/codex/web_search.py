@@ -21,6 +21,12 @@ from kohakuterrarium.llm.codex.auth import (
     valid_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.llm.profiles.companies import info
+from kohakuterrarium.llm.recovery.service import (
+    ServiceAnswer,
+    service_refusal,
+    told_of,
+)
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 
@@ -41,6 +47,8 @@ CODEX_SEARCH_MODELS = (
     "gpt-5.6-sol",
 )
 _TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "msclkid"})
+# 200 is an answer that broke off.
+_MAY_PASS = frozenset({200, 408, 409, 429})
 _TEXT_URL_PATTERN = re.compile(r"https?://[^\s<>\[\]{}]+")
 
 
@@ -97,7 +105,7 @@ class CodexSubscriptionSearchBackend:
         except CodexSearchError:
             raise
         except LLMNotConfiguredError as exc:
-            raise CodexSearchUnavailable(str(exc)) from exc
+            raise CodexSearchUnavailable(_told(exc)) from exc
         except Exception as exc:
             raise _map_request_error(exc) from exc
         return collector.result(max_results)
@@ -165,24 +173,22 @@ def _status(exc: Exception) -> Any:
     return getattr(exc, "status_code", None) or getattr(response, "status_code", None)
 
 
+def _told(exc: Exception) -> str:
+    refusal = service_refusal(exc, info("codex").name, "codex", signed_in=True)
+    told = told_of(refusal, exc)
+    if refusal is None:
+        return f"Codex search failed: {told}"
+    if refusal.kind in ("sign_in", "no_sign_in"):
+        return f"{told}\nThe user signs in with: {to_run('kt login codex')}"
+    return told
+
+
 def _map_request_error(exc: Exception) -> CodexSearchError:
+    """The error of a refused search; one that may pass allows the fallback."""
     status = _status(exc)
-    if status in {401, 403}:
-        return CodexSearchUnavailable(
-            "Codex subscription authentication failed. "
-            f"Run: {to_run('kt login codex')}"
-        )
-    if status in {408, 409, 429} or (isinstance(status, int) and status >= 500):
-        return CodexSearchOperationalError(
-            f"Codex search temporarily failed with HTTP {status}"
-        )
-    if isinstance(exc, (httpx.TimeoutException, httpx.TransportError)):
-        return CodexSearchOperationalError("Codex search is temporarily unavailable")
-    if isinstance(status, int) and status >= 400:
-        return CodexSearchUnavailable(
-            f"Codex search request was rejected with HTTP {status}"
-        )
-    return CodexSearchOperationalError(f"Codex search failed: {exc}")
+    if not isinstance(status, int) or status in _MAY_PASS or status >= 500:
+        return CodexSearchOperationalError(_told(exc))
+    return CodexSearchUnavailable(_told(exc))
 
 
 def _value(value: Any, key: str, default: Any = None) -> Any:
@@ -297,7 +303,8 @@ class _SearchCollector:
             error = _value(response, "error") or _value(event, "error")
             message = _value(error, "message", "") or self.response_status
             if event_type == "response.failed":
-                raise CodexSearchOperationalError(f"Codex search {message}")
+                body = {"message": message, "code": _value(error, "code")}
+                raise _map_request_error(ServiceAnswer(200, body))
             if not self.text and not self.sources:
                 raise CodexSearchOperationalError(f"Codex search {message}")
 

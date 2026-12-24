@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.tools.web import missing
 from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.modules.tool.base import ToolConfig
+from kohakuterrarium.utils.refusal import told_apart
 
 
 @pytest.fixture
@@ -65,8 +66,11 @@ async def test_default_preserves_auto_chain(monkeypatch):
     assert result.metadata["backend"] == "trafilatura"
 
 
-@pytest.mark.parametrize("status", [401, 402, 403, 404, 400])
-async def test_terminal_errors_never_fallback(fetch_http, monkeypatch, status):
+@pytest.mark.parametrize(
+    "status, kind",
+    [(401, "key"), (402, "credit"), (403, "refused"), (404, "empty"), (400, "refused")],
+)
+async def test_terminal_errors_never_fallback(fetch_http, monkeypatch, status, kind):
     calls = []
 
     def handle(request):
@@ -80,7 +84,7 @@ async def test_terminal_errors_never_fallback(fetch_http, monkeypatch, status):
     monkeypatch.setattr(web_fetch, "_fetch_crawl4ai", unexpected)
     tool = WebFetchTool(ToolConfig(extra={"backend": "deepseek", "fallback": "auto"}))
     result = await tool._execute({"url": "https://example.com"})
-    assert str(status) in result.error
+    assert told_apart(result.error)[0].kind == kind
     assert len(calls) == 1
 
 
@@ -99,7 +103,7 @@ async def test_transient_fallback_is_explicit(fetch_http, monkeypatch, fallback)
         ToolConfig(extra={"backend": "deepseek", "fallback": fallback})
     )._execute({"url": "https://example.com"})
     if fallback == "none":
-        assert "503" in result.error and called == []
+        assert told_apart(result.error)[0].kind == "away" and called == []
     else:
         assert result.output == "Recovered page"
         assert result.metadata["fallback_from"] == "deepseek"
