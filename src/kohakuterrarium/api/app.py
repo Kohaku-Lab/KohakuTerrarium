@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
 from kohakuterrarium.api.auth.first_admin import MissingAdmin
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -307,6 +308,7 @@ def create_app(
         limits_resolver=partial(creature_limits, app),
         rights_resolver=partial(rights_now, app),
         folders_resolver=partial(account_folders, app),
+        shut_resolver=is_shut,
     )
 
     app.state.gem_keeper = GemKeeper(app)

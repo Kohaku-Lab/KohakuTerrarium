@@ -31,6 +31,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
     _user_session_dir,
+    is_shut,
     user_is_admin,
     user_is_limited,
 )
@@ -130,6 +131,7 @@ def _app(mode="required", **auth):
         admin_resolver=user_is_admin,
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
+        shut_resolver=is_shut,
     )
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
