@@ -8,7 +8,8 @@ race where a completed job's queued follow-up still owns the emission.
 """
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.output_wiring import CIRCLE_ROUNDS
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -39,6 +40,13 @@ class AgentOutputWiringMixin:
             return ""
         return f"[Note: the sender did not finish this turn. {why}]"
 
+    def _says_nothing_new(self, content: str) -> bool:
+        """Whether a turn ends without words, or with those before and no work done."""
+        if not content:
+            return True
+        same = content == getattr(self, "_wired_text", None)
+        return same and not getattr(self, "_turn_worked", False)
+
     async def _emit_output_wiring(
         self,
         trigger_event: TriggerEvent,
@@ -56,11 +64,17 @@ class AgentOutputWiringMixin:
 
         A ``failure`` goes to the receivers as a note. The event names the creatures
         that failed on the way to it; one that is among them and fails again tells
-        nobody, so creatures wired in a circle do not keep waking each other.
+        nobody, so creatures wired in a circle do not keep waking each other. It counts
+        too how often each creature passed something on: one that was told of the circle
+        and has nothing new to say ends it.
         """
         entries = getattr(self.config, "output_wiring", None) or []
         me = getattr(self, "_creature_id", self.config.name)
-        failed = list((trigger_event.context or {}).get("failed") or ())
+        context = trigger_event.context or {}
+        failed = list(context.get("failed") or ())
+        passed = dict(
+            context.get("passed") or getattr(self, "_wire_passed", None) or {}
+        )
         if failure and me in failed:
             return
         failed = [one for one in failed if one != me] + [me] * bool(failure)
@@ -74,9 +88,18 @@ class AgentOutputWiringMixin:
                 "deliverable background completion",
                 source=self.config.name,
             )
+            self._wire_passed = passed
             return
 
+        self._wire_passed = {}
         content = "".join(self._last_turn_text).strip() if publish_content else ""
+        told = max(passed.values(), default=0) >= CIRCLE_ROUNDS and not failure
+        ends = told and self._says_nothing_new(content)
+        self._wired_text = content
+        if passed or trigger_event.type == EventType.CREATURE_OUTPUT:
+            # A wire to another machine may name it either way.
+            for name in {me, self.config.name}:
+                passed[name] = passed.get(name, 0) + 1
         turn_index, _, _ = output_turn(self)
         try:
             await resolver.emit(
@@ -87,6 +110,8 @@ class AgentOutputWiringMixin:
                 entries=entries,
                 note=self._unfinished_note(trigger_event, failure),
                 **({"failed": failed} if failed else {}),
+                **({"passed": passed} if passed else {}),
+                **({"ends": True} if ends else {}),
             )
         except Exception as exc:
             logger.warning(

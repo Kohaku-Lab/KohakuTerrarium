@@ -31,6 +31,7 @@ class AgentCallEndsMixin:
     def _open_call(self, job_id: str, kind: str, name: str, args: dict) -> None:
         given = {k: v for k, v in args.items() if not k.startswith("_")}
         self._open_calls[job_id] = (kind, name, given)
+        self._turn_worked = True
 
     def _forget_call(self, job_id: str) -> tuple[str, str, dict[str, Any]] | None:
         """Take the call out of the running ones and return it."""

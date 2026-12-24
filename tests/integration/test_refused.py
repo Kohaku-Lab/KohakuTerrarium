@@ -260,7 +260,8 @@ async def test_a_team_hears_of_a_refusal_and_goes_on_after_the_repair(tmp_path):
             alice.agent.switch_model("relay/m")
             result = await alice.agent.run("next", raise_on_error=False)
             assert result.error_details["refusal"]["kind"] == "address"
-            await wait_until(lambda: len(server.chats) == before + 1, timeout=20)
+            # Hers at the wrong address, and the turn of bob, who hears of it.
+            await wait_until(lambda: len(server.chats) == before + 2, timeout=20)
             await rests(bob, "completed")
             save_backend(LLMBackend(**backend, base_url=server.base_url))
             asked = len(server.chats)
