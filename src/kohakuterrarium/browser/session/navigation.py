@@ -72,7 +72,8 @@ class SessionNavigationMixin:
             raise ActionSpecError(f"action must be one of {', '.join(HISTORY_STEPS)}")
         if url is not None:
             url = self._check_url(url)
-        async with self._operation() as op:
+        async with self._operation(steps=True) as op:
+            self.steps.begin("open" if url else action, self._redact(url or ""))
             if self._dialogs.pending is not None:
                 return self._pending_result(op)
             if url is not None and tab_id is None and self._tabs.active is None:

@@ -82,6 +82,10 @@ refuse_public_without_login = true  # 見「來自網際網路的請求」
 | ``KT_AUTH_REGISTRATION`` | ``open`` / ``invite_only`` / ``admin_only`` |
 | ``KT_AUTH_LOOPBACK_BYPASS`` | ``0`` / ``1`` |
 | ``KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN`` | ``0`` / ``1`` |
+| ``KT_AUTH_SESSION_EXPIRE_HOURS`` | 登入可以閒置幾小時 |
+| ``KT_AUTH_SESSION_IDLE_MINUTES`` | 幾分鐘沒有使用就結束登入；``0`` = 不會 |
+| ``KT_AUTH_BCRYPT_ROUNDS`` | 密碼雜湊的成本係數 |
+| ``KT_AUTH_DB`` | 帳戶資料庫的路徑，取代 ``<config_dir>/auth.db`` |
 
 ``*_FILE`` 變體的存在是為了讓密鑰透過 Docker ``secrets:`` 掛載或
 systemd ``LoadCredential=`` 指令傳遞，它們永遠不會出現在
@@ -267,6 +271,8 @@ admin 角色的使用者會被拒絕：
 └── users/
     └── <user_id>/
         ├── ui_prefs.json
+        ├── projects.json
+        ├── gems/
         ├── work/          # 使用者自己的資料夾
         └── sessions/
             └── <session-name>.kohakutr
@@ -313,6 +319,7 @@ LLM 密鑰、設定檔和 MCP 伺服器是**共用的**（管理員只需要管�
 | 資料夾 | 全部 | 自己的工作資料夾、自己的 Studio 專案，以及你指定的資料夾 |
 | 指令、終端機、自己的程式碼 | 可以 | 不可以 |
 | 伺服器日誌、環境變數 | 可以 | 不可以 |
+| [電腦操作](computer-use.md#帳戶)、[共用的瀏覽器](browser.md#多使用者主機)和其中的登入 | 只有管理員 | 不可以 |
 
 信任帳戶實際上能讀取主機上的所有內容，因為它的生物以伺服器的系統帳戶執行指令。
 在有這個選項之前就存在的帳戶都是信任帳戶，透過開放註冊建立的帳戶也是。管理員什麼都能做。
@@ -343,6 +350,8 @@ kt admin invitations create --limited
 所有資料夾立即開放，指令在此之後開啟的工作階段中可以使用。在帳戶清單中做的變更還會結束該帳戶
 已開啟的連線，包括終端機；頁面會以新的權限重新連線。
 用 ``kt admin`` 做的修改，執行中的伺服器幾秒內就會生效。
+
+帳戶停用期間無法登入，它的生物也不會執行。儲存的內容都會保留；重新啟用後，原本在執行的工作階段會恢復。
 
 ## 引導配方
 
@@ -376,7 +385,8 @@ kt serve start --host 0.0.0.0
 那台電腦前：請在把代理開放給別人之前先建立第一個管理員，或設定主機權杖並加上
 `loopback_bypass = false`。
 
-`kt admin` 使用 `~/.kohakuterrarium`。如果伺服器啟動時另外指定了資料夾（`--home-dir` 或 `KT_CONFIG_DIR`），
+`kt admin` 也能列出、停用和刪除帳戶，指定管理員，撤銷邀請，見 [`kt admin`](../reference/cli.md#kt-admin)。
+它使用 `~/.kohakuterrarium`。如果伺服器啟動時另外指定了資料夾（`--home-dir` 或 `KT_CONFIG_DIR`），
 請指定同一個資料夾：
 
 ```bash

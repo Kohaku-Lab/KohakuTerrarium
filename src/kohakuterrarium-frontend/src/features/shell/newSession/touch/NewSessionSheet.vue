@@ -1,6 +1,6 @@
 <template>
   <WhoSheet v-if="page === 'who'" :kind="kind" :picked="configPath" :on-node="onNode" @close="close" @back="page = ''" @pick="pickWho" />
-  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :remote="onNode !== '_host'" @close="close" @back="page = ''" @pick="pickFolder" />
+  <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :node="onNode" @close="close" @back="page = ''" @pick="pickFolder" />
   <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">

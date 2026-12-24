@@ -6,6 +6,8 @@ import sys
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.launcher.trust import trust_as_windows_does
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.interpreter import executable_is_stub
@@ -23,9 +25,13 @@ PROMPTING_COMMANDS = frozenset(
     {"admin", "config", "history", "login", "memory", "service"}
 )
 
+# Commands that run creatures or look at the models and modules of packages
+USES_PACKAGES = frozenset({"run", "resume", "model", *TERMINAL_DOORS})
+
 # Commands that work in the folder of ``--home-dir``. Others look for a server with it.
 WORKS_IN_HOME_DIR = frozenset({"admin", "config", "doctor", "login", "setup"})
 
+ready_libraries = deferred("kohakuterrarium.cli.libraries:ready_libraries")
 format_version_report = deferred("kohakuterrarium.cli.version:format_version_report")
 start_cli = deferred("kohakuterrarium.cli.entry.start:main")
 guest_side = deferred("kohakuterrarium.link.client:main")
@@ -33,7 +39,7 @@ guest_side = deferred("kohakuterrarium.link.client:main")
 
 def _opened_as_app() -> bool:
     """Whether the packaged application was opened by its icon, not in a terminal."""
-    return executable_is_stub() and not (sys.stdin and sys.stdin.isatty())
+    return executable_is_stub() and not is_terminal(sys.stdin)
 
 
 def _show_version(verbose: bool) -> int:
@@ -44,15 +50,20 @@ def _show_version(verbose: bool) -> int:
 
 def _start() -> int:
     """``kt`` alone."""
+    trust_as_windows_does()
     mark_startup("dispatch_selected", surface="ktui", command="start")
+    ready_libraries()
     return start_cli(lambda: build_parser().print_help())
 
 
 def _run(args: argparse.Namespace) -> int:
     """Run the command that ``args`` names."""
+    trust_as_windows_does()
     mark_startup("dispatch_selected", surface=args.command, command=args.command)
     if args.command in WORKS_IN_HOME_DIR and (home := getattr(args, "home_dir", "")):
         os.environ["KT_CONFIG_DIR"] = home
+    if args.command in USES_PACKAGES:
+        ready_libraries()
     try:
         return COMMANDS[args.command](args)
     except (EOFError, KeyboardInterrupt):
@@ -75,6 +86,7 @@ def main() -> int:
         # the terminal front doors parse the rest themselves (their --help included)
         return _run(argparse.Namespace(command=argv[0], argv=argv[1:]))
     if argv[0] == "link" and argv[1:] and argv[1] not in LINK_USER_COMMANDS:
+        trust_as_windows_does()
         return guest_side(argv[1:])
     args = build_parser(argv[0]).parse_args(argv)
     mark_startup("parser_ready", surface="cli")

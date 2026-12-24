@@ -41,7 +41,7 @@ WORDS = {
     ),
     "Compact conversation context now": "立即壓縮對話上下文",
     "Inspect + manage Drive records (list/show/create/pause/…)": (
-        "檢視並管理驅動記錄（list/show/create/pause/…）"
+        "檢視並管理驅力記錄（list/show/create/pause/…）"
     ),
     "Edit a past user message and re-run from it": "編輯先前的使用者訊息並從該處重新執行",
     "List process environment variables (credential keys redacted). Optional substring filter: /env [<filter>]": (
@@ -52,8 +52,10 @@ WORDS = {
     "Show available commands": "顯示可用命令",
     "List running jobs for the focused creature": "列出目前聚焦的生物正在執行的工作",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "顯示或修改記憶：[name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear"
+        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | clear"
     ),
+    "<name>": "<名稱>",
+    "<text>": "<內容>",
     "List models or switch: /model [name]": "列出模型或切換：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
         "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 供應商原生工具）。/module enable|disable|set|edit|reset <name> …"
@@ -89,7 +91,7 @@ WORDS = {
         "顯示或切換生物的工作目錄：/workspace [<path>]"
     ),
     "Manage durable Goal drives (set/show/list/pause/…)": (
-        "管理持久化目標驅動（set/show/list/pause/…）"
+        "管理持久化目標驅力（set/show/list/pause/…）"
     ),
     "Desktops of the creatures: list, reset, delete <id>": (
         "生物使用的桌面：list、reset、delete <id>"
@@ -242,7 +244,7 @@ WORDS = {
     "TUI shortcuts:": "TUI 快速鍵：",
     "Open module manager": "開啟模組管理",
     "Open model picker": "開啟模型選擇",
-    "Open Drive panel": "開啟驅動面板",
+    "Open Drive panel": "開啟驅力面板",
     "Interrupt, or close a modal": "中斷，或關閉對話框",
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 模型選擇（輸入不帶參數的 `/model` 開啟）："
@@ -446,15 +448,15 @@ WORDS = {
     ),
     "Confirm with {command}": "用 {command} 確認",
     # /drives and /goal
-    "Drive": "驅動",
-    "Drives": "驅動",
-    "Drive created": "已建立驅動",
-    "Drive woken": "已喚醒驅動",
-    "Drive paused": "已暫停驅動",
-    "Drive resumed": "已繼續驅動",
-    "Drive cancelled": "已取消驅動",
-    "No drives in this graph.": "這個圖裡沒有驅動。",
-    "no such drive: {name}": "沒有這個驅動：{name}",
+    "Drive": "驅力",
+    "Drives": "驅力",
+    "Drive created": "已建立驅力",
+    "Drive woken": "已喚醒驅力",
+    "Drive paused": "已暫停驅力",
+    "Drive resumed": "已繼續驅力",
+    "Drive cancelled": "已取消驅力",
+    "No drives in this graph.": "這個圖裡沒有驅力。",
+    "no such drive: {name}": "沒有這個驅力：{name}",
     "recorded progress on {name}": "已記錄 {name} 的進度",
     "/drives needs a running terrarium service; none is available in this context": (
         "/drives 需要執行中的生態瓶，這裡沒有"
@@ -466,12 +468,12 @@ WORDS = {
     "--{name} must be an integer, got {value!r}": "--{name} 必須是整數，寫的是 {value!r}",
     "--{name} must be valid JSON: {error}": "--{name} 必須是有效的 JSON：{error}",
     "--{name} must be a JSON object": "--{name} 必須是 JSON 物件",
-    "registration unavailable: {error}": "這種驅動沒有啟用：{error}",
+    "registration unavailable: {error}": "這種驅力沒有啟用：{error}",
     "conflict: {error}; run /drives show <id> to refetch the revision": (
         "衝突：{error}；用 /drives show <id> 重新取得版本"
     ),
     "permission denied: {error}": "沒有權限：{error}",
-    "drive error: {error}": "驅動出錯：{error}",
+    "drive error: {error}": "驅力出錯：{error}",
     "title": "標題",
     "last change": "最近變更",
     "revision": "版本",
@@ -514,7 +516,7 @@ WORDS = {
         "這裡還有 {n} 個進行中的目標：{goals}；可用 /goal pause|cancel <id> 暫停或取消"
     ),
     "drive {name} is not a goal (kind={kind!r}); use /drives for it": (
-        "驅動 {name} 不是目標（kind={kind!r}），請用 /drives"
+        "驅力 {name} 不是目標（kind={kind!r}），請用 /drives"
     ),
     "cannot {action} goal {name}: status is {status}; eligible statuses: {allowed}": (
         "不能對目標 {name} 執行 {action}：狀態是 {status}，可用的狀態：{allowed}"
@@ -526,7 +528,7 @@ WORDS = {
     "invalid goal: {error}": "目標無效：{error}",
     "no such goal: {name}": "沒有這個目標：{name}",
     "the Goal drive registration is not enabled on this terrarium; enable it in Drive settings": (
-        "這個生態瓶沒有啟用目標，請到驅動設定啟用"
+        "這個生態瓶沒有啟用目標，請到驅力設定啟用"
     ),
     "at the goal limit: {error}; pause or cancel a live goal (/goal list, then /goal pause|cancel <id>) before setting another": (
         "目標數量已滿：{error}；先暫停或取消一個（/goal list，再 /goal pause|cancel <id>）"
@@ -560,6 +562,10 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] 列出保留的桌面，/computer reset 讓這個生物的桌面重新開始，/computer delete <id> 刪除一個"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): ("這個桌面是你的，不會重新開始；要結束它，請到設定的「電腦和瀏覽器」裡登出。"),
     "The next use starts a new desktop.": "下次使用會開始新的桌面。",
     "No desktop is kept.": "沒有保留的桌面。",
     "There is no desktop {name!r}.": "沒有 {name!r} 這個桌面。",
@@ -567,14 +573,10 @@ WORDS = {
     "size unknown": "大小不明",
     "session {id}": "工作階段 {id}",
     "No model is connected": "還沒有連接模型",
+    "Model profile not found: {name}. Did you mean {names}?": (
+        "沒有叫「{name}」的模型。是不是 {names}？"
+    ),
     "Model profile not found: {name}": "沒有叫「{name}」的模型。",
-    "Unknown built-in tool: '{name}'": ("沒有叫「{name}」的內建工具"),
-    "{place}: `system_prompt_file` names {path}, which is not there": (
-        "{place}：`system_prompt_file` 寫的 {path} 不存在"
-    ),
-    "{place}: `{key}` is a key KT does not know; did you mean `{meant}`?": (
-        "{place}：KT 不認得 `{key}` 這個設定；是不是 `{meant}`？"
-    ),
     "The service of the model cannot be reached": "連不上模型的服務",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 連接模型，再把訊息送一次。對話都還在。"
@@ -584,5 +586,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再試一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再試一次（第 {nth} 次）。",
+    "The conversation could not be compacted; it is unchanged": "對話無法壓縮，內容沒有變動",
     "The service answers again at {time}.": "服務會在 {time} 恢復。",
 }

@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.studio.node.sessions.here import ask_here, sessions_here
 from kohakuterrarium.studio.sessions.handles import Session
+from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -27,7 +28,8 @@ async def record_owner(
             await ask_here(service, "sessions.add_owner", name=sid, owner=owner)
             return
         response = await service._host.request(
-            to_node=session.home_node,
+            to_node=(meta_for(service).get(sid) or {}).get("on_node")
+            or session.home_node,
             namespace="terrarium.session",
             type="add_owner",
             body={"session_id": sid, "owner": owner},

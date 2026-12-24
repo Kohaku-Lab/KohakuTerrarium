@@ -29,6 +29,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "데스크톱 창",
         "Desktopfenster",
     ),
+    "libraries of packages": (
+        "套件需要的函式庫",
+        "包需要的库",
+        "パッケージが使うライブラリ",
+        "패키지가 쓰는 라이브러리",
+        "Bibliotheken der Pakete",
+    ),
     "compiled packages": (
         "編譯過的函式庫",
         "编译过的库",
@@ -56,6 +63,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "クリーチャーを組み立てられる（{name}）",
         "크리처를 만들 수 있음({name})",
         "Kreatur lässt sich bauen ({name})",
+    ),
+    "recipe builds ({name})": (
+        "建得起配方的團隊（{name}）",
+        "建得起配方的团队（{name}）",
+        "レシピのチームを組み立てられる（{name}）",
+        "레시피의 팀을 만들 수 있음({name})",
+        "Team des Rezepts lässt sich bauen ({name})",
+    ),
+    "{name} [creatures: {creatures}, channels: {channels}]": (
+        "{name}［生物：{creatures}，頻道：{channels}］",
+        "{name}［生物：{creatures}，频道：{channels}］",
+        "{name} [クリーチャー: {creatures}、チャンネル: {channels}]",
+        "{name} [크리처: {creatures}, 채널: {channels}]",
+        "{name} [Kreaturen: {creatures}, Kanäle: {channels}]",
     ),
     "llm ping ({name})": (
         "模型有回答（{name}）",
@@ -134,12 +155,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처에 지정된 모델도 기본 모델도 없습니다. 터미널에서 {command}을(를) 실행해 연결하고 기본값으로 두거나, 크리처 설정에 'llm: <profile>'을 추가하세요.",
         "Die Kreatur nennt kein Modell und es gibt kein Standardmodell. Führe {command} im Terminal aus, um eines zu verbinden und zum Standard zu machen, oder ergänze 'llm: <profile>' in der Konfiguration der Kreatur.",
     ),
-    "No LLM profile resolves for '{selector}'": (
-        "找不到模型「{selector}」",
-        "找不到模型“{selector}”",
-        "モデル「{selector}」が見つかりません",
-        "모델 '{selector}'을(를) 찾을 수 없습니다",
-        "Ein Modell '{selector}' gibt es nicht",
+    "Model profile not found: {selector}. Did you mean {names}?": (
+        "沒有叫「{selector}」的模型。是不是 {names}？",
+        "没有叫“{selector}”的模型。是不是 {names}？",
+        "「{selector}」というモデルはありません。{names} のことですか？",
+        "'{selector}' 라는 모델이 없습니다. {names} 인가요?",
+        "Kein Modell heißt „{selector}“. Ist {names} gemeint?",
     ),
     "Model profile not found: {selector}": (
         "找不到模型：{selector}",
@@ -310,12 +331,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",
         "KT wurde mit {manager} installiert und wird auch damit aktualisiert:",
     ),
-    "{manager} does not know our source yet:": (
-        "{manager} 還沒有我們的套件來源：",
-        "{manager} 还没有我们的软件源：",
-        "{manager} にはまだ KT の配布元が登録されていません:",
-        "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다:",
-        "{manager} kennt unsere Paketquelle noch nicht:",
+    "{manager} does not know our source yet. Add it once; from then on KT is "
+    "updated together with your system:": (
+        "{manager} 還沒有我們的套件來源。加入一次，之後 KT 就會跟著系統一起更新：",
+        "{manager} 还没有我们的软件源。添加一次，之后 KT 就会随系统一起更新：",
+        "{manager} にはまだ KT の配布元が登録されていません。一度登録すれば、KT はシステムと一緒に更新されます:",
+        "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다. 한 번 등록하면 KT가 시스템과 함께 업데이트됩니다:",
+        "{manager} kennt unsere Paketquelle noch nicht. Füge sie einmal hinzu; danach wird KT zusammen mit deinem System aktualisiert:",
     ),
     "More than one KT is installed. A terminal runs the first of these:": (
         "這台電腦裝了不只一個 KT。終端機執行的是第一個：",

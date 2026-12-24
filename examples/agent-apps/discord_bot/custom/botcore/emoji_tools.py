@@ -23,6 +23,20 @@ logger = get_logger("kohakuterrarium.custom.emoji_search")
 class EmojiSearchTool(BaseTool):
     """Search emoji names, captions, and tags by relevance."""
 
+    parameters = {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "What to find in names, captions and tags",
+            },
+            "limit": {"type": "integer", "description": "Most results (default 5)"},
+            "animated": {"type": "string", "enum": ["any", "only", "exclude"]},
+            "guild_id": {"type": "string", "description": "Only of this server"},
+        },
+        "required": ["query"],
+    }
+
     def __init__(
         self,
         db_path: Path | str | None = None,
@@ -120,51 +134,18 @@ class EmojiSearchTool(BaseTool):
             },
         )
 
-    def get_full_documentation(self) -> str:
-        """Return detailed usage documentation for on-demand tool help."""
-        return """# emoji_search
-
-Search guild emojis by keyword, emotion, or description.
-
-## Arguments
-
-- `query` (required): Search query - matches emoji name, caption, and tags
-- `limit` (optional): Maximum results to return (default: 5)
-- `animated` (optional): Filter by animation - "only", "exclude", or "any" (default)
-- `guild_id` (optional): Filter by specific guild ID
-
-## Examples
-
-Search for happy emojis:
-```
-[/emoji_search]
-@@query=happy
-[emoji_search/]
-```
-
-Search for animated cat emojis:
-```
-[/emoji_search]
-@@query=cat
-@@animated=only
-@@limit=3
-[emoji_search/]
-```
-
-## Output
-
-Returns a list of matching emojis with:
-- Discord format string (e.g., `<:emoji_name:123456>`)
-- Emoji name
-- Caption/description
-- Guild name
-
-Use the Discord format string to include the emoji in your response.
-"""
-
 
 class EmojiListTool(BaseTool):
     """List available emojis with guild filtering and pagination."""
+
+    parameters = {
+        "type": "object",
+        "properties": {
+            "guild_id": {"type": "string", "description": "Only of this server"},
+            "limit": {"type": "integer", "description": "Most results (default 20)"},
+            "offset": {"type": "integer", "description": "How many to skip"},
+        },
+    }
 
     def __init__(
         self,
@@ -244,25 +225,17 @@ class EmojiListTool(BaseTool):
             },
         )
 
-    def get_full_documentation(self) -> str:
-        return """# emoji_list
-
-List available emojis from the database.
-
-## Arguments
-
-- `guild_id` (optional): Filter by specific guild ID
-- `limit` (optional): Maximum results to return (default: 20)
-- `offset` (optional): Skip first N results for pagination (default: 0)
-
-## Output
-
-Returns a list of emojis with their Discord format strings and guild names.
-"""
-
 
 class EmojiGetTool(BaseTool):
     """Retrieve detailed metadata for an emoji by exact name or ID."""
+
+    parameters = {
+        "type": "object",
+        "properties": {
+            "name": {"type": "string", "description": "The exact name"},
+            "id": {"type": "string", "description": "The id, instead of a name"},
+        },
+    }
 
     def __init__(
         self,
@@ -347,27 +320,6 @@ class EmojiGetTool(BaseTool):
                 "discord_format": discord_fmt,
             },
         )
-
-    def get_full_documentation(self) -> str:
-        return """# emoji_get
-
-Get detailed information about a specific emoji.
-
-## Arguments
-
-- `name` (optional): Exact emoji name to look up
-- `id` (optional): Emoji ID to look up
-
-At least one of `name` or `id` must be provided.
-
-## Output
-
-Returns detailed emoji information including:
-- Discord format string
-- Name, ID, animation status
-- Guild name
-- Caption and tags
-"""
 
 
 def create_emoji_tools(db_path: Path | str | None = None) -> list[BaseTool]:

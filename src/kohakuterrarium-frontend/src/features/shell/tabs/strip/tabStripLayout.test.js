@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  DEFAULT_TAB_WIDTH,
   avatarPlacement,
-  stripCollapsedShifts,
-  stripContentX,
   stripGroupOf,
   stripInsertionIndex,
   stripTabShifts,
@@ -31,13 +28,6 @@ describe("stripInsertionIndex", () => {
 })
 
 describe("stripTabShifts", () => {
-  it("opens a gap for a drag from elsewhere, with the default width when unknown", () => {
-    const { shifts, dragged } = stripTabShifts(ITEMS, 1, null, 140)
-    expect(shifts).toEqual({ b: 140, c: 140 })
-    expect(dragged).toBe(null)
-    expect(stripTabShifts(ITEMS, 2, null).shifts).toEqual({ c: DEFAULT_TAB_WIDTH })
-  })
-
   it("slides the tabs between the source and the pointer toward the source slot", () => {
     const right = stripTabShifts(ITEMS, 2, "a")
     expect(right.shifts).toEqual({ b: -100, c: -100 })
@@ -84,10 +74,6 @@ describe("avatarPlacement", () => {
   const size = { width: 100, height: 32 }
   const strip = { left: 100, right: 400, top: 8, height: 32 }
 
-  it("follows the pointer when it is not over a strip", () => {
-    expect(avatarPlacement({ x: 300, y: 200 }, grab, size)).toEqual({ left: 280, top: 190 })
-  })
-
   it("snaps to the strip's row and stays between its edges", () => {
     expect(avatarPlacement({ x: 250, y: 500 }, grab, size, strip)).toEqual({ left: 230, top: 8 })
     expect(avatarPlacement({ x: 105, y: 500 }, grab, size, strip)).toEqual({ left: 100, top: 8 })
@@ -95,15 +81,6 @@ describe("avatarPlacement", () => {
     expect(avatarPlacement({ x: 250, y: 500 }, grab, size, { ...strip, height: 40 }).top).toBe(12)
     const narrow = { ...strip, right: 150 }
     expect(avatarPlacement({ x: 130, y: 500 }, grab, size, narrow).left).toBe(100)
-  })
-})
-
-describe("stripCollapsedShifts", () => {
-  it("closes the gap with the tabs after the dragged one", () => {
-    expect(stripCollapsedShifts(["a", "b", "c"], "a", 100)).toEqual({ b: -100, c: -100 })
-    expect(stripCollapsedShifts(["a", "b", "c"], "b", 100)).toEqual({ c: -100 })
-    expect(stripCollapsedShifts(["a", "b", "c"], "c", 100)).toEqual({})
-    expect(stripCollapsedShifts(["a", "b"], "missing", 100)).toEqual({})
   })
 })
 
@@ -120,13 +97,5 @@ describe("stripGroupOf", () => {
     expect(stripGroupOf(loose)).toBe(null)
     expect(stripGroupOf(null)).toBe(null)
     loose.remove()
-  })
-})
-
-describe("stripContentX", () => {
-  it("turns a viewport pointer into the strip's content coordinates", () => {
-    const row = { left: 100, right: 400, top: 5, height: 32, scrollLeft: 0 }
-    expect(stripContentX(250, row)).toBe(150)
-    expect(stripContentX(130, { ...row, scrollLeft: 150 })).toBe(180)
   })
 })

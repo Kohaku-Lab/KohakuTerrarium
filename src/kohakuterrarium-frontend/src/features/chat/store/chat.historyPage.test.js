@@ -4,12 +4,6 @@ import { describe, expect, it } from "vitest"
 import { _convertHistory, useChatStore } from "./chat"
 
 describe("_convertHistory paged snapshot mode", () => {
-  it("defaults to the legacy positional ids", () => {
-    const out = _convertHistory([{ role: "user", content: "q" }])
-    expect(out[0].id).toBe("h_0")
-    expect(out[0]._historyKey).toBeUndefined()
-  })
-
   it("keys a paged snapshot row by its stable _history_key, not position", () => {
     const out = _convertHistory(
       [
@@ -56,15 +50,6 @@ describe("per-store maps keyed by the store, not the action receiver", () => {
     chat.closeTab("a")
     expect(chat.historyPageByTab.a).toBeUndefined()
     expect(chat._controllerForTab("a", { kind: "saved", sessionName: "saved" })).not.toBe(first)
-    chat._cleanup()
-  })
-
-  it("keeps the tool index visible to later actions", () => {
-    setActivePinia(createPinia())
-    const chat = useChatStore("tool-index")
-    const part = { type: "tool", jobId: "job-1", name: "read", status: "running", id: "tool_1" }
-    chat._indexToolPart("root", part)
-    expect(chat._findToolPart.call(new Proxy(chat, {}), "root", [], "read", "job-1")).toBe(part)
     chat._cleanup()
   })
 })

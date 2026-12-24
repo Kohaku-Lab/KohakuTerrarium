@@ -268,15 +268,14 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         controller.round_begun_at = None
         while True:
             if self._interrupt_requested:
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
                 break
 
             if await self._stopped_by_plugin(controller):
                 break
 
             if self._tokens_used_up():
+                await controller.take_pending_events()
                 break
 
             self._reset_output_state()
@@ -303,13 +302,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             # Check interrupt after LLM turn (before waiting for tools)
             if self._interrupt_requested:
                 self._cancel_handles(round_result.handles)
-                self.output_router.notify_activity(
-                    "interrupt", "[system] Processing interrupted"
-                )
+                self._tell_interrupted()
                 break
 
             # Termination check
-            if self._check_termination(round_result.text_output):
+            if self._check_termination(
+                round_result.text_output, unfinished=bool(round_result.handles)
+            ):
                 break
 
             # Flush before collecting results (TUI renders text first)

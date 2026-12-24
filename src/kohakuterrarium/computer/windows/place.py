@@ -21,13 +21,13 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.computer.places.setup import SetUp
+from kohakuterrarium.utils.fetching.once import SetUp
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.reader_package import (
     ReaderPackage,
     runtime_for_here,
 )
-from kohakuterrarium.computer.windows.environment import of_a_shell_undone
+from kohakuterrarium.computer.windows.environment import KEPT, of_a_shell_undone
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
 from kohakuterrarium.computer.windows.runtime import runtime_link, runtime_there
 from kohakuterrarium.computer.windows.screen import WindowsScreen
@@ -58,15 +58,6 @@ NO_WORDS = ". Words cannot be read out"
 NO_RUNTIME = (
     " or clicked by their text before the user has installed Microsoft's Visual C++ "
     "runtime from {link} and started the session again; work from the picture until then"
-)
-# Kept from the environment of KohakuTerrarium; the rest may hold keys.
-KEPT = (
-    *("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS"),
-    *("USERPROFILE", "USERNAME", "USERDOMAIN", "HOMEDRIVE", "HOMEPATH", "PUBLIC"),
-    *("APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUSERSPROFILE", "TEMP", "TMP"),
-    *("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "COMMONPROGRAMFILES"),
-    *("COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432", "PSMODULEPATH"),
-    *("COMPUTERNAME", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE"),
 )
 SILENT = {
     "CUA_DRIVER_RS_TELEMETRY_ENABLED": "false",

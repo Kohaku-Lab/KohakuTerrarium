@@ -5,7 +5,6 @@ import {
   findEntry,
   keepOffered,
   parseSelector,
-  presetsFor,
   providerList,
   providerOf,
   variationGroups,
@@ -59,12 +58,6 @@ describe("inventory", () => {
     ])
     expect(providerList(MODELS, "codex").map((p) => p.name)).toEqual(["codex"])
     expect(providerOf({})).toBe("unknown")
-  })
-
-  it("lists one provider's presets, available first then by name", () => {
-    expect(presetsFor(MODELS, "openai").map((m) => m.name)).toEqual(["mini", "gpt-6"])
-    expect(presetsFor(MODELS, "codex", "gpt-5").map((m) => m.name)).toEqual(["gpt-5"])
-    expect(presetsFor(MODELS, "nobody")).toEqual([])
   })
 
   it("finds the exact provider entry before a bare-name or model-id match", () => {

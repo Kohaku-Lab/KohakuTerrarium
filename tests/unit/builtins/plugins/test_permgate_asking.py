@@ -135,6 +135,22 @@ async def test_always_allow_is_remembered_with_the_session(tmp_path, saved):
     await turn
 
 
+async def test_always_allow_answers_what_the_session_asks_already(tmp_path):
+    """Questions of the same tool that are open meanwhile need no answer of their own."""
+    engine, state = _engine(tmp_path / "s"), {}
+    first, second = [await _creature(engine, state=state) for _ in range(2)]
+    other_tool = await _creature(engine, state=state)
+    elsewhere = await _creature(engine, state={})
+    turns = [await _asked(first), await _asked(second)]
+    open_ones = [await _asked(other_tool, "write"), await _asked(elsewhere)]
+    first.router.answer("allow_session")
+    await asyncio.wait_for(asyncio.gather(*turns), 5)
+    assert other_tool.router.open and elsewhere.router.open
+    for creature in (other_tool, elsewhere):
+        creature.router.answer("allow_once")
+    await asyncio.gather(*open_ones)
+
+
 @pytest.mark.parametrize("saved", [True, False])
 async def test_one_always_allow_is_listed_and_taken_back(tmp_path, saved):
     creature = await _creature(_engine(tmp_path / "s"), state={} if saved else None)

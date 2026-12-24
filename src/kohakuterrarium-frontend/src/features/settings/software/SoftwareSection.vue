@@ -2,7 +2,7 @@
   <SectionShell :title="t('settings.section.software')" :hint="t('settings.desc.software')" :error="update.error.value" bare>
     <div class="flex flex-col gap-6" data-test="software-section">
       <VersionCard :update="update" :diagnostics="diagnostics" />
-      <UpdateLine class="kt-v2-card min-h-11 !px-5 max-md:!px-3" />
+      <UpdateLine class="kt-v2-card min-h-11 !px-5 tight:!px-3" />
       <template v-if="auth.mayChangeHost">
         <template v-if="!update.state.package && !update.state.container">
           <UpdateSettingsGroup :update="update" />

@@ -140,9 +140,23 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("audit.ask", "audit.forget", "audit.look"),
         (),
     ),
+    "kohakuterrarium.studio.node.browser": (
+        (
+            "browser.empty",
+            "browser.remove",
+            "browser.save",
+            "browser.set_up",
+            "browser.settings",
+            "browser.sign_in",
+            "browser.signed_in",
+            "browser.use",
+        ),
+        (),
+    ),
     "kohakuterrarium.studio.node.computer": (
         (
             "computer.clear",
+            "computer.control",
             "computer.delete_desk",
             "computer.desks",
             "computer.licences",
@@ -158,7 +172,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("login.renew_token", "login.state", "login.switch"),
         (),
     ),
-    "kohakuterrarium.studio.node.attach.screen": ((), ("attach.screen",)),
+    "kohakuterrarium.studio.node.attach.screen": (
+        (),
+        ("attach.screen", "attach.sign_in"),
+    ),
     "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
     "kohakuterrarium.studio.node.sessions.searching": (
         (

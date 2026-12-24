@@ -658,6 +658,20 @@ WORDS = {
         "{name}을(를) 삭제할까요?",
         "{name} löschen?",
     ),
+    "not deleted: {why}": (
+        "沒有刪除：{why}",
+        "没有删除：{why}",
+        "削除されませんでした: {why}",
+        "삭제하지 못함: {why}",
+        "nicht gelöscht: {why}",
+    ),
+    "It is saved. To resume it:": (
+        "它已經儲存。要繼續：",
+        "它已经保存。要继续：",
+        "保存されています。再開するには:",
+        "저장되어 있습니다. 재개하려면:",
+        "Sie ist gespeichert. Zum Fortsetzen:",
+    ),
     "deleted {name}": (
         "已刪除 {name}",
         "已删除 {name}",

@@ -22,7 +22,9 @@ from kohakuterrarium.packages import git_backend
 
 @pytest.fixture(autouse=True)
 def _reset_backend_cache(monkeypatch):
-    """Each test gets a fresh native-git probe."""
+    """Each test gets a fresh native-git probe and leaves none behind."""
+    git_backend._reset_backend_cache_for_tests()
+    yield
     git_backend._reset_backend_cache_for_tests()
 
 
@@ -177,6 +179,8 @@ class TestNativePullPath:
         monkeypatch.setattr(git_backend.shutil, "which", lambda _: "/usr/bin/git")
 
         def boom(cmd, **kw):
+            if "pull" not in cmd:
+                return subprocess.CompletedProcess(cmd, 1)
             raise subprocess.CalledProcessError(1, cmd, stderr=b"pull rejected")
 
         monkeypatch.setattr(git_backend.subprocess, "run", boom)

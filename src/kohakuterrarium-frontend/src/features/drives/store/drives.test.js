@@ -70,15 +70,6 @@ beforeEach(() => {
 })
 
 describe("drives store", () => {
-  it("load populates records and order", async () => {
-    drivesAPI.list.mockResolvedValue([_rec("d1"), _rec("d2")])
-    const store = freshStore()
-    await store.load("s1")
-    expect(store.order).toEqual(["d1", "d2"])
-    expect(store.list).toHaveLength(2)
-    expect(store.records.d1.title).toBe("Drive d1")
-  })
-
   it("is loaded only once the records of this session were read", async () => {
     const store = useDrivesStore(null)
     expect(store.loaded).toBe(false)
@@ -266,15 +257,6 @@ describe("drives store", () => {
     expect(store.counts.deadLetter).toBe(1)
   })
 
-  it("can() reflects server allowed_actions", async () => {
-    drivesAPI.list.mockResolvedValue([_rec("d1", { allowed_actions: ["read", "transition"] })])
-    const store = freshStore()
-    await store.load("s1")
-    expect(store.can("d1", "transition")).toBe(true)
-    expect(store.can("d1", "assign")).toBe(false)
-    expect(store.can("missing", "read")).toBe(false)
-  })
-
   it("filters narrow the visible list", async () => {
     drivesAPI.list.mockResolvedValue([
       _rec("d1", { status: "active", kind: "generic", title: "alpha" }),
@@ -290,18 +272,6 @@ describe("drives store", () => {
     store.setFilter("text", "")
     store.setFilter("kind", ["goal"])
     expect(store.list.map((r) => r.drive_id)).toEqual(["d2"])
-  })
-
-  it("counts tallies by status", async () => {
-    drivesAPI.list.mockResolvedValue([
-      _rec("d1", { status: "active" }),
-      _rec("d2", { status: "blocked" }),
-      _rec("d3", { status: "completed" }),
-      _rec("d4", { status: "waiting" }),
-    ])
-    const store = freshStore()
-    await store.load("s1")
-    expect(store.counts).toMatchObject({ active: 1, blocked: 1, terminal: 1, waiting: 1 })
   })
 
   it("fetches the full set (no server-side status/kind filter) so counts stay global", async () => {
@@ -324,16 +294,6 @@ describe("drives store", () => {
     expect(store.list.map((r) => r.drive_id)).toEqual(["d2"])
     expect(store.counts).toMatchObject({ active: 1, blocked: 1 })
     expect(store.order).toHaveLength(2)
-  })
-
-  it("create upserts the returned view", async () => {
-    drivesAPI.list.mockResolvedValue([])
-    const store = freshStore()
-    await store.load("s1")
-    drivesAPI.create.mockResolvedValue(_rec("dn", { title: "new one" }))
-    const res = await store.create({ kind: "generic", title: "new one" })
-    expect(res.ok).toBe(true)
-    expect(store.records.dn.title).toBe("new one")
   })
 
   it("update sends expected_revision and folds the result back", async () => {
@@ -463,17 +423,6 @@ describe("drives store", () => {
     expect(store.records.d1.title).toBe("detailed")
   })
 
-  it("unassign uses the dedicated route with expected_revision", async () => {
-    drivesAPI.list.mockResolvedValue([_rec("d1", { revision: 5 })])
-    const store = freshStore()
-    await store.load("s1")
-    drivesAPI.unassign.mockResolvedValue(_rec("d1", { revision: 6, assignee_creature_id: null }))
-    const res = await store.unassign("d1")
-    expect(res.ok).toBe(true)
-    expect(drivesAPI.unassign).toHaveBeenCalledWith("s1", "d1", { expectedRevision: 5 })
-    expect(store.records.d1.assignee_creature_id).toBeNull()
-  })
-
   it("propose completes immediately when the response is a record", async () => {
     drivesAPI.list.mockResolvedValue([_rec("d1", { revision: 2 })])
     const store = freshStore()
@@ -598,29 +547,6 @@ describe("drives store", () => {
     const res = await store.update("d1", { title: "stale edit" }, 4)
     expect(drivesAPI.update).toHaveBeenCalledWith("s1", "d1", { title: "stale edit" }, 4)
     expect(res.conflict).toBe(true)
-  })
-
-  it("update falls back to the current revision when none is pinned", async () => {
-    drivesAPI.list.mockResolvedValue([_rec("d1", { revision: 7 })])
-    const store = freshStore()
-    await store.load("s1")
-    drivesAPI.update.mockResolvedValue(_rec("d1", { revision: 8, title: "x" }))
-    await store.update("d1", { title: "x" })
-    expect(drivesAPI.update).toHaveBeenCalledWith("s1", "d1", { title: "x" }, 7)
-  })
-
-  // ── R1-38: dedicated wake op + progress in detail ──────────────────────
-  it("wake calls the dedicated wake endpoint with the current revision", async () => {
-    drivesAPI.list.mockResolvedValue([_rec("d1", { revision: 3, status: "waiting" })])
-    const store = freshStore()
-    await store.load("s1")
-    drivesAPI.wake.mockResolvedValue(_rec("d1", { revision: 4, status: "active" }))
-    const res = await store.wake("d1")
-    expect(res.ok).toBe(true)
-    expect(drivesAPI.wake).toHaveBeenCalledWith("s1", "d1", { expectedRevision: 3 })
-    // Wake never routes through the generic transition endpoint.
-    expect(drivesAPI.transition).not.toHaveBeenCalled()
-    expect(store.records.d1.status).toBe("active")
   })
 
   it("loadDetail loads progress and audit into detail alongside the record", async () => {

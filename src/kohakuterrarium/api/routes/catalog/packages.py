@@ -25,6 +25,7 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
 from kohakuterrarium.packages.locations import packages_dir, project_dir
 from kohakuterrarium.studio.catalog.packages.packages import (
     NEWEST,
+    install_failed,
     install_package_op,
     uninstall_package_op,
     update_all_packages_op,
@@ -127,7 +128,7 @@ async def install(req: InstallRequest):
         raise HTTPException(409, f"Install failed: {e}")
     except Exception as e:
         logger.error("Install failed", url=req.url, error=str(e))
-        raise HTTPException(400, f"Install failed: {e}")
+        raise HTTPException(400, install_failed(e))
 
 
 @router.post("/uninstall", dependencies=[Depends(verify_admin_token)])

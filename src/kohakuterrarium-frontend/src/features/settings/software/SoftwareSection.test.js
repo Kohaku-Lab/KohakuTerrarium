@@ -27,7 +27,7 @@ const launcher = {
   settings: { channel: "stable" },
 }
 const update = "sudo apt update && sudo apt install --only-upgrade kt"
-const source = "https://example.invalid/packages"
+const source = "sudo curl -o /etc/our.sources https://example.invalid"
 
 it.each([
   ["the launcher", null, { button: true, command: false, source: false }],
@@ -46,10 +46,10 @@ it.each([
   expect(page.find("[data-status]").attributes("data-status")).toBe("available")
   expect(page.find("[data-action='update']").exists()).toBe(shown.button)
   expect(page.find("[data-place='updates']").exists()).toBe(shown.button)
-  const command = page.find("[data-package] [data-test='command']")
+  const command = page.find("[data-update-command] [data-test='command']")
   expect(command.exists() && command.text()).toBe(shown.command && update)
-  const link = page.find("[data-add-source] a")
-  expect(link.exists() && link.attributes("href")).toBe(shown.source && source)
+  const adding = page.find("[data-add-source] [data-test='command']")
+  expect(adding.exists() && adding.text()).toBe(shown.source && source)
   page.unmount()
 })
 

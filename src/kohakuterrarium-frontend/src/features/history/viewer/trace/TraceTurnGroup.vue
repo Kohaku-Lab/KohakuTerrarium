@@ -1,10 +1,10 @@
 <template>
   <div ref="rootEl" class="card p-2 flex flex-col gap-1">
     <!-- Header row -->
-    <button class="w-full flex max-sm:flex-wrap items-center gap-2 max-sm:gap-y-0.5 kt-text-body text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
+    <button class="w-full flex tight:flex-wrap items-center gap-2 tight:gap-y-0.5 kt-text-body text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
       <span class="i-carbon-chevron-right transition-transform shrink-0" :class="expanded ? 'rotate-90 text-iolite' : 'text-warm-400'" />
       <span class="font-mono w-16 shrink-0 text-warm-700 dark:text-warm-300">#{{ turn.turn_index }}</span>
-      <span v-if="agent" class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ agent }}</span>
+      <span v-if="agent" class="font-mono text-warm-400 min-w-20 max-w-48 truncate">{{ agent }}</span>
       <span v-if="durationS != null" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.duration", { s: durationS }) }}</span>
       <span v-if="tokenStr" class="font-mono text-warm-500 shrink-0">{{ tokenStr }}</span>
       <CostShort v-if="turn.cost_usd != null" class="text-warm-700 dark:text-warm-300 shrink-0" :record="turn" />
@@ -76,18 +76,8 @@ function isOutsideFocus(ev) {
 }
 
 const durationS = computed(() => {
-  const turn = props.turn
-  if (!turn.started_at || !turn.ended_at) return null
-  try {
-    const start = new Date(turn.started_at).getTime()
-    const end = new Date(turn.ended_at).getTime()
-    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
-      return Math.round((end - start) / 1000)
-    }
-  } catch {
-    /* ignore */
-  }
-  return null
+  const { started_at: start, ended_at: end } = props.turn
+  return start && end > start ? Math.round(end - start) : null
 })
 
 const tokenStr = computed(() => {

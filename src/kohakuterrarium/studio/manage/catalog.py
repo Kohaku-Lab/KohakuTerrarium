@@ -1,10 +1,11 @@
 """What a manager can start, and the folders it can start it in."""
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.studio.catalog.packages.scan import (
     scan_creatures_in_dirs,
     scan_terrariums_in_dirs,
@@ -80,18 +81,34 @@ def projects(reach: Reach) -> list[dict[str, Any]]:
     return view.projects()
 
 
-def find_folder(project: str, reach: Reach) -> str:
-    """The folder of a project, by its name, its id or its path."""
-    for row in projects(reach):
-        if project in (row["name"], row["id"], row["path"]):
-            return row["path"]
+def find_folder(project: str, reach: Reach, machine: str = "") -> tuple[str, str]:
+    """The folder of a project, by its name, its id or its path, and its machine.
+
+    ``machine`` leaves only the projects of that one. A folder of another machine is
+    given back unseen.
+    """
+    named = [
+        (row["path"], row["node"] or HOST_NODE)
+        for row in projects(reach)
+        if project in (row["name"], row["id"], row["path"])
+    ]
+    named = [one for one in named if machine in ("", one[1])]
+    if named:
+        return min(named, key=lambda one: one[1] != HOST_NODE)
+    if machine not in ("", HOST_NODE):
+        if PurePosixPath(project).is_absolute() or PureWindowsPath(project).drive:
+            return project, machine
+        raise InvalidRequestError(
+            f"There is no project {project!r} on {machine}; a folder needs its full "
+            "path there"
+        )
     folder = Path(project).expanduser()
     if reach.refuses(project) or not folder.is_absolute() or not folder.is_dir():
         raise InvalidRequestError(
             f"There is no project or folder {project!r}. kt_look at='projects' "
             "lists the projects; a folder needs its full path"
         )
-    return str(folder)
+    return str(folder), HOST_NODE
 
 
 __all__ = [

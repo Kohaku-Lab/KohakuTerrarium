@@ -1,0 +1,81 @@
+"""The sentences about something that stands where something else belongs."""
+
+WORDS: dict[str, tuple[str, ...]] = {
+    "{key} must be {wanted}, but it is {given}": (
+        "{key} 應該是 {wanted}，現在卻是 {given}",
+        "{key} 应该是 {wanted}，现在却是 {given}",
+        "{key} は {wanted} でなければなりませんが、{given} になっています",
+        "{key}: 필요한 값은 {wanted}, 지금 값은 {given}",
+        "{key} muss {wanted} sein, ist aber {given}",
+    ),
+    "{key} must be {wanted}, got {given}": (
+        "{key} 應該是 {wanted}，現在卻是 {given}",
+        "{key} 应该是 {wanted}，现在却是 {given}",
+        "{key} は {wanted} でなければなりませんが、{given} になっています",
+        "{key}: 필요한 값은 {wanted}, 지금 값은 {given}",
+        "{key} muss {wanted} sein, ist aber {given}",
+    ),
+    "{key} must be {wanted}": (
+        "{key} 應該是 {wanted}",
+        "{key} 应该是 {wanted}",
+        "{key} は {wanted} でなければなりません",
+        "{key}: 필요한 값은 {wanted}",
+        "{key} muss {wanted} sein",
+    ),
+    "{key} must be one of {known}; got {given}": (
+        "{key} 只能是 {known} 其中之一，現在卻是 {given}",
+        "{key} 只能是 {known} 其中之一，现在却是 {given}",
+        "{key} は {known} のいずれかでなければなりませんが、{given} になっています",
+        "{key}: {known} 중 하나여야 하는데 지금은 {given}입니다",
+        "{key} muss eins von {known} sein, ist aber {given}",
+    ),
+    "Field required": (
+        "這一項一定要寫",
+        "这一项必须写",
+        "この項目は必須です",
+        "이 항목은 반드시 필요합니다",
+        "Dieser Eintrag darf nicht fehlen",
+    ),
+    "Input should be {given}": (
+        "這裡只能是 {given}",
+        "这里只能是 {given}",
+        "ここに書けるのは {given} です",
+        "여기에는 {given}만 쓸 수 있습니다",
+        "Hier geht nur {given}",
+    ),
+    "Input should be a valid {wanted}, unable to parse string as {kind}": (
+        "這裡應該是 {wanted}",
+        "这里应该是 {wanted}",
+        "ここには {wanted} が必要です",
+        "여기에 필요한 값은 {wanted}",
+        "Hier gehört {wanted} hin",
+    ),
+    "Input should be a valid {wanted} or instance of {class}": (
+        "這裡應該是 {wanted}",
+        "这里应该是 {wanted}",
+        "ここには {wanted} が必要です",
+        "여기에 필요한 값은 {wanted}",
+        "Hier gehört {wanted} hin",
+    ),
+    "Input should be a valid {wanted}": (
+        "這裡應該是 {wanted}",
+        "这里应该是 {wanted}",
+        "ここには {wanted}が必要です",
+        "여기에 필요한 값은 {wanted}",
+        "Hier gehört {wanted} hin",
+    ),
+    "{said}; write for example {example}": (
+        "{said}；例如寫成 {example}",
+        "{said}；例如写成 {example}",
+        "{said}。例: {example}",
+        "{said}. 예: {example}",
+        "{said}; schreib zum Beispiel {example}",
+    ),
+    "{said}; write for example `{example}`": (
+        "{said}；例如寫成 `{example}`",
+        "{said}；例如写成 `{example}`",
+        "{said}。例: `{example}`",
+        "{said}. 예: `{example}`",
+        "{said}; schreib zum Beispiel `{example}`",
+    ),
+}

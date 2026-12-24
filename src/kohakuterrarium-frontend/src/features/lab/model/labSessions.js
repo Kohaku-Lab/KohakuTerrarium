@@ -5,7 +5,7 @@
  * tiles. Pure.
  */
 
-import { HOST_SITE, sortHosts } from "@/features/graph/model/data/model"
+import { HOST_SITE, asksUser, sortHosts } from "@/features/graph/model/data/model"
 
 const STATUS_RANK = { error: 5, busy: 4, paused: 3, idle: 2, stopped: 1, away: 0 }
 
@@ -34,7 +34,10 @@ export function buildSessions(model, nameOf = (_id, name) => name) {
       .filter((c) => c.sessionId === s.id)
       .sort((a, b) => Number(b.privileged) - Number(a.privileged))
     const counts = {}
-    for (const c of creatures) counts[c.status] = (counts[c.status] || 0) + 1
+    for (const c of creatures) {
+      const key = asksUser(c) ? "asks" : c.status
+      counts[key] = (counts[key] || 0) + 1
+    }
     const busy = creatures.filter((c) => c.status === "busy")
     const hosts = sortHosts([...new Set(creatures.map((c) => c.hostId || HOST_SITE))])
     return {
@@ -55,6 +58,11 @@ export function buildSessions(model, nameOf = (_id, name) => name) {
       channelIds: [...s.channelIds],
     }
   })
+}
+
+/** What stands beside `summary` on a card: the session's name, or its creatures where that says the same. */
+export function nameBeside(session, summary) {
+  return session.name === summary ? session.creatures.map((c) => c.name).join(", ") : session.name
 }
 
 /** Columns of tiles in a region `width` wide. */

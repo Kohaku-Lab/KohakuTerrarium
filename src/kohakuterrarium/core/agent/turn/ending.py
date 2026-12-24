@@ -20,14 +20,18 @@ class AgentEndingMixin:
     config: Any
     _running: bool
     _termination_checker: TerminationChecker | None
+    _turn_stopped: str
     _idle_watch: asyncio.Task[None] | None = None
     # It reached a limit and has not been stopped and started again since.
     ended_itself: bool = False
 
-    def _check_termination(self, round_text: list[str]) -> bool:
+    def _check_termination(
+        self, round_text: list[str], *, unfinished: bool = False
+    ) -> bool:
         """End the creature when a limit is reached; whether it ended.
 
         Counts one turn, and one of the shared :class:`IterationBudget`.
+        ``unfinished`` says that the turn would have gone on after this round.
         """
         checker = self._termination_checker
         if checker is not None:
@@ -40,11 +44,13 @@ class AgentEndingMixin:
                 reason = f"Iteration budget exhausted ({exc})"
                 if checker is not None:
                     checker.force_terminate(reason)
-                self._end_itself(reason, {"code": "max_iterations"})
+                self._end_itself(reason, {"code": "max_iterations"}, unfinished)
                 return True
         if checker is None or not checker.should_terminate("".join(round_text)):
             return False
-        self._end_itself(checker.reason, checker.reason_parts)
+        parts = checker.reason_parts
+        cut_short = unfinished and parts.get("code") != "keyword"
+        self._end_itself(checker.reason, parts, cut_short)
         return True
 
     def _tokens_used_up(self) -> bool:
@@ -52,14 +58,21 @@ class AgentEndingMixin:
         checker = self._termination_checker
         if checker is None or not checker.tokens_used_up():
             return False
-        self._end_itself(checker.reason, checker.reason_parts)
+        self._end_itself(checker.reason, checker.reason_parts, cut_short=True)
         return True
 
-    def _end_itself(self, reason: str, parts: dict[str, Any]) -> None:
-        """Take no more events, and tell every output why."""
+    def _end_itself(
+        self, reason: str, parts: dict[str, Any], cut_short: bool = False
+    ) -> None:
+        """Take no more events, and tell every output why.
+
+        A turn that is ``cut_short`` is told as such over the output wires.
+        """
         logger.info("Agent terminated", agent_name=self.config.name, reason=reason)
         self._running = False
         self.ended_itself = True
+        if cut_short:
+            self._turn_stopped = reason
         self.output_router.notify_activity(
             "processing_error",
             f"Stopped: {reason}",

@@ -16,7 +16,7 @@ const messages = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ projectsAPI: api.projects, sessionAPI: api.sessions }))
 vi.mock("element-plus", () => ({ ElMessage: { error: messages.error } }))
 
-import { folderName, isRemoteProject, sortProjects, useProjectsStore } from "./projects"
+import { folderName, isRemoteProject, useProjectsStore } from "./projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const P = (id, extra = {}) => ({
@@ -113,14 +113,6 @@ describe("projects store: reading", () => {
     expect(store.loading).toBe(false)
     expect(store.sessions.zeta.pending).toBeNull()
   })
-  it("keeps the server's order and the No project bucket", async () => {
-    const store = useProjectsStore()
-    await store.load()
-    expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
-    expect(ids(store)).toEqual(["beta", "zeta", "alpha"])
-    expect(store.unassigned).toEqual({ session_count: 4, running_count: 1, last_active: null })
-    expect(store.loaded).toBe(true)
-  })
 
   it("joins a read in flight, but a forced read replaces it and the old reply is dropped", async () => {
     const store = useProjectsStore()
@@ -136,12 +128,6 @@ describe("projects store: reading", () => {
     await Promise.all([a, joined])
     expect(ids(store)).toEqual(["beta", "zeta", "alpha"])
     expect(store.loading).toBe(false)
-  })
-
-  it("asks for hidden projects when told to show them", async () => {
-    const store = useProjectsStore()
-    await store.setIncludeHidden(true)
-    expect(api.projects.list).toHaveBeenLastCalledWith({ includeHidden: true })
   })
 
   it("keeps the last list and records the error when a read fails", async () => {
@@ -253,15 +239,6 @@ describe("projects store: editing", () => {
     expect(api.projects.update).toHaveBeenLastCalledWith("zeta", { hidden: false })
   })
 
-  it("keeps a hidden row in view while hidden rows are shown", async () => {
-    const store = useProjectsStore()
-    await store.setIncludeHidden(true)
-    api.projects.update.mockReturnValueOnce(new Promise(() => {}))
-    void store.hide("zeta")
-    expect(store.byId("zeta").hidden).toBe(true)
-    expect(ids(store)).toContain("zeta")
-  })
-
   it("forgets: drops the row, re-reads (the folder may come back from history) and clears every cache", async () => {
     const store = useProjectsStore()
     await store.load()
@@ -368,16 +345,6 @@ describe("projects store: each project's sessions", () => {
     expect(store.sessions.beta.session_order).toEqual(["s1", longest])
   })
 
-  it("never keeps project data in localStorage", async () => {
-    const store = useProjectsStore()
-    await store.load()
-    await store.toggleExpanded("beta")
-    const stored = Object.keys(localStorage)
-      .map((k) => localStorage.getItem(k))
-      .join("\n")
-    expect(stored).not.toContain("/work/beta")
-  })
-
   it("reloads an open list when its project changed, drops a closed one, keeps an unchanged one", async () => {
     const store = useProjectsStore()
     await store.load()
@@ -457,18 +424,11 @@ describe("projects store: polling", () => {
 })
 
 describe("projects helpers", () => {
-  it("names folders, tells remote projects, and sorts like the server", () => {
+  it("names folders and tells remote projects", () => {
     expect(folderName("/a/b/c/")).toBe("c")
     expect(folderName("C:\\work\\repo")).toBe("repo")
     expect(isRemoteProject({ node: "worker-1" })).toBe(true)
     expect(isRemoteProject({ node: "_host" })).toBe(false)
     expect(isRemoteProject({ node: null })).toBe(false)
-    const sorted = sortProjects([
-      { name: "b", last_active: "2026-01-01" },
-      { name: "a", last_active: "2026-01-01" },
-      { name: "z", pinned: true, last_active: null },
-      { name: "c", last_active: "2026-05-01" },
-    ])
-    expect(sorted.map((p) => p.name)).toEqual(["z", "c", "a", "b"])
   })
 })

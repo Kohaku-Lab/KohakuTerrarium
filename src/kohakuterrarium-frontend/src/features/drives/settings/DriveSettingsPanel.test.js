@@ -43,14 +43,6 @@ function _runtime(overrides = {}) {
     metadata_max_bytes: 4096,
     evidence_max_bytes: 16384,
     retry: { max_attempts: 5, initial_backoff_s: 2, max_backoff_s: 300, jitter: 0.1 },
-    retention: {
-      terminal_days: 90,
-      acknowledged_delivery_days: 30,
-      superseded_delivery_days: 7,
-      dead_letter_days: 90,
-      progress_max_count: 500,
-      progress_max_age_days: 90,
-    },
     ...overrides,
   }
 }
@@ -279,14 +271,13 @@ describe("DriveSettingsPanel — i18n", () => {
     const w = mountPanel()
     await flushPromises()
     const text = w.text()
-    expect(text).toContain("驱动运行时让生物能够持有跨越单轮对话的长期任务")
-    expect(text).toContain("已启用 — 这台机器上的生物可以持有驱动。")
+    expect(text).toContain("驱力运行时让生物能够持有跨越单轮对话的长期任务")
+    expect(text).toContain("已启用 — 这台机器上的生物可以持有驱力。")
     expect(text).toContain("调度器与限制")
     expect(text).toContain("重试与退避")
-    expect(text).toContain("保留策略")
     expect(text).toContain("负载字节预算")
     expect(text).toContain("无条件自动唤醒")
-    expect(text).toContain("不透明规格的驱动，需手动提交终态提议。")
+    expect(text).toContain("不透明规格的驱力，需手动提交终态提议。")
     expect(text).toContain("Custom server description.")
     expect(buttonByText(w, "保存")).toBeTruthy()
     expect(buttonByText(w, "应用")).toBeTruthy()

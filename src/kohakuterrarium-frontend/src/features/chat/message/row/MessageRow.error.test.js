@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { activeSection } from "@/features/settings/store/settingsNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -150,17 +149,6 @@ describe("an error in the chat", () => {
         },
       })
 
-    it("says what to do and leads to the providers in Settings", async () => {
-      const none = mounted(said("No LLM model configured and no default model set"))
-      expect(none.text()).toContain("Connect one, then send the message again")
-      expect(none.text()).not.toMatch(/RuntimeError|LLM/)
-      await none.get("[data-action=connect-model]").trigger("click")
-      expect(useTabsStore().activeId).toBe("settings")
-      expect(activeSection.value).toBe("providers")
-      const unusable = mounted(said("There is no key for openai"))
-      expect(unusable.text()).toContain("There is no key for openai")
-    })
-
     it("sends somebody who may not connect one to whoever runs this KT", () => {
       useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
       const row = mounted(said("No LLM model configured and no default model set"))
@@ -215,6 +203,17 @@ describe("an error in the chat", () => {
         expect(text).toContain("Gestoppt")
         expect(text).toContain("Derselbe Aufruf wurde 10-mal abgelehnt (bash)")
         expect(text).not.toContain("refused")
+      }
+    })
+
+    it("says first which budget is used up and where it is set", () => {
+      const why =
+        "Budget exhausted: the limit of 3 tool calls is reached (option tool_call_budget of the plugin budget)."
+      for (const text of texts({ ...end, stop_parts: { ...parts, why } })) {
+        expect(text).toMatch(
+          /^Gestoppt\s*Die Grenze von 3 Werkzeugaufrufen.*Werkzeuge & Plugins → budget/,
+        )
+        expect(text).not.toContain("exhausted")
       }
     })
 

@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -181,6 +182,25 @@ def test_pruning_drops_test_suites_and_caches_but_keeps_the_library(stage, tmp_p
         assert not (lib / "asyncio" / "__pycache__").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the Python of Windows has no links")
+def test_an_app_ships_the_interpreter_once(stage, tmp_path):
+    """An installer stores a link as a copy of the whole file."""
+    for folder, real, links in (
+        ("bin", "python3.13", ("python", "python3")),
+        ("lib", "libpython3.13.so.1.0", ("libpython3.13.so",)),
+    ):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / real).write_text(real, encoding="utf-8")
+        for link in links:
+            (tmp_path / folder / link).symlink_to(real)
+
+    stage.prune_python(tmp_path)
+
+    assert (tmp_path / "bin" / "python3").read_text(encoding="utf-8") == "python3.13"
+    left = {path.name for path in tmp_path.rglob("*") if path.is_file()}
+    assert left == {"python3", "libpython3.13.so.1.0"}
+
+
 def test_python_writes_nothing_into_a_tree_with_its_bytecode(stage, tmp_path):
     """A file written into the signed macOS app would break its signature."""
     module = tmp_path / "package" / "module.py"
@@ -215,6 +235,31 @@ def test_bootstrap_is_the_launcher_without_android_support(stage, tmp_path):
         child.name not in {"launcher", "__init__.py"}
         for child in (staged / "kohakuterrarium").iterdir()
     )
+
+
+def test_the_python_of_windows_gets_the_cpp_libraries_and_only_the_pinned_ones(
+    stage, tmp_path
+):
+    """Without them PDFs cannot be read on a Windows that has never had them."""
+    wheel = io.BytesIO()
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll"):
+            archive.writestr(f"x.data/data/Scripts/{name}", b"new")
+    digest = hashlib.sha256(wheel.getvalue()).hexdigest()
+    pin = {"cpp_runtime": {"win-x64": {"url": "u", "sha256": digest}}}
+    (tmp_path / "vcruntime140.dll").write_bytes(b"its own")
+
+    def add(platform, data):
+        return stage.add_cpp_runtime(pin, platform, tmp_path, lambda _url: data)
+
+    assert add("linux-x64", b"") == []
+    with pytest.raises(ValueError):
+        add("win-x64", b"another file")
+    assert {path.name for path in add("win-x64", wheel.getvalue())} == {
+        "msvcp140.dll",
+        "msvcp140_1.dll",
+    }
+    assert (tmp_path / "vcruntime140.dll").read_bytes() == b"its own"
 
 
 def test_staged_bootstrap_imports_nothing_outside_the_launcher(stage, tmp_path):

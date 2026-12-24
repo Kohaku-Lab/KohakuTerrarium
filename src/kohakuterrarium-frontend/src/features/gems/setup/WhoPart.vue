@@ -54,7 +54,7 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const nameOfModel = useModelNames()
 
-const SIZES = [50_000, 100_000, 200_000]
+const SIZES = [200_000, 400_000, 600_000]
 // One set elsewhere stays in the list; 0 is as much as the model holds.
 const sizes = computed(() => {
   const all = new Set([...SIZES, draft.value.settings.compact_at])

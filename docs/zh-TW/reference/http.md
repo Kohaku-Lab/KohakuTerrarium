@@ -286,7 +286,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。執行中的列另有 `turn`（`state`、
+Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼工作階段，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
@@ -318,6 +318,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 刪除 `{"ids": [...]}` 所列各項的舊檔案，工作階段本身保留。刪除前會先把每個新檔案完整讀過一遍。回傳新的清單與 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（使用中）、`changed`（舊版 KT 寫入過舊檔案）或 `damaged`（新檔案已損壞）。
 
+### `GET /api/app/old-copies`
+
+這台電腦上 KT 自己不再使用的東西：`{"items", "bytes"}`。每項有 `id`、`kind`、`version`、`path` 與 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安裝之前的 KT）或 `libraries`（套件為另一個 Python 裝的函式庫，`version` 是那個 Python 的版本）。僅限管理員。
+
+### `POST /api/app/old-copies/delete`
+
+刪除 `{"ids": [...]}` 所列各項。回傳新的清單，`kept` 是仍有程式在使用而留下的 id。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢復一個已存的工作階段，以及團隊中機器已連線的其他成員。
@@ -331,7 +339,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 工作階段 metadata 與可用 target。
 
-- Response：`{"session_name", "meta", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。
+- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。`summary` 是工作階段的摘要，`preview` 是沒有名字也沒有摘要的工作階段裡第一句說的話。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
@@ -355,7 +363,7 @@ Query 參數：
 | `type` | str，可重複 |（無）| 只要這些類型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值回傳 `400`。 |
 | `tool` | str |（無）| 只要這個工具的呼叫與結果。 |
 
-Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
+Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 說明為什麼只用關鍵字搜尋。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
 
@@ -410,7 +418,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-切換模組。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此生物
+打開或關閉模組：`{"enabled": true}` 或 `{"enabled": false}` 是它應有的狀態，沒有請求內容時則翻轉。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此生物
 關閉或開啟該工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存），並回傳
 `{"name": "lab_query", "enabled": false, "warning": ""}`；關閉框架工具（`info`、`skill`、
 `send_channel`、`group_send`）時 `warning` 不為空。找不到該類型與名稱的模組時回傳 404
@@ -438,7 +446,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。回應中的 `waiting` 列出要等機器回來才會移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。帶上 `message_id`（訊息應有的 id）時，重複送出的訊息只算一次。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
 
 ### 執行中生物的 job
@@ -516,8 +524,28 @@ job 不存在時回傳 404。
 
 - Query：`include_hidden`（bool，預設 `false`）。
 - Response：`{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`。順序：釘選在前，然後依 `last_active`
-  由新到舊，再依名稱。
+  "running_count", "last_active"}}`。順序：釘選在前；每一組裡先是沒有指定位置的專案
+  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。
+
+### `PUT /api/projects/order`
+
+- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
+  "include_hidden": bool}`：同一個節點、同一個釘選組裡顯示的所有專案。發現的專案需要
+  `path` 和 `node`，並會因此儲存下來。
+- Response：同 `GET /api/projects`。清單不完整時 `400`，id 不存在時 `404`。
+
+### `GET`、`PUT /api/projects/{id}/session-order`
+
+專案裡已儲存工作階段的順序，以名稱表示：`{"order": [str, ...]}`。第一次 `GET` 會依工作階段
+產生，最近用過的在前。
+
+### `PUT /api/sessions/{name}/project`
+
+把工作階段移到一個專案；它的生物從此在那個資料夾工作。
+
+- Body：`{"project_id": str}`。
+- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一輪結束才
+  移動時是 `202`。
 
 ### `POST /api/projects`
 
@@ -714,8 +742,9 @@ Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children"
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
+`node` 指定一台已連線的機器，列出那台機器的資料夾，而不是這台伺服器的。
 
-Query 參數：`path` (選用)。
+Query 參數：`path` (選用)、`node` (選用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
@@ -1029,11 +1058,11 @@ KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{
 
 #### `PATCH /api/settings/mcp/{name}`
 
-body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位）。Response：`{"status": "saved", "name", "server"}`。
+body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位）。`based_on` 是修改時所依據的列表條目：伺服器在此期間已變更時回傳 409，不儲存。Response：`{"status": "saved", "name", "server"}`。
 
 #### `POST /api/settings/mcp/{name}/test`
 
-連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`，`error` 裡是可讀的原因（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
+連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`。KT 知道原因時，`error` 的第一行說明那是什麼意思（`sandbox (MCP) does not let KT in without a valid sign-in.`），接著是細節（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1081,7 +1110,7 @@ Response：`{"status": "removed", "name"}`。
 |---|---|
 | `/api/configs/creatures`、`/api/configs/terrariums` | `/api/catalog/creatures-scan`、`/api/catalog/terrariums-scan` |
 | `/api/configs/…` | `/api/catalog/…`，用於 `models`、`commands` 與 `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`；`/api/registry/remote` 是 `/api/catalog/registry` |
+| `/api/registry/…` | `/api/catalog/packages/…` |
 | `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
 | `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`modules`、`skills`、`templates`、`validate` 與 `workspace` |
 | `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
@@ -1257,6 +1286,8 @@ Request / response 用到的 Pydantic 模型。
 |---|---|---|---|
 | `content` | `str \| list[ContentPartPayload]` | 是 | |
 | `sender` | str | 否 | `"human"` |
+| `reply_to` | `str \| None` | 否 | `null` |
+| `message_id` | str | 否 | `""` |
 
 ### `WireChannel`
 

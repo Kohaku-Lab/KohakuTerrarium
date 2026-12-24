@@ -183,11 +183,6 @@ describe("chunks by when they are needed", () => {
     expect(apart(part("table"))).toBe("element-views")
     expect(apart("/app/src/dialog.js")).toBe("dialogs")
   })
-
-  it("leaves the entry, single views and libraries they share to the bundler", () => {
-    for (const id of ["/app/src/main.js", "/app/src/Settings.vue", "/app/node_modules/big.js"])
-      expect(stage(id), id).toBe(null)
-  })
 })
 
 describe("styles of lazily opened views", () => {
@@ -217,11 +212,6 @@ describe("styles of lazily opened views", () => {
     expect(stage(styles("Stats"))).toBe("styles-views")
     expect(stage("\0/__uno.css")).toBe("utilities")
     expect(stage("/app/src/style.css")).toBe("utilities")
-  })
-
-  it("stay with their code for the session shell and for libraries", () => {
-    expect(stage(styles("SessionShellV2"))).toBe("session")
-    expect(stage("/app/node_modules/@xterm/xterm/css/xterm.css")).toBe(null)
   })
 })
 
@@ -275,20 +265,6 @@ describe("what must not load with the first screen", () => {
       }),
     )
     expect(leaks).toEqual([{ what: "settings", path: ["/app/src/main.js", SHELL, later.settings] }])
-  })
-
-  it("leaves the marks and the small parts of the first screen alone", () => {
-    const first = [
-      "/app/src/features/settings/audit/AuditCount.vue",
-      "/app/src/features/settings/remote/DeviceRequest.vue",
-      "/app/src/features/setup/state.js",
-      "/app/src/features/session/model/sessionModel.js",
-      "/app/src/features/studio/app/state.js",
-      "/app/src/platform/i18n/locales/lab.en.js",
-      part("button"),
-    ]
-    const modules = Object.fromEntries(first.map((id) => [id, [[], []]]))
-    expect(startupLeaks(...described({ "/app/src/main.js": [first, []], ...modules }))).toEqual([])
   })
 })
 

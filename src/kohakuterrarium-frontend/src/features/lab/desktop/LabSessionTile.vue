@@ -3,8 +3,9 @@
     <header class="shrink-0 flex items-center gap-2 pl-3 pr-1.5" :style="{ height: `${TILE.head}px` }">
       <CreatureMark v-if="session.outage" state="outage" />
       <span v-else-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
+      <CreatureMark v-else-if="session.counts.asks" state="waiting" />
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
-      <span class="flex-1 min-w-0 truncate kt-text-caption text-warm-500" :title="name" data-test="lab-tile-name">{{ name }}</span>
+      <span class="flex-1 min-w-0 truncate kt-text-caption text-warm-500" :title="beside" data-test="lab-tile-name">{{ beside }}</span>
       <span v-if="startedBy" class="shrink-0 max-w-40 truncate kt-text-micro px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>
       <span v-if="session.counts.error" class="shrink-0 kt-text-micro px-1.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light">{{ t("lab.session.errors", { n: session.counts.error }) }}</span>
       <span class="shrink-0 flex items-center gap-1.5 kt-text-caption font-mono text-warm-500" :title="countsTitle" data-test="lab-tile-counts">
@@ -36,7 +37,7 @@ import { computed, ref, toRef } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
-import { TILE } from "@/features/lab/model/labSessions"
+import { TILE, nameBeside } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
 import { asksOf } from "@/features/shell/waiting/asks"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
@@ -48,7 +49,7 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One running session: its name, status and counts in the head; what it is
+ * One running session: its name (who is in it, where the summary is its name), status and counts in the head; what it is
  * about (its saved summary), or who waits for the user, under it, with a
  * chevron that quotes its latest messages; its graph in miniature,
  * `graphHeight` px high (0 shows none) and drawn only near the visible part of
@@ -69,6 +70,7 @@ const open = ref(false)
 const graphEl = ref(null)
 const near = useNearView(graphEl, toRef(props, "scroller"))
 const name = computed(() => props.session.name)
+const beside = computed(() => nameBeside(props.session, props.digest?.summary))
 const conversations = useConversationsStore()
 const startedBy = computed(() => conversations.liveRows.find((row) => row.runtime_id === props.session.id)?.started_by || "")
 const waiting = useWaiting()

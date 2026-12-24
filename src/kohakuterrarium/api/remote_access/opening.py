@@ -160,6 +160,9 @@ class Opening:
                 self.reason = await self._run(lock)
                 logger.info("Use from outside closed", way=way.id, reason=self.reason)
                 if self.reason not in _PASSING or not self._kept:
+                    ends = (audience.closed() for audience in self.audiences)
+                    # Closing it meanwhile must not cut this off.
+                    await asyncio.shield(asyncio.gather(*ends, return_exceptions=True))
                     return
                 pause = self._timing.again if self._welcomed else pause
                 self._welcomed = []

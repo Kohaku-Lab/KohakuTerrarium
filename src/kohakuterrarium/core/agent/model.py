@@ -10,6 +10,7 @@ from kohakuterrarium.bootstrap.llm import (
     create_llm_from_profile_name,
     picked_model,
     stated_knobs,
+    stated_of_own_model,
 )
 from kohakuterrarium.core.agent.model_name import find_model_name, known_nameless
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
@@ -22,9 +23,10 @@ from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
 from kohakuterrarium.external.access import check_model_selection
-from kohakuterrarium.llm.base import fork_llm
+from kohakuterrarium.llm.base import BaseLLMProvider, fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles.api_keys import keys_stamp
 from kohakuterrarium.llm.profiles.background import (
     BackgroundModel,
     least_reasoning,
@@ -48,10 +50,16 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _place_of(llm: Any) -> tuple:
-    """Where and in which format a provider asks."""
+def _access_of(llm: Any) -> tuple:
+    """Where and in which format a provider asks, and the key it cannot read again."""
     where = getattr(llm, "base_url", None) or getattr(llm, "_base_url", None)
-    return type(llm), where, getattr(llm, "api_dialect", None)
+    key = None if _reloads_itself(llm) else getattr(llm, "_api_key", None)
+    return type(llm), where, getattr(llm, "api_dialect", None), key
+
+
+def _reloads_itself(llm: Any) -> bool:
+    own = getattr(type(llm), "reload_credentials", None)
+    return own is not None and own is not BaseLLMProvider.reload_credentials
 
 
 class AgentModelMixin:
@@ -79,6 +87,7 @@ class AgentModelMixin:
         # The caller gave the model itself, not a name of one.
         self._llm_is_given = llm is not None and not isinstance(llm, str)
         self._retired_llms: list[Any] = []
+        self._keys_seen = keys_stamp()
         # A provider that another creature also uses, which closes it.
         self._shared_llm: Any = None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
@@ -180,27 +189,49 @@ class AgentModelMixin:
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
 
-    async def _renew_refused_model(self) -> None:
-        """Take over a key or an address that was corrected since the service failed."""
-        if self.controller.model_fault is None:
+    def reload_credentials(self) -> bool:
+        """Have the models of this creature read their key again; whether one changed.
+
+        A model that the caller gave keeps the key it came with.
+        """
+        if self._llm_is_given and not hasattr(self.llm, "_profile_max_context"):
+            return False
+        beside = getattr(self.compact_manager, "_llm", None)
+        models = [self.llm] if beside is self.llm else [self.llm, beside]
+        reloads = [getattr(model, "reload_credentials", None) for model in models]
+        return any([bool(reload()) for reload in reloads if reload is not None])
+
+    async def _renew_model_access(self) -> None:
+        """Take over a key that was changed, or an address that was corrected.
+
+        The keys are read again when their files changed; both are looked at when
+        the service refused the last request.
+        """
+        if isinstance(self.llm, DeferredLLMProvider):
             return
+        refused = self.controller.model_fault is not None
+        stamp = keys_stamp()
+        if stamp == self._keys_seen and not refused:
+            return
+        self._keys_seen = stamp
         try:
-            # Only a provider that was made from a profile has such settings.
-            if hasattr(self.llm, "_profile_max_context"):
-                name = self.llm_identifier()
-                new_llm = create_llm_from_profile_name(name)
-                if _place_of(new_llm) != _place_of(self.llm):
-                    self._adopt_llm(new_llm, name)
-                    return
-                await new_llm.close()
             self.reload_credentials()
+            if refused or not _reloads_itself(self.llm):
+                await self._rebuild_model_if_changed()
         except Exception as exc:
             logger.debug("Model stays as it is", error=str(exc))
 
-    def reload_credentials(self) -> bool:
-        """Read the key of every model this agent holds again; whether one changed."""
-        held = [self.llm, getattr(self.compact_manager, "_llm", None)]
-        return any([llm.reload_credentials() for llm in held if llm is not None])
+    async def _rebuild_model_if_changed(self) -> None:
+        # Only a provider that was made from a profile has such settings.
+        if not hasattr(self.llm, "_profile_max_context"):
+            return
+        name = self.llm_identifier()
+        own = stated_knobs if self._llm_selector else stated_of_own_model
+        new_llm = create_llm_from_profile_name(name, **own(self.config))
+        if _access_of(new_llm) != _access_of(self.llm):
+            self._adopt_llm(new_llm, name)
+        else:
+            await new_llm.close()
 
     def wait_for_model(self, selector: str, reason: str) -> None:
         """Keep ``selector`` as the model although it cannot be used now.

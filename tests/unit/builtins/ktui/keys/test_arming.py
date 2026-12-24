@@ -59,6 +59,15 @@ def test_the_palette_closes_before_anything_else():
     assert ctrl_c(KeyState(picking=True, covered=True), Arm(), 0.0) == "close"
 
 
+def test_ctrl_c_closes_a_dialog_with_nothing_to_stop():
+    arm = Arm()
+    typed = KeyState(dialog=True, draft=True)
+    assert ctrl_c(typed, arm, 0.0) == "unanswered"
+    assert ctrl_c(KeyState(), arm, 0.1) == "arm", "the next one starts to leave"
+    assert ctrl_c(KeyState(dialog=True, working="coder"), arm, 0.2) == "stop"
+    assert ctrl_c(typed, arm, 0.3, count=3) == "leave"
+
+
 def test_esc_leaves_a_block_before_anything_else():
     arm = Arm()
     for state in (

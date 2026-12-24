@@ -2,18 +2,19 @@
 
 Shared utilities and helpers used across the framework. Provides a custom
 colored logger based on the `logging` module (format:
-`[HH:MM:SS] [module.name] [LEVEL] message`) and common async patterns
-for timeouts, retries, concurrency limiting, and thread offloading.
+`[HH:MM:SS] [module.name] [LEVEL] message`) and small helpers for
+tasks and blocking calls.
 
 ## Files
 
 | File             | Description                                                                                                                       |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`    | Re-exports logging and async utility functions                                                                                    |
-| `logging.py`     | `get_logger`, `set_level`, `disable_colors`: colored structured logging with ANSI codes                                           |
+| `logging.py` | `get_logger`, `set_level`: structured logging with colors in the terminal; tokens and logins of addresses never reach a line |
 | `log_files.py`  | How long log files are kept, and the daily removal of older ones in the background                                                |
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
-| `async_utils.py` | `run_with_timeout`, `gather_with_concurrency`, `retry_async`, `collect_async_iterator`, `first_result`, `AsyncQueue`, `to_thread`, `start_in_daemon_thread` |
+| `async_utils.py` | `let_loop_run`, `cancel_tasks`, `start_in_daemon_thread` |
+| `secrets.py` | `mask_secrets`, `find_secret`, `hide_logins`: keys, passwords and the login of an address in text that is stored or shown |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
@@ -28,6 +29,7 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `process_identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
 | `process_job.py` | Windows. `join_own_job`: what this process starts, and what that leaves behind, ends with it. `resume_in_job`: a command in a job of its own, which ends all of it; a program that asks to leave its job (`CREATE_BREAKAWAY_FROM_JOB`) may, and is still ended, but behind Git's shell it is refused when KT computes without a pause in the moment it asks |
+| `fetching/` | Programs of others that KT fetches: `files` (downloads that go on after a break, checked by SHA-256), `wheels` (Python packages beside KT), `once.SetUp` (one set-up at a time, with its stage and its fault) |
 | `file/guard.py`, `file/lock.py`, `file/path.py` | Read-before-write guard, file locks, filesystem path coercion |
 
 ## Dependencies

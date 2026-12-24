@@ -15,6 +15,8 @@ CHILD_TOKEN_TYPES = frozenset({"subagent_token_usage", "subagent_result"})
 COMPACTED_TYPES = frozenset({"compact_complete", "compact_replace"})
 # Events that say which model used the tokens recorded after them.
 MODEL_TYPES = frozenset({"session_info", "activity:session_info", "subagent_call"})
+# Recorded whenever a plugin did something, also long after the turn they name.
+_TIMELESS_TYPES = frozenset({"plugin_hook_timing"})
 _USAGE_TYPES = OWN_TOKEN_TYPES | CHILD_TOKEN_TYPES | MODEL_TYPES | COMPACTION_ENDS
 _FAILED_FINAL_STATES = frozenset({"error", "interrupted", "cancelled"})
 
@@ -138,7 +140,7 @@ class TurnTally:
         elif kind not in OWN_TOKEN_TYPES and (failed or compacted):
             row[0] |= Did.FAILED if failed else Did.COMPACTED
         ts = event.get("ts")
-        if ts is not None:
+        if ts is not None and kind not in _TIMELESS_TYPES:
             row[2] = ts if row[2] is None else min(row[2], ts)
             row[3] = ts if row[3] is None else max(row[3], ts)
 

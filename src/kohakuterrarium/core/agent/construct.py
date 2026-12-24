@@ -5,6 +5,7 @@ Public construction and asynchronous context-management helpers for agents.
 The constructors return ``cls(...)`` so subclasses retain their concrete type.
 """
 
+import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +15,8 @@ from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
+from kohakuterrarium.packages.libraries.restore import bring_back
+from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.packages.walk import package_snapshot
 
 if TYPE_CHECKING:
@@ -95,6 +98,8 @@ class AgentConstructMixin:
             input_module = NoneInput()
         if output_module is None and io == "headless":
             output_module = NoneOutput()
+        if is_wanting():
+            await asyncio.to_thread(bring_back)
         with package_snapshot():
             if not isinstance(config, AgentConfig):
                 config = load_agent_config(config)

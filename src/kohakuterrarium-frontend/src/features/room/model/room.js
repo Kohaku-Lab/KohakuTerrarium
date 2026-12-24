@@ -72,7 +72,7 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
   /** Send what a `<ui>` block of `row` says, as the user's answer to that message. */
   async function say(text, row) {
     try {
-      await chat.send(text, { tab: tabKey.value, replyTo: messageId(row) })
+      await chat.send(text, { tab: tabKey.value, replyTo: messageId(row), beside: true })
       viewport?.followAfterSend()
     } catch (error) {
       notes.push({

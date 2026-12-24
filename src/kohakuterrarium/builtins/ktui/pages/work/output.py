@@ -3,13 +3,15 @@
 import asyncio
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Code, Log, Node, Text
+from kohakutui.ui import Code, Component, Log, Node, Text
 
+from kohakuterrarium.builtins.ktui.change import change_lines, drawn
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.pages.work.detail import FINAL, Detail
 from kohakuterrarium.builtins.ktui.plain import Plain
 from kohakuterrarium.builtins.ktui.view_commands import LEFT_OUT
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.plugins.permgate.arguments import shown_args
 from kohakuterrarium.core.jobs.output import LINES
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
@@ -33,12 +35,13 @@ async def read_output(engine: Any, cid: str, job_id: str, after: int | None) -> 
 class JobDetail(Detail):
     """The command, then what it writes."""
 
-    follows = True
-
     def __init__(self, shell: "KtuiShell", job: "Job", creature: str, cid: str):
         super().__init__(shell)
         self.job, self.creature, self.cid = job, creature, cid
-        self.doc.add(Code(value=command_text(job)))
+        # what a command wrote last says how it went; anything else is read from its start
+        self.follows = job.ended is None or _command(job) is not None
+        for part in _asked_for(job):
+            self.doc.add(part)
         self._note: Node | None = None
         self._said = ""
         self._log: Node | None = None
@@ -112,10 +115,25 @@ class JobDetail(Detail):
             self._note = self.doc.add(Text(text, tone=tone))
 
 
+def _command(job: "Job") -> str | None:
+    """What a shell call runs."""
+    command = job.args.get("command") if isinstance(job.args, dict) else None
+    return command if isinstance(command, str) else None
+
+
+def _asked_for(job: "Job") -> list[Component]:
+    """What the call was asked to do: the change of a file, else :func:`command_text`."""
+    if isinstance(job.args, dict):
+        change = change_lines(job.name, shown_args(job.args))
+        if change is not None:
+            return [Text(job.name, tone="muted"), drawn(change)]
+    return [Code(value=command_text(job))]
+
+
 def command_text(job: "Job") -> str:
     """The whole command of a shell call, else every argument on a line of its own."""
+    if (command := _command(job)) is not None:
+        return command
     args = job.args if isinstance(job.args, dict) else {}
-    if isinstance(args.get("command"), str):
-        return args["command"]
     lines = [f"{k}: {v}" for k, v in args.items() if not str(k).startswith("_")]
     return "\n".join([job.name, *lines] if lines else [f"{job.name}  {job.detail}"])

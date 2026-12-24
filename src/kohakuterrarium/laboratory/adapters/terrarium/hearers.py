@@ -1,5 +1,6 @@
 """The machines that heard the channels of the sessions here, saved with each."""
 
+from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.session.machines import HEARD_BY_KEY
@@ -39,6 +40,15 @@ class Hearers:
     def forget(self, graph_id: str, channel: str, node: str) -> None:
         """A machine does not hear a channel any more."""
         if self._of(graph_id).get(channel, {}).pop(node, None) is not None:
+            self._save(graph_id)
+
+    def leave(
+        self, graph_id: str, channel: str, node: str, sessions: Iterable[str]
+    ) -> None:
+        """Sessions of a machine do not hear a channel any more, others there do."""
+        heard = self._of(graph_id).get(channel, {})
+        if left := set(heard.get(node, ())) & set(sessions):
+            heard[node] = [one for one in heard[node] if one not in left]
             self._save(graph_id)
 
     def _of(self, graph_id: str) -> dict[str, dict[str, list[str]]]:

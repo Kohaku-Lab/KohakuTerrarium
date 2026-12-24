@@ -22,11 +22,13 @@ const props = defineProps({
   origin: { type: String, default: null },
   // The machine its creature is on, while that is away: it can be answered later.
   awayAt: { type: String, default: "" },
+  // The machine its creature runs on, when that is another one.
+  machine: { type: String, default: "" },
 })
 
 const emit = defineEmits(["reply"])
 
-const widget = computed(() => widgetFromLegacyMessage(props.message, props.awayAt))
+const widget = computed(() => widgetFromLegacyMessage(props.message, props.awayAt, props.machine))
 
 const host = {
   send(name, data) {

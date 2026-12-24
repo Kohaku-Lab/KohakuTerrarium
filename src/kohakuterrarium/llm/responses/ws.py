@@ -14,11 +14,11 @@ from importlib import metadata
 from typing import Any, AsyncIterator, Callable, NoReturn
 
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
+from kohakuterrarium.llm.responses.wire import event_field
 from kohakuterrarium.llm.responses.ws_recovery import (
     STATUS_EVENTS,
     ResponsesWSError,
     WSRecovery,
-    event_field,
     oversize_close,
 )
 from kohakuterrarium.utils.logging import get_logger

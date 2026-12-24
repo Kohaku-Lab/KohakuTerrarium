@@ -23,47 +23,33 @@ import sys
 from typing import Literal
 
 from kohakuterrarium.compose import Pure, factory
-from kohakuterrarium.core.config.load import load_agent_config
-from kohakuterrarium.core.config.types import ToolConfigItem
+from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 
 Category = Literal["code", "writing", "research", "general"]
 
 
 def make_classifier_config():
     """Build a tool-free classifier that emits one routing key."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = "classifier"
-    config.tools = []
-    config.subagents = []
-    config.system_prompt = (
-        "You are a task classifier. Given a user request, name its category:\n\n"
-        "- code: programming, debugging, code review\n"
-        "- writing: blog posts, documentation, creative writing\n"
-        "- research: factual questions, analysis, investigation\n"
-        "- general: anything else"
+    return AgentConfig(
+        name="classifier",
+        system_prompt=(
+            "You are a task classifier. Given a user request, name its category:\n\n"
+            "- code: programming, debugging, code review\n"
+            "- writing: blog posts, documentation, creative writing\n"
+            "- research: factual questions, analysis, investigation\n"
+            "- general: anything else"
+        ),
     )
-    return config
 
 
 def make_specialist_config(role: str, description: str):
     """Build a focused specialist and grant tools only to code tasks."""
-    config = load_agent_config("@kt-biome/creatures/general")
-    config.name = f"specialist-{role}"
-    config.tools = (
-        [
-            ToolConfigItem(name="read"),
-            ToolConfigItem(name="write"),
-            ToolConfigItem(name="edit"),
-            ToolConfigItem(name="bash"),
-            ToolConfigItem(name="glob"),
-            ToolConfigItem(name="grep"),
-        ]
-        if role == "code"
-        else []
+    tools = ("read", "write", "edit", "bash", "glob", "grep") if role == "code" else ()
+    return AgentConfig(
+        name=f"specialist-{role}",
+        system_prompt=f"You are a {description}. Help the user with their request.",
+        tools=[ToolConfigItem(name=tool) for tool in tools],
     )
-    config.subagents = []
-    config.system_prompt = f"You are a {description}. Help the user with their request."
-    return config
 
 
 def build_router():

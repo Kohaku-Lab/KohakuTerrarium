@@ -20,6 +20,12 @@ from kohakuterrarium.mcp.listing import (
     one_line,
     server_instructions,
 )
+from kohakuterrarium.mcp.refused import said_no
+from kohakuterrarium.session.file_note import (
+    FILE_NOTE,
+    MCP_MISSING,
+    file_note_text,
+)
 from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 
@@ -77,21 +83,33 @@ async def connect_servers(
     entries = [one for one in agent.config.mcp_servers or () if isinstance(one, dict)]
 
     async def connect(entry: dict[str, Any]) -> None:
-        await _connect_entry(agent._mcp_manager, entry)
+        if (error := await _connect_entry(agent._mcp_manager, entry)) is not None:
+            _tell_missing(agent, str(entry.get("name") or ""), error)
         settled()
 
     await asyncio.gather(*map(connect, entries))
 
 
-async def _connect_entry(manager: MCPClientManager, entry: dict[str, Any]) -> None:
-    """Connect one configured server; a failure leaves it out."""
+def _tell_missing(agent: Any, name: str, error: Exception) -> None:
+    """Tell the user that the creature works without the server ``name``."""
+    router = getattr(agent, "output_router", None)
+    if router is None or not name:
+        return
+    note = {"kind": MCP_MISSING, "server": name, "error": said_no(name, error)}
+    router.notify_activity(FILE_NOTE, file_note_text(note), metadata={"note": note})
+
+
+async def _connect_entry(
+    manager: MCPClientManager, entry: dict[str, Any]
+) -> Exception | None:
+    """Connect one configured server; a failure leaves it out and is returned."""
     try:
         config = MCPServerConfig.from_entry(entry)
         if not manager.may_connect(config):
             logger.info("MCP server left out: it runs code", server=config.name)
-            return
+            return None
         if not config.name:
-            return
+            return None
         logger.info(
             "MCP connecting",
             server=config.name,
@@ -101,13 +119,14 @@ async def _connect_entry(manager: MCPClientManager, entry: dict[str, Any]) -> No
         try:
             info = await manager.connect(config)
         except ConnectReplaced:
-            return
+            return None
         logger.info(
             "MCP connected",
             server=config.name,
             transport=config.transport,
             tools=len(info.tools),
         )
+        return None
     except Exception as e:
         server_name = entry.get("name", "")
         if server_name:
@@ -116,6 +135,7 @@ async def _connect_entry(manager: MCPClientManager, entry: dict[str, Any]) -> No
             except Exception:
                 pass
         logger.warning("Failed to connect MCP server", server=server_name, error=str(e))
+        return e
 
 
 def register_tools_for_servers(agent: Any) -> None:

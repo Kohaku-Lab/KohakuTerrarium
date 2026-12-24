@@ -8,7 +8,7 @@ A node process brings its sessions back itself; here it is only asked how that w
 """
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
@@ -27,7 +27,7 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.first_admin import first_admin
 from kohakuterrarium.api.auth.scopes import (
     _user_session_dir,
-    is_deleted,
+    is_shut,
     user_id_for_session_dir,
 )
 from kohakuterrarium.api.auth.db import connection
@@ -67,7 +67,7 @@ def service_resolver(app: Any):
                 if first is None:
                     return None
                 user_id = first.id
-            elif user_id is not None and is_deleted(user_id):
+            elif user_id is not None and is_shut(user_id):
                 return None
             return app.state.scopes.get_or_create(user_id).service
         if path_key(session_dir) == shared:
@@ -205,9 +205,24 @@ async def restore_on_boot(app: Any) -> list[dict]:
     return outcomes
 
 
-async def take_over(app: Any) -> None:
-    """Bring back what waited for the first administrator, once there is one."""
+def _rows_of(user_ids: Collection[int]) -> list[str]:
+    """The files of the sessions of these accounts that should run and do not."""
+    return [
+        row["path"]
+        for row in live_sessions().rows()
+        if user_id_for_session_dir(row.get("session_dir") or ".")[1] in user_ids
+        and not run_state.is_this_boot(row.get("boot_id"))
+    ]
+
+
+async def take_over(app: Any, back: Collection[int] = ()) -> None:
+    """Bring back what waited for the first administrator, once there is one, and the
+    sessions of the accounts ``back``, which are active again.
+    """
     moved = await asyncio.to_thread(settle_rows, app)
+    if back:
+        await app.state.scopes.all_stopped()
+        moved += await asyncio.to_thread(_rows_of, back)
     if not moved or not auto_resume_enabled():
         return
     before = getattr(app.state, "restore_task", None)
@@ -236,7 +251,7 @@ async def _bring_over(app: Any, moved: list[str], before: asyncio.Task | None) -
         app.state.restore_outcomes = [*others, *outcomes]
         restored = [o for o in outcomes if o.get("status") == "restored"]
         await _rejoin_teams(resolve, restored)
-    logger.info("The first administrator has the sessions", restored=len(restored))
+    logger.info("Sessions came back to their account", restored=len(restored))
 
 
 async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> list[dict]:
@@ -244,6 +259,8 @@ async def _brought_later(resolve: Callable[[str], Any], rows: list[dict]) -> lis
     rows, outcomes = await asyncio.to_thread(drop_merged, rows)
     for row in rows:
         service = await asyncio.to_thread(resolve, row["session_dir"])
+        if service is None:
+            continue
         # What it brought back when it started is not brought back twice.
         found = {
             path_key(outcome["path"]): outcome

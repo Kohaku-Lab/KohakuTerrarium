@@ -206,6 +206,8 @@ def build_rpm(args: argparse.Namespace) -> None:
             f"[{name}]\nname=KohakuTerrarium ({args.suite})\n"
             f"baseurl={args.site_url}/rpm/{args.suite}/$basearch\n"
             "enabled=1\ngpgcheck=1\nrepo_gpgcheck=1\n"
+            # the list and its signature may differ for minutes after a release
+            "skip_if_unavailable=1\n"
             f"gpgkey={args.site_url}/rpm/key.asc\n"
         ).encode(),
     )

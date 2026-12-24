@@ -5,7 +5,8 @@ Cancel; esc cancels. Inline asks the fields one at a time at the input (enter ke
 cancels).
 
 A field is ``{"name", "label", "value", "control": "text" | "select", "options", "hint"}``; an option is
-a value or ``{"label", "value"}``.
+a value or ``{"label", "value"}``. ``"when"`` takes the values so far and says whether the field is
+shown; one that is not shown is not in the answer.
 """
 
 import asyncio
@@ -24,6 +25,11 @@ if TYPE_CHECKING:
 # takes the values and returns why some are refused, by field name ("" for the form as a
 # whole); nothing: they are saved
 Save = Callable[[dict[str, str]], Awaitable[dict[str, str]]]
+
+
+def _shown(field: dict, values: dict[str, str]) -> bool:
+    when = field.get("when")
+    return when is None or when(values)
 
 
 # a longer hint reads like a value inside an empty field; all of them are below the form
@@ -86,6 +92,8 @@ class Forms:
     ) -> dict | None:
         values: dict[str, str] = {}
         for f in fields:
+            if not _shown(f, values):
+                continue
             label = f"{title} · {f['label']}"
             current = str(f.get("value", "") or "")
             if f.get("control") == "select":
@@ -119,7 +127,7 @@ class _Page:
     def __init__(
         self, shell: "KtuiShell", title: str, fields: list[dict], save: Save | None
     ):
-        self.shell, self._save = shell, save
+        self.shell, self._save, self._fields = shell, save, fields
         self.done: asyncio.Future = asyncio.get_running_loop().create_future()
         self.values = {f["name"]: str(f.get("value", "") or "") for f in fields}
         self.doc: Node = shell.app.add_document()
@@ -143,7 +151,9 @@ class _Page:
         )
         self._cells[""] = self.doc.add(Cell(role="output"))
         self._buttons = self._cells[""].add(buttons)
-        self._explain([f for f in fields if f.get("hint")])
+        # what each field is for, below the form: beside it there is no room
+        self._hints = self.doc.add(Text("", tone="faint"))
+        self._arrange()
         shell.app.show_document(self.doc, top=True)
 
     def _add(self, f: dict, width: int) -> None:
@@ -168,11 +178,16 @@ class _Page:
         if len(self._names) == 1:
             self.first = node
 
-    def _explain(self, fields: list[dict]) -> None:
-        """What each field is for, below the form: beside it there is no room."""
-        if fields:
-            lines = [f"{f['label']}: {f['hint']}" for f in fields]
-            self.doc.add(Text("\n" + "\n".join(lines), tone="faint"))
+    def _arrange(self) -> None:
+        """Draw the fields that the values ask for, with their hints."""
+        asked = [f for f in self._fields if _shown(f, self.values)]
+        self._asked = {f["name"] for f in asked}
+        for name, cell in self._cells.items():
+            if name:
+                cell.update(hidden=name not in self._asked)
+        lines = [f"{f['label']}: {f['hint']}" for f in asked if f.get("hint")]
+        text = "\n" + "\n".join(lines) if lines else ""
+        self._hints.update(value=text, hidden=not lines)
 
     def close(self, values: dict | None) -> None:
         if not self.done.done():
@@ -183,6 +198,8 @@ class _Page:
             if ev.kind == "change" and ev.value is not None:
                 typed = str(ev.value)
                 self.values[self._names[ev.id]] = self._values[ev.id].get(typed, typed)
+                with self.shell.app.batch():
+                    self._arrange()
             elif ev.kind == "submit":
                 self._next(ev.id)
             return True
@@ -199,7 +216,7 @@ class _Page:
 
     def _next(self, node_id: int) -> None:
         """Enter in a field: on to the next one, out of the last one saves."""
-        ids = list(self._nodes)
+        ids = [i for i, name in self._names.items() if name in self._asked]
         at = ids.index(node_id) + 1
         if at < len(ids):
             self._nodes[ids[at]].focus()
@@ -207,7 +224,7 @@ class _Page:
             self.shell.spawn(self._submit())
 
     async def _submit(self) -> None:
-        values = dict(self.values)
+        values = {k: v for k, v in self.values.items() if k in self._asked}
         wrong = await self._save(values) if self._save is not None else {}
         if not wrong:
             self.close(values)

@@ -244,7 +244,7 @@ async def main():
 asyncio.run(main())
 ```
 
-更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [程式化使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 裡可執行的腳本 (`terrarium_solo.py`、`terrarium_recipe.py`、`terrarium_hotplug.py`)。
+更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [程式化使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 裡可執行的腳本 (`terrarium_recipe.py`、`terrarium_hotplug.py`)。
 
 新程式碼請用 `Terrarium`。
 

@@ -19,6 +19,7 @@
     </TouchHeader>
     <MachineNotice v-if="machine && !room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice v-show="!room.keyboard.value" />
+    <ConfigNotes v-show="!room.keyboard.value" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <ChatTab class="absolute inset-0">
         <template #above="{ atEnd, find }">
@@ -41,10 +42,11 @@ import CreatureMark from "@/design/CreatureMark.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { conversationRows } from "@/features/session/model/phone/phoneModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { channelMembers, rosterPending, soleConfigName } from "@/features/session/model/sessionModel"
+import { besideSoleName, channelMembers, creatureOfTab, otherMachine, rosterPending } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
+import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
 import StripBar from "@/features/session/touch/StripBar.vue"
 import TouchLayers from "@/features/session/touch/TouchLayers.vue"
@@ -92,5 +94,7 @@ const about = computed(() => {
   const { description } = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value) || {}
   return [channel.value, description].filter(Boolean).join(" · ")
 })
-const line = computed(() => about.value || (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [soleConfigName(ctx.instance.value, name.value), ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
+// What the open conversation of a team is on, when that is another machine.
+const machineOpen = computed(() => ((ctx.instance.value?.creatures || []).length > 1 ? otherMachine(creatureOfTab(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName)) : ""))
+const line = computed(() => about.value || (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [besideSoleName(ctx.instance.value, name.value), machineOpen.value, ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
 </script>

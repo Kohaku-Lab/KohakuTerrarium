@@ -36,7 +36,7 @@ class InputConfigIn(_ConfigIn):
     type: str = "cli"
     module: str | None = None
     class_name: str | None = None
-    prompt: str = "> "
+    prompt: str | None = None
     options: dict[str, Any] = Field(default_factory=dict)
 
 

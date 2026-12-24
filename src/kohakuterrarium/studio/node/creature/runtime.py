@@ -75,7 +75,7 @@ async def count_running_jobs(service: Any) -> int:
 
 @node_op("creatures.reload_credentials")
 async def reload_credentials(service: Any) -> int:
-    """Let every model of this node read its key again; how many changed."""
+    """Let the creatures of this node read their keys again; how many got another."""
     rotated = 0
     for creature in service.engine.list_creatures():
         try:

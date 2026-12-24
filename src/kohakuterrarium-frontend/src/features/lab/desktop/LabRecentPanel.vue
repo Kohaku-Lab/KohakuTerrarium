@@ -1,5 +1,5 @@
 <template>
-  <aside class="kt-v2-panel kt-v2-edge relative shrink-0 border-l flex flex-col min-h-0" :style="collapsed ? null : { width: `${width}px` }" :class="collapsed ? 'w-12' : ''" data-test="lab-recent">
+  <aside ref="panelEl" class="kt-v2-panel kt-v2-edge shrink-0 border-l flex flex-col min-h-0" :style="collapsed ? null : { width: `${width}px` }" :class="[collapsed ? 'w-12' : '', floating ? 'absolute inset-y-0 right-0 z-5 max-w-full shadow-lg' : 'relative']" data-test="lab-recent">
     <div v-if="!collapsed" class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" :title="t('lab.recentPanel.resize')" data-test="lab-recent-grip" @pointerdown="startDrag" @dblclick="resetWidth" />
     <template v-if="collapsed">
       <div class="flex flex-col items-center gap-1 py-2">
@@ -36,26 +36,23 @@ import { useIndexReading } from "@/features/history/list/useIndexReading"
 import LabRecentRow from "@/features/lab/desktop/LabRecentRow.vue"
 import LabStatsLine from "@/features/lab/desktop/LabStatsLine.vue"
 import { useResizableWidth } from "@/design/split/useResizableWidth"
+import { useSidePanel } from "@/design/split/useSidePanel"
 import { useI18n } from "@/platform/i18n/i18n"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The lab's right panel: the latest saved sessions, one open at a time for
  * its details, All history, and the lab's numbers at the foot. Resizable by
  * its grip (double-click resets) or collapsed to an icon strip; both choices
- * are remembered.
+ * are remembered. A lab of little width has the strip.
  */
 const props = defineProps({ recent: { type: Object, required: true } })
 
-const COLLAPSED_KEY = "kt.lab.recent.collapsed"
+/** In rem: the running sessions keep one tile of their smallest width beside it. */
+const ROOM = 42
 const { t } = useI18n()
 const { width, dragging, startDrag, reset: resetWidth } = useResizableWidth({ key: "kt.lab.recent.width", min: 240, max: 560, initial: 320, edge: "left" })
-const collapsed = ref(readLocalPref(COLLAPSED_KEY) === "1")
+const panelEl = ref(null)
+const { collapsed, floating, toggle } = useSidePanel({ key: "kt.lab.recent.collapsed", panel: panelEl, room: ROOM })
 const openKey = ref(null)
 const { line } = useIndexReading(() => props.recent.loading.value)
-
-function toggle() {
-  collapsed.value = !collapsed.value
-  writeLocalPref(COLLAPSED_KEY, collapsed.value ? "1" : "0")
-}
 </script>

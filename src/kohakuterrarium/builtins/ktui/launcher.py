@@ -1,6 +1,7 @@
 """The ``kt-ui`` launcher: one docked picker before any session starts, with a group column:
 
-* **running**: sessions in a reachable KT server; picking one offers attach or stop;
+* **running**: sessions in the KT servers of this machine, or in the named one; picking one
+  offers attach or stop;
 * **recent**: saved sessions (type to search); picking one offers resume, rename, delete;
 * each catalog source: its creatures and terrariums, to start.
 
@@ -18,19 +19,23 @@ from kohakutui.ui import Card, Confirm, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import literal, one_line, size_text
 from kohakuterrarium.builtins.ktui.servers import (
-    running_sessions,
-    server_url,
+    delete_session,
+    rename_session,
+    running_everywhere,
     stop_session,
 )
 from kohakuterrarium.builtins.ktui.sessions import (
     damage_in,
     damaged_line,
     recent_sessions,
+    session_dir,
 )
 from kohakuterrarium.builtins.ktui.starting import runnables
 from kohakuterrarium.builtins.ktui.words import many, say, tell
 from kohakuterrarium.computer.desks import delete_desks_of
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.machines import HOST_NODE
 from kohakuterrarium.session.repair.words import UNREADABLE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (
@@ -38,6 +43,7 @@ from kohakuterrarium.studio.persistence.deletion import (
     describe_deletion,
     session_ids,
 )
+from kohakuterrarium.studio.persistence.listed.rows import row_in
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.sessions.deleting import count_desks
 from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
@@ -50,7 +56,7 @@ SEP = "|"
 STARTER = "@kt-biome"
 
 
-def _running_items(url: str, sessions: list[dict]) -> list[dict]:
+def _running_items(sessions: list[dict]) -> list[dict]:
     items = []
     for s in sessions:
         # the listing gives a count; a full session record gives the creatures
@@ -61,11 +67,14 @@ def _running_items(url: str, sessions: list[dict]) -> list[dict]:
             names = ", ".join(
                 str(c.get("name", "")) for c in creatures if isinstance(c, dict)
             )
+        node = s.get("node_id") or HOST_NODE
+        where = "" if node == HOST_NODE else say("on {machine}", machine=node)
+        about = (names or "—", where, s["session_id"])
         items.append(
             {
                 "label": str(s.get("name") or s["session_id"]),
-                "detail": one_line(f"{names or '—'} · {s['session_id']}", 60),
-                "value": f"attach:{url}{SEP}{s['session_id']}",
+                "detail": one_line(" · ".join(filter(None, about)), 60),
+                "value": f"attach:{s['url']}{SEP}{s['session_id']}",
                 "group": say("running"),
             }
         )
@@ -97,10 +106,20 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
     return str(answer) if answer else None
 
 
-async def _saved(app: App, path: str, called: str) -> tuple[str, str] | None:
+async def _saved(
+    app: App, path: str, called: str, running: list[dict]
+) -> tuple[str, str] | None:
     """Resume / rename / delete for one saved session, as far as its file allows it; None goes
-    back to the list."""
+    back to the list. The server that runs it, among ``running``, renames and deletes it.
+    """
     name = normalize_session_stem(Path(path))
+    row = await asyncio.to_thread(row_in, session_dir(), Path(path))
+    names = row.names if row else (name,)
+    url = ""
+    for one in running:
+        # A copy of a worker's session is named by the id, a file made here by its own name.
+        for known in {one["saved_name"], one["session_id"]} & {*names}:
+            name, url = known, one["url"]
     damage = await asyncio.to_thread(damage_in, path)
     items = [
         {"label": say("resume"), "value": "resume"},
@@ -123,22 +142,50 @@ async def _saved(app: App, path: str, called: str) -> tuple[str, str] | None:
                 Prompt(question=say("New title for {name}", name=called))
             )
             if title and str(title).strip():
-                store = await asyncio.to_thread(SessionStore, path)
-                try:
-                    await set_title(store, str(title).strip())
-                    await reindex(store)
-                finally:
-                    await asyncio.to_thread(store.close, update_status=False)
-                app.notify(say("renamed: {title}", title=str(title).strip()), "success")
+                await _rename(app, path, name, str(title).strip(), url)
         case "delete":
-            await _delete(app, name)
+            await _delete(app, name, names, url)
     return None
 
 
-async def _delete(app: App, name: str) -> None:
-    """Delete a session once confirmed; its pictures and other files only when chosen."""
-    about = await asyncio.to_thread(describe_deletion, name)
-    sessions = await asyncio.to_thread(session_ids, session_targets_of(name))
+async def _rename(app: App, path: str, name: str, title: str, url: str) -> None:
+    if url:
+        if error := await rename_session(url, name, title):
+            app.notify(say("not saved: {why}", why=one_line(error, 90)), "error")
+            return
+    else:
+        store = await asyncio.to_thread(SessionStore, path)
+        try:
+            await set_title(store, title)
+            await reindex(store)
+        finally:
+            await asyncio.to_thread(store.close, update_status=False)
+    app.notify(say("renamed: {title}", title=title), "success")
+
+
+def _describe(names: tuple[str, ...]) -> tuple[dict | None, set[str]]:
+    """What deleting the sessions ``names``, one team, concerns, and their ids (blocking)."""
+    found = [about for name in names if (about := describe_deletion(name))]
+    ids = {one for name in names for one in session_ids(session_targets_of(name))}
+    if not found:
+        return None, ids
+    nodes = dict.fromkeys(node for about in found for node in about["nodes"])
+    return {
+        "node": ", ".join(nodes),
+        "shown_elsewhere": any(about["shown_elsewhere"] for about in found),
+        **{key: sum(a[key] for a in found) for key in ("files", "bytes", "pearls")},
+    }, ids
+
+
+async def _delete(
+    app: App, name: str, names: tuple[str, ...] = (), url: str = ""
+) -> None:
+    """Delete a session once confirmed; its pictures and other files only when chosen.
+
+    ``names`` are the sessions of its team, ``url`` the server that runs it.
+    """
+    names = names or (name,)
+    about, sessions = await asyncio.to_thread(_describe, names)
     if about is None:
         app.notify(say("{name} is not there any more", name=name), "warning")
         return
@@ -187,13 +234,32 @@ async def _delete(app: App, name: str) -> None:
         Card(title=title, body=body, actions=actions, default="back")
     )
     if choice in ("keep", "all"):
-        done = await asyncio.to_thread(delete_saved, name, artifacts=choice == "all")
+        error, stay = await _delete_now(name, names, url, choice == "all")
+        if error:
+            app.notify(say("not deleted: {why}", why=one_line(error, 90)), "error")
+            return
         told = [say("deleted {name}", name=name)]
-        if done.artifacts == "kept":
+        if stay:
             told.append(say("its files stay"))
         if choice == "all" and await delete_desks_of(sessions):
             told.append(say("a desktop could not be deleted"))
         app.notify("; ".join(told), "success")
+
+
+async def _delete_now(
+    name: str, names: tuple[str, ...], url: str, artifacts: bool
+) -> tuple[str, bool]:
+    """Why the session was not deleted, "" when it was, and whether files of it stay."""
+    if url:
+        return await delete_session(url, name, artifacts=artifacts) or "", False
+    stay = False
+    for one in names:
+        try:
+            done = await asyncio.to_thread(delete_saved, one, artifacts=artifacts)
+        except (OSError, KTError) as exc:
+            return str(exc) or type(exc).__name__, stay
+        stay = stay or done.artifacts == "kept"
+    return "", stay
 
 
 async def _running(app: App, value: str, name: str) -> tuple[str, str] | str | None:
@@ -240,9 +306,8 @@ async def launch(
 ) -> tuple[str, str] | None:
     """Runs the launcher in the terminal (inline; ``app``: another one) until something is
     chosen."""
-    base = server_url(url)
     running, runnables = await asyncio.gather(
-        running_sessions(base), asyncio.to_thread(_runnable_items)
+        running_everywhere(url), asyncio.to_thread(_runnable_items)
     )
     app = app or App(mode="inline", interrupt="event")
     app.start()
@@ -250,7 +315,7 @@ async def launch(
     try:
         while True:
             items = [
-                *_running_items(base, running),
+                *_running_items(running),
                 *(
                     {**i, "group": say("recent"), "value": f"saved:{i['value']}"}
                     for i in await asyncio.to_thread(recent_sessions)
@@ -268,29 +333,31 @@ async def launch(
             if verb == "attach":
                 called = next(i["label"] for i in items if i["value"] == picked)
                 chosen = await _running(app, value, called)
-                if chosen == "stopped":
-                    running = await running_sessions(base)
-                    continue
             else:
                 called = next(i["label"] for i in items if i["value"] == picked)
-                chosen = await _saved(app, value, called)
-            if chosen is not None:
+                chosen = await _saved(app, value, called, running)
+            if chosen not in (None, "stopped"):
                 return chosen
+            if running:
+                running = await running_everywhere(url)
     finally:
         app.stop()
 
 
 async def pick_running(
     url: str, sessions: list[dict], app: App | None = None
-) -> str | None:
-    """One of ``sessions`` (running at ``url``) by its id, or None."""
+) -> tuple[str, str] | None:
+    """One of ``sessions`` as its server and id, or None; ``url`` is the server named first."""
     app = app or App(mode="inline", interrupt="event")
     app.start()
     tell(app)
     try:
         picked = await _picker(
-            app, _running_items(url, sessions), say("Attach · {url}", url=url)
+            app, _running_items(sessions), say("Attach · {url}", url=url)
         )
     finally:
         app.stop()
-    return picked.rpartition(SEP)[2] if picked else None
+    if not picked:
+        return None
+    at, _, session_id = picked.partition(":")[2].rpartition(SEP)
+    return at, session_id

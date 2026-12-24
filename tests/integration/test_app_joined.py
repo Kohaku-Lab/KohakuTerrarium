@@ -19,9 +19,12 @@ import httpx
 import pytest
 import websockets
 
+from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.ktui.servers import running_everywhere
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -88,6 +91,22 @@ async def _hear(port, given):
         return False
 
 
+async def _shown_in_ktui():
+    """The running sessions a terminal finds that open there, each with the port of its KT."""
+    opened = {}
+    for one in await running_everywhere():
+        session = RemoteSession(one["url"], one["session_id"])
+        await session.open()
+        link = asyncio.create_task(session.run())
+        try:
+            await wait_until(lambda: session.connected, what="the socket", timeout=20)
+            opened[one["session_id"]] = httpx.URL(one["url"]).port
+        finally:
+            link.cancel()
+            await session.close()
+    return opened
+
+
 class TestAppJoinedIntegration:
     def test_a_program_of_this_user_joins_the_app(self, tmp_path, monkeypatch):
         config = tmp_path / "kt"
@@ -143,6 +162,8 @@ class TestAppJoinedIntegration:
                 headers={"X-KT-Program-Pass": given},
             )
             assert started.status_code == 200, started.text
+            # A terminal finds the app without being told and shows the session.
+            assert asyncio.run(_shown_in_ktui()) == {started.json()["session_id"]: port}
             (lock,) = (tmp_path / "sessions").glob("*.lock")
             with pytest.raises(SessionLockedError, match="the KohakuTerrarium app"):
                 SessionStore(lock.with_suffix(""), writer_lock=True)

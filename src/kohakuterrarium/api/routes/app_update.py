@@ -17,6 +17,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
+from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes._local import is_source_development
@@ -38,6 +39,11 @@ is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_i
 is_legacy_bundle = deferred("kohakuterrarium.launcher.migration:is_legacy_bundle")
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 describe_package = deferred("kohakuterrarium.launcher.runtime_info:describe_package")
+describe_old_copies = deferred(
+    "kohakuterrarium.launcher.old_copies:describe_old_copies"
+)
+find_old_copies = deferred("kohakuterrarium.launcher.old_copies:find_old_copies")
+remove_old_copies = deferred("kohakuterrarium.launcher.old_copies:remove_old_copies")
 describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
 package_pointer = deferred("kohakuterrarium.launcher.runtime_info:package_pointer")
 list_installed_versions = deferred(
@@ -158,6 +164,27 @@ async def get_runtime(request: Request) -> dict[str, Any]:
     """Return the active release, the installed ones and the shipped one."""
     _wrapper_mode_only(request)
     return await asyncio.to_thread(describe_runtime)
+
+
+class ChosenCopies(BaseModel):
+    """Which rows of ``GET /old-copies`` to delete."""
+
+    ids: list[str]
+
+
+@router.get("/old-copies", dependencies=[Depends(require_operator)])
+async def get_old_copies(request: Request) -> dict[str, Any]:
+    """Releases of KT and libraries for another Python that this KT no longer uses."""
+    _wrapper_mode_only(request)
+    return describe_old_copies(await asyncio.to_thread(find_old_copies))
+
+
+@router.post("/old-copies/delete", dependencies=[Depends(require_operator)])
+async def delete_old_copies(request: Request, chosen: ChosenCopies) -> dict[str, Any]:
+    """Delete them; the new list, with the ids of those a program uses in ``kept``."""
+    _wrapper_mode_only(request)
+    left, kept = await asyncio.to_thread(remove_old_copies, chosen.ids)
+    return {**describe_old_copies(left), "kept": kept}
 
 
 @router.post("/feeds/probe")

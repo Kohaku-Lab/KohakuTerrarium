@@ -21,6 +21,7 @@ from kohakuterrarium.mcp.listing import (
     search_tools,
     server_instructions,
 )
+from kohakuterrarium.mcp.refused import said_no
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
@@ -448,7 +449,10 @@ class MCPCallTool(BaseTool):
             return ToolResult(error=str(e))
         except Exception as e:
             logger.error("MCP call failed", server=server, tool=tool, error=str(e))
-            return ToolResult(error=f"MCP call failed: {e}")
+            told = said_no(server, e)
+            return ToolResult(
+                error=told if told != str(e) else f"MCP call failed: {told}"
+            )
 
 
 @register_builtin("mcp_list_resources")
@@ -754,7 +758,7 @@ class MCPConnectTool(BaseTool):
                 error="MCP SDK not installed. Install with: pip install mcp"
             )
         except MCPError as e:
-            return ToolResult(error=str(e))
+            return ToolResult(error=said_no(name, e))
         except Exception as e:
             return ToolResult(error=f"Failed to connect to {name}: {e}")
 

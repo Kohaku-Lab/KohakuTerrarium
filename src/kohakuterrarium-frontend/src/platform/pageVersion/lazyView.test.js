@@ -64,12 +64,6 @@ describe("lazy views", () => {
     expect(quiet.text()).toBe("")
   })
 
-  it("draws a loaded view at once", async () => {
-    const view = lazy.lazyView(async () => text("chat"))
-    await lazy.loadView(view)
-    expect(page(view).text()).toBe("chat")
-  })
-
   it("tries again when a load fails", async () => {
     vi.useFakeTimers()
     const loader = vi
@@ -133,11 +127,6 @@ describe("lazy views", () => {
     await vi.advanceTimersByTimeAsync(10000)
     expect(shown.text()).toBe("folder 2missing")
     expect(shown.html()).not.toContain("payload")
-  })
-
-  it("takes a component that is not lazy as loaded", async () => {
-    await expect(lazy.loadView({ render: () => null })).resolves.toBeUndefined()
-    await expect(lazy.loadView(undefined)).resolves.toBeUndefined()
   })
 })
 

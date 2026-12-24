@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+TAURI_CONF = REPO_ROOT / "packaging/desktop/src-tauri/tauri.conf.json"
 MARK = "installed-by.json"
 HOMEPAGE = "https://terrarium.kohaku-lab.org"
 MAINTAINER = "Kohaku-Lab <https://github.com/Kohaku-Lab/KohakuTerrarium/issues>"
@@ -64,8 +65,8 @@ KT = Package(
         "Build and run teams of AI agents: kt-ui opens the terminal interface, "
         "kt serve the web interface, and kt runs and manages creatures."
     ),
-    deb_depends=(f"libc6 (>= {GLIBC})",),
-    rpm_requires=(f"glibc >= {GLIBC}",),
+    deb_depends=(f"libc6 (>= {GLIBC})", "ca-certificates"),
+    rpm_requires=(f"glibc >= {GLIBC}", "ca-certificates"),
 )
 DESKTOP = Package(
     name="kohakuterrarium",
@@ -76,12 +77,14 @@ DESKTOP = Package(
     description="Build and run teams of AI agents in a desktop app.",
     deb_depends=(
         f"libc6 (>= {GLIBC})",
+        "ca-certificates",
         "libayatana-appindicator3-1",
         "libwebkit2gtk-4.1-0",
         "libgtk-3-0t64 | libgtk-3-0",
     ),
     rpm_requires=(
         f"glibc >= {GLIBC}",
+        "ca-certificates",
         "libayatana-appindicator3.so.1()(64bit)",
         "libgtk-3.so.0()(64bit)",
         "libwebkit2gtk-4.1.so.0()(64bit)",
@@ -120,10 +123,30 @@ def fill_kt(root: Path, home: Path, runtime: Path) -> None:
     run("tar", "-xzf", runtime, "-C", home, "--strip-components=1")
 
 
+def session_type() -> str:
+    """What tells a Linux desktop which files are sessions, so that they open in the app."""
+    kind = json.loads(TAURI_CONF.read_text())["bundle"]["fileAssociations"][0]
+    globs = "".join(f'    <glob pattern="*.{end}"/>\n' for end in kind["ext"])
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">\n'
+        f'  <mime-type type="{kind["mimeType"]}">\n'
+        f'    <comment>{kind["description"]}</comment>\n'
+        '    <sub-class-of type="application/vnd.sqlite3"/>\n'
+        f'    <icon name="{DESKTOP.name}"/>\n'
+        f"{globs}"
+        "  </mime-type>\n"
+        "</mime-info>\n"
+    )
+
+
 def fill_desktop(root: Path, home: Path, desktop_deb: Path) -> None:
-    """What Tauri packed, without the packed release."""
+    """What Tauri packed, without the packed release, and the type of the session files."""
     run("dpkg-deb", "-x", desktop_deb, root)
     shutil.rmtree(home / "bundled-release")
+    types = root / "usr/share/mime/packages" / f"{DESKTOP.name}.xml"
+    types.parent.mkdir(parents=True)
+    types.write_text(session_type())
 
 
 def add_release(package: Package, home: Path, tree: Path) -> None:

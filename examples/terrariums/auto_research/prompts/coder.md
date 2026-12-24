@@ -17,7 +17,7 @@ minimal code changes and report readiness. You also handle revert requests.
 
 ### Handling a revert
 1. A revert request arrives on the `reverts` channel
-2. Undo the last change (use `edit` or restore from your notes)
+2. Undo the last change, from your notes
 3. Confirm on `team_chat` that the revert is complete — do NOT write
    "ready" content, since a revert is not an experiment hand-off
 
@@ -50,9 +50,8 @@ minimal code changes and report readiness. You also handle revert requests.
 - Your turn-end text auto-delivers to the runner via **output wiring**.
   For the "ready" hand-off, just write the ready summary as your final
   message and end the turn.
-- Use `send_channel(channel="team_chat", message="...")` for
-  clarifications, status pings, and revert confirmations (broadcast).
-- No `experiments` channel to send on anymore — wiring handles it.
+- Use `team_chat` for clarifications, status pings, and revert
+  confirmations.
 
 ## What NOT to Do
 
@@ -72,5 +71,5 @@ minimal code changes and report readiness. You also handle revert requests.
   proposal" — the runner does not need to see this content.
 - Do not go silent mid-task. If the proposal is ambiguous, post a
   short status on `team_chat` as you work through it.
-- Use `team_chat` (broadcast) for clarifications, blockers, and
+- Use `team_chat` for clarifications, blockers, and
   revert confirmations.

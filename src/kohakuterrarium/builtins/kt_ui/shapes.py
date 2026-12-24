@@ -84,7 +84,8 @@ def _step_shape(item: Any) -> str | None:
         return None
     if not isinstance(item, dict) or "title" not in item:
         return "a step is a string or {title, detail, status}"
-    if item.get("status", "todo") not in STEP_STATUS:
+    status = item.get("status", "todo")
+    if status not in STEP_STATUS and "{{" not in str(status):
         return f"a step status is one of {', '.join(STEP_STATUS)}"
     return None
 

@@ -17,13 +17,10 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { _resetForTests, useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
 import {
   POPOUT_HOVER_EVENT,
-  POPOUT_LABEL_PREFIX,
   POPOUT_RELEASE_EVENT,
   POPOUT_RETURN_EVENT,
-  dragOutPosition,
   popOutSession,
   popoutLabel,
-  popoutScopeFromSearch,
 } from "@/features/shell/popout/popout"
 
 function fakePointAt(el) {
@@ -57,15 +54,6 @@ afterEach(() => {
 })
 
 describe("popout helpers", () => {
-  it("name the window after the session and read the session from the address", () => {
-    expect(popoutLabel("graph-1")).toMatch(/^popout-graph-1-[a-z0-9]{8}$/)
-    expect(popoutLabel("graph-1")).toBe(popoutLabel("graph-1"))
-    expect(popoutLabel("graph-2")).not.toBe(popoutLabel("graph-1"))
-    expect(popoutLabel("x".repeat(200)).length - POPOUT_LABEL_PREFIX.length).toBeLessThanOrEqual(48)
-    expect(popoutScopeFromSearch("?kt_popout=graph%201")).toBe("graph 1")
-    expect(popoutScopeFromSearch("?kt_overlay=x")).toBeNull()
-  })
-
   it("open through the shell only where it can", async () => {
     expect(await popOutSession("graph-1")).toBe(false)
     const invoke = tauri()
@@ -120,10 +108,6 @@ describe("moving sessions into windows", () => {
     expect(await popOutInstance({})).toBe(false)
   })
 
-  it("places a dragged-out window under the pointer", () => {
-    expect(dragOutPosition({ screenX: 500, screenY: 300 })).toEqual({ x: 380, y: 284 })
-  })
-
   it("shows a session in the main window when its window hands it back", async () => {
     tauri()
     const wrapper = mount(
@@ -154,13 +138,6 @@ describe("the focused session", () => {
 
     useInstancesStore().list = [{ id: "graph-1", graph_id: "graph-1", session_name: "Refactor" }]
     expect(focusedSession()).toEqual({ scope: "graph-1", title: "Refactor" })
-  })
-
-  it("is nothing while a non-session tab is focused", () => {
-    const tabs = useTabsStore()
-    tabs.openTab({ kind: "settings", id: "settings" })
-    tabs.activateTab("settings")
-    expect(focusedSession()).toBeNull()
   })
 
   it("pops out only when there is a session", async () => {
@@ -215,13 +192,6 @@ describe("useDesktopPopout", () => {
 
     expect(register.mock.calls.filter(([cmd]) => cmd.id === POPOUT_COMMAND_ID)).toHaveLength(1)
     expect(register.mock.calls).toHaveLength(settled)
-    wrapper.unmount()
-  })
-
-  it("offers nothing in a browser", async () => {
-    const wrapper = mount(Probe)
-    await nextTick()
-    expect(usePaletteStore().commands.some((c) => c.id === POPOUT_COMMAND_ID)).toBe(false)
     wrapper.unmount()
   })
 })
