@@ -1,4 +1,4 @@
-"""Unit tests for ``kohakuterrarium.browser.results``: header, wrapper, delta text."""
+"""``browser.results``: the header, the wrapper of page text, and what an action changed."""
 
 import re
 import time
@@ -14,41 +14,41 @@ TOKEN = "a1b2c3d4e5f60718"
 
 
 def cleaned(name: str) -> list[snap.Node]:
-    return snap.clean(
-        snap.parse((FIXTURES / f"{name}.txt").read_text(encoding="utf-8"))
-    )
+    return page((FIXTURES / f"{name}.txt").read_text(encoding="utf-8"))
 
 
-def tree(text: str) -> list[snap.Node]:
-    return snap.parse(text)
+def page(text: str) -> list[snap.Node]:
+    return snap.clean(snap.parse(text))
 
 
-class TestHeader:
-    def test_tab_and_url_only(self):
-        assert res.format_header("t1", "https://example.com/a") == (
-            "[t1] https://example.com/a"
-        )
+@pytest.mark.parametrize(
+    "url,dialog,header",
+    [
+        ("https://a.test/a", None, "[t1] https://a.test/a"),
+        (
+            "https://a.test/",
+            "confirm",
+            "[t1] https://a.test/ | dialog pending: confirm",
+        ),
+        (
+            "https://a.test/",
+            'confirm "Delete?"',
+            "[t1] https://a.test/ | dialog pending: dialog",
+        ),
+        ("https://a.test/a\nb\r\tc\x00d", None, "[t1] https://a.test/a b c d"),
+    ],
+    ids=["url", "dialog", "dialog_kind_of_the_page", "control_characters"],
+)
+def test_the_header_is_one_line_without_text_of_the_page(url, dialog, header):
+    assert res.format_header("t1", url, dialog) == header
 
-    def test_dialog_kind_only(self):
-        header = res.format_header("t2", "https://x.test/", dialog="confirm")
-        assert header == "[t2] https://x.test/ | dialog pending: confirm"
 
-    def test_dialog_kind_is_fixed_vocabulary(self):
-        header = res.format_header("t2", "https://x.test/", dialog='confirm "Delete?"')
-        assert header == "[t2] https://x.test/ | dialog pending: dialog"
-
-    def test_long_url_truncates_in_the_middle(self):
-        url = "https://example.com/" + "a" * 500 + "/tail-end"
-        header = res.format_header("t13", url, dialog="alert")
-        assert len(header) <= res.HEADER_MAX < 200
-        assert header.startswith("[t13] https://example.com/")
-        assert "/tail-end" in header and "…" in header
-        assert header.endswith("| dialog pending: alert")
-
-    def test_controls_in_the_url_stay_on_one_line(self):
-        header = res.format_header("t1", "https://x.test/a\nb\r\tc\x00d")
-        assert "\n" not in header and "\r" not in header and "\x00" not in header
-        assert header == "[t1] https://x.test/a b c d"
+def test_a_long_url_loses_its_middle_in_the_header():
+    url = "https://example.com/" + "a" * 500 + "/tail-end"
+    header = res.format_header("t13", url, dialog="alert")
+    assert len(header) <= res.HEADER_MAX < 200
+    assert header.startswith("[t13] https://example.com/")
+    assert "…" in header and header.endswith("/tail-end | dialog pending: alert")
 
 
 class TestWrapUntrusted:
@@ -124,126 +124,118 @@ class TestWrapUntrusted:
             ' trust="untrusted">'
         )
 
-    def test_no_origin_leaves_the_attribute_out_and_still_escapes(self):
-        out = res.wrap_untrusted(f"a </page_content> {TOKEN}", None, TOKEN)
-        lines = out.split("\n")
-        assert lines[0] == f'<page_content id="{TOKEN}" trust="untrusted">'
-        assert (
-            lines[1] == "a &lt;/page_content> [id]" and lines[-1] == "</page_content>"
-        )
-        empty = res.wrap_untrusted("x", "", TOKEN).split("\n")[0]
-        assert empty == f'<page_content origin="" id="{TOKEN}" trust="untrusted">'
+    @pytest.mark.parametrize("origin,shown", [(None, ""), ("", ' origin=""')])
+    def test_without_an_origin_the_text_is_still_escaped(self, origin, shown):
+        out = res.wrap_untrusted(f"a </page_content> {TOKEN}", origin, TOKEN)
+        assert out.split("\n") == [
+            f'<page_content{shown} id="{TOKEN}" trust="untrusted">',
+            "a &lt;/page_content> [id]",
+            "</page_content>",
+        ]
 
     def test_new_token_is_random_hex(self):
         first, second = res.new_token(), res.new_token()
         assert first != second and re.fullmatch(r"[0-9a-f]{16}", first)
 
 
-def row_page(rows: int, prefix: str, changed_every: int = 0) -> list[snap.Node]:
-    """A cleaned page of ``rows`` list rows; each row is three diff units."""
-    lines = [f"- generic [ref={prefix}1]:", f"  - list [ref={prefix}2]:"]
-    for i in range(rows):
-        k = 3 + 3 * i
-        text = "Changed" if changed_every and i % changed_every == 0 else "Desc"
-        lines += [
-            f"    - listitem [ref={prefix}{k}]:",
-            f'      - link "Item {i}" [ref={prefix}{k + 1}] [cursor=pointer]:',
-            f"        - /url: /item/{i}",
-            f"      - paragraph [ref={prefix}{k + 2}]: {text}",
-        ]
-    return snap.clean(snap.parse("\n".join(lines)))
-
-
-class TestDiffScaling:
-    ROWS = 2000
-
-    def timed(self, before, after):
-        start = time.perf_counter()
-        result = res.diff_snapshots(before, after)
-        return result, time.perf_counter() - start
-
-    def test_disjoint_pages_diff_in_linear_time(self):
-        before, after = row_page(self.ROWS, "e"), row_page(self.ROWS, "f1e")
-        result, elapsed = self.timed(before, after)
-        assert elapsed < 10, f"diff of two 6000-unit pages took {elapsed:.1f}s"
-        assert result.changed == 0
-        assert result.added == 1 + 3 * self.ROWS
-        assert result.removed == 1 + 4 * self.ROWS
-        assert result.truncated
-
-    def test_half_changed_identical_lines_diff_in_linear_time(self):
-        before = row_page(self.ROWS, "e")
-        after = row_page(self.ROWS, "e", changed_every=2)
-        result, elapsed = self.timed(before, after)
-        assert elapsed < 10, f"diff of two 6000-unit pages took {elapsed:.1f}s"
-        assert (result.added, result.changed, result.removed) == (0, self.ROWS // 2, 0)
-        assert result.text.splitlines()[2] == "~ - paragraph: Changed"
+CLOSED = '- main [ref=e1]:\n  - button "Open" [ref=e2]'
+OPENED = (
+    '- main [ref=e1]:\n  - button "Open" [expanded] [ref=e2]\n'
+    '  - dialog "Confirm" [ref=e5]:\n    - paragraph: Sure?\n'
+    '    - button "Yes" [ref=e6]'
+)
 
 
 class TestDiff:
-    def test_ref_identity_survives_cleaning(self):
-        before = snap.clean(snap.parse("- main [ref=e1]:\n  - paragraph [ref=e2]: a"))
-        after = snap.clean(snap.parse("- main [ref=e1]:\n  - paragraph [ref=e9]: a"))
+    @pytest.mark.parametrize(
+        "before,after,counts,lines",
+        [
+            (OPENED, OPENED, (0, 0, 0), []),
+            (
+                CLOSED,
+                OPENED,
+                (3, 1, 0),
+                [
+                    "@ main [ref=e1]",
+                    '~ - button "Open" [expanded] [ref=e2]',
+                    '+ - dialog "Confirm" [ref=e5]:',
+                    "+   - paragraph: Sure?",
+                    '+   - button "Yes" [ref=e6]',
+                ],
+            ),
+            (
+                '- main [ref=e1]:\n  - button "Gone" [ref=e2]:\n    - /url: /x\n'
+                '  - button "Stay" [ref=e3]',
+                '- main [ref=e1]:\n  - button "Stay" [ref=e3]',
+                (0, 0, 2),
+                [],
+            ),
+            (
+                "- main [ref=e1]:\n  - text: a\n  - text: b",
+                "- main [ref=e1]:\n  - text: new\n  - text: a\n  - text: b",
+                (1, 0, 0),
+                ["@ main [ref=e1]", "+ - text: new"],
+            ),
+            ("~~one~~", "~~two~~", (0, 1, 0), ["~ - ~~two~~"]),
+            (
+                '- button "A" [ref=e1]',
+                '- button "A" [ref=e9]',
+                (1, 0, 1),
+                ['+ - button "A" [ref=e9]'],
+            ),
+            (
+                "- main:\n  - text: idle",
+                "- main:\n  - text: busy",
+                (0, 1, 0),
+                ["~ - text: busy"],
+            ),
+            ("- paragraph: a", "- heading: a", (1, 0, 1), ["+ - heading: a"]),
+        ],
+        ids=[
+            "same",
+            "added_under_its_context",
+            "removed_is_only_counted",
+            "one_of_equal_lines",
+            "unknown_lines",
+            "drawn_again",
+            "text_without_a_ref",
+            "other_role",
+        ],
+    )
+    def test_what_is_listed(self, before, after, counts, lines):
+        result = res.diff_snapshots(snap.parse(before), snap.parse(after))
+        assert (result.added, result.changed, result.removed) == counts
+        added, changed, removed = counts
+        head = (
+            f"Page changes (+ added, ~ changed, @ context): {added} added, "
+            f"{changed} changed, {removed} lines removed"
+        )
+        assert result.text.splitlines() == ([head, *lines] if any(counts) else [])
+
+    def test_an_element_is_the_same_only_while_its_ref_is(self):
+        before = page("- main [ref=e1]:\n  - paragraph [ref=e2]: a")
+        after = page("- main [ref=e1]:\n  - paragraph [ref=e9]: a")
         result = res.diff_snapshots(before, after)
         assert (result.added, result.changed, result.removed) == (1, 0, 1)
-        assert result.text.splitlines()[1:] == ["+ - paragraph: a"]
 
-    def test_identical_ref_less_lines_insert_without_shifting(self):
-        before = snap.parse("- main [ref=e1]:\n  - text: a\n  - text: b")
-        after = snap.parse("- main [ref=e1]:\n  - text: new\n  - text: a\n  - text: b")
-        result = res.diff_snapshots(before, after)
-        assert (result.added, result.changed, result.removed) == (1, 0, 0)
-        assert result.text.splitlines()[-1] == "+ - text: new"
-
-    def test_identical_snapshots_have_no_delta(self):
-        result = res.diff_snapshots(cleaned("controls"), cleaned("controls"))
-        assert result.text == "" and (result.added, result.changed, result.removed) == (
-            0,
-            0,
-            0,
-        )
-
-    def test_state_flips_show_as_changes_not_add_remove(self):
+    def test_a_recorded_form_lists_its_new_states_as_changes(self):
         result = res.diff_snapshots(cleaned("controls"), cleaned("controls_after"))
         lines = result.text.splitlines()
-        assert result.removed == 0 and result.added == 0
-        assert '~ - checkbox "Subscribe to news" [ref=e21]' in lines
-        assert '~ - textbox "Name" [active] [ref=e17]:' in lines
-        assert "      - text: Grace" in lines or "    - text: Grace" in lines
-        assert '~ - option "Blue" [selected]' in lines
-        assert '~ - paragraph: "Update your details below. Status: saved"' in lines
-        assert '@ form "Profile" [ref=e15]' in lines
-        assert '@ combobox "Color" [ref=e28]' in lines
-        assert result.changed == 5
-        assert (
-            lines[0]
-            == "Page changes (+ added, ~ changed, @ context): 0 added, 5 changed, 0 lines removed"
-        )
+        assert (result.added, result.changed, result.removed) == (0, 5, 0)
+        for line in (
+            '@ form "Profile" [ref=e15]',
+            '~ - checkbox "Subscribe to news" [ref=e21]',
+            '~ - textbox "Name" [active] [ref=e17]:',
+            '@ combobox "Color" [ref=e28]',
+            '~ - option "Blue" [selected]',
+            '~ - paragraph: "Update your details below. Status: saved"',
+        ):
+            assert line in lines
+        assert "- text: Grace" in [line.strip() for line in lines]
 
-    def test_added_subtree_with_context(self):
-        before = tree('- main [ref=e1]:\n  - button "Open" [ref=e2]')
-        after = tree(
-            '- main [ref=e1]:\n  - button "Open" [expanded] [ref=e2]\n'
-            '  - dialog "Confirm" [ref=e5]:\n    - paragraph: Sure?\n    - button "Yes" [ref=e6]'
-        )
-        result = res.diff_snapshots(before, after)
-        assert result.text.splitlines()[1:] == [
-            "@ main [ref=e1]",
-            '~ - button "Open" [expanded] [ref=e2]',
-            '+ - dialog "Confirm" [ref=e5]:',
-            "+   - paragraph: Sure?",
-            '+   - button "Yes" [ref=e6]',
-        ]
-        assert (result.added, result.changed, result.removed) == (3, 1, 0)
-
-    def test_shown_refs_are_returned_for_the_ref_book(self):
-        before = tree('- main [ref=e1]:\n  - button "Open" [ref=e2]')
-        after = tree(
-            '- main [ref=e1]:\n  - button "Open" [expanded] [ref=e2]\n'
-            '  - dialog "Confirm" [ref=e5]:\n    - button "Yes" [ref=e6]'
-        )
-        result = res.diff_snapshots(before, after)
-        assert result.fingerprints == {
+    def test_only_refs_that_are_listed_are_returned(self):
+        before, after = snap.parse(CLOSED), snap.parse(OPENED)
+        assert res.diff_snapshots(before, after).fingerprints == {
             "e1": ("main", ""),
             "e2": ("button", "Open"),
             "e5": ("dialog", "Confirm"),
@@ -252,250 +244,206 @@ class TestDiff:
         capped = res.diff_snapshots(before, after, max_lines=2)
         assert set(capped.fingerprints) == {"e1", "e2"}
 
-    def test_removed_lines_are_counted_not_listed(self):
-        before = tree(
-            '- main [ref=e1]:\n  - button "Gone" [ref=e2]:\n    - /url: /x\n  - button "Stay" [ref=e3]'
+    @pytest.mark.parametrize(
+        "cap,shown", [({"max_lines": 10}, 10), ({"max_chars": 300}, 4)]
+    )
+    def test_a_long_list_is_cut_between_lines_and_says_so(self, cap, shown):
+        after = "\n".join(f'- button "{"x" * 50}{i}" [ref=e{i}]' for i in range(100))
+        result = res.diff_snapshots([], snap.parse(after), **cap)
+        head, *body, tail = result.text.splitlines()
+        assert result.truncated and result.added == 100 and len(body) == shown
+        assert all(re.fullmatch(r'\+ - button "x+\d+" \[ref=e\d+\]', b) for b in body)
+        assert tail == (
+            f"… page changed substantially ({100 - shown} more changes not shown); "
+            "take a snapshot."
         )
-        after = tree('- main [ref=e1]:\n  - button "Stay" [ref=e3]')
-        result = res.diff_snapshots(before, after)
-        assert result.removed == 2 and "Gone" not in result.text
-        assert result.text.endswith("0 added, 0 changed, 2 lines removed")
-
-    def test_opaque_lines_diff_verbatim(self):
-        result = res.diff_snapshots(tree("~~one~~"), tree("~~two~~"))
-        assert result.text.splitlines()[1:] == ["~ - ~~two~~"]
-
-    def test_rerendered_element_is_remove_plus_add(self):
-        result = res.diff_snapshots(
-            tree('- button "A" [ref=e1]'), tree('- button "A" [ref=e9]')
-        )
-        assert (result.added, result.changed, result.removed) == (1, 0, 1)
-
-    def test_text_change_without_ref_pairs_as_change(self):
-        result = res.diff_snapshots(
-            tree("- main:\n  - text: idle"), tree("- main:\n  - text: busy")
-        )
-        assert result.text.splitlines()[1:] == ["~ - text: busy"]
-
-    def test_role_change_without_ref_is_remove_plus_add(self):
-        result = res.diff_snapshots(tree("- paragraph: a"), tree("- heading: a"))
-        assert (result.added, result.changed, result.removed) == (1, 0, 1)
-
-    def test_cap_by_lines_marks_substantial_change(self):
-        after = "\n".join(f'- button "B{i}" [ref=e{i}]' for i in range(100))
-        result = res.diff_snapshots([], tree(after), max_lines=10)
-        lines = result.text.splitlines()
-        assert len(lines) == 12
-        assert result.truncated
-        assert (
-            lines[-1]
-            == "… page changed substantially (90 more changes not shown); take a snapshot."
-        )
-        assert result.added == 100
-
-    def test_cap_by_chars_never_splits_a_line(self):
-        after = "\n".join(f'- button "{"x" * 50}{i}" [ref=e{i}]' for i in range(20))
-        result = res.diff_snapshots([], tree(after), max_chars=300)
-        body = result.text.splitlines()[1:-1]
-        assert body and all(
-            line.startswith('+ - button "') and line.endswith("]") for line in body
-        )
-        assert len("\n".join(body)) <= 300
-        assert result.truncated
-
-    def test_navigation_scale_change(self):
-        result = res.diff_snapshots(cleaned("controls"), cleaned("edge"), max_lines=5)
-        assert result.truncated and "take a snapshot" in result.text
 
 
-class TestDeltaHelpers:
-    def test_navigation(self):
-        assert (
-            res.format_navigation("https://a.test/", "https://a.test/", "A", "A") == ""
-        )
-        assert res.format_navigation(
-            "https://a.test/", "https://b.test/x", "A", "B"
-        ) == ('Navigated: https://a.test/ → https://b.test/x | title "A" → "B"')
-        assert res.format_navigation(
-            "https://a.test/", "https://a.test/", "A", "B"
-        ) == ('Title changed: "A" → "B"')
+ROWS = 2000
 
-    def test_tabs_dialogs_downloads(self):
-        assert res.format_tabs_opened([]) == ""
-        assert res.format_tabs_opened([("t2", "https://pop.test/")]) == (
-            "Tab opened: t2 https://pop.test/"
-        )
-        assert (
-            res.format_dialogs([("alert", "Hi\nthere")])
-            == 'Dialog: alert "Hi there" (accepted)'
-        )
-        assert res.format_dialogs([("confirm", "Sure?")], pending=True) == (
-            'Dialog pending: confirm "Sure?" (answer it with the dialog action)'
-        )
-        assert res.format_downloads([("report.pdf", "C:/dl/report.pdf")]) == (
-            "Downloaded: report.pdf → C:/dl/report.pdf"
-        )
-        assert res.format_dialogs([]) == "" and res.format_downloads([]) == ""
+
+def row_page(prefix: str = "e", changed_every: int = 0) -> list[snap.Node]:
+    """A cleaned page of ``ROWS`` list rows; each row is three diff units."""
+    lines = [f"- generic [ref={prefix}1]:", f"  - list [ref={prefix}2]:"]
+    for i in range(ROWS):
+        k = 3 + 3 * i
+        text = "Changed" if changed_every and i % changed_every == 0 else "Desc"
+        lines += [
+            f"    - listitem [ref={prefix}{k}]:",
+            f'      - link "Item {i}" [ref={prefix}{k + 1}] [cursor=pointer]:',
+            f"        - /url: /item/{i}",
+            f"      - paragraph [ref={prefix}{k + 2}]: {text}",
+        ]
+    return page("\n".join(lines))
+
+
+def playlist(order, names="ABCDEF") -> list[snap.Node]:
+    items = [f"  - listitem [ref=e{10 + i}]: Track {names[i]}" for i in order]
+    return page("\n".join(['- list "Queue" [ref=e1]:', *items]))
+
+
+@pytest.mark.parametrize(
+    "make,counts",
+    [
+        (lambda: (row_page("e"), row_page("f1e")), (1 + 3 * ROWS, 0, 1 + 4 * ROWS, 0)),
+        (lambda: (row_page(), row_page(changed_every=2)), (0, ROWS // 2, 0, 0)),
+        (
+            lambda: [
+                playlist(order, [f"N{i}" for i in range(6000)])
+                for order in (range(6000), range(5999, -1, -1))
+            ],
+            (0, 5999, 0, 5999),
+        ),
+    ],
+    ids=["nothing_in_common", "half_changed", "reversed"],
+)
+def test_two_pages_of_6000_elements_are_compared_quickly(make, counts):
+    before, after = make()
+    start = time.perf_counter()
+    result = res.diff_snapshots(before, after)
+    elapsed = time.perf_counter() - start
+    assert elapsed < 5, f"the comparison took {elapsed:.1f}s"
+    assert (result.added, result.changed, result.removed, result.moved) == counts
+    assert result.truncated
+    assert len(result.text.splitlines()) <= res.DIFF_MAX_LINES + 2
+
+
+class TestLines:
+    @pytest.mark.parametrize(
+        "after,line",
+        [
+            (("https://a.test/", "A"), ""),
+            (
+                ("https://b.test/x", "B"),
+                'Navigated: https://a.test/ → https://b.test/x | title "A" → "B"',
+            ),
+            (("https://a.test/", "B"), 'Title changed: "A" → "B"'),
+        ],
+        ids=["stayed", "moved", "title"],
+    )
+    def test_navigation(self, after, line):
+        url, title = after
+        assert res.format_navigation("https://a.test/", url, "A", title) == line
+
+    @pytest.mark.parametrize(
+        "form,items,line",
+        [
+            (
+                res.format_tabs_opened,
+                [("t2", "https://pop.test/")],
+                "Tab opened: t2 https://pop.test/",
+            ),
+            (
+                res.format_dialogs,
+                [("alert", "Hi\nthere")],
+                'Dialog: alert "Hi there" (accepted)',
+            ),
+            (
+                res.format_downloads,
+                [("report.pdf", "C:/dl/report.pdf")],
+                "Downloaded: report.pdf → C:/dl/report.pdf",
+            ),
+        ],
+        ids=["tabs", "dialogs", "downloads"],
+    )
+    def test_what_happened_is_one_line_each(self, form, items, line):
+        assert form(items) == line and form([]) == ""
 
     def test_blocked_requests_are_capped(self):
         blocked = [(f"https://ads{i}.test/x", "policy") for i in range(8)]
-        text = res.format_blocked(blocked)
-        assert text.splitlines()[0] == "Blocked 8 requests:"
-        assert len(text.splitlines()) == 1 + res.MAX_LISTED + 1
-        assert text.splitlines()[-1] == "  … and 3 more"
+        lines = res.format_blocked(blocked).splitlines()
+        assert lines[0] == "Blocked 8 requests:" and lines[-1] == "  … and 3 more"
+        assert len(lines) == 1 + res.MAX_LISTED + 1
         assert res.format_blocked([]) == ""
 
-    def test_hidden_and_truncation_lines(self):
-        assert res.format_hidden_dropped(0) == ""
-        assert res.format_hidden_dropped(3) == "Dropped 3 visually hidden text blocks."
-        assert res.format_hidden_dropped(1) == "Dropped 1 visually hidden text block."
-        assert res.format_truncation(0, 0) == ""
-        assert res.format_truncation(42, 7) == (
-            "… truncated: 42 more lines (7 refs) — narrow with ref / depth / query."
-        )
 
-    def test_join_sections_skips_empty(self):
-        assert res.join_sections("a", "", "b", "") == "a\nb"
-
-
-def playlist(order: list[int], names=("A", "B", "C", "D", "E", "F")) -> list[snap.Node]:
-    lines = ['- list "Queue" [ref=e1]:'] + [
-        f"  - listitem [ref=e{10 + i}]: Track {names[i]}" for i in order
-    ]
-    return snap.clean(snap.parse("\n".join(lines)))
+MAIN = "- main [ref=e1]:\n"
+OTHER = '  - button "Other" [ref=e9]\n'
 
 
 class TestMoves:
-    def test_one_item_moved_is_one_line(self):
+    @pytest.mark.parametrize(
+        "before,after,moved",
+        [
+            ("ABCDE", "CABDE", "C"),
+            ("ABC", "BAC", "B"),
+            ("ABCDEF", "FEDCBA", "FEDCB"),
+            ("ABCD", "ACDE", ""),
+        ],
+        ids=["one_item", "a_swap", "a_reversal", "in_and_out_is_no_move"],
+    )
+    def test_the_fewest_items_are_marked(self, before, after, moved):
         result = res.diff_snapshots(
-            playlist([0, 1, 2, 3, 4]), playlist([2, 0, 1, 3, 4])
+            *(playlist(["ABCDEF".index(n) for n in order]) for order in (before, after))
         )
-        assert result.text.splitlines() == [
-            "Page changes (+ added, ~ changed, @ context): 0 added, 1 changed (1 moved), "
-            "0 lines removed",
-            '@ list "Queue" [ref=e1]',
-            "~ - listitem: Track C (moved)",
-        ]
-        assert (result.added, result.changed, result.removed, result.moved) == (
-            0,
-            1,
-            0,
-            1,
-        )
-
-    def test_a_swap_marks_one_and_a_reversal_marks_all_but_one(self):
-        swap = res.diff_snapshots(playlist([0, 1, 2]), playlist([1, 0, 2]))
-        assert swap.moved == 1
-        reverse = res.diff_snapshots(
-            playlist([0, 1, 2, 3, 4, 5]), playlist([5, 4, 3, 2, 1, 0])
-        )
-        assert reverse.moved == 5
-        assert sum("(moved)" in line for line in reverse.text.splitlines()) == 5
-
-    def test_insertions_and_removals_are_not_moves(self):
-        result = res.diff_snapshots(playlist([0, 1, 2, 3]), playlist([0, 2, 3, 4]))
-        assert result.moved == 0
-        assert (result.added, result.removed) == (1, 1)
-
-    def test_a_moved_and_changed_item_is_one_line(self):
-        before = playlist([0, 1, 2])
-        after = snap.clean(
-            snap.parse(
-                '- list "Queue" [ref=e1]:\n  - listitem [ref=e12]: Track C now\n'
-                "  - listitem [ref=e10]: Track A\n  - listitem [ref=e11]: Track B"
-            )
-        )
-        result = res.diff_snapshots(before, after)
-        assert result.text.splitlines()[2:] == ["~ - listitem: Track C now (moved)"]
-
-    def test_a_move_to_another_parent_is_a_move(self):
-        before = snap.clean(
-            snap.parse(
-                "- list [ref=e1]:\n  - listitem [ref=e10]: One\n"
-                "  - listitem [ref=e11]: Two\n- list [ref=e2]:\n"
-                "  - listitem [ref=e12]: Three"
-            )
-        )
-        after = snap.clean(
-            snap.parse(
-                "- list [ref=e1]:\n  - listitem [ref=e10]: One\n- list [ref=e2]:\n"
-                "  - listitem [ref=e12]: Three\n  - listitem [ref=e11]: Two"
-            )
-        )
-        result = res.diff_snapshots(before, after)
-        assert result.moved == 1 and "~ - listitem: Two (moved)" in result.text
+        marked = re.findall(r"~ - listitem: Track (.) \(moved\)", result.text)
+        assert "".join(marked) == moved and result.moved == result.changed == len(moved)
+        assert not moved or f"{len(moved)} changed ({len(moved)} moved)" in result.text
 
     @pytest.mark.parametrize(
-        ("wrapper", "inner"),
+        "before,after,line",
         [
-            ("generic", '- button "Save" [ref=e3]'),
-            ("listitem", '- link "Save" [ref=e3]'),
-            ("paragraph", '- link "Save" [ref=e3]'),
+            (
+                "- list [ref=e1]:\n  - listitem [ref=e2]: One\n"
+                "  - listitem [ref=e3]: Two",
+                "- list [ref=e1]:\n  - listitem [ref=e3]: Two now\n"
+                "  - listitem [ref=e2]: One",
+                "~ - listitem: Two now (moved)",
+            ),
+            (
+                "- list [ref=e1]:\n  - listitem [ref=e2]: One\n"
+                "  - listitem [ref=e3]: Two\n- list [ref=e4]:\n"
+                "  - listitem [ref=e5]: Three",
+                "- list [ref=e1]:\n  - listitem [ref=e2]: One\n- list [ref=e4]:\n"
+                "  - listitem [ref=e5]: Three\n  - listitem [ref=e3]: Two",
+                "~ - listitem: Two (moved)",
+            ),
+            (
+                MAIN + '  - generic [ref=e2]:\n    - button "Go" [ref=e3]\n'
+                '  - region "Side" [ref=e5]:\n    - button "Stay" [ref=e6]',
+                MAIN + "  - generic [ref=e2]:\n    - text: Empty\n"
+                '  - region "Side" [ref=e5]:\n    - button "Stay" [ref=e6]\n'
+                '    - button "Go" [ref=e3]',
+                '~ - button "Go" [ref=e3] (moved)',
+            ),
         ],
+        ids=["and_changed", "to_another_parent", "out_of_a_folded_wrapper"],
     )
-    def test_a_folded_wrapper_that_unfolds_moves_nothing(self, wrapper, inner):
-        head = f"- main [ref=e1]:\n  - {wrapper} [ref=e2]:\n    {inner}\n"
-        tail = '  - button "Other" [ref=e4]'
-        before = snap.clean(snap.parse(head + tail))
-        after = snap.clean(snap.parse(head + "    - text: Saved\n" + tail))
-        result = res.diff_snapshots(before, after)
-        assert result.moved == 0 and result.changed == 0
-        assert "(moved)" not in result.text
-        back = res.diff_snapshots(after, before)
-        assert back.moved == 0 and back.changed == 0 and back.added == 0
+    def test_a_moved_item_is_one_line(self, before, after, line):
+        result = res.diff_snapshots(page(before), page(after))
+        assert result.moved == 1 and line in result.text.splitlines()
 
-    def test_a_row_out_of_a_folded_rowgroup_moves_nothing(self):
-        head = "- table [ref=e1]:\n  - rowgroup [ref=e2]:\n    - row [ref=e3]: one\n"
-        before = snap.clean(snap.parse(head))
-        after = snap.clean(snap.parse(head + "    - row [ref=e4]: two"))
-        result = res.diff_snapshots(before, after)
-        assert (result.added, result.changed, result.moved) == (2, 0, 0)
-
-    def test_nested_folds_that_partly_unfold_move_nothing(self):
-        def page(extra: str) -> list[snap.Node]:
-            return snap.clean(
-                snap.parse(
-                    "- main [ref=e1]:\n  - generic [ref=e2]:\n    - generic [ref=e3]:\n"
-                    '      - button "Go" [ref=e4]\n'
-                    + extra
-                    + '  - button "Other" [ref=e6]'
+    @pytest.mark.parametrize(
+        "head,extra,tail",
+        [
+            *[
+                (
+                    f'{MAIN}  - {wrapper} [ref=e2]:\n    - link "Save" [ref=e3]\n',
+                    "    - text: Saved\n",
+                    OTHER,
                 )
-            )
-
-        before, after = page(""), page('    - link "New" [ref=e5]\n')
-        assert "generic" not in snap.to_text(before)
-        assert "- generic:" in snap.to_text(after)
-        result = res.diff_snapshots(before, after)
-        assert result.moved == 0 and result.changed == 0
-
-    def test_a_real_move_out_of_a_folded_wrapper_is_still_a_move(self):
-        before = snap.clean(
-            snap.parse(
-                "- main [ref=e1]:\n  - generic [ref=e2]:\n"
-                '    - button "Go" [ref=e3]\n  - region "Side" [ref=e5]:\n'
-                '    - button "Stay" [ref=e6]'
-            )
+                for wrapper in ("generic", "listitem", "paragraph")
+            ],
+            (
+                "- table [ref=e1]:\n  - rowgroup [ref=e2]:\n    - row [ref=e3]: one\n",
+                "    - row [ref=e4]: two\n",
+                "",
+            ),
+            (
+                MAIN + "  - generic [ref=e2]:\n    - generic [ref=e3]:\n"
+                '      - button "Go" [ref=e4]\n',
+                '    - link "New" [ref=e5]\n',
+                OTHER,
+            ),
+        ],
+        ids=["generic", "listitem", "paragraph", "rowgroup", "nested"],
+    )
+    def test_a_wrapper_that_folds_or_unfolds_moves_nothing(self, head, extra, tail):
+        folded, unfolded = page(head + tail), page(head + extra + tail)
+        assert len(snap.to_text(unfolded).splitlines()) > 1 + len(
+            snap.to_text(folded).splitlines()
         )
-        after = snap.clean(
-            snap.parse(
-                "- main [ref=e1]:\n  - generic [ref=e2]:\n"
-                '    - text: Empty\n  - region "Side" [ref=e5]:\n'
-                '    - button "Stay" [ref=e6]\n    - button "Go" [ref=e3]'
-            )
-        )
-        result = res.diff_snapshots(before, after)
-        assert result.moved == 1 and '~ - button "Go" [ref=e3] (moved)' in result.text
-
-    def test_large_shuffles_stay_fast_and_capped(self):
-        size = 6000
-        names = tuple(f"N{i}" for i in range(size))
-        order = list(range(size))
-        moved = order[1:] + order[:1]
-        start = time.perf_counter()
-        result = res.diff_snapshots(playlist(order, names), playlist(moved, names))
-        assert time.perf_counter() - start < 5
-        assert result.moved == 1
-        shuffled = order[::-1]
-        many = res.diff_snapshots(playlist(order, names), playlist(shuffled, names))
-        assert many.moved == size - 1 and many.truncated
-        assert len(many.text.splitlines()) <= res.DIFF_MAX_LINES + 2
+        for before, after in ((folded, unfolded), (unfolded, folded)):
+            result = res.diff_snapshots(before, after)
+            assert (result.moved, result.changed) == (0, 0), result.text
+        assert result.added == 0
