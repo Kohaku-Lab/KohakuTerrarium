@@ -91,7 +91,12 @@ class Raising:
         return place
 
     async def record(self) -> Raised:
-        return (await self.place()).records.of(self.folder)
+        """Its record; one that says where an earlier creature of this name went is over."""
+        records = (await self.place()).records
+        if records.of(self.folder).moved_to:
+            if await asyncio.to_thread(self.folder.is_dir):
+                records.forget(self.folder)
+        return records.of(self.folder)
 
     def live(self, path: str) -> Any:
         """The creature of the session with that file while it is loaded, else None."""
@@ -376,7 +381,8 @@ def _facts(creature: Any, path: str) -> dict[str, Any]:
         "creature_id": creature.creature_id,
         "busy": is_at_work(creature),
         # Whether it waits for an answer of the user.
-        "asks": any(job.waiting_for == WAITS_FOR_USER for job in running),
+        "asks": creature.agent.output_router.widgets.has_pending_reply()
+        or any(job.waiting_for == WAITS_FOR_USER for job in running),
     }
 
 

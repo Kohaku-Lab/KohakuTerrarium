@@ -37,10 +37,9 @@ Tutorials are the bridge: a concrete build that makes one idea click.
 
 ## Once you're running on a server
 
-[Locking down your host](locking-down-your-host.md): four ascending
-levels of auth, each 30 seconds away.  Start at Level 0 (do nothing
-on the desktop), climb to host token / admin password / multi-user
-as your situation demands.  Skip the theory in
+[Locking down your host](locking-down-your-host.md): four levels
+of auth, from nothing on your own desktop to a host token, an admin
+password and accounts.  Skip the theory in
 [Authentication](../guides/authentication.md); this tutorial is the
 copy-paste path.
 

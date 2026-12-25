@@ -24,7 +24,7 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 | Add a server for every creature | Settings → **MCP Servers** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
 | See whether it works | Settings → **MCP Servers** → **Test** | `ctrl+k` → **MCP servers** → the server → **test it** | `kt config mcp test <name>` |
 | Change or remove it | Settings → **MCP Servers** → the server | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`, `kt config mcp delete <name>` |
-| Give a server to one creature | **Studio** → the creature | | `mcp_servers:` in its config |
+| Give a server to one creature | **Studio** → the creature → **What it can do** | | `mcp_servers:` in its config |
 | See which servers a creature has | | | `kt mcp list --agent <path>` |
 
 A running creature follows the servers of your settings: from its next message on it has
