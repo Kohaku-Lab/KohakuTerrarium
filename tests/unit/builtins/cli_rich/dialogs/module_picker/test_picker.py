@@ -33,6 +33,9 @@ class _Tool:
 
 
 class _Registry:
+    def list_subagents(self):
+        return []
+
     def list_tools(self):
         return ["web_search"]
 

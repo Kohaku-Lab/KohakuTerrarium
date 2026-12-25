@@ -1,6 +1,6 @@
-"""Per-agent tool switch: turn any registered tool off or on.
+"""Per-agent switch: turn any registered tool or sub-agent off or on.
 
-A turned-off tool leaves the model-visible catalog (``core/tools/gate.py``),
+A turned-off one leaves the model-visible catalog (``core/tools/gate.py``),
 is refused by the executor when called anyway, and is saved with the session.
 """
 
@@ -29,7 +29,7 @@ class AgentToolEnablementMixin:
 
     @property
     def disabled_tools(self) -> frozenset[str]:
-        """Names of the tools turned off for this agent."""
+        """Names of the tools and sub-agents turned off for this agent."""
         return self.registry.disabled_tools
 
     def is_tool_enabled(self, name: str) -> bool:
@@ -37,14 +37,15 @@ class AgentToolEnablementMixin:
         return self.registry.is_tool_enabled(name)
 
     def set_tool_enabled(self, name: str, enabled: bool) -> bool:
-        """Turn a tool on or off; return whether its state changed.
+        """Turn a tool or sub-agent on or off; return whether its state changed.
 
         Raises :class:`NotFoundError` for a name that is not registered (a
         turned-off name that is no longer registered can still be turned on).
         The change is saved to the session and the system prompt is rebuilt.
         """
         registry = self.registry
-        if registry.get_tool(name) is None and registry.is_tool_enabled(name):
+        there = registry.get_tool(name) or registry.get_subagent(name)
+        if there is None and registry.is_tool_enabled(name):
             raise NotFoundError(f"Unknown tool: {name!r}")
         changed = registry.set_tool_enabled(name, bool(enabled))
         if not changed:

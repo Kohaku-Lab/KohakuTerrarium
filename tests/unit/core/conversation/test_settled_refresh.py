@@ -9,7 +9,6 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.source import PreparedHistorySource
 from kohakuterrarium.core.conversation.settled_refresh import (
     prepare_mutation_prefix,
-    refresh_mutation_prefix,
 )
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.store import SessionStore
@@ -147,16 +146,17 @@ def test_refresh_pending_prefix_from_saved_structured_result(
             agent._parent_branch_path = [(turn, 1) for turn in range(1, 11)]
         if settled and scenario in {"untagged", "missing"}:
             with pytest.raises(ConflictError):
-                refresh_mutation_prefix(agent, target_index)
+                prepare_mutation_prefix(
+                    agent, PreparedHistorySource.capture(agent), target_index
+                )
             assert conv.to_messages(include_metadata=True) == original
             return
         source = PreparedHistorySource.capture(agent)
-        prepared, prepared_index = prepare_mutation_prefix(agent, source, target_index)
+        prepared, index = prepare_mutation_prefix(agent, source, target_index)
         assert conv.to_messages(include_metadata=True) == original
         assert source.conversation.to_messages(include_metadata=True) == original
         expected = prepared.conversation.to_messages(include_metadata=True)
-        index = refresh_mutation_prefix(agent, target_index)
-        assert index == prepared_index
+        prepared.adopt(agent)
         assert conv.to_messages(include_metadata=True) == expected
         assert conv.get_messages()[index].get_text_content() == "later"
         if scenario == "smallest-limit":
@@ -182,8 +182,9 @@ def test_plain_prefix_and_unpersisted_history_need_no_store_read():
     agent = SimpleNamespace(
         controller=SimpleNamespace(conversation=conv), session_store=None
     )
-    assert refresh_mutation_prefix(agent, 0) == 0
+    source = PreparedHistorySource(conv, 0, 0, (), 0, None)
+    assert prepare_mutation_prefix(agent, source, 0) == (source, 0)
     conv.append("assistant", "answer")
-    assert refresh_mutation_prefix(agent, 1) == 1
+    assert prepare_mutation_prefix(agent, source, 1) == (source, 1)
     agent.session_store = object()
-    assert refresh_mutation_prefix(agent, 0) == 0
+    assert prepare_mutation_prefix(agent, source, 0) == (source, 0)

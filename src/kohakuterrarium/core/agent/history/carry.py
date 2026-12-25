@@ -8,8 +8,9 @@ from kohakuterrarium.core.agent.turn.inbound import JOINED_EVENTS
 from kohakuterrarium.core.slips.model import SLIP_EVENT
 from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.llm.message import content_display_text
-from kohakuterrarium.session.history.told import JOB_TOLD, job_of
+from kohakuterrarium.session.history.told import JOB_TOLD
 from kohakuterrarium.session.store.events.carried import CARRIED, is_carried
+from kohakuterrarium.session.store.events.digest import job_of
 
 _JOB_EVENTS = frozenset(
     {"tool_call", "tool_result", "subagent_call", "subagent_result"}

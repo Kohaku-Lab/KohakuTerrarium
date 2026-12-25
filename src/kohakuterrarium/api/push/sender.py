@@ -3,17 +3,16 @@
 import time
 from dataclasses import dataclass
 
-import httpx
-
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.internet_only import NotOnInternetError, pinned
 from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.keys import PushKeys
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+httpx = deferred_module("httpx")
 sealed = deferred("kohakuterrarium.api.push.crypt:sealed")
 signed = deferred("kohakuterrarium.api.push.crypt:signed")
 
@@ -41,13 +40,13 @@ class Sent:
     again: float | None = None
 
 
-def _wait_of(answer: httpx.Response) -> float:
+def _wait_of(answer: "httpx.Response") -> float:
     """What the service asks to wait for."""
     said = answer.headers.get("retry-after", "")
     return min(float(said), _LONGEST_WAIT) if said.isdecimal() else 0.0
 
 
-def _read(answer: httpx.Response, *, same_key: bool) -> Sent:
+def _read(answer: "httpx.Response", *, same_key: bool) -> Sent:
     status = answer.status_code
     if answer.is_success:
         return Sent(ok=True)

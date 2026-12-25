@@ -1,7 +1,7 @@
 <template>
   <span ref="root" class="acting" :style="{ width: `${size}px`, height: `${size}px` }" :data-playing="playing" :data-move="move" aria-hidden="true">
     <span ref="box" class="acting__box">
-      <img ref="still" :src="look.files.still || undefined" alt="" draggable="false" data-kt-decor />
+      <img ref="still" :src="(comes && look.files.still) || undefined" alt="" draggable="false" data-kt-decor />
       <canvas ref="sheet" class="acting__sheet" />
     </span>
   </span>
@@ -19,6 +19,7 @@ import { onReturn } from "@/features/looks/play/away"
 import { breathOf, natureOf } from "@/features/looks/play/nature"
 import { createTempo } from "@/features/looks/play/tempo"
 import { createVisit } from "@/features/looks/play/visit"
+import { lineIsFree, lineIsSlow } from "@/platform/api/lineUse"
 
 /**
  * A figure that acts what happens to the creature it stands for, at the pace of `tempo.js`.
@@ -61,8 +62,13 @@ const here = new Map()
 // The loops whose pictures have no address yet.
 const awaited = shallowReactive(new Set())
 
+// On a slow line her pictures leave the way to the words beside her.
+const comes = ref(!lineIsSlow())
+if (!comes.value) void lineIsFree().then(() => (comes.value = true))
+
 /** Whether the picture of a loop is here; asking for it fetches it. */
 function ready(name) {
+  if (!comes.value) return false
   if (!here.has(name)) {
     const address = props.look.files[name]
     if (!address) {

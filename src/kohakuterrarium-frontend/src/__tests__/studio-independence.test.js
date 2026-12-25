@@ -29,6 +29,8 @@ const ALLOWLIST = new Set([
   // The headers are the same for every client, Studio's too.
   path.join(SRC_ROOT, "platform", "api", "hostHeaders.test.js"),
   path.join(SRC_ROOT, "platform", "api", "clients.test.js"),
+  // The rail draws the creatures being made; its test answers for Studio's requests.
+  path.join(SRC_ROOT, "features", "session", "chat", "ConversationRail.test.js"),
 ])
 
 const STUDIO_IMPORT_PATTERNS = [

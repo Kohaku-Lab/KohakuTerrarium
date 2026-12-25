@@ -1,5 +1,6 @@
 import { LANGUAGES } from "@/platform/i18n/languages"
 import { browserLocale } from "@/platform/i18n/browserLocale"
+import { CHOSEN } from "@/platform/i18n/spoken"
 import { loadLocale, localeReady } from "@/platform/i18n/locales"
 import { editorLanguage } from "@/platform/desktop/vscode/editor"
 import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
@@ -14,7 +15,7 @@ export const LOCALE_DISPLAY_NAMES = {
   de: "Deutsch",
   ko: "한국어",
 }
-export const LOCALE_PREF_KEY = "kt-locale"
+export const LOCALE_PREF_KEY = CHOSEN
 
 function normalizeLocale(value) {
   if (typeof value !== "string") return DEFAULT_LOCALE

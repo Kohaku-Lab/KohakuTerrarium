@@ -56,6 +56,7 @@ import {
 import { createClient, sendByFetch } from "@/platform/api/client"
 import { askingAgain } from "@/platform/api/deadReads"
 import { hostHeaders } from "@/platform/api/hostHeaders"
+import { requestBegins } from "@/platform/api/lineUse"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -182,13 +183,16 @@ const api = createClient({ timeout: 30000, adapter: askingAgain(sendByFetch) })
 /** A request without an answer after this lets the page look whether the server is there. */
 const LATE_MS = 6000
 const LATE_KEY = "__kt_late"
+const ENDED_KEY = "__kt_ended"
 
 api.interceptors.request.use((config) => {
   config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  config[ENDED_KEY] = requestBegins()
   return config
 })
 const settled = (config, answer) => {
   clearTimeout(config?.[LATE_KEY])
+  config?.[ENDED_KEY]?.()
   if (answer) heardServer()
 }
 api.interceptors.response.use(
@@ -672,6 +676,14 @@ export const terrariumAPI = {
   async withdrawInput(id, name, eventId) {
     const { data } = await api.delete(
       `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
+    )
+    return data
+  },
+
+  /** Take the answer to a question out of the messages that wait for a machine. */
+  async withdrawAnswer(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,
     )
     return data
   },

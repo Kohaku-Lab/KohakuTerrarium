@@ -1,6 +1,6 @@
 /** What a refusal of a service is on the page, as `utils/refusal.py` tells it. */
 
-import { messages } from "@/platform/i18n/locales"
+import { hasText, loadAllTexts, messages, textsComplete } from "@/platform/i18n/locales"
 
 const TITLE = "chat.refused.title."
 
@@ -10,7 +10,7 @@ export const AFTER_REFUSAL = Symbol("after-refusal")
 const FIXED_IN_SETTINGS = ["key", "sign_in", "expired", "address"]
 
 /** Whether this page has words for the refusal. */
-export const knowsRefusal = (refusal) => `${TITLE}${refusal?.kind}` in messages.en
+export const knowsRefusal = (refusal) => hasText(`${TITLE}${refusal?.kind}`)
 
 export const refusalTitle = (t, { kind, service, model }) =>
   t(`${TITLE}${kind}`, { service, model })
@@ -34,6 +34,11 @@ const inPlain = (kind) =>
       .replace("{service}", "(?<service>.+?)")
       .replace("{model}", "(?<model>.+?)")}\\.(?: (?:It said|The reason): (?<said>.*))?$`,
   )
+const patterns = () =>
+  Object.keys(messages.en)
+    .filter((key) => key.startsWith(TITLE))
+    .map((key) => key.slice(TITLE.length))
+    .map((kind) => [kind, inPlain(kind)])
 let plain = null
 
 /** The refusal that the error of a sub-agent, a tool or an install begins with, and the lines after it; null for others. */
@@ -43,11 +48,10 @@ export function refusalInResult(result) {
     .trim()
     .replace(/^ERROR: /, "")
     .split("\n")
-  plain ??= Object.keys(messages.en)
-    .filter((key) => key.startsWith(TITLE))
-    .map((key) => key.slice(TITLE.length))
-    .map((kind) => [kind, inPlain(kind)])
-  for (const [kind, pattern] of plain) {
+  // Results are in English; reading whether it is here looks again once it is.
+  if (textsComplete()) plain ??= patterns()
+  else loadAllTexts().catch(() => {})
+  for (const [kind, pattern] of plain ?? patterns()) {
     const found = pattern.exec(first)
     if (found) return { refusal: { kind, ...found.groups }, rest: rest.join("\n").trim() }
   }

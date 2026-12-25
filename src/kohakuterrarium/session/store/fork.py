@@ -38,6 +38,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.store.cut import Cut
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
 from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
@@ -122,15 +123,6 @@ def _decode_key(key_bytes: bytes | str) -> str:
     return key_bytes
 
 
-def _call_id_for(evt: dict[str, Any]) -> str:
-    """Extract a stable identifier for a call event.
-
-    Tool calls prefer ``call_id`` and fall back to ``job_id``; sub-agent calls
-    use ``job_id``. Unidentified calls cannot participate in span matching.
-    """
-    return str(evt.get("call_id") or evt.get("job_id") or "")
-
-
 def check_fork_stability(
     events_in_range: list[tuple[str, dict[str, Any]]],
     *,
@@ -151,11 +143,11 @@ def check_fork_stability(
     for _key, evt in events_in_range:
         etype = evt.get("type", "")
         if etype in _OPEN_CALL_TYPES:
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 opened[call_id] = evt
         elif etype in _CLOSE_RESULT_TYPES.values():
-            call_id = _call_id_for(evt)
+            call_id = job_of(evt)
             if call_id:
                 closed.add(call_id)
 

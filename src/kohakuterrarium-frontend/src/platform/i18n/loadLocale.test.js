@@ -112,6 +112,23 @@ describe("languages on demand", () => {
     await vi.waitFor(() => expect(shown.value).toBe("later in de"))
   })
 
+  it("leaves the later English texts of a reader of another language until they are looked up", async () => {
+    await locales.loadLocale("de")
+    await locales.loadLaterTexts()
+    expect(translate("de", "test.later")).toBe("later in de")
+    expect(locales.hasText("test.later")).toBe(true)
+    expect(locales.messages.en["test.later"]).toBeUndefined()
+    const { refusalInResult } = await import("@/features/chat/message/row/refusal")
+    const locale = store.useLocaleStore()
+    await locale.setLocale("de")
+    await locale.setLocale("en")
+    expect(translate(locale.locale, "test.later")).toBe("later in en")
+    const said = locales.messages.en["chat.refused.title.key"]
+      .replace("{service}", "OpenAI")
+      .replace("{model}", "a model")
+    expect(refusalInResult(`ERROR: ${said}.`)?.refusal.kind).toBe("key")
+  })
+
   it("tries again when the other texts could not be loaded", async () => {
     others.load = () => Promise.reject(new Error("no line"))
     await expect(locales.loadLaterTexts()).rejects.toThrow("no line")

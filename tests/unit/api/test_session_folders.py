@@ -540,5 +540,6 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         "deps.py",
         "lifespan.py",
         "managers/keeper.py",
+        "push/push.py",
         "session_folders.py",
     }
