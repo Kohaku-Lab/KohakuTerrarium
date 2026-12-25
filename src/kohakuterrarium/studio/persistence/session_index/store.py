@@ -25,7 +25,7 @@ from kohakuterrarium.session.files import (
     name_with_version,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.library import KVault, TextVault

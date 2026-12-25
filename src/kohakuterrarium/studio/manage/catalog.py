@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.catalog.packages.scan import (
     scan_creatures_in_dirs,
     scan_terrariums_in_dirs,

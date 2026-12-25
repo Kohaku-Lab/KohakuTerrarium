@@ -4,10 +4,10 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.studio.sessions.summary.edit as _edit
-from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.store.owners import add_owners
+from kohakuterrarium.studio.node.sessions.changing.members import rename_session
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
-from kohakuterrarium.studio.node.sessions.members import rename_session
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.persistence.fork import end_of_turn, fork_session_handler
 from kohakuterrarium.terrarium.service.node.registry import node_op

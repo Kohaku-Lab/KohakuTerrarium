@@ -12,7 +12,7 @@ from kohakuterrarium.api.json_response import json_response
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
-from kohakuterrarium.api.routes.persistence.open_sessions import (
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
 )
 from kohakuterrarium.api.routes.persistence.saved import saved_rows

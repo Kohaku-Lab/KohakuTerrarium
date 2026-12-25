@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.machines import ends_left_by, workers_of
+from kohakuterrarium.session.machines.holder import ends_left_by, workers_of
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 
 PARTS_FOLDER = "parts"

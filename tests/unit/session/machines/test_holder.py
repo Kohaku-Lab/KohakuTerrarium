@@ -1,6 +1,6 @@
-"""Unit tests for :mod:`kohakuterrarium.session.machines`."""
+"""Unit tests for :mod:`kohakuterrarium.session.machines.holder`."""
 
-from kohakuterrarium.session.machines import ends_left_by, given_to, workers_of
+from kohakuterrarium.session.machines.holder import ends_left_by, given_to, workers_of
 
 
 def test_a_session_remembers_the_workers_it_leaves():

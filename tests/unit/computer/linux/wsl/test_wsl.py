@@ -21,7 +21,7 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
-from kohakuterrarium.modules.sandbox.services import FolderLimits
+from kohakuterrarium.utils.policies import FolderLimits
 
 
 class FakeWsl:
