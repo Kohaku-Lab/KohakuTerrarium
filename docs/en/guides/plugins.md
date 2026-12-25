@@ -154,7 +154,8 @@ class ToolGuard(BasePlugin):
 ```
 
 - `type` is `string`, `int`, `float`, `bool`, `enum` (with `values`), `list` (with
-  `item_type`) or `dict`; `min` and `max` bound a number, `doc` is the text beside it.
+  `item_type`) or `dict`; `min` and `max` bound a number. `label` is the name the user sees and `doc`
+  the text beside it, both also [in other languages](packages.md#options-in-other-languages).
 - An option that is emptied is at its `default` again. A text, also one in a list, has at
   most 256 characters unless `max_length` says otherwise.
 - Read `self.options["most"]` in the hook. A value changed while the creature runs then

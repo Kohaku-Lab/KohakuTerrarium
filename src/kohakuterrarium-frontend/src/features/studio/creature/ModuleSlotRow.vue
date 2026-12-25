@@ -1,7 +1,7 @@
 <template>
   <div class="border border-transparent hover:border-warm-200 dark:hover:border-warm-800 rounded transition-colors">
     <!-- Compact row -->
-    <div :class="['group flex items-center gap-2 px-2 py-1.5 rounded cursor-default', expanded && !inherited ? 'bg-warm-100/60 dark:bg-warm-800/60' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800/60']">
+    <div :class="['group flex items-center gap-2 px-2 py-1.5 [@media(pointer:coarse)]:py-0 rounded cursor-default', expanded && !inherited ? 'bg-warm-100/60 dark:bg-warm-800/60' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800/60']">
       <button v-if="!inherited" class="shrink-0 w-4 h-4 inline-flex items-center justify-center text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="expanded ? t('studio.creature.modules.collapse') : t('studio.creature.modules.expand')" @click.stop="expanded = !expanded">
         <div :class="[expanded ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right', 'kt-text-caption']" />
       </button>
@@ -86,7 +86,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 import SchemaFormField from "./SchemaFormField.vue"
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = defineProps({
   kind: { type: String, required: true }, // tool | subagent | trigger | plugin
@@ -137,7 +137,7 @@ const declared = ref(null)
 const formValues = ref({})
 let taken = ""
 
-const presentation = (values) => modulePresentation({ type: "plugin", name: props.name, schema: declared.value }, values, t)
+const presentation = (values) => modulePresentation({ type: "plugin", name: props.name, schema: declared.value }, values, t, locale.value)
 
 /** Put what was changed in the form into the entry; an emptied option leaves it. */
 async function take(_name, values) {

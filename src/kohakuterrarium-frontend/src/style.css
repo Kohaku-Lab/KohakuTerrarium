@@ -419,15 +419,19 @@ body {
     max(var(--kt-safe-pad, 0px), env(safe-area-inset-left));
 }
 
-/* A finger needs 44 px: every button inside `.kt-tap` is at least that big
- * on a touch screen, whatever its width. A button that is itself an icon, or
+/* A finger needs 44 px: every button, field and label with a
+ * box to tick inside `.kt-tap` is at least that big on a touch screen, whatever its width. A button that is itself an icon, or
  * is small on purpose (`.kt-tap-around`, `.kt-choice` and those under a message),
  * keeps its size and takes taps from around it. */
 @media (pointer: coarse) {
   .kt-tap
     :is(button, select, [role="tab"]):not(
       [class*="i-carbon-"],
+      .kt-row-button,
       .kt-tap-around,
+      .msg-action-btn,
+      .code-copy-btn,
+      .code-pin-btn,
       .kt-choice,
       .kt-choice > *,
       .kt-graph-port
@@ -444,7 +448,14 @@ body {
   .kt-tap .el-input {
     --el-input-height: 44px;
   }
-  .kt-tap input:is([type="text"], [type="search"], :not([type])):not(.el-input__inner) {
+  .kt-tap
+    input:is([type="text"], [type="search"], [type="number"], [type="time"], :not([type])):not(
+      .el-input__inner
+    ) {
+    min-height: 44px;
+  }
+  .kt-tap label:has(> input:is([type="checkbox"], [type="radio"])) {
+    min-width: 44px;
     min-height: 44px;
   }
   .kt-tap button[class*="i-carbon-"] {

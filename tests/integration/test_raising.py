@@ -237,6 +237,9 @@ def test_a_change_acts_in_the_running_trial(studio):
     assert rows and all(row["kept_by"]["kind"] == "studio" for row in rows)
     listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
     assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
+    folder = str(studio.folder())
+    raised = {"creature": studio.name, "folder": folder, "part": "trial"}
+    assert [row["studio"] for row in listed] == [{**raised, "now": True}]
     counted = studio.ask("GET", "/projects")
     assert not counted["projects"] and not counted["unassigned"]["session_count"]
 
@@ -250,6 +253,9 @@ def test_a_change_acts_in_the_running_trial(studio):
     studio.raising("/start-over", kind="trial")
     assert studio.say("trial", "Hello") == "You are a bird. (1)"
     assert studio.raising()["trial"]["works_in"] == str(pond)
+    listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
+    assert sorted(row["studio"]["now"] for row in listed) == [False, True]
+    assert {row["studio"]["creature"] for row in listed} == {studio.name}
 
     # Deleted, it leaves its conversation to History.
     sid = studio.raising()["trial"]["session_id"]

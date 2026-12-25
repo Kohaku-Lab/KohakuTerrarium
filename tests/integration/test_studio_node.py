@@ -19,6 +19,7 @@ from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, READY, Desk
 from kohakuterrarium.computer.session import ComputerSession
+from kohakuterrarium.core.given.played.converter.here import CONVERTER
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
@@ -440,6 +441,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     said = sent.message_id
     assert await ask("rooms.decide", **room, message_id=said, decided=True)
     assert [m["message_id"] for m in await ask("rooms.decisions", **room)] == [said]
+    assert await ask("rooms.stop", **room) == 0
     found = await ask("rooms.find", **room, words="tiles", limit=5)
     assert [m["message_id"] for m in found["messages"]] == [said]
     await ask("rooms.read", **room, message_id=said)
@@ -490,6 +492,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert engine.list_graphs() == []
     place = await _use_a_computer(ask, sid)
     await _set_up_the_browser(ask)
+    await _set_up_the_converter(ask)
     kept = await ask("sessions.saved_files", session_ids=[sid])
     await ask("sessions.delete_saved", session_ids=[sid], artifacts=True)
     assert await ask("sessions.path", name=sid) is None
@@ -612,7 +615,15 @@ async def _set_up_the_browser(ask) -> None:
     assert (await ask("browser.save", open=False))["open"] is False
 
 
-async def _fetch_nothing(chromium: bool) -> None:
+async def _set_up_the_converter(ask) -> None:
+    """Fetch and delete what opens sounds and videos; an installed one stays."""
+    before = await ask("media.settings")
+    assert not before["has_fetched"]
+    assert await ask("media.set_up") == before
+    assert await ask("media.remove") == before
+
+
+async def _fetch_nothing(chromium: bool = False) -> None:
     """In place of a download."""
 
 
@@ -635,6 +646,7 @@ class TestStudioNodeIntegration:
         monkeypatch.setattr(known, "_PLACES", {"fake.desk": FakePlace()})
         monkeypatch.setattr(PROGRAM, "path_of", lambda name: None)
         monkeypatch.setattr(PROGRAM, "set_up", _fetch_nothing)
+        monkeypatch.setattr(CONVERTER, "set_up", _fetch_nothing)
         scripts = {}
         for way in ("local", "cluster"):
             root = tmp_path / way

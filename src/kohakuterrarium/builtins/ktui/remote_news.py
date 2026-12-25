@@ -27,9 +27,9 @@ async def _hear(session: "RemoteSession", ws: Any) -> None:
     while True:
         if watched != session.session_id:
             watched = session.session_id
-            await ws.send(json.dumps({"watch": [f"session:{watched}", *ASKED]}))
-        told = json.loads(await ws.recv())
-        kinds = told.get("kinds") or ()
+            wanted = [f"session:{watched}", *ASKED]
+            await ws.send(json.dumps({"watch": wanted}))
+        kinds = json.loads(await ws.recv()).get("kinds") or ()
         if f"session:{watched}" in kinds:
             session.hears = True
             await session.spawn(session.look())

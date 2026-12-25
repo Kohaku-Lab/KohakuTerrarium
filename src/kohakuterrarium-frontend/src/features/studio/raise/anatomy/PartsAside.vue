@@ -14,7 +14,7 @@
       <RunningNote v-else-if="saves" :creatures="[store.name]" :saves="saves" />
       <div v-if="differs" class="kt-v2-line shrink-0 px-4 py-2 border-b flex items-center gap-2 kt-text-caption text-warm-700 dark:text-warm-200" role="status" data-test="files-differ">
         <span class="flex-1 min-w-0">{{ t("raise.differs") }}</span>
-        <button type="button" class="shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="files-take" @click="$emit('take-files')">{{ t("raise.takeFiles") }}</button>
+        <button type="button" class="kt-tap-around shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="files-take" @click="$emit('take-files')">{{ t("raise.takeFiles") }}</button>
       </div>
 
       <PartOpen v-if="opened" class="flex-1 min-h-0" :part="opened" @close="$emit('open', '')" @team="$emit('run-team', $event)">

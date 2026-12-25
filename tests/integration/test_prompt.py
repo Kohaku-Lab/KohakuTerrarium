@@ -275,7 +275,7 @@ class TestPromptIntegration:
             # exactly one line each, sourced from the tool classes.
             assert "## Available Functions" in system_prompt
             assert (
-                "- `read`: Read a file: text with line numbers, images or PDF pages. Use it to inspect any file, and before write or multi_edit.\n"
+                "- `read`: Read a file: numbered text, images, PDFs, sound, video. Use it to inspect any file, and before write or multi_edit.\n"
                 in system_prompt
             )
             assert (
@@ -596,7 +596,7 @@ class TestPromptIntegration:
             assert "Agent loopagent has:" in system_prompt
             # The loop iterated over the registry-injected ``tools`` list.
             assert (
-                "* read: Read a file: text with line numbers, images or PDF pages. Use it to inspect any file, and before write or multi_edit. Not for notebooks - use notebook_read."
+                "* read: Read a file: numbered text, images, PDFs, sound, video. Use it to inspect any file, and before write or multi_edit. Not for notebooks - use notebook_read."
                 in system_prompt
             )
             # A base prompt that placed ``{{ tools }}`` itself suppresses

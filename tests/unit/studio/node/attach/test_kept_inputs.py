@@ -5,6 +5,7 @@ import asyncio
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting
 from kohakuterrarium.studio.node.attach import chat
 from kohakuterrarium.studio.node.attach.input_ops import put_back
@@ -12,6 +13,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.power_cut import Disk
 from tests.helpers.waiting import wait_until
 
 
@@ -89,6 +91,63 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         rows = await store.run(store.get_events, "a")
         ways = [r.get("way") for r in rows if r["type"].startswith("user_input")]
         assert ways == [None, "phone", "phone"]
+    finally:
+        await engine.shutdown()
+
+
+async def test_what_is_told_as_sent_outlasts_a_power_cut(tmp_path, monkeypatch):
+    """typed on the page → sent on by another machine → edited → taken back → said in
+    a room: each answer comes after its change is safe."""
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    try:
+        creature = await engine.add_creature(
+            AgentConfig(name="a"), llm=ScriptedLLM(["yes"])
+        )
+        await service.add_channel(creature.graph_id, "room")
+        store = creature.agent.session_store
+        await store.run(run_state.set_lifecycle, store, live=True)
+        disk, told = Disk(store.path, monkeypatch), {}
+
+        def after_a_cut(left):
+            path = left.put_at(tmp_path / f"after{len(told)}" / "s.kohakutr")
+            found = SessionStore(path)
+            try:
+                waits = [one["content"] for one in left_waiting(found, "a")]
+                return waits, [m["content"] for m in found.get_channel_messages("room")]
+            finally:
+                found.close(update_status=False)
+
+        client = chat.NoClient()
+        client.put_nowait = lambda frame: told.setdefault(frame["type"], disk.cut())
+        connection = chat.ChatConnection(
+            service,
+            client,
+            creature,
+            session_id=creature.graph_id,
+            called="a",
+            authority=CommandAuthority(),
+        )
+        connection.open()
+        creature.agent._consumer_resume.clear()
+
+        connection.handle({"type": "input", "content": "one", "event_id": "p1"})
+        await wait_until(lambda: "user_input" in told)
+        assert after_a_cut(told["user_input"]) == (["one"], [])
+        await _type(service, creature, "two", "p2", confirm="s2")
+        assert after_a_cut(disk.cut()) == (["one", "two"], [])
+        await wait_until(lambda: len(creature.agent._event_inbox) == 2)
+
+        connection.handle({"type": "input_edit", "event_id": "p1", "content": "uno"})
+        await wait_until(lambda: "input_edit_ack" in told)
+        assert after_a_cut(told["input_edit_ack"]) == (["uno", "two"], [])
+        connection.handle({"type": "input_cancel", "event_id": "p1"})
+        await wait_until(lambda: "input_cancel_ack" in told)
+        assert after_a_cut(told["input_cancel_ack"]) == (["two"], [])
+
+        await service.send_channel_message(creature.graph_id, "room", "three")
+        assert after_a_cut(disk.cut()) == (["two"], ["three"])
+        await connection.close()
     finally:
         await engine.shutdown()
 

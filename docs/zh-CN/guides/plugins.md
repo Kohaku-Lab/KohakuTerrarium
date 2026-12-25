@@ -135,7 +135,7 @@ class ToolGuard(BasePlugin):
         self.set_options({"most": most, "mode": mode})
 ```
 
-- `type` 可以是 `string`、`int`、`float`、`bool`、`enum`（加上 `values`）、`list`（加上 `item_type`）或 `dict`；`min`、`max` 是数字的范围，`doc` 是旁边的说明文字。
+- `type` 可以是 `string`、`int`、`float`、`bool`、`enum`（加上 `values`）、`list`（加上 `item_type`）或 `dict`；`min`、`max` 是数字的范围，`label` 是给用户看的名称，`doc` 是旁边的说明文字。包可以带上它们的[其他语言](packages.md#其他语言的选项)。
 - 清空的选项会回到它的 `default`。一段文字（列表里的也一样）最多 256 个字符，除非写了 `max_length`。
 - hook 里读 `self.options["most"]`，生物运行中改的值就会从下一次调用生效。由选项计算出来的东西放进 `refresh_options()`，每次修改后都会运行。
 - 配置里的值不对时，构建生物就会出错：`'most' must be an integer`。

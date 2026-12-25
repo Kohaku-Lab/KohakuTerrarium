@@ -76,11 +76,11 @@ describe("StudioApp", () => {
   })
 
   it("keeps the workspace the server already has open", async () => {
-    // Asked to open one unless it has one, it answers with the one it has.
-    api.workspaceAPI.open.mockResolvedValue(SUMMARY("/work"))
+    api.workspaceAPI.open.mockImplementation(async (_, { unlessOpen }) =>
+      SUMMARY(unlessOpen ? "/work" : "/other"),
+    )
     const w = mount(StudioApp)
     await flushPromises()
-    expect(api.workspaceAPI.open.mock.calls).toEqual([["@", { unlessOpen: true }]])
     expect(w.find("[data-test='studio-overview']").text()).toContain("/work")
   })
 

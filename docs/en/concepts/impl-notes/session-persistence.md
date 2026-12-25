@@ -140,6 +140,14 @@ pages of 1 KB, and what comes close together shares one commit:
 A crash therefore loses at most the last moment of an answer that was cut off
 anyway.
 
+A commit outlives the end of KT, however it ends. The system writes it to the drive a
+little later, so a power cut may take the last seconds. What a user typed is the
+exception: a message, its edit or withdrawal, and a message in a room are shown as
+sent only once the drive has them, together with everything recorded before them.
+That costs about a millisecond for each on an SSD and one turn of the disk on a hard
+drive. The host does the same with what waits for a machine that is away. On macOS a
+drive may still hold it in its own cache.
+
 ### Session formats
 
 New sessions are written in format 4. Formats 2 (branch paths in full in every

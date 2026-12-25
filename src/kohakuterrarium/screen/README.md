@@ -12,6 +12,7 @@ taking over and the wire format are the same for them. The package imports only
 | `steps.py` | `Steps`: the step that runs and the last three, without what is typed |
 | `backlog.py` | `Backlog`: what the user did that the screen has not done yet; turns of the wheel become one |
 | `panel.py` | `Panel`: one open panel, with pictures, state and the user's input |
+| `effect.py` | whether what was typed or pressed is seen: two pictures compared |
 | `kept.py` | `keep`: the one small picture that stays in the conversation after a turn |
 | `errors.py` | an input that was left out, and one of which nobody knows |
 
