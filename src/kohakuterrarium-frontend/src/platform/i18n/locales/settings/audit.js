@@ -42,6 +42,10 @@ export default {
       `${count} account${Number(count) === 1 ? "" : "s"} besides the administrators may do everything here`,
     "audit.accounts.full.meaning":
       "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
+    "audit.accounts.unsaved_logins.title": ({ count }) =>
+      `The disk is full: ${count} login${Number(count) === 1 ? " is" : "s are"} not saved`,
+    "audit.accounts.unsaved_logins.meaning":
+      "They work until KohakuTerrarium stops; after that these people log in again. Free some space, then they are saved by themselves.",
     "audit.level.note": "Only for your information",
     "audit.level.chosen": "Follows from your settings",
     "audit.reach.page_refused.title": "Refused: requests from the website {page} ({count})",
@@ -125,6 +129,9 @@ export default {
     "audit.accounts.full.title": "除了管理員，還有 {count} 個帳號能在這裡做所有事",
     "audit.accounts.full.meaning":
       "它們能執行指令，實際上讀得到這台電腦上的所有內容。受限的帳號只碰得到你指定的資料夾。",
+    "audit.accounts.unsaved_logins.title": "磁碟滿了：{count} 個登入沒有存下來",
+    "audit.accounts.unsaved_logins.meaning":
+      "它們在 KohakuTerrarium 停止前都有效，之後這些人要重新登入。清出一些空間，它們就會自動存下來。",
     "audit.level.note": "只是讓你知道",
     "audit.level.chosen": "依照你的設定",
     "audit.reach.page_refused.title": "已拒絕：網站 {page} 的請求（{count} 個）",
@@ -206,6 +213,9 @@ export default {
     "audit.accounts.full.title": "除了管理员，还有 {count} 个账号能在这里做所有事",
     "audit.accounts.full.meaning":
       "它们能执行命令，实际上能读到这台电脑上的所有内容。受限的账号只能接触你指定的文件夹。",
+    "audit.accounts.unsaved_logins.title": "磁盘满了：{count} 个登录没有保存",
+    "audit.accounts.unsaved_logins.meaning":
+      "它们在 KohakuTerrarium 停止前都有效，之后这些人要重新登录。清出一些空间，它们就会自动保存。",
     "audit.level.note": "只是让你知道",
     "audit.level.chosen": "依照你的设置",
     "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
@@ -292,6 +302,10 @@ export default {
       "管理者以外の {count} 件のアカウントが、ここですべての操作を行えます",
     "audit.accounts.full.meaning":
       "コマンドを実行でき、実質的にこのコンピューターのすべての内容を読めます。制限付きアカウントが使えるのは、指定したフォルダーだけです。",
+    "audit.accounts.unsaved_logins.title":
+      "ディスクがいっぱいです：{count} 件のログインを保存できていません",
+    "audit.accounts.unsaved_logins.meaning":
+      "KohakuTerrarium を止めるまでは有効ですが、その後は再ログインが必要です。空き容量を作ると、自動で保存されます。",
     "audit.level.note": "参考情報です",
     "audit.level.chosen": "設定どおりの状態です",
     "audit.reach.page_refused.title": "拒否しました：サイト {page} からのリクエスト（{count} 件）",
@@ -379,6 +393,10 @@ export default {
     "audit.accounts.full.title": "관리자 외에 계정 {count}개가 여기서 모든 일을 할 수 있습니다",
     "audit.accounts.full.meaning":
       "명령을 실행할 수 있고 사실상 이 컴퓨터의 모든 내용을 읽을 수 있습니다. 제한된 계정은 지정한 폴더만 사용합니다.",
+    "audit.accounts.unsaved_logins.title":
+      "디스크가 가득 찼습니다: 로그인 {count}건이 저장되지 않았습니다",
+    "audit.accounts.unsaved_logins.meaning":
+      "KohakuTerrarium이 멈출 때까지는 유효하지만, 그 뒤에는 다시 로그인해야 합니다. 공간을 비우면 자동으로 저장됩니다.",
     "audit.level.note": "참고용",
     "audit.level.chosen": "설정에 따른 상태",
     "audit.reach.page_refused.title": "거부함: {page} 사이트의 요청 ({count}건)",
@@ -468,6 +486,10 @@ export default {
       `${Number(count) === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
     "audit.accounts.full.meaning":
       "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
+    "audit.accounts.unsaved_logins.title": ({ count }) =>
+      `Der Datenträger ist voll: ${Number(count) === 1 ? "1 Anmeldung ist" : `${count} Anmeldungen sind`} nicht gespeichert`,
+    "audit.accounts.unsaved_logins.meaning":
+      "Sie gelten, bis KohakuTerrarium beendet wird; danach melden sich diese Personen neu an. Schaffe Platz, dann werden sie von selbst gespeichert.",
     "audit.level.note": "Nur zur Information",
     "audit.level.chosen": "Folgt aus deinen Einstellungen",
     "audit.reach.page_refused.title": "Abgelehnt: Anfragen der Website {page} ({count})",

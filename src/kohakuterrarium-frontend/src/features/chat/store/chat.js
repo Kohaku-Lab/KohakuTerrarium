@@ -1760,6 +1760,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         contentParts: normalized.contentParts,
         rawContent: normalized.rawContent,
         eventId: evt.pending_id || evt.request_id || undefined,
+        writtenBy: evt.written_by || "",
         way: evt.way,
         timestamp: "",
         locator:
@@ -1798,6 +1799,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         eventId: evt.pending_id || evt.request_id || undefined,
         turnIndex: typeof evt?.turn_index === "number" ? evt.turn_index : null,
         injectedMidTurn: true,
+        writtenBy: evt.written_by || "",
         timestamp: "",
       }
       addHistoryKey(injected, evt)

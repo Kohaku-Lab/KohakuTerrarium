@@ -546,8 +546,9 @@ export default {
   "chat.clearConfirm": "会話のコンテキストを消去しますか？チャット履歴はセッションに残ります。",
   "chat.attachmentTooLarge": "{name} は {size} で、添付の上限 {limit} を超えています。",
   "chat.given.picture": "このモデルは画像を見られません。{name} は名前と場所だけが届きます。",
-  "chat.given.sound":
-    "{name}：クリーチャーには名前と場所だけが届き、中身を直接見たり聞いたりはしません。",
+  "chat.given.sound": "{name}：このモデルは音を聞けません。名前、場所、長さ、音量が届きます。",
+  "chat.given.frames": "{name}：このモデルは動画を見られません。そこから取り出した画像が届きます。",
+  "chat.given.video": "{name}：このモデルは動画を見られません。名前、場所、長さが届きます。",
   "chat.given.pages": "{name}：長い PDF では、クリーチャーは必要なページだけを読みます。",
   "chat.given.rest": "{name}：クリーチャーには冒頭が届き、必要なら続きを読みます。",
   "chat.given.content": "{name}：クリーチャーには名前と場所が届き、必要なものを自分で開きます。",
@@ -1170,7 +1171,7 @@ export default {
     "スネークケースで書きます。クリーチャーの設定では plugins: の下にこの名前を書きます。",
   "studio.module.form.priority": "優先度",
   "studio.module.form.priorityHint":
-    "0～100。値が小さいほど pre-hook では先に、post-hook では後に実行されます。",
+    "0～100。値が小さいほど先に実行されます。呼び出しの前でも後でも同じです。",
   "studio.module.form.optionsSchema": "オプションスキーマ",
   "studio.module.form.optionsSchemaHint":
     "クリーチャーが `options:` の下で渡せるキーです。.py の隣に <name>.schema.json として保存され、クリーチャーエディターに各キーの入力欄が表示されます。",

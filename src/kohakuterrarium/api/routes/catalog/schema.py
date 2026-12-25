@@ -1,6 +1,7 @@
 """Schema route — returns the param list for a module entry.
 
-Built-in schemas are pure-Python introspection (cheap). Custom/package
+Built-in schemas are pure-Python introspection (cheap). A plugin of KT or of a package
+says its own in ``schema``, as its editor in the settings has it. Custom/package
 schemas read source files + optional ``<stem>.schema.json`` sidecars,
 so the resolution path goes through ``asyncio.to_thread``.
 """
@@ -18,6 +19,7 @@ from kohakuterrarium.api.routing import Router
 from kohakuterrarium.studio.catalog.introspect import (
     builtin_schema,
     custom_schema,
+    plugin_schema,
     resolve_module_source,
 )
 from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
@@ -77,6 +79,11 @@ async def module_schema(
     # Trigger tools expose no editable options because runtime add_* calls supply them.
     if req.type == "trigger":
         return builtin_schema("tools")
+
+    if req.kind == "plugins" and req.type in ("builtin", "package"):
+        declared = await asyncio.to_thread(plugin_schema, req.name, req.module)
+        if declared is not None:
+            return declared
 
     if req.type == "builtin":
         return builtin_schema(req.kind)

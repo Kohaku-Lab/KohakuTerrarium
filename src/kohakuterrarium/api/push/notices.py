@@ -92,17 +92,25 @@ def _words_of(item: Item, device: PushDevice, said: str) -> tuple[str, str]:
     return _say(device, title), _say(device, word, target=target, summary=summary)
 
 
-def opening(item: Item, device: PushDevice, said: str = "") -> bytes:
-    """The notification about ``item``; ``said`` is the beginning of the answer."""
+def opening(
+    item: Item, device: PushDevice, said: str = "", *, away: bool = False
+) -> bytes:
+    """The notification about ``item``; ``said`` is the beginning of the answer.
+
+    ``away``: a tap opens another server than the one its session runs in, which knows
+    the session only by its file.
+    """
     title, body = _words_of(item, device, said)
     asks = item.id if item.kind == WAITS else ""
+    away = away and bool(item.saved)
+    scope = item.saved if away else item.scope
     if asks:
-        place = ["waiting", item.id, item.scope]
+        place = ["waiting", item.id, scope]
     elif item.scope.startswith(GEMS):
         place = ["gems", item.scope.removeprefix(GEMS)]
     else:
-        place = ["session", item.scope]
-    about = {"id": item.id, "scope": item.scope, "asks": asks, "place": place}
+        place = ["history" if away else "session", scope]
+    about = {"id": item.id, "scope": scope, "asks": asks, "place": place}
     return _packed({"do": "show", "title": title, "body": body, **about})
 
 

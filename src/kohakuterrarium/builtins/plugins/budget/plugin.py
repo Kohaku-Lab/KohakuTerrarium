@@ -34,6 +34,7 @@ class BudgetPlugin(BasePlugin):
             "turn_budget": {
                 "type": "dict",
                 "default": None,
+                "placeholder": '{"soft": 30, "hard": 50}',
                 "doc": (
                     "Model calls: {soft: N, hard: M}. At soft the creature is "
                     "reminded, at hard its tools end. Without hard it is reminded "
@@ -43,11 +44,13 @@ class BudgetPlugin(BasePlugin):
             "walltime_budget": {
                 "type": "dict",
                 "default": None,
+                "placeholder": '{"soft": 30, "hard": 50}',
                 "doc": "Seconds spent in model calls: {soft: N, hard: M}.",
             },
             "tool_call_budget": {
                 "type": "dict",
                 "default": None,
+                "placeholder": '{"soft": 30, "hard": 50}',
                 "doc": "Tool calls: {soft: N, hard: M}.",
             },
         }

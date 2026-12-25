@@ -30,6 +30,8 @@ class Rates:
     cache_write: float | None = None
     # Writing into a cache that lasts an hour.
     cache_write_hour: float | None = None
+    # Sound that the model hears, where that has a price of its own.
+    audio: float | None = None
 
     def times(self, factor: float) -> "Rates":
         """These rates, each multiplied by ``factor``."""
@@ -42,6 +44,7 @@ class Rates:
                     self.cached,
                     self.cache_write,
                     self.cache_write_hour,
+                    self.audio,
                 )
             )
         )
@@ -192,8 +195,8 @@ PRICES: dict[str, Price] = {
             "gemini-3.1-pro": Price(
                 Rates(2, 12, 0.2), long=Rates(4, 18, 0.4), long_above=200_000
             ),
-            "gemini-3.1-flash-lite": Rates(0.25, 1.5, 0.025),
-            "gemini-3-flash": Rates(0.5, 3, 0.05),
+            "gemini-3.1-flash-lite": Rates(0.25, 1.5, 0.025, audio=0.5),
+            "gemini-3-flash": Rates(0.5, 3, 0.05, audio=1),
         },
     ),
     **_made_by(

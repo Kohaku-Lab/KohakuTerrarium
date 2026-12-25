@@ -859,6 +859,12 @@ describe("a call that a service refused", () => {
     expect(fileNoteText(t, failed)).toMatch(/„limit“ .*on_load[^]*no file/)
     const unchecked = { ...failed, kind: "call_unchecked", tool: "write" }
     expect(fileNoteText(t, unchecked)).toMatch(/„limit“ .*write[^]*no file/)
+    const from = { part: "scan", package: "shopkit 1.0.0" }
+    const held = { ...from, kind: "held_up", hook: "pre_llm_call", seconds: 7 }
+    expect(fileNoteText(t, held)).toMatch(/„scan · pre_llm_call \(shopkit 1\.0\.0\)“ .* 7 s/)
+    const output = { ...from, kind: "output_failed", error: "no paper" }
+    expect(fileNoteText(t, output)).toMatch(/„scan \(shopkit 1\.0\.0\)“ [^]*no paper/)
+    expect(fileNoteText(t, { ...from, kind: "text_repeated" })).toContain("„scan (shopkit 1.0.0)“")
     const lost = { kind: "key_missing", key: "notes.env.KEY", command: "kt config key set k1" }
     expect(fileNoteText(t, lost)).toMatch(/notes\.env\.KEY.*„kt config key set k1“/)
     expect(fileNoteText(t, { ...lost, file: "ann.yaml" })).toContain("ann.yaml")

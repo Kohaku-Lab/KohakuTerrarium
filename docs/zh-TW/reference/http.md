@@ -132,7 +132,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {topology}/channels` | 工作階段的頻道。`attendance` 依時間列出誰加入和離開：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一個。內容：[`ChannelAdd`](#channeladd)。 |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 讀取一個；修改 `description` 或 `closed`；移除。移除或切斷可能把工作階段分成兩個。 |
-| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改。有機器離線時回傳 409 `machine_away`；名字已被其他頻道或生物使用時回傳 `name_taken`。 |
+| `POST {topology}/channels/{channel}/rename` | 重新命名：`{name}`，團隊的每台機器上都會改，離線的機器回來後再改。名字已被其他頻道或生物使用時回傳 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
@@ -1015,7 +1015,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/profiles`
 
-- Body：`ProfileRequest`。
+- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，寫模型除了文字還收什麼；`null` 表示由 KT 判斷，省略則維持原樣。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1221,6 +1221,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、上下文
   大小、Token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、
+  `sound`、`video`（收不收得到聲音、影片本身）、`frames`（收不收得到影片擷取的圖片）、`converts`（能不能打開各種錄音與影片；不能時，`formats` 和 `played_bytes` 是 WAV 和 MP3 以外原樣送出的聲音格式與大小上限，`converter_mb` 是為其餘格式要下載多少，沒有可下載的就是 0）、
   `whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他用戶端送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的機器。
 - `processing_start`、`text`（回答的一段）、`processing_end`、`idle`。

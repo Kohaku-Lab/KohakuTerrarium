@@ -2,24 +2,33 @@
 part of it is wrong."""
 
 import asyncio
+import importlib
 import re
 import shlex
 import shutil
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium import Agent, Terrarium, errors, validate
+from kohakuterrarium.builtins.module_words import ModuleWords
 from kohakuterrarium.cli.extension.scaffold import scaffold_package
 from kohakuterrarium.core.config.words import in_all_languages
 from kohakuterrarium.core.turn import Activity
+from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.install import install_package
 from kohakuterrarium.packages.manifest import manifest_notes
+from kohakuterrarium.serving import loop_ending
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
+from kohakuterrarium.studio.catalog.introspect import plugin_schema
+from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.utils import loop_steps
 from tests.helpers.kt_here import kt_here
 
 DOCS = Path(__file__).resolve().parents[2] / "docs"
@@ -69,7 +78,9 @@ def _change(root: Path, name: str, old: str, new: str) -> None:
     _forget_its_code()
 
 
-async def _reserve(*quantities: int) -> tuple[list[str], list[dict], list[str]]:
+async def _reserve(
+    *quantities: int, shelf: BaseOutputModule | None = None
+) -> tuple[list[str], list[dict], list[str]]:
     """The results the model reads, the notes of the session and those of the config."""
     wanted = [{"item": "fern", "quantity": quantity} for quantity in quantities]
     calls = [ScriptEntry(calls=[("reserve", one)]) for one in wanted]
@@ -83,6 +94,9 @@ async def _reserve(*quantities: int) -> tuple[list[str], list[dict], list[str]]:
 
     async with Terrarium() as engine:
         clerk = await engine.add_creature(CLERK, llm=model, io="headless")
+        if shelf is not None:
+            clerk.agent.output_router.named_outputs["shelf"] = shelf
+            clerk.agent.output_router.add_secondary(shelf)
         async with clerk.attach() as events:
             listener = asyncio.create_task(listen(events))
             await clerk.run("Three ferns, please.", timeout=30)
@@ -237,6 +251,24 @@ async def test_a_function_and_ready_objects_are_parts_too(package):
     assert one.subagent_manager.get_config("helper").description == "Counts pots."
     one.plugins.get_plugin("order_limit").set_options({"most": 5})
     assert other.plugins.get_plugin("order_limit").options["most"] == 1
+
+
+async def test_its_words_and_settings_are_shown(package):
+    """What the manifest says in another language, in the modules of a creature and in the
+    terminal, and the settings of its plugin in Studio."""
+    for part in ("class: ReserveTool", "class: OrderLimit"):
+        said = "description_i18n: {ja: 'KOTOBA'}"
+        _change(package, MANIFEST, part, f"{part}\n    {said}")
+    async with Terrarium() as engine:
+        clerk = await engine.add_creature(CLERK, llm=ScriptedLLM(["ok"]), io="headless")
+        rows = await LocalTerrariumService(engine).list_modules(clerk.creature_id)
+    shown = {one["name"]: one for one in rows}
+    for name in ("reserve", "order_limit"):
+        assert ModuleWords(shown[name], "ja").about == "KOTOBA"
+        assert ModuleWords(shown[name], "de").about == shown[name]["description"]
+    declared = plugin_schema("order_limit", "shopkit.plugins.order_limit")
+    assert declared["schema"]["most"]["type"] == "int"
+    assert plugin_schema("order_limit", "another.module") is None
 
 
 # What is wrong in a package -> file, the right text, the wrong one, and what the line
@@ -461,6 +493,109 @@ async def test_a_plugin_that_never_works_is_named_before_the_first_turn(package)
     slip, start = told
     assert "`pre_tool_exec`" in slip and "'pre_tool_execute'" in slip
     assert "on_load" in start and "no database" in start
+
+
+# What holds up everybody -> file, the right text, the wrong one, what the first result
+# says, and the part and hook that the user is told of.
+HOLDING = {
+    "a tool that never awaits": (
+        TOOL,
+        RESULT,
+        "while quantity > 1: pass\n        " + RESULT,
+        "reserve.py:25. ",
+        ("reserve", None),
+    ),
+    "a tool that waits in one call": (
+        TOOL,
+        RESULT,
+        "time.sleep(1.5 if quantity > 1 else 0)\n        " + RESULT,
+        "reserve.py:25. ",
+        ("reserve", None),
+    ),
+    "a hook that sleeps": (
+        PLUGIN,
+        '        if kwargs.get("tool_name")',
+        '        time.sleep(0.2)\n        if kwargs.get("tool_name")',
+        "Reserved 2 x fern.",
+        ("order_limit", "pre_tool_execute"),
+    ),
+}
+
+
+@pytest.mark.parametrize("fault", HOLDING)
+async def test_code_that_holds_up_everybody_is_ended_and_named(
+    package, monkeypatch, fault
+):
+    """The creature goes on with its next call, and the user hears whose code it was."""
+    file, right, wrong, said, (part, hook) = HOLDING[fault]
+    _change(package, file, "from kohaku", "import time\n\nfrom kohaku")
+    _change(package, file, right, wrong)
+    monkeypatch.setattr(loop_steps, "HELD_SECONDS", 0.1)
+    monkeypatch.setattr(loop_ending, "_STILL_SECONDS", 0.05)
+    settings = WatchdogSettings(threshold=0.05, log_every=0, end_after=0.5)
+    if "one call" in fault:
+        settings = replace(settings, end_after=0.1)
+    watchdog = LoopWatchdog(settings)
+    watchdog.start()
+    try:
+        results, notes, _ = await _reserve(2, 1)
+    finally:
+        watchdog.stop()
+    assert said in results[0] and "Reserved 1 x fern." in results[1]
+    [note] = notes
+    assert note["kind"] == "held_up" and note["package"] == "shopkit 0.1.0"
+    assert (note["part"], note.get("hook")) == (part, hook)
+
+
+# How a plugin gives the model one text over and over.
+REPEATING = {
+    "in the messages": (
+        "async def pre_llm_call(self, messages, **kwargs):\n"
+        "        self.kept = [*getattr(self, 'kept', []), SAID]\n"
+        "        return [*messages, *self.kept]"
+    ),
+    "beside the newest message": (
+        "async def on_load(self, context):\n"
+        "        self.context = context\n\n"
+        "    async def pre_llm_call(self, messages, **kwargs):\n"
+        "        self.context.add_slip(SAID['content'], key='water')"
+    ),
+}
+
+
+@pytest.mark.parametrize("way", REPEATING)
+async def test_a_text_that_the_model_gets_again_and_again_is_told_once(package, way):
+    said = 'SAID = {"role": "user", "content": "Water the ferns."}'
+    _change(package, PLUGIN, "\n\nclass Order", f"\n\n{said}\n\n\nclass Order")
+    hook = f"    {REPEATING[way]}\n\n    async def pre_tool_execute"
+    _change(package, PLUGIN, "    async def pre_tool_execute", hook)
+    results, notes, _ = await _reserve(*[1] * 7)
+    assert len(results) == 7
+    [note] = notes
+    assert (note["kind"], note["part"]) == ("text_repeated", "order_limit")
+    assert note["package"] == "shopkit 0.1.0"
+
+
+async def test_an_output_that_always_fails_is_told_once_and_keeps_nobody_waiting(
+    package, monkeypatch
+):
+    monkeypatch.syspath_prepend(package)
+    (package / "shopkit/shelf.py").write_text(
+        "from kohakuterrarium.modules.output.base import BaseOutputModule\n\n\n"
+        "class Shelf(BaseOutputModule):\n"
+        "    async def write(self, content):\n"
+        "        raise OSError('the printer is off')\n\n"
+        "    write_stream = write\n"
+        "    on_processing_start = on_processing_end = flush = lambda self: self.write('')\n\n"
+        "    def on_activity(self, activity_type, detail):\n"
+        "        raise OSError('the printer is off')\n",
+        "utf-8",
+    )
+    shelf = importlib.import_module("shopkit.shelf").Shelf()
+    results, [note], _ = await _reserve(1, 1, shelf=shelf)
+    assert [("Reserved 1" in result) for result in results] == [True, True]
+    assert (note["kind"], note["part"]) == ("output_failed", "shelf")
+    assert note["package"] == "shopkit 0.1.0" and "printer" in note["error"]
 
 
 def test_a_manifest_that_says_nothing_is_noted(tmp_path):

@@ -411,10 +411,11 @@ class TestApiStudioJourney:
         sub_params = {p["name"] for p in resp.json()["params"]}
         assert {"max_turns", "timeout"} <= sub_params
         resp = client.post(
-            "/api/studio/module_schema", json={"kind": "plugins", "type": "builtin"}
+            "/api/studio/module_schema",
+            json={"kind": "plugins", "type": "builtin", "name": "permgate"},
         )
         assert resp.status_code == 200
-        assert "priority" in {p["name"] for p in resp.json()["params"]}
+        assert "gated_tools" in resp.json()["schema"]
         # A custom-type schema request resolves the workspace module
         # source and AST-parses its target class __init__.
         resp = client.post(

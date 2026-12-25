@@ -20,6 +20,7 @@ class GrokSubscriptionProvider(OpenAIProvider):
 
     provider_name = "grok-subscription"
     provider_native_tools = frozenset({"grok_image_gen", "video_gen"})
+    plays = frozenset()
 
     def __init__(
         self,

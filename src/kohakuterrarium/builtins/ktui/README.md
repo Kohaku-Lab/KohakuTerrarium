@@ -15,6 +15,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `everywhere.py` | `Everywhere`: takes what the user had set for all screens, the language too (`kt_set` of a Gems or an outside agent), and reads the Settings page again when a setting changed |
 | `settings.py` | `Settings`: what is set now (display, models, creatures, providers with their keys, MCP, KT itself) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `kept.py` | `Kept`: what holds for the whole KT (asking first, spawn limits, summaries, pictures, process, log files), read and saved where the session runs |
+| `converter.py` | `ConverterOffer`: `alt+g` and a row of the Settings, downloading what opens sounds and videos on the machine where the creature runs |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `edited.py` | `Edited`: the files the calls of a run changed, for its folded line |

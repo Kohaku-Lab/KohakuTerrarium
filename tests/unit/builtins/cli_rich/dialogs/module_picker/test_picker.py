@@ -1,5 +1,6 @@
 """Unit tests for tools in the Rich module picker: option forms, origin labels, on/off."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -7,6 +8,8 @@ import pytest
 import kohakuterrarium as kt
 from kohakuterrarium.core.agent.tools.options import ToolOptions
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -14,7 +17,10 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
-from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import ModulePicker
+from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import (
+    ModulePicker,
+    _coerce,
+)
 
 
 class _Tool:
@@ -108,6 +114,31 @@ class TestModulePickerToolTab:
         field = picker._form.fields[0]
         assert field.options == ["duckduckgo"]
         assert field.unavailable == {"deepseek": "configure key"}
+
+
+class _Rules(BasePlugin):
+    name = "rules"
+
+    def __init__(self):
+        super().__init__()
+        self.options = {"profiles": [{"name": "one"}]}
+
+    @classmethod
+    def option_schema(cls):
+        return {"profiles": {"type": "list", "item_type": "dict", "default": []}}
+
+
+def test_a_list_of_objects_is_edited_as_json():
+    plugins = PluginManager()
+    plugins.register(_Rules())
+    agent = SimpleNamespace(
+        plugins=plugins, registry=_Registry(), native_tool_options=None
+    )
+    picker = ModulePicker(lambda: agent)
+    picker.open(edit_target="plugin/rules")
+    field = picker._form.fields[0]
+    assert json.loads(field.value) == [{"name": "one"}]
+    assert _coerce(field) == [{"name": "one"}]
 
 
 class _Probe(BaseTool):

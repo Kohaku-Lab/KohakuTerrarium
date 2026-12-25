@@ -2,8 +2,9 @@
 
 Whatever one window does, the other shows without a reload: a new session on the other
 machine, new names of a session and of a creature whose chat is open on the phone, a
-project a saved session is put into, a pearl that is made, changed and deleted, and a
-session that is deleted while the other window has it open.
+project a saved session is put into, a pearl that is made, changed and deleted, a session
+that is deleted while the other window has it open, and a new name of a channel that both
+machines share.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -170,4 +171,22 @@ def test_what_one_window_does_the_other_shows(tmp_path, browser):
         phone.get_by_role("button", name=re.compile("^Delete")).last.tap()
         shows(wide, "“The lighthouse” was deleted")
         lacks(wide, "I am with beta")
+
+        # A channel of a team on both machines gets another name at the desk.
+        delta = start(ruby, "delta")
+        moss = start(reed, "moss", on_node="desk", pwd=str(desk.work))
+        ends = [one["creatures"][0]["creature_id"] for one in (delta, moss)]
+        wired = dict(zip(("sender", "receiver"), ends), channel="harbour-news")
+        server.post(f"/api/sessions/topology/{delta['session_id']}/connect", wired)
+        for page in (wide, phone):
+            at(page, f"session/{delta['session_id']}")
+        rail = wide.locator("[data-test=conversation-rail]")
+        rail.get_by_text("harbour-news").wait_for(timeout=SHOWN)
+        shows(phone, "harbour-news")
+        _rename(rail, "harbour-news", "pier-news")
+        shows(phone, "pier-news")
+        lacks(phone, "harbour-news")
+        topology = f"/api/sessions/topology/{moss['session_id']}/channels"
+        there = [one["name"] for one in server.get(topology)]
+        assert "pier-news" in there and "harbour-news" not in there
     assert errors == []

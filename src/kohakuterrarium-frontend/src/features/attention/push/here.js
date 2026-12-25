@@ -9,6 +9,8 @@ import { computed, effectScope, watch } from "vue"
 import { keptPush } from "@/features/attention/push/kept"
 import { clearSettled } from "@/features/attention/store/noticeWorker"
 import { useAppMode } from "@/features/shell/rail/useAppMode"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { matchesInstance } from "@/features/shell/store/matchesInstance"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { inSight } from "@/platform/device/pageInSight"
 import { sayHere } from "@/platform/ws/serverChanges/feed"
@@ -21,8 +23,23 @@ let touchedAt = Date.now()
 /** The ids of the sessions the page shows; null until it follows them. */
 let sessions = null
 
-const shownBy = (tab) => (tab.kind === "attach" ? tab.target : tab.id)
-const SHOWING = ["attach", "gem", "symbiont"]
+/** By what the server knows what a tab shows; "" for a tab that shows no conversation. */
+function shownBy(tab) {
+  switch (tab?.kind) {
+    case "attach": {
+      // One that does not run here only says so.
+      const runs = useInstancesStore().list.some((one) => matchesInstance(one, tab.target))
+      return runs ? tab.target : ""
+    }
+    case "session-viewer":
+      return tab.name
+    case "gem":
+    case "symbiont":
+      return tab.id
+    default:
+      return ""
+  }
+}
 
 function touched() {
   const away = Date.now() - touchedAt > AWAY_MS
@@ -42,8 +59,7 @@ function follow() {
   sessions = computed(() => {
     if (appMode.value === "studio") return []
     const shown = [tabs.activeId, ...Object.values(tabs.tabGroups).map((group) => group.activeId)]
-    const found = shown.map((id) => tabs.byId[id]).filter((tab) => SHOWING.includes(tab?.kind))
-    return [...new Set(found.map(shownBy))]
+    return [...new Set(shown.map((id) => shownBy(tabs.byId[id])).filter(Boolean))]
   })
   watch([inSight, () => sessions.value.join("\n")], () => {
     // Coming to a page is a touch too.

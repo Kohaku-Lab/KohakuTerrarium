@@ -25,6 +25,16 @@ tags:
 | `--version` | 印出版本、安裝來源、套件路徑、Python 版本、executable、git commit（在 checkout 裡也有 branch）。 |
 | `--verbose` | 配 `--version` 使用；加印完整的 commit、系統、處理器、目前資料夾、`$VIRTUAL_ENV`。 |
 
+## 語言
+
+`kt`、它的說明和提問都用這台電腦的語言：繁體中文、簡體中文、英文、日文、韓文或德文，[判斷方式和斜線指令一樣](builtins.md#使用者命令)。只讓一個指令換成別的語言，就設定 `LC_ALL`：
+
+```bash
+LC_ALL=en_US.UTF-8 kt serve status
+```
+
+在 PowerShell 裡是 `$env:LC_ALL = "en_US.UTF-8"`，之後的指令都會用它。結束碼、`--json` 的欄位和日誌，在每種語言裡都一樣。
+
 ---
 
 ## 核心指令
@@ -1123,6 +1133,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每個供應商的 `api_key_env` 指到的變數。 |
 | `KT_LOOP_STALL_MS` | 伺服器程序：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器程序：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_LOOP_END_SECONDS` | 伺服器程序、`kt run`、`kt resume`：套件的程式碼執行這麼多秒都沒有 `await` 就結束它；等待中的呼叫是十倍。預設 `60`；設為 `0` 則不結束。 |
 | `KT_SECRET_STORE` | API 金鑰存放的位置：`file` 或 `keychain`。優先於設定裡的開關，此時開關會鎖住。 |
 | `KT_NODE_PROCESS` | 伺服器程序：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |

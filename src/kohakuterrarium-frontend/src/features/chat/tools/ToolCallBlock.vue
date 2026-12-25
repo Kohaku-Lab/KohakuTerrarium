@@ -31,7 +31,7 @@
     <div v-if="tc.kind !== 'subagent' && pinnedMediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-pinned">
       <template v-for="(part, i) in pinnedMediaParts" :key="i">
         <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url.url)" />
-        <VideoFilePreview v-else :file="part.file" />
+        <GivenFile v-else :file="part.file" />
       </template>
     </div>
 
@@ -50,7 +50,7 @@
                 <template v-for="(part, i) in tc.resultParts" :key="i">
                   <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :origin="markdownOrigin" />
                   <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" image-class="tool-inline-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
-                  <VideoFilePreview v-else-if="part.type === 'file' && part.file?.mime?.startsWith('video/')" :file="part.file" />
+                  <GivenFile v-else-if="part.type === 'file'" :file="part.file" />
                 </template>
               </div>
             </template>
@@ -87,7 +87,7 @@
         <div v-if="collapsibleMediaParts.length" class="flex flex-col gap-2 p-2 border-b border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-collapsible">
           <template v-for="(part, i) in collapsibleMediaParts" :key="i">
             <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image kt-see-through" @dragstart="dragToolImageOut($event, part.image_url.url)" />
-            <VideoFilePreview v-else :file="part.file" />
+            <GivenFile v-else :file="part.file" />
           </template>
         </div>
         <!-- Tool raw output, scrollable accordion -->
@@ -96,6 +96,7 @@
             <div class="flex flex-col gap-2">
               <template v-for="(part, i) in detailParts" :key="i">
                 <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :origin="markdownOrigin" />
+                <GivenFile v-else-if="part.type === 'file'" :file="part.file" />
               </template>
             </div>
           </template>
@@ -144,7 +145,7 @@ import { refusalInResult, refusalTitle, saidInResult } from "@/features/chat/mes
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
-import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import GivenFile from "@/features/chat/message/GivenFile.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
 import { placeOf, useScreenLink, worksAtScreen } from "./screen/screenLink.js"
@@ -179,7 +180,7 @@ const mediaParts = computed(() => shownMedia(props.tc.resultParts))
 const mediaPinned = computed(() => isMediaPinned(props.tc, Boolean(pearlHost)))
 const pinnedMediaParts = computed(() => (mediaPinned.value ? mediaParts.value : []))
 const collapsibleMediaParts = computed(() => (mediaPinned.value ? [] : mediaParts.value))
-const detailParts = computed(() => (Array.isArray(props.tc.resultParts) ? props.tc.resultParts : []).filter((part) => part?.type !== "image_url" && !(part?.type === "file" && part.file?.mime?.startsWith("video/"))))
+const detailParts = computed(() => (Array.isArray(props.tc.resultParts) ? props.tc.resultParts : []).filter((part) => part?.type !== "image_url" && !shownMedia([part]).length))
 const artifactLinks = computed(() =>
   (Array.isArray(props.tc.resultMeta?.artifacts) ? props.tc.resultMeta.artifacts : [])
     .map((artifact) => ({
