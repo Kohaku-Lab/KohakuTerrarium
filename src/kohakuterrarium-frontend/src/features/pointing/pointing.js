@@ -140,12 +140,14 @@ export function next() {
 
 const placeOf = ({ control, place }) => place || controlOf(control).place
 
-/** Go on from a later step whose control has `target`; false when none has it. */
-export function skipTo(target) {
+/** Whether `target` is in a control that a step calls `name`; for a kind, in any one of it. */
+export function isOf(target, name) {
   const { control, controlAs } = target.closest?.("[data-control]")?.dataset || {}
-  const names = [control, controlAs].filter(Boolean)
-  return skipWhere((one) => names.some((name) => isNamed(name, one.control)))
+  return [control, controlAs].filter(Boolean).some((shown) => isNamed(shown, name))
 }
+
+/** Go on from a later step whose control has `target`; false when none has it. */
+export const skipTo = (target) => skipWhere((one) => isOf(target, one.control))
 
 /** Go on from a later step whose control came into view during this one; false when none did. */
 export const skipToView = () => skipWhere((one) => !there.has(one) && elementOf(one.control))

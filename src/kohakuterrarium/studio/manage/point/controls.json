@@ -45,6 +45,7 @@
   "studio.try": {"place": "studio", "done": "click", "what": "On the page of an own creature: the conversation with the creature itself, to try it"},
   "studio.try-say": {"place": "studio", "done": "did", "what": "Where the user writes to the creature on trial; the step ends when a message was sent", "behind": "studio.try"},
   "studio.back": {"place": "studio", "done": "click", "what": "Takes back what the keeper changed last in this part; there only after such a change", "behind": "studio.design"},
+  "studio.run": {"place": "studio", "done": "click", "what": "On the page of an own creature or team: starts a real conversation with it, which is kept in the history"},
   "studio.past": {"place": "studio", "done": "click", "what": "On the page of an own creature: the list of its earlier states, with the way back to each", "opens": true},
   "studio.design": {"place": "studio", "done": "click", "what": "On a phone, on the page of an own creature: what it is made of, beside the two conversations"},
   "graph.add": {"place": "graph", "done": "click", "what": "In the graph: opens the menu with what can be added", "opens": true},
