@@ -541,8 +541,10 @@ class AgentLifecycleMixin:
         }
         if not labelled:
             return
-        for task in labelled:
-            request_cancellation(task)
+        for job_id, task in list(executor._tasks.items()):
+            if task in labelled:
+                executor.stopped_because(job_id, AGENT_STOPPED)
+                request_cancellation(task)
         await self._join_work(state, labelled, "jobs")
 
     async def _cancel_subagents(self, state: ShutdownState) -> None:
