@@ -12,6 +12,7 @@ from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.llm.media.reference import artifact_reference
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.artifacts import (
@@ -23,6 +24,7 @@ from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.files import find_file
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
+from kohakuterrarium.studio.node.sessions.here import paths_here
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -68,8 +70,7 @@ class ConversationMedia:
         return found and await asyncio.to_thread(file_here, found)
 
     def _kept(self, session: str, path: str) -> Path | None:
-        saved = self._folders.exact(session)
-        if saved is None:
+        if (saved := self._file_of(session)) is None:
             return None
         own = artifacts_folder(saved)
         try:
@@ -104,10 +105,14 @@ class ConversationMedia:
         return session, owner or meta.get("on_node") or HOST_NODE
 
     def _carried(self, graph_id: str, path: str) -> Path | None:
-        saved = self._folders.exact(graph_id)
-        if saved is None:
-            return None
-        return carried_file(artifacts_folder(saved), path)
+        saved = self._file_of(graph_id)
+        return saved and carried_file(artifacts_folder(saved), path)
+
+    def _file_of(self, session: str) -> Path | None:
+        """The file of a session by its name, or by its id while it runs here."""
+        running = paths_here(self._service()).get(session)
+        name = normalize_session_stem(running) if running else session
+        return self._folders.exact(name)
 
 
 def get_conversation_media(

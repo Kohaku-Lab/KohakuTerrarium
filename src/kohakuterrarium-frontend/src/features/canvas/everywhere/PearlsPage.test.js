@@ -16,6 +16,7 @@ import { ElMessage } from "element-plus"
 import { UNDO_MS } from "@/features/attention/deleteWithUndo"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import PearlLook from "@/features/canvas/look/PearlLook.vue"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -115,6 +116,9 @@ describe("PearlsPage", () => {
       )
     expect(offered("g1")).toEqual(["give", "delete"])
     expect(offered("d1")).toEqual(["session", "give", "delete"])
+    const files = (id) => tile(w, id).findComponent(PearlLook).props("files")
+    expect(files("g1")).toEqual({ session: "pearl_1", creature: "lead" })
+    expect(files("d1")).toBe(null)
     auth.sameOriginUser = null
     await flushPromises()
     expect(offered("d1")).toEqual(["session", "delete"])

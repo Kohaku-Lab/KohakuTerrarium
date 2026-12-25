@@ -98,19 +98,19 @@ def list_logins(
 ) -> list[Login]:
     """Every way into the account that still works, the last used first."""
     now = datetime.now(timezone.utc)
+    oldest = (now - timedelta(minutes=idle_minutes)).isoformat() if idle_minutes else ""
     unsaved = [
         _unsaved(one, asking)
         for one in unsaved_logins(conn).of(user_id)
         if one.expires_at > now.isoformat()
+        and (one.token_hash or one.last_seen >= oldest)
     ]
     sessions = conn.execute(
         "SELECT session_id, created_at, last_seen, user_agent, token_id FROM sessions "
         "WHERE user_id = ? AND expires_at > ?",
         (user_id, now.isoformat()),
     ).fetchall()
-    if idle_minutes > 0:
-        oldest = (now - timedelta(minutes=idle_minutes)).isoformat()
-        sessions = [row for row in sessions if (row["last_seen"] or oldest) >= oldest]
+    sessions = [row for row in sessions if (row["last_seen"] or oldest) >= oldest]
     tokens = conn.execute(
         "SELECT id, name, created_at, last_used_at, user_agent, token_hash "
         "FROM api_tokens WHERE user_id = ?",

@@ -17,7 +17,8 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDevice
-from kohakuterrarium.api.auth.sessions import create_session, delete_session
+from kohakuterrarium.api.auth.logins import begin_login
+from kohakuterrarium.api.auth.sessions import delete_session
 from kohakuterrarium.api.auth.tokens import create_token, delete_token
 from kohakuterrarium.api.auth.users import create_user
 
@@ -61,9 +62,9 @@ def test_a_login_or_token_that_ended_takes_its_device_along(service):
     with connection() as db:
         ann = create_user(db, "ann", "x", bcrypt_rounds=4)
         bob = create_user(db, "bob", "x", bcrypt_rounds=4)
-        login, _ = create_session(db, ann.id, expire_hours=1)
+        login = begin_login(db, ann.id, expire_hours=1)[0].session_id
         token, row = create_token(db, ann.id, "phone")
-        other, _ = create_session(db, bob.id, expire_hours=1)
+        other = begin_login(db, bob.id, expire_hours=1)[0].session_id
     client = TestClient(app)
     by_login = {"headers": {"Cookie": f"kt_session={login}"}}
     by_token = {"headers": {"Authorization": f"Bearer {token}"}}
@@ -92,7 +93,7 @@ def test_a_login_or_token_that_ended_takes_its_device_along(service):
     assert known(**by_token) == {second}
     with connection() as db:
         delete_token(db, ann.id, row.id)
-        login, _ = create_session(db, ann.id, expire_hours=1)
+        login = begin_login(db, ann.id, expire_hours=1)[0].session_id
     assert known(headers={"Cookie": f"kt_session={login}"}) == set()
     assert known(**by_bob) == {third}
 
