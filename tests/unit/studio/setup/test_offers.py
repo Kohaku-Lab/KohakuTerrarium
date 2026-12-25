@@ -39,7 +39,12 @@ def test_an_installed_package_is_not_mentioned():
     assert offers.STARTER_OFFER.view("en")["state"] == "installed"
 
 
-def test_a_phone_is_not_told_of_programs_it_cannot_run(monkeypatch):
-    monkeypatch.setattr(offers.shutil, "which", lambda name: f"/bin/{name}")
+def test_a_phone_is_told_only_of_programs_that_are_on_it(monkeypatch):
+    here = {"claude"}
+    monkeypatch.setattr(offers.shutil, "which", lambda name: name in here or None)
     monkeypatch.setenv("KT_PROFILE", "mobile")
+    assert _names() == ["kt-biome", "kt-claude-code"]
+    assert len(offers.recommended()) == 2
+    here.clear()
     assert _names() == ["kt-biome"]
+    assert offers.recommended() == [offers.STARTER_OFFER]

@@ -76,9 +76,13 @@ STARTER_OFFER = Offer(STARTER)
 
 
 def recommended() -> list[Offer]:
-    """The packages KT recommends on this machine."""
+    """The packages KT recommends on this machine; on a phone only for programs that are
+    on it or that KT installs there."""
+    phone = is_mobile_profile()
     usable = [
-        p for p in PROGRAMS.values() if kept_program(p) or not is_mobile_profile()
+        p
+        for p in PROGRAMS.values()
+        if not phone or kept_program(p) or shutil.which(p.command)
     ]
     return [STARTER_OFFER, *(Offer(p.package, p) for p in usable)]
 

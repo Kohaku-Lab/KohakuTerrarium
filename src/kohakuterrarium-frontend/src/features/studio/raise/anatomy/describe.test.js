@@ -1,24 +1,11 @@
 import { describe as suite, expect, it } from "vitest"
 
-import { describe, everyText, excerpt } from "./describe"
+import { describe, excerpt } from "./describe"
 import { withDraft } from "./draft"
 
 const t = (key, values) => (values ? `${values.n} ${key}` : key)
 
 suite("the words for a creature", () => {
-  it.each([
-    [1, "raise.every.second"],
-    [90, "90 raise.every.seconds"],
-    [60, "raise.every.minute"],
-    [5400, "90 raise.every.minutes"],
-    [7200, "2 raise.every.hours"],
-    [86400, "raise.every.day"],
-    [0, ""],
-    ["soon", ""],
-  ])("tells %s seconds in the largest unit that fits", (seconds, words) => {
-    expect(everyText(seconds, t)).toBe(words)
-  })
-
   it.each([
     [{ daily_at: "09:00" }, "09:00 raise.at.daily"],
     // What YAML makes of 9:05 without quotes.

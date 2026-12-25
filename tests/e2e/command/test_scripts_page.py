@@ -66,11 +66,6 @@ SCRIPT = [
         "calls": [["send_channel", {"channel": "found", "message": "Seven here"}]],
     },
     {"match": "Seven here", "response": "Seven jars."},
-    {
-        "match": "Build it",
-        "response": "",
-        "calls": [["bash", {"command": f'"{sys.executable}" -c "{SLOW}"'}]],
-    },
     "Yes.",
 ]
 TEAM = """
@@ -292,11 +287,18 @@ def test_what_a_script_meets(kt, tmp_path):
 @posix
 @pytest.mark.parametrize("sign", ["SIGINT", "SIGTERM", "SIGHUP"])
 def test_a_run_that_is_stopped_ends_what_it_began(kt, sign):
+    # Those of the other signals run beside it, on the same computer.
+    slow = f"{SLOW}  # {sign} {kt.home.parent.name}"
+    call = ["bash", {"command": f'"{sys.executable}" -c "{slow}"'}]
+    kt.env |= _model(
+        kt, [{"match": "Build it", "response": "", "calls": [call]}, "Yes."]
+    )
+
     def building() -> list[psutil.Process]:
         found = []
         for process in psutil.process_iter(["cmdline"]):
             words = process.info["cmdline"] or []
-            if SLOW in words[-1:]:
+            if slow in words[-1:]:
                 found.append(process)
         return found
 

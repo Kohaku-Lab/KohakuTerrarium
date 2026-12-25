@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
 from kohakuterrarium.errors import PluginBlockError as PluginBlockError
-from kohakuterrarium.llm.cost import no_cost, selector_of, uncounted_for
+from kohakuterrarium.llm.cost import add_cost, no_cost, selector_of, uncounted_for
 from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.llm.room import Room, room_of
@@ -461,10 +461,31 @@ class PluginContext:
         return CreatureInfo(name, name, project_key(folder), folder, name)
 
     async def cost(self) -> dict[str, float]:
-        """What the creature and its sub-agents cost in this session so far, in the shape
-        of ``llm.cost``; in a sub-agent what this run of it cost."""
+        """What the creature and its sub-agents cost in this session so far, or since it
+        was forked, in the shape of ``llm.cost``; in a sub-agent what this run of it cost.
+        """
         read = getattr(self._host_agent, "whole_cost", None)
         return await read() if read is not None else no_cost()
+
+    async def team_cost(self) -> dict[str, float]:
+        """What the creatures it spawned cost, and those below them; nothing in a
+        sub-agent."""
+        total = no_cost()
+        for _name, cost in await self.team_costs():
+            add_cost(total, cost)
+        return total
+
+    async def team_costs(self) -> list[tuple[str, dict[str, float]]]:
+        """The same by creature, each with its name; removed ones are in it."""
+        team = getattr(self._host_agent, "team_money", None)
+        return await team.costs() if team is not None else []
+
+    @property
+    def counted_apart(self) -> tuple[str, list[str]]:
+        """The creature that this one is a bud of, empty for none, and its own buds: the
+        money of neither is in :meth:`team_costs`."""
+        team = getattr(self._host_agent, "team_money", None)
+        return (team.bud_of(), team.buds_apart()) if team is not None else ("", [])
 
     @property
     def uncounted(self) -> tuple[str, str]:
@@ -870,6 +891,11 @@ class BasePlugin(UIOwnerMixin):
         """The user lets the creature go on beyond a limit that ended its turn; whether
         this plugin has such a limit and raised it."""
         return False
+
+    def money_limit(self) -> dict[str, float] | None:
+        """The limit in dollars that the creatures it spawned work under with it:
+        ``hard``, as the user raised it, and ``soft``; None without one."""
+        return None
 
     async def on_agent_start(self) -> None:
         """Called after agent.start() completes."""

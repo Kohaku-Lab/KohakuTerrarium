@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the app says while it has no page to show. -->
+<resources>
+    <string name="host_starting">Starting KohakuTerrarium…</string>
+    <string name="host_late">Starting KohakuTerrarium… This takes longer than usual.</string>
+    <string name="host_down">KohakuTerrarium stopped on this phone. Leave the app and open it again.</string>
+    <string name="computer_connecting">Connecting to %1$s…</string>
+    <string name="computer_lost">%1$s does not answer.</string>
+    <string name="computer_open">Open %1$s</string>
+</resources>

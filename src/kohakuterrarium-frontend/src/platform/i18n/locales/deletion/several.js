@@ -7,6 +7,7 @@ export default {
       n === 1
         ? "One of them is running and is stopped first."
         : `${n} of them are running and are stopped first.`,
+    "sessionDelete.several.joined": "The sessions that were joined into them go too ({n}).",
     "sessionDelete.several.files":
       "Also delete their pictures, videos and other files ({n}, {size})",
     "sessionDelete.several.filesAway":
@@ -31,6 +32,7 @@ export default {
     "sessionDelete.several.ask": "要刪除這 {n} 個工作階段嗎？",
     "sessionDelete.several.more": "還有 {n} 個",
     "sessionDelete.several.running": "其中 {n} 個正在執行，會先停下來。",
+    "sessionDelete.several.joined": "併入它們的 {n} 個工作階段也會一起刪除。",
     "sessionDelete.several.files": "一併刪除它們的圖片、影片與其他檔案（{n} 個，{size}）",
     "sessionDelete.several.filesAway": "一併刪除它們在 {machine} 上可能有的圖片、影片與其他檔案",
     "sessionDelete.several.filesAndDesks":
@@ -52,6 +54,7 @@ export default {
     "sessionDelete.several.ask": "要删除这 {n} 个会话吗？",
     "sessionDelete.several.more": "还有 {n} 个",
     "sessionDelete.several.running": "其中 {n} 个正在运行，会先停下来。",
+    "sessionDelete.several.joined": "并入它们的 {n} 个会话也会一起删除。",
     "sessionDelete.several.files": "同时删除它们的图片、视频和其他文件（{n} 个，{size}）",
     "sessionDelete.several.filesAway": "同时删除它们在 {machine} 上可能有的图片、视频和其他文件",
     "sessionDelete.several.filesAndDesks":
@@ -72,6 +75,7 @@ export default {
     "sessionDelete.several.ask": "この {n} 件のセッションを削除しますか？",
     "sessionDelete.several.more": "ほか {n} 件",
     "sessionDelete.several.running": "そのうち {n} 件は実行中のため、先に停止します。",
+    "sessionDelete.several.joined": "これらにまとめたセッション {n} 件も一緒に削除されます。",
     "sessionDelete.several.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
     "sessionDelete.several.filesAway":
       "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
@@ -96,6 +100,7 @@ export default {
     "sessionDelete.several.ask": "이 세션 {n}개를 삭제할까요?",
     "sessionDelete.several.more": "외 {n}개",
     "sessionDelete.several.running": "그중 {n}개는 실행 중이므로 먼저 중지합니다.",
+    "sessionDelete.several.joined": "이 세션들에 합친 세션 {n}개도 함께 삭제됩니다.",
     "sessionDelete.several.files": "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size})",
     "sessionDelete.several.filesAway":
       "{machine}에 있을 수 있는 이미지, 동영상 및 기타 파일도 삭제",
@@ -122,6 +127,8 @@ export default {
       n === 1
         ? "Eine davon läuft und wird zuerst beendet."
         : `${n} davon laufen und werden zuerst beendet.`,
+    "sessionDelete.several.joined":
+      "Die Sitzungen, die in ihnen aufgegangen sind, werden mit gelöscht ({n}).",
     "sessionDelete.several.files":
       "Auch ihre Bilder, Videos und anderen Dateien löschen ({n}, {size})",
     "sessionDelete.several.filesAway":

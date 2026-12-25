@@ -558,6 +558,7 @@ WORDS = {
     # /more, and the line of a turn that a money limit ended
     "Go on beyond the money limit that ended the turn": "超過讓這一輪結束的金額上限，繼續做下去",
     "The creature goes on.": "生物繼續做下去。",
+    "The money limit of {name} is reached. Allow more there.": "已達 {name} 的金額上限。請到那裡允許更多。",
     "The money limit is not reached, so nothing was changed.": "還沒到金額上限，所以什麼都沒有改。",
     "{command} allows more; then ask again.": "{command} 會放寬上限；之後再問一次。",
     "More is allowed. Ask again.": "上限已放寬，請再問一次。",

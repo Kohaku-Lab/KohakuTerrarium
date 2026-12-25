@@ -108,7 +108,7 @@ async def scaffold_creature(
                 ws.fork_creature, body.name, body.fork_from  # type: ignore[attr-defined]
             )
         return await asyncio.to_thread(
-            ws.scaffold_creature,  # type: ignore[attr-defined]
+            ws.scaffold_creature,
             body.name,
             body.base_config,
             starter=body.starter,

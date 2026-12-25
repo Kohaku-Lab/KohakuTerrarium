@@ -164,7 +164,6 @@ class Interactions:
         if pending.spec is not None:
             self._follow_up(pending, pending.spec)
         self._queue(pending)
-        pending.hold_call(True)
         if event.timeout_s:
             loop = asyncio.get_running_loop()
             self._timers[pending.id] = loop.call_later(
@@ -175,11 +174,14 @@ class Interactions:
         first = self.current is None or (
             pending.waits and not self.current.waits and self._open is None
         )
-        if first:
-            self._announce(pending)
-        else:
-            self.redraw()
-        self.shell.refresh()
+        # The question, its call and the live row are never seen without each other.
+        with self.app.batch():
+            pending.hold_call(True)
+            if first:
+                self._announce(pending)
+            else:
+                self.redraw()
+            self.shell.refresh()
         if pending.id == self.wanted:
             self.wanted = ""
             self.shell.spawn(self._open_first(pending))

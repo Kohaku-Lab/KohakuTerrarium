@@ -16,11 +16,10 @@ import { computed, onMounted, ref } from "vue"
 
 import { errorText } from "@/features/session/settings/settingsModel"
 import { useV2T } from "@/platform/i18n/sessionTexts"
-import { FIRST, SCHEDULE, daysOf, timeOf } from "@/features/studio/raise/anatomy/schedule"
-import WakingTime from "@/features/studio/raise/anatomy/WakingTime.vue"
+import { FIRST, SCHEDULE, daysOf, timeOf } from "@/features/triggers/schedule"
+import WakingTime from "@/features/triggers/WakingTime.vue"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import "@/platform/i18n/studioTexts"
 
 /** What the user has a creature told at set times: a new check, or the one of the row `check`. */
 const props = defineProps({

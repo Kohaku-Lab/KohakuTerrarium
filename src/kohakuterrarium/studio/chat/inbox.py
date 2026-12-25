@@ -4,7 +4,7 @@ import asyncio
 from typing import Any, Awaitable, Callable, Protocol
 
 from kohakuterrarium.studio.chat.record import MINE, ChatRecord, Heard, Place
-from kohakuterrarium.studio.chat.texts import SORRY, language_of
+from kohakuterrarium.studio.chat.texts import LIMIT, SORRY, language_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -132,14 +132,23 @@ class Inbox:
             if heard.begun and place is not None:
                 place.has_read(heard.messages[-1]["id"])
 
-    def ended(self, *, failed: bool, with_user: bool = True) -> None:
-        """A turn is over; one ``with_user`` answered everything that had begun."""
+    def ended(
+        self,
+        *,
+        failed: bool,
+        with_user: bool = True,
+        money: dict[str, str] | None = None,
+    ) -> None:
+        """A turn is over; one ``with_user`` answered everything that had begun.
+
+        ``money`` is the limit that ended it, which waits for the user and not for time.
+        """
         for heard in [h for h in self._record.heard if h.begun and h.handed]:
             if not failed:
                 self._record.heard.remove(heard)
                 continue
-            self._say_sorry(heard)
-            wait = RETRY_S[min(heard.tries, len(RETRY_S) - 1)]
+            self._say_sorry(heard, money)
+            wait = DAY_S if money else RETRY_S[min(heard.tries, len(RETRY_S) - 1)]
             heard.tries += 1
             heard.handed, heard.again_at = False, self._clock.now() + wait
         if not failed:
@@ -161,18 +170,21 @@ class Inbox:
                 if heard.begun and heard.handed:
                     self._say_sorry(heard)
 
-    def _say_sorry(self, heard: Heard) -> None:
+    def _say_sorry(self, heard: Heard, money: dict[str, str] | None = None) -> None:
         """Tell those who wait for an answer, once until one worked again."""
         place = self._record.place(heard.place)
-        if place is None or place.key in self._record.outage:
+        told = f"{heard.place}#limit" if money else heard.place
+        if place is None or told in self._record.outage:
             return
         if place.kind != MINE and not any(m["to_bot"] for m in heard.messages):
             return
-        self._record.outage.append(place.key)
+        self._record.outage.append(told)
         link = self._record.link(place.link)
         words = " ".join(message["text"] for message in heard.messages)
         lang = language_of(words, link.language if link else "")
-        self._say(SORRY[lang], to=[place.key], source=f"sorry:{heard.key}")
+        text = LIMIT[lang].format(**money) if money else SORRY[lang]
+        kind = "limit" if money else "sorry"
+        self._say(text, to=[place.key], source=f"{kind}:{heard.key}:{heard.tries}")
 
     def cut(self) -> None:
         """KT stopped before it was answered; it is handed on again at once."""

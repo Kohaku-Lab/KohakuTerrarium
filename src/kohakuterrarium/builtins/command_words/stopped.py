@@ -1,4 +1,4 @@
-"""How the terminals say why a Drive has no next turn (``terrarium.drive.standing``)."""
+"""How the terminals say why a Drive has no turn now (``terrarium.drive.standing``)."""
 
 # In the order zh-TW, zh-CN, ja, ko, de.
 WORDS: dict[str, tuple[str, ...]] = {
@@ -17,6 +17,62 @@ WORDS: dict[str, tuple[str, ...]] = {
         "休止中",
         "쉬는 중",
         "ruht",
+    ),
+    "waits for {what}": (
+        "正在等：{what}",
+        "正在等：{what}",
+        "終了待ち：{what}",
+        "기다리는 중: {what}",
+        "wartet auf {what}",
+    ),
+    "the tool {name}": (
+        "工具 {name}",
+        "工具 {name}",
+        "ツール {name}",
+        "도구 {name}",
+        "das Werkzeug {name}",
+    ),
+    "a command": (
+        "1 個指令",
+        "1 个命令",
+        "コマンド 1 件",
+        "명령 1개",
+        "einen Befehl",
+    ),
+    "{n} commands": (
+        "{n} 個指令",
+        "{n} 个命令",
+        "コマンド {n} 件",
+        "명령 {n}개",
+        "{n} Befehle",
+    ),
+    "another machine": (
+        "另一台機器",
+        "另一台机器",
+        "別のマシン",
+        "다른 컴퓨터",
+        "eine andere Maschine",
+    ),
+    "{some}, {one}": (
+        "{some}、{one}",
+        "{some}、{one}",
+        "{some}、{one}",
+        "{some}, {one}",
+        "{some}, {one}",
+    ),
+    "{some} and {last}": (
+        "{some} 和 {last}",
+        "{some} 和 {last}",
+        "{some}、{last}",
+        "{some}, {last}",
+        "{some} und {last}",
+    ),
+    "{some} and {n} more": (
+        "{some}，另外 {n} 個",
+        "{some}，另外 {n} 个",
+        "{some}、ほか {n}",
+        "{some} 외 {n}",
+        "{some} und {n} weitere",
     ),
     "stopped: {used} of {limit} runs used": (
         "停住了：{limit} 次已用了 {used} 次",

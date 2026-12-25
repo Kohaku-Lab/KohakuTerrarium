@@ -7,7 +7,7 @@ import pytest
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.lessons.kept import IN_TERMINAL, begin, choose_way, kept
 from kohakuterrarium.studio.lessons.lessons import TEXTS, lessons
-from kohakuterrarium.studio.manage.point.controls import control_of
+from kohakuterrarium.studio.manage.point.controls import control_of, controls
 
 
 def test_somebody_new_stays_new_and_sees_a_lesson_once(tmp_path):
@@ -56,7 +56,9 @@ def test_every_step_has_its_control_and_its_words_in_every_language():
     for name, lesson in lessons().items():
         assert name not in IN_TERMINAL
         for step in (*lesson.steps, *(lesson.phone or ())):
-            assert control_of(step["control"]), step
+            # "graph.port:" is any one of them.
+            control = step["control"]
+            assert controls().get(control) or control_of(control), step
             said = f"lesson.{name}.{step['say']}"
             assert all(words.get(said) for words in texts.values()), said
     assert len({frozenset(words) for words in texts.values()}) == 1

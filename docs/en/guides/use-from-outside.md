@@ -63,6 +63,26 @@ for a login too: they use a key file in the config folder that only you can read
 
 A code is valid for 5 minutes and for one device. After five wrong codes it is void.
 
+### The Android app
+
+The app shows one KT at a time, and asks at its first start where that runs:
+
+- **Connect to my computer**: KT runs on the computer, with its files and programs, Claude Code and Antigravity too. The
+  phone is the screen. The app shows the steps: open KT there (with the one-line install to send to yourself when it is
+  not there yet), open the home network as above, then scan the code **in the app**, or type the address and the eight
+  characters. Compare the number, and allow the phone at the computer.
+- **Run on this phone**: KT and its creatures run in the app, and their files lie on the phone. The app
+  brings bash and Git, and Claude Code and Antigravity can be [installed there](connect-agents.md#on-the-phone-itself).
+  There are no other programs of a computer, and no browser for creatures.
+
+A line at the top of the first page says where KT runs. Tap it to change places; Settings → **Phone and remote** →
+**Where KT runs** does the same. Both stay as they were, and the app opens at the one used last. While that is a computer,
+KT does not run on the phone.
+
+When the computer does not answer, the app says so and offers the phone meanwhile; it goes back by itself once the
+computer answers again. A code scanned with the camera app of the phone opens in the browser, not in the app: the pairing
+of each is its own.
+
 ### On the home screen
 
 Add KT to the home screen of the phone or tablet, and it opens without the bars of the browser:

@@ -6,7 +6,7 @@ These helpers are read-only views over overlay state.
 from io import StringIO
 from typing import TYPE_CHECKING, Any
 
-from rich.cells import cell_len
+from rich.cells import cell_len, set_cell_size
 from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
 from rich.text import Text
@@ -19,16 +19,18 @@ from kohakuterrarium.terminal.rich.dialogs.drive.format import (
     next_wake,
     owner_assignee,
     scope_label,
-    status_meta,
+    standing_meta,
     warning_badges,
 )
 from kohakuterrarium.terminal.rich.dialogs.hints import key_hints
-from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
+from kohakuterrarium.terrarium.drive.standing import stop_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.rich.dialogs.drive.overlay import DriveOverlay
 
 VISIBLE_ROWS = 10
+# What the state of a drive may take of its row; the detail has all of it.
+STATE_CELLS = 28
 
 
 def render_drive_overlay(overlay: "DriveOverlay", width: int) -> str:
@@ -119,8 +121,10 @@ def _render_list(overlay: "DriveOverlay") -> RenderableType:
         end = start + VISIBLE_ROWS
     if start > 0:
         rows.append(Text(f"  {say('↑ {n} more', n=start)}", style="dim bright_black"))
+    said = (cell_len(standing_meta(row)[1]) for row in overlay._rows[start:end])
+    state_width = min(STATE_CELLS, max(9, *said))
     for i in range(start, end):
-        rows.append(_render_row(overlay._rows[i], i == cursor))
+        rows.append(_render_row(overlay._rows[i], i == cursor, state_width))
     if end < total:
         rows.append(
             Text(f"  {say('↓ {n} more', n=total - end)}", style="dim bright_black")
@@ -128,14 +132,16 @@ def _render_list(overlay: "DriveOverlay") -> RenderableType:
     return Group(*rows)
 
 
-def _render_row(row: dict[str, Any], selected: bool) -> Text:
-    icon, label, style = status_meta(standing_word(row))
+def _render_row(row: dict[str, Any], selected: bool, state_width: int) -> Text:
+    icon, label, style = standing_meta(row)
     line = Text()
     line.append(
         "  › " if selected else "    ", style="bold bright_cyan" if selected else "dim"
     )
     line.append(f"{icon} ", style=style)
-    line.append(label + " " * max(1, 10 - cell_len(label)), style=style)
+    if cell_len(label) > state_width:
+        label = set_cell_size(label, state_width - 1) + "…"
+    line.append(set_cell_size(label, state_width) + " ", style=style)
     title = row["title"]
     if len(title) > 34:
         title = title[:33] + "…"
@@ -157,7 +163,7 @@ def _render_detail(overlay: "DriveOverlay") -> RenderableType:
     row = overlay._detail_row
     if row is None:
         return Text(f"  {say('this drive no longer exists')}", style="dim")
-    icon, label, style = status_meta(standing_word(row))
+    icon, label, style = standing_meta(row)
     rows: list[RenderableType] = []
     title_line = Text()
     title_line.append(f"  {icon} ", style=style)

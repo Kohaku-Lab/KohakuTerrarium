@@ -189,6 +189,9 @@ class Creature:
     giving_back: bool = False
     # The id of its picture (see ``kohakuterrarium.looks``); empty until it is in a graph.
     look: str = ""
+    # What its session keeps of the money of its team (``spawn/money.py``), once read.
+    money_kept: dict[str, Any] = field(default_factory=dict, repr=False)
+    money_store: Any = field(default=None, repr=False)
     # Its Drives that stopped and need the user, as the Drive runtime last told.
     stopped_drives: list[dict[str, Any]] = field(default_factory=list)
     # The session file that was created when this creature was added, if any.

@@ -170,6 +170,10 @@ export default {
       "The limit of seconds ({count}) is reached (session → Settings → Tools & Plugins → budget)",
     "chat.stopped.budget.money":
       "The money limit of {count} is reached (session → Settings → Tools & Plugins → budget)",
+    "chat.stopped.cost_reached_team":
+      "The money limit of ${limit} is reached: ${used} used, ${own} by this creature and ${team} by those it spawned ({who})",
+    "chat.fileNote.limitAbove":
+      "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once you allow {name} more.",
     "chat.stopped.cost_reached":
       "The money limit of ${limit} is reached: ${used} used, sub-agents included",
     "chat.stopped.goOn": "Go on with ${more} more",
@@ -178,6 +182,8 @@ export default {
       "KT does not know the price of {model}, so what it costs is not counted for the money limit.",
     "chat.fileNote.notCountedPriceBy":
       "A sub-agent or a compaction used a model whose price KT does not know. What that costs is not counted for the money limit.",
+    "chat.fileNote.givePrice":
+      "You can give it in Settings → Models, under Price; from then on it counts.",
     "chat.fileNote.notCountedSubscription":
       "Your subscription pays for {model}, so nothing of it is counted for the money limit.",
     "chat.fileNote.notCountedSubscriptionBy":
@@ -349,12 +355,17 @@ export default {
       "執行時間已達上限 {count} 秒（工作階段的「設定」→ 工具與外掛 → budget）",
     "chat.stopped.budget.money":
       "已達 {count} 的金額上限（工作階段的「設定」→ 工具與外掛 → budget）",
+    "chat.stopped.cost_reached_team":
+      "已達 ${limit} 的金額上限：已用了 ${used}，這個生物自己 ${own}，它生出的 ${team}（{who}）",
+    "chat.fileNote.limitAbove":
+      "{name} 和它底下的生物共用的 ${limit} 金額上限已到。你讓 {name} 多用一些之後，這個生物就會繼續。",
     "chat.stopped.cost_reached": "已達 ${limit} 的金額上限：連同子代理已用了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 繼續",
     "chat.row.moreAllowed": "你提高了上限，生物會接著做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
     "chat.fileNote.notCountedPriceBy":
       "有子代理或壓縮用了 KT 不知道價格的模型。那些花費不算進金額上限。",
+    "chat.fileNote.givePrice": "你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的訂閱支付，所以完全不算進金額上限。",
     "chat.fileNote.notCountedSubscriptionBy":
       "有子代理或壓縮用了由你的訂閱支付的模型。那些完全不算進金額上限。",
@@ -522,12 +533,17 @@ export default {
     "chat.stopped.budget.seconds":
       "运行时间已达上限 {count} 秒（会话的“设置”→ 工具与插件 → budget）",
     "chat.stopped.budget.money": "已达 {count} 的金额上限（会话的“设置”→ 工具与插件 → budget）",
+    "chat.stopped.cost_reached_team":
+      "已达 ${limit} 的金额上限：已用了 ${used}，这个生物自己 ${own}，它生出的 ${team}（{who}）",
+    "chat.fileNote.limitAbove":
+      "{name} 和它下面的生物共用的 ${limit} 金额上限已到。你让 {name} 多用一些之后，这个生物就会继续。",
     "chat.stopped.cost_reached": "已达 ${limit} 的金额上限：连同子代理已用了 ${used}",
     "chat.stopped.goOn": "再加 ${more} 继续",
     "chat.row.moreAllowed": "你提高了上限，生物会接着做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
     "chat.fileNote.notCountedPriceBy":
       "有子代理或压缩用了 KT 不知道价格的模型。那些花费不算进金额上限。",
+    "chat.fileNote.givePrice": "你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，所以完全不算进金额上限。",
     "chat.fileNote.notCountedSubscriptionBy":
       "有子代理或压缩用了由你的订阅支付的模型。那些完全不算进金额上限。",
@@ -705,6 +721,10 @@ export default {
       "実行時間が上限の {count} 秒に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
     "chat.stopped.budget.money":
       "金額の上限 {count} に達しました（セッションの「設定」→ ツールとプラグイン → budget）",
+    "chat.stopped.cost_reached_team":
+      "金額の上限 ${limit} に達しました：${used} を使いました。このクリーチャーが ${own}、生み出したクリーチャーが ${team}（{who}）",
+    "chat.fileNote.limitAbove":
+      "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} にもっと使うことを許すと、このクリーチャーは続けます。",
     "chat.stopped.cost_reached":
       "金額の上限 ${limit} に達しました：サブエージェントを含めて ${used} を使いました",
     "chat.stopped.goOn": "${more} 増やして続行",
@@ -713,6 +733,7 @@ export default {
       "KT は {model} の価格を知らないため、その費用は金額の上限に数えません。",
     "chat.fileNote.notCountedPriceBy":
       "サブエージェントか圧縮が、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
+    "chat.fileNote.givePrice": "設定 → モデル の「価格」で入れられます。それからは数えます。",
     "chat.fileNote.notCountedSubscription":
       "{model} の費用はサブスクリプションに含まれるため、金額の上限にはまったく数えません。",
     "chat.fileNote.notCountedSubscriptionBy":
@@ -892,6 +913,10 @@ export default {
       "실행 시간 한도({count}초)에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
     "chat.stopped.budget.money":
       "금액 한도 {count}에 도달했습니다 (세션의 설정 → 도구 및 플러그인 → budget)",
+    "chat.stopped.cost_reached_team":
+      "금액 한도 ${limit}에 도달했습니다: ${used} 사용, 이 크리처가 ${own}, 생성한 크리처가 ${team}({who})",
+    "chat.fileNote.limitAbove":
+      "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용하면 이 크리처도 계속합니다.",
     "chat.stopped.cost_reached":
       "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
     "chat.stopped.goOn": "${more} 더 쓰고 계속",
@@ -900,6 +925,7 @@ export default {
       "KT는 {model}의 가격을 몰라서, 그 비용은 금액 한도에 포함되지 않습니다.",
     "chat.fileNote.notCountedPriceBy":
       "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
+    "chat.fileNote.givePrice": "설정 → 모델의 ‘가격’에서 적을 수 있으며, 그때부터 포함됩니다.",
     "chat.fileNote.notCountedSubscription":
       "{model}은(는) 구독으로 지불되므로 금액 한도에 전혀 포함되지 않습니다.",
     "chat.fileNote.notCountedSubscriptionBy":
@@ -1087,6 +1113,10 @@ export default {
       "Die Grenze von {count} Sekunden ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
     "chat.stopped.budget.money":
       "Die Geldgrenze von {count} ist erreicht (Sitzung → Einstellungen → Werkzeuge & Plugins → budget)",
+    "chat.stopped.cost_reached_team":
+      "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, ${own} von dieser Kreatur und ${team} von denen, die sie gestartet hat ({who})",
+    "chat.fileNote.limitAbove":
+      "Die Geldgrenze von ${limit}, die {name} und die Kreaturen darunter teilen, ist erreicht. Diese Kreatur macht weiter, sobald du {name} mehr erlaubst.",
     "chat.stopped.cost_reached":
       "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Sub-Agenten",
     "chat.stopped.goOn": "Mit ${more} mehr weiter",
@@ -1095,6 +1125,8 @@ export default {
       "KT kennt den Preis von {model} nicht. Was es kostet, zählt deshalb nicht für die Geldgrenze.",
     "chat.fileNote.notCountedPriceBy":
       "Ein Sub-Agent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+    "chat.fileNote.givePrice":
+      "Du kannst ihn unter Einstellungen → Modelle bei „Preis“ angeben; ab dann zählt es.",
     "chat.fileNote.notCountedSubscription":
       "{model} bezahlt dein Abo, deshalb zählt nichts davon für die Geldgrenze.",
     "chat.fileNote.notCountedSubscriptionBy":

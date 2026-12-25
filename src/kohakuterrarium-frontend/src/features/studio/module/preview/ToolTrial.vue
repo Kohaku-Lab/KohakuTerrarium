@@ -34,7 +34,7 @@ import { moduleAPI } from "@/features/studio/store/api"
 import KButton from "@/features/studio/common/KButton.vue"
 import KCheckbox from "@/features/studio/common/KCheckbox.vue"
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
+import KInput from "@/design/form/KInput.vue"
 import { configAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -3,7 +3,9 @@
     <p v-if="!record" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400">{{ t(store.loading ? "touch.drive.loading" : "touch.drive.missing") }}</p>
     <div v-else class="pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <h2 class="px-4 pt-4 text-[17px] leading-6 font-semibold text-warm-800 dark:text-warm-100 break-words" data-test="drive-title">{{ record.title || record.drive_id }}</h2>
-      <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ words.standing(record) }}</p>
+      <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]">
+        <span :class="look.icon" class="shrink-0" /><span class="min-w-0 break-words" data-test="drive-standing">{{ words.standing(record) }}</span>
+      </p>
       <p v-if="change" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-change">{{ change }}</p>
       <StoppedDrive v-if="stop" class="mx-4 mt-3" :session-id="ctx.sessionId.value" :drive="stop" :readonly="!decides" @decided="store.reconcile()" />
       <p v-else-if="record.status_reason && record.status_change?.what !== 'interrupted'" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ words.cause(record.status_reason) }}</p>

@@ -232,6 +232,13 @@ class TestRenewing:
         renews(lambda: None)
         assert await GrokTokens.ensure_fresh_cli(force=True) is None
 
+    async def test_a_program_that_does_not_start_leaves_the_login_as_it_is(
+        self, programs
+    ):
+        programs.install()
+        programs.cli("old", MINUTE)
+        assert await GrokTokens.ensure_fresh_cli() is None
+
     async def test_a_failure_tells_nothing_of_the_login(self, programs, renews):
         programs.cli("access-canary", MINUTE)
 

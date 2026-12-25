@@ -396,8 +396,9 @@ android_manifest_activity_extra_content = """
 android_manifest_activity_attrs_extra_content = """
 android:launchMode="singleTop"
 """
-# Cleartext for 127.0.0.1 (loopback has no TLS). allowBackup is flipped to
-# false by postcreate.py instead (the template already emits it).
+# Cleartext for 127.0.0.1 and for a KT in the home network, which have no TLS;
+# network_security_config.xml in packaging/android/template outweighs it and says the same.
+# allowBackup is flipped to false by postcreate.py instead (the template already emits it).
 android_manifest_application_attrs_extra_content = """
 android:usesCleartextTraffic="true"
 """

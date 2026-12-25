@@ -187,17 +187,20 @@ async def test_servers_that_never_finish_cost_the_time_of_one(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("printed", "group", "detail"),
+    ("printed", "group", "detail", "profile"),
     [
-        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail"),
-        ('{"loggedIn": false}', "other", "signed_out"),
-        ("not json", "found", "unknown"),
-        (None, "other", "absent"),
+        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail", ""),
+        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail", "mobile"),
+        ('{"loggedIn": false}', "other", "signed_out", ""),
+        ("not json", "found", "unknown", ""),
+        (None, "other", "absent", ""),
     ],
 )
 async def test_claude_code_itself_says_whether_it_is_signed_in(
-    monkeypatch, printed, group, detail
+    monkeypatch, printed, group, detail, profile
 ):
+    monkeypatch.setenv("KT_PROFILE", profile)
+
     def which(name):
         return "/bin/claude" if name == "claude" and printed else None
 
@@ -237,7 +240,7 @@ async def test_the_subscriptions_stand_together_and_a_phone_leads_to_a_computer(
     monkeypatch,
 ):
     subscriptions = ["codex", "program:claude-code", "program:agy"]
-    ways = [source.view("en") for source in (await detect.find_sources()).other]
+    ways = (await SetupFlow().view("en", search=True))["other"]
     assert [way["id"] for way in ways[:3]] == subscriptions
     parts = [way["part"] for way in ways]
     assert parts == sorted(parts, reverse=True)

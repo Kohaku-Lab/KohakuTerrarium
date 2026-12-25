@@ -310,7 +310,9 @@ def _has_lesson(here: Here, lesson: Lesson) -> bool:
         return False
     if lesson.needs == "app" and not is_mobile_profile():
         return False
-    return all(_is_there(here, control_of(s["control"])) for s in lesson.steps[:1])
+    # "channel.open:" is any one of them.
+    first = lesson.steps[0]["control"]
+    return _is_there(here, controls().get(first) or control_of(first))
 
 
 async def _lessons_there(here: Here) -> list[str]:

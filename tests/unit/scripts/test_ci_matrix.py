@@ -11,7 +11,7 @@ ci_matrix = load_script("scripts/ci_matrix.py")
 
 def _versions(event: str, system: str) -> list[str]:
     cells = ci_matrix.python_cells(event)
-    return [cell["python-version"] for cell in cells if cell["os"] == system]
+    return sorted({cell["python-version"] for cell in cells if cell["os"] == system})
 
 
 @pytest.mark.parametrize(
@@ -56,6 +56,7 @@ def test_the_workflow_gets_both_lists(outputs, tmp_path, listed):
     args = ["--event", "pull_request", "--changed-files", changed]
     told = outputs("ci_matrix", *args)
     values = {name: json.loads(value) for name, value in told.items()}
-    assert {"os": "macos-latest", "python-version": "3.13"} in values["tests"]
+    first = {"os": "macos-latest", "python-version": "3.13", "part": "1-of-3"}
+    assert first in values["tests"]
     # An unreadable list of changes keeps the macOS shell job.
     assert ("macos-latest" in values["shells"]) is not listed

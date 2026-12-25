@@ -85,13 +85,15 @@ describe("ConversationRail busy marks", () => {
       { name: "alice", creature_id: "a", running: true },
       { name: "bob", creature_id: "b", running: true },
     ]
+    const removal = () => document.querySelector("[role=menuitem] .i-carbon-trash-can")
     const alone = mountRail({}, { creatures: team.slice(0, 1) }).wrapper
-    expect(alone.find('[data-test="more-alice"]').exists()).toBe(false)
+    await alone.get('[data-test="more-alice"]').trigger("click")
+    expect(document.querySelectorAll("[role=menuitem]").length).toBeGreaterThan(0)
+    expect(removal()).toBeNull()
     alone.unmount()
     const { wrapper } = mountRail({}, { creatures: team })
     await wrapper.get('[data-test="more-bob"]').trigger("click")
-    const remove = [...document.querySelectorAll("[role=menuitem]")].at(-1)
-    remove.click()
+    removal().closest("button").click()
     await flushPromises()
     expect(wrapper.findComponent(RemoveCreature).props("creatureId")).toBe("b")
     wrapper.unmount()

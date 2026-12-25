@@ -151,6 +151,58 @@ def test_the_sidebar_is_read_once_and_then_told_only_what_changed(client, tmp_pa
     assert page.look() == set()
 
 
+@pytest.mark.parametrize("several", [False, True])
+def test_a_joined_session_is_deleted_with_all_it_was_joined_from(
+    client, tmp_path, several
+):
+    creature = tmp_path / "mika"
+    creature.mkdir()
+    (creature / "config.yaml").write_text("name: mika\nsystem_prompt: Help.\n")
+
+    def begun(title: str) -> str:
+        """The running session of a new creature, with a title and a picture."""
+        named = {"config_path": str(creature), "name": title.lower()}
+        asked = {**named, "pwd": str(tmp_path)}
+        made = client.post("/api/sessions/active/creature", json=asked).json()
+        name = saved_name(made["session_id"])
+        assert client.put(
+            f"/api/sessions/{name}/title", json={"title": title}
+        ).is_success
+        pictures = tmp_path / f"{name}.artifacts" / "generated_images"
+        pictures.mkdir(parents=True)
+        (pictures / f"{title}.png").write_bytes(b"cat")
+        return made["session_id"]
+
+    def saved_name(running: str) -> str:
+        rows = client.get(OPEN).json()
+        return next(r["saved_name"] for r in rows if r["runtime_id"] == running)
+
+    def joined(one: str, other: str) -> str:
+        answer = client.post(f"/api/sessions/topology/{one}/merge/{other}")
+        return answer.raise_for_status().json()["session_id"]
+
+    save(tmp_path, "other").close()
+    team = saved_name(joined(joined(begun("Cats"), begun("Dogs")), begun("Birds")))
+    assert {*listed(client)} == {team, "other"}
+
+    if several:
+        names = [team, "other"]
+        about = client.post("/api/sessions/deletion", json={"names": names}).json()
+        asked = {"names": names, "artifacts": True}
+        done = client.post("/api/sessions/delete", json=asked).json()
+        assert done["deleted"] == names and not done["failed"]
+    else:
+        about = client.get(f"/api/sessions/{team}/deletion").json()
+        done = client.delete(f"/api/sessions/{team}", params={"artifacts": True}).json()
+    assert {"Cats", "Dogs", "Birds"} <= {*about["joined"]}
+    assert about["files"] and not about["shown_elsewhere"]
+    assert len(done["joined"]) == len(about["joined"])
+
+    rows = client.get("/api/sessions", params={"refresh": True}).json()["sessions"]
+    assert [row["name"] for row in rows] == ([] if several else ["other"])
+    assert not list(tmp_path.rglob("*.png"))
+
+
 def test_several_are_deleted_after_one_question_and_what_others_show_stays(
     client, tmp_path
 ):

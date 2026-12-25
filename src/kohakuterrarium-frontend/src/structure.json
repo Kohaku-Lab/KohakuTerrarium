@@ -30,6 +30,8 @@
     "features/attention",
     "features/newSession",
     "ext",
+    "features/triggers",
+    "features/room",
     "features/budding",
     "features/graph",
     "features/history",

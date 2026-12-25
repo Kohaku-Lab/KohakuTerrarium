@@ -79,6 +79,7 @@ def view_of(row: dict) -> SimpleNamespace:
         allowed_actions=tuple(row.get("allowed_actions") or ()),
         stopped=row.get("stopped"),
         goes_on_at=row.get("goes_on_at"),
+        waits_for=tuple(row.get("waits_for") or ()),
     )
 
 

@@ -111,6 +111,10 @@ class AgentOutputWiringMixin:
         if ending.failure and me in failed:
             return
         failed = [one for one in failed if one != me] + [me] * bool(ending.failure)
+        if getattr(self, "_turn_held", False):
+            # It goes on with this turn later.
+            self._wire_passed = passed
+            return
         if self._has_unfinished_turn_bg_jobs():
             logger.debug(
                 "Output wiring deferred — this turn still owes a "

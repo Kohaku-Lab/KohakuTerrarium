@@ -51,7 +51,7 @@ import { ElMessageBox } from "element-plus"
 
 import InlineName from "@/design/InlineName.vue"
 import RailItem from "@/features/shell/rail/running/RailItem.vue"
-import TeamsHere from "@/features/shell/rail/projects/TeamsHere.vue"
+import TeamsHere from "@/features/history/list/TeamsHere.vue"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
 import RailProjectSession from "@/features/shell/rail/projects/RailProjectSession.vue"
 import { projectMenuItems } from "@/features/shell/rail/projects/projectMenu"

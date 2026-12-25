@@ -9,12 +9,14 @@ import ssl
 import threading
 from contextlib import suppress
 from datetime import datetime, timedelta, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+
+from tests.helpers.network.local_http import LocalHTTPServer
 
 _NOW = datetime.now(timezone.utc)
 
@@ -53,7 +55,7 @@ class CompanyNetwork:
         self.asked: list[str] = []
         self.authority = folder / "company.crt"
         self._context = self._certified(folder)
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
+        self._server = LocalHTTPServer(("127.0.0.1", 0), self._handler())
         self._server.daemon_threads = True
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
 

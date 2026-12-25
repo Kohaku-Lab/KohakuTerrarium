@@ -56,6 +56,11 @@ def forget_remote_preset(provider: str, name: str) -> None:
             del _remote_presets[key]
 
 
+def remote_presets() -> dict[tuple[str, str], LLMPreset]:
+    """The presets that the host of this worker told."""
+    return dict(_remote_presets)
+
+
 def clear_remote_presets() -> None:
     """Invalidate all host-resolved preset entries."""
     _remote_presets.clear()

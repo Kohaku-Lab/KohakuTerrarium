@@ -568,6 +568,7 @@ WORDS = {
     # /more, and the line of a turn that a money limit ended
     "Go on beyond the money limit that ended the turn": "턴을 끝낸 금액 한도를 넘어 계속하기",
     "The creature goes on.": "크리처가 계속합니다.",
+    "The money limit of {name} is reached. Allow more there.": "{name}의 금액 한도에 도달했습니다. 그쪽에서 더 허용하세요.",
     "The money limit is not reached, so nothing was changed.": "금액 한도에 도달하지 않아 아무것도 바꾸지 않았습니다.",
     "{command} allows more; then ask again.": "{command}: 한도를 늘립니다. 그런 다음 다시 물어보세요.",
     "More is allowed. Ask again.": "한도를 늘렸습니다. 다시 물어보세요.",

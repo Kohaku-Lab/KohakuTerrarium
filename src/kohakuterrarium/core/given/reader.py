@@ -207,7 +207,9 @@ class GivenFiles:
         whole = shown.get("whole") or shown["parts"]
         cut = whole
         if most:
-            cut = await asyncio.to_thread(cut_parts, whole, *much, self._keep_text)
+            cut = await asyncio.to_thread(
+                cut_parts, whole, most, senses.pictures, self._keep_text
+            )
         part.shown = {"path": shown["path"], "parts": cut}
         if much:
             part.shown["much"] = much

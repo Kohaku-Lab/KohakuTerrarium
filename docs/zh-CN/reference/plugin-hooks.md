@@ -167,6 +167,7 @@ for session_id, info in known.items():
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理调用结束后（包含被拒绝的调用），在下一次请求模型之前。 | `None` 不改变任何东西；`StopTurn(reason)` 结束该轮：不再请求模型，用户会看到 `Stopped: <reason>`，Agent 等待下一个输入。 |
 | `on_request` | `async on_request() -> StopTurn \| None` | 每次请求模型之前，子代理的也一样；外部代理则在每一轮之前。 | `None` 放行；`StopTurn(reason)` 改为结束该轮，即使用户写了新的内容。 |
 | `allow_more` | `allow_more() -> bool` | 用户让生物超过结束该轮的上限继续做。`StopTurn` 的 `parts` 里有 `more` 时才会提供。 | 这个插件有这样的上限并且提高了，就返回 `True`；生物接着做下去。 |
+| `money_limit` | `money_limit() -> dict \| None` | 每当这只生物生出的生物要请求模型时，以及组成它的系统提示时。 | `{"hard": 美元, "soft": 美元}`，包含用户提高的部分：这只生物和它生出的合计到 `hard` 时，那些生物的这一轮也结束。没有上限时返回 `None`。 |
 
 `CallEnd` 与 `StopTurn` 来自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（调用被拒绝或无法启动时为

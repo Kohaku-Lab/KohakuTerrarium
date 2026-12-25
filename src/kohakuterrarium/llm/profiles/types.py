@@ -1,3 +1,4 @@
+import math
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
@@ -13,6 +14,8 @@ from kohakuterrarium.llm.profiles.context import (
 
 # What a model may take beside text, in the order in which it is shown.
 TAKES = ("image", "audio", "video")
+# The parts of a price, dollars for a million tokens; the first two are always there.
+PRICE_PARTS = ("input", "output", "cached", "cache_write")
 _LEGACY_BACKEND_TYPES = {"openai", "codex", "codex-oauth", "anthropic"}
 
 
@@ -29,6 +32,21 @@ def _flag(value: Any) -> bool | None:
 def _takes(value: Any) -> list[str] | None:
     """A stored list of kinds in their order, or ``None`` when absent or malformed."""
     return [k for k in TAKES if k in value] if isinstance(value, list) else None
+
+
+def _amount(value: Any) -> bool:
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return is_number and math.isfinite(value) and value >= 0
+
+
+def price_in(value: Any) -> dict[str, float] | None:
+    """A stored price in ``PRICE_PARTS``, or ``None`` when absent or malformed."""
+    if not isinstance(value, dict):
+        return None
+    given = {k: value[k] for k in PRICE_PARTS if value.get(k) is not None}
+    if not {"input", "output"} <= given.keys() or not all(map(_amount, given.values())):
+        return None
+    return given
 
 
 def _is_codex_identity(backend_type: str, provider_name: str) -> bool:
@@ -148,6 +166,8 @@ class LLMPreset:
     background: bool | None = None
     # Which of ``TAKES`` the model takes beside text; ``None``: KT finds out.
     takes: list[str] | None = None
+    # What the user pays, in ``PRICE_PARTS``; ``None``: the price that KT knows holds.
+    price: dict[str, float] | None = None
     # What a changed built-in model differs in, as stored; ``None`` for a whole preset.
     changes: dict[str, Any] | None = field(default=None, repr=False, compare=False)
 
@@ -235,6 +255,8 @@ class LLMPreset:
             data["background"] = self.background
         if self.takes is not None:
             data["takes"] = list(self.takes)
+        if self.price is not None:
+            data["price"] = dict(self.price)
         return data
 
     @classmethod
@@ -265,6 +287,7 @@ class LLMPreset:
             context_aliases=context_aliases(data.get("context_aliases")),
             background=_flag(data.get("background")),
             takes=_takes(data.get("takes")),
+            price=price_in(data.get("price")),
         )
 
 

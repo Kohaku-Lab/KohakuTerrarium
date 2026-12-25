@@ -10,9 +10,10 @@
 <script setup>
 import { computed } from "vue"
 
-import { KINDS, kindOf } from "@/features/studio/raise/anatomy/schedule"
+import { KINDS, kindOf } from "@/features/triggers/schedule"
 import { LAST, WEEKDAYS, readDays, weekdayName } from "@/platform/time/dayNames"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 /** The weekdays or the days of the month on which a creature wakes; one of them always stays. */
 const props = defineProps({ modelValue: { type: Array, required: true } })

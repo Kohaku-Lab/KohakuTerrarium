@@ -26,14 +26,18 @@ def answered_in_own_chat(agent: Any) -> list[str]:
     return [
         message_id
         for name, message_id in last.items()
-        if not _wrote_after(channels.get(name), message_id, own_id)
+        if not wrote_after(channels.get(name), message_id, own_id)
     ]
 
 
-def _wrote_after(channel: Any, message_id: str, creature_id: str | None) -> bool:
+def wrote_after(channel: Any, message_id: str, creature_id: str | None) -> bool:
+    """Whether a creature wrote into ``channel`` after the message."""
     for message in reversed(getattr(channel, "history", None) or []):
         if message.message_id == message_id:
             return False
         if creature_id and message.sender_id == creature_id:
             return True
     return False
+
+
+__all__ = ["answered_in_own_chat", "wrote_after"]

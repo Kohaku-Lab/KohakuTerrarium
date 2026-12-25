@@ -86,11 +86,6 @@ import java.util.Arrays;
 
 public class MainActivity extends Activity {
     private static final String TAG = "KtMainActivity";
-    private static final String STATUS_STARTING = "Starting KohakuTerrarium host…";
-    private static final String STATUS_LATE =
-        "Starting KohakuTerrarium host…  This takes longer than usual.";
-    private static final String STATUS_DOWN =
-        "The KohakuTerrarium host stopped.  Leave the app and open it again.";
     private static final String APP_SCHEME = "ktapp";
     private static final int CAMERA_ASKED = 1;
     // How long a computer may take to begin its page.
@@ -161,7 +156,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         // onStart looks again.
         probeHandler.removeCallbacksAndMessages(null);
-        // The pairing with a computer is a cookie; the system may end the app any time now.
+        // The system may end the app any time now.
         CookieManager.getInstance().flush();
         super.onStop();
     }
@@ -199,7 +194,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
 
         statusView = new TextView(this);
-        statusView.setText(STATUS_STARTING);
+        statusView.setText(words("host_starting"));
         statusView.setPadding(48, 96, 48, 16);
         root.addView(statusView);
 
@@ -270,6 +265,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                // Written by itself only after half a minute, and the pairing with a computer is in it.
+                CookieManager.getInstance().flush();
                 if (destroyed || webView == null || !places.isPhone(url)) return;
                 webViewLoaded = true;
                 replayConnectUri();
@@ -284,6 +281,14 @@ public class MainActivity extends Activity {
         );
         root.addView(webView, webParams);
         setContentView(root);
+    }
+
+    /** One of ``res/values/kohaku_words.xml`` in the language of the phone. */
+    private String words(String name, Object... values) {
+        // The class R of the build has a package of its own, which Briefcase names.
+        return getString(
+            getResources().getIdentifier(name, "string", getPackageName()), values
+        );
     }
 
     private void startHostService() {
@@ -314,7 +319,7 @@ public class MainActivity extends Activity {
                 mainHandler.post(() -> {
                     if (destroyed || statusView == null) return;
                     statusView.setText(
-                        lostNote + (down ? STATUS_DOWN : late ? STATUS_LATE : STATUS_STARTING)
+                        lostNote + words(down ? "host_down" : late ? "host_late" : "host_starting")
                     );
                     if (down) offerComputer();
                 });
@@ -384,7 +389,7 @@ public class MainActivity extends Activity {
     /** A button to the computer used last, while the phone has no page to offer it. */
     private void offerComputer() {
         if (places.computer().isEmpty()) return;
-        computerButton.setText("Open " + places.computerName());
+        computerButton.setText(words("computer_open", places.computerName()));
         computerButton.setVisibility(View.VISIBLE);
     }
 
@@ -398,7 +403,7 @@ public class MainActivity extends Activity {
 
     private void loadComputer(String address) {
         shownHost = 0;
-        showStatus("Connecting to " + places.computerName() + "…");
+        showStatus(words("computer_connecting", places.computerName()));
         mainHandler.removeCallbacks(computerLate);
         mainHandler.postDelayed(computerLate, COMPUTER_MS);
         webView.loadUrl(address);
@@ -409,7 +414,7 @@ public class MainActivity extends Activity {
         if (destroyed || webView == null || !places.isAtComputer()) return;
         Log.i(TAG, "the computer gives no page: " + why);
         places.lose();
-        lostNote = places.computerName() + " does not answer.\n\n";
+        lostNote = words("computer_lost", places.computerName()) + "\n\n";
         leaveComputer();
         offerComputer();
     }
@@ -428,7 +433,7 @@ public class MainActivity extends Activity {
         mainHandler.removeCallbacks(computerLate);
         webView.stopLoading();
         shownHost = 0;
-        showStatus(lostNote + STATUS_STARTING);
+        showStatus(lostNote + words("host_starting"));
         beginPhone();
     }
 

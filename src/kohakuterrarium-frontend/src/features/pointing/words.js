@@ -110,7 +110,7 @@ export const WORDS = {
   "mcp.url": "settings.mcp.url",
   "mcp.add": "settings.mcp.addServerButton",
   "place.choose": ["appPlace.change", "appPlace.here", "appPlace.at"],
-  "place.add": "appPlace.computer",
+  "place.add": ["appPlace.computer", "appPlace.another"],
   "place.scan": "appPlace.scan.start",
   "place.type": "appPlace.type",
   "way.open:": "remote.open",

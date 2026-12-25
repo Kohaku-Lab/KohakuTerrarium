@@ -328,7 +328,7 @@ plugins:
 外掛也可以自己結束該輪：在 `on_call_end` 回傳 `StopTurn(reason)`。使用者會看到原因，agent
 等待下一個輸入。請見 [hook 參考](../reference/plugin-hooks.md)。
 
-要攔下的是下一次請求本身時，在 `on_request` 回傳它。`context.cost()` 會說工作階段到目前花了多少，含子代理。寫在 `kept_by_creature` 裡的選項留在生物那裡：子代理裡的那份外掛拿不到。
+要攔下的是下一次請求本身時，在 `on_request` 回傳它。`context.cost()` 會說工作階段到目前花了多少，含子代理；`context.team_cost()` 會說它生出的生物花了多少；`context.counted_apart` 是原本那隻和各芽體的名字，它們花的錢兩邊都不含。寫在 `kept_by_creature` 裡的選項留在生物那裡：子代理裡的那份外掛拿不到。
 
 ## 範例：token accounting
 

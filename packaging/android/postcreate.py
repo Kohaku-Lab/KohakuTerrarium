@@ -15,7 +15,8 @@ Layout this script expects:
 
     packaging/android/
     ├── template/                       ← source of overrides
-    │   └── app/src/main/java/...       ← Java to drop in
+    │   ├── app/src/main/java/...       ← Java to drop in
+    │   └── app/src/main/res/...        ← resources to drop in
     └── bin/                            ← CI-populated busybox tree
         ├── manifest.json
         ├── arm64-v8a/busybox
@@ -31,6 +32,7 @@ It:
 
   1. Copies ``template/app/src/main/java/org/kohaku/terrarium/*.java``
      into the generated tree's same path.
+     and the files of ``template/app/src/main/res/`` over the generated ones.
   2. Copies the ``lib*.so`` of ``bin/`` into ``jniLibs`` and the rest into
      ``build/.../app/src/main/assets/sandbox/bin/``.
   3. Removes Briefcase's default placeholder Activity (it ships
@@ -101,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
 
     rc = 0
     rc |= copy_java_overrides(args.template, gen)
+    rc |= copy_resources(args.template, gen)
     rc |= copy_sandbox_jni_libs(args.sandbox, gen, args.skip_sandbox_check)
     rc |= copy_sandbox_assets(args.sandbox, gen, args.skip_sandbox_check)
     rc |= build_pure_wheels(gen)
@@ -130,6 +133,26 @@ def copy_java_overrides(template_dir: Path, generated: Path) -> int:
         print(f"  java   {src.name} -> {dst.relative_to(generated)}")
     if count == 0:
         print("warning: no .java files found in template", file=sys.stderr)
+    return 0
+
+
+def copy_resources(template_dir: Path, generated: Path) -> int:
+    """Copy ``template/app/src/main/res/`` over the generated resources.
+
+    ``xml/network_security_config.xml`` is among them: Briefcase's own permits
+    cleartext to the phone itself only, and it outweighs the attribute
+    ``usesCleartextTraffic``.
+    """
+    src_root = template_dir / "app" / "src" / "main" / "res"
+    if not src_root.is_dir():
+        print(f"error: template res dir missing: {src_root}", file=sys.stderr)
+        return 1
+    dst_root = generated / "src" / "main" / "res"
+    for src in src_root.rglob("*.xml"):
+        dst = dst_root / src.relative_to(src_root)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        print(f"  res    {src.name} -> {dst.relative_to(generated)}")
     return 0
 
 

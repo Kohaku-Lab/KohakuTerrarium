@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium import Terrarium, tool
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import ConflictError, InvalidRequestError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -96,7 +96,7 @@ async def test_a_bud_begins_in_a_running_turn_and_is_given_back(tmp_path):
         assert (copy / "new.txt").read_text() == "new\n"
         (copy / "new.txt").write_text("changed by bee\n")
         assert (project.root / "new.txt").read_text() == "new\n"
-        with pytest.raises(InvalidRequestError):
+        with pytest.raises(ConflictError):
             await engine.bud(ann, name="otto")
         store = ann.agent.session_store
         await store.run(store.flush)
@@ -112,7 +112,7 @@ async def test_a_bud_begins_in_a_running_turn_and_is_given_back(tmp_path):
             "bee": "ann",
         }
         assert _folder(here["bee"]) == copy
-        (copy / "new.txt").write_text("new\n")
+        (copy / "new.txt").write_text("new\n", newline="\n")
         with pytest.raises(InvalidRequestError):
             await engine.give_back(here["ann"])
         assert await engine.give_back(here["bee"]) is here["ann"]

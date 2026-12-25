@@ -140,6 +140,8 @@ whether a creature has answered its creator, who is told when it never will, or,
 What it owes, and what its creator heard of it, is its `Duty` (`spawn/duty.py`);
 `spawn/elsewhere.py` asks for those that work on other machines, and `spawn/given.py`
 knows whether the work a creature gave away still goes on, which a goal waits for.
+`spawn/money.py` counts what a creature, those it spawned and its buds cost together, on
+all machines, and has them end their turns when a limit in money above them is reached.
 
 ## Key entry points
 

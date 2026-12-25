@@ -3,7 +3,7 @@
     <ul class="m-0 p-0 list-none flex flex-col gap-2">
       <HostRow v-for="host in all" :key="host.id || ''" :host="host" :answer="host.answer || answers[host.id || '']" :active="host.id === hosts.activeHostId" @use="$emit('use', host)" @edit="$emit('edit', host)" />
     </ul>
-    <button type="button" :class="[SECONDARY, 'self-start']" data-test="hosts-add" data-control="place.add" @click="$emit('add')"><span class="i-carbon-add" />{{ t(app ? "appPlace.computer" : "hosts.add.title") }}</button>
+    <button type="button" :class="[SECONDARY, 'self-start']" data-test="hosts-add" data-control="place.add" @click="$emit('add')"><span class="i-carbon-add" />{{ t(!app ? "hosts.add.title" : all.length > 1 ? "appPlace.another" : "appPlace.computer") }}</button>
   </div>
 </template>
 

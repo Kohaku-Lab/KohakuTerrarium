@@ -18,6 +18,8 @@ from kohakuterrarium.studio.persistence.deletion import (
     copy_deleted,
     delete_saved,
     describe_deletion,
+    joined_into,
+    joined_into_each,
     session_ids,
     waiting_copies,
     worker_copies,
@@ -75,6 +77,7 @@ async def describe(
     if found is None:
         return None
     now, away = found.pop("now"), found.pop("away")
+    del found["pearl_ids"]
     return found | {"node": ", ".join(away or now), "node_away": bool(away)}
 
 
@@ -175,10 +178,14 @@ async def describe_team(
 ) -> dict[str, Any] | None:
     """:func:`describe` of the sessions of a team, the leading one first, as of one.
 
-    When a machine is away, ``nodes_now`` names those whose part is deleted now.
+    ``joined`` has the titles of those that were joined into them and go too. When a
+    machine is away, ``nodes_now`` names those whose part is deleted now.
     """
+    joined = await run(joined_into, names, session_dir)
+    names, titles = [*names, *joined], list(joined.values())
     if len(names) == 1:
-        return await describe(service, names[0], session_dir, run=run)
+        about = await describe(service, names[0], session_dir, run=run)
+        return about and about | {"joined": titles}
     each = [await _describe(service, name, session_dir, run) for name in names]
     found = [one for one in each if one is not None]
     if not found:
@@ -191,15 +198,19 @@ async def describe_team(
     )
     named = away or [node for node in now if node != HOST_NODE]
     return {
-        **{
-            key: sum(one[key] for one in found)
-            for key in ("files", "bytes", "pearls", "desks")
-        },
+        **{key: sum(one[key] for one in found) for key in ("files", "bytes", "desks")},
+        "pearls": _pearls(found),
+        "joined": titles,
         "shown_elsewhere": await run(_shared, names, session_dir),
         "node": ", ".join(named),
         "node_away": bool(away),
         "nodes_now": now if away else [],
     }
+
+
+def _pearls(found: Iterable[dict[str, Any]]) -> int:
+    """How many pearls these sessions of one row have; one in several of them is one."""
+    return len({pearl for one in found for pearl in one["pearl_ids"]})
 
 
 async def describe_several(
@@ -208,9 +219,11 @@ async def describe_several(
     """What deleting several sessions concerns: the names and the folder of each team.
 
     ``files`` and ``bytes`` are those that no other session may show, and
-    ``shown_elsewhere`` says that there are more. ``node`` is as in :func:`describe`.
+    ``shown_elsewhere`` says that there are more. ``node`` is as in :func:`describe`,
+    ``joined`` as in :func:`describe_team`.
     """
-    each = await run(_describe_here, teams)
+    joined = await run(joined_into_each, teams)
+    each = await run(_describe_here, with_joined(teams, joined))
     away = _once(
         node for one in each for node in one["nodes"] if not is_connected(service, node)
     )
@@ -226,16 +239,30 @@ async def describe_several(
     )
     going = [one for one in each if not one["shown_elsewhere"]] + there
     own = set().union(*(one["own_ids"] for one in each))
+    rows: dict[int, list[dict]] = {}
+    for one in each:
+        rows.setdefault(one["team"], []).append(one)
     return {
-        "sessions": len({one["team"] for one in each}),
+        "sessions": len(rows),
+        "joined": [title for one in joined for title in one.values()],
         "files": sum(one.get("files", 0) for one in going),
         "bytes": sum(one.get("bytes", 0) for one in going),
         "shown_elsewhere": any(one["files"] and one["shown_elsewhere"] for one in each),
-        "pearls": sum(one["pearls"] for one in each),
+        "pearls": sum(map(_pearls, rows.values())),
         "desks": await count_desks(own) + sum(one.get("desks", 0) for one in there),
         "node": ", ".join(away or _once(node for one in each for node in one["nodes"])),
         "node_away": bool(away),
     }
+
+
+def with_joined(
+    teams: Iterable[tuple[Sequence[str], Path]], joined: Iterable[Iterable[str]]
+) -> list[tuple[list[str], Path]]:
+    """``teams``, each with the sessions that were ``joined`` into it."""
+    return [
+        ([*names, *more], folder)
+        for (names, folder), more in zip(teams, joined, strict=True)
+    ]
 
 
 def _describe_here(teams: Sequence[tuple[Sequence[str], Path]]) -> list[dict]:
@@ -390,4 +417,5 @@ __all__ = [
     "mirror_of",
     "refuse_deleted",
     "shared_after",
+    "with_joined",
 ]

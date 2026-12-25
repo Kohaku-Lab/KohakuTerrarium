@@ -47,6 +47,14 @@ Under a message that names nobody, each creature that reads it at once finds the
 the others that do ("scout and writer read this now too"). One that reads alone, or later,
 finds nothing (`also_read_by` in `stamp.py`, `channel_text.py`).
 
+## Messages that crossed
+
+A creature reads between two steps, so what it writes may not know what was said just
+before. Under a message whose sender had not read the reader's last one in the channel
+stands "(scout had not read your last message here when writing this.)". `stamp` notes
+whose messages the sender had still to read (`unread`); what was written before the reader's
+own last message is seen when it is read (`core/agent/turn/crossed.py`).
+
 ## Somebody waits for it
 
 A creature whose creator still waits for its answer has nothing else to do between two

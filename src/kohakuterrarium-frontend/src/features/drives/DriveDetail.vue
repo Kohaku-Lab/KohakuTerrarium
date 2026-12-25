@@ -10,8 +10,8 @@
           <span class="i-carbon-close" />
         </button>
       </div>
-      <div class="flex items-center gap-2 mt-1 kt-text-caption text-warm-500">
-        <span class="inline-flex items-center gap-1" :class="TONE_TEXT[status.tone]">{{ words.standing(record) }}</span>
+      <div class="flex flex-wrap items-center gap-x-2 mt-1 kt-text-caption text-warm-500">
+        <span class="min-w-0 break-words" :class="TONE_TEXT[status.tone]" data-test="drive-standing">{{ words.standing(record) }}</span>
         <span class="font-mono text-warm-400">{{ record.drive_id }}</span>
         <span class="text-warm-400">· {{ t("rev", { n: record.revision }) }}</span>
       </div>
