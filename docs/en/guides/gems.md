@@ -76,7 +76,8 @@ decides the usual times:
 It also wakes when
 
 - a session it started, or chose to watch, ends its turn, fails or asks something;
-- an entry of its list is due, or a time it chose itself;
+- an entry of its list is due, or a time it chose itself. Say when in your own words: once, daily, on
+  weekdays, every Monday and Thursday, on the 5th or on the last day of each month;
 - you put something on its list: about a minute later, once for several entries. While it
   rests, it reads them when the rest is over;
 - a creature writes to it. Every creature sees your Gems in `group_status` and

@@ -34,6 +34,19 @@ paths, see [guides/getting-started](../guides/getting-started.md) and
 | `--version` | Print version, install source, package path, Python version, executable, and git commit (in a checkout with its branch). |
 | `--verbose` | With `--version`, also print the full commit, the system, the processor, the current folder, and `$VIRTUAL_ENV`. |
 
+## Language
+
+`kt`, its help and its questions speak the language of the computer: English, Traditional or
+Simplified Chinese, Japanese, Korean or German, [found as for the slash commands](builtins.md#user-commands).
+For one command in another language set `LC_ALL`:
+
+```bash
+LC_ALL=en_US.UTF-8 kt serve status
+```
+
+In PowerShell that is `$env:LC_ALL = "en_US.UTF-8"`, for all commands that follow. Exit codes, the
+fields of `--json` and the log are the same in every language.
+
 ---
 
 ## Core commands
