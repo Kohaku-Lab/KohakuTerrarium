@@ -800,7 +800,7 @@ server shows the types.
 | `POST /api/studio/modules/{kind}/{name}/view` | Unsaved edits as source and as form: what a save would write, not written. | `{mode, form, execute_body, raw_source}` |
 | `GET /api/studio/modules/{kind}/{name}/wiring` | How a creature config loads this module, and which creatures do. |  |
 | `GET /api/studio/raise/creatures` | Which creatures wait for the user (`asks`) or are at work (`busy`). |  |
-| `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. |  |
+| `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. | `{wish}` |
 | `GET /api/studio/raise/creatures/{name}` | Both conversations of a creature; `moved_to` alone when it has another name. |  |
 | `GET /api/studio/raise/creatures/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
 | `DELETE /api/studio/raise/creatures/{name}/compare` | Leave the comparison; the creature stays as it is. |  |

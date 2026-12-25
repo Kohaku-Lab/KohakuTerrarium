@@ -40,6 +40,13 @@ class Raised:
     went_back: str = ""
     # The name its folder has now, once it was renamed.
     moved_to: str = ""
+    # The first line of what the user wished for, until the creature has a name.
+    wish: str = ""
+
+    @property
+    def called(self) -> str:
+        """What the user knows the creature by."""
+        return self.wish or Path(self.folder).name
 
 
 @dataclass
@@ -88,6 +95,14 @@ class Records:
             for path in (one.trial, one.keeper)
             if path
         }
+
+    def now(self, folder: str | Path) -> Raised:
+        """The record of the creature that ``folder`` was of, under the name it has now."""
+        one = self._known.get(_key(folder)) or Raised(str(folder))
+        while one.moved_to:
+            moved = str(Path(one.folder).with_name(one.moved_to))
+            one = self._known.get(_key(moved)) or Raised(moved)
+        return one
 
     def under(self, folder: str | Path) -> list[Raised]:
         """The records of the creatures whose folders are in ``folder``."""
