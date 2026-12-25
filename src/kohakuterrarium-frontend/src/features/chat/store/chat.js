@@ -744,6 +744,9 @@ function _mergeMessageInPlace(oldMsg, freshMsg, { live = false } = {}) {
   if (!freshParts) delete oldMsg.parts
   if (live) _dropRest(oldMsg, freshMsg)
   Object.assign(oldMsg, freshMsg)
+  // A question that has ended in the log: no answer to it is on its way any more.
+  if (freshMsg.role === "ui_event" && !isOpenQuestion(freshMsg))
+    Object.assign(oldMsg, { answerOut: false, answerWaits: false, answerWaitsFor: "" })
 }
 
 /** The last row of the conversation itself; the answer to a command splits no reply. */

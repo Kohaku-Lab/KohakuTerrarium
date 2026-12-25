@@ -115,7 +115,7 @@ export default {
     "raise.team.alone": "It works alone.",
   },
   "zh-TW": {
-    "raise.start.intoProject": "{name} 是安裝的套件。在這裡養的生物會放進你自己的專案。",
+    "raise.start.intoProject": "{name} 是已安裝的套件。在這裡養的生物會放進你自己的專案。",
     "raise.start.title": "它要做什麼？",
     "raise.start.example": "每天早上看我的信，告訴我哪些要回。",
     "raise.start.begin": "養一隻",
@@ -225,7 +225,7 @@ export default {
     "raise.team.alone": "它自己工作。",
   },
   "zh-CN": {
-    "raise.start.intoProject": "{name} 是安装的包。在这里养的生物会放进你自己的项目。",
+    "raise.start.intoProject": "{name} 是已安装的包。在这里养的生物会放进你自己的项目。",
     "raise.start.title": "它要做什么？",
     "raise.start.example": "每天早上看我的邮件，告诉我哪些要回。",
     "raise.start.begin": "养一只",
