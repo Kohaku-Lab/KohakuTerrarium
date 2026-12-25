@@ -11,6 +11,7 @@ from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
 from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium.creature.memory import agent_patch_scratchpad
+from kohakuterrarium.terrarium.creature.ops import agent_triggers
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.studio._runtime import as_engine
@@ -81,18 +82,7 @@ def list_triggers(
 ) -> list[dict[str, Any]]:
     engine = as_engine(service)
     agent = _get_agent(engine, session_id, creature_id)
-    tm = agent.trigger_manager
-    if tm is None:
-        return []
-    return [
-        {
-            "trigger_id": info.trigger_id,
-            "trigger_type": info.trigger_type,
-            "running": info.running,
-            "created_at": info.created_at.astimezone().isoformat(),
-        }
-        for info in tm.list()
-    ]
+    return agent_triggers(agent)
 
 
 def get_env(

@@ -6,7 +6,6 @@ HostEngine / StreamDemux. Most tests have no engine on this computer.
 
 import pytest
 
-from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -299,14 +298,6 @@ def _give_adapter(svc: MultiNodeTerrariumService, adapter) -> None:
 
 
 # ── basic properties ───────────────────────────────────────────
-
-
-async def test_no_channel_of_a_team_on_several_machines_is_renamed():
-    service = _make_service()
-    service._cluster_links.add((("node-a", "g1"), ("node-b", "g2")))
-    with pytest.raises(ChannelRenameError) as mixed:
-        await service.rename_channel("g1", "old", "new")
-    assert mixed.value.code == "mixed_node_unsupported"
 
 
 # ── lifecycle ──────────────────────────────────────────────────

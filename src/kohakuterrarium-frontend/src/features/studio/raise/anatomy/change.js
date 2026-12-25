@@ -4,10 +4,9 @@
  * as `{ path: { before, now } }`.
  */
 
-import { unsavedParts } from "@/features/studio/raise/anatomy/draft"
+import { same, settingText, unsavedParts } from "@/features/studio/raise/anatomy/draft"
 
 const isWaker = (tool) => tool?.type === "trigger"
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 const KEYS = {
   // The name goes with the folder and is changed at the top of the page.
@@ -44,7 +43,7 @@ function settingLines(config, part) {
     if (value === undefined || value === null) return
     if (Array.isArray(value))
       for (const one of value)
-        lines.push(`${path}: ${typeof one === "object" ? JSON.stringify(one) : one}`)
+        lines.push(`${path}: ${typeof one === "object" ? settingText(one) : one}`)
     else if (typeof value === "object")
       for (const key of Object.keys(value).sort()) walk(value[key], path ? `${path}.${key}` : key)
     else lines.push(`${path}: ${value}`)

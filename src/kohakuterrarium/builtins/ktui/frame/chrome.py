@@ -174,7 +174,7 @@ class Chrome:
     def _page_tabs(self) -> list[dict]:
         shell, entries = self.shell, self.shell.entries
         unread = sum(e.view.unread for e in entries.values())
-        unread += sum(map(self.rooms.unread, self.rooms.states))
+        unread += self.rooms.all_unread()
         # what the hidden live row would say
         working = "⚙" if entries and shell.is_busy(shell.focused) else None
         warnings = self.logs.unseen
