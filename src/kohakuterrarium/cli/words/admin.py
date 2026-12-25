@@ -244,7 +244,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "用完为止",
         "使われるまで",
         "사용할 때까지",
-        "benutzt",
+        "zur Nutzung",
     ),
     "Give the token to the person: it is good for making one account.": (
         "把權杖交給對方：可以用來註冊一個帳號。",
@@ -380,7 +380,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Wer diesen Bildschirm sieht, kann sich verbinden.",
     ),
     "In KT on the phone: Servers → Add a server → Scan a QR code.": (
-        "在手機上的 KT：伺服器 → 新增伺服器 → 掃描 QR 碼。",
+        "在手機上的 KT：伺服器 → 新增伺服器 → 掃描 QR code。",
         "在手机上的 KT：服务器 → 添加服务器 → 扫描二维码。",
         "スマートフォンの KT で：サーバー → サーバーを追加 → QR コードを読み取る。",
         "휴대폰의 KT에서: 서버 → 서버 추가 → QR 코드 스캔.",

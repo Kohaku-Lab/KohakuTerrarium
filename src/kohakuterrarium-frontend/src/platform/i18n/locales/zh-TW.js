@@ -1302,7 +1302,7 @@ export default {
     `${n} 隻生物會與 ${name} 解除連接，歷史仍保留在工作階段檔案中。`,
   "graph.confirm.stopSession": ({ name }) => `停止工作階段 ${name}？`,
   "graph.confirm.stopSessionBody": ({ n }) =>
-    `還有生物正在工作。全部 ${n} 隻生物都會停止，之後可以恢復。`,
+    `還有生物正在工作。全部 ${n} 隻生物都會停止，之後可以繼續。`,
   "graph.action.remove": "移除",
   "graph.action.stopSession": "停止工作階段",
   "graph.action.cancel": "取消",

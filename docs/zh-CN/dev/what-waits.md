@@ -19,7 +19,7 @@ tags:
 2. **引擎会说出来。** `Creature._turn_changed` 比较所有未回答的 id，每次变化都是一个 `CREATURE_TURN` 事件。
    `SessionNews`（`studio/node/sessions/news.py`）从服务器自己的进程、节点进程和每一台工作机器听到它。
 3. **服务器有一份列表。** `GET /api/sessions/open` 为每个会话给出 `waiting`、`asks`、`questions`、`stopped_drives`，
-   以及总数 `to_decide`。KT 外面的代理不在任何会话里问的，在 `GET /api/symbionts`。一个问题在各处的 id 都一样。
+   以及总数 `to_decide`。KT 外面的 Agent 不在任何会话里问的，在 `GET /api/symbionts`。一个问题在各处的 id 都一样。
 4. **`/ws/changes` 说它变了**（`open_sessions`、`symbionts`），一秒最多两次。没有引擎事件的（共生体的问题、在睡着的
    会话里回绝的问题）用 `tell_asked(service)` 说。
 
@@ -43,7 +43,7 @@ tags:
 | ktui：其他会话、标题 | 同一份列表，`builtins/ktui/asked/` | 连到服务器的 ktui | 问题结束时 |
 | `kt gems` | 调用时读 `gems/view.py::questions` | Gems 的问题还没回答时 | 问题结束时 |
 | 带着问题的 Gems 结果：响铃、Discord、Telegram | `Results`，每条都有它的问题的 id | 可以响的时候 | 问题结束就算看过；还没响的不再发出。聊天软件里的消息会留着，和其他消息一样 |
-| KT 外面的代理（`kt-link`、`kt mcp-serve`） | 调用时读引擎里的 `open_questions_of` | 它查看或等消息时 | 回答晚了会被告知问题已经结束 |
+| KT 外面的 Agent（`kt-link`、`kt mcp-serve`） | 调用时读引擎里的 `open_questions_of` | 它查看或等消息时 | 回答晚了会被告知问题已经结束 |
 | Studio 试用的左右两边 | 试用的引擎，看得见时每 2 秒 | 生物停下来等的时候 | 问题结束时 |
 
 ## 状态的界限

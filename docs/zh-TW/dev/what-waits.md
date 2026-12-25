@@ -13,13 +13,13 @@ tags:
 
 ## 狀態
 
-1. **狀態在生物那裡。** `WidgetService.open_asks()` 有牠停下來等的所有 id，`QuestionDesk.listed` 有每一個還沒回答的
+1. **狀態在生物那裡。** `WidgetService.open_asks()` 有它停下來等的所有 id，`QuestionDesk.listed` 有每一個還沒回答的
    問題，包括生物自己繼續往下做的那些。問題也在這裡結束：在任何地方回答、被收回或換成新版本、時間到了、
    「永不再問」放行，或者生物沒了。
 2. **引擎會說出來。** `Creature._turn_changed` 比較所有未回答的 id，每次變化都是一個 `CREATURE_TURN` 事件。
    `SessionNews`（`studio/node/sessions/news.py`）從伺服器自己的行程、節點行程和每一台工作機器聽到它。
 3. **伺服器有一份清單。** `GET /api/sessions/open` 為每個工作階段給出 `waiting`、`asks`、`questions`、
-   `stopped_drives`，以及總數 `to_decide`。KT 外面的代理不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
+   `stopped_drives`，以及總數 `to_decide`。KT 外面的 agent 不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
    id 都一樣。
 4. **`/ws/changes` 說它變了**（`open_sessions`、`symbionts`），一秒最多兩次。沒有引擎事件的（共生體的問題、在睡著的
    工作階段裡回絕的問題）用 `tell_asked(service)` 說。
@@ -44,7 +44,7 @@ tags:
 | ktui：其他工作階段、標題 | 同一份清單，`builtins/ktui/asked/` | 連到伺服器的 ktui | 問題結束時 |
 | `kt gems` | 呼叫時讀 `gems/view.py::questions` | Gems 的問題還沒回答時 | 問題結束時 |
 | 帶著問題的 Gems 結果：響鈴、Discord、Telegram | `Results`，每則都有它的問題的 id | 可以響的時候 | 問題結束就算看過；還沒響的不再送出。聊天軟體裡的訊息會留著，和其他訊息一樣 |
-| KT 外面的代理（`kt-link`、`kt mcp-serve`） | 呼叫時讀引擎裡的 `open_questions_of` | 它查看或等消息時 | 回答晚了會被告知問題已經結束 |
+| KT 外面的 agent（`kt-link`、`kt mcp-serve`） | 呼叫時讀引擎裡的 `open_questions_of` | 它查看或等消息時 | 回答晚了會被告知問題已經結束 |
 | Studio 試用的左右兩邊 | 試用的引擎，看得見時每 2 秒 | 生物停下來等的時候 | 問題結束時 |
 
 ## 狀態的界限

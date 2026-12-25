@@ -369,7 +369,7 @@ WORDS = {
         "子代理 {agent} 沒有聽到或看到 {names}：它所在的電腦上沒有能開啟它的元件。",
         "子代理 {agent} 没有听到或看到 {names}：它所在的电脑上没有能打开它的组件。",
         "サブエージェント {agent} は {names} を聞くことも見ることもできませんでした。動いているコンピューターに、それを開くものがありません。",
-        "서브 에이전트 {agent}이(가) {names}을(를) 듣거나 보지 못했습니다. 실행 중인 컴퓨터에 이를 여는 구성 요소가 없습니다.",
+        "하위 에이전트 {agent}이(가) {names}을(를) 듣거나 보지 못했습니다. 실행 중인 컴퓨터에 이를 여는 구성 요소가 없습니다.",
         "Der Sub-Agent {agent} hat {names} nicht gehört oder gesehen: Auf seinem Computer ist nichts, was es öffnet.",
     ),
     "alt+g downloads it ({size} MB).": (

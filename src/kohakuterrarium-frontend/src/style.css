@@ -427,6 +427,7 @@ body {
   .kt-tap
     :is(button, select, [role="tab"]):not(
       [class*="i-carbon-"],
+      .kt-row-button,
       .kt-tap-around,
       .kt-choice,
       .kt-choice > *,

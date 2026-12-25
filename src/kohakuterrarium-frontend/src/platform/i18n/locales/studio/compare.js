@@ -69,9 +69,9 @@ export default {
   },
   ja: {
     "raise.compare.both": "両方を試す",
-    "raise.compare.hint": "変更前と今のこの生物が、同じメッセージに並んで答えます",
+    "raise.compare.hint": "変更前と今のこのクリーチャーが、同じメッセージに並んで答えます",
     "raise.compare.title": "2つの世代に同じメッセージ",
-    "raise.compare.apart": "それぞれ試用フォルダーのコピーで作業し、元のファイルは変わりません",
+    "raise.compare.apart": "それぞれお試し用フォルダーのコピーで作業し、元のファイルは変わりません",
     "raise.compare.same": "フォルダーが大きいためコピーせず、両方とも {folder} で直接作業します",
     "raise.compare.leave": "戻る",
     "raise.compare.which": "どの世代か",
@@ -91,9 +91,9 @@ export default {
   },
   ko: {
     "raise.compare.both": "둘 다 써 보기",
-    "raise.compare.hint": "바꾸기 전과 지금의 생물이 같은 메시지에 나란히 답합니다",
+    "raise.compare.hint": "바꾸기 전과 지금의 크리처가 같은 메시지에 나란히 답합니다",
     "raise.compare.title": "두 세대에 같은 메시지",
-    "raise.compare.apart": "각각 시험 폴더의 복사본에서 일하며 원래 파일은 바뀌지 않습니다",
+    "raise.compare.apart": "각각 시험용 폴더의 복사본에서 일하며 원래 파일은 바뀌지 않습니다",
     "raise.compare.same": "폴더가 커서 복사하지 않았습니다. 둘 다 {folder}에서 직접 일합니다",
     "raise.compare.leave": "나가기",
     "raise.compare.which": "어느 세대",
@@ -116,7 +116,8 @@ export default {
     "raise.compare.hint":
       "Die Kreatur vor einer Änderung und jetzt, mit denselben Nachrichten nebeneinander",
     "raise.compare.title": "Zwei Generationen, dieselben Nachrichten",
-    "raise.compare.apart": "Jede arbeitet in einer Kopie des Testordners; dort ändert sich nichts",
+    "raise.compare.apart":
+      "Jede arbeitet in einer Kopie des Ordners zum Ausprobieren; dort ändert sich nichts",
     "raise.compare.same": "Beide arbeiten direkt in {folder}; er ist zu groß für eine Kopie",
     "raise.compare.leave": "Verlassen",
     "raise.compare.which": "Welche Generation",
