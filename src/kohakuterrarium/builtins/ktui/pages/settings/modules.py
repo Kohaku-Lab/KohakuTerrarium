@@ -102,12 +102,17 @@ def _gaps(module: dict) -> list[Row]:
     for gap in module.get("gaps") or ():
         key = f"gap.{gap['what']}"
         if label := words.option(key, "label"):
-            names = ", ".join(gap.get("names") or ())
+            about = gap.get("names") or ()
+            names = ", ".join(about)
             detail = plain(
                 " ".join(filter(None, (words.option(key, "doc"), names))), 400
             )
             rows = first if gap.get("first") else more
-            rows.append(Row(label, detail, faint=True))
+            if gap["what"] == "cost_price" and about:
+                model = about[0].partition("@")[0]
+                rows.append(Row(label, detail, f"cfg:model:{model}", "give its price"))
+            else:
+                rows.append(Row(label, detail, faint=True))
     head = words.option("gap.more" if first else "gap", "label")
     return [*first, *([Row(head, faint=True)] if more and head else ()), *more]
 

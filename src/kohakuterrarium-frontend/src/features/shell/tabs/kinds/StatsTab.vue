@@ -213,7 +213,7 @@
             </thead>
             <tbody>
               <tr v-for="row in tokenRows" :key="row.label" class="kt-v2-line border-t">
-                <td class="pl-1 py-1 font-mono text-warm-700 dark:text-warm-300 truncate">{{ row.label }}</td>
+                <td class="pl-1 py-1 font-mono text-warm-700 dark:text-warm-300 truncate">{{ priceOf(row.label)?.own ? t("cost.ownRates", { model: row.label }) : row.label }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatNum(row.prompt) }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatNum(row.completion) }}</td>
                 <td class="text-right font-mono text-warm-500">{{ formatNum(row.cache_read) }} / {{ formatNum(row.cache_write) }}</td>
@@ -258,6 +258,7 @@ import { configAPI, settingsAPI, statsAPI } from "@/platform/api/api"
 import { costIn, sumCosts } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import CostShort from "@/platform/cost/CostShort.vue"
+import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { nameList } from "@/platform/i18n/nameList"
@@ -511,6 +512,8 @@ const tokenRows = computed(() => {
   }
   return Object.values(grouped).sort((a, b) => b.prompt + b.completion - (a.prompt + a.completion))
 })
+
+const priceOf = useModelPrices(() => tokenRows.value.map((row) => row.label))
 
 const totalCost = computed(() => sumCosts(tokenRows.value.map((row) => row.cost)))
 

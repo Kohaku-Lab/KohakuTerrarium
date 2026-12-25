@@ -73,6 +73,20 @@ export default {
     "settings.models.usual.cache": "Cache",
     "settings.models.price": "${input} in, ${output} out per million tokens",
     "settings.models.bySubscription": "Part of a subscription",
+    "settings.models.ownPrice.title": "Price",
+    "settings.models.ownPrice.input": "Input",
+    "settings.models.ownPrice.cached": "Cached input",
+    "settings.models.ownPrice.cache_write": "Writing to the cache",
+    "settings.models.ownPrice.output": "Output",
+    "settings.models.ownPrice.hint":
+      "US dollars for a million tokens, when you pay another price than the one KT knows. Empty: KT's price holds.",
+    "settings.models.ownPrice.unknown":
+      "KT has no price for this model, so what it costs is counted nowhere, money limits included. Give what you pay, in US dollars for a million tokens; for a free one 0.",
+    "settings.models.ownPrice.subscription":
+      "A subscription pays for this model. The price only says what it would cost by API; money limits do not count it.",
+    "settings.models.ownPrice.none": "price unknown",
+    "settings.models.ownPrice.yours": "your price",
+    "settings.models.ownPrice.give": "Give its price",
     "settings.models.search": "Search name, model or provider",
     "settings.models.noKey": "no key",
     "settings.models.actions": "More",
@@ -111,6 +125,7 @@ export default {
     "settings.models.need.provider": "Provider required",
     "settings.models.need.extraBody": "Fix extra_body JSON",
     "settings.models.need.variations": "Fix the highlighted variations",
+    "settings.models.need.price": "The price needs input and output",
     "settings.models.variations.title": "Options to choose from",
     "settings.models.variations.hint":
       "Each group is a choice people have when they pick this model, as in model@group=option. Try them to see what is sent.",
@@ -236,6 +251,20 @@ export default {
     "settings.models.usual.cache": "缓存",
     "settings.models.price": "每百万 Token 输入 ${input}、输出 ${output}",
     "settings.models.bySubscription": "包含在订阅中",
+    "settings.models.ownPrice.title": "价格",
+    "settings.models.ownPrice.input": "输入",
+    "settings.models.ownPrice.cached": "缓存的输入",
+    "settings.models.ownPrice.cache_write": "写入缓存",
+    "settings.models.ownPrice.output": "输出",
+    "settings.models.ownPrice.hint":
+      "每百万 Token 的美元价格，你付的和 KT 知道的不同时填写。留空就用 KT 的价格。",
+    "settings.models.ownPrice.unknown":
+      "KT 没有这个模型的价格，所以它花的钱哪里都不算，金额上限也不算。请填你付的价格（每百万 Token 多少美元），免费的填 0。",
+    "settings.models.ownPrice.subscription":
+      "这个模型由订阅支付。价格只用来说明按 API 计价是多少，金额上限不计算它。",
+    "settings.models.ownPrice.none": "价格未知",
+    "settings.models.ownPrice.yours": "你填的价格",
+    "settings.models.ownPrice.give": "填写价格",
     "settings.models.search": "搜索名称、模型或供应商",
     "settings.models.noKey": "无密钥",
     "settings.models.actions": "更多",
@@ -273,6 +302,7 @@ export default {
     "settings.models.need.provider": "请选择供应商",
     "settings.models.need.extraBody": "请修正 extra_body JSON",
     "settings.models.need.variations": "请修正标示的变体",
+    "settings.models.need.price": "价格需要输入和输出两项",
     "settings.models.variations.title": "可选择的选项",
     "settings.models.variations.hint":
       "每一组是选用这个模型时可以做的选择，写法是“模型@组=选项”。点击即可预览发送的内容。",
@@ -393,6 +423,20 @@ export default {
     "settings.models.usual.cache": "快取",
     "settings.models.price": "每百萬 Token 輸入 ${input}、輸出 ${output}",
     "settings.models.bySubscription": "包含在訂閱中",
+    "settings.models.ownPrice.title": "價格",
+    "settings.models.ownPrice.input": "輸入",
+    "settings.models.ownPrice.cached": "快取的輸入",
+    "settings.models.ownPrice.cache_write": "寫入快取",
+    "settings.models.ownPrice.output": "輸出",
+    "settings.models.ownPrice.hint":
+      "每百萬 Token 的美元價格，你付的和 KT 知道的不同時填寫。留空就用 KT 的價格。",
+    "settings.models.ownPrice.unknown":
+      "KT 沒有這個模型的價格，所以它花的錢哪裡都不算，金額上限也不算。請填你付的價格（每百萬 Token 多少美元），免費的填 0。",
+    "settings.models.ownPrice.subscription":
+      "這個模型由訂閱支付。價格只用來說明以 API 計價是多少，金額上限不計算它。",
+    "settings.models.ownPrice.none": "價格未知",
+    "settings.models.ownPrice.yours": "你填的價格",
+    "settings.models.ownPrice.give": "填寫價格",
     "settings.models.search": "搜尋名稱、模型或供應商",
     "settings.models.noKey": "無金鑰",
     "settings.models.actions": "更多",
@@ -430,6 +474,7 @@ export default {
     "settings.models.need.provider": "請選擇供應商",
     "settings.models.need.extraBody": "請修正 extra_body JSON",
     "settings.models.need.variations": "請修正標示的變體",
+    "settings.models.need.price": "價格需要輸入和輸出兩項",
     "settings.models.variations.title": "可選擇的選項",
     "settings.models.variations.hint":
       "每一組是選用這個模型時可以做的選擇，寫法是「模型@組=選項」。點選即可預覽送出的內容。",
@@ -555,6 +600,20 @@ export default {
     "settings.models.usual.cache": "キャッシュ",
     "settings.models.price": "100 万トークンあたり入力 ${input}、出力 ${output}",
     "settings.models.bySubscription": "サブスクリプションに含まれます",
+    "settings.models.ownPrice.title": "価格",
+    "settings.models.ownPrice.input": "入力",
+    "settings.models.ownPrice.cached": "キャッシュ済みの入力",
+    "settings.models.ownPrice.cache_write": "キャッシュへの書き込み",
+    "settings.models.ownPrice.output": "出力",
+    "settings.models.ownPrice.hint":
+      "100 万トークンあたりの米ドルです。KT が知っている価格と違うときに入れてください。空なら KT の価格を使います。",
+    "settings.models.ownPrice.unknown":
+      "KT はこのモデルの価格を知らないため、費用はどこにも数えられず、金額の上限にも入りません。支払っている額を 100 万トークンあたりの米ドルで入れてください。無料なら 0 です。",
+    "settings.models.ownPrice.subscription":
+      "このモデルはサブスクリプションに含まれます。価格は API で払った場合の額を示すだけで、金額の上限には数えません。",
+    "settings.models.ownPrice.none": "価格不明",
+    "settings.models.ownPrice.yours": "あなたの価格",
+    "settings.models.ownPrice.give": "価格を入れる",
     "settings.models.search": "名前、モデル、プロバイダーで検索",
     "settings.models.noKey": "キーなし",
     "settings.models.actions": "その他",
@@ -593,6 +652,7 @@ export default {
     "settings.models.need.provider": "プロバイダーが必要です",
     "settings.models.need.extraBody": "extra_body の JSON を直してください",
     "settings.models.need.variations": "印の付いたバリエーションを直してください",
+    "settings.models.need.price": "価格には入力と出力が必要です",
     "settings.models.variations.title": "選べるオプション",
     "settings.models.variations.hint":
       "各グループは、このモデルを選ぶときに選べる項目です（モデル@グループ=選択肢）。押すと送信内容を確認できます。",
@@ -723,6 +783,20 @@ export default {
     "settings.models.usual.cache": "캐시",
     "settings.models.price": "백만 토큰당 입력 ${input}, 출력 ${output}",
     "settings.models.bySubscription": "구독에 포함",
+    "settings.models.ownPrice.title": "가격",
+    "settings.models.ownPrice.input": "입력",
+    "settings.models.ownPrice.cached": "캐시된 입력",
+    "settings.models.ownPrice.cache_write": "캐시에 쓰기",
+    "settings.models.ownPrice.output": "출력",
+    "settings.models.ownPrice.hint":
+      "토큰 백만 개당 미국 달러입니다. KT가 아는 가격과 다르게 낼 때 적으세요. 비워 두면 KT의 가격을 씁니다.",
+    "settings.models.ownPrice.unknown":
+      "KT에 이 모델의 가격이 없어서 그 비용은 금액 한도를 포함해 어디에도 계산되지 않습니다. 내는 금액을 토큰 백만 개당 미국 달러로 적으세요. 무료면 0입니다.",
+    "settings.models.ownPrice.subscription":
+      "이 모델은 구독으로 지불됩니다. 가격은 API로 냈을 때의 금액만 알려 주며, 금액 한도에는 포함되지 않습니다.",
+    "settings.models.ownPrice.none": "가격을 알 수 없음",
+    "settings.models.ownPrice.yours": "직접 적은 가격",
+    "settings.models.ownPrice.give": "가격 적기",
     "settings.models.search": "이름, 모델, 제공자 검색",
     "settings.models.noKey": "키 없음",
     "settings.models.actions": "더 보기",
@@ -761,6 +835,7 @@ export default {
     "settings.models.need.provider": "제공자가 필요합니다",
     "settings.models.need.extraBody": "extra_body JSON을 고치세요",
     "settings.models.need.variations": "표시된 변형을 고치세요",
+    "settings.models.need.price": "가격에는 입력과 출력이 필요합니다",
     "settings.models.variations.title": "선택할 수 있는 옵션",
     "settings.models.variations.hint":
       "각 그룹은 이 모델을 고를 때 할 수 있는 선택입니다(모델@그룹=옵션). 눌러 보면 보내는 내용을 볼 수 있습니다.",
@@ -893,6 +968,20 @@ export default {
     "settings.models.usual.cache": "Cache",
     "settings.models.price": "${input} Eingabe, ${output} Ausgabe je Million Tokens",
     "settings.models.bySubscription": "Teil eines Abos",
+    "settings.models.ownPrice.title": "Preis",
+    "settings.models.ownPrice.input": "Eingabe",
+    "settings.models.ownPrice.cached": "Eingabe aus dem Cache",
+    "settings.models.ownPrice.cache_write": "Schreiben in den Cache",
+    "settings.models.ownPrice.output": "Ausgabe",
+    "settings.models.ownPrice.hint":
+      "US-Dollar für eine Million Tokens, wenn du einen anderen Preis zahlst als den, den KT kennt. Leer: der Preis von KT gilt.",
+    "settings.models.ownPrice.unknown":
+      "KT hat für dieses Modell keinen Preis. Was es kostet, wird deshalb nirgends gezählt, auch nicht für Geldgrenzen. Gib an, was du zahlst, in US-Dollar für eine Million Tokens; für ein kostenloses 0.",
+    "settings.models.ownPrice.subscription":
+      "Ein Abo bezahlt dieses Modell. Der Preis sagt nur, was es per API kosten würde; Geldgrenzen zählen es nicht.",
+    "settings.models.ownPrice.none": "Preis unbekannt",
+    "settings.models.ownPrice.yours": "dein Preis",
+    "settings.models.ownPrice.give": "Preis angeben",
     "settings.models.search": "Name, Modell, Anbieter",
     "settings.models.noKey": "kein Schlüssel",
     "settings.models.actions": "Mehr",
@@ -932,6 +1021,7 @@ export default {
     "settings.models.need.provider": "Anbieter fehlt",
     "settings.models.need.extraBody": "extra_body-JSON korrigieren",
     "settings.models.need.variations": "Markierte Varianten korrigieren",
+    "settings.models.need.price": "Der Preis braucht Eingabe und Ausgabe",
     "settings.models.variations.title": "Optionen zur Auswahl",
     "settings.models.variations.hint":
       "Jede Gruppe ist eine Wahl, die man mit diesem Modell hat, geschrieben Modell@Gruppe=Option. Probiere sie aus, um zu sehen, was gesendet wird.",

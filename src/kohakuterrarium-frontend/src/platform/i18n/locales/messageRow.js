@@ -178,6 +178,8 @@ export default {
       "KT does not know the price of {model}, so what it costs is not counted for the money limit.",
     "chat.fileNote.notCountedPriceBy":
       "A sub-agent or a compaction used a model whose price KT does not know. What that costs is not counted for the money limit.",
+    "chat.fileNote.givePrice":
+      "You can give it in Settings → Models, under Price; from then on it counts.",
     "chat.fileNote.notCountedSubscription":
       "Your subscription pays for {model}, so nothing of it is counted for the money limit.",
     "chat.fileNote.notCountedSubscriptionBy":
@@ -355,6 +357,7 @@ export default {
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
     "chat.fileNote.notCountedPriceBy":
       "有子代理或壓縮用了 KT 不知道價格的模型。那些花費不算進金額上限。",
+    "chat.fileNote.givePrice": "你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的訂閱支付，所以完全不算進金額上限。",
     "chat.fileNote.notCountedSubscriptionBy":
       "有子代理或壓縮用了由你的訂閱支付的模型。那些完全不算進金額上限。",
@@ -528,6 +531,7 @@ export default {
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
     "chat.fileNote.notCountedPriceBy":
       "有子代理或压缩用了 KT 不知道价格的模型。那些花费不算进金额上限。",
+    "chat.fileNote.givePrice": "你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，所以完全不算进金额上限。",
     "chat.fileNote.notCountedSubscriptionBy":
       "有子代理或压缩用了由你的订阅支付的模型。那些完全不算进金额上限。",
@@ -713,6 +717,7 @@ export default {
       "KT は {model} の価格を知らないため、その費用は金額の上限に数えません。",
     "chat.fileNote.notCountedPriceBy":
       "サブエージェントか圧縮が、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
+    "chat.fileNote.givePrice": "設定 → モデル の「価格」で入れられます。それからは数えます。",
     "chat.fileNote.notCountedSubscription":
       "{model} の費用はサブスクリプションに含まれるため、金額の上限にはまったく数えません。",
     "chat.fileNote.notCountedSubscriptionBy":
@@ -900,6 +905,7 @@ export default {
       "KT는 {model}의 가격을 몰라서, 그 비용은 금액 한도에 포함되지 않습니다.",
     "chat.fileNote.notCountedPriceBy":
       "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
+    "chat.fileNote.givePrice": "설정 → 모델의 ‘가격’에서 적을 수 있으며, 그때부터 포함됩니다.",
     "chat.fileNote.notCountedSubscription":
       "{model}은(는) 구독으로 지불되므로 금액 한도에 전혀 포함되지 않습니다.",
     "chat.fileNote.notCountedSubscriptionBy":
@@ -1095,6 +1101,8 @@ export default {
       "KT kennt den Preis von {model} nicht. Was es kostet, zählt deshalb nicht für die Geldgrenze.",
     "chat.fileNote.notCountedPriceBy":
       "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+    "chat.fileNote.givePrice":
+      "Du kannst ihn unter Einstellungen → Modelle bei „Preis“ angeben; ab dann zählt es.",
     "chat.fileNote.notCountedSubscription":
       "{model} bezahlt dein Abo, deshalb zählt nichts davon für die Geldgrenze.",
     "chat.fileNote.notCountedSubscriptionBy":

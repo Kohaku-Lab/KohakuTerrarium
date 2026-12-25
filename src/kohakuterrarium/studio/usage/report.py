@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.llm.cost import is_covered, made_media, provider_of
+from kohakuterrarium.llm.presets.own_prices import known_price
 from kohakuterrarium.studio.usage.plans import Plan
 from kohakuterrarium.studio.usage.recorded import Used
 from kohakuterrarium.studio.usage.spent import Session, Spent, Sum, start_of_day
@@ -123,7 +124,7 @@ def report(
         if 1 < days <= DAYS:
             lines += _days(found, say)
         for title, key in (
-            ("By model:", lambda _, used: used.model or say("model not recorded")),
+            ("By model:", lambda _, used: _model(used, say)),
             ("By what it was for:", lambda _, used: _what(used, say)),
             ("By creature:", lambda _, used: used.creature),
             ("By session:", _session),
@@ -131,6 +132,15 @@ def report(
             lines += _table(found, title, key, say)
         lines += _media(found, say)
     return "\n".join(lines + _plans(plans, found, say))
+
+
+def _model(used: Used, say: Say) -> str:
+    if not used.model:
+        return say("model not recorded")
+    price = known_price(used.model)
+    if price is None or not price.is_own:
+        return used.model
+    return say("{model} (your price)", model=used.model)
 
 
 def _what(used: Used, say: Say) -> str:

@@ -193,6 +193,11 @@ def profile_transaction():
         lock.release()
 
 
+def in_snapshot() -> bool:
+    """Whether profiles are resolved here from one reading of the store, or a trial."""
+    return _snapshot.get() is not None
+
+
 def editing_profiles() -> bool:
     snapshot = _snapshot.get()
     return snapshot is not None and snapshot[1]

@@ -14,6 +14,8 @@ import { computed } from "vue"
 import GapLines from "./GapLines.vue"
 
 import FoldSummary from "@/design/text/FoldSummary.vue"
+import { pricePlace } from "@/features/settings/models/ownPrice"
+import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -28,6 +30,15 @@ const props = defineProps({
 const { t } = useI18n()
 const WORDS = `settings.moduleInfo.plugin.${props.name}.gap`
 
+const auth = useAuthStore()
+
+/** What the user can do about it, for whoever may change this KT. */
+function wayOf(what, [model]) {
+  if (what !== "cost_price" || !model || !auth.mayChangeHost) return null
+  const go = () => openSettingsSection("models", { anchor: pricePlace(model) })
+  return { label: t("settings.models.ownPrice.give"), go }
+}
+
 const lines = computed(() =>
   props.gaps
     .map(({ what, names = [], first = false }) => ({
@@ -36,6 +47,7 @@ const lines = computed(() =>
       label: t(`${WORDS}.${what}.label`),
       doc: t(`${WORDS}.${what}.doc`),
       names: names.join(", "),
+      way: wayOf(what, names),
     }))
     .filter(({ what, label }) => label !== `${WORDS}.${what}.label`),
 )

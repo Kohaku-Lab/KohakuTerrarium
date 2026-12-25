@@ -1033,7 +1033,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/profiles`
 
-- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，寫模型除了文字還收什麼；`null` 表示由 KT 判斷，省略則維持原樣。
+- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，寫模型除了文字還收什麼；`null` 表示由 KT 判斷。`price` 是使用者付的價格 `{input, output, cached?, cache_write?}`，每百萬 Token 的美元；`null` 表示用 KT 知道的價格。省略則各自維持原樣。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1075,8 +1075,8 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/prices`
 
 - Query：`model`，選擇器（`provider/preset@variation`）或模型 id。
-- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
-  是每百萬 Token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。
+- Response：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price`
+  是每百萬 Token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。`own` 表示價格是使用者填的。
   `long` 是輸入超過 `long_above` 個 Token 的請求單價。`subscription` 表示由固定方案支付。
   `source` 是價目頁，`read_on` 是讀取日期。
 

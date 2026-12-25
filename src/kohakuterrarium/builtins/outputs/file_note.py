@@ -26,6 +26,9 @@ LIMIT_SHARED = (
 )
 
 # By why it is not counted, and whether the model is named.
+GIVE_PRICE = (
+    "You can give it in Settings → Models, under Price; from then on it counts."
+)
 MONEY = {
     ("price", True): (
         "KT does not know the price of {model}, so what it costs is not counted for the "
@@ -282,6 +285,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
         case "money_not_counted":
             line = MONEY[note["why"], bool(note.get("model"))]
             said = [say(line, model=note.get("model", ""))]
+            if note["why"] == "price":
+                said.append(say(GIVE_PRICE))
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             plugin = part_named(note, hook=False)

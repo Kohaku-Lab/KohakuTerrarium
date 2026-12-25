@@ -84,6 +84,9 @@ from kohakuterrarium.utils.language import DEFAULT
 
 logger = get_logger(__name__)
 
+# How long a message waits for the host to say what a model costs.
+PRICE_WAIT_S = 3.0
+
 
 class _NotHostedHere(KeyError):
     """Signal that routing selected a worker which does not host the creature.
@@ -313,6 +316,21 @@ class TerrariumRuntimeAdapter:
         provider, sep, _name = selector.partition("/")
         if sep:
             await self._identity_cache.prefetch_for_provider(provider)
+
+    async def _use_price_of_now(self, creature: Creature) -> None:
+        """Know what the user gave as the price of the creature's model by now."""
+        cache = self._identity_cache
+        if cache is None:
+            return
+        try:
+            model = creature.agent.llm_identifier().partition("@")[0]
+            if not model:
+                return
+            cache.invalidate(kind="profile", name=model)
+            profile = await asyncio.wait_for(cache.get_profile(model), PRICE_WAIT_S)
+            self._stash_remote_preset(model, profile)
+        except Exception as exc:
+            logger.debug("price of a model not known anew", error=str(exc))
 
     async def host_compact_model(self) -> str:
         """The host's model for compactions, with what building it needs."""
@@ -666,7 +684,7 @@ class TerrariumRuntimeAdapter:
             case "inject_input":
                 # Validate routing before injection to prevent retries duplicating input.
                 cid = msg.body["creature_id"]
-                self._require_hosted(cid)
+                await self._use_price_of_now(self._require_hosted(cid))
                 await service.inject_input(
                     cid,
                     unpack_content(msg.body["message"]),
@@ -953,7 +971,7 @@ class TerrariumRuntimeAdapter:
 
             case "list_modules":
                 cid = msg.body["creature_id"]
-                self._require_hosted(cid)
+                await self._use_price_of_now(self._require_hosted(cid))
                 return {"modules": await service.list_modules(cid)}
 
             case "get_module_options":

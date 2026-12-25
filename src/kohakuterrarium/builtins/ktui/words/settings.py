@@ -301,6 +301,13 @@ WORDS = {
     ),
     # what enter does
     "add one": ("新增", "添加", "追加", "추가", "hinzufügen"),
+    "give its price": (
+        "填寫它的價格",
+        "填写它的价格",
+        "価格を入れる",
+        "가격 적기",
+        "seinen Preis angeben",
+    ),
     "browse": ("瀏覽", "浏览", "一覧を見る", "둘러보기", "stöbern"),
     # modules
     "native tool": (

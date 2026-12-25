@@ -104,6 +104,14 @@ class ProfileRequest(BaseModel):
         "keeps what is saved.",
     )
 
+    price: dict[Literal["input", "output", "cached", "cache_write"], float] | None = (
+        Field(
+            default=None,
+            description="US dollars for a million tokens; null: the price that KT knows. "
+            "Left out, it keeps what is saved.",
+        )
+    )
+
 
 class LookRequest(BaseModel):
     """What to look for at a provider: the id of a model, or nothing special."""
@@ -264,7 +272,9 @@ async def create_profile(req: ProfileRequest):
             variation_groups=req.variation_groups or {},
             context_aliases=req.context_aliases,
             background=req.background,
-            **req.model_dump(include={"api_dialect", "takes"}, exclude_unset=True),
+            **req.model_dump(
+                include={"api_dialect", "takes", "price"}, exclude_unset=True
+            ),
         )
     except PresetAlreadyExists as exc:
         raise HTTPException(409, str(exc)) from exc

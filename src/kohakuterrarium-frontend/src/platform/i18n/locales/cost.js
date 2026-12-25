@@ -27,6 +27,7 @@ export default {
     ),
     "cost.rates": "{model}: ${input} in, ${cached} cached, ${output} out per million tokens",
     "cost.noRates": "{model}: price unknown",
+    "cost.ownRates": "{model} (your price)",
     "cost.readOn": "Prices from the makers' price pages, read on {date}.",
   },
   "zh-TW": {
@@ -47,6 +48,7 @@ export default {
     "cost.unpricedMedia": "有 {n} 個圖片或影片不知道價格",
     "cost.rates": "{model}：每百萬 Token 輸入 {input}、快取 {cached}、輸出 {output} 美元",
     "cost.noRates": "{model}：價格未知",
+    "cost.ownRates": "{model}（你填的價格）",
     "cost.readOn": "價格取自各模型供應商的價目頁，{date} 讀取。",
   },
   "zh-CN": {
@@ -67,6 +69,7 @@ export default {
     "cost.unpricedMedia": "有 {n} 个图片或视频不知道价格",
     "cost.rates": "{model}：每百万 Token 输入 {input}、缓存 {cached}、输出 {output} 美元",
     "cost.noRates": "{model}：价格未知",
+    "cost.ownRates": "{model}（你填的价格）",
     "cost.readOn": "价格取自各模型供应商的价目页，{date} 读取。",
   },
   ja: {
@@ -88,6 +91,7 @@ export default {
     "cost.rates":
       "{model}：100 万トークンあたり入力 {input} ドル、キャッシュ {cached} ドル、出力 {output} ドル",
     "cost.noRates": "{model}：価格不明",
+    "cost.ownRates": "{model}（あなたの価格）",
     "cost.readOn": "価格は各モデルの提供元の料金ページから {date} に確認したものです。",
   },
   ko: {
@@ -108,6 +112,7 @@ export default {
     "cost.unpricedMedia": "이미지와 동영상 {n}개는 가격을 알 수 없음",
     "cost.rates": "{model}: 토큰 100만 개당 입력 {input}, 캐시 {cached}, 출력 {output}달러",
     "cost.noRates": "{model}: 가격을 알 수 없음",
+    "cost.ownRates": "{model}(직접 적은 가격)",
     "cost.readOn": "가격은 모델 제공사의 요금 페이지에서 {date}에 확인한 값입니다.",
   },
   de: {
@@ -135,6 +140,7 @@ export default {
     "cost.rates":
       "{model}: {input} $ Eingabe, {cached} $ aus dem Cache, {output} $ Ausgabe je Million Tokens",
     "cost.noRates": "{model}: Preis unbekannt",
+    "cost.ownRates": "{model} (dein Preis)",
     "cost.readOn": "Preise von den Preisseiten der Hersteller, gelesen am {date}.",
   },
 }

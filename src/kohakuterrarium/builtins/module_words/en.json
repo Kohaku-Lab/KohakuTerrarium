@@ -39,7 +39,7 @@
   "settings.moduleInfo.plugin.browser.viewport.label": "Page size",
   "settings.moduleInfo.plugin.budget": "Limits model calls, tool calls, the time of the model and money: a reminder first, then the end.",
   "settings.moduleInfo.plugin.budget.gap.cost_price.label": "Money is not counted here",
-  "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT does not know the price of this model, so what it costs does not count for the limit.",
+  "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT has no price for this model, so what it costs does not count for the limit. Once you give its price, it does.",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "Money is not counted here",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "A subscription pays for this model, so nothing of it counts for the limit.",
   "settings.moduleInfo.plugin.compact.auto": "Starts to compact the conversation as soon as an answer leaves it too long, instead of at the end of the turn.",

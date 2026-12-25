@@ -71,7 +71,8 @@ export function fileNoteText(t, note) {
   if (note.kind === "money_not_counted") {
     const why = note.why === "subscription" ? "Subscription" : "Price"
     const key = `chat.fileNote.notCounted${why}${note.model ? "" : "By"}`
-    return t(key, { model: note.model })
+    const said = t(key, { model: note.model })
+    return why === "Price" ? `${said} ${t("chat.fileNote.givePrice")}` : said
   }
   if (note.kind === "text_repeated") {
     return t("chat.fileNote.textRepeated", { part: partNamed(note) })

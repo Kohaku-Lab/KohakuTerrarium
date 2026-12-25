@@ -39,7 +39,7 @@
   "settings.moduleInfo.plugin.browser.viewport.label": "ページの大きさ",
   "settings.moduleInfo.plugin.budget": "モデルとツールの呼び出し回数、モデルが使う時間、金額に上限を設けます。まず知らせ、次に終わらせます。",
   "settings.moduleInfo.plugin.budget.gap.cost_price.label": "ここでは金額を数えられません",
-  "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT はこのモデルの価格を知らないため、費用は上限に数えません。",
+  "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT はこのモデルの価格を知らないため、費用は上限に数えません。価格を入れると数えます。",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "ここでは金額を数えられません",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "このモデルはサブスクリプションに含まれるため、上限にはまったく数えません。",
   "settings.moduleInfo.plugin.compact.auto": "回答で会話が長くなりすぎたら、ターンの終わりを待たずにすぐ圧縮を始めます。",

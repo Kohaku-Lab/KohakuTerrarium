@@ -80,7 +80,8 @@ function ratesOf(model) {
   if (!known) return model
   if (!known.price) return say("cost.noRates", { model })
   const { input, cached, output } = known.price
-  return say("cost.rates", { model, input, cached: cached ?? input, output })
+  const named = known.own ? say("cost.ownRates", { model }) : model
+  return say("cost.rates", { model: named, input, cached: cached ?? input, output })
 }
 
 const note = computed(() => {

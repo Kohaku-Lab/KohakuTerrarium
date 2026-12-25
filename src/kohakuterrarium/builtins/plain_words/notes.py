@@ -317,6 +317,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
         "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
     ),
+    "You can give it in Settings → Models, under Price; from then on it counts.": (
+        "你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
+        "你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
+        "設定 → モデル の「価格」で入れられます。それからは数えます。",
+        "설정 → 모델의 ‘가격’에서 적을 수 있으며, 그때부터 포함됩니다.",
+        "Du kannst ihn unter Einstellungen → Modelle bei „Preis“ angeben; ab dann zählt es.",
+    ),
     "Your subscription pays for {model}, so nothing of it is counted for the money limit.": (
         "{model} 由你的訂閱支付，所以完全不算進金額上限。",
         "{model} 由你的订阅支付，所以完全不算进金额上限。",

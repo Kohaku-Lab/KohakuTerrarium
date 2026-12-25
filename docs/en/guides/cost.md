@@ -38,7 +38,8 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 
 - **A subscription** (Codex, Grok, Kimi Code, GLM Coding, OpenCode Go) shows *part of your subscription*, with
   what the same tokens would cost by API beside it. That amount is not charged.
-- **A model without a known price** is named as such, with its tokens. They are in no amount.
+- **A model without a known price** is named as such, with its tokens. They are in no amount until you
+  [give its price](#give-a-model-its-price).
 - **Older sessions**, recorded without a cost, are estimated from their tokens.
 
 `kt usage` adds up all sessions of the last days, by day, model, purpose, creature and session. A [Gems](gems.md),
@@ -54,6 +55,26 @@ Compactions are counted at the price of the model that wrote them. So are reques
 far as the provider told their tokens: Anthropic tells the input at the start, OpenAI-style services and Codex tell
 everything only at the end. What a provider did not tell is not in the amounts. The bill of your provider is what
 counts.
+
+### Give a model its price
+
+For a model of your own server, one KT has no price for, or one you pay another price for: Settings → **Models** →
+the model → **All settings** → **Price**. In ktui it is in **edit** of the model under `/config`, and in
+[`llm_profiles.yaml`](../reference/configuration.md) it is the `price:` of a preset:
+
+```yaml
+presets:
+  big-one:
+    provider: my-server
+    model: big-one-70b
+    price: { input: 0.4, output: 1.2, cached: 0.1 }
+```
+
+The numbers are dollars for a million tokens. Input and output are needed; where the price of cached input or of
+writing to the cache is missing, that costs what input costs. For a free model give 0. Your price holds wherever KT
+counts money: in the session, in `kt usage` and for [limits](#stop-at-a-limit). A model with a price of yours is
+marked *your price*. In saved sessions and in `kt usage`, answers recorded without a price get yours too; a running
+session and a limit count with it from then on. What was already worked out stays. A model that a subscription pays for still counts for no limit.
 
 A provider of your own that a flat plan pays for: add `subscription: true` to its entry under `backends:` in
 [`llm_profiles.yaml`](../reference/configuration.md).
@@ -107,7 +128,8 @@ the others, with the names of those who spent the most. **Go on with $5.00 more*
 whose limit it waits for. What a removed creature cost still counts.
 
 Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
-the session, in the plugin's settings and in its panel. Requests that are under way when the limit is reached are still
+the session, in the plugin's settings and in its panel; a click there leads to where you
+[give the price](#give-a-model-its-price). Requests that are under way when the limit is reached are still
 paid, one for each creature at work, so the amount can be a little above it. Creatures on another machine hear of what
 the others spent every few seconds; while the machines do not reach each other, they count with what they last heard, and
 stop with the next request once they do again.

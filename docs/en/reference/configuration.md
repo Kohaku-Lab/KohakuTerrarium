@@ -1306,6 +1306,11 @@ presets:
     provider_native_tools: [str, ...]  # optional; the backend's without it
     background: true | false   # optional; the small model for work beside a creature
     takes: [image, audio, video]  # optional; what the model gets beside text; without it KT finds out
+    price:                     # optional; dollars for a million tokens, when KT's own is not known or not yours
+      input: float
+      output: float
+      cached: float            # optional; without it cached input costs what input costs
+      cache_write: float       # optional; the same
     context_window: int        # optional; size of the model's window, only shown
     context_aliases:           # optional; names for @context=<name>
       <name>: int

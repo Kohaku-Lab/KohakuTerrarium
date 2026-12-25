@@ -39,7 +39,7 @@
   "settings.moduleInfo.plugin.browser.viewport.label": "Seitengröße",
   "settings.moduleInfo.plugin.budget": "Begrenzt Modellaufrufe, Werkzeugaufrufe, die Zeit des Modells und Geld: erst eine Erinnerung, dann das Ende.",
   "settings.moduleInfo.plugin.budget.gap.cost_price.label": "Geld wird hier nicht gezählt",
-  "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT kennt den Preis dieses Modells nicht. Was es kostet, zählt deshalb nicht für die Grenze.",
+  "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT hat für dieses Modell keinen Preis. Was es kostet, zählt deshalb nicht für die Grenze, bis du seinen Preis angibst.",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "Geld wird hier nicht gezählt",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "Ein Abo bezahlt dieses Modell, deshalb zählt nichts davon für die Grenze.",
   "settings.moduleInfo.plugin.compact.auto": "Beginnt das Gespräch zu verdichten, sobald eine Antwort es zu lang macht, statt erst am Ende der Runde.",

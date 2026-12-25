@@ -19,8 +19,11 @@ from kohakuterrarium.cli.usage import usage_cli
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.cost import paid_usd
+from kohakuterrarium.llm.profiles.resolve import save_backend
+from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.questions import stopped_drives_in
+from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
@@ -220,6 +223,53 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         said = [str(row) for row in ann.controller.conversation.to_messages()]
         for words in ("what did you find?", "and now?"):
             assert any(words in row for row in said)
+
+
+async def test_a_price_of_the_users_counts_from_the_limit_to_the_report(
+    bill, tmp_path, monkeypatch, capsys
+):
+    """What was recorded before the price was given is worked out with it too."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    monkeypatch.setattr(Mind, "provider_name", "my-server")
+    monkeypatch.setattr(Mind, "model", "big-one-70b")
+    server = LLMBackend("my-server", "openai", base_url="http://127.0.0.1:1/v1")
+    save_backend(server)
+    model = ("big-one", "big-one-70b", "my-server")
+    save_profile_record(*model)
+    limit = {"cost_budget": {"soft": 1.5, "hard": 2.5}}
+    budget = [{"name": "budget", "options": limit}]
+    config = _creature(tmp_path, "ann", plugins=budget)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = (await engine.add_creature(config, pwd=str(tmp_path))).agent
+
+        def gaps() -> list[str]:
+            [about] = [p for p in ann.plugins.list_plugins() if p["name"] == "budget"]
+            return [gap["what"] for gap in about.get("gaps") or ()]
+
+        for _ in range(3):
+            assert (await ann.run("hello")).ok
+        assert gaps() == ["cost_price"]
+        assert paid_usd(await ann.whole_cost()) == 0
+
+        # A thousand tokens and a little for a dollar.
+        price = {"input": 1000.0, "output": 0.0}
+        save_profile_record(*model, price=price)
+        assert gaps() == []
+        for _ in range(3):
+            ended = await ann.run("and now?")
+        assert ended.status == "stopped"
+        assert len(bill.calls) == 6
+
+    now = datetime.now().astimezone()
+    dollars = sum(sent for sent, _got in bill.calls) / 1000
+    assert spent([sessions], now).total().cost["cost_usd"] == pytest.approx(dollars)
+    asked = argparse.Namespace(days="")
+    assert await asyncio.to_thread(usage_cli, asked) == 0
+    assert re.search(
+        r"^- my-server/\S+ \(your price\): ", capsys.readouterr().out, re.M
+    )
 
 
 async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(

@@ -4,7 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.llm.presets.prices import price_of
+from kohakuterrarium.llm.presets.own_prices import known_price
 from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.profiles.compact_idle import get_compact_when_idle
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
@@ -132,10 +132,11 @@ def _by_provider(rows: list[dict[str, Any]]) -> dict[tuple[str, str], list[str]]
 
 
 def _price(row: dict[str, Any]) -> str:
-    """What a model costs for input and output, when its maker's price is known."""
-    price = price_of(row["model"])
+    """What a model costs for input and output, when that is known."""
+    price = known_price(row["model"], row["provider"], row["name"])
     now = price.at() if price and not is_subscription(row["provider"]) else None
-    return f" ${now.input:g}/${now.output:g}" if now else ""
+    own = " by the user" if price and price.is_own else ""
+    return f" ${now.input:g}/${now.output:g}{own}" if now else ""
 
 
 _PRICES = "Behind a name: US dollars for a million tokens read / written."

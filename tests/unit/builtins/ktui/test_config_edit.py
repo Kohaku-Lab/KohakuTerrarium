@@ -119,6 +119,7 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
                     "temperature": "",
                     "reasoning_effort": "",
                     "takes": "audio",
+                    "price": "0,4 / 1.2 / - / 0.5",
                 }
             )
         ),
@@ -130,6 +131,7 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
     assert (saved.max_context, saved.context_window) == (350000, 400000)
     assert list(saved.variation_groups) == ["reasoning"]
     assert saved.takes == ["audio"]
+    assert saved.price == {"input": 0.4, "output": 1.2, "cache_write": 0.5}
     assert saved.api_dialect == expected
 
 

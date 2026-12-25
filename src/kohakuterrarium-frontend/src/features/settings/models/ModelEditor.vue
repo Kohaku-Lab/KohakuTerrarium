@@ -9,7 +9,7 @@
             <span v-if="uses.includes('compaction')" class="chip-aqua">{{ t("settings.models.forCompaction") }}</span>
             <span v-if="mark" class="chip-warm" :data-model-mark="mark">{{ t(`settings.models.mark.${mark}`) }}</span>
           </div>
-          <p v-if="saved" class="mt-1 kt-text-caption text-warm-500 [overflow-wrap:anywhere]">{{ [backendLabel(form.provider), preset.model].join(" · ") }}<ModelPrice :model="presetKey(preset)" /></p>
+          <p v-if="saved" class="mt-1 kt-text-caption text-warm-500 [overflow-wrap:anywhere]">{{ [backendLabel(form.provider), preset.model].join(" · ") }}<ModelPrice :known="known" @give="givePrice" /></p>
         </div>
         <div v-if="saved" class="flex items-center gap-2 flex-wrap">
           <KButton v-if="usable && !uses.includes('default')" size="sm" :title="t('settings.models.setDefaultHint')" data-control="model.default" data-action="set-default" @click="emit('use', 'default')">{{ t("settings.models.setAsDefault") }}</KButton>
@@ -66,6 +66,8 @@
           </div>
         </SettingsGroup>
 
+        <PriceFields v-model="form.price" :known="known" :place="saved ? pricePlace(presetKey(preset)) : undefined" />
+
         <VariationEditor v-model:groups="form.variation_groups" :base="previewBase" :sends="sends" :provider="form.provider" :name="form.name" />
 
         <SettingsGroup title="extra_body" :description="t('settings.models.advancedHint')">
@@ -89,7 +91,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, shallowRef, watch } from "vue"
+import { computed, nextTick, reactive, ref, shallowRef, watch } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
 import KButton from "@/design/ActionButton.vue"
@@ -97,15 +99,19 @@ import ApiDialectField from "@/features/settings/providers/ApiDialectField.vue"
 import ModelMenu from "@/features/settings/models/list/ModelMenu.vue"
 import ModelIdentity from "@/features/settings/models/ModelIdentity.vue"
 import ModelPrice from "@/features/settings/models/ModelPrice.vue"
+import PriceFields from "@/features/settings/models/PriceFields.vue"
 import TakesField from "@/features/settings/models/TakesField.vue"
 import VariationEditor from "@/features/settings/models/VariationEditor.vue"
 import { deserializeGroups, isBlocking, serializeGroups, validateGroups } from "@/features/settings/models/variationModel"
+import { isWholePrice, priceFields, priceOf, pricePlace } from "@/features/settings/models/ownPrice"
 import { markOf, presetKey } from "@/features/settings/models/presetModel"
 import { canBeUsual, chooseUsual, usualOption } from "@/features/settings/models/usualOption"
 import { providerName, signsIn } from "@/features/models/inventory/providerName"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { exceedsWindow, formatContext, parseContext } from "@/features/models/inventory/contextLength"
+import { revealAnchor } from "@/features/settings/store/settingsNav"
+import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -140,6 +146,7 @@ const form = reactive({
   reasoning_effort: "",
   service_tier: "",
   takes: null,
+  price: priceFields(null),
   extra_body: "{}",
   variation_groups: [],
 })
@@ -150,6 +157,17 @@ const contextOver = computed(() => exceedsWindow(form.max_context, contextWindow
 
 // A "new" editor holds an unsaved copy, which can be neither the default nor cloned.
 const saved = computed(() => props.mode !== "new")
+const prices = useModelPrices(() => (saved.value ? [presetKey(props.preset)] : []))
+const known = computed(() => (saved.value ? (prices(presetKey(props.preset)) ?? null) : null))
+
+/** Show the fields of the price. */
+async function givePrice() {
+  advancedOpen.value = true
+  await nextTick()
+  revealAnchor(pricePlace(presetKey(props.preset)))
+}
+defineExpose({ givePrice })
+
 const usable = computed(() => props.preset?.available !== false)
 const mark = computed(() => (saved.value ? markOf(props.preset) : ""))
 const backendOf = (provider) => props.backends.find((backend) => backend.name === provider)
@@ -190,13 +208,16 @@ const extraBodyError = computed(() => {
 
 const variationErrors = computed(() => validateGroups(form.variation_groups).filter(isBlocking))
 
-const canSave = computed(() => !!form.model && !!form.provider && !extraBodyError.value && !variationErrors.value.length)
+const pricedWhole = computed(() => isWholePrice(form.price))
+
+const canSave = computed(() => !!form.model && !!form.provider && !extraBodyError.value && !variationErrors.value.length && pricedWhole.value)
 
 const saveHint = computed(() => {
   if (!form.model) return t("settings.models.need.model")
   if (!form.provider) return t("settings.models.need.provider")
   if (extraBodyError.value) return t("settings.models.need.extraBody")
   if (variationErrors.value.length) return t("settings.models.need.variations")
+  if (!pricedWhole.value) return t("settings.models.need.price")
   return ""
 })
 
@@ -229,6 +250,7 @@ function fieldsOf(preset) {
     reasoning_effort: preset?.reasoning_effort || "",
     service_tier: preset?.service_tier || "",
     takes: preset?.takes ?? null,
+    price: priceFields(preset?.price),
     extra_body: JSON.stringify(preset?.extra_body || {}, null, 2),
     variation_groups: deserializeGroups(preset?.variation_groups),
   }
@@ -283,6 +305,7 @@ function payloadOf(fields) {
     reasoning_effort: fields.reasoning_effort,
     service_tier: fields.service_tier,
     takes: fields.takes,
+    price: priceOf(fields.price),
     extra_body: fields.extra_body ? JSON.parse(fields.extra_body) : {},
     variation_groups: serializeGroups(fields.variation_groups),
     ...(isOpenAIBackend(fields.provider) ? { api_dialect: fields.api_dialect } : {}),

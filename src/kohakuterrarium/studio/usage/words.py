@@ -29,6 +29,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "세션 {n}개를 읽을 수 없어 포함되지 않았습니다.",
         "Nicht lesbar und deshalb nicht dabei: {n} Sitzungen.",
     ),
+    "{model} (your price)": (
+        "{model}（你填的價格）",
+        "{model}（你填的价格）",
+        "{model}（あなたの価格）",
+        "{model}(직접 적은 가격)",
+        "{model} (dein Preis)",
+    ),
     "nothing": ("沒有使用", "没有使用", "使用なし", "사용 없음", "nichts"),
     "{sent} in ({cached} of it cached), {got} out": (
         "輸入 {sent}（其中 {cached} 來自快取），輸出 {got}",

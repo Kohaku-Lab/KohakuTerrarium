@@ -75,6 +75,21 @@ WORDS = {
         "숫자여야 합니다",
         "braucht eine Zahl",
     ),
+    "Price": ("價格", "价格", "価格", "가격", "Preis"),
+    "input / output / cached input / writing to the cache, dollars per million": (
+        "輸入 / 輸出 / 快取的輸入 / 寫入快取，每百萬 Token 的美元",
+        "输入 / 输出 / 缓存的输入 / 写入缓存，每百万 Token 的美元",
+        "入力 / 出力 / キャッシュ済みの入力 / キャッシュへの書き込み、100 万トークンあたりのドル",
+        "입력 / 출력 / 캐시된 입력 / 캐시에 쓰기, 토큰 백만 개당 달러",
+        "Eingabe / Ausgabe / Eingabe aus dem Cache / Schreiben in den Cache, Dollar je Million Tokens",
+    ),
+    "empty: {price}": (
+        "留空：{price}",
+        "留空：{price}",
+        "空なら {price}",
+        "비우면 {price}",
+        "leer: {price}",
+    ),
     "takes seconds": (
         "要填秒數",
         "要填秒数",

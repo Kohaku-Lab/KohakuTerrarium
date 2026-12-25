@@ -86,7 +86,8 @@ function markShown(card) {
   }, SHOWN_MS)
 }
 
-function revealAnchor(anchor) {
+/** Scroll to the card `anchor` once it has rendered, and mark a place there for a moment. */
+export function revealAnchor(anchor) {
   let frames = 0
   const reveal = () => {
     const target =
