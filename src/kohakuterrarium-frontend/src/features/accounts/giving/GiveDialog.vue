@@ -1,17 +1,17 @@
 <template>
   <AppSheet v-if="isCompact" :title="t('give.to')" test-id="give-dialog" body-class="px-4 py-3" @close="close" @back="close">
-    <GiveChoice v-model="to" :what="what" :fault="fault" touch />
+    <GiveChoice v-model="to" :what="what" :outside="outside" :fault="fault" touch />
     <template #footer
-      ><button type="button" class="w-full min-h-12 px-4 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow kt-text-emphasis font-semibold flex items-center justify-center gap-2 disabled:opacity-50" :disabled="!to || busy" data-test="give-now" @click="give"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-share'" />{{ label }}</button></template
+      ><button type="button" class="w-full min-h-12 px-4 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow kt-text-emphasis font-semibold flex items-center justify-center gap-2 disabled:opacity-50" :disabled="!to || busy || !outside" data-test="give-now" @click="give"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-share'" />{{ label }}</button></template
     >
   </AppSheet>
   <Teleport v-else to="body">
     <ModalShell class="kt-v2" :title="t('give.to')" data-test="give-dialog" @close="close">
-      <GiveChoice v-model="to" :what="what" :fault="fault" />
+      <GiveChoice v-model="to" :what="what" :outside="outside" :fault="fault" />
       <template #footer>
         <div class="flex justify-end gap-2">
           <button type="button" class="btn-secondary" @click="close">{{ t("common.cancel") }}</button>
-          <button type="button" class="btn-primary flex items-center gap-1.5 disabled:opacity-50" :disabled="!to || busy" data-test="give-now" @click="give"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-share'" />{{ label }}</button>
+          <button type="button" class="btn-primary flex items-center gap-1.5 disabled:opacity-50" :disabled="!to || busy || !outside" data-test="give-now" @click="give"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-share'" />{{ label }}</button>
         </div>
       </template>
     </ModalShell>
@@ -39,10 +39,19 @@ const notifications = useNotificationsStore()
 const what = store.asking
 const to = ref(store.people.length === 1 ? store.people[0] : "")
 const busy = ref(false)
+// What comes from outside the folder; null until that is known.
+const outside = ref(null)
 const fault = ref("")
 const label = computed(() => t(busy.value ? "give.copying" : "give.send"))
 
 store.loadPeople().catch(() => {})
+what.look().then(
+  (names) => (outside.value = names),
+  () => {
+    outside.value = []
+    fault.value = t("give.unknown")
+  },
+)
 
 function close() {
   if (store.asking === what) store.ask(null)

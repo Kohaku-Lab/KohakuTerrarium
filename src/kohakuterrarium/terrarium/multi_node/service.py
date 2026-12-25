@@ -85,6 +85,7 @@ from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     HostRecord,
+    SettingsKeeper,
     TeamKeeper,
     changing_teams,
     teams_changed,
@@ -190,6 +191,7 @@ class MultiNodeTerrariumService(
         # Set where the sessions are saved.
         self.saved_teams: TeamKeeper | None = None
         self.team_names: TeamNamer | None = None
+        self.host_settings: SettingsKeeper | None = None
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.

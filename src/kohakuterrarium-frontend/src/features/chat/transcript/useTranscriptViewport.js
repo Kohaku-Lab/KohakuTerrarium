@@ -59,6 +59,7 @@ import {
 import { createReaderGesture, isUpKey, isWriting } from "@/features/chat/transcript/readerGesture"
 import { createRowsAround, idOf, placeOf } from "@/features/chat/transcript/rowsAround"
 import { smoothScroll } from "@/platform/device/motion"
+import { cssZoom } from "@/platform/textSize/cssZoom"
 
 const NEAR_BOTTOM_PX = 80
 // A reader who scrolls up is at the end again only this close to it (a bounce at the end returns there).
@@ -225,7 +226,10 @@ export function useTranscriptViewport({
   let lastWidth = 0
   let lastWindowStart = 0
   let lastRow = ""
-  const gesture = createReaderGesture({ toEnd: () => atEnd.value || scrollToBottom() })
+  const gesture = createReaderGesture({
+    toEnd: () => (atEnd.value ? wantEnd() : scrollToBottom()),
+    down: () => wantEnd(),
+  })
   function remember(el) {
     lastScrollTop = el.scrollTop
     lastMaxTop = el.scrollHeight - el.clientHeight
@@ -385,6 +389,24 @@ export function useTranscriptViewport({
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
+  // The end as it stood at the last gesture downwards: how far below the top of the last row then.
+  let wanted = null
+  function wantEnd() {
+    const el = viewportEl.value
+    wanted = null
+    if (!el || !shown || !atEnd.value || isNearBottom.value) return
+    const row = [...el.querySelectorAll("[data-message-id]")].at(-1)
+    if (row) wanted = { row, below: textEnd(el) - topOf(el, row) }
+  }
+  const topOf = (el, row) =>
+    (row.getBoundingClientRect().top - el.getBoundingClientRect().top) / cssZoom(el) + el.scrollTop
+  /** Whether the reader came to the end they turned to, which an answer may have moved on meanwhile. */
+  function reachedWanted(el) {
+    if (!wanted || !atEnd.value || !wanted.row.isConnected) return false
+    const left = topOf(el, wanted.row) + wanted.below - el.scrollTop - el.clientHeight
+    return left <= AT_END_PX
+  }
+
   function letGo(el) {
     const left = textEnd(el) - el.scrollTop - el.clientHeight
     isNearBottom.value = atEnd.value && (gesture.acting() ? left < 1 : left <= AT_END_PX)
@@ -412,6 +434,7 @@ export function useTranscriptViewport({
     if (following && (resizing || movedByLayout(el, arriving))) return "layout"
     gesture.movedUp()
     scrolledUp = true
+    wanted = null
     cancelTailFrame()
     historyExpander.cancelInitialFill(true)
     if (!isHistoryMode.value) enterHistoryAt(windowStart.value)
@@ -678,6 +701,7 @@ export function useTranscriptViewport({
   // A gesture upwards. Where nothing overflows no scroll event follows it, so the fill goes on instead.
   function onReachUp() {
     gesture.sign()
+    wanted = null
     const el = viewportEl.value
     if (!el) return
     if (textEnd(el) <= el.clientHeight + 1) {
@@ -727,7 +751,9 @@ export function useTranscriptViewport({
         if (scrolledUp && el) letGo(el)
         else if (view && (follows || !(down || isNearBottom.value))) remember(view)
         else updateNearBottom()
+        if (view && !isNearBottom.value && reachedWanted(view)) scrollToBottom()
         if (isNearBottom.value) {
+          wanted = null
           leaveHistory()
           scrollScheduler.resume()
           followGrowth = true
@@ -747,6 +773,7 @@ export function useTranscriptViewport({
     },
     onWheel(event) {
       if (event.deltaY < 0) onReachUp()
+      else if (event.deltaY > 0) wantEnd()
     },
     onKeydown(event) {
       if (isUpKey(event) && !isWriting(event.target)) onReachUp()
@@ -757,6 +784,7 @@ export function useTranscriptViewport({
     onTouchMove(event) {
       const y = event.touches[0]?.clientY
       if (touchY != null && y > touchY) onReachUp()
+      else if (touchY != null && y < touchY) wantEnd()
       touchY = y
     },
     onViewportReady(viewport) {

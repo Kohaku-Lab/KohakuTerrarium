@@ -580,7 +580,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "长对话怎么做摘要",
         "長い会話の要約のしかた",
         "긴 대화를 요약하는 방식",
-        "Wie lange Unterhaltungen zusammengefasst werden",
+        "Wie lange Gespräche zusammengefasst werden",
     ),
     "Show the settings": (
         "顯示設定",
@@ -592,9 +592,9 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Set the model, or from where on idle conversations are summarized": (
         "設定模型，或閒置的對話從多大起做摘要",
         "设置模型，或闲置的对话从多大起做摘要",
-        "モデル、または休んでいる会話をどの大きさから要約するかを設定",
-        "모델, 또는 쉬는 대화를 어느 크기부터 요약할지 설정",
-        "Das Modell setzen, oder ab wann ruhende Unterhaltungen zusammengefasst werden",
+        "モデル、または待機中の会話をどの大きさから要約するかを設定",
+        "모델, 또는 대기 중인 대화를 어느 크기부터 요약할지 설정",
+        "Das Modell setzen, oder ab wann ruhende Gespräche zusammengefasst werden",
     ),
     "model: provider/name or 'default' (each creature's own); when_idle: a number of "
     "tokens, 'on' or 'off'": (

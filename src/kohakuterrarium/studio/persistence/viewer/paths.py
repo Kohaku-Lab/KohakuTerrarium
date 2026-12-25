@@ -8,13 +8,14 @@ explicit directory and prefers the highest available format version.
 import os
 from dataclasses import dataclass
 from fnmatch import fnmatch
-from functools import partial
+from functools import cached_property, partial
 from glob import escape
 from pathlib import Path
 
 from kohakuterrarium.session.files import (
     is_session_file_name,
     normalize_session_stem,
+    stem_of_name,
     version_in_name,
 )
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
@@ -34,9 +35,18 @@ class FoundFile:
     ``-wal`` file lies beside it, so the newest data may be there.
     """
 
-    path: Path
+    folder: str
+    name: str
     stat: os.stat_result | None
     in_use: bool
+
+    @cached_property
+    def place(self) -> str:
+        return os.path.join(self.folder, self.name)
+
+    @cached_property
+    def path(self) -> Path:
+        return Path(self.place)
 
 
 def listing_folder(path: str | Path) -> Path:
@@ -63,7 +73,7 @@ def scan_session_files(session_dir: Path) -> list[FoundFile]:
         with os.scandir(d) as entries:
             listed = {entry.name: entry for entry in entries}
         found.extend(
-            FoundFile(Path(entry.path), _stat(entry), f"{name}-wal" in listed)
+            FoundFile(str(d), name, _stat(entry), f"{name}-wal" in listed)
             for name, entry in listed.items()
             if is_session_file_name(name)
         )
@@ -147,10 +157,10 @@ def session_file_groups(session_dir: Path) -> list[list[FoundFile]]:
     """
     groups: dict[str, list[FoundFile]] = {}
     for found in scan_session_files(session_dir):
-        groups.setdefault(normalize_session_stem(found.path), []).append(found)
+        groups.setdefault(stem_of_name(found.name), []).append(found)
     for group in groups.values():
         if len(group) > 1:
-            group.sort(key=lambda f: (_is_broken(f), -version_in_name(f.path)))
+            group.sort(key=lambda f: (_is_broken(f), -version_in_name(f.name)))
     return list(groups.values())
 
 
@@ -163,7 +173,7 @@ def _is_broken(found: FoundFile) -> bool:
     """:func:`looks_broken`, asked once for a file as it is now."""
     if found.in_use or found.stat is None:
         return False
-    key, now = str(found.path), (found.stat.st_size, found.stat.st_mtime_ns)
+    key, now = found.place, (found.stat.st_size, found.stat.st_mtime_ns)
     known = _judged.get(key)
     if known is None or known[0] != now:
         known = _judged[key] = (now, looks_broken(found.path))

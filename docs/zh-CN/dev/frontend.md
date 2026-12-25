@@ -72,7 +72,7 @@ src/kohakuterrarium-frontend/src/
 `provideSessionV2` 把会话的 context (`features/session/model/sessionContext.js`) 交给每个部分：instance、当前页面，以及打开
 小工具或侧边视图的函数。
 
-## 对话只有一个栏位组件
+## 对话栏只有一个组件
 
 所有显示对话的地方都用 `features/chat/column/ChatTranscript.vue` 画消息，旁边的 `useConversation.js` 负责加载消息、较早的页面和记录的
 细节。消息的显示、加载或滚动要修，只在这里修一次。
@@ -85,6 +85,13 @@ src/kohakuterrarium-frontend/src/
 
 `features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
 `draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
+
+一轮改了哪些文件，在每个地方都是同一张卡片 `features/session/chat/TurnChanges.vue`：地方够大时整张显示，加上 `folded`
+（图上的节点、工作区侧栏）时是可以打开的一行，手机有单独看一个改动的页面，所以传入 `show`。用户输入的命令得到的回答是记录里的一行
+（`session/command_answers.py`），重新加载和已保存的对话都看得到；读到记录之前，页面显示自己留的那份（`chat/store/commandResults.js`）。
+
+工具失败时，如果那句话是 KT 自己写的，`chat/tools/saidErrors.js` 会找到页面语言的文字（`platform/i18n/locales/toolErrors.js`），
+打开那次调用，下面就是工具的原文。它的测试会读 Python 源码里的句子：在那边改了一句，这边也要改。程序或服务说的话不翻译。
 
 记录接替实时流时，每一行沿用原来的消息对象（`chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
 id 来存。
@@ -106,7 +113,8 @@ id 来存。
 - 和名称相同的提示文字不会再读一次，由同一个文件处理。
 - `platform/announce/say.js` 的 `say(text)` 会排队等候，`{ urgent: true }` 会打断：只用在问题、批准和拒绝。
 - 进行中的回答按整段说出，长段落分成句子，代码和表格一次说完（`features/session/chat/spokenPieces.js`）。一直没有内容时，
-  偶尔会说仍在进行。
+  偶尔会说仍在进行，但回合在等用户时不说。
+- 提问的卡片是一个组，名称是问题本身加上回答在等什么，这样走到第一个按钮时两者都听得到。
 - 阅读器对按钮只读名称，所以控件里不放别的控件。整行都能按的行，第一个子元素是盖住整行的
   `RowButton`（`design/`），行里其他按钮和它并排。
 - 方向键在页面里另有用途的地方，取得焦点的是放在 `application` 里的 `toolbar`（关系图就是）：Orca 在 `application` 里面会把

@@ -1,8 +1,15 @@
-/** Notifies of questions in sessions this window does not follow; a followed one notifies itself. */
+/**
+ * Notifies of questions in sessions this window does not follow. A followed one does that itself,
+ * but for a question that came with its history, after the connection was away.
+ */
 
 import { onScopeDispose, watch } from "vue"
 
-import { raiseAttention } from "@/features/attention/store/attention"
+import {
+  answersTo,
+  raiseAttention,
+  subscribeAttentionEdges,
+} from "@/features/attention/store/attention"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { askOf, waitLine } from "@/features/shell/waiting/approval"
@@ -28,6 +35,11 @@ export function useWaitingNotices() {
   const known = new Map()
   // The list of the agents outside comes by itself: the servers it has come from.
   const listed = new Set()
+  // The sessions followed at the last look: what one opened since then asks is no news.
+  let followed = {}
+  const stopEdges = subscribeAttentionEdges(({ kind, eventId }) => {
+    if (kind === "waiting-input") known.get(conversations._hostScope)?.add(eventId)
+  })
 
   function summaryOf(item) {
     const { tool, text } = askOf(item) || {}
@@ -42,13 +54,17 @@ export function useWaitingNotices() {
     const seen = known.get(host)
     for (const item of waiting.all.value) {
       const id = askedId(item)
-      if (!id || seen.has(id)) continue
+      // Of a followed session what is asked is known a moment later.
+      if (!id || seen.has(id) || (item.scope && !item.message)) continue
       seen.add(id)
-      if ((item.symbiont ? !listed.has(host) : first) || item.scope) continue
+      if (item.symbiont ? !listed.has(host) : first) continue
+      if (item.scope && !(item.scope in followed)) continue
+      const { uiEventType: type, payload } = item.message || {}
       raiseAttention({
+        ...(item.scope ? answersTo({ type, payload }) : {}),
         kind: "waiting-input",
-        scope: item.sessionId,
-        tab: item.who,
+        scope: item.scope || item.sessionId,
+        tab: item.scope ? item.tab : item.who,
         target: waiting.whereAsked(item),
         eventId: id,
         summary: summaryOf(item),
@@ -56,11 +72,16 @@ export function useWaitingNotices() {
       })
     }
     if (symbionts.loaded) listed.add(host)
+    followed = waiting.finished.value
   }
 
-  watch([() => conversations.asked, () => symbionts.loaded, waiting.all], notice, {
-    immediate: true,
-  })
+  watch(
+    [() => conversations.asked, () => symbionts.loaded, waiting.all, waiting.finished],
+    notice,
+    {
+      immediate: true,
+    },
+  )
 
   /** Whether something outside the page shows what waits. */
   function isShown() {
@@ -88,6 +109,7 @@ export function useWaitingNotices() {
   }, LOOK_MS)
   onScopeDispose(() => {
     clearInterval(timer)
+    stopEdges()
     hearHidden([], () => false)
     for (const stop of stops) stop()
   })

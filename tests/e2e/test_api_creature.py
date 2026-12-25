@@ -1133,11 +1133,24 @@ class TestApiCreatureJourney:
         ]
         assert [(e["block"], e["state"]) for e in recorded] == [(block, {"tip": 18})]
 
+        # The answer to a command typed into the conversation stays in the session;
+        # that of a button, which types nothing, does not.
+        commands = f"/api/sessions/{session_id}/creatures/{creature_id}/command"
+        typed = {"command": "status", "args": "", "typed": "/status"}
+        answer = client.post(commands, json=typed).json()
+        assert "answer_id" not in client.post(commands, json={"command": "tool"}).json()
+
         # Stop the live session first — on Windows the SQLite handle
         # must be released before resume re-opens the same file.
         resp = client.delete(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
         assert client.get("/api/sessions/active").json() == []
+        kept = client.get(f"/api/sessions/{saved_name}/history/alice").json()["events"]
+        assert [
+            (e["command"], e["detail"], e["answer_id"])
+            for e in kept
+            if e["type"] == "activity:command_result"
+        ] == [("/status", answer["output"], answer["answer_id"])]
 
         # Another writer (for example a CLI) holds the session file: resume
         # answers 409 Conflict, leaves no half-started session, and works

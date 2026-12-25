@@ -56,6 +56,9 @@ import {
   bindLocalCommandResultContexts,
   buildLocalCommandResultMessage,
   captureLocalCommandResultContext,
+  inOrderGiven,
+  isLocalAnswer,
+  loggedAnswer,
   mergeLocalCommandResults,
   registerLocalCommandResultContext,
   releaseLocalCommandResultContext,
@@ -744,6 +747,9 @@ function _mergeMessageInPlace(oldMsg, freshMsg, { live = false } = {}) {
   if (!freshParts) delete oldMsg.parts
   if (live) _dropRest(oldMsg, freshMsg)
   Object.assign(oldMsg, freshMsg)
+  // A question that has ended in the log: no answer to it is on its way any more.
+  if (freshMsg.role === "ui_event" && !isOpenQuestion(freshMsg))
+    Object.assign(oldMsg, { answerOut: false, answerWaits: false, answerWaitsFor: "" })
 }
 
 /** The last row of the conversation itself; the answer to a command splits no reply. */
@@ -1345,7 +1351,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     }
   }
 
-  const events = prepared.events
+  const events = inOrderGiven(prepared.events)
   const { byTurn, liveIds, branchSelection } = prepared.branchMetadata
 
   // Pre-pass: a shown compact_replace hides the events of its own branch whose
@@ -2066,6 +2072,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       cur = null
       const writtenBy = evt.written_by
       pushKeyed({ id: stableId("stop_"), role: "stopped", writtenBy, timestamp: "" }, evt)
+    } else if (t === "activity:command_result" || t === "activity:command_error") {
+      pushKeyed(loggedAnswer(evt, stableId("cmd_")), evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -3374,6 +3382,9 @@ const _chatStoreOptions = {
             tabInfo?.creature || tab,
             slashCommand.command,
             slashCommand.args,
+            slashCommand.command === "btw"
+              ? ""
+              : `/${slashCommand.command} ${slashCommand.args}`.trim(),
           )
           this.invalidateCommandInventory(tab)
           return { handled: "command", result }
@@ -6394,9 +6405,7 @@ const _chatStoreOptions = {
           return true
         }
         if (options.initialLoad && data.events.length === 0 && !data.messages?.length) {
-          const messages = (preFetchMessages || []).filter(
-            (message) => message.role !== "command_result",
-          )
+          const messages = (preFetchMessages || []).filter((message) => !isLocalAnswer(message))
           const branchSelection = new Map()
           adoptLocalCommandResultSelections(
             this._pendingCommandResultContextsByTab[tab],
@@ -7295,8 +7304,8 @@ const _chatStoreOptions = {
       const text = data.detail || ""
       const response =
         data.activity_type === "command_error"
-          ? { error: text }
-          : { output: text, data: data.data || null }
+          ? { error: text, answer_id: data.answer_id }
+          : { output: text, data: data.data || null, answer_id: data.answer_id }
       this.addCommandResult(tabKey, command, response, this.registerCommandResultContext(tabKey))
     },
 
@@ -7315,7 +7324,7 @@ const _chatStoreOptions = {
       }
       this._localCommandResultsByTab[tabKey].push(message)
       const canonical = (this.messagesByTab[tabKey] || []).filter(
-        (current) => current.role !== "command_result",
+        (current) => !isLocalAnswer(current),
       )
       const currentSelection = _commandResultBranchSelection(
         this.eventsByTab[tabKey],

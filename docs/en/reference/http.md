@@ -378,7 +378,11 @@ Copy a session up to one place into a new one.
   (`{"kind", "args"}`).
 - Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
   `name`, on the machine `on_node` (empty for this one).
-- Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place).
+- A team on several machines is copied as a whole: each part on its machine, up to the same moment.
+- A creature that joined after that place is not in the new session, nor are the channels it made.
+  `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
+- Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
+  another machine wrote last has not arrived here yet).
 
 ### `GET /api/sessions/open`
 
@@ -397,7 +401,8 @@ from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 `subagent` (empty when it is not a tool approval), and `text`, the first line of
 the call or of the question, at most 200 characters; `args` (`{name, value}` each) names
 the file, creature or channel of a call where there is one. It is the oldest open
-question of that creature; `count` is how many it has.
+question of that creature; `count` is how many it has. A question of a creature whose machine is
+away has that machine in `away_at`; its answer waits here until the machine is back.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
@@ -1589,7 +1594,7 @@ gap a list with the same stamp as before does not have to be read again.
   saved sessions, other than when one was used last), `pearls` (those of all saved
   sessions), `node`, `nodes`, `remote_access`,
   `joining`, `gems`, `symbionts`, `gem:<id>` and `symbiont:<id>` (what the page of that one
-  shows). Unknown kinds are left out of the answer.
+  shows), `held` (messages and answers that wait here for a machine that is away). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds, stamps}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds, stamps}` (`stamps`: `{kind: text}`), `{type: "alive"}` after 20 seconds without another
