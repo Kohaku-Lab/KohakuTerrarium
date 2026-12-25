@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.secrets.fields import Place
+from kohakuterrarium.core.config.secrets.given import given_values
 from kohakuterrarium.core.config.secrets.marks import (
     at_place,
     fill,
@@ -135,7 +136,7 @@ def _hidden(config: Any, keep: Any) -> Any:
             )
             return None
 
-    return hide(config, kept)
+    return hide(config, kept, given_values())
 
 
 def file_config(*sources: str | None) -> dict[str, Any] | None:

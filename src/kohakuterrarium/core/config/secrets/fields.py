@@ -3,11 +3,12 @@
 - the value of a key whose name says so, such as ``api_key`` or ``bot_token``;
 - every value of an ``env`` or ``headers`` mapping, except switches and numbers;
 - the value of such an option in a list of arguments;
-- the login in an address, and text that has the shape of a known kind of key.
+- the login in an address, and text that has the shape of a known kind of key;
+- a text that is one of ``known``, wherever it stands.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from functools import lru_cache
 from typing import Any
 
@@ -64,22 +65,24 @@ def is_open(text: str) -> bool:
     return bool(found) and _SCHEME.fullmatch(rest) is not None
 
 
-def change_secrets(data: Any, change: Change) -> Any:
+def change_secrets(data: Any, change: Change, known: Collection[str] = ()) -> Any:
     """``data`` with every secret text replaced by what ``change`` gives for it.
 
     Parts without a secret are the same objects as before.
     """
-    return _walk(data, (), False, change)
+    return _walk(data, (), False, change, known)
 
 
-def _walk(value: Any, place: Place, secret: bool, change: Change) -> Any:
+def _walk(
+    value: Any, place: Place, secret: bool, change: Change, known: Collection[str]
+) -> Any:
     if isinstance(value, str):
-        without = _without_secret(value, secret)
+        without = _without_secret(value, secret or value in known)
         return value if without is None else change(place, value, without)
     if isinstance(value, dict):
         new = {
             key: _walk(
-                one, (*place, str(key)), secret or _is_secret(place, key), change
+                one, (*place, str(key)), secret or _is_secret(place, key), change, known
             )
             for key, one in value.items()
             if key not in _TEXTS
@@ -87,7 +90,7 @@ def _walk(value: Any, place: Place, secret: bool, change: Change) -> Any:
         return {**value, **new} if _differs(new, value) else value
     if isinstance(value, (list, tuple)):
         found = [
-            _item(value, i, (*place, name_in_list(one, i)), secret, change)
+            _item(value, i, (*place, name_in_list(one, i)), secret, change, known)
             for i, one in enumerate(value)
         ]
         return found if any(a is not b for a, b in zip(found, value)) else value
@@ -104,7 +107,14 @@ def _is_secret(place: Place, key: Any) -> bool:
     return names_secret(str(key))
 
 
-def _item(items: Any, i: int, place: Place, secret: bool, change: Change) -> Any:
+def _item(
+    items: Any,
+    i: int,
+    place: Place,
+    secret: bool,
+    change: Change,
+    known: Collection[str],
+) -> Any:
     one = items[i]
     if isinstance(one, str) and not secret:
         before = items[i - 1] if i else None
@@ -115,7 +125,7 @@ def _item(items: Any, i: int, place: Place, secret: bool, change: Change) -> Any
             if is_open(option[2]):
                 return one
             return change(place, one, f"{option[1]}=")
-    return _walk(one, place, secret, change)
+    return _walk(one, place, secret, change, known)
 
 
 def name_in_list(entry: Any, number: int) -> str:
