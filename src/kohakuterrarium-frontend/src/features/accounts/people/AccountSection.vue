@@ -119,6 +119,7 @@ import { hasUnsentWork } from "@/platform/prefs/unsentWork"
 import "@/platform/i18n/accountsTexts"
 import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const auth = useAuthStore()
 const { t } = useI18n()
@@ -164,13 +165,12 @@ async function onChangePassword() {
 
 // ── API tokens ─────────────────────────────────────────────────────
 const tokens = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const newName = ref("")
 const createBusy = ref(false)
 const createdToken = ref("")
 
 async function loadTokens() {
-  loading.value = true
   try {
     tokens.value = await authApi.listTokens()
   } catch (e) {
@@ -240,4 +240,5 @@ function formatTs(value) {
 }
 
 loadTokens()
+useServerChanged(["accounts"], loadTokens)
 </script>

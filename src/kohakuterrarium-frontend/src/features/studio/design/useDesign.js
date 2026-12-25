@@ -13,6 +13,7 @@ import { raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const DESIGN = Symbol("design")
 
@@ -41,21 +42,22 @@ export function provideDesign({ name, folder = name, raised, team = null }) {
 
   /** Those of the user, the project and packages, as the server knows them; null before that. */
   const others = shallowRef(null)
-  watch(
-    () => creature.saved,
-    async (saved) => {
-      if (!saved) return
-      const of = folder()
-      try {
-        const found = await raiseAPI.skills(name())
-        if (of === folder()) others.value = found.filter((one) => one.origin !== "creature")
-      } catch {
-        // Its own are known all the same.
-        others.value ||= []
-      }
-    },
-    { immediate: true },
-  )
+  async function readSkills() {
+    if (!creature.saved) return
+    const of = folder()
+    try {
+      const found = await raiseAPI.skills(name())
+      if (of === folder()) others.value = found.filter((one) => one.origin !== "creature")
+    } catch {
+      // Its own are known all the same.
+      others.value ||= []
+    }
+  }
+  watch(() => creature.saved, readSkills, { immediate: true })
+  useServerChanged(["settings", "packages"], () => {
+    if (catalog.loaded) void catalog.fetchAll()
+    void readSkills()
+  })
   const own = computed(() =>
     Object.keys(creature.prompts)
       .filter((file) => file === skillFile(skillOf(file)))

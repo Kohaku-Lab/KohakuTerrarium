@@ -40,6 +40,7 @@ from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisco
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.answers.errors import kt_error_status
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.auth.accounts_mark import accounts_mark
 from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
@@ -58,10 +59,12 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
 from kohakuterrarium.api.routes.persistence.pearls import pearls_mark
 from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.persistence.restore_state import failed_on_workers
+from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_row,
     active_session_rows,
 )
+from kohakuterrarium.api.routes.sessions_v2.creatures.memory import read_memory
 from kohakuterrarium.api.routes.sessions_v2.drives import (
     drive_principal,
     drive_rows,
@@ -167,6 +170,36 @@ async def _session(caller: Caller, session_id: str) -> Any:
         return None
 
 
+async def _modules(caller: Caller, address: str) -> Any:
+    """The settings of a creature and what each of them can do now, on its machine."""
+    return await _of_creature(caller, address, caller.service().list_modules)
+
+
+async def _triggers(caller: Caller, address: str) -> Any:
+    return await _of_creature(caller, address, caller.service().list_triggers)
+
+
+async def _memory(caller: Caller, address: str) -> Any:
+    names = _parts(address, 2)
+    return None if names is None else await read_memory(*names, caller.service())
+
+
+async def _of_creature(
+    caller: Caller, address: str, ask: Callable[[str], Awaitable[Any]]
+) -> Any:
+    """What ``ask`` says of the creature in ``address``; None when there is none."""
+    names = _parts(address, 2)
+    if names is None:
+        return None
+    session_id, creature = names
+    try:
+        return await ask(
+            await resolve_creature_id(caller.service(), creature, session_id)
+        )
+    except KeyError:
+        return None
+
+
 async def _held(caller: Caller, _: str) -> Any:
     return held_now(caller.service())
 
@@ -249,7 +282,9 @@ async def _remote_access(caller: Caller, _: str) -> Any:
 
 
 async def _nodes(caller: Caller, _: str) -> Any:
-    return await node_rows(nodes_service(caller.websocket, caller.service()))
+    """The machines, and the names of those that are kept out."""
+    several = nodes_service(caller.websocket, caller.service())
+    return await node_rows(several), sorted(several.host.blocked_clients())
 
 
 async def _gems(caller: Caller, _: str) -> Any:
@@ -294,6 +329,10 @@ async def _prefs(caller: Caller, _: str) -> Any:
     """What was set for every browser of the user; not what one of them chose."""
     prefs = await run_in_io_executor(load_prefs, caller.user_id)
     return set_everywhere(prefs)
+
+
+async def _accounts(caller: Caller, _: str) -> Any:
+    return await run_in_io_executor(accounts_mark, caller.websocket, caller.user)
 
 
 async def _settings(caller: Caller, _: str) -> Any:
@@ -345,6 +384,10 @@ KINDS: dict[str, Kind] = {
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
     "session": Kind(_session, of_one=True, news=True, turns=True),
+    # Of one creature: ``modules:<session>/<creature>`` and so on.
+    "modules": Kind(_modules, of_one=True, turns=True),
+    "triggers": Kind(_triggers, of_one=True, turns=True),
+    "memory": Kind(_memory, of_one=True, turns=True),
     # The messages and answers that wait at the server for a machine that is away.
     "held": Kind(_held, turns=True),
     # The last message, and what is new and decided, of every room of a running session.
@@ -373,6 +416,8 @@ KINDS: dict[str, Kind] = {
     "node": Kind(_node, news=True),
     "returns": Kind(_returns, news=True),
     "prefs": Kind(_prefs),
+    # Accounts, invitations, and the logins of the user.
+    "accounts": Kind(_accounts),
     "settings": Kind(_settings),
     "packages": Kind(_packages),
 }

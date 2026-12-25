@@ -78,5 +78,6 @@ async function load(isCurrent) {
   }
 }
 
-const reload = useSectionLoad(load, [target, () => session.sessionId.value])
+const folder = computed(() => session.instance.value?.creatures?.find((one) => one.name === target.value)?.pwd)
+const reload = useSectionLoad(load, [target, () => session.sessionId.value, folder])
 </script>

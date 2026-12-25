@@ -21,6 +21,8 @@ import WakesNext from "@/features/newSession/WakesNext.vue"
 import BrandMark from "@/design/marks/BrandMark.vue"
 import { terrariumAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
+import { triggersKind } from "@/platform/ws/serverChanges/poller"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** The greeting above the centered composer of an empty conversation, with the face and the name of the creature and its folder; the keyboard hint is left out on phones. */
 const props = defineProps({
@@ -35,16 +37,22 @@ const title = computed(() => t("hero.title", { name: creatureNameFor(props.tabKe
 
 /** When it wakes by itself, in seconds since 1970. */
 const wakesAt = ref(0)
+const wakes = computed(() => (creature.value?.guest ? "" : creature.value?.name || ""))
+async function lookWhenItWakes() {
+  const id = creature.value?.creature_id
+  if (!wakes.value) return
+  const triggers = await terrariumAPI.listTriggers(ctx.sessionId.value, wakes.value).catch(() => [])
+  if (creature.value?.creature_id !== id || !Array.isArray(triggers)) return
+  const next = Math.min(...triggers.map((one) => one.next_at).filter(Boolean), Infinity)
+  wakesAt.value = next === Infinity ? 0 : next
+}
 watch(
   () => creature.value?.creature_id,
-  async (id) => {
+  () => {
     wakesAt.value = 0
-    if (!id || creature.value.guest) return
-    const triggers = await terrariumAPI.listTriggers(ctx.sessionId.value, creature.value.name).catch(() => [])
-    if (creature.value?.creature_id !== id || !Array.isArray(triggers)) return
-    wakesAt.value = Math.min(...triggers.map((one) => one.next_at).filter(Boolean), Infinity)
-    if (wakesAt.value === Infinity) wakesAt.value = 0
+    lookWhenItWakes()
   },
   { immediate: true },
 )
+useServerChanged(() => [triggersKind(ctx.sessionId.value, wakes.value)], lookWhenItWakes)
 </script>

@@ -74,6 +74,7 @@ import { configAPI } from "@/platform/api/api"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/settingsTexts"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Claude Code, Codex or Antigravity as a creature that KT starts: which one is there and signed
@@ -273,6 +274,7 @@ watch(
   { immediate: true },
 )
 watch(locale, load)
+useServerChanged(["settings", "packages"], () => busy.value || load())
 // What a press opened is in view.
 watch([open, rows, problem, prepared, working], async () => {
   await nextTick()

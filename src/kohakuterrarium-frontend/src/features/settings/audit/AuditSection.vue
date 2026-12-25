@@ -41,7 +41,7 @@ import KButton from "@/design/ActionButton.vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
 import PageHosts from "@/features/settings/audit/PageHosts.vue"
-import { useAuditStore } from "@/state/audit/audit"
+import { AUDITED, useAuditStore } from "@/state/audit/audit"
 import { allowedName } from "@/state/waiting/approval"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/state/settings/settingsNav"
@@ -54,6 +54,7 @@ import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { joiningAPI } from "@/features/settings/lab/joining/api"
 import { remoteAccessAPI } from "@/state/remote/api"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Everything the host leaves open, what each thing means, and a button that does something about it. */
 defineProps({
@@ -147,4 +148,5 @@ async function run(fix, finding, item) {
 
 onMounted(look)
 onShownAgain(look)
+useServerChanged(AUDITED, () => busy.value || look())
 </script>

@@ -88,6 +88,8 @@ import { memoryAPI } from "@/features/memory/store/memoryApi"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
+import { memoryKind } from "@/platform/ws/serverChanges/poller"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * The notes of one creature, to read, edit, add and delete; `revision` changes when they
@@ -268,6 +270,10 @@ watch(
   () => [props.session, props.creature, props.revision, props.away],
   () => memory.load(props.session, props.creature),
   { immediate: true },
+)
+useServerChanged(
+  () => [memoryKind(props.session, props.creature)],
+  () => memory.load(props.session, props.creature),
 )
 </script>
 

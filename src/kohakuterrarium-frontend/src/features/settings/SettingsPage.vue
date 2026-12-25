@@ -521,6 +521,7 @@ onMounted(async () => {
   await loadNativeTools()
 })
 useServerChanged(["settings", "packages"], () => {
+  loadKeys()
   loadBackends()
 })
 </script>

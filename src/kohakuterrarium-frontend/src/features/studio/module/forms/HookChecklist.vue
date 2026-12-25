@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-2">
-    <div v-if="catalog.loading" class="kt-text-caption text-warm-500 italic px-1">
+    <div v-if="catalog.loading && !catalog.loaded" class="kt-text-caption text-warm-500 italic px-1">
       {{ t("studio.common.loading") }}
     </div>
     <div v-else-if="!groups.length" class="kt-text-caption text-warm-500 italic px-1">

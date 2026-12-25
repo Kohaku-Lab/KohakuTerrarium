@@ -42,6 +42,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { configAPI, terrariumAPI } from "@/platform/api/api"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Every creature's model in one table; picks are applied together. On phones a creature's row opens the model sheet, which switches it at once. */
 const t = useV2T()
@@ -93,7 +94,6 @@ function resetDrafts() {
 }
 
 async function loadModels() {
-  loading.value = !models.value.length
   try {
     models.value = ((await configAPI.getModels()) || []).filter((m) => m.available !== false)
   } catch (err) {
@@ -146,4 +146,5 @@ watch(
 
 onMounted(loadModels)
 onShownAgain(loadModels)
+useServerChanged(["settings", "packages"], loadModels)
 </script>

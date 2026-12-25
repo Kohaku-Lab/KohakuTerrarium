@@ -44,6 +44,8 @@ import { moduleEntries, partName, standingText } from "@/features/settings/modul
 import { moduleDescription } from "@/features/settings/modules/modulePresentation"
 import { moduleAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { modulesKind } from "@/platform/ws/serverChanges/poller"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** The focused creature's plugins, tools and triggers, with enable toggles where the module has one. */
 defineProps({ mode: { type: String, default: "widget" } })
@@ -107,4 +109,8 @@ async function toggle(m) {
 }
 
 watch(() => `${ctx.sessionId.value}::${target.value}::${away.value}`, load, { immediate: true })
+useServerChanged(
+  () => [modulesKind(ctx.sessionId.value, target.value)],
+  () => toggling.value || load(),
+)
 </script>

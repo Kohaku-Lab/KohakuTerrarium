@@ -131,6 +131,7 @@ import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, ge
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { followRuntimeChannel } from "@/features/update/shellUpdateChannel"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const { t } = useI18n()
 
@@ -344,6 +345,8 @@ watch(
   () => void syncDesktopChoices(),
 )
 watch(desktopChoicesTaken, () => void loadAutostart())
+
+useServerChanged(["settings"], () => keychainBusy.value || loadSecrets())
 
 let stopHostReady = () => {}
 
