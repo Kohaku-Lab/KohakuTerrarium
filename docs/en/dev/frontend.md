@@ -42,7 +42,7 @@ built bundle as part of the installed package.
 - **Vue 3.5+** with `<script setup>` composition API
 - **Pinia 3** for state management (options API stores for chat,
   composition API for canvas/palette)
-- **Vite** (rolldown-vite) with UnoCSS, unplugin-auto-import,
+- **Vite** with UnoCSS, unplugin-auto-import,
   unplugin-vue-components
 - **Element Plus 2.11** for dialogs, dropdowns, selects, tooltips
 - **Monaco Editor** for code editing
