@@ -1585,7 +1585,7 @@ class TestKtuiWorkflow:
             second = approval(
                 "ask-1b", "Allow tool: edit?", tool="edit", args=shown_args(change)
             )
-            await _until(lambda: "! 2 waiting" in screen(), "both waiting")
+            await _until(lambda: "? 2 waiting" in screen(), "both waiting")
             assert "Allow tool: bash?" in screen() and "1 of 2" in screen()
             app.inject({"key": "alt+j"}, {"text": "1"}, {"key": "alt+j"})
             await _until(lambda: "fix 2 files y1221" in screen(), "still the input's")
@@ -1606,7 +1606,7 @@ class TestKtuiWorkflow:
 
             # ctrl+k lists what waits first, the oldest on top; enter opens it, nothing more
             third = approval("ask-1c", "Allow tool: glob?")
-            await _until(lambda: "! 2 waiting" in screen(), "two again")
+            await _until(lambda: "? 2 waiting" in screen(), "two again")
             app.inject({"key": "ctrl+k"})
             await _until(lambda: "needs you · solo" in screen(), "the palette")
             assert "fix 2 files" not in screen(), "in place of the input"
@@ -1644,7 +1644,7 @@ class TestKtuiWorkflow:
             # is pressed before it was seen is lost
             monkeypatch.setattr(interactions, "UNSEEN_SECONDS", 600)
             row = [approval(f"row-{n}", f"Allow tool: row{n}?") for n in range(1, 5)]
-            await _until(lambda: "! 4 waiting" in screen(), "four waiting")
+            await _until(lambda: "? 4 waiting" in screen(), "four waiting")
             await _settled()
             # enter opens it too, with nothing typed
             app.inject({"key": "enter"})
@@ -3104,7 +3104,7 @@ class TestKtuiWorkflow:
         chat = f"/api/sessions/{session_id}/creatures/{gone}/input"
         await session.post(chat, {"content": "show bob", "event_id": "to-bob"})
         await _until(lambda: "Left or right?" in screen(), "what bob asks")
-        await _until(lambda: "! bob" in _left(app), "his mark in the list")
+        await _until(lambda: "? bob" in _left(app), "his mark in the list")
         assert shell.is_busy(shell.focused)
         assert shell.focused.view.doc is shown
         # who works is not stopped without a question
