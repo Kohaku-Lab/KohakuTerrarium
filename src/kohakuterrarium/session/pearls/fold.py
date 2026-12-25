@@ -12,7 +12,7 @@ from kohakuterrarium.session.pearls.record import (
     image_pearl_id,
     is_deletion,
 )
-from kohakuterrarium.session.store.events.carried import is_carried
+from kohakuterrarium.session.store.events.carried import INHERITED, is_carried
 
 _VERSION_FIELDS = (
     "kind",
@@ -60,10 +60,11 @@ class _Fold:
         self._pearls: dict[str, dict[str, Any]] = {}
         # The content each deleted pearl had.
         self.deleted: dict[str, set[str]] = {}
-        self._carried = False
+        self._carried = self._inherited = False
 
     def add(self, event: dict[str, Any]) -> None:
         self._carried = is_carried(event)
+        self._inherited = INHERITED in event
         match event.get("type"):
             case kind if kind == EVENT_TYPE and is_deletion(event):
                 pearl_id = str(event.get("pearl_id") or "")
@@ -86,6 +87,7 @@ class _Fold:
                 pearl = self._pearls.get(str(event.get("widget_id") or ""))
                 if pearl is not None and isinstance(event.get("state"), dict):
                     pearl["state"] = dict(event["state"])
+                    pearl["inherited"] &= self._inherited
             case "tool_result":
                 self._image(event)
 
@@ -109,6 +111,8 @@ class _Fold:
                 "title": "",
                 "surface": "canvas",
                 "state": {},
+                # Whether all of it is from before a bud went its own way.
+                "inherited": True,
                 "versions": [],
             },
         )
@@ -128,6 +132,7 @@ class _Fold:
         self, pearl: dict[str, Any], event: dict[str, Any], spec: Any, title: Any
     ) -> None:
         """A version read from an app widget, or a rename when only the title changed."""
+        pearl["inherited"] &= self._inherited
         if isinstance(title, str) and title:
             pearl["title"] = title
         sha = spec.get("sha256") if isinstance(spec, dict) else None
@@ -186,6 +191,7 @@ class _Fold:
         if self._carried and version["artifact"] in deleted:
             return
         deleted.discard(version["artifact"])
+        pearl["inherited"] &= self._inherited
         if version.get("title"):
             pearl["title"] = version["title"]
         last = pearl["versions"][-1] if pearl["versions"] else None

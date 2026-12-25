@@ -66,6 +66,8 @@ class StoredEvents:
         self._store = store
         self._agent = agent
         self._count = store.event_count(agent)
+        # How many of them are another creature's, under whose name they are indexed.
+        self.shared = store.shared_count(agent)
 
     def __len__(self) -> int:
         return self._count

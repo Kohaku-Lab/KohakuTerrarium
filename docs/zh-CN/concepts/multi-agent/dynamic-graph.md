@@ -68,6 +68,7 @@ recipe 里特殊处理。
 |------|----------|---------------------|
 | `Terrarium.add_creature` | 新单点分量（默认），或加入指定图 | 当图已挂 store 时绑定 |
 | `Terrarium.remove_creature` | 若该生物是桥，可能分裂 | 分裂侧的记账（复制） |
+| `Terrarium.bud`：生物[分化成两只](../../guides/become-two.md) | 同一张图里多一只生物，频道相同，没有输出接线 | 无：共同的过去只存一次 |
 | `Terrarium.add_channel` | 不变更连通性 | 直接无影响 |
 | `Terrarium.remove_channel` | 若该频道是唯一路径，可能分裂 | 分裂侧的记账 |
 | `Terrarium.connect(a, b, ...)` | 若 `a`、`b` 在不同图 → 合并 | 合并 store；记下 `parent_session_ids` |

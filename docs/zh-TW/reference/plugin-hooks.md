@@ -81,6 +81,8 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 
 把使用者在選項裡選的 `provider/model` 交給 `background_model()`，它就用那一個，不能用時會拋出錯誤。沒有給的時候只用生物自己的供應商，所以內容不會送給還沒看過它的人。順序是：你標了 `background: true` 的模型（[設定](configuration.md)）、KT 所知該供應商與廠商的小模型、生物自己的模型並用最少的推理（`is_own`）。`parallel` 為 `False` 表示伺服器不該同時收到另一個請求，請等輪次結束。
 
+生物[分化成兩隻](../guides/become-two.md)時，新的那隻一開始就有外掛用 `set_state` 存在工作階段裡的資料副本。只屬於原本那隻的 key（例如它花了多少），寫在類別屬性 `not_for_buds = frozenset({"spent"})` 裡。
+
 `examples/plugins/turn_journal.py` 用到 `memory()` 以外的全部。
 
 ---

@@ -54,6 +54,7 @@ those of Taiwan and of the mainland, not one text converted.
 | channel, wire | 頻道、接線 | 频道、接线 |
 | graph | 關係圖 | 关系图 |
 | to spawn | 衍生 | 派生 |
+| to become two, bud, to give back | 分化、芽體、收回 | 分化、芽体、收回 |
 | branch of a conversation | 分支 | 分支 |
 | turn | 輪 | 轮 |
 | to resume a session | 繼續 | 继续 |

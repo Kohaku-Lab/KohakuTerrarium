@@ -686,6 +686,20 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
+### One creature becomes two
+
+See the [guide](../guides/become-two.md) for what the second creature, the bud, has.
+`{creature}` stands for `/api/sessions/{session_id}/creatures/{creature_id}`.
+
+| Method + path | Purpose |
+|---|---|
+| `GET {creature}/bud` | What to know before: `{"cannot", "name", "folder", "same_folder"}`. `cannot` is empty or why it cannot: `outside`, `program`, `unsaved` or `older`. `name` is the one it would get, `folder` that of the creature. `same_folder` is empty or why there is no copy of the project: `not_a_repository`, `no_git`, `no_commit`, `sandbox` or `limited`. |
+| `POST {creature}/bud` | Make it. All fields may be left out: `name`; `turn` and `branch`, the answer to begin after, else everything up to now; `folder`, `own` or `same`, else a copy where there can be one; `task`, said to the bud; `word`, said to the first one. Returns `{"creature_id", "session_id", "name", "bud_of", "folder", "branch", "carried", "left"}`. `carried` counts the files that came along uncommitted, `left` the new files that were too large. |
+| `POST {creature}/give-back` | The bud writes down what the first one should know, gives it that text and leaves. Returns `{"creature_id", "name"}` of the first one at once, before it is done. |
+
+The status of a creature that came out of another has `bud_of`: `{"creature_id", "name"}` of that one.
+`creature_id` is empty when it is not in the team any more.
+
 ### Live creature jobs
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`

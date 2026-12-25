@@ -185,7 +185,10 @@ def last_place(store: Any, agent: str) -> dict[str, Any]:
 def list_pearls(
     store: Any, agent: str, branch_view: dict | None = None
 ) -> list[dict[str, Any]]:
-    """The pearls one conversation branch shows, without page data or content."""
+    """The pearls one conversation branch shows, without page data or content.
+
+    What a bud has from its original, and has not changed, is listed there.
+    """
     return listed_pearls(store, agent, branch_view)[0]
 
 
@@ -194,7 +197,7 @@ def listed_pearls(
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     """:func:`list_pearls`, and the pearls the user deleted: the artifacts of each."""
     pearls, deleted = read_pearls(_events(store, agent, branch_view, every=False))
-    return [listed_pearl(pearl) for pearl in pearls], deleted
+    return [listed_pearl(pearl) for pearl in pearls if not pearl["inherited"]], deleted
 
 
 def listed_pearl(pearl: dict[str, Any]) -> dict[str, Any]:

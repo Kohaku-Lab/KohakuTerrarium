@@ -145,7 +145,7 @@ def build_index(
     store = SessionStore.open_readonly(path)
     try:
         meta = store.load_meta()
-        agents = list(meta.get("agents", []))
+        agents = store.with_originals(meta.get("agents", []))
         if not agents:
             emit("write", 100, blocks_indexed=0, blocks_total=0)
             resolved_provider = "model2vec" if provider == "auto" else provider

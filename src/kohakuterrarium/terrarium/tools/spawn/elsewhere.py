@@ -38,6 +38,7 @@ MODEL_STAYS = (
 class SpawnAsked:
     """The arguments of ``group_add_node``."""
 
+    # Empty when it is a bud of the creature ``bud_of``.
     config_path: str
     name: str = ""
     task: str = ""
@@ -46,6 +47,7 @@ class SpawnAsked:
     llm: str | None = None
     pwd: str = ""
     machine: str = ""
+    bud_of: str = ""
 
 
 async def spawn_elsewhere(

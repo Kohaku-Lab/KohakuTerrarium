@@ -310,6 +310,7 @@ class KtuiShell(ShellInput):
         for cid, entry in self.entries.items():
             if cid in alive:
                 entry.view.name = alive[cid].name
+                self.messages.begin_as_recorded(entry)
         if focus is not None:
             follow_names(self.chrome.channels, self.engine.get_graph(focus.graph_id))
         for cid, creature in alive.items():

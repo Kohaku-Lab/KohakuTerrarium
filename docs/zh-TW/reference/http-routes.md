@@ -79,6 +79,8 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/asking` | `asks` (null for a creature that cannot), and `whose` choice that is: made `here`, in `settings`, or when it was `start`ed; `settings` is what new creatures do. |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/asking` | Have this creature `ask`, go ahead (`free`), or do as `settings` say. | `{choice*}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/branches` |  |  |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/bud` | What to know before a creature becomes two. |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/bud` | Let a creature become two: the new one, its bud, has the same conversation, settings and notes, and goes its own way in the same team. | `{name, turn, branch, folder, task, word}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/changes` | List the files that differ from the last commit where the creature works. | `?root` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/chat` | Non-streaming HTTP chat fallback — collects the streaming chunks. | `{message, content}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args, language, typed}` |
@@ -86,6 +88,7 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/diff` | Return one changed file's hunks; `path` is relative to the repository. | `?path*, old_path, root, context` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/env` | The environment of the creature's machine; not for limited accounts. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/events/{event_id}` | Lazy single-event fetch: full tool/subagent output on expand. |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/give-back` | Have a bud write down what the creature it comes from should know, and leave. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on` | Have a creature go on with a turn that a crash, a silent service or a limit cut off. | `{more}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history` | Return one bounded history page for a creature or channel tab. | `?since_event_id, paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history/detail` | Retrieve a full history record identified by an opaque detail token. | `?stream*, ref*, history_id*` |

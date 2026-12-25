@@ -516,6 +516,19 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 內容或寫的人含有 `q` 每個詞的最新訊息，最多 `limit` 則。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 頻道訊息的一頁；`around=<message_id>` 回傳含有該訊息的那一頁。回覆其他訊息的訊息帶有 `reply_to` 與 `quote`（`sender`、`sender_id` 與前 120 個字元）。 |
 
+### 一隻生物分化成兩隻
+
+新的那隻有什麼，見[使用指南](../guides/become-two.md)。`{creature}` 代表
+`/api/sessions/{session_id}/creatures/{creature_id}`。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `GET {creature}/bud` | 分化之前要知道的事：`{"cannot", "name", "folder", "same_folder"}`。`cannot` 是空的，或說明為什麼不能：`outside`、`program`、`unsaved` 或 `older`。`name` 是它會得到的名字，`folder` 是這隻生物的資料夾。`same_folder` 是空的，或說明為什麼沒有專案的副本：`not_a_repository`、`no_git`、`no_commit`、`sandbox` 或 `limited`。 |
+| `POST {creature}/bud` | 分化。欄位都可以省略：`name`；`turn` 與 `branch`（從哪個回答之後開始，不給就是到現在為止的一切）；`folder`（`own` 或 `same`，不給時能有副本就用副本）；`task`（對新的那隻說的話）；`word`（對原本那隻說的話）。回傳 `{"creature_id", "session_id", "name", "bud_of", "folder", "branch", "carried", "left"}`。`carried` 是還沒 commit 就帶過去的檔案數，`left` 是太大而沒帶的新檔案數。 |
+| `POST {creature}/give-back` | 分化出來的那隻寫下原本那隻該知道的事，交給它，然後離開。立刻回傳原本那隻的 `{"creature_id", "name"}`，不等它做完。 |
+
+從另一隻分化出來的生物，狀態裡有 `bud_of`：那隻的 `{"creature_id", "name"}`。那隻已經不在團隊裡時，`creature_id` 是空的。
+
 ### 執行中生物的 job
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`

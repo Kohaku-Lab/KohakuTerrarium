@@ -184,6 +184,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     asking as sessions_creatures_asking,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    budding as sessions_creatures_budding,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat as sessions_creatures_chat,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -745,6 +748,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_state.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_budding.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_undo.router, prefix="/api/sessions", tags=["sessions"]
