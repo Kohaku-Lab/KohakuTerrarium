@@ -15,14 +15,14 @@ export default {
     "标为 builtin 的工具在这台机器上运行。有别的来源替换同名工具时，列表显示正在用的那个。",
   "settings.modules.standing.browser.shared": "使用共用的浏览器，有设置里的登录。",
   "settings.modules.standing.browser.limited":
-    "使用自己的空白浏览器，因为它的网络受到限制。设置里的登录在这里不算数。",
+    "使用自己的空白浏览器，因为它的网络受到限制。设置里的登录对它无效。",
   "settings.modules.standing.browser.own":
-    "按照自己的选项，使用自己的浏览器。设置里的登录在这里不算数。",
+    "按照自己的选项，使用自己的浏览器。设置里的登录对它无效。",
   "settings.modules.standing.browser.apart":
     "使用自己的空白浏览器，因为它的账号不能使用这台电脑的程序。",
   "settings.modules.standing.browser.closed": "浏览器没有打开。",
   "settings.modules.standing.browser.missing": "浏览器已经打开，但这里还没有浏览器程序。",
-  "settings.modules.standing.computer.closed": "没有打开任何可以工作的电脑。",
+  "settings.modules.standing.computer.closed": "还没有打开任何可供它使用的电脑。",
   "settings.modules.standing.on": "这只生物在 {machine} 上运行，以那台机器的开关为准。",
   "settings.modules.standing.open": "打开设置",
   "settings.modules.off": "已关闭",

@@ -9,7 +9,7 @@ export default {
   "settings.modules.filter": "도구 및 플러그인 필터…",
   "settings.modules.refresh": "새로고침",
   "settings.modules.loading": "불러오는 중…",
-  "settings.modules.empty": "일치하는 설정 가능 구성 요소가 없습니다.",
+  "settings.modules.empty": "설정할 수 있는 항목 중 일치하는 것이 없습니다.",
   "settings.modules.native": "제공자 기본 도구",
   "settings.modules.nativeTools": "제공자 기본 도구",
   "settings.modules.groupByOrigin": "출처별로 묶기",
@@ -18,11 +18,11 @@ export default {
   "settings.modules.standing.browser.shared":
     "공유 브라우저를 사용하며 설정에서 한 로그인이 적용됩니다.",
   "settings.modules.standing.browser.limited":
-    "네트워크가 제한되어 있어 자기만의 빈 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
+    "네트워크가 제한되어 있어 전용 빈 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
   "settings.modules.standing.browser.own":
-    "옵션에 따라 자기 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
+    "옵션에 따라 전용 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
   "settings.modules.standing.browser.apart":
-    "계정이 이 컴퓨터의 프로그램을 쓸 수 없어 자기만의 빈 브라우저를 사용합니다.",
+    "계정이 이 컴퓨터의 프로그램을 쓸 수 없어 전용 빈 브라우저를 사용합니다.",
   "settings.modules.standing.browser.closed": "브라우저가 켜져 있지 않습니다.",
   "settings.modules.standing.browser.missing": "브라우저는 켜져 있지만 아직 프로그램이 없습니다.",
   "settings.modules.standing.computer.closed": "작업할 컴퓨터가 켜져 있지 않습니다.",

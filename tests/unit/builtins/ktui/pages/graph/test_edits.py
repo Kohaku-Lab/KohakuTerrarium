@@ -139,7 +139,7 @@ async def test_one_whose_machine_is_away_is_changed_for_when_it_is_back(edits):
     when = "far on 'w1', as soon as that machine is back."
     assert len(asked) == 1 and here.said == [
         f"Still to be stopped: {when}",
-        "far is not stopped any more",
+        "far will not be stopped",
         f"removed far. Still to be removed: {when}",
     ]
     await edits._run(edits.toggle("far", "tasks", "send"))

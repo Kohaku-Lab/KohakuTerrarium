@@ -54,7 +54,7 @@ Click a line, or click or drag on a picture, and write what you think of that pl
 creature together. The next version takes the place of the card; **Only what is new** shows what changed
 since the last one.
 
-In ktui, press `alt+3` to see it all on the Work page and `F2` to answer; **Say something to a line** lets you
+In ktui, press `alt+3` to see it all on the Work page and `F2` to answer; **Comment on a line** lets you
 pick a line. Of the next version, what is new comes first there.
 
 A creature can name the commands it ran as proof. KT looks up the newest run of each in the session and

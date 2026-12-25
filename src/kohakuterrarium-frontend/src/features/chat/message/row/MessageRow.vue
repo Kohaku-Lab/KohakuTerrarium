@@ -125,6 +125,7 @@
       </p>
     </div>
     <MessageDecorators position="footer" :message="messageInfo" />
+    <button v-if="!editing && !message.queued && !message.injectedMidTurn && messageIdx != null" type="button" class="chat-msg-ask sr-only" :aria-label="t('said.message')" :aria-expanded="actionsAsked || !!hasUserGroups" data-test="message-more" @click="actionsAsked = !actionsAsked" />
     <!-- Hover actions for user messages -->
     <div v-if="!editing && !message.queued && !message.injectedMidTurn && messageIdx != null" class="absolute -bottom-5 right-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--right" :class="{ 'is-quiet': !actionsAsked && !hasUserGroups }">
       <!-- Branch navigator on user message: shown only when this turn
@@ -665,6 +666,11 @@ const waitingPhaseLabel = computed(() => {
  * (e.g. duplicating the rule with a coarse-pointer media query in
  * style.css) would split the layout intent across two files.
  */
+@media not (pointer: coarse) {
+  .chat-msg-ask {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
   .chat-msg-actions {
     position: static !important;

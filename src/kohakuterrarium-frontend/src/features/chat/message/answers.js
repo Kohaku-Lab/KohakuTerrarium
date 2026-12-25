@@ -28,13 +28,17 @@ export function rowText(row) {
     .join("")
 }
 
-/** What the whole answer says that ends at `index`. */
-export function answerText(rows, index) {
-  const texts = []
+/** The rows of the answer that ends at `index`, in their order. */
+export function answerRows(rows, index = rows.length - 1) {
+  const found = []
   for (let i = index; i >= 0 && !startsTurn(rows[i]); i--)
     if (isAnswer(rows[i])) {
       if (!sameTurn(rows[index], rows[i])) break
-      texts.unshift(rowText(rows[i]))
+      found.unshift(rows[i])
     }
-  return texts.filter(Boolean).join("\n\n")
+  return found
 }
+
+/** What the whole answer says that ends at `index`. */
+export const answerText = (rows, index) =>
+  answerRows(rows, index).map(rowText).filter(Boolean).join("\n\n")

@@ -165,7 +165,7 @@ def test_a_first_press_says_in_the_language_what_the_second_does():
     prefer("de")
     arm = Arm()
     escape(KeyState(working="coder"), arm, 1.0)
-    assert arm.text(1.1) == "noch einmal esc stoppt coder"
+    assert arm.text(1.1) == "noch einmal esc hält coder an"
     ctrl_c(KeyState(), arm, 2.0)
     assert arm.text(2.1) == "noch einmal ctrl+c beendet"
 
