@@ -16,6 +16,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { statsAPI } from "@/platform/api/api"
 import { around } from "@/platform/i18n/around"
 import { useI18n } from "@/platform/i18n/i18n"
+import { afterFirstList } from "@/platform/pageVersion/firstList"
 
 /**
  * What is saved takes on the disk, in one quiet line. It is read once and again when a
@@ -49,5 +50,5 @@ watch(
   },
 )
 
-onMounted(loadDisk)
+onMounted(() => afterFirstList().then(loadDisk))
 </script>
