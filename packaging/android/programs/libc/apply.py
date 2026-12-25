@@ -22,6 +22,14 @@ CHANGES = [
         "return syscall(SYS_execve, path, argv, envp);",
         "return __syscall_ret(__app_execve(path, argv, envp));",
     ),
+    # bash, for one, puts a handler of its own on every signal that ends a program.
+    ("src/signal/sigaction.c", SYSCALL_H, SYSCALL_H + APP_H),
+    (
+        "src/signal/sigaction.c",
+        "	int r = __libc_sigaction(sig, sa, old);\n	if (sig == SIGABRT) {",
+        "	if (sig == SIGSYS && __app_answers) sa = 0;\n"
+        "	int r = __libc_sigaction(sig, sa, old);\n	if (sig == SIGABRT) {",
+    ),
     ("src/fcntl/open.c", SYSCALL_H, SYSCALL_H + APP_H),
     (
         "src/fcntl/open.c",

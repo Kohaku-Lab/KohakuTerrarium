@@ -41,6 +41,10 @@
  *
  *   ``KohakuBridge.place()``        where it is, see ``Places.toJson``
  *   ``KohakuBridge.nameComputer(name)``, ``.forgetComputer(address)``
+ *   ``KohakuBridge.ground(colour)`` the ground of its bar, see ``Look``
+ *   ``KohakuBridge.saveBegin``, ``.savePart``, ``.saveEnd``, ``.saveUrl``
+ *                                   a file for Downloads, see ``Saves``
+ *   ``KohakuBridge.licences()``     the programs in the app, as JSON
  *   ``ktapp://computer?url=&name=`` open the page of a computer
  *   ``ktapp://phone?show=``         back to the KT on this phone, with
  *                                   ``#place=<show>`` in its address
@@ -58,6 +62,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -68,6 +74,7 @@ import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -81,8 +88,10 @@ import android.widget.TextView;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 
@@ -90,6 +99,8 @@ public class MainActivity extends Activity {
     private static final String TAG = "KtMainActivity";
     private static final String APP_SCHEME = "ktapp";
     private static final int CAMERA_ASKED = 1;
+    // Written by ``packaging/android/programs/build.py``.
+    private static final String LICENCES = "sandbox/bin/licences.json";
     // How long a computer may take to begin its page.
     private static final int COMPUTER_MS = 12_000;
     private static final int HOST_BOOT_POLL_MS = 250;
@@ -104,6 +115,9 @@ public class MainActivity extends Activity {
     private TextView statusView;
     private Button computerButton;
     private Places places;
+    private Look look;
+    private Saves saves;
+    private FilePicker files;
     private PermissionRequest cameraRequest;
     // Stands before the status while the phone starts because a computer is lost.
     private String lostNote = "";
@@ -118,6 +132,8 @@ public class MainActivity extends Activity {
     private String pendingConnectUri;
     private int connectUriReplayCount = 0;
     private boolean webViewLoaded = false;
+    // The page that comes next is of another KohakuTerrarium: Back does not lead to this one.
+    private boolean pageMoves = false;
     // When the host on the page wrote its port file; 0 for none.
     private volatile long shownHost = 0;
     private volatile boolean destroyed = false;
@@ -130,6 +146,8 @@ public class MainActivity extends Activity {
         configDir.mkdirs();
         portFile = new File(configDir, KohakuHostService.PORT_FILENAME);
         places = new Places(this);
+        saves = new Saves(this, places);
+        files = new FilePicker(this);
 
         setupUi();
 
@@ -171,8 +189,28 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        look.followPhone();
+    }
+
+    /** A page or a sheet of the page is left first, as in a browser. */
+    @Override
+    public void onBackPressed() {
+        boolean onPage = webView != null && webView.getVisibility() == View.VISIBLE;
+        if (onPage && webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onActivityResult(int asked, int result, Intent data) {
+        if (!files.onResult(asked, result, data)) super.onActivityResult(asked, result, data);
+    }
+
+    @Override
     protected void onDestroy() {
         destroyed = true;
+        saves.close();
         mainHandler.removeCallbacksAndMessages(null);
         if (probeHandler != null) {
             probeHandler.removeCallbacksAndMessages(null);
@@ -223,7 +261,17 @@ public class MainActivity extends Activity {
             public void onPermissionRequest(PermissionRequest request) {
                 mainHandler.post(() -> answerCamera(request));
             }
+
+            @Override
+            public boolean onShowFileChooser(
+                WebView view, ValueCallback<Uri[]> answer, FileChooserParams field
+            ) {
+                files.ask(answer, field);
+                return true;
+            }
         });
+        webView.setDownloadListener((url, agent, disposition, type, length) ->
+            saves.url(url, "", disposition, type));
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -267,6 +315,10 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (pageMoves && places.isOwn(url)) {
+                    pageMoves = false;
+                    view.clearHistory();
+                }
                 // Written by itself only after half a minute, and the pairing with a computer is in it.
                 CookieManager.getInstance().flush();
                 if (destroyed || webView == null || !places.isPhone(url)) return;
@@ -282,15 +334,12 @@ public class MainActivity extends Activity {
             1.0f
         );
         root.addView(webView, webParams);
+        look = new Look(this, root, statusView, computerButton);
         setContentView(root);
     }
 
-    /** One of ``res/values/kohaku_words.xml`` in the language of the phone. */
     private String words(String name, Object... values) {
-        // The class R of the build has a package of its own, which Briefcase names.
-        return getString(
-            getResources().getIdentifier(name, "string", getPackageName()), values
-        );
+        return Words.of(this, name, values);
     }
 
     private void startHostService() {
@@ -372,6 +421,8 @@ public class MainActivity extends Activity {
         showPage();
         String show = phoneShow.isEmpty() ? "" : "#place=" + Uri.encode(phoneShow);
         phoneShow = "";
+        pageMoves = true;
+        webView.setBackgroundColor(look.ground());
         webView.loadUrl("http://127.0.0.1:" + port + "/" + show);
     }
 
@@ -408,6 +459,9 @@ public class MainActivity extends Activity {
         showStatus(words("computer_connecting", places.computerName()));
         mainHandler.removeCallbacks(computerLate);
         mainHandler.postDelayed(computerLate, COMPUTER_MS);
+        pageMoves = true;
+        // The login page of a tunnel may count on the white of a browser.
+        webView.setBackgroundColor(Color.WHITE);
         webView.loadUrl(address);
     }
 
@@ -509,9 +563,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] asked, int[] answers) {
         super.onRequestPermissionsResult(code, asked, answers);
-        if (code != CAMERA_ASKED || cameraRequest == null) return;
         boolean allowed = answers.length > 0
             && answers[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == FilePicker.CAMERA_ASKED) files.onCamera(allowed);
+        if (code != CAMERA_ASKED || cameraRequest == null) return;
         if (allowed) grantCamera(cameraRequest);
         else cameraRequest.deny();
         cameraRequest = null;
@@ -582,6 +637,59 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void forgetComputer(String address) {
             mainHandler.post(() -> places.forget(address));
+        }
+
+        @JavascriptInterface
+        public void ground(String colour) {
+            mainHandler.post(() -> {
+                if (!destroyed) look.setGround(colour);
+            });
+        }
+
+        @JavascriptInterface
+        public int saveBegin(String name, String type) {
+            return saves.begin(name, type);
+        }
+
+        @JavascriptInterface
+        public boolean savePart(int id, String base64) {
+            return saves.part(id, base64);
+        }
+
+        @JavascriptInterface
+        public void saveEnd(int id, boolean whole) {
+            saves.end(id, whole);
+        }
+
+        /**
+         * Data, or a file of the KohakuTerrarium on the page.  Every frame can call this, and
+         * the file is fetched with the logins of the user: no other address is taken.
+         */
+        @JavascriptInterface
+        public void saveUrl(String address, String name) {
+            mainHandler.post(() -> {
+                if (destroyed || address == null) return;
+                String from = Places.originOf(address);
+                boolean ofPage = !from.isEmpty() && from.equals(Places.originOf(webView.getUrl()));
+                if (address.startsWith("data:") || ofPage) saves.url(address, name, "", "");
+                else Log.w(TAG, "not a file of the page: " + from);
+            });
+        }
+
+        @JavascriptInterface
+        public String licences() {
+            try (InputStream text = getAssets().open(LICENCES)) {
+                byte[] bytes = new byte[text.available()];
+                int read = 0;
+                while (read < bytes.length) {
+                    int more = text.read(bytes, read, bytes.length - read);
+                    if (more < 0) break;
+                    read += more;
+                }
+                return new String(bytes, 0, read, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                return "[]";
+            }
         }
 
         @JavascriptInterface

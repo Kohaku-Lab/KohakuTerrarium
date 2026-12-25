@@ -7,4 +7,7 @@
     <string name="computer_connecting">%1$s에 연결하는 중…</string>
     <string name="computer_lost">%1$s이(가) 응답하지 않습니다.</string>
     <string name="computer_open">%1$s 열기</string>
+    <string name="file_saving">%1$s 저장 중…</string>
+    <string name="file_saved">다운로드에 저장했습니다: %1$s</string>
+    <string name="file_not_saved">%1$s을(를) 저장하지 못했습니다.</string>
 </resources>

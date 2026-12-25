@@ -55,6 +55,21 @@ export const readPhoneClipboard = () =>
     ask("paste")
   })
 
+/** Tell the app the colour of the bar of the page, which the bars of the phone take too. */
+export function tellGround(colour) {
+  if (typeof bridge()?.ground === "function") bridge().ground(colour)
+}
+
+/** The programs the app brings: `[{ name, version, licence, url, text }]`, empty elsewhere. */
+export function programsOfApp() {
+  if (typeof bridge()?.licences !== "function") return []
+  try {
+    return JSON.parse(bridge().licences())
+  } catch {
+    return []
+  }
+}
+
 /** Tell the app what the computer in use calls itself. */
 export function tellComputerName(name) {
   if (name && inPhoneApp()) bridge().nameComputer(name)

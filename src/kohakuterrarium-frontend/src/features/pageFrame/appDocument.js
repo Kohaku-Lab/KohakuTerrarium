@@ -12,6 +12,7 @@ import { fitWords } from "./page/fitWords.js"
 import { withGems } from "./page/gems/gems.js"
 import { restPage } from "./page/restPage.js"
 import { placePointer } from "./placePointer.js"
+import { savesToPhone } from "../../platform/device/phoneSaves.js"
 
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 
@@ -228,7 +229,8 @@ window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&
 
 /**
  * The full srcdoc: CSP meta first, then the bridge, theme and the app document.
- * In a `pointable` one the user can point at a place.
+ * In a `pointable` one the user can point at a place; one `inPhone` saves its files
+ * through the KT app of the phone.
  */
 export function buildSrcdoc({
   html,
@@ -239,12 +241,14 @@ export function buildSrcdoc({
   bridge = true,
   pointable = false,
   resting = false,
+  inPhone = false,
 }) {
   const head = (linesBefore) => [
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts, openHosts))}">`,
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
     ...(resting ? [`<script>(function(){${OWN_NAMES}(${restPage})(window)})();</script>`] : []),
+    ...(inPhone ? [`<script>(function(){${OWN_NAMES}(${savesToPhone})(window)})();</script>`] : []),
     ...(pointable ? [`<script>${pointerScript()}</script>`] : []),
     ...(bridge
       ? [

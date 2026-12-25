@@ -80,6 +80,9 @@ A line at the top of the first page says where KT runs. Tap it to change places;
 **Where KT runs** does the same. Both stay as they were, and the app opens at the one used last. While that is a computer,
 KT does not run on the phone.
 
+What you save in the app, a file, a picture or a session, goes to the folder Downloads of the phone. **+** beside the
+message field adds files, pictures and photos of the phone.
+
 When the computer does not answer, the app says so and offers the phone meanwhile; it goes back by itself once the
 computer answers again. A code scanned with the camera app of the phone opens in the browser, not in the app: the pairing
 of each is its own.

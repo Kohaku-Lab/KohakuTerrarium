@@ -17,6 +17,7 @@ APART = "session/vault/apart"
 SQLITE = {
     f"{APART}/program.py": "runs in a process of its own",
     f"{APART}/process.py": "files that nothing else opens",
+    f"{APART}/branched.py": "in memory, in a process of its own",
     "api/auth/db.py": "only this library opens the file",
     "api/link/keys.py": "only this library opens the file",
     "laboratory/delivery/shelf.py": "only this library opens the file",

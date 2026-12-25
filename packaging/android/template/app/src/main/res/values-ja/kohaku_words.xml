@@ -7,4 +7,7 @@
     <string name="computer_connecting">%1$s に接続しています…</string>
     <string name="computer_lost">%1$s が応答しません。</string>
     <string name="computer_open">%1$s を開く</string>
+    <string name="file_saving">%1$s を保存しています…</string>
+    <string name="file_saved">ダウンロードに保存しました：%1$s</string>
+    <string name="file_not_saved">%1$s を保存できませんでした。</string>
 </resources>

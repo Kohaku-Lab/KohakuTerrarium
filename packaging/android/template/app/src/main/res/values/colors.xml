@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ground is the bar of the page, "v2-chrome" in `design/surfaces.css`; the other
+     names are those that the project of Briefcase uses. -->
+<resources>
+    <color name="kohaku_ground">#F2EEE8</color>
+    <bool name="kohaku_light">true</bool>
+    <color name="colorPrimary">@color/kohaku_ground</color>
+    <color name="colorPrimaryDark">@color/kohaku_ground</color>
+    <color name="colorAccent">#5A4FCF</color>
+    <color name="colorOnPrimary">#24211D</color>
+    <color name="colorSplashScreenBackground">@color/kohaku_ground</color>
+</resources>

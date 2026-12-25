@@ -402,3 +402,26 @@ describe("installExternalLinkGuard in VS Code", () => {
     }
   })
 })
+
+describe("installExternalLinkGuard in the KT app of a phone", () => {
+  it("shows a picture of KT in the page and opens no window, which the app does not have", () => {
+    window.KohakuBridge = { place: () => "{}" }
+    const native = vi.spyOn(window, "open").mockClear().mockReturnValue(null)
+    const uninstall = installExternalLinkGuard()
+    const anchor = Object.assign(document.createElement("a"), { target: "_blank" })
+    anchor.setAttribute("href", "/api/sessions/s/artifacts/pose.png")
+    document.body.append(anchor)
+    try {
+      anchor.click()
+      expect(document.querySelector("img").getAttribute("src")).toContain("artifacts/pose.png")
+      expect(window.open("/api/sessions/s/artifacts/other.png")).toBe(null)
+      expect(native).not.toHaveBeenCalled()
+    } finally {
+      uninstall()
+      closeImageLightbox()
+      anchor.remove()
+      native.mockRestore()
+      delete window.KohakuBridge
+    }
+  })
+})

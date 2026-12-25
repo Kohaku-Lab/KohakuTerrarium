@@ -1,12 +1,14 @@
 """Build the loader, bash and git of the APK into ``packaging/android/bin/<abi>/``.
 
 Needs Docker.  The sources are fetched once, checked against ``sources.toml``, and
-built in the container of ``build.sh``.  ``--offer`` also packs what a receiver of
-the APK may ask for: the sources of the programs, with our changes and this build.
+built in the container of ``build.sh``.  Their licences go into ``bin/licences.json``,
+which the app shows.  ``--offer`` also packs what a receiver of the APK may ask for:
+the sources of the programs, with our changes and this build.
 """
 
 import argparse
 import hashlib
+import json
 import subprocess
 import sys
 import tarfile
@@ -22,8 +24,8 @@ ARCHES = {"arm64-v8a": "aarch64", "x86_64": "x86_64"}
 
 def archive_of(source: dict) -> str:
     """The name of an archive as ``build.sh`` looks for it."""
-    ending = ".tar.xz" if source["url"].endswith(".tar.xz") else ".tar.gz"
-    return source["name"] + ending
+    ending = source["url"].rpartition(".tar.")[2]
+    return f"{source['name'].lower().replace(' ', '')}.tar.{ending}"
 
 
 def fetch(source: dict, folder: Path) -> Path:
@@ -52,6 +54,17 @@ def build(image: str, abi: str, sources: Path, out: Path) -> None:
     subprocess.run([*command, "sh", "/programs/build.sh", ARCHES[abi]], check=True)
 
 
+def licence_of(source: dict, archive: Path) -> dict:
+    """What the app says of ``source``, with the texts as its makers ship them."""
+    texts = []
+    with tarfile.open(archive) as packed:
+        folder = packed.next().name.split("/")[0]
+        for name in source["texts"]:
+            texts.append(packed.extractfile(f"{folder}/{name}").read().decode("utf-8"))
+    said = {key: source[key] for key in ("name", "version", "licence", "url")}
+    return {**said, "text": "\n\n".join(text.strip("\n") for text in texts)}
+
+
 def offer(archives: list[Path], target: Path) -> None:
     """Pack the sources, our changes and the build."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -75,6 +88,9 @@ def main() -> int:
     archives = [fetch(source, args.sources) for source in pinned["source"]]
     for abi in args.abi or ["arm64-v8a"]:
         build(pinned["image"], abi, args.sources.resolve(), (args.out / abi).resolve())
+    licences = [licence_of(*pair) for pair in zip(pinned["source"], archives)]
+    text = json.dumps(licences, ensure_ascii=False, indent=1)
+    (args.out / "licences.json").write_text(text, encoding="utf-8")
     if args.offer:
         offer(archives, args.offer)
     return 0
