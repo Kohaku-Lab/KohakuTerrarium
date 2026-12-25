@@ -148,6 +148,7 @@ def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
         kt.power_off()
 
     with kt.serve(port=port) as server:
+        _until(lambda: _team(server)[1].keys() == set(NAMES), "the team once more")
         _until(lambda: "Noted." in _said(server, "writer"), "the writer to go on")
         assert _said(server, "writer").startswith("word word")
         told = lambda: "HELLO all" in str(_history(server, "painter", "events"))

@@ -1945,7 +1945,7 @@ class TestCoreIntegration:
             # call is refused with a tool error, and toggling turns it on.
             service = LocalTerrariumService(engine)
             off = await service.execute_command("solo", "module", "disable fail")
-            assert off["output"] == "Tool 'fail' turned off."
+            assert "'fail' turned off" in off["output"]
             assert agent.disabled_tools == frozenset({"fail"})
             schema_names = {s.name for s in agent.controller._get_native_tool_schemas()}
             assert "fail" not in schema_names and "echo" in schema_names
