@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.skills.user_slash import typed_line
 from kohakuterrarium.terminal.ktui.history.spent import Usage
+from kohakuterrarium.terminal.ktui.view.state import AtLimit
 
 Call = tuple[str, tuple]
 
@@ -51,7 +52,7 @@ class Said:
         return self.parts[0]
 
 
-class Recorded:
+class Recorded(AtLimit):
     """Takes the place of a view in a replay: keeps what would be drawn."""
 
     def __init__(self, usage: Usage) -> None:
