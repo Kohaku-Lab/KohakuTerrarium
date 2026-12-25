@@ -261,6 +261,7 @@ RECALL = """
 import json
 from dataclasses import asdict
 from kohakuterrarium.modules.plugin import BasePlugin
+from kohakuterrarium.utils.file.atomic import write_json
 
 
 class Recall(BasePlugin):
@@ -277,11 +278,8 @@ class Recall(BasePlugin):
         known = await self.context.sessions({**told["sessions"], own: None})
         drives = [asdict(one) for one in await self.context.drives()]
         sessions = {one: asdict(info) for one, info in known.items()}
-        part = file.with_suffix(".part")
-        part.write_text(
-            json.dumps({"said": said[-1:], "sessions": sessions, "drives": drives})
-        )
-        part.replace(file)
+        told = {"said": said[-1:], "sessions": sessions, "drives": drives}
+        write_json(file, told)
 """
 REMEMBERS = (
     "name: bay\nsystem_prompt: You help.\nplugins:\n"
@@ -326,14 +324,15 @@ def test_a_plugin_hears_what_became_of_a_session_on_every_machine(tmp_path):
                 "Count the boats",
                 "paused",
             )
+            name = first.saved or first.id
             first.stop()
             second = first.another()
             marks = "/api/sessions/marks"
             for text, hidden in (("second talk", False), ("put away", True)):
-                second.put(marks, {"names": [first.saved], "hidden": hidden})
+                second.put(marks, {"names": [name], "hidden": hidden})
                 info = hears(second, text)["sessions"][known]
                 assert (info["state"], info["hidden"]) == ("saved", hidden)
-            gone = server.http.delete(f"/api/sessions/{first.saved}")
+            gone = server.http.delete(f"/api/sessions/{name}")
             assert gone.status_code < 300, gone.text
             assert hears(second, "it is gone")["sessions"][known]["state"] == "deleted"
 
