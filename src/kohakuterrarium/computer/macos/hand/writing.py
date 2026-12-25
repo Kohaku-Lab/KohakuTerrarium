@@ -34,6 +34,8 @@ class Letters(Protocol):
 
     def use(self, name: str) -> bool: ...
 
+    def keys_of(self, sign: str) -> tuple[list[str], str] | None: ...
+
 
 class Writer:
     """Text goes into a field as a whole where the program allows it, else as keys.
@@ -87,6 +89,21 @@ class Writer:
             await asyncio.sleep(TAKEN_S)
             if before:
                 self._letters.use(before)
+
+    def keys_for(self, held: list[str], key: str) -> tuple[list[str], str] | None:
+        """The keys that write ``key`` with the layout in use, as signs lie elsewhere on
+        each; ``None`` where no key writes it."""
+        if (
+            len(key) != 1
+            or (key.isascii() and key.isalpha())
+            or (key.isdigit() and held)
+        ):
+            return held, key
+        found = self._letters.keys_of(key)
+        if found is None:
+            return None
+        more, name = found
+        return [*held, *(one for one in more if one not in held)], name
 
     def _takes_text(self, process: int) -> bool:
         app = Path(self._api.app_of(self._api.path(process))).stem.lower()

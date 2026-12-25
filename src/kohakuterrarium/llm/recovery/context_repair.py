@@ -79,7 +79,9 @@ def _strip_message(message: dict[str, Any], reason: str) -> dict[str, Any]:
             continue
         if any(map(_is_media, _shown_parts(part))):
             left = [one for one in _shown_parts(part) if not _is_media(one)]
-            part = {**part, "shown": {**part["shown"], "parts": left}}
+            shown = {**part["shown"], "parts": left}
+            shown.pop("whole", None)
+            part = {**part, "shown": shown}
         parts.append(part)
     parts.append({"type": "text", "text": media_note(removed, reason)})
     return {**message, "content": parts}

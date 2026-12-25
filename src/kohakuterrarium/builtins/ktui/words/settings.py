@@ -752,8 +752,8 @@ WORDS = {
     "Compact while idle": (
         "閒置時壓縮",
         "闲置时压缩",
-        "休んでいる間に圧縮",
-        "쉬는 동안 압축",
+        "待機中に圧縮",
+        "대기 중에 압축",
         "Im Leerlauf verdichten",
     ),
     "from {tokens} tokens on": (
@@ -780,8 +780,8 @@ WORDS = {
     "compact while idle: {idle}": (
         "閒置時壓縮：{idle}",
         "闲置时压缩：{idle}",
-        "休んでいる間に圧縮：{idle}",
-        "쉬는 동안 압축: {idle}",
+        "待機中に圧縮：{idle}",
+        "대기 중에 압축: {idle}",
         "im Leerlauf verdichten: {idle}",
     ),
     "model for compaction: {model}": (
@@ -857,6 +857,13 @@ WORDS = {
         "KT_SESSION_SUMMARY_SOURCE={value} geht dieser Einstellung vor",
     ),
     "Models": ("模型", "模型", "モデル", "모델", "Modelle"),
+    "Settings on the page": (
+        "網頁上的設定",
+        "网页上的设置",
+        "ページの設定",
+        "페이지의 설정",
+        "Einstellungen auf der Seite",
+    ),
     "More on the page": (
         "網頁上的其他設定",
         "网页上的其他设置",

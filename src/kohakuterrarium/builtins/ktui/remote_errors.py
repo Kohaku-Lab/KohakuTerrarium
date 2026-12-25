@@ -17,7 +17,7 @@ class RemoteError(RuntimeError):
         status: int | None = None,
         problem: dict[str, Any] | None = None,
     ):
-        super().__init__(detail if status is None else f"{status}: {detail}")
+        super().__init__(detail or (f"HTTP {status}" if status else ""))
         self.status = status
         self.detail = detail
         self.problem = problem
@@ -25,10 +25,6 @@ class RemoteError(RuntimeError):
 
 class Unanswered(RemoteError):
     """A machine did not answer the server in time or at all: it may be done or not."""
-
-    def __init__(self, detail: str, status: int) -> None:
-        super().__init__(detail)
-        self.status = status
 
 
 class LineLost(RemoteError):

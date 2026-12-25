@@ -20,12 +20,16 @@ def _times_heard(recorded: set[int], process: int, parents: dict[int, int]) -> i
         (set(), {3: 9, 4: 9}, {3, 4}),
         # one that is recorded has ended, and the one it started plays on
         ({2}, {3: 2}, {3}),
+        # the user began to use one that was recorded
+        ({2}, {2: 1, 3: 1}, {3}),
     ],
 )
 def test_every_program_is_heard_once(chosen, parents, running):
     recorded = heard_with(chosen, running, parents)
     heard = {one: _times_heard(recorded, one, parents) for one in running}
     assert set(heard.values()) == {1}, heard
+    others = parents.keys() - running
+    assert not recorded & others, "one that is none of the creature's is heard"
 
 
 def test_nothing_is_recorded_for_what_has_ended():

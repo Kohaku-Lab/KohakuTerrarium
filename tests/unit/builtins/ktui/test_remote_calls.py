@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
 )
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 from kohakuterrarium.terrarium.service.node import unanswered
@@ -265,6 +266,38 @@ async def test_a_call_nobody_answered_is_told_in_the_users_words(code, machine, 
                 await session.engine.adding.add("@kt-biome/creatures/general", None)
         finally:
             prefer(None)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "german"),
+    [
+        (400, {"json": {"detail": "own words"}}, "own words"),
+        (
+            409,
+            {"json": {"detail": f"{discovery_words.NO_GROK}\nIt answered: HTTP 401"}},
+            "Bei Grok ist niemand angemeldet. Melde dich an und lies die Liste noch "
+            "einmal ein.\nSeine Antwort: HTTP 401",
+        ),
+        (404, {"json": {"detail": "Not Found"}}, "der Server hat mit 404 geantwortet"),
+        (502, {"text": "<h1>proxy</h1>"}, "der Server hat mit 502 geantwortet"),
+    ],
+)
+async def test_a_refusal_is_told_without_its_number(status, body, german):
+    """The number is said only where the server gave no words."""
+    session = RemoteSession("http://server", "s1", token="")
+    await session.http.aclose()
+    session.http = httpx.AsyncClient(
+        base_url="http://server",
+        transport=httpx.MockTransport(lambda _: httpx.Response(status, **body)),
+    )
+    prefer("de")
+    try:
+        async with session.http:
+            with pytest.raises(RemoteError) as said:
+                await session.get("/api/anything")
+    finally:
+        prefer(None)
+    assert (str(said.value), said.value.status) == (german, status)
 
 
 async def test_a_typed_answer_that_did_not_arrive_is_shown_again():

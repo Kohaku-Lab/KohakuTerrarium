@@ -2,6 +2,13 @@
 machines, and what is only on the web page."""
 
 WORDS = {
+    "Not given yet: {names}": (
+        "還沒提供：{names}",
+        "还没提供：{names}",
+        "未入力：{names}",
+        "아직 없음: {names}",
+        "Fehlt noch: {names}",
+    ),
     "Change": (
         "更換",
         "更换",

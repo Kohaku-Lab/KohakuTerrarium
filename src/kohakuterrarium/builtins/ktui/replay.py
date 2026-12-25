@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
+from kohakuterrarium.builtins.ktui.asked.card import is_asked, said as said_answer
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
@@ -42,6 +43,8 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.modules.output.questions.model import NO
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.file_note import ANSWERING, NEEDS_CONVERTER
 
@@ -171,6 +174,11 @@ def _between(began: float | None, ended: float | None) -> float:
     return max(0.0, ended - began) if began and ended else 0.0
 
 
+def _user_of(event: dict) -> list[str]:
+    """The name of the person who was the user of ``event``, if that is not the reader."""
+    return [name] if (name := event.get(WRITTEN_BY)) else []
+
+
 def _is_line(widget: dict) -> bool:
     spec = widget.get("spec")
     drawn = widget.get("renderer") == RENDERER and isinstance(spec, dict)
@@ -192,6 +200,8 @@ class _Replay:
         self.subagents: dict[str, tuple[str, str]] = {}
         # when each call was made
         self.called: dict[str, float | None] = {}
+        # the titles of questions that their creature goes on without
+        self.asked: dict[str, str] = {}
         # who stopped the turn; it stands below the calls that ended with it
         self.stopped = ""
 
@@ -222,10 +232,17 @@ class _Replay:
         kind = event.get("type")
         if kind in ("token_usage", "session_info"):
             self.handle(event)
+        elif kind == "widget":
+            self.remember_question(event)
         elif kind in COMPACTION_ENDS:
             self.count_compaction(event)
         elif kind in CHILD_KINDS:
             self.view.usage.report(event)
+
+    def remember_question(self, widget: dict) -> None:
+        spec = widget.get("spec")
+        if isinstance(spec, dict) and is_asked(spec) and not spec.get("wait"):
+            self.asked[str(widget.get("widget_id"))] = one_line(spec.get("title"), 70)
 
     def count_compaction(self, data: dict) -> None:
         """Count the tokens that writing a summary took."""
@@ -250,8 +267,9 @@ class _Replay:
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    by = [name] if (name := data.get("written_by")) else []
-                    view.render("user_message", content, pending_id, turn, *by)
+                    view.render(
+                        "user_message", content, pending_id, turn, *_user_of(data)
+                    )
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
                 for url, name in files_of(data.get("content")):
@@ -269,6 +287,13 @@ class _Replay:
             case "widget" if _is_line(data):
                 self.flush_text()
                 view.render("line", data["spec"])
+            case "widget":
+                self.remember_question(data)
+            case "widget_close" if data.get("action_id") == NO:
+                if title := self.asked.pop(str(data.get("widget_id")), ""):
+                    self.flush_text()
+                    answer = said_answer({}, NO, dict(data.get("values") or {}))
+                    view.render("notice", f"{title} · {answer}", "muted", None)
             case "tool_call":
                 self.flush_text()
                 name = str(data.get("name", ""))
@@ -291,7 +316,7 @@ class _Replay:
                 view.render("tool_start", call_id, name, detail, False)
                 took = _between(self.called.pop(call_id, None), event.get("ts"))
                 ended = (name, output, ending.error, took, args, ending.state)
-                view.render("tool_end", call_id, *ended)
+                view.render("tool_end", call_id, *ended, *_user_of(data))
                 for media, url, label in media_of(parts):
                     if media == "image":
                         view.render("image", url, label)
@@ -321,6 +346,7 @@ class _Replay:
                     str(data.get("output", "") or ""),
                     error,
                     child_stats(data),
+                    *_user_of(data),
                 )
             case "token_usage":
                 usage.add(data)

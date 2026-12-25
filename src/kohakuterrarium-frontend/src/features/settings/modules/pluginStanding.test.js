@@ -6,8 +6,11 @@ import "@/platform/i18n/settingsTexts"
 import PluginStanding from "./PluginStanding.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 
-const say = (standing, home = "_host") =>
-  mount(PluginStanding, { props: { name: "browser", standing, home } })
+const say = (standing, home = "_host", group = "") => {
+  const settings_at = "computer/computer-browser"
+  const module = { name: "browser", standing, group, settings_at }
+  return mount(PluginStanding, { props: { module, home } })
+}
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -25,4 +28,6 @@ it("leads to the switch only where something can be turned on", () => {
   const leads = (standing) => say(standing).find("[data-action='open-settings']").exists()
   expect(["closed", "missing", "limited", "shared"].map(leads)).toEqual([true, true, false, false])
   expect(say("of a later version").text()).toBe("")
+  // the head of the group leads there
+  expect(say("closed", "_host", "screens").find("button").exists()).toBe(false)
 })

@@ -298,7 +298,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Du sprichst mit {name} (/exit zum Verlassen). Das ganze Team zeigt: {command}",
     ),
     "KT at {url} runs this session already, so the work is done there.": (
-        "這個對話已經在 {url} 的 KT 執行，工作就交給它做。",
+        "這個工作階段已經在 {url} 的 KT 執行，工作就交給它做。",
         "这个会话已经在 {url} 的 KT 运行，工作就交给它做。",
         "このセッションは {url} の KT ですでに動いているので、作業はそちらで行われます。",
         "이 세션은 이미 {url}의 KT에서 실행 중이라 작업은 그쪽에서 합니다.",
@@ -317,6 +317,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "まだ動いていますが、リクエストを待っているだけです：{jobs}。このコマンドは待たず、KT の中で動き続けます。",
         "아직 실행 중이지만 요청만 기다리고 있습니다: {jobs}. 이 명령은 기다리지 않으며, KT 안에서 계속 실행됩니다.",
         "Läuft noch, wartet aber nur auf Anfragen: {jobs}. Der Befehl wartet nicht darauf; es läuft in KT weiter.",
+    ),
+    "There is no connection to {machine} at the moment. The answer comes once it is back.": (
+        "目前連不到 {machine}。它回來後就會有回答。",
+        "目前连不到 {machine}。它回来后就会有回答。",
+        "現在 {machine} に接続できません。戻ると回答が届きます。",
+        "지금은 {machine}에 연결할 수 없습니다. 다시 연결되면 답이 옵니다.",
+        "Zurzeit gibt es keine Verbindung zu {machine}. Die Antwort kommt, sobald die Verbindung wieder da ist.",
+    ),
+    "{machine} is back.": (
+        "{machine} 回來了。",
+        "{machine} 回来了。",
+        "{machine} が戻りました。",
+        "{machine}이(가) 다시 연결되었습니다.",
+        "{machine} ist wieder da.",
     ),
     "It is not asked any more.": (
         "這個問題不用回答了。",

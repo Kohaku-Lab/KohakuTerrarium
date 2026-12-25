@@ -8,15 +8,20 @@ import shutil
 import signal
 import subprocess
 import sys
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.linux.bundle import SYSTEM
+from kohakuterrarium.computer.linux.direct.sound import DeskOutput, output_here
 from kohakuterrarium.computer.linux.direct.xlib import XlibPackage
 from kohakuterrarium.computer.linux.names import desk_name, time_zone
-from kohakuterrarium.computer.linux.screen import USERS_LINUX, LinuxScreen
+from kohakuterrarium.computer.linux.screen import (
+    USERS_LINUX,
+    USERS_LINUX_HEARD,
+    LinuxScreen,
+)
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     NOT_HERE,
@@ -54,6 +59,8 @@ SAID_CHARS = 400
 GIVING_WAY = ("nice", "-n", "10")
 # Where a screen puts its socket and its lock.
 SOCKETS = "/tmp"
+# How the running desk plays, in its folder.
+OUTPUT = "output.json"
 
 
 class DirectPlace:
@@ -87,7 +94,9 @@ class DirectPlace:
 
     @property
     def features(self) -> Features:
-        return replace(USERS_LINUX, installs=self.xlib.there or self.reader.there)
+        deaf, installs = output_here().missing, self.xlib.there or self.reader.there
+        known = USERS_LINUX if deaf else USERS_LINUX_HEARD
+        return replace(known, installs=installs, deaf=deaf)
 
     async def state(self) -> PlaceState:
         if not sys.platform.startswith("linux"):
@@ -173,6 +182,8 @@ class DirectPlace:
         screen = [*GIVING_WAY, "sh", str(SYSTEM / "desktop.sh")]
         argv = desk.held(screen, str(home), SOCKETS)
         (run / "display").write_text(str(_free_display()), encoding="utf-8")
+        about = json.dumps(asdict(output_here()))
+        (run / OUTPUT).write_text(about, encoding="utf-8")
         with open(run / "log", "wb") as log:
             process = await asyncio.create_subprocess_exec(
                 *argv,
@@ -194,6 +205,7 @@ class DirectPlace:
             kept["KT_READER"] = str(reader.networks)
         return {
             **kept,
+            **_output_of(run).environment(run, f"kt-{home.name}"),
             "HOME": str(home / "home"),
             "XDG_RUNTIME_DIR": str(run),
             "DISPLAY": f":{(run / 'display').read_text('utf-8')}",
@@ -231,6 +243,12 @@ def _prepare(home: Path, desk: Desk) -> None:
     if not about.exists():
         said = {"session": desk.session, "creature": desk.creature}
         about.write_text(json.dumps(said), encoding="utf-8")
+
+
+def _output_of(run: Path) -> DeskOutput:
+    """How the desk plays that was started last; one of an older version does not."""
+    said = run / OUTPUT
+    return DeskOutput(**json.loads(said.read_text("utf-8")) if said.exists() else {})
 
 
 def _assigned(values: dict[str, str]) -> list[str]:

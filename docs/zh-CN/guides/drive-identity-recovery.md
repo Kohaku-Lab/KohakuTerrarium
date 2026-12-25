@@ -36,7 +36,7 @@ python scripts/repair_drive_identity.py --session /path/run.kohakutr \
   --transfer-owner --expected-revision REVISION --apply
 ```
 
-它会先锁住会话，把两个数据库备份到 `drive-repair-backups/`，再一次改好所有身分字段，拦下过时的事件，并留下记录。状态、原因和创建者都不变。已经修好的再运行一次，不会有任何变化。
+它会先锁住会话，把两个数据库备份到 `drive-repair-backups/`，再一次改好所有身份字段，拦下过时的事件，并留下记录。状态、原因和创建者都不变。已经修好的再运行一次，不会有任何变化。
 
 卡住或暂停的驱力修好之后还是一样。让它继续之前，先看看上一次做到哪里：可能已经做了一部分。这个工具不会启动引擎，也不会运行驱力。
 

@@ -248,7 +248,9 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
-    assert "lamp.diff is gone" in screen()
+    # A long path pushes the words onto the next line of the card.
+    card = " ".join(row.partition("│")[2].strip() for row in app.screen())
+    assert "is gone" in card, screen()
     # What a manager says to it stands there, and it stays open for the user.
 
     async def remark() -> None:
@@ -1102,8 +1104,8 @@ else:
 
 
 class _Lines:
-    """The user's ``!`` lines: each leaves a helper and a program that has a window. Neither
-    has a process group of its own, which would freeze a ``sudo`` that asks in the terminal.
+    """The user's ``!`` lines in a server: each leaves a helper and a program that has a
+    window. The server is no part of their process group, so that a stop does not reach it.
     """
 
     def __init__(self, shell: KtuiShell, app: App, folder: Path, monkeypatch) -> None:
@@ -1121,7 +1123,7 @@ class _Lines:
         self.app.inject({"text": line}, {"key": "enter"})
         await _until(lambda: note.exists() and note.read_text(), f"the line to {how}")
         helper, shown, group = note.read_text(encoding="utf-8").split()
-        assert int(group) == (os.getpgrp() if hasattr(os, "getpgrp") else 0)
+        assert not hasattr(os, "getpgrp") or int(group) != os.getpgrp()
         self.open.add(int(shown))
         await _until(
             lambda: "noted by" in self._screen(), f"what the line to {how} says"
@@ -1326,7 +1328,7 @@ class TestKtuiWorkflow:
             for nth in (1, 2):
                 again = f"({nth} of 20)"
                 await _until(lambda: again in "\n".join(app.screen()), again)
-                assert "alt+t try now" in _key_line(app), _key_line(app)
+                await _until(lambda: "alt+t try now" in _key_line(app), "its key")
                 app.inject({"key": "alt+t"})
             await _until(lambda: "awake now" in _seen(app), "the answer at last")
             await _until(
@@ -2052,9 +2054,11 @@ class TestKtuiWorkflow:
             app.inject({"key": "enter"})
             await _until(lambda: "type to filter" in _page_text(app), "the list")
             app.inject({"key": "enter"})
-            await _until(lambda: not KtuiConfig.load().attention["title"], "changed")
+            await _until(lambda: "off · the terminal" in _page_text(app), "changed")
+            assert not KtuiConfig.load().attention["title"]
             app.inject({"key": "enter"})
-            await _until(lambda: KtuiConfig.load().attention["title"], "changed back")
+            await _until(lambda: "on · the terminal" in _page_text(app), "changed back")
+            assert KtuiConfig.load().attention["title"]
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in _page_text(app), "the input again")
 
@@ -2179,9 +2183,9 @@ class TestKtuiWorkflow:
             assert unread.unread == 0
 
             # a creature that joins the graph while ktui runs is attached and can be talked to
-            late = _creature(
-                monkeypatch, tmp_path, [ScriptEntry("late reply", match="hey")], "late"
-            )
+            used = {"prompt_tokens": 1200, "completion_tokens": 30}
+            reply = ScriptEntry("late reply", match="hey", usage=used)
+            late = _creature(monkeypatch, tmp_path, [reply], "late")
             await engine.add_creature(late, graph=helper.graph_id)
             await _until(lambda: "late" in shell.entries, "the late creature attached")
             await _type(app, "@late hey")
@@ -2379,6 +2383,9 @@ class TestKtuiWorkflow:
                 "the lists",
             )
             await tab_shows("settings", 3)
+            # what a creature used that left is still part of the cost
+            await find("Cost", "late left")
+            await says("price unknown for 1.2k tokens")
             await find("repeat_guard", "Plugins for helper")
             plugins = helper.agent.plugins
             assert plugins.is_enabled("repeat_guard")
@@ -3179,6 +3186,15 @@ class TestKtuiWorkflow:
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")
         await _until(lambda: "[✓] repeat_guard" in screen(), "the plugins")
+        # two plugins are one entry there: its name, a switch for each and what each does
+        rows = shell.chrome.pages.settings.modules.rows(shell.focused, ("plugin",))
+        at = next(i for i, row in enumerate(rows) if row.action == "page:computer")
+        assert [row.action for row in rows[at + 1 : at + 3]] == [
+            "module:plugin:computer",
+            "module:plugin:browser",
+        ]
+        assert rows[at].on is None and rows[at].label in screen()
+        assert rows[at + 1].detail.startswith("No computer to work at is turned on.")
         app.inject({"key": "/"})
         await _until(lambda: "Find a setting" in screen(), "the finder")
         app.inject({"text": "repeat_guard"})

@@ -29,6 +29,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.modules.tool.folder import command_place
 from kohakuterrarium.utils.command_output import output_text
 from kohakuterrarium.utils.file.atomic import remove_file
+from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import (
     bundled_sh_command,
@@ -437,8 +438,10 @@ class ShellTool(BaseTool):
                 )
         except FileNotFoundError:
             return ToolResult(error=f"Shell not found: {resolved_exe or spec_exe}")
-        except PermissionError:
-            return ToolResult(error="Permission denied")
+        except PermissionError as e:
+            return ToolResult(
+                error=str(computer_refusal(e, resolved_exe) or "Permission denied")
+            )
         except asyncio.CancelledError:
             logger.info("Command cancelled", shell=shell_type, command=command[:100])
             raise

@@ -12,7 +12,7 @@ from typing import Any
 from kohakuterrarium import __version__
 from kohakuterrarium.cli.version import get_git_info
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.atomic import read_json, remove_file, write_json
 from kohakuterrarium.utils.process_identity import Match, identity, match
 
 #: Written by the server: a window can load it, nobody has it open, it did not start.
@@ -72,7 +72,7 @@ def server_records() -> list[tuple[Path, dict[str, Any]]]:
         record = read_record(path)
         state = find_server(record)
         if state.ended:
-            path.unlink(missing_ok=True)
+            remove_file(path)
         elif state is Match.SAME:
             found.append((path, record))
     return found

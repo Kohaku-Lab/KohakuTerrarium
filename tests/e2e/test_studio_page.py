@@ -308,7 +308,12 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
 
     named = {"name": "tea-friend", "description": "Knows tea."}
     script = [{"response": "", "calls": [["name_creature", named]]}, *writes(first)]
-    script += [{"response": "It knows tea now."}, *writes(second)]
+    asks = [["ask", {"question": "Green or black?", "wait": True}]]
+    script += [
+        {"response": "It knows tea now."},
+        {"response": "", "calls": asks},
+        *writes(second),
+    ]
     kt = Kt(tmp_path / "home", [*script, {"response": "It keeps a list now."}])
     config = tmp_path / "home" / "kt" / "project" / folder / "config.yaml"
     errors = []
@@ -341,6 +346,23 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             "Let it keep a list."
         )
         page.keyboard.press("Enter")
+
+        # What the keeper asks is on the screen here; everywhere else it is counted.
+        count = page.locator("[data-test=rail-waiting-count]")
+        words = page.locator("[data-test=question-words]:visible")
+        words.wait_for(timeout=SHOWN)
+        open_now = server.get("/api/sessions/open")
+        assert [row["to_decide"] for row in open_now] == [1]
+        assert count.count() == 0
+        page.locator("[data-test=creature-back]").click()
+        count.wait_for(timeout=SHOWN)
+        # The list keeps saying so, with the page of the creature closed.
+        page.wait_for_timeout(3000)
+        assert count.inner_text() == "1"
+        page.locator("[data-test=rail-nav-waiting]").click()
+        words.fill("Green", timeout=SHOWN)
+        assert count.count() == 0
+        page.locator("[data-test=question-send]:visible").click()
         answered("It keeps a list now.")
         who = page.locator("[data-test=raise-change-who]")
         does = page.locator("[data-test=raise-change-does]")

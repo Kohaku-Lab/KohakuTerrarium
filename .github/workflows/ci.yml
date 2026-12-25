@@ -197,6 +197,12 @@ jobs:
       - name: Install Chromium and its system libraries
         if: matrix.page
         run: python -m playwright install --with-deps chromium
+      - name: Mount a small disk for the journey that fills one
+        if: matrix.page
+        run: |
+          mkdir "$RUNNER_TEMP/small"
+          sudo mount -t tmpfs -o size=80m,mode=1777 tmpfs "$RUNNER_TEMP/small"
+          echo "KT_TEST_SMALL_DISK=$RUNNER_TEMP/small" >> "$GITHUB_ENV"
       - name: Run e2e tests
         run: pytest ${{ matrix.files }} --tb=short --durations=15 --junitxml=test-times/e2e.xml
       - name: Keep the seconds of every test

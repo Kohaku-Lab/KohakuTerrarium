@@ -856,26 +856,4 @@ WORDS = {
         "KohakuTerrarium에서 직접 시작한 로그인일 때만 계속하세요. 웹사이트나 다른 사람에게서 받은 코드라면 취소하세요.",
         "Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",
     ),
-    # why a provider's list could not be read (``llm/discovery.py``)
-    "Nothing answers at the address of this provider. Start its model server, then try again.": (
-        "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
-        "这个供应商的地址没有回应。请先启动它的模型服务器，再试一次。",
-        "このプロバイダーのアドレスから応答がありません。モデルサーバーを起動してから、もう一度試してください。",
-        "이 제공자의 주소에서 응답이 없습니다. 모델 서버를 시작한 뒤 다시 시도하세요.",
-        "Unter der Adresse dieses Anbieters antwortet nichts. Starte seinen Modellserver und versuch es noch einmal.",
-    ),
-    "The provider returned an invalid model list.": (
-        "供應商傳回的模型清單無效。",
-        "供应商返回的模型列表无效。",
-        "プロバイダーが返したモデル一覧は無効です。",
-        "제공자가 잘못된 모델 목록을 보냈습니다.",
-        "Der Anbieter hat eine ungültige Modellliste geschickt.",
-    ),
-    "Sign in to Grok first.": (
-        "請先登入 Grok。",
-        "请先登录 Grok。",
-        "先に Grok にログインしてください。",
-        "먼저 Grok에 로그인하세요.",
-        "Melde dich zuerst bei Grok an.",
-    ),
 }

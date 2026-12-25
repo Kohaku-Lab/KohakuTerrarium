@@ -400,7 +400,7 @@ class Settings:
             case "around":
                 await shell.command(f"/{rest}")
             case "page":
-                await self.open_page()
+                await self.open_page(rest)
 
     async def switch(self, name: str) -> None:
         """The other state of a setting that is on or off."""
@@ -419,9 +419,11 @@ class Settings:
             said = say("applies from the next start of KT")
         notify(said, "success")
 
-    async def open_page(self) -> None:
+    async def open_page(self, section: str = "") -> None:
         """The settings of the web page."""
-        await self.shell.kt.open_page("settings")
+        # a link names only sections of KT itself, not those of packages
+        place = f"settings/{section}" if section and ":" not in section else "settings"
+        await self.shell.kt.open_page(place)
 
     async def set_spawning(self) -> None:
         """How many creatures may live below one."""

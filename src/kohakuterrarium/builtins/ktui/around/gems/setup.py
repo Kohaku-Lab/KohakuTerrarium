@@ -134,6 +134,13 @@ async def new(shell: "KtuiShell") -> str:
         return made["id"]
 
 
+async def month_of(shell: "KtuiShell", gem: dict[str, Any]) -> str:
+    """About what ``gem`` uses in a month, in short; empty when that is not known."""
+    desk = await _desk(shell)
+    await desk.learn_month(gem)
+    return desk.month(gem["settings"]["rhythm"], short=True)
+
+
 async def change(shell: "KtuiShell", gem: dict[str, Any], at: str) -> None:
     """The settings of ``gem``; each is saved when it is changed."""
     desk, last = await _desk(shell), ""

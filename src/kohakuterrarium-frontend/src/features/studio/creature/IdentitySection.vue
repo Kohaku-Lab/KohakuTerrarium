@@ -11,7 +11,7 @@
     </KField>
     <KField v-if="looksShown" :label="t('looks.pick')" class="sm:col-span-2">
       <button type="button" class="h-9 pl-1.5 pr-3 rounded-lg inline-flex items-center gap-2 border border-solid border-warm-200 dark:border-warm-700 bg-transparent kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('looks.change')" data-test="creature-look" @click="choosing = true">
-        <LookFace :id="look?.id" :size="26"
+        <LookFace chosen :id="look?.id" :size="26"
           ><span class="w-6 flex justify-center text-warm-500"><span class="i-carbon-shuffle" /></span
         ></LookFace>
         <span>{{ look ? lookName(look, locale) : config.look || t("looks.random") }}</span>

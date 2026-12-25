@@ -42,11 +42,12 @@ from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.errors import kt_error_status
+from kohakuterrarium.api.given.inbox import given_to
 from kohakuterrarium.api.push.pages import OpenPage
 from kohakuterrarium.api.routes.gems import get_gems
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.nodes import node_rows, nodes_service
-from kohakuterrarium.api.routes.own_node import node_state
+from kohakuterrarium.api.routes.own_node import shown_state
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
 )
@@ -218,13 +219,19 @@ async def _pearls(caller: Caller, _: str) -> Any:
     return await pearls_mark(caller.folders, caller.service())
 
 
+async def _given(caller: Caller, _: str) -> Any:
+    if caller.user_id is None:
+        return []
+    return await run_in_io_executor(given_to, caller.user_id)
+
+
 async def _session_marks(caller: Caller, _: str) -> Any:
     marks = await run_in_io_executor(session_marks, caller.user_id)
     return marks.to_public()
 
 
 async def _node(caller: Caller, _: str) -> Any:
-    return node_state(get_node(caller.websocket, caller.user))
+    return await shown_state(get_node(caller.websocket, caller.user))
 
 
 async def _remote_access(caller: Caller, _: str) -> Any:
@@ -343,6 +350,8 @@ KINDS: dict[str, Kind] = {
     "session_marks": Kind(_session_marks),
     # The newest version of every pearl of all saved sessions.
     "pearls": Kind(_pearls),
+    # What other accounts gave the user.
+    "given": Kind(_given),
     "nodes": Kind(_nodes, beats=4),
     "gems": Kind(_gems, beats=2, news=True, turns=True),
     "gem": Kind(_gem, of_one=True, turns=True),

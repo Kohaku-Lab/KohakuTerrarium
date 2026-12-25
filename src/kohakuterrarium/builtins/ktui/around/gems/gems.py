@@ -74,7 +74,7 @@ class Gems:
         """What can be done with one, again and again until the menu is closed."""
         shell, kt = self.shell, self.shell.kt
         at = f"{GEMS}/{named(gem_id)}"
-        last = ""
+        last, month = "", None
         while True:
             gem = await kt.get(at)
             if gem["state"] == ELSEWHERE:
@@ -85,11 +85,15 @@ class Gems:
             rows = _menu(gem, bots_text(chat))
             for row in rows:
                 row["current"] = row["value"] == last
-            title = f"{gem['name']} · {standing(gem)}"
+            if month is None:
+                month = await setup.month_of(shell, gem)
+            title = " · ".join(filter(None, (gem["name"], standing(gem), month)))
             picked = await shell.panel(Picker(items=rows, title=title, max_visible=12))
             if not picked or not await self._do(str(picked), gem, at):
                 return
             last = OPPOSITE.get(str(picked), str(picked))
+            if picked == "settings":
+                month = None
 
     async def _do(self, what: str, gem: dict[str, Any], at: str) -> bool:
         """Does it; whether the menu comes back."""

@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     page_line,
     parse_detail,
+    skipped_line,
     stop_line,
     trigger_line,
 )
@@ -49,7 +50,7 @@ from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.compact.shown import shown_summary
 from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
@@ -543,11 +544,9 @@ class KtuiOutput(BaseOutputModule):
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":
-                skipped = (
-                    say(skipped_words(md.get("reason") or detail))
-                    if kind == "compact_skipped"
-                    else ""
-                )
+                skipped = ""
+                if kind == "compact_skipped":
+                    skipped = skipped_line(md, detail)
                 view.render(
                     "compact_end",
                     int(md.get("round", 0) or 0),

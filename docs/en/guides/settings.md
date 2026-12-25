@@ -21,7 +21,7 @@ a guide of its own, listed at the end.
 | Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
 | Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Advanced** → **Text size of each place**, or the button at the top of the pane | | |
-| The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | `/look`: the picture of a creature, seen on the Graph page | |
+| The figures that show what a creature is doing, the one in the chat (off or its size), faces in lists | Settings → **Appearance** → **Pictures of creatures and Gems** | `/look`: the picture of a creature, seen on the Graph page | |
 | Whether creatures hear which file is open | Settings → **Behaviour** → **Tell creatures which file is open** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Appearance** | |
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
@@ -65,7 +65,9 @@ browser and the desktop app on Windows take the notification away.
 KT shows each creature as a small dragon girl that acts out what it does: at work,
 waiting for you, idle, asleep. An axolotl beside her is a sub-agent, a fish a command in
 the background. Settings → **Appearance** → **Pictures of creatures and Gems** hides them
-all.
+all, or only some: **Figure in the chat** is the one on the message box, which can also be
+**None**, and **Faces in lists** are those in lists, on tabs and beside messages. The figure
+has the same choice itself: right-click it, or keep a finger on it, and pick **Hide it here**.
 
 A creature gets one at random and keeps it. To choose another, right-click the figure on
 the message box, or keep a finger on it, and pick **Change look**. The same entry is in the

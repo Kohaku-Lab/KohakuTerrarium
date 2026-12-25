@@ -20,9 +20,12 @@ from kohakuterrarium.core.config.words import (
     recipes,
     settings,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.outside.words import of_the_way
 from kohakuterrarium.utils.template import pattern_of, values_of
+
+about_gone = deferred("kohakuterrarium.packages.words:about_gone")
 
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
@@ -83,6 +86,8 @@ _LONGEST = 2000
 _PLACES = 5
 # A field that holds a sentence, one that holds a piece, and one that may.
 _SAID = frozenset({"said"})
+# What the package of a plugin says in the languages it knows.
+_BY_PACKAGE = frozenset({"instead"})
 _PIECE = frozenset({"wanted", "part"})
 _MAYBE = frozenset({"command", "given", "key", "needs", "hint", "why", "cause"})
 
@@ -121,6 +126,8 @@ def _found(table: Table, text: str, language: str) -> str | None:
         for name, value in match.groupdict().items():
             if name in _SAID:
                 value = translated(value, language)
+            elif name in _BY_PACKAGE:
+                value = about_gone(value, language)
             elif name in _PIECE or name in _MAYBE:
                 piece = _found(PIECES, value, language)
                 if piece is None and name in _PIECE:

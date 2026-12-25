@@ -12,12 +12,12 @@ from kohakuterrarium.errors import KTError
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.interpreter import executable_is_stub
 from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
 from kohakuterrarium.utils.math_threads import import_numpy
 from kohakuterrarium.utils.moved import note_place
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.server_on_demand import start_servers_with
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -110,7 +110,7 @@ def _run_ready(args: argparse.Namespace) -> int:
 
 def main() -> int:
     configure_utf8_stdio(log=False)
-    raise_fd_limit()
+    lift_process_limits()
     argv = sys.argv[1:]
     if not argv and _opened_as_app():
         argv = ["app"]

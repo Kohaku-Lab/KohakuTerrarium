@@ -97,7 +97,8 @@ kt ui terrariums/writer-team.yaml
 ```
 
 ktui opens with a conversation per creature and one per channel; `alt+↑` and
-`alt+↓` step through them. `/channels` in a creature's conversation prints which
+`alt+↓` step through them (on a Mac, first [let the terminal pass the Option
+key on](../guides/ktui.md), or use `ctrl+k`). `/channels` in a creature's conversation prints which
 channels it listens to and can send to: a quick check that the wiring is what you
 meant.
 

@@ -13,17 +13,14 @@ from kohakuterrarium.core.compact.branch import (
     persist_compacted,
 )
 from kohakuterrarium.core.compact.carry import carry_over, earlier_summary
+from kohakuterrarium.core.compact.from_cache import FromCache, cheaper_from_cache
 from kohakuterrarium.core.compact.splice import (
     detached_copies,
     latest_user_index,
     select_compact_boundary,
     splice_conversation,
 )
-from kohakuterrarium.core.compact.text import (
-    summary_input,
-    summary_request,
-    what_follows,
-)
+from kohakuterrarium.core.compact.text import summary_input, what_follows
 from kohakuterrarium.core.compact.words import with_words, words_in
 from kohakuterrarium.core.compact.writing import SummaryWriting
 from kohakuterrarium.core.known_files.record import keep_known_files, read_known_files
@@ -76,6 +73,8 @@ class CompactRound:
         self._why = {"because": aim.because} if aim.because else {}
         # What the end tells of the summary: its writer and what that took.
         self._written: dict[str, Any] = {}
+        # Tokens and cost of the summary, once they are counted.
+        self.used: dict[str, Any] = {}
         # Which recorded events the summary stands for.
         self._metadata: dict[str, Any] = {}
         self._ended = False
@@ -200,14 +199,23 @@ class CompactRound:
     async def _summarize(self, text: str, captured: list) -> str:
         """Have the summary written, and tell what that took and what went wrong.
 
-        ``text`` is what ``captured`` says; a model that has read it is only asked.
+        ``text`` is what ``captured`` says; the model that has read it may be asked.
         """
         manager, aim = self._manager, self._aim
-        writing = SummaryWriting(manager._llm, aim.summary, manager.config.max_tokens)
-        if aim.behind is not None:
-            staying = self._messages[self._boundary :]
-            asked = summary_request(captured, staying, aim.summary)
-            writing.ask_behind(aim.behind, asked)
+        window = manager.config.max_tokens
+
+        async def behind() -> FromCache | None:
+            return aim.behind or await cheaper_from_cache(
+                manager._controller,
+                captured,
+                self._messages[self._boundary :],
+                text,
+                aim.summary,
+                window,
+                manager.unfit,
+            )
+
+        writing = SummaryWriting(manager._llm, aim.summary, window, behind)
         why = "The model answered with nothing"
         try:
             if summary := await writing.write(text, aim.compact_model):
@@ -223,6 +231,7 @@ class CompactRound:
             self._written = writing.told()
             if writing.used:
                 self._written |= count_beside(manager._agent, writing.used)
+                self.used = writing.used
                 if manager.on_used is not None:
                     manager.on_used(writing.used)
         logger.error("Summary failed", agent=manager._agent_name, error=why)

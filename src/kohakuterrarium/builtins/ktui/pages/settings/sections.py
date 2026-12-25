@@ -213,7 +213,9 @@ def _listed_rows(got: ProviderList, current: str) -> list[Row]:
     if got.rows is None:
         return [head, Row(say("reading its list…"), action=again, faint=True)]
     if got.why:
-        return [head, Row(got.why, action=again, enter=say("read again"), faint=True)]
+        why = got.why.replace("\n", " ")
+        told = Row(say("no list"), why, again, say("read again"), faint=True)
+        return [head, told]
     rows = []
     for item in offer_items(got.name, got.rows, current):
         # only a model saved more than once has choices of its name
@@ -265,10 +267,9 @@ def _plugins(source: Source, entry: "Entry") -> Reading:
     rows = source.modules.rows(entry, (PLUGIN,))
     if not source.modules.known(entry):
         return Reading(_unread(source, entry), rows)
-    on = sum(bool(r.on) for r in rows)
-    return Reading(
-        say("{on} of {all} on", on=on, all=len(rows)) if rows else say(NONE), rows
-    )
+    switches = [row.on for row in rows if row.on is not None]
+    said = say("{on} of {all} on", on=sum(switches), all=len(switches))
+    return Reading(said if switches else say(NONE), rows)
 
 
 def _tools(source: Source, entry: "Entry") -> Reading:

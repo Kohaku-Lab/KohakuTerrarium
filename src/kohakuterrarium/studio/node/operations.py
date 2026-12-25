@@ -16,7 +16,7 @@ from kohakuterrarium.studio.node.attach import (
     events,
     file_watch,
 )
-from kohakuterrarium.studio.node.creature import runtime
+from kohakuterrarium.studio.node.creature import runtime, times
 from kohakuterrarium.studio.node.files import actions as file_actions
 from kohakuterrarium.studio.node.files import undo
 from kohakuterrarium.studio.node.sessions import (
@@ -71,6 +71,7 @@ _MODULES: tuple[ModuleType, ...] = (
     said,
     stopping,
     runtime,
+    times,
     group_parts,
     after_start,
     resume,
@@ -219,7 +220,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("media.remove", "media.set_up", "media.settings"),
         (),
     ),
-    "kohakuterrarium.studio.node.creature.task": ((), ("creatures.task",)),
+    "kohakuterrarium.studio.node.creature.task": (("creatures.task",), ()),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
     "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),
     "kohakuterrarium.studio.node.at_login": (
@@ -243,6 +244,8 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "rooms.read",
             "rooms.states",
             "rooms.stop",
+            "rooms.team_join",
+            "rooms.team_read",
         ),
         (),
     ),

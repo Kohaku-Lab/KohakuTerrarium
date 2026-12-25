@@ -44,6 +44,13 @@ WORDS = {
         "직접 써서 답하기",
         "Mit eigenen Worten",
     ),
+    "The path of a folder": (
+        "資料夾的路徑",
+        "文件夹的路径",
+        "フォルダーのパス",
+        "폴더 경로",
+        "Der Pfad eines Ordners",
+    ),
     "No, or not now": (
         "不要，或先不要",
         "不要，或先不要",

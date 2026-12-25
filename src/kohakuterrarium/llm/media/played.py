@@ -4,7 +4,8 @@ A part KT made is ``{"type": "input_audio", "input_audio": {"url", "format"}}`` 
 ``{"type": "video_url", "video_url": {"url"}}``. Its ``meta`` has ``bytes``, ``start``,
 ``seconds`` and ``of``, the length of the whole recording, and ``needs`` while only a
 converter is missing. That of a video also has ``frames``, pictures from it, with their
-``times``, and its ``sound``. The ``frames`` of a sound are its spectrogram, and ``shows``
+``times``, and its ``sound``. Both have ``looked_at``, the seconds that the words and
+pictures are about. The ``frames`` of a sound are its spectrogram, and ``shows``
 says how that is read.
 
 What takes ``SOUND`` takes WAV and MP3; another format of it is a kind of its own, such
@@ -180,7 +181,7 @@ def _taken(part: Part, kinds: Collection[str], pictures: bool) -> list[Part]:
     if kind == SOUND:
         out = [_text(not_played if kind in kinds else _NOT_HEARD)]
         if pictures and meta.get("frames"):
-            until = clock(meta["start"] + meta["seconds"])
+            until = clock(meta["start"] + meta.get("looked_at", meta["seconds"]))
             said = (
                 f"Its spectrogram, {clock(meta['start'])} to {until}: {meta['shows']}."
             )

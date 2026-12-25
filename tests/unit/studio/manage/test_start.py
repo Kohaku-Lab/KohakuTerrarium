@@ -58,8 +58,8 @@ async def test_a_saved_session_is_continued(desk):
     path = desk.life.engine._session_stores[creature.graph_id].path
     await desk("kt_change", action="stop", at=session_id)
     assert desk.life.engine._session_stores == {}
-    done = await desk("kt_start", task="go on", title="t", **{"with": session_id})
-    assert done.did["do"] == "continued", done.text
+    done = await desk("kt_start", task="go on", **{"with": session_id})
+    assert (done.did["do"], done.did["title"]) == ("continued", "Old work"), done.text
     assert desk.book.follows == {str(path): False}
 
 

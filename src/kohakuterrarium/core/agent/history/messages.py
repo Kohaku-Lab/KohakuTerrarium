@@ -938,12 +938,12 @@ class AgentMessagesMixin:
         input_pending = inbox is not None and len(inbox) > 0
         if getattr(self, "_active_event_run", None) or turn_active:
             raise HistoryMutationConflictError(
-                "Cannot mutate conversation history while a turn is active",
+                "A turn is still running. Stop it, or wait until it has ended.",
                 code="turn_active",
             )
         if input_pending and not tolerate_queued_input:
             raise HistoryMutationConflictError(
-                "Cannot mutate conversation history while a turn is active",
+                "A message still waits for its turn. Try again after that.",
                 code="input_queued",
             )
 
@@ -956,12 +956,12 @@ class AgentMessagesMixin:
         The reject path keeps the strict refusal."""
         if getattr(self, "_paused", False):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
+                "The creature is paused. Start it again first.",
                 code="paused",
             )
         if getattr(self, "_running", True) is False:
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is not running",
+                "The creature is stopped. Start it again first.",
                 code="not_running",
             )
         if not allow_running_jobs:
@@ -973,7 +973,7 @@ class AgentMessagesMixin:
         if consumer is None or consumer.done() or self._consumer_quiescent.is_set():
             return
         raise HistoryMutationConflictError(
-            "Cannot mutate conversation history while input is waiting to run",
+            "A message still waits for its turn. Try again after that.",
             code="input_queued",
         )
 
@@ -1030,12 +1030,12 @@ class AgentMessagesMixin:
         paused agent raises instead of enqueueing into an inbox nobody drains."""
         if not getattr(self, "_running", True):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is not running",
+                "The creature is stopped. Start it again first.",
                 code="not_running",
             )
         if getattr(self, "_paused", False):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
+                "The creature is paused. Start it again first.",
                 code="paused",
             )
         event = self._build_rerun_event(new_user_content)

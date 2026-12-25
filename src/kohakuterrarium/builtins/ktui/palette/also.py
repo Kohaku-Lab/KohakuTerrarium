@@ -102,7 +102,13 @@ COMMANDS = {
         "工作室 编辑 制作 新建 插件 編集 作成 クリーチャー ツール プラグイン スタジオ 편집 만들기 크리처 도구 플러그인 스튜디오 "
         "bearbeiten erstellen kreatur werkzeug new make build change 新生物 新的生物 建立生物 "
         "新增生物 做生物 造生物 改生物 修改生物 養生物 创建生物 养生物 新しいクリーチャー クリーチャーを作る クリーチャーを変える 새 바꾸기 "
-        "neue bauen ändern"
+        "neue bauen ändern password login account key secret 密碼 帳號 登入 金鑰 密码 账号 登录 密钥 "
+        "パスワード ログイン 비밀번호 로그인 passwort anmeldung schlüssel"
+    ),
+    "give": (
+        "share send copy colleague account person user 給 送 分享 傳給 別人 同事 副本 帳號 给 "
+        "传给 别人 账号 渡す 共有 送る コピー 同僚 アカウント 주기 공유 보내기 사본 동료 계정 geben teilen "
+        "senden kopie kollege konto"
     ),
     "usage": (
         "statistics usage tokens cost metrics numbers 統計 用量 花費 費用 數字 代幣 统计 花费 费用 数字 "
