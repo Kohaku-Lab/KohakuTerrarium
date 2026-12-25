@@ -412,7 +412,8 @@ def _facts(creature: Any, path: str) -> dict[str, Any]:
         "creature_id": creature.creature_id,
         "busy": is_at_work(creature),
         # Whether it waits for an answer of the user.
-        "asks": any(job.waiting_for == WAITS_FOR_USER for job in running),
+        "asks": creature.agent.output_router.widgets.has_pending_reply()
+        or any(job.waiting_for == WAITS_FOR_USER for job in running),
     }
 
 
