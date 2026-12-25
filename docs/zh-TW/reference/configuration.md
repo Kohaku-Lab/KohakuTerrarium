@@ -1086,7 +1086,7 @@ presets:
 - `codex`：OpenAI Responses API。沒有 `base_url` 時用 ChatGPT 訂閱的 Codex OAuth 登入；寫了 `base_url`（自訂的 OpenAI Responses 相容 endpoint）則改用 API key，不用 OAuth。只看 `base_url` 決定。
 - `grok-subscription`：Grok 訂閱，用它自己的登入。
 
-套件可以加入更多型別（[自訂 LLM 後端](../guides/packages.md#自訂-llm-後端-llm_backends)）。
+套件可以加入更多型別（[自訂 LLM 後端](../guides/packages.md#自訂-llm-後端llm_backends)）。
 
 舊值 `codex-oauth` 為了向後相容仍會被接受，讀取時會正規化為 `codex`。
 
@@ -1325,9 +1325,9 @@ python_dependencies:
 | `subagents` | list | `[{name, module, config?}]`：提供的子代理。`config` 是模組裡 `SubAgentConfig` 的名稱；沒有寫時，用名稱和 `name` 相同的，或模組裡唯一的一個。 |
 | `io` | list | `[{name, module, class}]`：提供的輸入／輸出模組，以套件名稱解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的觸發器類別。 |
-| `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用)。 |
+| `chat_apps` | list | `[{name, title?, module, class}]`：用來聯絡 Gems 的[聊天應用](../guides/custom-modules.md#聊天應用程式)。 |
 | `stickers` | list | `[{name, path}]`：[貼圖包](../guides/stickers.md#自己的貼圖包)，各是有 `stickers.json` 的資料夾。 |
-| `llm_backends` | list | 加入一種 `backend_type` 的 [LLM 後端](../guides/packages.md#自訂-llm-後端-llm_backends)。 |
+| `llm_backends` | list | 加入一種 `backend_type` 的 [LLM 後端](../guides/packages.md#自訂-llm-後端llm_backends)。 |
 | `ui` | dict | 網頁介面的部分。見 [UI 擴充](../guides/ui-extensions.md)。 |
 | `skills` | list | `[{name, path, description?}]`：提供的 skill。 |
 | `commands` | list | `[{name, module, class, override?}]`：控制器的 `##name##` 指令。 |

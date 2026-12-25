@@ -220,7 +220,7 @@ manifest 沒寫 `creatures:` 或 `terrariums:` 時，`creatures/`、`terrariums/
 除了 `tools`、`plugins`、`llm_presets`，套件還能提供：
 
 - `io:`：套件解析的輸入 / 輸出模組類別
-- `chat_apps:`：聯絡 Gems 的聊天應用程式（[自訂模組](custom-modules.md#聊天應用)）
+- `chat_apps:`：聯絡 Gems 的聊天應用程式（[自訂模組](custom-modules.md#聊天應用程式)）
 - `stickers:`：[貼圖包](stickers.md#自己的貼圖包)，寫 `name` 和資料夾 `path`
 - `triggers:`：套件解析的觸發器類別
 - `skills:`：生物能發現的程序性 skill（`SKILL.md`）
