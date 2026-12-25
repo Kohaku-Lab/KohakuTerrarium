@@ -168,9 +168,9 @@ def test_append_during_cold_scan_returns_latest_maximum(tmp_path):
 def test_query_waits_for_native_write_publication(tmp_path, warm):
     store = SessionStore(tmp_path / f"query_wait_{warm}.kohakutr", writer_lock=True)
     original_table = store.events
-    # A query flushes the append pipeline first, so it waits on that lock.
-    signalled_lock = SignalledLock(store._flush._lock)
-    store._flush._lock = signalled_lock
+    # A query reads the maxima, so it waits on the lock under which a row is written.
+    signalled_lock = SignalledLock(store._branch_maxima._lock)
+    store._branch_maxima._lock = signalled_lock
 
     written, release = threading.Event(), threading.Event()
 

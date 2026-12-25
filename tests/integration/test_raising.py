@@ -205,8 +205,23 @@ def test_a_change_acts_in_the_running_trial(studio):
     assert sid not in [row["session_id"] for row in studio.ask("GET", "/sessions/open")]
 
 
+def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):
+    made = [studio.ask("POST", "/studio/raise/creatures", status=201)["name"]]
+    path = f"/studio/raise/creatures/{made[0]}"
+    studio.ask("POST", f"{path}/name", name="tea-friend")
+    # Who still looks for the old name is sent on, until another one has it.
+    assert studio.ask("GET", path) == {"moved_to": "tea-friend"}
+    made.append(studio.ask("POST", "/studio/raise/creatures", status=201)["name"])
+    assert made[0] == made[1]
+    assert not studio.ask("GET", path)["keeper"]["exists"]
+    studio.ask("POST", f"{path}/name", name="mail-friend")
+    names = {one.name for one in (studio.root / "creatures").iterdir()}
+    assert names == {"tea-friend", "mail-friend"}
+
+
 def test_the_keeper_builds_a_creature(studio):
-    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    begun = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    studio.name = begun
     config = {
         "name": "x",
         "system_prompt_file": "prompts/system.md",
@@ -310,7 +325,40 @@ def test_the_keeper_builds_a_creature(studio):
         studio.until(lambda: not studio.raising()["trial"]["busy"])
     assert "is answering the user" in _Model.read_by_keeper[-1]
     assert studio.raising()["trial"]["session_id"] == sid
-    assert "(3)" in studio.said("trial")[-1]
+    answer = studio.said("trial")[-1]
+    assert "(3)" in answer
+
+    # Told that something was wrong, it has read what the user tried, once.
+    studio.say("keeper", "That was wrong")
+    studio.say("keeper", "Still")
+    assert _Model.read_by_keeper[-1].count(f"> And white?\\n{answer}") == 1
+    assert "> How long for green?" not in _Model.read_by_keeper[-1]
+
+    # The next one begins under the free name, with conversations of its own.
+    again = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    assert again == begun
+    first = studio.raising()
+    studio.name = again
+    studio.say("keeper", "Something for coffee")
+    studio.say("trial", "Hello")
+    other = studio.raising()
+    assert studio.name == again
+    assert other["trial"]["works_in"] != first["trial"]["works_in"]
+    assert other["keeper"]["session_id"] != first["keeper"]["session_id"]
+    studio.name = "tea-friend"
+    assert studio.raising()["trial"] == first["trial"]
+
+    # A keeper that has to ask before a change is shown as waiting for the user.
+    approvals.choose(True)
+    studio.raising("/start-over", kind="keeper")
+    _Model.keeper += [ScriptEntry(calls=[("write", {"path": brew, "content": "x"})])]
+    keeper = studio.raising("/open", kind="keeper")["keeper"]
+    assert not keeper["asks"]
+    base = f"/ws/sessions/{keeper['session_id']}/creatures/{keeper['creature_id']}"
+    with studio.client.websocket_connect(f"{base}/chat") as ws:
+        ws.send_json({"type": "input", "content": "Write it anew"})
+        studio.until(lambda: studio.raising()["keeper"]["asks"])
+        studio.raising("/start-over", kind="keeper")
 
 
 def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):

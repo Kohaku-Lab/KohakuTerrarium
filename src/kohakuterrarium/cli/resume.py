@@ -70,6 +70,7 @@ TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
+seat_who_asks = deferred("kohakuterrarium.terrarium.guest.seat:seat_who_asks")
 damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
 is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
 resolve_resume_path = deferred(
@@ -141,7 +142,7 @@ def resume_cli(
     path = resolve_session(query, last=last, elsewhere=True)
     if path is None:
         if query:
-            none = "No session fits '{query}'. All of them: {command}"
+            none = "No session matches '{query}'. All of them: {command}"
             left = "No session chosen for: {query}"
             text = none if none_fits(query) else left
             print(say(text, query=query, command="kt resume"), file=sys.stderr)
@@ -324,6 +325,7 @@ async def _run(
             piped_run = PipedRun(engine, engine.get_creature(focus))
             await piped_run.hand_over()
             return await piped_run.wait()
+        await seat_who_asks(engine, graph_id)
         if io_mode == "ktui":
             await run_engine_with_ktui(engine, focus, store)
         elif io_mode in ("cli", "plain"):

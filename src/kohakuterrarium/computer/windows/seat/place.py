@@ -168,9 +168,14 @@ class SeatPlace:
             await self.reader.get(runtime, report)
 
     async def open(self, desk: Desk) -> SeatScreen:
-        if not desk.network:
+        if not desk.online:
             raise PlaceUnavailableError(
                 f"{self.id} cannot keep programs from the network; another place can"
+            )
+        if desk.limits.confined:
+            raise PlaceUnavailableError(
+                f"{self.id} cannot hold what programs write, which the sandbox requires; "
+                "another place can"
             )
         hand = await self._connected()
         await hand.ask("folder", path=str(desk.folder or Path.home()))

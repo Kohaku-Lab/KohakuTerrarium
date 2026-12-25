@@ -240,7 +240,9 @@ class SettingsPage:
         label = label_cells(rows, width)
         title, about = say(section.title), say(section.about)
         if section.here and self.shell.kept.elsewhere:
-            about = say("Of this computer. The session runs in the KT of another one.")
+            about = say(
+                "Settings of this computer. The session runs in the KT of another one."
+            )
         if section.whose:
             title = say("{setting} for {name}", setting=title, name=entry.view.name)
         items = [item(r, label, width, r is chosen) for r in rows]

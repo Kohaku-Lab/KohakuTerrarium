@@ -32,7 +32,7 @@ _BUDGETS = {
 # What KT itself writes as the reason of a block.
 _CAUSES = {
     "delivery_dead_lettered": "its turns failed",
-    "readiness_error": "its kind could not tell whether it goes on",
+    "readiness_error": "it could not be determined whether it goes on",
     "verification rejected": "the user sent it back",
 }
 

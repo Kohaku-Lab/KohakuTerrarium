@@ -11,6 +11,7 @@ from kohakuterrarium.core.jobs.job import (
     JobType,
 )
 from kohakuterrarium.core.jobs.output import job_output
+from kohakuterrarium.utils import command_output
 
 
 @pytest.fixture
@@ -58,10 +59,26 @@ def test_a_character_written_in_two_parts_is_not_broken(store, written):
     assert job_output(store, "j", first["cursor"])["text"] == "珀"
 
 
-def test_half_a_character_at_the_very_end_is_shown_when_the_job_is_over(store, written):
-    written("琥珀".encode()[:4])
+@pytest.mark.parametrize("console", ["", "cp437", "cp950"])
+@pytest.mark.parametrize("before", ["", "one\n", "Größe "])
+def test_half_a_character_at_the_very_end_is_shown_when_the_job_is_over(
+    store, written, monkeypatch, console, before
+):
+    """In a console of any language; one that has every byte would read all as its own."""
+    monkeypatch.setattr(command_output, "_CONSOLE", console)
+    written(before.encode() + "琥珀".encode()[:4])
     store.update_status("j", state=JobState.DONE)
-    assert job_output(store, "j")["text"] == "琥\ufffd"
+    assert job_output(store, "j")["text"] == f"{before}琥\ufffd"
+
+
+@pytest.mark.parametrize("console, line", [("cp437", "Größe é"), ("cp950", "琥珀")])
+def test_a_program_that_writes_as_its_console_is_read_so(
+    store, written, monkeypatch, console, line
+):
+    monkeypatch.setattr(command_output, "_CONSOLE", console)
+    written(f"{line}\n".encode(console) + line.encode())
+    store.update_status("j", state=JobState.DONE)
+    assert job_output(store, "j")["text"] == f"{line}\n{line}"
 
 
 def test_only_the_last_lines_are_read(store, written, monkeypatch):

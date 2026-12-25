@@ -95,16 +95,22 @@ class PlaceBehind:
             await self.reader.get(runtime, report)
 
     async def open(self, desk: Desk) -> DeskScreen:
-        if not desk.network:
+        if not desk.online:
             raise PlaceUnavailableError(
                 f"{self.id} cannot keep programs from the network; another place can"
+            )
+        if desk.limits.confined:
+            raise PlaceUnavailableError(
+                f"{self.id} cannot hold what programs write, which the sandbox requires; "
+                "another place can"
             )
         name = self.desk_id(desk)
         async with self._changing:
             running = self._running.get(name)
             if running is None or not running.hand.alive:
                 folder = desk.folder or Path.home()
-                hand = await self._start_hand(folder, self._environment())
+                environment = self._environment() | self._rules(desk)
+                hand = await self._start_hand(folder, environment)
                 since = datetime.now(timezone.utc).isoformat()
                 browser = DeskBrowser(hand, folder)
                 running = Running(desk, hand, since, browser)
@@ -160,6 +166,10 @@ class PlaceBehind:
 
     def _environment(self) -> dict[str, str]:
         raise NotImplementedError
+
+    def _rules(self, desk: Desk) -> dict[str, str]:
+        """What tells the hand how the sandbox holds the scripts it starts."""
+        return {}
 
 
 __all__ = ["CODE", "HOMES", "SILENT", "STEPS", "PlaceBehind", "StartHand"]

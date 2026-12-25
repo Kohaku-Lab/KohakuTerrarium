@@ -263,6 +263,10 @@ class BaseLLMProvider:
         """Seconds after a request in which its prompt may still be in a cache."""
         return UNSTATED
 
+    def takes_sounds(self) -> bool:
+        """Whether a request may carry sounds, for a model that hears."""
+        return False
+
     def takes_added_tools(self) -> bool:
         """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.
 

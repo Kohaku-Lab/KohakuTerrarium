@@ -9,8 +9,9 @@ from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.members import rename_session
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
-from kohakuterrarium.studio.persistence.fork import fork_session_handler
+from kohakuterrarium.studio.persistence.fork import end_of_turn, fork_session_handler
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.observers import announce_change
 
 
 @node_op("sessions.set_summary")
@@ -18,7 +19,7 @@ async def set_summary(service: Any, *, name: str, text: str) -> dict[str, Any]:
     """Store a hand-written summary; empty text returns it to automatic writing."""
     graph_id, store = require_open_store(service.engine, name)
     record = await _edit.set_user_summary(store, text)
-    await show_in_lists(graph_id)
+    await show_in_lists(service.engine, graph_id)
     return record
 
 
@@ -27,7 +28,7 @@ async def refresh_summary(service: Any, *, name: str) -> dict[str, Any]:
     """Write the summary of a running session anew."""
     graph_id, store = require_open_store(service.engine, name)
     record = await _edit.regenerate(store)
-    await show_in_lists(graph_id)
+    await show_in_lists(service.engine, graph_id)
     return record
 
 
@@ -39,15 +40,16 @@ async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
         rename_session(service, graph_id, title)
     else:
         await _edit.set_title(store, title)
-    await show_in_lists(graph_id)
+    await show_in_lists(service.engine, graph_id)
     return {"title": title}
 
 
 @node_op("sessions.add_owner")
 async def add_owner(service: Any, *, name: str, owner: str) -> None:
     """Note ``owner`` (an opaque name) as one who started the session."""
-    _, store = require_open_store(service.engine, name)
+    graph_id, store = require_open_store(service.engine, name)
     await store.run(add_owners, store, [owner])
+    announce_change(service.engine, graph_id)
 
 
 @node_op("sessions.note_team")
@@ -58,7 +60,17 @@ async def note_team(service: Any, *, name: str, members: list[Any]) -> None:
         await store.run(store.meta.update, {TEAM_KEY: members})
     else:
         await store.run(store.meta.pop, TEAM_KEY, None)
-    await show_in_lists(graph_id)
+    await show_in_lists(service.engine, graph_id)
+
+
+@node_op("sessions.turn_end")
+async def turn_end(
+    service: Any, *, name: str, agent: str | None, turn: int, branch: int | None
+) -> int:
+    """The id of the last event of a turn of a running session."""
+    _, store = require_open_store(service.engine, name)
+    await store.run(store.flush)
+    return await store.run(end_of_turn, store, agent, turn, branch)
 
 
 @node_op("sessions.fork")

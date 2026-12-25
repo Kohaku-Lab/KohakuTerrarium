@@ -1,7 +1,4 @@
-"""Wave B observability wiring for the Agent class.
-
-Route scratchpad writes and plugin timings through agent observability sinks.
-"""
+"""Routes writes of the notes and the scratchpad, and plugin timings, to the outputs."""
 
 from typing import Any
 
