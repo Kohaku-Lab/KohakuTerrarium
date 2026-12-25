@@ -30,8 +30,10 @@ async function dragGrip(name, rect, toX) {
   const grip = wrapper.find(`[data-test='v2-ws-${name}-grip']`)
   grip.element.parentElement.getBoundingClientRect = () => rect
   await grip.trigger("pointerdown", { pointerId: 1 })
-  document.dispatchEvent(new MouseEvent("pointermove", { clientX: toX }))
-  document.dispatchEvent(new MouseEvent("pointerup"))
+  document.dispatchEvent(
+    new PointerEvent("pointermove", { pointerId: 1, clientX: toX, bubbles: true }),
+  )
+  document.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }))
   await flushPromises()
 }
 

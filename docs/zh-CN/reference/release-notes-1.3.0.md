@@ -11,13 +11,15 @@ tags:
 
 发布日期：2026-04-30
 
-v1.3.0 是 KohakuTerrarium 到目前为止最大的一次发布。新的运行时层级进入公开 API，Terrarium 之上新增了管理层 Studio，供应商和对话相关的行为更稳了，文档也按最终定下的 v1.3 配置写法更新了一遍。
+v1.3.0 是 KohakuTerrarium 到目前为止最大的一次发布。新的运行时层级进入公开 API，生态瓶之上新增了管理层 Studio，供应商和对话相关的行为更稳了，文档也按最终定下的 v1.3 配置写法更新了一遍。
 
 完整对比：[`v1.2.0...v1.3.0`](https://github.com/Kohaku-Lab/KohakuTerrarium/compare/v1.2.0...v1.3.0)
 
 ## 重点
 
-### 新的公开层级：Studio → Terrarium → Creature
+<a id="新的公开层级studio--terrarium--creature"></a>
+
+### 新的公开层级：Studio → 生态瓶 → Creature
 
 框架现在按清晰的三层来写文档、暴露接口：
 
@@ -33,9 +35,11 @@ from kohakuterrarium import Studio, Terrarium, Creature, EngineEvent, EventFilte
 
 讲在程序里嵌入 KT 的文档，现在先讲 `Studio`、`Terrarium` 和 `Creature.chat()`；需要自定义输出处理器、直接控制事件时，仍然可以用更底层的 `Agent`。
 
-### 统一的 Terrarium 引擎
+<a id="统一的-terrarium-引擎"></a>
 
-单只生物和多只生物，现在由 Terrarium 运行时用同一套图引擎处理。
+### 统一的生态瓶引擎
+
+单只生物和多只生物，现在由生态瓶运行时用同一套图引擎处理。
 
 新增和扩展的能力有：
 

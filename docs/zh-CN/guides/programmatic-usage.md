@@ -1,6 +1,6 @@
 ---
 title: 从 Python 使用
-summary: 在你自己的 Python 代码里驱动 Agent、Terrarium 和 Creature：每一轮返回有类型的结果，出错直接抛异常，对话记录由引擎管。
+summary: 在你自己的 Python 代码里驱动 Agent、生态瓶和 Creature：每一轮返回有类型的结果，出错直接抛异常，对话记录由引擎管。
 tags:
   - guides
   - python

@@ -28,7 +28,7 @@ tags:
 
 ## 考虑过的方案
 
-- **每次变更都立即全量重建索引。** 每次把整张图表重算一遍。简单。但每次变更都是 O(N)，想观察发生了什么代价也高（每次改动都等于做一次完整 diff），手里拿着 graph id 的人还都得把它作废。
+- **每次变更都立即全量重建索引。** 每次把整张图表重算一遍。简单。但每次变更都是 O(N)，想观察发生了什么代价也高（每次改动都等于做一次完整 diff），手里拿着团队 id 的人还都得把它作废。
 - **惰性：不维护分量，需要时再问“A 和 B 连通吗？”** 变更便宜，查共用的 environment 很贵；而且团队如果根本不是一个对象，就很难把对话记录挂到“一个团队”上。
 - **变更前预测。** 动手之前先算出改完的分量，会造成意外状态的变更直接拒绝。太严了；改拓扑是用户在做动作，不是在向你申请许可。
 - **先改，再归一化。** 直接改拓扑。每次改完只在受影响的图里重算分量，发一个 `TopologyDelta` 说明发生了什么。引擎根据 delta 做事：重新分配 environment、复制对话记录、让生物指向新位置、重新注入触发器、发事件。我们用的就是这个。
@@ -50,7 +50,7 @@ tags:
 
 连通性用二部图（一边是生物，另一边是频道）上的 BFS 算。两只生物属于同一个分量，当且仅当顺着它们共用的频道（收听或发言）能从一只走到另一只。`find_components` 重建“生物 ↔ 频道”两个方向的邻接表，从每只还没访问过的生物开始跑 BFS。
 
-`_normalize_components` 在可能切断连通性的变更之后运行。重算出的分量数 `<= 1` 时，delta 是 `kind="nothing"`。大于 1 时，最大的分量保留原来的 graph id，其余的拿新 id；频道按实际碰到哪个分量重新分配；delta 报告 `kind="split"` 和受影响的生物。
+`_normalize_components` 在可能切断连通性的变更之后运行。重算出的分量数 `<= 1` 时，delta 是 `kind="nothing"`。大于 1 时，最大的分量保留原来的团队 id，其余的拿新 id；频道按实际碰到哪个分量重新分配；delta 报告 `kind="split"` 和受影响的生物。
 
 <a id="合并记账channelsconnect_creatures_merge_environment_intosession_coordapply_merge"></a>
 
@@ -58,7 +58,7 @@ tags:
 
 `Terrarium.connect(a, b, channel=...)` 调进拓扑层、结果是 `kind="merge"` 时，引擎：
 
-1. 定下哪个 graph id 保留、哪些丢弃。
+1. 定下哪个团队 id 保留、哪些丢弃。
 2. `_merge_environment_into(engine, surviving, dropped)` 把被丢弃的 environment 里的频道对象全部搬进保留下来的 environment 的 `ChannelRegistry`。原有的每个监听触发器都对着新 env 重新注入，让它的 `on_send` callback 继续指向正确的 registry 和正确的对话记录。
 3. 把受影响生物的 `graph_id` 改指向保留下来的团队（之后查拓扑才会落在对的地方）。
 4. `session_coord.apply_merge(engine, delta)` 合并对话记录。它调用 `merge_session_stores(old_stores, new_path)`：在保留团队的路径上新建一个 store，用 `EventCopy` 把每个旧 store 的每条事件复制进去（保留 `turn_index`、`spawned_in_turn`、`branch_id`，重新编事件 id），并在新 store 的 meta 里写入 `parent_session_ids: [old_a, old_b]` 和 `merged_at: <timestamp>`。
@@ -97,7 +97,7 @@ tags:
 
 1. 给每个新分量分配一个新的 `Environment`，把该分量的拓扑频道注册进去。
 2. 对每只受影响的生物：`creature.graph_id` 指向它的新分量，把它的 Agent 和 executor 绑到新 env，把每个频道监听触发器拆掉，对着新 env 的频道对象重新注入。
-3. `session_coord.apply_split(engine, delta)` 调用 `split_session_store(old_store, new_paths)`：每个新分量的路径上建一个新 store，用 `EventCopy` 把拆分前的完整历史复制进每个子 store。每个子 store 在 meta 里记下 `parent_session_ids: [old_graph_id]` 和 `split_at: <timestamp>`。对话记录的反向映射同时更新，让每个新 graph id 找到自己的 store。
+3. `session_coord.apply_split(engine, delta)` 调用 `split_session_store(old_store, new_paths)`：每个新分量的路径上建一个新 store，用 `EventCopy` 把拆分前的完整历史复制进每个子 store。每个子 store 在 meta 里记下 `parent_session_ids: [old_graph_id]` 和 `split_at: <timestamp>`。对话记录的反向映射同时更新，让每个新团队 id 找到自己的 store。
 4. 发出 `TOPOLOGY_CHANGED(kind="split", ...)`。
 
 拆分前的历史每一边都保留。之后从同一个根各走各的。
@@ -126,8 +126,8 @@ tags:
 
 ## 维持的不变条件
 
-- **连通性 ↔ graph id。** 两只生物在同一个团队里，当且仅当有频道、父子关系或同一个对话成员组把它们连起来。永远如此。
-- **一个团队一份记录。** 一个 graph id 最多对应一个 `SessionStore`。不同团队的生物从不共用 store。
+- **连通性 ↔ 团队 id。** 两只生物在同一个团队里，当且仅当有频道、父子关系或同一个对话成员组把它们连起来。永远如此。
+- **一个团队一份记录。** 一个团队 id 最多对应一个 `SessionStore`。不同团队的生物从不共用 store。
 - **变化时历史不丢。** 合并把几份历史并进一个新 store；拆分把来源 store 复制到每个新 store。没有事件被丢掉，也没有事件变得读不出来。
 - **血缘有记录。** 每次变化都在新 store 的 meta 里写入 `parent_session_ids` 和 `merged_at` / `split_at` 时间戳。所有者、封印和离开者的名字也一样（`terrarium/session/facts/`）。每条信息单独写：某一条写不进去不会连累别的，聊天记录里会出现一行说明缺了哪条。
 - **触发器总指向活着的频道。** 任何合并或拆分之后，每个频道监听触发器都拆掉，对着保留下来的 environment 重新注入。

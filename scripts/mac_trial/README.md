@@ -27,3 +27,7 @@ secret and no model is used.
 Every check is tried, also after one failed. `report.json` has each with its time, what was
 found and the text of a failure; beside it lie pictures of the desk and of the whole monitor.
 The other scripts change the Mac they run on, so they start only where `GITHUB_ACTIONS` is set.
+
+With the input `mac`, the label of a Mac of our own, the part `app` runs there instead of on
+GitHub's. The app then goes to the folder in `KT_TRIAL_APPS` and not to `/Applications`. The
+other parts need `sudo` and stay on GitHub's.
