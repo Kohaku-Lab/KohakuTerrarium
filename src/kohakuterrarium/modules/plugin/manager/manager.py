@@ -256,6 +256,7 @@ class PluginManager(
                 "schema": self.ask(p, "option_schema") or {},
                 "options": self.ask(p, "get_options") or {},
                 "standing": self.ask(p, "standing") or "",
+                "gaps": list(self.ask(p, "gaps") or ()),
             }
             for p in self._plugins
         ]
@@ -303,10 +304,17 @@ class PluginManager(
             self.hook_failed(plugin, hook, e)
             return default
 
-    def collect_runtime_services(self, context: Any) -> dict[str, Any]:
-        """Collect optional per-call services from active plugins."""
+    def collect_runtime_services(
+        self, context: Any, *, joining: bool | None = None
+    ) -> dict[str, Any]:
+        """Collect optional per-call services from active plugins.
+
+        ``joining`` takes only those of plugins that do, or do not, join services.
+        """
         services: dict[str, Any] = {}
         for plugin in self._applicable_plugins():
+            if joining is not None and bool(plugin.joins_services) != joining:
+                continue
             services.update(self.ask(plugin, "runtime_services", context) or {})
         return services
 

@@ -20,9 +20,10 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
-from kohakuterrarium.screen import control as control_module
 from kohakuterrarium.computer.session.session import ComputerSession
 from kohakuterrarium.computer.steps import run
+from kohakuterrarium.modules.sandbox.services import FolderLimits
+from kohakuterrarium.screen import control as control_module
 from tests.helpers.fake_computer import FakePlace
 
 CLICK = [{"do": "click", "x": 50, "y": 50}]
@@ -278,3 +279,17 @@ async def test_a_window_is_shown_by_a_part_of_its_title(place, session):
     assert look.region == (0, 10, 100, 80)
     with pytest.raises(ComputerError, match="open windows: Krita - painting"):
         await session.look(window="gimp")
+
+
+async def test_the_desk_starts_again_when_its_programs_may_reach_something_else(
+    place, session
+):
+    await session.look()
+    session.limits = FolderLimits(rules="other rules for programs of this computer")
+    assert "started again" not in (await session.look()).note
+    session.limits = FolderLimits(network=False)
+    session.round += 1
+    assert "started again" in (await session.look()).note
+    assert not place.opened[-1].online
+    session.round += 1
+    assert "started again" not in (await session.look()).note

@@ -133,6 +133,18 @@ class MirrorTool(BaseTool):
 函数以同名关键字参数声明：
 `@kt.tool(url_arguments=["url"])`。
 
+其他取决于参数的情形，由 `touches` 对每次调用说明：
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # 或 "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` 是工具不经 `subprocess_runner` 服务、直接在这台电脑上启动的程序；`"program"` 是在容器里或另一台电脑上启动的程序。经由 `subprocess_runner` 启动的不用说明。工具没说的，没有规则管得到；什么都没声明的工具，设置页会列在 sandbox 的开关下方。
+
 ### 受限账户的使用
 
 启用账号的服务器可以有[受限账号](authentication.md)，其生物不能运行命令。来自软件包的工具、

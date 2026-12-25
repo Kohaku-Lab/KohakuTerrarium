@@ -172,6 +172,10 @@ describe("inline UI state in the chat store", () => {
     chat.setInlineUiState("main", 1, 1, block, { people: 7 })
     vi.advanceTimersByTime(10_000)
     reread(first)
+    expect(known().people).toBe(7)
+    const { confirm } = frames().at(-1)
+    said({ type: "widget_ack", kind: "inline_ui_state", status: "accepted", confirm })
+    reread(first)
     expect(known().people).toBe(4)
   })
 

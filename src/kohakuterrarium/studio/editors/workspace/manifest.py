@@ -99,7 +99,9 @@ def compute_effective(cfg_path: Path, data: dict) -> dict:
 
 def _own_description(folder: Path, tool: Any) -> str:
     """What the code of a tool in the folder of its creature says it does."""
-    file = folder / (tool.module or "")
+    file = (folder / (tool.module or "")).resolve()
+    if not file.is_relative_to(folder.resolve()):
+        return ""
     if file.suffix != ".py" or not file.is_file():
         return ""
     source = file.read_text(encoding="utf-8", errors="replace")

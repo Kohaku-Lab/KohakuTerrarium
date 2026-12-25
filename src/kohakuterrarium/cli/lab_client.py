@@ -51,6 +51,7 @@ from kohakuterrarium.llm.codex.auth import (
 )
 from kohakuterrarium.packages.installed.newer import keep_looking
 from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
+from kohakuterrarium.serving.ending import end_process_soon
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.studio.hooks import register_group_hooks
@@ -144,7 +145,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     enable_stderr_logging(args.log_level)
     undo = speaks_from("worker")
     try:
-        asyncio.run(_run_worker(args))
+        asyncio.run(_run_process(args))
         return 0
     except KeyboardInterrupt:
         print("\nworker interrupted, exiting.")
@@ -295,6 +296,14 @@ async def _work(
             print(note)
         # For as long as it serves: what is newer than the packages of this machine.
         await keep_looking()
+
+
+async def _run_process(args: argparse.Namespace) -> None:
+    """The worker and the end of its process."""
+    try:
+        await _run_worker(args)
+    finally:
+        end_process_soon()
 
 
 async def _run_worker(args: argparse.Namespace) -> None:

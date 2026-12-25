@@ -137,7 +137,6 @@ class HostToolsMixin:
             "kind": kind,
             "name": name,
             "background": False,
-            "interruptible": False,
             "settlement_owner": "external",
             "started_at": time.monotonic(),
         }
