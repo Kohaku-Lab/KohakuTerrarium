@@ -1,7 +1,7 @@
 <template>
   <div class="h-full overflow-y-auto" data-test="studio-overview">
-    <div class="max-w-4xl mx-auto px-4 sm:px-8 pb-12 flex flex-col gap-10" :class="alone ? 'pt-4 !gap-8' : 'pt-[clamp(1.5rem,9vh,6rem)]'">
-      <StudioWorkspaceMenu v-if="alone" class="!ml-0 !mb-0" />
+    <div class="max-w-4xl mx-auto px-4 sm:px-8 pb-12 flex flex-col gap-10" :class="alone ? 'pt-4' : 'pt-[clamp(1.5rem,9vh,6rem)]'">
+      <StudioWorkspaceMenu v-if="alone" class="!mx-0 !-mb-3 [--kt-shell-rail:var(--v2-card)]" />
       <section>
         <div class="mb-4 flex items-center gap-2">
           <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ t("raise.start.title") }}</h1>
@@ -35,10 +35,10 @@ import PathText from "@/design/PathText.vue"
 import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/state/tabs/useAppMode"
+import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
 import { isInstalled, toOwnProject } from "@/features/studio/app/ownProject"
 import { folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
-import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { beginWith } from "@/features/studio/raise/beginWith"
 import MakePart from "@/features/studio/start/MakePart.vue"
@@ -54,8 +54,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 const { t } = useI18n()
 const { copy } = useCopy()
 const ws = useStudioWorkspaceStore()
-/** Without the column that lists what there is, the choice of the folder stands here. */
 const { compact, columns } = useShellKind()
+/** Whether no list stands beside it to choose the project in. */
 const alone = computed(() => compact.value && columns.value === 1)
 
 const teams = computed(() => ws.summary?.terrariums || [])

@@ -91,6 +91,7 @@ PLACES = {
     "history": "history-headline",
     "pearls": "pearl-kind-code",
     "library": "library-tag-plugins",
+    "studio": "studio-overview",
     "settings": "settings-host",
     "settings/appearance": "overlays-settings",
     "settings/models": "model-list",

@@ -34,7 +34,10 @@ const nameOf = (one) => givenName(one) || one.summary || one.name
 const under = (one) => (one.summary !== nameOf(one) && one.summary) || ""
 
 function open(one) {
-  if (!one.name) return setAppMode("studio")
+  if (!one.name) {
+    emit("opened")
+    return setAppMode("studio")
+  }
   const row = runningOf(one)
   emit("opened")
   if (row) void tabs.openSurface(row.runtime_id, "chat")

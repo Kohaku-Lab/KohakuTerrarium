@@ -6,6 +6,8 @@ import { nextTick, ref } from "vue"
 import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 import { _resetTouchHistoryForTests } from "@/platform/navigation/touchHistory"
 import { useTabsStore } from "@/state/tabs/tabs"
+import { setAppMode } from "@/state/tabs/useAppMode"
+import { goStudio } from "@/features/studio/app/useStudioRoute"
 
 import TouchShell from "./TouchShell.vue"
 import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
@@ -33,6 +35,7 @@ beforeEach(() => {
 })
 afterEach(async () => {
   wrapper.unmount()
+  setAppMode("terrarium")
   await new Promise((resolve) => setTimeout(resolve, 20))
   _resetTouchHistoryForTests()
   window.innerWidth = 1400
@@ -110,21 +113,25 @@ const listTitle = () => wrapper.find("[data-test=touch-list-header]").text()
 describe("on a tablet", () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it("has Studio in the bar, in front of the open session, until it becomes a phone", async () => {
+  it("has Studio in the bar, in front of the open session, and gives what is open there all of the screen", async () => {
     const tabs = startTablet("g1")
+    const bar = () => wrapper.find("[data-test=touch-nav]").exists()
     await tap("studio")
     expect([marked(), listTitle()]).toEqual(["touch-nav-studio", "Studio"])
     await tap("dashboard")
     expect([marked(), tabs.activeId]).toEqual(["touch-nav-dashboard", "attach:g1"])
     await tap("studio")
+    goStudio({ view: "creature", name: "tea" })
+    await nextTick()
+    expect([bar(), wrapper.find("[data-test=touch-list]").exists()]).toEqual([false, false])
     window.innerWidth = 390
     window.innerHeight = 844
     window.dispatchEvent(new Event("resize"))
     await nextTick()
-    expect(wrapper.findComponent({ name: "TabContent" }).exists()).toBe(true)
-    tabs.openTab({ kind: "settings", id: "settings" })
+    expect([bar(), wrapper.findComponent({ name: "StudioApp" }).exists()]).toEqual([false, true])
+    goStudio({ view: "overview" })
     await nextTick()
-    expect(wrapper.find("[data-test=touch-nav-studio]").exists()).toBe(false)
+    expect(marked()).toBe("touch-nav-studio")
   })
 
   it("keeps the session open on the right while the list on the left changes", async () => {

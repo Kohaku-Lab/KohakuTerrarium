@@ -48,7 +48,6 @@ import { openStudioWith } from "@/state/tabs/studioDoor"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useInstancesStore } from "@/state/sessions/instances"
 import { useTabsStore } from "@/state/tabs/tabs"
-import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
 const session = (name, over = {}) => ({
   name,
@@ -286,23 +285,15 @@ describe("the actions behind the three dots", () => {
     expect(body("history-actions-sheet")).toBeNull()
   })
 
-  it.each([
-    ["in Studio on a tablet", 1024, 1],
-    ["as a conversation on a phone, which has no Studio", 390, 0],
-  ])("goes on with a creature that is being raised %s", async (_, width, inStudio) => {
-    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {} }))
-    vi.stubGlobal("innerWidth", width)
-    _resetShellKindForTests()
+  it("goes on in Studio with a creature that is being raised", async () => {
     const studio = { creature: "tea", folder: "/w/creatures/tea", part: "trial", now: true }
     api.list.mockResolvedValue({ sessions: [session("one", { studio })], total: 1 })
     const create = vi.spyOn(useTabsStore(), "createSession").mockResolvedValue("g")
     await mountPage()
     await more("one")
     await press("history-resume")
-    vi.unstubAllGlobals()
-    _resetShellKindForTests()
-    expect(openCreature.mock.calls).toEqual(inStudio ? [[{ workspace: "/w", name: "tea" }]] : [])
-    expect(create).toHaveBeenCalledTimes(1 - inStudio)
+    expect(openCreature.mock.calls).toEqual([[{ workspace: "/w", name: "tea" }]])
+    expect(create).not.toHaveBeenCalled()
   })
 
   it("renames, builds the search index and deletes, each without the sheet", async () => {

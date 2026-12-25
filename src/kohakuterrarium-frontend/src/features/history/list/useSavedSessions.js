@@ -311,7 +311,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     return `${awaySentence(machine)} ${onReturn(machine)}`
   }
 
-  /** Go on with a session; one that Studio goes on with is opened there, where there is a Studio. */
+  /** Go on with a session; one that Studio goes on with is opened there. */
   async function resume(row, attachMode = "chat") {
     const place = attachMode === "chat" && row.studio?.now && placeIn(row.studio)
     if (place && (await openCreatureInStudio(place))) return
