@@ -204,9 +204,13 @@ onMounted(() => {
   const column = edge.value.parentElement
   stack = column.closest("[data-test='v2-chat-area']")?.querySelector("[data-test='v2-dock-stack']")
   const box = () => column.querySelector("textarea")?.clientHeight || 0
-  const lowest = box()
+  let lowest = Infinity
   sizes = new ResizeObserver(() => {
-    if (edge.value?.offsetWidth) grown.value = box() - lowest > GROWN
+    const now = box()
+    if (now) {
+      lowest = Math.min(lowest, now)
+      grown.value = now - lowest > GROWN
+    }
     measureNow()
   })
   sizes.observe(column)
