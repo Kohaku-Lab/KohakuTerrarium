@@ -9,9 +9,9 @@ tags:
 
 # UI 擴充
 
-任何模組都能有自己的網頁介面：**套件**、**外掛**、**工具**或**觸發器**。介面插入固定的掛載點，每個元件都用同一個 SDK 呼叫 `useOwner()` 和**自己的擁有者**溝通。不論擁有者是哪一種，元件的程式碼都一樣。
+任何模組都能有自己的網頁介面：**套件**、**外掛**、**工具**或**觸發器**。介面插在固定的掛載點，每個元件都用同一套 SDK 呼叫 `useOwner()`，和**自己的擁有者**溝通。不管擁有者是哪一種，元件的程式碼都一樣。
 
-本指南包括：
+這一頁包括：
 
 1. [掛載點與擁有者](#掛載點與擁有者)
 2. [`ui:` manifest 欄位](#ui-manifest-欄位)
@@ -179,7 +179,7 @@ SDK 1.1 有 `NewSessionDialog` 與 `openChat`；使用它們的套件必須宣�
 | `status` | 目前的工作狀態：`'idle'`、`'running'`、`'waiting'`、`'ready'` 或 `'failed'`。 |
 | `busy` | 是否有被觀察的生物正在處理或等待背景工作，與待回答的輸入無關。 |
 | `started` | 觀察到從閒置變成忙碌的次數，存在記憶體裡。 |
-| `completed` | 工作結束且沒有待回答輸入的次數，存在記憶體裡。關閉問題、重播歷史與還原的快照不會使它增加。 |
+| `completed` | 工作結束、而且沒有等回答的輸入的次數，存在記憶體裡。關掉問題、重播歷史、還原的快照都不會讓它增加。 |
 
 #### 狀態的優先順序
 
@@ -375,7 +375,7 @@ kt.registerAction("translate", async (ctx) => {
 
 ### 訊息渲染器
 
-`message-renderer` 把助理回答裡的程式碼圍欄畫成元件。它是一種回答格式的顯示部分：後端外掛教模型這種格式，模型把它當普通文字寫出，渲染器把它畫出來。存下的回答保留原本的圍欄，所以 CLI 與對話儲存顯示原始文字。
+`message-renderer` 把助理回答裡的程式碼圍欄畫成元件。它是某種回答格式的顯示端：後端外掛教模型這種格式，模型當普通文字寫出來，渲染器把它畫出來。存下的回答保留原本的圍欄，所以命令列和存下的紀錄顯示原始文字。
 
 ```yaml
 - kind: message-renderer
@@ -633,7 +633,7 @@ class PackageUI(UIOwnerMixin):                     # referenced by ui.handler
         ...                   # release resources when the handler is replaced
 ```
 
-- **套件**：`ui.handler` 指定一個類別；每個主機程序在第一次使用時建立一個實例。只有**這個套件自己的** manifest 改變時才重建（安裝別的套件不會影響它）；被取代的實例若有 `aclose()` / `close()` 會被呼叫。
+- **套件**：`ui.handler` 指定一個類別；每個主機 process 在第一次用到時建一個實例。只有**這個套件自己的** manifest 改了才重建（裝別的套件不影響它）；被換掉的實例有 `aclose()` / `close()` 的話會呼叫。
 - **外掛、工具、觸發器**：在類別上實作這些方法。由指定生物上執行中的實例處理呼叫。`BasePlugin`、`BaseTool` 與 `BaseTrigger` 已經有 `ui_emit`。觸發器可以設定類別屬性 `ui_name`，不論執行期 id 是什麼，都能用 `trigger:<ui_name>` 指定。
 - 方法接受 `context` 時，`ui_state` 與 `ui_call` 會收到它。它是 `UICallContext`（由 `kohakuterrarium.api.ext` 匯出）：`user_id`、`role`、`owner`、`creature_id`、`multi_user`（主機是否以多使用者模式執行）與 `is_admin`（多使用者模式下是管理員角色，否則看管理 token，和 `require_admin` 的規則相同）。它的 `data_dir` 是呼叫者放擁有者檔案的目錄，沒有時會建立；外掛用 `PluginContext.data_dir()` 得到同一個。WS 訂閱時會先執行一次 `ui_state(context)`，讓擁有者可以拒絕。
 - **錯誤**：動作或參數不對時丟出 `OwnerArgumentError`（400 `bad_request`）；呼叫者不能做這件事時丟出 `OwnerForbiddenError`（403 `owner_forbidden`，在 socket 上是 `error` frame；不記為失敗）。其他例外是 500 `owner_failed`，連同 traceback 記錄。
@@ -650,7 +650,7 @@ class PackageUI(UIOwnerMixin):                     # referenced by ui.handler
 
 ### 在生物身邊執行的程式碼（`ui.node`）
 
-生物執行在伺服器裡，或在[自己的程序](../reference/configuration.md#節點程序-nodejson)裡。`ui.handler` 一定在伺服器裡執行，`ui.api` 只要不使用 `current_engine` 也是，所以要查看執行中的生物，或查看外掛、工具留在記憶體裡的東西，請把程式碼放進 `ui.node` 指定的模組。兩種情況下寫法相同：
+生物跑在伺服器裡，或在[自己的 process](../reference/configuration.md#節點程序-nodejson) 裡。`ui.handler` 一定在伺服器裡跑，`ui.api` 只要沒用 `current_engine` 也是。所以要看跑著的生物，或看外掛、工具放在記憶體裡的東西，請把程式碼放進 `ui.node` 指定的模組。兩種情況寫法一樣：
 
 ```python
 # my_pkg/node.py                       (ui.node: my_pkg.node)
@@ -754,14 +754,14 @@ server → {"type": "overflow", "dropped": 12}
 
 - `GET /api/extensions/ui` 列出每個有介面的套件與它的貢獻、`enabled`、`choice`、`error` 與 `dev_url`。
 - 列表一到達就註冊貢獻，所以入口立刻出現；貢獻第一次畫出時才載入入口模組、樣式與語言檔。
-- 資源由 `/api/ext/<pkg>/ui/<token>/<path>` 送出。token 是短期的（6 小時），每個程序**為一個套件**簽發，由 `POST /api/extensions/ui/asset-token` `{"package": "<pkg>"}` 取得，只能對那個套件的資源路徑做 GET/HEAD（一個套件的 token 用在另一個套件會以 403 `asset_token_invalid` 拒絕）。它放在路徑裡，所以相對匯入會保留它。網頁介面在 token 過期前更新它；載入失敗時以新的 token 重新匯入入口一次。
+- 資源由 `/api/ext/<pkg>/ui/<token>/<path>` 送出。token 是短期的（6 小時），每個 process **為一個套件**簽發，由 `POST /api/extensions/ui/asset-token` `{"package": "<pkg>"}` 取得，只能對那個套件的資源路徑做 GET/HEAD（一個套件的 token 用在另一個套件會回 403 `asset_token_invalid`）。它放在路徑裡，所以相對匯入會帶著它。網頁介面在 token 過期前更新；載入失敗時用新的 token 重新匯入入口一次。
 - 已安裝套件的掃描與啟用的選擇快取約 2 秒；安裝、解除安裝與啟用開關立刻生效，manifest 的其他修改在這段時間內生效。
 - 每項貢獻都畫在錯誤邊界裡：當掉時顯示帶「重試」的錯誤卡片，絕不弄壞網頁介面。
 - 擴充的 JS 在網頁介面的來源裡執行，有完整的存取權，信任程度和套件的 Python 程式碼相同。
 - **啟用／停用**：資源庫 → 已安裝 會顯示套件有介面，並附開關（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理權限）。已安裝的套件在關掉之前都是啟用的，有沒有使用者帳號都一樣。
 - 切換到另一個主機（或使用者）會放下那個主機的擴充，載入新主機的。
 - 原始的 `ui.api` router 是擁有者 RPC 表達不了時的**備用**（檔案下載、串流）。它在 `/api/ext/<pkg>/` 下提供，使用主機的認證與狀態；主機要求使用者帳號時，匿名請求在到達套件之前就得到 401。請用 `kohakuterrarium.api.ext` 的輔助函式（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要匯入 `api.auth`。
-- 請透過 `current_service` 或 [`ui.node`](#在生物身邊執行的程式碼uinode) 接觸生物。router 裡有 route 使用 `current_engine`，或它的模組匯入 `LocalTerrariumService`，也可以：生物有自己的程序時，整個 router 都在那個程序裡執行，WebSocket 與串流也一樣。這時它與 `ui.handler` 和伺服器（`request.app.state`）不共享記憶體，也看不到已連線電腦上的生物和其他帳號的生物（主機有帳號時，`call_all` 在那裡回答 501）。
+- 請透過 `current_service` 或 [`ui.node`](#在生物身邊執行的程式碼uinode) 接觸生物。router 裡有 route 用 `current_engine`，或它的模組匯入 `LocalTerrariumService`，也可以：生物有自己的 process 時，整個 router 都在那個 process 裡跑，WebSocket 和串流也一樣。這時它和 `ui.handler`、伺服器（`request.app.state`）不共用記憶體，也看不到連線電腦上的生物和其他帳號的生物（主機有帳號時，`call_all` 在那裡回 501）。
 - 給擴充的 Element Plus 在建置時去掉了 `:root`／深色模式的主題變數，所以以網頁介面的主題為準。
 
 ## 開發流程
