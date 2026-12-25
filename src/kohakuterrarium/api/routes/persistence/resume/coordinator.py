@@ -20,6 +20,7 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.utils.progress import progress_sink
 
 T = TypeVar("T")
+CONFLICT = "conflicting resume request is already in progress"
 
 
 def conversation_coordination_key(
@@ -112,14 +113,20 @@ class ResumeCoordinator:
         *,
         intent: str = "",
         in_turn: bool = False,
+        ends: bool = False,
     ) -> ResumeFlight:
         """Return the session's running operation, starting it when there is none.
 
         One with another ``intent`` is refused, unless both are ``in_turn``: such
-        operations wait for each other themselves.
+        operations wait for each other themselves. What ``ends`` the session starts at
+        once, for a resume gives way to it; no resume starts before it is over.
         """
         loop = asyncio.get_running_loop()
-        key = (loop, session_key)
+        key = (loop, f"{session_key}:end")
+        if not ends:
+            if key in self._in_flight:
+                raise RuntimeError(CONFLICT)
+            key = (loop, session_key)
         current = self._in_flight.get(key)
         if in_turn and current is not None and current.in_turn:
             if current.intent != intent:
@@ -127,7 +134,7 @@ class ResumeCoordinator:
                 current = self._in_flight.get(key)
         if current is not None:
             if current.intent != intent:
-                raise RuntimeError("conflicting resume request is already in progress")
+                raise RuntimeError(CONFLICT)
             return current
         self._forget_expired()
         flight = ResumeFlight(operation=uuid4().hex, intent=intent, in_turn=in_turn)
@@ -151,9 +158,10 @@ class ResumeCoordinator:
         resume: Callable[[], Awaitable[T]],
         *,
         intent: str = "",
+        ends: bool = False,
     ) -> T:
         """Return the shared result, rejecting a conflicting in-flight intent."""
-        flight = self.start(session_key, resume, intent=intent)
+        flight = self.start(session_key, resume, intent=intent, ends=ends)
         return await asyncio.shield(flight.task)  # type: ignore[return-value,arg-type]
 
     def _discard(

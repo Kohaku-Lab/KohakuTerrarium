@@ -261,6 +261,8 @@ Query 參數：
 | `creature` | str |（無）| 只列有這個名字的生物的工作階段。 |
 | `gems` | bool | `true` | `false` 會略過 Gems 自己住的工作階段。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
+| `hidden` | bool | `true` | `false` 會略過使用者隱藏、而且沒有在執行也沒有在提問的工作階段。 |
+| `pinned_first` | bool | `false` | 釘選的工作階段排在前面，其中的順序照要求的排序。 |
 | `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
 Response：
@@ -289,6 +291,14 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的工作階段目錄。
 
 有 `search` 時，回應帶有 `unread`：還有幾個工作階段說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
+
+`hidden=false` 時，回應帶有 `hidden`：因此略過了幾個工作階段。
+
+### `GET`、`PUT /api/sessions/marks`
+
+目前使用者釘選與隱藏的工作階段，以名稱表示：`{"pinned": [str, ...], "hidden": [str, ...]}`。兩者都回傳它。
+
+- `PUT` 的 Body：`{"names": [str, ...], "pinned": bool, "hidden": bool}`。只會改變有送出的欄位。分布在多台機器上的工作階段，要給出所有部分的名稱。
 
 ### `GET /api/sessions/choices`
 

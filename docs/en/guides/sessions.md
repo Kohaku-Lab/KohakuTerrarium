@@ -22,6 +22,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
 | Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | | |
 | Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
+| Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher | |
 | Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
 | Compare two | **History** → **View** → **Diff** | | |
 | Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
@@ -47,6 +48,37 @@ The end of its chat says which of these it is:
 | The session is only in **History** | It was ended, or KT was closed | **Resume** |
 
 A Gems or an outside agent that manages KT sees the same reasons when you ask it.
+
+## When you close the window
+
+A creature works in KT, not in the window. It goes on as long as the KT it runs in does:
+
+| You close | What your creatures do |
+|---|---|
+| A tab in KT, the browser, the page on the phone | They go on. Open KT again, and you see what they did |
+| The window of the installed desktop app | They stop with it and are saved. With Settings → **Desktop** → **Keep running in the tray** they go on, and also while a [Gems](gems.md) lives there |
+| The window of `kt app` | They stop with it and are saved, unless a Gems lives there |
+| The terminal with `kt web` | They stop and are saved |
+| The terminal after `kt serve start` | They go on until `kt serve stop` |
+| ktui or `kt run` | They stop and are saved. Those that run in a KT server go on there |
+| VS Code | They go on |
+| The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
+
+Sessions that ran come back when the same KT starts again, and a creature that was in the
+middle of a turn goes on with it. Anything else you open from **History** → **Resume**.
+
+## When you deleted a session
+
+A deleted session cannot be recovered or undeleted: KT keeps no copy, there is no trash to restore it from, and the copies
+on other machines go too. What is still there:
+
+- **What it changed in your folders.** Deleting a session touches none of it.
+- **Its pictures, videos and other files**, unless you ticked the box that deletes them too:
+  Settings → **Files** lists them.
+- **What you took out before**: a session you continued in a new one from the middle, an
+  exported session file or page, or a [backup](back-up-and-move.md) of the KT folder.
+
+A session that you only closed is not deleted. It is in **History**.
 
 ## The `.kohakutr` file
 
@@ -446,6 +478,11 @@ the session, so a still-live runtime remains in the rail. After the backend
 reports a stopped or disconnected creature as inactive, the row disappears on
 the next refresh. **View** on the **History** page only reads; **Resume** starts the session again.
 
+You do not have to wait for a session, a creature or a Gems that is still starting,
+being resumed or coming back after a restart, here or on another machine: stop, end,
+rename or delete it at once. Nothing stays of a first start that you stop; a saved
+session stays as it was, and does not come back by itself.
+
 Every newly persisted session has a stable `conversation_id`. Runtime graph
 IDs may change after restart or resume, and filenames may be moved or renamed,
 but those changes do not create duplicate records. `GET /api/sessions/open`
@@ -486,8 +523,21 @@ Search, choose a project, a month or a creature, and sort by **Recently active**
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
 and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
-session at it. After an update the first search reads the words of all sessions once: the
-page shows what it has and how many are left.
+session at it. In **Find** a click on a result opens the place in the conversation, and the
+small button on it the turn in **Trace**.
+
+The words are read once for each session. After an update KT does that by itself in the
+background, slower while a creature works. A search that comes first shows what it has and
+how many sessions are left.
+
+**Pin** and **Hide** are in the menu of a session, and for several at once under **Select
+several**. Pinned sessions stand first in their project and in **History**, the last used one
+on top. Hidden ones are gone from the sidebar and from the first page on a phone; in
+**History** the eye beside the search shows them, and a search finds them and says so. While a
+hidden session runs or asks you something it is in its place again. Both are kept on the
+server for each user, so every browser, the phone and the terminal UI show the same.
+The list of `kt resume` follows them too, and so does what a Gems sees. When a pinned session
+is merged into another one, that one is pinned.
 
 ## Going on from the middle
 
@@ -618,6 +668,10 @@ has the words `[kept out of this file]`. When the session is opened again:
 On a computer that has neither, the session opens all the same. The creature then works
 without the value, and a line in the chat names it and says where to give it: the config
 file, `kt config key set` with the name in that line, or the options of the plugin.
+
+Deleting a session also takes its values out of the key store, unless another session
+in a folder that KT lists still needs them. A copy that you keep elsewhere, such as a
+backup, then lacks them and asks as described above.
 
 A file saved by an earlier KT may still hold such values. Every view and every export of
 KT leaves them out. The file itself is cleaned when KT opens the session to go on with

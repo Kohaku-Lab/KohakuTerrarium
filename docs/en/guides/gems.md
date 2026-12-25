@@ -110,7 +110,7 @@ A Gems has seven tools for the whole KT: `kt_look` (what runs, what is saved, wh
 waits for an answer, the documentation, the settings, the tokens used, the warnings and
 errors in KT's log, and which page you have open), `kt_start` (start or continue a session), `kt_send` (write to a
 creature, a channel or you), `kt_change` (interrupt, stop, end, rename, change the
-model, switch a tool or plugin of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
+model, switch a tool, plugin or sub-agent of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
 `kt_point` (show you in the page where to press) and `kt_work` (its list and its
 next time).
 Besides them it has the tools of the creature it is made from.
@@ -150,7 +150,8 @@ with a line of text, and moves on when you have done that step, into another par
 page too. Try "show me how to add my own provider". You do every step yourself; Esc,
 Close or a click beside the frame ends it. With no page open you get a link that
 begins it. Your Gems sees which part of KT is open and which of these controls are in
-view, never what you type. Saved sessions you delete yourself: it frames their menu in
+view, never what you type, and which session you had open last: "is this one expensive?"
+means that one. Saved sessions you delete yourself: it frames their menu in
 History.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the

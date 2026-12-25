@@ -35,6 +35,7 @@ async def engine(place, tmp_path):
             creature=SimpleNamespace(called="alice", working_dir=tmp_path),
             host_agent=None,
             environment=None,
+            host_agent=None,
         )
     )
     enabled = {"computer"}

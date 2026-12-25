@@ -112,6 +112,24 @@ A key you stored counts before one in the environment, such as `OPENAI_API_KEY` 
 `kt config key list` shows which providers have one. A creature that runs takes a changed key at its
 next turn.
 
+## What the provider gets to see: privacy and training
+
+KT runs on your computer and has no server that your conversations go to. The model is what
+sits elsewhere: with every request its provider gets the prompt of the creature, the
+conversation, and with it each file, picture and command output that the creature has read.
+Files it has not read stay with you. The page of the creature in a session says which
+provider that is.
+
+Whether the provider keeps this or trains models with it is in its terms, not in KT's hands,
+and KT does not know it. It often differs between a key (API) and a subscription, and some
+accounts have a switch for it: look at the privacy page of your provider.
+
+- Nothing leaves the computer with [a model of your own](#a-model-on-your-own-computer).
+- Other services get what you use them for: a web search its words, an [MCP server](mcp.md)
+  its calls, the search by meaning in the history its texts when you chose an API for it.
+- To keep a file from a creature, start the session in a folder that does not hold it, and
+  have it [ask before changes](asking-before-changes.md).
+
 ## When the model does not answer
 
 - **No model set.** Choose a default model, or start with `--llm`.

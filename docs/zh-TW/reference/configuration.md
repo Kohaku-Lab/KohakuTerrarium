@@ -56,6 +56,7 @@ tags:
 | `tools` | list | `[]` | 否 | 工具條目。見 [工具](#工具)。 |
 | `subagents` | list | `[]` | 否 | 明確的子代理條目；名為 `fork` 的條目會覆寫隱含的 preset。見 [子代理](#子代理)。 |
 | `fork_enabled` | bool | `true` | 否 | 預設註冊內建的上下文 `fork`。`false` 會停用它並拒絕 `/btw`；不影響複製工作階段的 `/fork` 指令。 |
+| `project_subagents` | bool | `true` | 否 | 使用生物工作的[專案裡的子代理](../guides/sub-agents.md#專案的子代理)（`.kt/subagents/*.md`）。 |
 | `triggers` | list | `[]` | 否 | 觸發器條目。見 [觸發器](#觸發器)。 |
 | `compact` | dict | `null` | 否 | 壓縮設定。見 [壓縮](#壓縮)。 |
 | `startup_trigger` | dict \| str | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`，或只寫文字。 |

@@ -79,6 +79,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { costIn, madeMedia, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
+import { giveChatStores } from "@/features/chat/store/chatStores"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
 import { awayText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
@@ -7730,10 +7731,11 @@ const _chatStoreOptions = {
       return this.processingByTab[tab] === true && _historyPageMap(this).get(tab)?.kind === "live"
     },
 
-    async prefetchOlderHistory(tab) {
+    /** Read the page before what is there, or on to the one with a record that `until` wants. */
+    async prefetchOlderHistory(tab, until = null) {
       const live = this._readsOlderHistoryLive(tab)
       return (
-        _historyPageMap(this).get(tab)?.prefetchOlder({ live }) ?? {
+        _historyPageMap(this).get(tab)?.prefetchOlder({ live, until }) ?? {
           discarded: false,
           cached: false,
         }
@@ -7928,3 +7930,4 @@ export function useChatStore(scope) {
   }
   return _factoryFor(null)()
 }
+giveChatStores(useChatStore)

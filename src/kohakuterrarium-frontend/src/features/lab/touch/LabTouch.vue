@@ -42,7 +42,7 @@
       <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path, node: $event.node })"><slot name="projects" /></LabProjects>
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
-      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t(recent.error.value ? "sessions.failedTitle" : "sessions.noSaved") }}</p>
+      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : recent.error.value ? t("sessions.failedTitle") : recent.away?.value ? t("marks.count", { n: recent.away.value }) : t("sessions.noSaved") }}</p>
       <div v-for="r in settled ? saved : []" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
@@ -53,7 +53,7 @@
         </button>
         <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" :aria-label="`${t('common.resume')}: ${recentHeadline(r)}`" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
-      <button v-if="settled && recent.rows.value.length" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
+      <button v-if="settled && (recent.rows.value.length || recent.away?.value)" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
         <span class="i-carbon-recently-viewed text-[17px] text-warm-500 shrink-0" />
         <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("lab.history.openAll") }}</span>
         <span class="font-mono text-[13px] text-warm-500">{{ recent.total.value }}</span>
@@ -164,7 +164,7 @@ const moreId = ref(null)
 const readingKey = ref("")
 const reading = computed(() => items.value.find((item) => item.key === readingKey.value) || null)
 const sessions = useUsedOrder(
-  () => props.bench.sessions.value,
+  () => props.bench.early.value,
   (s) => rowOf(s.id)?.last_active,
 )
 const digests = computed(() => props.bench.digests.value)

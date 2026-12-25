@@ -352,8 +352,12 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 round_result.native_mode,
             )
             if not should_continue and not controller.has_pending_events():
-                silent = not "".join(round_result.text_output).strip()
-                wanted = called_in_vain(self) if silent and not looked_again else None
+                settled = (
+                    "".join(round_result.text_output).strip()
+                    or round_result.native_tool_call_ids
+                    or looked_again
+                )
+                wanted = None if settled else called_in_vain(self)
                 if wanted is None:
                     break
                 looked_again = True

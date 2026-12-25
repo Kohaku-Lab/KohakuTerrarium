@@ -13,7 +13,7 @@ from kohakuterrarium.utils.deferred import deferred
 if TYPE_CHECKING:
     from kohakuterrarium.studio.gems.record.model import GemState
 
-GemFolder = deferred("kohakuterrarium.studio.gems.record.folder:GemFolder")
+load_gem = deferred("kohakuterrarium.studio.gems.record.folder:load_gem")
 
 _ENDED = (run_state.STOP_CRASH, run_state.STOP_SHUTDOWN)
 
@@ -29,7 +29,7 @@ def say_gems_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> 
         return
     looked = not keeper.may_come()
     roots = {gems_folder(folder) for folder, _owner in folders.listed()}
-    gems = [GemFolder(path).load() for root in roots for path in saved_gems(root)]
+    gems = [load_gem(path) for root in roots for path in saved_gems(root)]
     coming = {
         normalize_session_stem(Path(gem.state.session_path))
         for gem in gems

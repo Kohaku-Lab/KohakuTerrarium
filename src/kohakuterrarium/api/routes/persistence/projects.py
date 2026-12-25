@@ -9,7 +9,7 @@ them, and running ones as ``GET /api/sessions/open`` does.
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends
 from pydantic import BaseModel, Field, StringConstraints
 
 from kohakuterrarium.api.auth import User, get_optional_user
@@ -18,15 +18,13 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import rows_that_run
+from kohakuterrarium.api.routes.persistence.projects_call import (
+    call_projects as _call,
+    user_id_of as _user_id,
+)
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
-from kohakuterrarium.errors import (
-    ConflictError,
-    InvalidRequestError,
-    NotFoundError,
-    ProjectsFileError,
-)
 from kohakuterrarium.studio.persistence import projects
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -67,24 +65,6 @@ class SessionOrderRequest(BaseModel):
     order: list[
         Annotated[str, StringConstraints(strict=True, min_length=1, max_length=255)]
     ] = Field(max_length=10_000)
-
-
-def _user_id(user: User | None) -> int | None:
-    return user.id if user is not None else None
-
-
-def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-    """Run a projects operation, mapping its typed errors to HTTP."""
-    try:
-        return fn(*args, **kwargs)
-    except NotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except InvalidRequestError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except ConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    except ProjectsFileError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 async def _with_live(

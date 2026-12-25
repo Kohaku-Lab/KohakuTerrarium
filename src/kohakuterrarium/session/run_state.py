@@ -1,13 +1,14 @@
 """Crash-tolerant run records: what each creature was doing, per process boot.
 
-``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at,
-boot_id, boot_at, left_to_user?, stands?, failed?, service_failed?}; ``state`` is ``started`` /
-``active`` (beat every :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. It is in the
-file with the events around it, that of a stopped creature at once, so the last record
-survives a killed process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id, updated_at,
-hosted_at} is the session's own record. A graceful shutdown :func:`freeze`\\ s the store
-before its creatures stop, so records keep what was happening at shutdown
-rather than the teardown's ``idle`` / ``stopped``.
+``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at, boot_id,
+boot_at, left_to_user?, stands?, failed?, service_failed?, paused?}; ``state`` is
+``started`` / ``active`` (beat every :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. It
+is in the file with the events around it, that of a stopped creature at once, so the last
+record survives a killed process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id,
+updated_at, hosted_at, owed?} is the session's own record; ``owed`` names the process before
+this one until its creatures were told what became of their work. A graceful shutdown
+:func:`freeze`\\ s the store before its creatures stop, so records keep what was happening
+at shutdown rather than the teardown's ``idle`` / ``stopped``.
 """
 
 import time
@@ -146,6 +147,8 @@ def write_run(
     for name in ("failed", "service_failed"):
         if known.get(name):
             record[name] = True
+    if prev.get("paused"):
+        record["paused"] = True
     store.state[f"{RUN_PREFIX}{agent}"] = record
     return record
 
@@ -168,6 +171,14 @@ def leave_standing(store: Any, agent: str) -> None:
     record = write_run(store, agent, IDLE)
     if record is not None:
         store.state[f"{RUN_PREFIX}{agent}"] = {**record, "stands": True}
+
+
+def set_paused(store: Any, agent: str, paused: bool) -> None:
+    """Note that ``agent`` takes no turns, or takes them again."""
+    record = read_run(store, agent) or {}
+    if is_frozen(store) or bool(record.get("paused")) == paused:
+        return
+    store.state[f"{RUN_PREFIX}{agent}"] = {**record, "paused": paused}
 
 
 def is_open(record: Any) -> bool:
@@ -215,15 +226,30 @@ def set_lifecycle(store: Any, *, live: bool, stop_reason: str | None = None) -> 
     now = time.time()
     prev = read_lifecycle(store)
     same_boot = prev.get("boot_id") == BOOT_ID and prev.get("hosted_at")
+    owed = prev.get("owed")
+    if not same_boot and prev.get("hosted_at") and not owed:
+        shut = prev.get("stop_reason") == STOP_SHUTDOWN
+        owed = {
+            "hosted_at": prev["hosted_at"],
+            "shutdown_at": prev.get("updated_at") if shut else None,
+        }
     record = {
         "live": bool(live),
         "stop_reason": stop_reason,
         "boot_id": BOOT_ID,
         "updated_at": now,
         "hosted_at": prev["hosted_at"] if same_boot else now,
+        **({"owed": owed} if owed else {}),
     }
     store.meta[LIFECYCLE_KEY] = record
     return record
+
+
+def settle_owed(store: Any) -> None:
+    """The creatures know, or will be told, what the process before this one left."""
+    record = read_lifecycle(store)
+    if record.pop("owed", None):
+        store.meta[LIFECYCLE_KEY] = record
 
 
 def _running_boots() -> set[str]:
@@ -273,7 +299,8 @@ def mark_shutdown(store: Any) -> None:
 
 
 def clear_stopped(store: Any, agent: str) -> dict | None:
-    """Turn ``agent``'s ``stopped`` record back to ``idle``; other records are kept."""
+    """Turn ``agent``'s ``stopped`` record back to ``idle``; a start ends a pause too."""
+    set_paused(store, agent, False)
     if (read_run(store, agent) or {}).get("state") != STOPPED:
         return None
     return write_run(store, agent, IDLE)
@@ -339,6 +366,9 @@ class RunTracker:
     def stopped(self) -> None:
         self._in_turn = False
         self._submit(_at_once, self._store, write_run, self._agent, STOPPED)
+
+    def paused(self, paused: bool) -> None:
+        self._submit(_at_once, self._store, set_paused, self._agent, paused)
 
     def started(self) -> None:
         """The creature runs again: it no longer counts as stopped."""
