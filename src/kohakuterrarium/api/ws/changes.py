@@ -186,9 +186,10 @@ async def _drive(caller: Caller, address: str) -> Any:
     names = _parts(address, 2)
     if names is None:
         return None
+    session_id, drive_id = names
     service = caller.service()
     return [
-        await read(*names, service, caller.principal)
+        await read(session_id, drive_id, service, caller.principal)
         for read in (get_drive, list_deliveries, list_progress, list_audit)
     ]
 

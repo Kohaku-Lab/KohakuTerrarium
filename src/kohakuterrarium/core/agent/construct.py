@@ -41,7 +41,7 @@ class AgentConstructMixin:
 
     @classmethod
     async def build(
-        cls,
+        cls: "type[Agent]",
         config: "AgentConfig | str | Path",
         *,
         llm: Any = None,
@@ -124,7 +124,7 @@ class AgentConstructMixin:
 
     @classmethod
     def from_path(
-        cls,
+        cls: "type[Agent]",
         config_path: str,
         *,
         input_module: InputModule | None = None,

@@ -1,0 +1,27 @@
+name: Install KT
+description: Python, and this checkout installed editable with its extras.
+
+inputs:
+  python-version:
+    description: The version of Python.
+    default: "3.13"
+  extras:
+    description: The extras of pyproject.toml, separated by commas.
+    default: dev
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    # uv takes a quarter of the time of pip. pipx keeps it off PATH, where KT would
+    # find it and install with it.
+    - name: Install dependencies
+      shell: bash
+      env:
+        EXTRAS: ${{ inputs.extras }}
+      run: |
+        python="$(python -c 'import sys; print(sys.executable)')"
+        pipx run uv pip install --python "$python" -e ".[$EXTRAS]" ||
+          python -m pip install -e ".[$EXTRAS]"

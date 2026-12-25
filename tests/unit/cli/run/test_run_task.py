@@ -317,9 +317,10 @@ def test_creatures_and_channels_are_added_by_options(
 
 SERVER = """
 import http.server
+import socketserver
 from pathlib import Path
-server = http.server.HTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
-Path(__file__).with_name("port").write_text(str(server.server_port))
+server = socketserver.TCPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+Path(__file__).with_name("port").write_text(str(server.server_address[1]))
 print("Serving", flush=True)
 server.serve_forever()
 """
