@@ -34,6 +34,7 @@ from kohakuterrarium.studio.gems.ops import used
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.gems.view import diary_entry
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
+from kohakuterrarium.studio.manage.point.pages import pages_of
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -70,6 +71,16 @@ class _JustOpening:
         self.met = True
         unregister_open_store(self.path, self)
         return False
+
+
+class _OpenPage:
+    """The stream of a page that says where its user goes."""
+
+    def __init__(self) -> None:
+        self.goes: asyncio.Queue = asyncio.Queue()
+
+    async def receive(self) -> dict[str, Any]:
+        return await self.goes.get()
 
 
 class TestGemsIntegration:
@@ -264,6 +275,7 @@ class TestGemsIntegration:
         await self._questions(life, minds)
         await self._work_in_a_talk(life, minds)
         await self._others(life, minds)
+        await self._asked_about_it(life, minds)
         await self._two_gems(life, minds)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
@@ -434,6 +446,26 @@ class TestGemsIntegration:
         history = creature.agent.controller.conversation.snapshot_messages()
         assert any("[direct from Ruby] Here I am." in str(m) for m in history)
 
+    async def _asked_about_it(self, life: Life, minds: Minds) -> None:
+        """The user comes from a session and says "it": the Gems hears which one it is."""
+        mine = await life.creature("helper", "Backups")
+        gem = life.ruby.session.creature
+        page = _OpenPage()
+        following = asyncio.create_task(pages_of(life.engine).follow(page))
+        for place in (mine.graph_id, gem.graph_id):
+            page.goes.put_nowait({"type": "here", "place": f"session/{place}"})
+        await until(lambda: page.goes.empty())
+        heard = []
+        for text in ("is it expensive?", "and now?"):
+            minds.gem = ["It is cheap."]
+            await gem.agent.inject_input(text, source="chat")
+            await until(lambda: not minds.gem)
+            await life.settled()
+            heard.append(minds.given.count(f"in commands: {life.file_of(mine)}"))
+        assert heard == [1, 1], "it is told once"
+        following.cancel()
+        await lifecycle.end_session(life.service, mine.graph_id)
+
     async def _two_gems(self, life: Life, minds: Minds) -> None:
         opal = await life.host.create(
             {
@@ -498,7 +530,8 @@ class TestGemsIntegration:
         await life.settled()
         _, found, page, settings = minds.read[before:]
         link = "(/?open=settings/storage/logs)"
-        assert "settings#Files and log files" in found
+        assert "from guide/settings:" in found and "logs/" in found
+        assert "- settings#Files and log files" in found
         for text in (found, page, settings):
             assert "deleted after 9 days" in text and link in text
         assert "Now: set for anthropic" in settings

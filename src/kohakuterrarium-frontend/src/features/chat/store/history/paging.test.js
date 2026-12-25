@@ -201,6 +201,20 @@ describe("history page source", () => {
     expect(calls).toHaveLength(2) // initialize + one prefetch, no duplicate fetch
   })
 
+  it("reads on to the page that is wanted and puts all of them in at once", async () => {
+    const { pages, calls, source } = makeHarness()
+    pages.push(() => makePage({ before: "c30", hasOlder: true, records: [record("c30")] }))
+    await source.initialize()
+    for (const at of ["c20", "c10", "c0"])
+      pages.push(() => makePage({ before: at, hasOlder: at !== "c0", records: [record(at)] }))
+    await source.prefetchOlder({ until: (one) => one.content === "c10" })
+    expect(calls.slice(1).map((call) => call.before)).toEqual(["c30", "c20"])
+    const { records } = source.materializeCachedOlder()
+    expect(records.map((one) => one.content)).toEqual(["c10", "c20", "c30"])
+    // The rest is still there to be read.
+    expect(source.getWindow()).toMatchObject({ before: "c10", hasOlder: true })
+  })
+
   it("ensureOlder materializes a cached older page before fetching", async () => {
     const { pages, calls, source } = makeHarness()
     pages.push(() =>

@@ -12,6 +12,7 @@ from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.logins import Asking
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.sessions import (
     get_session_user,
@@ -76,6 +77,14 @@ def _bearer_token_from_header(authorization: str | None) -> str:
     if scheme.lower() != "bearer":
         return ""
     return token.strip()
+
+
+def asking_of(conn_info: HTTPConnection) -> Asking:
+    """What the request shows to prove who asks, whether it is right or not."""
+    return Asking(
+        conn_info.cookies.get(SESSION_COOKIE_NAME, ""),
+        _bearer_token_from_header(conn_info.headers.get("authorization")),
+    )
 
 
 def get_optional_user(conn_info: HTTPConnection) -> User | None:

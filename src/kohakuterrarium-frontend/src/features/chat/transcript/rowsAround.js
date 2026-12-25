@@ -46,6 +46,8 @@ export function placeOf(el, anchor) {
 }
 
 export function createRowsAround({ messages, rows, view, end, ahead, slow, moved, idle }) {
+  // A timer function of the browser runs only by itself, not as part of an object.
+  const { run: whenIdle, stop: notWhenIdle } = idle
   const { showRows, windowEnd, windowStart } = rows
   const indexOf = (id) => messages.value.findIndex((message) => idOf(message) === id)
   // A message without a row of its own has only its mark.
@@ -96,7 +98,7 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
   let resting = null
   function stop() {
     if (frame !== null) cancelAnimationFrame(frame)
-    if (waiting !== null) idle.stop(waiting)
+    if (waiting !== null) notWhenIdle(waiting)
     clearTimeout(resting)
     frame = waiting = resting = null
   }
@@ -112,7 +114,7 @@ export function createRowsAround({ messages, rows, view, end, ahead, slow, moved
         follow()
       })
     } else if (waiting === null && !slow() && windowEnd.value < far(el).last) {
-      waiting = idle.run(() => {
+      waiting = whenIdle(() => {
         waiting = null
         if (view() === el && hidesEnd()) showRows(windowStart.value, later(windowEnd.value, STEP))
         nextTick(follow)

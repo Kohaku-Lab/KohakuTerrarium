@@ -30,8 +30,10 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, and the Drives; `shelves.py` names both) and `run_sync/` (conversations of sub-agents, last in line) |
 | `machines/`         | A session that several machines went on with: `holder` (which one has it now), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
+| `unread_mail.py`    | What other creatures and channels sent and no turn has taken yet                                                             |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
+| `open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
 
@@ -50,6 +52,10 @@ the session in one place, whole, with at most the rows lost that were in memory 
 | resumed | writer lock, damage, conversion, then the retirement is looked at again under the lock | nothing was changed but the format, in a new file |
 | mirrored to the host (`sync.py`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
 | deleted (`studio/persistence/`) | noted for the other machines first, then the files here | the machines that were away delete theirs when they are back |
+
+The last row of a turn is `processing_end`, or `processing_error`. A stop runs the hook
+`on_agent_stop` after it, so a `plugin_hook_timing` can follow; that row is no part of the
+conversation, and nothing that asks how a session ended counts it.
 
 A row about one file (event counters, digests, the clean continuation point, text without
 an event, the former search index) goes into no copy; `is_of_one_file` in

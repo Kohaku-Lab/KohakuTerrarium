@@ -151,6 +151,7 @@ async def _attach_once(
         await shell.run()
     finally:
         shell.chrome.release()
+        there = session.connected
         await _finish(session)
         link.cancel()
         asked.cancel()
@@ -159,7 +160,7 @@ async def _attach_once(
         keep_full_screen(shell.mode == "fullscreen")
         if shell.mode != "fullscreen":
             print()
-    left = shell.stopped or attach_note(url, session.session_id)
+    left = shell.stopped or attach_note(url, session.session_id, there=there)
     return 0, left, shell.next_attach
 
 
@@ -258,15 +259,14 @@ async def _draw_one(shell: KtuiShell, entry: Entry, events: list[dict]) -> bool:
     return anew
 
 
-def attach_note(url: str, session_id: str) -> str:
-    """What is said on leaving a session in a server: the command that attaches again."""
+def attach_note(url: str, session_id: str, *, there: bool = True) -> str:
+    """What is said on leaving a session in a server: the command that attaches again.
+    Not ``there``: the server did not answer at the end."""
     # the server a bare ``kt attach`` finds needs no --url
     where = "" if server_url() == url else f" --url {url}"
-    said = say(
-        "Detached; {session_id} keeps running at {url}. Back to it:",
-        session_id=session_id,
-        url=url,
-    )
+    stays = "Detached; {session_id} keeps running at {url}. Back to it:"
+    gone = "Detached; KT at {url} does not answer. Once it runs again:"
+    said = say(stays if there else gone, session_id=session_id, url=url)
     return f"{said}\n  kt attach {session_id}{where}"
 
 
@@ -283,7 +283,11 @@ def _called(session: str, sessions: list[dict]) -> list[dict]:
     if found := [s for s in sessions if session in (s["session_id"], s["saved_name"])]:
         return found
     wanted = session.strip().casefold()
-    return [s for s in sessions if str(s.get("name") or "").casefold() == wanted]
+    return [
+        one
+        for one in sessions
+        if wanted in (str(one.get(key) or "").casefold() for key in ("shown", "name"))
+    ]
 
 
 def _not_running(url: str | None, session: str) -> tuple[str, str]:
@@ -312,6 +316,8 @@ async def _choose(url: str | None, session: str | None) -> tuple[str, str] | Non
         sessions = _called(session, sessions)
         if not sessions:
             return await asyncio.to_thread(_not_running, url, session)
+    else:
+        sessions = [one for one in sessions if not one.get("kept")]
     if not sessions:
         said = say("no running sessions at {url} (start one in its web page)", url=base)
         print(said, file=sys.stderr)

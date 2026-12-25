@@ -76,7 +76,7 @@ const room = useSessionRoom()
 const { canvas, viewer, menu, source, comparing, restoring, active, version, older, canPoint, pointing, pointsAt, pointed, hasSource, sourceLabel, actions, lists, listEvents, toggle, run, restore } = useCanvasView()
 const { ctx, alone } = canvas
 
-const steps = computed(() => [version.value && { id: "versions", icon: "i-carbon-time", label: t("pearl.versions") }, hasSource.value && { id: "source", icon: source.value ? "i-carbon-view" : "i-carbon-code", label: sourceLabel.value }, canPoint.value && { id: "point", icon: "i-carbon-touch-1", label: t("pearl.point.short") }, alone && { id: "session", icon: "i-carbon-chat", label: t("pearl.openSession") }].filter(Boolean))
+const steps = computed(() => [version.value && { id: "versions", icon: "i-carbon-time", label: t("pearl.versions") }, hasSource.value && { id: "source", icon: source.value ? "i-carbon-view" : "i-carbon-code", label: sourceLabel.value }, canPoint.value && { id: "point", icon: "i-carbon-touch-1", label: t("pearl.point.short") }, alone?.hasSession.value && { id: "session", icon: "i-carbon-chat", label: t("pearl.openSession") }].filter(Boolean))
 const others = computed(() => [!alone && !!active.value?.pearl && { id: "alone", icon: "i-carbon-launch", label: t("pearl.alone") }, ...actions.value].filter(Boolean))
 const more = computed(() => (room.tight.value ? [...steps.value, ...others.value] : others.value))
 const sheetTitle = computed(() => ({ entries: v2t("side.canvas.title"), versions: t("pearl.versions") })[menu.value] || active.value?.name || "")

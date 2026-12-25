@@ -44,8 +44,9 @@ def left_behind(service, tmp_path):
         store.flush()
         file, folder = Path(store.path), tmp_path / f"left-{len(kept)}"
         folder.mkdir()
-        for part in file.parent.glob(f"{file.name}*"):
-            if part.suffix != ".lock":
+        for end in ("", "-wal", "-shm"):
+            part = file.with_name(file.name + end)
+            if part.exists():
                 shutil.copy(part, folder)
         kept.append(folder / file.name)
 

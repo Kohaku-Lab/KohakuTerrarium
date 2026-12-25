@@ -49,6 +49,6 @@ async def list_creature_configs(
 async def creatures_here(paths: HostPaths) -> list[dict[str, Any]]:
     """The creatures of this computer that a caller may use."""
     dirs = _creatures_dirs
-    if paths.limited:
+    if paths.has_own_project:
         dirs = [*dirs, paths.own_project() / "creatures"]
     return await run_in_io_executor(scan_creatures_in_dirs, dirs)

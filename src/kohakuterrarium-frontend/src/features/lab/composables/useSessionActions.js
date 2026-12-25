@@ -8,6 +8,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useGraphLiveStore } from "@/features/graph/store/live"
+import { useRoomsStore } from "@/features/room/store/rooms"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -16,10 +17,14 @@ export function useSessionActions() {
   const { t } = useI18n()
   const tabs = useTabsStore()
   const live = useGraphLiveStore()
+  const rooms = useRoomsStore()
   const sayWhatWaits = useWaitingToast()
 
+  /** Open its conversation, or the channel in which something was said that the user has not seen. */
   function openChat(session) {
-    tabs.openSurface(session.id, "chat", { config_name: session.name })
+    const room = rooms.newIn(session.id) ? rooms.newestOf(session.id).name : ""
+    const initialTab = room && `ch:${room}`
+    tabs.openSurface(session.id, "chat", { config_name: session.name, ...(room && { initialTab }) })
   }
 
   function openInspector(session) {

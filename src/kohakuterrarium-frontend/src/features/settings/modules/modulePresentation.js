@@ -12,17 +12,19 @@ function translated(t, key, fallback) {
   return value === key ? fallback : value
 }
 
+/** Where the words for a module are; a sub-agent of a project or a plugin has only its own. */
+function wordsKey(module) {
+  const strange = module.type === "subagent" && module.origin?.kind !== "builtin"
+  return `settings.moduleInfo.${strange ? "own" : module.type}.${module.name}`
+}
+
 export function moduleDescription(module, t) {
-  return translated(
-    t,
-    `settings.moduleInfo.${module.type}.${module.name}`,
-    module.description || "",
-  )
+  return translated(t, wordsKey(module), module.description || "")
 }
 
 /** What a search looks through: the name, and the description in every loaded language. */
 export function moduleSearchText(module) {
-  const key = `settings.moduleInfo.${module.type}.${module.name}`
+  const key = wordsKey(module)
   return [module.name, module.description, ...Object.values(messages).map((locale) => locale[key])]
     .filter(Boolean)
     .join(" ")

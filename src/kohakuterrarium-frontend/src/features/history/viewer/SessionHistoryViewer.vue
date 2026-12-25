@@ -160,7 +160,8 @@ function ensureTabs(tabs) {
   // Nothing runs here that could answer again.
   chat.capabilitiesByTab = Object.fromEntries(tabs.map((tab) => [tab, { history_edit: false }]))
   chat.messagesByTab = Object.fromEntries(tabs.map((tab) => [tab, chat.messagesByTab[tab] || []]))
-  if (!chat.activeTab || !tabs.includes(chat.activeTab)) chat.activeTab = tabs[0] || null
+  const wanted = [chat.landing?.tab, chat.activeTab, tabs[0]]
+  chat.activeTab = wanted.find((tab) => tabs.includes(tab)) || null
 }
 
 async function loadTarget(tab) {
@@ -218,13 +219,32 @@ watch(
   { immediate: true },
 )
 
+// Find names the creature whose conversation is read while this one is kept.
+watch(
+  () => chat.landing?.tab,
+  (tab) => tab && !loading.value && chat.tabs.includes(tab) && (chat.activeTab = tab),
+)
+let left = false
+onDeactivated(() => {
+  left = true
+  // Who left before it was there has it read once they come back.
+  loadSequence += 1
+})
+onActivated(() => {
+  if (!left) return
+  left = false
+  if (loading.value || error.value) return void loadSession()
+  // What was said since is added at the end.
+  if (chat.historyPageByTab?.[chat.activeTab]?.historyId) chat.refreshHistoryHead(chat.activeTab).catch(() => {})
+})
+
 // Live-session refresh signal (UXI-01): repull the active target's
 // history so new conversation appears without a full reset. Only bumps
 // for a live inspector; a saved session never fires this.
 watch(
   () => detail.reloadKey,
   () => {
-    if (chat.activeTab) loadTarget(chat.activeTab).catch(() => {})
+    if (chat.activeTab && !left) loadTarget(chat.activeTab).catch(() => {})
   },
 )
 

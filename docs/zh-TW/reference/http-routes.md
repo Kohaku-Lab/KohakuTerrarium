@@ -87,7 +87,8 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history` | Return one bounded history page for a creature or channel tab. | `?since_event_id, paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/history/detail` | Retrieve a full history record identified by an opaque detail token. | `?stream*, ref*, history_id*` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/input` | The inputs that wait until the creature's machine is back, oldest first. |  |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/input` | Give a creature an input; `waiting` tells the entry when its machine is away. | `{content*, event_id*, branch_view, by}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/input` | Give a creature an input; `waiting` tells the entry when its machine is away. | `{content*, event_id*, branch_view, by, answers}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/input/answers/{event_id}` | Take the answer to a question out of the inputs that wait. |  |
 | `DELETE /api/sessions/{session_id}/creatures/{creature_id}/input/{event_id}` | Withdraw an input that waits; `withdrawn` is false when it is on its way. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt` |  | `{send_now}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs` |  |  |
@@ -176,7 +177,7 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read` |
+| `GET /api/sessions` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, pinned_first` |
 | `GET /api/sessions/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `POST /api/sessions/delete` | Delete these sessions one after the other, as `DELETE /{session_name}` does. | `?wait, operation` `{names*, artifacts}` |
 | `POST /api/sessions/deletion` | What deleting these sessions concerns, each with its parts on all machines. | `{names*}` |
@@ -184,9 +185,17 @@ tags:
 | `POST /api/sessions/import` | Save the session in the body: a session file, or the archive of one with pictures. | `?name` |
 | `GET /api/sessions/left-files` | The files that sessions left behind and no saved session shows any more. |  |
 | `POST /api/sessions/left-files/delete` | Delete the left files of these `ids`; returns the list, and `kept` ids. | `{ids*}` |
+| `GET /api/sessions/marks` | The names of the sessions the user `pinned`, and of those put away (`hidden`). |  |
+| `PUT /api/sessions/marks` | Pin or put away the sessions `names`, or undo it; answers with all marks. | `{names*, pinned, hidden}` |
 | `GET /api/sessions/old-files` | The files of an older format whose sessions go on in a newer file beside them. |  |
 | `POST /api/sessions/old-files/delete` | Delete the old files of these `ids`; returns the list, and what is `kept`. | `{ids*}` |
 | `GET /api/sessions/reading` | How far the first look at the session files after a start is. |  |
+| `GET /api/sessions/rooms` | Per running session and channel: its `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` it has. |  |
+| `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages of a channel that settled something, newest first. |  |
+| `DELETE /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Take the mark of a decision from a message. |  |
+| `PUT /api/sessions/rooms/{session_id}/{channel}/decisions/{message_id}` | Mark a message as one that settles something. |  |
+| `GET /api/sessions/rooms/{session_id}/{channel}/find` | The newest messages of a channel with every word of `q` in them or their sender. | `?q*, limit` |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read a channel; `changed` when that was not known yet. | `{message_id}` |
 | `GET /api/sessions/stats` | Return aggregations over the sessions of the caller's list. |  |
 | `DELETE /api/sessions/{session_name}` | Delete every file belonging to one logical saved session. | `?artifacts, team, wait, operation` |
 | `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Report the absolute local path of a session artifact. |  |
@@ -198,6 +207,7 @@ tags:
 | `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
 | `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
 | `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id`, or after `at_turn`, into a new store. | `{at_event_id, at_turn, agent, branch, mutate, name}` |
+| `POST /api/sessions/{session_name}/give` | Copy the session as it is now into the history of the person `to`. | `{to*}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
@@ -529,15 +539,18 @@ tags:
 | `POST /api/auth/admin/rotate-host-token` | Rotate the host token and require it on every subsequent request. |  |
 | `GET /api/auth/admin/token-status` | Return enabled flags and short token tails without exposing full secrets. |  |
 | `GET /api/auth/capabilities` | Advertise non-secret authentication requirements before login. |  |
+| `PUT /api/auth/contact` | Set the line that the login page and refusals show; anybody can read it. | `{contact}` |
 | `POST /api/auth/first-admin` | Create the first administrator and start a session; 404 once there is one. | `{username*, password*, client_kind}` |
 | `GET /api/auth/host` | Name this host to a caller with its token, and tell what the logins sent are worth. |  |
 | `GET /api/auth/invitations` |  |  |
 | `POST /api/auth/invitations` |  | `{role, kind, folders, expires_in_hours}` |
 | `DELETE /api/auth/invitations/{invite_id}` |  |  |
 | `POST /api/auth/login` | Verify credentials and start a session. | `{username*, password*, client_kind}` |
-| `POST /api/auth/logout` | Delete the current session and clear the cookie idempotently. |  |
+| `GET /api/auth/logins` | Where the account is logged in, and its API tokens, the last used first. |  |
+| `DELETE /api/auth/logins/{login_id}` | End one of them, also what it has open. |  |
+| `POST /api/auth/logout` | End the login that asks and clear the cookie, also when it has ended already. |  |
 | `GET /api/auth/me` | The signed-in user; a browser's cookie then lasts as long as its session. |  |
-| `POST /api/auth/me/password` |  | `{current_password*, new_password*}` |
+| `POST /api/auth/me/password` | Set a new password, which ends every other login with a browser. | `{current_password*, new_password*}` |
 | `POST /api/auth/register` | Create an account under registration policy and start its first session. | `{username*, password*, invitation_token, client_kind}` |
 | `POST /api/auth/socket-ticket` | A ticket that opens the WebSocket at `path` once, with the caller's rights. | `{path*}` |
 | `GET /api/auth/tokens` |  |  |
@@ -567,6 +580,10 @@ tags:
 | `POST /api/remote-access/close` | Close the tunnel and the entrance; every device is cut off. |  |
 | `POST /api/remote-access/code` | Show a code for one more device. |  |
 | `DELETE /api/remote-access/devices/{device_id}` | Forget a device and end what it has open. |  |
+| `GET /api/remote-access/mine` | The open address, the caller's code and waiting phone, and their phones. | `?page` |
+| `POST /api/remote-access/mine/code` | Show the caller a code for one phone of theirs; 409 while no address is open. | `{page}` |
+| `DELETE /api/remote-access/mine/devices/{device_id}` | Forget a phone of the caller and end what it has open. |  |
+| `POST /api/remote-access/mine/requests/{request_id}` | Allow or refuse the phone that brought the caller's code. | `{allow*}` |
 | `POST /api/remote-access/open` | Start opening one way; the status tells how it goes. | `{way*}` |
 | `POST /api/remote-access/pages/code` | Show a code that lets one page of another website in. | `{page, here}` |
 | `POST /api/remote-access/public` | Let requests from the internet in without a login of KT, or refuse them again. | `{allow*}` |
@@ -692,7 +709,7 @@ tags:
 | `GET /api/persistence/history/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
 | `POST /api/persistence/resume/{session_name}/resume` | Resume a session once, for all who ask for it. | `?wait, operation` `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides, image_repair_confirmation, member_image_repair_confirmations}` |
 | `POST /api/persistence/resume/{session_name}/resume/preflight` | Inspect local session workspaces without creating a runtime. | `{on_node, members, pwd, workspace_overrides, member_workspace_overrides, member_pwd_overrides}` |
-| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read` |
+| `GET /api/persistence/saved` | List indexed sessions with search, sorting, facets, and pagination. | `?limit, offset, search, refresh, full_rescan, sort, order, status, config_type, node_id, project, after, before, creature, gems, read, hidden, pinned_first` |
 | `GET /api/persistence/saved/choices` | What the list can be narrowed to: `oldest`, a time, and `creatures` by name. |  |
 | `GET /api/persistence/saved/disk-usage` | What the caller's saved sessions take on the disk: files in use, old files, search, media. |  |
 | `GET /api/persistence/saved/left-files` | The files that sessions left behind and no saved session shows any more. |  |
@@ -790,6 +807,7 @@ tags:
 | `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, title_only, kind, project, limit, offset, refresh` |
 | `DELETE /api/pearls/{session_name}/{creature}/{pearl_id}` | Delete a pearl with every version, by the names its row in the list has. |  |
 | `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | One pearl with its versions, by the names of its row; nothing is started for it. |  |
+| `POST /api/pearls/{session_name}/{creature}/{pearl_id}/give` | Copy the newest version, with what a page keeps, to the pearls of the person `to`. | `{to*}` |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/messages` | Send a page's message to its creature, which has to run; returns the `status`. | `{name*, data, origin}` |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/state` | Merge `state` into what a page keeps, whether the session runs or not. | `{state*}` |
 | `POST /api/pearls/{session_name}/{creature}/{pearl_id}/versions` | Append the user's own version, whether the session runs or not. | `{based_on*, content, title}` |

@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { computed, defineComponent, h, reactive, ref } from "vue"
 
+import { createRowsAround } from "./rowsAround"
 import { useTranscriptViewport } from "./useTranscriptViewport"
 
 const ROW = 100
@@ -187,4 +188,36 @@ it("keeps few rows ready in one of many views, and has the others when they are 
   expect(mounted()).toEqual(mounted().map((_, i) => mounted()[0] + i))
   expect(rows(el).length).toBeLessThan(100)
   wrapper.unmount()
+})
+
+it("stops with the timer function of the browser while rows below still wait", () => {
+  const el = document.createElement("div")
+  el.className = "view"
+  el.innerHTML = `<div>${Array.from({ length: 30 }, (_, i) => `<p data-message-key="m${i}" data-place="${i}"></p>`).join("")}</div>`
+  document.body.append(el)
+  layOut(el)
+  let waits = false
+  const around = createRowsAround({
+    messages: ref(
+      Array.from({ length: 300 }, (_, i) => ({ id: `m${i}`, role: "user", content: "a" })),
+    ),
+    rows: { showRows() {}, windowStart: ref(0), windowEnd: ref(30) },
+    view: () => el,
+    end: () => 3000,
+    ahead: () => 800,
+    slow: () => false,
+    moved() {},
+    idle: {
+      run: () => (waits = true),
+      stop() {
+        if (this !== undefined) throw new TypeError("Illegal invocation")
+        waits = false
+      },
+    },
+  })
+  around.follow()
+  expect(waits).toBe(true)
+  around.stop()
+  expect(waits).toBe(false)
+  el.remove()
 })

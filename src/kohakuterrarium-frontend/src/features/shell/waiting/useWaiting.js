@@ -15,7 +15,7 @@ import {
   followedScopes,
   subscribeAttention,
 } from "@/features/attention/store/attention"
-import { useChatStore } from "@/features/chat/store/chat"
+import { chatStoreOf, loadChatStores } from "@/features/chat/store/chatStores"
 import { wantedQuestions } from "@/features/questions/wanted"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { questionId, sessionOf } from "@/features/shell/waiting/sinceAsked"
@@ -64,9 +64,9 @@ function create() {
   read()
 
   const chats = computed(() =>
-    Object.keys(finished.value).map((id) => {
-      const chat = useChatStore(id)
-      return { sessionId: chat._instanceGraphId || id, chat }
+    Object.keys(finished.value).flatMap((id) => {
+      const chat = chatStoreOf(id)
+      return chat ? [{ sessionId: chat._instanceGraphId || id, chat }] : []
     }),
   )
   // The sessions with answers of this page that KT does not have.
@@ -97,7 +97,7 @@ function create() {
     waitingItems({
       targets: targets.value,
       rows,
-      chatOf: useChatStore,
+      chatOf: chatStoreOf,
       settledAt: (key) => settled.get(key) || 0,
       answered: (key) => answered.value.has(key),
     })
@@ -167,7 +167,7 @@ function create() {
       void symbionts.answer(item.symbiont, item.key, actionId, values)
       return true
     }
-    const sent = useChatStore(item.scope).submitUIReply(item.tab, item.key, actionId, values)
+    const sent = chatStoreOf(item.scope)?.submitUIReply(item.tab, item.key, actionId, values)
     if (!sent) {
       ElMessage.error(translate(useLocaleStore().current || "en", "touch.ask.notSent"))
     }
@@ -205,7 +205,7 @@ function create() {
     const question = questionId(item)
     if (question) wantedQuestions[target] = { id: question, show: shown }
     if (!asleep) void tabs.openSurface(target, "chat")
-    const chat = useChatStore(target)
+    const chat = (await loadChatStores())(target)
     // A session opened just now names its conversations once it is loaded.
     const loaded = watch(
       () => chat._instanceGraphId,

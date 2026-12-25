@@ -23,6 +23,7 @@ from kohakuterrarium.serving.desktop.stay.record import new_record, read_record
 from kohakuterrarium.serving.ending import END_SECONDS, REQUESTS_SECONDS
 from kohakuterrarium.session.run_state import STOP_SHUTDOWN, stop_reason
 from kohakuterrarium.session.readonly.reader import SessionReader
+from kohakuterrarium.session.store.events.append import HOOK_TIMING
 from tests.helpers.ports import free_port
 from tests.helpers.waiting import wait_until_sync
 
@@ -230,7 +231,8 @@ def test_a_server_ends_in_time_and_keeps_the_turn_that_ran(tmp_path, sessions, s
             # It was open when the server ended, so the next start opens it again.
             assert stop_reason(reader.meta["lifecycle"]) == STOP_SHUTDOWN
             events = reader.events()
-        kinds = [event["type"] for event in events]
+        # The timings of the hooks that a stop runs come after the turn.
+        kinds = [event["type"] for event in events if event["type"] != HOOK_TIMING]
         assert kinds[-1] == "processing_end"
         assert "activity:interrupt" in kinds
         said = "".join(e["content"] for e in events if e["type"] == "text_chunk")

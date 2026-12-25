@@ -20,7 +20,8 @@ def may_answer(
     """Dependency: whether the caller is one KT knows, so that it may let others in.
 
     That is somebody at this computer, a device or page that was allowed here, or an
-    administrator who signed in. Who may use the switch at all is asked besides.
+    administrator who signed in. Who may use the switch at all is asked besides. What an
+    account may do for its own phones is in ``own_phones.py``.
     """
     return (
         is_at_the_computer(request)

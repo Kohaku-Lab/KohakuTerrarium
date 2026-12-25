@@ -1,10 +1,12 @@
 """The HTTP answers to the typed errors of the framework."""
 
+import sqlite3
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, Response
+from kohakuvault.errors import KohakuVaultError
 from starlette.exceptions import HTTPException
 
 import kohakuterrarium.terrarium.service.node.unanswered as unanswered
@@ -38,12 +40,13 @@ from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fetching.errors import UnreachableError
-from kohakuterrarium.utils.file.computer import FULL, computer_refusal
+from kohakuterrarium.utils.file.computer import FULL, computer_refusal, disk_full
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
+open_in_all_languages = deferred("kohakuterrarium.session.open_words:in_all_languages")
 
 # Errors whose answer says more than a text.
 _WITH_CODE = (
@@ -104,12 +107,15 @@ def kt_error_status(exc: KTError) -> int:
 
 
 def _content(detail: Any) -> dict[str, Any]:
-    """The body of a refusal: ``detail`` in English, and ``said`` for a config error.
+    """The body of a refusal: ``detail`` in English, and ``said`` for a config error or a
+    session that is open elsewhere.
 
     ``said`` maps each language of the page to the same sentence.
     """
     text = detail.get("message") if isinstance(detail, dict) else detail
-    said = in_all_languages(text) if isinstance(text, str) else {}
+    said = {}
+    if isinstance(text, str):
+        said = in_all_languages(text) or open_in_all_languages(text)
     return {"detail": detail} | ({"said": said} if said else {})
 
 
@@ -124,6 +130,8 @@ async def http_error_handler(request: Request, exc: HTTPException) -> Response:
 async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
     exc = unanswered.told(exc) or exc
+    if kt_error_status(exc) == 500:
+        exc = disk_full(exc) or exc
     content = exc.payload() if isinstance(exc, _WITH_CODE) else _content(str(exc))
     if isinstance(exc, ComputerRefusedError):
         content["code"] = exc.code
@@ -136,7 +144,17 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
 
 async def file_error_handler(request: Request, exc: OSError) -> JSONResponse:
     """Say why this computer refused a file; any other ``OSError`` stays a fault of KT."""
-    refusal = computer_refusal(exc)
+    return await _refused(request, exc, computer_refusal(exc) or disk_full(exc))
+
+
+async def storage_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Say that the disk is full; what else a database or a node reports is a fault of KT."""
+    return await _refused(request, exc, disk_full(exc))
+
+
+async def _refused(
+    request: Request, exc: Exception, refusal: ComputerRefusedError | None
+) -> JSONResponse:
     if refusal is None:
         raise exc
     logger.warning("This computer refused a file", error=str(exc), exc_info=exc)
@@ -199,6 +217,9 @@ def add_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(KTError, kt_error_handler)
     app.add_exception_handler(DriveError, drive_error_handler)
     app.add_exception_handler(OSError, file_error_handler)
+    # A node tells its errors as ``RemoteEngineError``, which is a RuntimeError.
+    for kind in (sqlite3.Error, KohakuVaultError, RuntimeError):
+        app.add_exception_handler(kind, storage_error_handler)
     # Also for RequestEndedError, which is one of them.
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
@@ -212,4 +233,5 @@ __all__ = [
     "kt_error_handler",
     "kt_error_status",
     "lab_transport_error_handler",
+    "storage_error_handler",
 ]

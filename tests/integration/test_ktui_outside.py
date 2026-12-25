@@ -191,14 +191,17 @@ async def _versions(terminal: _Terminal, boss: Machine) -> None:
 
     lamp.write_text(LAMP.format(light="warm"), encoding="utf-8")
     code, said = await boss.run("ask", "user", "Take this one?", "--yes", "I hang it",
-                                "--show", "lamp.diff", "--id", question)  # fmt: skip
+                                "--show", "lamp.diff", "--id", question,
+                                "--then", "hang the-lamp")  # fmt: skip
     assert code == 0, said
     await terminal.shows("Take this one?")
     terminal.keys("alt+3")
     await terminal.shows("You said to version 1", "warm, not bright")
     await terminal.shows("New since version 1:", "warm light", "version 2")
+    await terminal.shows("After a yes, in its own program:", "hang the-lamp")
     await terminal.answers("Yes")
-    assert "yes" in (await boss.run("wait", "--for", "20"))[1]
+    heard = (await boss.run("wait", "--for", "20"))[1]
+    assert "yes. Now run the commands you listed" in heard
     await terminal.hides("Take this one?")
 
     # A version that a newer one takes the place of is not "answered".
@@ -215,7 +218,8 @@ async def _versions(terminal: _Terminal, boss: Machine) -> None:
 
 
 async def _a_remark_of_a_manager(terminal, guest: Machine, boss: Machine) -> None:
-    await guest.run("ask", "user", "Is the login fine?", "--yes", "I merge it")
+    await guest.run("ask", "user", "Is the login fine?", "--yes", "I merge it",
+                    "--then", "git merge login")  # fmt: skip
     await terminal.shows("Is the login fine?", "Codex")
     _, seen = await boss.run("call", "kt_look", "at=waiting")
     [asked] = set(re.findall(r"q_[0-9a-f]{6}-1", seen))

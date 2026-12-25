@@ -9,6 +9,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
 
 import { useGraphLiveStore } from "./live"
 
@@ -65,6 +66,7 @@ function changeRuntime(change) {
 beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
+  _resetWaitingForTests()
   FakeSocket.instances = []
   vi.stubGlobal("WebSocket", FakeSocket)
   vi.useFakeTimers()
@@ -240,7 +242,7 @@ describe("graph live store", () => {
     live.handleEvent({ type: "snapshot", snapshot: taken })
     const asks = () => live.model.creatures[0].asks
     expect(asks()).toBe(false)
-    const row = { id: "r", runtime_id: graph.graph_id, is_live: true, creatures: [] }
+    const row = { id: "r", runtime_id: graph.graph_id, is_live: true, _receivedAt: 5 }
     conversations.rows = [{ ...row, waiting: [creature.name] }]
     expect(asks()).toBe(true)
     conversations.rows = [{ ...row, waiting: [] }]

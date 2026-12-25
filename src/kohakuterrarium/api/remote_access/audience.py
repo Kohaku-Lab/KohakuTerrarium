@@ -8,7 +8,7 @@ from kohakuterrarium.api.remote_access.entrance.connections import (
     ENTRANCE_CLOSED,
     Connections,
 )
-from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
+from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.remembered import RememberedWay
 
@@ -90,25 +90,25 @@ class Devices(Audience):
     def __init__(
         self,
         remembered: Path,
-        desk: PairingDesk,
+        desks: PairingDesks,
         devices: DeviceStore,
         connections: Connections,
     ) -> None:
         super().__init__(remembered)
-        self._desk = desk
+        self._desks = desks
         self._devices = devices
         self._connections = connections
 
     async def welcome(self, asked: bool) -> None:
         if asked:
-            self._desk.new_code()
+            self._desks.new_code()
 
     async def say_goodbye(self, code: int) -> bool:
         return await self._connections.end_all(code)
 
     async def gone(self, place: str | None) -> None:
         await self._connections.end_all(ENTRANCE_CLOSED)
-        self._desk.clear()
+        self._desks.clear()
         if place is not None:
             await run_in_io_executor(self._devices.remove_place, place)
 

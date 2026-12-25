@@ -16,6 +16,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 use crate::attention::{self, Counts};
 use crate::backend::Backend;
+use crate::leave;
 use crate::tray::{self, TrayState};
 
 const PAGE_TIMEOUT: Duration = Duration::from_secs(120);
@@ -453,13 +454,13 @@ pub fn finish_when_loaded(app: AppHandle, port: u16, out: PathBuf) {
             probes,
         );
         write_report(&out, &value);
-        app.exit(if value["ok"] == true { 0 } else { 1 });
+        leave::exit(&app, if value["ok"] == true { 0 } else { 1 });
     });
 }
 
 pub fn fail(app: &AppHandle, out: &PathBuf, message: &str) {
     write_report(out, &json!({ "ok": false, "error": message }));
-    app.exit(1);
+    leave::exit(app, 1);
 }
 
 #[cfg(test)]

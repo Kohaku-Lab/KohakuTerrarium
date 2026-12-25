@@ -125,6 +125,7 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | Hook | 签名 | 触发时机 | 返回语义 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每个插件实例一次：构建 Agent 时，或插件被加入、启用或加载时。 | 插件启用期间工具保持注册，停用或取消注册时移除。名称已被使用时抛出 `PluginToolConflictError`。 |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 构建 Agent 时、工作文件夹改变时，以及每次问模型之前（这时在线程里）。 | 只要有返回而且插件启用，这些子代理就存在。`folders` 是项目的文件夹，仓库根目录在最前、工作文件夹在最后；`project_subagents: false` 时是空的。名称相同时，配置里和 `.kt/subagents` 的子代理优先；Agent 没有的工具会略过。 |
 
 ---
 
