@@ -119,7 +119,7 @@ def inspect_history_images(
         if event.get("event_id") not in live_ids:
             continue
         key = (event.get("turn_index"), event.get("branch_id"))
-        if event.get("type") == "tool_call" and _pair(event):
+        if event.get("type") in {"tool_call", "subagent_call"} and _pair(event):
             job_id = event.get("call_id") or event.get("job_id")
             if job_id:
                 origins.setdefault(str(job_id), set()).add(key)

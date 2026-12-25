@@ -1972,7 +1972,9 @@ class TestSessionIntegration:
                     and m.get("tool_call_id") == "provider-bg"
                 ]
                 assert len(settled) == 1
-                assert settled[0]["content"] == "export test failed"
+                assert settled[0]["content"] == (
+                    "Error: Tool exited with code 1\nexport test failed"
+                )
                 assert settled[0]["metadata"]["tool_result_phase"] == "final"
                 await peer_agent.start()
                 assert peer_agent.compact_manager._compact_count == 1

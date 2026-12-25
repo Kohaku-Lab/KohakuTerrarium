@@ -63,7 +63,7 @@ def ktui_too_old(module: ModuleType | None = None) -> str | None:
 
 # A title that every shell takes between double quotes as it is written.
 _TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)""")
-_ONE_WORD = re.compile(r"[\w./\\:@~-]+")
+_ONE_WORD = re.compile(r"[\w./:@~-]+")
 
 
 def typed_session(path: Path, root: Path, title: str = "") -> str:

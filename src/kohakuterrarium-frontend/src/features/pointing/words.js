@@ -113,6 +113,7 @@ export const WORDS = {
   "seat.open": "computer.seat.open",
   "seat.sound": "computer.seat.sound",
   "seat.sign-out": "computer.seat.signOut",
+  "mac.allow:": "computer.mac.open",
   "people.name": "hosts.login.username",
   "people.password": "hosts.login.password",
   "people.on": "people.button",

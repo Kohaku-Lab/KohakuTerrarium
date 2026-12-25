@@ -55,6 +55,7 @@ import { provideScreenLink } from "@/features/chat/tools/screen/screenLink"
 import SavedConversation from "@/features/chat/column/SavedConversation.vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { provideQuestionHost } from "@/features/questions/questionHost"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -85,12 +86,11 @@ const conversations = useConversationsStore()
 const homes = computed(() => Object.fromEntries(detail.parts.flatMap((part) => part.agents.map((agent) => [agent, part.node_id]))))
 const listed = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value))
 const home = computed(() => listed.value?.node_id || "")
-const HERE = ["", "_host"]
-// What another machine keeps goes on there; the copy of it here cannot.
+const cluster = useClusterStore()
+// A copy goes on at one machine, so a team on several has none.
 provideContinueApart(() => {
-  if (listed.value?.kept_by) return ""
-  const nodes = [detail.origin, home.value, ...detail.parts.map((part) => part.node_id)]
-  return nodes.every((node) => HERE.includes(node || "")) ? sessionName.value : ""
+  const nodes = [detail.origin || home.value, ...detail.parts.map((part) => part.node_id)]
+  return cluster.oneThere(nodes) ? sessionName.value : ""
 })
 const gems = useGemsStore()
 useStickerMarks(() => {

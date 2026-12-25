@@ -4,10 +4,12 @@ import asyncio
 import difflib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import MCPConfigError, MCPError, MCPToolError
+from kohakuterrarium.mcp.connect.guard import ServerGuard, unguarded
 from kohakuterrarium.mcp.connect.owner import Connection, kinds_of
 from kohakuterrarium.mcp.connect.program import ProgramWords, names_a_folder
 from kohakuterrarium.mcp.connect.ways import may_speak_another, open_way, ways_of
@@ -138,6 +140,9 @@ class MCPClientManager:
         self._listing: set[asyncio.Task[None]] = set()
         # The working folder of the creature, where programs start.
         self.folder: Callable[[], Path | None] = lambda: None
+        # The rules of the creature for the programs and addresses of servers.
+        self.guard: Callable[[], ServerGuard] = unguarded
+        self._confined: set[str] = set()  # programs held to the working folder
         # Called when a connected server offers other tools than before.
         self.on_change: Callable[[], None] = lambda: None
 
@@ -287,7 +292,7 @@ class MCPClientManager:
         try:
             await conn.open(
                 name,
-                open_way(way, config, observer, self.folder(), words),
+                self._way_in(way, config, observer, words),
                 ClientSession,
                 message_handler=self._hearing(name),
                 list_roots_callback=self._roots_for(config),
@@ -313,6 +318,25 @@ class MCPClientManager:
             else:
                 await conn.aclose()
             raise
+
+    def _way_in(
+        self,
+        way: str,
+        config: MCPServerConfig,
+        observer: "HandshakeObserver",
+        words: ProgramWords | None,
+    ) -> Any:
+        """How the server is reached under the rules of the creature."""
+        guard, folder = self.guard(), self.folder()
+        self._confined.discard(config.name)
+        if way == "stdio":
+            held = guard.program(config, folder)
+            if held is not config:
+                self._confined.add(config.name)
+            return open_way(way, held, observer, folder, words)
+        guard.address(config.name, config.url)
+        observer.check = partial(guard.address, config.name)
+        return open_way(way, config, observer, folder, words)
 
     async def _read_tools(self, session: Any, has_resources: bool) -> list[dict]:
         """Every tool the server lists, on all pages of its list."""
@@ -364,9 +388,15 @@ class MCPClientManager:
         return roots
 
     async def folder_changed(self) -> None:
-        """Tell the servers that work in the working folder that it is another one."""
+        """Tell the servers that work in the working folder that it is another one.
+
+        A program that may write only in the former one starts again at its next call.
+        """
         for name, conn in list(self._connections.items()):
-            if conn.has_roots and conn.session is not None:
+            if name in self._confined and name in self._sessions:
+                self._ended.add(name)
+                await self._cleanup_connection(name, remove_server=False)
+            elif conn.has_roots and conn.session is not None:
                 try:
                     await conn.session.send_roots_list_changed()
                 except Exception as e:

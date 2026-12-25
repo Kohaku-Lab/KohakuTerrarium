@@ -11,7 +11,7 @@ import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 
 export function useParts() {
-  const { t } = useI18n()
+  const { t, describe: inWords } = useI18n()
   const creature = useStudioCreatureStore()
   const catalog = useStudioCatalogStore()
   const ws = useStudioWorkspaceStore()
@@ -27,7 +27,10 @@ export function useParts() {
       models: catalog.models,
       teams: ws.summary?.terrariums || [],
       own: workspaceModules(ws.summary),
-      pluginOf: catalog.pluginByName,
+      pluginOf: (name) => {
+        const plugin = catalog.pluginByName(name)
+        return plugin && { ...plugin, description: inWords(plugin) }
+      },
     })
   }
   const parts = computed(() => (creature.draft ? told(creature.draft) : []))

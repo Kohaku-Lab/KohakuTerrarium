@@ -68,6 +68,7 @@ const props = defineProps({
   mode: { type: String, default: "creature" },
   initialConfig: { type: String, default: "" },
   initialPwd: { type: String, default: "" },
+  initialNode: { type: String, default: "_host" },
 })
 const emit = defineEmits(["close", "started"])
 
@@ -76,7 +77,7 @@ const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15
 
 const { t } = useI18n()
 const { byFinger } = useDensity()
-const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd })
+const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode })
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
 
 const page = ref("")

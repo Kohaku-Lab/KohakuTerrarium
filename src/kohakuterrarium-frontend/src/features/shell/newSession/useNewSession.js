@@ -3,7 +3,7 @@
  * phone's sheet: a creature or a recipe (`mode`, `configPath`), its name, the
  * machine and the working directory, which starts as the one last used on that
  * machine, or as the folder open in VS Code around the page; what was last started there is chosen already. `initial` may give
- * `{ mode, config, pwd, name, fixed }`; with `fixed` its config stays the one given, and
+ * `{ mode, config, pwd, node, name, fixed }`; with `fixed` its config stays the one given, and
  * the session is called after it.
  */
 
@@ -28,7 +28,7 @@ export function useNewSession(initial = {}) {
   const namePlaceholder = ref(
     given ? given.split(/[\\/]/).filter(Boolean).pop() : randomNameFor(mode.value),
   )
-  const onNode = ref("_host")
+  const onNode = ref(initial.node || "_host")
   const pwd = ref(initial.pwd || "")
   const pwdTouched = ref(Boolean(initial.pwd))
   const projects = ref([])

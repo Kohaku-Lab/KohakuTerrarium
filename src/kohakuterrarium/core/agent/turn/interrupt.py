@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
-from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
+from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.utils.logging import get_logger
 
@@ -74,15 +74,7 @@ class AgentInterruptMixin:
             lambda ev: ev.type.startswith("drive_")
         )
         for env in dropped:
-            fut = env.future
-            if fut is not None and not fut.done():
-                fut.set_result(
-                    TurnOutcome(
-                        status="interrupted",
-                        was_primary=False,
-                        interrupted_by_user=True,
-                    )
-                )
+            env.resolve("interrupted", interrupted_by_user=True)
         if dropped:
             logger.info(
                 "Dropped queued Drive deliveries after user interrupt",

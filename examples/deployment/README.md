@@ -35,6 +35,7 @@ Every multi-container compose reads `KT_HOST_TOKEN` from
 mkdir -p secrets
 openssl rand -hex 24 > secrets/kt_host_token
 chmod 600 secrets/kt_host_token
+sudo chown -R 1000 secrets     # KT runs as this user in the containers
 ```
 
 For `compose-distributed-client.yml` on a separate worker box, copy

@@ -1,0 +1,435 @@
+"""Let a creature's hand work beside a user on this Mac, and keep pictures of it."""
+
+import argparse
+import asyncio
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from report import Report, only_on_a_runner, photograph
+
+from kohakuterrarium.computer.errors import (
+    ScreenError,
+    UserWorksHereError,
+)
+from kohakuterrarium.computer.macos.hand.system import processes
+from kohakuterrarium.computer.macos.hand.system.api import MacApi
+from kohakuterrarium.computer.macos.place import MacPlace
+from kohakuterrarium.computer.places.protocol import READY, Desk
+
+HERE = Path(__file__).parent
+CHINESE = "琥珀生態瓶 Grüße 你好，世界"
+TEXTEDIT = "TextEdit"
+
+
+class Front(threading.Thread):
+    """Writes down each change of the program in front."""
+
+    def __init__(self, api: MacApi) -> None:
+        super().__init__(daemon=True)
+        self._api = api
+        self.changes: list[tuple[float, str]] = []
+
+    def run(self) -> None:
+        last = None
+        while True:
+            now = self._api.front()
+            if now != last:
+                name = Path(self._api.path(now)).name
+                self.changes.append((round(time.monotonic(), 2), f"{now} {name}"))
+                last = now
+            time.sleep(0.02)
+
+
+class Trial:
+    def __init__(self, out: Path) -> None:
+        self.report = Report(out / "screen")
+        self.folder = out / "work"
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.api = MacApi()
+        self.place = MacPlace(out / "place")
+        self.desk = Desk("trial", "creature", self.folder)
+        self.front = Front(self.api)
+        self.screen = None
+        self.log = self.folder / "small.log"
+
+    async def check(self, name: str, does) -> None:
+        await self.report.check(name, does, self.pictures)
+        self.report.facts["front"] = self.front.changes
+
+    async def pictures(self, name: str) -> None:
+        folder = self.report.folder
+        await asyncio.to_thread(photograph, folder / f"{name}-monitor.png")
+        if self.screen is not None and self.screen.alive:
+            shown = await asyncio.wait_for(self.screen.picture(), 60)
+            (folder / f"{name}-desk.png").write_bytes(shown)
+
+    async def do(self, kind: str, **values):
+        said = await self.screen.perform({"do": kind, **values})
+        await asyncio.sleep(0.4)
+        return said
+
+    async def person(self, *words: str) -> str:
+        """What the person does, in a process of its own."""
+        child = await asyncio.create_subprocess_exec(
+            *(sys.executable, HERE / "person.py", *words),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        return (await child.communicate())[0].decode().strip()
+
+    async def window(self, title: str):
+        for window in await self.screen.windows():
+            if title in window.title:
+                return window
+        raise AssertionError(f"no window {title!r} in {await self.screen.windows()}")
+
+    async def center(self, title: str) -> dict[str, int]:
+        window = await self.window(title)
+        return {
+            "x": window.x + window.width // 2,
+            "y": window.y + window.height // 2,
+        }
+
+    def events(self) -> list[dict]:
+        if not self.log.exists():
+            return []
+        lines = self.log.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines]
+
+    async def system(self):
+        """What the functions of macOS say, for each kind of window that is there."""
+        api = self.api
+        front = api.front()
+        return {
+            "macos": platform.mac_ver()[0],
+            "machine": platform.machine(),
+            "asker": processes.asker(),
+            "area": api.work_area(),
+            "front": (front, api.path(front), api.main_window(front)),
+            "windows": [(w, api.kind(w)) for w in api.windows()],
+            "elsewhere": api.elsewhere(),
+            "began": api.began(os.getpid()),
+            "session": api.session(front),
+            "worked": api.worked_s(os.getpid()),
+            "lineage": api.lineage(os.getpid()),
+            "editor": api.default_app(str(self.folder / "x.txt")),
+            "browser": api.default_app("https://example.com"),
+            "untouched": api.untouched_s(),
+        }
+
+    async def set_up(self):
+        said = []
+        before = await self.place.state()
+        await self.place.set_up(said.append)
+        state = await self.place.state()
+        assert state.status == READY, (before, state, await self.place.controls())
+        return {"before": before, "after": state, "stages": said[-1:]}
+
+    async def user_begins(self):
+        """The user has a letter open in TextEdit, in front."""
+        letter = self.folder / "letter.txt"
+        letter.write_text("Dear bank,\n", encoding="utf-8")
+        subprocess.run(["/usr/bin/open", "-a", TEXTEDIT, letter], check=True)
+        await asyncio.sleep(5)
+        front = self.api.path(self.api.front())
+        assert TEXTEDIT in front, front
+        self.users = self.api.front()
+
+    async def open_desk(self):
+        self.screen = await self.place.open(self.desk)
+        others = await self.screen.others()
+        assert any("letter" in title for title in others), others
+        assert await self.screen.windows() == []
+        return {"size": self.screen.size, "others": others}
+
+    async def opens_beside(self):
+        note = self.folder / "note.txt"
+        note.write_text("first line\nsecond line\nthird line\n", encoding="utf-8")
+        said = await self.do("open", text="note.txt")
+        windows = await self.screen.windows()
+        assert [w.title for w in windows if "note" in w.title], (said, windows)
+        assert not [w for w in windows if "letter" in w.title], windows
+        assert self.api.front() == self.users, self.front.changes
+        return said, windows
+
+    async def _note_is(self, expected: str):
+        await self.do("key", keys="cmd+s")
+        await asyncio.sleep(1)
+        text = (self.folder / "note.txt").read_text(encoding="utf-8")
+        assert text == expected, text
+
+    async def types(self):
+        await self.do("click", **await self.center("note"))
+        await self.do("key", keys="cmd+a")
+        said = await self.do("type", text=f"hello\n{CHINESE}\n")
+        await self._note_is(f"hello\n{CHINESE}\n")
+        return said
+
+    async def chooses_from_the_menu(self):
+        await self.do("menu", text="Edit > Select All")
+        said = await self.do("type", text="replaced")
+        await self._note_is("replaced")
+        return said
+
+    async def keys_and_a_drag(self):
+        await self.do("key", keys="cmd+a")
+        await self.do("type", text="one two three")
+        await self.do("key", keys="shift+left", count=5)
+        await self.do("type", text="four")
+        await self._note_is("one two four")
+        window = await self.window("note")
+        line = window.y + 75
+        path = [[window.x + 4, line], [window.x + window.width - 10, line + 40]]
+        await self.do("drag", path=path)
+        await self.do("type", text="dragged")
+        await self._note_is("dragged")
+
+    async def text_right_after_keys(self):
+        """Text goes another way than keys, and may not overtake them."""
+        expected = ""
+        for number in range(10):
+            expected = f"{number} 琥珀"
+            await self.screen.perform({"do": "key", "keys": "cmd+a"})
+            await self.screen.perform({"do": "type", "text": expected})
+        await self.screen.perform({"do": "key", "keys": "enter"})
+        await self.screen.perform({"do": "type", "text": "end"})
+        await self._note_is(f"{expected}\nend")
+
+    async def long_text(self):
+        text = "".join(f"{number} 琥珀 line\n" for number in range(400))
+        await self.do("key", keys="cmd+a")
+        began = time.monotonic()
+        said = await self.do("type", text=text)
+        await self._note_is(text)
+        return said, round(time.monotonic() - began, 1)
+
+    async def scrolls(self):
+        before = await self.screen.picture()
+        await self.do("scroll", dy=-20, **await self.center("note"))
+        await asyncio.sleep(1)
+        assert before != await self.screen.picture()
+
+    async def reads(self):
+        words = [line.text for line in await self.screen.words()]
+        assert any("line" in text for text in words), words
+        return words[:12]
+
+    async def pinyin_in_a_native_field(self):
+        on = await self.person("--method", "com.apple.inputmethod.SCIM")
+        await self.do("click", **await self.center("note"))
+        await self.do("key", keys="cmd+a")
+        said = await self.do("type", text=f"nihao {CHINESE}")
+        await self._note_is(f"nihao {CHINESE}")
+        after = await self.person("--method", "?")
+        return on, said, after
+
+    async def small_window(self):
+        code = f"exec {sys.executable} {HERE / 'small_window.py'} {self.log} &\nsleep 6"
+        said = await self.do("run", code=code, timeout=30)
+        window = await self.window("Small window")
+        assert self.api.front() == self.users, self.front.changes
+        return said, window, self.events()
+
+    async def _on_paper(self, x: int, y: int) -> dict[str, int]:
+        """A point of the canvas; the title bar of the window is 28 points high."""
+        window = await self.window("Small window")
+        return {"x": window.x + 20 + x, "y": window.y + 28 + 190 + y}
+
+    async def mouse_in_tk(self):
+        window = await self.window("Small window")
+        await self.do("click", x=window.x + 100, y=window.y + 68)
+        await self.do("click", **await self._on_paper(100, 50))
+        await self.do("click", count=2, **await self._on_paper(200, 60))
+        a, b = await self._on_paper(50, 50), await self._on_paper(300, 150)
+        await self.do("drag", path=[[a["x"], a["y"]], [b["x"], b["y"]]])
+        await self.do("scroll", dy=5, **await self._on_paper(100, 50))
+        events = self.events()
+        kinds = [event["kind"] for event in events]
+        said = {kind: kinds.count(kind) for kind in kinds}
+        clicks = [e for e in events if "Button" in e["kind"] and e.get("button") == "1"]
+        assert "pressed" in kinds and clicks, said
+        assert abs(clicks[0]["x"] - 100) < 4 and abs(clicks[0]["y"] - 50) < 4, clicks[0]
+        return said, clicks[:3]
+
+    async def menu_under_the_pointer(self):
+        await self.do("click", button="right", **await self._on_paper(120, 90))
+        await asyncio.sleep(1)
+        windows = [w for w in self.api.windows() if w.layer > 24]
+        await self.pictures("menu-under-the-pointer")
+        await self.do("key", keys="escape")
+        return windows
+
+    async def pinyin_in_tk(self):
+        window = await self.window("Small window")
+        await self.do("click", x=window.x + 300, y=window.y + 150)
+        text = f"nihao shijie {CHINESE}"
+        said = await self.do("type", text=text)
+        await self.do("key", keys="a")
+        await asyncio.sleep(1)
+        texts = [event["text"] for event in self.events() if "text" in event]
+        after = await self.person("--method", "?")
+        assert texts and texts[-1] == text + "a", (texts[-3:], said)
+        assert "SCIM" in after, after
+        return said, after
+
+    async def back_to_plain(self):
+        return await self.person("--method", "com.apple.keylayout.ABC")
+
+    async def users_window(self):
+        assert await self.screen.show("letter")
+        place = [w.box for w in self.api.windows() if "letter" in w.title]
+        await self.do("key", keys="cmd+down")
+        await self.do("type", text="signed by the creature")
+        await self.do("key", keys="cmd+s")
+        await asyncio.sleep(1)
+        text = (self.folder / "letter.txt").read_text(encoding="utf-8")
+        assert text.endswith("signed by the creature"), text
+        assert place == [w.box for w in self.api.windows() if "letter" in w.title]
+        return self.screen.at_work
+
+    async def waits_for_the_user(self):
+        typing = asyncio.create_task(
+            self.person("--press", *["h"] * 12, "--pause", "0.2")
+        )
+        await asyncio.sleep(1.5)
+        try:
+            await self.do("type", text="X")
+        except UserWorksHereError as busy:
+            return str(busy)
+        finally:
+            await typing
+        raise AssertionError("it typed while the user typed")
+
+    async def quits_nothing_of_the_user(self):
+        try:
+            await self.do("key", keys="cmd+q")
+        except ScreenError as exc:
+            assert self.api.path(self.users), "TextEdit of the user is gone"
+            return str(exc)
+        raise AssertionError("cmd+q was sent to the program of the user")
+
+    async def dialog(self):
+        await self.screen.show("note")
+        await self.do("key", keys="cmd+o")
+        await asyncio.sleep(2)
+        windows = await self.screen.windows()
+        await self.pictures("open-panel")
+        await self.do("key", keys="escape")
+        await asyncio.sleep(1)
+        return windows, await self.screen.windows()
+
+    async def live(self):
+        """How often the live picture comes while a window changes, as MB and count."""
+        pictures, until = 0, time.monotonic() + 5
+        size = 0
+        typing = asyncio.create_task(self.do("type", text="live " * 20, ms=40))
+        while time.monotonic() < until:
+            shown = await self.screen.view(fit=(1200, 800), wait=0.5)
+            pictures += shown is not None
+            size += len(shown or b"")
+        await typing
+        assert pictures > 3, pictures
+        return {"pictures in 5 s": pictures, "kB": size // 1000, "slow": True}
+
+    async def website(self):
+        page = self.folder / "page.html"
+        page.write_text("<title>Trial page</title><h1>Safari shows this</h1>")
+        said = await self.do("open", text="Safari", arguments=str(page), timeout=30)
+        return said, await self.screen.windows(), self.front.changes[-3:]
+
+    async def calculator(self):
+        said = await self.do("open", text="Calculator")
+        for key in "7*6":
+            await self.do("key", keys=key)
+        await self.do("key", keys="enter")
+        words = [line.text for line in await self.screen.words()]
+        return said, words
+
+    async def ktui(self):
+        """ktui in Terminal, as a user has it open, used by the creature on request."""
+        start = self.folder / "ktui.command"
+        script = HERE / "ktui_here.py"
+        start.write_text(
+            f"#!/bin/bash\nexport KT_CONFIG_DIR={self.folder / 'kt'}\nclear\n"
+            f"printf '\\033]0;ktui trial\\007'\nPYTHONPATH={os.environ['PYTHONPATH']} "
+            f"exec {sys.executable} {script} {self.folder} "
+            f"2> {self.report.folder / 'ktui-errors.txt'}\n"
+        )
+        start.chmod(0o755)
+        subprocess.run(["/usr/bin/open", "-a", "Terminal", start], check=True)
+        await asyncio.sleep(12)
+        others = await self.screen.others()
+        theirs = [w for w in self.api.windows() if "Terminal" in w.owner]
+        assert theirs, others
+        assert await self.screen.show(theirs[0].title), (theirs, others)
+        await asyncio.sleep(3)
+        await self.do("type", text="hello 你好")
+        await self.pictures("ktui-typed")
+        await self.do("key", keys="enter")
+        await asyncio.sleep(4)
+        words = [line.text for line in await self.screen.words()]
+        await self.pictures("ktui-answered")
+        await self.do("type", text="/exit")
+        await self.do("key", keys="enter")
+        await asyncio.sleep(4)
+        assert (self.folder / "ktui-ended").exists(), words
+        return words
+
+    async def ends(self):
+        """An unsaved document of the creature stays and asks; the user's are untouched."""
+        await self.do("open", text=TEXTEDIT)
+        await self.do("key", keys="cmd+n")
+        await asyncio.sleep(1)
+        await self.do("type", text="not saved")
+        before = [(w.owner, w.title) for w in self.api.windows() if w.layer == 0]
+        await self.pictures("before-the-end")
+        began = time.monotonic()
+        await self.place.stop(self.desk)
+        after = [(w.owner, w.title) for w in self.api.windows() if w.layer == 0]
+        assert any("letter" in title for _, title in after), after
+        assert not any("Small window" in title for _, title in after), after
+        return {"before": before, "after": after, "s": time.monotonic() - began}
+
+    async def run(self) -> int:
+        self.front.start()
+        for does in (
+            *(self.system, self.set_up, self.user_begins, self.open_desk),
+            *(self.opens_beside, self.types, self.chooses_from_the_menu),
+            *(
+                self.keys_and_a_drag,
+                self.text_right_after_keys,
+                self.long_text,
+                self.scrolls,
+                self.reads,
+            ),
+            *(self.pinyin_in_a_native_field, self.small_window, self.mouse_in_tk),
+            *(self.pinyin_in_tk, self.back_to_plain, self.menu_under_the_pointer),
+            *(self.live, self.dialog, self.users_window, self.waits_for_the_user),
+            *(self.quits_nothing_of_the_user, self.calculator, self.website),
+            *(self.ktui, self.ends),
+        ):
+            await self.check(does.__name__.replace("_", " "), does)
+        self.report.facts["events"] = self.events()
+        self.report.write()
+        return self.report.failed
+
+
+def main() -> None:
+    only_on_a_runner()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    out = parser.parse_args().out.resolve()
+    failed = asyncio.run(Trial(out).run())
+    shutil.rmtree(out / "place", ignore_errors=True)
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

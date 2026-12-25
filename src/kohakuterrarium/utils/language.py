@@ -86,6 +86,19 @@ def system_language() -> str:
     return _chosen.name or _of_computer()
 
 
+def other_languages(entry: Any) -> dict[str, str]:
+    """What the ``description_i18n`` of ``entry`` says, by language; malformed parts are left out."""
+    raw = entry.get("description_i18n") if isinstance(entry, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    pairs = [(k.strip(), v.strip()) for k, v in raw.items() if _are_texts(k, v)]
+    return {language: text for language, text in pairs if language and text}
+
+
+def _are_texts(*values: Any) -> bool:
+    return all(isinstance(value, str) for value in values)
+
+
 def english(sentence: str, /, **values: Any) -> str:
     """``sentence`` as it is written, filled in with ``values``: says it untranslated."""
     return sentence.format(**values) if values else sentence

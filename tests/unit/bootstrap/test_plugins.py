@@ -16,6 +16,8 @@ from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.studio.catalog.catalog_sources import package_entries
 
 
 @pytest.fixture(autouse=True)
@@ -179,6 +181,24 @@ class TestPackageDiscovery:
         assert mgr.is_enabled("biome_disc") is False
         mgr = init_plugins([{"name": "biome_disc", "type": "builtin"}])
         assert mgr.is_enabled("biome_disc") is True
+
+
+@pytest.mark.parametrize("entry", [{}, {"module": "pots.old", "class": "Old"}])
+def test_a_config_with_a_replaced_plugin_starts_and_says_what_to_use(entry):
+    folder = packages_dir() / "pots"
+    folder.mkdir(parents=True)
+    (folder / "kohaku.yaml").write_text(
+        "name: pots\nplugins:\n  - {name: old_jar, module: pots.old, class: Old, "
+        "replaced_by: new_jar}\n",
+        encoding="utf-8",
+    )
+    notes = []
+    with noting(notes):
+        manager = init_plugins([{"name": "old_jar", **entry}], strict=True)
+    [note] = notes
+    assert "new_jar" in note and not manager.list_plugins()
+    # No list of what there is offers it.
+    assert "old_jar" not in {one["name"] for one in package_entries("plugins")}
 
 
 class TestLoadOneStrict:

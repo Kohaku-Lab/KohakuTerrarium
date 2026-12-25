@@ -2,6 +2,8 @@
 
 import pytest
 
+from kohakuterrarium.core.jobs.ending import ending_of
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.session.history import branch_paths
 from kohakuterrarium.session.history import replay as history
 from kohakuterrarium.session.store.events import duplicates
@@ -507,7 +509,7 @@ class TestReplayConversation:
             **flag,
         }
         out = replay_conversation([event])
-        assert out[0]["content"] == "[Tool job1 cancelled]"
+        assert out[0]["content"].endswith(f"ed: {USER_STOPPED}")
 
     @pytest.mark.parametrize(
         "output", ["partial", [{"type": "text", "text": "partial"}]]
@@ -525,9 +527,9 @@ class TestReplayConversation:
             **flag,
         }
         content = replay_conversation([event])[0]["content"]
-        expected = "[Tool job1 cancelled]"
+        expected = ending_of("job1", flag).told()
         if isinstance(output, list):
-            assert content == [{"type": "text", "text": expected}, *output]
+            assert content == [{"type": "text", "text": f"{expected}\n"}, *output]
         else:
             assert content == f"{expected}\n{output}"
 
@@ -539,7 +541,7 @@ class TestReplayConversation:
             (
                 [{"type": "text", "text": "partial"}],
                 [
-                    {"type": "text", "text": "Error: File not found: a.txt"},
+                    {"type": "text", "text": "Error: File not found: a.txt\n"},
                     {"type": "text", "text": "partial"},
                 ],
             ),
@@ -566,7 +568,7 @@ class TestReplayConversation:
             "interrupted": True,
         }
         content = replay_conversation([event])[0]["content"]
-        assert content == "[Tool job1 cancelled]"
+        assert content == f"Interrupted: {USER_STOPPED}"
 
     def test_successful_structured_tool_result_unchanged(self):
         output = [
@@ -2683,3 +2685,65 @@ def test_projection_indexes_parent_paths_once(monkeypatch):
     projected = project_branch_metadata(_turns(5))
     assert sorted(projected) == [1, 2, 3, 4, 5]
     assert calls == [5]
+
+
+@pytest.mark.parametrize("told", [True, False], ids=["told", "older"])
+def test_the_model_finds_its_two_calls_of_one_sub_agent_with_their_answers(told):
+    """Fault: a call without its id gets the answer of the other, or none."""
+    place = {"turn_index": 1, "branch_id": 1}
+    calls = [
+        {
+            "id": f"call_{n}",
+            "type": "function",
+            "function": {"name": "explore", "arguments": f'{{"task": "t{n}"}}'},
+        }
+        for n in (1, 2)
+    ]
+    rows = [
+        {"type": "user_message", "content": "go"},
+        *(
+            {
+                "type": "subagent_call",
+                "name": "explore",
+                "task": f"t{n}",
+                "job_id": f"agent_explore_{n}",
+            }
+            for n in (1, 2)
+        ),
+        {"type": "assistant_tool_calls", "content": "", "tool_calls": calls},
+    ]
+    for n in (2, 1):
+        job, answer = f"agent_explore_{n}", f"answer {n}"
+        rows.append(
+            {
+                "type": "subagent_result",
+                "name": "explore",
+                "job_id": job,
+                "output": answer,
+                "success": True,
+            }
+        )
+        if told:
+            rows.append(
+                {
+                    "type": "job_told",
+                    "role": "tool",
+                    "content": answer,
+                    "metadata": {},
+                    "jobs": [job],
+                    "running": [],
+                    "tool_call_id": f"call_{n}",
+                    "name": "explore",
+                }
+            )
+    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
+    for as_told in (True, False):
+        messages = replay_conversation(events, as_told=as_told)
+        assert [call["id"] for m in messages for call in m.get("tool_calls") or ()] == [
+            "call_1",
+            "call_2",
+        ]
+        answers = {
+            m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"
+        }
+        assert answers == {"call_1": "answer 1", "call_2": "answer 2"}

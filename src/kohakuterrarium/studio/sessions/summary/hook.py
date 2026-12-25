@@ -12,7 +12,7 @@ from typing import Any
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.studio.identity.session_summary import (
     SummarySettings,
-    load_settings,
+    settings_now,
 )
 from kohakuterrarium.studio.sessions.summary.side import summarize_side
 from kohakuterrarium.studio.sessions.summary.writer import (
@@ -37,6 +37,7 @@ class SummaryHook:
 
     ``llm_for(agent, settings)`` returns the provider for the ``llm`` source,
     or None, and ``count(agent, llm)`` counts what the last answer of ``llm`` used.
+    ``written()`` hears of each new summary.
     ``idle()`` waits for the current refresh chain to finish.
     """
 
@@ -46,13 +47,15 @@ class SummaryHook:
         *,
         loop: asyncio.AbstractEventLoop,
         llm_for: Callable[[str, SummarySettings], Any],
-        settings: Callable[[], SummarySettings] = load_settings,
+        settings: Callable[[], SummarySettings] | None = None,
         count: Callable[[str, Any], None] | None = None,
+        written: Callable[[], None] = lambda: None,
     ) -> None:
         self._store = store
         self._loop = loop
         self._llm_for = llm_for
         self._settings = settings
+        self._written = written
         self.count = count or (lambda _agent, _llm: None)
         self._wanted: dict[str, dict[str, Any]] = {}
         self._task: asyncio.Task | None = None
@@ -115,14 +118,17 @@ class SummaryHook:
         if self._task is None or self._task.done():
             self._task = self._loop.create_task(self._drain())
 
+    async def _current_settings(self) -> SummarySettings:
+        return self._settings() if self._settings else await settings_now()
+
     async def _drain(self) -> None:
         while self._wanted and self._attached:
             agent = next(iter(self._wanted))
             request = self._wanted.pop(agent)
-            settings = self._settings()
+            settings = await self._current_settings()
             try:
                 async with self._refresh_lock:
-                    await summarize(
+                    record = await summarize(
                         self._store,
                         settings,
                         llm_factory=lambda: self._llm_for(agent, settings),
@@ -132,6 +138,8 @@ class SummaryHook:
                         new_turns=request["turns"],
                         count=lambda llm: self.count(agent, llm),
                     )
+                if record is not None:
+                    self._written()
             except Exception as exc:  # noqa: BLE001 - summaries are best-effort
                 self._tell_failed("session summary refresh failed", exc)
 
@@ -163,7 +171,7 @@ class SummaryHook:
             while key in self._side_wanted and self._attached:
                 event = self._side_wanted.pop(key)
                 try:
-                    settings = self._settings()
+                    settings = await self._current_settings()
                     async with self._refresh_lock:
                         await summarize_side(
                             self._store,

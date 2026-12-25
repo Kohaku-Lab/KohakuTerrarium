@@ -6,6 +6,7 @@ import csv
 import io
 import json
 import os
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
@@ -16,6 +17,7 @@ from kohakuterrarium.computer.linux.docker.command import (
     docker,
 )
 from kohakuterrarium.computer.linux.docker.image import DesktopImage
+from kohakuterrarium.computer.linux.docker.limits import cover_folder, set_network
 from kohakuterrarium.computer.linux.names import desk_name, home_name, time_zone
 from kohakuterrarium.computer.linux.screen import OWN_LINUX, LinuxScreen
 from kohakuterrarium.computer.places.protocol import (
@@ -28,6 +30,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
+from kohakuterrarium.modules.sandbox.services import FolderLimits
 
 LABEL = "kohakuterrarium.desk"
 WORK_FOLDER = "/work"
@@ -51,6 +54,8 @@ class DockerPlace:
         self.image = image or DesktopImage()
         self._prefix = prefix
         self._starting: dict[str, asyncio.Lock] = {}
+        # what the containers that were started here are held to
+        self._held: dict[str, FolderLimits] = {}
 
     async def state(self) -> PlaceState:
         try:
@@ -85,6 +90,7 @@ class DockerPlace:
 
     async def stop(self, desk: Desk) -> None:
         name = self.desk_id(desk)
+        self._held.pop(name, None)
         if await self._status(name) == "running":
             await docker("stop", "--time", "3", name, timeout=STOP_S)
 
@@ -121,8 +127,11 @@ class DockerPlace:
 
     async def _start(self, name: str, desk: Desk) -> None:
         status = await self._status(name)
-        if status == "running":
+        limits = replace(desk.limits, confined=False, rules="")
+        if status == "running" and self._held.get(name, FolderLimits()) == limits:
             return
+        if status == "running":
+            await docker("stop", "--time", "3", name, timeout=STOP_S)
         if not status:
             if not (image := await self.image.usable()):
                 raise PlaceUnavailableError("the desktop is not set up yet")
@@ -134,7 +143,16 @@ class DockerPlace:
             *("cp", "-", f"{name}:/opt"),
             input=packed({f"kt/{n}": data for n, data in hand_files().items()}),
         )
+        # before it runs, so that nothing in it is online for a moment
+        await set_network(name, desk.online)
         await docker("start", name, timeout=START_S)
+        self._held[name] = limits
+        if desk.folder is not None:
+            try:
+                await cover_folder(name, WORK_FOLDER, limits)
+            except DockerError:
+                await self.stop(desk)
+                raise
 
     def _create(self, name: str, desk: Desk, image: str) -> list[str]:
         command = ["create", "--name", name, "--hostname", "desktop", "--init"]

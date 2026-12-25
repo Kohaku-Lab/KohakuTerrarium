@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import json
 import re
+import shutil
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -235,6 +236,70 @@ async def test_a_session_saved_with_broken_calls_goes_on(tmp_path, version):
         assert path.read_bytes() == saved
 
 
+@pytest.mark.parametrize("background", [False, True])
+@pytest.mark.parametrize("tool_format", ["native", "bracket"])
+async def test_after_a_kill_the_model_knows_every_call_and_its_end(
+    tmp_path, tool_format, background
+):
+    """A tool and a sub-agent ended, then the process was killed in the next answer."""
+
+    @kt_tool
+    async def echo(msg: str) -> str:
+        """Say it again."""
+        return f"echo:{msg}"
+
+    config = _write_config(tmp_path, tool_format=tool_format)
+    where = "true" if background else "false"
+    first = ScriptEntry(
+        f"First.\n[/echo]\n@@msg=A\n[echo/]\nThen.\n[/helper]\n"
+        f"@@run_in_background={where}\nlook around\n[helper/]"
+    )
+    if tool_format == "native":
+        task = {"task": "look around", "run_in_background": background}
+        first = ScriptEntry("", calls=[("echo", {"msg": "A"}), ("helper", task)])
+    slow = ScriptEntry("x" * 4000, delay_per_chunk=0.05)
+    llm = ScriptedLLM([first, ScriptEntry("CHILD SAID", match="look around")])
+    llm.script += [slow, slow]
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+        creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
+        agent = creature.agent
+        agent.add_tool(echo)
+        agent.add_subagent(
+            SubAgentConfig(name="helper", description="Helps.", system_prompt="Help.")
+        )
+        turn = asyncio.create_task(agent.run("go", timeout=60))
+        store = agent.session_store
+
+        def ended():
+            store.flush()
+            kinds = [event["type"] for event in store.get_events("alice")]
+            return {"tool_result", "subagent_result"} <= set(kinds)
+
+        await wait_until(lambda: ended() and llm.call_count >= 3, timeout=30)
+        for part in (tmp_path / "sessions").glob("*.kohakutr*"):
+            if part.name.endswith((".lock", "-shm")):
+                continue
+            shutil.copy(part, copy / part.name)
+        agent.interrupt()
+        await turn
+
+    [saved] = copy.glob("*.kohakutr")
+    again = ScriptedLLM(["Going on."])
+    async with await Terrarium.resume(
+        str(saved), pwd=str(tmp_path), llm=again
+    ) as engine:
+        [creature] = engine.list_creatures()
+        await creature.agent.run("go on", timeout=60)
+    sent = again.call_log[-1]
+    _check_strictly(sent)
+    told = "\n".join(str(message["content"]) for message in sent)
+    calls = str([message.get("tool_calls") for message in sent])
+    assert told.count("echo:A") == 1 and told.count("CHILD SAID") == 1, sent
+    assert "look around" in (calls if tool_format == "native" else told + calls)
+
+
 class _StopsAtOpening(BasePlugin):
     """Presses stop while the turn of one event opens; hears of every end."""
 
@@ -342,6 +407,85 @@ async def test_a_native_call_that_is_stopped_alone_is_answered_once(
     (answer,) = _check_strictly(llm.call_log[-1]).values()
     assert answer.startswith("Interrupted: ") and "may still run" in answer
     assert "at last" not in str(llm.call_log[-1])
+
+
+class _Ends(BasePlugin):
+    """Hears in which order a turn and its creature end."""
+
+    name = "ends"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.heard: list[str] = []
+
+    async def on_turn_end(self, event=None, **kwargs) -> None:
+        self.heard.append("turn")
+
+    async def on_agent_stop(self) -> None:
+        self.heard.append("stop")
+
+    async def on_unload(self) -> None:
+        self.heard.append("unload")
+
+
+class _CopiesAtTheEnd(BaseOutputModule):
+    """Copies the session file as a turn ends, as a cut power line leaves it."""
+
+    def __init__(self, path, to) -> None:
+        super().__init__()
+        self.path, self.to = path, to
+
+    async def write(self, content: str) -> None:
+        """Only the end matters here."""
+
+    async def on_processing_end(self) -> None:
+        for part in self.path.parent.glob(f"{self.path.name}*"):
+            shutil.copy2(part, self.to / part.name)
+
+
+async def test_a_creature_that_ends_in_a_tool_leaves_a_session_that_goes_on(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(dispatch, "STOP_WAIT_S", 0.05)
+    release, begun = asyncio.Event(), asyncio.Event()
+    calls = [ScriptEntry(match="go", calls=[("deaf", {})]) for _ in range(2)]
+    config = _write_config(tmp_path, tool_format="native")
+    path, cut = tmp_path / "whole.kohakutr", tmp_path / "cut"
+    cut.mkdir()
+    ends = _Ends()
+    async with Terrarium() as engine, _set_at_the_end(release):
+        creature = await engine.add_creature(
+            config, pwd=str(tmp_path), session=str(path), llm=ScriptedLLM(calls)
+        )
+        agent = creature.agent
+        agent.add_tool(_deaf_tool(begun, release))
+        await agent.add_plugin(ends)
+        agent.output_router.add_secondary(_CopiesAtTheEnd(path, cut))
+
+        turn = asyncio.create_task(agent.run("go", raise_on_error=False))
+        await asyncio.wait_for(begun.wait(), 10)
+        agent.interrupt()
+        await asyncio.wait_for(turn, 10)
+        assert (cut / path.name).exists()
+
+        begun.clear()
+        ends.heard.clear()
+        turn = asyncio.create_task(agent.run("go on", raise_on_error=False))
+        await asyncio.wait_for(begun.wait(), 10)
+        await asyncio.wait_for(creature.stop(), 60)
+        await asyncio.wait_for(turn, 10)
+        assert ends.heard == ["turn", "stop", "unload"]
+
+    # Each call has its answer, after a sudden end right behind the turn as well.
+    for file, answers in ((cut / path.name, 1), (path, 2)):
+        llm = ScriptedLLM(["Here I am."])
+        async with await Terrarium.resume(
+            str(file), pwd=str(tmp_path), llm=llm
+        ) as engine:
+            [creature] = engine.list_creatures()
+            result = await creature.agent.run("still there?", timeout=20)
+            assert result.text == "Here I am."
+        assert len(_check_strictly(llm.call_log[-1])) == answers
 
 
 async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(

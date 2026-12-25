@@ -256,7 +256,7 @@ class Setup:
         """The first run asks how to begin, unless that was said when KT started.
 
         Ready-made goes on here when this is that creature already. The lessons are
-        offered outside the practice session only.
+        offered outside the practice session, to who has not had them.
         """
         view = await self._flow.view(self._lang)
         lessons = {
@@ -265,12 +265,13 @@ class Setup:
             "detail": view["texts"]["tutorial"],
         }
         start = view["start"]
-        if not self._lessons.practising:
+        offers = not (self._lessons.practising or view["lessons_over"])
+        if offers:
             start = {**start, "options": [*start["options"], lessons]}
         creature = ""
         if begins := self._flow.chosen_start():
             creature = await self._prepare(begins, start)
-        if creature:
+        if creature and offers:
             self._shell.app.notify(self._text("ktui.lessons_later"), "info")
         while not creature:
             choice = await self._pick(start)

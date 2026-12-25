@@ -338,8 +338,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert engine.get_creature(joined[0]).name == "rex"
     await engine.remove_creature(bob)
 
+    decided = await ask("approvals.team_read", graph_id=sid)
+    await ask("approvals.team_join", graph_id=sid, parts=[decided])
+
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}
+    assert await ask("sessions.move_target", pwd=str(root / "elsewhere"))
     await ask("sessions.move", **move, pwd=str(root / "elsewhere"))
     assert Path(engine.get_creature(alice).agent.executor._working_dir) == (
         root / "elsewhere"
@@ -369,6 +373,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"
     assert set_to["creatures"] == ["alice"]
+    turn = {"agent": "alice", "turn": 1, "branch": None}
+    assert await ask("sessions.turn_end", name=sid, **turn) >= asked["event_id"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -554,11 +560,12 @@ async def _fetch_nothing(chromium: bool) -> None:
 
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
-    own = ("gems.", "manage.", "node.", "symbionts.", "tutorial.")
+    own = ("gems.", "manage.", "node.", "raising.", "symbionts.", "tutorial.")
     return name.startswith(own) or name in {
         "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
+        "sessions.reread",
         "sessions.resume",
     }
 
