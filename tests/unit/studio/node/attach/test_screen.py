@@ -33,7 +33,7 @@ async def engine(place, tmp_path):
             get_state={}.get,
             set_state=lambda key, value: None,
             creature=SimpleNamespace(called="alice", working_dir=tmp_path),
-            host_agent=None,
+            model_identity=SimpleNamespace(model=""),
             environment=None,
             host_agent=None,
         )
