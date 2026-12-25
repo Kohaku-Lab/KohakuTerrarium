@@ -6,10 +6,12 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.given.inbox import given_to
 from kohakuterrarium.api.push.devices import PushDevice
 from kohakuterrarium.api.push.items import (
     ENDED,
     GEMS,
+    GIVEN,
     OUTSIDE,
     STOPPED_BY_USER,
     TOLD,
@@ -17,6 +19,7 @@ from kohakuterrarium.api.push.items import (
     Item,
     Read,
     end_id,
+    given_items,
     is_elsewhere,
     outside_items,
     read_items,
@@ -47,7 +50,7 @@ SETTLE_SECONDS = 2.0
 OTHERS_SECONDS = 5.0
 _ANSWER_SECONDS = 5.0
 # By which switch of a device each kind goes.
-_WANTS = {WAITS: "waiting", ENDED: "ended", TOLD: "told"}
+_WANTS = {WAITS: "waiting", ENDED: "ended", TOLD: "told", GIVEN: "given"}
 # After these many seconds a message that did not go out is tried again.
 AGAIN_SECONDS = (5, 30, 120, 600)
 
@@ -131,27 +134,31 @@ class AccountWatch:
     async def _look(self, devices: list[PushDevice]) -> float:
         """Read the sessions and tell the devices; in how many seconds to look again."""
         service = self._push.service_of(self.user)
-        if service is None:
-            self._news.stop()
-        else:
+        if service is not None:
             self._news.follow(service)
-        if service is None:
+        else:
+            self._news.stop()
             # Nothing goes on; the start of the node is heard, and all of it is news.
             self._is_new = False
-            return BEAT_SECONDS
         running, left = await run_in_io_executor(self._told.look)
         self._take_over(left)
         others = _by_item(running)
         self._is_new = self._is_new and not running and not left
         elsewhere = latest(kept.asked for kept in running)
-        directory = directory_of(service)
+        given = await self._given()
+        directory = directory_of(service) if service is not None else None
         asleep = directory is not None and directory.asleep
         # One that starts tells when it knows what it runs.
         starts = directory is not None and not asleep and not directory.is_current
-        if starts or (asleep and all(one.over for one in self._known.values())):
-            await run_in_io_executor(self._told.save, self._known, self._asked)
-            return BEAT_SECONDS
-        read = await self._read(service, asleep, elsewhere)
+        told = [one for one in self._known.values() if one.item.kind != GIVEN]
+        rests = asleep and all(one.over for one in told)
+        reads = service is not None and not starts and not rests
+        if reads:
+            read = await self._read(service, asleep, elsewhere)
+        else:
+            rows = frozenset(one.item.row for one in told)
+            read = Read({}, frozenset(), rows, dict(self._asked))
+        read.items.update(given)
         now = self._clock()
         self._share(read, others)
         self._take(read, now, others)
@@ -168,8 +175,14 @@ class AccountWatch:
         waits = [BEAT_SECONDS, *self._drop_missing(read, now, devices)]
         waits.append(await self._tell(service, read, devices, now))
         await run_in_io_executor(self._told.save, self._known, self._asked)
-        self._is_new = False
+        self._is_new = self._is_new and not reads
         return max(0.0, min(waits))
+
+    async def _given(self) -> dict[str, Item]:
+        """The copies that other accounts gave this one."""
+        if self.user is None:
+            return {}
+        return given_items(await run_in_io_executor(given_to, self.user))
 
     async def _read(
         self, service: Any, asleep: bool, elsewhere: dict[str, str]

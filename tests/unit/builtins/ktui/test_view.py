@@ -105,22 +105,36 @@ def test_a_refused_or_stopped_call_reads_as_one_plain_line(app, error, said, sub
     assert not any(word in shown for word in ("ERROR", "permgate", "INTERRUPTED"))
 
 
-def test_a_refusal_of_a_saved_session_reads_the_same(app):
+@pytest.mark.parametrize(
+    "error, user, said",
+    [
+        (DENIED, "", "You said no to write."),
+        # In a copy that somebody gave.
+        (DENIED, "mia", "mia said no to write."),
+        (USER_STOPPED, "mia", "Stopped by mia."),
+        (AGENT_STOPPED, "mia", "Stopped together with its creature."),
+    ],
+)
+@pytest.mark.parametrize("subagent", [False, True])
+def test_a_refusal_of_a_saved_session_reads_the_same(app, error, user, said, subagent):
     app.set_mode("fullscreen")
     view = CreatureView(app, "c", "coder")
     view.focused = True
-    call = {"call_id": "j1", "name": "write"}
-    ended = {"output": "", "error": DENIED, "final_state": "error"}
+    kind, id = ("subagent", "job_id") if subagent else ("tool", "call_id")
+    call = {id: "j1", "name": "write"}
+    ended = {"output": "", "error": error, "final_state": "error"}
+    if user:
+        ended["written_by"] = user
     replay(
         view,
         [
-            {"type": "tool_call", **call, "args": {"path": "list.md"}},
-            {"type": "tool_result", **call, **ended},
+            {"type": f"{kind}_call", **call, "args": {"path": "list.md"}},
+            {"type": f"{kind}_result", **call, **ended},
         ],
     )
     app.sync()
     shown = "\n".join(app.screen())
-    assert "You said no to write." in shown and "permgate" not in shown
+    assert said in shown and "permgate" not in shown
 
 
 def test_a_real_error_is_shown_as_it_is(app):

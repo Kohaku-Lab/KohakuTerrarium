@@ -66,6 +66,10 @@ async function closeThose(isMeant) {
 /** Take away the notifications of questions that are over, also those of an earlier page. */
 export const clearNotices = (isOver) => closeThose(({ asks, scope }) => asks && isOver(asks, scope))
 
+/** Take away the notifications of copies that somebody gave, but for the `unseen` ones. */
+export const clearGiven = (unseen) =>
+  closeThose(({ id }) => id?.startsWith("given:") && !unseen.has(id.slice("given:".length)))
+
 /** Take away what says that something is over, and what tells of the end of a turn in `sessions`. */
 export const clearSettled = (sessions) =>
   closeThose(({ asks, scope, settled }) => settled || (!asks && sessions.includes(scope)))
