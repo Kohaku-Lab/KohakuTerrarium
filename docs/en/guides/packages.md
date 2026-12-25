@@ -359,6 +359,9 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.WORKS)   # a sign of life
   tell_sign(Sign.THINKS)  # the model thinks
   ```
+
+  An [external creature](external-creatures.md#host-services) tells it the same way from
+  inside `run_turn`.
 - An error may say what it is in an attribute `refusal`, a dict. The chat, the
   terminal and the first run then show a heading and what helps, in the
   language of the user:

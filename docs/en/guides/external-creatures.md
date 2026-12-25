@@ -159,6 +159,12 @@ Always true for an external creature: KT compaction is off (`/compact` answers
   `args`, `output`, `error`), `emit_usage`, `emit_image`, and
   `end_turn(reason, error=None)`. A sink for an undeclared interface drops its
   input. Output after `end_turn` is dropped.
+- **While nothing comes** for 20 seconds, the chat says that the service has the request
+  and has not begun to answer, as it does for a model. The time counts from the start of the
+  turn and from the end of the last tool call, until text or the next call. A thought says
+  that the model thinks. Inside `run_turn`, `tell_sign(Sign.THINKS)` tells it without a text and
+  `tell_sign(Sign.WORKS)` is a sign of life (`kohakuterrarium.llm.stream.signs`). A harness
+  that does not declare `activity` gets no such line: KT would not know of its tool calls.
 - **`session_store`**: the creature's session store, or `None`.
 
 ## Binding a backend to the creature class

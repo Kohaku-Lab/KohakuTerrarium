@@ -322,6 +322,8 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.WORKS)   # 有动静
   tell_sign(Sign.THINKS)  # 模型在思考
   ```
+
+  [外部生物](external-creatures.md)在 `run_turn` 里用同样的方式告知。
 - 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
 
   ```python
