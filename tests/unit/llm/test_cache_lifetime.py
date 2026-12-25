@@ -123,7 +123,8 @@ def test_the_chatgpt_login_says_nothing_of_its_cache():
 
 
 def test_a_sibling_for_the_same_cache_goes_where_it_is():
-    first = OpenAIProvider(api_key="k", model="gpt-6")
+    """OpenCode Go sends a conversation by this name to the machine that has it."""
+    first = OpenAIProvider(api_key="k", model="gpt-6", api_dialect="opencode-go")
     first.prompt_cache_key = "mine"
     assert fork_llm(first, same_cache=True).prompt_cache_key == "mine"
     assert fork_llm(first).prompt_cache_key != "mine"
