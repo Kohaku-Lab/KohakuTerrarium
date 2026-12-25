@@ -18,8 +18,8 @@ that on or off, for the whole KT or one creature, and for choosing which tools n
 |---|---|---|---|
 | Ask, or never ask, in the whole KT | Settings → **Behaviour** → **Ask before changes** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` or `free` |
 | Answer a question | In the chat | `F2` | |
-| Choose which tools need no answer | Settings → **Tools & Plugins** → **Plugins** → `permgate` | | |
-| Switch it for one running creature | The session's Settings → **Tools & Plugins** → **Plugins** → `permgate` | `/plugin` → `permgate` | |
+| Choose what it asks about, how long it waits and where the question appears | Settings → **Behaviour** → **Ask before changes** → **What it asks about, and how** | | |
+| Switch it for one running creature | `/plugin enable permgate` or `disable` in its chat | the same | |
 | Fix it in a creature's own config | | | [`permgate`](../reference/builtin-plugins.md#permgate) under `plugins:` |
 
 ## When a creature asks

@@ -1,6 +1,6 @@
 /**
  * The entries of a list of modules. Plugins that name the same `group` are one thing to the
- * user: one entry, with a switch for each of them.
+ * user: one entry, with a switch for each of them. One with `listed: false` is not shown.
  */
 
 const said = (t, key, fallback) => {
@@ -12,6 +12,7 @@ const said = (t, key, fallback) => {
 export function moduleEntries(modules) {
   const entries = new Map()
   for (const module of modules) {
+    if (module.listed === false) continue
     const key = module.group ? `group:${module.group}` : `${module.type}:${module.name}`
     if (!entries.has(key)) entries.set(key, { key, group: module.group || "", modules: [] })
     entries.get(key).modules.push(module)

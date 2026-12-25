@@ -57,7 +57,7 @@ def _plugin_completions(prefix: str, agent: Any | None = None) -> list[tuple[str
 
     for plugin in plugin_manager.list_plugins():
         name = plugin.get("name", "")
-        if not name.startswith(name_prefix):
+        if not plugin.get("listed", True) or not name.startswith(name_prefix):
             continue
         description = plugin.get("description") or ""
         status = say("enabled" if plugin.get("enabled") else "disabled")

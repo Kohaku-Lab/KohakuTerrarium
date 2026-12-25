@@ -93,7 +93,8 @@ def _sessions(gone: Collection[Path]) -> Iterator[FoundFile]:
         yield from scan_session_files(folder)
     for row in live_sessions().rows():
         if (path := Path(row["path"])).is_file():
-            yield FoundFile(path.resolve(), path.stat(), True)
+            path = path.resolve()
+            yield FoundFile(str(path.parent), path.name, path.stat(), True)
 
 
 def _as_read(found: FoundFile) -> frozenset[str]:
