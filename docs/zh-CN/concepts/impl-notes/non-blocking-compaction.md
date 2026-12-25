@@ -64,6 +64,14 @@ tags:
 6. manager 发出 `compact_complete`，并在之前排队的所有会话事件之后保存压缩后的
    checkpoint。这个事件报告的是内存中的结果，不保证保存已经完成。
 
+### 闲置时的那一种
+
+`core/compact/idle/` 以另一个目标开始同样的压缩。有三点不同：
+
+- **请求。** 摘要的要求接在上一次请求的消息与工具列表后面，一个字节都不变，因为供应商的缓存只从开头算起。其他的压缩把较旧的部分当成文字送进一段新的对话，那是任何缓存都不认得的；它们维持原样，因为从对话里面写的摘要还没有和从文字写的比较过。
+- **大小。** 压缩到这项设置起始 token 数的一半，摘要最多占对话的十六分之一：两者都要付钱。
+- **结尾。** 失败时写在它那一行，不当成错误，因为没有人在等它。以这种方式写不出摘要的模型，在生物重新启动之前不会再这样问它。
+
 ## 维持不变的条件
 
 - **轮次进行中的拼接会先经过检查。** 检查开头部分和拼接之间没有 `await`。
@@ -109,7 +117,7 @@ tags:
 ## 代码中的位置
 
 - `src/kohakuterrarium/core/compact/manager.py`：`CompactManager`，
-  决定何时压缩；旁边的 `round.py` 是一次压缩从开始到结束的过程。那里的 README 用表格列出整个过程。
+  决定何时压缩；旁边的 `round.py` 是一次压缩从开始到结束的过程。那里的 README 用表格列出整个过程。`idle/` 等候缓存到期前的时刻，并算出压缩是否比较便宜。
 - `src/kohakuterrarium/core/agent/assembly.py`：`_init_compact_manager()` 会在
   `start()` 时把 manager 接到 Agent 上。
 - `src/kohakuterrarium/core/controller/controller.py`：记下供应商

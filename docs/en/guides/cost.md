@@ -25,6 +25,7 @@ what was spent, knowing what spends it, and setting limits.
 | What is left of a Codex or Grok subscription | Settings → **Providers** | | `kt usage` |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
 | A cheaper model for compaction | Settings → **Models** → **Model for compaction** | In full screen: Settings → **Model for compaction** | |
+| Summarize a long conversation before the cache runs out | Settings → **Models** → **Compact while idle** | In full screen: Settings → **Compact while idle** | `kt config compaction set when_idle on` |
 | Who writes the session summaries | Settings → **Behaviour** → **Advanced** → **Session summaries** | | |
 | Stop a creature at a limit | The session's Settings → **Tools & Plugins** → **Plugins** → `budget` | `/plugin` → `budget` | [`budget`](../reference/builtin-plugins.md#budget) under `plugins:` |
 
@@ -72,6 +73,7 @@ Without being asked:
 | **[Drives](goal.md)** with `continue_when_ready` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
 | **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
 | **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
+| **[Compact while idle](sessions.md#compact-while-idle)**, off at first | About a minute before the provider's cache of a long conversation runs out | Once in each idle time, and only if that is cheaper than coming back to all of it |
 | **Session summaries**, the one line in History | After the first turn, every 5 turns, and after a compaction | One short call each. With **First prompt**, **Compaction summary** or **Off** there is none |
 | **Tries after a fault** of the model's service | While it is away | The number of tries of the creature's settings, with growing pauses |
 

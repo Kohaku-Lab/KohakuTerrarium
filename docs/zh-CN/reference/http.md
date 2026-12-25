@@ -1037,6 +1037,16 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
 - Response：`{"status": "set", "compact_model"}`。
 
+#### `GET /api/settings/compact-idle`
+
+`{"tokens", "default"}`：闲置的对话从多少 token 起压缩，`0` 表示从不；以及网页上的开关会设置的数字。
+
+#### `PUT /api/settings/compact-idle`
+
+- Body：`{"tokens": 150000}`；`0` 表示关闭。
+- Response：与 `GET` 相同。
+- 不是 0 以上的整数时返回 400。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
@@ -1576,7 +1586,7 @@ Request / response 用到的 Pydantic 模型。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`because`（`idle` 表示在生物闲置时压缩）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`、`returns_at`、`refusal`。
   - 模型的服务拒绝时有 `refusal`：`kind`（`key`、`sign_in`、`credit`、`limit`、`model`、`region`、`context`、`content`、`picture`、`size`、`address`、`busy`、`away` 或 `refused`）、`service`、`provider`、`model`、`said`（服务的原话）、`page`（账号充值的页面）与 `own`（地址是用户自己填的）。空的字段不会出现。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。

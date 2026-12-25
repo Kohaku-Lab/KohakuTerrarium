@@ -39,6 +39,7 @@ Legend:
 | `kt config spawn show/set` | Settings → **Behaviour** → How many creatures a creature may add | ✅ |
 | `kt config node show/set` | Settings → **Behaviour** → **Advanced** → Where creatures run | ✅ |
 | `kt config logs show/set` | Settings → **Files** → Log files | ✅ |
+| `kt config compaction show/set` | Settings → **Models** → Model for compaction, Compact while idle | ✅ |
 | `kt config moved` | **Library** → **Installed** marks a linked package whose folder is missing | CLI only |
 | `kt config show / path` | Settings → **Files** → file table | ✅ |
 | `kt config edit <name>` | Settings → Files → **Edit** on a file row | ✅ |
