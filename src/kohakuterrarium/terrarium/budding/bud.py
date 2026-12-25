@@ -19,6 +19,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.file_note import BEGAN_AS_BUD, FILE_NOTE
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.llm.profiles.access import supports_becoming_two
 from kohakuterrarium.session.creature_ids import _safe_creature_id, next_free
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.store.inherited.begin import (
@@ -75,7 +76,7 @@ def refusal(creature: Creature) -> str:
     """
     if is_guest(creature):
         return "outside"
-    if getattr(type(creature.agent), "is_external_creature", False):
+    if not supports_becoming_two(creature.agent):
         return "program"
     if getattr(creature.agent, "session_store", None) is None:
         return "unsaved"

@@ -95,6 +95,10 @@ export default {
       "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.",
     "chat.fileNote.newConversation":
       "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.",
+    "chat.fileNote.newWithText":
+      "The program that runs this creature could not copy its conversation up to here, so it began a new one. It was given what was said before as text, without what its tools returned.",
+    "chat.fileNote.newWithTextCut":
+      "The program that runs this creature could not copy its conversation up to here, so it began a new one. It was given what was said before as text, without what its tools returned, and without the beginning, which was too long.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
@@ -293,6 +297,10 @@ export default {
       "這隻生物原本的對話在另一台電腦上，所以它在這裡開了新的，不知道之前講過什麼。",
     "chat.fileNote.newConversation":
       "這隻生物沒辦法接著原本的對話做，所以開了新的，不知道之前講過什麼。",
+    "chat.fileNote.newWithText":
+      "執行這隻生物的程式沒辦法把對話複製到這裡，所以另開了新的。之前講過的內容已用純文字交給它，但不含當時工具回傳的結果。",
+    "chat.fileNote.newWithTextCut":
+      "執行這隻生物的程式沒辦法把對話複製到這裡，所以另開了新的。之前講過的內容已用純文字交給它，但不含當時工具回傳的結果，開頭也因為太長而省略了。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒絕了 {count} 張圖片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
@@ -482,6 +490,10 @@ export default {
       "这只生物之前的对话在另一台机器上，所以它在这里开了一段新对话，不知道之前说过什么。",
     "chat.fileNote.newConversation":
       "这只生物接不上之前的聊天记录，所以从头开始了，不知道之前说过什么。",
+    "chat.fileNote.newWithText":
+      "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果。",
+    "chat.fileNote.newWithTextCut":
+      "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果，开头部分也因为太长而略去了。",
     "chat.fileNote.pictureLeftOut":
       "{service} 拒绝了 {count} 张图片，所以生物跳过它们，继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
@@ -674,6 +686,10 @@ export default {
       "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
     "chat.fileNote.newConversation":
       "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
+    "chat.fileNote.newWithText":
+      "このクリーチャーを動かしているプログラムは、ここまでの会話を複製できなかったため、新しい会話を始めました。以前の内容はテキストで渡してありますが、ツールが返した結果は含まれていません。",
+    "chat.fileNote.newWithTextCut":
+      "このクリーチャーを動かしているプログラムは、ここまでの会話を複製できなかったため、新しい会話を始めました。以前の内容はテキストで渡してありますが、ツールが返した結果と、長すぎた最初の部分は含まれていません。",
     "chat.fileNote.pictureLeftOut":
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはその画像なしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
@@ -874,6 +890,10 @@ export default {
       "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
     "chat.fileNote.newConversation":
       "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
+    "chat.fileNote.newWithText":
+      "이 크리처를 실행하는 프로그램이 여기까지의 대화를 복사하지 못해 새 대화를 시작했습니다. 전에 나눈 이야기는 텍스트로 전달했지만, 도구가 돌려준 결과는 들어 있지 않습니다.",
+    "chat.fileNote.newWithTextCut":
+      "이 크리처를 실행하는 프로그램이 여기까지의 대화를 복사하지 못해 새 대화를 시작했습니다. 전에 나눈 이야기는 텍스트로 전달했지만, 도구가 돌려준 결과와 너무 길었던 앞부분은 들어 있지 않습니다.",
     "chat.fileNote.pictureLeftOut":
       "{service}에서 이미지 {count}장을 거부해 크리처가 이미지 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
@@ -1079,6 +1099,10 @@ export default {
       "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     "chat.fileNote.newConversation":
       "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
+    "chat.fileNote.newWithText":
+      "Das Programm, das diese Kreatur ausführt, konnte sein Gespräch bis hierher nicht kopieren und hat ein neues begonnen. Was vorher gesagt wurde, hat sie als Text bekommen, ohne die Ergebnisse ihrer Werkzeuge.",
+    "chat.fileNote.newWithTextCut":
+      "Das Programm, das diese Kreatur ausführt, konnte sein Gespräch bis hierher nicht kopieren und hat ein neues begonnen. Was vorher gesagt wurde, hat sie als Text bekommen, ohne die Ergebnisse ihrer Werkzeuge und ohne den Anfang, der zu lang war.",
     "chat.fileNote.pictureLeftOut": ({ service, count }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
