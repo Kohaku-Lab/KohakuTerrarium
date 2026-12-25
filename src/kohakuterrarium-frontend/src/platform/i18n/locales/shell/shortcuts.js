@@ -49,7 +49,7 @@ export default {
     "palette.gemChat": "用聊天软件和 Gems 说话",
     "shortcuts.title": "键盘快捷键",
     "shortcuts.global": "所有页面",
-    "shortcuts.session": "这个会话",
+    "shortcuts.session": "当前对话",
     "shortcuts.extensions": "扩展",
     "shortcuts.zoom": "缩放",
     "shortcuts.chat": "聊天",

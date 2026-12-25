@@ -14,6 +14,7 @@ import pytest
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp import callback
 from kohakuterrarium.mcp.callback import BrowserCallback
+from kohakuterrarium.utils.network.staying import end_stays
 from kohakuterrarium.utils.timing.work_clock import WorkClock, counting
 
 STATE = "expected-state"
@@ -233,6 +234,17 @@ async def test_only_the_matching_return_ends_the_wait(browser):
     assert await cb.wait() == ("two", "state-two")
 
 
+async def test_the_page_can_be_loaded_again_after_the_sign_in(browser):
+    cb = BrowserCallback()
+    async with _signing_in(cb, browser) as task:
+        first = await _return(cb.uri, code=CODE)
+        await asyncio.wait_for(task, 10)
+    assert b"Return to KT." in first
+    assert await _return(cb.uri, code=CODE) == first
+    assert await _return(cb.uri, code="another", state="wrong") == b""
+    assert await cb.wait() == (CODE, STATE)
+
+
 async def test_authorization_denied_fails_redirect(browser):
     cb = BrowserCallback()
     async with _signing_in(cb, browser) as task:
@@ -273,6 +285,8 @@ async def test_an_idle_connection_neither_blocks_nor_outlives_the_wait(browser, 
                     task.cancel()
                     with pytest.raises(asyncio.CancelledError):
                         await task
+            # After a sign-in the page can be loaded again, until the next one begins.
+            await end_stays()
             assert await asyncio.wait_for(idle.read(), 10) == b""
             writer.close()
     finally:

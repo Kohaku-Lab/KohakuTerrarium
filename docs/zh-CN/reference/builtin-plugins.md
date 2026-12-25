@@ -101,8 +101,8 @@ plugins:
   | `web_fetch`，`backend: auto` | 无；只有列出 `r.jina.ai` 时才会使用它 |
   | `web_fetch`，`backend: deepseek` | `api.deepseek.com` |
   | `web_search` | `duckduckgo.com`；`backend: codex` 为 `chatgpt.com`，DeepSeek 后端为 `api.deepseek.com` |
-  | `image_gen` | `chatgpt.com`，或 Codex 后端自己的 `base_url` 主机 |
-  | `grok_image_gen`、`video_gen` | `api.x.ai`（结果从 xAI 自己的主机下载） |
+  | `image_gen` | 画图那个服务的主机：`chatgpt.com`、`api.x.ai`、`api.openai.com`、`generativelanguage.googleapis.com`、`openrouter.ai`，或供应商自己的 `base_url` 主机 |
+  | `video_gen` | `api.x.ai`（结果从 xAI 自己的主机下载） |
 
   `web_fetch` 也会检查每一次重新导向；它的浏览器在过滤代理之后
   运行，因此脚本与嵌入文件同样遵守政策。DuckDuckGo 搜索只有在其他搜索引擎的

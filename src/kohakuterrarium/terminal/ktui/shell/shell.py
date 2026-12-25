@@ -444,7 +444,9 @@ class KtuiShell(ShellInput):
         try:
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
-            self._mount()
+            # the first thing seen is the whole screen, not its parts one by one
+            with self.app.batch():
+                self._mount()
             self.mounted.set()
             if self.opening_note:
                 self.app.notify(self.opening_note, "error", ttl=10)

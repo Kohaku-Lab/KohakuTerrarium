@@ -28,6 +28,17 @@ async def test_a_running_session_tells_its_metadata_without_its_file_being_opene
         assert fact["key"] == file_key(store.path)
         assert fact["meta"]["name"] == "First"
         store.meta["name"] = "Second"
-        assert (await live_facts(service))[graph_id]["meta"]["name"] == "Second"
+        fact = (await live_facts(service))[graph_id]
+        assert fact["meta"]["name"] == "Second" and not fact["unread"]
+
+        class Held(dict):
+            def get_many(self, _keys, _default):
+                raise OSError("database is locked")
+
+            def __getitem__(self, key):
+                raise OSError("database is locked")
+
+        monkeypatch.setattr(store, "meta", Held())
+        assert (await live_facts(service))[graph_id]["unread"]
     finally:
         await engine.shutdown()

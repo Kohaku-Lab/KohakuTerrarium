@@ -162,7 +162,7 @@ WORDS = {
     "timed out": ("已逾時", "已超时", "時間切れ", "시간 초과", "Zeit abgelaufen"),
     "done": ("完成", "完成", "完了", "완료", "fertig"),
     "queued": ("排隊中", "排队中", "順番待ち", "대기 중", "wartet"),
-    "away": ("離線", "不在线", "未接続", "연결 끊김", "getrennt"),
+    "away": ("離線", "离线", "未接続", "연결 끊김", "getrennt"),
     "outside KT": ("KT 以外", "KT 以外", "KT の外", "KT 외부", "außerhalb von KT"),
     "needs you": ("需要你", "需要你", "対応待ち", "응답 필요", "braucht dich"),
     "waiting for {name}": (

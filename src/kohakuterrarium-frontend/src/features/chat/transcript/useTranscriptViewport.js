@@ -527,7 +527,8 @@ export function useTranscriptViewport({
       if (noticeUp(viewport) === "reader") return
       if (isNearBottom.value && !isHistoryMode.value) goToTail(viewport)
     })
-    growthObserver.observe(content)
+    // With its padding, which keeps lines free of a figure on the composer.
+    growthObserver.observe(content, { box: "border-box" })
     growthViewport = viewport
     viewport.addEventListener("click", pauseGrowthFollow, true)
     viewport.addEventListener("keydown", pauseGrowthFollow, true)

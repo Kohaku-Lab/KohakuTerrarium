@@ -26,7 +26,7 @@ is already there.
 | Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
-| Choose [the model that draws](#the-model-that-draws) | Settings → **Models** → **Model for pictures**; for one chat **Pictures** in its model picker | `ctrl+k` → **Model for pictures** | `/model pictures` in `kt run` |
+| Choose [the model that draws](#the-model-that-draws) | Settings → **Models** → **Model for pictures**; for one chat **Pictures** in its model picker | `ctrl+k` → **Model for pictures** | `kt config pictures set model <name>`; in `kt run` `/model pictures` |
 | Start with another model once | | | `--llm <name>` with `kt ui`, `kt run` or `kt resume` |
 | Check that it works | | | `kt doctor`, or `kt doctor --ping` for one real request |
 
@@ -141,6 +141,9 @@ with its provider and its id. A provider of the type `openai` is asked in one of
 `generateContent`) at the base URL of that provider. KT waits up to ten minutes for a picture, and you can stop it
 meanwhile. What is drawn is counted under the costs of the conversation; for a model whose price KT
 does not know, the picture is counted without one.
+
+**What was tried.** KT follows the documentation of each service and was tested against stand-ins for them. No
+picture has been drawn by a real OpenAI, Gemini, OpenRouter or xAI key with it yet.
 
 A creature on a ChatGPT or Grok subscription has the tool by itself. For any other, write
 `image_gen` under `tools:` [in its config](configuration.md).

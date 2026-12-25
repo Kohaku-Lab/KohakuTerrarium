@@ -317,10 +317,11 @@ export default {
     "studioApp.create.pickSource": "选择作为起点的生物。",
     "studioApp.create.forkNote": "将 {source} 连同提示词复制到这个工作区，命名为 {name}。",
     "studioApp.run.label": "开始对话",
-    "studioApp.run.short": "对话",
+    "studioApp.run.short": "聊天",
     "studioApp.run.hint": "选它工作的文件夹，开始一段会留下来的对话",
     "studioApp.creature.more": "更多设置",
-    "studioApp.running.note": "以下生物仍按修改前的内容运行：{names}。新的会话才会应用这次的更改。",
+    "studioApp.running.note":
+      "这些生物还在按修改前的内容运行：{names}。新的对话才会用上这次的改动。",
     "studioApp.try.title": "试一下",
     "studioApp.try.noParams": "它不需要参数。",
     "studioApp.try.folder": "在哪个文件夹里运行",

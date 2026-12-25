@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "no proxy": (
         "不走 proxy",
-        "不经过代理",
+        "不经过网络代理",
         "プロキシなし",
         "프록시 없음",
         "kein Proxy",
@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "through the proxy {proxy}": (
         "走 proxy {proxy}",
-        "经过代理 {proxy}",
+        "经过网络代理 {proxy}",
         "プロキシ {proxy} を経由",
         "프록시 {proxy} 경유",
         "über den Proxy {proxy}",
@@ -283,7 +283,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No answer from the machine {name}.": (
         "電腦 {name} 沒有回應。",
-        "机器 {name} 没有回应。",
+        "机器 {name} 没有响应。",
         "マシン {name} から返事がありません。",
         "컴퓨터 {name}에서 응답이 없습니다.",
         "Keine Antwort von der Maschine {name}.",

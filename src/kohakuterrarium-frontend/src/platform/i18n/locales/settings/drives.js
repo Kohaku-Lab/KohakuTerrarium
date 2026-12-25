@@ -75,12 +75,12 @@ export default {
   "zh-CN": {
     "driveSettings.machine": "机器",
     "driveSettings.intro":
-      "驱力是生物会自己一直做下去的任务，不会在一次回答后结束。进行中的驱力在各会话的驱力面板里。",
+      "Drive 是生物会自己一直做下去的任务，不会回答一次就结束。进行中的 Drive 在各个对话的 Drive 面板里。",
     "driveSettings.notLoaded": "无法加载这些设置",
     "driveSettings.again": "再试一次",
     "driveSettings.broken": "配置文件无法读取",
     "driveSettings.broken.hint": "这里显示的是默认值。更改任何一项，就会重新写入文件。",
-    "driveSettings.on": "生物可以有驱力",
+    "driveSettings.on": "生物可以有 Drive",
     "driveSettings.afterRestart": "已保存，下次启动 KohakuTerrarium 时生效。",
     "driveSettings.notApplied": "已保存，但运行中的生物还没有应用。",
     "driveSettings.changedElsewhere":
@@ -88,9 +88,9 @@ export default {
     "driveSettings.amounts": "同时最多多少",
     "driveSettings.retry": "失败之后",
     "driveSettings.sizes": "大小上限（字节）",
-    "driveSettings.field.max_active_per_creature": "每只生物进行中的驱力",
-    "driveSettings.field.max_pending_per_graph": "每个会话等待中的驱力",
-    "driveSettings.field.max_consecutive_drive_turns": "驱力连续进行的轮数",
+    "driveSettings.field.max_active_per_creature": "每只生物进行中的 Drive",
+    "driveSettings.field.max_pending_per_graph": "每个对话等待中的 Drive",
+    "driveSettings.field.max_consecutive_drive_turns": "Drive 最多连续进行几轮",
     "driveSettings.field.dispatcher_concurrency": "同一时间开始几个",
     "driveSettings.field.max_attempts": "尝试次数",
     "driveSettings.field.initial_backoff_s": "第一次等待（秒）",
@@ -102,7 +102,7 @@ export default {
     "driveSettings.field.evidence_max_bytes": "完成的证明",
     "driveSettings.wake": "自己开始",
     "driveSettings.wake.hint":
-      "等待中的驱力若没有开始时间、也不必等别的事，就直接开始。关闭后会一直等到有人让它继续。",
+      "没有开始时间、也不用等别的事的 Drive，会直接开始。关闭后它会一直等到有人让它继续。",
     "driveSettings.kind.goal": "目标",
     "driveSettings.kind.generic": "其他任务",
     "driveSettings.twice": "有不止一个包提供这个种类，移除其中一个才能使用。",

@@ -134,7 +134,13 @@ WORDS = {
     "model": ("模型", "模型", "モデル", "모델", "Modell"),
     "move": ("移動", "移动", "移動", "이동", "bewegen"),
     "new channel": ("新頻道", "新频道", "新しいチャンネル", "새 채널", "neuer Kanal"),
-    "new drive": ("新 Drive", "新驱力", "新しいドライブ", "새 드라이브", "neuer Drive"),
+    "new drive": (
+        "新 Drive",
+        "新 Drive",
+        "新しいドライブ",
+        "새 드라이브",
+        "neuer Drive",
+    ),
     "new line": ("換行", "换行", "改行", "줄 바꿈", "neue Zeile"),
     "next": ("下一個", "下一个", "次へ", "다음", "weiter"),
     "next field": ("下一欄", "下一栏", "次の欄", "다음 칸", "nächstes Feld"),
@@ -402,14 +408,14 @@ WORDS = {
     ),
     "pause or resume the drive": (
         "暫停或繼續 Drive",
-        "暂停或恢复驱力",
+        "暂停或恢复 Drive",
         "ドライブを一時停止、または再開",
         "드라이브 일시 중지 또는 재개",
         "den Drive pausieren oder fortsetzen",
     ),
     "edit the drive or the note": (
         "編輯 Drive 或筆記",
-        "编辑驱力或笔记",
+        "编辑 Drive 或笔记",
         "ドライブやノートを編集",
         "드라이브나 노트 편집",
         "den Drive oder die Notiz bearbeiten",
@@ -423,7 +429,7 @@ WORDS = {
     ),
     "a new drive": (
         "新的 Drive",
-        "新的驱力",
+        "新 Drive",
         "新しいドライブ",
         "새 드라이브",
         "ein neuer Drive",
@@ -437,7 +443,7 @@ WORDS = {
     ),
     "the records of another creature, or of an agent that a plugin ran beside one": (
         "另一隻生物的紀錄，或外掛在旁邊跑的 agent 的紀錄",
-        "另一只生物的记录，或插件在旁边运行的代理的记录",
+        "另一只生物的记录，或插件在旁边运行的 Agent 的记录",
         "別のクリーチャー、またはプラグインが横で動かしたエージェントの記録",
         "다른 크리처의 기록, 또는 플러그인이 곁에서 실행한 에이전트의 기록",
         "die Aufzeichnungen einer anderen Kreatur oder eines Agents, den ein Plugin daneben laufen ließ",
@@ -647,7 +653,7 @@ WORDS = {
     ),
     "find in the conversation": (
         "在對話裡尋找",
-        "在对话里查找",
+        "在聊天记录里查找",
         "会話の中を検索",
         "대화에서 찾기",
         "im Gespräch suchen",
@@ -661,7 +667,7 @@ WORDS = {
     ),
     "top, bottom of the conversation": (
         "對話的開頭、結尾",
-        "对话的开头、结尾",
+        "聊天记录的开头、结尾",
         "会話の先頭、末尾",
         "대화의 처음, 끝",
         "Anfang, Ende des Gesprächs",
@@ -712,7 +718,7 @@ WORDS = {
     ),
     "when all creatures of the server do not answer: restart them": (
         "伺服器的生物都沒有回應時：重新啟動它們",
-        "服务器的生物都没有回应时：重新启动它们",
+        "服务器的生物都没有响应时：重新启动它们",
         "サーバーのクリーチャーがすべて応答しないとき：再起動する",
         "서버의 모든 크리처가 응답하지 않을 때: 다시 시작",
         "wenn keine Kreatur des Servers antwortet: neu starten",
@@ -720,14 +726,14 @@ WORDS = {
     "try now": ("現在就試", "现在就试", "今すぐ試す", "지금 시도", "jetzt versuchen"),
     "stop trying": (
         "不要再試",
-        "不再尝试",
+        "停止重试",
         "再試行をやめる",
         "그만 시도",
         "nicht mehr versuchen",
     ),
     "while the service of a model does not answer: ask it now": (
         "模型服務沒回應時：現在再試一次",
-        "模型的服务没有回应时：现在就再试",
+        "模型的服务没有响应时：现在就再试",
         "モデルのサービスが応答しない間：今すぐ試す",
         "모델 서비스가 응답하지 않을 때: 지금 다시 시도",
         "wenn der Dienst eines Modells nicht antwortet: jetzt versuchen",
@@ -748,7 +754,7 @@ WORDS = {
     ),
     "while the service of a model does not answer: stop trying": (
         "模型服務沒回應時：不要再試",
-        "模型的服务没有回应时：不再尝试",
+        "模型的服务没有响应时：停止重试",
         "モデルのサービスが応答しない間：再試行をやめる",
         "모델 서비스가 응답하지 않을 때: 그만 시도",
         "wenn der Dienst eines Modells nicht antwortet: nicht mehr versuchen",
@@ -776,7 +782,7 @@ WORDS = {
     ),
     "change the channel, when a creature reads it, or how many it may spawn": (
         "改頻道、生物什麼時候讀它，或它能開多少幫手",
-        "更改频道、生物何时读它，或它能派生的数量",
+        "更改频道、生物何时读它，或它能创建多少帮手",
         "チャンネル、クリーチャーが読むタイミング、または生成できる数を変更",
         "채널, 크리처가 읽는 때, 또는 만들 수 있는 수 변경",
         "den Kanal ändern, wann eine Kreatur ihn liest oder wie viele sie erzeugen darf",

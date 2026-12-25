@@ -4,7 +4,7 @@ WORDS = {
     "Chat app": ("聊天軟體", "聊天软件", "チャットアプリ", "채팅 앱", "Chat-App"),
     "Token (it is not shown): ": (
         "機器人的 token（不會顯示）：",
-        "令牌（token，不会显示）：",
+        "Token（不会显示）：",
         "トークン（表示されません）: ",
         "토큰(표시되지 않음): ",
         "Token (wird nicht angezeigt): ",
@@ -32,7 +32,7 @@ WORDS = {
     ),
     "For a group: add {name} to it and write there once: @{name} {code}": (
         "要在群組裡用，先把 {name} 加進去，再在那裡寫一次：@{name} {code}",
-        "要在群里用，先把 {name} 加进去，再在那里写一次：@{name} {code}",
+        "要在群里用，先把 {name} 拉进群，再在群里发一次：@{name} {code}",
         "グループで使うには: {name} を追加し、そこで一度こう書きます: @{name} {code}",
         "그룹에서 쓰려면: {name}을(를) 추가하고 거기에 한 번 쓰세요: @{name} {code}",
         "Für eine Gruppe: Nimm {name} dort auf und schreib einmal: @{name} {code}",
@@ -102,7 +102,7 @@ WORDS = {
     ),
     "only for you: the whole conversation appears there": (
         "只給你：整段對話都出現在那裡",
-        "只给你：整段对话都出现在那里",
+        "只给你：整段聊天都出现在那里",
         "自分だけ：会話のすべてがそこに出ます",
         "나만: 대화 전체가 거기에 나타납니다",
         "nur für dich: Das ganze Gespräch erscheint dort",

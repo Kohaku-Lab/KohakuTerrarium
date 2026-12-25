@@ -66,6 +66,8 @@ class MyHarnessCreature(ExternalCreature):
 | `async interrupt_turn()` | `interrupt` | 用户中断正在运行的轮次 |
 | `harness_state() -> dict` | `resume` | 每一轮之后和停止时；保存在会话中 |
 | `async restore_harness(state)` | `resume` | 恢复的会话的第一轮之前，且在保存状态的那台机器上；无法用它继续时抛出异常 |
+| `harness_place() -> str` | `fork` | 和 `harness_state()` 一起调用：这一轮之后，harness 的对话停在哪里；说不出来就返回 `""` |
+| `async fork_harness(state, place)` | `fork` | 会话的副本（“从这里开个新对话继续”、`/fork`）第一次打开时，代替 `restore_harness`：复制 `state` 的对话到 `place` 为止，在副本里继续，原来的对话不动；没办法复制就抛出异常 |
 | `async set_model(model, options)` | `model` | 切换模型后的下一轮之前 |
 | `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 换成新的文字时：第一轮之前、harness 压缩之后（`compact_done`）、`update_system_prompt(replace=True)` 之后、换了模型、没有恢复保存的状态，以及一天没有轮次之后又有改变 |
 
@@ -89,6 +91,7 @@ class MyHarnessCreature(ExternalCreature):
 | `approvals` | `host.request_approval()` | 没有审批往返 |
 | `interrupt` | `interrupt_turn()` 请求 harness 停止 | 中断只标记轮次并取消它正在等待的 KT 工具调用；轮次在 harness 结束时结束 |
 | `resume` | 保存并恢复 harness 状态；在另一台机器上，或 `restore_harness` 抛出异常时，会开始新的对话，聊天里会说明（类上的 `resumes_anywhere = True`：状态在每台机器上都有效） | 恢复的会话启动新的 harness；会话历史仍然可见 |
+| `fork` | 会话的副本会得到 harness 对话的副本，切在副本开始的地方 | 副本会开始新的 harness 对话，并以文本得到之前说过的内容，聊天里会说明。不知道切在哪里、在另一台机器上，或 `fork_harness` 抛出异常时也一样 |
 | `model` | 允许的切换会调用 `set_model()` | 拒绝切换模型并给出明确信息 |
 | `usage` | `host.emit_usage()` 更新 Token 和上下文占用；带 `cost_usd` 时也更新代理程序报告的金额。`prompt_tokens` 是这一轮的全部输入，包括缓存的部分；`context_used` 是上下文目前的占用量 | 没有用量更新 |
 | `activity` | `host.emit_activity()` 显示内置工具调用 | 不显示内置工具调用 |

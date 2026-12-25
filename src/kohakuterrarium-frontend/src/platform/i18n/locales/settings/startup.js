@@ -27,11 +27,11 @@ export default {
   "zh-CN": {
     "settings.startup.desc": "电脑重启后，是否自动启动 KohakuTerrarium。",
     "settings.startup.hint":
-      "登录这台电脑后，KT 就在后台运行。Gems 和驱力会继续活动，这个网页也照常打得开。",
+      "登录这台电脑后，KT 就在后台运行。Gems 和 Drive 会继续工作，这个网页也照常打得开。",
     "settings.startup.logout":
       "用户注销后 KT 会退出。要让它继续运行，请在那台电脑的终端里输入一次：",
     "settings.startup.hintThere":
-      "{computer} 上的 KT 会在它的用户登录那台电脑时启动。Gems 和驱力会继续活动，这个网页也照常打得开。",
+      "{computer} 上的 KT 会在它的用户登录那台电脑时启动。Gems 和 Drive 会继续工作，这个网页也照常打得开。",
     "settings.startup.others": "由管理这个 KT 的人更改。",
     "settings.startup.on": "开启",
     "settings.startup.off": "关闭",

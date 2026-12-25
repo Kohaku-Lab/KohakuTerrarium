@@ -53,7 +53,7 @@ WORDS: Table = {
     ),
     OPEN: (
         "這份紀錄已經在別處開著：{name}（PID {pid}）。請在那裡接著做，或先在那裡關掉。它的檔案：{path}",
-        "这个会话已在别处打开：{name}（进程 {pid}）。请在那里接着做，或先在那里关掉它。它的文件：{path}",
+        "这个对话已经在别处打开：{name}（进程 {pid}）。请在那里接着做，或先在那里关掉它。它的文件：{path}",
         "このセッションは別の場所で開かれています：{name}（プロセス {pid}）。そちらで続けるか、先にそちらで閉じてください。ファイル：{path}",
         "이 세션은 다른 곳에서 열려 있습니다: {name}(프로세스 {pid}). 거기서 이어 가거나 먼저 거기서 닫으세요. 파일: {path}",
         "Diese Sitzung ist in {name} (Prozess {pid}) geöffnet. Mach dort weiter oder schließ sie zuerst dort. Ihre Datei: {path}",

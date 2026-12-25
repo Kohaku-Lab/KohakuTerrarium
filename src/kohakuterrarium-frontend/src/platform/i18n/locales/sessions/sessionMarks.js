@@ -22,9 +22,9 @@ export default {
     "marks.hideWhenEnded": "结束后隐藏",
     "marks.hidden": "已隐藏",
     "marks.pinned": "已置顶",
-    "marks.show": "显示隐藏的会话",
-    "marks.stopShowing": "不再显示隐藏的会话",
-    "marks.count": "隐藏的会话：{n}",
+    "marks.show": "显示隐藏的对话",
+    "marks.stopShowing": "不再显示隐藏的对话",
+    "marks.count": "隐藏的对话：{n}",
     "marks.failed": "无法保存：{message}",
   },
   ja: {

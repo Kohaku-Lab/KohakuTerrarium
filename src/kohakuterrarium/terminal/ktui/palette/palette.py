@@ -75,6 +75,8 @@ class Palette:
         # answers :meth:`pick`
         self._waiting: asyncio.Future | None = None
         self._search: Search | None = None
+        # what :meth:`pick` lists is still being read, and enter came for the words typed
+        self._reading = self._entered = False
 
     @property
     def is_open(self) -> bool:
@@ -145,11 +147,12 @@ class Palette:
     ) -> str | None:
         """Lists what ``read`` returns and waits: the chosen action, or None when closed.
         A plain function runs in a thread. ``search`` hears what is typed and answers by :meth:`relist`.
+        Words and an enter typed before the list is there choose from it once it is.
         """
         done: asyncio.Future = asyncio.get_running_loop().create_future()
         await self.shell.close_dialogs()
         self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
-        self._waiting, self._search = done, search
+        self._waiting, self._search, self._reading = done, search, True
         try:
             if iscoroutinefunction(read):
                 rows = await read()
@@ -162,8 +165,10 @@ class Palette:
             if search is not None:
                 search.rows = rows
                 rows = search.entries
-            self._entries = rows
+            self._entries, self._reading = rows, False
             self._draw()
+            if self._entered:
+                self.choose()
         entry = await done
         return entry.action if entry is not None else None
 
@@ -180,13 +185,14 @@ class Palette:
         self._choose = choose
         self._entries = listed
         self.query, self.at = "", 0
-        self._line = app.bottom.add(
-            Composer(placeholder=hint, boxed=True, report_draft=True), index=0
-        )
-        self._mount(index=1)
-        self.shell.chrome.cover_input(True)
-        self._line.focus()
-        self.shell.refresh()
+        with app.batch():
+            self._line = app.bottom.add(
+                Composer(placeholder=hint, boxed=True, report_draft=True), index=0
+            )
+            self._mount(index=1)
+            self.shell.chrome.cover_input(True)
+            self._line.focus()
+            self.shell.refresh()
 
     def _mount(self, index: int) -> None:
         bottom = self.shell.app.bottom
@@ -218,6 +224,7 @@ class Palette:
             if node is not None:
                 node.remove()
         self._line = self._list = self._space = self._before = None
+        self._reading = self._entered = False
         done, self._waiting = self._waiting, None
         search, self._search = self._search, None
         if search is not None:
@@ -245,7 +252,7 @@ class Palette:
     # -- drawing --------------------------------------------------------
 
     def _typed(self, query: str) -> None:
-        self.query, self.at = query, 0
+        self.query, self.at, self._entered = query, 0, False
         self._draw()
         if self._search is not None:
             self._search.typed(query)
@@ -262,10 +269,13 @@ class Palette:
 
     def _listed(self) -> None:
         height = list_rows(self.shell.size[1])
+        nothing = Entry(name=say(NOTHING), tone="muted")
+        if self._reading:
+            nothing = self._entries[0]
         items = [
             row(entry, str(i), chosen=i == self.at)
             for i, entry in enumerate(self.shown)
-        ] or [row(Entry(name=say(NOTHING), tone="muted"), "0")]
+        ] or [row(nothing, "0")]
         empty = height - len(items)
         with self.shell.app.batch():
             self._list.update(items=items, selected=str(self.at), height=height)
@@ -324,6 +334,8 @@ class Palette:
             self._waiting = None
             self.close()
             choose(entry)
+        elif self._reading:
+            self._entered = bool(self.query.strip())
 
     def complete(self) -> None:
         """tab: a command goes into the input box, ready for what follows it."""

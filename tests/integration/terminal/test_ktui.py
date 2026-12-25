@@ -730,9 +730,27 @@ class Watch(BasePlugin):
 """
 
 
+@contextlib.contextmanager
+def _records_held(session: RemoteSession) -> Iterator[None]:
+    """The server does not answer what is asked of its records until this ends."""
+    answered, viewed = asyncio.Event(), session.viewed
+
+    async def late(view: str, **params) -> dict:
+        await answered.wait()
+        return await viewed(view, **params)
+
+    session.viewed = late
+    try:
+        yield
+    finally:
+        session.viewed = viewed
+        answered.set()
+
+
 async def _read_records(shell: KtuiShell, app: App) -> None:
     """The Debug page: a call with its result among the events, as text and as JSON, only the
-    calls, then the log following its newest line. Ends in the conversation."""
+    calls, then the log following its newest line. A server that is slow with its records is
+    waited for, and loses nothing that was typed. Ends in the conversation."""
 
     async def says(*words: str) -> None:
         def there() -> bool:
@@ -782,15 +800,20 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     await says("you     print please")
     app.inject({"key": "w"})
     await says("whose records", "watch · watcher")
-    app.inject({"text": "watcher"}, {"key": "enter"})
+    with _records_held(shell.engine.session):
+        app.inject({"text": "watcher"}, {"key": "enter"})
+        await says("watch · watcher", "reading the records…")
     await says("you     A PELICAN landed", "jot  gulls")
     app.inject({"key": "right"})
     await says("WATCH the shore.")
     app.inject({"key": "right"})
     await says("JOTTED gulls")
-    app.inject({"key": "w"})
-    await says("whose records", "watch · watcher")
-    app.inject({"text": "alice"}, {"key": "enter"})
+    with _records_held(shell.engine.session):
+        app.inject({"key": "w"})
+        await says("whose records")
+        app.inject({"text": "alice"}, {"key": "enter"})
+        await says("> alice", "reading the records…")
+        await _settled()
     await says("command", "took")
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")

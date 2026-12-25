@@ -24,7 +24,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "It runs on this computer, but the public address does not answer yet. It keeps trying; see how it is with: kt mcp-serve status": (
         "它已在這台電腦上執行，但公開位址還沒有回應。它會繼續嘗試；查看狀態：kt mcp-serve status",
-        "它已在这台电脑上运行，但公开地址还没有回应。它会继续尝试；查看状态：kt mcp-serve status",
+        "它已在这台电脑上运行，但公开地址还没有响应。它会继续尝试；查看状态：kt mcp-serve status",
         "このコンピューターでは動いていますが、公開アドレスがまだ応答しません。試し続けます。状態を見るには：kt mcp-serve status",
         "이 컴퓨터에서 실행 중이지만 공개 주소가 아직 응답하지 않습니다. 계속 시도합니다. 상태 보기: kt mcp-serve status",
         "Er läuft auf diesem Computer, aber die öffentliche Adresse antwortet noch nicht. Er versucht es weiter; der Stand: kt mcp-serve status",
@@ -52,7 +52,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT's own page has this address open too, so an agent may reach either of the two; to stop the other one, press Close under Settings > Phone and remote.": (
         "KT 自己的頁面也開著這個位址，agent 可能連到其中任何一個；要停掉另一個，請到「設定 > 手機與遠端」按關閉。",
-        "KT 自己的页面也开着这个地址，agent 可能连到其中任何一个；要停掉另一个，请到“设置 > 手机与远程”按关闭。",
+        "KT 自己的页面也开着这个地址，Agent 可能连到其中任何一个；要停掉另一个，请到“设置 > 手机与远程”按关闭。",
         "KT のページもこのアドレスを開いているため、エージェントはどちらにもつながる可能性があります。もう一方を止めるには、「設定 > スマホとリモート」で閉じてください。",
         "KT 자체 페이지도 이 주소를 열어 두어 에이전트가 둘 중 어느 쪽에든 닿을 수 있습니다. 다른 쪽을 멈추려면 설정 > 휴대폰과 원격에서 닫기를 누르세요.",
         "Die Seite von KT hat diese Adresse auch offen, ein Agent kann also bei beiden landen; um die andere zu beenden, schließe sie unter Einstellungen > Handy & Fernzugriff.",
@@ -248,7 +248,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "unresponsive": (
         "沒有回應",
-        "没有回应",
+        "没有响应",
         "応答なし",
         "응답 없음",
         "antwortet nicht",

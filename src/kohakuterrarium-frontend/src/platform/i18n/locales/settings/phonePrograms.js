@@ -20,11 +20,11 @@ export default {
   },
   "zh-CN": {
     "phonePrograms.update":
-      "KT 就在这个 App 里。要更新，请把新版 App 直接装上去，对话和设置都会保留。",
-    "phonePrograms.title": "这个 App 自带的程序",
+      "KT 就在这个应用里。要更新，直接用新版应用覆盖安装，对话记录和设置都会保留。",
+    "phonePrograms.title": "这个应用自带的程序",
     "phonePrograms.show": "许可条款",
     "phonePrograms.source":
-      "KT 附带这些程序，有的原封不动，有的稍作修改。它们的源代码、我们的修改和构建方式，都在同一版本 App 旁边的文件 {file}：",
+      "KT 附带这些程序，有的原样未改，有的稍作修改。它们的源代码、我们的修改和构建方式，都在同一版本应用旁边的文件 {file} 里：",
     "phonePrograms.releases": "KT 在 GitHub 的发布页",
   },
   ja: {

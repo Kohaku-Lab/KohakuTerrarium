@@ -4,21 +4,21 @@ WORDS = {
     # what waits in the other sessions of the server
     "{n} in another session": (
         "另一段對話有 {n} 件",
-        "另一个会话有 {n} 项",
+        "另一个对话里有 {n} 件",
         "別のセッションに {n} 件",
         "다른 세션에 {n}개",
         "{n} in einer anderen Sitzung",
     ),
     "{n} in other sessions": (
         "其他對話有 {n} 件",
-        "其他会话有 {n} 项",
+        "其他对话里有 {n} 件",
         "ほかのセッションに {n} 件",
         "다른 세션에 {n}개",
         "{n} in anderen Sitzungen",
     ),
     "waiting for you in other sessions": (
         "其他對話裡在等你的事",
-        "其他会话中等你的事",
+        "其他对话里等你的事",
         "ほかのセッションであなたを待っているもの",
         "다른 세션에서 기다리는 항목",
         "wartet in anderen Sitzungen auf dich",
@@ -32,21 +32,21 @@ WORDS = {
     ),
     "{n} sessions were cut off when KT restarted": (
         "KT 重新啟動時有 {n} 段對話中斷了",
-        "KT 重启时有 {n} 个会话中断了",
+        "KT 重启时有 {n} 个对话中断了",
         "KT の再起動で {n} 件のセッションが途切れました",
         "KT가 다시 시작되면서 세션 {n}개가 끊겼습니다",
         "{n} Sitzungen wurden beim Neustart von KT unterbrochen",
     ),
     "cut off when the creatures' process ended. Continue?": (
         "跑生物的 process 掛掉時中斷了，要接著做嗎？",
-        "运行生物的进程结束时中断了，要继续吗？",
+        "运行生物的进程退出时中断了，要继续吗？",
         "クリーチャーのプロセスが終了して途切れました。続けますか？",
         "크리처 프로세스가 종료되면서 끊겼습니다. 계속할까요?",
         "abgebrochen, als der Prozess der Kreaturen endete. Fortsetzen?",
     ),
     "{n} sessions were cut off when the creatures' process ended": (
         "跑生物的 process 掛掉時，有 {n} 段對話被打斷",
-        "运行生物的进程结束时有 {n} 个会话中断了",
+        "运行生物的进程退出时有 {n} 个对话中断了",
         "クリーチャーのプロセスが終了し、{n} 件のセッションが途切れました",
         "크리처 프로세스가 종료되면서 세션 {n}개가 끊겼습니다",
         "{n} Sitzungen brachen ab, als der Prozess der Kreaturen endete",
@@ -60,7 +60,7 @@ WORDS = {
     ),
     "needs you in other sessions": (
         "其他對話在等你",
-        "其他会话需要你",
+        "其他对话需要你",
         "ほかのセッションであなたの番",
         "다른 세션에서 응답 필요",
         "braucht dich in anderen Sitzungen",

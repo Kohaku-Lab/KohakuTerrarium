@@ -4,7 +4,7 @@ WORDS = {
     # the picture
     "{SENDS} sends   {LISTENS} listens   {BOTH} both": (
         "{SENDS} 傳送   {LISTENS} 收聽   {BOTH} 兩者",
-        "{SENDS} 发送   {LISTENS} 收听   {BOTH} 两者",
+        "{SENDS} 发言   {LISTENS} 收听   {BOTH} 两者",
         "{SENDS} 送信   {LISTENS} 受信   {BOTH} 両方",
         "{SENDS} 보냄   {LISTENS} 들음   {BOTH} 둘 다",
         "{SENDS} sendet   {LISTENS} hört   {BOTH} beides",
@@ -27,21 +27,21 @@ WORDS = {
     # the row and the column in a sentence
     "{who} sends to and listens to #{channel}.": (
         "{who} 傳送到並收聽 #{channel}。",
-        "{who} 发送到并收听 #{channel}。",
+        "{who} 在 #{channel} 发言并收听。",
         "{who} は #{channel} に送信し、受信もします。",
         "{who}은(는) #{channel}에 보내고 듣습니다.",
         "{who} sendet in #{channel} und hört zu.",
     ),
     "{who} sends to #{channel} and does not listen.": (
         "{who} 傳送到 #{channel}，但不收聽。",
-        "{who} 发送到 #{channel}，但不收听。",
+        "{who} 在 #{channel} 发言，但不收听。",
         "{who} は #{channel} に送信しますが、受信はしません。",
         "{who}은(는) #{channel}에 보내지만 듣지는 않습니다.",
         "{who} sendet in #{channel} und hört nicht zu.",
     ),
     "{who} listens to #{channel} and cannot send.": (
         "{who} 收聽 #{channel}，但不能傳送。",
-        "{who} 收听 #{channel}，但不能发送。",
+        "{who} 收听 #{channel}，但不能发言。",
         "{who} は #{channel} を受信しますが、送信はできません。",
         "{who}은(는) #{channel}을(를) 듣지만 보낼 수는 없습니다.",
         "{who} hört #{channel} und kann nicht senden.",
@@ -107,7 +107,7 @@ WORDS = {
     "Memory": ("記憶", "记忆", "メモリ", "메모리", "Gedächtnis"),
     "team": ("團隊", "团队", "チーム", "팀", "Team"),
     "kept": ("保留", "保留", "保存済み", "보관됨", "behalten"),
-    "Session": ("對話", "会话", "セッション", "세션", "Sitzung"),
+    "Session": ("對話", "对话", "セッション", "세션", "Sitzung"),
     "Latest on the channels": (
         "頻道上的最新訊息",
         "频道上的最新消息",
@@ -174,7 +174,7 @@ WORDS = {
     "runs in": ("執行位置", "运行位置", "実行場所", "실행 위치", "läuft"),
     "in this process": (
         "在這個 process 裡",
-        "在这个程序里",
+        "在这个进程里",
         "このプロセスの中",
         "이 프로그램 안",
         "in diesem Programm",
@@ -189,7 +189,7 @@ WORDS = {
     ),
     "this session does not run in the server now": (
         "這段對話現在不在伺服器上跑",
-        "这个会话目前没有在服务器里运行",
+        "这个对话现在没有在服务器里运行",
         "このセッションは今サーバーで動いていません",
         "이 세션은 지금 서버에서 실행되고 있지 않습니다",
         "diese Sitzung läuft gerade nicht auf dem Server",
@@ -236,21 +236,21 @@ WORDS = {
     "Creatures": ("生物", "生物", "クリーチャー", "크리처", "Kreaturen"),
     "how many may be alive below it, theirs included; now {alive}": (
         "它開出來的生物最多能有幾隻活著（它們再開的也算）；現在 {alive} 隻",
-        "下面最多能有几只活着的生物，包括它们再派生的；现在 {alive} 只",
+        "下面最多能有几只存活的生物，包括它们再创建的；现在 {alive} 只",
         "配下で動ける数。その配下も含みます。今は {alive}",
         "아래에 동시에 있을 수 있는 크리처 수(그 아래까지 포함). 지금 {alive}",
         "wie viele darunter leben dürfen, deren eigene mitgezählt; jetzt {alive}",
     ),
     "how many may be alive below each creature it spawns": (
         "它開出來的每隻生物，最多能再開幾隻活著的",
-        "它派生的每只生物下面最多能有几只活着的生物",
+        "它创建的每只帮手下面最多能有几只存活的生物",
         "生成したクリーチャーそれぞれの配下で動ける数",
         "생성한 크리처마다 그 아래에 있을 수 있는 크리처 수",
         "wie viele unter jeder Kreatur leben dürfen, die sie erzeugt",
     ),
     "how many may be alive below each one a privileged one made": (
         "特權生物開出來的每隻生物，最多能再開幾隻活著的",
-        "特权生物派生的每只生物下面最多能有几只活着的生物",
+        "特权生物创建的每只帮手下面最多能有几只存活的生物",
         "特権クリーチャーが作ったそれぞれの配下で動ける数",
         "특권 크리처가 만든 크리처마다 그 아래에 있을 수 있는 크리처 수",
         "wie viele unter jeder leben dürfen, die eine privilegierte erzeugt",
@@ -309,7 +309,7 @@ WORDS = {
     ),
     "the graph is gone": (
         "關係圖已經不在了",
-        "关系图已经不在了",
+        "这个团队已经不在了",
         "グラフがもうありません",
         "그래프가 더는 없습니다",
         "den Graphen gibt es nicht mehr",
@@ -330,14 +330,14 @@ WORDS = {
     ),
     "{name} now sends to #{channel}": (
         "{name} 現在傳送到 #{channel}",
-        "{name} 现在发送到 #{channel}",
+        "{name} 现在在 #{channel} 发言",
         "{name} が #{channel} に送信するようになりました",
         "{name}이(가) 이제 #{channel}에 보냅니다",
         "{name} sendet jetzt in #{channel}",
     ),
     "{name} no longer sends to #{channel}": (
         "{name} 不再傳送到 #{channel}",
-        "{name} 不再发送到 #{channel}",
+        "{name} 不再在 #{channel} 发言",
         "{name} は #{channel} に送信しなくなりました",
         "{name}이(가) 더는 #{channel}에 보내지 않습니다",
         "{name} sendet nicht mehr in #{channel}",
@@ -432,7 +432,7 @@ WORDS = {
     # creatures
     "{name} runs on {machine} in a session of its own: {why}": (
         "{name} 在 {machine} 上，自己一段對話裡跑：{why}",
-        "{name} 在 {machine} 上自己的会话里运行：{why}",
+        "{name} 在 {machine} 上单独的对话里运行：{why}",
         "{name} は {machine} で別のセッションとして動いています：{why}",
         "{name}은(는) {machine}에서 별도의 세션으로 실행됩니다: {why}",
         "{name} läuft auf {machine} in einer eigenen Sitzung: {why}",
@@ -540,7 +540,7 @@ WORDS = {
     ),
     "What {name} may spawn": (
         "{name} 能開多少幫手",
-        "{name} 可以派生多少",
+        "{name} 能创建多少帮手",
         "{name} が生成できる数",
         "{name}이(가) 생성할 수 있는 수",
         "Was {name} erzeugen darf",
@@ -561,7 +561,7 @@ WORDS = {
     ),
     "Remove {name}? Its session stays saved. This cannot be undone.": (
         "移除 {name}？它的紀錄會留著。移除就回不來了。",
-        "移除 {name}？它的会话会保留。这个操作无法撤销。",
+        "移除 {name}？它的对话记录会保留。这个操作无法撤销。",
         "{name} を削除しますか？セッションは保存されたままです。元に戻せません。",
         "{name}을(를) 제거할까요? 세션은 저장된 채로 남습니다. 되돌릴 수 없습니다.",
         "{name} entfernen? Die Sitzung bleibt gespeichert, sonst ist es endgültig.",
@@ -686,7 +686,7 @@ WORDS = {
     ),
     "In the conversation": (
         "算正在聊",
-        "算在对话中",
+        "算作参与中",
         "会話に参加中",
         "대화 중으로 침",
         "Im Gespräch",

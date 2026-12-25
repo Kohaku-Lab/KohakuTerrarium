@@ -52,7 +52,7 @@ WORDS = {
     ),
     "the KT server is not answering (log: {path})": (
         "KT 伺服器沒有回應（log：{path}）",
-        "KT 服务器没有回应（日志：{path}）",
+        "KT 服务器没有响应（日志：{path}）",
         "KT サーバーが応答しません（ログ: {path}）",
         "KT 서버가 응답하지 않습니다(로그: {path})",
         "Der KT-Server antwortet nicht (Protokoll: {path})",
@@ -109,7 +109,7 @@ WORDS = {
     ),
     "Paste the token of the bot": (
         "請貼上機器人的 token",
-        "请粘贴机器人的令牌（token）",
+        "请粘贴机器人 Token",
         "ボットのトークンを貼り付けてください",
         "봇의 토큰을 붙여 넣으세요",
         "Füge das Token des Bots ein",
@@ -173,14 +173,14 @@ WORDS = {
     ),
     "The token is not in the key store any more. Paste it again.": (
         "金鑰庫裡已經沒有這個 token。再貼一次。",
-        "密钥库里已经没有这个令牌。再粘贴一次。",
+        "密钥库里已经没有这个 Token，请重新粘贴。",
         "トークンがキーの保管場所にもうありません。もう一度貼り付けてください。",
         "키 보관소에 토큰이 더 이상 없습니다. 다시 붙여 넣으세요.",
         "Das Token ist nicht mehr im Schlüsselspeicher. Füge es noch einmal ein.",
     ),
     "The chat app did not answer ({error}). Look whether this computer is online, then try again.": (
         "聊天軟體沒有回應（{error}）。看看這台電腦有沒有連上網路，再試一次。",
-        "聊天软件没有回应（{error}）。看看这台电脑有没有连上网络，再试一次。",
+        "聊天软件没有响应（{error}）。看看这台电脑有没有连上网络，再试一次",
         "チャットアプリが応答しませんでした（{error}）。このコンピューターがオンラインか確かめて、もう一度試してください。",
         "채팅 앱이 응답하지 않았습니다({error}). 이 컴퓨터가 온라인인지 확인하고 다시 시도하세요.",
         "Die Chat-App hat nicht geantwortet ({error}). Sieh nach, ob dieser Computer online ist, und versuche es noch einmal.",
