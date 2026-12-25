@@ -19,7 +19,7 @@ tags:
 數十秒。
 
 對於偏向程式編寫 agent 風格的生物，這或許還能接受；但對於
-監控型或對話型生物，這就是產品缺陷。
+監控型或對話型生物，這就是產品的缺陷。
 
 ## 曾考慮的方案
 
@@ -138,7 +138,7 @@ tags:
 - `src/kohakuterrarium/builtins/user_commands/compact.py`：手動觸發的
   `/compact`。
 
-## 另請參閱
+## 延伸閱讀
 
 - [歷史與壓縮](../modules/history-and-compaction.md)：概念層面的說明。
 - [設定檔參考：`compact`](../../reference/configuration.md)：

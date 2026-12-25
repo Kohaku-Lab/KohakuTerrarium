@@ -206,7 +206,7 @@ HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / 對話模組�
 
 `api/deps.py:get_service()` 給 route handler 發出請求的帳號的 `TerrariumService`；需要這台電腦的執行期圖時使用它的引擎。對話的聊天 / 控制 route 走 Studio 的對話模組與引擎支撐的 `Creature.chat()` 語意。
 
-`serving/` 放啟動輔助 (`web.py`、`desktop/`、`tunnel/`) 與 process 的指標彙整 (`process_metrics.py`)。
+`serving/` 放啟動輔助 (`web.py`、`desktop/`)；`hosting/` 放 tunnel (`tunnel/`) 和整個 process 的指標彙整 (`process_metrics.py`)。
 
 
 ### 3.5 Compose 代數內部

@@ -231,7 +231,7 @@ tools: [read, grep, glob]
 
 ## 額度和壓縮
 
-`budget` 外掛每次執行重算，跟生物自己的額度分開。條目的 `budget_allocation` 給它自己一份；`budget_inherit: true` 則和生物共用，這時可能比自己限制更早停。改內建 sub-agent 時用 `plugins`、`max_turns`、`timeout` 就好。
+`budget` 外掛每次執行重算，跟生物自己的額度分開。條目的 `budget_allocation` 給它自己一份；`budget_inherit: true` 則和生物共用，這時可能比自己限制更早停。
 
 需要較長 context 的自訂 sub-agent 請明確開壓縮：
 

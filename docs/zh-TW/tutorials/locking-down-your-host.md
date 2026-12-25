@@ -467,13 +467,13 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 一律要 token
 
 | 送出的樣子 | 是什麼 |
 |---|---|
-| `Authorization: Bearer <host_token>` | L1（主機 token） |
+| `Authorization: Bearer <host_token>` | L2（主機 token） |
 | `Cookie: kt_session=<id>` | L4（登入的人，HTTP） |
 | `Authorization: Bearer <api_token>` | L4（個人的 API token，給 CLI 或手機） |
 | `X-Admin-Token: <admin_token>` | L3（管理員才能做的事） |
-| WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1（WebSocket） |
+| WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L2（WebSocket） |
 | WS `?kt_ticket=<ticket>` | 每一層都可以：給位址不同的網頁開一個 WebSocket（只能用一次，30 秒內） |
-| WS `?token=<host_token>`（備用） | L1（WebSocket，會寫進 log） |
+| WS `?token=<host_token>`（備用） | L2（WebSocket，會寫進 log） |
 
 <a id="探測啟用了哪些層無需認證"></a>
 

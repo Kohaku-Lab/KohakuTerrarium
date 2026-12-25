@@ -11,7 +11,7 @@ tags:
 
 **小工具（widget）**是生物放進對話的互動介面：畫布裡的應用、聊天裡的卡片、側邊的表單。小工具由網頁的 **renderer** 畫出來，終端機裡也有一部分；它用訊息跟生物往來。
 
-有兩個內建的選用外掛，讓生物的回答不只有文字：
+有兩個內建外掛（預設開啟）讓生物的回答不只有文字：
 
 | 外掛 | 生物怎麼用 | renderer | 生物寫的內容 |
 |---|---|---|---|
@@ -33,7 +33,7 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 檔案 |
 |---|---|---|---|
 | 對執行中的某隻生物關掉或打開行內 UI 或畫布 | 在它的聊天打 `/plugin disable ui.declarative`; `ui.apps` | 相同 | |
-| 寫進生物本身 | **Studio** → 該生物 → **習慣** | | 生物設定的 `plugins:` |
+| 寫進生物本身 | **Studio** → 該生物 → **外掛** | | 生物設定的 `plugins:` |
 
 ## 呈現你的回答
 
@@ -47,6 +47,8 @@ tags:
 ## 行內 UI
 
 ### 打開它
+
+它預設就是開的。要在設定檔裡明寫，就加一項：
 
 ```yaml
 plugins:
@@ -156,7 +158,7 @@ Rich CLI（`kt run --mode cli`）和 TUI 把每個完成的區塊印成文字：
 
 ## 畫布（`canvas`）
 
-在生物上打開這個外掛：
+這個外掛預設就是開的。要改它的選項，在設定檔裡寫一項：
 
 ```yaml
 plugins:
@@ -236,9 +238,6 @@ plugins:
 - **問一個問題。** `await context.widgets.ask(renderer, spec, names={...}, timeout_s=..., **open_options)` 打開小工具、回第一則名稱在 `names` 裡的訊息（逾時或關閉是 `None`），任何情況結束都關掉小工具（取消也算）。小工具一出現就送的回答也留著。建議用它而不是 `open` + `wait` + `close`。
 - **可見性。** 需要 renderer 的工具宣告 `requires_renderers = frozenset({"pkg.board"})`；沒有連著的 client 能畫時模型看不到，提示詞也沒有。
 - **前端。** 用 `kind: widget` 貢獻和 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 註冊 renderer（見 [UI 擴充](ui-extensions.md)）。元件拿到 `widget`（`id`、`spec`、`state`、`surface`……）和 `host`（`send`、`setState`、`openInCanvas`、`theme`）。
-- **前端。** 用 `kind: widget` 貢獻與 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 註冊渲染器（見
-  [UI 擴充](ui-extensions.md)）。元件會得到 `widget`（`id`、`spec`、`state`、`surface`……）與 `host`（`send`、
-  `setState`、`openInCanvas`、`theme`）。
 - **renderer 的 hook。** 在應用程式本身註冊的 renderer（`src/ext/kinds/chat/widgets.js` 的 `registerWidgetRenderer`，共用聊天套件也有匯出）還能給其他函式。前三個用 `{widget, store, tab}` 呼叫。`store` 是帶來這個小工具的連線所屬聊天 store；`submitWidgetMessage(tab, widget.id, name, data)` 回生物，`ownsInput(ids)` 說那些輸入 id 裡有沒有這個 store 送的。
   - `onOpen`：每個小工具一次，open 訊框從即時連線到時跑，不管聊天是否已有它那一列。
   - `onClose`：即時打開的小工具一次。收到 close 訊框時跑（`ctx.reason` 是伺服器給的原因）；store 放棄連線時也跑，`ctx.reason = "disconnected"`（socket 關了不再重連，或 store 解除或改綁定）。短暫重連不關小工具。
