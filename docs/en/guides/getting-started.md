@@ -90,8 +90,10 @@ teams (the apps bring it along), and `kt-claude-code` or `kt-agy` when Claude Co
 computer. One press installs one. Later the Lab page and one line in the terminal interface name those that are still
 missing, until you install them or press **No, thanks**; in the terminal that is in `/setup`. The Library shows them first.
 
-On a phone that runs KT by itself, Claude Code, Antigravity and Grok are listed too. They run on a computer: start KT
-there, and **Connect to KT on a computer** on the phone opens the way to it.
+The Android app asks one thing before all this: **Connect to my computer**, where KT runs on the computer and the phone
+is its screen, or **Run on this phone**, where KT and its creatures run in the app. Both can stay side by side; see
+[The Android app](use-from-outside.md#the-android-app). On a phone that runs KT by itself, Claude Code, Antigravity and
+Grok are listed too. They run on a computer: **Connect to KT on a computer** opens the way to it.
 
 The pages explain themselves when you first need them. The first time you open Studio, a session with its graph, a
 second creature's channels, a canvas, the Library, or the settings for other machines, use from outside and

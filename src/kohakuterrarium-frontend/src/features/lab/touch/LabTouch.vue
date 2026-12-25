@@ -16,7 +16,7 @@
       </template>
     </TouchHeader>
 
-    <PlaceLine class="shrink-0" />
+    <PlaceLine v-if="!asksPlace()" class="shrink-0" />
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
@@ -103,6 +103,7 @@ import SessionSheet from "@/features/lab/touch/SessionSheet.vue"
 import { asksOf } from "@/state/waiting/asks"
 import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/lab/shared/LabStart.vue"
+import { asksPlace } from "@/features/setup/way"
 import LabOffers from "@/features/setup/offers/LabOffers.vue"
 import BrandMark from "@/design/marks/BrandMark.vue"
 import { machineText, whenLabel } from "@/state/sessions/saved/historyRows"

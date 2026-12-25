@@ -154,3 +154,17 @@ async def test_a_lesson_begins_in_the_page_and_an_account_gets_none_of_the_host(
     with pytest.raises(InvalidRequestError, match="no lesson 'outside'.*graph"):
         await point(node, user, {"lesson": "outside"})
     open_page.cancel()
+
+
+async def test_the_way_to_the_computer_is_a_lesson_only_where_kt_runs_on_a_phone(
+    tmp_path, monkeypatch
+):
+    node, owner = _Node(), _reach(tmp_path, runs_host=True)
+    with pytest.raises(InvalidRequestError, match="no lesson 'to-computer'"):
+        await point(node, owner, {"lesson": "to-computer"})
+    open_page = asyncio.ensure_future(pages_of(node).follow(_PageThatShows()))
+    await asyncio.sleep(0)
+    monkeypatch.setenv("KT_PROFILE", "mobile")
+    await point(node, owner, {"lesson": "to-computer"})
+    assert pages_of(node).last_guide().steps[0]["control"] == "place.choose"
+    open_page.cancel()

@@ -160,6 +160,14 @@ class TestStrangers:
             assert answer.headers["cache-control"] == "no-store"
             assert answer.headers["x-frame-options"] == "DENY"
 
+    def test_any_page_learns_that_a_kt_is_here_and_nothing_else(self, client):
+        mark = "access-control-allow-origin"
+        page = {"Origin": "http://127.0.0.1:8001"}
+        known = client.get("/healthz", headers=page)
+        assert (known.status_code, known.headers[mark]) == (401, "*")
+        assert known.json()["detail"]["error"] == "pairing_required"
+        assert mark not in client.get("/api/sessions", headers=page).headers
+
     def test_a_refusal_is_signed_for_a_checker(self, client, entrance):
         answer = client.get("/api/x", headers={CHECK_HEADER: "abc"})
         assert answer.headers[PROOF_HEADER] == entrance.gate.proof("abc")

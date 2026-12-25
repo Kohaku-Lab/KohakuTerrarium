@@ -7,7 +7,8 @@ The Android APK ships:
 - A bundled sandbox of static Linux binaries — **not committed**;
   fetched by CI at build time
 - A foreground service that boots `kt serve` on loopback; a WebView
-  loads the frontend pointed at the embedded host
+  loads the frontend pointed at the embedded host, or the page of
+  a computer at the computer's own address
 
 This directory holds the packaging metadata + helper scripts.  The
 generated APK / AAB / Briefcase build outputs live under
@@ -20,7 +21,7 @@ generated APK / AAB / Briefcase build outputs live under
 | `sandbox_manifest.toml` | Pinned versions + SHA256 of every static binary, per ABI.  Source of truth for the bundled sandbox. |
 | `fetch_sandbox.py` | CI script: downloads each artifact, verifies SHA256, extracts (tarballs) or copies (direct), lays out `bin/<abi>/<name>`.  Emits `bin/manifest.json` for the runtime extraction helper. |
 | `bin/` (gitignored) | CI-populated.  Do not commit. |
-| `template/` | The Java of the app: the WebView activity and the foreground service.  `postcreate.py` copies it in. |
+| `template/` | The Java of the app and the resources it needs: the WebView activity, which KohakuTerrarium it shows (the one on the phone, or the page of a computer), and the foreground service.  `postcreate.py` copies them in. |
 | `device-checks.md` | What to try on a real phone before an APK is released. |
 
 ## Bumping a binary version

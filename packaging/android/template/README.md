@@ -10,12 +10,24 @@ Briefcase-generated tree between ``briefcase create android`` and
 ## What we drop in
 
 - ``app/src/main/java/org/kohaku/terrarium/MainActivity.java`` —
-  UI-only activity.  WebView host that polls
+  UI-only activity.  Opens the page of a computer when one was
+  used last; otherwise a WebView host that polls
   ``<configDir>/port.txt`` for the bound port the host service
   writes, then loads ``http://127.0.0.1:<port>/``.  Handles
   ``ktconnect://`` deep links via ``onNewIntent`` (the manifest
   declares ``android:launchMode="singleTop"`` to keep deep-link
   re-entries on the same Activity instance).
+
+- ``app/src/main/java/org/kohaku/terrarium/Places.java`` — which
+  KohakuTerrarium the app shows: the one on the phone, or the page
+  of a computer at the computer's own address.  Kept over restarts.
+
+- ``app/src/main/res/xml/network_security_config.xml`` — permits
+  addresses without TLS, which a KT in the home network has.  The
+  file Briefcase generates permits only the phone itself.
+
+- ``app/src/main/res/values*/kohaku_words.xml`` — what the activity
+  says while it has no page to show, in the languages of the page.
 
 - ``app/src/main/java/org/kohaku/terrarium/KohakuHostService.java`` —
   foreground service that owns Python's lifecycle.  Extracts the
@@ -49,7 +61,8 @@ These come through Briefcase's documented
 
 ## What `postcreate.py` does (because Briefcase has no knob for it)
 
-- Copies the two ``.java`` files above into the generated tree
+- Copies the ``.java`` files and the resources above into the
+  generated tree
 - Mounts the busybox bin tree (from ``packaging/android/bin/``)
   under ``app/src/main/assets/sandbox/bin/``
 - Patches the generated manifest's launcher
