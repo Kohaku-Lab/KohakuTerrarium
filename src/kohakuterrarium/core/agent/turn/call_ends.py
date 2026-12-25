@@ -93,13 +93,22 @@ class AgentCallEndsMixin:
         if any(map(is_asked_by_person, events)):
             self.person_asked_at = datetime.now(timezone.utc).isoformat()
 
+    @property
+    def has_open_work(self) -> bool:
+        """Whether the last turn was stopped, or something is not answered yet."""
+        last = self.controller.conversation.get_last_message()
+        answered = last is None or (last.role == "assistant" and not last.tool_calls)
+        return bool(self._turn_stopped) or not answered
+
     def allow_more(self) -> bool:
-        """Raise the limit of a plugin that ended the last turn, and go on with it.
+        """Raise the limit of a plugin that is reached, and go on with what it stopped.
 
         False when no limit is reached.
         """
         if self.plugins is None or not self.plugins.allow_more():
             return False
+        if not self.has_open_work:
+            return True
         detail = "the user allows more than the limit"
         self.post_event(
             go_on_event(MORE_ALLOWED, _MORE_TEXT, detail, shown=_MORE_SHOWN)

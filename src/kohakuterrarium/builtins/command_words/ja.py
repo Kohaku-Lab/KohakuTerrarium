@@ -561,6 +561,8 @@ WORDS = {
     "Go on beyond the money limit that ended the turn": "ターンを終わらせた金額の上限を超えて続行",
     "The creature goes on.": "クリーチャーは作業を続けます。",
     "The money limit is not reached, so nothing was changed.": "金額の上限には達していないため、何も変更していません。",
+    "{command} allows more; then ask again.": "{command} で上限を上げられます。そのあと、もう一度質問してください。",
+    "More is allowed. Ask again.": "上限を上げました。もう一度質問してください。",
     "{command} goes on.": "{command} で続行します。",
     "Stopped": "停止しました",
     # /persistent and /computer

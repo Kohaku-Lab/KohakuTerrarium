@@ -545,6 +545,8 @@ WORDS = {
     "Go on beyond the money limit that ended the turn": "超過讓這一輪結束的金額上限，繼續做下去",
     "The creature goes on.": "生物繼續做下去。",
     "The money limit is not reached, so nothing was changed.": "還沒到金額上限，所以什麼都沒有改。",
+    "{command} allows more; then ask again.": "{command} 會放寬上限；之後再問一次。",
+    "More is allowed. Ask again.": "上限已放寬，請再問一次。",
     "{command} goes on.": "{command} 可以繼續。",
     "Stopped": "已停止",
     # /persistent and /computer

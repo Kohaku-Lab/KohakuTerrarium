@@ -21,7 +21,7 @@ from urllib.parse import quote
 from kohakutui import App, Event
 from kohakutui.ui import Button, Card, Component, Composer, Node
 
-from kohakuterrarium.builtins.command_words.turn_error import said_reason
+from kohakuterrarium.builtins.command_words.turn_error import ASK_AGAIN, said_reason
 from kohakuterrarium.terminal.ktui.remote.absence import absence_of
 from kohakuterrarium.terminal.ktui.around.gems.gems import Gems
 from kohakuterrarium.terminal.ktui.around.kt import Kt
@@ -73,6 +73,7 @@ from kohakuterrarium.terminal.ktui.history.turns import Part
 from kohakuterrarium.terminal.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.terminal.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.terminal.ktui.view.view import CreatureView
+from kohakuterrarium.terminal.ktui.view.state import MORE_BESIDE
 from kohakuterrarium.terminal.ktui.words import reason_of, say
 from kohakuterrarium.terminal.ktui.words_of_the_engine import tell
 from kohakuterrarium.core.token_ledger import context_figures
@@ -648,7 +649,11 @@ class KtuiShell(ShellInput):
             case "outage_stop":
                 self.focused.agent.outage.stop_trying()
             case "allow_more":
+                view = self.focused.view
                 self.focused.agent.allow_more()
+                if view.more == MORE_BESIDE:
+                    view.more = False
+                    view.render("notice", say(ASK_AGAIN), "accent", None)
             case "get_converter":
                 self.spawn(self.converter.for_shown())
             case "unqueue":

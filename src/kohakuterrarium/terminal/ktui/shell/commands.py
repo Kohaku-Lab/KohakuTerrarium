@@ -413,6 +413,8 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         if view.takes_answer(getattr(result, "answer_id", "")):
             view.render("error", said_reason(str(result.error)))
     elif result.output and result.consumed:
+        if name == "more":
+            view.more = False
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
         if view.takes_answer(getattr(result, "answer_id", "")):

@@ -161,8 +161,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
-        # a limit ended its last turn, and the user can let it go on
-        self.more = False
+        # a limit ended its last turn, or only a side conversation (MORE_BESIDE), and the
+        # user can allow more
+        self.more: bool | str = False
         # the requests a service has not begun to answer, as ``SilenceDesk`` tells them
         self.silence: list[dict[str, Any]] = []
         # a sentence that stands below the conversation, and its row while it is shown
