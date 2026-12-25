@@ -86,10 +86,19 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 在 `data_dir()` 裡有檔案的外掛，可能比使用者更久地記得一個工作階段。引用之前先問：
 
 ```python
-known = await context.sessions(self.notes)          # 它記下的 id，按工作階段
-for session_id, info in known.items():
-    if info.state == "deleted":
-        self.forget(session_id)
+from kohakuterrarium.modules.plugin import BasePlugin, PluginContext
+
+class Diary(BasePlugin):
+    name = "diary"
+
+    def __init__(self, options=None):
+        super().__init__()
+        self.notes = {}                 # 它記下的 id，按工作階段
+
+    async def on_load(self, context: PluginContext) -> None:
+        for session_id, info in (await context.sessions(self.notes)).items():
+            if info.state == "deleted":
+                del self.notes[session_id]
 ```
 
 生物所在工作階段的 id 是 `context.session_store.load_meta()["session_id"]`。`SessionInfo` 的欄位：

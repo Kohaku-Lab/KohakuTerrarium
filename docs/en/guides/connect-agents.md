@@ -38,7 +38,7 @@ do? The answer decides how it comes in.
 
 ## Where to set it
 
-| Place | Web page, desktop app, phone | ktui | Command line |
+| Place | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Any time | Settings → **Claude Code, Codex, agy …**; or `Ctrl+K` → **Connect Claude Code** | `/invite`, or `/setup` | `kt link` |
 | In a session | **+** in the list of agents → **Claude Code, Codex, agy …** | `/invite` | `kt link add`, `kt link invite` |

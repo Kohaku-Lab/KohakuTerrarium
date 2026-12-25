@@ -86,10 +86,19 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 在 `data_dir()` 里有文件的插件，可能比用户更久地记得一个会话。引用之前先问：
 
 ```python
-known = await context.sessions(self.notes)          # 它记下的 id，按会话
-for session_id, info in known.items():
-    if info.state == "deleted":
-        self.forget(session_id)
+from kohakuterrarium.modules.plugin import BasePlugin, PluginContext
+
+class Diary(BasePlugin):
+    name = "diary"
+
+    def __init__(self, options=None):
+        super().__init__()
+        self.notes = {}                 # 它记下的 id，按会话
+
+    async def on_load(self, context: PluginContext) -> None:
+        for session_id, info in (await context.sessions(self.notes)).items():
+            if info.state == "deleted":
+                del self.notes[session_id]
 ```
 
 生物所在会话的 id 是 `context.session_store.load_meta()["session_id"]`。`SessionInfo` 的字段：

@@ -130,10 +130,19 @@ A plugin with files in `data_dir()` may know a session longer than the user keep
 you quote one:
 
 ```python
-known = await context.sessions(self.notes)          # the ids it kept, by session
-for session_id, info in known.items():
-    if info.state == "deleted":
-        self.forget(session_id)
+from kohakuterrarium.modules.plugin import BasePlugin, PluginContext
+
+class Diary(BasePlugin):
+    name = "diary"
+
+    def __init__(self, options=None):
+        super().__init__()
+        self.notes = {}                 # the ids it kept, by session
+
+    async def on_load(self, context: PluginContext) -> None:
+        for session_id, info in (await context.sessions(self.notes)).items():
+            if info.state == "deleted":
+                del self.notes[session_id]
 ```
 
 The id of the session a creature is in is `context.session_store.load_meta()["session_id"]`.

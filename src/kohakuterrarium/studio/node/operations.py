@@ -159,6 +159,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.rename",
             "raising.restore",
             "raising.say_to_both",
+            "raising.show",
             "raising.start_over",
             "raising.wake",
             "raising.work_in",
