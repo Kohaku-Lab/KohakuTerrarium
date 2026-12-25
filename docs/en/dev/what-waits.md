@@ -26,6 +26,8 @@ clears the others.
    `GET /api/symbionts`. A question has the same id everywhere.
 4. **`/ws/changes` says that it changed** (`open_sessions`, `symbionts`), at most twice a second. What no engine
    event tells (a question of a Symbiont, one declined in a session that sleeps) is said with `tell_asked(service)`.
+   An answer that is held for a machine that is away, or taken back, is told as the kind `held` too: an open chat
+   then reads what is held.
 
 A client reads the list when it is told, and only without the line on a beat of its own.
 
@@ -60,9 +62,11 @@ keeper, the trial and the two sides of a comparison. A row of such a session lea
 - **A hidden page** keeps the line only when it shows something outside itself (title, icon, tray, notifications),
   and then only for the two lists above (`hearHidden` in `serverChanges/feed.js`). The server reads them for it at news,
   and every 32 seconds without. A phone puts a hidden page to sleep; web push stands in for it.
-- **A machine that is away** gets the answer once it is back. In its session a question can still be answered; the answer
-  waits at the server and can be taken back until then. The lists of other pages have what waits from the machine itself:
-  they leave its questions out and have them again with it. A notification that was sent stays meanwhile.
+- **A machine that is away** has no engine to ask, so its questions are read from the copy of its session
+  (`studio/attach/asked_away.py`) and named with `away_at`, the machine. They are listed, counted and notified like
+  the rest, and every place says that the machine hears the answer when it is back. The host holds the answer
+  (`studio/attach/held_inputs.py`); from then on the question waits for nobody, and is there again when the answer is
+  taken back. What is to be stopped, or goes on on another machine, asks nothing.
 - **A stopped session** keeps its open question, and the answer brings the session back. A creature that is removed takes
   its question with it.
 - **An account whose node process sleeps or starts** (`OwnDirectory.is_current` is false) is listed by what the files of
@@ -70,7 +74,7 @@ keeper, the trial and the two sides of a comparison. A row of such a session lea
 - **After a restart of KT** an open question of `ask` is there again from the session. A permission belongs to the
   call that was cut off, and goes with it.
 - **"Never ask again"** given in one process is taken up by the node process within a second
-  (`studio/node/process.py`).
+  (`studio/node/process.py`), and by every worker (`studio/sessions/cluster/host_settings.py`).
 
 ## A new place
 
