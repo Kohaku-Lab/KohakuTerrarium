@@ -72,7 +72,7 @@ def _who_waits(
 ) -> list[str]:
     """The creator of the sender while that one still owes it an answer."""
     sender = engine._creatures.get(message.sender_id)
-    if not getattr(sender, "owes_answer", False):
+    if sender is None or not sender.duty.owes:
         return []
     creator = creator_ids(engine, sender)
     return [one.id for one in listeners if one.id in creator]
@@ -159,7 +159,10 @@ def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> 
     if others and not any(one.is_unknown for one in listeners):
         names = ", ".join(sorted(one.name for one in listeners)) or "nobody"
         unknown = ", ".join(f"@{name}" for name in dict.fromkeys(others))
-        lines.append(f"Nobody here is called {unknown}. Listeners: {names}.")
+        lines.append(
+            f"Nobody here is called {unknown}. Listeners: {names}. "
+            "Who joins under that name reads it then."
+        )
     return " ".join(lines)
 
 

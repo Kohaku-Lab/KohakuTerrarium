@@ -12,10 +12,10 @@ from typing import Any
 from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.spawn.answer import (
     is_at_work,
-    team_elsewhere,
+    is_working,
     waits_for_user,
-    works,
 )
+from kohakuterrarium.terrarium.spawn.elsewhere import team_elsewhere
 from kohakuterrarium.terrarium.task.rest import OnlyServers
 
 # How often to look for an end that nobody tells of: on another machine, or of a program
@@ -55,7 +55,7 @@ class GivenAway:
         working, silent = await self._team(creature)
         before = self._working.get(creature_id, set())
         self._working[creature_id] = working
-        in_turn = works(creature)
+        in_turn = is_working(creature)
         if in_turn:
             self._ended_at.pop(creature_id, None)
         elif silent & (before - working):
@@ -89,7 +89,7 @@ class GivenAway:
         below = descendants(graph, creature.creature_id) if graph is not None else ()
         for member in filter(None, map(engine._creatures.get, below)):
             if (
-                is_at_work(member)
+                is_at_work(engine, member)
                 or (member.is_running and waits_for_user(member))
                 or await self._jobs_run(member)
             ):

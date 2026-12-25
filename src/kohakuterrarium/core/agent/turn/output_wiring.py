@@ -137,7 +137,6 @@ class AgentOutputWiringMixin:
             "content": content,
             "source_event_type": trigger_event.type,
             "turn_index": turn_index,
-            "entries": entries,
             **({"failed": failed} if failed else {}),
         }
         note = self._unfinished_note(trigger_event, ending)
@@ -149,6 +148,7 @@ class AgentOutputWiringMixin:
             if entries:
                 await resolver.emit(
                     **turn,
+                    entries=entries,
                     note=note,
                     **({"passed": passed} if passed else {}),
                     **({"ends": True} if ends else {}),

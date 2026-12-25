@@ -14,7 +14,7 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | config_path | string | this or `bud_of` | Creature folder or `@pkg/creatures/<name>` |
-| bud_of | string | this or `config_path` | A creature of your team, or you: the new one begins as its copy |
+| bud_of | string | this or `config_path` | Copy this member of your team, or you, with all it knows; `task` says what is new |
 | name | string | no | Runtime name; defaults to the config's |
 | task | string | no | First message, sent once it is on its channels |
 | channels | array | no | Existing channels to put it on, with those whose work touches its own |
@@ -30,15 +30,13 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 - You are told when it fails, ends silently or is cut by a restart.
 - It takes your approval, sandbox and other plugin policies, and is never
   privileged.
-- Refused when you, one above you or the group has as many creatures as may be.
-  Remove a finished member, or ask your creator or the user for more.
-- With `bud_of` it begins with the model, tools, settings, notes and whole
-  conversation of that creature, so `task` needs to say only what is new. Running
-  jobs, timers and Drives stay with the first one.
-- The result says how many live below you (`team_size`) and how many may live
-  below the new one (`spawn_limit`).
+- Refused when there are as many creatures as may be: remove a finished member, or
+  ask your creator or the user for more.
 
 ## Reference
+
+The result says how many live below you (`team_size`) and how many may live below the
+new one (`spawn_limit`). It is refused when you, one above you or the group is full.
 
 A limit counts every living creature below one: children and theirs. A privileged
 creature has none. The creatures it spawns may have 16 each, theirs 8, then 4,
@@ -48,9 +46,10 @@ creature has none. The creatures it spawns may have 16 each, theirs 8, then 4,
 every line in Settings. `limit` there is the number for one creature. The config
 of a spawned creature and `spawn_limit` only lower it; the user can raise it.
 
-A creature made with `bud_of` works in a copy of the Git project on a branch of its
-own; the result has its `pwd` and `branch`, and `git merge` brings its commits to
-you. Outside a Git project, or when `pwd` is the folder of the first one, both work
+A creature made with `bud_of` begins with the model, tools, settings, notes and
+conversation of the first one. Running jobs, timers and Drives stay with that one. It
+works in a copy of the Git project on a branch of its own; the result has its `pwd`
+and `branch`, and `git merge` brings its commits to you. Outside a Git project, or when `pwd` is the folder of the first one, both work
 in the same folder. It listens and sends on the same channels and has none of the
 output wires. `llm` does not go with it, and `machine` only when it is the one that
 creature runs on. A creature run by another program, such as Claude Code, cannot be
