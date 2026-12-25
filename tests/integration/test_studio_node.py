@@ -540,6 +540,8 @@ async def _raise_creatures(
     assert (await ask("raising.end_comparison", at=at))["compared"] is None
     await ask("raising.go_back", at=at, generation=first)
     assert prompt.read_text(encoding="utf-8") == before
+    given = await ask("raising.give", at=at, values={"KT_NOBODY_ASKED": "x"})
+    assert given["needs"] == []
     elsewhere = str(script.root / "elsewhere")
     moved = await ask("raising.work_in", at=at, folder=elsewhere)
     assert moved["trial"]["works_in"] == elsewhere
