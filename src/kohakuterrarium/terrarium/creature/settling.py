@@ -1,7 +1,7 @@
 """The settings a creature is given when it is added, before it may work.
 
 A mapping with ``defaults`` (module defaults, by kind and name) or ``plugins`` (the
-options a parent passes on, by plugin). Until the creature has them its session records
+options a parent passes on, by plugin; ``by_hand`` names those the user chose). Until the creature has them its session records
 them with it, so that they also reach one whose process ended before it had them.
 """
 
@@ -47,7 +47,9 @@ async def give_settings(agent: Any, settings: Mapping[str, Any]) -> None:
         if saved.get("enabled") and agent.plugins.get_plugin(name) is None:
             tell_lost_limits(agent, name, saved.get("options"))
     check_lost_limits(agent)
-    await take_options(agent, settings.get("plugins") or {})
+    await take_options(
+        agent, settings.get("plugins") or {}, settings.get("by_hand") or ()
+    )
 
 
 async def apply_defaults(

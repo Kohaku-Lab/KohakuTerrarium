@@ -3,7 +3,12 @@ import { createPinia, setActivePinia } from "pinia"
 import { defineComponent, h, nextTick } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useChatStore } from "./chat"
-import { indexOfSemanticKey, semanticKey } from "@/features/chat/transcript/chatRenderWindow"
+import {
+  chatViewState,
+  indexOfSemanticKey,
+  semanticKey,
+} from "@/features/chat/transcript/chatRenderWindow"
+import { noteView } from "@/features/chat/store/history/held"
 import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
 import {
@@ -415,8 +420,8 @@ describe("paged history consumers", () => {
       vi.mocked(terrariumAPI.getHistoryPage).mockResolvedValueOnce(page(prompts, { older: false }))
       await chat.initHistoryPage("root")
       await nextTick()
-      expect(wrapper.find('[title="Waiting for you"]').text()).toBe("!")
-      expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
+      expect(wrapper.find('[title="Waiting for you"]').classes()).toContain("i-carbon-help")
+      expect(decodeURIComponent(favicon.href)).toContain("#d4920a")
 
       // It can be answered while the machine of the creature is away.
       chat.awayByTab = { root: "desk" }
@@ -441,7 +446,7 @@ describe("paged history consumers", () => {
         expect(chat.attentionSummary("root").pending).toBe(1 - index)
         await nextTick()
         expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(index === 0)
-        if (index === 0) expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
+        if (index === 0) expect(decodeURIComponent(favicon.href)).toContain("#d4920a")
       }
       expect(chat.messagesByTab.root[0].replied).toBe(true)
       expect(chat.messagesByTab.root[1].timedOut).toBe(true)
@@ -1222,6 +1227,68 @@ describe("paged history consumers", () => {
     await chat.initHistoryPage("root")
     expect(chat.runningJobCountForTab("root")).toBe(0)
     expect(workForScope("s1").busy).toBe(false)
+  })
+})
+
+describe("a conversation that goes on for hours", () => {
+  // A server with `total` messages, whose cursors name the record they stand at.
+  let total
+  const said = () => (chat.messagesByTab.root || []).map((m) => Number(m.content))
+  const all = (from, to) => Array.from({ length: to - from }, (_, i) => from + i)
+  beforeEach(async () => {
+    total = 400
+    vi.spyOn(terrariumAPI, "getHistoryPage").mockImplementation(async (_graph, _tab, query) => {
+      const [from, to] =
+        query.after != null
+          ? [Number(query.after) + 1, Math.min(total, Number(query.after) + 1 + query.limit)]
+          : [
+              Math.max(0, Number(query.before ?? total) - query.limit),
+              Number(query.before ?? total),
+            ]
+      const read = page(
+        all(from, to).map((id) => event(id)),
+        {
+          before: to > from ? String(from) : null,
+          after: to > from ? String(to - 1) : null,
+          older: from > 0,
+        },
+      )
+      read.history_page.has_newer = to < total
+      return read
+    })
+    await chat.initHistoryPage("root")
+  })
+  async function goOn(turns) {
+    for (let turn = 0; turn < turns; turn += 1) {
+      total += 100
+      await chat._resyncHistory("root")
+    }
+  }
+
+  it("holds its newest part, and the rest comes back page by page", async () => {
+    await goOn(30)
+    expect(said().length).toBeLessThanOrEqual(1200)
+    expect(said()).toEqual(all(total - said().length, total))
+    expect(chat.eventsByTab.root.length).toBeLessThanOrEqual(1200)
+    while (chat.historyPageByTab.root.hasOlder) {
+      await chat.prefetchOlderHistory("root")
+      expect(chat.materializeOlderHistory("root").applied).toBe(true)
+    }
+    expect(said()).toEqual(all(0, total))
+  })
+
+  it("keeps what somebody reads or left above its end", async () => {
+    let above = true
+    const end = noteView(chat, { tab: () => "root", above: () => above, few: () => true })
+    await goOn(12)
+    expect(said()).toEqual(all(0, total))
+    end()
+    chatViewState(chat).places.set("instance:root", { id: "e:3", offset: 0 })
+    await goOn(1)
+    expect(said()).toEqual(all(0, total))
+    chatViewState(chat).places.clear()
+    await goOn(1)
+    expect(said().length).toBeLessThanOrEqual(1200)
   })
 })
 

@@ -71,12 +71,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이루고 싶은 것",
         "Was erreicht werden soll",
     ),
-    "one turn now; resume wakes the next": (
-        "現在做一輪；按繼續才做下一輪",
-        "现在做一轮；按继续才做下一轮",
-        "今は 1 ターン。再開すると次のターンに進みます",
-        "지금 한 턴, 계속하기를 누르면 다음 턴",
-        "jetzt eine Runde; Fortsetzen weckt die nächste",
+    "goes on by itself until it is reached": (
+        "會自己一直做到達成為止",
+        "会自己一直做到达成为止",
+        "達成するまで自分で続けます",
+        "이룰 때까지 스스로 계속합니다",
+        "macht von selbst weiter, bis es erreicht ist",
     ),
     "nobody has it": (
         "沒有人負責",

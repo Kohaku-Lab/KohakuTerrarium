@@ -3,11 +3,16 @@
 import asyncio
 from contextlib import suppress
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import PurePosixPath
 
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.external.access import normalize_capabilities
-from kohakuterrarium.packages.resolve import resolve_any_path
-from kohakuterrarium.studio.deploy import deploy_creature_to_node
+from kohakuterrarium.laboratory.bundle import (
+    DeployError,
+    name_of_files,
+    push_bundle,
+    wire_files,
+)
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
@@ -20,6 +25,7 @@ from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim_ids
 from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.recipe.carried import Carried, carried_recipe
 from kohakuterrarium.terrarium.recipe.loader import recipe_names
 from kohakuterrarium.terrarium.recipe.models import recipe_models
 from kohakuterrarium.utils.logging import get_logger
@@ -45,31 +51,10 @@ async def start_remote_terrarium(
     if not config_path:
         raise ValueError("remote recipe deployment requires config_path")
 
-    source_path = resolve_any_path(config_path).resolve()
-    if source_path.is_file():
-        allowed = {source_path.name, "system.md", "config.yaml", "config.yml"}
-        unexpected = [
-            item.name
-            for item in source_path.parent.iterdir()
-            if item.is_file() and item.name not in allowed
-        ]
-        if unexpected:
-            raise ValueError(
-                "remote recipe directory contains unrelated files; "
-                f"move the recipe into a dedicated directory: {unexpected[0]!r}"
-            )
-    bundle_path = source_path.parent if source_path.is_file() else source_path
-    remote_root = await deploy_creature_to_node(
-        service.host,
-        on_node,
-        bundle_path,
-        name=f"recipe-{source_path.stem}",
-    )
-    remote_recipe = (
-        str(Path(remote_root) / source_path.name)
-        if source_path.is_file()
-        else str(remote_root)
-    )
+    carried = await asyncio.to_thread(_carried, config_path)
+    files = await asyncio.to_thread(wire_files, carried.files)
+    folder = name_of_files(f"recipe-{PurePosixPath(carried.path).stem}", files)
+    root = await push_bundle(service.host, on_node, folder, files, keep_changed=True)
 
     defaults = session_defaults(watched)
     remote_service = service.service_for(on_node)
@@ -81,7 +66,8 @@ async def start_remote_terrarium(
         taken_ids = await claim.take(on_node, choose)
         with cut_off_told(service, on_node, asked=False):
             graph, creatures = await remote_service.apply_recipe(
-                remote_recipe,
+                f"{root}/{carried.path}",
+                deployed=root,
                 pwd=pwd,
                 llm=llm,
                 persist=True,
@@ -165,6 +151,14 @@ async def start_remote_terrarium(
         has_root=any(creature.is_privileged for creature in creatures),
         home_node=on_node,
     )
+
+
+def _carried(config_path: str) -> Carried:
+    """The recipe with what it names; a file that cannot be sent is said (blocking)."""
+    try:
+        return carried_recipe(config_path)
+    except DeployError as exc:
+        raise InvalidRequestError(str(exc)) from exc
 
 
 def _free_name(service: MultiNodeTerrariumService, base_name: str) -> str:

@@ -318,3 +318,8 @@ class ForkResponse(BaseModel):
     name: str
     # The machine it goes on at; empty for this computer.
     on_node: str = ""
+    # Who was in the team at that place, or may have been, and is not in the branch,
+    # for the first session does not know enough of them.
+    missing: list[str] = Field(default_factory=list)
+    # The machines whose files of the team are gone.
+    machines_missing: list[str] = Field(default_factory=list)

@@ -112,7 +112,9 @@ class _AsCreature:
         if not model:
             return None
         taken = {entry.view.name for entry in self._shell.entries.values()}
-        question = Prompt(question=say("Name"), value=_free(program["id"], taken))
+        question = Prompt(
+            question=say("Name"), value=_free(program["id"], taken), marked=True
+        )
         name = str(await self._shell.panel(question) or "").strip()
         if not name:
             return None

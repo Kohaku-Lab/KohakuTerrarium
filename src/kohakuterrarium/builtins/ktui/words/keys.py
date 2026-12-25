@@ -1,6 +1,14 @@
 """The keys: what the last line, the notices and the list of all keys say."""
 
 WORDS = {
+    "before changes": ("更動之前", "更改之前", "変更の前", "변경 전", "vor Änderungen"),
+    "whether the creature asks before it changes something": (
+        "生物更動東西之前會不會先問",
+        "生物更改东西之前会不会先问",
+        "変更の前に確認するかどうか",
+        "크리처가 바꾸기 전에 물을지 여부",
+        "ob die Kreatur vor Änderungen fragt",
+    ),
     "F2 to answer": (
         "按 F2 回答",
         "按 F2 回答",
@@ -15,6 +23,7 @@ WORDS = {
         "enter 또는 F2로 답하기",
         "enter oder F2 zum Antworten",
     ),
+    "continue": ("繼續", "继续", "続ける", "계속하기", "Fortsetzen"),
     "actions": ("操作", "操作", "操作", "메뉴", "Aktionen"),
     "add creature": (
         "新增生物",
@@ -709,6 +718,20 @@ WORDS = {
         "モデルのサービスが応答しない間：今すぐ試す",
         "모델 서비스가 응답하지 않을 때: 지금 다시 시도",
         "wenn der Dienst eines Modells nicht antwortet: jetzt versuchen",
+    ),
+    "go on with more": (
+        "加額繼續",
+        "加额继续",
+        "上限を増やして続行",
+        "한도를 늘려 계속",
+        "mit mehr weiter",
+    ),
+    "when a money limit ended the turn: go on with more": (
+        "金額上限讓這一輪結束時：加額繼續",
+        "金额上限让这一轮结束时：加额继续",
+        "金額の上限でターンが終わったとき：上限を増やして続行",
+        "금액 한도로 턴이 끝났을 때: 한도를 늘려 계속",
+        "wenn eine Geldgrenze die Runde beendet hat: mit mehr weitermachen",
     ),
     "while the service of a model does not answer: stop trying": (
         "模型的服務沒有回應時：不再嘗試",

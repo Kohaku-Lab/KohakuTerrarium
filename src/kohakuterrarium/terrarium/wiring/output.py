@@ -38,9 +38,8 @@ from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.spawn.answer import (
     UNANSWERED,
     UNANSWERED_SILENT,
-    is_waited_for,
-    note_answered,
-    note_told,
+    is_told_now,
+    settled,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -391,25 +390,44 @@ class TerrariumOutputWiringResolver:
         entries: list[OutputWiringEntry],
         problem: str = "",
         failed: list[str] | None = None,
+        worked: bool = True,
     ) -> None:
         """Tell the creator of ``source`` of a turn it would otherwise not learn of.
 
         That is a first task that ended without an answer, and a turn that did not
-        finish, once until another one does.
+        finish, once until another one does. ``worked``: it called tools.
         """
         creature = self._creatures.get(source)
-        creator = getattr(creature, "parent_creature_id", None)
-        if self._engine is None or not creator:
+        if self._engine is None or not getattr(creature, "parent_creature_id", None):
             return
-        told_before = creature.failure_told
-        note_told(creature, bool(problem))
-        if problem:
-            due = not told_before
-        else:
-            due = await is_waited_for(self._engine, creature)
-        if not due:
-            return
-        note_answered(creature)
+        turn = {
+            "source": source,
+            "content": content,
+            "source_event_type": source_event_type,
+            "turn_index": turn_index,
+            "entries": entries,
+        }
+        if await is_told_now(self._engine, creature, turn, problem, worked):
+            await self._tell(**turn, problem=problem, failed=failed)
+
+    async def rests(self) -> None:
+        """Tell the creators of those that waited for a word of a creature now at rest."""
+        if self._engine is not None:
+            async for turn in settled(self._engine):
+                await self._tell(**turn)
+
+    async def _tell(
+        self,
+        *,
+        source: str,
+        content: str,
+        source_event_type: str,
+        turn_index: int,
+        entries: list[OutputWiringEntry],
+        problem: str = "",
+        failed: list[str] | None = None,
+    ) -> None:
+        creature = self._creatures[source]
         if any(self._is_creator(entry.to, creature) for entry in entries):
             return
         await self.emit(
@@ -417,7 +435,7 @@ class TerrariumOutputWiringResolver:
             content=content,
             source_event_type=source_event_type,
             turn_index=turn_index,
-            entries=[OutputWiringEntry(to=creator)],
+            entries=[OutputWiringEntry(to=creature.parent_creature_id)],
             note=problem or (UNANSWERED if content.strip() else UNANSWERED_SILENT),
             failed=failed,
         )

@@ -266,15 +266,32 @@ def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):
         wait_until_sync(lambda: both_tidied("hold"), what="both to ask no more")
         assert open_questions() == [0, 0]
 
-        # Switched on in the one on the desk, all ask again.
-        gate = f"{far.at}/modules/plugin/permgate/toggle"
-        for enabled in (False, True):
-            server.post(gate, {"enabled": enabled})
-        wait_until_sync(lambda: "free" not in choice.read_text(), what="the host")
+        # Chosen for the one on the desk, it asks alone.
+        def on_the_desk() -> tuple[bool, str]:
+            told = server.get(f"{far.at}/asking")
+            return told["asks"], told["whose"]
+
+        assert on_the_desk() == (False, "settings")
+        far.put(f"{far.at}/asking", {"choice": "ask"})
+        assert on_the_desk() == (True, "here")
         for one in both:
             one.asks_to_tidy("mast")
-        wait_until_sync(lambda: open_questions() == [1, 1], what="both to ask again")
+        wait_until_sync(lambda: sum(open_questions()) == 1, what="the one to ask")
+        assert "free" in choice.read_text()
 
-        # Said on the settings page, it holds for what is being asked there too.
+        # Said anew on the settings page, it holds for what is being asked there too.
         server.post("/api/setup/approvals", {"choice": "free"})
         wait_until_sync(lambda: both_tidied("mast"), what="both to go on at once")
+        wait_until_sync(
+            lambda: on_the_desk() == (False, "settings"), what="the desk to know"
+        )
+
+        # Asking again by the settings, the one on the desk alone is let go ahead.
+        server.post("/api/setup/approvals", {"choice": "ask"})
+        for choice_of_one, holds in (("settings", True), ("free", False)):
+            far.put(f"{far.at}/asking", {"choice": choice_of_one})
+            assert on_the_desk()[0] is holds
+        for one in both:
+            one.asks_to_tidy("sail")
+        wait_until_sync(lambda: far.has_tidied("sail"), what="the desk to go ahead")
+        wait_until_sync(lambda: open_questions() == [0, 1], what="the host to ask")

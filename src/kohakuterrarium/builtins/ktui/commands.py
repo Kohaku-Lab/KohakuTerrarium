@@ -1,6 +1,6 @@
-"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``; ``args``: what one needs after
-its name) and the focused creature's registry, listed in the palette and run for the focused
-creature."""
+"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``; ``args``: what follows its
+name, ``<needed>`` or ``[optional]``) and the focused creature's registry, listed in the palette
+and run for the focused creature."""
 
 import asyncio
 from typing import Any
@@ -8,8 +8,11 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
+from kohakuterrarium.builtins.ktui.around.looks import change_look
+from kohakuterrarium.builtins.ktui.around.machines import show_machines
+from kohakuterrarium.builtins.ktui.around.space import show_space
+from kohakuterrarium.builtins.ktui.around.usage import show_usage
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.gems import show_how
 from kohakuterrarium.builtins.ktui.given import give
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
@@ -18,6 +21,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     MODEL,
     PLUGINS,
 )
+from kohakuterrarium.builtins.ktui.palette.also import COMMANDS as ALSO
 from kohakuterrarium.builtins.ktui.room.finding import find_in_channel
 from kohakuterrarium.builtins.ktui.servers import (
     forget,
@@ -30,33 +34,15 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
+from kohakuterrarium.utils.deferred import deferred
+
+manage_sessions = deferred("kohakuterrarium.builtins.ktui.around.saved:manage_sessions")
 
 # the ones most used, which a bare ``/`` lists first
 FIRST = (
     "new", "resume", "model", "attach", "config", "copy", "compact", "rename", "export",
     "help", "keys", "exit",
 )  # fmt: skip
-# other words a command is looked for by
-ALSO = {
-    "agents": "tasks jobs bg",
-    "attach": "file image picture upload",
-    "compact": "summarize",
-    "config": "settings preferences options",
-    "exit": "quit q bye",
-    "find": "search decisions decided",
-    "keys": "shortcuts hotkeys",
-    "logs": "errors debug",
-    "give": "share send copy colleague",
-    "new": "start create",
-    "older": "history",
-    "renderer": "mode inline fullscreen",
-    "resume": "sessions history continue open load",
-    "setup": "connect provider key",
-    "invite": "connect claude codex agy agent",
-    "stop": "kill",
-    "theme": "colors colours dark light",
-}
-
 LOCAL_COMMANDS = [
     {
         "name": "agents",
@@ -83,6 +69,10 @@ LOCAL_COMMANDS = [
         "desc": "start another creature or a team in a session of its own (this one is saved)",
     },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
+    {
+        "name": "sessions",
+        "desc": "the saved sessions: rename, pin, hide or delete one",
+    },
     {"name": "older", "args": "[all]", "desc": "load the older turns not shown"},
     {"name": "find", "desc": "a message of this channel, or what was decided in it"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
@@ -91,7 +81,31 @@ LOCAL_COMMANDS = [
         "name": "invite",
         "desc": "connect Claude Code, Codex, agy …: in this team, in this session, or managing KT; who is here",
     },
-    {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
+    {
+        "name": "gems",
+        "desc": "creatures that wake by themselves and look after your KT: talk, diary, chat apps",
+    },
+    {
+        "name": "pearls",
+        "desc": "pages, documents, code and pictures your creatures made",
+    },
+    {
+        "name": "studio",
+        "desc": "your own creatures: start one, change one by talking, raise a new one",
+    },
+    {
+        "name": "usage",
+        "desc": "what all sessions used and cost, and what is left of subscriptions",
+    },
+    {
+        "name": "space",
+        "desc": "what saved sessions take on the disk, and which files may go",
+    },
+    {
+        "name": "machines",
+        "desc": "other computers whose creatures work with those here; add one",
+    },
+    {"name": "look", "desc": "another picture for this creature"},
     {
         "name": "parts",
         "desc": "what was left out of this session from elsewhere, and use it",
@@ -318,7 +332,28 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             await shell.guests.open()
             return
         case "gems" | "gem":
-            await show_how(shell)
+            await shell.gems.open(args.strip())
+            return
+        case "pearls":
+            await shell.pearls.open(args.strip())
+            return
+        case "studio":
+            await shell.made.open()
+            return
+        case "usage":
+            await show_usage(shell, args.strip())
+            return
+        case "look":
+            await change_look(shell)
+            return
+        case "space":
+            await show_space(shell)
+            return
+        case "sessions":
+            await manage_sessions(shell)
+            return
+        case "machines":
+            await show_machines(shell)
             return
         case "older":
             await shell.messages.load_older(entry, everything=args.strip() == "all")

@@ -22,7 +22,12 @@ ESC_STEP = "esc"
 ESC_STOP = "esc esc"
 
 # what enter does on the Work page's list
-WORK_ENTER = (("read", "read"), ("answer", "answer"), ("menu", "actions"))
+WORK_ENTER = (
+    ("read", "read"),
+    ("answer", "answer"),
+    ("go_on", "continue"),
+    ("menu", "actions"),
+)
 
 # groups of what works in full screen only
 ON_PAGES = (FULL_SCREEN, GRAPH, WORK, DEBUG, SETTINGS)
@@ -202,6 +207,14 @@ KEYS = (
         rare=True,
     ),
     Key(
+        "alt+m",
+        "when a money limit ended the turn: go on with more",
+        EVERYWHERE,
+        (("alt+m", "allow_more"),),
+        _when("go on with more", lambda s: s.more and s.typing),
+        rare=True,
+    ),
+    Key(
         "alt+g",
         "download what opens every kind of sound and video, where the creature runs",
         EVERYWHERE,
@@ -251,6 +264,14 @@ KEYS = (
         GRAPH,
         (("m", "graph_model"),),
         _can("model", "model"),
+        page="graph",
+    ),
+    Key(
+        "b",
+        "whether the creature asks before it changes something",
+        GRAPH,
+        (("b", "graph_before"),),
+        _can("before", "before changes"),
         page="graph",
     ),
     Key(
@@ -307,6 +328,14 @@ KEYS = (
         GRAPH,
         (("i", "graph_invite"),),
         _can("invite", "connect agent"),
+        page="graph",
+    ),
+    Key(
+        "p",
+        "another picture for the creature",
+        GRAPH,
+        (("p", "graph_look"),),
+        _can("look", "picture"),
         page="graph",
     ),
     Key(

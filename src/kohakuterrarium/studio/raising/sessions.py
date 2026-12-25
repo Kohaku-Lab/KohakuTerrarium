@@ -22,6 +22,7 @@ from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.manage.afar.rows import live_exchanges
 from kohakuterrarium.studio.manage.targets import session_path
 from kohakuterrarium.studio.manage.unattended import mark_started
+from kohakuterrarium.studio.node.attach.event_stream import is_shown
 from kohakuterrarium.studio.node.sessions.changing.rereading import (
     is_at_work,
     renew_prompts,
@@ -693,7 +694,8 @@ async def load_saved(service: Any, path: str) -> bool:
 
 
 async def _unload_unlooked(service: Any, place: _Place) -> None:
-    """Unload the sessions of creatures whose page is closed, until none is left."""
+    """Unload the sessions of creatures whose page is closed and that no client shows,
+    until none is left."""
     now: Callable[[], float] = asyncio.get_running_loop().time
     while place.looked:
         await asyncio.sleep(LOOK_EVERY_S)
@@ -703,7 +705,11 @@ async def _unload_unlooked(service: Any, place: _Place) -> None:
             raising, record = Raising(service, folder), place.records.of(folder)
             paths, pair = (record.trial, record.keeper), place.pairs.get(folder)
             all_paths = [*paths, *(pair.paths() if pair else ())]
-            if any(one and is_at_work(one) for one in map(raising.live, all_paths)):
+            loaded = [one for one in map(raising.live, all_paths) if one]
+            if any(map(is_shown, loaded)):
+                place.looked[folder] = now()
+                continue
+            if any(map(is_at_work, loaded)):
                 continue
             place.looked.pop(folder, None)
             async with place.lock:

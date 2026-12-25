@@ -14,6 +14,8 @@ const startOrStop = (action, t) =>
     ? { id: "start", label: t("graph.action.start"), icon: "i-carbon-play" }
     : { id: "stop", label: t("graph.action.stop"), icon: "i-carbon-pause" }
 
+const renaming = (t) => ({ id: "rename", label: t("lab.history.rename"), icon: "i-carbon-edit" })
+
 function creatureItems(c, t) {
   const items = [
     { id: "chat", label: t("graph.action.chat"), icon: "i-carbon-chat" },
@@ -29,6 +31,7 @@ function creatureItems(c, t) {
     })
   const action = offeredAction(c)
   if (action) items.push(startOrStop(action, t))
+  if (!c.notBack) items.push(renaming(t))
   if (hasLook(c))
     items.push({ id: "look", label: t("looks.change"), icon: "i-carbon-color-palette" })
   items.push(
@@ -54,6 +57,7 @@ function channelItems(t) {
     { id: "chat", label: t("graph.menu.openChannel"), icon: "i-carbon-chat" },
     { id: "open-tab", label: t("graph.action.openTab"), icon: "i-carbon-launch" },
     { id: "details", label: t("graph.menu.post"), icon: "i-carbon-send" },
+    renaming(t),
     { id: "focus", label: t("graph.menu.focus"), icon: "i-carbon-center-circle" },
     divider("d1"),
     {

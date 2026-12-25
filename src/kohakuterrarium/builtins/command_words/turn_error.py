@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.builtins import tool_words
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.command_words.refused import said_in_result, said_refusal
 from kohakuterrarium.builtins.command_words.refused_tools import (
@@ -51,12 +52,15 @@ def said_error(
     returns_at: str | None = None,
     refusal: dict[str, Any] | None = None,
     script: bool = False,
+    stop_parts: dict[str, Any] | None = None,
+    onward: str = "/more",
 ) -> tuple[str, str]:
     """The heading and the text for a failed turn.
 
     Without a model it says what to do: ``setup`` is the command that connects one there.
     ``returns_at`` is when the model's service said that it answers again, ``refusal``
     what it said no to, and ``script`` whether nobody can go on with the conversation.
+    ``onward`` is what goes on there beyond a limit that ``stop_parts`` tell of.
     """
     told = Refusal.of(refusal or {})
     if told is not None and not error.startswith(NO_USABLE_MODEL):
@@ -69,6 +73,9 @@ def said_error(
         return say("The service of the model cannot be reached"), kind or error
     if not error.startswith(NO_USABLE_MODEL):
         said = said_reason(error)
+        if (stop_parts or {}).get("more"):
+            title = say("Stopped")
+            return title, f"{said}\n{say('{command} goes on.', command=onward)}"
         return kind, f"{said}\n{returns_line(returns_at)}" if returns_at else said
     text = say(
         "Connect one with {command}, then send the message again. The conversation is kept.",
@@ -86,8 +93,16 @@ def said_subagent_error(text: str) -> str:
 
 
 def said_service_error(text: str, tool: str = "") -> str:
-    """An error of ``tool``, a search or an install, with a refusal in it translated."""
-    return said_tool_error(text, Say(system_language()), tool)
+    """An error of ``tool``, a search or an install, with a refusal in it translated.
+
+    Before a sentence that KT itself wrote for a tool stands what it says to the user.
+    """
+    language = system_language()
+    said = said_tool_error(text, Say(language), tool)
+    if not tool or language == "en" or said != text:
+        return said
+    in_words = tool_words.said_error(text, tool, language)
+    return f"{in_words}\n{text}" if in_words else text
 
 
 def said_in_short(text: str) -> str:

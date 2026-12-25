@@ -143,7 +143,7 @@ class RemoteChannel:
 
 
 class RemoteModules:
-    """A creature's modules (list, options, toggle) through the server's routes."""
+    """A creature's modules (list, options, toggle), and whether it asks, through the server's routes."""
 
     def __init__(self, session: "RemoteSession"):
         self.session = session
@@ -170,3 +170,13 @@ class RemoteModules:
     ) -> dict:
         path = self._path(cid, f"{kind}/{name}/toggle")
         return await self.session.post(path, {"enabled": enabled}) or {}
+
+    def _asking(self, cid: str) -> str:
+        return f"/api/sessions/{self.session.session_id}/creatures/{cid}/asking"
+
+    async def asking(self, cid: str) -> dict:
+        """Whether it asks before it changes something, and whose choice that is."""
+        return await self.session.get(self._asking(cid))
+
+    async def choose_asking(self, cid: str, choice: str) -> dict:
+        return await self.session.put(self._asking(cid), {"choice": choice})

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import texts from "@/platform/i18n/locales/toolErrors.js"
+import { LANGUAGES } from "@/platform/i18n/languages.js"
 import { OF_DRIVES, SENTENCES, expressionOf, saidError } from "./saidErrors"
 
 const PYTHON = "../kohakuterrarium/"
@@ -42,8 +42,10 @@ describe("KT's own words for a failed call", () => {
     const keys = [...SENTENCES, ...OF_DRIVES].flatMap(([key]) =>
       key.includes("{axis}") ? AXES.map((axis) => key.replace("{axis}", axis)) : [key],
     )
-    for (const [language, said] of Object.entries(texts))
+    for (const language of LANGUAGES) {
+      const said = JSON.parse(readFileSync(`${PYTHON}builtins/tool_words/${language}.json`, "utf8"))
       for (const key of keys) expect(said[`chat.said.${key}`], `${language} ${key}`).toBeTruthy()
+    }
   })
 
   it.each([

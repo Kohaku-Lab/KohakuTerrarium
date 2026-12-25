@@ -523,7 +523,9 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await screen.type("!python wait.py")
             await screen.shows("not run: desk is away")
             await screen.type("And good night")
-            await screen.shows("the message arrives there once it is back")
+            await screen.shows(
+                "the message arrives there once it is back", "queued · And good night"
+            )
             await to(screen, "lead")
             await screen.type("Are you there?")
             await screen.shows("Noted here.")

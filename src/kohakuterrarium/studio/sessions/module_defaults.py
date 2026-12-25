@@ -21,6 +21,11 @@ def session_defaults(watched: bool) -> dict[str, Any]:
     return load_defaults(watched=watched)
 
 
+def guard_defaults() -> dict[str, Any]:
+    """What a new session that a person sees starts with, by plugin (blocking)."""
+    return session_defaults(True).get("plugin") or {}
+
+
 def asking_first() -> dict[str, Any]:
     """The settings of a creature that a person adds by hand: it asks as this KT does."""
     return {"defaults": gate_defaults()}

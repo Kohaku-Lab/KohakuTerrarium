@@ -6,6 +6,7 @@ is told in sentences.
 
 import functools
 import sys
+import threading
 from collections.abc import Callable
 
 from kohakuterrarium.errors import NoHomeError
@@ -18,6 +19,8 @@ from kohakuterrarium.utils.logging import (
 
 explained = deferred("kohakuterrarium.utils.install.trouble:explained")
 translated = deferred("kohakuterrarium.core.config.words:translated")
+note_start = deferred("kohakuterrarium.launcher.keeping:note_start")
+tidy = deferred("kohakuterrarium.launcher.keeping:tidy")
 
 logger = get_logger(__name__)
 
@@ -53,5 +56,15 @@ legacy_cli = told_of_install(deferred("kohakuterrarium.cli.entry.cli:legacy_main
 legacy_tui = told_of_install(deferred("kohakuterrarium.cli.entry.tui:legacy_main"))
 aio = told_of_install(deferred("kohakuterrarium.cli._aio_entrypoint:run"))
 
+
+def main() -> int:
+    """``kt`` of a release that the launcher unpacked, which looks after the older ones."""
+    threading.Thread(target=tidy, name="kt-old-releases", daemon=True).start()
+    code = kt()
+    if not code:
+        note_start()
+    return code
+
+
 if __name__ == "__main__":
-    sys.exit(kt())
+    sys.exit(main())

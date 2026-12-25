@@ -232,6 +232,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("programs.look", "programs.prepare"),
         (),
     ),
+    "kohakuterrarium.studio.node.creature.asking": (
+        ("approvals.choose_for_one", "approvals.of_one"),
+        (),
+    ),
     "kohakuterrarium.studio.node.creature.task": (("creatures.task",), ()),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
     "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),

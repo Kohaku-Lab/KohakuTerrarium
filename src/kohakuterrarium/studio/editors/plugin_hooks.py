@@ -92,6 +92,16 @@ PLUGIN_HOOKS: list[dict] = [
         ),
     },
     {
+        "name": "on_request",
+        "group": "llm",
+        "args_signature": "",
+        "return_hint": " -> object | None",
+        "description": (
+            "Before each request to the model, those of sub-agents too. "
+            "Return StopTurn(reason) to end the turn instead."
+        ),
+    },
+    {
         "name": "on_event",
         "group": "event",
         "args_signature": ", event",

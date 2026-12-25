@@ -18,6 +18,7 @@ from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
 from kohakuterrarium.utils.math_threads import import_numpy
 from kohakuterrarium.utils.moved import note_place
 from kohakuterrarium.utils.process_limits import lift_process_limits
+from kohakuterrarium.utils.server_on_demand import start_servers_with
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
@@ -57,6 +58,7 @@ format_version_report = deferred(
 )
 start_cli = deferred("kohakuterrarium.cli.entry.start:main")
 guest_side = deferred("kohakuterrarium.link.client:main")
+start_servers_with(deferred("kohakuterrarium.cli.serve_on_demand:ensure_server"))
 
 
 def _opened_as_app() -> bool:

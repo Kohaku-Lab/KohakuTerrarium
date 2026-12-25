@@ -18,11 +18,9 @@ TEXT = f"Join:\n\nkt-link join {CODE} --at {URL}\n"
 class _Engine:
     """A server with one guest here, one away and one unused invitation."""
 
-    keeps_running = True
+    here = "s1"
 
     def __init__(self):
-        self.session = self
-        self.base_url = URL
         self.calls = []
         self.error = None
         row = {"privileged": False}
@@ -63,7 +61,7 @@ class _Engine:
     async def outside_record(self, symbiont_id):
         return []
 
-    async def refresh_creatures(self):
+    async def refresh(self):
         self.calls.append("read again")
 
 
@@ -76,7 +74,9 @@ class _Shell:
         self.entries = {}
         self.asked, self.said, self.copied = [], [], []
         self.app = self
+        self.kt = SimpleNamespace(refused=lambda exc: self.notify(exc.detail, "error"))
         self.guests = mod.Guests(self)
+        self.guests.calls = self.engine
 
     def notify(self, text, level):
         self.said.append((text, level))
@@ -108,12 +108,28 @@ async def _until(check):
 
 
 async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
-    shell = _Shell(INTO_SESSION, "close", engine=SimpleNamespace())
+    shell = _Shell(INTO_SESSION, "close")
+    shell.engine.here = ""
     shell.focused = SimpleNamespace(agent=None)
     await shell.guests.open()
-    card = shell.asked[-1]
+    listed, card = shell.asked
+    assert [i["value"] for i in listed.items][3:] == [
+        "connect:creature",
+        INTO_SESSION,
+        "connect:whole-kt",
+    ]
     assert "kt ui --daemon" in card.body
     assert [action["id"] for action in card.actions] == ["close"]
+
+
+async def test_a_team_in_ktui_itself_gets_a_creature_without_a_server():
+    shell = _Shell(None)
+    shell.engine.here = ""
+    shell.engine.error = RemoteError("no server")
+    await shell.guests.open()
+    assert shell.said == [("no server", "error")]
+    values = [i["value"] for i in shell.asked[0].items]
+    assert values == ["connect:creature", INTO_SESSION]
 
 
 async def test_the_list_has_both_kinds_and_who_was_invited():

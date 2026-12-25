@@ -40,6 +40,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_last_run,
 )
+from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.guest.seat import seat_who_asks
@@ -53,6 +54,7 @@ from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.sessions.module_defaults import guard_defaults
 
 logger = get_logger(__name__)
 
@@ -195,6 +197,9 @@ async def _resume(
     if cut:
         await asyncio.to_thread(leave_open_turns, file)
     last_run = await asyncio.to_thread(read_last_run, file) if restore_runs else {}
+    if last_run and await asyncio.to_thread(live_sessions().get, file) is None:
+        # It did not run when KT ended: what is cut off in it is no news.
+        last_run["restart"] = ""
     options: dict[str, Any] = {}
     if closed_members:
         options["closed_members"] = closed_members
@@ -204,6 +209,8 @@ async def _resume(
         options["known_parts"] = known_parts
     if from_worker:
         options["graph_id"] = normalize_session_stem(file)
+    if defaults := await asyncio.to_thread(guard_defaults):
+        options["guard_defaults"] = defaults
     with engine._recipe_identities.apart_from(apart):
         sid = await engine.adopt_session(
             file,

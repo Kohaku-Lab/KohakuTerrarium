@@ -25,7 +25,7 @@ TO = "Give a copy of this session to · its files and your keys stay with you"
 OUTSIDE = "also goes along, from outside the folder: {names}"
 KINDS = {
     "session": "{name} gave you a copy of the session “{title}” · /resume opens it",
-    "pearl": "{name} gave you a copy of the Pearl “{title}” · the web page shows it",
+    "pearl": "{name} gave you a copy of the Pearl “{title}” · /pearls shows it",
 }
 
 

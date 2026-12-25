@@ -10,8 +10,10 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Picker, Prompt
 
+from kohakuterrarium.builtins.ktui.around.moving import offer_server
 from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.outside import Outside
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.setup import as_creature
 from kohakuterrarium.builtins.ktui.words import say
@@ -27,8 +29,8 @@ logger = get_logger(__name__)
 MARK = "◇"
 # while the text to give away is shown, whether it was used is read this often (seconds)
 LOOKS_EVERY = 2.0
-# a session that runs in ktui itself; its ways lead to the server first
-NOBODY: dict[str, Any] = {"guests": [], "invitations": [], "manageable": True}
+# as long as no server answers
+NOBODY: dict[str, Any] = {"guests": [], "invitations": [], "manageable": False}
 # How much of the record of one that manages KT its card shows.
 RECORD_ROWS, RECORD_WIDTH = 5, 160
 HERE = "here (enter: look, write, take out)"
@@ -36,9 +38,6 @@ INVITED = "invitations (enter: take back)"
 NO_SERVER = (
     "An agent outside KT joins through the KT server. Let this session go on there?"
 )
-STAYS = "After /exit it keeps running, and `kt attach` comes back to it."
-STOPS = "What a creature does right now is stopped."
-NOT_SAVED = "This session is not saved, so it cannot go on there: start it with `kt ui --daemon <creature>`."
 CONNECT = "connect one: what shall it do?"
 AS_CREATURE = {
     "label": "Work in this team",
@@ -121,15 +120,13 @@ def unheard_words(creature: Any) -> str:
 class Guests:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
+        self.calls = Outside(shell.kt)
 
     async def open(self) -> None:
         """Who came in, and the three ways to connect one."""
         shell = self.shell
-        in_server = getattr(shell.engine, "keeps_running", False)
         try:
-            listed = NOBODY
-            if in_server:
-                listed = await shell.engine.guests(everywhere=True)
+            listed = await self._listed()
             ways = [AS_CREATURE, INTO_SESSION]
             if listed["manageable"]:
                 ways.append(WHOLE_KT)
@@ -141,8 +138,8 @@ class Guests:
             if what == "creature":
                 edits = shell.chrome.pages.graph.edits
                 edits.start(edits.add_creature(as_creature.ask))
-            elif verb == "connect" and not in_server:
-                await self._offer_server()
+            elif what == "session" and not self.calls.here:
+                await offer_server(shell, title, NO_SERVER, "/invite")
             elif verb == "connect":
                 await self._connect(what)
             elif verb:
@@ -156,6 +153,18 @@ class Guests:
             logger.warning("guests not changed", error=str(exc))
             shell.app.notify(one_line(exc.detail, 120), "error")
 
+    async def _listed(self) -> dict[str, Any]:
+        """Who came in. A session that runs in ktui itself needs no server for a creature
+        of its team, so there the reason is only told when the server does not answer.
+        """
+        try:
+            return await self.calls.guests(everywhere=True)
+        except RemoteError as exc:
+            if self.calls.here:
+                raise
+            self.shell.kt.refused(exc)
+            return NOBODY
+
     async def _connect(self, where: str) -> None:
         """Invites one into this session, with the rights that are chosen, or into KT."""
         if where == "whole-kt":
@@ -166,28 +175,9 @@ class Guests:
         if kind := await self.shell.panel(Picker(items=items, title=title)):
             await self._invite(str(kind))
 
-    async def _offer_server(self) -> None:
-        """This session runs in ktui itself: let it go on where agents can join it."""
-        shell = self.shell
-        store = getattr(shell.focused.agent, "session_store", None)
-        lines, actions = [NO_SERVER], [{"id": "close", "label": say("Close")}]
-        if store is None:
-            lines = [NOT_SAVED]
-        else:
-            actions.insert(0, {"id": "server", "label": say("Go on there")})
-            busy = any(shell.is_busy(entry) for entry in shell.entries.values())
-            lines += [STAYS, STOPS] if busy else [STAYS]
-        title, body = say("Connect Claude Code, Codex, agy …"), " ".join(
-            map(say, lines)
-        )
-        chosen = await shell.panel(Card(title=title, body=body, actions=actions))
-        if chosen == "server":
-            shell.next_in_server = str(store.path)
-            shell.exit()
-
     async def _look_at(self, guest: dict[str, Any]) -> None:
         """One of them: where it is, what it did, and what can be done with it."""
-        shell, engine = self.shell, self.shell.engine
+        shell = self.shell
         manages, here = guest.get("whole_kt"), guest["guest_id"] in shell.entries
         actions = []
         if manages:
@@ -200,7 +190,7 @@ class Guests:
         ]
         lines = [f"{where(guest)} · {_here(guest)}"]
         if manages:
-            record = await engine.outside_record(guest["guest_id"])
+            record = await self.calls.outside_record(guest["guest_id"])
             said = [words for one in record if (words := entry_words(one, guest))]
             lines += said[-RECORD_ROWS:]
         elif last := last_words(guest):
@@ -217,7 +207,7 @@ class Guests:
                     Prompt(question=say("Write to {name}", name=guest["name"]))
                 )
                 if text and str(text).strip():
-                    await engine.write_outside(guest["guest_id"], str(text))
+                    await self.calls.write_outside(guest["guest_id"], str(text))
                     if later := reads_later(guest, guest["name"]):
                         shell.app.notify(later, "warning")
                     else:
@@ -226,11 +216,10 @@ class Guests:
 
     async def _take_out(self, row: dict[str, Any]) -> None:
         shell, name, manages = self.shell, row.get("name"), row.get("whole_kt")
-        engine = shell.engine
         if manages:
-            await engine.remove_manager(row["guest_id"])
+            await self.calls.remove_manager(row["guest_id"])
         else:
-            await engine.remove_guest(row["guest_id"], row.get("session_id") or "")
+            await self.calls.remove_guest(row["guest_id"], row.get("session_id") or "")
         shell.sync_creatures()
         done = (
             say("removed {name}", name=name)
@@ -243,11 +232,11 @@ class Guests:
 
     async def _invite(self, kind: str) -> None:
         """Shows the text to give away until it is used, or the card is closed."""
-        shell, engine = self.shell, self.shell.engine
+        shell = self.shell
         if kind == "whole-kt":
-            made = await engine.invite_manager()
+            made = await self.calls.invite_manager()
         else:
-            made = await engine.invite_guest(kind == "privileged")
+            made = await self.calls.invite_guest(kind == "privileged")
         used = asyncio.create_task(self._used(made["guest_id"]))
         try:
             while not used.done():
@@ -272,12 +261,12 @@ class Guests:
         while True:
             await asyncio.sleep(LOOKS_EVERY)
             try:
-                listed = await self.shell.engine.guests()
+                listed = await self.calls.guests()
             except RemoteError as exc:
                 logger.debug("guests not read", error=str(exc))
                 continue
             if all(i["guest_id"] != guest_id for i in listed["invitations"]):
-                await self.shell.engine.session.refresh_creatures()
+                await self.calls.refresh()
                 return
 
 

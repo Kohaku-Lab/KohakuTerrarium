@@ -165,7 +165,7 @@ describe("a row of the History list", () => {
     await mountPage()
     expect(row("asks").get('[data-test="history-waits"]').text()).toBe("lead · bash: ls")
     expect(row("asks").find('[data-test="history-status-running"]').exists()).toBe(false)
-    expect(row("asks").find('[role="img"] .ring-amber').exists()).toBe(true)
+    expect(row("asks").find('[role="img"] .i-carbon-help').exists()).toBe(true)
     expect(under("asks")).toContain("on desk")
     expect(row("gone").find('[data-test="history-status-away"]').exists()).toBe(true)
     expect(under("gone")).toContain("on laptop")

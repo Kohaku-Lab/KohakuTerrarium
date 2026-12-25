@@ -17,7 +17,7 @@
     <div v-for="row in creatures" :key="row.key" class="kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :aria-label="heardAs(row)" :data-test="`inside-creature-${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 flex justify-center">
-          <span v-if="row.waits" class="i-carbon-warning-alt text-amber" />
+          <span v-if="row.waits" :class="ASKS_SIGN" />
           <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
         </span>
         <LookFace v-if="row.creature?.look" :id="row.creature.look" :size="30" class="shrink-0" />
@@ -70,6 +70,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { rowWords } from "@/design/stateWords"
 import CreatureMark from "@/design/CreatureMark.vue"

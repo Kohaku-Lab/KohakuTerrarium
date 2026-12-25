@@ -14,7 +14,7 @@
                 ><span>·</span></template
               >
               <template v-if="waits.length"
-                ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
+                ><span class="shrink-0" :class="ASKS_SIGN" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
               >
               <template v-else-if="silent"
                 ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
@@ -46,6 +46,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import CreatureMark from "@/design/CreatureMark.vue"
 import { nameBeside } from "@/features/lab/model/labSessions"
 import { machineText, whenLabel } from "@/features/history/list/historyRows"
@@ -53,6 +54,7 @@ import RoomLine from "@/features/lab/shared/RoomLine.vue"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { useRoomsStore } from "@/features/room/store/rooms"
 import { isPatient } from "@/features/questions/model"
+import { waitersOf } from "@/features/shell/waiting/asks"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -79,7 +81,7 @@ const count = computed(() => (room.value ? rooms.newIn(props.session.id) : props
 const name = computed(() => props.session.name)
 const headline = computed(() => props.digest?.title || props.digest?.summary || name.value)
 const beside = computed(() => nameBeside(props.session, props.digest?.summary))
-const waits = computed(() => props.asks.filter((ask) => !isPatient(ask)).map((ask) => ask.who))
+const waits = computed(() => waitersOf(props.asks.filter((ask) => !isPatient(ask))))
 const rested = computed(() => whenLabel(props.row?.turn?.ended_at || props.digest?.lastActive, t))
 const machine = computed(() => machineText({ parts: (props.session.hosts || []).map((node_id) => ({ node_id })) }, t))
 const state = computed(() => props.row?.turn?.state || "")

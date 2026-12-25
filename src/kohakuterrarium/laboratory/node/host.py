@@ -10,7 +10,6 @@ from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.adapters import (
-    AskAgainEar,
     StudioCatalogAdapter,
     StudioIdentityAdapter,
     StudioManageHostAdapter,
@@ -99,7 +98,6 @@ class HostNode:
             StudioCatalogAdapter(self.laboratory, is_host=True),
             TerrariumGroupHostAdapter(self.service.group, self.laboratory),
             TeamNotesEar(self.laboratory, self.service.team_sync.wake),
-            AskAgainEar(self.laboratory, self._ask_again),
             self.managers,
             wires,
         )
@@ -116,10 +114,6 @@ class HostNode:
         self._while_there = while_there
         self._membership: asyncio.Task | None = None
         self._stopped = False
-
-    def _ask_again(self) -> None:
-        if self.service.host_settings is not None:
-            self.service.host_settings.ask_again()
 
     def _output_wires(self) -> TerrariumOutputWireAdapter:
         wires = TerrariumOutputWireAdapter(self.engine, self.laboratory)

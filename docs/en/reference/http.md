@@ -378,11 +378,15 @@ Copy a session up to one place into a new one.
 - Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
   the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
   (`{"kind", "args"}`).
-- Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
-  `name`, on the machine `on_node` (empty for this one).
+- Response: `{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`;
+  the new session is opened by `name`, on the machine `on_node` (empty for this one).
 - A team on several machines is copied as a whole: each part on its machine, up to the same moment.
-- A creature that joined after that place is not in the new session, nor are the channels it made.
   `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
+- The new session has the team as it was at that place: who joined later is not in it, who left
+  later is, and channels, wiring, names and creators are those of then.
+- `missing` names creatures that were in the team then, or may have been, and are not in the new
+  session because the first one, from an older KT, does not know enough of them.
+  `machines_missing` names machines whose files of the team are gone. The new session says so too.
 - Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
   another machine wrote last has not arrived here yet).
 
@@ -487,9 +491,9 @@ the old file) or `damaged` (the newer file is).
 
 ### `GET /api/app/old-copies`
 
-What KT itself no longer uses on this computer: `{"items", "bytes"}`. An item has `id`,
-`kind`, `version`, `path` and `bytes`. `kind` is `release` (a KT from before apt or dnf
-installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
+What KT itself can do without on this computer: `{"items", "bytes"}`. An item has `id`,
+`kind`, `version`, `path` and `bytes`. `kind` is `kept` (a KT that stays after an update to go
+back to), `release` (a KT from before apt or dnf installed it) or `libraries` (of packages, for another Python; `version` is that Python's).
 For the administrator.
 
 ### `POST /api/app/old-copies/delete`
@@ -835,6 +839,14 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
+
+`{"more": true}` goes on beyond the limit that ended the turn, such as the `cost_budget` of the plugin `budget`; without such a limit it answers as when there is nothing to go on with.
+
+### `POST /api/sessions/{session_id}/go-on`
+
+Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of
+an entry of `cut_off` (`{id, creatures, at}`) in `GET /api/sessions/open`. Response:
+`{"going": [names]}`, empty when nothing of it waits any more.
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
