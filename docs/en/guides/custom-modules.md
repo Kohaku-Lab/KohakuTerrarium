@@ -553,7 +553,8 @@ class MyChat(ChatApp):
   again. `key` stays the same for the same message.
 - `message.last` and `message.last_at` are the last message of somebody who is heard there and
   its time, for an app that takes answers only for a while.
-- `history()` is optional. Without it a message whose arrival is unclear is sent again.
+- `history()` is optional. Without it a message whose arrival is unclear is sent again, and
+  without `confirms` as well the user is told that what is written while KT is off is lost.
 - `confirms = True` is for apps that keep a message until the bot confirms it: KT asks
   `receive()` for the next event only when it has stored the last one, so confirm a
   message when your generator goes on after its `yield`.
