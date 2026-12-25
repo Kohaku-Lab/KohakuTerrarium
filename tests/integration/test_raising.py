@@ -396,6 +396,10 @@ def test_a_session_becomes_a_creature_and_a_team(studio):
     started = studio.ask("POST", "/sessions/active/agents", **body)
     sid = started["session_id"]
     cid = started["agent_id"]
+    silent = studio.ask(
+        "POST", f"/studio/raise/sessions/{sid}/creature", status=201, creature_id=cid
+    )
+    assert silent["conversation"] == "", "nothing was said yet"
     studio.ask("POST", f"/sessions/{sid}/creatures/{cid}/chat", message="Look around")
 
     made = studio.ask(
