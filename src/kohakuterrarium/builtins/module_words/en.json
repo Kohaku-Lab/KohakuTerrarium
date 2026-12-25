@@ -42,6 +42,8 @@
   "settings.moduleInfo.plugin.budget.gap.cost_price.doc": "KT does not know the price of this model, so what it costs does not count for the limit.",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.label": "Money is not counted here",
   "settings.moduleInfo.plugin.budget.gap.cost_subscription.doc": "A subscription pays for this model, so nothing of it counts for the limit.",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.label": "Asked only between turns",
+  "settings.moduleInfo.plugin.budget.gap.cost_turn.doc": "A program that works by itself (Antigravity, for example) does a whole turn before KT looks at this limit again, so one long turn can cost more.",
   "settings.moduleInfo.plugin.compact.auto": "Starts to compact the conversation as soon as an answer leaves it too long, instead of at the end of the turn.",
   "settings.moduleInfo.plugin.computer": "Lets the creature work at a computer screen you chose.",
   "settings.moduleInfo.plugin.computer.places.doc": "Places for this creature alone. Empty: those of the settings.",
