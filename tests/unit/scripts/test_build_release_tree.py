@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from kohakuterrarium.launcher.downloader import extract_tarball
+from kohakuterrarium.launcher.tree_ops import LIMITED_ACCOUNTS
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 
 
@@ -57,8 +58,9 @@ def test_a_tree_whose_packages_do_not_import_fails_the_build(
         script.check_tree(tmp_path)
 
 
-def test_a_release_says_which_session_files_it_reads(script, repo_root):
+def test_a_release_says_which_sessions_and_accounts_it_reads(script, repo_root):
     assert script.session_format(repo_root / "src") == FORMAT_VERSION
+    assert script.account_format(repo_root / "src") >= LIMITED_ACCOUNTS
 
 
 def test_pip_is_told_which_wheels_to_refuse(script, tmp_path):

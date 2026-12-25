@@ -176,7 +176,8 @@ From 3.x back to 2.x, KT opens your conversations as 2.x left them: 3.0 keeps it
 newer format. What was said and done in 3.x is there again once you return, and what you add to an old
 conversation in 2.x becomes a conversation of its own then. A conversation begun in 3.x is listed in 2.x
 but does not open there; its file stays untouched. Settings, keys and accounts stay. 2.x does
-not know accounts that may only use some folders: there they can do everything.
+not know accounts that may only use some folders: there they can use all folders and run
+commands. Where there are such accounts, the page and `kt self-update --rollback` say how many.
 
 ```
 kt self-update --rollback

@@ -1309,6 +1309,8 @@ export default {
   "software.action.rollback": "{version}(으)로 되돌리기",
   "software.rollback.older":
     "{version}에서는 대화가 그 버전에서 마지막으로 쓴 상태로 열립니다. 그 뒤의 내용은 {current}(으)로 돌아오면 다시 나타납니다.",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version}에는 폴더를 제한하는 기능이 없습니다. 되돌리면 계정 ${count}개가 모든 폴더를 쓰고 명령을 실행할 수 있게 됩니다.`,
   "software.updates.title": "업데이트",
   "software.mode.title": "자동 업데이트",
   "software.mode.manual": "자동으로 확인하지 않음",

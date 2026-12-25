@@ -256,6 +256,8 @@ export default {
   "software.action.rollback": "Roll back to {version}",
   "software.rollback.older":
     "{version} opens your conversations as it left them. What was said and done since is there again once you return to {current}.",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version} does not know limits to folders: ${count} account${count === 1 ? "" : "s"} could then use all folders and run commands.`,
   "software.updates.title": "Updates",
   "software.mode.title": "Automatic updates",
   "software.mode.manual": "Never look for one by itself",

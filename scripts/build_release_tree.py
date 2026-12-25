@@ -255,6 +255,15 @@ def session_format(site: Path) -> int:
     return int(found[1])
 
 
+def account_format(site: Path) -> int:
+    """The number of the last migration of the accounts that the installed release has."""
+    folder = site / "kohakuterrarium/api/auth/migrations"
+    numbers = [int(step.name[:3]) for step in folder.glob("[0-9][0-9][0-9]_*.sql")]
+    if not numbers:
+        raise SystemExit(f"[release-tree] no migrations in {folder}")
+    return max(numbers)
+
+
 def _write_manifest(root: Path, info: dict) -> None:
     """Write the runtime tree's deterministic JSON manifest."""
     (root / "manifest.json").write_text(
@@ -340,6 +349,7 @@ def main() -> int:
         "platform": args.platform,
         "py_abi": args.py_abi,
         "session_format": session_format(site),
+        "account_format": account_format(site),
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     _write_manifest(root, info)

@@ -18,7 +18,12 @@ from fastapi import (
 )
 from pydantic import BaseModel
 
-from kohakuterrarium.api.auth.dependencies import require_operator
+from kohakuterrarium.api.auth.dependencies import (
+    get_auth_config,
+    may_change_host,
+    require_operator,
+)
+from kohakuterrarium.api.auth.first_admin import limited_accounts
 from kohakuterrarium.api.routes._local import is_source_development
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.async_utils import end_tasks
@@ -48,6 +53,9 @@ remove_old_copies = deferred("kohakuterrarium.launcher.old_copies:remove_old_cop
 describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
 package_pointer = deferred("kohakuterrarium.launcher.runtime_info:package_pointer")
 runnable_versions = deferred("kohakuterrarium.launcher.tree_ops:runnable_versions")
+knows_limited_accounts = deferred(
+    "kohakuterrarium.launcher.tree_ops:knows_limited_accounts"
+)
 session_format = deferred("kohakuterrarium.launcher.tree_ops:session_format")
 read_active_pointer = deferred("kohakuterrarium.launcher.tree_ops:read_active_pointer")
 package_channel = deferred("kohakuterrarium.launcher.update_runner:package_channel")
@@ -123,19 +131,28 @@ async def put_settings(request: Request, body: dict[str, Any]) -> dict[str, Any]
 
 
 @router.get("/state")
-async def get_state(request: Request) -> dict[str, Any]:
-    """Return installed versions, active version, settings, and platform state."""
+async def get_state(
+    request: Request, operator: bool = Depends(may_change_host)
+) -> dict[str, Any]:
+    """Return installed versions, active version, settings, and platform state.
+
+    ``unlimited_accounts`` of a version counts the accounts limited to folders that it
+    would not limit; only who may change the host is told.
+    """
     _wrapper_mode_only(request)
     cfg = _launcher_settings.load()
     package = package_install()
     ptr = _running()
     now = session_format(ptr.version) if ptr else 0
+    config = get_auth_config(request)
+    limited = await asyncio.to_thread(limited_accounts, config) if operator else 0
     installed = [
         {
             "version": p.version,
             "build_id": p.build_id,
             "installed_at": p.installed_at,
             "older_sessions": session_format(p.version) < now,
+            "unlimited_accounts": 0 if knows_limited_accounts(p.version) else limited,
         }
         for p in ([] if package else runnable_versions())
     ]

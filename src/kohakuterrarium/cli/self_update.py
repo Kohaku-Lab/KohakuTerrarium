@@ -17,6 +17,7 @@ verb is a thin client over :mod:`launcher.update_runner`:
 import argparse
 import importlib.metadata
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -30,7 +31,11 @@ from kohakuterrarium.launcher.feeds import (
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import PackageInstall, package_install
 from kohakuterrarium.launcher.paths import site_packages_dir, terminal_dir, version_dir
-from kohakuterrarium.launcher.tree_ops import read_active_pointer, session_format
+from kohakuterrarium.launcher.tree_ops import (
+    knows_limited_accounts,
+    read_active_pointer,
+    session_format,
+)
 from kohakuterrarium.launcher.trouble import kinds as trouble
 from kohakuterrarium.launcher.update_runner import (
     UpdateResult,
@@ -39,6 +44,13 @@ from kohakuterrarium.launcher.update_runner import (
     run_update,
 )
 from kohakuterrarium.utils.container import in_container
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
+
+load_auth_config = deferred("kohakuterrarium.api.auth.config:load_auth_config")
+limited_accounts = deferred("kohakuterrarium.api.auth.first_admin:limited_accounts")
+
+logger = get_logger(__name__)
 
 
 def _print(line: str) -> None:
@@ -167,6 +179,7 @@ def self_update_cli(args: argparse.Namespace) -> int:
                 "done since is there again once you return to {current}."
             )
             _print(say(older, version=result.version, current=left.version))
+        _tell_unlimited(result.version)
         return 0
 
     if args.dry_run:
@@ -200,6 +213,27 @@ def self_update_cli(args: argparse.Namespace) -> int:
     _print(say(updated, version=result.version))
     _tell_of_others()
     return 0
+
+
+def _tell_unlimited(version: str) -> None:
+    """Say which accounts ``version`` would not keep to their folders."""
+    if knows_limited_accounts(version):
+        return
+    try:
+        count = limited_accounts(load_auth_config())
+    except (OSError, sqlite3.Error) as exc:
+        logger.warning("cannot read the accounts", error=str(exc))
+        return
+    one = (
+        "{version} does not know limits to folders: 1 account could then use all "
+        "folders and run commands."
+    )
+    many = (
+        "{version} does not know limits to folders: {count} accounts could then use "
+        "all folders and run commands."
+    )
+    if count:
+        _print(say(one if count == 1 else many, version=version, count=count))
 
 
 def _tell_of_others() -> None:

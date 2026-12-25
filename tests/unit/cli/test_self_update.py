@@ -1,11 +1,21 @@
 """``kt self-update``: only an install of the launcher updates itself."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.api.auth.db import connection, ensure_migrated
+from kohakuterrarium.api.auth.kinds import LIMITED, TRUSTED
+from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.cli import main, self_update
 from kohakuterrarium.launcher import settings
+from kohakuterrarium.launcher.paths import (
+    manifest_path,
+    site_packages_dir,
+    version_dir,
+)
+from kohakuterrarium.launcher.pointer import write_active_pointer
 from kohakuterrarium.launcher.update_runner import UpdateResult
 
 
@@ -55,6 +65,32 @@ def test_the_exit_code_and_the_words_tell_what_happened(
     ended, said = kt(*words.split())
     assert ended == code
     assert (result.get("error") or result["version"]) in said
+
+
+@pytest.mark.parametrize(
+    ("accounts", "older", "told"),
+    [
+        ("required", {}, "2 accounts"),
+        ("required", {"account_format": 4}, None),
+        ("off", {}, None),
+    ],
+)
+def test_going_back_names_the_accounts_that_lose_their_limits(
+    kt, monkeypatch, accounts, older, told
+):
+    monkeypatch.setenv("KT_AUTH_MULTI_USER", accounts)
+    ensure_migrated()
+    with connection() as conn:
+        for name, kind in (("ada", TRUSTED), ("tom", LIMITED), ("eva", LIMITED)):
+            create_user(conn, name, "x", kind=kind, bcrypt_rounds=4)
+    for version, said in (("2.2.7", older), ("3.0.0", {"account_format": 4})):
+        release = version_dir(version)
+        site_packages_dir(release).mkdir(parents=True)
+        manifest_path(release).write_text(json.dumps({"version": version} | said))
+    write_active_pointer("3.0.0")
+    code, said = kt("--rollback")
+    assert code == 0 and "2.2.7" in said
+    assert (told in said) if told else ("limits to folders" not in said)
 
 
 def test_a_dry_run_changes_nothing(kt, monkeypatch):

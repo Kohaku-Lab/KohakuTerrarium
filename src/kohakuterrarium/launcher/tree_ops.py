@@ -38,6 +38,10 @@ class TreeOpError(RuntimeError):
     """Report a release-tree lifecycle failure suitable for user display."""
 
 
+# The first format of accounts, as a release's manifest names it, with limits to folders.
+LIMITED_ACCOUNTS = 3
+
+
 def partial_dir_for(version: str) -> Path:
     return version_dir(f"{version}.partial")
 
@@ -116,6 +120,12 @@ def session_format(version: str) -> int:
     not say, as those before 3.0."""
     said = read_manifest(version_dir(version)).get("session_format")
     return said if isinstance(said, int) else 0
+
+
+def knows_limited_accounts(version: str) -> bool:
+    """Whether an installed release keeps an account to the folders open to it."""
+    said = read_manifest(version_dir(version)).get("account_format")
+    return isinstance(said, int) and said >= LIMITED_ACCOUNTS
 
 
 def runs_here(version_root: Path) -> bool:

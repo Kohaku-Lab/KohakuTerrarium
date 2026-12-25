@@ -27,6 +27,14 @@ def active_users() -> list[User]:
         return [user for user in list_users(conn) if user.is_active]
 
 
+def limited_accounts(config: AuthConfig) -> int:
+    """How many accounts that may log in are limited to folders (requires blocking)."""
+    if not config.multi_user_enabled:
+        return 0
+    ensure_migrated()
+    return sum(user.limited for user in active_users())
+
+
 def first_admin(users: list[User] | None = None) -> User | None:
     """The active administrator with the oldest account, of ``users`` or of all."""
     found = active_users() if users is None else users
@@ -95,6 +103,7 @@ __all__ = [
     "earlier_session_dirs",
     "first_admin",
     "has_admin",
+    "limited_accounts",
     "needs_admin",
     "owned_ids",
 ]

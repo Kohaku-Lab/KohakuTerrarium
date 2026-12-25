@@ -29,6 +29,7 @@
     </div>
 
     <p v-if="auth.mayChangeHost && update.canRollback.value && update.previous.value.older_sessions" class="kt-text-caption text-warm-500" data-older-sessions>{{ t("software.rollback.older", { version: update.previous.value.version, current: version }) }}</p>
+    <p v-if="auth.mayChangeHost && update.canRollback.value && update.previous.value.unlimited_accounts" class="kt-text-caption text-warm-500" data-unlimited-accounts>{{ t("software.rollback.unlimited", { version: update.previous.value.version, count: update.previous.value.unlimited_accounts }) }}</p>
 
     <div v-if="update.status.value === 'reinstall' && auth.mayChangeHost" class="flex flex-col gap-1" data-reinstall>
       <p class="kt-text-caption text-warm-500">{{ t("software.reinstall.how") }}</p>
