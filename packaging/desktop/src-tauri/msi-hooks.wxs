@@ -2,10 +2,10 @@
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>
     <!-- The folder that setup.exe wrote down, and the app in it when it is still there. -->
-    <Property Id="KTSETUPDIR">
+    <Property Id="KTSETUPDIR" Secure="yes">
       <RegistrySearch Id="KtSetupDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="raw" />
     </Property>
-    <Property Id="KTSETUPAPP">
+    <Property Id="KTSETUPAPP" Secure="yes">
       <RegistrySearch Id="KtSetupAppDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="directory">
         <FileSearch Id="KtSetupApp" Name="kohakuterrarium.exe" />
       </RegistrySearch>
@@ -13,6 +13,19 @@
 
     <!-- A folder without an app is no place to install to: the .msi takes its own. -->
     <CustomAction Id="KtOwnFolder" Property="INSTALLDIR" Value="{}" Execute="firstSequence" />
+
+    <!-- KT is installed once: what setup.exe installed goes first, with its entry in the list of
+         apps, as setup.exe removes what an .msi installed. Files of the user stay. It has to
+         end before Windows compares the files that are there. -->
+    <Property Id="KTSETUPENTRY" Secure="yes">
+      <RegistrySearch Id="KtSetupEntry" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\KohakuTerrarium" Name="UninstallString" Type="raw" />
+    </Property>
+    <Property Id="KTSETUPREMOVE" Secure="yes">
+      <RegistrySearch Id="KtSetupRemoveDir" Root="HKCU" Key="Software\kohaku\KohakuTerrarium" Type="directory">
+        <FileSearch Id="KtSetupRemove" Name="uninstall.exe" />
+      </RegistrySearch>
+    </Property>
+    <CustomAction Id="KtRemoveSetup" Property="KTSETUPREMOVE" Execute="immediate" Return="ignore" ExeCommand="/S _?=[KTSETUPDIR]" />
 
     <!-- As the uninstaller of setup.exe: KT removes what it added to this computer, then
          the Python and the launcher go with everything that was written into them. Files in
@@ -30,11 +43,22 @@
     </InstallUISequence>
     <InstallExecuteSequence>
       <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
+      <Custom Action="KtRemoveSetup" Before="CostInitialize"><![CDATA[KTSETUPENTRY AND KTSETUPREMOVE AND NOT Installed]]></Custom>
       <Custom Action="KtEndServer" Before="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
       <Custom Action="KtLeave" After="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
       <Custom Action="KtRemovePrograms" After="RemoveFiles"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
     </InstallExecuteSequence>
 
-    <ComponentGroup Id="KtHooks" />
+    <!-- An uninstaller that runs in its folder leaves itself behind. -->
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="KtSetupRemains" Guid="6f0b8d0e-3c5d-4b9a-9a57-2f1c7e64d1a3">
+        <RegistryValue Root="HKMU" Key="Software\kohaku\KohakuTerrarium" Name="Installer" Type="string" Value="msi" KeyPath="yes" />
+        <RemoveFile Id="KtSetupUninstaller" Property="KTSETUPDIR" Name="uninstall.exe" On="install" />
+        <RemoveFolder Id="KtSetupFolder" Property="KTSETUPDIR" On="install" />
+      </Component>
+    </DirectoryRef>
+    <ComponentGroup Id="KtHooks">
+      <ComponentRef Id="KtSetupRemains" />
+    </ComponentGroup>
   </Fragment>
 </Wix>
