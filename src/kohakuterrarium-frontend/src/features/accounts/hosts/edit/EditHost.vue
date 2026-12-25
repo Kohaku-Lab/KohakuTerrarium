@@ -21,7 +21,7 @@
 
     <section v-if="caps?.multi_user?.enabled" class="flex flex-col gap-2" data-test="host-account">
       <h3 :class="[LABEL, 'm-0! mb-1.5!']">{{ t("hosts.account") }}</h3>
-      <LoginPane v-if="loggingIn" cancellable :host="host" :registration="caps.multi_user.registration" @success="loggedIn" @cancel="loggingIn = false" />
+      <LoginPane v-if="loggingIn" cancellable :host="host" :registration="caps.multi_user.registration" :contact="caps.contact" @success="loggedIn" @cancel="loggingIn = false" />
       <div v-else class="flex items-center gap-2">
         <span class="flex-1 min-w-0 truncate kt-text-body" :class="answer?.user ? 'text-warm-800 dark:text-warm-100' : 'text-warm-500'">{{ answer?.user?.username || t("hosts.nobody") }}</span>
         <button v-if="answer?.user" type="button" :class="SECONDARY" data-test="host-logout" @click="logOut">{{ t("auth.user.logout") }}</button>
@@ -56,6 +56,7 @@ import { shownAddress } from "@/platform/hosts/address"
 import { forgetPage } from "@/platform/hosts/pairPage"
 import { probeHost } from "@/platform/hosts/probe"
 import { useI18n } from "@/platform/i18n/i18n"
+import { reloadAnyway } from "@/platform/pageVersion/unsavedWork"
 
 /** One server: its name, the logins it takes, and removing it. `id` is null for the page's own. */
 const props = defineProps({
@@ -112,8 +113,10 @@ function loggedIn() {
   emit("changed")
 }
 async function logOut() {
+  const here = props.id === hosts.activeHostId
   await auth.logout(host.value)
-  emit("changed")
+  if (here) reloadAnyway()
+  else emit("changed")
 }
 function remove() {
   forgetPage(host.value)

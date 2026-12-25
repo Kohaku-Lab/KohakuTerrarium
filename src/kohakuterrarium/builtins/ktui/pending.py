@@ -25,9 +25,13 @@ from kohakuterrarium.builtins.ktui.asked.card import (
 )
 from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import headed, one_line
+from kohakuterrarium.builtins.ktui.questions import (
+    is_approval,
+    said_options,
+    said_prompt,
+)
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.modules.output.questions.deeds import approval_question
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -44,19 +48,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-# what the answers of a tool approval say, by the id of the option
-ANSWERS = {
-    "allow_once": "Allow once",
-    "allow_session": "Always allow {tool} in this session",
-    "deny": "Deny",
-    "never_ask": "Allow everything, never ask again",
-}
-# what an answer for the session holds for when it is more than one tool
-FAMILIES = {
-    "browser_*": "all browser tools",
-    "computer_*": "all computer tools",
-    "group_add_node": "adding creatures",
-}
 
 
 @dataclass
@@ -103,18 +94,12 @@ class Pending:
         payload = self.event.payload or {}
         if self.spec is not None:
             return str(payload.get("title") or "")
-        if self._is_approval:
-            return approval_question(payload, say)
-        text = payload.get("prompt") or payload.get("title") or ""
+        text = said_prompt(payload) or payload.get("title") or ""
         return str(text).strip() or self.event.type
 
     @property
     def _is_approval(self) -> bool:
-        payload = self.event.payload or {}
-        offered = payload.get("options") or []
-        return bool(payload.get("tool")) and any(
-            option.get("id") == "allow_once" for option in offered
-        )
+        return is_approval(self.event.payload or {})
 
     @property
     def title(self) -> str:
@@ -185,7 +170,7 @@ class Pending:
         payload = self.event.payload or {}
         match self.event.type:
             case "confirm" if self._is_approval:
-                return [self._approval_option(o) for o in payload["options"]]
+                return said_options(payload)
             case "confirm":
                 return list(payload.get("options") or []) or [
                     {"id": "confirm", "label": say("Yes"), "style": "primary"},
@@ -210,17 +195,6 @@ class Pending:
         labels = {o.get("id"): str(o.get("label") or o["id"]) for o in self.options()}
         picked = chosen if isinstance(chosen, list) else [chosen]
         return ", ".join(labels.get(one, str(one)) for one in picked)
-
-    def _approval_option(self, option: dict) -> dict:
-        payload = self.event.payload or {}
-        said = ANSWERS.get(option.get("id"))
-        if option.get("id") == "allow_session" and payload.get("subagent"):
-            said = say("Always allow {tool} in this run")
-        tool = payload["tool"]
-        if option.get("id") == "allow_session":
-            tool = payload.get("always") or tool
-            tool = say(FAMILIES[tool]) if tool in FAMILIES else tool
-        return {**option, "label": say(said, tool=tool)} if said else option
 
     def hold_call(self, asks: bool) -> None:
         """Whether the call it is about, or the one that asks it, waits for the answer."""

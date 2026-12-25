@@ -312,7 +312,8 @@ class AgentPromptMixin:
         if self._sent_schemas[0] == record.id:
             if any(schema.name not in names for schema in self._live_schemas()):
                 return
-        if any([self.registry.ask_for(name) for name in names]):
+        # One that comes back may push out another one.
+        while any([self.registry.ask_for(name) for name in names]):
             self.refresh_system_prompt()
 
     def _change_since(

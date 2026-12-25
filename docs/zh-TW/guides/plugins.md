@@ -96,6 +96,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `contribute_termination_check()` | 回傳 callable 或 `None` | 參與決定這次執行是否該停止 |
 | `get_tool_visibility(context)` | 回傳 `ToolVisibility \| None` | 限制模型看到的工具目錄，包括原生 schema 與提示詞（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隱藏指定的工具） |
 | `contribute_tools()` | 回傳 `list[BaseTool]` | 加入外掛啟用期間存在的工具 |
+| `contribute_subagents(folders)` | 回傳 `list[SubAgentConfig]` | 加入子代理，也可以依 agent 工作的專案而定 |
 | `contribute_user_commands()` | 回傳 `dict[name, UserCommand]` | 加入給使用者的斜線指令 |
 | `runtime_services(context)` | 回傳 `dict[str, Any]` | 透過 `ToolContext` 提供工具可以使用的東西 |
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 回傳 `str \| None` | [提示詞貢獻](#提供提示詞) |
@@ -435,19 +436,22 @@ Sandbox 用兩個 hook：
 
 ## 工具來源與關閉工具
 
-每個已註冊的工具都帶有來源標籤，說明是誰把它放進來的：
+每個已註冊的工具和子代理都帶有來源標籤，說明是誰把它放進來的：
 
 | 標籤 | 來源 |
 |------|------|
 | `builtin` | 框架工具：設定中宣告的內建工具、觸發器工具、供應商原生工具，或框架自行註冊的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安裝套件 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模組，或位於該套件資料夾內的模組檔案）。沒有任何已安裝套件認領的 `package` 模組，以其頂層 Python 模組名稱作為標籤。 |
 | `custom:<creature>` | 來自所有已安裝套件之外的模組檔案的 `custom` 工具（例如生物自己的 `custom/` 資料夾）。 |
+| `project:<file>` | 專案放在這個檔案裡的子代理，見[專案的子代理](sub-agents.md#專案的子代理)。 |
 | `plugin:<name>` | 外掛 `<name>` 透過 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 註冊的工具，用於轉送到 MCP 伺服器的工具。 |
 | `runtime` | 從 Python 加入的工具：`Agent.build(tools=...)`，或未指定來源的 `agent.add_tool(tool)`。 |
 
+終端機裡寫成「內建」、「外掛 browser」、「套件 demo」這樣的字。
+
 `/module` 列出每個工具的來源與狀態（`●` 開啟，`○` 關閉）。供應商原生工具列在
-*Native tools* 下，一般工具列在 *工具* 下。任何工具都可以針對單一 agent 關閉，
+*供應商原生工具* 下，一般工具列在 *工具* 下，子代理列在 *子代理* 下。任何一個都可以針對單一 agent 關閉，
 包括外掛沒有取代掉的工具：
 
 ```
@@ -460,11 +464,11 @@ Sandbox 用兩個 hook：
 
 - 從模型看到的目錄中移除：原生工具 schema 以及每個列出工具的提示詞段落。對話進行中時，模型在下一次請求得知，已送出的系統提示詞在下一次壓縮時改變。
 - 模型仍然呼叫時會被拒絕。呼叫會回傳下列工具錯誤，工具本身不會執行：
-  `Tool 'bash' is turned off for this agent. Use another tool, or turn it on with /module enable bash.`
+  `The user turned 'bash' off. Use another tool, or ask the user to turn it on with /module enable bash.`
 - 以名稱保持關閉。被移除後再次註冊的工具（外掛停用後再啟用、以相同名稱呼叫 `add_tool`）仍然是關閉的。
 - 會隨工作階段儲存，恢復（resume）時在 agent 執行任何東西之前再次關閉。
 
-這個開關只作用於該 agent。子代理依自己的設定建立工具集，保留它列出的每個工具。
+這個開關作用於該 agent 和它的子代理：子代理的 `tools` 只能在 agent 已開啟的工具中再縮小範圍。
 框架工具（`info`、`skill`、`send_channel`、`group_send`）也可以關閉；`/module`
 會顯示警告，說明哪些功能會停止運作。`info` 關閉期間，原本需要先讀取文件的工具不會被阻擋。
 

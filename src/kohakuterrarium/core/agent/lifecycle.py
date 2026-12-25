@@ -103,6 +103,7 @@ class AgentLifecycleMixin:
         self._consumer_resume.clear()
         self.trigger_manager.suspend_all()
         self._schedule_waiting()
+        self._note_paused()
         logger.info("Agent paused", agent_name=self.config.name)
 
     def resume(self) -> None:
@@ -110,12 +111,17 @@ class AgentLifecycleMixin:
         if not getattr(self, "_paused", False):
             return
         self._paused = False
+        self._note_paused()
         self.trigger_manager.resume_all()
         # One wake releases the gate and lets the consumer claim the full queued batch.
         if self._restore_hold is None:
             self._consumer_resume.set()
             self._event_inbox.wake()
         logger.info("Agent resumed", agent_name=self.config.name)
+
+    def _note_paused(self) -> None:
+        if self._session_output is not None:
+            self._session_output.mark_paused(self._paused)
 
     def hold_turns(self, store: Any) -> None:
         """Queue every event until :meth:`release_turns`; ``store`` attaches later.
@@ -535,8 +541,10 @@ class AgentLifecycleMixin:
         }
         if not labelled:
             return
-        for task in labelled:
-            request_cancellation(task)
+        for job_id, task in list(executor._tasks.items()):
+            if task in labelled:
+                executor.stopped_because(job_id, AGENT_STOPPED)
+                request_cancellation(task)
         await self._join_work(state, labelled, "jobs")
 
     async def _cancel_subagents(self, state: ShutdownState) -> None:

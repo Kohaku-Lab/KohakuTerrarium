@@ -102,7 +102,8 @@ const PLACES = {
     const { kind, id } = pearlAt(["pearl", ...names])
     tabs.openTab({ kind, id })
   },
-  gems: () => useGemsStore().openFirst(),
+  /** With an id that one, else the first. */
+  gems: (tabs, id) => (id ? tabs.openTab(parseTabId(`gem:${id}`)) : useGemsStore().openFirst()),
   symbionts: (tabs) => tabs.openTab({ kind: "symbiont", id: "symbiont" }),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},

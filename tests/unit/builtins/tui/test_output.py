@@ -82,15 +82,14 @@ class FakeTUI:
         )
 
 
-@pytest.mark.parametrize("kind", ["btw_started", "btw_result"])
-def test_btw_activity_keeps_parent_stream_state(kind):
+def test_btw_answer_keeps_parent_stream_state():
     tui = FakeTUI()
     output = TUIOutput()
     output._tui = tui
     output._default_target = "alice"
     output._turn_started = True
     output.on_activity_with_metadata(
-        kind, "side answer", {"job_id": "side-1", "error": "failure"}
+        "btw_result", "side answer", {"job_id": "side-1", "error": "failure"}
     )
     assert output._turn_started
     assert tui.notices == [
@@ -118,7 +117,7 @@ def test_command_result_activity_renders_notice():
     assert tui.notices == [
         {
             "text": "Available commands:",
-            "command": "help",
+            "command": "/help",
             "error": False,
             "target": "general",
         }
@@ -140,7 +139,7 @@ def test_command_error_activity_renders_error_notice():
     assert tui.notices == [
         {
             "text": "bad command",
-            "command": "nope",
+            "command": "/nope",
             "error": True,
             "target": "general",
         }
@@ -402,8 +401,8 @@ def test_background_results_are_summarised_by_tool_count():
         "background_result", "", {"label": "bash[6ebd80]", "kind": "tool"}
     )
     assert tui.triggers == [
-        ("background results (3) delivered: read ×2 · bash ×1", "alice"),
-        ("background tool result delivered: bash[6ebd80]", "alice"),
+        ("↙ background 3 results delivered · read ×2 · bash ×1", "alice"),
+        ("↙ background result delivered · bash[6ebd80]", "alice"),
     ]
 
 

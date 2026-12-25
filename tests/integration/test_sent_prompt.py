@@ -182,7 +182,9 @@ async def test_changes_are_told_beside_the_messages_until_the_next_compaction(
         assert "Tools turned off" in _newest(llm)
         for text in ("eight", "eight again"):
             results = [m for m in llm.call_log[-1] if m["role"] == "tool"]
-            assert "CONTENT OF A" not in str(results) and "turned off" in str(results)
+            assert "CONTENT OF A" not in str(results) and "The user turned" in str(
+                results
+            )
             assert "read" in llm.tool_log[-1] and _goes_on(llm) and _goes_on(llm, 0)
             await turn(text, read)
         agent.set_tool_enabled("read", True)

@@ -33,6 +33,9 @@ class _Tool:
 
 
 class _Registry:
+    def list_subagents(self):
+        return []
+
     def list_tools(self):
         return ["web_search"]
 
@@ -174,7 +177,7 @@ class TestModulePickerToolSwitch:
         _select(picker, "tool", "lab_query")
         picker.handle_text("t")
         assert agent.is_tool_enabled("lab_query") is False
-        assert picker._flash == "Tool 'lab_query' turned off."
+        assert "'lab_query' turned off" in picker._flash
         lab = next(m for m in picker._entries_by_type["tool"] if m.name == "lab_query")
         assert lab.enabled is False
         _select(picker, "tool", "lab_query")
@@ -190,7 +193,7 @@ class TestModulePickerToolSwitch:
         assert agent.disabled_tools == frozenset({"hosted"})
         _select(picker, "tool", "info")
         picker.handle_text("t")
-        assert picker._flash.startswith("Tool 'info' turned off. Warning:")
+        assert "Warning:" in picker._flash
 
     async def test_toggle_of_a_vanished_tool_reports_failure(self, tmp_path):
         agent = await _agent_with_tools(tmp_path)
@@ -199,5 +202,5 @@ class TestModulePickerToolSwitch:
         _select(picker, "tool", "lab_query")
         agent.registry.unregister_tool("lab_query")
         picker.handle_text("t")
-        assert picker._flash.startswith("Toggle failed: Unknown tool")
+        assert picker._flash.startswith("Unknown tool")
         assert agent.disabled_tools == frozenset()

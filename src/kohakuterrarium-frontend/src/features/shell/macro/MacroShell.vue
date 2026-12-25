@@ -14,6 +14,7 @@ import { followJoinedTabs } from "@/features/shell/tabs/kinds/followJoinedTabs"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabPersistence } from "@/features/shell/tabs/store/useTabPersistence"
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
@@ -21,6 +22,7 @@ import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins
 const tabs = useTabsStore()
 const instances = useInstancesStore()
 const conversations = useConversationsStore()
+const marks = useSessionMarksStore()
 const cluster = useClusterStore()
 const { isCompact } = useDensity()
 
@@ -48,6 +50,7 @@ onMounted(() => {
     instances.fetchAll()
   }
   conversations.startPolling()
+  marks.startPolling()
   stopGems = startGems()
 
   stopCluster = cluster.follow()
@@ -56,6 +59,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopFollowing()
   conversations.stopPolling()
+  marks.stopPolling()
   stopGems?.()
   stopCluster?.()
 })

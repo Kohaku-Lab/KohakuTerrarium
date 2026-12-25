@@ -302,6 +302,8 @@ Query params:
 | `creature` | str | (none) | Only sessions with a creature of this name. |
 | `gems` | bool | `true` | `false` leaves out the sessions that Gems live in. |
 | `refresh` | bool | `false` | Reconcile the index against disk before listing (incremental, fingerprint-diffed). Concurrent refreshes are single-flighted: a burst costs at most two scans, and each refresh reflects changes up to its own arrival. |
+| `hidden` | bool | `true` | `false` leaves out the sessions that the user put away and that neither run nor ask anything. |
+| `pinned_first` | bool | `false` | The pinned sessions first, in the order asked for. |
 | `project` | str | (none) | Only sessions of this project id (see [Projects](#projects)); `none` = sessions without a working folder. |
 
 Response:
@@ -333,6 +335,16 @@ the list reads the calling user's session folder only.
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;
 ask again with `read=true` until it is 0. A row found by what was said has `said`:
 `{"text", "agent", "turn"}`, the place of it, else `null`.
+
+With `hidden=false` the answer has `hidden`: how many sessions that left out.
+
+### `GET`, `PUT /api/sessions/marks`
+
+What the calling user pinned and put away, as session names: `{"pinned": [str, ...],
+"hidden": [str, ...]}`. Both answer with it.
+
+- Body of `PUT`: `{"names": [str, ...], "pinned": bool, "hidden": bool}`. Only sent flags
+  change. A session with parts on several machines is meant by the names of all of them.
 
 ### `GET /api/sessions/choices`
 
@@ -645,6 +657,10 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. With `message_id`, the id it shall have, a message that is sent again counts once. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
+| `GET /api/sessions/rooms` | Per running session and channel: the `last` message, how many are `new` to the user from `first_new` on, and how many `decisions` there are. |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read` | The user has read up to `message_id`; without it, everything. |
+| `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | The messages that settled something, newest first. `PUT` or `DELETE` on `…/decisions/{message_id}` sets or takes the mark. |
+| `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | The newest messages with every word of `q` in them or their sender; at most `limit`. |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
 ### Live creature jobs

@@ -214,8 +214,8 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 每個通用觸發器類別都會透過
 `modules/trigger/callable.py:CallableTriggerTool` 包裝成各自的工具。生物可以在 `tools:`
 底下列出觸發器的 `setup_tool_name`，並指定
-`type: trigger` 來選擇啟用。工具描述會以前綴
-`**Trigger**: ` 開頭，讓 LLM 知道呼叫它會安裝一個長期存在的副作用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
+`type: trigger` 來選擇啟用。這三個工具都會立即回傳已安裝的 trigger id；觸發器本身則在背景中執行。
+計時器和排程每次觸發時，生物會收到 `[Trigger <id> fired]` 這一行和下面的 prompt；用這個 id 呼叫 `delete_trigger` 就會結束。
 
 **`add_timer`**（包裝 `TimerTrigger`）：安裝週期性計時器。
 
@@ -241,7 +241,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條
   頻道上傳送，包括只有其他機器上的生物在用的頻道。
-  參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
+  參數：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
 - **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的建立者、自己的團隊或
   特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。
   參數：`to`（必填）、`message`（必填）。

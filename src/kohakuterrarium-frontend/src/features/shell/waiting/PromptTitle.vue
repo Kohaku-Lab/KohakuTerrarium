@@ -1,11 +1,11 @@
 <template>
   <span class="flex min-w-0 gap-x-[0.3em]" :class="{ 'flex-wrap': wrap }" data-test="prompt-title"
-    ><span class="min-w-0 truncate"
+    ><span class="truncate" :class="deed && !wrap ? 'shrink-0 max-w-[45%]' : 'min-w-0'"
       ><b class="font-semibold">{{ item.who }}</b
       ><template v-if="ask?.subagent"> ({{ ask.subagent }})</template></span
     >{{ " " }}<span class="shrink-0">{{ t(says) }}</span
     ><template v-if="ask?.tool"
-      >{{ " " }}<b class="shrink-0 truncate font-semibold" :class="wrap ? 'max-w-full' : 'max-w-[70%]'" data-test="prompt-tool">{{ deed || ask.tool }}</b></template
+      >{{ " " }}<b class="truncate font-semibold" :class="wrap ? 'shrink-0 max-w-full' : deed ? 'min-w-0' : 'shrink-0 max-w-[70%]'" data-test="prompt-tool">{{ deed || ask.tool }}</b></template
     ><SiteChip v-if="wrap && item.machine" :node-id="item.machine" always-show class="self-center" data-test="prompt-machine"
   /></span>
 </template>
@@ -19,7 +19,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Who waits and for what. Where one line is too short, `wrap` lets it take a second one;
- * otherwise the name of the creature is cut, not the tool. With room it names another machine too.
+ * otherwise the name of the creature is cut, not the tool, and of a deed its end. With room it names another machine too.
  */
 const props = defineProps({ item: { type: Object, required: true }, wrap: Boolean })
 const { t } = useI18n()

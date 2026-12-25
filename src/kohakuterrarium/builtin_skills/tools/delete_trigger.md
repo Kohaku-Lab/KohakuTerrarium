@@ -7,8 +7,7 @@ tags: [triggers]
 
 # delete_trigger
 
-Removes a trigger previously installed by `add_timer`, `add_schedule`, or a
-channel watcher.
+Removes a timer, a schedule or another trigger; `[Trigger <id> fired]` names it.
 
 ## Arguments
 

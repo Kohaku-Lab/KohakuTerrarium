@@ -49,7 +49,9 @@ kt web --log-level DEBUG
 
 - Default host `127.0.0.1`, port `8001` (the next free one if it is taken).
 - `--dev` starts without a built page; run `npm run dev --prefix src/kohakuterrarium-frontend` separately for HMR. [Other devices](use-from-outside.md) get the last built page, so build once before you open KT to them.
-- Runs until Ctrl+C.
+- In a terminal it says where the page is, who can reach it and where its log is.
+  `--log-level` shows the log there instead.
+- Runs until Ctrl+C, which saves the sessions first.
 
 From source, `kt web` starts only once the page is built:
 

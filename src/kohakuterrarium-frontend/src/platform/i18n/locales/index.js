@@ -20,6 +20,9 @@ import english from "virtual:kt-texts/start/en"
 /** Language → key → text of the app; Settings adds its English when it loads. A key missing in a language is answered in English. */
 export const messages = { en: english }
 
+/** Whether there is a text of `key`; English may still be without it while another language has it. */
+export const hasText = (key) => Object.values(messages).some((texts) => key in texts)
+
 /** Language → key → text of the session shell, which adds its English when it loads. */
 export const sessionMessages = {}
 
@@ -31,14 +34,16 @@ export function addLocale(locale, texts) {
   messages[locale] = texts
 }
 
-/** Whether `translate` can answer in `locale` now; an unknown one is answered in English. */
-export function localeReady(locale) {
-  return Boolean(messages[locale]) || !loaders[locale]
-}
-
 /** The languages all of whose texts are here. */
 const complete = shallowRef(new Set())
 let starting = null
+
+/** Whether `translate` can answer in `locale` now; an unknown one is answered in English. */
+export function localeReady(locale) {
+  // Once views were opened in another language, English may lack the texts of these.
+  if (locale === "en") return complete.value.has("en") || !complete.value.size
+  return Boolean(messages[locale]) || !loaders[locale]
+}
 
 async function completeLanguage(locale) {
   if (complete.value.has(locale)) return
@@ -64,6 +69,7 @@ async function startLanguage(locale) {
 /** Load a language; at once for one that is here already. Once views were opened, with all its texts. */
 export async function loadLocale(locale) {
   if (localeReady(locale)) return
+  if (locale === "en") return completeLanguage("en")
   starting = startLanguage(locale)
   await starting
 }
@@ -71,10 +77,22 @@ export async function loadLocale(locale) {
 /** Whether every text of the languages in use is here; a reader of it is told when they are. */
 export const textsComplete = () => Object.keys(messages).every((one) => complete.value.has(one))
 
-/** Load what the first screen does not ask for, in every language in use. */
+/** The languages somebody reads. The others have every text, so English is not among them where one of those is. */
+function languagesRead() {
+  const others = Object.keys(messages).filter((language) => language !== "en")
+  return others.length ? others : ["en"]
+}
+
+/** Load what the first screen does not ask for, in the languages somebody reads. */
 export async function loadLaterTexts() {
-  while (!textsComplete()) {
-    await Promise.all(Object.keys(messages).map(completeLanguage))
+  while (!languagesRead().every((one) => complete.value.has(one))) {
+    await Promise.all(languagesRead().map(completeLanguage))
     await starting?.catch(() => {})
   }
+}
+
+/** The same with English beside another language, for what is looked up or searched in it. */
+export async function loadAllTexts() {
+  await loadLaterTexts()
+  await completeLanguage("en")
 }

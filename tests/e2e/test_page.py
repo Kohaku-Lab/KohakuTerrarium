@@ -31,6 +31,7 @@ import re
 import pytest
 from PIL import Image
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt
 from tests.helpers.browser_site import FixtureSite
 from tests.helpers.stickers import packed
@@ -690,10 +691,10 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=stickers-open]:visible").click(timeout=SHOWN)
         stickers = page.locator("[data-test=stickers]")
         stickers.wait_for(timeout=SHOWN)
-        assert stickers.evaluate(
-            """one => { const { left, top, width } = one.getBoundingClientRect()
+        whole = """one => { const { left, top, width } = one.getBoundingClientRect()
             return one.contains(document.elementFromPoint(left + width / 2, top + 3)) }"""
-        ), "the panel of the stickers is cut at the top"
+        uncut = "the panel of the stickers not to be cut at the top"
+        wait_until_sync(lambda: stickers.evaluate(whole), what=uncut)
         page.keyboard.press("Escape")
         stickers.wait_for(state="detached", timeout=SOON)
         Image.new("RGB", (40, 30), "orange").save(tmp_path / "plan.png")
@@ -1027,6 +1028,14 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows_a_sticker(".kt-conversation-user-bubble.is-sticker")
         box.fill("")
 
+        # A look at the channel beside the chat reads it though it was not opened yet.
+        page.locator("[data-test=v2-dock-more]").click()
+        page.locator("[data-test=v2-more-channels]").click()
+        page.locator("[data-test=v2-channel-peek-plan]").click()
+        beside = page.locator("[data-test=v2-side-peek]")
+        beside.get_by_text("Good, thank you.").first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=v2-side-close]:visible").click()
+
         # What waits leads to the creature that asks, not to the one looked at last.
         page.locator(f"[data-test='switch-{first}']").click()
         page.locator("[data-test=v2-tab-status]:visible").click()
@@ -1069,6 +1078,27 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             in str(server.get(f"/api/sessions/{clerk_at}/system-prompt")),
             what="the new name in the clerk's prompt",
         )
+
+        # Ended, it is read in the history: its end first, and one button leads back there.
+        server.post(f"/api/sessions/active/{sid}/end", {})
+        [saved] = server.get("/api/sessions")["sessions"]
+        page = browser.new_page(viewport={"width": 1280, "height": 500}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{server.url}/?open=history/{saved['name']}")
+        page.locator("button[title=Conversation]").click(timeout=SHOWN)
+        reader = page.locator("[data-test=saved-conversation]")
+        reader.get_by_role("tab", name=first).click(timeout=SHOWN)
+        view = reader.locator(".kt-transcript-viewport")
+        view.wait_for(timeout=SHOWN)
+        left = "one => one.scrollHeight - one.scrollTop - one.clientHeight"
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="the end of it")
+        view.hover()
+        jump = reader.locator("[data-test=jump-to-latest]")
+        page.mouse.wheel(0, -600)
+        jump.click(timeout=SHOWN)
+        wait_until_sync(lambda: view.evaluate(left) < 3, what="the end again")
+        assert not reader.locator("textarea").count()
+        page.close()
     assert errors == []
 
 
@@ -1223,3 +1253,83 @@ def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
             page.keyboard.press("Escape")
         page.close()
     assert begins == {lesson: f"setup.way:{way}" for lesson, way in ways.items()}
+
+
+KETTLE = "The kettle is on the stove."
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["desktop", "phone"])
+def test_a_place_far_back_is_found_and_kept(tmp_path, browser, phone):
+    """They find what was said long ago, look at another tab, and read on where they were."""
+    kt = Kt(tmp_path / "home", SCRIPT)
+    folder = kt.home / "sessions"
+    folder.mkdir(parents=True)
+    store = SessionStore(str(folder / "old_1.kohakutr"))
+    store.init_meta("old_1", "agent", "/p", str(tmp_path), ["alice"])
+    for turn in range(1, 401):
+        at = {"turn_index": turn, "branch_id": 1}
+        asked = {20: "Where is the lantern?"}.get(turn, f"Question {turn}?")
+        if turn == 200:
+            woke = {"trigger_id": "evening round", "content": KETTLE}
+            store.append_event("alice", "trigger_fired", woke, **at)
+        store.append_event("alice", "user_input", {"content": asked}, **at)
+        store.append_event("alice", "processing_start", {}, **at)
+        store.append_event("alice", "text", {"content": f"Answer {turn}."}, **at)
+        store.append_event("alice", "processing_end", {}, **at)
+    store.close(update_status=False)
+
+    size = {"width": 390, "height": 800} if phone else {"width": 1280, "height": 860}
+    with kt.serve() as server:
+        page = browser.new_page(
+            viewport=size, has_touch=phone, is_mobile=phone, locale="en-US"
+        )
+        page.goto(f"{server.url}/sessions/old_1")
+
+        def tab(name: str) -> None:
+            page.get_by_role("button", name=name, exact=True).first.click(timeout=SHOWN)
+
+        def top_of(text: str) -> float:
+            place = page.get_by_text(text, exact=True).locator("visible=true").first
+            place.wait_for(timeout=SHOWN)
+            return place.bounding_box()["y"]
+
+        def open_result(word: str) -> None:
+            result = page.locator("[data-test=find-result]").filter(has_text=word)
+            result.first.click(timeout=SHOWN)
+
+        def find(word: str) -> None:
+            tab("Find")
+            words = page.locator("input[placeholder]:visible").last
+            words.fill(word)
+            words.press("Enter")
+            open_result(word)
+
+        find("lantern")
+        # At once to what a timer brought, folded in under its name.
+        find("kettle")
+        assert 0 < top_of("evening round") < size["height"]
+        find("lantern")
+        # Again while the rows around it are still being drawn.
+        for _ in range(3):
+            top_of("Where is the lantern?")
+            tab("Find")
+            open_result("lantern")
+        assert page.locator(".el-message").count() == 0
+        assert 0 < top_of("Where is the lantern?") < size["height"]
+        page.mouse.move(size["width"] * 0.7, size["height"] / 2)
+        page.mouse.wheel(0, 900)
+        wait_until_sync(
+            lambda: not 0 < top_of("Where is the lantern?") < size["height"] / 2,
+            what="the page to scroll",
+        )
+        shown = page.locator("[data-message-key]").locator("visible=true")
+        read = shown.evaluate_all("""(rows) => {
+              const row = rows.find((one) => one.getBoundingClientRect().top > 300)
+              return row.innerText.trim().split("\\n").at(-1)
+            }""")
+        before = top_of(read)
+        tab("Overview")
+        shown.first.wait_for(state="detached", timeout=SHOWN)
+        tab("Conversation")
+        wait_until_sync(lambda: abs(top_of(read) - before) < 3, what="the same place")
+        page.close()

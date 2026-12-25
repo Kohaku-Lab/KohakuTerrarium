@@ -99,8 +99,6 @@ class TryCreature(KeeperTool):
         },
     }
     required = ("message",)
-    # It talks; what the creature then does is asked about in the trial.
-    changes_nothing = True
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> ToolResult:
         message = str(args.get("message") or "").strip()

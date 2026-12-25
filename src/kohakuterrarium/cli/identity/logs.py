@@ -1,5 +1,6 @@
 """``kt config logs``: how long log files are kept."""
 
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.log_files import load_settings, save_settings
 from kohakuterrarium.utils.logging import log_dir
@@ -8,8 +9,9 @@ from kohakuterrarium.utils.logging import log_dir
 def show_cli() -> int:
     """Print the setting and the folder it is about."""
     days = load_settings().keep_days
-    print(f"keep_days: {days}" + ("" if days else " (all are kept)"))
-    print(f"folder: {log_dir()}")
+    kept = days or say("{days} (all are kept)", days=days)
+    print(f"keep_days: {kept}")
+    print(f"{say('folder')}: {log_dir()}")
     return 0
 
 
@@ -21,6 +23,6 @@ def set_cli(field: str, value: str) -> int:
         )
         save_settings({field: days})
     except ConfigError as exc:
-        print(exc)
+        print(reason(exc))
         return 1
     return show_cli()

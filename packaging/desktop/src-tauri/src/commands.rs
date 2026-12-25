@@ -233,7 +233,7 @@ pub async fn apply_update(
         .map_err(|error| error.to_string())?;
     app.state::<Backend>().stop();
     update.install(bytes).map_err(|error| error.to_string())?;
-    app.restart()
+    crate::leave::restart(app)
 }
 
 /// Download and install the newer shell build, then restart into it.

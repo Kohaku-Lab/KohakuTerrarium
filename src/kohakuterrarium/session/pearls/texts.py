@@ -31,17 +31,22 @@ def text_path(kind: str, digest: str) -> str:
     return f"{folder}/{digest}.{suffix}"
 
 
+def write_text(store: Any, kind: str, text: str) -> str:
+    """Write ``text`` as an artifact of ``store`` and return its path."""
+    path = text_path(kind, text_digest(text))
+    store.write_artifact(path, text.encode("utf-8"))
+    return path
+
+
 def keep_text(store: Any, kind: str, text: str) -> str:
     """Write ``text`` as an artifact; returns its path, empty when it is not kept."""
     if store is None or not hasattr(store, "write_artifact"):
         return ""
-    path = text_path(kind, text_digest(text))
     try:
-        store.write_artifact(path, text.encode("utf-8"))
+        return write_text(store, kind, text)
     except Exception as e:
         logger.warning("Pearl content not stored", error=str(e))
         return ""
-    return path
 
 
 def apply_edits(text: str, edits: Any) -> str:
@@ -127,6 +132,7 @@ __all__ = [
     "carry_edits",
     "changes_between",
     "keep_text",
+    "write_text",
     "text_digest",
     "text_path",
 ]

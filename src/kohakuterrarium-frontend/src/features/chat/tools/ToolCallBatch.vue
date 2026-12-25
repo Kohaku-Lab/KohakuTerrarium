@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-lg overflow-hidden min-w-0 border border-sapphire/20 dark:border-sapphire/25">
+  <div class="rounded-lg overflow-hidden min-w-0 border border-sapphire/20 dark:border-sapphire/25" :data-calls="tools.map((tc) => tc.id).join('\n')">
     <!-- Header: total + per-tool breakdown + status counters -->
     <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="expanded ? t('chat.toolBatchCollapse') : t('chat.toolBatchExpand')" class="flex items-center gap-2 kt-text-caption px-3 py-1.5 cursor-pointer select-none min-w-0 bg-sapphire/8 dark:bg-sapphire/12" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
@@ -75,13 +75,13 @@ function titleOf(tool) {
 }
 
 // Compact name list e.g. ``read x3, bash x1, edit x1``.  Truncated to
-// the top 4 names; remainder collapses into ``+N more`` so the chip
+// the top 4 names; remainder collapses into ``+N`` so the chip
 // never wraps even for very wide batches.
 const nameSummary = computed(() => {
   const top = summary.value.names.slice(0, 4)
   const parts = top.map(([name, count]) => (count > 1 ? `${name} ×${count}` : name))
   const rest = summary.value.names.length - top.length
-  if (rest > 0) parts.push(`+${rest} more`)
+  if (rest > 0) parts.push(`+${rest}`)
   return parts.join(", ")
 })
 

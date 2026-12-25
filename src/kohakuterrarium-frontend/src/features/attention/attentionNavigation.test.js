@@ -27,14 +27,14 @@ describe("navigateToAttention", () => {
     instances = []
   })
 
-  it("shows the chat of the session and the conversation in it, whatever its tab shows", () => {
+  it("shows the chat of the session and the conversation in it, whatever its tab shows", async () => {
     const tabs = useTabsStore()
     tabs.openTab({ kind: "attach", id: "attach:graph-a", target: "graph-a" })
     expect(navigateToAttention({ scope: "graph-a", tab: "reviewer" })).toBe(true)
 
     expect(tabs.activeId).toBe("attach:graph-a")
     expect(tabs.takeWantedChat("graph-a")).toBeTruthy()
-    expect(openConversation).toHaveBeenCalledWith("reviewer")
+    await vi.waitFor(() => expect(openConversation).toHaveBeenCalledWith("reviewer"))
   })
 })
 

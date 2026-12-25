@@ -56,7 +56,9 @@ class LocalChanges:
         """Start, stop, pause, resume or kill a creature."""
         engine, target = self._engine, self._engine.get_creature(creature_id)
         named = f"creature {target.name!r}"
-        if action in ("pause", "stop", "kill") and not target.is_running:
+        ends_start = target.is_starting and action in ("stop", "kill")
+        needs_it = action in ("pause", "stop", "kill")
+        if needs_it and not (target.is_running or ends_start):
             raise ChangeRefused(f"{named} is not running")
         match action:
             case "start":
@@ -223,7 +225,9 @@ class LocalChanges:
         rows, older, newer = await store.run(
             store.read_channel_messages, name, limit, before=before, around=around
         )
-        rows = await store.run(lambda: [with_files(row, store) for row in rows])
+        rows = await store.run(
+            lambda: [with_files(row, store) for row in store.with_decisions(rows)]
+        )
         return {"messages": rows, "older": older, "newer": newer, "missing": []}
 
     def output_wires(self, creature_id: str) -> list[dict[str, Any]]:

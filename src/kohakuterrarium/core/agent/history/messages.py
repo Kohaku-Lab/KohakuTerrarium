@@ -26,8 +26,8 @@ from kohakuterrarium.core.agent.history.last_answer import (
 from kohakuterrarium.core.agent.history.message_history import (
     live_user_turns as _live_user_turns,
     max_branch_id_for_turn as _max_branch_id_for_turn,
+    prepare_branch_view,
     previous_branch_user_content as _previous_branch_user_content,
-    reload_conversation_under_branch_view as _reload_branch_view,
     resolve_edit_message_index as _resolve_edit_message_index,
     turn_index_for_user_position as _turn_index_for_user_position,
     user_message_content_for_turn as _user_message_content_for_turn,
@@ -79,7 +79,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
 from kohakuterrarium.session.history.prefix_window import read_prefix_window
-from kohakuterrarium.session.history.replay import REWOUND_EVENT, replay_conversation
+from kohakuterrarium.session.history.replay import REWOUND_EVENT
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
@@ -99,9 +99,7 @@ def _prepare_selected_branch(
     **stored: Any,
 ) -> PreparedHistorySource:
     """The history of ``branch_view``, built with ``source``'s prompts and limits."""
-    prepared = _reload_branch_view(
-        agent, branch_view, replay=replay_conversation, apply=False, **stored
-    )
+    prepared = prepare_branch_view(agent, branch_view, **stored)
     return prepare_branch_source(agent, source, prepared)
 
 
@@ -1153,22 +1151,6 @@ class AgentMessagesMixin:
             self,
             turn_index,
             branch_view=branch_view,
-        )
-
-    def _reload_conversation_under_branch_view(
-        self,
-        branch_view: dict[int, int],
-        *,
-        events=None,
-        apply: bool = True,
-    ):
-        """Replay ``branch_view`` and optionally install it on the agent."""
-        return _reload_branch_view(
-            self,
-            branch_view,
-            replay=replay_conversation,
-            events=events,
-            apply=apply,
         )
 
     def _previous_branch_user_content(self):

@@ -308,7 +308,7 @@ AIO 镜像内置的 worker 会等到有管理员之后再连接，并归该管�
 
 ## 故障排查
 
-- **worker 一直没有出现** → 看 worker 容器的日志。`lab-client: missing required configuration` 是少了令牌或地址；`connection refused` 是 `KT_HOST_URL` 写错了。
+- **worker 一直没有出现** → 看 worker 容器的日志。`This worker lacks:` 是少了令牌或地址；`connection refused` 是 `KT_HOST_URL` 写错了。
 - **主机的日志一直出现 `rejecting client: auth failed`** → worker 的令牌和主机的不一样。重新生成一个，两边都换掉。
 - **`/healthz` 回 200，`/readyz` 却回 503** → worker 要连的端口还没打开。等一下，或看主机的日志。
 - **浏览器的每个请求都是 401** → 设了主机令牌，但这个浏览器还没有输入。打开网页时会要求你输入；自己写的程序要送 `Authorization: Bearer`。

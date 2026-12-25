@@ -349,15 +349,3 @@ def prepare_raw_prefix_for_target(
             prepared["compact_state"] if prepared else replayed_compact_state(messages)
         ),
     )
-
-
-def reload_raw_prefix_for_target(
-    agent: RawHistoryAgent,
-    target: UserMessageSelector,
-    *,
-    branch_view: dict[int, int] | None = None,
-) -> None:
-    """Prepare and adopt the prefix for an existing canonical target."""
-    prepare_raw_prefix_for_target(agent, target, branch_view=branch_view).adopt(
-        agent, preserve_identity=False
-    )

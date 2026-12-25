@@ -8,9 +8,19 @@ requires a restart.
 from dataclasses import replace
 from typing import Any, Callable
 
+from rich.markup import escape
 from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import Button, Input, Label, Static, Switch
 
+from kohakuterrarium.builtins.cli_rich.dialogs.drive.settings_words import (
+    BROKEN,
+    CHANGED_ELSEWHERE,
+    INT_FIELDS,
+    OUTCOMES,
+    SAVED,
+    SAVED_LOOSELY,
+)
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.identity.drive_settings.settings import (
     DriveSettings,
     RegistrationSetting,
@@ -27,14 +37,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_INT_FIELDS: list[tuple[str, str]] = [
-    ("Max active / creature", "max_active_per_creature"),
-    ("Max pending / graph", "max_pending_per_graph"),
-    ("Max consecutive drive turns", "max_consecutive_drive_turns"),
-    ("Dispatcher concurrency", "dispatcher_concurrency"),
-    ("Retry max attempts", "retry.max_attempts"),
-]
-
 
 def build_settings_from_values(
     base: DriveSettings, values: dict[str, Any]
@@ -45,7 +47,7 @@ def build_settings_from_values(
     retry_attempts: int | None = None
     if "enabled" in values:
         overrides["enabled"] = bool(values["enabled"])
-    for _, key in _INT_FIELDS:
+    for _, key in INT_FIELDS:
         if key not in values:
             continue
         if key == "retry.max_attempts":
@@ -87,23 +89,26 @@ class DriveSettingsPane(VerticalScroll):
     def compose(self):
         if self._status.get("parse_error"):
             yield Static(
-                f"settings file error: {self._status['parse_error']}",
+                say(
+                    "The settings file is not right: {why}",
+                    why=self._status["parse_error"],
+                ),
                 classes="drive-error",
             )
             return
         runtime = self._status.get("runtime") or {}
-        yield Static("[b]Runtime[/b]")
+        yield Static(f"[b]{say('Drives')}[/b]")
         with Horizontal(classes="drive-field"):
-            yield Label("Enabled")
+            yield Label(say("on"))
             yield Switch(value=bool(runtime.get("enabled", False)), id="drive-enabled")
-        for label, key in _INT_FIELDS:
+        for label, key in INT_FIELDS:
             value = _lookup(runtime, key)
             with Horizontal(classes="drive-field"):
-                yield Label(label)
+                yield Label(say(label))
                 yield Input(
                     value=str(value), id=f"drive-int-{_safe(key)}", type="integer"
                 )
-        yield Static("[b]Registrations[/b]")
+        yield Static(f"[b]{say('Kinds of drives')}[/b]")
         for reg in self._status.get("registrations", []):
             name = reg["name"]
             sw_id = f"drive-reg-{_safe(name)}"
@@ -112,8 +117,8 @@ class DriveSettingsPane(VerticalScroll):
                 yield Switch(value=bool(reg.get("enabled")), id=sw_id)
                 yield Label(_reg_label(reg))
         with Horizontal(classes="drive-actions"):
-            yield Button("Save to file", id="drive-save", variant="primary")
-            yield Button("Apply to engine", id="drive-apply", variant="warning")
+            yield Button(say("Save"), id="drive-save", variant="primary")
+            yield Button(say("Use it now"), id="drive-apply", variant="warning")
         yield Static("", id="drive-settings-status")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -125,7 +130,7 @@ class DriveSettingsPane(VerticalScroll):
     def _collect_values(self) -> dict[str, Any]:
         values: dict[str, Any] = {}
         values["enabled"] = self.query_one("#drive-enabled", Switch).value
-        for _, key in _INT_FIELDS:
+        for _, key in INT_FIELDS:
             widget = self.query_one(f"#drive-int-{_safe(key)}", Input)
             text = (widget.value or "").strip()
             if text:
@@ -138,14 +143,14 @@ class DriveSettingsPane(VerticalScroll):
 
     def _save(self) -> None:
         if self._settings is None:
-            self._set_status("[red]cannot save over an invalid settings file[/red]")
+            self._set_status(f"[red]{say(BROKEN)}[/red]")
             return
         try:
             new_settings = build_settings_from_values(
                 self._settings, self._collect_values()
             )
         except (ValueError, DriveValidationError) as exc:
-            self._set_status(f"[red]invalid: {exc}[/red]")
+            self._set_status(f"[red]{escape(say('not saved: {why}', why=exc))}[/red]")
             return
         try:
             # Revision checks prevent overwriting settings changed by another surface.
@@ -156,30 +161,25 @@ class DriveSettingsPane(VerticalScroll):
             )
         except DriveSettingsConflictError:
             self._settings = load_settings()
-            self._set_status(
-                "[yellow]changed on disk — reloaded; re-apply edits[/yellow]"
-            )
+            self._set_status(f"[yellow]{say(CHANGED_ELSEWHERE)}[/yellow]")
             return
         except DriveValidationError as exc:
-            self._set_status(f"[red]invalid: {exc}[/red]")
+            self._set_status(f"[red]{escape(say('not saved: {why}', why=exc))}[/red]")
             return
         self._settings = saved.settings
         if saved.durability.value == "file_only":
-            self._set_status(
-                "[yellow]saved with FILE_ONLY durability; directory rename is not "
-                "power-loss protected[/yellow]"
-            )
+            self._set_status(f"[yellow]{say(SAVED_LOOSELY)}[/yellow]")
         else:
-            self._set_status(
-                "[green]saved[/green] (not yet applied to the running engine)"
-            )
+            self._set_status(f"[green]{say(SAVED)}[/green]")
 
     def _apply(self) -> None:
         try:
             result = apply_runtime(self._get_engine())
         except Exception as exc:  # pragma: no cover - defensive boundary
             logger.warning("drive settings apply failed", error=str(exc))
-            self._set_status(f"[red]apply rejected: {exc}[/red]")
+            self._set_status(
+                f"[red]{say(OUTCOMES['rejected'])}[/red] {escape(str(exc))}"
+            )
             return
         outcome = result.get("result", "rejected")
         colour = {
@@ -187,9 +187,10 @@ class DriveSettingsPane(VerticalScroll):
             "restart_required": "yellow",
             "rejected": "red",
         }.get(outcome, "white")
+        said = say(OUTCOMES.get(outcome, outcome))
         warnings = "; ".join(result.get("warnings", []) or [])
         suffix = f" — {warnings}" if warnings else ""
-        self._set_status(f"[{colour}]apply: {outcome}[/{colour}]{suffix}")
+        self._set_status(f"[{colour}]{said}[/{colour}]{suffix}")
 
     def _set_status(self, markup: str) -> None:
         try:
@@ -207,11 +208,11 @@ def _lookup(runtime: dict[str, Any], key: str) -> Any:
 def _reg_label(reg: dict[str, Any]) -> str:
     parts = [reg["name"], f"({reg.get('kind', '?')})"]
     if reg.get("conflict"):
-        parts.append("[red]conflict[/red]")
+        parts.append(f"[red]{say('given twice')}[/red]")
     if reg.get("error"):
-        parts.append("[red]load error[/red]")
+        parts.append(f"[red]{say('could not be loaded')}[/red]")
     elif reg.get("enabled") and reg.get("loaded"):
-        parts.append("[green]loaded[/green]")
+        parts.append(f"[green]{say('loaded')}[/green]")
     source = reg.get("source")
     if source:
         parts.append(f"[dim]{source}[/dim]")

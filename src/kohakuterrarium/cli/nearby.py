@@ -1,5 +1,6 @@
 """The installed creatures and terrariums that a name somebody typed may mean."""
 
+import sys
 from difflib import get_close_matches
 
 from kohakuterrarium.cli.words import say
@@ -17,9 +18,12 @@ def refs_of(package: dict) -> dict[str, str]:
 
 
 def meant(ref: str) -> list[str]:
-    """The refs whose name is like the last part of ``ref``, the closest first."""
+    """The refs whose name is like the last part of ``ref``, the closest first; all of
+    a package for its own name."""
     named: dict[str, list[str]] = {}
     for package in list_installed_packages():
+        if ref.strip("@/") == package["name"]:
+            return [*refs_of(package).values()]
         for name, there in refs_of(package).items():
             named.setdefault(name, []).append(there)
     last = ref.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
@@ -29,7 +33,8 @@ def meant(ref: str) -> list[str]:
 def tell_meant(ref: str, command: str) -> None:
     """Say what to type instead of ``ref``, when something installed is called like it."""
     for there in meant(ref):
-        print(say("Perhaps you meant: {command}", command=f"{command} {there}"))
+        meant_so = say("Perhaps you meant: {command}", command=f"{command} {there}")
+        print(meant_so, file=sys.stderr)
 
 
 __all__ = ["meant", "refs_of", "tell_meant"]

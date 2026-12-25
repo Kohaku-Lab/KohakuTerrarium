@@ -151,6 +151,8 @@ def add_model(subparsers: Any) -> None:
         help="Include the models of providers without a key",
     )
     model_default_parser = model_sub.add_parser("default", help="Set default model")
-    model_default_parser.add_argument("name", help="Model/profile name")
+    model_default_parser.add_argument(
+        "name", nargs="?", help="Its name (default: show which one it is)"
+    )
     model_show_parser = model_sub.add_parser("show", help="Show profile details")
     model_show_parser.add_argument("name", help="Model/profile name")

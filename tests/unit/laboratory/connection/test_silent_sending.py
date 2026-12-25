@@ -12,6 +12,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures.waiting import (
     TypedInput,
     list_waiting_input,
     send_input,
+    take_answer_of_input_back,
     take_input_back,
 )
 from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
@@ -26,6 +27,8 @@ from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdap
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.model import version_id
 from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
@@ -68,6 +71,11 @@ class _Page:
 
     def cancel(self, event_id: str) -> None:
         self._typed.put_nowait({"type": "input_cancel", "event_id": event_id})
+
+    def answer(self, question: str, text: str) -> None:
+        said = {"type": "ui_reply", "target": "alice", "event_id": question}
+        frame = {**said, "action_id": "submit", "values": {"text": text}}
+        self._typed.put_nowait(frame)
 
     def of_type(self, kind: str) -> list[dict]:
         return [frame for frame in self.frames if frame.get("type") == kind]
@@ -112,6 +120,7 @@ async def _creature_far_away(monkeypatch):
                 service=service,
                 info=info,
                 heard=heard,
+                router=engine.get_creature(info.creature_id).agent.output_router,
                 come_back=come_back,
                 news=engine._environments[info.graph_id].shared_channels.get("news"),
             )
@@ -315,6 +324,47 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         await wait_until(lambda: far.news.history, timeout=15)
         assert [m.content for m in far.news.history] == ["to all"]
         assert await waiting() == []
+
+
+@pytest.mark.parametrize("gap", ["silent", "away", "away, and it is taken back"])
+async def test_an_answer_counts_before_what_was_typed_after_it(monkeypatch, gap):
+    """The line typed later is no answer to the question that the user had answered."""
+    async with _creature_far_away(monkeypatch) as far:
+        here = (far.info.graph_id, "alice")
+        version = version_id("q_c01055", 1)
+        question = OutputEvent(
+            type="ask_text",
+            id=version,
+            interactive=True,
+            payload={"prompt": "Which colour?", "wait": True},
+        )
+        asking = asyncio.create_task(far.router.emit_and_wait(question))
+        page = _Page(far.service, far.info)
+        await wait_until(lambda: page.frames, timeout=5)
+        if gap == "silent":
+            far.wire.go_dead()
+            page.answer(version, "green")
+            typed = {"type": "input", "target": "alice", "event_id": "e1"}
+            page._typed.put_nowait({**typed, "content": "and a boat"})
+            await wait_until(lambda: page.of_type("input_waits"), timeout=5)
+            await far.come_back()
+        else:
+            far.wire.cut()
+            await wait_until(lambda: far.service.connected_nodes() == ())
+            given = {"type": "ui_reply", "target": "alice", "event_id": version}
+            given |= {"action_id": "submit", "values": {"text": "green"}}
+            typed = TypedInput(content="and a boat", event_id="e1", answers=[given])
+            await send_input(*here, typed, far.service, CommandAuthority())
+            if "taken back" in gap:
+                await take_answer_of_input_back(*here, version, far.service)
+            far.wire.repair()
+        reply = await asyncio.wait_for(asking, 15)
+        if "taken back" in gap:
+            assert (reply.values, far.heard()) == ({"text": "and a boat"}, [])
+        else:
+            assert reply.values == {"text": "green"}
+            await wait_until(lambda: far.heard() == ["and a boat"], timeout=5)
+        await page.leave()
 
 
 def _text(content) -> str:

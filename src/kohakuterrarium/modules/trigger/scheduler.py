@@ -25,8 +25,8 @@ class SchedulerTrigger(BaseTrigger):
 
     setup_tool_name = "add_schedule"
     setup_description = (
-        "Install a clock-aligned schedule: fire every N minutes, daily at HH:MM, "
-        "or hourly at minute :MM."
+        "Wake yourself by the clock with a prompt of yours: daily, hourly or every N "
+        "minutes. Use it for a time of day. Not for a pause in seconds - use add_timer."
     )
     setup_param_schema = {
         "type": "object",
@@ -45,16 +45,16 @@ class SchedulerTrigger(BaseTrigger):
             },
             "prompt": {
                 "type": "string",
-                "description": "Prompt injected when the schedule fires.",
+                "description": "What you are told each time",
             },
         },
         "required": ["prompt"],
     }
     setup_full_doc = (
-        "Installs a SchedulerTrigger. Provide exactly one of `every_minutes`, "
-        "`daily_at`, or `hourly_at` — they cannot be combined. `every_minutes` "
-        "aligns to midnight so e.g. `every_minutes: 30` fires at :00 and :30 "
-        "of every hour. Stash the returned trigger id to stop_task later."
+        "Give exactly one of `every_minutes`, `daily_at` and `hourly_at`; "
+        "`every_minutes: 30` is :00 and :30 of every hour. You get a message "
+        "`[Trigger <id> fired]` with your `prompt` each time, until `delete_trigger` "
+        "ends it."
     )
 
     def __init__(

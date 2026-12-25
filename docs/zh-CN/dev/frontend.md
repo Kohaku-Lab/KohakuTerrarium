@@ -72,6 +72,20 @@ src/kohakuterrarium-frontend/src/
 `provideSessionV2` 把会话的 context (`features/session/model/sessionContext.js`) 交给每个部分：instance、当前页面，以及打开
 小工具或侧边视图的函数。
 
+## 对话只有一个栏位组件
+
+所有显示对话的地方都用 `features/chat/column/ChatTranscript.vue` 画消息，旁边的 `useConversation.js` 负责加载消息、较早的页面和记录的
+细节。消息的显示、加载或滚动要修，只在这里修一次。
+
+| 部分 | 用途 |
+| --- | --- |
+| `ChatColumn.vue` | 打开的会话：对话、问题、队列和输入框。会话页面、两栏聊天、工作区、图上的节点、Studio 的对话、手机和 VS Code 都用它 |
+| `SavedConversation.vue` | 历史里的会话，只能阅读，桌面和手机共用 |
+| `features/session/side/ConversationPeekSide.vue` | 在聊天旁边看另一段对话 |
+
+`features/chat/transcript/` 决定挂载哪些行、怎么跟着结尾、读到哪里，以及怎么加载较早的消息。某一处的行需要不同的样子时，传入
+`draw(row, message, context)`，不加开关。会话的输入框是 `features/session/chat/ChatComposer.vue`。
+
 ## 文件放哪里
 
 文件放在它所属主题的 feature 里。`design/` 放没有主题的部件，`platform/` 放每个 feature 都需要、但不认识任何 feature 的东西。

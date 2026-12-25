@@ -173,11 +173,13 @@ def _step_back(s: KeyState) -> str:
         return "back"
     if s.editing:
         return "cancel the edit"
+    if s.answering:
+        return "do not answer it"
     return "clear" if s.draft else ""
 
 
 def _stop(s: KeyState) -> str:
-    base = s.typing and not (s.opened or s.editing or s.draft)
+    base = s.typing and not (s.opened or s.editing or s.answering or s.draft)
     return "stop" if base and s.stops else ""
 
 

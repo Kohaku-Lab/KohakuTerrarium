@@ -30,13 +30,17 @@ TICKET_SCOPE_KEY = "kohakuterrarium.socket_ticket"
 
 @dataclass(frozen=True)
 class SocketTicket:
-    """What one socket may do: its path, user and device, and whether as administrator."""
+    """What one socket may do: its path, user and device, and whether as administrator.
+
+    ``login`` names the login that asked for it.
+    """
 
     path: str
     user_id: int | None
     admin_token: bool
     device: PairedDevice | None
     page: PairedPage | None
+    login: str
     expires_at: float
 
 
@@ -54,6 +58,7 @@ class SocketTickets:
         admin_token: bool,
         device: PairedDevice | None = None,
         page: PairedPage | None = None,
+        login: str = "",
     ) -> str:
         now = time.monotonic()
         for value, ticket in list(self._waiting.items()):
@@ -66,6 +71,7 @@ class SocketTickets:
             admin_token=admin_token,
             device=device,
             page=page,
+            login=login,
             expires_at=now + TICKET_SECONDS,
         )
         return value

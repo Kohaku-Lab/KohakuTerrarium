@@ -9,7 +9,7 @@
 import { computed, onMounted, onUnmounted, ref, toRef, watch } from "vue"
 
 import { useChatStore } from "@/features/chat/store/chat"
-import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import ChatColumn from "@/features/chat/column/ChatColumn.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
