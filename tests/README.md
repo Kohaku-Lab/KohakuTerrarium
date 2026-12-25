@@ -33,7 +33,10 @@ pytest tests/unit/core/jobs/test_executor.py::TestCallOrder -n 0
 On Windows a test over its time limit ends its whole process. Under xdist the
 failure then reads `Timed out after 60 s: <test>` with the place where every
 thread waited; `worker 'gwN' crashed` means that the process ended for another
-reason.
+reason. On Linux and macOS only the test itself fails, unless it stands where the
+limit does not reach: in a library that waits, or while it is put away. A minute
+later its process ends too, on every system, and the failure reads `Stood still past
+its limit: <test>` with the place of every thread (`tests/helpers/system/standstill.py`).
 
 ### Parallel runs
 
