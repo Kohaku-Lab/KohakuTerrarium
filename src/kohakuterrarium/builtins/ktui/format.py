@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.command_words.turn_error import said_in_short
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.compact.aim import IDLE
+from kohakuterrarium.core.compact.shown import skipped_words
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
@@ -39,12 +40,19 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "web_fetch": ("url",),
     "canvas": ("title", "path", "pearl"),
     "web_search": ("query",),
+    "kt_look": ("search", "at"),
+    "kt_send": ("to",),
+    "kt_start": ("title", "task"),
+    "kt_work": ("what", "note", "state"),
 }
 
 
 # Tools that take a list of steps: its argument, and in each step what it does.
 _STEPS = {"computer_do": ("steps", "do"), "browser_act": ("actions", "kind")}
 
+
+# How much a line shows of what the user had asked for.
+WHY_CHARS = 40
 
 _MARKS = re.compile(r"([\\`*_\[\]<>~])")
 
@@ -261,6 +269,12 @@ def trigger_line(data: dict, name: str = "") -> str:
     return f"⚡ {name or say('trigger')}" + (f": {said}" if said else "")
 
 
+def drive_line(data: dict) -> str:
+    """That a drive gave the creature a turn, and what for."""
+    objective = one_line(str(data.get("objective") or ""), 80)
+    return " · ".join(filter(None, (say("⟳ drive turn"), objective)))
+
+
 def cleared_line(data: dict) -> str:
     """That the context was cleared, and how much of it."""
     count = data.get("messages_cleared", 0)
@@ -292,10 +306,35 @@ def delivered_line(data: dict) -> str:
     )
 
 
+def skipped_line(data: dict, detail: str = "") -> str | None:
+    """Why a compaction came to nothing; None when an error of the turn has said so."""
+    reason = data.get("reason") or detail
+    if reason == "summary_failed" and not data.get("error"):
+        return None
+    return say(skipped_words(reason))
+
+
 def compacted_how(data: dict) -> str:
     """Why a compaction began, where that is not plain, and who wrote its summary."""
     why = say("while you were away") if data.get("because") == IDLE else ""
     return " · ".join(filter(None, (why, written_by(data))))
+
+
+def generation_time(one: dict[str, Any]) -> str:
+    """When a generation of a creature was made, or that it is how the creature is now."""
+    if one["now"]:
+        return say("now")
+    made = datetime.fromisoformat(one["at"]).astimezone()
+    today = made.date() == datetime.now().date()
+    return made.strftime("%H:%M" if today else "%m-%d %H:%M")
+
+
+def generation_line(one: dict[str, Any]) -> str:
+    """A generation as the page names it: its time and what the user had asked for."""
+    why = one_line(one["why"], WHY_CHARS) or say("changed by hand")
+    if one["by"] == "back":
+        why = say("went back to: {why}", why=why)
+    return f"{generation_time(one)} · {why}"
 
 
 def first_words(markdown: str) -> str:

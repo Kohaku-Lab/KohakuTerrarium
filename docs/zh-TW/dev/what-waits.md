@@ -20,7 +20,7 @@ tags:
    `SessionNews`（`studio/node/sessions/news.py`）從伺服器自己的程序、節點程序和每一台工作機器聽到它，
    機器離開或回來時也會聽到。
 3. **伺服器有一份清單。** `GET /api/sessions/open` 為每個工作階段給出 `waiting`、`asks`、`questions`、
-   `stopped_drives`，以及總數 `to_decide`。KT 外面的 agent 不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
+   `stopped_drives`、`cut_off`，以及總數 `to_decide`。KT 外面的 agent 不在任何工作階段裡問的，在 `GET /api/symbionts`。一個問題在各處的
    id 都一樣。
 4. **`/ws/changes` 說它變了**（`open_sessions`、`symbionts`），一秒最多兩次。沒有引擎事件的（共生者的問題、在睡著的
    工作階段裡回絕的問題）用 `tell_asked(service)` 說。為不在的機器保存的回答，或把它收回，另外以 `held` 這一類說出：打開著的
@@ -41,6 +41,10 @@ Studio 的工作階段以它所做的生物稱呼，不叫飼養者：伺服器�
 `title`（`lists/kept.py` 的 `call_by_creature`），生物還沒有名字時用願望的第一行。`who` 和 `creature` 仍是工作階段裡的名稱；
 畫面各處顯示 `shownWho(item)`，通知用 `Item.called`。
 
+比較的兩邊名字相同，所以它們的列另有 `generation`（`{"id", "at", "by", "why", "now"}`），各處都寫明是哪一代在問，寫法和比較的頁面一樣：
+「現在 · 緣由」或「13:25 · 緣由」（`generationText`、`Item.side`，ktui 是 `generation_line`）。ktui 就在使用者所在的地方問 Studio 的問題，
+再把回答送到那個工作階段；沒有在執行的飼育員或試用由 `raising.load_saved` 載入，Studio 給它的東西都在。停下來的 Drive 到它的工作階段裡決定。
+
 | 位置 | 讀什麼 | 何時出現 | 何時消失 |
 |---|---|---|---|
 | 聊天裡的卡片 | 聊天的 socket：`widget`、`widget_close` | 提問時；重新載入後從記錄的事件來 | 留著，並寫明是怎麼結束的 |
@@ -51,7 +55,7 @@ Studio 的工作階段以它所做的生物稱呼，不叫飼養者：伺服器�
 | 頁面的通知 | `useWaiting`，經過 `waiting/notices.js` | 使用者不在頁面上時，每個問題一次；斷線後隨歷史紀錄到來的也算 | 問題結束或被打開時 |
 | 網頁推播（KT 關著） | 同一份清單，`api/push/watch.py` | 那台裝置上沒有頁面在最前面時 | 問題結束 2 秒後，一則訊息把它收走 |
 | ktui：卡片和佇列 | 聊天的 socket；`kt run` 時是引擎本身 | 提問時 | 問題結束時；那一行寫明是怎麼結束的 |
-| ktui：其他工作階段、標題 | 同一份清單，`builtins/ktui/asked/` | 連到伺服器的 ktui | 問題結束時 |
+| ktui：其他工作階段、標題 | 同一份清單，`builtins/ktui/asked/` | 連到伺服器的 ktui；Gems 自己留著的在它自己的清單裡 | 問題結束時 |
 | `kt gems` | 呼叫時讀 `gems/view.py::questions` | Gems 的問題還沒回答時 | 問題結束時 |
 | 帶著問題的 Gems 結果：響鈴、Discord、Telegram | `Results`，每則都有它的問題的 id | 可以響的時候 | 問題結束就算看過；還沒響的不再送出。聊天軟體裡的訊息會留著，和其他訊息一樣 |
 | KT 外面的 agent（`kt-link`、`kt mcp-serve`） | 呼叫時讀引擎裡的 `open_questions_of` | 它查看或等消息時 | 回答晚了會被告知問題已經結束 |
@@ -71,6 +75,12 @@ Studio 的工作階段以它所做的生物稱呼，不叫飼養者：伺服器�
   （`lists/without_process.py`），所以這期間回絕的問題不會再列出來。
 - **KT 重新啟動之後**，`ask` 的未回答問題會從工作階段裡回來。許可屬於被中斷的那次呼叫，跟著它一起沒了。
 - **「永不再問」**在一個程序裡選了，節點程序一秒內會跟上（`studio/node/process.py`），每台工作機器也是（`studio/sessions/cluster/host_settings.py`）。
+
+- **被重新啟動中斷的輪次**（當掉、更新、節點程序結束），只有 KT 不會自己接著做時才算在等。`cut_off` 每次重新啟動一筆，
+  `{id, creatures, at}`：一個團隊是一列，`id` 指的是那次重新啟動，所以在每個工作階段裡都一樣。通知按 id 來：一次重新啟動一則，
+  寫明有幾個工作階段。`POST /api/sessions/{session_id}/go-on` 讓它們全部接著做，被生出來的先於等它的。接著做了、有了下一則訊息
+  或生物被停止時就結束。檔案裡的執行記錄保存著它（`session/run_state.py` 的 `cut_by`），所以睡著的工作階段也還有；哪些算數由
+  `lists/cut_off.py` 決定。手動停止的、KT 結束時沒有開著的，以及 Studio 和 Gems 保管的工作階段都沒有。
 
 ## 新的位置
 

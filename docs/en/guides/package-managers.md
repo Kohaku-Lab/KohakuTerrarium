@@ -95,7 +95,7 @@ source above, which takes one command; from then on KT is updated together with 
 adds the source by itself: `kt self-update` and Settings → **Version and updates** show the command.
 
 The desktop app of KT 2 kept its updates in your home folder. Once KT comes from apt or dnf these copies are
-not used any more: Settings → **Files** → **Old copies of KT** shows their size and deletes them.
+not used any more: Settings → **Files** → **Older versions of KT** shows their size and deletes them.
 
 An older version can be installed by its number, for example `sudo apt install --allow-downgrades kt=3.0.0`
 or `sudo dnf downgrade kt-3.0.0`. The source keeps the newest five.

@@ -323,9 +323,10 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 把工作階段到某一處為止的內容複製成新的工作階段。
 
 - Body：`at_turn`，搭配 `agent`（預設是主要生物）和 `branch`（那一輪有多個版本時選哪一個）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
-- Response：`{"session_id", "fork_point", "path", "name", "on_node"}`；用 `name` 打開新的工作階段，在 `on_node` 這台機器上（空的就是這台）。
+- Response：`{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`；用 `name` 打開新的工作階段，在 `on_node` 這台機器上（空的就是這台）。
 - 跨好幾台機器的團隊會整個複製：每一部分留在自己的機器上，都到同一時刻為止。`at_event_id` 指的是所問工作階段裡的事件。回答說的是那個工作階段的副本。
-- 在那個位置之後才加入的生物不在新的工作階段裡，它建立的頻道也不在。
+- 新的工作階段裡是那一處當時的團隊：之後才加入的不在，之後才離開的在；頻道、接線、名稱和建立者也都是當時的。
+- `missing` 是當時在團隊裡、或可能在，卻沒能放進新工作階段的生物，因為原本的工作階段來自較舊的 KT，對牠們知道得不夠。`machines_missing` 是團隊的檔案已經不在的機器。新的工作階段裡也會寫明。
 - 狀態碼：`201`、`400`（沒有這個位置）、`404`、`409`（有工作正跨過那一處，或另一台機器最後寫的還沒送到這裡）。
 
 ### `GET /api/sessions/open`
@@ -338,7 +339,7 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
-最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的機器不在時，它的問題以 `away_at` 寫明那台機器；回答會在這裡等到機器回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。
+最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的機器不在時，它的問題以 `away_at` 寫明那台機器；回答會在這裡等到機器回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。比較中的列還有 `generation`，即在那裡說話的是哪一代：`{"id", "at", "by", "why", "now"}`。
 
 加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
 
@@ -380,7 +381,7 @@ Response：`{"deleted": [名稱], "failed": [{"name", "error"}], "artifacts", "d
 
 ### `GET /api/app/old-copies`
 
-這台電腦上 KT 自己不再使用的東西：`{"items", "bytes"}`。每項有 `id`、`kind`、`version`、`path` 與 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安裝之前的 KT）或 `libraries`（套件為另一個 Python 裝的函式庫，`version` 是那個 Python 的版本）。僅限管理員。
+這台電腦上 KT 自己可以不要的東西：`{"items", "bytes"}`。每項有 `id`、`kind`、`version`、`path` 與 `bytes`。`kind` 是 `kept`（更新之後留著、可以回去的 KT）、`release`（由 apt 或 dnf 安裝之前的 KT）或 `libraries`（套件為另一個 Python 裝的函式庫，`version` 是那個 Python 的版本）。僅限管理員。
 
 ### `POST /api/app/old-copies/delete`
 
@@ -655,6 +656,11 @@ job 不存在時回傳 404。
 
 讓生物接著做被中斷的輪次（其輪次狀態帶有 `"cut_off": true`）。Response：
 `{"going": bool}`，沒有這樣的輪次時為 `false`。
+
+### `POST /api/sessions/{session_id}/go-on`
+
+讓工作階段裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off`
+其中一筆（`{id, creatures, at}`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 

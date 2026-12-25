@@ -33,6 +33,7 @@ import {
 } from "./approval"
 import { isPatient } from "@/features/questions/model"
 import { askedAt, openCount, waitingItems } from "./model"
+import { creaturesOf, shownWho } from "./shownWho"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
@@ -227,6 +228,20 @@ describe("what waits", () => {
     expect(waitLine(item, "tea-friend", (key) => key)).toBe("Which tea?")
   })
 
+  it("says which generation asks when two of one creature are compared", () => {
+    const at = new Date().toISOString()
+    const side = (id, now) => ({
+      ...row(id, ["tea-friend"]),
+      asks: [{ creature: "tea-friend", tool: "", text: "How strong?" }],
+      called: { "tea-friend": "tea-friend" },
+      generation: { id, at, by: "keeper", why: "Rather a fish", now },
+    })
+    const items = waitingItems({ targets: [], rows: [side("g4", true), side("g5", false)], chatOf })
+    const lines = items.map((item) => waitLine(item, "", (key) => key))
+    expect(lines).toContain("tea-friend · raise.compare.now · Rather a fish · How strong?")
+    expect(new Set(lines).size).toBe(2)
+  })
+
   it("has the newest first of those nobody stands still for", () => {
     const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
     const waits = { creature: "lead", tool: "", text: "held" }
@@ -316,6 +331,26 @@ describe("what waits", () => {
     expect([isPatient(item), askedAt(item)]).toEqual([false, new Date(60_000)])
     expect(isPatient(of({ ...live, is_live: false })[0])).toBe(true)
     expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
+  })
+
+  it("has a team that a restart cut off as one item, before what may wait", () => {
+    const row = {
+      id: "g",
+      runtime_id: "g",
+      called: { bob: "Bobby" },
+      questions: [{ id: "q", creature: "eve", wait: false, text: "Blue?" }],
+      cut_off: [{ id: "cut_off:b1", creatures: ["ann", "bob", "cid", "dan"], at: 5 }],
+    }
+    const [cut, patient] = waitingItems({ targets: [], rows: [row] })
+    expect(patient.who).toBe("eve")
+    expect(isPatient(cut)).toBe(false)
+    expect(creaturesOf(cut)).toEqual(["ann", "bob", "cid", "dan"])
+    expect(shownWho(cut)).toBe("ann, Bobby, cid +1")
+    // An older list does not bring back what was just told to go on.
+    const settledAt = (key) => (key === cut.key ? 9 : 0)
+    const at = (_receivedAt) =>
+      waitingItems({ targets: [], rows: [{ ...row, _receivedAt }], settledAt }).length
+    expect([at(8), at(10)]).toEqual([1, 2])
   })
 
   it("counts only questions that can still be answered", () => {

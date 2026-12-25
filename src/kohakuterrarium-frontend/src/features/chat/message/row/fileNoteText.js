@@ -83,6 +83,16 @@ export function fileNoteText(t, note) {
     return t(`chat.fileNote.${key}`, { ...note, ...sizes })
   }
   if (note.kind === "calls_as_text") return t("chat.fileNote.callsAsText", { model: note.model })
+  if (note.kind === "not_in_branch") {
+    const said = []
+    if (note.were?.length)
+      said.push(t("chat.fileNote.notInBranchWere", { names: note.were.join(", ") }))
+    if (note.maybe?.length)
+      said.push(t("chat.fileNote.notInBranchMaybe", { names: note.maybe.join(", ") }))
+    if (note.machines?.length)
+      said.push(t("chat.fileNote.notInBranchMachines", { machines: note.machines.join(", ") }))
+    return said.join("\n")
+  }
   if (note.kind === "folder_gone") return t("chat.fileNote.folderGone", { folder: note.folder })
   if (note.kind === "not_saved") {
     return t("chat.fileNote.notSaved", { error: inPageLanguage(note, "error") })

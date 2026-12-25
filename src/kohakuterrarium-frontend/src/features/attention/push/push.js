@@ -61,6 +61,8 @@ const WORDS = {
   waitingBody: "attention.notify.waitingBody",
   waitingBodySummary: "attention.notify.waitingBodySummary",
   allowTool: "chat.widget.allowTool",
+  cutOffBody: "node.cutOff.told",
+  cutOffMany: "node.cutOff.toldMany",
   completedTitle: "attention.notify.completedTitle",
   completedBody: "attention.notify.completedBody",
   completedBodySummary: "attention.notify.completedBodySummary",
@@ -71,6 +73,7 @@ const WORDS = {
   givenSession: "give.got.session",
   givenPearl: "give.got.pearl",
   answered: "attention.push.answered",
+  now: "raise.compare.now",
   testTitle: "attention.push.testTitle",
   testBody: "attention.push.testBody",
 }

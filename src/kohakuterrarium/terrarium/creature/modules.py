@@ -133,7 +133,7 @@ async def agent_toggle_plugin(
         if hasattr(pm, "load_pending"):
             await pm.load_pending()
     else:
-        pm.disable(plugin_name)
+        pm.disable(plugin_name, by_hand=by_hand)
     # Persist the enabled set so a resume can restore it. Best-effort:
     # persist_plugin_selection swallows persistence failures.
     persist_plugin_selection(

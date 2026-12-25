@@ -7,7 +7,9 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.guests import guest_of
+from kohakuterrarium.builtins.ktui.tool_bodies import of_this_computer
 from kohakuterrarium.builtins.ktui.user_command import UserCommand
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.given.carried import carried
@@ -34,7 +36,7 @@ def _show_waiting(
     command = isinstance(content, str) and content.startswith("/")
     if turn.done() or command:
         return
-    target.output.hold(pending_id, content)
+    target.output.hold(pending_id, of_this_computer(content) if remote else content)
     if remote:
         target.view.mark_sent(pending_id, False)
 
@@ -70,7 +72,7 @@ class ShellInput:
         else:
             text, now = str(value or ""), False
         self.interactions.enter_pressed(sent=True)
-        text = self.composing.submitted(text)
+        self.composing.submitted()
         self.history.add(text)
         if await self.messages.submit_edit(text):
             return
@@ -208,6 +210,9 @@ class ShellInput:
             self._turns.discard(task)
             if remote:
                 target.view.mark_sent(pending_id)
+                if pending_id in self._typed and absence_of(target.creature):
+                    # it waits at the server until the machine is back
+                    target.output.hold(pending_id, of_this_computer(content))
             if guest_of(target.creature):
                 # whether it heard that, now and not at the next look
                 self.spawn(self.engine.session.follow_members())

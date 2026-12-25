@@ -29,6 +29,7 @@ from kohakuterrarium.utils.file.computer import (
     NO_DRIVE,
     READ_ONLY,
     TOO_LONG,
+    UNSEEN,
     computer_refusal,
 )
 from kohakuterrarium.utils.file.path import coerce_fs_path, is_link, named_entry
@@ -44,6 +45,7 @@ _REFUSALS = {
     NO_DRIVE: "missing",
     TOO_LONG: "invalid",
     BAD_NAME: "invalid",
+    UNSEEN: "invalid",
 }
 
 # Editor language IDs are derived from lowercase filename extensions.

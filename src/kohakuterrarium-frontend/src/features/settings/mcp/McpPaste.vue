@@ -7,7 +7,8 @@
       <p class="m-0 kt-text-body text-warm-600 dark:text-warm-300">{{ t("settings.mcp.blanks") }}</p>
       <div v-for="(blank, at) in blanks" :key="at" class="flex items-center gap-2 tight:flex-col tight:items-stretch" data-test="mcp-blank">
         <label class="kt-text-caption text-warm-500 font-mono w-60 tight:w-auto shrink-0 break-all" :for="`mcp-blank-${at}`">{{ nameOf(blank) }}</label>
-        <el-input :id="`mcp-blank-${at}`" v-model="values[at]" size="small" :placeholder="blank.value" />
+        <SecretInput v-if="blank.secret" :id="`mcp-blank-${at}`" v-model="values[at]" small revealable :placeholder="blank.value" />
+        <el-input v-else :id="`mcp-blank-${at}`" v-model="values[at]" size="small" :placeholder="blank.value" />
       </div>
     </template>
     <p v-if="found && replaced.length" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ t("settings.mcp.replaces", { names: replaced.join(", ") }) }}</p>
@@ -21,6 +22,7 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import SecretInput from "@/design/text/SecretInput.vue"
 import { LABEL } from "@/features/accounts/hosts/fields/styles"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"

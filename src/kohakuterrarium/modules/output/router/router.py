@@ -132,6 +132,10 @@ class OutputRouter(
             # Non-interactive or slotted outputs do not require the back-reference.
             pass
 
+    def has_secondary(self, kind: type[OutputModule]) -> bool:
+        """Whether an output of this ``kind`` is connected."""
+        return any(isinstance(one, kind) for one in self._secondary_outputs)
+
     def remove_secondary(self, output: OutputModule) -> None:
         """Remove a secondary output."""
         self._secondary_outputs = [

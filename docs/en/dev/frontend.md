@@ -97,15 +97,20 @@ drawn, loaded or scrolled is made there once.
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
 `features/session/chat/ChatComposer.vue`.
 
+Of a conversation that goes on for hours the page holds the newest part (`chat/store/history/held.js`); what comes before
+it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
+conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
+
 What a turn changed is one card, `features/session/chat/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
 saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
 already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
 
-When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds the text of the page for it
-(`platform/i18n/locales/toolErrors.js`), and the opened call has what the tool said below. Its test reads the sentences in
-the Python source: who changes one there changes it here. What a program or a service says is never translated.
+When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds its text, and
+the opened call has what the tool said below. The sentences and their texts are in `builtins/tool_words/` of the Python
+package, which the terminals read as well. The test reads the tools: who changes a sentence there changes it in that folder.
+What a program or a service says is never translated.
 
 A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
@@ -209,6 +214,11 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 A name is cut with its beginning readable: `truncate` or `line-clamp-*`, also for a name written from right to left.
 A line that joins several names with an arrow gets `dir="ltr"`. A path is cut with its end readable: use
 `design/PathText.vue`. The whole text is the tooltip of whatever is cut (`design/dom/cutWords.js`).
+
+## Keys, tokens and logins
+
+A field for one is `design/text/SecretInput.vue`: it shows dots, and no browser offers to save it as the password of
+KT. The type `password` is only for people who sign in to KT (`features/accounts/`); `npm run lint` refuses it elsewhere.
 
 ## Choosing one of several
 

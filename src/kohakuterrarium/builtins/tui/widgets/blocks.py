@@ -130,8 +130,9 @@ class ToolBlock(Collapsible):
 
     def mark_error(self, error: str = "", output: str = "") -> None:
         self.state = "error"
-        self.result_summary = error[:80]
-        shown = "\n".join(dict.fromkeys(filter(None, (error, output))))
+        self.result_summary = error.partition("\n")[0][:80]
+        told = error.endswith(output)
+        shown = error if told else "\n".join(filter(None, (error, output)))
         if shown:
             self._output_widget.update(plain(shown[:3000]))
         self.remove_class("-running")

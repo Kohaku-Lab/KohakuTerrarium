@@ -1,6 +1,6 @@
 """Pass a spawning creature's plugin policies on to the creature it spawns."""
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -105,14 +105,23 @@ def passed_on(
             yield name, options
 
 
-async def take_options(child_agent: Any, passed: Mapping[str, dict[str, Any]]) -> None:
+def kept_by_hand(agent: Any) -> list[str]:
+    """The plugins that children of ``agent`` have on as if the user had chosen it."""
+    return [p.name for p in _enabled_plugins(agent) if p.is_kept_on_by_hand()]
+
+
+async def take_options(
+    child_agent: Any,
+    passed: Mapping[str, dict[str, Any]],
+    by_hand: Collection[str] = (),
+) -> None:
     """Run a child under the options its parent passes on; raises when it cannot."""
     manager = getattr(child_agent, "plugins", None)
     for name, options in passed.items():
         if manager is None or manager.get_plugin(name) is None:
             raise KeyError(f"the spawned creature has no {name!r} plugin")
-        if not manager.is_enabled(name):
-            manager.enable(name, by_hand=False)
+        if not manager.is_enabled(name) or name in by_hand:
+            manager.enable(name, by_hand=name in by_hand)
             await manager.load_pending()
         child_agent.plugin_options.set(name, options)
     if passed:
@@ -144,4 +153,4 @@ def inherited_settings(
 
     config = getattr(child_agent, "config", None)
     passed = passed_on(parent_agent, config, working_dir, is_active, only=only)
-    return {"plugins": dict(passed)}
+    return {"plugins": dict(passed), "by_hand": kept_by_hand(parent_agent)}

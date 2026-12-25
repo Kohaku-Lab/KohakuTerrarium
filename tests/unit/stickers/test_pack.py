@@ -35,3 +35,12 @@ def test_a_sticker_that_is_not_whole_is_left_out_and_the_others_stay(tmp_path, b
 def test_a_damaged_pack_is_none(tmp_path, text):
     (tmp_path / "stickers.json").write_text(text)
     assert read_pack(tmp_path, "mine") is None
+
+
+def test_names_that_are_no_text_leave_the_others(tmp_path):
+    names = {"cat": {"en": "Mimi", "de": 3}, "dog": "Rex", "bird": 3}
+    write_pack(tmp_path / "pack", names=names)
+
+    pack = read_pack(tmp_path / "pack", "mine")
+
+    assert pack.names == {"cat": {"en": "Mimi"}, "dog": {"en": "Rex"}}

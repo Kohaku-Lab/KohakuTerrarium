@@ -1,6 +1,5 @@
 """The output of a command that may write without an end: only its newest part is kept."""
 
-import codecs
 import ctypes
 import os
 import struct
@@ -10,6 +9,7 @@ from ctypes import wintypes
 from typing import Any
 
 from kohakuterrarium.core.jobs.output import LINES
+from kohakuterrarium.utils.command_output import OutputDecoder
 
 if sys.platform == "win32":
     import msvcrt
@@ -70,27 +70,28 @@ class NewestOutput:
         self._at = 0
         # Up to here the file is empty (Windows).
         self._freed = 0
-        self._decoder = _new_decoder()
+        self._decoder = OutputDecoder()
         self.text = NewestText()
 
     def started(self) -> None:
         """The command has the file: no other program gets it from here."""
         os.close(self.writer)
 
-    def read(self) -> bool:
-        """Take in what was written; whether that was more than is kept of it."""
+    def read(self, ended: bool = False) -> bool:
+        """Take in what was written, to the last byte when the command ``ended``; whether
+        that was more than is kept of it."""
         size = os.fstat(self._file.fileno()).st_size
         skipped = max(0, size - self._at - KEPT_BYTES)
         if skipped:
             self._at += skipped
             self.text.skip(skipped)
-            self._decoder = _new_decoder()
+            self._decoder = OutputDecoder()
         self._file.seek(self._at)
         new = self._file.read(max(0, size - self._at))
         self._at += len(new)
         if self._at - self._freed >= FILE_BYTES:
             self._free()
-        text = self._decoder.decode(new)
+        text = self._decoder.decode(new, ended)
         if skipped:
             text = text[text.find("\n") + 1 :]
         self.text.add(text)
@@ -113,10 +114,6 @@ class NewestOutput:
     def close(self) -> None:
         """Let go of the file; the kept text stays."""
         self._file.close()
-
-
-def _new_decoder() -> codecs.IncrementalDecoder:
-    return codecs.getincrementaldecoder("utf-8")(errors="replace")
 
 
 def _order(file: Any, order: int, about: bytes = b"") -> None:

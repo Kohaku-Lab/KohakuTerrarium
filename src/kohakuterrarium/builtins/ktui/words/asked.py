@@ -23,6 +23,27 @@ WORDS = {
         "다른 세션에서 기다리는 항목",
         "wartet in anderen Sitzungen auf dich",
     ),
+    "cut off when KT restarted. Continue?": (
+        "KT 重新啟動時中斷了，要繼續嗎？",
+        "KT 重启时中断了，要继续吗？",
+        "KT の再起動で途切れました。続けますか？",
+        "KT가 다시 시작되면서 끊겼습니다. 계속할까요?",
+        "beim Neustart von KT unterbrochen. Fortsetzen?",
+    ),
+    "{n} sessions were cut off when KT restarted": (
+        "KT 重新啟動時有 {n} 個工作階段中斷了",
+        "KT 重启时有 {n} 个会话中断了",
+        "KT の再起動で {n} 件のセッションが途切れました",
+        "KT가 다시 시작되면서 세션 {n}개가 끊겼습니다",
+        "{n} Sitzungen wurden beim Neustart von KT unterbrochen",
+    ),
+    "goes on: {names}": (
+        "接著做：{names}",
+        "接着做：{names}",
+        "続きを始めました：{names}",
+        "계속 진행: {names}",
+        "macht weiter: {names}",
+    ),
     "needs you in other sessions": (
         "其他工作階段需要你",
         "其他会话需要你",
@@ -36,6 +57,35 @@ WORDS = {
         "「{session}」での質問 · 答えるとそこへ移ります",
         "“{session}”에서 물었습니다 · 답하면 그곳으로 이동합니다",
         "in {session} gefragt · zum Antworten geht es dorthin",
+    ),
+    # a creature that Studio makes
+    "{name} is made in Studio": (
+        "{name} 正在 Studio 裡製作",
+        "{name} 正在 Studio 里制作",
+        "{name} は Studio で作成中",
+        "{name}은(는) Studio에서 만드는 중",
+        "{name} entsteht in Studio",
+    ),
+    "the rest of the making is on the page": (
+        "其餘的製作在網頁上",
+        "其余的制作在网页上",
+        "作成の続きはページで",
+        "나머지 제작은 페이지에서",
+        "alles Weitere dazu auf der Seite",
+    ),
+    "changed by hand": (
+        "自己動手改的",
+        "自己动手改的",
+        "手で変更",
+        "직접 바꿈",
+        "von Hand geändert",
+    ),
+    "went back to: {why}": (
+        "改回：{why}",
+        "改回：{why}",
+        "戻した変更：{why}",
+        "되돌림: {why}",
+        "zurück zu: {why}",
     ),
     "In my own words": (
         "用自己的話回答",
@@ -88,12 +138,12 @@ WORDS = {
         "답을 기다리지 않고 계속합니다",
         "es macht ohne die Antwort weiter",
     ),
-    "asked {waited} ago": (
-        "{waited} 前提出",
-        "{waited} 前提出",
-        "{waited} 前に質問",
-        "{waited} 전에 물음",
-        "vor {waited} gefragt",
+    "asked {when}": (
+        "{when}提出",
+        "{when}提出",
+        "{when}に質問",
+        "{when}에 물어봄",
+        "gefragt {when}",
     ),
     "Send the {n} remark": (
         "送出這 {n} 則意見",
