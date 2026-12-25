@@ -223,7 +223,7 @@ er.assert_before("tool_complete", "channel_message")
 
 完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個很長的函式。範例：
 
-- `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} × 多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker` 在 process 內）跑完整個網頁介面：衍生、chat、跨節點 connect、熱插拔、close、列舉 saved、恢復、cluster resume。
+- `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} × 多節點`，驅動兩個真實的 lab worker（透過 `RealLabWorker` 在 process 內）跑完整個網頁介面：開生物、chat、跨節點 connect、熱插拔、close、列舉 saved、恢復、cluster resume。
 - `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接驅動 Studio + Terrarium API 的程式化 journey。
 - `tests/e2e/page/test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
 - `tests/e2e/command/test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
