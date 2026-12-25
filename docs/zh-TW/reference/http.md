@@ -210,7 +210,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET \| PUT {creature}/working-dir` | 工作資料夾：`{path, with_unused}`。 `with_unused` 讓旁邊在同一資料夾、還沒開始工作的生物一起換。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 外掛，以及打開或關閉其中一個：`{enabled}`。[模組](#執行中生物的模組)同時涵蓋外掛與工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供應商執行的工具的選項：`{tool, values}`。 |
-| `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
+| `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`、`prompt`、`next_at`（秒）和 `time`：觸發的時間，寫法和設定檔相同；不看時鐘的是 `null`。 |
+| `POST {creature}/triggers` | [定時提醒](../guides/creatures.md#定時提醒)：`{prompt, every_minutes \| hourly_at \| daily_at, days}`。回傳 `{id, when, at, prompt}`。 |
+| `PUT \| DELETE {creature}/triggers/{trigger_id}` | 換掉其中一個的時間或內容（內容格式相同），或移除它。 |
 | `GET {creature}/system-prompt` | 模型實際收到的系統提示詞：`{"text"}`。 |
 | `GET {creature}/env` | 它的機器的 `{"pwd", "env"}`，不含看起來像憑證的值。受限帳號不能使用。 |
 | `GET \| PATCH {creature}/scratchpad` | [記憶](#get--put-apisessionssession_idcreaturescreature_idmemory)，格式是 `{key: value}`；`null` 刪除一個鍵。 |

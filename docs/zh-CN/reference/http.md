@@ -207,7 +207,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET \| PUT {creature}/working-dir` | 工作文件夹：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供应商运行的工具的选项：`{tool, values}`。 |
-| `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
+| `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`、`prompt`、`next_at`（秒）和 `time`：触发的时间，写法和配置文件相同；不看时钟的是 `null`。 |
+| `POST {creature}/triggers` | [定时提醒](../guides/creatures.md#定时提醒)：`{prompt, every_minutes \| hourly_at \| daily_at, days}`。返回 `{id, when, at, prompt}`。 |
+| `PUT \| DELETE {creature}/triggers/{trigger_id}` | 换掉其中一个的时间或内容（内容格式相同），或移除它。 |
 | `GET {creature}/system-prompt` | 模型实际收到的系统提示词：`{"text"}`。 |
 | `GET {creature}/env` | 它的机器的 `{"pwd", "env"}`，不含看起来像凭据的值。受限账号不能使用。 |
 | `GET \| PATCH {creature}/scratchpad` | [记忆](#get--put-apisessionssession_idcreaturescreature_idmemory)，格式是 `{key: value}`；`null` 删除一个键。 |

@@ -248,7 +248,9 @@ Cut the conversation off at a message without answering. Returns
 | `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
-| `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |
+| `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`, `prompt`, `next_at` (seconds) and `time`: when it fires, as a config writes it, or `null` for one without a clock. |
+| `POST {creature}/triggers` | A [timed check](../guides/creatures.md#timed-checks): `{prompt, every_minutes \| hourly_at \| daily_at, days}`. Answers `{id, when, at, prompt}`. |
+| `PUT \| DELETE {creature}/triggers/{trigger_id}` | Another time or text for one of its times (same body), or none any more. |
 | `GET {creature}/system-prompt` | The system prompt as the model gets it: `{"text"}`. |
 | `GET {creature}/env` | `{"pwd", "env"}` of its machine, without values that look like credentials. Not for limited accounts. |
 | `GET \| PATCH {creature}/scratchpad` | The [memory](#get--put-apisessionssession_idcreaturescreature_idmemory) as `{key: value}`; `null` deletes a key. |

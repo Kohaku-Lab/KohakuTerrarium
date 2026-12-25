@@ -302,9 +302,25 @@ triggers:
 Built-in types: `timer`, `schedule` (by the clock, for example
 `daily_at: "09:00"`, and `days: [mon, thu]` or `days: [5, last]` for certain days only), `context`, `channel`, `custom`, `package`. A creature that shall
 set its own times gets the `add_schedule` tool (see [Tools and sub-agents](#tools-and-sub-agents)). A creature that
-runs already gets its times from a [Gems](gems.md) or an [agent that manages KT](symbionts.md#the-whole-kt):
+runs already gets its times from you ([below](#timed-checks)), a [Gems](gems.md) or an [agent that manages KT](symbionts.md#the-whole-kt):
 "every morning at nine, tell me what is new" (`kt_change`, action `times`). Module docs:
 [concepts/modules/trigger](../concepts/modules/trigger.md).
+
+### Timed checks
+
+You can tell a running creature something at set times, in your own words, for example every 30 minutes
+"Read your rules again and check what you do against them":
+
+- **Page and phone:** the session's Settings, **Triggers**, "Tell it something at set times". The row shows when it
+  comes next; there you change or remove it.
+- **ktui:** Settings `alt+5`, **Triggers**.
+- **Every chat:** `/triggers every 30m <text>`, `/triggers hourly 15 <text>` or `/triggers daily 09:00 <text>`; with
+  `on mon,thu` after the time only on these days. `/triggers` lists them, `/triggers remove 1` takes one away.
+
+The times are those of the clock: every 30 minutes is on the hour and half past. A time that comes while the creature
+works is left out, so that checks never pile up; one of a day (`daily`) reaches it between two steps instead. They are
+kept in the session and work for a creature on another machine too, by the clock there. While the session does not run,
+no time counts. A creature run by another program (Claude Code, Codex) has none.
 
 ## Startup trigger
 

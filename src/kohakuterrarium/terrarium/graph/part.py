@@ -77,6 +77,7 @@ def _member(creature: Any) -> dict[str, Any]:
         "status": creature.status,
         "idle_for": _idle_for(creature),
         "owes_answer": is_expected(creature),
+        "gave_word": creature.duty.word,
         "paused": getattr(creature, "paused", False),
         "killed": getattr(creature, "killed", False),
         "is_privileged": creature.is_privileged,

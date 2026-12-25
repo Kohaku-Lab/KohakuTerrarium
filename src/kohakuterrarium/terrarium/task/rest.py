@@ -51,6 +51,10 @@ class OnlyServers:
         """The jobs that nobody waits for."""
         return self._servers | self._earlier
 
+    def is_of(self, agent: "Agent") -> bool:
+        """Whether these are the jobs of ``agent``."""
+        return self._agent is agent
+
     async def only_earlier(self) -> bool:
         """Whether all that still runs was there before the task."""
         return self._agent.awaited_background <= self._earlier
