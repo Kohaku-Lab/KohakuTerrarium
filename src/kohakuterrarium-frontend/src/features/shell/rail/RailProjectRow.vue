@@ -22,10 +22,10 @@
         <button type="button" class="underline" @click="projects.loadSessions(project.id, { force: true })">{{ t("common.retry") }}</button>
       </div>
       <div v-else-if="!entry?.loaded && !sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic">{{ t("sessions.loading") }}</div>
-      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ t("lab.rail.projects.noSessions") }}</div>
+      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 kt-text-caption text-warm-500 italic" data-test="project-sessions-empty">{{ hiddenHere ? t("marks.count", { n: hiddenHere }) : t("lab.rail.projects.noSessions") }}</div>
       <div v-for="row in sessionRows" :key="row.key" class="relative" @dragover.stop="emit('drag-over', $event, 'session', row)" @dragleave.stop="emit('drag-leave', $event, 'session', row)" @drop.stop="emit('drop-on', $event, 'session', row)">
         <span v-if="lineTarget?.key === row.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
-        <RailItem v-if="row.live" :instance="row.open" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
+        <RailItem v-if="row.live" :instance="row.open" :session="row.session" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
         <RailProjectSession v-else :session="row.session" :conversation="row.open" deletable @deleted="removeSession" @dragstart="emit('drag-session', $event, row)" />
       </div>
     </div>
@@ -56,6 +56,7 @@ import { projectMenuItems } from "@/features/shell/rail/projectMenu"
 import { projectLabel } from "@/features/shell/store/projectName"
 import { newHereBlocker } from "@/features/shell/store/newHere"
 import { projectRowsFromCache, sessionDropAnchor, sessionSavedName } from "@/features/shell/rail/projectSessions"
+import { useShownMarks } from "@/features/shell/rail/useShownMarks"
 import { isPatient } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
@@ -89,6 +90,7 @@ const { t } = useI18n()
 const projects = useProjectsStore()
 const conversations = useConversationsStore()
 const cluster = useClusterStore()
+const marks = useShownMarks()
 const tabs = useTabsStore()
 const editingName = ref(false)
 // What tells it from another of its name; its machine stands beside it anyway.
@@ -100,7 +102,8 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 
 const expanded = computed(() => projects.isExpanded(props.project.id))
 const entry = computed(() => projects.sessions[props.project.id] || null)
-const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.ownRows, cluster.awayOf) : []))
+const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.ownRows, cluster.awayOf, marks.value) : []))
+const hiddenHere = computed(() => (entry.value?.rows || []).filter((row) => marks.value.isHidden(row.name)).length)
 const waiting = useWaiting()
 const asks = computed(() => {
   const ids = new Set(conversations.liveRows.filter((row) => row.project?.id === props.project.id).map((row) => row.runtime_id))

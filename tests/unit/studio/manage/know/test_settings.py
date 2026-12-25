@@ -79,6 +79,7 @@ TOLD_ROWS = {
     "settings.node.restart": "node",
     "settings.people.row": "disk-space",
     "settings.prefs.inAppIndicators": "notifications",
+    "settings.push.": "notifications",
     "setup.connected": "first-model",
     "setup.practice": "learn",
     "shell.stats.savedSessions": "disk-space",

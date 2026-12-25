@@ -77,7 +77,7 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 19 has what the user said, for the lists of a terminal.
 # Version 20 has the words of a message with pictures, or their names, without marks.
 # Version 21 has the words of a session only in the table of what was said.
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 
 def _present(meta: dict[str, Any]) -> list[str]:

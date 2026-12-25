@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 
-import { ON_DEMAND, codeLanguages, highlightCode } from "./codeHighlight.js"
+import { ON_DEMAND, codeLanguages, highlightCode, loadCommon } from "./codeHighlight.js"
 import MarkdownRenderer from "./MarkdownRenderer.vue"
 
 const names = () =>
@@ -16,11 +16,13 @@ const atStart = new Set(names())
 const HASKELL = "module Main where\nmain = putStrLn answer"
 
 describe("code highlighting", () => {
-  it("colors a common language at once and leaves an unknown one plain", () => {
+  it("colors a common language once they are here and leaves an unknown one plain", async () => {
+    expect(highlightCode("const x = 1", "js")).toBeNull()
+    await loadCommon()
     expect(highlightCode("const x = 1", "js")).toContain("hljs-keyword")
     expect(highlightCode("text", "")).toBeNull()
     expect(highlightCode("text", "no-such-language")).toBeNull()
-    expect(codeLanguages.value).toBe(0)
+    expect(codeLanguages.value).toBe(1)
   })
 
   it("colors another language in every open view once it has loaded", async () => {
@@ -33,7 +35,7 @@ describe("code highlighting", () => {
       expect(view.text()).toContain("putStrLn answer")
       expect(view.html()).not.toContain("hljs-keyword")
     }
-    await vi.waitFor(() => expect(codeLanguages.value).toBe(1), 10000)
+    await vi.waitFor(() => expect(codeLanguages.value).toBe(2), 10000)
     await flushPromises()
     for (const view of [message, file]) {
       expect(view.find(".hljs-keyword").text()).toBe("module")

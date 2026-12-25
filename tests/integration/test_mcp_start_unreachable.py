@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.fake_codex_issuer import free_port
+from tests.helpers.ports import free_port
 
 SRC = Path(__file__).resolve().parents[2] / "src"
 RUNS_HERE = "runs on this computer"

@@ -2,7 +2,6 @@
 
 import json
 import os
-import socket
 import sqlite3
 import subprocess
 import sys
@@ -13,6 +12,7 @@ import httpx
 import psutil
 
 import kohakuterrarium
+from tests.helpers.ports import free_port
 from tests.helpers.session_formats import store_whole
 from tests.helpers.waiting import wait_until_sync
 
@@ -20,12 +20,6 @@ START_LIMIT = 90.0
 # The source under test, whatever else this Python has installed.
 SOURCE = Path(kohakuterrarium.__file__).resolve().parents[1]
 TESTS = Path(__file__).resolve().parents[2]
-
-
-def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 def wait_until_free(path: Path) -> None:

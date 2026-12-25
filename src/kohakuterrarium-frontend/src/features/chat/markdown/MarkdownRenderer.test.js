@@ -1,11 +1,32 @@
 import { mount } from "@vue/test-utils"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { closeImageLightbox } from "@/platform/links/imageLightbox"
 
+import { loadCommon } from "./codeHighlight.js"
 import MarkdownRenderer from "./MarkdownRenderer.vue"
+import { loadMath, mathParts } from "./math.js"
+
+it("colors code and sets formulas once their parts are here, in the texts that have some", async () => {
+  expect(mathParts.value).toBeNull()
+  const shown = (content) => mount(MarkdownRenderer, { props: { content } })
+  const [plain, price, both] = [
+    shown("no formula"),
+    shown("costs $5"),
+    shown("so $x^2$\n\n```js\nconst y = 1\n```"),
+  ]
+  expect(both.text()).toContain("so $x^2$")
+  expect(both.text()).toContain("const y = 1")
+  const kept = plain.find("p").element
+  await vi.waitFor(() => expect(both.find(".katex").exists()).toBe(true), 10000)
+  await vi.waitFor(() => expect(both.find(".hljs-keyword").exists()).toBe(true), 10000)
+  expect(price.text()).toBe("costs $5")
+  expect(plain.find("p").element).toBe(kept)
+})
 
 describe("MarkdownRenderer streaming", () => {
+  beforeAll(() => Promise.all([loadMath(), loadCommon()]))
+
   beforeEach(() => {
     vi.useFakeTimers()
   })

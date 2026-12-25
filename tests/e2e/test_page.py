@@ -31,6 +31,7 @@ import re
 import pytest
 from PIL import Image
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt
 from tests.helpers.browser_site import FixtureSite
 from tests.helpers.stickers import packed
@@ -1252,3 +1253,83 @@ def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
             page.keyboard.press("Escape")
         page.close()
     assert begins == {lesson: f"setup.way:{way}" for lesson, way in ways.items()}
+
+
+KETTLE = "The kettle is on the stove."
+
+
+@pytest.mark.parametrize("phone", [False, True], ids=["desktop", "phone"])
+def test_a_place_far_back_is_found_and_kept(tmp_path, browser, phone):
+    """They find what was said long ago, look at another tab, and read on where they were."""
+    kt = Kt(tmp_path / "home", SCRIPT)
+    folder = kt.home / "sessions"
+    folder.mkdir(parents=True)
+    store = SessionStore(str(folder / "old_1.kohakutr"))
+    store.init_meta("old_1", "agent", "/p", str(tmp_path), ["alice"])
+    for turn in range(1, 401):
+        at = {"turn_index": turn, "branch_id": 1}
+        asked = {20: "Where is the lantern?"}.get(turn, f"Question {turn}?")
+        if turn == 200:
+            woke = {"trigger_id": "evening round", "content": KETTLE}
+            store.append_event("alice", "trigger_fired", woke, **at)
+        store.append_event("alice", "user_input", {"content": asked}, **at)
+        store.append_event("alice", "processing_start", {}, **at)
+        store.append_event("alice", "text", {"content": f"Answer {turn}."}, **at)
+        store.append_event("alice", "processing_end", {}, **at)
+    store.close(update_status=False)
+
+    size = {"width": 390, "height": 800} if phone else {"width": 1280, "height": 860}
+    with kt.serve() as server:
+        page = browser.new_page(
+            viewport=size, has_touch=phone, is_mobile=phone, locale="en-US"
+        )
+        page.goto(f"{server.url}/sessions/old_1")
+
+        def tab(name: str) -> None:
+            page.get_by_role("button", name=name, exact=True).first.click(timeout=SHOWN)
+
+        def top_of(text: str) -> float:
+            place = page.get_by_text(text, exact=True).locator("visible=true").first
+            place.wait_for(timeout=SHOWN)
+            return place.bounding_box()["y"]
+
+        def open_result(word: str) -> None:
+            result = page.locator("[data-test=find-result]").filter(has_text=word)
+            result.first.click(timeout=SHOWN)
+
+        def find(word: str) -> None:
+            tab("Find")
+            words = page.locator("input[placeholder]:visible").last
+            words.fill(word)
+            words.press("Enter")
+            open_result(word)
+
+        find("lantern")
+        # At once to what a timer brought, folded in under its name.
+        find("kettle")
+        assert 0 < top_of("evening round") < size["height"]
+        find("lantern")
+        # Again while the rows around it are still being drawn.
+        for _ in range(3):
+            top_of("Where is the lantern?")
+            tab("Find")
+            open_result("lantern")
+        assert page.locator(".el-message").count() == 0
+        assert 0 < top_of("Where is the lantern?") < size["height"]
+        page.mouse.move(size["width"] * 0.7, size["height"] / 2)
+        page.mouse.wheel(0, 900)
+        wait_until_sync(
+            lambda: not 0 < top_of("Where is the lantern?") < size["height"] / 2,
+            what="the page to scroll",
+        )
+        shown = page.locator("[data-message-key]").locator("visible=true")
+        read = shown.evaluate_all("""(rows) => {
+              const row = rows.find((one) => one.getBoundingClientRect().top > 300)
+              return row.innerText.trim().split("\\n").at(-1)
+            }""")
+        before = top_of(read)
+        tab("Overview")
+        shown.first.wait_for(state="detached", timeout=SHOWN)
+        tab("Conversation")
+        wait_until_sync(lambda: abs(top_of(read) - before) < 3, what="the same place")
+        page.close()
