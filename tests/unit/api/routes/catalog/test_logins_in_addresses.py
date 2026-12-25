@@ -7,6 +7,7 @@ import subprocess
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 import yaml
@@ -15,6 +16,7 @@ from kohakuterrarium.packages import git_backend
 from kohakuterrarium.packages.installed import record as record_of
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.utils.logging import current_log_path
+from tests.helpers.waiting import wait_until
 
 LOGIN = "somebody:hunter2-canary"
 BASIC = "Basic " + base64.b64encode(LOGIN.encode()).decode()
@@ -65,6 +67,15 @@ def served(tmp_path, monkeypatch):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def _is_gone(path: Path) -> bool:
+    """Take ``path`` away; Windows keeps it while the server still reads it."""
+    try:
+        path.unlink()
+    except PermissionError:
+        return False
+    return True
 
 
 def _logged() -> str:
@@ -122,7 +133,9 @@ async def test_a_library_behind_a_login(shelf, served, monkeypatch):
         await shelf.ask("DELETE", f"/marketplace/sources?target={default}")
         found = await shelf.ask("GET", "/marketplace/packages")
         assert [one["name"] for one in found["packages"]] == ["walker"]
-        (shown / "registry.yaml").unlink()
+        await wait_until(
+            lambda: _is_gone(shown / "registry.yaml"), what="the server to close it"
+        )
         await shelf.ask("POST", "/marketplace/refresh")
         silent = await shelf.ask("GET", "/marketplace/packages")
         assert "404" in silent["unanswered"][0]["error"]

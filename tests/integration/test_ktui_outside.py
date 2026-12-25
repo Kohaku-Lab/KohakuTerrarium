@@ -17,6 +17,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.builtins.ktui import interactions, shell
 from kohakuterrarium.builtins.ktui.asked import managers
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_ktui
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -109,8 +110,11 @@ async def _started(http: httpx.AsyncClient, folder: Path, title: str = "") -> st
 
 def test_who_manages_kt_is_seen_and_answered_in_ktui(monkeypatch, tmp_path):
     """The cards of a guest, a Symbiont and a Gems in one queue; a remark on a line, the next
-    version with what is new in it; then the list of agents outside KT: what each did last,
-    in every session, a message to one, and taking one out."""
+    version with what is new in it; the list of agents outside KT: what each did last, in
+    every session, a message to one, and taking one out. Then what waits in another session:
+    counted here as everywhere, and F2 goes on there with that question open; a drive that
+    stopped is counted and led to in the same way.
+    """
     sessions = tmp_path / "sessions"
     sessions.mkdir()
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
@@ -158,7 +162,9 @@ async def _story(url: str, folder: Path, minds: Minds, monkeypatch) -> None:
             await _a_remark_of_a_manager(terminal, guest, boss)
             await _a_gems(terminal, http, minds, folder / "jewel")
             await _the_list(terminal, boss)
-            await terminal.line("/exit")
+            await _in_another_session(terminal, http, boss)
+            await wait_until(lambda: len(apps) > 1, what="the other session")
+            await _answered_there(_Terminal(apps[1]), http, there)
             assert await asyncio.wait_for(run, 20) == 0
         finally:
             for app in apps:
@@ -187,14 +193,17 @@ async def _versions(terminal: _Terminal, boss: Machine) -> None:
 
     lamp.write_text(LAMP.format(light="warm"), encoding="utf-8")
     code, said = await boss.run("ask", "user", "Take this one?", "--yes", "I hang it",
-                                "--show", "lamp.diff", "--id", question)  # fmt: skip
+                                "--show", "lamp.diff", "--id", question,
+                                "--then", "hang the-lamp")  # fmt: skip
     assert code == 0, said
     await terminal.shows("Take this one?")
     terminal.keys("alt+3")
     await terminal.shows("You said to version 1", "warm, not bright")
     await terminal.shows("New since version 1:", "warm light", "version 2")
+    await terminal.shows("After a yes, in its own program:", "hang the-lamp")
     await terminal.answers("Yes")
-    assert "yes" in (await boss.run("wait", "--for", "20"))[1]
+    heard = (await boss.run("wait", "--for", "20"))[1]
+    assert "yes. Now run the commands you listed" in heard
     await terminal.hides("Take this one?")
 
     # A version that a newer one takes the place of is not "answered".
@@ -211,7 +220,8 @@ async def _versions(terminal: _Terminal, boss: Machine) -> None:
 
 
 async def _a_remark_of_a_manager(terminal, guest: Machine, boss: Machine) -> None:
-    await guest.run("ask", "user", "Is the login fine?", "--yes", "I merge it")
+    await guest.run("ask", "user", "Is the login fine?", "--yes", "I merge it",
+                    "--then", "git merge login")  # fmt: skip
     await terminal.shows("Is the login fine?", "Codex")
     _, seen = await boss.run("call", "kt_look", "at=waiting")
     [asked] = set(re.findall(r"q_[0-9a-f]{6}-1", seen))
@@ -273,3 +283,73 @@ async def _the_list(terminal: _Terminal, boss: Machine) -> None:
     await terminal.shows("Take it out")
     terminal.keys("enter")
     await terminal.shows("removed Claude")
+
+
+def _creature_of(session: httpx.Response) -> str:
+    [creature] = session.json()["creatures"]
+    return creature["creature_id"]
+
+
+async def _to_decide(http: httpx.AsyncClient) -> dict[str, int]:
+    """By session, how much waits for the user as the server counts it."""
+    rows = (await http.get("/api/sessions/open")).json()
+    return {row["title"]: row["to_decide"] for row in rows if row["to_decide"]}
+
+
+async def _in_another_session(
+    terminal: _Terminal, http: httpx.AsyncClient, boss: Machine
+) -> None:
+    for text in ("hand it in", "ask first"):
+        words = f"text=[direct from Boss] {text}"
+        code, said = await boss.run("call", "kt_send", "to=painter", words)
+        assert code == 0, said
+        await terminal.shows("F2 answer · ")
+    await terminal.shows("F2 answer · 2 in other sessions")
+    assert await _to_decide(http) == {"painter": 2}
+    terminal.keys("alt+3")
+    await terminal.shows("needs you in other sessions", "Blue or red?", "Take it in?")
+    terminal.keys("alt+1", "f2")
+    await terminal.shows("› ! painter  Blue or red?", "? painter  Take it in?")
+    await asyncio.sleep(0.2)
+    terminal.keys("enter")
+
+
+async def _answered_there(
+    terminal: _Terminal, http: httpx.AsyncClient, session_id: str
+) -> None:
+    await terminal.shows("Blue or red?", "answer below")
+    await terminal.line("blue")
+    await terminal.shows("All done.")
+    assert await _to_decide(http) == {"painter": 1}
+    await terminal.hides("in other sessions")
+
+    # A drive that stopped waits for the user too.
+    goal = {
+        "kind": "goal",
+        "title": "Watch the wall",
+        "assignee_creature_id": _creature_of(
+            await http.get(f"/api/sessions/active/{session_id}")
+        ),
+        "spec": build_goal_spec(
+            "watch the wall",
+            autonomy="continue_when_ready",
+            completion_policy="user_confirm",
+            budgets={"max_turns": 1},
+        ),
+    }
+    made = await http.post(f"/api/sessions/{session_id}/drives", json=goal)
+    assert made.status_code == 200, made.text
+    for _ in range(40):
+        if (counted := await _to_decide(http)) == {"painter": 2}:
+            break
+        await asyncio.sleep(0.2)
+    else:
+        rows = (await http.get(f"/api/sessions/{session_id}/drives")).text
+        raise AssertionError(f"{counted}\n{rows}\n{terminal.screen}")
+    await terminal.says("take it")
+    await terminal.shows("F2 answer")
+    terminal.keys("f2")
+    await terminal.shows("Watch the wall", "stopped: 1 of 1 runs used")
+    terminal.keys("alt+1")
+    await terminal.shows("message painter")
+    await terminal.line("/exit")

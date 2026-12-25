@@ -14,6 +14,7 @@ from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
 from kohakuterrarium.errors import PluginBlockError as PluginBlockError
 from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
+from kohakuterrarium.llm.room import Room, room_of
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
@@ -31,6 +32,7 @@ from kohakuterrarium.utils.project_key import project_key
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
+    from kohakuterrarium.modules.subagent.config import SubAgentConfig
     from kohakuterrarium.core.compact.manager import CompactManager
     from kohakuterrarium.core.controller.controller import Controller
     from kohakuterrarium.core.registry import Registry
@@ -164,6 +166,12 @@ class PluginContext:
         if llm is None:
             return ModelIdentity(model=self.model or None)
         return model_identity_for(llm)
+
+    @property
+    def room(self) -> Room:
+        """The context of the model, which tells how much a plugin may add to it."""
+        llm = getattr(self.controller, "llm", None)
+        return room_of(llm or getattr(self._host_agent, "llm", None))
 
     @property
     def session_store(self) -> "SessionStore | None":
@@ -681,6 +689,17 @@ class BasePlugin(UIOwnerMixin):
         Called once per plugin instance; the tools join the registry, executor
         and prompt on load or enable and leave on disable or removal. A name
         that clashes with another tool fails the load.
+        """
+        return []
+
+    def contribute_subagents(self, folders: "list[Path]") -> "list[SubAgentConfig]":
+        """Return sub-agents that the agent has while this plugin is enabled.
+
+        ``folders`` are those of the project the agent works in, the root of its
+        repository first and the working folder last; none when its config sets
+        ``project_subagents: false``. Asked in a thread before every model request, so
+        it may read files and should be quick. A sub-agent of the config or of the
+        project with the same name goes first; tools the agent lacks are left out.
         """
         return []
 

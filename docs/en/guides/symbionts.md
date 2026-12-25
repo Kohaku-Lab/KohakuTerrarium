@@ -173,7 +173,7 @@ agent, and in **For you to decide**; `kt attach` shows both kinds too, under the
 
 ```
 kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
-kt-link ask user "The login is repaired" --show fix.diff --show new.png --yes "I merge it"
+kt-link ask user "The login is repaired" --show fix.diff --show new.png --then "git merge login-fix"
 kt-link ask user --id q_1a2b3c --show fix.diff            # the next version
 kt-link ask user --id q_1a2b3c --close "take the blue one"
 ```
@@ -181,6 +181,11 @@ kt-link ask user --id q_1a2b3c --close "take the blue one"
 `--show` sends a copy of a file, or names a link or a pearl. The files of one question may have
 10 MB together; of a larger one you see the name only. `--text`, `--until`, `--undo` and `--ran`
 say more about it.
+
+`--then` names a command that it runs after your yes, `--yes` says in words what happens then. The
+card lists the commands; the agent runs them itself, in its own program and by the rules of that
+program. KT neither runs nor checks them. Work that speaks of a commit, a merge or a push without
+naming a command comes back to the agent once.
 
 The agent goes on meanwhile, so the card can wait as long as you like, also over a restart of KT.
 A symbiont in a session keeps its place there while a question of it is open. When it leaves or
@@ -206,7 +211,7 @@ To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `
 |---|---|---|---|
 | Its program is closed or killed, the terminal is gone, its computer sleeps | "not listening since 14:02"; what you write stands there as not read | the messages it missed, when its conversation is opened again | stays, and you can answer it |
 | It is silent for 30 minutes | it leaves the list, unless it asks you something or has not read what you wrote | everything since, with its next command, which seats it again | keeps its place |
-| It comes back later with the line it was given before | the same name and the same chat | "You were here before", on the same computer and once the earlier program has ended | stays |
+| It comes back later with the line it was given before | the same name and the same chat | "You were here before" with the last things you and others wrote to it and its own last words, on the same computer and once the earlier program has ended | stays |
 | A second agent uses the same line | nothing | that the line was used, and to ask you for a new one | |
 | You take it out | it is gone, and its question ends as cancelled | "You are not in KT any more", at once if it was listening | ends |
 | KT restarts | one that asks you something is there at once, the others with their next command | nothing: it waits, and goes on | stays, and you can answer it before the agent is back |

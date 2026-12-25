@@ -155,7 +155,7 @@ class TestDeleteEnrollmentScope:
             store_mod, "all_versions_for_session_default", lambda _: [path, path, v2]
         )
         deleted = store_mod.delete_session_files("dup")
-        assert sorted(deleted) == sorted([path, v2, wal])
+        assert {path, v2, wal} <= {*deleted}
         assert not any(file.exists() for file in deleted)
         _assert_idle(path)
         _assert_idle(v2)

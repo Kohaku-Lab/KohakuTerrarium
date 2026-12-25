@@ -34,6 +34,7 @@ input: {{type: none}}
 output: {{type: stdout}}
 tools:
   - {{name: ask, type: builtin}}
+  - {{name: write, type: builtin}}
   - {{name: read, type: builtin}}
   - {{name: search_history, type: builtin}}
 subagents:
@@ -109,6 +110,8 @@ class Minds:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
             return call("ask", title="Blue or red?", wait=True)
+        if "change the file" in last:
+            return call("write", "blue", path="colour.txt")
         if "hand in the fix" in last:
             return call("ask", title="Take the fix?", yes="It goes to the shop.")
         if "hand it in" in last:

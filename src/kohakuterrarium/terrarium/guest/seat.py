@@ -93,6 +93,7 @@ def _build(guest_id: str, name: str, pwd: str) -> Creature:
         include_tools_in_prompt=False,
         include_hints_in_prompt=False,
         fork_enabled=False,
+        project_subagents=False,
     )
     agent = GuestCreature(
         config, input_module=NoneInput(), output_module=NoneOutput(), pwd=pwd or None

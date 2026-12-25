@@ -314,7 +314,8 @@ def _without_place(part: dict[str, Any]) -> dict[str, Any]:
     if not (part.get("meta") or {}).get("place"):
         return part
     meta = {key: said for key, said in part["meta"].items() if key != "place"}
-    return {**part, "meta": meta}
+    rest = {key: value for key, value in part.items() if key != "meta"}
+    return {**rest, "meta": meta} if meta else rest
 
 
 def _is_given_picture(address: str) -> bool:

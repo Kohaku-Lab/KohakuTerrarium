@@ -45,6 +45,8 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 
 沒有預設集設定的用戶端可能只提供模型名稱。對於外部生物，即使外部執行器尚未確認切換，此屬性也會反映 KT 目前的選擇。若執行器拒絕切換，再次讀取時會得到還原後的選擇。
 
+`context.room` 是同一個模型的上下文。少於 100,000 個 Token 時 `room.small` 為真，`room.tokens` 是大小（不知道時為 0），`room.of(limit)` 是你自己的上限按比例縮小後的值。會在提示裡加入很多內容的外掛應該照著它做。
+
 ---
 
 ## 外掛可以向生物要什麼
@@ -123,6 +125,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | Hook | 簽章 | 觸發時機 | 回傳語意 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每個外掛實例一次：建構 agent 時，或外掛被加入、啟用或載入時。 | 外掛啟用期間工具保持註冊，停用或取消註冊時移除。名稱已被使用時丟出 `PluginToolConflictError`。 |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 建構 agent 時、工作資料夾改變時，以及每次問模型之前（這時在執行緒裡）。 | 只要有回傳而且外掛啟用，這些子代理就存在。`folders` 是專案的資料夾，儲存庫根目錄在最前、工作資料夾在最後；`project_subagents: false` 時是空的。名稱相同時，設定裡和 `.kt/subagents` 的子代理優先；agent 沒有的工具會略過。 |
 
 ---
 

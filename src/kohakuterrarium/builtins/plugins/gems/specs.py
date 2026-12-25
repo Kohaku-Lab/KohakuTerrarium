@@ -208,7 +208,7 @@ TOPICS = {
 | end | | finishes the conversation; it stays in the history |
 | rename | name | the title the user reads |
 | model | model | the model of that creature |
-| switch | name, on? | a tool or plugin of that creature on or off; permgate makes it ask before it changes something |
+| switch | name, on? | a tool, plugin or sub-agent of that creature on or off; permgate makes it ask before it changes something |
 | add_creature | with, name?, listen?, send? | a creature from the catalog joins the session |
 | remove_creature | with_its_team? | it leaves; with its team if true |
 | channel | name, do?, description?, listen?, send? | creates (or `do: "remove"`) a channel; lists of creatures that listen and send |

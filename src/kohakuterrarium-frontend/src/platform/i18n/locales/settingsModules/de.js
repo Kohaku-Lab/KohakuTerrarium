@@ -12,9 +12,11 @@ export default {
   "settings.modules.empty": "Keine passenden Werkzeuge oder Plugins zum Einstellen.",
   "settings.modules.native": "Anbieterintern",
   "settings.modules.nativeTools": "Anbieterinterne Werkzeuge",
+  "settings.modules.subagents": "Sub-Agenten",
+  "settings.modules.subagent": "Sub-Agent",
   "settings.modules.groupByOrigin": "Nach Herkunft gruppieren",
   "settings.modules.originHint":
-    "Werkzeuge mit der Markierung builtin laufen auf dieser Maschine. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive.",
+    "Werkzeuge mit der Markierung builtin laufen auf dieser Maschine. Ersetzt eine andere Quelle ein Werkzeug gleichen Namens, zeigt die Liste das aktive. Ein ausgeschaltetes Werkzeug fehlt auch den Sub-Agenten.",
   "settings.modules.standing.browser.shared":
     "Arbeitet im gemeinsamen Browser, mit den Anmeldungen aus den Einstellungen.",
   "settings.modules.standing.browser.limited":
@@ -37,7 +39,8 @@ export default {
   "settings.modules.originKind.builtin":
     "Wird mit KohakuTerrarium geliefert und läuft auf dieser Maschine.",
   "settings.modules.originKind.package": "Wird von einem installierten Paket bereitgestellt.",
-  "settings.modules.originKind.custom": "Eine Werkzeugdatei dieser Kreatur.",
+  "settings.modules.originKind.custom": "Von dieser Kreatur selbst festgelegt.",
+  "settings.modules.originKind.project": "Kommt mit dem Ordner, in dem diese Kreatur arbeitet.",
   "settings.modules.originKind.plugin": "Von einem Plugin hinzugefügt.",
   "settings.modules.originKind.mcp": "Wird von einem MCP-Server bereitgestellt.",
   "settings.modules.originKind.runtime": "Während der Laufzeit der Kreatur hinzugefügt.",

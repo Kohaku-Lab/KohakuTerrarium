@@ -4,6 +4,7 @@ Provides the typed ``studio.persistence`` namespaces while delegating storage,
 indexing, resume, fork, and viewer behavior to their owning persistence modules.
 """
 
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -227,6 +228,14 @@ class _PersistenceProjects:
 
     def forget(self, project_id: str) -> dict[str, str]:
         return _projects.forget_project(project_id)
+
+    def session_marks(self) -> dict[str, Any]:
+        """The names of the sessions that are ``pinned``, and of those put away."""
+        return _projects.session_marks().to_public()
+
+    def mark_sessions(self, names: Iterable[str], **marks: bool) -> dict[str, Any]:
+        """Set or take off ``pinned`` and ``hidden`` of several saved sessions."""
+        return _projects.mark_sessions(names, marks).to_public()
 
 
 class _PersistenceViewer:

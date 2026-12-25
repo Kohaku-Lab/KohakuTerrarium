@@ -3,13 +3,15 @@
  * grouping of tool rows in the module settings list.
  */
 
-export const ORIGIN_KINDS = ["builtin", "package", "custom", "plugin", "mcp", "runtime"]
+export const ORIGIN_KINDS = ["builtin", "package", "custom", "project", "plugin", "mcp", "runtime"]
 
 const KIND_CLASSES = {
   builtin:
     "bg-warm-100 text-warm-600 border-warm-300 dark:bg-warm-800 dark:text-warm-300 dark:border-warm-600",
   package: "bg-sapphire/10 text-sapphire border-sapphire/30 dark:text-sapphire-light",
   custom: "bg-sage/10 text-sage-shadow border-sage/30 dark:text-sage-light",
+  project:
+    "bg-aquamarine/10 text-aquamarine-shadow border-aquamarine/30 dark:text-aquamarine-light",
   plugin: "bg-taaffeite/10 text-taaffeite-shadow border-taaffeite/30 dark:text-taaffeite-light",
   mcp: "bg-iolite/10 text-iolite border-iolite/30 dark:text-iolite-light",
   runtime: "bg-amber/10 text-amber-shadow border-amber/30 dark:text-amber-light",
@@ -46,12 +48,12 @@ function originOrder(a, b) {
 }
 
 /**
- * Splits the tools tab into sections: by type (tools, then provider-native
- * tools), or by origin label when `byOrigin` is set. Empty sections are dropped.
+ * Splits the tools tab into sections: by type (tools, provider-native tools,
+ * then sub-agents), or by origin label when `byOrigin` is set. Empty sections are dropped.
  */
 export function groupTools(modules, { byOrigin = false, labels = {} } = {}) {
   if (!byOrigin) {
-    return ["tool", "native_tool"]
+    return ["tool", "native_tool", "subagent"]
       .map((type) => ({
         id: type,
         label: labels[type] || type,

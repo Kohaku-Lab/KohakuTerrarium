@@ -133,6 +133,7 @@ class TestDiscovery:
             "name": "helper",
             "path": "@/creatures/helper",
             "description": "Helps",
+            "description_i18n": {},
         } in creatures
         assert any(
             t["path"] == "@/terrariums/team" for t in scan_terrariums_in_dirs([])

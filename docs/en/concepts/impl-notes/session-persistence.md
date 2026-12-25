@@ -79,6 +79,22 @@ with tables:
    `widget_close` with the reason `cancelled`. It belongs to no turn, so it
    counts in every branch that shows the card.
 
+### What a creature is told after KT ended
+
+Each creature comes back as it was: stopped, paused, or running. What it lost is told
+to it once, in one note that its model reads with the next message, however often KT
+ends before that:
+
+- the jobs it had started and that were ended with KT;
+- messages of other creatures and channels, and triggers, that waited for its turn and
+  that it had not read (`state["mail:<agent>"]` holds them until then).
+
+What the user typed and no turn had taken waits as it was typed. After a server start a
+creature in the middle of a turn goes on by itself, with the text it had begun in its
+conversation; a creature that worked on a Drive gets the Drive again instead. A session
+that you open yourself leaves the cut-off turns to you, and `kt resume` also ends
+pauses and starts stopped creatures.
+
 ### A turn that is answered again
 
 A retry opens a new branch of the turn, and a branch is read by itself. So the

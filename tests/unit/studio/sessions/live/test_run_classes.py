@@ -10,8 +10,9 @@ from kohakuterrarium.session.history.inbound import RESTARTED, as_shown
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.live.run_classes import (
     CONTINUE_NUDGE,
+    GO_ON,
     apply_run_classes,
-    nudge_text,
+    lost_text,
     read_killed_jobs,
     read_run_classes,
 )
@@ -202,12 +203,23 @@ def test_read_killed_jobs_scopes_to_the_dead_boot(tmp_path, monkeypatch):
     )
     rs.thaw(store)
     store.close(update_status=False)
-    monkeypatch.setattr(rs, "BOOT_ID", "now")
-    killed = read_killed_jobs(path)
-    assert {agent: [j["job_id"] for j in jobs] for agent, jobs in killed.items()} == {
-        "a": ["bg"],
-        "b": ["torn"],
-    }
+
+    def lost():
+        found = read_killed_jobs(path)
+        return {agent: [j["job_id"] for j in jobs] for agent, jobs in found.items()}
+
+    # The next process may be killed before it has told anybody.
+    monkeypatch.setattr(rs.time, "time", lambda: hosted + 60)
+    for boot in ("next", "now"):
+        monkeypatch.setattr(rs, "BOOT_ID", boot)
+        assert lost() == {"a": ["bg"], "b": ["torn"]}
+        store = SessionStore(str(path))
+        rs.set_lifecycle(store, live=True)
+        store.close(update_status=False)
+    store = SessionStore(str(path))
+    rs.settle_owed(store)
+    store.close(update_status=False)
+    assert lost() == {}
 
 
 @pytest.mark.parametrize("server_before", [False, True])
@@ -262,13 +274,12 @@ async def test_who_opens_a_session_has_its_lost_jobs_told_with_the_next_message(
         assert "job bg" not in str(second[-1]["content"])
 
 
-def test_nudge_text_names_the_cut_off_turn_and_each_killed_job():
-    assert nudge_text(True, []) == CONTINUE_NUDGE
-    both = nudge_text(True, [_job("bg")])
+def test_lost_text_names_the_cut_off_turn_and_each_killed_job():
+    both = lost_text(True, [_job("bg")])
     assert both.startswith("[KT, which runs you, restarted in the middle")
     assert "- tool `bash` (command='sleep 9'), job bg" in both
     assert both.endswith("Rerun any you still need, or carry on without them.]")
-    idle = nudge_text(False, [_job("sa", "explore", "subagent", "map it")])
+    idle = lost_text(False, [_job("sa", "explore", "subagent", "map it")])
     assert idle.startswith("[KT, which runs you, restarted. These jobs you")
     assert "- sub-agent `explore` (map it), job sa" in idle
 
@@ -301,11 +312,18 @@ async def test_idle_creature_with_killed_jobs_is_told_once_and_jobs_marked(
             interval=0.02,
             what="restart notice and reaped job",
         )
-        users = _user_messages(keep)
-        assert len(users) == 1 and "job bg" in users[0]
-        assert users[0].startswith("[KT, which runs you, restarted. These jobs")
+        assert _user_messages(keep) == [GO_ON]
+        await wait_until(lambda: keep.agent.llm.call_log, what="the request")
+        (request,) = keep.agent.llm.call_log
+        assert str(request).count("job bg") == 1
+        # Who looks reads what was lost, too.
+        (notice,) = _rows(keep, "trigger_fired")
+        assert "job bg" in notice["content"]
         assert job_reaper.reaped_ids(store, "keep") == {"bg"}
-        assert job_reaper.reaped_ids(store, "halt") == set()
-        assert halt.is_running is False
+        # A stopped one reads it when it is started.
+        assert halt.is_running is False and keep.agent is not halt.agent
+        await engine.start(halt.creature_id)
+        await halt.run("hello", timeout=20)
+        assert str(halt.agent.llm.call_log[-1]).count("job lost") == 1
     finally:
         await engine.shutdown()

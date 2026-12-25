@@ -32,9 +32,22 @@ async def add_creature(
     watched: bool = False,
 ) -> str:
     """Add a creature to a session and return its id; a failure removes it again."""
-    engine = service.engine
-    if not has_session(engine, session_id):
+    if not has_session(service.engine, session_id):
         raise NotFoundError(f"session {session_id!r} not found")
+    return await service.engine.arrivals.run(
+        _add_creature(service, session_id, config, is_privileged, start, watched)
+    )
+
+
+async def _add_creature(
+    service: Any,
+    session_id: str,
+    config: CreatureConfig,
+    is_privileged: bool | None,
+    start: bool,
+    watched: bool,
+) -> str:
+    engine = service.engine
     creature = await engine.add_creature(
         config,
         graph=session_id,
@@ -58,7 +71,8 @@ async def add_creature(
         if start:
             await engine.start(creature_id)
     except BaseException:
-        await engine.remove_creature(creature_id, split=False)
+        if creature_id in engine:
+            await engine.remove_creature(creature_id, split=False)
         raise
     await engine.enroll_members(session_id)
     return creature_id

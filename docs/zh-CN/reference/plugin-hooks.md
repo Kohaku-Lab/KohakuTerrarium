@@ -45,6 +45,8 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 
 没有预设配置的客户端可能只提供模型名称。对于外部生物，即使外部运行器尚未确认切换，此属性也会反映 KT 当前的选择。若运行器拒绝切换，再次读取时会得到还原后的选择。
 
+`context.room` 是同一个模型的上下文。少于 100,000 个 Token 时 `room.small` 为真，`room.tokens` 是大小（不知道时为 0），`room.of(limit)` 是你自己的上限按比例缩小后的值。会在提示里加入很多内容的插件应该照着它做。
+
 ---
 
 ## 插件可以向生物要什么
@@ -123,6 +125,7 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | Hook | 签名 | 触发时机 | 返回语义 |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | 每个插件实例一次：构建 Agent 时，或插件被加入、启用或加载时。 | 插件启用期间工具保持注册，停用或取消注册时移除。名称已被使用时抛出 `PluginToolConflictError`。 |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | 构建 Agent 时、工作文件夹改变时，以及每次问模型之前（这时在线程里）。 | 只要有返回而且插件启用，这些子代理就存在。`folders` 是项目的文件夹，仓库根目录在最前、工作文件夹在最后；`project_subagents: false` 时是空的。名称相同时，配置里和 `.kt/subagents` 的子代理优先；Agent 没有的工具会略过。 |
 
 ---
 

@@ -142,12 +142,12 @@ WORDS = {
         "{name} 완료 · {where}로 전환",
         "{name} ist fertig · {where} wechselt dorthin",
     ),
-    "approval needed · {text}": (
-        "等你確認 · {text}",
-        "等你确认 · {text}",
-        "承認が必要です · {text}",
-        "승인 필요 · {text}",
-        "Freigabe nötig · {text}",
+    "waiting for you · {text}": (
+        "等你決定 · {text}",
+        "等你决定 · {text}",
+        "あなたを待っています · {text}",
+        "응답 대기 · {text}",
+        "wartet auf dich · {text}",
     ),
     "{keys} stops it": (
         "{keys} 停止它",

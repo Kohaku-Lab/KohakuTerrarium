@@ -6,8 +6,8 @@
  * answer, or its text when that is no JSON. Extensions get the same answers and errors.
  *
  * What a request may say: `url`, `method`, `params`, `data`, `headers`, `timeout` in ms
- * (0: none), `signal`, `responseType` (`text`, `blob`, `arraybuffer`), `keepalive`, and
- * the `adapter` that sends it.
+ * (0: none), `signal`, `responseType` (`text`, `blob`, `arraybuffer`), `keepalive`,
+ * `onUploadProgress`, which hears `{loaded, total, progress}`, and the `adapter` that sends it.
  */
 
 const ACCEPT = "application/json, text/plain, */*"
@@ -82,6 +82,40 @@ async function readBody(answer, type) {
   }
 }
 
+const WITHOUT_BODY = [204, 205, 304]
+
+/** `fetch` that tells `onProgress` how much of the body is sent, which only this older way can. */
+function fetchTelling(url, { method, headers, body, signal }, onProgress) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    const abort = () => request.abort()
+    request.open(method, url)
+    request.responseType = "arraybuffer"
+    headers.forEach((value, name) => request.setRequestHeader(name, value))
+    request.upload.onprogress = ({ loaded, total }) =>
+      onProgress({ loaded, total, progress: total ? loaded / total : undefined })
+    request.onload = () => {
+      const { status, statusText } = request
+      const lines = request
+        .getAllResponseHeaders()
+        .trim()
+        .split(/[\r\n]+/)
+      const said = lines.filter(Boolean).map((line) => {
+        const colon = line.indexOf(":")
+        return [line.slice(0, colon), line.slice(colon + 1).trim()]
+      })
+      const content = WITHOUT_BODY.includes(status) ? null : request.response
+      resolve(new Response(content, { status, statusText, headers: said }))
+    }
+    request.onerror = () => reject(new TypeError("Failed to send"))
+    request.onabort = () => reject(new DOMException("Aborted", "AbortError"))
+    request.onloadend = () => signal.removeEventListener("abort", abort)
+    signal.addEventListener("abort", abort)
+    request.send(body)
+    if (signal.aborted) abort()
+  })
+}
+
 /** Sends one request; `onAnswer` is called once the server has begun to answer. */
 export async function sendByFetch(config) {
   const { timeout, signal } = config
@@ -98,14 +132,20 @@ export async function sendByFetch(config) {
   signal?.addEventListener("abort", cancel)
   let response
   try {
-    const answer = await fetch(withParams(config.url, config.params), {
+    const url = withParams(config.url, config.params)
+    const init = {
       method,
       headers: sendable(config.headers),
       // `fetch` refuses a body here, even an empty one.
       body: method === "GET" || method === "HEAD" ? undefined : config.data,
       keepalive: !!config.keepalive,
       signal: stop.signal,
-    })
+    }
+    // The page in VS Code has only `fetch`: there an upload is sent without telling.
+    const telling = config.onUploadProgress && globalThis.XMLHttpRequest
+    const answer = await (telling
+      ? fetchTelling(url, init, config.onUploadProgress)
+      : fetch(url, init))
     config.onAnswer?.()
     response = {
       data: await readBody(answer, config.responseType),

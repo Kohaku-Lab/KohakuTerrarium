@@ -15,10 +15,12 @@ const FAILED_COLOR: [u8; 3] = [0xf5, 0x9e, 0x0b];
 const FINISHED_COLOR: [u8; 3] = [0x25, 0x63, 0xeb];
 const MAX_COUNT: f64 = 9999.0;
 
-/// Sessions per state, as counted by the page.
+/// What the page counts: how much waits for the user, and the turns per state.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Counts {
     pub waiting: u32,
+    /// Somebody stands still for one of those that wait.
+    pub held: bool,
     pub failed: u32,
     pub running: u32,
     pub finished: u32,
@@ -42,16 +44,17 @@ pub struct Presentation {
 }
 
 pub fn derive(counts: &Counts) -> Presentation {
-    let dot = if counts.waiting > 0 {
+    let held = counts.held && counts.waiting > 0;
+    let dot = if held {
         Some(WAITING_COLOR)
     } else if counts.failed > 0 {
         Some(FAILED_COLOR)
-    } else if counts.finished > 0 {
+    } else if counts.waiting > 0 || counts.finished > 0 {
         Some(FINISHED_COLOR)
     } else {
         None
     };
-    let progress = if counts.waiting > 0 {
+    let progress = if held {
         Progress::Waiting
     } else if counts.failed > 0 {
         Progress::Failed
@@ -79,11 +82,15 @@ pub fn derive(counts: &Counts) -> Presentation {
         dot,
         progress,
         tooltip,
-        badge_total: counts.waiting + counts.failed + counts.finished,
+        badge_total: match counts.waiting {
+            0 => counts.failed + counts.finished,
+            waiting => waiting,
+        },
     }
 }
 
-/// Counts from the page's `{ waiting, failed, running, finished }`; absent keys are zero.
+/// Counts from the page's `{ waiting, held, failed, running, finished }`; absent keys are zero,
+/// and what waits without `held` holds somebody up.
 pub fn counts_from(value: &Value) -> Option<Counts> {
     let object = value.as_object()?;
     let count = |key: &str| {
@@ -94,6 +101,7 @@ pub fn counts_from(value: &Value) -> Option<Counts> {
     };
     Some(Counts {
         waiting: count("waiting"),
+        held: object.get("held").and_then(Value::as_bool).unwrap_or(true),
         failed: count("failed"),
         running: count("running"),
         finished: count("finished"),
@@ -138,7 +146,7 @@ pub fn apply(app: &AppHandle, counts: &Counts) -> bool {
     indicated
 }
 
-/// Show the page's `{ waiting, failed, running, finished }` counts on the tray icon and taskbar entry.
+/// Show the page's `{ waiting, held, failed, running, finished }` counts on the tray icon and taskbar entry.
 #[tauri::command]
 pub fn set_attention_state(app: AppHandle, args: Args) -> bool {
     args.as_ref()
@@ -155,6 +163,7 @@ mod tests {
     fn counts(waiting: u32, failed: u32, running: u32, finished: u32) -> Counts {
         Counts {
             waiting,
+            held: true,
             failed,
             running,
             finished,
@@ -176,6 +185,19 @@ mod tests {
         assert_eq!(derive(&counts(0, 1, 0, 3)).dot, Some(FAILED_COLOR));
         assert_eq!(derive(&counts(1, 1, 0, 3)).dot, Some(WAITING_COLOR));
         assert_eq!(derive(&counts(2, 0, 0, 0)).dot, Some(WAITING_COLOR));
+    }
+
+    #[test]
+    fn a_question_nobody_stands_still_for_is_counted_quietly() {
+        let open = |waiting, failed| Counts {
+            held: false,
+            ..counts(waiting, failed, 1, 0)
+        };
+        let shown = derive(&open(3, 0));
+        assert_eq!(shown.dot, Some(FINISHED_COLOR));
+        assert_eq!(shown.progress, Progress::Running);
+        assert_eq!(shown.badge_total, 3);
+        assert_eq!(derive(&open(3, 1)).dot, Some(FAILED_COLOR));
     }
 
     #[test]
@@ -205,18 +227,20 @@ mod tests {
             derive(&counts(0, 0, 0, 4)).tooltip,
             "KohakuTerrarium - 4 finished"
         );
-        assert_eq!(shown.badge_total, 7);
+        assert_eq!(shown.badge_total, 2);
     }
 
     #[test]
     fn page_counts_are_clamped_and_missing_keys_are_zero() {
         let parsed = counts_from(&json!({ "waiting": 2, "running": 1e9, "failed": -4 })).unwrap();
         assert_eq!(parsed, counts(2, 0, 9999, 0));
-        assert_eq!(counts_from(&json!({})), Some(Counts::default()));
+        assert_eq!(counts_from(&json!({})), Some(counts(0, 0, 0, 0)));
+        let open = counts_from(&json!({ "waiting": 1, "held": false })).unwrap();
+        assert!(!open.held);
         assert_eq!(counts_from(&json!([1, 2])), None);
         assert_eq!(counts_from(&Value::Null), None);
         let junk = counts_from(&json!({ "waiting": "many", "finished": null })).unwrap();
-        assert_eq!(junk, Counts::default());
+        assert_eq!(junk, counts(0, 0, 0, 0));
     }
 
     #[test]

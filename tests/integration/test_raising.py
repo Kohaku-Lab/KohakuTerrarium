@@ -127,6 +127,7 @@ def studio(tmp_path, monkeypatch):
     approvals.choose(False)
     root = tmp_path / "workspace"
     root.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
     engine = Terrarium(session_dir=str(tmp_path / "sessions"))
     set_service(LocalTerrariumService(engine))
     try:
@@ -184,9 +185,14 @@ def test_a_change_acts_in_the_running_trial(studio):
         studio.raising()["trial"]
     )
 
-    # Its conversations are its own: not in the list of the user's open sessions.
+    # Its conversations are its own: no open session of
+    # the user, and no work in a project.
     rows = studio.ask("GET", "/sessions/open")
     assert rows and all(row["kept_by"]["kind"] == "studio" for row in rows)
+    listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
+    assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
+    counted = studio.ask("GET", "/projects")
+    assert not counted["projects"] and not counted["unassigned"]["session_count"]
 
     # Unloaded meanwhile, it comes back with what its files say then.
     sid = studio.raising()["trial"]["session_id"]
@@ -306,6 +312,19 @@ def test_the_keeper_builds_a_creature(studio):
     studio.ask("POST", f"{path}/restore", files=["tools/brew.py"])
     assert made.read_bytes() == by_keeper
     assert studio.raising()["before"] == ""
+
+    # A file that nobody can read is mended, and is nothing to compare with.
+    config = studio.folder() / "config.yaml"
+    good = config.read_text(encoding="utf-8")
+    config.write_text(good + "\nplugins: [\n", encoding="utf-8")
+    write = {"path": "creatures/tea-friend/config.yaml", "content": good}
+    _Model.keeper += [
+        ScriptEntry(calls=[("read", {"path": write["path"]})]),
+        ScriptEntry(calls=[("write", write)]),
+        ScriptEntry("It works again."),
+    ]
+    studio.say("keeper", "Mend it")
+    assert studio.raising()["trial"]["fault"] == studio.raising()["before"] == ""
     studio.raising("/start-over", kind="keeper")
     assert not list((studio.root.parent / "studio" / "before").iterdir())
 
@@ -404,6 +423,10 @@ def test_a_session_becomes_a_creature_and_a_team(studio):
     started = studio.ask("POST", "/sessions/active/agents", **body)
     sid = started["session_id"]
     cid = started["agent_id"]
+    silent = studio.ask(
+        "POST", f"/studio/raise/sessions/{sid}/creature", status=201, creature_id=cid
+    )
+    assert silent["conversation"] == "", "nothing was said yet"
     studio.ask("POST", f"/sessions/{sid}/creatures/{cid}/chat", message="Look around")
 
     made = studio.ask(
@@ -420,6 +443,12 @@ def test_a_session_becomes_a_creature_and_a_team(studio):
     saved = studio.ask("POST", path, status=201, name="scouts")
     studio.ask("POST", path, status=409, name="scouts")
     studio.ask("POST", path, status=201, name="scouts", replace=True)
+    # It is offered under that name now, and its file names its neighbours.
+    found = studio.ask("GET", f"/studio/raise/sessions/{sid}")
+    assert (found["name"], found["there"]) == ("scouts", True)
+    recipe = Path(saved["path"], "terrarium.yaml").read_text(encoding="utf-8")
+    [member] = yaml.safe_load(recipe)["terrarium"]["creatures"]
+    assert member["base_config"] == "../../creatures/scout"
     again = studio.ask("POST", "/sessions/active/terrariums", config_path=saved["path"])
     # A team that came from the recipe is saved over it.
     found = studio.ask("GET", f"/studio/raise/sessions/{again['terrarium_id']}")

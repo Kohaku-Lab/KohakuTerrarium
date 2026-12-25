@@ -15,6 +15,7 @@
     "allow-open-sandbox-file",
     "allow-show-notification",
     "allow-show-action-notification",
+    "allow-hide-action-notification",
     "allow-get-autostart",
     "allow-set-autostart",
     "allow-set-desktop-theme",

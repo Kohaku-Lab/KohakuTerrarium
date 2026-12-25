@@ -162,7 +162,13 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         assert code == 1 and "used already" in said and "--as claude who" in said
 
         # The first is closed in the middle of its work, and an hour later the user gives
-        # the old line to a new conversation: it goes on in the seat, and misses nothing.
+        # the old line to a new conversation: it goes on in the seat, misses nothing and
+        # hears what the work was.
+        await kt.ask("POST", chat, message="Sort my photos by year." + " More." * 200)
+        assert "Sort my photos" in (await agent.run("wait", "--for", "0"))[1]
+        assert (await agent.run("send", "user", "2025 is done, 2026 comes next."))[
+            0
+        ] == 0
         first.kill()
         first.wait()
         await kt.ask("POST", chat, message="are you there?")
@@ -172,7 +178,13 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         assert code == 0 and "You were here before" in said
         assert "You are claude in" in said and "(normal)" in said
         assert len(json.loads(settings.read_text())["hooks"]["Stop"]) == 1
-        assert said.index("What came meanwhile:") < said.index("are you there?")
+        told, news = said.split("What came meanwhile:")
+        assert "are you there?" in news and "are you there?" not in told
+        order = [
+            told.index(one) for one in ("Sort my photos", "2025 is done", "talk-1")
+        ]
+        assert order == sorted(order) and told.count("More.") < 200
+        assert "Sort my photos" not in news
         assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
 
         # It asks and is closed; its session becomes part of another one under it.
@@ -216,6 +228,13 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         )
         code, said = await waiting
         assert code == 0 and "still there?" in said
+        assert "\nada  " in (await agent.run("who"))[1]
+
+        # A copy of the session that goes again takes nothing from the original.
+        async with httpx.AsyncClient(base_url=kt.url, timeout=30) as http:
+            whole = await http.get(f"/api/sessions/{name}/file", params={"whole": True})
+            copy = await http.post("/api/sessions/import", content=whole.content)
+        await kt.ask("DELETE", f"/{copy.json()['name']}")
         assert "\nada  " in (await agent.run("who"))[1]
 
         # Closed, the session only waits for the user; deleted, the visit is over.

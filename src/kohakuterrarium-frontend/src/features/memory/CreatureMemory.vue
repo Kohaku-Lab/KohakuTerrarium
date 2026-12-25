@@ -17,19 +17,36 @@
           <div class="text-warm-500">{{ t("memory.empty") }}</div>
           <div class="mt-1 kt-text-caption leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
         </div>
-        <MemoryNote v-for="note in own" :key="`${creature}:${note.name}`" :note="note" :write="write" :can-share="hasTeam" :can-keep="!!keptFor" />
+        <MemoryNote v-for="note in own" :key="`${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-share="hasTeam" :can-keep="!!keptFor" />
         <template v-if="team.length">
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
-          <MemoryNote v-for="note in team" :key="`team:${creature}:${note.name}`" :note="note" :write="write" :can-keep="!!keptFor" />
+          <MemoryNote v-for="note in team" :key="`team:${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-keep="!!keptFor" />
         </template>
         <template v-if="kept.length">
           <div class="mt-1.5 kt-text-micro text-warm-500" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
-          <MemoryNote v-for="note in kept" :key="`kept:${creature}:${note.name}`" :note="note" :write="write" :can-share="hasTeam" />
+          <MemoryNote v-for="note in kept" :key="`kept:${creature}:${note.name}`" :ref="(row) => keep(note, row)" :note="note" :write="write" :read-earlier="readEarlier" :can-share="hasTeam" />
           <div v-if="keptFor?.path" class="kt-text-micro leading-relaxed text-warm-500" data-test="memory-files">
             {{ t("memory.kept.files") }} <span class="font-mono break-all select-all">{{ keptFor.path }}</span>
           </div>
         </template>
         <div v-if="keptFor?.unread?.length" class="kt-text-micro leading-relaxed text-amber-shadow dark:text-amber-light" role="status" data-test="memory-unread">{{ t("memory.unread", { files: keptFor.unread.join(", ") }) }}</div>
+        <template v-if="gone.length">
+          <button class="mt-1.5 self-start flex items-center gap-1 kt-text-micro text-warm-500 hover:text-iolite" :aria-expanded="showGone" data-test="memory-gone" @click="showGone = !showGone"><span :class="showGone ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />{{ t("memory.gone", { count: gone.length }) }}</button>
+          <div v-for="note in showGone ? gone : []" :key="`gone:${note.where}:${note.name}`" class="rounded-md kt-v2-line border px-2 py-1.5" :data-gone-note="note.name">
+            <div class="flex items-center gap-1.5">
+              <span class="min-w-0 flex-1 font-mono kt-text-body text-warm-500 truncate" :title="note.name">{{ note.name }}</span>
+              <button class="shrink-0 kt-text-micro text-iolite dark:text-iolite-light hover:underline" :aria-expanded="opened === note.name" data-test="memory-gone-show" @click="opened = opened === note.name ? '' : note.name">{{ t(opened === note.name ? "memory.less" : "memory.gone.show") }}</button>
+            </div>
+            <div class="kt-text-micro text-warm-400 break-words">{{ deletedBy(note) }}</div>
+            <EarlierTexts v-if="opened === note.name" :read="() => readEarlier(note)" @take="putBack(note, $event)" />
+          </div>
+        </template>
+      </div>
+      <div v-if="stale.length" class="shrink-0 px-3 py-1.5 kt-text-caption leading-relaxed text-amber-shadow dark:text-amber-light" role="status" data-test="memory-stale">
+        <div v-for="[said, there] in stale" :key="said">
+          {{ t("memory.stale", { words: said }) }}
+          <button v-for="one in there" :key="`${one.where}:${one.name}`" class="mr-2 font-mono text-iolite dark:text-iolite-light hover:underline" @click="correct(one)">{{ one.name }}</button>
+        </div>
       </div>
       <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="memory-deleted">
         <span class="truncate">{{ t("memory.deleted", { name: deleted.name }) }}</span>
@@ -55,10 +72,15 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
 
+import { authorName } from "@/features/memory/author"
+import EarlierTexts from "@/features/memory/EarlierTexts.vue"
 import MemoryConflict from "@/features/memory/MemoryConflict.vue"
 import MemoryNote from "@/features/memory/MemoryNote.vue"
 import { useMemoryStore } from "@/features/memory/store/memory"
+import { memoryAPI } from "@/features/memory/store/memoryApi"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { relativeTime } from "@/platform/time/relativeTime"
 
 /**
  * The notes of one creature, to read, edit, add and delete; `revision` changes when they
@@ -72,6 +94,7 @@ const props = defineProps({
 })
 
 const t = useV2T()
+const locale = useLocaleStore()
 const memory = useMemoryStore()
 
 const entry = computed(() => memory.getFor(props.session, props.creature))
@@ -100,6 +123,12 @@ const loading = computed(() => !!entry.value?.loading)
 const failed = ref("")
 // The note deleted last, until the next change.
 const deleted = ref(null)
+// [words, notes that still have them], after the user replaced these words in another note.
+const stale = ref([])
+// The notes that were deleted, and which one shows what it said.
+const gone = computed(() => entry.value?.gone || [])
+const showGone = ref(false)
+const opened = ref("")
 const error = computed(() => failed.value || entry.value?.error || "")
 
 /** Go on with the kept notes of a project whose folder was renamed. */
@@ -120,14 +149,48 @@ async function write(note) {
   const isShown = () => props.session === session && props.creature === creature
   const before = notes.value.find((known) => known.name === note.name && known.where === note.where)
   try {
-    const newer = await memory.write(session, creature, note)
+    const { conflict: newer, stale: left } = await memory.write(session, creature, note)
     if (!isShown()) return undefined
-    if (!newer) deleted.value = note.text === null ? before : null
+    if (!newer) {
+      deleted.value = note.text === null ? before : null
+      stale.value = byWords(left)
+    }
     return newer
   } catch (err) {
     if (isShown()) failed.value = props.away ? t("memory.notSaved", { machine: props.away }) : err?.response?.data?.detail || err?.message || String(err)
     return undefined
   }
+}
+
+function byWords(left) {
+  const found = new Map()
+  for (const one of left) found.set(one.words, [...(found.get(one.words) || []), one])
+  return [...found]
+}
+
+const rows = new Map()
+const placeOf = ({ where, name }) => `${where}:${name}`
+function keep(note, row) {
+  if (row) rows.set(placeOf(note), row)
+  else rows.delete(placeOf(note))
+}
+
+/** Open the note that still says what was replaced. */
+async function correct(one) {
+  words.value = ""
+  await nextTick()
+  rows.get(placeOf(one))?.edit()
+}
+
+const readEarlier = ({ name, where }) => memoryAPI.earlier(props.session, props.creature, name, where)
+
+function deletedBy({ by, at }) {
+  const who = authorName(by, t) || t("memory.by.creature")
+  return t("memory.gone.by", { who, when: relativeTime(at * 1000, locale.locale) })
+}
+
+async function putBack({ name, where }, { text }) {
+  if ((await write({ name, text, base: "", where })) === null) opened.value = ""
 }
 
 function undo() {
@@ -176,6 +239,9 @@ watch(
     failed.value = ""
     words.value = ""
     deleted.value = null
+    stale.value = []
+    showGone.value = false
+    opened.value = ""
     stopAdding()
   },
 )

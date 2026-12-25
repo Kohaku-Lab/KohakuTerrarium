@@ -92,7 +92,7 @@ export function endOf(spec, resolution, t) {
 const ANSWER = /^\[answer to q_[0-9a-f]{6} "([^\n]*?)"(?: from ([^\n\]]*))?\] /
 
 const PRESSED =
-  /^(?:(yes)(?:\. The calls you listed run without asking again\.)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
+  /^(?:(yes)(?:\. The calls you listed run without asking again\.|\. Now run the commands you listed, just as they stand on the card\.)?|(no), or not now|picked "([^\n]*)")(?=\n|$)/
 
 /** `{title, by, text}` of a message that brings an answer, or null for any other text. */
 export function answerIn(text, t) {

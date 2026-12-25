@@ -84,6 +84,10 @@ this reflects KT's selection even while the harness is considering a switch. If
 it rejects the switch, the next read reflects the restored selection.
 This describes the host controller, not a separate sub-agent or compaction call.
 
+`context.room` is the context of the same model. `room.small` is true below 100,000 tokens,
+`room.tokens` is the size (0 when unknown), and `room.of(limit)` is the part of a limit of
+yours that is in proportion to it. A plugin that adds much to the prompt should follow it.
+
 ---
 
 ## What a plugin can ask of its creature
@@ -185,6 +189,7 @@ refresh.
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
 | `contribute_tools` | `def contribute_tools() -> list[BaseTool]` | Once per plugin instance, when the agent is built or the plugin is added, enabled or loaded. | The tools are registered while the plugin is enabled and removed when it is disabled or unregistered. A name already taken raises `PluginToolConflictError`. |
+| `contribute_subagents` | `def contribute_subagents(folders: list[Path]) -> list[SubAgentConfig]` | When the agent is built, when its working folder changes, and before every model request, then in a thread. | The sub-agents exist as long as they are returned and the plugin is enabled. `folders` are those of the project, the root of the repository first and the working folder last; none with `project_subagents: false`. A sub-agent of the config or of `.kt/subagents` with the same name goes first; tools the agent lacks are left out. |
 
 ---
 
