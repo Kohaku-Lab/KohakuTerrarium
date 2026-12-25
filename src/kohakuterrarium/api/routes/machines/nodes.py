@@ -4,7 +4,6 @@ The namespace returns 404 while no worker may connect and none is away. Node sum
 operators can still see cluster membership and degraded status.
 """
 
-import asyncio
 from typing import Any
 
 from fastapi import Depends, HTTPException
@@ -15,9 +14,9 @@ from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.machines.workers import has_workers
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
 from kohakuterrarium.terrarium import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -45,28 +44,24 @@ async def list_nodes(multi: MultiNodeTerrariumService = Depends(nodes_service)):
 async def node_rows(multi: MultiNodeTerrariumService) -> list[dict[str, Any]]:
     """This computer and the connected workers, with how many creatures each has.
 
-    Nodes are asked concurrently, so the answer takes one request timeout at most.
+    A late one has the count it told last, and None before it told any.
     """
     nodes = [multi.node_id, *multi.connected_nodes()]
-    return await asyncio.gather(*(_node_entry(multi, n) for n in nodes))
+    await multi.list_creatures()
+    return [_node_entry(multi, node) for node in nodes]
 
 
-async def _node_entry(multi: Any, node_id: str) -> dict[str, Any]:
-    """One node's list row; a failed service call marks it unreachable and says why."""
+def _node_entry(multi: MultiNodeTerrariumService, node_id: str) -> dict[str, Any]:
+    """One node's list row; one that gave no answer is unreachable and says why."""
+    known = record_of(multi).creatures.get(node_id)
     entry: dict[str, Any] = {
         "node_id": node_id,
         "is_host": node_id == "_host",
         "status": "online",
+        "creatures": None if known is None else len(known),
     }
-    # A node remains visible when its service call fails; status and a null
-    # count distinguish transient unreachability from cluster removal.
-    try:
-        svc = multi.service_for(node_id)
-        entry["creatures"] = len(await svc.list_creatures())
-    except Exception as exc:
-        entry["creatures"] = None
-        entry["status"] = "unreachable"
-        entry["error"] = error_text(exc) or type(exc).__name__
+    if (why := multi.unanswered_nodes().get(node_id)) is not None:
+        entry |= {"creatures": None, "status": "unreachable", "error": why}
     return entry
 
 

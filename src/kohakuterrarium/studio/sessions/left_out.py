@@ -52,8 +52,17 @@ async def known_there(service: Any, path: Path) -> list[str]:
     said = meta.get(OWN_PARTS)
     if not isinstance(said, Mapping) or not said:
         return []
-    answers = await asyncio.gather(*(_sealed_by(service, one, said) for one in nodes))
-    return sorted({part for answer in answers for part in answer})
+    known: set[str] = set()
+    asked = [asyncio.ensure_future(_sealed_by(service, one, said)) for one in nodes]
+    try:
+        for answer in asyncio.as_completed(asked):
+            known |= set(await answer)
+            if known >= set(said):
+                break  # nothing is left that a slower one could know
+    finally:
+        for task in asked:
+            task.cancel()
+    return sorted(known)
 
 
 async def _sealed_by(

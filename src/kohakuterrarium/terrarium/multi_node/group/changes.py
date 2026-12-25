@@ -20,6 +20,7 @@ from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.soon import list_now
 from kohakuterrarium.terrarium.multi_node.team_name import one_name
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -130,7 +131,8 @@ class ClusterChanges:
                 self._group.kin.removed(ids, heir, absent)
         finally:
             team = {part["machine"] for part in self._parts}
-            await self._service.list_creatures(nodes=team)
+            asked = {self._part_of(one)["machine"] for one in going}
+            await list_now(self._service, team, needed=asked)
             await self._settle(changed)
         return {"waiting": waiting}
 

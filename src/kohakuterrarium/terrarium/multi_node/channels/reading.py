@@ -13,13 +13,15 @@ Free functions keep cluster fan-out and merge logic separate from the
   ``limit``; falls back to a direct read for non-cluster graphs.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Hashable, Iterable
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
-from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
+from kohakuterrarium.terrarium.multi_node.late import NotYetError
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
+from kohakuterrarium.terrarium.multi_node.soon import ask_soon
 from kohakuterrarium.terrarium.graph.attendance import joined_info
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.logging import get_logger
@@ -55,9 +57,7 @@ async def part_with_channel(service, graph_id: str, name: str) -> str:
     members = cluster_members_for(service, graph_id)
     if graph_id in {sid for _node, sid in members}:
         return graph_id
-    for (_node, sid), channels in await _ask_members(
-        service, members, lambda svc, sid: svc.list_channels(sid)
-    ):
+    for (_node, sid), channels in await channels_of(service, members):
         if isinstance(channels, BaseException):
             continue
         if any(channel.name == name for channel in channels):
@@ -65,16 +65,33 @@ async def part_with_channel(service, graph_id: str, name: str) -> str:
     return graph_id
 
 
-async def _ask_members(
+async def ask_members(
     service,
-    members: list[tuple[str, str]],
+    members: Iterable[tuple[str, str]],
+    what: Hashable,
     ask: Callable[[Any, str], Awaitable[Any]],
 ) -> list[tuple[tuple[str, str], Any]]:
-    """Ask the connected nodes of a cluster at once, each for its own graph."""
-    return await ask_each(
-        ((node_id, sid), ask(service.service_for(node_id), sid))
-        for node_id, sid in members
-        if node_id in service._remotes
+    """Ask the connected nodes of a cluster ``what``, each for its own graph.
+
+    Of a late one the answer is what it said last, see :func:`ask_soon`.
+    """
+    there = [one for one in members if one[0] in service._remotes]
+    answers = await ask_soon(
+        service,
+        [
+            (node, (what, sid), partial(ask, service.service_for(node), sid))
+            for node, sid in there
+        ],
+    )
+    return [(one, answer) for one, (_node, answer) in zip(there, answers)]
+
+
+async def channels_of(
+    service, members: Iterable[tuple[str, str]]
+) -> list[tuple[tuple[str, str], Any]]:
+    """The channels that each of these graphs has, or why that is not known."""
+    return await ask_members(
+        service, members, "channels", lambda svc, sid: svc.list_channels(sid)
     )
 
 
@@ -90,9 +107,9 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     members = cluster_members_for(service, graph_id)
     if members:
         found: dict[str, ChannelInfo] = {}
-        for member, chans in await _ask_members(
-            service, members, lambda svc, sid: svc.list_channels(sid)
-        ):
+        for member, chans in await channels_of(service, members):
+            if isinstance(chans, NotYetError):
+                continue
             if isinstance(chans, BaseException):
                 logger.warning("list_channels failed on %s", member, exc_info=chans)
                 continue
@@ -151,12 +168,13 @@ async def channel_history(
             graph_id, name, limit=limit, recorded=recorded
         )
     histories: list[list[dict[str, Any]]] = []
-    for member, hist in await _ask_members(
+    for member, hist in await ask_members(
         service,
         members,
+        ("history", name, limit, recorded),
         lambda svc, sid: svc.channel_history(sid, name, limit=limit, recorded=recorded),
     ):
-        if isinstance(hist, KeyError):
+        if isinstance(hist, (KeyError, NotYetError)):
             continue
         if isinstance(hist, BaseException):
             logger.warning(

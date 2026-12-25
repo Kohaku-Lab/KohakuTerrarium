@@ -477,6 +477,7 @@ function mapConversation(data, hostScope) {
     return_failed: data.return_failed || [],
     stopped_drives: data.stopped_drives || [],
     parts_away: data.parts_away || [],
+    last_known: data.last_known || [],
     cut_off: data.cut_off || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,

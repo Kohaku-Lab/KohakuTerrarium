@@ -19,7 +19,8 @@ update its caches atomically with worker membership.
 """
 
 import asyncio
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from functools import partial
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
@@ -28,20 +29,27 @@ from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
-    RequestTimeoutError,
     ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.away.absent import absent_graphs
-from kohakuterrarium.terrarium.multi_node.away.retire import retire_copy
-from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.channels.reading import (
+    cluster_members_for,
+    part_there,
+)
+from kohakuterrarium.terrarium.multi_node.late import NotYetError
 from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     is_being_resumed,
     record_of,
-    resumed_on,
+)
+from kohakuterrarium.terrarium.multi_node.soon import (
+    ask_soon,
+    known_last,
+    list_soon,
+    list_until,
 )
 from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -106,200 +114,6 @@ def purge_node_caches(service: "MultiNodeTerrariumService", node_id: str) -> Non
     # ``my_node`` or ``peer_node``.
     for key in [k for k in service._cross_subs if k[0] == node_id or k[1] == node_id]:
         service._cross_subs.pop(key, None)
-
-
-def bind_home(service: object, creature_id: str, node_id: str) -> bool:
-    """Record that ``creature_id`` runs on ``node_id``.
-
-    False when another node holds that creature, connected or away: it stays there.
-    """
-    home = getattr(service, "_home", None)
-    if not isinstance(home, dict):
-        return False
-    if is_here(service, creature_id=creature_id):
-        holder = service.node_id
-    elif node_id == getattr(service, "node_id", ""):
-        # Removed since it was listed.
-        return False
-    else:
-        holder = home.get(creature_id)
-        if holder not in service._remotes or holder == service.node_id:
-            holder = record_of(service).holder(creature_id)
-    if holder not in (None, node_id):
-        _note_disputed(service, node_id, holder, creature_id)
-        return False
-    home[creature_id] = node_id
-    return True
-
-
-def _note_disputed(service: object, node_id: str, holder: str, what: str) -> bool:
-    """Log once that a worker names a creature or graph of another as its own.
-
-    True the first time.
-    """
-    disputed = getattr(service, "_disputed", set())
-    if (node_id, what) in disputed:
-        return False
-    disputed.add((node_id, what))
-    logger.warning("worker %s names %s, which runs on %s", node_id, what, holder)
-    return True
-
-
-def _keep_out(
-    service: "MultiNodeTerrariumService", node_id: str, graph_id: str, holder: str
-) -> None:
-    """Leave out a graph a worker names although ``holder`` has it.
-
-    When the saved session names one of the two, the other one stops its copy.
-    """
-    if not _note_disputed(service, node_id, holder, graph_id):
-        return
-    owner = service._record.saved_owner(graph_id)
-    if owner in (node_id, holder):
-        resumed_on(service, graph_id, owner)
-
-
-async def list_creatures_fanout(
-    service: "MultiNodeTerrariumService", nodes: Collection[str] | None = None
-) -> tuple[CreatureInfo, ...]:
-    """Fan out across workers in parallel; merge prior cache on failure.
-
-    ``nodes`` names the ones to ask; without it everybody is.
-
-    Two properties this method must hold (both were broken before):
-
-    - **Parallel fan-out.**  Each worker's RPC runs concurrently via
-      ``asyncio.gather`` so a single slow worker can't block the UI's
-      "list all creatures" call (the user observed ~12s stalls when
-      one worker's RPC stalled — that is the sequential fan-out cost).
-    - **Cache merge, not replace.**  When a worker's RPC raises, its
-      previously-cached name → ``(node_id, creature_id)`` entries must
-      SURVIVE.  Replacing the cache wholesale wipes the failing
-      worker's creatures, the cross-node output-wiring resolver then
-      returns ``None`` for every lookup against them, and the UI flips
-      them to "offline" — the cascade the user observed.  We rebuild
-      the cache by starting from the prior cache, dropping entries for
-      nodes that **did** report (so their state is authoritative), and
-      then merging in the fresh results.
-    """
-    asked = [
-        (node_id, svc)
-        for node_id, svc in service._remotes.items()
-        if nodes is None or node_id in nodes
-    ]
-    if not asked:
-        return ()
-    known = {
-        one for entries in service._creature_name_cache.values() for one in entries
-    }
-    record = service._record
-    this = record.ask()
-    answers = await asyncio.gather(
-        *(svc.list_creatures() for _, svc in asked),
-        return_exceptions=True,
-    )
-    # A worker that left while it was asked is known to the record alone.
-    answered = [
-        (node_id, record.current(node_id, this, resp))
-        for (node_id, svc), resp in zip(asked, answers)
-        if service._remotes.get(node_id) is svc
-    ]
-
-    # Start from the prior cache so failing workers' entries survive.
-    merged_cache: dict[str, set[tuple[str, str, str]]] = {
-        key: set(value) for key, value in service._creature_name_cache.items()
-    }
-    # For workers that successfully reported, their list IS
-    # authoritative — drop any stale entries we may have for them
-    # before re-adding what they reported now.
-    results: list[CreatureInfo] = []
-    reported = {
-        node_id: {one for c in resp for one in (c.creature_id, c.graph_id)}
-        for node_id, resp in answered
-        if not isinstance(resp, BaseException)
-    }
-    linked = set(service._cluster_links)
-    group = getattr(service, "group", None)
-    for node_id in reported.keys() & record.left.keys() if group else ():
-        group.kin.returns(node_id)
-    back = record.reported(service, reported)
-    joined = {g for link in service._cluster_links - linked for _node, g in link}
-    for graph_id in joined | set(back):
-        service.team_sync.wake(graph_id)
-    homes = back | graph_homes(service)
-    creatures_at = dict(service._home)
-    for node_id, resp in answered:
-        if isinstance(resp, BaseException):
-            _note_unanswered(service, node_id, resp)
-            continue
-        if service._unanswered.pop(node_id, None) is not None:
-            logger.info("worker %s answers again", node_id)
-            service.team_sync.wake_node(node_id)
-        # Authoritative refresh for this node: drop any cache rows that
-        # point at this node so creature removals propagate. What was added
-        # since it was asked stays.
-        for key, entries in list(merged_cache.items()):
-            retained = {
-                entry for entry in entries if entry[1] != node_id or entry not in known
-            }
-            if retained:
-                merged_cache[key] = retained
-            else:
-                merged_cache.pop(key, None)
-        record.listed_by(node_id, resp)
-        for c in resp:
-            unsettled = is_being_resumed(service, c.graph_id)
-            if record.is_elsewhere(c.graph_id, node_id):
-                if not unsettled:
-                    retire_copy(service, node_id, c.graph_id)
-                continue
-            # What its worker no longer reports is free for another one.
-            holder = homes.get(c.graph_id) or record.holder(c.graph_id) or node_id
-            if holder != node_id and c.graph_id in reported.get(holder, {c.graph_id}):
-                if not unsettled:
-                    _keep_out(service, node_id, c.graph_id, holder)
-                continue
-            holder = service._home.get(c.creature_id)
-            if c.creature_id not in reported.get(holder, {c.creature_id}):
-                service._home.pop(c.creature_id, None)
-            if not bind_home(service, c.creature_id, node_id):
-                continue
-            homes[c.graph_id] = node_id
-            results.append(c)
-            identity = (c.graph_id, node_id, c.creature_id)
-            merged_cache.setdefault(c.name, set()).add(identity)
-            config_name = getattr(c, "config_name", None)
-            if config_name:
-                merged_cache.setdefault(config_name, set()).add(identity)
-            merged_cache.setdefault(c.creature_id, set()).add(identity)
-    # Adapters hold the live cache object, and a thread that reads it never finds it empty.
-    cache = service._creature_name_cache
-    cache.update(merged_cache)
-    for key in cache.keys() - merged_cache.keys():
-        del cache[key]
-    if group is not None:
-        group.kin.follow()
-    messages = getattr(service, "messages", None)
-    if messages is not None and service._home != creatures_at:
-        messages.try_now()
-    return tuple(results)
-
-
-def _note_unanswered(
-    service: "MultiNodeTerrariumService", node_id: str, exc: BaseException
-) -> None:
-    """Remember why a worker did not answer; log it once until it answers again."""
-    if node_id not in service._remotes:
-        return
-    if node_id not in service._unanswered:
-        expected = isinstance(exc, RequestTimeoutError)
-        logger.warning(
-            "worker %s did not list its creatures: %s",
-            node_id,
-            exc,
-            exc_info=None if expected else exc,
-        )
-    service._unanswered[node_id] = str(exc) or type(exc).__name__
 
 
 async def ids_elsewhere(service: object, node_id: str) -> set[str]:
@@ -369,18 +183,23 @@ async def resolve_home(
     if node_id in service.connected_nodes():
         return node_id
     if (holder := record_of(service).holder(creature_id)) is None:
-        await service.list_creatures()
+        await list_until(service, lambda _found: creature_id in service._home)
     elif holder in service.connected_nodes():
         await service.list_creatures(nodes={holder})
     node_id = service._home.get(creature_id)
     return node_id if node_id in service.connected_nodes() else None
 
 
-async def creatures_in(service: Any, graph_ids: Collection[str]) -> list[CreatureInfo]:
+async def creatures_in(
+    service: Any,
+    graph_ids: Collection[str],
+    is_there: Callable[[Collection[CreatureInfo]], bool] = bool,
+) -> list[CreatureInfo]:
     """The creatures of these graphs.
 
     Only the machines that have them on record are asked. Every one is for a graph
-    that is on no record, or that its machine does not run any more.
+    that is on no record, or that its machine does not run any more. Those of a late
+    machine are as it said last; without what ``is_there`` looks for, it is waited for.
     """
     if all(is_here(service, graph_id=graph_id) for graph_id in graph_ids):
         found = await service.service_for(service.node_id).list_creatures()
@@ -390,9 +209,20 @@ async def creatures_in(service: Any, graph_ids: Collection[str]) -> list[Creatur
         return [one for one in found if one.graph_id in graph_ids]
     homes = machines_of(service, graph_ids)
     asked = set(homes.values()) if len(homes) == len(set(graph_ids)) else None
-    found = await service.list_creatures(nodes=asked)
-    if asked is not None:
+    if asked is None:
+        wanted = set(graph_ids)
+        found = await list_until(
+            service, lambda listed: wanted <= {one.graph_id for one in listed}
+        )
+    else:
+        found, late = await list_soon(service, nodes=asked)
         there = {one.graph_id for one in found}
+        is_new = late and not is_there([o for o in found if o.graph_id in graph_ids])
+        if behind := {
+            n for g, n in homes.items() if n in late and (is_new or g not in there)
+        }:
+            found = (*found, *await service.list_creatures(nodes=behind))
+            there = {one.graph_id for one in found}
         answered = service._remotes.keys() - service._unanswered.keys()
         if any(node in answered and g not in there for g, node in homes.items()):
             others = service._remotes.keys() - asked
@@ -420,15 +250,20 @@ def machines_of(service: Any, graph_ids: Collection[str]) -> dict[str, str]:
 async def creatures_called(service: Any, name: str) -> tuple[CreatureInfo, ...]:
     """The creatures of the machines that have one with this id or name on record.
 
-    Those of every machine when there is none, or when it is not there any more.
+    Those of every machine when there is none, or when it is not there any more; of a
+    late one what it ran last.
     """
     names = getattr(service, "names", None)
     if nodes := {node for _graph, node, _id in names.get(name)} if names else set():
-        found = await service.list_creatures(nodes=nodes)
-        called = {n for c in found for n in (c.creature_id, c.name, c.config_name)}
-        if name in called or nodes & service._unanswered.keys():
+        found, _late = await list_soon(service, nodes=nodes)
+        if _is_called(name, found) or nodes & service._unanswered.keys():
             return found
-    return await service.list_creatures()
+    return await list_until(service, partial(_is_called, name))
+
+
+def _is_called(name: str, creatures: Collection[CreatureInfo]) -> bool:
+    """Whether one of them has this id or name."""
+    return any(name in (c.creature_id, c.name, c.config_name) for c in creatures)
 
 
 class Unheard(NamedTuple):
@@ -470,13 +305,31 @@ async def holder_of_graph(service: "MultiNodeTerrariumService", graph_id: str) -
         return holder
 
 
+async def graph_there(service: Any, graph_id: str) -> str | None:
+    """The id of a graph that runs, None when no machine has it.
+
+    While its machine is away, the id of another part of its team. A late machine is
+    not waited for when the graph is on record.
+    """
+    if not hasattr(service, "_remotes"):
+        graph = await service.get_graph(graph_id)
+        return graph and graph.graph_id
+    graph_id = part_there(service, graph_id)
+    try:
+        await resolve_graph_home(service, graph_id)
+    except KeyError:
+        return None
+    return graph_id
+
+
 async def resolve_graph_home(
     service: "MultiNodeTerrariumService", graph_id: str
 ) -> str:
     """The single node that homes ``graph_id``.
 
     A graph of this computer is found without asking anybody. The worker the host has
-    on record for another one is asked alone; others that name it are ignored. For an
+    on record for another one is asked alone, and believed to have it when it answers
+    late; others that name it are ignored. For an
     unknown graph every connected worker is asked at once. ``KeyError`` when no node
     hosts the graph; the timeout of a worker when none of the others does;
     :class:`GraphHomeIntegrityError` when several name one that is not on record.
@@ -488,9 +341,12 @@ async def resolve_graph_home(
     if holder is not None and holder not in service._remotes:
         raise KeyError(f"graph {graph_id!r} runs on {holder!r}, which is not connected")
     if holder is not None:
+        asked = service._remotes[holder].get_graph(graph_id)
         try:
-            if await service._remotes[holder].get_graph(graph_id) is not None:
+            if await record.late.ask(holder, asked) is not None:
                 return holder
+        except NotYetError:
+            return holder
         except (KeyError, ServiceNotAvailableError):
             pass
     for attempt in range(2):
@@ -700,18 +556,25 @@ async def runtime_graph_snapshot_fanout(
     Returns ``(engine_graphs, version)`` where ``engine_graphs`` is the
     union of every worker's ``graphs`` list and ``version`` is the max
     reported version. Workers that are away or do not answer have their
-    graphs in it as they were known last, see :func:`absent_graphs`.
+    graphs in it as they were known last, see :func:`absent_graphs`; a late one has
+    them as it told them last.
     """
     snaps: list[dict[str, Any]] = []
     silent: list[str] = []
-    for node_id, answer in await ask_each(
-        (node_id, svc.runtime_graph_snapshot())
-        for node_id, svc in service._remotes.items()
-    ):
-        if isinstance(answer, BaseException):
-            logger.warning(
-                "runtime_graph_snapshot failed on %s", node_id, exc_info=answer
-            )
+    answers = await ask_soon(
+        service,
+        [
+            (node_id, "runtime graph", svc.runtime_graph_snapshot)
+            for node_id, svc in service._remotes.items()
+        ],
+    )
+    behind = known_last(service)
+    for node_id, answer in answers:
+        if isinstance(answer, BaseException) or node_id in behind:
+            if not isinstance(answer, (NotYetError, dict)):
+                logger.warning(
+                    "runtime_graph_snapshot failed on %s", node_id, exc_info=answer
+                )
             if node_id in service._remotes:
                 silent.append(node_id)
         else:
@@ -727,17 +590,16 @@ async def runtime_graph_snapshot_fanout(
 __all__ = [
     "GraphHomeIntegrityError",
     "Unheard",
-    "bind_home",
     "creature_graph_id",
     "creatures_called",
     "creatures_in",
     "graph_homes",
     "holder_of_graph",
     "is_here",
-    "list_creatures_fanout",
     "machines_of",
     "purge_node_caches",
     "resolve_cluster_target",
+    "graph_there",
     "resolve_graph_home",
     "resolve_home",
     "route_per_creature",

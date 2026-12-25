@@ -996,5 +996,5 @@ async def find_session_for_creature(
     if info.graph_id not in meta_for(service):
         node = getattr(service, "home_of", lambda _id: None)(creature_id)
         if node in getattr(service, "connected_nodes", tuple)():
-            await follow_sessions(service, nodes={node})
+            await follow_sessions(service, nodes={node}, wait=True)
     return info.graph_id

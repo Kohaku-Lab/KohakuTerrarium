@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 from kohakuterrarium.terrarium.multi_node.away.deleted_channels import DeletedChannels
 from kohakuterrarium.terrarium.multi_node.away.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.late import LateMachines
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.away.line_limits import WaitingLineLimits
 from kohakuterrarium.terrarium.multi_node.away.notes import Note, Notes
@@ -104,6 +105,8 @@ class HostRecord:
     # How many lists were asked for, and worker -> the newest one it answered.
     lists: int = 0
     answered: dict[str, int] = field(default_factory=dict)
+    # Who answers late, and what it said last.
+    late: LateMachines = field(default_factory=LateMachines)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
@@ -210,6 +213,7 @@ class HostRecord:
         """Keep what the service knows of a worker that goes away."""
         self.left[node_id] = time.time()
         self.listed.discard(node_id)
+        self.late.forget(node_id)
         for name, entries in service._creature_name_cache.items():
             here = {entry for entry in entries if entry[1] == node_id}
             before = {e for e in self.names.pop(name, ()) if e[1] != node_id}

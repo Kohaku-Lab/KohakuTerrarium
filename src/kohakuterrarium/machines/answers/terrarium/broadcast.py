@@ -39,6 +39,7 @@ from kohakuterrarium.terrarium.multi_node.channels.subscribing import (
     NAMESPACE,
     SubscribesOthers,
 )
+from kohakuterrarium.terrarium.multi_node.late import LateMachines, NotYetError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -126,6 +127,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
         self._seen = SeenMessages()
+        self._late = LateMachines()
         self._hearers = Hearers(engine)
         self._listeners = PeerListeners(engine, self._heard_here, self._ask_peer)
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
@@ -138,6 +140,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             self._engine._broadcast_adapter = None
         self._node.unregister_app_extension(self.NAMESPACE)
         self._held.close()
+        self._late.close()
         self._listeners.close()
         self._subs.clear()
         self._my_subs.clear()
@@ -693,7 +696,10 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         channel: str,
         target_graph_id: str | None = None,
     ) -> None:
-        """Stop feeding one local graph, and the subscription with the last one."""
+        """Stop feeding one local graph, and the subscription with the last one.
+
+        Nothing of it is heard here from then on; a peer that is late is told by itself.
+        """
         body: dict[str, Any] = {"graph_id": graph_id, "channel": channel}
         key = (peer_node, graph_id, channel)
         left = {target_graph_id, *self._became_others(key)}
@@ -702,15 +708,18 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             now_in = (self._fed(*one, channel) for one in self._targets[key].items())
             body["now_in"] = sorted(set().union(*now_in))
             body["not_in"] = sorted(left - {None})
+        told = self._node.request(
+            to_node=peer_node,
+            namespace=self.NAMESPACE,
+            # An older peer does not know the first and keeps the subscription.
+            type="heard_in" if others else "unsubscribe",
+            body=body,
+            timeout=self.REQUEST_TIMEOUT,
+        )
         try:
-            await self._node.request(
-                to_node=peer_node,
-                namespace=self.NAMESPACE,
-                # An older peer does not know the first and keeps the subscription.
-                type="heard_in" if others else "unsubscribe",
-                body=body,
-                timeout=self.REQUEST_TIMEOUT,
-            )
+            await self._late.ask(peer_node, told)
+        except NotYetError:
+            logger.info("a peer hears later that its channel is left", peer=peer_node)
         except Exception:
             # Clear local state even when the peer has already disappeared.
             logger.debug(

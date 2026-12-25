@@ -224,7 +224,9 @@ class KinAcrossMachines:
                 tried |= {one.child for one in orphans}
                 for one in orphans:
                     await self._hand_over(one)
-                await self._service.list_creatures()
+                await self._service.list_creatures(
+                    nodes={one.machine for one in orphans}
+                )
                 continue
             waiting = [node for node in self._untold() if node not in failed]
             if not waiting:
