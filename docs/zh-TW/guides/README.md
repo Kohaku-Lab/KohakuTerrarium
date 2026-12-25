@@ -97,3 +97,9 @@ tags:
 - [命令列與網頁對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。
 - [較早的命令列介面](cli-multi-creature.md)：`kt run --mode cli`。
 - [範例](examples.md)：附帶的生物、生態瓶和程式範例，先看哪個、為什麼。
+
+## 延伸閱讀
+
+- [核心概念](../concepts/README.md)：為什麼是這樣設計。
+- [參考](../reference/README.md)：要查確切寫法的時候。
+- [開發](../dev/README.md)：想參與框架本身的開發。

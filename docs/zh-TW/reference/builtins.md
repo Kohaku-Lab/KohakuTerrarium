@@ -93,7 +93,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
 
 **`browser_act`**：在單一分頁上依序執行一批動作，遇到第一個失敗就停。每個動作回傳一行狀態，加上頁面的變化（新增或變更的行、消失的部分、標成 `(moved)` 的元素、導覽、新開的分頁及其文字、對話框、下載、被擋下的請求）；載入了新頁面、或變化會藏住的比顯示的多時，改為顯示整個頁面。導向被擋下頁面的動作會回報為失敗並結束這批動作；卡住的動作（預設超過 60 秒）也會結束這批動作。動作數量不限，一批最多執行 10 分鐘。`click`、`hover`、`drag`、`scroll`、`upload` 也接受 viewport 座標（`x` / `y`、`to_x` / `to_y`）；非空的 `ref` 優先於座標。
 
-- 參數：`actions`（動作物件清單：`click`、`type`、`select`、`check`、`press`、`hover`、`scroll`、`drag`、`upload`、`wait`、`dialog`）、`files`（`upload` 動作索引用的路徑）。
+- 參數：`actions`（動作物件清單：`open`、`click`、`type`、`select`、`check`、`press`、`hover`、`scroll`、`drag`、`upload`、`wait`、`repeat`、`dialog`）、`files`（`upload` 動作索引用的路徑）。
 
 **`browser_screenshot`**：把 viewport、單一元素或整頁擷取成 CSS 像素的圖片（PNG；超過約 500 KB 時改用 JPEG，仍然太大時縮小；整頁與元素最高 8000 px）。使用原生工具呼叫時圖片會送到模型；文字型的工具呼叫格式只會送出文字那一行。沒有瀏覽器在跑時會啟動它。
 

@@ -311,8 +311,8 @@ class MyProvider(BaseLLMProvider):
 
   `kind` 是 `sign_in`（附終端機跑的 `command`）、`program`（沒裝、版本太舊或啟動不了）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 裡其他種類。`said` 是服務原話，`note` 是套件自己的話。沒這屬性的錯誤按 `status_code` 和文字判斷。用量何時恢復從 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 讀。
 - 屬性 `error_class`（`kohakuterrarium.llm.recovery.errors.ErrorClass` 之一）決定 KT 在錯誤後做什麼，不看文字：`SERVER` 或 `RATE_LIMIT` 讓生物[等服務恢復](models-and-keys.md#模型沒有回答時)再問。別在供應商裡自己久等，使用者看不到。
-- 探索階段只讀 manifest；模組在第一次建該後端 profile 時才 import。
-- 在後端項目寫 `model_discovery: true`，類別提供非同步類別方法 `discover_models(cls, backend) -> list[DiscoveredModel]`（`kohakuterrarium.llm.discovery.discovery.DiscoveredModel`），設定頁和命令列就能列該後端模型。`DiscoveredModel` 能帶 `preset=`（建議 preset 欄位字典）：`variation_groups`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、`temperature`、`extra_body`、`provider_native_tools`。使用者從目錄存模型時這些優先於 KT 推斷值（同後端最接近的同系列 preset，或回報的推理檔位）。它們和使用者 preset 過同樣檢查；無效建議丟掉並記警告，改用推斷草稿。其他鍵忽略。
+- 列出已安裝的後端類型只讀 manifest。要求模型目錄時才載入供應商類別，用設定好的 `LLMBackend` 呼叫那個選用的 async hook，不需要先建聊天實例。請回傳固定不變的推論 ID，以及你知道的 `max_context`、`max_output`、支援的模態和推理檔位。回傳空清單代表查詢成功、但一個模型都沒有；讀不到目錄時請丟例外。沒有實作這個 hook 的套件可以用固定的 preset。
+- `DiscoveredModel` 也可以帶 `preset=`，是建議的 preset 欄位字典：`variation_groups`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、`temperature`、`extra_body`、`provider_native_tools`。使用者從目錄存下模型時，這些欄位優先於 KT 自己推斷的值（同一個後端最接近的同系列 preset，或回報的推理檔位）。它們和使用者的 preset 一樣要通過檢查；不合格的建議會丟掉、記一筆警告，改用推斷出的草稿。其他的 key 忽略。
 
   ```python
   DiscoveredModel(
