@@ -1860,7 +1860,7 @@ class TestKtuiWorkflow:
 
             monkeypatch.setattr(ktui_kt, "ensure_server", no_server)
             app.inject({"key": "ctrl+k"})
-            await asyncio.sleep(0.2)
+            await _until(lambda: "a name, a command" in screen(), "the palette")
             app.inject({"text": "gem"})
             await _until(lambda: "›   /gems " in screen(), "the command found first")
             app.inject({"key": "enter"})

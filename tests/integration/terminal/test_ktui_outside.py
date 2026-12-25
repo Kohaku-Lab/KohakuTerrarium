@@ -332,7 +332,7 @@ async def _answered_there(
     terminal.keys("alt+1")
     await terminal.shows("message painter")
     terminal.keys("ctrl+k")
-    await asyncio.sleep(0.2)
+    await terminal.shows("a name, a command")
     terminal.text("back to")
     await terminal.shows("Back to alice")
     await asyncio.sleep(0.2)

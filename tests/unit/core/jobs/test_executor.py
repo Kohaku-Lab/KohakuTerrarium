@@ -706,7 +706,7 @@ class TestCallOrder:
         first, second, last = [
             await ex.submit(name, {}, is_direct=name != "c") for name in "abc"
         ]
-        await asyncio.sleep(0.1)
+        await wait_until(lambda: len(shown) >= 2, what="the waits")
         assert sorted(shown) == sorted([(second, first), (last, first)])
         assert ex.get_status(last).to_dict()["waiting_for"] == first
         other = {"id": first, "tool": "a", "about": ""}
@@ -721,6 +721,7 @@ class TestCallOrder:
         assert shown[-1] == (last, "")
         assert ex.get_status(last).waiting_for == "" and ex.call_waits() == {}
 
+        monkeypatch.setattr(call_order, "SHOW_AFTER_SECONDS", 60)
         shown.clear()
         ex.begin_answer()
         await ex.submit("d", {}, is_direct=True)
