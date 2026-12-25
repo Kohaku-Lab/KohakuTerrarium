@@ -8,6 +8,7 @@ from kohakuterrarium.session.pearls.record import is_by_others
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
 from kohakuterrarium.session.store.events.counters import (
+    last_events,
     reserve_event_ids,
     restore_event_counters,
     scan_max_event_id,
@@ -114,15 +115,20 @@ class EventAppendMixin:
         if self._global_event_id is None and not self._readonly:
             self._global_event_id = scan_max_event_id(self.events)
         if not self._readonly:
-            self._note_last_rows()
+            self._note_last_rows(counters.last)
 
-    def _note_last_rows(self) -> None:
-        """Tell the writer by what a later file at the path is known to be this one."""
+    def _note_last_rows(self, last: dict[str, Any] | None) -> None:
+        """Tell the writer by what a later file at the path is known to be this one.
+
+        ``last`` has the last event of each agent, None to read them here.
+        """
         before = self._writes.recent.before
-        keys = [f"{agent}:e{seq - 1:06d}" for agent, seq in self._event_seq.items()]
+        if last is None:
+            last = last_events(self.events, self._event_seq)
+        if last is None:
+            return
+        rows = [(key.encode(), one) for key, one in last.items() if one is not None]
         try:
-            last = zip(keys, self.events.get_many(keys, None), strict=True)
-            rows = [(key.encode(), event) for key, event in last if event is not None]
             active = self.meta.get("last_active")
         except Exception as error:
             logger.warning("Last rows unreadable", path=self._path, error=str(error))

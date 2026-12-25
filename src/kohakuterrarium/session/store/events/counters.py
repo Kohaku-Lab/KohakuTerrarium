@@ -1,6 +1,7 @@
 """Rebuild session sequence counters from persisted KVault keys."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Any
 
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.library import KVault
@@ -30,10 +31,12 @@ class EventIdCounters:
     ``exact`` is the highest persisted id when the clean-close marker matches
     the watermark and no later event is there, else ``None`` (a scan is needed).
     ``floor`` is the watermark: new ids must be assigned above it.
+    ``last`` has the :func:`last_events`, where they had to be read for this.
     """
 
     exact: int | None
     floor: int
+    last: dict[str, Any] | None = field(default=None, compare=False)
 
 
 def _read_counter(state: KVault, key: str) -> int | None:
@@ -62,25 +65,28 @@ def restore_event_counters(
         return EventIdCounters(None, 0)
     watermark = _read_counter(state, MAX_EVENT_ID_KEY)
     exact = _read_counter(state, EXACT_EVENT_ID_KEY)
+    if watermark is None or exact != watermark:
+        return EventIdCounters(None, watermark or 0)
+    last = last_events(events, event_seq)
     # A kill can leave events that were committed before the watermark that covers them.
-    if (
-        watermark is not None
-        and exact == watermark
-        and _ends_by(events, event_seq, exact)
-    ):
-        return EventIdCounters(exact, watermark)
-    return EventIdCounters(None, watermark or 0)
+    if last is None or not _all_up_to(last, exact):
+        return EventIdCounters(None, watermark, last)
+    return EventIdCounters(exact, watermark, last)
 
 
-def _ends_by(events: KVault, event_seq: dict[str, int], exact: int) -> bool:
-    """Whether the last event of every namespace has an id up to ``exact``."""
+def last_events(events: KVault, event_seq: dict[str, int]) -> dict[str, Any] | None:
+    """The last event of every namespace by its key, None when they are unreadable."""
     keys = [f"{agent}:e{following - 1:06d}" for agent, following in event_seq.items()]
     try:
-        last = events.get_many(keys, None)
+        return dict(zip(keys, events.get_many(keys, None), strict=True))
     except Exception as e:
         logger.warning("Last events unreadable", error=str(e))
-        return False
-    ids = [event.get("event_id") for event in last if isinstance(event, dict)]
+        return None
+
+
+def _all_up_to(last: dict[str, Any], exact: int) -> bool:
+    """Whether no event of ``last`` has an id above ``exact``."""
+    ids = [event.get("event_id") for event in last.values() if isinstance(event, dict)]
     return all(one <= exact for one in ids if isinstance(one, int))
 
 
