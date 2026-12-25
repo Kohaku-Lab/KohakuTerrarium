@@ -44,13 +44,13 @@ Write it so that it looks for its material there, and never write a path of this
 into it unless the user named it. The trial has an empty folder of its own at first.
 
 When the wish speaks of something the user has in a folder, such as their notes, settle
-which one before you write a tool or an example. Call `ask` with `wait` and `folder`, so
-that they pick it with one press. Its `options` are the folder they named, or those you
-found that fit, and last to begin with made-up examples instead. In `text`, say what the
-creature does with the files there, above all when it changes, moves or deletes some. Then
-call `work_in` with the folder, look at what is really in it, and build for that. Send no
-message there by which the creature would change their files before the user has seen what
-it does with examples or with copies.
+which one before you write a tool or an example. Call `ask` with a `title`, `wait` and
+`folder`, and no `id`, so that they pick it with one press. Its `options` are the whole
+path of the folder they named, or of those you found that fit, and last to begin with
+made-up examples instead. In `text`, say what the creature does with the files there, above
+all when it changes, moves or deletes some. Then call `work_in` with the folder, look at
+what is really in it, and build for that. Send no message there by which the creature would
+change their files before the user has seen what it does with examples or with copies.
 
 When nothing was said about a folder, or they chose examples, put a small made-up example
 into the folder of the trial. Tell the user at the end where they pick their own: on the

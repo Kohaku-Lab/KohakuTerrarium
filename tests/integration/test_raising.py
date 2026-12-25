@@ -291,6 +291,8 @@ def test_the_folder_the_user_picks_is_where_it_is_tried(studio):
     notes = studio.root.parent / "my notes"
     notes.mkdir()
     question = {"title": "Which folder has your notes?", "folder": True, "wait": True}
+    # The other choice is to pick one.
+    question["options"] = [{"name": "Made-up examples first"}]
     _Model.keeper += [
         ScriptEntry(calls=[("ask", question)]),
         ScriptEntry(calls=[("work_in", {"folder": str(notes)})]),
