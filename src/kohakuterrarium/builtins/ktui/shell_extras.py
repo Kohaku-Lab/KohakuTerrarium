@@ -5,6 +5,7 @@ import time
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
@@ -48,7 +49,7 @@ class Attention:
         waiting = shell.interactions.count + len(elsewhere.stopped())
         waiting += elsewhere.count
         name = shell.focused.view.name
-        mark = f"⚠ {waiting} " if waiting else ("⟳ " if busy else "")
+        mark = f"{ASKS} {waiting} " if waiting else ("⟳ " if busy else "")
         title = f"{mark}{name} · kt"
         if title != self._title:
             self._title = title

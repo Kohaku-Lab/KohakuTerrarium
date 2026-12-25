@@ -98,7 +98,13 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
 .kt-lab-mini-bar--busy {
   fill: var(--kt-color-aquamarine);
 }
-.kt-lab-mini-bar--idle,
+.kt-lab-mini-bar--idle {
+  fill: color-mix(in srgb, var(--kt-color-aquamarine) 35%, transparent);
+}
+circle.kt-lab-mini-bar--idle {
+  fill: none;
+  stroke: var(--kt-color-aquamarine);
+}
 .kt-lab-mini-bar--paused {
   fill: var(--kt-color-amber);
 }

@@ -25,7 +25,7 @@ def test_who_works_or_waits_always_has_a_place_and_the_rest_is_counted():
     row = _row(
         60, ("alice", "idle", 0), *IDLE, ("bob", "working", 0), ("carol", "waiting", 0)
     )
-    assert all(name in row for name in ("▸alice", "bob ●", "carol ⚠"))
+    assert all(name in row for name in ("▸alice", "bob ●", "carol ?"))
     assert row.index("carol") < row.index("alice")
     shown = sum(f"idle{n}" in row for n in range(6))
     assert shown < 6 and f"+{6 - shown} idle" in row

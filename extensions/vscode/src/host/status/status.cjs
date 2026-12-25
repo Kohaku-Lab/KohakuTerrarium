@@ -68,7 +68,7 @@ class Status {
   draw() {
     const { waiting, held, running } = this.counts()
     const { MarkdownString, ThemeColor } = this.vscode
-    this.item.text = waiting ? `$(bell-dot) KT ${waiting}` : running ? `$(sync~spin) KT ${running}` : 'KT'
+    this.item.text = waiting ? `$(question) KT ${waiting}` : running ? `$(sync~spin) KT ${running}` : 'KT'
     this.item.backgroundColor = waiting && held ? new ThemeColor('statusBarItem.warningBackground') : undefined
     const words = this.words()
     this.item.tooltip = new MarkdownString(['**KohakuTerrarium**', ...words].join('\n\n'))

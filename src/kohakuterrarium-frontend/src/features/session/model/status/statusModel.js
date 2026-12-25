@@ -80,7 +80,7 @@ export function contextRows(
 /** The colours of a creature's state in words. */
 export const STATE_TONE = {
   processing: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
-  idle: "bg-amber/15 text-amber-shadow dark:text-amber-light",
+  idle: "ring-1 ring-inset ring-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light",
   outage: "bg-amber/15 text-amber-shadow dark:text-amber-light",
   stopped: "bg-warm-100 dark:bg-warm-800 text-warm-500",
   away: "bg-warm-100 dark:bg-warm-800 text-warm-500",

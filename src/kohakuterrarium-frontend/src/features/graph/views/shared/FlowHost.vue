@@ -451,13 +451,13 @@ function onKeydown(e) {
   }
 }
 
-const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, asks: GEM.amber.main, outage: GEM.amber.main, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
+const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.aquamarine.light, asks: GEM.amber.main, outage: GEM.amber.main, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
 
 function minimapColor(node) {
   const target = node.data?.target
   if (node.type === "group") return "transparent"
   if (target?.kind === "channel") return GEM.aquamarine.main
-  if (target?.kind === "creature") return MINIMAP_STATUS[shownStatus(target.item)] || GEM.amber.light
+  if (target?.kind === "creature") return MINIMAP_STATUS[shownStatus(target.item)] || GEM.aquamarine.light
   return "#C5BFB7"
 }
 

@@ -2548,7 +2548,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "up"}, {"key": "up"})
             await says("t stop")
             app.inject({"key": "t"})
-            await says("t start", "○ other", "stopped")
+            await says("t start", "● other", "stopped")
             assert not other.is_running
             app.inject({"key": "t"})
             await says("t stop", "● other")
@@ -2678,7 +2678,7 @@ class TestKtuiWorkflow:
             with monkeypatch.context() as plain:
                 plain.setenv("NO_COLOR", "1")
                 shell.refresh()
-                await _until(lambda: "○ helper" in "\n".join(app.screen()), "stopped")
+                await _until(lambda: "● helper" in "\n".join(app.screen()), "stopped")
                 assert "● root" in "\n".join(app.screen())
             app.inject({"resize": (100, 30)})
             await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")

@@ -8,7 +8,8 @@
       <span v-else class="truncate max-w-32">{{ label }}</span>
       <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
       <span v-else-if="talksToGem">· {{ t("shell.tab.suffix.talk") }}</span>
-      <span v-if="badge" class="kt-text-body font-bold" role="img" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
+      <span v-if="badge === 'asks'" class="kt-text-body shrink-0" :class="ASKS_SIGN" role="img" :title="t('shell.tab.waiting')" :aria-label="t('shell.tab.waiting')" data-test="tab-asks" />
+      <span v-else-if="badge" class="kt-text-body font-bold" role="img" :title="t('shell.tab.finished')">●</span>
     </div>
     <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :tabindex="active ? 0 : -1" :title="t('shell.tab.refreshTip')" :aria-label="`${t('shell.tab.refreshTip')}: ${heardAs}`" @click.stop="onRefresh" />
     <button v-if="!isDashboard" :disabled="editingName" :tabindex="active ? 0 : -1" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" :aria-label="`${t('shell.tab.closeTab')}: ${heardAs}`" @click.stop="close" />
@@ -23,6 +24,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 import LookPair from "@/features/looks/figure/LookPair.vue"
 import { facesShown } from "@/features/looks/store/shown"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { ASKS_SIGN } from "@/design/signs"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabContextMenu from "@/features/shell/tabs/strip/TabContextMenu.vue"
@@ -137,8 +139,8 @@ const badge = computed(() => {
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
   // The page follows a session once it was opened; of the others the server says who waits.
-  if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "!"
-  if (summary.completed && prefs.state.completionBadge) return "●"
+  if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "asks"
+  if (summary.completed && prefs.state.completionBadge) return "done"
   return ""
 })
 const menuOpen = ref(false)

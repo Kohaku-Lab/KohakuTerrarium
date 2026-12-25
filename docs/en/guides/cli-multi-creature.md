@@ -25,7 +25,7 @@ When more than one creature is loaded, a row appears just above the input
 box, the focused creature first:
 
 ```
-  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ⚠ ask
+  ▸clawd ● Edit src/sprite.py   physics ○ idle   power-up ●3 ? ask
 ──────────────────────────────────────────────────────────────────────
 › _
 ──────────────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ Each slot is `<focus-marker><name> <new> <glyph> <activity>`:
 |---|---|---|
 | `●` | working | LLM generating or a tool/sub-agent is running |
 | `○` | idle | nothing in flight |
-| `⚠` | waiting | the creature is asking you (`ask`, permgate) |
+| `?` | waiting | the creature is asking you (`ask`, permgate) |
 | `✗` | failed | last turn ended with an exception |
 | `■` | stopped | explicitly stopped |
 
@@ -51,7 +51,7 @@ If there's no room for every creature, idle / stopped ones collapse
 to a count:
 
 ```
-  ▸power-up ⚠ ask   clawd ● Edit src...   collision ● bash...
+  ▸power-up ? ask   clawd ● Edit src...   collision ● bash...
   +2 idle  +1 stopped
 ```
 
@@ -138,7 +138,7 @@ Press `Ctrl+A` to open a full-list overlay grouped by state:
 │ filter: -                          ││ The last 30 seconds:             │
 │                                    ││                                  │
 │ a question for you                 ││   The box is hit from below.     │
-│    ⚠  power-up  ask                ││                                  │
+│    ?  power-up  ask                ││                                  │
 │                                    ││ What you type below goes to this │
 │ working                            ││ creature.                        │
 │    ●  clawd     Edit src/sprite.py │╰──────────────────────────────────╯

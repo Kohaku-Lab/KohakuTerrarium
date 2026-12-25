@@ -45,12 +45,12 @@ WORDS = {
         "⋯ {queued}개 대기 중",
         "⋯ {queued} warten",
     ),
-    "! {count} waiting · F2": (
-        "! {count} 項等你 · F2",
-        "! {count} 项等你 · F2",
-        "! {count} 件が待っています · F2",
-        "! {count}개 대기 · F2",
-        "! {count} warten · F2",
+    "? {count} waiting · F2": (
+        "? {count} 項等你 · F2",
+        "? {count} 项等你 · F2",
+        "? {count} 件が待っています · F2",
+        "? {count}개 대기 · F2",
+        "? {count} warten · F2",
     ),
     "that job already finished": (
         "這個工作已經結束",

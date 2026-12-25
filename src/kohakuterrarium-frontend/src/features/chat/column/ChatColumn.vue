@@ -6,7 +6,7 @@
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
+    <ChatTranscript v-else :conversation="conversation" :narrow="narrow" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-actions="lineActions" :processing-still="!!outage.line.value" :processing-asks="processingLabel === it('chat.processingAsk')" :reconnecting="chat.wsStatus === 'reconnecting' && !(chat.awaitsFirstConnection && opening) && !chat.machineMissing && !addressClosed && !serverSilent" :draw="draw">
       <template v-if="room.channel.value" #over>
         <RoomScreens @shown="viewport.isNearBottom.value && viewport.followAfterSend()" />
         <RoomPill v-if="room.pill.value || newBelow" :has-new="newBelow" @latest="conversation.jumpToLatest" />

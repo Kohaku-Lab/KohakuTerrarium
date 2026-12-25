@@ -13,7 +13,7 @@
                 ><span>·</span></template
               >
               <template v-if="waits.length"
-                ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
+                ><span class="shrink-0" :class="ASKS_SIGN" /><span class="shrink-0 font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("question.list") }}</span></template
               >
               <template v-else-if="silent"
                 ><CreatureMark state="outage" /><span class="min-w-0 truncate" data-test="lab-outage">{{ [silent.who, t("outage.state")].filter(Boolean).join(" ") }}</span></template
@@ -45,6 +45,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import CreatureMark from "@/design/CreatureMark.vue"
 import { nameBeside } from "@/features/lab/model/labSessions"
 import { machineText, whenLabel } from "@/features/history/list/historyRows"

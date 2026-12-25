@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.ktui.pages.work.memory import day_of, notes_in
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.signs import ASKS
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON
 from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 
@@ -72,7 +73,7 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
             about=p.title,
             kind=waited(now - p.created),
             action=f"ask:{p.id}",
-            icon="!" if p.waits else "?",
+            icon=ASKS,
             tone="attention" if p.waits else "accent",
         )
         for p in shell.interactions.items

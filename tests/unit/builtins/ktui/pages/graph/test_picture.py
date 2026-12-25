@@ -60,10 +60,10 @@ def test_a_column_says_what_its_creature_does():
     here.entries["i"].view.usage.last_prompt = 50
     drawn = [(c["icon"], c["detail"]) for c in columns(here, read(here))]
     assert drawn == [
-        ("!", "needs you\nctx —"),
+        ("?", "needs you\nctx —"),
         ("⚙", "bash 0:00\nctx —"),
-        ("○", "stopped\nctx —"),
-        ("●", "idle\nctx 25%"),
+        ("●", "stopped\nctx —"),
+        ("○", "idle\nctx 25%"),
     ]
 
 

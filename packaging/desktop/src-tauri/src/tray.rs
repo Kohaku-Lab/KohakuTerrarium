@@ -19,12 +19,68 @@ const TRAY_ID: &str = "main";
 const FOCUS_ATTENTION_SCRIPT: &str =
     "window.dispatchEvent(new CustomEvent('kt:desktop-focus-attention'))";
 
-/// Paint a filled dot in the top-right corner of an RGBA image.
-pub fn draw_badge(rgba: &mut [u8], width: u32, height: u32, color: [u8; 3]) {
+/// The amber of what waits for the user, and the ink of the question mark on it.
+const ASKS: [u8; 3] = [0xd4, 0x92, 0x0a];
+const ASKS_INK: [u8; 3] = [0x1f, 0x1a, 0x14];
+/// A question mark of 5 by 7 pixels, the leftmost one in the highest bit.
+const QUESTION: [u8; 7] = [
+    0b01110, 0b10001, 0b00001, 0b00110, 0b00100, 0b00000, 0b00100,
+];
+
+/// What lies on the icon: a dot, or the question mark of what waits for the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Badge {
+    Dot([u8; 3]),
+    Question,
+}
+
+/// Paint `badge` in the top-right corner of an RGBA image.
+pub fn draw_badge(rgba: &mut [u8], width: u32, height: u32, badge: Badge) {
+    let side = width.min(height) as f64;
+    match badge {
+        Badge::Dot(color) => draw_disc(rgba, width, height, side / 4.0, color),
+        Badge::Question => draw_question(rgba, width, height, side / 3.2),
+    }
+}
+
+/// Paint `badge` as an image of its own: the question mark fills it.
+#[cfg(any(windows, test))]
+pub fn draw_overlay(rgba: &mut [u8], width: u32, height: u32, badge: Badge) {
+    match badge {
+        Badge::Dot(_) => draw_badge(rgba, width, height, badge),
+        Badge::Question => {
+            draw_question(rgba, width, height, width.min(height) as f64 / 2.0);
+        }
+    }
+}
+
+fn draw_question(rgba: &mut [u8], width: u32, height: u32, radius: f64) {
     if rgba.len() < (width * height * 4) as usize {
         return;
     }
-    let radius = (width.min(height) as f64) / 4.0;
+    draw_disc(rgba, width, height, radius, ASKS);
+    let scale = ((radius * 1.6 / 7.0).round() as u32).max(1);
+    let left = (width as f64 - radius - f64::from(5 * scale) / 2.0).round() as u32;
+    let top = (radius - f64::from(7 * scale) / 2.0).round() as u32;
+    for y in 0..7 * scale {
+        for x in 0..5 * scale {
+            let (column, row) = (left + x, top + y);
+            if (QUESTION[(y / scale) as usize] >> (4 - x / scale)) & 1 == 1
+                && column < width
+                && row < height
+            {
+                let at = ((row * width + column) * 4) as usize;
+                rgba[at..at + 3].copy_from_slice(&ASKS_INK);
+            }
+        }
+    }
+}
+
+/// Paint a filled circle that touches the top-right corner.
+fn draw_disc(rgba: &mut [u8], width: u32, height: u32, radius: f64, color: [u8; 3]) {
+    if rgba.len() < (width * height * 4) as usize {
+        return;
+    }
     let (cx, cy) = (width as f64 - radius, radius);
     for y in 0..height {
         for x in 0..width {
@@ -104,19 +160,19 @@ fn base_icon() -> Image<'static> {
     Image::new_owned(shrink(nearest.rgba(), nearest.width(), side), side, side)
 }
 
-fn badged_icon(color: [u8; 3]) -> Image<'static> {
+fn badged_icon(badge: Badge) -> Image<'static> {
     let base = base_icon();
     let mut rgba = base.rgba().to_vec();
-    draw_badge(&mut rgba, base.width(), base.height(), color);
+    draw_badge(&mut rgba, base.width(), base.height(), badge);
     Image::new_owned(rgba, base.width(), base.height())
 }
 
-/// Put `dot` (or none) on the tray icon and `tooltip` under the pointer.
-pub fn set_indicator(app: &AppHandle, dot: Option<[u8; 3]>, tooltip: &str) -> bool {
+/// Put `badge` (or none) on the tray icon and `tooltip` under the pointer.
+pub fn set_indicator(app: &AppHandle, badge: Option<Badge>, tooltip: &str) -> bool {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return false;
     };
-    let icon = dot.map_or_else(base_icon, badged_icon);
+    let icon = badge.map_or_else(base_icon, badged_icon);
     tray.set_icon(Some(icon)).is_ok() && tray.set_tooltip(Some(tooltip)).is_ok()
 }
 
@@ -611,7 +667,7 @@ mod tests {
     fn the_dot_covers_the_top_right_corner_and_leaves_the_rest_alone() {
         let (w, h) = (32u32, 32u32);
         let mut rgba = vec![0x11u8; (w * h * 4) as usize];
-        draw_badge(&mut rgba, w, h, [0xdc, 0x26, 0x26]);
+        draw_badge(&mut rgba, w, h, Badge::Dot([0xdc, 0x26, 0x26]));
         let pixel = |x: u32, y: u32| &rgba[((y * w + x) * 4) as usize..][..4];
         assert_eq!(pixel(w - 5, 4), &[0xdc, 0x26, 0x26, 0xff]);
         assert_eq!(pixel(2, h - 2), &[0x11; 4]);
@@ -619,11 +675,23 @@ mod tests {
     }
 
     #[test]
+    fn a_question_is_dark_on_amber_and_fills_an_overlay() {
+        let mut rgba = vec![0u8; 16 * 16 * 4];
+        draw_overlay(&mut rgba, 16, 16, Badge::Question);
+        let count = |color: [u8; 3]| {
+            let same = |pixel: &&[u8]| pixel[..3] == color;
+            rgba.chunks(4).filter(same).count()
+        };
+        assert_eq!(count(ASKS_INK), 40);
+        assert!(count(ASKS) > 140);
+    }
+
+    #[test]
     fn a_buffer_smaller_than_the_stated_size_is_left_untouched() {
         let mut rgba = vec![0x11u8; 16 * 16 * 4];
-        draw_badge(&mut rgba, 32, 32, [0xdc, 0x26, 0x26]);
+        draw_badge(&mut rgba, 32, 32, Badge::Dot([0xdc, 0x26, 0x26]));
         assert!(rgba.iter().all(|&byte| byte == 0x11));
-        draw_badge(&mut rgba, 16, 16, [0xdc, 0x26, 0x26]);
+        draw_badge(&mut rgba, 16, 16, Badge::Dot([0xdc, 0x26, 0x26]));
         assert!(rgba.contains(&0xdc));
     }
 

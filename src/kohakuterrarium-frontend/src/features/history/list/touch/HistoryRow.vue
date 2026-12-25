@@ -12,7 +12,7 @@
           <span v-if="stands" class="max-w-full truncate mr-3.5">
             <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }}</template>
             <template v-else-if="asks.length"
-              ><span class="i-carbon-warning-alt text-amber align-[-2px] mr-1.5" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], recentTitle(row) || headline, t) }}</span>
+              ><span class="align-[-2px] mr-1.5" :class="ASKS_SIGN" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], recentTitle(row) || headline, t) }}</span>
             </template>
             <template v-else-if="standing"
               ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ standing.text ? t(standing.text) : statusText(row, t) }}</span>
@@ -36,6 +36,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { machineText } from "@/features/history/list/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
 import { statusText } from "@/features/history/list/statusText"
