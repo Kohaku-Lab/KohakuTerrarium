@@ -54,6 +54,7 @@ from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere, Next
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.turns import Part
@@ -148,9 +149,10 @@ class KtuiShell(ShellInput):
         self.next_in_server: str | None = None
         # said once the screen is there
         self.opening_note = ""
-        # the session of the same server to attach to after this one, the creature to show
-        # and what stands in the input box there
-        self.next_attach: tuple[str, str, str] | None = None
+        # the session of the same server to attach to after this one
+        self.next_attach: Next | None = None
+        # what waits in the other sessions of that server
+        self.elsewhere = Elsewhere(self)
         # the creature or team setup or /new chose: the launcher starts it after this session
         self.next_creature: str | None = None
         # where that creature works; empty: where ktui was started
@@ -384,6 +386,11 @@ class KtuiShell(ShellInput):
             self.app.notify(say("{name} finished", name=view.name), "info")
 
     # -- lifecycle ------------------------------------------------------
+
+    def leave_for(self, there: Next) -> None:
+        """Go on in another session of the server; this one goes on there."""
+        self.next_attach = there
+        self.exit()
 
     async def run(
         self, resume_events: list[dict] | None = None, saved: Part | None = None

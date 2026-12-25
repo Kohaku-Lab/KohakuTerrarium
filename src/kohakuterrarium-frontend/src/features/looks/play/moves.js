@@ -113,6 +113,17 @@ function posesOf(keys) {
   return poses
 }
 
+// How much higher she is with her lungs full.
+const FULL = 0.022
+
+/** The pose of one who only breathes, `through` ms into it, with `lasts` ms for a breath. */
+export function breathAt(through, lasts) {
+  const part = (Math.floor(through / STEP) * STEP) / lasts
+  return transformOf({ ...REST, high: 1 + (FULL * (1 - Math.cos(part * 2 * Math.PI))) / 2 })
+}
+/** When that pose changes, in ms after `through`. */
+export const breathGoesOn = (through) => STEP - (through % STEP)
+
 export const MOVES = Object.fromEntries(
   Object.entries(KEYS).map(([name, keys]) => [name, posesOf(keys)]),
 )

@@ -2,15 +2,12 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 
 import { OPEN_WORKSPACE_EVENT } from "@/features/shell/desktop/useDesktopOpen"
 import { toggleHud } from "@/ext/hud"
-import { subscribeAttention, waitingAttentionTargets } from "@/features/attention/store/attention"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
-import {
-  attentionTargetLabel,
-  navigateToAttention,
-  openSessionScope,
-} from "@/features/attention/attentionNavigation"
+import { bySession, openCount } from "@/features/shell/waiting/model"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { openSessionScope } from "@/features/attention/attentionNavigation"
 import {
   hasDesktopHost,
   onHostReady,
@@ -22,13 +19,12 @@ import { useI18n } from "@/platform/i18n/i18n"
 export const TRAY_ACTION_EVENT = "kt:desktop-tray-action"
 const PUSH_DELAY_MS = 250
 
-/** The tray's session entries: sessions waiting on the user, then every listed session not in `left`. */
-export function buildTrayModel(targets, instances, labelOf, left = new Set(), nameOf = () => "") {
-  const waiting = []
-  for (const target of targets) {
-    if (waiting.some((entry) => entry.id === target.scope)) continue
-    waiting.push({ id: target.scope, label: labelOf(target) })
-  }
+/** The tray's session entries: those of `asks`, with how much waits there, then every listed session not in `left`. */
+export function buildTrayModel(asks, instances, whereAsked, left = new Set(), nameOf = () => "") {
+  const waiting = bySession(asks).map(({ id, items }) => {
+    const count = openCount(items)
+    return { id, label: `${whereAsked(items[0])}${count > 1 ? ` (${count})` : ""}` }
+  })
   const sessions = []
   for (const instance of instances) {
     const id = instance.graph_id || instance.id
@@ -62,8 +58,8 @@ export function useDesktopTrayMenu() {
   const conversations = useConversationsStore()
   const { nameOf } = useSessionNames()
   const { t, locale } = useI18n()
+  const waiting = useWaiting()
   let stopHostReady = () => {}
-  let stopAttention = () => {}
   let stopWatch = () => {}
   let timer = null
   let sent = ""
@@ -71,9 +67,9 @@ export function useDesktopTrayMenu() {
   function model() {
     return {
       ...buildTrayModel(
-        waitingAttentionTargets(),
+        waiting.all.value,
         instances.list,
-        attentionTargetLabel,
+        waiting.whereAsked,
         conversations.keptRuntimeIds,
         nameOf,
       ),
@@ -104,17 +100,18 @@ export function useDesktopTrayMenu() {
     } else if (kind === "hud") {
       toggleHud()
     } else if (kind === "session") {
-      const target = waitingAttentionTargets().find((entry) => entry.scope === id)
-      if (!target || !navigateToAttention(target)) openSessionScope(id)
+      const asked = waiting.all.value.find((item) => item.sessionId === id)
+      if (asked) void waiting.show(asked)
+      else openSessionScope(id)
     }
   }
 
   onMounted(() => {
     stopHostReady = onHostReady(schedule)
-    stopAttention = subscribeAttention(schedule)
     stopWatch = watch(
       () => [
         locale?.value,
+        waiting.all.value,
         ...conversations.keptRuntimeIds,
         ...instances.list.map((it) => `${it.graph_id || it.id}:${nameOf(it.graph_id || it.id)}`),
       ],
@@ -124,7 +121,6 @@ export function useDesktopTrayMenu() {
   })
   onBeforeUnmount(() => {
     stopHostReady()
-    stopAttention()
     stopWatch()
     if (timer !== null) clearTimeout(timer)
     window.removeEventListener(TRAY_ACTION_EVENT, onAction)

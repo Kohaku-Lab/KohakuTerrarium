@@ -459,15 +459,22 @@ class RemoteAgent:
     def _take_memory(self, body: dict[str, Any]) -> None:
         self.remote_memory = {
             "notes": list(body.get("notes") or []),
+            "gone": list(body.get("gone") or []),
             "kept": body.get("kept"),
             "team": bool(body.get("team")),
         }
 
-    async def change_note(self, change: dict[str, Any]) -> dict | None:
-        """Save, move or delete a note; returns the newer one that stopped it."""
+    async def change_note(self, change: dict[str, Any]) -> dict[str, Any]:
+        """Save, move or delete a note; ``conflict`` has the newer one that stopped it."""
         body = await self.session.put(self._path("memory"), change)
         self._take_memory(body or {})
-        return (body or {}).get("conflict")
+        return body or {}
+
+    async def earlier_texts(self, name: str, where: str) -> list[dict[str, Any]]:
+        """What a note said before, the newest text first."""
+        path = self._path("memory/earlier")
+        body = await self.session.get(path, name=name, where=where)
+        return (body or {}).get("texts") or []
 
     # -- commands -------------------------------------------------------
 

@@ -82,6 +82,7 @@ class TestMemory:
         agent.scratchpad.set("cursor", "5")
         assert memory.agent_memory(agent) == {
             "notes": [],
+            "gone": [],
             "kept": None,
             "team": False,
         }

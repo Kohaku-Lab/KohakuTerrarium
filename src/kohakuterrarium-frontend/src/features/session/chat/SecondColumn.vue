@@ -13,7 +13,7 @@ import { computed, ref } from "vue"
 
 import MembersPanel from "@/features/room/members/MembersPanel.vue"
 import { channelOf } from "@/features/room/model/rows"
-import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import ChatColumn from "@/features/chat/column/ChatColumn.vue"
 import ColumnHead from "@/features/session/chat/ColumnHead.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 

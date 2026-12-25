@@ -292,6 +292,7 @@ pub fn tray_probe_requested() -> bool {
 fn tray_probe(app: &AppHandle) -> Value {
     let installed = app.tray_by_id("main").is_some();
     let busy = Counts {
+        held: true,
         waiting: 1,
         failed: 1,
         running: 2,

@@ -73,6 +73,20 @@ src/kohakuterrarium-frontend/src/
 `provideSessionV2` 把工作階段的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
 小工具或側邊檢視的函式。
 
+## 對話只有一個欄位元件
+
+所有顯示對話的地方都用 `features/chat/column/ChatTranscript.vue` 畫訊息，旁邊的 `useConversation.js` 負責載入訊息、較早的頁面和紀錄的
+細節。訊息的顯示、載入或捲動要修，只在這裡修一次。
+
+| 部分 | 用途 |
+| --- | --- |
+| `ChatColumn.vue` | 開著的工作階段：對話、問題、佇列和輸入框。工作階段頁面、兩欄聊天、工作區、圖上的節點、Studio 的對話、手機和 VS Code 都用它 |
+| `SavedConversation.vue` | 歷史裡的工作階段，只能閱讀，桌面和手機共用 |
+| `features/session/side/ConversationPeekSide.vue` | 在聊天旁邊看另一段對話 |
+
+`features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入
+`draw(row, message, context)`，不加開關。工作階段的輸入框是 `features/session/chat/ChatComposer.vue`。
+
 ## 檔案放哪裡
 
 檔案放在它所屬主題的 feature 裡。`design/` 放沒有主題的部件，`platform/` 放每個 feature 都需要、但不認識任何 feature 的東西。

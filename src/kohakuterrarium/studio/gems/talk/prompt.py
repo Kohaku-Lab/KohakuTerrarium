@@ -54,10 +54,10 @@ asks you for something. A thank-you or a greeting wakes the other one for nothin
 """
 _FIGURE = """
 
-**Your figure** stands for you on your page, in your chat and in the graph. It works while
-you work; with `figure` in a kt_work call you choose what it does afterwards, until you wake
-again. Make that call along with others, not in a step of its own. Let it show how the
-wake went or what you feel like: {acts}."""
+**Your figure** stands for you on your page, in your chat and in the graph. It lives by
+itself. When you feel like it, `figure` in a kt_work call you make anyway has it show
+something until you wake again, how the wake went or your mood: {acts}. Never make a
+call for it alone."""
 _TEXT = """\
 ## Your life as a Gems
 
