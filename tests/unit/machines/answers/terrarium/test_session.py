@@ -172,7 +172,7 @@ async def test_unload_retry_requires_matching_saved_graph(_adapter, _engine, tmp
         if expected:
             assert result["error"]["kind"] == expected
         else:
-            assert result == {"ok": True, "removed": ["c1"]}
+            assert result == {"ok": True, "removed": ["c1"], "ran": False}
     assert not _engine._removed
 
 
