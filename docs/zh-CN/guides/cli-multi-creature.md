@@ -105,19 +105,20 @@ KT 的终端界面是 [ktui](ktui.md)（`kt-ui`），一只或好几只生物都
 按 `Ctrl+A`，会依状态列出所有生物：
 
 ```
-╭──────────── Creatures ─────────────╮╭───────── physics (peek) ─────────╮
-│  Filter: (none)                    ││ Last 30s of output:              │
+╭─────────────── 生物 ───────────────╮╭──────────── physics ─────────────╮
+│ 筛选: -                            ││ 最近 30 秒：                     │
 │                                    ││                                  │
-│  Needs input                       ││   The box is hit from below.     │
-│    ⚠  power-up   ask               ││                                  │
-│                                    ││ What you type below goes to this │
-│  Working                           ││ creature.                        │
-│    ●  clawd      Edit src/sprite.py│╰──────────────────────────────────╯
+│ 有问题要问你                       ││   The box is hit from below.     │
+│    ⚠  power-up  ask                ││                                  │
+│                                    ││ 你在下面打的字会发给这个生物。   │
+│ 工作中                             │╰──────────────────────────────────╯
+│    ●  clawd     Edit src/sprite.py │
 │                                    │
-│  Idle                              │
-│  ▸ ○  physics    idle              │
+│ 空闲                               │
+│ ▸ ○  physics   空闲                │
 │                                    │
-│  ↑↓ select  Space peek  Enter …    │
+│ ↑↓ 选择  空格 看一眼  Enter 过去   │
+│ Esc 关闭                           │
 ╰────────────────────────────────────╯
 ```
 

@@ -9,6 +9,7 @@ from kohakuterrarium.cli.select.args import (
     add_here_arg,
     add_missing_images_arg,
 )
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
 
@@ -16,7 +17,8 @@ def _wait_seconds(text: str) -> float:
     """A number of seconds from 0 up, ``inf`` included."""
     seconds = float(text)
     if not seconds >= 0:
-        raise argparse.ArgumentTypeError(f"{text} is not 0 or more seconds")
+        wrong = "{text} is not a number of seconds from 0 up"
+        raise argparse.ArgumentTypeError(say(wrong, text=text))
     return seconds
 
 

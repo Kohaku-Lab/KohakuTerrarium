@@ -7,10 +7,9 @@ base_config: {{ base_config | pystr }}
 description: {{ description | pystr }}
 {% endif %}
 system_prompt_file: prompts/system.md
+{%- if model %}
 
 controller:
-  reasoning_effort: high
-{%- if model %}
   llm: {{ model | pystr }}
 {%- endif %}
 

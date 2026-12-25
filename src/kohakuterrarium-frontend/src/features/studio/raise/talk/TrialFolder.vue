@@ -1,6 +1,6 @@
 <template>
-  <button type="button" class="h-7 px-2 min-w-0 max-w-64 rounded-md kt-text-caption text-warm-600 dark:text-warm-300 hover:bg-iolite/10 flex items-center gap-1 disabled:opacity-40" :title="`${t('raise.talk.folderHint')}\n${folder}`" :disabled="disabled" data-test="raise-folder" @click="choosing = true">
-    <span class="i-carbon-folder shrink-0" /><span class="truncate">{{ apart ? t("raise.talk.folderApart") : baseName(folder) }}</span>
+  <button type="button" class="h-7 px-2 min-w-0 tight:shrink-0 max-w-64 rounded-md kt-text-caption text-warm-600 dark:text-warm-300 hover:bg-iolite/10 flex items-center gap-1 disabled:opacity-40" :title="`${t('raise.talk.folderHint')}\n${folder}`" :aria-label="apart ? t('raise.talk.folderApart') : baseName(folder)" :disabled="disabled" data-test="raise-folder" @click="choosing = true">
+    <span class="i-carbon-folder shrink-0" /><span class="truncate tight:hidden">{{ apart ? t("raise.talk.folderApart") : baseName(folder) }}</span>
   </button>
   <FolderChoice v-model="choosing" :initial="apart ? '' : folder" @pick="(path) => $emit('pick', path)" />
 </template>

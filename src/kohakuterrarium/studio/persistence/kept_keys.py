@@ -5,6 +5,7 @@ Several sessions may use one: forks, copies, and those whose configs are alike.
 
 import threading
 from collections.abc import Collection, Iterator
+from contextlib import closing
 from pathlib import Path
 
 from kohakuterrarium.core.config.secrets.home import (
@@ -24,11 +25,11 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.utils.config_dir import config_path, saved_sessions_dirs
+from kohakuterrarium.utils.file.beside import read_beside
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_CHUNK = 1 << 20
 # No name is longer.
 _OVERLAP = 64
 _lock = threading.Lock()
@@ -137,8 +138,8 @@ def _found_in_bytes(path: Path) -> frozenset[str]:
     for file in (path, path.with_name(f"{path.name}-wal")):
         if not file.is_file():
             continue
-        with file.open("rb") as data:
-            while piece := data.read(_CHUNK):
+        with closing(read_beside(file)) as pieces:
+            for piece in pieces:
                 last = last[-_OVERLAP:] + piece.decode("latin-1")
                 found |= named_in(last)
     return frozenset(found)

@@ -8,6 +8,7 @@ the caller (``resolve_then_run``) before we get here.
 """
 
 from kohakuterrarium.cli.select.select import enumerate_runnables
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -28,11 +29,10 @@ def pick_runnable(io_mode: str) -> str | None:
         entries=sum(len(group.items()) for group in groups),
     )
     if not groups:
-        print(
-            "No creatures or terrariums found.\n"
-            "  Install one:  kt install @<name>\n"
-            "  Or create one: ./creatures/<name>/config.yaml"
-        )
+        own = "./creatures/<name>/config.yaml"
+        print(say("There is no creature here yet."))
+        print(f"  {say('Get some: {command}', command='kt install @kt-biome')}")
+        print(f"  {say('Or make your own in {path}', path=own)}")
         return None
     if io_mode == "tui":
         from kohakuterrarium.cli.select.tui import run_tui_picker

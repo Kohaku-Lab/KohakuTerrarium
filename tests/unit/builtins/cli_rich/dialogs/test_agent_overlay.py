@@ -123,17 +123,17 @@ class TestRender:
         buf = StringIO()
         Console(file=buf, color_system=None, width=80).print(render_overlay(s))
         out = buf.getvalue()
-        assert "Needs input" in out
-        assert "Working" in out
-        assert "Idle" in out
-        assert "Stopped" in out
+        assert "a question for you" in out
+        assert "working" in out
+        assert "idle" in out
+        assert "stopped" in out
         assert "alpha" in out and "beta" in out
 
     def test_empty_visible_shows_message(self):
         s = AgentOverlayState(statuses=_FIXTURE, filter_text="nothingmatches")
         buf = StringIO()
         Console(file=buf, color_system=None, width=80).print(render_overlay(s))
-        assert "No creatures match" in buf.getvalue()
+        assert "No creature fits the filter" in buf.getvalue()
 
     def test_render_shows_per_creature_model(self):
         # The overlay is where per-creature models become visible in a

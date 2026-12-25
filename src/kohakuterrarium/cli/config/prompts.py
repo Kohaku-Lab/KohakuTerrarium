@@ -8,6 +8,8 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import list_provider_native_tools
+from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.llm.profiles.resolve import _get_preset_definition
 
@@ -25,7 +27,7 @@ def prompt_choice(label: str, choices: list[str], default: str) -> str:
         value = prompt(f"{label} ({'/'.join(choices)})", default)
         if value in choices:
             return value
-        print(f"Please choose one of: {', '.join(choices)}")
+        print(say("Please choose one of: {choices}", choices=", ".join(choices)))
 
 
 def prompt_int(label: str, default: int) -> int:
@@ -35,7 +37,7 @@ def prompt_int(label: str, default: int) -> int:
         try:
             return int(value)
         except ValueError:
-            print("Please enter an integer.")
+            print(say("Please enter a whole number."))
 
 
 def prompt_optional_float(label: str, default: float | None) -> float | None:
@@ -50,7 +52,7 @@ def prompt_optional_float(label: str, default: float | None) -> float | None:
         try:
             return float(value)
         except ValueError:
-            print("Please enter a number, blank, or 'none'.")
+            print(say("Please enter a number, nothing, or 'none'."))
 
 
 def prompt_optional_json(
@@ -67,12 +69,20 @@ def prompt_optional_json(
         try:
             parsed = json.loads(value)
         except json.JSONDecodeError as e:
-            print(f"Invalid JSON: {e}")
+            _tell_invalid(e)
             continue
         if not isinstance(parsed, dict):
-            print("extra_body must be a JSON object.")
+            _tell_shape('{"top_k": 40}')
             continue
         return parsed
+
+
+def _tell_invalid(error: json.JSONDecodeError) -> None:
+    print(say("This is not valid JSON: {reason}", reason=error))
+
+
+def _tell_shape(example: str) -> None:
+    print(say("This must be a JSON object: {example}", example=example))
 
 
 def confirm(message: str, default: bool = False) -> bool:
@@ -98,12 +108,19 @@ def prompt_native_tools(default: list[str]) -> list[str]:
     names = [str(entry["name"]) for entry in available]
 
     summary = ", ".join(
-        f"{entry['name']} (providers: {','.join(entry['provider_support']) or 'any'})"
+        (
+            say("{name} (for {providers})", name=entry["name"], providers=providers)
+            if (providers := ", ".join(entry["provider_support"]))
+            else say("{name} (for any provider)", name=entry["name"])
+        )
         for entry in available
     )
-    print(f"  Available provider-native tools: {summary}")
+    print(say("Tools that the provider runs itself: {names}", names=summary))
     shortcut = prompt(
-        "Enable (comma list / all / none / blank to pick interactively)",
+        say(
+            "Which to switch on: names with commas, all, none, or Enter to be asked one "
+            "by one"
+        ),
         ",".join(default) if default else "",
     )
     shortcut_norm = shortcut.strip().lower()
@@ -119,7 +136,7 @@ def prompt_native_tools(default: list[str]) -> list[str]:
     for entry in available:
         entry_name = str(entry["name"])
         pre = entry_name in default
-        if confirm(f"  enable {entry_name!r}?", default=pre):
+        if confirm(say("Switch on {name}?", name=entry_name), default=pre):
             selected.append(entry_name)
     return selected
 
@@ -132,6 +149,9 @@ VARIATION_PATCH_ROOTS: tuple[str, ...] = (
     "max_output",
     "extra_body",
 )
+
+
+_GROUPS_SHAPE = '{"group": {"option": {"extra_body.foo": "bar"}}}'
 
 
 def _parse_variation_patch_value(raw: str) -> Any:
@@ -151,20 +171,24 @@ def _parse_variation_patch_value(raw: str) -> Any:
 
 def _prompt_single_variation_patch() -> dict[str, Any] | None:
     """Interactively build one option's patch map (dotted path -> value)."""
-    print(
-        "      Patch entries (blank path to finish). Allowed roots: "
-        + ", ".join(VARIATION_PATCH_ROOTS)
+    roots = ", ".join(VARIATION_PATCH_ROOTS)
+    changes = (
+        "What this choice changes; an empty field ends it. A field starts with one of: "
+        "{names}"
     )
+    print(f"      {say(changes, names=roots)}")
     patch: dict[str, Any] = {}
     while True:
-        path = input("      Path: ").strip()
+        path = input(f"      {say('Field: ')}").strip()
         if not path:
             break
         root = path.split(".", 1)[0]
         if root not in VARIATION_PATCH_ROOTS:
-            print(f"      Path root must be one of: {', '.join(VARIATION_PATCH_ROOTS)}")
+            starts = say("A field starts with one of: {names}", names=roots)
+            print(f"      {starts}")
             continue
-        raw = input(f"      Value for {path} (JSON or plain): ").strip()
+        ask = say("Value of {name} (JSON or plain text): ", name=path)
+        raw = input(f"      {ask}").strip()
         patch[path] = _parse_variation_patch_value(raw)
     return patch or None
 
@@ -183,9 +207,11 @@ def prompt_variation_groups(
     """
     current = json.dumps(default or {}, ensure_ascii=False)
     hint = f" [{current}]" if current and default else ""
-    print(
-        f"{label}{hint} — type 'edit' to build interactively, 'json' to paste raw, blank to keep, 'none' to clear:"
+    ways = (
+        "{label}: edit builds them step by step, json takes pasted text, Enter keeps "
+        "what is there, none removes all"
     )
+    print(say(ways, label=f"{label}{hint}"))
     mode = input("  > ").strip().lower()
     if not mode:
         return default or {}
@@ -198,11 +224,10 @@ def prompt_variation_groups(
         try:
             parsed = json.loads(mode)
         except json.JSONDecodeError:
-            print("Unrecognized input — keeping existing groups.")
-            return default or {}
+            parsed = None
         if isinstance(parsed, dict):
             return parsed
-        print("variation_groups must be a JSON object — keeping existing groups.")
+        print(say("Not understood. The groups stay as they are."))
         return default or {}
 
     groups: dict[str, dict[str, dict[str, Any]]] = {
@@ -211,36 +236,37 @@ def prompt_variation_groups(
     }
 
     while True:
-        names = list(groups.keys()) or ["(none)"]
-        print(f"\n  Current groups: {', '.join(names)}")
-        action = input("  [a]dd group / [r]emove group / [f]inish: ").strip().lower()
+        names = ", ".join(groups) or say("(none)")
+        print(f"\n  {say('Groups now: {names}', names=names)}")
+        ways = say("[a] add a group, [r] remove one, [f] finished: ")
+        action = input(f"  {ways}").strip().lower()
         if action in {"f", ""}:
             return groups
         if action == "r":
             if not groups:
-                print("  No groups to remove.")
+                print(f"  {say('There is no group to remove.')}")
                 continue
-            target = input(
-                f"    Remove which group? ({', '.join(groups.keys())}): "
-            ).strip()
+            which = say("Remove which group? ({names}): ", names=names)
+            target = input(f"    {which}").strip()
             if target in groups:
                 del groups[target]
             else:
-                print(f"    No such group: {target}")
+                print(f"    {say('There is no group {name}.', name=target)}")
             continue
         if action != "a":
-            print("  Unknown action.")
+            print(f"  {say('Please choose one of: {choices}', choices='a, r, f')}")
             continue
 
-        group_name = input("    Group name (e.g. reasoning): ").strip()
+        group_name = input(
+            f"    {say('Name of the group, such as reasoning: ')}"
+        ).strip()
         if not group_name:
-            print("    Group name is required.")
+            print(f"    {say('A name is required.')}")
             continue
         options: dict[str, dict[str, Any]] = dict(groups.get(group_name, {}))
         while True:
-            option_name = input(
-                f"    Option name for '{group_name}' (blank to finish group): "
-            ).strip()
+            one = "A choice in {name} (Enter: the group is finished): "
+            option_name = input(f"    {say(one, name=group_name)}").strip()
             if not option_name:
                 break
             patch = _prompt_single_variation_patch()
@@ -248,7 +274,8 @@ def prompt_variation_groups(
         if options:
             groups[group_name] = options
         else:
-            print(f"    Group '{group_name}' has no options — skipping.")
+            empty = "The group {name} has no choices and is left out."
+            print(f"    {say(empty, name=group_name)}")
 
 
 def _prompt_variation_groups_raw(
@@ -258,7 +285,7 @@ def _prompt_variation_groups_raw(
     current = json.dumps(default or {}, ensure_ascii=False)
     while True:
         value = input(
-            f"  Paste variation_groups JSON{f' [{current}]' if current else ''}: "
+            f"  {say('Paste the groups as JSON')}{f' [{current}]' if current else ''}: "
         ).strip()
         if not value:
             return default or {}
@@ -267,12 +294,10 @@ def _prompt_variation_groups_raw(
         try:
             parsed = json.loads(value)
         except json.JSONDecodeError as e:
-            print(f"  Invalid JSON: {e}")
+            _tell_invalid(e)
             continue
         if not isinstance(parsed, dict):
-            print(
-                "  variation_groups must be a JSON object of group -> option -> patch."
-            )
+            _tell_shape(_GROUPS_SHAPE)
             continue
         invalid = False
         for group_name, options in parsed.items():
@@ -286,9 +311,7 @@ def _prompt_variation_groups_raw(
             if invalid:
                 break
         if invalid:
-            print(
-                '  variation_groups must be shaped like {"group": {"option": {"extra_body.foo": "bar"}}}.'
-            )
+            _tell_shape(_GROUPS_SHAPE)
             continue
         return parsed
 
@@ -299,9 +322,9 @@ def format_variation_groups(
     """Format variation group names and options."""
     if not variation_groups:
         return []
-    lines = ["Variation groups:"]
+    lines = [say("Variation groups:")]
     for group_name, options in sorted(variation_groups.items()):
-        option_names = ", ".join(sorted((options or {}).keys())) or "(none)"
+        option_names = ", ".join(sorted((options or {}).keys())) or say("(none)")
         lines.append(f"  - {group_name}: {option_names}")
     return lines
 
@@ -313,7 +336,7 @@ def format_variation_examples(
     """Print a couple of ready-to-use selector examples for the user."""
     if not variation_groups:
         return []
-    lines = ["Selector examples:"]
+    lines = [say("To choose one:")]
     pairs = []
     for group_name, options in sorted(variation_groups.items()):
         first_option = next(iter(sorted((options or {}).keys())), None)
@@ -331,37 +354,31 @@ def format_variation_examples(
 
 def format_profile(profile: LLMProfile) -> str:
     """Format an LLM profile and its variation metadata."""
-    lines = [
-        f"Name:         {profile.name}",
-        f"Provider:     {profile.provider}",
-        f"Backend type: {profile.backend_type}",
-        f"Model:        {profile.model}",
-        f"Max context:  {profile.max_context}",
-        f"Max output:   {profile.max_output}",
-    ]
-    if profile.base_url:
-        lines.append(f"Base URL:     {profile.base_url}")
-    if profile.api_key_env:
-        lines.append(f"API key env:  {profile.api_key_env}")
-    if profile.temperature is not None:
-        lines.append(f"Temperature:  {profile.temperature}")
-    if profile.reasoning_effort:
-        lines.append(f"Reasoning:    {profile.reasoning_effort}")
-    if profile.service_tier:
-        lines.append(f"Service tier: {profile.service_tier}")
-    if profile.selected_variations:
-        lines.append(
-            "Variations:   "
-            + json.dumps(
-                profile.selected_variations, ensure_ascii=False, sort_keys=True
-            )
-        )
+    chosen = profile.selected_variations
+    rows = (
+        ("Name", profile.name),
+        ("Provider", profile.provider),
+        ("Backend type", profile.backend_type),
+        ("Model", profile.model),
+        ("Max context", profile.max_context),
+        ("Max output", profile.max_output),
+        ("Base URL", profile.base_url),
+        ("API key env", profile.api_key_env),
+        ("Temperature", "" if profile.temperature is None else profile.temperature),
+        ("Reasoning effort", profile.reasoning_effort),
+        ("Service tier", profile.service_tier),
+        (
+            "Variations",
+            chosen and json.dumps(chosen, ensure_ascii=False, sort_keys=True),
+        ),
+        (
+            "Extra body",
+            profile.extra_body and json.dumps(profile.extra_body, ensure_ascii=False),
+        ),
+    )
+    lines = facts(((say(name), value) for name, value in rows), indent="")
     preset = _get_preset_definition(profile.name, profile.provider)
     if preset is not None and preset.variation_groups:
         lines.extend(format_variation_groups(preset.variation_groups))
         lines.extend(format_variation_examples(profile.name, preset.variation_groups))
-    if profile.extra_body:
-        lines.append(
-            f"Extra body:   {json.dumps(profile.extra_body, ensure_ascii=False)}"
-        )
     return "\n".join(lines)

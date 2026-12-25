@@ -74,9 +74,15 @@ function names(list, t) {
   return t("raise.does.more", { names: known.slice(0, SHOWN).join(", "), n: more })
 }
 
-function who({ config, prompt, t }) {
+const plain = (text) =>
+  String(text || "")
+    .replace(/\r\n/g, "\n")
+    .trim()
+
+function who({ config, prompt, effective, t }) {
   const description = (config.description || "").trim()
-  const said = excerpt(prompt)
+  const unwritten = plain(prompt) === plain(effective.unwritten_prompt)
+  const said = unwritten ? "" : excerpt(prompt)
   return {
     lead: description || said,
     lines: description && said && said !== description ? [{ text: said }] : [],
