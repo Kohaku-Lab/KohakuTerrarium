@@ -297,6 +297,19 @@ def test_the_keeper_builds_a_creature(studio):
     studio.ask("POST", f"{path}/restore", files=["tools/brew.py"])
     assert made.read_bytes() == by_keeper
     assert studio.raising()["before"] == ""
+
+    # A file that nobody can read is mended, and is nothing to compare with.
+    config = studio.folder() / "config.yaml"
+    good = config.read_text(encoding="utf-8")
+    config.write_text(good + "\nplugins: [\n", encoding="utf-8")
+    write = {"path": "creatures/tea-friend/config.yaml", "content": good}
+    _Model.keeper += [
+        ScriptEntry(calls=[("read", {"path": write["path"]})]),
+        ScriptEntry(calls=[("write", write)]),
+        ScriptEntry("It works again."),
+    ]
+    studio.say("keeper", "Mend it")
+    assert studio.raising()["trial"]["fault"] == studio.raising()["before"] == ""
     studio.raising("/start-over", kind="keeper")
     assert not list((studio.root.parent / "studio" / "before").iterdir())
 
