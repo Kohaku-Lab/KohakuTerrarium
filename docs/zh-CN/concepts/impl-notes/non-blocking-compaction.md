@@ -110,7 +110,9 @@ tags:
 
 <a id="另请参阅"></a>
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [历史与压缩](../modules/history-and-compaction.md)：概念层面的说明。
 - [配置文件参考里的 `compact`](../../reference/configuration.md)：每只生物可调的配置项。

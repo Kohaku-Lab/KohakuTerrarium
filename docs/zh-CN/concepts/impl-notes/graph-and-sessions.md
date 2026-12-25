@@ -148,7 +148,9 @@ tags:
 - `src/kohakuterrarium/terrarium/events.py`：`EngineEvent` 分类、`EventFilter`。
 - `src/kohakuterrarium/session/store/`：协调器用的 `SessionStore` API。
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [动态图](../multi-agent/dynamic-graph.md)：这套实现对应的、用户看到的模型。
 - [对话记录持久化](session-persistence.md)：底层的 `.kohakutr` 文件格式，以及按生物继续。

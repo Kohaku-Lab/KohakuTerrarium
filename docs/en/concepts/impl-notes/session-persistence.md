@@ -353,6 +353,6 @@ all that is in it.
 - [History and compaction](../modules/history-and-compaction.md): the
   conceptual picture.
 - [Graph and sessions](graph-and-sessions.md): how a session store
-  is rebuilt across terrarium merges and splits, and why the recipe
-  is the source of truth on resume.
+  is rebuilt across terrarium merges and splits, and why the saved manifest,
+  not the recipe, is the source of truth on resume.
 - [kt resume, kt search, kt embedding in reference/cli.md](../../reference/cli.md): user surfaces.
