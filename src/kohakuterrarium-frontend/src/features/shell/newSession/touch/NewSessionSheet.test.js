@@ -11,7 +11,12 @@ const cluster = vi.hoisted(() => ({
   workerSites: [],
 }))
 vi.mock("@/platform/api/api", () => ({
-  configAPI: { getServerInfo: vi.fn(), listCreatures: vi.fn(), listTerrariums: vi.fn() },
+  configAPI: {
+    getServerInfo: vi.fn(),
+    lastFolder: vi.fn(),
+    listCreatures: vi.fn(),
+    listTerrariums: vi.fn(),
+  },
   filesAPI: { browseDirectories: vi.fn(), makeFolder: vi.fn() },
   projectsAPI: { list: vi.fn() },
   sessionAPI: { list: vi.fn() },
@@ -62,6 +67,7 @@ beforeEach(() => {
   createSession.mockReset().mockResolvedValue("sid")
   leave.mockReset()
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/srv/home" })
+  configAPI.lastFolder.mockReset().mockResolvedValue("")
   configAPI.listCreatures
     .mockReset()
     .mockResolvedValue([{ name: "general", path: "@b/creatures/general", description: "Any task" }])

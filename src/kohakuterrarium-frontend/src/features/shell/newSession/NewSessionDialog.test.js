@@ -9,6 +9,7 @@ vi.mock("@/platform/api/api", () => ({
   configAPI: {
     beforeStart: vi.fn(),
     getServerInfo: vi.fn(),
+    lastFolder: vi.fn(),
     listCreatures: vi.fn(),
     listTerrariums: vi.fn(),
   },
@@ -68,6 +69,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   configAPI.beforeStart.mockReset().mockResolvedValue({ description: "", wakes_at: null })
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
+  configAPI.lastFolder.mockReset().mockResolvedValue("")
   configAPI.listCreatures.mockReset().mockResolvedValue([row("general")])
   configAPI.listTerrariums.mockReset().mockResolvedValue([row("swe_team", "terrariums")])
   projectsAPI.list.mockReset().mockResolvedValue({ projects: [] })
@@ -142,9 +144,9 @@ describe("NewSessionDialog: creature", () => {
     configAPI.listCreatures
       .mockResolvedValueOnce([row("host-only")])
       .mockResolvedValueOnce([row("worker-only")])
-    configAPI.getServerInfo
-      .mockResolvedValueOnce({ cwd: "/host" })
-      .mockResolvedValueOnce({ cwd: "/worker" })
+    configAPI.getServerInfo.mockImplementation(async ({ onNode }) => ({
+      cwd: onNode === "worker-1" ? "/worker" : "/host",
+    }))
     const w = mount(NewSessionDialog, { attachTo: document.body })
     await flushPromises()
     await w.find('[data-test="add-config-host-only"]').trigger("click")
@@ -312,7 +314,8 @@ describe("NewSessionDialog: creature", () => {
     await pwdInput(w).setValue("/my/project")
     await w.find('[data-testid="site"]').setValue("worker-1")
     await flushPromises()
-    expect(configAPI.getServerInfo).toHaveBeenLastCalledWith({ onNode: "worker-1" })
+    await w.find('[data-test="add-config-general"]').trigger("click")
+    await flushPromises()
     expect(pwdInput(w).element.value).toBe("/my/project")
     w.unmount()
   })
@@ -374,6 +377,26 @@ describe("NewSessionDialog: what was started last", () => {
 
     w = await open({ mode: "terrarium" })
     expect(pwdInput(w).element.value).toBe("/project")
+    w.unmount()
+  })
+
+  it("offers the folder a creature was last used in once it is chosen", async () => {
+    rememberWorkdir("_host", "/work/app")
+    configAPI.listCreatures.mockResolvedValue([row("general"), row("writer")])
+    configAPI.lastFolder.mockImplementation(async (path, node) =>
+      node === "_host" && path.endsWith("general") ? "/shop" : "",
+    )
+    const w = await open()
+    expect(pwdInput(w).element.value).toBe("/work/app")
+    for (const [name, folder] of [
+      ["general", "/shop"],
+      ["writer", "/work/app"],
+      ["general", "/shop"],
+    ]) {
+      await w.find(`[data-test="add-config-${name}"]`).trigger("click")
+      await flushPromises()
+      expect(pwdInput(w).element.value).toBe(folder)
+    }
     w.unmount()
   })
 

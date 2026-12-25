@@ -321,6 +321,13 @@ export const configAPI = {
     return data
   },
 
+  /** The folder the creature or recipe at `path` was last used in on a machine, or "". */
+  async lastFolder(path, onNode) {
+    const params = { path, ...(onNode ? { on_node: onNode } : {}) }
+    const { data } = await api.get("/configs/creatures/last-folder", { params })
+    return data?.folder || ""
+  },
+
   /** @returns {Promise<ConfigItem[]>} */
   async listTerrariums() {
     const { data } = await api.get("/configs/terrariums")

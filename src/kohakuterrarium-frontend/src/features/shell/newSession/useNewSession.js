@@ -1,10 +1,11 @@
 /**
  * What a new session is made of and the start of it, for the dialog and the
  * phone's sheet: a creature or a recipe (`mode`, `configPath`), its name, the
- * machine and the working directory, which starts as the one last used on that
- * machine, or as the folder open in VS Code around the page; what was last started there is chosen already. `initial` may give
- * `{ mode, config, pwd, node, name, fixed }`; with `fixed` its config stays the one given, and
- * the session is called after it.
+ * machine and the working directory. That is the folder open in VS Code around the
+ * page, else the one the chosen creature was last used in on that machine, else the
+ * one last used there at all. What was last started there is chosen already.
+ * `initial` may give `{ mode, config, pwd, node, name, fixed }`; with `fixed` its
+ * config stays the one given, and the session is called after it.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -69,20 +70,26 @@ export function useNewSession(initial = {}) {
     pwdTouched.value = true
   }
 
-  async function refreshPwd() {
+  /** The folder of a session nobody chose one for; `fresh` drops the one shown meanwhile. */
+  async function refreshPwd(fresh) {
     const request = ++pwdRequest
-    if (!pwdTouched.value) {
-      const open = onNode.value === "_host" && besideEditor() ? editorFolder() : ""
-      pwd.value = open || lastWorkdir(onNode.value)
-      if (pwd.value) return
-    }
-    if (!onNode.value) return
+    const node = onNode.value
+    if (pwdTouched.value) return
+    const open = node === "_host" && besideEditor() ? editorFolder() : ""
+    if (fresh || open) pwd.value = open || lastWorkdir(node)
+    if (!node || open) return
+    const config = configPath.value.trim()
+    const used = config ? await configAPI.lastFolder(config, node).catch(() => "") : ""
+    const folder = used || lastWorkdir(node) || (await machineFolder(node))
+    if (request === pwdRequest && folder && !pwdTouched.value) pwd.value = folder
+  }
+
+  async function machineFolder(node) {
     try {
-      const info = await configAPI.getServerInfo({ onNode: onNode.value })
-      const folder = info?.workdir || info?.cwd
-      if (request === pwdRequest && folder && !pwdTouched.value) pwd.value = folder
+      const info = await configAPI.getServerInfo({ onNode: node })
+      return info?.workdir || info?.cwd || ""
     } catch {
-      /* the field stays editable */
+      return "" // the field stays editable
     }
   }
 
@@ -92,10 +99,10 @@ export function useNewSession(initial = {}) {
     () => {
       configPath.value = given || lastOf()
       error.value = ""
-      refreshPwd()
     },
     { flush: "sync" },
   )
+  watch([onNode, configPath], ([node], [before]) => refreshPwd(node !== before))
 
   /** Start this creature or recipe. */
   function choose({ kind, configPath: path }) {
@@ -133,7 +140,7 @@ export function useNewSession(initial = {}) {
   }
 
   onMounted(() => {
-    refreshPwd()
+    refreshPwd(true)
     projectsAPI
       .list()
       .then(({ projects: rows }) => {
