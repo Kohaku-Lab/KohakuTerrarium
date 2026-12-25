@@ -412,10 +412,30 @@ def _commands(person: _Person) -> set[str]:
     return {command["name"] for command in told["commands"]}
 
 
+# The server is slow to say how it takes logins, and ``knowsLogins`` tells when it has.
+SLOW_TO_SAY = """
+const ask = window.fetch
+window.fetch = async (...asked) => {
+  const late = String(asked[0]).includes("/api/auth/capabilities")
+  if (late) await new Promise((go) => setTimeout(go, 700))
+  const answer = await ask(...asked)
+  if (late) window.knowsLogins = true
+  return answer
+}
+"""
+
+
 def _the_page_says(browser, server, person: _Person, password: str) -> str:
-    """What the login of the page answers to ``person`` with ``password``."""
+    """What the login of the page answers to ``person`` with ``password``.
+
+    No form comes before the page knows which one: what is typed into one that is
+    replaced would be gone.
+    """
     page = browser.new_page(locale="en-US")
+    page.add_init_script(SLOW_TO_SAY)
     page.goto(server.url)
+    page.locator("[data-test=login-username]").wait_for()
+    assert page.evaluate("window.knowsLogins")
     page.locator("[data-test=login-username]").fill(person.account["username"])
     page.locator("[data-test=login-password]").fill(password)
     page.locator("[data-test=login-submit]").click()
