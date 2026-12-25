@@ -11,16 +11,16 @@
         </li>
         <li v-if="part && !params.length"><StagePort still icon="i-carbon-subtract" :name="t(part.gets ? 'design.tool.nothing' : 'part.tool.unknown')" :on="running" /></li>
       </template>
-      <PartTile icon="i-carbon-tools" :name="row.name" :about="row.about" />
+      <PartTile icon="i-carbon-tools" :name="row.name" :about="row.about || firstSaid(when)" :write="write" />
       <template #outs>
         <li><StagePort still :icon="back.icon" :name="back.name" :about="back.about" :on="!!result && result.ok" :wrong="!!result && !result.ok" /></li>
       </template>
     </LifeStage>
     <div class="st-body">
       <div class="st-pair">
-        <section class="st-part" data-test="design-tool-when">
+        <section ref="field" class="st-part" data-test="design-tool-when">
           <PartHead icon="i-carbon-idea" :title="t('design.tool.when')" />
-          <WrittenText :model-value="when" :label="t('design.tool.when')" :readonly="!mayWrite" :write="(description) => at.write({ form: { description } })" data-test="design-tool-when-text" />
+          <WrittenText :model-value="when" :label="t('design.tool.when')" :placeholder="t('part.unsaid')" :readonly="!mayWrite" :write="(description) => at.write({ form: { description } })" data-test="design-tool-when-text" />
         </section>
         <section class="st-part" data-test="design-tool-once">
           <PartHead icon="i-carbon-play" :title="t('design.tool.once')" />
@@ -39,10 +39,12 @@
 <script setup>
 import { computed, ref, shallowRef } from "vue"
 
+import { firstSaid } from "@/features/studio/common/firstSaid"
 import PartCode from "@/features/studio/design/part/code/PartCode.vue"
 import PartHead from "@/features/studio/design/part/PartHead.vue"
 import PartSettings from "@/features/studio/design/part/PartSettings.vue"
 import TryOnce from "@/features/studio/design/part/TryOnce.vue"
+import { useSaying } from "@/features/studio/design/part/useSaying"
 import WrittenText from "@/features/studio/design/part/WrittenText.vue"
 import LifeStage from "@/features/studio/design/stage/LifeStage.vue"
 import PartTile from "@/features/studio/design/stage/PartTile.vue"
@@ -77,6 +79,8 @@ const aboutOf = (one) => one.description || (one.required ? "" : t("part.tool.ma
 const mayWrite = computed(() => part.value?.module?.mode === "simple")
 /** What is not of this project is told in the language of the page. */
 const when = computed(() => (part.value?.module ? part.value.description : find("tools", props.row.name)?.description || part.value?.description) || "")
+
+const { field, write } = useSaying({ name: props.row.name, mayWrite: () => mayWrite.value, inCode: () => !!part.value?.module })
 
 const back = computed(() => {
   const text = result.value && (result.value.error || result.value.output || "").trim()

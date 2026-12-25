@@ -19,8 +19,8 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
     workspace_manifest_entries,
 )
 from kohakuterrarium.studio.editors.codegen.module_class import (
-    class_description,
     class_of_module,
+    module_description,
 )
 from kohakuterrarium.studio.editors.starters.untouched import is_untouched
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
@@ -105,15 +105,50 @@ def compute_effective(cfg_path: Path, data: dict) -> dict:
     }
 
 
-def _own_description(folder: Path, tool: Any) -> str:
-    """What the code of a tool in the folder of its creature says it does."""
-    file = (folder / (tool.module or "")).resolve()
-    if not file.is_relative_to(folder.resolve()):
+def _own_description(
+    folder: Path, kind: str, module: str | None, class_name: str | None
+) -> str:
+    """What the code of a part in the creature or in its workspace says it does."""
+    file = (folder / (module or "")).resolve()
+    workspace = folder.parent.parent if folder.parent.name == "creatures" else folder
+    if not file.is_relative_to(workspace.resolve()):
         return ""
+    return file_description(file, kind, class_name)
+
+
+def file_description(file: Path, kind: str, class_name: str | None = None) -> str:
+    """What the code in ``file``, a module of ``kind``, says it is for, else ""."""
     if file.suffix != ".py" or not file.is_file():
         return ""
     source = file.read_text(encoding="utf-8", errors="replace")
-    return class_description(source, tool.class_name or "")
+    return module_description(source, class_of_module(source, kind, class_name) or "")
+
+
+def _own_parts(folder: Path, cfg: Any) -> dict[str, list[dict[str, str]]]:
+    """The parts that were written for the creature, each with what it is for."""
+    tools = [(t.name, "", t.module, t.class_name) for t in cfg.tools if _is_own(t.type)]
+    subagents = [
+        (s.name, s.description, s.module, s.config_name)
+        for s in cfg.subagents
+        if _is_own(s.type) or s.description
+    ]
+    plugins = [
+        (str(p["name"]), "", p.get("module"), p.get("class") or p.get("class_name"))
+        for p in cfg.plugins
+        if p.get("name") and _is_own(p.get("type"))
+    ]
+    listed = {"tools": tools, "subagents": subagents, "plugins": plugins}
+    return {
+        f"own_{kind}": [
+            {"name": name, "description": said or _own_description(folder, kind, *code)}
+            for name, said, *code in rows
+        ]
+        for kind, rows in listed.items()
+    }
+
+
+def _is_own(kind: str | None) -> bool:
+    return kind == "custom"
 
 
 def _unwritten_prompt(folder: Path) -> str:
@@ -130,11 +165,7 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
     return {
         "reasoning_effort": cfg.reasoning_effort or "",
         "unwritten_prompt": _unwritten_prompt(cfg_path.parent),
-        "own_tools": [
-            {"name": t.name, "description": _own_description(cfg_path.parent, t)}
-            for t in cfg.tools
-            if t.type == "custom"
-        ],
+        **_own_parts(cfg_path.parent, cfg),
         "wakers": [t.name for t in cfg.tools if t.type == "trigger"],
         "triggers": [
             {
@@ -436,11 +467,18 @@ def modules_summary(
     Workspace-owned records are marked editable before ordered deduplication.
     """
     merged: list[dict] = []
+    declared = workspace_manifest_entries(ws, kind)
+    words = {
+        one["name"]: {key: one[key] for key in ("description", "description_i18n")}
+        for one in declared
+        if one["description"]
+    }
     for item in workspace_files:
-        merged.append({**item, "source": "workspace", "editable": True})
+        said = words.get(item["name"], {})
+        merged.append({**item, **said, "source": "workspace", "editable": True})
 
     root_path = getattr(ws, "root_path", None)
-    for entry in workspace_manifest_entries(ws, kind):
+    for entry in declared:
         path = (
             resolve_manifest_path(root_path, entry.get("module")) if root_path else None
         )

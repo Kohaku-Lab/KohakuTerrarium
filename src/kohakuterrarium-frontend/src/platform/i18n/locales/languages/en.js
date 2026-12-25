@@ -771,22 +771,6 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `Added ${name} to kohaku.yaml`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name} is already listed in kohaku.yaml`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "Provider",
-  "studio.historySearch.providerHint":
-    "Leave on (inherit) to use the runtime default — `auto` picks the lightest available backend.",
-  "studio.historySearch.providerInherit": "(inherit default)",
-  "studio.historySearch.model": "Model",
-  "studio.historySearch.modelHintPreset": "Use a @preset shorthand or a full HuggingFace path.",
-  "studio.historySearch.modelHintApi":
-    "Remote embedding endpoint identifier (e.g. text-embedding-3-small).",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "Device",
-  "studio.historySearch.dimensions": "Dimensions",
-  "studio.historySearch.dimensionsHint":
-    "Matryoshka truncation — only effective on models that support it.",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -800,35 +784,11 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "Add MCP server",
 
-  // ─── Plugins ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "Options (JSON)",
-  "studio.plugin.optionsHint": "This plugin takes a free-form options dict. Edit as JSON.",
-  "studio.plugin.optionsMustBeObject": "Options must be a JSON object.",
-
-  // ─── Compaction ─────────────────────────────────────────────
-  "studio.compact.enable": "Compaction",
-  "studio.compact.enableHint": "When conversation history grows too large, summarize older turns.",
-  "studio.compact.maxTokens": "Max tokens",
-  "studio.compact.maxTokensHint":
-    "Compaction triggers when the conversation exceeds this. Auto = derive from model.",
-  "studio.compact.threshold": "Threshold",
-  "studio.compact.thresholdHint": "Fraction of max tokens that triggers compaction (0-1).",
-  "studio.compact.atMost": "Start at",
-  "studio.compact.atMostHint":
-    "Or already at this many tokens, when that comes first. Empty = only the threshold.",
-  "studio.compact.target": "Target",
-  "studio.compact.targetHint": "Fraction of max tokens to shrink to (0-1).",
-  "studio.compact.keepRecentTurns": "Keep recent turns",
-
   // ─── Identity (new keys) ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "(inherit default)",
   "studio.creature.identity.reasoningHint": "Model reasoning depth. Inherit = use model's default.",
-  "studio.creature.identity.toolFormatHint":
-    "How it writes its tool calls. native is what current models are made for.",
   "studio.creature.identity.temperatureHint": "Leave blank to use the model's default.",
   "studio.creature.identity.temperatureDefault": "default (model-defined)",
-  "studio.creature.identity.maxMessages": "Max messages",
-  "studio.creature.identity.maxMessagesPlaceholder": "0 (unlimited)",
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "Refresh",
@@ -867,14 +827,7 @@ export default {
   "studio.creature.pool.noTriggers": "No triggers in catalog.",
   "studio.creature.pool.noPlugins": "No plugins in catalog.",
 
-  "studio.creature.identity.name": "Name",
-  "studio.creature.identity.version": "Version",
-  "studio.creature.identity.baseConfig": "Built on",
-  "studio.creature.identity.noBase": "(none, it stands alone)",
-  "studio.creature.identity.description": "Description",
-  "studio.creature.identity.noDescription": "(no description)",
   "studio.creature.identity.reasoning": "Reasoning effort",
-  "studio.creature.identity.toolFormat": "Tool format",
   "studio.creature.identity.temperature": "Temperature",
 
   "studio.creature.systemPrompt.title": "System prompt",
@@ -889,9 +842,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "Comes from the creature it is built on",
   "studio.creature.modules.expand": "Expand options",
   "studio.creature.modules.collapse": "Collapse",
-
-  "studio.schema.optional": "optional",
-  "studio.schema.noOptions": "(this module has no configurable options)",
 
   "studio.creature.advanced.historySearch": "History search / embedding",
   "studio.creature.advanced.mcp": "MCP servers",

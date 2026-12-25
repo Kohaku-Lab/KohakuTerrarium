@@ -3,7 +3,7 @@
     <section ref="stage" class="st-stage" :aria-label="row.name">
       <StageLines :stage="stage" :measure="measure" :of="JSON.stringify([stops, more])" />
       <div class="st-course st-in">
-        <div class="st-it"><PartTile icon="i-carbon-plug" :name="row.name" :about="row.about" /></div>
+        <div class="st-it"><PartTile icon="i-carbon-plug" :name="row.name" :about="row.about || firstSaid(about)" :write="write" /></div>
         <ol class="st-stops">
           <li v-for="one in stops" :key="one.id" class="st-stop kt-text-caption" :class="{ 'is-here': one.here }" :data-stop="one.id" :data-here="one.here || undefined">{{ t(`design.stop.${one.id}`) }}</li>
         </ol>
@@ -12,9 +12,9 @@
     </section>
     <div class="st-body">
       <div class="st-pair">
-        <section class="st-part" data-test="design-plugin-does">
+        <section ref="field" class="st-part" data-test="design-plugin-does">
           <PartHead icon="i-carbon-plug" :title="t('design.plugin.does')" />
-          <WrittenText :model-value="about" :readonly="!mayWrite" :label="t('design.plugin.does')" :placeholder="t('design.plugin.unsaid')" :write="(description) => at.write({ form: { description } })" />
+          <WrittenText :model-value="about" :readonly="!mayWrite" :label="t('design.plugin.does')" :placeholder="t('part.unsaid')" :write="(description) => at.write({ form: { description } })" />
         </section>
         <PartSettings kind="plugin" :row="row" :options="part?.options" />
       </div>
@@ -30,10 +30,12 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { firstSaid } from "@/features/studio/common/firstSaid"
 import PartCode from "@/features/studio/design/part/code/PartCode.vue"
 import PartHead from "@/features/studio/design/part/PartHead.vue"
 import PartSettings from "@/features/studio/design/part/PartSettings.vue"
 import { besides, stopsOf } from "@/features/studio/design/part/stops"
+import { useSaying } from "@/features/studio/design/part/useSaying"
 import WithWithout from "@/features/studio/design/part/WithWithout.vue"
 import WrittenText from "@/features/studio/design/part/WrittenText.vue"
 import PartTile from "@/features/studio/design/stage/PartTile.vue"
@@ -61,6 +63,7 @@ const part = computed(() => props.at.part.value)
 const mayWrite = computed(() => part.value?.module?.mode === "simple")
 /** What is not of this project is told in the language of the page. */
 const about = computed(() => (part.value?.module ? part.value.description : find("plugins", props.row.name)?.description || part.value?.description || props.row.about) || "")
+const { field, write } = useSaying({ name: props.row.name, mayWrite: () => mayWrite.value, inCode: () => !!part.value?.module })
 const stops = computed(() => stopsOf(part.value || {}))
 /** What it gives the creature beside its turns. */
 const more = computed(() => {

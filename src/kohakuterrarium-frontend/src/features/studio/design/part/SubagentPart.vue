@@ -4,7 +4,7 @@
       <template #ins>
         <li><StagePort still icon="i-carbon-chat" :name="t('design.subagent.task')" :about="t('design.subagent.taskAbout')" /></li>
       </template>
-      <PartTile icon="i-carbon-bee-bat" :name="row.name" :about="row.about || firstSaid(part?.description)" />
+      <PartTile icon="i-carbon-bee-bat" :name="row.name" :about="row.about || firstSaid(part?.description)" :write="write" />
       <template #outs>
         <li><StagePort still icon="i-carbon-checkmark-outline" :name="t('design.subagent.result')" :about="t('design.subagent.resultAbout')" /></li>
       </template>
@@ -20,10 +20,10 @@
           <button v-if="folded" type="button" class="st-link kt-tap-around kt-text-caption mt-1" data-test="design-subagent-whole" @click="open = true">{{ t("part.whole") }}</button>
         </section>
         <div>
-          <section class="st-part" data-test="design-subagent-when">
+          <section ref="field" class="st-part" data-test="design-subagent-when">
             <PartHead icon="i-carbon-idea" :title="t('part.subagent.when')" />
-            <WrittenText v-if="simple" :model-value="part.description" :label="t('part.subagent.when')" :write="(description) => at.write({ form: { description } })" />
-            <PlaceText v-else :model-value="when" :readonly="inCode" :label="t('part.subagent.when')" @update:model-value="at.say({ description: $event })" @leave="unsay('description')" />
+            <WrittenText v-if="simple" :model-value="part.description" :label="t('part.subagent.when')" :placeholder="t('part.unsaid')" :write="(description) => at.write({ form: { description } })" />
+            <PlaceText v-else :model-value="when" :readonly="inCode" :label="t('part.subagent.when')" :placeholder="t('part.unsaid')" @update:model-value="at.say({ description: $event })" @leave="unsay('description')" />
           </section>
           <section class="st-part" data-test="design-subagent-tools">
             <PartHead icon="i-carbon-tools" :title="t('design.subagent.tools')">
@@ -55,11 +55,12 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { firstSaid } from "@/features/studio/common/firstSaid"
 import ModelField from "@/features/studio/creature/main/ModelField.vue"
-import { firstSaid } from "@/features/studio/design/creature/madeOf"
 import PartCode from "@/features/studio/design/part/code/PartCode.vue"
 import PartHead from "@/features/studio/design/part/PartHead.vue"
 import ToolPick from "@/features/studio/design/part/ToolPick.vue"
+import { useSaying } from "@/features/studio/design/part/useSaying"
 import WrittenText from "@/features/studio/design/part/WrittenText.vue"
 import LifeStage from "@/features/studio/design/stage/LifeStage.vue"
 import PartTile from "@/features/studio/design/stage/PartTile.vue"
@@ -90,7 +91,7 @@ const entry = computed(() => props.row.entry || {})
 /** Its code is of this project and has a form, so what it says is written there. */
 const simple = computed(() => part.value.module?.mode === "simple")
 /** It says all of itself in code that only a person can change. */
-const inCode = computed(() => part.value.module?.mode === "raw")
+const inCode = computed(() => part.value?.module?.mode === "raw")
 const inFile = computed(() => simple.value || !!part.value.prompt_file)
 
 const prompt = computed(() => (inFile.value || inCode.value ? null : entry.value.system_prompt) ?? part.value.prompt)
@@ -101,6 +102,8 @@ const tools = computed(() => (part.value.module ? part.value.tools : entry.value
 const chosen = computed(() => (part.value.module ? part.value.model : entry.value.model || part.value.model) || "")
 const model = computed(() => (chosen.value === USUAL ? "" : chosen.value))
 const standard = computed(() => t(chosen.value === USUAL || part.value.model === USUAL ? "part.subagent.usual" : "design.subagent.sameMind"))
+
+const { field, write } = useSaying({ name: props.row.name, mayWrite: () => !!part.value && !inCode.value, inCode: () => inCode.value })
 
 /** One that was emptied is said by the sub-agent itself again. */
 const unsay = (key) => entry.value[key] === "" && props.at.say({ [key]: undefined })

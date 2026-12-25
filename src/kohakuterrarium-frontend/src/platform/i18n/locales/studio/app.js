@@ -79,8 +79,9 @@ export default {
     "studioApp.create.pickSource": "Pick the creature to start from.",
     "studioApp.create.forkNote": "Copies {source} into this workspace as {name}, prompts and all.",
     "studioApp.run.terrarium": "Start a session from {name}",
-    "studioApp.run.label": "Run",
-    "studioApp.run.hint": "Start a session from this creature",
+    "studioApp.run.label": "Start a conversation",
+    "studioApp.run.short": "Talk",
+    "studioApp.run.hint": "Choose the folder it works in and begin a conversation that is kept",
     "studioApp.creature.more": "More settings",
     "studioApp.running.note":
       "Still running with what was there before: {names}. New sessions use the change.",
@@ -201,8 +202,9 @@ export default {
     "studioApp.create.pickSource": "選擇作為起點的生物。",
     "studioApp.create.forkNote": "將 {source} 連同提示詞複製到這個工作區，命名為 {name}。",
     "studioApp.run.terrarium": "以 {name} 啟動工作階段",
-    "studioApp.run.label": "執行",
-    "studioApp.run.hint": "以這隻生物啟動工作階段",
+    "studioApp.run.label": "開始對話",
+    "studioApp.run.short": "對話",
+    "studioApp.run.hint": "選它工作的資料夾，開始一段會留下來的對話",
     "studioApp.creature.more": "更多設定",
     "studioApp.running.note":
       "以下生物仍以修改前的內容執行：{names}。新的工作階段才會套用這次的變更。",
@@ -318,8 +320,9 @@ export default {
     "studioApp.create.pickSource": "选择作为起点的生物。",
     "studioApp.create.forkNote": "将 {source} 连同提示词复制到这个工作区，命名为 {name}。",
     "studioApp.run.terrarium": "以 {name} 启动会话",
-    "studioApp.run.label": "运行",
-    "studioApp.run.hint": "以这只生物启动会话",
+    "studioApp.run.label": "开始对话",
+    "studioApp.run.short": "对话",
+    "studioApp.run.hint": "选它工作的文件夹，开始一段会留下来的对话",
     "studioApp.creature.more": "更多设置",
     "studioApp.running.note": "以下生物仍按修改前的内容运行：{names}。新的会话才会应用这次的更改。",
     "studioApp.try.title": "试一下",
@@ -439,8 +442,9 @@ export default {
     "studioApp.create.forkNote":
       "{source} をプロンプトごとこのワークスペースにコピーし、{name} と名付けます。",
     "studioApp.run.terrarium": "{name} でセッションを開始",
-    "studioApp.run.label": "実行",
-    "studioApp.run.hint": "このクリーチャーでセッションを開始",
+    "studioApp.run.label": "会話を始める",
+    "studioApp.run.short": "会話",
+    "studioApp.run.hint": "作業するフォルダーを選び、残る会話を始めます",
     "studioApp.creature.more": "その他の設定",
     "studioApp.running.note":
       "変更前の内容のまま動いています：{names}。変更は新しいセッションから使われます。",
@@ -565,8 +569,9 @@ export default {
     "studioApp.create.forkNote":
       "{source}을(를) 프롬프트까지 이 작업 공간에 {name}(으)로 복사합니다.",
     "studioApp.run.terrarium": "{name}(으)로 세션 시작",
-    "studioApp.run.label": "실행",
-    "studioApp.run.hint": "이 크리처로 세션 시작",
+    "studioApp.run.label": "대화 시작",
+    "studioApp.run.short": "대화",
+    "studioApp.run.hint": "일할 폴더를 고르고, 남는 대화를 시작합니다",
     "studioApp.creature.more": "추가 설정",
     "studioApp.running.note":
       "변경 전 내용으로 계속 실행 중: {names}. 변경은 새 세션부터 적용됩니다.",
@@ -689,8 +694,10 @@ export default {
     "studioApp.create.forkNote":
       "Kopiert {source} samt Prompts als {name} in diesen Arbeitsbereich.",
     "studioApp.run.terrarium": "Sitzung mit {name} starten",
-    "studioApp.run.label": "Starten",
-    "studioApp.run.hint": "Eine Sitzung mit dieser Kreatur starten",
+    "studioApp.run.label": "Gespräch beginnen",
+    "studioApp.run.short": "Sprechen",
+    "studioApp.run.hint":
+      "Den Ordner wählen, in dem sie arbeitet, und ein Gespräch beginnen, das bleibt",
     "studioApp.creature.more": "Weitere Einstellungen",
     "studioApp.running.note":
       "Läuft noch mit dem Stand von vorher: {names}. Neue Sitzungen nutzen die Änderung.",

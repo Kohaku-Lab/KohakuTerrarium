@@ -99,7 +99,12 @@ export function provideDesign({ name, raised }) {
       .find((one) => one.kind === kind && one.name === rest.join(":"))
     return row || null
   })
-  const open = ({ kind, name: id }) => (opened.value = `${kind}:${id}`)
+  /** Whether the part that is opened is to be given the sentence it lacks. */
+  const saying = ref(false)
+  function open({ kind, name: id, about = "-" }) {
+    saying.value = !about
+    opened.value = `${kind}:${id}`
+  }
   const close = () => (opened.value = "")
   // The keeper hears of it with the next message.
   watch(
@@ -120,6 +125,7 @@ export function provideDesign({ name, raised }) {
     part,
     open,
     close,
+    saying,
     /** Begin a sentence to the keeper, which the user ends. */
     tell: raised.tellKeeper,
     /** What the page calls the creature. */

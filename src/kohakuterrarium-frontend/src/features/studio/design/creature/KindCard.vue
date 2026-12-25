@@ -7,8 +7,7 @@
         <button type="button" :data-test="`design-part-${row.name}`" @click="$emit('open', row)">
           <span class="block kt-text-body font-medium font-mono [overflow-wrap:anywhere]">{{ row.name }}</span>
           <span class="block st-mute kt-text-caption line-clamp-2 [overflow-wrap:anywhere]"
-            ><em v-if="row.own" class="not-italic text-[var(--kg-ink-taaffeite)]">{{ t("raise.does.own") }}<template v-if="row.about">・</template></em
-            >{{ row.about }}</span
+            ><em v-if="row.own" class="not-italic text-[var(--kg-ink-taaffeite)]">{{ t("raise.does.own") }}・</em>{{ row.about || t("part.unsaid") }}<span v-if="!row.about && maySay(row)" class="st-link">{{ t("part.unsaid.write") }}</span></span
           >
         </button>
       </li>
@@ -34,4 +33,7 @@ defineEmits(["open", "shelf"])
 
 const { t } = useI18n()
 const { units } = useDesign()
+
+/** The words of what a package brings are not changed here. */
+const maySay = (row) => row.own || (row.kind === "subagents" && !!row.entry)
 </script>
