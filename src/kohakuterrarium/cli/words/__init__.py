@@ -6,6 +6,8 @@ table. One without a translation is said in English.
 
 from collections.abc import Callable
 
+from kohakuterrarium.cli import installs_words
+from kohakuterrarium.cli.select import words as choice
 from kohakuterrarium.cli.words import (
     admin,
     audit,
@@ -14,23 +16,19 @@ from kohakuterrarium.cli.words import (
     errors,
     history,
     keys,
-    link,
-    mcp_serve,
     models,
     outlets,
     packages,
     reasons,
     run,
-    serve,
-    service,
     session,
     settings,
-    tunnel,
     uninstall,
     usage,
 )
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
+from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
 from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
@@ -70,10 +68,12 @@ WORDS: Table = (
     | admin.WORDS
     | audit.WORDS
     | check.WORDS
+    | choice.WORDS
     | damage.WORDS
     | drive.WORDS
     | errors.WORDS
     | history.WORDS
+    | installs_words.WORDS
     | keys.WORDS
     | link.WORDS
     | machine_words.WORDS
