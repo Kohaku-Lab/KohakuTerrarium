@@ -41,24 +41,40 @@ async def at_work_below(engine: Any, creature: Any) -> list[bool]:
     ]
 
 
-async def may_write(engine: Any, creature: Any, hears: set[str]) -> bool:
-    """Whether one on another machine that writes on a channel of ``hears`` is at work.
+async def may_write(engine: Any, creature: Any, hears: set[str]) -> bool | None:
+    """Whether one on another machine may still write on a channel of ``hears``.
 
-    The creator of ``creature`` does not count, nor does one on a machine that is away.
+    The creator of ``creature`` does not count. None: a machine that knows it cannot be
+    asked now.
     """
+    link = getattr(engine, "_group_link", None)
     adapter = getattr(engine, "_broadcast_adapter", None)
     links = adapter.links_of(creature.graph_id) if adapter is not None else {}
-    if not any(hears & set(channels) for channels in links.values()):
+    shared = any(hears & set(channels) for channels in links.values())
+    before = creature.duty.held_for_elsewhere
+    if link is None or not (shared or before):
         return False
+    parts = await link.parts(creature.creature_id)
+    if parts is None:
+        return None
     itself = (creature.creature_id, creature.parent_creature_id)
-    return any(
-        cid not in itself and hears & set(one["send_channels"]) and _works(one)
-        for cid, one in (await _members(engine, creature)).items()
-    )
+    others = [part for part in parts if part["graph_id"] != creature.graph_id]
+    unsure = before and not others
+    for part in others:
+        writers = [
+            one
+            for one in part["creatures"]
+            if one["creature_id"] not in itself and hears & set(one["send_channels"])
+        ]
+        if any(one.get("may_go_on") or _works(one) for one in writers):
+            return True
+        silent = "away_since" in part or part.get("silent")
+        unsure = unsure or bool(silent and writers)
+    return None if unsure else False
 
 
 async def _members(engine: Any, creature: Any) -> dict[str, dict[str, Any]]:
-    """The creatures of the graph that run on other machines, by id."""
+    """The creatures of the graph on all machines, by id."""
     link = getattr(engine, "_group_link", None)
     parts = await link.parts(creature.creature_id) if link is not None else None
     return {
@@ -97,7 +113,10 @@ async def _ask(engine: Any, ask: Callable[[], Awaitable[None]]) -> None:
 
 def _is_held(engine: Any) -> bool:
     duties = (getattr(one, "duty", None) for one in engine._creatures.values())
-    return any(duty is not None and duty.held_for_elsewhere for duty in duties)
+    return any(
+        duty is not None and duty.held_for_elsewhere and not duty.asleep
+        for duty in duties
+    )
 
 
 __all__ = ["ask_again", "at_work_below", "may_write", "stop_asking"]

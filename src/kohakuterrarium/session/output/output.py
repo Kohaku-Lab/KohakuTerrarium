@@ -280,7 +280,7 @@ class SessionOutput(
         """The agent takes no turns, or takes them again."""
         self._run.paused(paused)
 
-    def mark_first_task(self, known: dict[str, bool | None]) -> None:
+    def mark_first_task(self, known: dict[str, Any]) -> None:
         """What the agent owes the creature that spawned it."""
         self._run.first_task(known)
 

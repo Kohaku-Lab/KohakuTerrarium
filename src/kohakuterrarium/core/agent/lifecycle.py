@@ -138,7 +138,7 @@ class AgentLifecycleMixin:
         if self._session_output is not None:
             self._session_output.mark_paused(self._paused)
 
-    def keep_first_task(self, known: dict[str, bool | None]) -> None:
+    def keep_first_task(self, known: dict[str, Any]) -> None:
         """Have the session know what this creature owes its creator."""
         if self._session_output is not None:
             self._session_output.mark_first_task(known)

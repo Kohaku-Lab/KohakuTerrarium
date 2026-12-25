@@ -41,6 +41,7 @@ from kohakuterrarium.terrarium.spawn.answer import (
     is_told_now,
     settled,
 )
+from kohakuterrarium.terrarium.spawn.cut_off import leave_word
 from kohakuterrarium.terrarium.spawn.elsewhere import ask_again
 from kohakuterrarium.utils.logging import get_logger
 
@@ -388,7 +389,6 @@ class TerrariumOutputWiringResolver:
         content: str,
         source_event_type: str,
         turn_index: int,
-        entries: list[OutputWiringEntry],
         problem: str = "",
         failed: list[str] | None = None,
         worked: bool = True,
@@ -402,43 +402,65 @@ class TerrariumOutputWiringResolver:
         if self._engine is None or not getattr(creature, "parent_creature_id", None):
             return
         turn = {
-            "source": source,
             "content": content,
             "source_event_type": source_event_type,
             "turn_index": turn_index,
-            "entries": entries,
         }
         if await is_told_now(self._engine, creature, turn, problem, worked):
-            await self._tell(**turn, problem=problem, failed=failed)
+            await self._tell(creature, **turn, problem=problem, failed=failed)
 
     async def rests(self) -> None:
         """Tell the creators of those that waited for a word of a creature now at rest."""
         if self._engine is not None:
-            async for turn in settled(self._engine):
-                await self._tell(**turn)
+            async for creature, turn in settled(self._engine):
+                await self._tell(creature, **turn)
             ask_again(self._engine, self.rests)
+
+    async def take_up(self, graph_id: str, by_itself: bool) -> None:
+        """Look after those of a resumed graph that waited for a word when KT stopped.
+
+        Unless KT goes on ``by_itself``, a creator reads of them with its next turn.
+        """
+        engine = self._engine
+        if engine is None:
+            return
+        for creature in list(engine._creatures.values()):
+            if creature.graph_id == graph_id and hasattr(creature, "duty"):
+                creature.duty.wake(by_itself)
+        if not by_itself:
+            async for creature, turn in settled(engine, graph_id):
+                if not self._is_wired_to_creator(creature):
+                    note = _unanswered(turn["content"])
+                    entry = OutputWiringEntry(to=creature.parent_creature_id)
+                    shown = {**turn, "source": creature.name, "target": entry.to}
+                    leave_word(
+                        engine, creature, render_prompt(entry, **shown, note=note)
+                    )
+        await self.rests()
+
+    def _is_wired_to_creator(self, creature: "Creature") -> bool:
+        wires = getattr(creature.agent.config, "output_wiring", None) or ()
+        return any(self._is_creator(entry.to, creature) for entry in wires)
 
     async def _tell(
         self,
+        creature: "Creature",
         *,
-        source: str,
         content: str,
         source_event_type: str,
         turn_index: int,
-        entries: list[OutputWiringEntry],
         problem: str = "",
         failed: list[str] | None = None,
     ) -> None:
-        creature = self._creatures[source]
-        if any(self._is_creator(entry.to, creature) for entry in entries):
+        if self._is_wired_to_creator(creature):
             return
         await self.emit(
-            source=source,
+            source=creature.creature_id,
             content=content,
             source_event_type=source_event_type,
             turn_index=turn_index,
             entries=[OutputWiringEntry(to=creature.parent_creature_id)],
-            note=problem or (UNANSWERED if content.strip() else UNANSWERED_SILENT),
+            note=problem or _unanswered(content),
             failed=failed,
         )
 
@@ -450,6 +472,10 @@ class TerrariumOutputWiringResolver:
             return True
         found = self._resolve_handle(target, source=creature.creature_id)
         return found is not None and found.creature_id == creator
+
+
+def _unanswered(content: str) -> str:
+    return UNANSWERED if content.strip() else UNANSWERED_SILENT
 
 
 def inbound_notice(

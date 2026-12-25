@@ -1,5 +1,6 @@
 """What a creature owes the one that spawned it, and what that one knows of it."""
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -21,16 +22,25 @@ class Duty:
     heard: bool = False
     # Its creator heard it on a channel in the turn that runs.
     speaks: bool = False
-    # A turn that ended without an answer while others may still write to it.
+    # A turn that ended without an answer while others may still write to it: {content,
+    # source_event_type, turn_index}.
     held: dict[str, Any] | None = None
     # One of those others works on another machine.
     held_for_elsewhere: bool = False
+    # Since when that machine cannot be asked, by the monotonic clock.
+    unsure_since: float | None = None
+    # ``held`` is of an earlier run of KT, and what became of the others is not known yet.
+    asleep: bool = False
 
-    def kept(self) -> dict[str, bool | None]:
+    def kept(self) -> dict[str, Any]:
+        waits = (
+            {**self.held, "elsewhere": self.held_for_elsewhere} if self.held else None
+        )
         return {
             "owes_answer": self.owes,
             "failure_told": self.failure_told,
             "answer_heard": self.heard,
+            "waits_with": waits,
         }
 
     def recall(self, record: Mapping[str, Any]) -> None:
@@ -38,6 +48,20 @@ class Duty:
         self.owes = record.get("owes_answer")
         self.failure_told = bool(record.get("failure_told"))
         self.heard = bool(record.get("answer_heard"))
+        if waits := record.get("waits_with"):
+            self.held = {key: waits[key] for key in waits if key != "elsewhere"}
+            self.held_for_elsewhere = bool(waits.get("elsewhere"))
+            self.asleep = True
+
+    def wake(self, by_itself: bool) -> None:
+        """The others of its team are back too, or known to be away.
+
+        Unless KT goes on ``by_itself``, one on a machine that is away is waited for as
+        long as that takes.
+        """
+        self.asleep = False
+        if self.held_for_elsewhere and not by_itself:
+            self.unsure_since = math.inf
 
 
 __all__ = ["Duty"]

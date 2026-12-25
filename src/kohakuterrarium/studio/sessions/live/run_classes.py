@@ -30,6 +30,7 @@ from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
+from kohakuterrarium.terrarium.wiring.wiring import install_output_wiring_resolver
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -350,7 +351,8 @@ async def apply_run_classes(
     creatures either way; without ``send_inputs``, or in a stopped creature, they wait for
     the user to send them. A creature whose last turn failed, or that asked and stood
     still, is still told so. The creator of one whose first task stands still is told
-    with whatever it reads next. ``restart`` is the boot that ended while it ran the
+    with whatever it reads next, and so is that of one that waited for the word of another
+    who will not write any more; with ``nudge`` that starts its turn. ``restart`` is the boot that ended while it ran the
     session: what it cut off and nobody goes on with waits for the user, by its name.
     """
     stopped: list[str] = []
@@ -421,6 +423,7 @@ async def apply_run_classes(
         creature = engine._creatures.get(creature_id)
         if creature is not None and creature.cut_off is not None:
             await tell_creator(engine, creature)
+    await install_output_wiring_resolver(engine).take_up(session_id, by_itself=nudge)
     if store is not None:
         await store.run(run_state.settle_owed, store)
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}

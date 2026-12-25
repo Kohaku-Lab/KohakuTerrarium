@@ -32,18 +32,26 @@ async def tell_creator(engine: Any, creature: Any) -> None:
     The creator may itself owe an answer that cannot come now; then its own creator is
     told too, and so on.
     """
-    creator_id, source = creature.parent_creature_id, creature.creature_id
+    creator_id = creature.parent_creature_id
     if not creator_id or not await stands_still(engine, creature):
         return
-    text = CUT_OFF.format(name=creature.name)
+    if leave_word(engine, creature, CUT_OFF.format(name=creature.name)):
+        note_told(creature, True)
+    if (creator := engine._creatures.get(creator_id)) is not None:
+        await tell_creator(engine, creator)
+
+
+def leave_word(engine: Any, creature: Any, text: str) -> bool:
+    """Have the creator of ``creature`` read ``text`` with its next turn, wherever it runs.
+
+    Returns whether it is known here.
+    """
+    creator_id = creature.parent_creature_id
     creator = engine._creatures.get(creator_id)
     if creator is None:
-        if _send(engine, creature, creator_id, text) is not None:
-            note_told(creature, True)
-        return
-    note_told(creature, True)
-    leave_note(creator, source, text)
-    await tell_creator(engine, creator)
+        return _send(engine, creature, creator_id, text) is not None
+    leave_note(creator, creature.creature_id, text)
+    return True
 
 
 async def take_back(engine: Any, creature: Any) -> None:
@@ -129,4 +137,12 @@ def _send(
     return task
 
 
-__all__ = ["CUT_OFF", "WAITS", "go_up", "leave_note", "take_back", "tell_creator"]
+__all__ = [
+    "CUT_OFF",
+    "WAITS",
+    "go_up",
+    "leave_note",
+    "leave_word",
+    "take_back",
+    "tell_creator",
+]

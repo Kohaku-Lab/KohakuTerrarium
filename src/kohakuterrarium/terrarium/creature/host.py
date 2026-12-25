@@ -305,6 +305,11 @@ class Creature:
         """Whether it was told to go on with what a restart cut off."""
         return self._going_on is not None
 
+    @property
+    def begins_to_go_on(self) -> bool:
+        """Whether it was told so and the word is not on its queue yet."""
+        return self._going_on is not None and not self._going_on.done()
+
     def stand_cut_off(self, cut_off: CutOff) -> None:
         """Wait with a turn that was cut off until something has it go on."""
         self.cut_off = cut_off
@@ -341,7 +346,7 @@ class Creature:
                 return
             if not self.agent.is_running:
                 raise AgentNotRunningError(f"{self.name!r} is not running")
-            await self.agent.inject_event(event)
+            self.agent.post_event(event)
         except Exception as exc:
             logger.warning(
                 "a creature was not told to go on", creature=self.name, error=str(exc)
