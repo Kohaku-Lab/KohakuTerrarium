@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.channel import ChannelMessage, plain_text
+from kohakuterrarium.core.channel import UNREAD, ChannelMessage, plain_text
 from kohakuterrarium.core.config.attention import EVERYONE, NAMED
 from kohakuterrarium.terrarium.attention.hearers import Listener, listeners_of
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, meant_by, names_in
@@ -28,9 +28,14 @@ def stamp(
     reads it at once.
     """
     sender = engine._creatures.get(message.sender_id or "")
+    unread = (message.attention or {}).get(UNREAD)
     if message.attention is None or message.attention.get(OPEN):
         message.attention = _attention(engine, graph_id, channel, message)
     desk = getattr(sender.agent, "reads_later", None) if sender is not None else None
+    if desk is not None:
+        unread = sorted(desk.unread_from(channel))
+    if unread:
+        message.attention[UNREAD] = unread
     if desk is not None:
         desk.wrote_in(channel)
         graph = engine._topology.graphs[graph_id]

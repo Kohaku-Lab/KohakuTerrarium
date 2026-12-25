@@ -157,6 +157,58 @@ async def test_a_team_reads_what_is_for_it_at_once_and_the_rest_later(tmp_path):
         assert {"M6", "M8", "M11"} <= again.read.keys() and _waits(ben) == []
 
 
+async def test_messages_that_crossed_say_so():
+    """Fault: a creature took a message written before its own last one for the answer to
+    it, and two of them changed one file back and forth."""
+    goes_on = asyncio.Event()
+
+    class Slow(_Reader):
+        async def chat(self, messages, **kwargs):
+            async for piece in super().chat(messages, **kwargs):
+                yield piece
+            await goes_on.wait()
+
+    async with Terrarium() as engine:
+        ann_reads, ben_reads = Slow(), _Reader()
+        ann = await engine.add_creature(
+            AgentConfig(name="ann", system_prompt="You are ann."), llm=ann_reads
+        )
+        ben = await engine.add_creature(
+            AgentConfig(name="ben", system_prompt="You are ben."),
+            llm=ben_reads,
+            graph=ann.graph_id,
+        )
+        for one, other in ((ann, ben), (ben, ann)):
+            await engine.connect(one, other, channel="shop")
+        by_ann = "(ann had not read your last message here when writing this.)"
+        by_ben = "(ben had not read your last message here when writing this.)"
+
+        async def say(text, sender):
+            await _say(engine, ann.graph_id, "shop", text, sender)
+
+        # ann writes M2 while M1 waits until her model has answered.
+        turn = asyncio.create_task(ann.agent.run("begin"))
+        await wait_until(lambda: ann_reads.call_count == 1)
+        await say("M1 @ann blue it is", ben)
+        await say("M2 @ben red it is", ann)
+        await wait_until(lambda: "M2" in ben_reads.read)
+        assert ben_reads.given.count(by_ann) == 1
+        goes_on.set()
+        await turn
+        await wait_until(lambda: "M1" in ann_reads.read)
+        assert ann_reads.given.count(by_ben) == 1
+
+        # What answers a message that was read is as usual.
+        await wait_until(lambda: not ben.agent.is_processing)
+        await say("M3 @ann red then", ben)
+        await wait_until(lambda: "M3" in ann_reads.read)
+        assert ann_reads.given.count(by_ben) == 1
+        await wait_until(lambda: not ann.agent.is_processing)
+        await say("M4 @ben good", ann)
+        await wait_until(lambda: "M4" in ben_reads.read)
+        assert ben_reads.given.count(by_ann) == 1
+
+
 async def test_a_line_is_as_fast_beside_a_root_that_follows_the_team(tmp_path):
     """Fault: the root of a recipe hears every channel, and a line of two had two
     listeners then and waited for silence."""
