@@ -249,6 +249,7 @@ Cut the conversation off at a message without answering. Returns
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/model` | Switch the model: `{model}`. |
+| `GET \| PUT {creature}/pictures` | [The model that draws](#get-apisettingspictures): `{model, last_pictures}`; `null` follows the config or the setting, and what is not named stays. Answers `{has}`, for a creature with the tool also `model`, `name`, `works`, `whose` (`here`, `creature`, `settings`, `nobody`), `last_pictures`, `last_whose` and `references`. |
 | `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
@@ -1373,6 +1374,27 @@ never, and the number that the switch on the page sets.
 - Body: `{"tokens": 150000}`; `0` turns it off.
 - Response: as from `GET`.
 - 400 for what is no whole number from 0 on.
+
+#### `GET /api/settings/pictures`
+
+`{"model", "last_pictures", "usual", "models", "providers"}`. `model` is the default model that
+draws, `provider/model`, empty while `usual` draws; `last_pictures` is `-1` while the creature
+decides. `models` lists every one with `available`, `format` and what it can do.
+
+#### `PUT /api/settings/pictures`
+
+- Body: `{"model", "last_pictures"}`; what is not named stays, `null` takes it back.
+- Response: as from `GET`. 400 for a provider that does not exist or a number over 16.
+
+#### `POST /api/settings/pictures/models`
+
+- Body: `{"provider", "model", "format"}`; `format` is `openai`, `gemini` or empty for the usual
+  one of the provider.
+- Response: the row of the model as in `models`.
+
+#### `DELETE /api/settings/pictures/models`
+
+Removes a model that was added: `?provider=&model=`.
 
 #### `GET /api/settings/models`
 
