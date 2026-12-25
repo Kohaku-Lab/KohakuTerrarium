@@ -35,7 +35,6 @@ from kohakuterrarium.studio.sessions.cluster.members import (
 )
 from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
-from kohakuterrarium.terrarium.multi_node.group.returned import settle_told
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -330,12 +329,6 @@ async def bring_sessions_back(service: Any, node: str) -> None:
     teams_changed(service)
 
 
-async def follow_teams(service: Any, node: str) -> None:
-    """Part the teams of a machine whose sessions share nothing, now that they are back."""
-    here = [graph for graph, at in graph_homes(service).items() if at == node]
-    await settle_told(service, here, only_apart=True)
-
-
 async def keep_trying(service: Any, node: str) -> None:
     """Bring back a little later what a passing failure kept away from a machine.
 
@@ -346,7 +339,6 @@ async def keep_trying(service: Any, node: str) -> None:
     while True:
         for place in await returns.due(node):
             await _bring_one_back(service, place, again=True)
-            await follow_teams(service, node)
 
 
 def _is_missed_by_team(service: Any, place: Place) -> bool:
@@ -373,7 +365,6 @@ def missed_sessions(service: Any) -> dict[Place, FailedReturn]:
 async def try_now(service: Any, place: Place) -> FailedReturn | None:
     """Bring a session back because the user asks for it; why it failed again."""
     await _bring_one_back(service, place)
-    await follow_teams(service, place[0])
     return missed_sessions(service).get(place)
 
 
@@ -426,7 +417,6 @@ __all__ = [
     "bring_sessions_back",
     "by_presence",
     "expect_members",
-    "follow_teams",
     "is_missed",
     "keep_trying",
     "know_folders",
