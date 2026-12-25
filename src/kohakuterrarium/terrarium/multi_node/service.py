@@ -64,6 +64,7 @@ from kohakuterrarium.terrarium.multi_node.channels import (
 )
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
+from kohakuterrarium.terrarium.multi_node.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
 from kohakuterrarium.terrarium.multi_node.replication import (
@@ -1038,6 +1039,10 @@ class MultiNodeTerrariumService(
             await self._ensure_channel_replicated(
                 target_home, target_graph, channel, direction=direction
             )
+            if direction == "listen" and self._cluster_members_for(target_graph):
+                await send_earlier(
+                    self, target_graph, creature_id, channel, target_home
+                )
         await self._route_per_creature(
             creature_id,
             lambda svc: svc.wire_creature(

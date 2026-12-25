@@ -100,7 +100,10 @@ def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> 
     if others and not any(one.is_unknown for one in listeners):
         names = ", ".join(sorted(one.name for one in listeners)) or "nobody"
         unknown = ", ".join(f"@{name}" for name in dict.fromkeys(others))
-        lines.append(f"Nobody here is called {unknown}. Listeners: {names}.")
+        lines.append(
+            f"Nobody here is called {unknown}. Listeners: {names}. "
+            "Who joins under that name reads it then."
+        )
     return " ".join(lines)
 
 

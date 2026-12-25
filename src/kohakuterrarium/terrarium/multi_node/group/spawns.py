@@ -328,6 +328,7 @@ class HostSpawns:
                             channel,
                             direction,
                             caller_id=creature_id,
+                            task_follows=bool(order["task"]),
                         )
                     except (KTError, KeyError) as exc:
                         raise SpawnRefused(

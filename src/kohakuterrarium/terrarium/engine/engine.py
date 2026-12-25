@@ -877,10 +877,16 @@ class Terrarium:
         if live is not None:
             live.description = info.description
         if attention is not None:
-            look_again(self, gid)
+            await self._look_again(gid)
         self._emit_channel_change(gid, name)
         await _checkpoint.checkpoint(self, gid)
         return info
+
+    async def _look_again(self, gid: str) -> None:
+        """Follow a new rule of a channel. A creature that now waits for another turn
+        to read may be the one whose word somebody waited for."""
+        look_again(self, gid)
+        await _wiring.install_output_wiring_resolver(self).rests()
 
     async def take_attention(
         self, graph: GraphRef, channels: dict[str, dict[str, Any]]
@@ -896,7 +902,7 @@ class Terrarium:
                 changed.append(name)
         if not changed:
             return
-        look_again(self, gid)
+        await self._look_again(gid)
         for name in changed:
             self._emit_channel_change(gid, name)
         await _checkpoint.checkpoint(self, gid)

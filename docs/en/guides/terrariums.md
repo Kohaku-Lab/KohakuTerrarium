@@ -165,7 +165,9 @@ On the web page a channel is a chat room. Choose it under **Channels** in the li
 - **Reply** on a message quotes it.
 - The list of members beside the room shows who listens and who writes, and lets you change that. A creature of the
   session joins there with one click, **New creature…** starts another, and a removal can be undone.
-- A new member does not get the earlier messages. It can read them itself with `group_channel`.
+- A new member gets the earlier messages that are still open: of the last 200 those that nobody answered with
+  **Reply** and that name nobody else. One that names it, it reads at once; of the others the last 20 come with its next
+  turn. It can read all earlier messages itself with `group_channel`.
 - The list of members also stops one creature: **Stop …** ends what it does now, the others go on.
 - While somebody works there, a red stop stands beside the text field. It stops all of them at once, also a team that
   goes on answering itself. What they told each other until then stays, and they read it with your next message.

@@ -13,6 +13,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.guest.talk import send
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until
 
@@ -433,3 +434,74 @@ async def test_who_waited_for_a_word_when_kt_restarted_is_told_when_none_comes(
         assert "nothing to say" in read_by(model)
     finally:
         await engine.shutdown()
+
+
+async def test_who_comes_later_reads_what_was_asked_before(models, tmp_path):
+    """Fault: a question asked before the other member existed was never read by it."""
+    say = "send_channel"
+    questions = [
+        (say, {"channel": "pair", "message": text})
+        for text in ("ALL: who has the plan?", "@right which port?")
+    ]
+    models["left"] = Reader(
+        [
+            ScriptEntry(match="do left", calls=questions),
+            on("PORT 8000", "group_send", to="lead", message="RESULT of left"),
+            "left waits",
+        ]
+    )
+    models["right"] = right = Reader(
+        [on("which port?", say, channel="pair", message="PORT 8000"), "done"]
+    )
+    rooms = [
+        ("group_channel", {"action": action, "channel": "pair"})
+        for action in ("create", "unwire")
+    ]
+    model = Reader(
+        [
+            ScriptEntry(match="begin", calls=[*rooms, spawn(tmp_path, "left", "pair")]),
+            ScriptEntry(match="go on", calls=[spawn(tmp_path, "right", "pair")]),
+            "ok",
+        ]
+    )
+    models["lead"] = model
+    async with Terrarium(pwd=str(tmp_path), session_dir=tmp_path / "s") as engine:
+        lead = await engine.add_creature(
+            lead_config(tmp_path), llm=model, is_privileged=True
+        )
+        await lead.run("begin")
+        asked = "which port?"
+        room = engine._environments[lead.graph_id].shared_channels.get("pair")
+        await wait_until(lambda: any(asked in m.content for m in room.history))
+        await lead.run("go on")
+        await wait_until(lambda: "RESULT of left" in read_by(model), what="the result")
+        first = read(right.call_log[0])
+        for text in ("do right", asked, "who has the plan?"):
+            assert first.count(text) == 1
+
+        # Without a task only the one that is named begins a turn.
+        service = LocalTerrariumService(engine)
+        late = {}
+        for name in ("named", "other"):
+            config = AgentConfig(name=name, input=InputConfig(type="none"))
+            late[name] = llm = Reader(["read"] * 3)
+            await engine.add_creature(config, llm=llm, graph=lead.graph_id)
+        pair = lead.graph_id, "pair"
+        await service.send_channel_message(*pair, "@named are you there?")
+        for name in ("other", "named"):
+            member = team(engine)[name].creature_id
+            for way in ("send", "listen"):
+                await service.wire_creature(lead.graph_id, member, "pair", way)
+        await wait_until(lambda: late["named"].call_log, what="named to read")
+        assert "are you there?" in read_by(late["named"])
+        assert not late["other"].call_log
+        other = team(engine)["other"]
+        await other.run("hello")
+        assert "who has the plan?" in read_by(late["other"])
+        assert asked not in read_by(late["other"]), "that was for somebody else"
+        for on_it in (False, True):
+            await service.wire_creature(
+                lead.graph_id, other.creature_id, "pair", "listen", enabled=on_it
+            )
+        await other.run("once more")
+        assert read_by(late["other"]).count("who has the plan?") == 1

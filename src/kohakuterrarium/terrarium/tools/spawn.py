@@ -13,6 +13,7 @@ from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.packages.resolve import is_package_ref
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.attention.earlier import will_join
 from kohakuterrarium.terrarium.child_model import (
     caller_model,
     model_payload,
@@ -307,6 +308,7 @@ async def _set_to_work(
         )
     )
     for channel in asked.channels:
+        will_join(child, channel, task_follows=bool(asked.task))
         failure = await _wire(gctx, child, channel, across=across)
         if failure:
             return (

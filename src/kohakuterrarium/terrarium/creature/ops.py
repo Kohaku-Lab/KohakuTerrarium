@@ -41,6 +41,7 @@ from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.attention.earlier import give_earlier
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.resume.staged import sent_name
@@ -191,7 +192,7 @@ def wire_creature_on_engine(
         )
         if channel not in creature.listen_channels:
             creature.listen_channels.append(channel)
-            _channels.tell_of_earlier(engine, creature, channel)
+            give_earlier(engine, creature, channel)
     else:
         _topo.set_send(engine._topology, creature_id, channel, sending=True)
         if channel not in creature.send_channels:

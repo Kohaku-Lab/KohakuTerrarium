@@ -14,6 +14,7 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.multi_node.channel_edits import note_deleted
+from kohakuterrarium.terrarium.multi_node.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
@@ -243,15 +244,26 @@ class ClusterChanges:
         direction: str,
         *,
         caller_id: str = "",
+        task_follows: bool = False,
     ) -> dict[str, Any]:
         """Declare the channel on the creature's machine where needed, then wire it.
 
-        Who made a channel is known on that creature's machine.
+        Who made a channel is known on that creature's machine. ``task_follows``: the
+        creature is new and gets its first task next.
         """
         part = self._part_of(creature_id)
         graph_id, missing = part["graph_id"], not _has(part, channel)
         beside = [p for p in self._having(channel) if p["machine"] == part["machine"]]
         edge = {"creature_id": creature_id, "channel": channel, "direction": direction}
+        if direction == "listen":
+            await send_earlier(
+                self._service,
+                self._gctx.caller.graph_id,
+                creature_id,
+                channel,
+                part["machine"],
+                task_follows=task_follows,
+            )
         if missing and beside:
             async with one_name(
                 self._service, creature_id, graph=self._gctx.caller.graph_id

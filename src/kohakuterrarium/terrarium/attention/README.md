@@ -13,6 +13,7 @@ The rule itself, its fields and what may stand in a config are in
 | `stamp.py` | writes `ChannelMessage.attention` when a message is sent |
 | `rule.py` | the rule of one creature in one channel, and whether it reads a message at once |
 | `watch.py` | puts the rule on the channel triggers of an engine and follows its changes |
+| `earlier.py` | what a new listener is given of the messages from before it came |
 | `settings.py` | the default of the whole KT (`attention.json`) |
 
 ## The mark on a message
@@ -27,6 +28,16 @@ A message without the mark is read at once.
 the text names or answers somebody unknown here. The machine that receives it then looks
 again for its own listeners. Machines tell each other their listeners with the message
 `listeners` (`laboratory/adapters/terrarium/listeners.py`).
+
+## Who comes later
+
+A creature that begins to listen gets the open messages of the channel: those of the last
+200 that nobody answered with `reply_to`, that are no answer themselves and name nobody
+else. One that names it, or answers it, is read at once; of the others the last 20 wait for
+its next turn. With a first task on the way all wait for that. It gets nothing from before
+its own last message there or before it left the channel. `will_join` notes what only the
+one that wires it knows; the host sends a machine the messages of the others with it
+(`multi_node/earlier.py`).
 
 ## Reading later
 

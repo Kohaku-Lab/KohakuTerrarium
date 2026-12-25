@@ -50,6 +50,7 @@ from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.session.own.resuming import sifted_config
+from kohakuterrarium.terrarium.attention.earlier import Joining
 from kohakuterrarium.terrarium.child_model import names_own_model
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
@@ -172,6 +173,9 @@ class Creature:
     created_name: str = ""
     # Ids the creature had in earlier runs; they mean it only in its own graph.
     former_ids: tuple[str, ...] = ()
+    # When it stopped listening to a channel, and what is known of one it will join.
+    left_channels: dict[str, float] = field(default_factory=dict, repr=False)
+    joining: dict[str, Joining] = field(default_factory=dict, repr=False)
     # The id of its picture (see ``kohakuterrarium.looks``); empty until it is in a graph.
     look: str = ""
     # Its Drives that stopped and need the user, as the Drive runtime last told.
