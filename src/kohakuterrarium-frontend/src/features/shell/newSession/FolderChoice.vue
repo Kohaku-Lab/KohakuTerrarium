@@ -6,7 +6,7 @@
 <script setup>
 import { useOnce } from "@/design/dom/useOnce"
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
-import { FolderSheet } from "@/features/shell/newSession/lazySheets"
+import { FolderSheet } from "@/features/shell/newSession/laterFolderSheet"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 
