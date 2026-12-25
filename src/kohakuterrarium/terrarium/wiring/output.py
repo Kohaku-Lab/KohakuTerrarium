@@ -403,7 +403,7 @@ class TerrariumOutputWiringResolver:
         if problem:
             due = not told_before
         else:
-            due = is_waited_for(self._engine, creature)
+            due = await is_waited_for(self._engine, creature)
         if not due:
             return
         creature.owes_answer = False

@@ -36,11 +36,22 @@ for _ in $(seq 100); do
 done
 eval "$(dbus-launch --sh-syntax)"
 printf 'DBUS_SESSION_BUS_ADDRESS=%s\n' "$DBUS_SESSION_BUS_ADDRESS" > "$RUN/bus"
-trap 'kill $DBUS_SESSION_BUS_PID $SCREEN 2>/dev/null' EXIT
+silence() {
+    [ "$KT_SOUND" = output ] || return
+    pactl list short modules | grep "sink_name=$PULSE_SINK" | cut -f 1 |
+        xargs -r -n 1 pactl unload-module
+}
+trap 'silence
+    kill $DBUS_SESSION_BUS_PID $SCREEN 2>/dev/null' EXIT
 trap 'exit 0' TERM INT
 # Sound that nobody hears, without which some programs do not play; a recording of
-# "default" has it. The user's own computer has its own.
-if [ -z "$KT_RUN" ]; then
+# "default" has it. On the user's own computer KT_SOUND says how: with a sound server of
+# this desk, or with one more output of the server of the user, named PULSE_SINK.
+if [ "$KT_SOUND" = output ]; then
+    silence
+    pactl load-module module-null-sink "sink_name=$PULSE_SINK" \
+        sink_properties=device.description=KohakuTerrarium
+elif [ -z "$KT_RUN" ] || [ "$KT_SOUND" = server ]; then
     rm -f "$RUN/sound"
     pulseaudio -n --exit-idle-time=-1 --use-pid-file=no \
         -L "module-native-protocol-unix socket=$RUN/sound auth-anonymous=1" \
