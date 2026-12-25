@@ -20,6 +20,17 @@ EXCHANGE_TEXT_LIMIT = 2000
 MAX_EXCHANGES = 20
 
 
+def with_times(
+    store: SessionStore, agent: str, exchanges: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """``exchanges`` with ``at``, when its turn began, where the record says it."""
+    if not exchanges:
+        return exchanges
+    _, tally = store.usage_events(agent)
+    began = {turn: start for turn, _, _, start, _ in tally.rows()}
+    return [{**one, "at": began.get(one["turn"])} for one in exchanges]
+
+
 def build_exchanges_payload(
     store: SessionStore,
     session_name: str,

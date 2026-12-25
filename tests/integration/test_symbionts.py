@@ -168,6 +168,8 @@ class TestSymbionts:
                 waiting = await kt_link("call", "kt_look", '{"at": "waiting"}')
                 assert f"{here}/Mine waits for approval of write" in waiting
                 assert "colour.txt" in waiting
+                asks = await kt_link("call", "kt_look", '{"at": "settings/approvals"}')
+                assert f"[Mine](/?open=session/{mine.graph_id}) for write" in asks
                 code, said = await agent.run("send", _approval(mine), "yes")
                 assert code == 1 and "for the user to give" not in said
                 said = await kt_link(answer, here)
@@ -199,6 +201,9 @@ class TestSymbionts:
             await kt_link("call", "kt_work", json.dumps({"what": "x", "session": here}))
             (item,) = await page("GET", f"/{row['id']}/work")
             assert (item["id"], item["session"]) == ("g1", here)
+            # Its line again: it hears what it had taken on.
+            said = await kt_link(*line.split())
+            assert "You were here before" in said and "g1 [" in said
 
             # The user asked it for a dark page and a key: the first it does, for every
             # browser of the user, the second is theirs.
@@ -302,12 +307,21 @@ class TestSymbionts:
                 said = await kt_link("send", "user", f"Set it at {keys}.")
                 assert "kt_point frames the very control" in said
                 assert "key.edit:, " in said and "mcp." not in said
+                # The user goes from a session to its page and writes about "it".
+                await says(type="here", place=f"session/{mine.graph_id}", visible=True)
+                await says(type="here", place="symbionts", visible=True)
                 await says(type="here", place="", layout="computer", visible=False)
                 looking = asyncio.create_task(kt_link(*at_page))
                 await says(type="answer", ask=(await hears())["ask"], controls=[])
                 said = await looking
                 assert "behind something else" in said
                 assert "The user went through all of it." in said
+                await page("POST", f"/{row['id']}/messages", text="is it expensive?")
+                said = await kt_link("wait", "--for", "0")
+                assert "is it expensive?" in said and f"in commands: {here}" in said
+                assert 'at the session "Mine" last' in said and "second idle" in said
+                entry, *_ = (await page("GET", f"/{row['id']}/timeline"))["entries"]
+                assert entry["text"] == "is it expensive?"
             code, said = await agent.run(
                 "call", "kt_point", "steps.1.control=key.edit", "steps.1.text=x"
             )
@@ -354,7 +368,10 @@ class TestSymbionts:
             diff = agent.folder / "fix.diff"
             diff.write_text("+ one\n")
             fix = ("ask", "user", "The fix is ready", "--show", "fix.diff")
-            said = await kt_link(*fix, "--yes", "I merge it")
+            merged = "git merge login-fix"
+            code, said = await agent.run(*fix, "--yes", "I merge it")
+            assert code == 1 and "`--then` lists no command" in said
+            said = await kt_link(*fix, "--yes", "I merge it", "--then", merged)
             fix_id = re.search(r"q_[0-9a-f]{6}", said)[0]
             diff.write_text("+ two\n")
             (asked,) = (await page("GET"))["symbionts"][0]["questions"]
@@ -364,6 +381,7 @@ class TestSymbionts:
                 wrong = shown["url"].rsplit("/", 1)[0] + "/..%2f..%2f..%2fsymbiont.json"
                 assert (await http.get(server.url + wrong)).status_code >= 400
             assert copy.content.split() == [b"+", b"one"]
+            assert [one["shown"] for one in asked["spec"]["then"]] == [merged]
             remark = {"place": "fix.diff:1", "text": "say why"}
             await answers("submit", remarks=[remark])
             said = await kt_link("wait", "--for", "30")
@@ -371,14 +389,17 @@ class TestSymbionts:
             assert "- fix.diff:1: say why" in said
             waiting = asyncio.create_task(
                 kt_link(
-                    "ask", "user", "--id", fix_id, "--show", "fix.diff", "--for", "30"
+                    *("ask", "user", "--id", fix_id, "--show", "fix.diff"),
+                    *("--then", merged, "--for", "30"),
                 )
             )
             await _is_waiting(page)
             await answers("yes")
             told, answer = (await waiting).splitlines()
             assert fix_id in told
-            assert answer == f'[answer to {fix_id} "The fix is ready"] yes'
+            head, _, orders = answer.partition("] yes. ")
+            assert head == f'[answer to {fix_id} "The fix is ready"'
+            assert "run the commands you listed" in orders
 
             # The user answers another one in words, which ends it; one more stays open.
             choice = ("--option", "Red: warm", "--option", "Blue")

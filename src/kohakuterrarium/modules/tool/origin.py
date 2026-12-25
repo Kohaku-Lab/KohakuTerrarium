@@ -1,16 +1,25 @@
-"""Tool origin: which contributor put a tool into an agent's registry."""
+"""Origin: which contributor put a tool or sub-agent into an agent's registry."""
 
 from dataclasses import dataclass
 
-TOOL_ORIGIN_KINDS = ("builtin", "package", "custom", "plugin", "mcp", "runtime")
+TOOL_ORIGIN_KINDS = (
+    "builtin",
+    "package",
+    "custom",
+    "project",
+    "plugin",
+    "mcp",
+    "runtime",
+)
 
 
 @dataclass(frozen=True)
 class ToolOrigin:
-    """The contributor of one registered tool, shown to users as ``label``.
+    """The contributor of one tool or sub-agent, shown to users as ``label``.
 
     ``kind`` is one of :data:`TOOL_ORIGIN_KINDS`; ``name`` names the package,
-    creature, plugin or MCP server, and is empty for ``builtin`` / ``runtime``.
+    creature, plugin or MCP server, or the file in a project's folder. It is empty
+    for ``builtin`` / ``runtime``.
     """
 
     kind: str

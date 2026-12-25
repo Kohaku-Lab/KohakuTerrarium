@@ -35,6 +35,7 @@ class Registry:
         self._tool_origins: dict[str, ToolOrigin] = {}
         self._disabled_tools: set[str] = set()
         self._subagents: dict[str, Any] = {}  # SubAgent type defined later
+        self._subagent_origins: dict[str, ToolOrigin] = {}
         # Tools and sub-agents that a small context has no room to describe.
         self.tools_aside: frozenset[str] = frozenset()
         self._asked_for: set[str] = set()
@@ -91,7 +92,7 @@ class Registry:
         return self._tool_origins.get(self.current_name(tool_name))
 
     def set_tool_enabled(self, tool_name: str, enabled: bool) -> bool:
-        """Turn a tool name on or off; return whether the state changed."""
+        """Turn the name of a tool or sub-agent on or off; return whether the state changed."""
         was_enabled = self.is_tool_enabled(tool_name)
         name = self.current_name(tool_name)
         self._disabled_tools = {
@@ -102,12 +103,12 @@ class Registry:
         return was_enabled != bool(enabled)
 
     def is_tool_enabled(self, tool_name: str) -> bool:
-        """Whether a tool name is on (names never turned off are on)."""
+        """Whether a tool or sub-agent is on (names never turned off are on)."""
         return self.current_name(tool_name) not in self.disabled_tools
 
     @property
     def disabled_tools(self) -> frozenset[str]:
-        """Every turned-off tool name, registered or not."""
+        """The name of every turned-off tool and sub-agent, registered or not."""
         return frozenset(map(self.current_name, self._disabled_tools))
 
     def put_aside(self, names: Iterable[str]) -> None:
@@ -149,14 +150,22 @@ class Registry:
             lines.append(info.to_prompt_line())
         return "\n".join(lines)
 
-    def register_subagent(self, subagent_name: str, subagent: Any) -> None:
-        """Register a sub-agent."""
+    def register_subagent(
+        self, subagent_name: str, subagent: Any, origin: ToolOrigin | None = None
+    ) -> None:
+        """Register a sub-agent; ``origin`` defaults to ``builtin``."""
         self._subagents[subagent_name] = subagent
+        self._subagent_origins[subagent_name] = origin or BUILTIN_ORIGIN
         logger.debug("Registered subagent", subagent_name=subagent_name)
 
     def unregister_subagent(self, subagent_name: str) -> bool:
         """Remove a sub-agent and report whether it was registered."""
+        self._subagent_origins.pop(subagent_name, None)
         return self._subagents.pop(subagent_name, None) is not None
+
+    def get_subagent_origin(self, subagent_name: str) -> ToolOrigin | None:
+        """Where a registered sub-agent comes from, None when there is none."""
+        return self._subagent_origins.get(subagent_name)
 
     def get_subagent(self, subagent_name: str) -> Any | None:
         """Get sub-agent by name."""
@@ -175,3 +184,4 @@ class Registry:
         self.tools_aside = frozenset()
         self._asked_for.clear()
         self._subagents.clear()
+        self._subagent_origins.clear()

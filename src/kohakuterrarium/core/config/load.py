@@ -654,6 +654,7 @@ def _construct_agent_config(
         tools=[_parse_tool_config(t) for t in config_data.get("tools") or []],
         subagents=[parse_subagent_config(s) for s in _listed(config_data, "subagents")],
         fork_enabled=config_data.get("fork_enabled", True),
+        project_subagents=config_data.get("project_subagents", True),
         output=_parse_output_config(config_data.get("output")),
         compact=config_data.get("compact"),
         startup_trigger=config_data.get("startup_trigger"),

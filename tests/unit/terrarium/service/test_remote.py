@@ -133,7 +133,7 @@ _OF_A_CREATURE = [
     (
         "toggle_plugin",
         ("p", True),
-        {"plugin_name": "p", "enabled": True},
+        {"plugin_name": "p", "enabled": True, "by_hand": True},
         {"enabled": True},
         {"enabled": True},
     ),
