@@ -72,11 +72,11 @@ async def test_who_is_waited_for_reads_at_once_but_not_twice_in_a_row(clock):
     one.come("a", "yard")
     assert one.opened(1001) == []
     one.come("b")
-    assert one.opened(1001) == ["b"]
+    assert one.opened(1001) == ["a", "b"]
     one.come("c")
     assert one.opened(1002) == [] and one.opened(1061) == ["c"]
     one.inbox.put(EventEnvelope(TriggerEvent(type="user_input", content="hello")))
-    assert one.opened(1062) == ["a", "hello"]
+    assert one.opened(1062) == ["hello"]
     one.come("d")
     assert one.opened(1063) == ["d"]
 

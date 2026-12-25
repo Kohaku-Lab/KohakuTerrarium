@@ -120,11 +120,15 @@ def also_read_by(
 
 
 def _only_one(listeners: list[Listener]) -> list[str] | str:
-    """The one listener there is, not counting one that only follows the team."""
+    """The one listener there is, not counting one that only follows the team.
+
+    While a machine did not say yet who listens there, everyone in place of one.
+    """
     counted = [one for one in listeners if not one.follows] or listeners
-    if len(counted) != 1:
+    known = [one.id for one in counted if not one.is_unknown]
+    if len(known) > 1:
         return []
-    return ALL if counted[0].is_unknown else [counted[0].id]
+    return known if len(known) == len(counted) else ALL
 
 
 def _named(

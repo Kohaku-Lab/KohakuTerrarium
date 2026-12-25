@@ -15,6 +15,7 @@ from kohakuterrarium.core.events import LATER
 from kohakuterrarium.core.slips.saved import told_in_slips
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.session.typed_inputs import logged_ids
+from kohakuterrarium.session.vault.io import key_text, scan_keys
 
 MAIL_PREFIX = "mail:"
 # In the meta of a slip: the messages it holds.
@@ -23,6 +24,14 @@ TOLD_MAIL = "mail"
 
 def _read(store: Any, agent: str) -> list[dict[str, Any]]:
     return list(store.state.get(f"{MAIL_PREFIX}{agent}") or ())
+
+
+def with_mail(store: Any) -> set[str]:
+    """Every agent for which something waited, also one that had no turn yet."""
+    keys = map(key_text, scan_keys(store.state))
+    return {
+        key.removeprefix(MAIL_PREFIX) for key in keys if key.startswith(MAIL_PREFIX)
+    }
 
 
 def keep(store: Any, agent: str, waiting: list[dict[str, Any]]) -> None:
@@ -99,4 +108,12 @@ def carry_later(
         dest.state[f"{MAIL_PREFIX}{agent}"] = kept
 
 
-__all__ = ["MAIL_PREFIX", "carry_later", "keep", "left_unread", "settle", "until_kept"]
+__all__ = [
+    "MAIL_PREFIX",
+    "carry_later",
+    "keep",
+    "left_unread",
+    "settle",
+    "until_kept",
+    "with_mail",
+]

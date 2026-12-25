@@ -57,7 +57,12 @@ def is_message(message_id: Any, wanted: str) -> bool:
 
 
 def plain_text(content: Any) -> str:
-    """The text of a message, with pictures and files by name."""
+    """The text of a message, with pictures and files by name.
+
+    What is neither text nor a list of parts is told as Python prints it.
+    """
+    if not isinstance(content, str | list | None):
+        return str(content)
     parts = normalize_content_parts(content)
     if parts is None or isinstance(parts, str):
         return parts or ""

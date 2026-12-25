@@ -61,7 +61,7 @@ from kohakuterrarium.session.store.team.latecomers import meta_without
 from kohakuterrarium.session.store.team.steps import is_team_row
 from kohakuterrarium.session.store.team.then import left_unsaid, team_then
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
-from kohakuterrarium.session.unread_mail import MAIL_PREFIX, carry_later
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX, carry_later, with_mail
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -545,9 +545,8 @@ def _fill_child(
     dest._subagent_runs.clear()
     dest._global_event_id = 0
     dest._restore_counters()
-    for agent in saved_agents(source):
-        if agent not in later:
-            carry_later(source, dest, agent, cut.left_behind(agent))
+    for agent in (with_mail(source) | cut.behind) - later:
+        carry_later(source, dest, agent, cut.left_behind(agent))
     _copy_branch_views(source, dest)
     were, maybe = left_unsaid(source, then, moment, cut.wrote, cut.behind)
     if were or maybe:

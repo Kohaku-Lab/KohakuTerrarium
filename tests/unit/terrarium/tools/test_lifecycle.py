@@ -6,17 +6,12 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.terrarium.tools import lifecycle
-from tests.unit.terrarium.tools.team import call, family, graph_of, link
+from tests.unit.terrarium.tools.team import call, graph_of, link, living_family
 
 
 @pytest.fixture
 async def engine():
-    engine = await family(start=True)
-    for creature in engine.list_creatures():
-        agent = creature.agent
-        agent._paused = False
-        agent.pause = lambda agent=agent: setattr(agent, "_paused", True)
-        agent.resume = lambda agent=agent: setattr(agent, "_paused", False)
+    engine = await living_family()
     yield engine
     await engine.shutdown()
 

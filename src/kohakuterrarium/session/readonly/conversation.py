@@ -18,12 +18,13 @@ def said_with(store: SessionStore, agent: str) -> list[dict] | None:
     forks without one. What this file lacks is replayed from the events, without what
     tools returned (blocking).
     """
+    by_workers = bool(workers_of(store.meta))
+    # Asked before the conversation is read: another machine may save a newer one now.
+    behind = by_workers and _is_behind(store, agent)
     saved = store.load_conversation(agent)
     if saved is None:
-        lacking = workers_of(store.meta) or is_fork_of_2_x(store.meta.get)
-    else:
-        lacking = workers_of(store.meta) and _is_behind(store, agent)
-    if not lacking:
+        behind = by_workers or is_fork_of_2_x(store.meta.get)
+    if not behind:
         return saved
     talk = [e for e in store.get_events(agent) if e.get("type") not in _TOOL_WORK]
     view = load_persisted_branch_view(store, agent)
