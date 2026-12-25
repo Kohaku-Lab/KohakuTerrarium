@@ -62,7 +62,7 @@ tags:
 | `startup_trigger` | dict \| str | `null` | 否 | 启动时触发一次的触发器。`{prompt: "..."}`，或只写文字。 |
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给供应商前，删除孤立的 tool-call / tool-result 片段。 |
-| `pwd_guard` | str | `"warn"` | 否 | 工作文件夹之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作文件夹只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
+| `pwd_guard` | str | `"warn"` | 否 | 工作文件夹之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作文件夹只是默认位置，不是沙盒；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自己定义的格式。用 `native` 时，供应商要支持工具调用。 |
 | `mcp_servers` | list | `[]` | 否 | 这只生物的 MCP 服务器。见[下面](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 插件。见 [插件](#插件)。 |

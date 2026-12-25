@@ -518,6 +518,7 @@ describe("HistoryPage: finding sessions", () => {
       search: "recent",
       refresh: false,
       sort: "created_at",
+      studio: false,
     })
     expect(w.text()).toContain("My project")
     expect(w.text()).not.toContain("file-key")

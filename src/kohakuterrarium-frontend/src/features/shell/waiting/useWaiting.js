@@ -109,6 +109,7 @@ function create() {
       rows,
       chatOf: chatStoreOf,
       settledAt: (key) => settled.get(key) || 0,
+      readAt: conversations.readAt,
       answered: (item) => answered.value.has(askedId(item) || waiterKey(item.sessionId, item.who)),
     })
   // An agent that manages KT from outside asks on its own page, in no session.

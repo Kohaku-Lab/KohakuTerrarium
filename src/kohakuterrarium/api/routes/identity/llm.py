@@ -10,7 +10,6 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.core.config import words as config_words
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
@@ -40,8 +39,9 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     remove_profile,
     save_profile_record,
 )
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 
+config_words = deferred_module("kohakuterrarium.core.config.words")
 look = deferred("kohakuterrarium.studio.setup.connect.look:look")
 
 router = Router()

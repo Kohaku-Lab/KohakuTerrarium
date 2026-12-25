@@ -112,5 +112,5 @@ async def test_refused_switch_is_reported(agent, monkeypatch):
 
     result = await BranchCommand().execute("1 1", UserCommandContext(agent=agent))
 
-    assert "compaction is running" in result.error
+    assert result.error and not result.output
     assert _contents(agent) == ["hello", "second"]

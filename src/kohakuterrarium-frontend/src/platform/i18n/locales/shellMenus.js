@@ -277,7 +277,7 @@ export default {
     "budget.axis.turn": "Modellaufrufe",
     "budget.axis.walltime": "Sekunden",
     "budget.axis.tool_call": "Werkzeugaufrufe",
-    "budget.axis.cost": "Geld, mit Subagenten und gestarteten Kreaturen",
+    "budget.axis.cost": "Geld, mit Sub-Agenten und gestarteten Kreaturen",
     "budget.ownAndTeam": "Selbst ${own}, gestartete Kreaturen ${team} ({who})",
     "budget.uncounted.price": "Nicht gezählt: Modelle, deren Preis KT nicht kennt.",
     "budget.uncounted.subscription": "Nicht gezählt: Modelle, die dein Abo bezahlt.",

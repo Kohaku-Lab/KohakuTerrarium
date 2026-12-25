@@ -165,7 +165,8 @@ def _told(path: Path) -> dict[str, dict]:
 
 
 async def _opened(path: Path, tmp_path: Path) -> dict[str, str]:
-    engine = await Terrarium.resume(str(path), pwd=str(tmp_path))
+    """The secrets of the team in the file, once its user allowed all of it."""
+    engine = await Terrarium.resume(str(path), pwd=str(tmp_path), use_all_parts=True)
     async with engine:
         return _secrets_of(engine)
 
@@ -328,7 +329,10 @@ async def test_the_keys_in_an_older_file_are_not_given_away(
     assert _found_in(_taken_away(path, tmp_path / "copy.kohakutr")) == set()
     assert path.read_bytes() == before
 
-    # Opening it keeps them here; the config file gives its own key as it is now.
+    # Opening it keeps them here, also those of servers that wait for the user's yes;
+    # the config file gives its own key as it is now.
+    async with await Terrarium.resume(str(path), pwd=str(tmp_path)) as engine:
+        assert not any(one.agent.config.mcp_servers for one in engine.list_creatures())
     assert await _opened(path, tmp_path) == HERE
     assert await _opened(path, tmp_path) == HERE
     now = resolve_resume_path(path)

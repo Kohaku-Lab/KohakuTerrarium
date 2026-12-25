@@ -312,7 +312,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "已达 ${limit} 的金额上限：连同子代理已用了 ${used}",
         "金額の上限 ${limit} に達しました：サブエージェントを含めて ${used} を使いました",
         "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
-        "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
+        "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Sub-Agenten",
     ),
     "the money limit of ${limit} is reached: ${used} used, ${own} by itself and ${team} by the creatures it spawned ({who})": (
         "已達 ${limit} 的金額上限：已用了 ${used}，自己 ${own}，它生出的生物 ${team}（{who}）",
@@ -340,14 +340,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "子代理或压缩的模型花的钱不算进金额上限：KT 不知道它的价格。",
         "サブエージェントか圧縮のモデルの費用は金額の上限に数えません：KT は価格を知りません。",
         "하위 에이전트나 압축 모델의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다.",
-        "Was das Modell eines Subagenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht.",
+        "Was das Modell eines Sub-Agenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht.",
     ),
     "What the model of a sub-agent or a compaction costs is not counted for the money limit: a subscription pays for it.": (
         "子代理或壓縮的模型花的錢不算進金額上限：由訂閱支付。",
         "子代理或压缩的模型花的钱不算进金额上限：由订阅支付。",
         "サブエージェントか圧縮のモデルの費用は金額の上限に数えません：サブスクリプションに含まれます。",
         "하위 에이전트나 압축 모델의 비용은 금액 한도에 포함되지 않습니다: 구독으로 지불됩니다.",
-        "Was das Modell eines Subagenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: Ein Abo bezahlt es.",
+        "Was das Modell eines Sub-Agenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: Ein Abo bezahlt es.",
     ),
     "What {name} costs is not counted for the money limit: KT does not know its price.": (
         "{name} 花的錢不算進金額上限：KT 不知道它的價格。",

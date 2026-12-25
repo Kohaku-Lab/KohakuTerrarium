@@ -33,7 +33,9 @@ def closed_session(path):
 def family(path):
     """Bytes and time of every file beside ``path``, by name."""
     return {
-        p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in path.parent.iterdir()
+        p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+        for p in path.parent.iterdir()
+        if p.is_file()
     }
 
 

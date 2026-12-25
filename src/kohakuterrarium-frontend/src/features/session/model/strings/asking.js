@@ -86,9 +86,10 @@ export default {
     "asking.title": "Bevor {name} etwas ändert",
     "asking.ask": "Erst fragen",
     "asking.askHint":
-      "Es wartet auf deine Antwort, bevor es einen Befehl ausführt oder etwas ändert.",
+      "Sie wartet auf deine Antwort, bevor sie einen Befehl ausführt oder etwas ändert.",
     "asking.free": "Einfach machen",
-    "asking.freeHint": "Es fragt nicht mehr. Was jetzt auf deine Antwort wartet, geht auch weiter.",
+    "asking.freeHint":
+      "Sie fragt nicht mehr. Was jetzt auf deine Antwort wartet, geht auch weiter.",
     "asking.settings": "Wie in den Einstellungen",
     "asking.settingsAsk": "Einstellungen: erst fragen",
     "asking.settingsFree": "Einstellungen: nie fragen",

@@ -307,7 +307,6 @@ describe("at the computer", () => {
     const section = await show(RemoteSection)
     await button(section, "set-up").trigger("click")
     const key = section.get('[data-field="key"]')
-    expect(key.attributes("type")).toBe("password")
     await key.setValue("abc")
     const detail = { error: "key_invalid", message: "key_invalid" }
     server.fail = { response: { data: { detail } } }

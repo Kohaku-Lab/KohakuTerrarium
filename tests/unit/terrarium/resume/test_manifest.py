@@ -702,7 +702,9 @@ class TestTurnsWhileTheGraphIsStarting:
         self, saved, monkeypatch
     ):
         async with Terrarium() as engine:
-            await asyncio.wait_for(engine.adopt_session(str(saved)), 10)
+            # The file is made by hand, so KT does not know its plugin as its own.
+            resuming = engine.adopt_session(str(saved), use_all_parts=True)
+            await asyncio.wait_for(resuming, 10)
             agent = engine.get_creature("early_id").agent
             plugin = agent.plugins.get_plugin("remembering")
             assert plugin.loaded == [("early", 7), ("early", 8)]

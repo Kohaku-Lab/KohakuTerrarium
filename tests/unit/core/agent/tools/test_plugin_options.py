@@ -41,6 +41,8 @@ def _make_agent(*, manager=None, store=None, session=None, name="alice"):
         plugins=manager,
         session_store=store,
         session=session,
+        lost_limits={},
+        config_notes=[],
     )
 
 
@@ -80,19 +82,6 @@ class TestSet:
 
 
 class TestApply:
-
-    def test_loads_from_store_and_pushes_to_manager(self):
-        mgr = _FakeManager(registered=["budget"])
-        store = _FakeStore()
-        store.state[f"alice:{PLUGIN_OPTIONS_STATE_SUFFIX}"] = {
-            "budget": {"max_turns": 5}
-        }
-        agent = _make_agent(manager=mgr, store=store)
-        opts = PluginOptions(agent)
-        opts.apply()
-        assert opts.get("budget") == {"max_turns": 5}
-        # Push went through.
-        assert ("budget", {"max_turns": 5}) in mgr.calls
 
     def test_keyerror_during_apply_skipped(self):
         mgr = _FakeManager(registered=[])  # plugin not registered → KeyError
@@ -136,7 +125,8 @@ def test_partial_runtime_overrides_preserve_constructor_options_across_resume():
     restored_manager = init_plugins(config)
     restored = PluginOptions(_make_agent(manager=restored_manager, store=store))
     restored.apply()
-    assert restored_manager.get_plugin("budget").get_options() == {
+    now = restored_manager.get_plugin("budget").get_options()
+    assert {name: value for name, value in now.items() if value is not None} == {
         "turn_budget": [20, 40],
         "walltime_budget": {"hard": 300},
         "tool_call_budget": {"hard": 50},

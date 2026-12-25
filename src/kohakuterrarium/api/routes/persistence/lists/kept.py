@@ -11,7 +11,6 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.raising.generations import Generations
 from kohakuterrarium.studio.raising.record import Records
 from kohakuterrarium.studio.sessions.live.tracking import (
     GENERATION,
@@ -19,7 +18,10 @@ from kohakuterrarium.studio.sessions.live.tracking import (
     kept_by,
     kept_files,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import file_key, stat_of
+
+Generations = deferred("kohakuterrarium.studio.raising.generations:Generations")
 
 # What a file said about its start, and the state of the file then.
 _read: dict[str, tuple[tuple, Any]] = {}
