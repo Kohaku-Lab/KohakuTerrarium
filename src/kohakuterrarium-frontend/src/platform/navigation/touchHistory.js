@@ -18,6 +18,8 @@ const DROPPED = "ktDropped"
 const KEPT_PAGES = 30
 // A traversal normally answers within a frame; past this the count is taken as it stands.
 const TRAVERSAL_MS = 1000
+// A page that is still there this long after it began to load again stays.
+const LEAVING_MS = 30_000
 const GESTURES = ["click", "touchend", "keydown"]
 
 const overlays = []
@@ -28,6 +30,9 @@ let dropped = 0
 let traversing = null
 // Whether the last traversal led nowhere.
 let stuck = false
+// Set while the page loads again, and what loads it once the traversal has answered.
+let leaving = null
+let load = null
 let syncTimer = null
 let listening = false
 // Whether this page was used since it loaded, and the entries left alone until then.
@@ -66,7 +71,7 @@ function sync() {
   syncTimer = null
   if (traversing !== null) return
   const extra = depth() - levels()
-  spare = mayDrop() ? 0 : Math.max(0, extra)
+  spare = mayDrop() && leaving === null ? 0 : Math.max(0, extra)
   if (spare) return
   if (extra > 0) {
     traversing = setTimeout(giveUp, TRAVERSAL_MS)
@@ -92,7 +97,24 @@ function sync() {
 function settle() {
   clearTimeout(traversing)
   traversing = null
+  const waiting = load
+  load = null
+  waiting?.()
   scheduleSync()
+}
+
+/**
+ * Call `reload()`, which loads the page again. A browser gives a load up for a traversal, so
+ * one that is under way ends first and no other begins while the page is still there.
+ */
+export function leavePage(reload) {
+  clearTimeout(leaving)
+  leaving = setTimeout(() => {
+    leaving = null
+    scheduleSync()
+  }, LEAVING_MS)
+  if (traversing === null) reload()
+  else load = reload
 }
 
 /** No answer came. When the entries to take back are no longer there, the count goes on without them. */
@@ -219,9 +241,8 @@ export function _resetTouchHistoryForTests() {
   pages = nav = null
   dropped = 0
   stuck = false
-  clearTimeout(traversing)
-  clearTimeout(syncTimer)
-  traversing = syncTimer = null
+  for (const timer of [traversing, syncTimer, leaving]) clearTimeout(timer)
+  traversing = syncTimer = leaving = load = null
   listening = used = false
   spare = 0
   window.removeEventListener("popstate", onPopState)
