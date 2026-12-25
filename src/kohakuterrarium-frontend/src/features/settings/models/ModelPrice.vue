@@ -1,6 +1,6 @@
 <template>
   <span v-if="text" data-model-price> · {{ text }}</span>
-  <button v-if="missing" type="button" class="ml-1.5 text-iolite hover:underline" data-action="give-price" @click="emit('give')">{{ t("settings.models.ownPrice.give") }}</button>
+  <button v-if="missing" type="button" class="ml-1.5 text-iolite hover:underline" data-action="give-price" @click="emit('give')">{{ t("cost.givePrice") }}</button>
 </template>
 
 <script setup>
