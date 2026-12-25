@@ -5,13 +5,18 @@ Ollama leaves out old messages without a word, the others refuse in their own wo
 the model reads after that is in :attr:`SmallServer.seen`.
 """
 
+import base64
+import io
 import json
 import threading
+import wave
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from typing import Any
+
+import pytest
 
 from tests.helpers.fake_model_server import Answer, short_answer
 from tests.helpers.local_http import LocalHTTPServer
@@ -34,10 +39,30 @@ def _words(message: Body) -> str:
     return " ".join(part.get("text", "") for part in content)
 
 
+def _seconds(raw: bytes) -> float:
+    if raw.startswith(b"RIFF"):
+        with wave.open(io.BytesIO(raw)) as sound:
+            return sound.getnframes() / sound.getframerate()
+    with pytest.importorskip("av").open(io.BytesIO(raw)) as sound:
+        return sound.duration / 1_000_000
+
+
+def media_tokens(message: Body) -> int:
+    """What pictures and sounds take: 800 for one, 32 for a second."""
+    content = message.get("content")
+    size = 0
+    for part in content if isinstance(content, list) else ():
+        size += 800 * (part["type"] == "image_url")
+        if part["type"] == "input_audio":
+            raw = base64.b64decode(part["input_audio"]["data"])
+            size += int(32 * _seconds(raw))
+    return size
+
+
 def request_tokens(body: Body) -> int:
     total = tokens_of(body["tools"]) if body.get("tools") else 0
     for message in body["messages"]:
-        total += 4 + tokens_of(_words(message))
+        total += 4 + tokens_of(_words(message)) + media_tokens(message)
         if calls := message.get("tool_calls"):
             total += tokens_of([call["function"] for call in calls])
     return total
@@ -298,6 +323,7 @@ __all__ = [
     "KINDS",
     "Seen",
     "SmallServer",
+    "media_tokens",
     "request_tokens",
     "small_server",
     "tokens_of",
