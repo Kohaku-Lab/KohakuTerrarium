@@ -10,6 +10,7 @@ import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.apart import process
+from kohakuterrarium.session.vault.apart.branched import branch
 
 
 @pytest.fixture(autouse=True, params=["a computer", "the app of a phone"])
@@ -79,6 +80,21 @@ def test_a_kept_copy_that_differs_is_an_error(tmp_path, monkeypatch):
     work = process.program.Work(1.0)
     with pytest.raises(OSError, match="not the same"):
         work.copy_files([(str(path), str(tmp_path / "kept.db"))], True)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a phone and a computer with Unix")
+def test_a_copy_of_the_process_reads_beside_a_thousand_open_files(tmp_path):
+    resource = pytest.importorskip("resource")
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (min(hard, 4096), hard))
+    opened = [os.open(os.devnull, os.O_RDONLY) for _ in range(1100)]
+    try:
+        with branch(0.1) as copy:
+            assert copy.poll() is None
+    finally:
+        for file in opened:
+            os.close(file)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
 
 
 @pytest.mark.skipif(os.name == "nt", reason="done in this process on Windows")

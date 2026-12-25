@@ -131,6 +131,11 @@ One rule for session files, the session index and every other KohakuVault file:
 | plain bytes of the file                          | `utils/file/beside.py`: `read_start`, `read_beside`, `open_beside`, `close_beside` |
 | opening it with KohakuVault                      | under an occupancy lease, a `FileHold` or `beside.using`          |
 
+A copy of KT's process (`branched.py`) reads a file that KohakuVault has open here. One
+that Python's own `sqlite3` has open here in write-ahead mode it cannot: the copy
+inherits what that library remembers of the file, waits, and ends with "locking
+protocol". Nothing in KT asks it to.
+
 `tests/unit/test_database_files.py` fails on any other place that opens one. On
 Linux `utils/file/hold.py` also locks an open file by handle, so a tool or plugin
 that opens a running session by itself does no harm; macOS has no such second line.
