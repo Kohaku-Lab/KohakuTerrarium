@@ -21,7 +21,7 @@ of the sandbox plugin, see
 | Name | Priority | Hooks | Implements |
 |---|---|---|---|
 | [`sandbox`](#sandbox) | 90 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
-| [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
+| [`budget`](#budget) | 5 | `on_request`, `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `post_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime / money budget accounting. |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | Blocks a tool call that keeps failing the same way; ends a turn that repeats a refused call. |
 | [`persistent`](#persistent) | 50 | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `get_tool_visibility`, `on_event`, `on_turn_end`, `on_interrupt`, `on_compact_end` | `/persistent`: a mode that keeps the agent on its task, waking itself, until the task is done. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
@@ -357,11 +357,17 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
+| `cost_budget` | `{soft, hard}` or `[soft, hard]` in US dollars, or null | null | What the session may cost, sub-agents and compaction included. At hard the turn ends. |
 
 At the soft number of an axis the model reads a reminder beside its newest message. At
 the hard one every further tool call and sub-agent is refused with a message that names
 the axis, and the model gives its answer with what it has; it may still be asked. Calls of
 one answer start together, so all of them run when there was room for the first.
+
+At the hard number of `cost_budget` the turn ends before the next request, that of a running sub-agent too, with a line
+that names the limit and what was spent. The user can go on: the button below the line, `alt+m` in ktui or `/more`
+raises both numbers by `hard`, as often as it takes to be above what is spent. That is kept with the session until
+`cost_budget` changes. Every new message is stopped the same way until then.
 
 ### State
 
@@ -370,6 +376,11 @@ already-accounted usage and recomputes alarms for changed axes; unchanged
 axes retain their pending alarms. Disabling and re-enabling an axis retains
 its previous count, but work performed while that axis is disabled is not
 counted. These counters are not persisted across process/session resume.
+
+The money is not counted here: it is KT's own record of the session, see [Cost](../guides/cost.md#how-the-cost-is-worked-out),
+so it is right after a resume and holds what was spent before the limit was set. What has no known price or is paid by
+a subscription is not in it; a note in the conversation, the settings and the panel name it. A copy of the plugin in a
+sub-agent leaves `cost_budget` to its creature.
 
 ### Example
 
@@ -380,6 +391,7 @@ plugins:
       turn_budget: [40, 60]
       tool_call_budget: [75, 100]
       walltime_budget: [300, 600]
+      cost_budget: {soft: 4.0, hard: 5.0}
 ```
 
 To stop one tool call that keeps failing, see [`repeat_guard`](#repeat_guard).

@@ -558,9 +558,10 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Have a creature go on with the turn that a crash cut off. */
-  async goOn(id, name) {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/go-on`)
+  /** Have a creature go on with the turn that a crash cut off, or with `more` beyond the limit that ended it. */
+  async goOn(id, name, { more = false } = {}) {
+    const url = `/sessions/${id}/creatures/${encodeTarget(name)}/go-on`
+    const { data } = await api.post(url, { more })
     return data
   },
 

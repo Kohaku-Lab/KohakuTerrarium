@@ -4,6 +4,7 @@ export const RESTARTED = "server_restart"
 const NOTICES = {
   [RESTARTED]: "chat.row.serverRestarted",
   service_back: "chat.row.answerBrokeOff",
+  more_allowed: "chat.row.moreAllowed",
   screen_returned: "chat.row.screenReturned",
 }
 

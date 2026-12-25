@@ -86,7 +86,7 @@ Without being asked:
 
 ## Stop at a limit
 
-The `budget` plugin counts model calls, tool calls and seconds of model time, not money. At the first number the
+The `budget` plugin counts model calls, tool calls, seconds of model time and US dollars. At the first number the
 creature is told to finish; at the second it is stopped:
 
 ```yaml
@@ -95,9 +95,20 @@ plugins:
     options:
       turn_budget: [40, 60]
       tool_call_budget: [75, 100]
+      cost_budget: {soft: 4.0, hard: 5.0}
 ```
 
-A limit on the money itself is set at the provider, for example a monthly limit on the key.
+`cost_budget` is what the whole session may cost: the creature, its sub-agents and its compactions, also after the
+session is opened again. At the second number the turn ends, and the page says what was spent. **Go on with $5.00
+more** below that line allows as much again and the creature takes up where it was; `alt+m` does it in ktui, `/more` in
+the other terminals and in chat apps.
+
+Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
+the session, in the plugin's settings and in its panel. The request that passes the limit is still paid, so the amount
+can be a little above it.
+
+Each creature has a limit of its own. One for everything is set at the provider, for example a monthly limit on the
+key.
 
 ## See also
 

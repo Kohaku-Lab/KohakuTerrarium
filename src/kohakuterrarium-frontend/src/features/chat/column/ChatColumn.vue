@@ -72,6 +72,8 @@ import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
+import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
+import { AFTER_LIMIT } from "@/features/chat/message/row/messageError"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
 import ConversationError from "@/features/chat/column/ConversationError.vue"
@@ -290,6 +292,7 @@ provide(
   computed(() => creatureNames(ctx.instance.value)),
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
+provide(AFTER_LIMIT, useMoreAllowed({ messages: viewport.messages, processing: viewport.processing, sessionId: () => ctx.instance.value?.session_id, creature }))
 
 // The phone has a page for one change, with the others of its turn beside it.
 const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })

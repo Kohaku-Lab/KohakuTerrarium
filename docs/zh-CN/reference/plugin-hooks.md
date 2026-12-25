@@ -137,6 +137,8 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | 即将运行工具时。 | `None` 保留 `args`；返回新 dict 则取代。可抛出 `PluginBlockError`。`kwargs` 包含 `tool_name`、`job_id`。 |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | 工具完成后（包含错误结果）。 | `None` 保留结果；返回新 `ToolResult` 则取代。`kwargs` 包含 `tool_name`、`job_id`、`args`。 |
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理调用结束后（包含被拒绝的调用），在下一次请求模型之前。 | `None` 不改变任何东西；`StopTurn(reason)` 结束该轮：不再请求模型，用户会看到 `Stopped: <reason>`，Agent 等待下一个输入。 |
+| `on_request` | `async on_request() -> StopTurn \| None` | 每次请求模型之前，子代理的也一样；外部代理则在每一轮之前。 | `None` 放行；`StopTurn(reason)` 改为结束该轮，即使用户写了新的内容。 |
+| `allow_more` | `allow_more() -> bool` | 用户让生物超过结束该轮的上限继续做。`StopTurn` 的 `parts` 里有 `more` 时才会提供。 | 这个插件有这样的上限并且提高了，就返回 `True`；生物接着做下去。 |
 
 `CallEnd` 与 `StopTurn` 来自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（调用被拒绝或无法启动时为
