@@ -16,6 +16,10 @@ _BETWEEN = frozenset(
         "user_input_injected",
     }
 )
+# What shows that another creature, a timer or a finished job joined.
+_JOINS = frozenset(
+    {"trigger_fired", "wire_inbound", "page_message", "background_result"}
+)
 
 
 class SpokenText:
@@ -31,10 +35,23 @@ class SpokenText:
         self._parted = False
         self._broke_off = False
         self._end = ""
+        # Where each reply begins among the parts.
+        self._replies = [0]
 
     @property
     def text(self) -> str:
         return "".join(self.parts)
+
+    @property
+    def reply(self) -> str:
+        """The last reply with words in it; one ends where something else joins the turn."""
+        end = len(self.parts)
+        for start in reversed(self._replies):
+            words = "".join(self.parts[start:end])
+            if words.strip():
+                return words.lstrip("\r\n") if start else words
+            end = start
+        return self.text
 
     def part(self) -> None:
         """End the message; what comes next is another one."""
@@ -44,6 +61,8 @@ class SpokenText:
         """Take in an activity of the turn, or an event of its log, that is no text."""
         if kind in _BETWEEN:
             self.part()
+        elif kind in _JOINS and not self._broke_off:
+            self._replies.append(len(self.parts))
         elif kind == "assistant_message":
             metadata = ((data or {}).get("message") or {}).get("metadata") or {}
             self._broke_off = "response_outcome" in metadata

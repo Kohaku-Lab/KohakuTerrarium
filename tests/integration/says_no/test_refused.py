@@ -416,7 +416,9 @@ def test_the_terminal_asks_in_the_words_of_the_page(
     monkeypatch, language, tool, args, deed, what
 ):
     monkeypatch.setenv("LC_ALL", language.replace("-", "_"))
-    sentences, deeds = _locale("widgets", language), _locale("touch", language)
+    sentences, deeds = _locale("chat/widgets", language), _locale(
+        "shell/touch", language
+    )
     done = deeds[f"touch.ask.do.{deed}"].replace("{what}", what) if deed else ""
     shown = [{"name": name, "value": value} for name, value in args.items()]
     for who in ("", "helper"):
