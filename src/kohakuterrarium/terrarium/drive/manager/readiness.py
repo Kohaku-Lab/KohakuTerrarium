@@ -605,7 +605,6 @@ class ManagerReadinessMixin:
 
         One of its creatures that ended without a word since ``last_ack`` ends that.
         """
-        self._waits.discard(drive_id)
         look = getattr(self._sink, "work_given", None)
         if look is None:
             return False
@@ -613,12 +612,15 @@ class ManagerReadinessMixin:
         ended = given.ended_at
         if ended is not None and (last_ack is None or ended > last_ack):
             self._roused[assignee] = max(ended, self._roused.get(assignee, ended))
+            self._waits.discard(drive_id)
             return False
         if given.goes_on:
             self._waits.add(drive_id)
             self._dispatcher.rest.look_at(
                 self._clock() + timedelta(seconds=LOOK_SECONDS)
             )
+        else:
+            self._waits.discard(drive_id)
         return given.goes_on
 
     def rouse(self, creature_id: str) -> None:

@@ -782,7 +782,9 @@ Body 與語義：
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
   提案，沒有則為 null。`goes_on_at` 是最近幾個回合沒有進展的 Drive 何時繼續，
-  沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  沒有則為 null。`waits_for` 列出它的生物交出去、它正在等的工作，每項是
+  `{"kind", "name"}`，kind 為 `creature`、`subagent`、`tool`、`command`（沒有名稱）
+  或 `machine`（現在問不到的機器）；沒有在等時為空。`status_change` 是 `{"what", "by", "at"}`：什麼給了
   Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個

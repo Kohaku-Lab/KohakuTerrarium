@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from kohakuterrarium.terminal.ktui.words import say
+from kohakuterrarium.terrarium.drive.standing import standing_text, standing_word
 from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.drive.words import last_change as change_line
 from kohakuterrarium.terrarium.drive.words import said_change
@@ -28,6 +29,7 @@ _STATUS_META: dict[str, tuple[str, str, str]] = {
     # An active one that has no turn now; see ``drive.standing``.
     "stopped": ("■", "stopped", "yellow"),
     "resting": ("◔", "resting", "cyan"),
+    "waits": ("⚙", "working", "green"),
 }
 
 _AVAILABILITY_LABEL: dict[str, str] = {
@@ -120,6 +122,7 @@ def project_view(view: Any) -> dict[str, Any]:
         "status_reason": record.status_reason,
         "status_change": change if isinstance(change, dict) else change_to_dict(record),
         "stopped": view.stopped,
+        "waits_for": view.waits_for,
         "goes_on_at": view.goes_on_at,
         "priority": record.priority,
         "scope_type": record.scope_type,
@@ -152,9 +155,15 @@ def status_meta(status: str) -> tuple[str, str, str]:
     return icon, say(label), style
 
 
-def status_label(status: str) -> str:
-    """``icon label`` for one status (colour applied by the caller)."""
-    icon, label, _ = status_meta(status)
+def standing_meta(row: dict[str, Any]) -> tuple[str, str, str]:
+    """(icon, label, style) for how a Drive row stands."""
+    icon, _, style = status_meta(standing_word(row))
+    return icon, standing_text(row, say), style
+
+
+def standing_label(row: dict[str, Any]) -> str:
+    """``icon label`` for how a Drive row stands (colour applied by the caller)."""
+    icon, label, _ = standing_meta(row)
     return f"{icon} {label}"
 
 
@@ -236,7 +245,8 @@ __all__ = [
     "owner_assignee",
     "project_view",
     "scope_label",
-    "status_label",
+    "standing_label",
+    "standing_meta",
     "status_meta",
     "warning_badges",
 ]

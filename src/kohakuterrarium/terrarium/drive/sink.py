@@ -73,6 +73,10 @@ class DriveDeliverySink(Protocol):
         """What the creature waits for itself. A sink may leave this out."""
         ...
 
+    def waited_for(self, creature_id: str) -> list[dict[str, Any]]:
+        """What of that goes on, each with its kind and name. Goes with ``work_given``."""
+        ...
+
     def has_queued_foreign_work(self, creature_id: str) -> bool: ...
 
 

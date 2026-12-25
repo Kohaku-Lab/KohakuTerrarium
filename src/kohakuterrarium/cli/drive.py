@@ -30,7 +30,7 @@ from kohakuterrarium.terrarium.drive.errors import (
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.service import calls as _drives
-from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
+from kohakuterrarium.terrarium.drive.standing import standing_text, stop_text
 from kohakuterrarium.terrarium.drive.words import last_change
 from kohakuterrarium.utils.wording.language import system_language
 
@@ -276,7 +276,7 @@ def _print_rows(rows: list[dict[str, Any]]) -> None:
     """Print the compact Drive table."""
     words = Say(system_language())
     lines = (
-        (r["drive_id"], words(standing_word(r)), r["revision"], r["kind"], r["title"])
+        (r["drive_id"], standing_text(r, words), r["revision"], r["kind"], r["title"])
         for r in rows
     )
     head = ("id", "state", "revision", "kind", "title")
@@ -288,10 +288,14 @@ def _print_detail(record: dict[str, Any]) -> None:
     words = Say(system_language())
     stopped = record.get("stopped")
     changed = record.get("status_change")
+    # A delivery has a state and no status.
+    state = words(str(record.get("state") or ""))
+    if "status" in record:
+        state = standing_text(record, words)
     rows = (
         ("id", record.get("drive_id")),
         ("title", record.get("title")),
-        ("state", words(str(record.get("status") or record.get("state") or ""))),
+        ("state", state),
         ("last change", changed and last_change(words, changed)),
         ("why", stopped and stop_text(stopped, words)),
         ("last result", stopped and stopped["last"]),
