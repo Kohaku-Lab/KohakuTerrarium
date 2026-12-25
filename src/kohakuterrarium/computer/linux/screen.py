@@ -1,5 +1,7 @@
 """A Linux screen, reached through the program that runs beside it."""
 
+from dataclasses import replace
+
 from kohakuterrarium.computer.places.protocol import Features
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.desktop import DesktopScreen
@@ -17,6 +19,12 @@ USERS_LINUX = Features(
     about="a screen of your own on the user's Linux computer, with its programs and "
     "files; the project folder has the path it always has",
     walled=False,
+)
+USERS_LINUX_HEARD = replace(
+    USERS_LINUX,
+    steps=STEPS | {"listen"},
+    about=f"{USERS_LINUX.about}; nobody hears its sound, but programs play, and a "
+    "`listen` step records them",
 )
 
 

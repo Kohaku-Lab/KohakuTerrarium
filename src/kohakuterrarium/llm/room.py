@@ -75,6 +75,13 @@ class Room:
         return self.tokens * 3 // 8
 
     @property
+    def result(self) -> int:
+        """Tokens that the result of one call may take; 0 without a limit."""
+        if not self.small:
+            return 0
+        return min(self.results, self.round.share) if self.round else self.results
+
+    @property
     def attached(self) -> int:
         """Tokens for the rule files that belong to the project and the user."""
         return self.tokens // 8

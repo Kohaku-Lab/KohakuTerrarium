@@ -382,8 +382,8 @@ class BaseLLMProvider:
             return None
         if not rescued:
             return None
-        # With a small context the system prompt became shorter instead.
-        shorter = room_of(self).small and current and rescued[0] != current[0]
+        # With a small context the system prompt or what was given became shorter instead.
+        shorter = room_of(self).small and rescued != current
         if current is not None and len(rescued) >= len(current) and not shorter:
             logger.warning(
                 "overflow rescue did not shrink the conversation; ignoring",

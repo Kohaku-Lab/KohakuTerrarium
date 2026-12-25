@@ -4,9 +4,12 @@ import asyncio
 import base64
 import io
 import wave
+from contextlib import suppress
 from dataclasses import dataclass
+from itertools import count
 from typing import Protocol, runtime_checkable
 
+from kohakuterrarium.computer.errors import ScreenError
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.sound.takes import (
     CHANNELS,
@@ -14,6 +17,9 @@ from kohakuterrarium.computer.sound.takes import (
     RATE,
     SAMPLE_BYTES,
 )
+from kohakuterrarium.screen.source import Hearing
+
+_listeners = count(1)
 
 
 @dataclass(frozen=True)
@@ -42,10 +48,14 @@ class Recording(Protocol):
 
 @runtime_checkable
 class HearingScreen(Protocol):
-    """A ``Screen`` of a desk whose own sound can be recorded."""
+    """A ``Screen`` of a desk whose own sound can be recorded, and heard live."""
 
     async def listen(self, seconds: float) -> Recording:
         """Begin to record what plays there; returns once it records."""
+        ...
+
+    async def hear(self) -> Hearing:
+        """What plays there now, beside everything else that is asked of the screen."""
         ...
 
 
@@ -86,3 +96,20 @@ class HandRecording:
 
     async def drop(self) -> None:
         await self._hand.ask("listening", take=self._take, drop=True)
+
+
+class HandHearing:
+    """The live sound that the program beside the screen gives with its ``Listeners``."""
+
+    def __init__(self, hand: HandConnection) -> None:
+        self._hand = hand
+        self._who = str(next(_listeners))
+
+    async def next(self) -> bytes:
+        said = await self._hand.aside("hear", who=self._who)
+        return base64.b64decode(said["data"])
+
+    async def close(self) -> None:
+        if self._hand.alive:
+            with suppress(ScreenError):
+                await self._hand.aside("hear", who=self._who, end=True)

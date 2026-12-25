@@ -79,6 +79,11 @@ computer by itself. For another computer enter its address there, such as `http:
   the end and the place of a file with the whole text, which it reads in parts. Should a request still be too
   long, for example because of a very long system prompt, Ollama leaves out a part of it without an error, and
   the chat says that too.
+- **Files with less than 100,000 tokens.** What you give in one message takes at most three eighths of the context
+  together: the beginning of a text, the first pages of a PDF, the first minutes of a sound, some of the pictures.
+  The creature is told what is missing and goes on with `read`. With 8,000 tokens it hears about a minute and a
+  half at once. When you change to a model with more context, that one gets more of the same recording and
+  all of the pictures.
 - **Tools.** When the server takes no tools for a model, KT has it write its calls as text, which works
   less well, and the chat says so. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
   with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.

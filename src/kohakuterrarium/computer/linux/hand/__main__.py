@@ -7,7 +7,9 @@ import queue
 import sys
 import threading
 import time
+from collections.abc import Callable
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +27,7 @@ from kohakuterrarium.computer.linux.hand.scripts import run_script
 from kohakuterrarium.computer.linux.hand.sound import DeskSound
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
+from kohakuterrarium.computer.sound.live import Listeners
 from kohakuterrarium.computer.sound.takes import SoundError, Takes
 from kohakuterrarium.screen import effect
 
@@ -224,9 +227,11 @@ class Line:
 
     ``cancel`` and the end of the input stop it. ``hurry`` ends the wait of a view for
     the request that comes after it. ``woken`` can be read whenever something arrived.
+    A ``hear`` goes to ``hear`` at once, as sound goes on while a step is done.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, hear: Callable[[dict[str, Any]], None]) -> None:
+        self._hear = hear
         self.stop = threading.Event()
         self.woken, self._bell = os.pipe()
         self._requests: queue.Queue[dict[str, Any] | None] = queue.Queue()
@@ -252,6 +257,8 @@ class Line:
                     self.stop.set()
                 case "hurry":
                     self._hurried = request["of"]
+                case "hear":
+                    self._hear(request)
                 case _:
                     self._requests.put(request)
             os.write(self._bell, b".")
@@ -267,7 +274,15 @@ def main() -> None:
     for name in OURS:
         os.environ.pop(name, None)
     look_in_more_folders()
-    line = Line()
+    writing = threading.Lock()
+
+    def write(answer: dict[str, Any]) -> None:
+        with writing:
+            answers.write(json.dumps(answer) + "\n")
+            answers.flush()
+
+    listeners = Listeners(DeskSound)
+    line = Line(partial(listeners.serve, write=write))
     hand = Hand(line)
     threading.Thread(target=line.read, daemon=True).start()
     try:
@@ -283,9 +298,9 @@ def main() -> None:
                     "id": request["id"],
                     "error": f"{type(exc).__name__}: {exc}",
                 }
-            answers.write(json.dumps(answer) + "\n")
-            answers.flush()
+            write(answer)
     finally:
+        listeners.close()
         hand.takes.close()
         hand.let_go()
 
