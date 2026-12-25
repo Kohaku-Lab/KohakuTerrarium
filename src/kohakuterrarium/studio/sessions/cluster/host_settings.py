@@ -44,7 +44,10 @@ class SettingsForAll:
         service.messages.on_arrived.append(self._heed_held)
 
     def _now(self) -> HostSettings:
-        return HostSettings(asking.is_off(self._choice_file()), load_settings())
+        file = self._choice_file()
+        return HostSettings(
+            asking.is_off(file), load_settings(), asking.decision_in(file)
+        )
 
     async def tell(self, node: str) -> None:
         """Tell a worker that joined, before anything runs there."""
@@ -84,10 +87,6 @@ class SettingsForAll:
         if message.kind == "input":
             for answer in answers_before(message.body["frame"]):
                 self.heed(message.node, answer)
-
-    def ask_again(self) -> None:
-        """Somebody switched the asking of a worker's creature on."""
-        asking.turned_on_by_hand(self._choice_file())
 
 
 __all__ = ["LOOKS_EVERY", "SettingsForAll"]

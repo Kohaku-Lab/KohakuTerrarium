@@ -50,6 +50,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         channels,
         adding,
         commands,
+        asks,
         models,
         plugins,
         settings,
@@ -217,6 +218,25 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             action=f"fill:{c['name']}",
         )
         for c in skill_list(shell.focused)
+    ]
+
+
+def asks(shell: "KtuiShell") -> list[Entry]:
+    """Whether the creature on screen asks before it changes something."""
+    entry = shell.focused
+    now = shell.asks.words(entry)
+    if not now:
+        return []
+    name = say("Before {name} changes something", name=entry.view.name)
+    return [
+        Entry(
+            name=name,
+            about=now,
+            kind=say("creature"),
+            action=f"asks:{entry.creature.creature_id}",
+            icon="?",
+            words=f"{say('Ask me first')} {say('Go ahead')} ask approve allow permission",
+        )
     ]
 
 

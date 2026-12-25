@@ -9,6 +9,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
+import kohakuterrarium.builtins.plugins.permgate.own_word as own_word
 import kohakuterrarium.builtins.plugins.permgate.refusal as refusal
 import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
@@ -143,7 +144,8 @@ class PermGatePlugin(BasePlugin):
         # What "Always allow" let through where no session can keep it.
         self._session_approvals: set[str] = set()
         self._context: PluginContext | None = None
-        self._turned_on_by_hand = False
+        # What the user chose by hand before the gate was loaded.
+        self._chosen = ""
 
     def fork_tool_policy(self) -> Callable[..., Any]:
         """Gate a sub-agent with live options and the approvals of the session."""
@@ -178,13 +180,28 @@ class PermGatePlugin(BasePlugin):
         self._surface = surface if surface in ("modal", "chat") else "modal"
 
     def turned_on_by_hand(self) -> None:
-        self._turned_on_by_hand = True
+        self._choose(asking.ASK)
+
+    def turned_off_by_hand(self) -> None:
+        self._choose(asking.FREE)
+
+    def is_kept_on_by_hand(self) -> bool:
+        return self._context is not None and own_word.read(self._context)[0] == (
+            asking.ASK
+        )
+
+    def _choose(self, word: str) -> None:
+        """This creature asks, or goes ahead, whatever holds for the others."""
+        if self._context is None:
+            self._chosen = word
+        else:
+            asking.say_for_one(self._context, word)
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
-        if self._turned_on_by_hand:
-            self._turned_on_by_hand = False
-            asking.ask_again(context)
+        if self._chosen:
+            asking.say_for_one(context, self._chosen)
+            self._chosen = ""
         host = context.host_agent
         if host is not None and getattr(host, "output_router", None) is None:
             logger.warning(

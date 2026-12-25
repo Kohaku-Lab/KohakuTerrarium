@@ -23,6 +23,7 @@ from kohakutui.ui import Button, Card, Component, Composer, Node
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.asks import Asks
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 import kohakuterrarium.builtins.ktui.frame.data as data
@@ -139,6 +140,7 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.asks = Asks(self)
         self.gone = Gone(self)
         self.converter = ConverterOffer(self)
         self.settings = Settings(self)

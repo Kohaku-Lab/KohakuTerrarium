@@ -59,6 +59,7 @@ READ_ONLY = "Read only"
 GROUPS = (THIS_SESSION, YOUR_KT, READ_ONLY)
 
 MODEL = "model"
+BEFORE = "before"
 PLUGINS = "plugins"
 LOOK = "look"
 PROVIDERS = "providers"
@@ -300,6 +301,29 @@ def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
     return rows
 
 
+def _before(source: Source, entry: "Entry") -> Reading:
+    """Whether it asks before it changes something."""
+    asks = source.shell.asks
+    if (away := absence_of(entry.creature)) is not None:
+        return Reading("", [Row(away.why, faint=True)])
+    if asks.now(entry) is None:
+        asks.look(entry)
+        return Reading(READING, [Row(say("loading…"), faint=True)])
+    rows = [
+        Row(
+            one["label"],
+            one["detail"],
+            action=f"asks:{one['value']}",
+            enter="choose",
+            current=one["current"],
+        )
+        for one in asks.choices(entry)
+    ]
+    if rows:
+        rows.append(Row(asks.words(entry), faint=True))
+    return Reading(asks.short(entry), rows)
+
+
 def _triggers(source: Source, entry: "Entry") -> Reading:
     rows = _trigger_rows(source, entry)
     return Reading(str(len(rows)) if rows else say(NONE), rows)
@@ -425,6 +449,16 @@ SECTIONS = (
         listed="models",
         whose=True,
         seen=lambda source, entry: model_id(entry.agent),
+    ),
+    Section(
+        BEFORE,
+        "Before changes",
+        "Whether it asks you before it runs a command or changes something.",
+        THIS_SESSION,
+        _before,
+        whose=True,
+        words="ask approve allow permission",
+        seen=lambda source, entry: source.shell.asks.now(entry),
     ),
     Section(
         PLUGINS,

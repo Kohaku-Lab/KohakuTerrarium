@@ -132,7 +132,7 @@ def _leave_behind(building: Path) -> None:
     KT that have a place in the original, and what its user allowed.
     """
     with closing(connect_private(building)) as db, db:
-        forget_allowed(db)
+        forget_allowed(building, db)
         for table, key in (("state", EMBEDDING_KEY), ("meta", GUESTS)):
             if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name = ?", (table,)

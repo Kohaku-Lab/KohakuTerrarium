@@ -622,8 +622,9 @@ Whether creatures ask before changes, **Allow everything, never ask again** incl
 many creatures others may start are settings of the whole KT. The host has them, and every
 worker follows a change within a second or two; while it is away it keeps what it heard last. The
 same settings on the worker's own computer count only for a KohakuTerrarium that runs there by itself.
-**Allow everything** pressed on a question of a creature on a worker holds everywhere, and
-`permgate` switched on in such a creature has all of them ask again. A host or a worker with an
+**Allow everything** pressed on a question of a creature on a worker holds everywhere. What
+you [choose for one creature](asking-before-changes.md#one-creature) holds for that one, on
+whichever machine it runs. A host or a worker with an
 older KohakuTerrarium leaves the worker with the settings of its own computer.
 
 ## When a worker is away

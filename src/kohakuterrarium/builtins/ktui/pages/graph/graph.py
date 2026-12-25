@@ -194,7 +194,7 @@ class GraphPage:
 
     def can(self) -> frozenset[str]:
         """What the keys do where it is: ``send`` ``listen`` ``name`` ``add`` ``remove``
-        ``edit`` ``limits`` ``model`` ``stop`` ``start`` ``undo`` ``invite`` ``scroll``.
+        ``edit`` ``limits`` ``model`` ``before`` ``stop`` ``start`` ``undo`` ``invite`` ``scroll``.
         """
         at, can = self.at, {"name", "add", "invite", "scroll"}
         if at.channel is not None and at.column is not None:
@@ -209,7 +209,7 @@ class GraphPage:
                     can.add("stop")
             # an agent outside KT has a model and a life of its own
             elif guest_of(entry.creature) is None:
-                can |= {"model", "stop" if runs(entry) else "start"}
+                can |= {"model", "before", "stop" if runs(entry) else "start"}
             if growth(entry.creature) is not None:
                 can.add("limits")
             if len(self.shell.entries) > 1:
@@ -253,6 +253,8 @@ class GraphPage:
                 edits.start(edits.limit_creature(at.column, self._team))
             case "model":
                 shell.spawn(shell.settings.pick_model(shell.entries[at.column]))
+            case "before":
+                shell.spawn(shell.asks.open(shell.entries[at.column]))
             case "stop":
                 edits.start(edits.stop_creature(at.column))
             case "start":
