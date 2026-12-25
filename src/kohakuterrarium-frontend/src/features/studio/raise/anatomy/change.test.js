@@ -50,6 +50,15 @@ describe("what an answer of the keeper changed", () => {
     expect([...changedParts(BEFORE, back).keys()]).toEqual([])
   })
 
+  it("is nothing when only the order of the keys is another", () => {
+    const [read, waker] = BEFORE.config.tools
+    const { name, type } = waker
+    const plugins = BEFORE.config.plugins.map((one) =>
+      Object.fromEntries(Object.entries(one).reverse()),
+    )
+    expect(changedParts(BEFORE, config({ tools: [read, { type, name }], plugins })).size).toBe(0)
+  })
+
   it("takes back one part and leaves the others changed, and the new name", () => {
     const now = config({
       name: "post-reader",
