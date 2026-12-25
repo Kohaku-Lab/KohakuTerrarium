@@ -42,6 +42,8 @@ def write(text: str) -> None:
         for down in (True, False):
             event = _key(source, 0, down)
             _write(event, len(units) // 2, units)
+            # else it carries on what was held with the key before
+            _flags(event, 0)
             _post(FIRST, event)
             core.release(event)
         time.sleep(0.03)

@@ -39,7 +39,7 @@ jobs:
       - name: What macOS allows before anybody was asked
         run: python -m kohakuterrarium.computer.macos.hand.asking
 
-      - name: Switch on the two permissions
+      - name: Switch on the three permissions
         run: |
           csrutil status
           sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py

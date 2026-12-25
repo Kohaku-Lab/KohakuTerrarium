@@ -24,7 +24,7 @@ from kohakuterrarium.session.pearls.read import (
     read_version,
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.memory import saved_memory
+from kohakuterrarium.core.memory.saved import saved_memory
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.absent import missed_creature

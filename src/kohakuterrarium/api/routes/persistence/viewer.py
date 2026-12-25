@@ -168,7 +168,7 @@ async def get_session_summary(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    """Totals and hot turns; ``only=subagents`` gives just what those used, at once."""
+    """Totals and hot turns; ``only=subagents`` gives just what those used and, in ``left``, each creature that left."""
     view, args = ("subagent_usage", {}) if only else ("summary", {"agent": agent})
     return await session_view(
         service,

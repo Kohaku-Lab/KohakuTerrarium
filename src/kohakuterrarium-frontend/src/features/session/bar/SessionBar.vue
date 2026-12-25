@@ -8,7 +8,7 @@
         <InlineName ref="nameEl" role="heading" aria-level="1" class="max-w-full tight:min-w-12 leading-5 kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
         <span v-if="config" class="max-w-full truncate leading-5 kt-text-caption text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
       </div>
-      <StudioLink :creature="sole" icon class="kt-tap-around h-5 kt-text-body tight:hidden" />
+      <component :is="studioLink" :creature="sole" icon class="kt-tap-around h-5 kt-text-body tight:hidden" />
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
     <div class="h-9 [@media(pointer:coarse)]:h-11 flex-1 min-w-0 flex items-center gap-3 overflow-hidden kt-text-caption text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
@@ -33,7 +33,7 @@ import StatusItems from "@/ext/kinds/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { StudioLink } from "@/features/shell/rail/useOpenStudio"
+import { studioLink } from "@/features/shell/rail/studioDoor"
 
 /** The desktop session bar (chrome): status and name, the session tabs fused into the page below, who waits for the user while the chat is not shown, the status items of extensions, stop. While its machine is away the session cannot be stopped. */
 defineEmits(["stop"])

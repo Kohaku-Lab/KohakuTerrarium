@@ -179,20 +179,24 @@ class ManagerReadinessMixin:
         return out
 
     def _wake_met(
-        self, record: DriveRecord, now: datetime, deps: dict[str, DriveStatus]
+        self,
+        record: DriveRecord,
+        now: datetime,
+        deps: dict[str, DriveStatus],
+        assignee: str,
     ) -> bool:
         """``wake_conditions_met``, noting the time when only that is missing."""
         if wake_conditions_met(record, now, deps):
             return True
         if record.not_before is not None and record.not_before > now:
-            self._dispatcher.rest.look_at(record.not_before)
+            self._dispatcher.rest.look_at(record.not_before, assignee)
         return False
 
-    def _note_refusal(self, registration: Any, verdict: Any) -> None:
+    def _note_refusal(self, registration: Any, verdict: Any, assignee: str) -> None:
         """Note when a registration that refused a drive is asked again."""
         when = getattr(verdict, "next_check_at", None)
         if when is not None:
-            self._dispatcher.rest.look_at(when)
+            self._dispatcher.rest.look_at(when, assignee)
         elif not follows_drive_only(registration.readiness):
             self._dispatcher.rest.look_soon()
 
@@ -262,13 +266,14 @@ class ManagerReadinessMixin:
         if assignment is None or assignment.assignee_creature_id is None:
             return None
         deps = await self._dependency_statuses(record)
-        if not self._wake_met(record, self._clock(), deps):
+        assignee = assignment.assignee_creature_id
+        if not self._wake_met(record, self._clock(), deps, assignee):
             return None
         if await self._has_live_delivery(record.drive_id, record.revision):
             return None
         # Manual wake is the sole authorized readiness override. Creation,
         # activation, scanning, and recovery all fail closed through this gate.
-        if not manual and not await self._readiness_admits(record, deps):
+        if not manual and not await self._readiness_admits(record, deps, assignee):
             return None
         if (
             await self._pending_count(assignment.assignee_graph_id)
@@ -286,6 +291,7 @@ class ManagerReadinessMixin:
         self,
         record: DriveRecord,
         deps: dict[str, DriveStatus],
+        assignee: str,
         *,
         superseding: frozenset[str] = frozenset(),
         evaluated_at: datetime | None = None,
@@ -326,7 +332,7 @@ class ManagerReadinessMixin:
             await self._block_on_readiness_error(record, str(exc))
             return False
         if verdict is None:
-            self._note_refusal(registration, verdict)
+            self._note_refusal(registration, verdict, assignee)
             return False
         if getattr(verdict, "ready", False):
             return True
@@ -339,9 +345,9 @@ class ManagerReadinessMixin:
                 for d in considered
             )
             if not is_initial:
-                self._note_refusal(registration, verdict)
+                self._note_refusal(registration, verdict, assignee)
             return is_initial
-        self._note_refusal(registration, verdict)
+        self._note_refusal(registration, verdict, assignee)
         return False
 
     async def _recovery_admitted(
@@ -405,6 +411,7 @@ class ManagerReadinessMixin:
         if not await self._readiness_admits(
             record,
             deps,
+            assignment.assignee_creature_id,
             superseding=superseding,
             evaluated_at=evaluated_at,
             deliveries=deliveries,
@@ -448,7 +455,7 @@ class ManagerReadinessMixin:
             if assignment is None or assignment.assignee_creature_id is None:
                 continue
             deps = await self._dependency_statuses(record)
-            if not self._wake_met(record, now, deps):
+            if not self._wake_met(record, now, deps, assignment.assignee_creature_id):
                 continue
             entry = self._snapshot.for_kind(record.kind) if self._snapshot else None
             if (
@@ -487,7 +494,7 @@ class ManagerReadinessMixin:
                 await self._reevaluate_readiness(record)
                 continue
             deps = await self._dependency_statuses(record)
-            if self._wake_met(record, now, deps):
+            if self._wake_met(record, now, deps, assignment.assignee_creature_id):
                 await self._maybe_enqueue(record, "activated")
 
     async def _reevaluate_readiness(
@@ -514,6 +521,7 @@ class ManagerReadinessMixin:
         assignment = await self._repo.get_assignment(record.drive_id)
         if assignment is None or assignment.assignee_creature_id is None:
             return ReadinessOutcome.NOT_APPLICABLE
+        assignee = assignment.assignee_creature_id
         if await self._has_live_delivery(record.drive_id):
             # In-flight work defers continuation so resume cannot duplicate it.
             return ReadinessOutcome.DEFERRED
@@ -541,7 +549,7 @@ class ManagerReadinessMixin:
             # Blocking forbids resume fallback.
             return ReadinessOutcome.DEFERRED
         if verdict is None or not getattr(verdict, "re_arm", False):
-            self._note_refusal(registration, verdict)
+            self._note_refusal(registration, verdict, assignee)
             return ReadinessOutcome.NOT_APPLICABLE
         # Once continuation is requested, every remaining gate is temporary;
         # ordinary resume would create stale work that dispatch must supersede.
@@ -557,9 +565,11 @@ class ManagerReadinessMixin:
             and cooldown > 0
             and (now - last_ack).total_seconds() < cooldown
         ):
-            self._dispatcher.rest.look_at(last_ack + timedelta(seconds=cooldown))
+            self._dispatcher.rest.look_at(
+                last_ack + timedelta(seconds=cooldown), assignee
+            )
             return ReadinessOutcome.DEFERRED
-        if not self._wake_met(record, now, deps):
+        if not self._wake_met(record, now, deps, assignee):
             return ReadinessOutcome.DEFERRED
         if (
             await self._pending_count(assignment.assignee_graph_id)

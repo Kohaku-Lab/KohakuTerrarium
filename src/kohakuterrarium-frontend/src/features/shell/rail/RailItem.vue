@@ -46,7 +46,7 @@ import { whenLabel } from "@/features/history/list/historyRows"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
 import LookPair from "@/features/looks/figure/LookPair.vue"
-import { looksShown } from "@/features/looks/store/shown"
+import { facesShown } from "@/features/looks/store/shown"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { railMenuItems } from "@/features/shell/rail/railMenu"
 import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
@@ -93,7 +93,7 @@ const savedName = computed(() => props.session?.name || props.instance.saved_nam
 const marked = computed(() => (savedName.value ? { pinned: marks.isPinned(savedName.value), hidden: marks.isHidden(savedName.value), live: props.instance.is_live } : null))
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
-const faces = computed(() => (looksShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
+const faces = computed(() => (facesShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
 const statusDot = computed(() => {
   if (!props.instance.is_live) return "bg-warm-400"
   if (turnState.value === "failed") return "bg-coral"

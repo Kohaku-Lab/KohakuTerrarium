@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="relative h-full w-full">
-    <div ref="scrollEl" class="kt-bus h-full w-full overflow-auto" tabindex="0" @keydown="onKeydown" @contextmenu.self.prevent>
+    <div ref="scrollEl" class="kt-bus h-full w-full overflow-auto" tabindex="0" role="toolbar" :aria-label="t('graph.view.bus')" :aria-roledescription="t('keys.graph')" @keydown="onKeydown" @contextmenu.self.prevent>
       <div v-if="!bus.columns.length" class="h-full flex items-center justify-center kt-text-body text-warm-500">{{ t("graph.empty.title") }}</div>
       <div v-else class="kt-bus-grid relative" :style="{ width: `${HEAD + across + 24}px` }">
         <div v-if="bus.bands.length" class="kt-bus-sticky-top flex" :style="{ paddingLeft: `${HEAD}px` }">
@@ -15,7 +15,7 @@
             <span class="kt-text-micro uppercase tracking-wider text-warm-500">{{ t("graph.bus.creatures") }}</span>
           </div>
           <div v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-col" :class="opened[col.id] ? 'is-open' : ''" :style="{ width: `${widths[i]}px` }">
-            <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : asksUser(col.creature) ? 'kt-bus-colcard--asks' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id">
+            <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : asksUser(col.creature) ? 'kt-bus-colcard--asks' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id" role="group" :aria-label="col.creature.name">
               <div class="kt-graph-head relative" @click="toggle($event, 'creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
                 <RowButton :aria-expanded="!!opened[col.id]" :aria-label="`${col.creature.name}, ${statusText(col.creature)}`" @keydown.enter.space.stop.prevent="byKey('creature', col.id)" @keyup.space.prevent />
                 <div class="flex items-center gap-1 min-w-0">
@@ -53,7 +53,7 @@
               <span class="kt-bus-tap" :class="`kt-bus-tap--${row.cells.get(col.id)?.mode || 'none'}`" />
             </button>
           </div>
-          <div v-if="opened[row.id]" class="kt-bus-room" :data-room="row.id">
+          <div v-if="opened[row.id]" class="kt-bus-room" :data-room="row.id" role="group" :aria-label="t('said.channel', { name: row.channel.name })">
             <div class="kt-graph-channel is-open" :style="{ width: `${opened[row.id].width}px`, height: `${opened[row.id].height}px` }">
               <OpenedNode class="kt-graph-channel-body" :node-id="row.id" kind="channel" :item="row.channel" />
             </div>

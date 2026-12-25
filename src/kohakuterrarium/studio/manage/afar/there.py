@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar.rows import (
     EXCHANGE,
@@ -84,6 +85,7 @@ async def write(
                 await service.engine.start(creature_id)
             source = RemoteSender(sender)
             deliver_direct(source, creature, text, kind, other_machine=True)
+    await until_kept(creature.agent)
     asks = question is not None and not question.is_approval
     return {
         "busy": busy,

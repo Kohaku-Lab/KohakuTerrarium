@@ -5,6 +5,9 @@ from pathlib import Path
 
 from kohakuterrarium.utils.media_types import media_type
 
+# Of one sound at most so much goes to a model at once.
+SOUND_BYTES = 8_000_000
+
 
 class NotPlayable(ValueError):
     """The file holds nothing KT can play."""
@@ -51,4 +54,11 @@ def may_be_played(path: Path) -> bool:
     return media_type(path).startswith(("audio/", "video/")) and path.is_file()
 
 
-__all__ = ["Loudness", "NeedsConverter", "NotPlayable", "Recording", "may_be_played"]
+__all__ = [
+    "SOUND_BYTES",
+    "Loudness",
+    "NeedsConverter",
+    "NotPlayable",
+    "Recording",
+    "may_be_played",
+]

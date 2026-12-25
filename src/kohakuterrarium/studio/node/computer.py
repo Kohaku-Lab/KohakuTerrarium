@@ -59,6 +59,7 @@ async def read(service: Any) -> dict[str, Any]:
                 "installs": place.features.installs,
                 "keeps": place.features.keeps,
                 "shared": place.features.shared,
+                "deaf": place.features.deaf,
                 "licensed": isinstance(place, Licensed),
                 **_shown(state),
                 **controls.get(place.id, {}),

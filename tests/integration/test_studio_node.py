@@ -112,12 +112,14 @@ class _Script:
         return nodes()[0] if nodes else self.service.files_node
 
     def _plain(self, answer) -> str:
-        """The answer without what differs between any two runs: ids, times, folders."""
+        """The answer without what differs between any two runs: ids, times, folders, and
+        whether a creature has already begun."""
         text = json.dumps(_in_order(answer), default=str, ensure_ascii=False)
         spellings = (str(self.root), file_key(self.root), self.root.as_posix())
         for spelling in spellings:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
+        text = re.sub(r'"busy": (true|false)', '"busy": <either>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
         # Each creature is given a figure at random.
         text = re.sub(r'"look": "[\w-]+"', '"look": "<figure>"', text)
@@ -540,6 +542,8 @@ async def _raise_creatures(
     assert (await ask("raising.end_comparison", at=at))["compared"] is None
     await ask("raising.go_back", at=at, generation=first)
     assert prompt.read_text(encoding="utf-8") == before
+    given = await ask("raising.give", at=at, values={"KT_NOBODY_ASKED": "x"})
+    assert given["needs"] == []
     elsewhere = str(script.root / "elsewhere")
     moved = await ask("raising.work_in", at=at, folder=elsewhere)
     assert moved["trial"]["works_in"] == elsewhere

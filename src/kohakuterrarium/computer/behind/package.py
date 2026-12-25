@@ -7,6 +7,7 @@ from pathlib import Path
 
 from kohakuterrarium.computer.places.protocol import Report
 from kohakuterrarium.computer.shared.wheels import FILES, Wheel, fetched
+from kohakuterrarium.utils.file.atomic import move_to
 
 VERSION = "0.79.3"
 
@@ -58,7 +59,7 @@ class DriverPackage:
     async def get(self, wheel: Wheel, report: Report) -> None:
         fresh = await fetched(wheel, self._folder, report, "downloading cua-driver")
         await asyncio.to_thread(shutil.rmtree, self.path, True)
-        fresh.rename(self.path)
+        await asyncio.to_thread(move_to, fresh, self.path)
 
     def delete(self) -> None:
         """Remove it (blocking)."""

@@ -509,8 +509,9 @@ class Executor(ExecutorContextMixin):
         self.job_store.store_result(result)
         # A call that failed in part has changed its file as well.
         change, notes = result.metadata.get("change"), notes_of(self._agent)
-        if change and notes is not None:
-            notes.file_changed(change["path"])
+        path = change.get("path") if isinstance(change, dict) else None
+        if isinstance(path, str) and notes is not None:
+            notes.file_changed(path)
         if not is_direct and self._on_complete:
             self._on_complete(ending_of(result.job_id, result).event())
         return result

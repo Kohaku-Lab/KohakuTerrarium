@@ -13,7 +13,7 @@ import { figureOfGem } from "@/features/gems/face/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import { useSleep } from "@/features/looks/play/useSleep"
 import { lookOf } from "@/features/looks/store/catalog"
-import { looksShown } from "@/features/looks/store/shown"
+import { facesShown, looksShown } from "@/features/looks/store/shown"
 
 /** A Gems as its dragon girl; without one, or with pictures off, as a cut gem in the colour of what it does. */
 const props = defineProps({
@@ -30,7 +30,7 @@ const props = defineProps({
 const SIGN = 0.8
 const STATES = { working: "processing", waiting: "idle", resting: "stopped", elsewhere: "stopped" }
 
-const drawn = computed(() => (looksShown.value && lookOf(props.look)) || null)
+const drawn = computed(() => ((props.figure ? looksShown : facesShown).value && lookOf(props.look)) || null)
 const now = computed(() => {
   if (props.gem?.questions?.length) return "waiting"
   return props.state === "waiting" && props.gem?.failures ? "failed" : STATES[props.state]

@@ -152,8 +152,9 @@ paragraph by paragraph while it still writes; when it takes long, you hear that 
 question or an approval is told at once, with the answers there are. A row in a list says its name first, then how it
 stands.
 
-On the graph the arrow keys go from node to node, and each node says which channels and wires it has. Your reader has to
-pass the arrow keys on for that: in Orca switch to focus mode with Insert+A, in NVDA with Insert+Space.
+On the graph the arrow keys go from node to node, and each node says which channels and wires it has. A reader passes the
+arrow keys on by itself once you Tab to the graph. Should yours still read line by line there, switch it to focus mode:
+Insert+A in Orca, Insert+Space in NVDA.
 
 ## Search and commands
 
