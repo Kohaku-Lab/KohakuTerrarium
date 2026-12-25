@@ -87,7 +87,7 @@ class Work:
             return result
         answered = TurnCapture()
         answered.ended = True
-        later = FollowUpCapture(answered, self._agent.answers_user)
+        later = FollowUpCapture(answered, self._agent.answers_user_only)
         left = None
         if self._order.timeout is not None:
             left = max(self._order.timeout - self.elapsed(), 0.0)

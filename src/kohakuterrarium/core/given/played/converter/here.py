@@ -19,6 +19,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.once import Report, SetUp
 from kohakuterrarium.utils.fetching.wheels import PYTHON, Wheel, fetched, system
+from kohakuterrarium.utils.file.look import once
 
 READY, SETTING_UP = "ready", "setting_up"
 CAN_SET_UP, NOT_HERE = "can_set_up", "not_here"
@@ -246,7 +247,7 @@ CONVERTER = MediaConverter()
 
 def converts() -> bool:
     """Whether this machine opens every kind of recording, cuts it and converts it."""
-    return bool(CONVERTER.uses())
+    return bool(once(("converter",), CONVERTER.uses))
 
 
 __all__ = ["CONVERTER", "ConverterState", "converts"]

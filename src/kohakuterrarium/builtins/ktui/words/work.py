@@ -405,7 +405,6 @@ WORDS = {
     "Deliveries": ("遞送", "投递", "配信", "전달", "Zustellungen"),
     # the memory
     "note": ("筆記", "笔记", "ノート", "노트", "Notiz"),
-    "you": ("你", "你", "あなた", "나", "du"),
     "the creature": ("生物自己", "生物自己", "クリーチャー", "크리처", "die Kreatur"),
     "someone who opened its file": (
         "直接開檔案的人",

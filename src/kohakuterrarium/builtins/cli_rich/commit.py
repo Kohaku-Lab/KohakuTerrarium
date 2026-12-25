@@ -25,7 +25,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.core.jobs.ending import ending_of
