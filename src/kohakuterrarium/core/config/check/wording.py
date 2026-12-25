@@ -99,15 +99,19 @@ def told_with(place: str) -> Iterator[None]:
         raise at_place(place, str(exc)) from (exc.__cause__ or exc)
 
 
+def not_valid(kind: str, fault: Any) -> str:
+    """What a YAML parser said of a text and where, without the name of the file."""
+    mark = fault.problem_mark or fault.context_mark
+    spot = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+    return f"not valid {kind}{spot}: {fault.problem or fault.context}"
+
+
 def parsed(kind: str, read: Callable[[], Any]) -> Any:
     """What ``read`` returns; ConfigError when the text is not valid ``kind``."""
     try:
         return read()
     except yaml.MarkedYAMLError as exc:
-        mark = exc.problem_mark or exc.context_mark
-        spot = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
-        why = exc.problem or exc.context
-        raise ConfigError(f"not valid {kind}{spot}: {why}") from exc
+        raise ConfigError(not_valid(kind, exc)) from exc
     except (yaml.YAMLError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
         raise ConfigError(f"not valid {kind}: {exc}") from exc
     except UnicodeDecodeError as exc:

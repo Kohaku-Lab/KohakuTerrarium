@@ -9,6 +9,7 @@ from itertools import islice, takewhile
 from typing import Any
 
 from kohakuterrarium.core.compact.words import (
+    HEADING as WORDS_HEADING,
     answer_of_user,
     summaries_without_words,
     tool_calls_of,
@@ -24,6 +25,7 @@ from kohakuterrarium.core.conversation.slips import (
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.jobs.label import call_subject
 from kohakuterrarium.core.memory.compaction import without_notes
+from kohakuterrarium.core.memory.render import AT_THIS_POINT
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.llm.message import FilePart, content_display_text
 
@@ -110,6 +112,10 @@ Rules:
 - A previous summary at the start is deleted once yours is written, and nobody can look it up. Carry every fact in it over with its exact value, also those that nobody asked about; give a changed one in its new form. Its section "Carried Over" is older than all other text: where they differ, the other text holds. Never point to it ("as recorded in the previous summary")
 - Bracketed lines such as "[The user sent ...]" are runtime notes, not the user's words: use what they say, never quote them
 """
+
+SUMMARY_HEADINGS = tuple(
+    line for line in COMPACT_PROMPT.splitlines() if line.startswith("### ")
+)
 
 # Of the tokens of an answer, the words that fit beside the model's reasoning.
 _WORDS_PER_TOKEN = 0.35
@@ -203,6 +209,43 @@ def what_follows(messages: list) -> str:
         "messages after it stay as they are and are read right after your summary. The "
         "last request may be answered there, so say what was asked last and not that it "
         f"is open, pending or unanswered.{begins}]"
+    )
+
+
+def _named(message: Any, end: bool) -> str:
+    """One message by its role and its first or last words, on one line."""
+    text = " ".join(extract_message_text(message).split())
+    if len(text) > _SHOWN_CHARS:
+        text = f"...{text[-_SHOWN_CHARS:]}" if end else f"{text[:_SHOWN_CHARS]}..."
+    calls = getattr(message, "tool_calls", None) or []
+    names = [str((call.get("function") or {}).get("name")) for call in calls]
+    called = f" (calls {', '.join(names)})" if names else ""
+    return f"[{message.role}]{called}: {text}"
+
+
+def summary_request(covered: list, staying: list, answer: int) -> str:
+    """Ask, behind the conversation itself, for a summary of its messages ``covered``.
+
+    ``staying`` are the messages behind them that the summary must not tell of.
+    """
+    shown = "\n\n".join(_named(message, False) for message in staying[:_SHOWN_AFTER])
+    stays = (
+        "The messages after it stay as they are and are read right after your summary. "
+        f"They begin:\n\n{shown}\n\n"
+        "Write nothing into the summary that is only known from the messages that stay. "
+        "The last request of the part to summarize may be answered there, so say what "
+        "was asked last and not that it is open, pending or unanswered. "
+    )
+    return (
+        "[From the runtime, not from the user. The older part of this conversation is "
+        "about to be replaced by a summary, and you write it now. Do not go on with the "
+        "work, do not answer the user and call no tool: your whole answer is the text "
+        "of the summary.]\n\n"
+        "The part to summarize begins after the system prompt and ends with this "
+        f"message:\n\n{_named(covered[-1], True)}\n\n{stays if staying else ''}"
+        f'Of an earlier summary, the notes from "{AT_THIS_POINT}" on and the part '
+        f'"{WORDS_HEADING}" come back by themselves: leave them out.'
+        f"\n\n{summary_prompt(answer)}"
     )
 
 

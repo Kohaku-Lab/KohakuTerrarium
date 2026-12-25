@@ -216,6 +216,9 @@ async def _a_gems(terminal, http: httpx.AsyncClient, minds: Minds, jewel: Path) 
     )
     [row] = (await http.get("/api/gems")).json()
     assert row["questions"] == []
+    await terminal.line("/gems")
+    await terminal.shows("Ruby: About 17M tokens")
+    terminal.keys("enter")
 
 
 async def _the_list(terminal: Terminal, boss: Machine) -> None:

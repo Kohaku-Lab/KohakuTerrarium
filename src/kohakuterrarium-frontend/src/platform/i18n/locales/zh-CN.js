@@ -830,7 +830,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "取代原来生物的提示词",
 
   "studio.creature.modules.title": "它用的东西",
-  "studio.creature.modules.empty": "还没有。点左边的项目就能加入。",
+  "studio.creature.modules.empty": "还没有。点「{add}」下面的项目，就会放到这里。",
   "studio.creature.modules.remove": "移除",
   "studio.creature.modules.convertOverride": "为这只生物单独设置",
   "studio.creature.modules.inheritedFrom": "来自它所依据的生物",
@@ -1106,7 +1106,7 @@ export default {
   "shell.tab.suffix.workspace": "工作区",
 
   "shell.stats.title": "统计",
-  "shell.stats.subtitle": "KT 整体状态一览。这个标签页打开时，数字会实时刷新。",
+  "shell.stats.subtitle": "KT 整体状态一览，包括其他机器。这个标签页打开时，数字会实时刷新。",
   "shell.stats.refresh": "刷新",
   "shell.stats.storage": "存储",
   "shell.stats.savedSessions": "已保存会话",

@@ -99,6 +99,7 @@ import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { machineText, whenLabel } from "@/features/history/list/historyRows"
+import { statusText } from "@/features/history/list/statusText"
 import { standingOf } from "@/features/history/list/touch/rowParts"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { useProjectsStore } from "@/features/shell/store/projects"
@@ -184,7 +185,7 @@ const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-session
 /** Under a saved session: its title, its machine when that is another one, where it stands or comes from, and when it was last active. */
 function savedLine(r) {
   const waits = r.notBack?.length || ["away", "coming"].includes(r.status)
-  const state = waits ? t(standingOf(r).text) : ""
+  const state = r.status === "elsewhere" ? statusText(r, t) : waits ? t(standingOf(r).text) : ""
   const origin = r.keptFrom ? t("machine.copy.chip", { machine: r.keptFrom }) : ""
   return [recentTitle(r), machineText(r, t), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
 }

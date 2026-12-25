@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
+    compacted_how,
     delivered_line,
     drive_line,
     headed,
@@ -26,7 +27,6 @@ from kohakuterrarium.builtins.ktui.format import (
     page_line,
     stop_line,
     trigger_line,
-    written_by,
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import files_of, images_of, media_of
@@ -370,7 +370,7 @@ class _Replay:
                 view.render("error", headed(*said))
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)
-                by = written_by(data)
+                by = compacted_how(data)
                 self.compacted.append((round_num, shown_summary(data), "", by))
                 self.count_compaction(data)
                 if not self.text:

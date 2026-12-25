@@ -17,7 +17,7 @@ import httpx
 from kohakuterrarium.cli.at_login.switch import can_be_switched_on, starts_at_login
 from kohakuterrarium.cli.gem.chat import chat, connect, say_chat
 from kohakuterrarium.cli.gem.server import Refused, as_json, ask, headers, typed
-from kohakuterrarium.cli.gem.words import refused, say, trouble, why
+from kohakuterrarium.cli.gem.words import a_month, refused, say, trouble, why
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.studio.setup.readiness import usable_model
 from kohakuterrarium.utils.config_dir import with_home
@@ -70,7 +70,22 @@ def _new(server: httpx.Client, args: argparse.Namespace) -> dict:
         body["looks_after"] = [os.path.abspath(folder) for folder in args.folders]
     if args.rhythm:
         body["settings"] = {"rhythm": args.rhythm}
-    return ask(server, "POST", "", json=body)
+    return _with_month(server, ask(server, "POST", "", json=body))
+
+
+def _show(server: httpx.Client, args: argparse.Namespace) -> dict:
+    return _with_month(server, ask(server, "GET", f"/{args.gem}"))
+
+
+def _with_month(server: httpx.Client, gem: dict) -> dict:
+    """``gem`` with what it uses in a ``month``, where the server tells it."""
+    if gem.get("next_wake") is None:
+        return gem
+    asked = {"model": gem["model"], "gem": gem["id"]}
+    try:
+        return {**gem, "month": ask(server, "GET", "/options/month", params=asked)}
+    except Refused:
+        return gem
 
 
 def _free_name(server: httpx.Client) -> str:
@@ -139,7 +154,7 @@ _OPEN = ("idea", "open", "waiting")
 _COMMANDS = {
     "list": lambda server, args: ask(server, "GET", ""),
     "new": _new,
-    "show": lambda server, args: ask(server, "GET", f"/{args.gem}"),
+    "show": _show,
     "wake": lambda server, args: ask(server, "POST", f"/{args.gem}/wake"),
     "rest": lambda server, args: ask(
         server, "POST", f"/{args.gem}/rest", json={"end": args.end}
@@ -192,6 +207,11 @@ def _without_model(name: str) -> list[str]:
     ]
 
 
+def _say_month(gem: dict) -> list[str]:
+    told = gem.get("month")
+    return [f"  {a_month(told, gem['settings']['rhythm'])}"] if told else []
+
+
 def _say_wake(gem: dict) -> str:
     if not (gem["model"] or gem["creature"] or usable_model()):
         return "\n".join(_without_model(gem["name"]))
@@ -207,7 +227,7 @@ def _say_wake(gem: dict) -> str:
 def _say_new(gem: dict) -> str:
     """The new Gem, and what can be done with it next."""
     name = typed(gem["name"])
-    lines = [_say_gem(gem), ""]
+    lines = [_say_gem(gem), *_say_month(gem), ""]
     if not (gem["model"] or gem["creature"] or usable_model()):
         lines += [*_without_model(gem["name"]), ""]
     lines += [
@@ -243,6 +263,7 @@ def _say_whole(gem: dict) -> str:
     return "\n".join(
         [
             _say_gem(gem),
+            *_say_month(gem),
             *(f"  {key}={value}" for key, value in shown.items()),
             say("To change something of it: {command}", command=how),
         ]

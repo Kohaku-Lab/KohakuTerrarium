@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from itertools import count
 from typing import TYPE_CHECKING, Any
@@ -16,6 +17,7 @@ from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.cli.select.select import enumerate_runnables
 from kohakuterrarium.looks.own import look_names
+from kohakuterrarium.studio.gems.talk.kinds import a_month
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -65,6 +67,22 @@ class Desk:
         self.shell = shell
         self.slots = {one["id"]: one["slots"] for one in options["rhythms"]}
         self.defaults: Values = options["defaults"]
+        # what a month uses by rhythm, and the model that was told of
+        self._month: dict[str, Any] | None = None
+        self._asked: str | None = None
+
+    async def learn_month(self, values: Values) -> None:
+        """Asks what a month uses with the model of ``values``."""
+        if values["model"] == self._asked:
+            return
+        self._asked, self._month = values["model"], None
+        asked = {"model": values["model"], "gem": values.get("id", "")}
+        with suppress(RemoteError):
+            self._month = await self.shell.kt.get(f"{GEMS}/options/month", **asked)
+
+    def month(self, rhythm: str) -> str:
+        """About what ``rhythm`` uses in a month; empty when that is not known."""
+        return a_month(self._month, rhythm, say) if self._month else ""
 
     async def pick(self, title: str, rows: list[dict], **more: Any) -> Any:
         return await self.shell.panel(Picker(items=rows, title=title, **more))
@@ -100,6 +118,7 @@ async def new(shell: "KtuiShell") -> str:
             "value": START,
         }
         title = say("A new Gems")
+        await desk.learn_month(values)
         last = await _pick(desk, title, [first, *_rows(desk, values)], last)
         if not last:
             return ""
@@ -119,7 +138,10 @@ async def change(shell: "KtuiShell", gem: dict[str, Any], at: str) -> None:
     """The settings of ``gem``; each is saved when it is changed."""
     desk, last = await _desk(shell), ""
     title = say("Settings of {name}", name=gem["name"])
-    while last := await _pick(desk, title, _rows(desk, gem), last):
+    while True:
+        await desk.learn_month(gem)
+        if not (last := await _pick(desk, title, _rows(desk, gem), last)):
+            return
         changed = await BY_NAME[last].ask(desk, gem)
         if not changed:
             continue
@@ -216,7 +238,7 @@ async def _rhythm(desk: Desk, values: Values) -> Values | None:
     rows = [
         {
             "label": say(name),
-            "detail": say(about),
+            "detail": " · ".join(filter(None, (desk.month(rhythm), say(about)))),
             "value": rhythm,
             "current": rhythm == now,
         }
@@ -334,6 +356,12 @@ def clock(text: str) -> str | None:
     return f"{hour:02d}:{minute:02d}" if hour < 24 and minute < 60 else None
 
 
+def _rhythm_text(desk: Desk, values: Values) -> str:
+    rhythm = values["settings"]["rhythm"]
+    said = (say(RHYTHMS[rhythm][0]), desk.month(rhythm))
+    return " · ".join(filter(None, said))
+
+
 def _slots(desk: Desk, values: Values) -> list[str]:
     settings = values["settings"]
     return settings["slots"] or list(desk.slots.get(settings["rhythm"], ()))
@@ -376,7 +404,7 @@ ITEMS = (
     Item(
         "rhythm",
         "Rhythm",
-        lambda _, v: say(RHYTHMS[v["settings"]["rhythm"]][0]),
+        _rhythm_text,
         _rhythm,
     ),
     Item(

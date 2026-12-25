@@ -34,7 +34,10 @@ _COMPACT_LIMITS = {
     "target": 0.5,
     "keep_recent_turns": 8,
     "cooldown_seconds": 30,
+    "when_idle": 100000,
 }
+# The limits that 0 turns off.
+_MAY_BE_NONE = frozenset({"at_most", "when_idle"})
 
 
 def model_mistakes(place: str, value: Any) -> Iterator[str]:
@@ -61,6 +64,6 @@ def compact_mistakes(key: str, stated: Any) -> Iterator[str]:
         return
     for name, example in _COMPACT_LIMITS.items():
         value = stated.get(name)
-        if value is None or is_number(value) or (name == "at_most" and not value):
+        if value is None or is_number(value) or (name in _MAY_BE_NONE and not value):
             continue
         yield wrong_kind(f"{key}.{name}", value, A_NUMBER, f"{name}: {example}")

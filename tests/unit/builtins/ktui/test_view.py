@@ -370,7 +370,7 @@ def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
     assert sorted(places, key=shown.index) == places
 
 
-def test_a_recorded_stop_of_the_user_stands_behind_what_was_said_until_then(app):
+def test_a_recorded_stop_of_the_user_stands_behind_what_was_done_until_then(app):
     lines = Lines(app, inline=False)
     events = [
         {"type": "user_input", "content": "first"},
@@ -384,21 +384,22 @@ def test_a_recorded_stop_of_the_user_stands_behind_what_was_said_until_then(app)
         {"type": "user_input", "content": "third"},
         {
             "type": "tool_call",
-            "name": "glob",
+            "name": "bash",
             "call_id": "c",
-            "args": {"pattern": "p*"},
+            "args": {"command": "ls"},
         },
-        {"type": "activity:interrupt", "stopped_by": "another"},
-        {"type": "tool_result", "name": "glob", "call_id": "c", "output": "found it"},
+        {"type": "activity:interrupt", "stopped_by": "user"},
+        {"type": "tool_result", "name": "bash", "call_id": "c", "output": "a.txt"},
         {"type": "processing_end"},
         {"type": "user_input", "content": "fourth"},
     ]
     replay(lines.view, events, dividers=False)
-    shown = lines.screen()
-    places = ["Half an ans", "Stopped by you", "second", "third", "p*", "Stopped by a"]
-    places.append("fourth")
-    assert [shown.count(place) for place in places] == [1] * len(places)
-    assert sorted(places, key=shown.index) == places
+    first, _, rest = lines.screen().partition("second")
+    second, _, third = rest.partition("third")
+    assert "Stopped by you" in first.partition("Half an ans")[2]
+    assert "Cut by a machine" in second and "Stopped by you" not in second
+    stopped, _, after = third.partition("Stopped by you")
+    assert "a.txt" in stopped and "fourth" in after
 
 
 def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):

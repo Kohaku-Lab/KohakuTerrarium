@@ -177,7 +177,7 @@ While a machine is away, its creatures stay in the list with a `–`:
 
 - What you write to one waits at the server and arrives when the machine is back.
 - A call or a `!` command that ran there says that it waits for the machine. It may go on there meanwhile.
-- A question stays, and can be answered once the machine is back.
+- A question stays and can be answered at once. The answer waits at the server and arrives when the machine is back.
 - A `!` command that you type now is not kept: it says that it was not run.
 
 If a machine comes back but a creature cannot go on there, for example because its folder is gone, the Graph
@@ -209,7 +209,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
 | `/look` | Another picture for this creature. The Graph page shows it. |
-| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. |
+| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |

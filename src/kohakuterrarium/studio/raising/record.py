@@ -2,7 +2,6 @@
 
 import hashlib
 import os
-import shutil
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -110,10 +109,7 @@ class Records:
         ``join`` gets the records of both by their keys, and gives those to keep.
         Folders of trials stay where they are.
         """
-        ours, self._known = self._known, join(self._known, others._known)
-        for key, one in self._known.items():
-            if one.before_in and one is not ours.get(key):
-                _copy(others.home / "before" / one.before_in, self.home / "before")
+        self._known = join(self._known, others._known)
         trials = [*self._trials, str(others.home / "trials"), *others._trials]
         own = str(self.home / "trials")
         self._trials = [one for one in dict.fromkeys(trials) if one != own]
@@ -145,14 +141,6 @@ class Records:
         """Whether ``folder`` is one that was made for a trial."""
         homes = [str(self.home / "trials"), *self._trials]
         return _key(Path(folder).parent) in map(_key, homes)
-
-
-def _copy(file: Path, folder: Path) -> None:
-    """Bring a file, and what is held for it, into ``folder``."""
-    for one in (file, file.with_suffix(".held.json")):
-        if one.is_file():
-            folder.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(one, folder / one.name)
 
 
 def _key(folder: str | Path) -> str:

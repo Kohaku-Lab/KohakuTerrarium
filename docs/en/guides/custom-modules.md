@@ -209,7 +209,7 @@ the guidance is left out while none of the listed renderers is attached.
 
 An `ImagePart` shows the model a picture. A `FilePart` with the `path` of a sound or a video, or with its bytes in
 `data_base64` and its `mime`, plays it to a model that takes it, and gives others its length, loudness and
-pictures from it. `start` and `seconds` choose a part.
+pictures: a spectrogram of the sound, or some from the video. `start` and `seconds` choose a part.
 
 A tool that returns `ImagePart` / `FilePart` media declares a
 `MediaPolicy` (`kohakuterrarium.modules.tool.media_policy`) with three

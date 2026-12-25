@@ -21,6 +21,7 @@ import asyncio
 import shutil
 import time
 import uuid
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakutui import Event
@@ -64,7 +65,7 @@ GOES_ON_ROWS = 2
 
 
 def away_at(pending: Pending) -> str:
-    """The machine of who asks, while that is away; empty when it can be answered."""
+    """The machine of who asks, while that is away and gets the answer later; else empty."""
     return getattr(pending.router, "away_at", "")
 
 
@@ -124,11 +125,6 @@ class Interactions:
         return len(self.items)
 
     @property
-    def answerable(self) -> int:
-        """How many can be answered now: not those of a machine that is away."""
-        return sum(not away_at(p) for p in self.items)
-
-    @property
     def _standing(self) -> int:
         """How many a creature stands still for."""
         return sum(p.waits for p in self.items)
@@ -146,6 +142,8 @@ class Interactions:
         if not event.id or any(p.id == event.id for p in self.items):
             return
         pending = Pending(event, router, view)
+        if self.sent(event.id) and away_at(pending):
+            return
         if since := (event.payload or {}).get("asked_at"):
             pending.created -= max(0.0, time.time() - since)
         if pending.spec is not None:
@@ -241,6 +239,13 @@ class Interactions:
                 self.supersede(pending.id, *([REPLACED] if newer else []))
         for event in questions:
             self.add(event, router, view)
+
+    def answered_already(
+        self, view: "CreatureView", event_ids: Collection[str]
+    ) -> None:
+        """The server holds answers to these for the machine of their creature."""
+        for pending in [p for p in self.items if p.view is view and p.id in event_ids]:
+            self.supersede(pending.id)
 
     async def ask(
         self,
@@ -355,14 +360,6 @@ class Interactions:
         self._changed = time.monotonic()
         self.redraw()
 
-    def machines_changed(self) -> None:
-        """A machine left or is back: what can be answered now is announced first."""
-        if self.current is not None and self._open is None and away_at(self.current):
-            ready = next((p for p in self.items if not away_at(p)), self.current)
-            self._announce(ready)
-        else:
-            self.redraw()
-
     def redraw(self) -> None:
         """The notice, fitted to the screen: the question, what it is about, how to answer."""
         if self._notice is not None:
@@ -433,16 +430,16 @@ class Interactions:
             self._dialog.update(**{pending.HEAD[self._dialog.kind]: head})
 
     def _hint(self, pending: Pending, opened: bool) -> str:
-        machine = away_at(pending)
-        if machine:
-            said = [say("answer once {machine} is back", machine=machine)]
-        else:
-            said = [say("answer below") if opened else say(self._keys())]
-            if not pending.waits:
-                said.append(say("it goes on without the answer"))
+        said = [say("answer below") if opened else say(self._keys())]
+        if machine := away_at(pending):
+            said.append(
+                say("{machine} gets the answer once it is back", machine=machine)
+            )
+        elif not pending.waits:
+            said.append(say("it goes on without the answer"))
         if self.count > 1 and not opened:
             said.append(say("alt+j the next one"))
-        if not machine and (until := pending.deadline()):
+        if until := pending.deadline():
             said.append(say("answer by {time}", time=until))
         return " · ".join(said)
 
@@ -505,9 +502,6 @@ class Interactions:
         takes no key."""
         if pending is None or pending not in self.items:
             return
-        if away_at(pending):
-            self.app.notify(self._hint(pending, False), "info")
-            return
         self._close_dialog()
         self.current = pending
         task = asyncio.create_task(self._ask(pending, unseen))
@@ -519,7 +513,7 @@ class Interactions:
     def _go_on(self) -> None:
         """After an answer: opens the oldest one that a creature stands still for, unless a
         message is begun. The Work page goes on to it if it showed the answered one."""
-        ready = next((p for p in self.items if p.waits and not away_at(p)), None)
+        ready = next((p for p in self.items if p.waits), None)
         if ready is None or self.shell.dialogs or self.shell.composing.has_draft:
             return
         if self._on_page:
@@ -600,13 +594,6 @@ class Interactions:
                 self._open = self._dialog = self._followed = None
         if pending not in self.items:
             return
-        if away_at(pending) and answer not in (None, LATER):
-            self.app.notify(self._hint(pending, False), "warning")
-            if pending.in_words or (
-                pending.event.type == "ask_text" and pending.spec is None
-            ):
-                pending.typed = str(answer)
-            answer = LATER
         if answer is None or answer == LATER:
             self.redraw()
             return

@@ -28,7 +28,7 @@ child_models spawn base_config no_inherit prompt_mode look
 """.split())
 _COMPACT_KEYS = frozenset(
     "max_tokens at_most threshold target keep_recent_turns enabled cooldown_seconds"
-    " compact_model".split()
+    " compact_model when_idle".split()
 )
 _BLOCK_KEYS = {
     "controller": CONTROLLER_KEYS,

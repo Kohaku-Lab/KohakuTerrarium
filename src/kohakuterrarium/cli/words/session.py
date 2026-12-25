@@ -82,13 +82,6 @@ WORDS: dict[str, tuple[str, ...]] = {
         "'{session}' 세션은 {machine}에 있고, {machine}에는 실행 중인 KT를 통해서만 닿습니다. 먼저 여기서 KT를 시작하세요.",
         "„{session}“ liegt auf {machine}, und nur ein laufendes KT erreicht {machine}: Starte KT hier zuerst.",
     ),
-    '"{session}" is on {machine}, where you talk to it in a terminal; the input of this command is none.': (
-        "「{session}」在 {machine} 上，要在終端機裡和它對話；這個指令的輸入不是終端機。",
-        "“{session}”在 {machine} 上，要在终端里和它对话；这个命令的输入不是终端。",
-        "「{session}」は {machine} にあり、そこでの会話にはターミナルが必要です。このコマンドの入力はターミナルではありません。",
-        "'{session}' 세션은 {machine}에 있고 그곳에서는 터미널로 대화합니다. 이 명령의 입력은 터미널이 아닙니다.",
-        "„{session}“ liegt auf {machine}; dort sprichst du damit in einem Terminal, und die Eingabe dieses Befehls ist keines.",
-    ),
     "KT is not running here, so only the creatures on this computer go on.": (
         "這裡沒有執行 KT，所以只有這台電腦上的生物會繼續。",
         "这里没有运行 KT，所以只有这台电脑上的生物会继续。",

@@ -79,9 +79,6 @@ class Question(Detail):
         self.pending = pending
         # How many remarks of managers it shows; None until all else is there.
         self._said: int | None = None
-        # The line that names its answers, and whether they can be given.
-        self._answers: Node | None = None
-        self._open = True
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
         change, about = pending.change(), pending.about
         if pending.spec is not None:
@@ -99,15 +96,9 @@ class Question(Detail):
 
     def _name_answers(self, labels: list[str]) -> None:
         said = say("answers: {answers}", answers=" · ".join(labels))
-        self._open = not away_at(self.pending)
-        self._answers = self.doc.add(Text(said, tone="muted"))
-        self._answers.update(hidden=not self._open)
+        self.doc.add(Text(said, tone="muted"))
 
     def refresh(self) -> None:
-        can = not away_at(self.pending)
-        if self._answers is not None and can != self._open:
-            self._open = can
-            self._answers.update(hidden=not can)
         if self._said is None:
             return
         for line in said_lines(self.pending.spec or {}, self._said):
@@ -126,7 +117,9 @@ class Question(Detail):
             said = age(passed)
         parts = [said] + ([name] if name else [])
         if machine := away_at(pending):
-            parts.append(say("answer once {machine} is back", machine=machine))
+            parts.append(
+                say("{machine} gets the answer once it is back", machine=machine)
+            )
         if not pending.waits:
             parts.append(say("it goes on without the answer"))
         if spec := pending.spec:

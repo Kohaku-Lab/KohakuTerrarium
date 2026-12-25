@@ -22,6 +22,9 @@
           <KField :label="t('studio.compact.keepRecentTurns')">
             <KInput :model-value="numStr(compact?.keep_recent_turns)" type="number" placeholder="8" @update:model-value="onNum('keep_recent_turns', $event)" />
           </KField>
+          <KField :label="t('compactIdle.title')" :hint="t('compactIdle.creatureHint')">
+            <KInput :model-value="numStr(compact?.when_idle)" type="number" @update:model-value="onNum('when_idle', $event)" />
+          </KField>
         </div>
         <KField :label="t('compactModel.title')" :hint="t('compactModel.hint')">
           <ModelChoice :value="compact?.compact_model || ''" :options="modelOptions" :save="onModel" :label="t('compactModel.title')" />

@@ -23,10 +23,7 @@ from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters import (
-    TerrariumBroadcastAdapter,
-    TerrariumOutputWireAdapter,
-)
+from kohakuterrarium.laboratory.adapters import TerrariumBroadcastAdapter
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
@@ -201,7 +198,6 @@ async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
     app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
     async with host_and_worker(tmp_path, monkeypatch) as one:
         _lead, far = await _team(one)
-        TerrariumOutputWireAdapter(one.engine, one.client)
 
         async def say(text):
             engine = one.node.engine

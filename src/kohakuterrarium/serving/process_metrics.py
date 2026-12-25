@@ -1,7 +1,8 @@
 """Aggregate process-wide runtime metrics for serving snapshots.
 
 The metrics hook feeds in-memory counters, bounded sliding histograms, token
-totals, and throughput buckets for one serving process. Label values are kept
+totals, and throughput buckets for one serving process; those of several processes
+add up to one snapshot. Label values are kept
 to controlled runtime dimensions, and histogram access is locked so percentile
 snapshots remain consistent while writers continue recording samples.
 """
@@ -9,9 +10,10 @@ snapshots remain consistent while writers continue recording samples.
 import threading
 import time
 from collections import defaultdict, deque
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import uuid4
 
 from kohakuterrarium.core.metrics_hook import metrics as _hook
 from kohakuterrarium.utils.logging import get_logger
@@ -28,13 +30,8 @@ WINDOWS: list[tuple[str, int, int]] = [
 MAX_SAMPLES_PER_SERIES = 4096
 
 
-@dataclass
-class _SeriesSnapshot:
-    n: int
-    p50: float
-    p95: float
-    p99: float
-    avg: float
+# A window tells its values by this many of them, evenly taken from all in their order.
+MAX_POINTS = 201
 
 
 @dataclass
@@ -52,24 +49,18 @@ class _Histogram:
         with self._lock:
             self.samples.append((ts, value))
 
-    def snapshot(self, window_seconds: int) -> _SeriesSnapshot:
-        """Summarize samples within the trailing window."""
-        now = time.monotonic()
-        cutoff = now - window_seconds
+    def window(self, window_seconds: int) -> dict[str, Any]:
+        """The samples of the trailing window: ``n``, ``sum`` and some ``points``."""
+        cutoff = time.monotonic() - window_seconds
         # Copy under the lock, then sort outside it to minimize writer blocking.
         with self._lock:
-            window_values = [v for ts, v in self.samples if ts >= cutoff]
-        n = len(window_values)
-        if n == 0:
-            return _SeriesSnapshot(n=0, p50=0.0, p95=0.0, p99=0.0, avg=0.0)
-        window_values.sort()
-        return _SeriesSnapshot(
-            n=n,
-            p50=_percentile(window_values, 0.50),
-            p95=_percentile(window_values, 0.95),
-            p99=_percentile(window_values, 0.99),
-            avg=sum(window_values) / n,
-        )
+            values = [v for ts, v in self.samples if ts >= cutoff]
+        values.sort()
+        points = values
+        if len(values) > MAX_POINTS:
+            last = MAX_POINTS - 1
+            points = [_percentile(values, i / last) for i in range(MAX_POINTS)]
+        return {"n": len(values), "sum": sum(values), "points": points}
 
 
 def _percentile(sorted_values: list[float], q: float) -> float:
@@ -77,15 +68,25 @@ def _percentile(sorted_values: list[float], q: float) -> float:
 
     ``q`` must be between zero and one. Empty input returns zero.
     """
-    if not sorted_values:
+    return _weighted_percentile([(value, 1.0) for value in sorted_values], q)
+
+
+def _weighted_percentile(points: list[tuple[float, float]], q: float) -> float:
+    """The percentile of ascending values that each stand for ``weight`` samples."""
+    if not points:
         return 0.0
-    if len(sorted_values) == 1:
-        return float(sorted_values[0])
-    pos = q * (len(sorted_values) - 1)
-    lo = int(pos)
-    hi = min(lo + 1, len(sorted_values) - 1)
-    frac = pos - lo
-    return float(sorted_values[lo] * (1 - frac) + sorted_values[hi] * frac)
+    wanted = q * (sum(weight for _, weight in points) - 1)
+    before, passed = None, 0.0
+    for value, weight in points:
+        at = passed + (weight - 1) / 2
+        if at >= wanted:
+            if before is None:
+                return float(value)
+            low, low_at = before
+            part = (wanted - low_at) / (at - low_at) if at > low_at else 1.0
+            return float(low + (value - low) * part)
+        before, passed = (value, at), passed + weight
+    return float(points[-1][0])
 
 
 @dataclass
@@ -108,11 +109,15 @@ class _RateBucket:
         while len(self.buckets) > self.capacity:
             self.buckets.popleft()
 
-    def values(self, window_seconds: int) -> list[int]:
-        """Return retained bucket counts within the trailing window."""
-        now = time.monotonic()
-        cutoff = int(now) - window_seconds
-        return [count for ts, count in self.buckets if ts >= cutoff]
+    def ages(self, window_seconds: int) -> list[list[int]]:
+        """The bucket counts within the trailing window, each after how old it is."""
+        now = int(time.monotonic())
+        newest = now // self.bucket_seconds
+        return [
+            [newest - int(ts) // self.bucket_seconds, count]
+            for ts, count in self.buckets
+            if ts >= now - window_seconds
+        ]
 
 
 class ProcessMetrics:
@@ -123,6 +128,7 @@ class ProcessMetrics:
     """
 
     def __init__(self) -> None:
+        self.key = uuid4().hex
         self.started_at = time.time()
         self._counters: dict[str, dict[tuple[str, ...], float]] = defaultdict(
             lambda: defaultdict(int)
@@ -229,11 +235,16 @@ class ProcessMetrics:
 
     def snapshot(self) -> dict[str, Any]:
         """Return a current JSON-serializable snapshot of all metric series."""
+        return added_up([self.told()])
+
+    def told(self) -> dict[str, Any]:
+        """What this process adds to a snapshot; ``process`` names it."""
         return {
+            "process": self.key,
             "uptime_s": int(time.time() - self.started_at),
             "counters": self._snapshot_counters(),
-            "histograms": self._snapshot_histograms(),
-            "rates": self._snapshot_rates(),
+            "windows": self._windows(),
+            "rates": {kind: one.ages(5 * 60) for kind, one in self._rates.items()},
         }
 
     def _snapshot_counters(self) -> dict[str, dict[str, float]]:
@@ -242,22 +253,18 @@ class ProcessMetrics:
             out[name] = {"|".join(labels): count for labels, count in label_map.items()}
         return out
 
-    def _snapshot_histograms(self) -> dict[str, dict[str, dict[str, Any]]]:
+    def _windows(self) -> dict[str, dict[str, dict[str, Any]]]:
         out: dict[str, dict[str, dict[str, Any]]] = {}
         for name, label_map in self._histograms.items():
             inner: dict[str, dict[str, Any]] = {}
             for labels, hist in label_map.items():
                 key = "|".join(labels)
                 inner[key] = {
-                    win_label: _series_to_dict(hist.snapshot(win_seconds))
+                    win_label: hist.window(win_seconds)
                     for win_label, win_seconds, _ in WINDOWS
                 }
             out[name] = inner
         return out
-
-    def _snapshot_rates(self) -> dict[str, list[int]]:
-        # The UI may render any trailing subset of the retained five minutes.
-        return {kind: bucket.values(5 * 60) for kind, bucket in self._rates.items()}
 
     def _inc(self, name: str, labels: tuple[str, ...]) -> None:
         self._counters[name][labels] = self._counters[name].get(labels, 0) + 1
@@ -273,13 +280,60 @@ class ProcessMetrics:
         bucket.observe(duration_ms)
 
 
-def _series_to_dict(s: _SeriesSnapshot) -> dict[str, Any]:
+def added_up(told: Collection[Mapping[str, Any]]) -> dict[str, Any]:
+    """The snapshot of what processes :meth:`~ProcessMetrics.told`, each counted once.
+
+    ``uptime_s`` is that of the one that has run longest. The rates go from the oldest
+    bucket that any of them has to the newest.
+    """
+    parts = list({one["process"]: one for one in told}.values())
+    counters: dict[str, dict[str, float]] = {}
+    windows: dict[str, dict[str, dict[str, list]]] = {}
+    ages: dict[str, dict[int, int]] = {}
+    for part in parts:
+        for name, series in part["counters"].items():
+            into = counters.setdefault(name, {})
+            for labels, count in series.items():
+                into[labels] = into.get(labels, 0) + count
+        for name, series in part["windows"].items():
+            for labels, by_window in series.items():
+                into = windows.setdefault(name, {}).setdefault(labels, {})
+                for label, window in by_window.items():
+                    into.setdefault(label, []).append(window)
+        for kind, buckets in part["rates"].items():
+            into = ages.setdefault(kind, {})
+            for age, count in buckets:
+                into[age] = into.get(age, 0) + count
     return {
-        "n": s.n,
-        "p50_ms": round(s.p50, 2),
-        "p95_ms": round(s.p95, 2),
-        "p99_ms": round(s.p99, 2),
-        "avg_ms": round(s.avg, 2),
+        "uptime_s": max((part["uptime_s"] for part in parts), default=0),
+        "counters": counters,
+        "histograms": {
+            name: {
+                labels: {label: _summary(found) for label, found in by_window.items()}
+                for labels, by_window in series.items()
+            }
+            for name, series in windows.items()
+        },
+        "rates": {
+            kind: [found[age] for age in sorted(found, reverse=True)]
+            for kind, found in ages.items()
+        },
+    }
+
+
+def _summary(windows: list[Mapping[str, Any]]) -> dict[str, Any]:
+    n = sum(window["n"] for window in windows)
+    points = sorted(
+        (value, window["n"] / len(window["points"]))
+        for window in windows
+        for value in window["points"]
+    )
+    return {
+        "n": n,
+        "p50_ms": round(_weighted_percentile(points, 0.50), 2),
+        "p95_ms": round(_weighted_percentile(points, 0.95), 2),
+        "p99_ms": round(_weighted_percentile(points, 0.99), 2),
+        "avg_ms": round(sum(window["sum"] for window in windows) / n if n else 0.0, 2),
     }
 
 
