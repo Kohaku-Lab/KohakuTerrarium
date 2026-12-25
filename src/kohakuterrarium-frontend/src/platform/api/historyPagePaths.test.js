@@ -39,6 +39,20 @@ describe("withBranchPaths", () => {
     expect(page.history_page).toEqual({ stream: "events" })
   })
 
+  // Every turn reads the end of the history again; with pairs of its own for each
+  // earlier turn, a long conversation would grow by its whole length each time.
+  it("shares the pairs of earlier turns with the pages read before", () => {
+    const pageUpTo = (turn) =>
+      withBranchPaths({
+        events: [{ parent_branch_path_ref: 0 }],
+        history_page: { branch_paths: [[0, Array.from({ length: turn }, (_, i) => [i + 1, 1])]] },
+      }).events[0].parent_branch_path
+    const first = pageUpTo(500)
+    const next = pageUpTo(501)
+    expect(next).toHaveLength(501)
+    expect(next.filter((pair) => !first.includes(pair))).toEqual([[501, 1]])
+  })
+
   it("returns a page of a server that sends full paths unchanged", () => {
     const page = { events: [{ parent_branch_path: [[1, 1]] }], history_page: { stream: "events" } }
     expect(withBranchPaths(page)).toBe(page)

@@ -23,6 +23,12 @@ describe("branchPathPairs", () => {
     expect(branchPathPairs("path")).toEqual([])
   })
 
+  // A copy for each turn would hold every earlier turn once more.
+  it("does not copy a path that holds pairs only", () => {
+    const path = [[1, 1], [2, 1], [3, 4]] // prettier-ignore
+    expect(branchPathPairs(path)).toBe(path)
+  })
+
   it("shares one list between neighbours with equal paths only", () => {
     const first = branchPathPairs([
       [1, 1],
@@ -101,8 +107,8 @@ describe("replaying a long history again", () => {
     const older = event(99)
     const { branchMetadata } = _prepareReplayEvents([older, ...loaded])
     expect(branchMetadata.liveIds.size).toBe(51)
-    // Only the added event's path is new.
-    expect(reads.count).toBeLessThanOrEqual(200)
+    // The added event's path is read a few times over; one walk of the others is 5000 reads.
+    expect(reads.count).toBeLessThan(1000)
   })
 
   it("derives the path of untagged events per turn and still sees a new branch", () => {

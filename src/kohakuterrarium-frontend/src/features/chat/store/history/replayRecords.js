@@ -5,34 +5,43 @@
  * path once per path rather than once per event.
  */
 
+import { toRaw } from "vue"
+
 const _pairsOf = new WeakMap()
 let _latestPairs = []
 
-function _samePairs(raw, pairs) {
-  if (raw.length !== pairs.length) return false
-  for (let i = 0; i < raw.length; i++) {
-    const item = raw[i]
-    const pair = pairs[i]
-    if (!Array.isArray(item) || item.length !== 2) return false
-    if (item[0] !== pair[0] || item[1] !== pair[1]) return false
-  }
-  return true
+function _isPair(item) {
+  return (
+    Array.isArray(item) &&
+    item.length === 2 &&
+    typeof item[0] === "number" &&
+    typeof item[1] === "number"
+  )
 }
 
-/** The ``[turn, branch]`` pairs of a recorded path; neighbours with equal paths share one list. */
+/** Reads ``raw`` once: whether it holds pairs only, and whether they are those of ``pairs``. */
+function _compare(raw, pairs) {
+  let same = raw.length === pairs.length
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i]
+    if (!_isPair(item)) return { same: false, whole: false }
+    if (same) same = item[0] === pairs[i][0] && item[1] === pairs[i][1]
+  }
+  return { same, whole: true }
+}
+
+/**
+ * The ``[turn, branch]`` pairs of a recorded path: the path itself when it holds nothing
+ * else, so do not change it. Neighbours with equal paths share one list.
+ */
 export function branchPathPairs(raw) {
   if (!Array.isArray(raw)) return []
   const known = _pairsOf.get(raw)
   if (known) return known
   let pairs = _latestPairs
-  if (!_samePairs(raw, pairs)) {
-    pairs = []
-    for (const item of raw) {
-      if (Array.isArray(item) && item.length === 2) {
-        const [turn, branch] = item
-        if (typeof turn === "number" && typeof branch === "number") pairs.push([turn, branch])
-      }
-    }
+  const { same, whole } = _compare(raw, pairs)
+  if (!same) {
+    pairs = whole ? toRaw(raw) : raw.filter(_isPair)
     _latestPairs = pairs
   }
   _pairsOf.set(raw, pairs)
