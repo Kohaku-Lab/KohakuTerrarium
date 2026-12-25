@@ -41,6 +41,7 @@ tags:
   - `history_blocks`：建立在事件上的 SQLite FTS5 索引（關鍵字搜尋）。
   - `history_vectors`：同一批區塊的向量（選用），以及產生它們的模型。
   - `memory_state`：兩者各建立到哪裡。
+- `*.artifacts/`：對話旁邊的資料夾，放產生的圖片這類二進位輸出；它們不存進 SQLite，而是放在 `.kohakutr` 檔案旁邊。
 
 ### Resume 路徑
 
@@ -127,7 +128,7 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
 - **事件不可變。** 它們只會被追加。
 - **快照以每輪為單位。** 不是每個事件一份。恢復相對於快照是 O(1)，而不是相對於整段歷史的 O(N)。
 - **不可序列化的狀態會從 config 重建。** 像 sockets、pywebview handles、LLM provider sessions，這些都是重新建立，而不是還原。
-- **每個對話一個檔案。** 可攜、可複製；`.kohakutr` 副檔名也讓工具能辨識它。
+- **一段對話是一組東西。** 主體是那個 SQLite 檔案，二進位產物可能放在旁邊的 `<session>.artifacts/` 資料夾；複製或搬移時兩者要一起。
 - **恢復可選擇停用。** `--no-session` 會完全停用這個 store。
 
 ## 編輯、重新執行與切換分支怎麼改動歷史
@@ -175,6 +176,7 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 
 - `src/kohakuterrarium/session/store/`：`SessionStore` API。
 - `src/kohakuterrarium/session/output/output.py`：`SessionOutput` 透過 `OutputModule` 協定記錄事件，因此控制器層不需要特別處理。
+- `src/kohakuterrarium/llm/media/stored.py`：決定產物的路徑，並安全地寫入二進位檔。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路徑。
 - `src/kohakuterrarium/session/search/index.py`：FTS 與向量查詢。
 - `src/kohakuterrarium/session/search/models/embedding.py`：embedding providers。
