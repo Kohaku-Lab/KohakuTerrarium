@@ -79,7 +79,7 @@ class LoopWatchdog:
 
     def __init__(self, settings: WatchdogSettings | None = None) -> None:
         self._settings = settings or WatchdogSettings.from_env()
-        self._period = min(max(self._settings.threshold / 4, 0.005), 0.25)
+        self._period = min(max(self._settings.threshold / 2, 0.005), 0.25)
         self._stopped = threading.Event()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._timer: asyncio.TimerHandle | None = None

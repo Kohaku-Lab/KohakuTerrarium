@@ -16,6 +16,7 @@ from kohakuterrarium.terrarium.service.wire import (
     pack_creature_info,
     pack_graph_topology,
 )
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -109,7 +110,8 @@ class DirectoryReporter:
             if not link:
                 return
             full = link != self._link
-            now = await self._read({} if full else self._told)
+            with one_look():
+                now = await self._read({} if full else self._told)
             about = self._about()
             changed: dict[str, Any] = {
                 graph_id: one

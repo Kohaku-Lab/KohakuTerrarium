@@ -146,7 +146,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 裡面只有檔名、行號、函式名稱、執行緒名稱和時間，沒有訊息、參數或金鑰。回報伺服器卡住的問題時，請附上這些紀錄。
 
-`KT_LOOP_STALL_MS` 設定超過多久才算（`0` 是關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆之間至少隔多久。這項檢查大約用掉一個 CPU 核心的 0.2%。
+`KT_LOOP_STALL_MS` 設定超過多久才算（`0` 是關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆之間至少隔多久。這項檢查大約用掉一個 CPU 核心的 0.1%。
 
 ## 讓生物在自己的程序裡執行
 
