@@ -359,15 +359,15 @@ def _cut_off_in(client, keeper, late, url, body):
     return told.json()
 
 
-def _shows_the_last_start(frames):
-    """Whether a log shows an end of the process and the start after it."""
-    told = [
-        word
-        for one in frames
-        for word in ("process ended", "node process starts")
-        if word in one["text"]
-    ]
-    return "process ended" in told and told[-1] == "node process starts"
+def _shows_the_start_after(frames, pid):
+    """Whether a log shows the end of the process ``pid`` and a start after it."""
+    texts = [one["text"] for one in frames]
+    ends = [i for i, one in enumerate(texts) if _is_end_of(one, pid)]
+    return bool(ends) and any("node process starts" in one for one in texts[ends[0] :])
+
+
+def _is_end_of(text, pid):
+    return "process ended" in text and f"pid={pid}," in text
 
 
 def _members(client, session_id, names):
@@ -707,7 +707,7 @@ class TestNodeProcessIntegration:
             # One log shows the server and what the processes wrote, the ended ones too.
             with client.websocket_connect("/ws/logs") as ws:
                 frames, shown = [], set()
-                while len(shown) < 4 or not _shows_the_last_start(frames):
+                while len(shown) < 4 or not _shows_the_start_after(frames, crashed):
                     frame = ws.receive_json()
                     if frame["type"] == "line":
                         frames.append(frame)
