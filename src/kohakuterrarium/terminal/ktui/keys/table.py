@@ -284,7 +284,7 @@ KEYS = (
     ),
     Key(
         "e",
-        "change the channel, or how many the creature may spawn",
+        "change the channel, when a creature reads it, or how many it may spawn",
         GRAPH,
         (("e", "graph_change"),),
         lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),
@@ -336,6 +336,22 @@ KEYS = (
         GRAPH,
         (("p", "graph_look"),),
         _can("look", "picture"),
+        page="graph",
+    ),
+    Key(
+        "d",
+        "let the creature become two, with the same past",
+        GRAPH,
+        (("d", "graph_two"),),
+        _can("two", "become two"),
+        page="graph",
+    ),
+    Key(
+        "g",
+        "have the second one tell the first what it learned, and leave",
+        GRAPH,
+        (("g", "graph_back"),),
+        _can("back", "give back"),
         page="graph",
     ),
     Key(
@@ -600,6 +616,13 @@ KEYS = (
         "ctrl+c",
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
+    ),
+    Key(
+        "alt+l",
+        "end the short lesson above the input",
+        EVERYWHERE,
+        (("alt+l", "end_lesson"),),
+        rare=True,
     ),
     Key("ctrl+d", "leave (in an empty input)", EVERYWHERE, (("ctrl+d", "leave"),)),
     Key(

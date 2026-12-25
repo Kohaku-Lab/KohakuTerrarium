@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.hosting.loop_watchdog import END_SECONDS, WatchdogSettings
 from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.hosting.stopped_words import STOPPED_UNTIL
 from kohakuterrarium.laboratory._internal.host import HostEngine
@@ -33,11 +34,15 @@ ASLEEP = "asleep"
 
 # A node that sent nothing for this long is at work on one thing.
 BUSY_AFTER_SECONDS = 3.0
+# So long after the time at which code of a package is ended, it hangs.
+HANGS_AFTER_SECONDS = 10.0
 # Of how many processes the log is shown: the one that crashed says why.
 KEPT_LOGS = 3
 CONNECT_SECONDS = 120.0
 _LOOK_SECONDS = 0.02
 STOP_SECONDS = 20.0
+# One that hangs hardly ends in order.
+STOP_HANGING_SECONDS = 3.0
 # This many crashes in this time are one trouble.
 MOST_CRASHES = 3
 CRASH_WINDOW_SECONDS = 600.0
@@ -73,6 +78,8 @@ class NodeStatus:
     left_out: tuple[str, ...] = ()
     # When a stopped one is started again, as a time of day.
     next_try: float | None = None
+    # Whether a busy one took so long that it may never answer again.
+    hangs: bool = False
 
 
 @dataclass
@@ -142,6 +149,8 @@ class NodeKeeper:
         self._at_work = at_work
         self._was_doing = was_doing
         self._clock = clock or Clock()
+        ends_after = WatchdogSettings.from_env().end_after or END_SECONDS
+        self._hangs_after = ends_after + HANGS_AFTER_SECONDS
         self._status = NodeStatus()
         self._crashes = _Crashes()
         # Set when somebody starts a stopped one before its time.
@@ -165,7 +174,12 @@ class NodeKeeper:
         """What the node does now; a node that is not heard is busy."""
         silent = self._laboratory.silence_of_own_node()
         if self._status.state == READY and silent > BUSY_AFTER_SECONDS:
-            return replace(self._status, state=BUSY, since=time.time() - silent)
+            return replace(
+                self._status,
+                state=BUSY,
+                since=time.time() - silent,
+                hangs=silent > self._hangs_after,
+            )
         return self._status
 
     def start(self) -> None:
@@ -237,7 +251,8 @@ class NodeKeeper:
     async def restart(self) -> None:
         """End the process in order, and start another one.
 
-        One that is asked for while another runs is that one.
+        One that hangs is ended as it is: its turns wait for the user, as after a
+        crash. A restart that is asked for while another runs is that one.
         """
         if not _runs(self._restarting):
             self._restarting = asyncio.create_task(self._restart())
@@ -247,9 +262,15 @@ class NodeKeeper:
         async with self._ending:
             if self._closed:
                 return
+            hangs = self.status.hangs
             why = AGAIN if self._status.state == READY else self._why
             self._begin(RESTARTING)
-            await self._end()
+            if hangs:
+                why = AFTER_CRASH
+                code = await self._end(STOP_HANGING_SECONDS)
+                self._change(pid=None, exit_code=code)
+            else:
+                await self._end()
             if not self._closed:
                 self._keeping = asyncio.create_task(self._keep(why))
 
@@ -260,14 +281,14 @@ class NodeKeeper:
         async with self._ending:
             await self._end()
 
-    async def _end(self) -> None:
+    async def _end(self, patience: float = STOP_SECONDS) -> int | None:
+        """End the process; gives its exit code."""
         keeping, self._keeping = self._keeping, None
         if keeping is not None:
             keeping.cancel()
             await asyncio.gather(keeping, return_exceptions=True)
         process, self._process = self._process, None
-        if process is not None:
-            await process.stop(STOP_SECONDS)
+        return None if process is None else await process.stop(patience)
 
     async def _keep(self, why: str) -> None:
         left_out: tuple[str, ...] = ()

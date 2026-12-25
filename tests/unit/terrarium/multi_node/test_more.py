@@ -13,6 +13,11 @@ from unittest.mock import AsyncMock
 import pytest
 
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
+from kohakuterrarium.terrarium.multi_node.routing import (
+    creatures_called,
+    creatures_in,
+    ids_elsewhere,
+)
 
 # Re-import fakes from the sibling test module.
 from tests.unit.terrarium.multi_node.test_service import (
@@ -542,3 +547,68 @@ class TestListCreaturesResilience:
             if not listing.done():
                 listing.cancel()
             await asyncio.gather(listing, return_exceptions=True)
+
+
+class TestWhoIsAsked:
+    """A lookup of one graph or name goes to the machine that has it on record."""
+
+    @staticmethod
+    async def _known(**runs):
+        """A service that has heard once what its workers run, and who is asked now."""
+        svc, asked = _make_service(), []
+
+        class _Counted(_FakeService):
+            async def list_creatures(self):
+                asked.append(self.node_id)
+                if self._creatures is None:
+                    raise RuntimeError("no list today")
+                return tuple(self._creatures)
+
+        for node, graph in runs.items():
+            one = _info(f"cid-{node}", name=f"name-{node}", graph_id=graph)
+            svc._remotes[node] = _Counted(node_id=node, creatures=[one])
+        await svc.list_creatures()
+        asked.clear()
+        return svc, asked
+
+    @pytest.mark.parametrize(
+        "now_at_w1, graph, asked, found",
+        [
+            ("g1", "g1", ["w1"], ["cid-w1"]),
+            # It went on under another id, maybe elsewhere.
+            ("g9", "g1", ["w1", "w2", "w3"], []),
+            ("g1", "new", ["w1", "w2", "w3"], []),
+            # Its machine does not answer, which says nothing about the others.
+            (None, "g1", ["w1"], []),
+        ],
+    )
+    async def test_for_a_graph(self, now_at_w1, graph, asked, found):
+        svc, heard = await self._known(w1="g1", w2="g2", w3="g3")
+        moved = _info("cid-w1", graph_id=now_at_w1 or "")
+        svc._remotes["w1"]._creatures = [moved] if now_at_w1 else None
+        there = await creatures_in(svc, {graph})
+        assert [one.creature_id for one in there] == found
+        assert sorted(heard) == asked
+
+    async def test_for_a_graph_of_a_machine_that_is_away(self):
+        svc, heard = await self._known(w1="g1", w2="g2")
+        svc._record.away["g1"] = ("w1", "g1")
+        del svc._remotes["w1"]
+        assert await creatures_in(svc, {"g1"}) == [] and heard == []
+
+    @pytest.mark.parametrize(
+        "name, asked",
+        [("name-w2", ["w2"]), ("cid-w2", ["w2"]), ("nobody", ["w1", "w2"])],
+    )
+    async def test_for_a_name(self, name, asked):
+        svc, heard = await self._known(w1="g1", w2="g2")
+        there = await creatures_called(svc, name)
+        assert [one.creature_id for one in there] == [f"cid-{node}" for node in asked]
+        assert sorted(heard) == asked
+
+    async def test_for_the_ids_in_use_only_who_has_said_nothing_yet(self):
+        svc, heard = await self._known(w1="g1", w2="g2")
+        assert await ids_elsewhere(svc, "w1") == {"cid-w2"} and heard == []
+        svc._remotes["w3"] = _FakeService(node_id="w3", creatures=[_info("cid-w3")])
+        assert await ids_elsewhere(svc, "w1") == {"cid-w2", "cid-w3"}
+        assert heard == []

@@ -45,10 +45,11 @@ async def update_channel(
     *,
     description: str | None = None,
     closed: bool | None = None,
+    attention: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Change a channel's description or close or open it; None keeps one."""
+    """Change what is given of a channel; None keeps the rest."""
     info = await service.update_channel(
-        session_id, name, description=description, closed=closed
+        session_id, name, description=description, closed=closed, attention=attention
     )
     return channel_row(info)
 

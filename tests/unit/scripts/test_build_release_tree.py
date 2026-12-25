@@ -8,6 +8,8 @@ import sys
 import pytest
 
 from kohakuterrarium.launcher.downloader import extract_tarball
+from kohakuterrarium.launcher.tree_ops import LIMITED_ACCOUNTS
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from tests.helpers.scripts import load_script
 
 script = load_script("scripts/build_release_tree.py")
@@ -44,6 +46,11 @@ def test_a_tree_whose_packages_do_not_import_fails_the_build(tmp_path, monkeypat
     (tmp_path / "kohakuterrarium" / "cli" / "__init__.py").write_text("")
     with pytest.raises(subprocess.CalledProcessError):
         script.check_tree(tmp_path)
+
+
+def test_a_release_says_which_sessions_and_accounts_it_reads(repo_root):
+    assert script.session_format(repo_root / "src") == FORMAT_VERSION
+    assert script.account_format(repo_root / "src") >= LIMITED_ACCOUNTS
 
 
 def test_pip_is_told_which_wheels_to_refuse(tmp_path):

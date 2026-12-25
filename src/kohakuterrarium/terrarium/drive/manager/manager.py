@@ -105,6 +105,8 @@ class DriveManager(
         self._readiness_gen: dict[str, int] = {}
         # When each creature last had a turn that no drive opened.
         self._roused: dict[str, datetime] = {}
+        # The drives that rest while the work their creature gave away goes on.
+        self._waits: set[str] = set()
         self._began = self._clock()
         self._pending_proposals: dict[str, DriveTransitionProposal] = {}
         self._dispatcher = DriveDispatcher(

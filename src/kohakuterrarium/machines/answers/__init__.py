@@ -11,8 +11,16 @@ from kohakuterrarium.machines.answers.studio.catalog import (
 from kohakuterrarium.machines.answers.studio.deploy import (
     StudioDeployAdapter,
 )
+from kohakuterrarium.machines.answers.studio.fork import (
+    StudioForkHostAdapter,
+    StudioForkLink,
+)
 from kohakuterrarium.machines.answers.studio.identity import (
     StudioIdentityAdapter,
+)
+from kohakuterrarium.machines.answers.studio.known import (
+    StudioSessionsHostAdapter,
+    StudioSessionsLink,
 )
 from kohakuterrarium.machines.answers.studio.manage import (
     StudioManageHostAdapter,
@@ -54,9 +62,13 @@ from kohakuterrarium.machines.answers.terrarium.team_notes import (
 __all__ = [
     "StudioCatalogAdapter",
     "StudioDeployAdapter",
+    "StudioForkHostAdapter",
+    "StudioForkLink",
     "StudioIdentityAdapter",
     "StudioManageHostAdapter",
     "StudioManageLink",
+    "StudioSessionsHostAdapter",
+    "StudioSessionsLink",
     "StudioSettingsAdapter",
     "TeamNotesEar",
     "TeamNotesLink",

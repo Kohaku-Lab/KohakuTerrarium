@@ -128,7 +128,7 @@ from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
     TerrariumService,
 )
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.guests import MultiNodeGuestServiceMixin
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
@@ -609,10 +609,16 @@ class MultiNodeTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         graph_id = await part_with_channel(self, graph_id, name)
         return await _cluster_update_channel(
-            self, graph_id, name, description=description, closed=closed
+            self,
+            graph_id,
+            name,
+            description=description,
+            closed=closed,
+            attention=attention,
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:

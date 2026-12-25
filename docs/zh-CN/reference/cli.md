@@ -222,7 +222,7 @@ server 会问来的是谁时，直接在终端里回答：先是 host 令牌，�
 
 ### `kt setup`
 
-连接模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
+连接模型。在终端里会提问，连接方式下面也可以安装 `kt-biome`；加上 `--source` 就不提问，适合脚本。
 
 ```
 kt setup
@@ -568,6 +568,18 @@ kt config key delete <provider>
 ```
 kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
 ```
+
+### `kt config attention`
+
+显示或设置整个 KT 里，生物什么时候读频道的消息
+（[频道消息什么时候读](configuration.md#频道消息什么时候读)）。运行中的 KT 从下一条消息起就按新的值。
+
+```
+kt config attention {show | set <字段> <值|default>}
+```
+
+`<字段>` 是 `mode`（`addressed`、`everyone`、`named`）、`quiet_seconds`、`messages`、
+`pause_seconds` 或 `active_turns`。
 
 ### `kt config node`
 

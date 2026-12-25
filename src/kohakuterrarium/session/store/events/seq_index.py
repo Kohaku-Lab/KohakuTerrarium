@@ -31,6 +31,13 @@ class EventSeqIndex:
             self._seqs.clear()
             self._keys.clear()
 
+    def forget(self, agent: str) -> None:
+        """Drop the namespace of one agent."""
+        with self._lock:
+            self._generation += 1
+            self._seqs.pop(agent, None)
+            self._keys.pop(agent, None)
+
     def record(self, agent: str, key: str, seq: int) -> None:
         """Add one appended key to an already built namespace."""
         with self._lock:

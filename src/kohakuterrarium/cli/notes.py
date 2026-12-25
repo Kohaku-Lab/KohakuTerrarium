@@ -39,7 +39,7 @@ def tell_guards(creatures: Iterable[Any]) -> None:
     """The guards of a team that cannot check anything, and what helps."""
     for creature in creatures:
         for guard in guards_in(standing_of(creature.agent)):
-            warn(" ".join(guard_lines(creature.name, guard, say)))
+            warn("\n".join(guard_lines(creature.name, guard, say)))
 
 
 @asynccontextmanager

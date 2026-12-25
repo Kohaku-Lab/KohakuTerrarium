@@ -12,6 +12,7 @@ from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.llm.stream.signs import Sign
 from kohakuterrarium.parsing import TextEvent
 from kohakuterrarium.parsing.events import AssistantImageEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -30,6 +31,11 @@ _USAGE_KEYS = (
     "reasoning_tokens",
     "cache_creation_input_tokens",
 )
+
+
+def job_of(name: str, call_id: Any) -> str:
+    """The job id of the call that the harness knows as ``name`` and ``call_id``."""
+    return f"{name}_{call_id or uuid.uuid4().hex[:8]}"
 
 
 class HostOutputMixin:
@@ -56,6 +62,7 @@ class HostOutputMixin:
         return self._turn_end_reason
 
     def _begin_turn(self) -> None:
+        self.turn_is_over()
         self._turn_text = SpokenText()
         self._thoughts = []
         self._turn_end_reason = None
@@ -89,13 +96,17 @@ class HostOutputMixin:
         """Stream assistant text to every output, like model text."""
         if not chunk or self._ended("emit_text"):
             return
+        self._answers()
         await self._flush_thoughts()
         self._turn_text.add(chunk)
         await self.creature.output_router.route(TextEvent(text=chunk))
 
     async def emit_thought(self, chunk: str) -> None:
         """Buffer reasoning text; published as one reasoning record per round."""
-        if not chunk or self._drop("thoughts", "emit_thought"):
+        if not chunk:
+            return
+        self.hears(Sign.THINKS)
+        if self._drop("thoughts", "emit_thought"):
             return
         if self._ended("emit_thought"):
             return
@@ -138,6 +149,9 @@ class HostOutputMixin:
             )
             if kind == "compact_done":
                 self.creature.repeat_notes()
+                self._ends("compaction")
+            else:
+                self._begins("compaction")
             return
         if kind not in TOOL_ACTIVITY_KINDS:
             raise ValueError(
@@ -150,11 +164,12 @@ class HostOutputMixin:
         await self.creature._flush_output()
         self._turn_text.note(kind)
         name = str(payload.get("name") or "tool")
-        job_id = f"{name}_{payload.get('id') or uuid.uuid4().hex[:8]}"
+        job_id = job_of(name, payload.get("id"))
         _, label = make_job_label(job_id)
         router = self.creature.output_router
         match kind:
             case "tool_start":
+                self._begins(job_id)
                 args = dict(payload.get("args") or {})
                 router.notify_activity(
                     "tool_start",
@@ -197,6 +212,7 @@ class HostOutputMixin:
                     f"[{label}] {'ERROR: ' + str(error) if failed else 'OK'}",
                     metadata=metadata,
                 )
+                self._ends(job_id)
 
     async def emit_usage(self, usage: dict[str, Any]) -> None:
         """Report token usage and context fill for the current harness round.
@@ -234,6 +250,7 @@ class HostOutputMixin:
         """Show an image the harness produced, like a model-generated image."""
         if self._drop("images", "emit_image") or self._ended("emit_image"):
             return
+        self._answers()
         await self._flush_thoughts()
         await self.creature.output_router.route(
             AssistantImageEvent(
@@ -256,6 +273,7 @@ class HostOutputMixin:
         await self._flush_thoughts()
         await self.creature._flush_output()
         self._turn_end_reason = reason
+        self.turn_is_over()
         if error:
             self.turn_error = error
             self.creature.output_router.notify_activity(

@@ -1,4 +1,4 @@
-"""Integration test for a model service that takes a request and says nothing.
+"""Integration tests for a model service that takes a request and says nothing.
 
 A creature with a real provider asks a service on this computer that is silent,
 gives signs of life, thinks and answers when the test says so. The clock is the
@@ -11,14 +11,20 @@ from contextlib import asynccontextmanager
 
 import yaml
 
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.stream.signs import Sign, tell_sign
 from kohakuterrarium.studio.node.attach.event_stream import session_info_frame
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.clock import FakeClock
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.waiting import wait_until
+from tests.unit._fakes.package_backend import (
+    install_harness_package,
+    kt_home,  # noqa: F401
+)
 
 PING = b": keep-alive\n\n"
 
@@ -146,3 +152,50 @@ async def test_a_silent_service_is_told_until_it_answers(tmp_path):
             creature.agent.interrupt()
             await turn
             assert told() == [] and len(service.asked) == 3
+
+
+async def test_a_creature_that_another_program_runs_is_told_the_same(tmp_path, kt_home):
+    """Its program asks the model itself; a call of it is no silence."""
+    install_harness_package(kt_home)
+
+    async def thinks(creature, inputs) -> None:
+        tell_sign(Sign.THINKS)
+
+    async def starts(creature, inputs) -> None:
+        call = {"id": "1", "name": "bash", "args": {}}
+        await creature.host.emit_activity("tool_start", call)
+
+    async def ends(creature, inputs) -> None:
+        call = {"id": "1", "name": "bash", "output": "done"}
+        await creature.host.emit_activity("tool_done", call)
+
+    pause = ("wait",)
+    steps = [pause, thinks, pause, starts, pause, ends, pause, ("text", "x"), pause]
+    config = AgentConfig(name="ext", agent_path=tmp_path, llm_profile="fakeh/h-1")
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(config, pwd=str(tmp_path))
+        agent = creature.agent
+        clock = agent.outage.clock = FakeClock(1_700_000_000.0)
+        agent.queue(steps)
+
+        async def settled() -> None:
+            await asyncio.sleep(0)
+
+        async def says(how: str | None) -> None:
+            """What somebody reads 21 seconds later; then the program goes on."""
+
+            def told() -> list:
+                silence = session_info_frame(creature)["silence"]
+                return [(one["service"], one["how"]) for one in silence]
+
+            await wait_until(agent.is_parked, timeout=20)
+            await asyncio.sleep(0)
+            await clock.advance(21, settled)
+            expected = [("fakeh", how)] if how else []
+            await wait_until(lambda: told() == expected, timeout=20, what=str(how))
+            agent.release()
+
+        turn = asyncio.create_task(agent.run("look around"))
+        for how in ("silent", "thinks", None, "silent", None):
+            await says(how)
+        assert (await turn).text == "x"

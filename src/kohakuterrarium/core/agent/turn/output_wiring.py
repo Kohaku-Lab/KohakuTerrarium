@@ -167,6 +167,7 @@ class AgentOutputWiringMixin:
     async def _tell_rest(self, *_turn: Any) -> None:
         """Let those go on who wait for a word that this creature might still say."""
         self.turn_over = True
+        self.reads_later.look()
         resolver = getattr(self, "_wiring_resolver", None)
         if resolver is None:
             return

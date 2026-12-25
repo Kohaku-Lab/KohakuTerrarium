@@ -52,6 +52,10 @@ store/
 │   ├── chains.py        which names continue one another
 │   ├── names.py         JoinedNames             key, name and manifest views
 │   └── state.py         newest per-creature state under the first name
+├── inherited/           a bud's history begins with rows of its original, stored once
+│   ├── begin.py         begin_bud               the first rows of a bud, and the settings it takes along
+│   ├── begun.py         Beginning               which rows are shared, and the views that show them
+│   └── store.py         InheritedHistoryMixin   where a bud's own rows start; applied on open and by `budded`
 ├── team/                the team as it was at an earlier moment, for a fork
 │   ├── steps.py         note_step               a row for each change of the team: how it was before
 │   ├── then.py          team_then               the graph record of then; who cannot be told
@@ -61,6 +65,7 @@ store/
     ├── conversation_rows.py ConversationRowsMixin  the same row by row, for a copy on another machine
     ├── channels.py      ChannelRecordsMixin
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
+    ├── channel_activity.py                      in which turns a creature last wrote in each channel; a fork forgets it
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
@@ -105,8 +110,9 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → `_init_state_rows` → `_init_joined` → open
-tables → restore counters → join record names (restores the event counters again if it joined any).
+`_init_channels` → `_init_subagents` → `_init_state_rows` → `_init_joined` →
+`_init_inherited` → open tables → restore counters → join record names (restores the event
+counters again if it joined any) → show the beginnings that buds share.
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
@@ -227,7 +233,7 @@ provider fields of a message go back to the provider, whose prompt cache applies
 only to the same bytes, so `records/conversation/key_order.py` saves their order beside them:
 the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
 places in the sorted keys, 0 when they are sorted. Segments and events are
-written with it and read without it, and `session/sync.py` sends it to a mirror.
+written with it and read without it, and `session/sync/` sends it to a mirror.
 A reader that does not know the field finds the values unchanged.
 
 Formats 2 and 3 keep whole conversations: one per checkpoint in the state

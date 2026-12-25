@@ -9,7 +9,11 @@ from kohakuterrarium.core.slips.model import SLIP_EVENT
 from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.told import JOB_TOLD
-from kohakuterrarium.session.store.events.carried import CARRIED, is_carried
+from kohakuterrarium.session.store.events.carried import (
+    CARRIED,
+    INHERITED,
+    is_repeated,
+)
 from kohakuterrarium.session.store.events.digest import job_of
 
 _JOB_EVENTS = frozenset(
@@ -56,6 +60,7 @@ _OWN_FIELDS = frozenset(
         "prompt_tokens",
         "completion_tokens",
         "cached_tokens",
+        INHERITED,
         *COST_FIELDS,
     }
 )
@@ -70,7 +75,7 @@ def last_answer_start(turn: Iterable[dict[str, Any]]) -> int | None:
     start = None
     begun = False
     for event in turn:
-        kind, carried = event.get("type"), is_carried(event)
+        kind, carried = event.get("type"), is_repeated(event)
         if kind == "processing_start" and not carried:
             start, begun = event["event_id"], True
         elif not begun and (carried or kind == "user_message"):

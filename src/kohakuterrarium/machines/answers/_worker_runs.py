@@ -11,7 +11,8 @@ from kohakuterrarium.session.resume.staged import STAGING_FOLDER
 from kohakuterrarium.session.run_sync.send import RunTee
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned
-from kohakuterrarium.session.sync import NAMESPACE, mirror_ends
+from kohakuterrarium.session.sync.ask import mirror_ends
+from kohakuterrarium.session.sync.wire import NAMESPACE
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
 

@@ -7,6 +7,7 @@ the server runs; sessions of this computer are not touched.
 |---|---|
 | `choice.py` | `Choice`: on or off, the place, the port, an address of the user; kept in `machines.json` of the config folder |
 | `joining.py` | `Joining`: makes the door what the choice says, looks every half minute whether the address is still this computer's, and tries again what did not open |
+| `former_address.py` | `FormerAddress`: where machines joined before the address changed, kept in `machines_address.json`; the page says it beside those that left by then |
 | `workers.py` | whether there is a machine to speak of: one may join, or one is away |
 | `routes.py` | `/api/lab/joining`: the state for whoever runs KT, the change and the pass code for administrators |
 

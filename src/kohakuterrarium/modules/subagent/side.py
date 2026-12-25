@@ -3,8 +3,9 @@
 The creature is not told of them, and they go on while it works.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -12,6 +13,11 @@ from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.llm.cost import add_cost
 from kohakuterrarium.modules.subagent.record import as_read
 
+if TYPE_CHECKING:
+    from kohakuterrarium.modules.subagent.manager import SubAgentJob
+
+# The name under which the use of the creature lists what they take.
+ROLE = "btw"
 _TOKENS = ("total_tokens", "prompt_tokens", "completion_tokens", "cached_tokens")
 _FORK = "fork"
 
@@ -61,6 +67,9 @@ def _next_side(meta: dict[str, Any], task: str) -> Side:
 
 class SideConversationMixin:
     """Start, reopen, and continue the user's private side conversations."""
+
+    # Owned by the manager.
+    _on_tool_activity: Callable[..., None] | None
 
     def _init_sides(self) -> None:
         # Those whose next run is being started.
@@ -128,6 +137,25 @@ class SideConversationMixin:
             )
         finally:
             self._continuing.discard(job_id)
+
+    def _tell_side_spent(
+        self,
+        job: "SubAgentJob",
+        kind: str,
+        tool: str,
+        detail: str,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        """Count what a side conversation spent as spent by the creature.
+
+        Every run of one is a job of its own there; what is said stays private.
+        """
+        if kind != "token_update" or self._on_tool_activity is None:
+            return
+        child = job.subagent
+        count_as = f"{job.job_id}:{child.side.turn}"
+        spent = {**child.runs_on(), "subagent": ROLE, **(extra or {})}
+        self._on_tool_activity(ROLE, kind, tool, detail, count_as, spent)
 
     def _notify_side(self, kind: str, text: str, metadata: dict) -> None:
         router = getattr(self._host_agent, "output_router", None)

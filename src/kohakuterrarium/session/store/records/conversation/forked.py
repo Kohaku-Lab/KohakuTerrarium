@@ -35,10 +35,13 @@ _SILENT = frozenset(
 )
 
 
-def carry_checkpoints(source: Any, dest: Any, agent: str, through: int) -> None:
+def carry_checkpoints(
+    source: Any, dest: Any, agent: str, through: int, *, name: str = ""
+) -> None:
     """Save in ``dest`` what the checkpoints of ``agent`` hold up to event ``through``.
 
-    What a checkpoint does not hold of a turn is replayed from the log.
+    They are those of ``name`` there, if given. What a checkpoint does not hold of a turn
+    is replayed from the log.
     """
     records = load_records(source, agent)
     events: list[dict] = []
@@ -51,7 +54,7 @@ def carry_checkpoints(source: Any, dest: Any, agent: str, through: int) -> None:
     for record in sorted(filter(None, kept), key=lambda item: item["watermark"]):
         *parents, (turn, branch) = record["path"]
         dest.save_branch_snapshot(
-            agent,
+            name or agent,
             record["messages"],
             branch={
                 "turn_index": turn,

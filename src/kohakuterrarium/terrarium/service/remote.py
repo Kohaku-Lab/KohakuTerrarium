@@ -810,6 +810,8 @@ class RemoteTerrariumService(
                     "language": language,
                     "typed": typed,
                 },
+                # It may copy the sessions of a whole team.
+                timeout=TURN_REQUEST_TIMEOUT,
             )
         )
         return body
@@ -951,6 +953,7 @@ class RemoteTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         body = _maybe_raise(
             await self._req(
@@ -960,6 +963,7 @@ class RemoteTerrariumService(
                     "name": name,
                     "description": description,
                     "closed": closed,
+                    "attention": attention,
                 },
             )
         )

@@ -19,6 +19,12 @@ class ReadUpTo(BaseModel):
     message_id: str = ""
 
 
+class ReadNow(BaseModel):
+    """The ids of the creatures that read; without them, every member."""
+
+    creatures: list[str] | None = None
+
+
 @router.get("")
 async def list_rooms(
     service: TerrariumService = Depends(get_service),
@@ -38,6 +44,19 @@ async def read_room(
     """The user has read a channel; ``changed`` when that was not known yet."""
     changed = await rooms.read_up_to(service, session_id, channel, req.message_id)
     return {"changed": changed}
+
+
+@router.post("/{session_id}/{channel}/read-now")
+async def read_now(
+    session_id: str,
+    channel: str,
+    req: ReadNow,
+    service: TerrariumService = Depends(get_service),
+) -> dict[str, list[str]]:
+    """Have creatures read now what waits for them in a channel; ``readers`` are the names
+    of those who had something to read."""
+    readers = await rooms.read_now(service, session_id, channel, req.creatures)
+    return {"readers": readers}
 
 
 @router.post("/{session_id}/{channel}/stop")

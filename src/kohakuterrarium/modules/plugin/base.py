@@ -6,6 +6,7 @@ Hooks run linearly by priority; callbacks observe lifecycle events without nesti
 import asyncio
 import json
 import re
+from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,7 +20,12 @@ from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.llm.room import Room, room_of
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
-from kohakuterrarium.modules.plugin.creature import CreatureInfo, MemoryNote
+from kohakuterrarium.modules.plugin.creature import (
+    CreatureInfo,
+    DriveInfo,
+    MemoryNote,
+    SessionInfo,
+)
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
@@ -429,6 +435,22 @@ class PluginContext:
         read = getattr(self._host_agent, "memory_notes", None)
         return await read() if read is not None else []
 
+    async def sessions(self, session_ids: Iterable[str]) -> dict[str, SessionInfo]:
+        """What became of sessions the plugin remembers, by the ids it gives.
+
+        Ask before quoting one: what the user deleted is to be forgotten. ``unknown``
+        is no deletion.
+        """
+        asked = dict.fromkeys(session_ids)
+        ask = getattr(self._host_agent, "sessions_known", None)
+        found = await ask(list(asked)) if ask is not None and asked else {}
+        return {one: found.get(one) or SessionInfo(one) for one in asked}
+
+    async def drives(self) -> list[DriveInfo]:
+        """The goals and other Drives the creature works on, ended ones too."""
+        read = getattr(self._host_agent, "drives_known", None)
+        return await read() if read is not None else []
+
     @property
     def creature(self) -> CreatureInfo:
         """The creature this plugin runs in: its name, config and project."""
@@ -510,6 +532,8 @@ class BasePlugin(UIOwnerMixin):
     # Options that the creature's own instance holds for its sub-agents too, so a copy
     # goes without them.
     kept_by_creature: frozenset[str] = frozenset()
+    # The keys of its state that a bud of the creature begins without.
+    not_for_buds: frozenset[str] = frozenset()
     # In a sub-agent, whether its runtime services go before those of the creature,
     # which it is given in the context.
     joins_services: bool = False

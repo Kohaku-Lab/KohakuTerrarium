@@ -38,18 +38,21 @@ studio/
 │   ├── creature/              chat, ctl, subagents
 │   ├── drives/                drives operations, serde
 │   ├── search/                build, search
-│   ├── cluster/               fold, paths
+│   ├── cluster/               fold, paths, the fork of a whole team
 │   ├── live/  summary/        live run tracking, session summaries
 │   ├── giving/                the pictures a copy for another person brings along
 │   ├── stop/                  marks of stopped sessions, stopping on other machines
 │   └── lifecycle.py  registry.py  topology.py  ...
 ├── persistence/               saved sessions: store, fork, history, resume, artifacts, viewer,
-│                              projects (working-folder groups), giving (a copy for another person)
+│                              projects (working-folder groups), giving (a copy for another person),
+│                              deletion, and what became of a session somebody remembers (known)
 ├── editors/                   creature / module / workspace editing
 │   ├── codegen/               common, init, io, pending, plugin, subagent, tool, trigger
 │   ├── workspace/             fs, manifest, wiring, package (parts of a workspace as a package)
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
+├── lessons/                   short lessons on the pages, and what each user has seen (see
+│                              lessons/README.md)
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
 ├── manage/                    operations on the whole KT for a manager: look, start, send, change/,
 │                              adjust (settings; know/settings/write says how each is changed); its

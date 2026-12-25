@@ -4,7 +4,13 @@ import json
 
 import pytest
 
-from kohakuterrarium.launcher import paths, repair, runtime_info, tree_ops
+from kohakuterrarium.launcher import (
+    paths,
+    repair,
+    runtime_info,
+    tree_ops,
+    update_runner,
+)
 
 
 def _install(version: str, *, active: bool = False) -> None:
@@ -45,6 +51,14 @@ def test_the_active_release_is_marked_and_compared_with_the_shipped_one(
     if active:
         assert info["active"]["version"] == active
         assert info["active"]["build_id"] == f"b-{active}"
+
+
+def test_the_shipped_release_one_went_back_from_does_not_come_at_the_next_start(ship):
+    ship("2.2.1.dev11")
+    _install("1.0.0")
+    _install("2.2.1.dev11", active=True)
+    assert update_runner.rollback().version == "1.0.0"
+    assert runtime_info.describe()["bundled_newer"] is False
 
 
 def test_a_repair_replaces_every_release_with_the_shipped_one(ship, capsys):

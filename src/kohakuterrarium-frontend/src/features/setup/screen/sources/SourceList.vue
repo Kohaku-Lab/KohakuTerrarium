@@ -1,6 +1,7 @@
 <template>
   <div class="flex flex-col gap-4" data-test="setup-sources">
     <template v-for="part in parts" :key="part.id">
+      <slot v-if="part === afterFound" name="first" />
       <slot v-if="part.id === 'other'" />
       <section class="flex flex-col gap-2">
         <h3 class="kt-text-micro m-0 uppercase tracking-wider text-warm-500">{{ part.title }}</h3>
@@ -15,12 +16,17 @@
                 >
                 <span v-if="source.usable" class="block mt-1 kt-text-body leading-5 text-iolite">{{ source.button }}</span>
                 <span v-if="source.usable" class="block kt-text-caption leading-5 text-warm-500">{{ source.terms }}</span>
+                <span v-else-if="source.note" class="block kt-text-caption leading-5 text-warm-500">{{ source.note }}</span>
               </span>
               <span v-if="!disabled(source)" :class="opens(source) ? (open === source.id ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down') : 'i-carbon-chevron-right'" class="mt-1 shrink-0 text-warm-400" aria-hidden="true" />
             </button>
             <div v-if="opens(source) && open === source.id" class="px-4 pt-3 pb-4 flex flex-col gap-3">
-              <AddressForm v-if="source.kind === 'address'" :apis="source.apis" @send="$emit('pick', source, $event)" />
-              <ProgramSteps v-else-if="source.kind === 'program'" :source="source" :searching="searching" @search="$emit('search')" />
+              <template v-if="source.elsewhere">
+                <p :class="HINT" class="whitespace-pre-line">{{ source.how }}</p>
+                <button type="button" :class="PRIMARY" class="self-start" data-control="setup.elsewhere" data-test="setup-elsewhere" @click="addServer">{{ source.button }}</button>
+              </template>
+              <AddressForm v-else-if="source.kind === 'address'" :apis="source.apis" @send="$emit('pick', source, $event)" />
+              <ProgramSteps v-else-if="outside(source)" :source="source" :searching="searching" @search="$emit('search')" />
               <template v-else>
                 <ValueForm kind="key" @send="(value) => $emit('pick', source, { value })" />
                 <KeyPages v-if="source.pages" :pages="source.pages" />
@@ -36,16 +42,17 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { HINT, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import AddressForm from "@/features/setup/screen/sources/AddressForm.vue"
 import KeyPages from "@/features/setup/screen/sources/KeyPages.vue"
 import ProgramSteps from "@/features/setup/screen/sources/ProgramSteps.vue"
 import ValueForm from "@/features/setup/screen/ValueForm.vue"
 
 /**
- * Every way to a model: what was found on the host, then the others. What is
+ * Every way to a model: what was found on the host, the subscriptions, then the others. What is
  * typed, or done outside KT first, opens under its row. `pick` carries the source
  * and what was typed, `{value, api, key}`; `search` looks at the host again.
- * The default slot stands before the other ways.
+ * The slot `first` stands under what was found, the default one before the other ways.
  */
 const props = defineProps({
   view: { type: Object, required: true },
@@ -60,16 +67,25 @@ const ICONS = {
   program: "i-carbon-terminal",
   key: "i-carbon-password",
   env: "i-carbon-password",
+  grok: "i-carbon-terminal",
   codex: "i-carbon-user-avatar",
   openrouter: "i-carbon-user-avatar",
 }
 
 const open = ref("")
-const parts = computed(() => ["found", "other"].map((id) => ({ id, title: props.view.texts[id].text, sources: props.view[id] })).filter((part) => part.sources.length))
+// A server from before the subscriptions had a heading names no `part`.
+const partOf = (source, list) => (list === "found" ? list : source.part || "other")
+const parts = computed(() => {
+  const all = ["found", "other"].flatMap((list) => props.view[list].map((source) => ({ source, id: partOf(source, list) })))
+  return ["found", "subscriptions", "other"].map((id) => ({ id, title: props.view.texts[id]?.text, sources: all.filter((one) => one.id === id).map((one) => one.source) })).filter((part) => part.sources.length)
+})
+const afterFound = computed(() => parts.value.find((part) => part.id !== "found"))
 
-const opens = ({ kind, usable, command }) => kind === "key" || kind === "address" || Boolean(usable === false && command)
-// Its text says what has to be done outside KT first.
-const disabled = (source) => source.kind === "grok" || (source.usable === false && !source.command) || (source.kind === "server" && !source.models.length)
+/** Whether something has to be done outside KT first, which its steps say. */
+const outside = ({ kind, usable, command }) => Boolean(command && (kind === "grok" || usable === false))
+const opens = (source) => source.elsewhere || source.kind === "key" || source.kind === "address" || outside(source)
+const disabled = (source) => !opens(source) && (source.kind === "grok" || source.usable === false || (source.kind === "server" && !source.models.length))
+const addServer = () => window.dispatchEvent(new CustomEvent("kt-open-host-picker", { detail: { page: "add" } }))
 
 function pick(source) {
   if (opens(source)) open.value = open.value === source.id ? "" : source.id

@@ -2,6 +2,8 @@
 export default {
   en: {
     "chat.row.folderMoved": "The working folder was changed from {from} to {to}",
+    "chat.row.folderThere":
+      "The messages above were made on {machine}, in {from}. The files changed there are not in {to}.",
     "chat.row.folderNow": "The working folder is now {to}",
     "chat.noModel.title": "No model is connected",
     "chat.noModel.text": "Connect one, then send the message again. The conversation is kept.",
@@ -85,6 +87,8 @@ export default {
       "The file of this session was damaged. Everything that could still be read is here.",
     "chat.fileNote.damagedWithOld":
       "The file of this session was damaged. What could still be read, and what the older file has, is here.",
+    "chat.fileNote.notSavedOn":
+      "This session could not be saved on {machine}: {error}. KT keeps trying by itself. Remove the cause on {machine}; if KT is closed there before that works, the latest messages are kept in another folder of {machine} if there is room, and are back when KT opens the session again.",
     "chat.fileNote.notSaved":
       "This session could not be saved: {error}. KT keeps trying by itself. If the session or KT is closed before that works, the latest messages are kept in another folder if there is room, and are back when KT opens the session again.",
     "chat.fileNote.newElsewhere":
@@ -188,6 +192,8 @@ export default {
   },
   "zh-TW": {
     "chat.row.folderMoved": "工作資料夾已從 {from} 改為 {to}",
+    "chat.row.folderThere":
+      "上面的訊息是在 {machine} 的 {from} 裡做的。在那裡改的檔案不在 {to} 裡。",
     "chat.row.folderNow": "工作資料夾現在是 {to}",
     "chat.noModel.title": "還沒有連接模型",
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
@@ -265,6 +271,8 @@ export default {
     "chat.fileNote.damaged": "這個工作階段的檔案損壞了。還能讀取的內容都在這裡。",
     "chat.fileNote.damagedWithOld":
       "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
+    "chat.fileNote.notSavedOn":
+      "這個工作階段無法存到 {machine} 上：{error}。KT 會自動重試；請到 {machine} 上排除問題。若在成功之前關閉那裡的 KT，只要 {machine} 還有空間，最近的對話會放在那裡的另一個資料夾，下次開啟這個工作階段時就會回來。",
     "chat.fileNote.notSaved":
       "這個工作階段無法儲存：{error}。KT 會自動重試；若在成功之前關閉這個工作階段或 KT，只要還有空間，最近的對話會放在另一個資料夾，下次開啟這個工作階段時就會回來。",
     "chat.fileNote.newElsewhere":
@@ -359,6 +367,8 @@ export default {
   },
   "zh-CN": {
     "chat.row.folderMoved": "工作文件夹已从 {from} 改为 {to}",
+    "chat.row.folderThere":
+      "上面的消息是在 {machine} 的 {from} 里做的。在那里改的文件不在 {to} 里。",
     "chat.row.folderNow": "工作文件夹现在是 {to}",
     "chat.noModel.title": "还没有连接模型",
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
@@ -435,6 +445,8 @@ export default {
     "chat.fileNote.damaged": "这个会话的文件损坏了。还能读取的内容都在这里。",
     "chat.fileNote.damagedWithOld":
       "这个会话的文件损坏了。还能读取的内容，加上旧文件里的内容，都在这里。",
+    "chat.fileNote.notSavedOn":
+      "这个会话无法保存到 {machine} 上：{error}。KT 会自动重试；请到 {machine} 上排除问题。如果在成功之前关闭那里的 KT，只要 {machine} 还有空间，最近的对话会放在那里的另一个文件夹，下次打开这个会话时就会回来。",
     "chat.fileNote.notSaved":
       "这个会话无法保存：{error}。KT 会自动重试；如果在成功之前关闭这个会话或 KT，只要还有空间，最近的对话会放在另一个文件夹，下次打开这个会话时就会回来。",
     "chat.fileNote.newElsewhere":
@@ -528,6 +540,8 @@ export default {
   },
   ja: {
     "chat.row.folderMoved": "作業フォルダーを {from} から {to} に変更しました",
+    "chat.row.folderThere":
+      "上のメッセージは {machine} の {from} で作られました。そこで変更したファイルは {to} にはありません。",
     "chat.row.folderNow": "作業フォルダーは {to} になりました",
     "chat.noModel.title": "モデルが接続されていません",
     "chat.noModel.text":
@@ -610,6 +624,8 @@ export default {
       "このセッションのファイルは破損していました。読み取れた内容はすべてここにあります。",
     "chat.fileNote.damagedWithOld":
       "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
+    "chat.fileNote.notSavedOn":
+      "このセッションを {machine} に保存できませんでした：{error}。KT は自動で再試行します。{machine} 側で原因を取り除いてください。成功する前にそこの KT を終了した場合、{machine} に空きがあれば最新のメッセージは別のフォルダーに保存され、次にこのセッションを開いたときに元に戻ります。",
     "chat.fileNote.notSaved":
       "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了した場合、空き容量があれば最新のメッセージは別のフォルダーに保存され、次に KT でこのセッションを開いたときに元に戻ります。",
     "chat.fileNote.newElsewhere":
@@ -712,6 +728,8 @@ export default {
   },
   ko: {
     "chat.row.folderMoved": "작업 폴더를 {from}에서 {to}(으)로 바꿨습니다",
+    "chat.row.folderThere":
+      "위의 메시지는 {machine}의 {from}에서 만들어졌습니다. 거기서 바꾼 파일은 {to}에 없습니다.",
     "chat.row.folderNow": "이제 작업 폴더는 {to}입니다",
     "chat.noModel.title": "연결된 모델이 없습니다",
     "chat.noModel.text": "모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
@@ -793,6 +811,8 @@ export default {
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용은 모두 여기에 있습니다.",
     "chat.fileNote.damagedWithOld":
       "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
+    "chat.fileNote.notSavedOn":
+      "이 세션을 {machine}에 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. {machine}에서 원인을 해결하세요. 성공하기 전에 그곳의 KT를 닫으면 {machine}에 공간이 있는 한 최근 대화를 그곳의 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
     "chat.fileNote.notSaved":
       "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
     "chat.fileNote.newElsewhere":
@@ -894,6 +914,8 @@ export default {
   },
   de: {
     "chat.row.folderMoved": "Der Arbeitsordner wurde von {from} zu {to} geändert",
+    "chat.row.folderThere":
+      "Die Nachrichten darüber entstanden auf {machine}, in {from}. Die dort geänderten Dateien liegen nicht in {to}.",
     "chat.row.folderNow": "Der Arbeitsordner ist jetzt {to}",
     "chat.noModel.title": "Kein Modell ist verbunden",
     "chat.noModel.text":
@@ -981,6 +1003,8 @@ export default {
       "Die Datei dieser Sitzung war beschädigt. Alles, was noch lesbar war, ist hier.",
     "chat.fileNote.damagedWithOld":
       "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
+    "chat.fileNote.notSavedOn":
+      "Diese Sitzung konnte auf {machine} nicht gespeichert werden: {error}. KT versucht es von selbst weiter; behebe die Ursache auf {machine}. Wird KT dort vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner von {machine}, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     "chat.fileNote.notSaved":
       "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     "chat.fileNote.newElsewhere":

@@ -72,7 +72,7 @@ class QueuedTurns:
         agent = self.agent
         take = agent._drain_mid_turn_pending_inputs
 
-        async def take_both(controller):
+        async def take_both(controller, **how):
             self.gate.release.set()
             await wait_until(
                 lambda: agent._event_inbox.has_event(
@@ -80,7 +80,7 @@ class QueuedTurns:
                 )
             )
             agent._drain_mid_turn_pending_inputs = take
-            return await take(controller)
+            return await take(controller, **how)
 
         agent._drain_mid_turn_pending_inputs = take_both
         self.send(content)

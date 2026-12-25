@@ -53,6 +53,7 @@
           </div>
         </div>
         <div v-if="!blocks.length" class="kt-text-caption text-warm-400 italic">{{ t("chat.subagent.empty") }}</div>
+        <div v-if="sideFailure" role="alert" data-test="side-failure" class="kt-text-caption text-coral whitespace-pre-line">{{ sideFailure }}</div>
       </div>
       <div v-if="canReceive" class="flex items-end gap-2 pt-1 border-t border-taaffeite/15 dark:border-taaffeite/20">
         <textarea v-model="sendText" rows="1" :placeholder="isSideThread ? t('chat.side.placeholder') : t('chat.subagent.placeholder')" class="flex-1 min-w-0 resize-none rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950 px-2 py-1 kt-text-body text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-taaffeite" @keydown.enter.exact.prevent="submitSend" />
@@ -72,6 +73,7 @@ import { computed, h, onMounted, onUnmounted, ref, watch } from "vue"
 
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
+import { errorText } from "@/features/chat/message/refused/messageError"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -119,6 +121,12 @@ const actionError = ref("")
 const isSideThread = computed(() => props.sideConversation || meta.value.audience === "user")
 const followupPhase = ref("")
 const sideProcessing = computed(() => isSideThread.value && props.live && !error.value && (!!followupPhase.value || (meta.value.status || props.status) === "running"))
+/** Why the last question of a side conversation got no answer, unless the user stopped it. */
+const sideFailure = computed(() => {
+  const { status, error: content, stop_parts: stopParts } = meta.value
+  if (!isSideThread.value || followupPhase.value || status !== "error" || !content) return ""
+  return errorText(t, { content, stopParts }, content)
+})
 let sideActionRevision = 0
 const inheritedCount = computed(() => {
   const count = meta.value.inherited_message_count

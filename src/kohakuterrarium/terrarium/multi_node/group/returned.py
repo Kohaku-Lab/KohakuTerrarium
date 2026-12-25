@@ -13,6 +13,7 @@ from kohakuterrarium.terrarium.multi_node.channels.hearing import stop_hearing
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, last_known
 from kohakuterrarium.terrarium.multi_node.group.settle import Part, as_known, settle
+from kohakuterrarium.terrarium.multi_node.names import graph_homes
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed
 from kohakuterrarium.utils.logging import get_logger
 
@@ -119,9 +120,11 @@ class ReturnedMachines:
         """Let the links and subscriptions of these teams follow."""
         service = self._service
         async with service._cluster_lock():
-            now = {
-                one.creature_id: one.graph_id for one in await service.list_creatures()
-            }
+            homes = graph_homes(service)
+            machines = {one.machine for one in self._teams}
+            machines |= {homes.get(g) for one in self._teams for g in one.graph_ids}
+            listed = await service.list_creatures(nodes=machines)
+            now = {one.creature_id: one.graph_id for one in listed}
             teams = [one for one in self._teams if self._can_settle(one)]
             for team in teams:
                 team.changed = False

@@ -90,6 +90,28 @@ it("keeps as many older versions as chosen, whatever else is changed after that"
   page.unmount()
 })
 
+it.each([
+  [true, 2],
+  [true, 0],
+  [false, 0],
+])(
+  "says beside going back what the older version does not see (%s) or limit (%s)",
+  async (older_sessions, unlimited_accounts) => {
+    const older = { version: "2.2.7", older_sessions, unlimited_accounts }
+    const installed = [{ version: "3.0.0" }, older]
+    server.state = { ...launcher, package: null, installed }
+    setActivePinia(createPinia())
+    const stubs = ["ElInputNumber", "ElSelect", "ElSegmented", "ElSwitch"]
+    const page = mount(SoftwareSection, { global: { stubs } })
+    await flushPromises()
+    expect(page.find("[data-action='rollback']").text()).toContain("2.2.7")
+    expect(page.find("[data-older-sessions]").exists()).toBe(older_sessions)
+    const accounts = page.find("[data-unlimited-accounts]")
+    expect(accounts.exists() && accounts.text().includes("2 accounts")).toBe(unlimited_accounts > 0)
+    page.unmount()
+  },
+)
+
 it("says in a container that the image is what gets newer", async () => {
   server.state = { active: { version: "3.0.0" }, launcher_install: false, container: true }
   setActivePinia(createPinia())

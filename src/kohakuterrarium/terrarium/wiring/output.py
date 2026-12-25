@@ -411,10 +411,15 @@ class TerrariumOutputWiringResolver:
             await self._tell(**turn, problem=problem, failed=failed)
 
     async def rests(self) -> None:
-        """Tell the creators of those that waited for a word of a creature now at rest."""
-        if self._engine is not None:
-            async for turn in settled(self._engine):
-                await self._tell(**turn)
+        """A creature is at rest: tell the creators of those that waited for its word,
+        and let the drives go on that waited for its work."""
+        if self._engine is None:
+            return
+        async for turn in settled(self._engine):
+            await self._tell(**turn)
+        drives = getattr(self._engine, "_drive_runtime", None)
+        if drives is not None:
+            drives.on_rest()
 
     async def _tell(
         self,

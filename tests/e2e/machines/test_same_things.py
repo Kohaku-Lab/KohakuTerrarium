@@ -8,11 +8,17 @@ the desk is told of its channel like one here. Then the worker is ended: its ses
 in the list as one that is away, with the question it asked, and runs again once the
 worker does, with its open question.
 
+A plugin that remembers its sessions hears the same of them on both machines: the user
+put one away, then deleted it.
+
+``/fork`` copies the whole team, wherever and at whichever of its creatures it is typed.
+
 What the user sets for the whole KT holds on the desk too: how many creatures others may
 start, and whether they ask before changes, wherever the user says so.
 """
 
 import json
+from copy import copy
 from pathlib import Path
 
 import pytest
@@ -46,13 +52,31 @@ TIDY = [
 class Session:
     """A session of one creature on ``node``, as a page of the server sees it."""
 
-    def __init__(self, server: Server, kt: Kt, node: str, config: str = CONFIG) -> None:
-        self.server, self.node, self.work = server, node, kt.work
+    def __init__(
+        self,
+        server: Server,
+        kt: Kt,
+        node: str,
+        config: str = CONFIG,
+        extra: dict[str, str] | None = None,
+    ) -> None:
+        self.server, self.node, self.kt, self.work = server, node, kt, kt.work
         folder = kt.home / "bay"
         folder.mkdir()
-        (folder / "config.yaml").write_text(config)
-        body = {"config_path": str(folder), "pwd": str(kt.work), "on_node": node}
-        self._take(server.post("/api/sessions/active/creature", body))
+        for name, text in {"config.yaml": config, **(extra or {})}.items():
+            (folder / name).write_text(text)
+        self._begin()
+
+    def another(self) -> "Session":
+        """A new session of the same creature."""
+        session = copy(self)
+        session._begin()
+        return session
+
+    def _begin(self) -> None:
+        folder = self.kt.home / "bay"
+        body = {"config_path": str(folder), "pwd": str(self.work), "on_node": self.node}
+        self._take(self.server.post("/api/sessions/active/creature", body))
         # A session here is saved under another name than it runs under.
         wait_until_sync(self.row, what="the session in the list")
         self.saved = self.row()["saved_name"]
@@ -231,6 +255,154 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
         wait_until_sync(lambda: not answerable(), what="nothing to answer there")
         with desk.start("lab-client", *join):
             wait_until_sync(answerable, what="the question again", timeout=60)
+
+
+RECALL = """
+import json
+from dataclasses import asdict
+from kohakuterrarium.modules.plugin import BasePlugin
+from kohakuterrarium.utils.file.atomic import write_json
+
+
+class Recall(BasePlugin):
+    name = "recall"
+
+    async def on_load(self, context):
+        self.context = context
+
+    async def on_turn_end(self, event, interrupted):
+        file = self.context.data_dir() / "told.json"
+        told = json.loads(file.read_text()) if file.exists() else {"sessions": {}}
+        own = self.context.session_store.load_meta()["session_id"]
+        said = [r.text for r in await self.context.conversation() if r.sender == "user"]
+        known = await self.context.sessions({**told["sessions"], own: None})
+        drives = [asdict(one) for one in await self.context.drives()]
+        sessions = {one: asdict(info) for one, info in known.items()}
+        told = {"said": said[-1:], "sessions": sessions, "drives": drives}
+        write_json(file, told)
+"""
+REMEMBERS = (
+    "name: bay\nsystem_prompt: You help.\nplugins:\n"
+    "  - {name: recall, type: custom, module: ./recall.py, class: Recall}\n"
+)
+
+
+def test_a_plugin_hears_what_became_of_a_session_on_every_machine(tmp_path):
+    host = Kt(tmp_path / "host", [{"response": "Noted."}])
+    desk = Kt(tmp_path / "desk", [{"response": "Noted."}])
+    door = f"127.0.0.1:{free_port()}"
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
+    join = ("--host", f"ws://{door}", "--token", TOKEN, "--name", DESK)
+    with host.serve(*lab) as server, desk.start("lab-client", *join):
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"],
+            what="the worker",
+            timeout=60,
+        )
+        for kt, node in ((host, HERE), (desk, DESK)):
+            told = kt.home / "kt" / "plugins" / "recall" / "told.json"
+
+            def hears(session: Session, text: str) -> dict:
+                """What the plugin is told at the end of the turn of ``text``."""
+                session.say(text)
+
+                def heard() -> dict | None:
+                    found = json.loads(told.read_text()) if told.exists() else {}
+                    return found if found.get("said") == [text] else None
+
+                wait_until_sync(heard, what=text, timeout=60)
+                return heard()
+
+            first = Session(server, kt, node, REMEMBERS, extra={"recall.py": RECALL})
+            [known] = hears(first, "plan the pier")["sessions"]
+            command = {"command": "goal", "args": "Count the boats"}
+            server.post(f"{first.at}/command", command)
+            server.post(f"{first.at}/command", {"command": "goal", "args": "pause"})
+            [goal] = hears(first, "how far are you")["drives"]
+            assert (goal["kind"], goal["objective"], goal["status"]) == (
+                "goal",
+                "Count the boats",
+                "paused",
+            )
+            name = first.saved or first.id
+            first.stop()
+            second = first.another()
+            marks = "/api/sessions/marks"
+            for text, hidden in (("second talk", False), ("put away", True)):
+                second.put(marks, {"names": [name], "hidden": hidden})
+                info = hears(second, text)["sessions"][known]
+                assert (info["state"], info["hidden"]) == ("saved", hidden)
+            gone = server.http.delete(f"/api/sessions/{name}")
+            assert gone.status_code < 300, gone.text
+            assert hears(second, "it is gone")["sessions"][known]["state"] == "deleted"
+
+
+def _fork_as_the_page(server: Server, sid: str, creature: str) -> str:
+    said = {"command": "fork", "args": "", "typed": "/fork"}
+    at = f"/api/sessions/{sid}/creatures/{creature}/command"
+    return server.post(at, said)["output"]
+
+
+def _fork_in_the_chat(server: Server, sid: str, creature: str) -> str:
+    at = f"/ws/sessions/{sid}/creatures/{creature}/chat"
+    with connect(server.url.replace("http", "ws") + at) as page:
+        page.send(json.dumps({"type": "input", "content": "/fork", "event_id": "f"}))
+        while True:
+            told = json.loads(page.recv(60))
+            if told.get("activity_type") in ("command_result", "command_error"):
+                return told["detail"]
+
+
+def _fork_as_a_task(server: Server, sid: str, _creature: str) -> str:
+    at = f"/api/sessions/{sid}/task"
+    with server.http.stream("POST", at, json={"text": "/fork"}) as answer:
+        lines = [json.loads(line) for line in answer.iter_lines() if line]
+    return lines[-1]["done"]["answer"]
+
+
+def test_fork_copies_the_whole_team_wherever_it_is_typed(tmp_path):
+    host = Kt(tmp_path / "host", [{"response": "Noted."}])
+    desk = Kt(tmp_path / "desk", [{"response": "Noted."}])
+    pup = host.home / "pup"
+    pup.mkdir()
+    (pup / "config.yaml").write_text("name: pup\nsystem_prompt: You help.\n")
+    body = f"@@config_path={pup}\n@@name=pup\n@@machine={DESK}"
+    add = f"[/group_add_node]\n{body}\n[group_add_node/]"
+    answers = [{"match": "Get help", "response": add}, {"response": "Noted."}]
+    (host.home / "script.json").write_text(json.dumps({"script": answers}))
+    door = f"127.0.0.1:{free_port()}"
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
+    join = ("--host", f"ws://{door}", "--token", TOKEN, "--name", DESK)
+    with host.serve(*lab) as server, desk.start("lab-client", *join):
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"],
+            what="the worker",
+            timeout=60,
+        )
+        bay = Session(server, host, HERE)
+        bay.say("Get help")
+
+        def team() -> dict[str, str]:
+            rows = server.get(f"/api/sessions/active/{bay.id}/creatures")
+            return {one["name"]: one["creature_id"] for one in rows}
+
+        wait_until_sync(lambda: len(team()) == 2, what="the helper", timeout=60)
+        server.post(
+            f"/api/sessions/{bay.id}/creatures/{team()['pup']}/chat",
+            {"message": "look around"},
+        )
+        alone = Session(server, desk, DESK)
+        alone.say("plan the pier")
+        for sid, names in ((bay.id, team()), (alone.id, {"bay": alone.creature})):
+            for name, creature in names.items():
+                for fork in (_fork_as_the_page, _fork_in_the_chat, _fork_as_a_task):
+                    said = fork(server, sid, creature)
+                    assert "→ " in said, said
+                    copy = Path(said.split("→ ")[1].splitlines()[0])
+                    assert copy.is_relative_to(host.home), said
+                    saved = copy.name.split(".kohakutr")[0]
+                    has = server.get(f"/api/sessions/{saved}/summary")["agents"]
+                    assert sorted(has) == sorted(names), (fork.__name__, name)
 
 
 def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):

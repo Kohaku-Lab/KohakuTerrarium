@@ -33,7 +33,7 @@ from kohakuterrarium.session.run_sync.leave_out import (
     whole_copy,
     without_runs,
 )
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
     GaveWayError,
     giving_way,

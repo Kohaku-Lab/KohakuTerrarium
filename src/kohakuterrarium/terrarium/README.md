@@ -22,7 +22,8 @@ through the `TerrariumService` abstraction in `service/`.
   Each merge or split coordinates the session stores and records lineage.
 - **Creature**: a live `Agent` plus engine-side metadata (`graph_id`,
   `is_privileged`, `listen_channels`, `send_channels`, `parent_creature_id`).
-- **Channels** are broadcast-only: every listener receives every send.
+- **Channels** are broadcast-only: every listener receives every send. Who reads a
+  message at once and who later is a rule (`attention/README.md`).
   **Output wiring** provides deterministic pipeline edges for turn-end output.
 - **Privileged node**: every creature has the `group_*` tools and acts with them
   on the creatures it spawned; a privileged one acts on the whole graph
@@ -63,6 +64,7 @@ terrarium/
 │   ├── snapshot.py        runtime snapshot and replay (+ leftovers.py)
 │   ├── manifest.py        versioned reconstruction manifests (+ checkpoint.py)
 │   └── identity.py        graph-local creature identity (+ identity_engine.py guards)
+├── attention/             who reads a channel message at once, and who later
 ├── channels/              channel layer (channels.py) and disconnect / split lifecycle
 ├── session/               engine-owned session stores
 │   ├── autosession.py     session_dir autosession: one store per graph
@@ -79,7 +81,9 @@ terrarium/
 │   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
+│   ├── spawn/             group_add_node: spawn.py  place.py  bud.py  elsewhere.py
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py
+├── budding/               a creature becomes two, and takes the second one back
 ├── service/               TerrariumService abstraction
 │   ├── service.py         the Protocol and LocalTerrariumService
 │   ├── remote.py          RemoteTerrariumService (Lab APP calls)
@@ -88,7 +92,7 @@ terrarium/
 │   └── service.py  cluster.py  routing.py  runtime_options.py  channels/  away/  group/
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
-├── commands/              /drives, /spawn, /unsent: commands that act on a graph
+├── commands/              /bud, /give-back, /drives, /spawn, /unsent: commands that act on a graph
 ├── task/                  one task given from outside, until the creature and its team rest: order.py  work.py  news.py  rest.py  account.py
 ├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
@@ -132,7 +136,8 @@ in `spawn/budget.py`: how many creatures may live below one, by its generation.
 host has set for the creatures of its workers, and `spawn/answer.py` knows
 whether a creature has answered its creator, who is told when it never will, or, by
 `spawn/cut_off.py`, that a restart of KT cut its first task off.
-`spawn/duty.py` holds what its creator heard of it on channels.
+`spawn/duty.py` holds what its creator heard of it, and `spawn/given.py` knows whether
+the work a creature gave away still goes on, which a goal waits for.
 
 ## Key entry points
 
@@ -151,6 +156,7 @@ await engine.shutdown()
 - `await Terrarium.from_recipe(recipe)`: an engine plus a multi-creature recipe.
 - `await Terrarium.resume(...)` / `engine.adopt_session(...)`: restore a saved session.
 - `await engine.add_creature(config, graph=None, start=True)`: add to an existing or new graph.
+- `await engine.bud(creature, task=...)` / `give_back(bud)`: a second creature with the same past; it hands over what it learned and leaves.
 - `await engine.connect(a, b, channel=...)` / `disconnect(...)`: wire or unwire graph edges; may merge or split graphs.
 - `await engine.wire_output(creature, target)`: deterministic turn-output routing.
 - `await engine.assign_root(...)`: promote a privileged node.
@@ -170,6 +176,7 @@ saved-session persistence, attach policies, or editor workflows.
 ## See also
 
 - `drive/README.md`: the Drive resource.
+- `budding/README.md`: how a creature becomes two.
 - `../studio/README.md`: the management facade above the engine.
 - `../core/README.md`: `Agent` and channel primitives.
 - `docs/en/concepts/multi-agent/terrarium.md`: the runtime mental model.

@@ -15,6 +15,7 @@ import { useV2T } from "@/platform/i18n/sessionTexts"
 import { switchCreatureModel } from "@/features/session/phone/switchCreatureModel"
 import { useModelInventory } from "@/features/models/inventory/useModelInventory"
 import { useHostsStore } from "@/platform/hosts/hosts"
+import { useI18n } from "@/platform/i18n/i18n"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/state/palette/layoutEvents"
 import { useForNewCreatures } from "@/features/models/choice/forNewCreatures"
 import { accessOf } from "@/features/models/inventory/modelAccess"
@@ -26,6 +27,7 @@ import { accessOf } from "@/features/models/inventory/modelAccess"
  */
 const props = defineProps({ tabKey: { type: String, default: null } })
 const t = useV2T()
+const app = useI18n()
 const session = useSessionV2()
 const chat = session.chat
 const hosts = useHostsStore()
@@ -58,6 +60,7 @@ provideModelSwitcherContext({
   targetOptions: computed(() => []),
   selectedTarget: computed(() => (creature.value ? creatureName.value : null)),
   currentModel,
+  noModel: computed(() => (chat.machineAwayAt?.(tab.value) ? app.t("switcher.awayModel") : "")),
   currentMaxContext,
   currentContextWindow,
   modelAccess: computed(() => accessOf(creature.value)),

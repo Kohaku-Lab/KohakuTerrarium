@@ -12,6 +12,7 @@ import {
   savedSessionLabel,
   writtenSummary,
 } from "@/state/sessions/names/sessionLabels"
+import { quotedAnswer } from "@/state/message/pressed"
 import { projectLabel } from "@/state/sessions/projects/projectName"
 import { dateText } from "@/platform/time/dateText"
 
@@ -129,9 +130,10 @@ function notBackIn(session) {
  * project it belongs to (as the server says), its machine, status, origin,
  * the Gem that lives in it, the creature Studio raises in it (`studio`) or who started it for the user, turn count, the
  * latest exchange, whether the last turn `failed`, and the `damage` of its file:
- * `unreadable`, `repairable` (by resuming it), or "".
+ * `unreadable`, `repairable` (by resuming it), or "". With `t` a yes or no that was
+ * pressed on a question is in the words of the page.
  */
-export function historyRow(session) {
+export function historyRow(session, t = null) {
   const config = baseName(session?.config_path)
   const recipe = savedSessionLabel(session)
   const gemId = session?.kept_by?.kind === "gem" ? session.kept_by.id : ""
@@ -144,7 +146,8 @@ export function historyRow(session) {
   const [from, name] = calledBy(session)
   const labelFrom = from || "recipe"
   const label = name || recipe
-  const lastUser = (session?.last_user || "").trim()
+  const typed = (session?.last_user || "").trim()
+  const lastUser = t ? quotedAnswer(typed, t) : typed
   const lastReply = (session?.last_reply || "").trim()
   const latest = gemId ? lastReply : lastUser || preview
   const line = (labelFrom !== "summary" && summary) || plainLine(latest)
