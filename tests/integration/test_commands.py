@@ -805,7 +805,7 @@ class TestCommandsIntegration:
         assert "explore" in asst
 
         # [/wait] on an ALREADY-complete job returns its result immediately.
-        assert "## job_done_1 - DONE" in asst
+        assert "## job_done_1 - OK" in asst
         # [/wait] on an unknown id → clean command error.
         assert "[Command Error: Job not found: job_missing_xyz]" in asst
 
