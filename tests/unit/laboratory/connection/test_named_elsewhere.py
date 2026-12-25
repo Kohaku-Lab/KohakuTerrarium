@@ -13,10 +13,12 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import open_sess
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.studio.attach.given_task import GivenTask
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.moment import moment
+from tests.helpers.chat_page import ChatPage
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -68,32 +70,86 @@ async def test_a_title_stands_whatever_its_machine_sends_later(
             assert ahead == pytest.approx(600, abs=5), key
 
 
-async def test_a_wait_for_a_service_ends_at_the_time_of_the_clock_here(
-    tmp_path, monkeypatch
-):
-    """Fault: the next try of a machine whose clock is off was always shown as now."""
+class _UsedUp(RuntimeError):
+    """A service refuses until a time that it names."""
+
+    status_code = 429
+
+    def __init__(self, resets_at: float) -> None:
+        super().__init__("usage limit reached")
+        self.body = {"error": {"message": str(self), "resets_at": resets_at}}
+
+
+async def test_a_service_goes_on_at_the_time_of_the_clock_here(tmp_path, monkeypatch):
+    """Fault: a list, the chat or a task has the time of the worker, whose clock is off."""
     clock = SimpleNamespace(time=lambda: time.time() + 600)
     monkeypatch.setattr(lab_client, "time", clock)
+
+    def is_here(told: str, shown: str) -> bool:
+        return moment(told) - moment(shown) == pytest.approx(600, abs=5)
+
     async with host_and_worker(tmp_path, monkeypatch) as one:
-        far = await one.engine.add_creature(
-            AgentConfig(name="far", outage={"first_wait": 3600}),
-            llm=ScriptedLLM([ScriptEntry(breaks=True)]),
+        made = await lifecycle.start_creature(
+            one.service,
+            config=AgentConfig(name="far", outage={"first_wait": 3600}),
+            on_node="w1",
         )
-        asked = asyncio.create_task(far.agent.run("Hi", raise_on_error=False))
+        far = one.engine.get_creature(made.creatures[0]["creature_id"])
+        info = SimpleNamespace(graph_id=far.graph_id, creature_id=far.creature_id)
+        faults = [ConnectionError("no way"), _UsedUp(time.time() + 3 * 24 * 3600)]
+
+        async def refuses(messages, **kwargs):
+            raise faults.pop(0)
+            yield ""
+
+        monkeypatch.setattr(far.agent.llm, "chat", refuses)
+        page, news = ChatPage(one.service, info), []
+        await wait_until(lambda: page.of_type("session_info"), what="the chat")
+
+        async def works() -> None:
+            order = {"text": "Hi"}
+            rights = CommandAuthority()
+            place = (one.service, far.graph_id, far.creature_id)
+            task = await GivenTask.give(*place, order, rights, "en")
+            news.extend([frame async for frame in task.frames()])
+
+        working = asyncio.create_task(works())
         try:
-            await wait_until(
-                lambda: (far.turn_status() or {}).get("outage"), what="the wait"
-            )
+            await wait_until(lambda: page.of_type("service_outage"), what="the wait")
             there = far.turn_status()
             [row] = await open_session_rows(one.service, one.folders, None)
-            shown = row["turn"]
-            for told, seen in (
-                (there["outage"]["at"], shown["outage"]["at"]),
-                (there["started_at"], shown["started_at"]),
-            ):
-                assert moment(told) - moment(seen) == pytest.approx(600, abs=5)
+            assert is_here(there["started_at"], row["turn"]["started_at"])
+            next_try = there["outage"]["at"]
+            assert is_here(next_try, row["turn"]["outage"]["at"])
+            [waits] = page.of_type("service_outage")
+            assert is_here(next_try, waits["outage"]["at"])
+            # Who opens the chat now is told the same.
+            later = ChatPage(one.service, info)
+            await wait_until(lambda: later.of_type("session_info"), what="the chat")
+            assert is_here(next_try, later.of_type("session_info")[0]["outage"]["at"])
+            await later.leave()
+
+            far.agent.outage.try_now()
+            await asyncio.wait_for(working, 20)
+            store = far.agent.session_store
+            [back] = [
+                event["returns_at"]
+                for event in store.get_events("far")
+                if event["type"] == "processing_error"
+            ]
+            read = await one.service.chat_history_page(far.creature_id)
+            shown = [
+                frame["returns_at"]
+                for frame in (*page.frames, *read["events"])
+                if frame.get("returns_at")
+            ]
+            told = [frame.get("news") for frame in news]
+            shown.append(news[told.index("returns")]["at"])
+            assert len(shown) == 3 and all(is_here(back, at) for at in shown)
+            assert is_here(next_try, news[told.index("outage")]["outage"]["at"])
         finally:
-            asked.cancel()
+            working.cancel()
+            await page.leave()
 
 
 async def test_a_team_has_one_name_on_all_its_machines(tmp_path, monkeypatch):
