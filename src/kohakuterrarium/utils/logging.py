@@ -15,18 +15,21 @@ Default behavior:
 
 import datetime
 import hashlib
+import io
 import locale
 import logging
 import os
 import re
+import stat
 import sys
 import threading
 import time
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from pathlib import Path
 from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.room import tells_full
 from kohakuterrarium.utils.kt_logger import KTLogger
 from kohakuterrarium.utils.line_writer import LineWriter
 from kohakuterrarium.utils.secrets import hide_logins
@@ -278,6 +281,39 @@ def configure_utf8_stdio(*, log: bool = False) -> None:
         )
 
 
+class _DropsWithoutRoom(io.FileIO):
+    """A file that loses what its full disk does not take, instead of an error."""
+
+    def write(self, data: Any) -> int:
+        try:
+            return super().write(data)
+        except OSError as exc:
+            if not tells_full(exc):
+                raise
+            return len(data)
+
+
+def print_without_room() -> None:
+    """Let this process go on when its output goes to a file whose disk is full.
+
+    It is for a server, whose output is a log.
+    """
+    for name in ("stdout", "stderr"):
+        try:
+            handle = getattr(sys, name).fileno()
+            if not stat.S_ISREG(os.fstat(handle).st_mode):
+                continue
+        except (AttributeError, OSError, ValueError):  # none, or not a real one
+            continue
+        with suppress(OSError):
+            getattr(sys, name).flush()
+        file = io.BufferedWriter(_DropsWithoutRoom(handle, "w", closefd=False))
+        text = io.TextIOWrapper(
+            file, encoding="utf-8", errors="replace", line_buffering=True
+        )
+        setattr(sys, name, text)
+
+
 # The names that ``log_file_name`` gives.
 LOG_NAME = re.compile(
     r"\d{4}-\d{2}-\d{2}_\d{6}_pid(?P<pid>\d+)_[0-9a-f]{8}\.log", re.ASCII
@@ -404,6 +440,9 @@ class _ProcessLogFile(logging.FileHandler):
             try:
                 self.stream.write(text)
                 self.stream.flush()
+            except OSError as exc:
+                _note_file_logging_off(exc)
+                self._let_go()
             except Exception:
                 self.handleError(logging.makeLogRecord({"msg": text}))
 
@@ -420,8 +459,13 @@ class _ProcessLogFile(logging.FileHandler):
     def _leave_lost(self) -> None:
         """Close the file when it is no longer at its path."""
         if self.stream and not is_open_at(self.stream, self.baseFilename):
-            self.stream.close()
-            self.stream = None
+            self._let_go()
+
+    def _let_go(self) -> None:
+        """Close the file, what it did not take included; the next line opens it again."""
+        stream, self.stream = self.stream, None
+        with suppress(OSError):
+            stream.close()
 
     def _start(self) -> bool:
         """Make the file; say once on stderr when that is refused."""
@@ -435,7 +479,7 @@ class _ProcessLogFile(logging.FileHandler):
                 os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
                 self.stream = self._open()
             except OSError as exc:
-                self._refused_in = log_dir()
+                self._refused_in = None if tells_full(exc) else log_dir()
                 self._again_at = time.monotonic() + REFUSED_SECONDS
                 _note_file_logging_off(exc)
                 return False

@@ -1,7 +1,38 @@
-"""The words of the user in a copy for somebody else get the name of who gave it."""
+"""What the user said and did in a copy for somebody else gets the name of who gave it."""
+
+import pytest
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.written_by import sign
+from kohakuterrarium.session.written_by import named_event, sign
+
+HUMAN = {"sender": "human", "sender_id": None}
+MIA = {"sender": "mia", "sender_id": None}
+MADE = {"type": "pearl_version", "made_by": "user"}
+STOPPED = {"type": "activity:interrupt", "stopped_by": "user"}
+HEARD = {"type": "inbound_message", "channel": "team", "from": "human"}
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        (STOPPED, {"written_by": "mia"}),
+        ({"type": "activity:interrupt"}, {}),
+        (MADE | {"change": {"kind": "edited"}}, {"made_by": "creature", "by": "mia"}),
+        # The user deleted it, and it stays so.
+        (MADE | {"change": {"kind": "deleted"}}, {}),
+        ({"type": "memory_changed", "by": "user"}, {"by": "creature:mia"}),
+        ({"type": "memory_changed", "by": "creature"}, {}),
+        # A word in a channel, as the log of a listener has it.
+        (
+            HEARD | {"notice": {**HUMAN, "quote": {"sender": "human", "text": "x"}}},
+            {"from": "mia", "notice": {**MIA, "quote": {"sender": "mia", "text": "x"}}},
+        ),
+        # A creature that has the name.
+        (HEARD | {"notice": {"sender": "human", "sender_id": "c1"}}, {}),
+    ],
+)
+def test_an_event_says_who_it_was(before, after):
+    assert named_event(before, "mia") == {**before, **after}
 
 
 def test_everything_the_user_said_and_nothing_else_is_signed(tmp_path):
@@ -22,8 +53,9 @@ def test_everything_the_user_said_and_nothing_else_is_signed(tmp_path):
     ):
         store.save_channel_message("room", {"sender": sender, "content": "x", **more})
 
-    assert sign(store, "mira") == {"fern": 2}
-    assert sign(store, "jo") == {"fern": 2}, "who wrote first stays"
+    last = {"fern": {"turn": 2, "by": "mira"}}
+    assert sign(store, "mira") == last
+    assert sign(store, "jo") == last, "who wrote first stays"
     events = store.get_events("fern")
     assert [event.get("written_by") for event in events] == [
         "mira",

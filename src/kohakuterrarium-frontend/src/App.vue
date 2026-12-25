@@ -4,6 +4,7 @@
       <MacroShell @vue:mounted="goToFirstPlace" />
       <DeviceRequest />
       <NodeStoppedBar />
+      <DiskFullBar />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -18,6 +19,7 @@
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <CreatureLook v-if="lookAsked" />
+    <GiveDialog v-if="given.asking" />
     <ToastCenter />
     <PagePointer />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
@@ -36,6 +38,7 @@ import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
+import DiskFullBar from "@/features/shell/macro/DiskFullBar.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import UpdateBar from "@/features/shell/update/UpdateBar.vue"
@@ -65,6 +68,8 @@ import { useDesktopTrayMenu } from "@/features/shell/desktop/useDesktopTrayMenu"
 import { useDesktopPopout } from "@/features/shell/popout/useDesktopPopout"
 import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
 import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
+import { useGivenStore } from "@/features/accounts/giving/given"
+import { useGiven } from "@/features/accounts/giving/useGiven"
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
 import { useBrowserLanguage } from "@/features/setup/browserLanguage"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
@@ -90,6 +95,7 @@ const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRe
 const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, beside: true, quiet: true })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
+const GiveDialog = lazyView(() => import("@/features/accounts/giving/GiveDialog.vue"), { prefetch: false })
 const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
 const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
 
@@ -134,6 +140,8 @@ watch(
 )
 
 useAccess()
+useGiven()
+const given = useGivenStore()
 useBrowserLanguage()
 
 const instances = useInstancesStore()

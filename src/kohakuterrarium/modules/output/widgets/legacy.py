@@ -279,12 +279,6 @@ class LegacyWidgetsMixin:
         """Put a question to the user again whose answer was taken back."""
         await self._router.emit(event)
 
-    async def show_done(self, widget_id: str, index: int) -> None:
-        """Mark one of the calls listed with a question as made."""
-        record = self.registry.get(widget_id)
-        done = [*(record.state.get("done") or () if record else ()), index]
-        await self.show_state(widget_id, done=done)
-
     async def show_state(self, widget_id: str, **changed: Any) -> None:
         """Show and record what changed on the card of a question."""
         record = self.registry.get(widget_id)

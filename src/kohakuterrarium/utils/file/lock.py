@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 from typing import IO
 
+from kohakuterrarium.utils.file.atomic import patiently
 from kohakuterrarium.utils.process_name import process_name
 
 # Byte 0 is the locked anchor; the pid line lives at this offset so the
@@ -97,7 +98,7 @@ class FileLock:
         if self._fh is not None:
             return True
         try:
-            with open(self.path, "rb", buffering=0) as fh:
+            with patiently(lambda: open(self.path, "rb", buffering=0)) as fh:
                 return self._is_locked(fh)
         except FileNotFoundError:
             return False
@@ -114,7 +115,7 @@ class FileLock:
         fh, self._idle = self._idle, None
         if fh is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            fh = open(self.path, "ab+")
+            fh = patiently(lambda: open(self.path, "ab+"))
         try:
             self._acquire(fh)
         except FileLockBusy as exc:
@@ -137,9 +138,9 @@ class FileLock:
         try:
             fh.seek(0)
             fh.truncate()
-            fh.write(b"\n")  # anchor byte (offset 0)
-            fh.write(f"{os.getpid()}\n{time.time()}\n{process_name()}\n".encode())
-            fh.flush()
+            holder = f"{os.getpid()}\n{time.time()}\n{process_name()}\n"
+            # Past the buffer, which a full disk would leave for ``close`` to fail with.
+            os.write(fh.fileno(), b"\n" + holder.encode())
         except OSError:
             pass
 

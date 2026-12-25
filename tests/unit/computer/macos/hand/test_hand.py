@@ -14,6 +14,7 @@ from kohakuterrarium.computer.macos.hand.hand import Hand
 from kohakuterrarium.computer.macos.hand.opening import find as finding
 from kohakuterrarium.computer.macos.hand.opening import opener as opening
 from kohakuterrarium.computer.macos.hand.sight import BACKGROUND, DIALOG, OTHER
+from kohakuterrarium.computer.sound.takes import Takes
 from tests.helpers.fake_mac import (
     LOST,
     REFUSED,
@@ -68,7 +69,8 @@ def hand(mac, driver, letters):
     read = lambda image, left, top: [
         {"size": image.size, "at": (left, top)}
     ]  # noqa: E731
-    hand = Hand(desk, owners, user, driver, writer, opener, script, read, stop)
+    ways = (driver, writer, opener, script, read, stop, Takes(None))
+    hand = Hand(desk, owners, user, *ways)
     hand.user = user
     return hand
 

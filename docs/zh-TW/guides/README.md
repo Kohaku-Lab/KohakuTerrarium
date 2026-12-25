@@ -89,6 +89,7 @@ tags:
 - [前端版面](frontend-layout.md)：網頁介面裡，一個工作階段有哪些頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。
 - [把檔案交給生物](giving-files.md)：圖片、文件和其他檔案，模型各會收到什麼。
+- [把副本送給別人](give-a-copy.md)：把工作階段或珍珠送給同一台伺服器上的另一個帳號。
 - [並排顯示分頁](split-tabs.md)：把好幾個分頁並排。
 - [網頁聊天的斜線指令](web-chat-slash-commands.md)
 - [命令列與網頁對照](cli-and-ui-equivalents.md)：每個 `kt` 指令在網頁上的位置。

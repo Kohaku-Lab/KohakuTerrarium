@@ -13,6 +13,7 @@ from kohakuterrarium.core.jobs import call_order
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import JobState, JobStore
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.base import (
@@ -22,7 +23,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
-from kohakuterrarium.llm.message import ImagePart
+from kohakuterrarium.llm.message import FilePart, ImagePart
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.utils.work_clock import waiting_for_person
 from tests.helpers.waiting import wait_until
@@ -895,6 +896,29 @@ class TestOutputNormalisation:
         assert "raw_output_path" not in result.metadata
         assert raw_path.exists() is True
         original_unlink(raw_path)
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        ToolResult(output="done", metadata={"change": "updated 3 rows"}),
+        ToolResult(output="done", metadata={"change": {"rows": 3}}),
+        ToolResult(output=[FilePart(mime="audio/wav", data_base64="broken")]),
+    ],
+    ids=["a_change_in_words", "a_change_of_no_file", "a_broken_file"],
+)
+async def test_what_a_tool_says_beside_its_work_does_not_fail_it(tmp_path, result):
+    class _Works(_EchoTool):
+        async def _execute(self, args, **kwargs):
+            return result
+
+    ex = Executor()
+    ex._agent = types.SimpleNamespace(
+        session_store=_ArtifactStore(tmp_path), session=Session("s")
+    )
+    ex.register_tool(_Works())
+    told = await ex.wait_for(await ex.submit("echo", {}))
+    assert told.error is None and told.output
 
 
 # ── pending / running / task accessors ───────────────────────────

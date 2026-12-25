@@ -1,5 +1,6 @@
 import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { folderMoved } from "@/features/chat/message/folderMoved"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import {
@@ -863,10 +864,12 @@ function _restartRow(evt, id) {
 }
 
 function _workspaceMoveMessage(notice, eventId, fallbackId) {
+  const content = notice.replace(/^\[system\] /, "")
   return {
     id: typeof eventId === "number" ? `workspace_moved_${eventId}` : fallbackId,
     role: "system",
-    content: notice.replace(/^\[system\] /, ""),
+    content,
+    moved: folderMoved(content),
     timestamp: "",
   }
 }
@@ -2058,7 +2061,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
     } else if (t === "activity:interrupt" && evt.stopped_by) {
       cur = null
-      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
+      const writtenBy = evt.written_by
+      pushKeyed({ id: stableId("stop_"), role: "stopped", writtenBy, timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -5426,9 +5430,13 @@ const _chatStoreOptions = {
      * navigator will catch up on resync).
      *
      * ``carriedFrom`` names the branch whose earlier answers and joined
-     * messages (the user's and others') the new one keeps.
+     * messages (the user's and others') the new one keeps. ``writtenBy`` is
+     * another person who wrote the message.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
+    _injectOptimisticBranch(
+      tab,
+      { turnIndex, branchId, content, requestId, carriedFrom, writtenBy },
+    ) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5461,6 +5469,7 @@ const _chatStoreOptions = {
       const userInput = {
         type: "user_input",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId,
         turn_index: turnIndex,
@@ -5471,6 +5480,7 @@ const _chatStoreOptions = {
       const userMessage = {
         type: "user_message",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId - 1,
         turn_index: turnIndex,
@@ -5830,6 +5840,7 @@ const _chatStoreOptions = {
           content: originalContent,
           requestId: owner.requestId,
           carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
+          writtenBy: targetUserMsg?.writtenBy,
         })
         if (injected) {
           this.branchViewByTab[tab] = {
@@ -6066,6 +6077,7 @@ const _chatStoreOptions = {
           content: normalized.content,
           contentParts: normalized.contentParts,
           rawContent: normalized.rawContent,
+          writtenBy: undefined,
         }
         msgs.splice(messageIdx, msgs.length - messageIdx, editedRow)
         if (tab) this._rebuildMessageIndexes(tab)
