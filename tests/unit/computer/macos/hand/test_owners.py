@@ -127,6 +127,19 @@ def test_the_end_closes_what_is_the_creatures_and_ends_nothing_of_the_user(mac):
     assert mac.ended == [OURS, 301]
 
 
+def test_a_document_that_was_never_saved_stays_and_asks(mac, monkeypatch):
+    """TextEdit closes it without a question when it quits as a whole."""
+    monkeypatch.setattr("kohakuterrarium.computer.macos.hand.leaving.CLOSE_S", 0.0)
+    desk, owners, _ = desk_on(mac)
+    mac.programs[OURS] = f"{PAINT}/Contents/MacOS/Paint"
+    owners.end(step := owners.begin())
+    owners.opened(step, OURS, True)
+    mac.open(2, OURS, "Not saved", BOX, unsaved=True)
+    mac.open(3, OURS, "Saved", BOX)
+    assert close_programs(mac, desk, owners) == ["Not saved"]
+    assert set(mac.there) == {1, 2} and mac.ended == []
+
+
 def test_a_program_with_a_window_of_the_user_is_not_quit(mac, monkeypatch):
     monkeypatch.setattr("kohakuterrarium.computer.macos.hand.leaving.CLOSE_S", 0.0)
     desk, owners, user = desk_on(mac)

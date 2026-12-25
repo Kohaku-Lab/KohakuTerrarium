@@ -135,8 +135,9 @@ class FakeMac:
 
     def ask_to_quit(self, process):
         self.ended.append(process)
+        # as TextEdit does, also what was never saved, without a question
         for window in [w for w in self.there.values() if w.process == process]:
-            self.ask_to_close(window)
+            self.close(window.id)
         return True
 
     def takes_text(self, process):
