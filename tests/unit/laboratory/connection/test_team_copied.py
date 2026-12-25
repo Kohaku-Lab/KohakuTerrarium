@@ -1,6 +1,7 @@
 """A team on two machines as one thing: branched as a whole, and under the host's limits."""
 
 import asyncio
+import time
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,26 @@ async def test_a_team_is_branched_as_a_whole(tmp_path, monkeypatch):
         up_to_the_pier = {"_host": ["plan the harbour"], "w1": ["plan the pier"]}
         assert await fork(at_turn=1, agent="scout@w1") == up_to_the_pier
         assert fork.made["on_node"] == ""
+
+        # Who is taken out right after a turn was there at its end, also when the clock
+        # has not moved since.
+        helper = await one.node.engine.add_creature(
+            AgentConfig(name="helper"), graph=lead.graph_id
+        )
+        await lead.agent.run("and the crane")
+        store = lead.agent.session_store
+        _key, last = max(store.get_all_events(), key=lambda e: e[1]["event_id"])
+        with monkeypatch.context() as clock:
+            clock.setattr(time, "time", lambda: last["ts"])
+            await one.node.engine.remove_creature(helper)
+        await fork(at_turn=3)
+        record = SessionStore.open_to_read(fork.made["path"])
+        try:
+            there = record.meta["live_graph_manifest"]["creatures"]
+        finally:
+            record.close(update_status=False)
+        assert [creature["name"] for creature in there] == ["lead", "helper"]
+        assert await fork(at_turn=1, agent="scout@w1") == up_to_the_pier
 
         # The copy runs beside the first team, and each hears its own.
         before = {lead.creature_id, scout.creature_id}
