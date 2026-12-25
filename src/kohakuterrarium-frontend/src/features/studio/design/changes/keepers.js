@@ -14,17 +14,57 @@ import { same } from "@/features/studio/raise/anatomy/draft"
 const told = (value) => JSON.stringify(value ?? null)
 const linesOf = (text) => (text || "").split("\n")
 
-/** Whether one of `now` came with `its`, or one that went with it is still gone. */
+const cameWith = (before, its, now) => its.some((one) => !before.includes(one) && now.includes(one))
+
+/** Whether one of the list `now` came with `its`, or `its` has fewer and one is still gone. */
 const holds = (before, its, now) =>
-  its.some((one) => !before.includes(one) && now.includes(one)) ||
-  before.some((one) => !its.includes(one) && !now.includes(one))
+  cameWith(before, its, now) ||
+  (its.length < before.length && before.some((one) => !its.includes(one) && !now.includes(one)))
+
+/** As `holds` for a text; what the user made of a line of the keeper's is still the keeper's. */
+function textHolds(...texts) {
+  const [before, its, now] = texts.map(linesOf)
+  if (cameWith(before, its, now)) return true
+  const since = hunks(texts[0], texts[2])
+  return hunks(texts[0], texts[1]).some(({ from, gone, came }) => {
+    if (!gone.some((line) => !its.includes(line) && !now.includes(line))) return false
+    if (!came.length) return true
+    const here = since.filter(
+      (one) => one.from < from + gone.length && from < one.from + one.gone.length,
+    )
+    const instead = here.flatMap((one) => one.came).join("\n")
+    return !!instead && distance(came.join("\n"), instead) <= distance(gone.join("\n"), instead)
+  })
+}
+
+/** The places where two texts differ: the lines `gone` from line `from` on, and those that `came` there. */
+function hunks(text, other) {
+  const found = []
+  let at = 0
+  let open = null
+  for (const one of lineDiff(text || "", other || "")) {
+    if (one.kind === "same") open = null
+    else {
+      if (!open) found.push((open = { from: at, gone: [], came: [] }))
+      open[one.kind === "add" ? "came" : "gone"].push(one.text)
+    }
+    if (one.kind !== "add") at++
+  }
+  return found
+}
+
+/** How many characters differ between two texts. */
+function distance(one, other) {
+  const signs = (text) => [...text.replaceAll("\n", "\r")].join("\n")
+  return lineDiff(signs(one), signs(other)).filter(({ kind }) => kind !== "same").length
+}
 
 /** Whether `file`, which is neither config nor prompt, still has something of the keeper's. */
 function fileHolds(before, its, file) {
   const [left, made] = [before.files?.[file], its.files[file]]
   if (!left) return false
   const unreadable = made.before == null && made.now == null
-  return unreadable || holds(...[left.before, made.now, left.now].map(linesOf))
+  return unreadable || textHolds(left.before, made.now, left.now)
 }
 
 /**
@@ -41,7 +81,7 @@ export function isStillThere(id, before, its, now) {
   const mine = files.filter((file) =>
     kind === "skills" ? skillOf(file) === name : id === "who" && !skillOf(file),
   )
-  if (mine.some((file) => holds(...all.map((one) => linesOf(one.prompts?.[file]))))) return true
+  if (mine.some((file) => textHolds(...all.map((one) => one.prompts?.[file])))) return true
   const code = Object.keys(its.files || {}).filter(
     (file) => partOfFile(file, [old, made, is]) === id,
   )
