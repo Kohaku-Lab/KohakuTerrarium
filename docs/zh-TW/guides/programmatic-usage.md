@@ -31,7 +31,7 @@ tags:
 | `Studio` | 引擎上面的管理功能：生物目錄、存下的對話、編輯器。見 [Studio](studio.md)。 |
 | `compose` | 跟一個請求一樣長的 pipeline（`>>`、`&`、`\|`、`*`），見[組合](composition.md)。 |
 
-頂層 import：`from kohakuterrarium import agent, Terrarium, Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader, tool, errors, validate`。
+頂層 import：`from kohakuterrarium import Agent, Terrarium, Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader, tool, errors, validate`。
 
 ## 一個 agent、一輪
 
@@ -98,7 +98,7 @@ async with aclosing(agent.run_stream("Inspect the project.")) as events:
 程式介面預設嚴格：
 
 - **建構**（`Agent.build`、`engine.add_creature`）：設定不存在或套件沒裝丟 `kt.errors.ConfigNotFoundError`，模型解析不出來或沒有模型丟 `LLMNotConfiguredError`，不認識的工具 / 壞掉的外掛也丟。互動介面傳 `strict=False` 改成降級處理。
-- **輪次**：失敗丟 `TurnError`、逾時丟 `TurnTimeoutError`。`timeout=` 真的會**中斷**這一輪（不會放著還在燒錢的模型呼叫不管）。傳 `raise_on_error=False` 就一定拿回 `TurnResult`，自己照 `result.status`（`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`）分支，適合一次跑很多個。
+- **輪次**：失敗丟 `TurnError`、逾時丟 `TurnTimeoutError`。`timeout=` 也算排隊等的時間。到時間時，還沒開始的請求直接撤掉；已經在跑的那一輪和它的前景工作真的會**中斷**（不會放著還在燒錢的模型呼叫不管）。傳 `raise_on_error=False` 就一定拿回 `TurnResult`，自己照 `result.status`（`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`）分支，適合一次跑很多個。
 - `run_stream` 迭代中從不丟例外：錯誤以 `Activity(kind="processing_error")` 事件出現，也寫進最後的 `TurnEnded(result)`。
 
 ```python
@@ -403,7 +403,7 @@ await agent.stop()
 - **答案出現兩次。** 設定裡的輸出印一次，你的 `print(result.text)` 又印一次。傳 `io="headless"`。
 - **好幾隻同時印，終端機一團亂。** 傳 `io="headless"` 讓預設 stdout 輸出靜音；文字改從 `run` / `run_stream` / 對話紀錄拿。
 
-- **`TypeError: 'coroutine' object does not support the asynchronous context manager protocol`。** 少一個 `await`：`async with await Terrarium.from_recipe(...)`、`agent = await agent.build(...)`。
+- **`TypeError: 'coroutine' object does not support the asynchronous context manager protocol`。** 少一個 `await`：`async with await Terrarium.from_recipe(...)`、`agent = await Agent.build(...)`。
 - **`object async_generator can't be used in 'await' expression`。** `run_stream` 用 `async for` 讀，`run` 用 `await`。
 
 ## 延伸閱讀
