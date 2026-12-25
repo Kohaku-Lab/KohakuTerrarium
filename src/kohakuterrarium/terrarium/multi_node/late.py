@@ -75,8 +75,6 @@ class _Asked:
     sent: float | None = None
     task: "asyncio.Future[Any] | None" = None
     came_late: CameLate | None = None
-    # Somebody wanted to know after it had left: the machine is asked once more.
-    again: tuple[Request, CameLate] | None = None
 
 
 class LateMachines:
@@ -88,6 +86,8 @@ class LateMachines:
         self._going_on: set[asyncio.Future[Any]] = set()
         # (machine, what was asked) -> the newest request for it, and its last answer.
         self._asked: dict[tuple[str, Hashable], _Asked] = {}
+        # Who wanted to know after that had left: the next request is for them too.
+        self._waiting: dict[tuple[str, Hashable], tuple[Request, CameLate]] = {}
         self._last: OrderedDict[tuple[str, Hashable], _Last] = OrderedDict()
         self._bytes = 0
         self._failed: set[tuple[str, Hashable]] = set()
@@ -122,12 +122,13 @@ class LateMachines:
         :class:`NotYetError` when the machine is late and never said it. What comes
         afterwards goes to ``came_late``. A late machine is not asked the same twice at
         a time: who asks while an earlier request is under way hears of the next one.
+        Of several who wait for the same the last one hears it, for all of them.
         """
         key, loop = (node, what), asyncio.get_running_loop()
         last, asked = self._last.get(key), self._asked.get(key)
         if asked is not None and node in self._late:
             if asked.sent is not None:
-                asked.again = (request, came_late)
+                self._waiting[key] = (request, came_late)
             if last is not None:
                 return last.said()
             answer = await self._wait(node, asked.task, SOON_SECONDS, is_own=False)
@@ -165,6 +166,8 @@ class LateMachines:
             self._drop(key)
         for key in [key for key in self._asked if key[0] == node]:
             del self._asked[key]
+        for key in [key for key in self._waiting if key[0] == node]:
+            del self._waiting[key]
         self._failed = {key for key in self._failed if key[0] != node}
 
     def close(self) -> None:
@@ -199,6 +202,8 @@ class LateMachines:
         """Ask for something once the machine has rested."""
         loop = asyncio.get_running_loop()
         asked = self._asked[key] = _Asked(self._last.get(key))
+        if (waiting := self._waiting.pop(key, None)) is not None:
+            asked.came_late = waiting[1]
 
         async def send() -> Any:
             if rests:
@@ -223,11 +228,10 @@ class LateMachines:
         answer = task.result() if failure is None else failure
         if is_newest:
             self._keep(key, asked, answer)
-            if asked.again is not None:
-                request, came_late = asked.again
-                last, now = self._last.get(key), asyncio.get_running_loop().time()
-                rests = max(0.0, last.rests_until - now) if last else 0.0
-                self._send(key, request, rests).came_late = came_late
+        if key in self._waiting and key not in self._asked:
+            last, now = self._last.get(key), asyncio.get_running_loop().time()
+            rests = max(0.0, last.rests_until - now) if last else 0.0
+            self._send(key, self._waiting[key][0], rests)
         if asked.came_late is None:
             return
         if failure is not None:
