@@ -1,20 +1,38 @@
-"""A conversation in whose record a number stands that JSON has no form for."""
+"""A tool whose result holds a number that JSON has no form for."""
 
 import json
-import math
-from contextlib import closing
 
 import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm_seam import install_llm_seam
 
-MEASURED = {"loss": math.nan, "best": [math.inf, -math.inf, 0.5]}
 SHOWN = {"loss": None, "best": [None, None, 0.5]}
+MEASURE = """
+import math
+
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class Measure(BaseTool):
+    tool_name = "measure"
+    description = "Measure."
+
+    async def _execute(self, args, **kwargs):
+        measured = {"loss": math.nan, "best": [math.inf, -math.inf, 0.5]}
+        return ToolResult(output="no", metadata={"session_metadata": measured})
+"""
+CONFIG = """
+name: ann
+system_prompt: Answer.
+input: {type: none}
+output: {type: none}
+tools:
+  - {name: measure, type: custom, module: ./measure.py, class: Measure}
+"""
 
 
 @pytest.fixture
@@ -29,45 +47,55 @@ def _refuse(constant):
     raise AssertionError(f"a browser reads no {constant}")
 
 
+def _as_a_browser(text):
+    return json.loads(text, parse_constant=_refuse)
+
+
 def _read(client, url, **params):
     answer = client.get(url, params=params)
     assert answer.status_code == 200, (url, answer.text)
-    return json.loads(answer.text, parse_constant=_refuse)
+    return _as_a_browser(answer.text)
 
 
-async def test_a_page_reads_a_record_with_nan_and_infinity(client, tmp_path):
+def _frames_of_a_turn(client, place, groups):
+    """Every frame the page gets while the creature answers."""
+    frames = []
+    with client.websocket_connect(f"/ws/{place}/chat?groups={groups}") as ws:
+        ws.send_json({"type": "input", "content": "measure it"})
+        while not any(frame["type"] == "processing_end" for frame in frames):
+            message = _as_a_browser(ws.receive_text())
+            frames += message.get("frames", [message])
+    return frames
+
+
+def _measured(events):
+    [row] = [event for event in events if event["type"] == "tool_result"]
+    return row
+
+
+def test_a_page_reads_what_a_tool_measured(client, tmp_path, monkeypatch):
     folder = tmp_path / "ann"
     folder.mkdir()
-    (folder / "config.yaml").write_text(
-        "name: ann\nsystem_prompt: Answer.\ninput: {type: none}\noutput: {type: none}\n",
-        "utf-8",
-    )
-    path = tmp_path / "measured.kohakutr"
-    async with Terrarium() as engine:
-        ann = await engine.add_creature(
-            str(folder), llm=ScriptedLLM(["done"]), session=str(path)
+    (folder / "config.yaml").write_text(CONFIG, "utf-8")
+    (folder / "measure.py").write_text(MEASURE, "utf-8")
+    script = [ScriptEntry(calls=[("measure", {})]), "It is no number."]
+    install_llm_seam(monkeypatch, lambda: ScriptedLLM(script))
+
+    for groups in (False, True):
+        started = client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(folder), "pwd": str(folder)},
         )
-        await ann.run("measure it")
-    with closing(SessionStore(str(path))) as store:
-        [agent] = store.load_meta()["agents"]
-        call = {"name": "measure", "call_id": "c1", "metadata": MEASURED}
-        store.append_event(agent, "tool_result", {**call, "output": "0.5"})
-        assert math.isnan(store.get_events(agent)[-1]["metadata"]["loss"])
+        assert started.status_code == 200, started.text
+        session = started.json()["session_id"]
+        [ann] = client.get(f"/api/sessions/active/{session}/creatures").json()
+        place = f"sessions/{session}/creatures/{ann['creature_id']}"
 
-    sent = client.post(
-        "/api/sessions/import", params={"name": path.name}, content=path.read_bytes()
-    )
-    name = sent.json()["name"]
-    saved = f"/api/sessions/{name}"
-    page = _read(client, f"{saved}/history/{agent}", limit=50)
-    [row] = [event for event in page["events"] if event["type"] == "tool_result"]
-    assert row["metadata"] == SHOWN
+        frames = _frames_of_a_turn(client, place, groups)
+        [done] = [f for f in frames if f["type"] == "tool_done"]
+        assert done["tool_metadata"] == SHOWN
 
-    resumed = client.post(f"{saved}/resume", json={"pwd": str(folder)}).json()
-    session = resumed["session"]["session_id"]
-    live = f"/api/sessions/{session}/creatures/{agent}"
-    page = _read(client, f"{live}/history", limit=50)
-    [again] = [event for event in page["events"] if event["type"] == "tool_result"]
-    assert again["metadata"] == SHOWN
-    whole = _read(client, f"{live}/events/{row['event_id']}")
-    assert whole["event"]["metadata"] == SHOWN
+        row = _measured(_read(client, f"/api/{place}/history", limit=50)["events"])
+        assert row["tool_metadata"] == SHOWN
+        whole = _read(client, f"/api/{place}/events/{row['event_id']}")
+        assert whole["event"]["tool_metadata"] == SHOWN

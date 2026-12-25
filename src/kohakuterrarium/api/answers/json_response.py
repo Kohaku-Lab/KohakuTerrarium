@@ -1,13 +1,13 @@
 """JSON responses whose body is encoded off the event loop."""
 
 import json
-import math
 from typing import Any
 
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.utils.json_text import json_text
 
 _encode = json.JSONEncoder(
     ensure_ascii=False, allow_nan=False, separators=(",", ":")
@@ -37,19 +37,7 @@ def encode_body(payload: Any) -> bytes:
     except (TypeError, ValueError):
         # Values JSON has no form for; the converter below knows some of them.
         pass
-    return _encode(_with_null(jsonable_encoder(payload))).encode("utf-8")
-
-
-def _with_null(value: Any) -> Any:
-    """``value`` with ``None`` for each number that JSON has no form for."""
-    match value:
-        case float():
-            return value if math.isfinite(value) else None
-        case list():
-            return [_with_null(item) for item in value]
-        case dict():
-            return {key: _with_null(item) for key, item in value.items()}
-    return value
+    return json_text(jsonable_encoder(payload)).encode("utf-8")
 
 
 def _split_encode(value: Any, depth: int) -> str:
