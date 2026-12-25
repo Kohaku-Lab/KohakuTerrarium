@@ -258,8 +258,11 @@ async def test_text_and_keys_without_an_effect_are_told_and_stop_nothing(hand, d
     hand.own["keyboard"].losing.add(2)
     assert await said(do="type", text="b")
     assert await said(do="type", text=" ") is None
-    assert "ctrl+c" in (await said(do="key", keys="ctrl+c"))["text"]
-    assert [told[1] for told in hand.own["keyboard"].told] == ["a", "b", " ", ["ctrl"]]
+    assert "ctrl+v" in (await said(do="key", keys="ctrl+v"))["text"]
+    # copying shows nothing in any program
+    assert await said(do="key", keys="ctrl+c") is None
+    told = [told[1] for told in hand.own["keyboard"].told]
+    assert told == ["a", "b", " ", ["ctrl"], ["ctrl"]]
     # it calls keys sent that a program never got
     assert driver.told == []
 
