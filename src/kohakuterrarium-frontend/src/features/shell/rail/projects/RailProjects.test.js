@@ -307,7 +307,8 @@ describe("RailProjects: a project's sessions", () => {
     await far.find('[data-test="project-row"]').trigger("click")
     await flushPromises()
     expect(far.find('[data-test="teams-here"]').exists()).toBe(false)
-    expect(far.findAll('[data-test^="project-session-"]')).toHaveLength(1)
+    expect(far.find('[data-test="project-session-home_s"]').exists()).toBe(true)
+    expect(far.find('[data-test="project-session-team_s"]').exists()).toBe(false)
     w.unmount()
   })
 

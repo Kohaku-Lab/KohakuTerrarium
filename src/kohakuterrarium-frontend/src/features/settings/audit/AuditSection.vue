@@ -82,6 +82,7 @@ const loaded = ref(false)
 const error = ref("")
 const opened = reactive(new Set())
 let again = 0
+let left = false
 
 const others = computed(() => audit.findings.some((finding) => ["others", "chosen"].includes(finding.level)))
 const shownItems = (finding) => (opened.has(finding.id) ? finding.items : finding.items.slice(0, FEW))
@@ -139,7 +140,7 @@ async function look() {
 /** Read on until every machine has said what it leaves open. */
 function lookAgain() {
   clearTimeout(again)
-  if (audit.coming.length) again = setTimeout(() => audit.load().then(lookAgain, lookAgain), AGAIN_MS)
+  if (audit.coming.length && !left) again = setTimeout(() => audit.load().then(lookAgain, lookAgain), AGAIN_MS)
 }
 
 async function run(fix, finding, item) {
@@ -156,6 +157,9 @@ async function run(fix, finding, item) {
 }
 
 onMounted(look)
-onBeforeUnmount(() => clearTimeout(again))
+onBeforeUnmount(() => {
+  left = true
+  clearTimeout(again)
+})
 onShownAgain(look)
 </script>

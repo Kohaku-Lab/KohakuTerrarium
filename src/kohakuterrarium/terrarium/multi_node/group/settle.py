@@ -166,7 +166,7 @@ def _machines_of(
 async def join_channels(
     service: "MultiNodeTerrariumService",
     graph_ids: Iterable[str],
-    needed: Collection[str],
+    needed: Collection[str] | None = None,
 ) -> None:
     """Have the parts of one team hear each other on the channels they share.
 

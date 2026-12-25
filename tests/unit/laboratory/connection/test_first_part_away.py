@@ -104,7 +104,12 @@ async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, 
         else:
             await one.come_back()
 
-        await wait_until(lambda: far in one.engine, timeout=15, what="the first part")
+        await wait_until(
+            lambda: far in one.engine
+            and one.engine.get_creature(far).agent.session_store is not None,
+            timeout=15,
+            what="the first part",
+        )
         there = one.engine.get_creature(far).agent.session_store
         await wait_until(
             lambda: not record_of(one.service).going_on(one.service)

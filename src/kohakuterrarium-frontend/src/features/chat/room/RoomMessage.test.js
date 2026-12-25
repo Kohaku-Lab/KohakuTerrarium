@@ -6,6 +6,7 @@ import { defineComponent, h } from "vue"
 import RoomActions from "./RoomActions.vue"
 import RoomMessage from "./RoomMessage.vue"
 import { useRoom } from "@/features/chat/room/room"
+import { useRoomsStore } from "@/state/rooms/rooms"
 import { roomsAPI } from "@/state/rooms/roomsApi"
 import { mountInRoom, row } from "@/features/session/testing/roomHost"
 
@@ -30,6 +31,17 @@ describe("a message of a channel", () => {
     const mine = show(row("m3", "human", "three"), { prev: first }).wrapper
     expect(mine.find("[data-sender=you]").exists()).toBe(true)
     expect(has(mine, "room-sender")).toBe(false)
+  })
+
+  it("names the machine that is away and gets it later, until it has it", async () => {
+    const { wrapper } = show(row("m1", "human", "Who?"))
+    expect(has(wrapper, "room-waits")).toBe(false)
+    useRoomsStore().sessions = { g1: { tasks: { new: 0, waits_for: { m1: ["laptop"] } } } }
+    await flushPromises()
+    expect(wrapper.get("[data-test=room-waits]").text()).toContain("laptop")
+    useRoomsStore().sessions = { g1: { tasks: { new: 0 } } }
+    await flushPromises()
+    expect(has(wrapper, "room-waits")).toBe(false)
   })
 
   it("renders Markdown and pictures, and never the raw time", async () => {

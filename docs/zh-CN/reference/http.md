@@ -103,7 +103,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。负责启动的机器没有回应时，code 为 `start_cut_off` 或 `start_slow`（见 [Response 惯例](#response-惯例)）：如果启动了，机器回来或做完后它就会出现在列表里。 |
 | `POST /api/sessions/active/terrarium` | 启动一份配方，内容相同。 |
-| `GET /api/sessions/active` | 所有运行中的会话：`[{"session_id", "name", "running", "creatures", "node_id"}]`，其中 `creatures` 是数量。机器没有回答时，它的会话以最后已知的状态列出，响应头 `X-KT-Unanswered-Nodes` 写出那台机器。 |
+| `GET /api/sessions/active` | 所有运行中的会话：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known"}]`，其中 `creatures` 是数量，`machines` 是会话所在的所有机器。回答得慢、没有回答或不在的机器不会让其他人等：它的会话以最后已知的状态列出，`last_known` 写出那台机器。响应头 `X-KT-Unanswered-Nodes` 写出没有回答的机器。 |
 | `GET /api/sessions/active/{session_id}` | 一个会话，用它的 id，或其中一只生物的 id。 |
 | `DELETE /api/sessions/active/{session_id}` | 停止会话。它仍然保存着，可以恢复。 |
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
@@ -250,7 +250,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；随 KohakuTerrarium 附带且没有改过的包带有 `brought`；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
+| `GET /api/audit` | `{findings, silent, coming}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；随 KohakuTerrarium 附带且没有改过的包带有 `brought`；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器，`coming` 列出回答还在路上的机器：再问一次就有。 |
 | `POST /api/audit/ask` | `{node?}` 上的新会话，在生物改动之前先询问。 |
 | `POST /api/audit/forget` | 会话对一个始终允许的工具再次询问：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 谁能创建账号，保存在 `config.toml`；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
@@ -518,7 +518,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description`、`closed` 与／或 `attention`。`attention` 只改写到的字段，成员也是；`null` 拿掉一个。返回该频道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。带上 `message_id`（消息应有的 id）时，重复发送的消息只算一次。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
-| `GET /api/sessions/rooms` | 每个运行中的会话与频道：最新一条消息 `last`、用户还没读的数量 `new` 与从哪条开始 `first_new`，以及 `decisions` 的数量。 |
+| `GET /api/sessions/rooms` | 每个运行中的会话与频道：最新一条消息 `last`、用户还没读的数量 `new` 与从哪条开始 `first_new`，以及 `decisions` 的数量。`waits_for` 按消息写出不在的机器，它们回来后才收到。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 用户读到了 `message_id`；不给就是全部已读。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | 让生物现在就读在频道里等着它们的消息：body 为 `creatures`（它们的 id）；没写就是所有生物。返回 `readers`，也就是有东西可读的生物名字。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成员。它们在那之前互相说的话，会等到下一条不是队友写的消息才读。 |

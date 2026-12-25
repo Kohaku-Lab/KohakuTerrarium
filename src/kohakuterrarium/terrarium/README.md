@@ -90,7 +90,7 @@ terrarium/
 │   ├── remote.py          RemoteTerrariumService (Lab APP calls)
 │   └── dto.py  wire.py  history.py  history_remote.py  subagent.py  local_command.py  command_inventory.py
 ├── multi_node/            MultiNodeTerrariumService: one local engine plus N remote workers
-│   └── service.py  cluster.py  routing.py  runtime_options.py  channels/  away/  group/
+│   └── service.py  cluster.py  routing.py  soon.py  late.py  taking.py  runtime_options.py  channels/  away/  group/
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
 ├── commands/              /bud, /give-back, /drives, /spawn, /unsent: commands that act on a graph
@@ -114,6 +114,13 @@ performs on a runtime. Three implementations:
 - `MultiNodeTerrariumService`: a composite for `lab-host` mode, with a
   `creature_id -> home_node` registry that routes per-creature operations and
   fans out global reads.
+
+There is one way to ask several machines, `multi_node/soon.py`: `list_soon` for the
+creatures, `ask_soon` for anything else (`node_call_each(soon=True)` for a node operation).
+Each answers with what is known at once; the answer of a late machine is taken in when it
+comes and told through `service.on_machines`. `multi_node/late.py` knows who is late and what
+it said last, `multi_node/taking.py` takes in what a machine says it runs. Whoever cannot do
+without a machine names it, `list_creatures(nodes=...)`, and waits for that one alone.
 
 A team across machines is known by its links (`multi_node/record.py`). Studio keeps it
 in the host's copy of every member's session (`studio/sessions/cluster/saved_teams.py`),
