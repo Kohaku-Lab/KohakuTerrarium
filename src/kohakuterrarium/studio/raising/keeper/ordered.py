@@ -9,8 +9,12 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.ordered import Judge
+from kohakuterrarium.builtins.tools.bash.bash import ShellTool
+from kohakuterrarium.builtins.tools.python import PythonTool
 from kohakuterrarium.modules.tool.base import resolve_tool_path
+from kohakuterrarium.modules.tool.folder import command_place
 from kohakuterrarium.studio.raising.keeper.tools import KeeperTool, TryTool
+from kohakuterrarium.studio.raising.keeper.within import stays_in
 
 
 def by_keeper(raising: Any) -> Judge:
@@ -22,33 +26,38 @@ def by_keeper(raising: Any) -> Judge:
             return trial is not None
         if isinstance(tool, KeeperTool):
             return True
-        return _writes_in(tool, args, context, [raising.folder, trial])
+        return _works_in(tool, args, context, [raising.folder, trial])
 
     return judge
 
 
 def by_trial(raising: Any) -> Judge:
-    """The judge for the creature on trial: its own tools, and files it writes."""
+    """The judge for the creature on trial: its own tools, files and commands."""
 
     def judge(tool: Any, args: dict[str, Any], context: Any) -> bool:
         trial = raising.own_trial_folder()
         if trial is None:
             return False
         own = {one.name for one in context.agent.config.tools if one.type == "custom"}
-        return tool.tool_name in own or _writes_in(tool, args, context, [trial])
+        return tool.tool_name in own or _works_in(tool, args, context, [trial])
 
     return judge
 
 
-def _writes_in(
-    tool: Any, args: dict[str, Any], context: Any, folders: list[Path | None]
+def _works_in(
+    tool: Any, args: dict[str, Any], context: Any, given: list[Path | None]
 ) -> bool:
-    """Whether every file the call writes lies in one of ``folders``."""
+    """Whether the files a call writes, or the command it runs, stay in ``given``."""
+    folders = [one for one in given if one is not None]
+    if isinstance(tool, (ShellTool, PythonTool)):
+        command = args.get("command") or args.get("code")
+        at = Path(command_place(tool, context)[0])
+        return isinstance(command, str) and stays_in(command, at, folders)
     declared = getattr(tool, "path_arguments", None) or {}
     paths = [args.get(name) for name, way in declared.items() if way == "write"]
     if not paths or not all(isinstance(one, str) and one for one in paths):
         return False
-    places = [one.resolve() for one in folders if one is not None]
+    places = [one.resolve() for one in folders]
     return all(
         any(resolve_tool_path(one, context).is_relative_to(place) for place in places)
         for one in paths

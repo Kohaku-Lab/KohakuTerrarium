@@ -452,6 +452,7 @@ def test_a_creature_is_built_without_a_question_while_kt_asks_before_changes(stu
         "system_prompt_file": "prompts/system.md",
         "tools": [
             "write",
+            "python",
             {
                 "name": "brew",
                 "type": "custom",
@@ -485,6 +486,7 @@ def test_a_creature_is_built_without_a_question_while_kt_asks_before_changes(stu
     _Model.trial += [
         ScriptEntry(calls=[("brew", {"tea": "green"})]),
         write("list.txt", "green"),
+        ScriptEntry(calls=[("python", {"code": "print(6 * 7)"})]),
         ScriptEntry("Five minutes."),
     ]
     assert studio.say("keeper", "幫我泡茶") == "Built."

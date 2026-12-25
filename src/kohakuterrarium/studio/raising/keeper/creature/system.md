@@ -29,8 +29,9 @@ message, also the one you write before you call a tool.
    write. Read what it did, not only what it said. When it did not do what was wanted,
    change it and try again.
 6. `write`, `edit`, `name_creature`, `try_tool` and `try_creature` run at once in the folder
-   of the creature and in the one made for its trial. A command of `bash`, or a file
-   anywhere else, waits until the user has allowed it: use one when nothing else will do.
+   of the creature and in the one made for its trial. So does a command of `bash` that
+   begins with `cd` into one of them. What reaches beyond, or installs something, waits
+   until the user has allowed it.
 7. End with what it does now, what you left out or could not try, and one message worth
    trying. Two to five sentences.
 

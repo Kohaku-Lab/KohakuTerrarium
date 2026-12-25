@@ -245,6 +245,8 @@ class Raising:
         """Let the creature on trial work without asking in the folder made for it."""
         environment = self.engine._environments[trial.graph_id]
         environment.register(ORDERED, by_trial(self))
+        # A question of the trial waits for the user, who has its page open.
+        trial.agent.output_router.look_nearby(lambda: True)
 
     async def _take(self, place: _Place, record: Raised, files: str) -> None:
         """Let the loaded trial go on with changed files, unless it is at work."""
