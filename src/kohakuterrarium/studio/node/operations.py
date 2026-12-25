@@ -160,6 +160,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("tutorial.act", "tutorial.remove", "tutorial.start", "tutorial.view"),
         (),
     ),
+    "kohakuterrarium.studio.node.approvals": (
+        ("approvals.team_join", "approvals.team_read"),
+        (),
+    ),
     "kohakuterrarium.studio.node.audit": (
         ("audit.ask", "audit.forget", "audit.look"),
         (),

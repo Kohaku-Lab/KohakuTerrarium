@@ -44,7 +44,7 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     install_and_tell,
     install_failed,
     uninstall_package_op,
-    update_all_packages_op,
+    update_all_and_tell,
     update_and_tell,
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
@@ -56,6 +56,7 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
+updatable = deferred("kohakuterrarium.packages.installed.newer:updatable")
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
@@ -138,6 +139,14 @@ async def list_local():
     return [entry.as_registry_dict() for entry in entries]
 
 
+@router.get("/newer")
+async def list_newer():
+    """The packages that an update of all brings forward, as far as KT knows; a git
+    repository has no ``version``."""
+    found = await run_in_io_executor(updatable)
+    return {"packages": [{"name": n, "version": v} for n, v in found.items()]}
+
+
 @router.post("/install", dependencies=[Depends(verify_admin_token)])
 async def install(req: InstallRequest):
     """Install a package; ``notes`` are what there is to tell about it."""
@@ -214,20 +223,20 @@ async def update_all():
 
     ``lines`` are the ``messages`` line by line, in every language of the page.
     """
-    rc, messages, updated, skipped = await run_in_io_executor(update_all_packages_op)
+    done = await run_in_io_executor(update_all_and_tell)
     lines = [
         {"text": text, "said": in_all_languages(text)}
-        for message in messages
+        for message in done.told()
         for text in (
             [message] if message.startswith("Failed ") else message.split("\n")
         )
     ]
     return {
         "lines": lines,
-        "ok": rc == 0,
-        "updated": updated,
-        "skipped": skipped,
-        "messages": messages,
+        "ok": done.code == 0,
+        "updated": done.updated,
+        "skipped": done.skipped,
+        "messages": done.messages,
     }
 
 

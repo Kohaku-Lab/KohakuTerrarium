@@ -140,7 +140,7 @@ class ToolGuard(BasePlugin):
 
 ### 外掛的持久狀態
 
-`context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。團隊分布在幾台機器上時，每台機器各存一份；使用者一律允許的工具（`permgate`）由 KT 保持一致。
 
 要在恢復工作階段後仍然存在的狀態，用 `context.get_state(key)` 與 `context.set_state(key, value)`。寫入的內容只屬於這個生物名稱與這個外掛名稱，即使多隻生物共用一個工作階段儲存。沒有連上 store 時，讀取回傳 `None`，寫入不做任何事。
 

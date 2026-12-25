@@ -477,6 +477,8 @@ class TerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]: ...
 
     # Module catalog (plugin / native_tool / future MCP) — uses a
@@ -1066,9 +1068,11 @@ class LocalTerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
         result = await _agent_toggle_plugin(
-            self._agent(creature_id), plugin_name, enabled
+            self._agent(creature_id), plugin_name, enabled, by_hand=by_hand
         )
         return {"plugin": result["name"], "enabled": result["enabled"]}
 

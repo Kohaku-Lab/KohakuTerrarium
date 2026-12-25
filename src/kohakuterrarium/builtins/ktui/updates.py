@@ -1,7 +1,8 @@
 """A newer release, said once at start: for an install the launcher manages (the one-line
 installers, the desktop app) or a package manager, unless the update mode is ``manual``. The
 feed is read through the launcher's cache (``check_cache_hours``), off the UI thread, and
-nothing is installed: the notice names the command that does it."""
+nothing is installed: the notice names the command that does it. The same for packages, once
+a day."""
 
 import asyncio
 from typing import Any
@@ -13,6 +14,8 @@ from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.tree_ops import TreeOpError, read_active_pointer
 from kohakuterrarium.launcher.update_runner import newer_than_package
+from kohakuterrarium.packages.installed.newer import UPDATE_ALL, keep_looking, to_tell
+from kohakuterrarium.packages.installed.newer_words import NEWER_ONES
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -61,4 +64,15 @@ async def notice(app: Any) -> None:
         )
 
 
-__all__ = ["newer_release", "notice"]
+async def watch_packages(app: Any) -> None:
+    """Looks for newer versions of the installed packages, and tells ``app``'s user."""
+
+    async def tell() -> None:
+        if names := await asyncio.to_thread(to_tell):
+            app.notify(say(NEWER_ONES, names=names, command=UPDATE_ALL), "info", ttl=10)
+
+    await tell()
+    await keep_looking(tell)
+
+
+__all__ = ["newer_release", "notice", "watch_packages"]

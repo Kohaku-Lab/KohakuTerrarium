@@ -170,9 +170,18 @@ class KtuiOutput(BaseOutputModule):
     def on_widget_close(self, event: OutputEvent) -> None:
         """A legacy widget closed with no legacy event; the payload says why."""
         question, close = event.update_target or event.id, event.payload
+        own = False
+        if said_as := str(close.get("input_id") or ""):
+            own = self.view.is_queued(said_as)
+            self._held.pop(said_as, None)
+            self._shown.add(said_as)
+            self.view.unqueue(said_as)
         if close.get("reason") == "replied" and close.get("action_id"):
             self.shell.interactions.answered(
-                question, str(close["action_id"]), dict(close.get("values") or {})
+                question,
+                str(close["action_id"]),
+                dict(close.get("values") or {}),
+                own=own,
             )
             return
         self.shell.interactions.supersede(
@@ -268,7 +277,6 @@ class KtuiOutput(BaseOutputModule):
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
-        self.show_open()
         view, running = self.view, is_open(self.agent)
         before = view.usage
         known = {
@@ -299,6 +307,7 @@ class KtuiOutput(BaseOutputModule):
                 self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             self._questions(events)
+            self.show_open()
             return True
         view.versions = recorded.versions
         for method, args in new:
@@ -311,6 +320,7 @@ class KtuiOutput(BaseOutputModule):
             self._to_background(job_id)
         self.follow_machine()
         self._questions(events)
+        self.show_open()
         self.shell.refresh()
         return False
 
@@ -442,8 +452,9 @@ class KtuiOutput(BaseOutputModule):
                     md,
                 )
             case "tool_done" | "tool_error":
-                error = rest if kind == "tool_error" else ""
-                output = str(md.get("output_preview") or md.get("output") or rest)
+                error = str(md.get("error") or rest) if kind == "tool_error" else ""
+                printed = md.get("output_preview", md.get("output"))
+                output = str(rest if printed is None and not error else printed or "")
                 failed = "interrupted" if plain_end(error) else "error"
                 status = ENDED.get(md.get("final_state"), failed if error else "ok")
                 job = view.end_job(job_id, status, output)
@@ -458,7 +469,9 @@ class KtuiOutput(BaseOutputModule):
             case "subagent_start":
                 self._job_start(job_id, name, "subagent", str(md.get("task", rest)), md)
             case "subagent_done" | "subagent_error":
-                error = said_subagent_error(rest) if kind == "subagent_error" else ""
+                error = ""
+                if kind == "subagent_error":
+                    error = said_subagent_error(str(md.get("error") or rest))
                 view.end_job(job_id, "error" if error else "ok")
                 result = str(md.get("result", rest) or "")
                 view.traces.end(job_id, result, error, child_stats(md))

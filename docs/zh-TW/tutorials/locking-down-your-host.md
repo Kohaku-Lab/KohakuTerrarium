@@ -9,8 +9,9 @@ tags:
 
 # 給你的主機加鎖
 
-**問題：** 你執行了 `kt serve`，才發現區網上任何人都能打開
-`http://你的IP:8001`，用你的模型，花你的錢。
+**問題：** 你想從別的裝置使用 KT，所以用 `kt serve start --host 0.0.0.0` 啟動。
+現在區網上任何人都能打開 `http://你的IP:8001`，用你的模型，花你的錢。
+沒有加 `--host` 的話，只有執行它的那台電腦連得到。
 
 做完之後，主機只有你允許的人能用。級別有四個，一級比一級嚴，
 每一級都是照著貼幾行指令。選符合你情況的那一級就好。
@@ -75,6 +76,9 @@ kt serve restart
 # （還沒啟動的話，直接 kt serve start --host 0.0.0.0）
 ```
 
+重啟會沿用啟動時的位址。當時沒有加 `--host` 的話，別的電腦連不進來：先 `kt serve stop`，再
+`kt serve start --host 0.0.0.0`。
+
 ### 步驟 3：驗證
 
 在另一台電腦上：
@@ -94,8 +98,8 @@ curl -H "Authorization: Bearer $TOKEN" http://你的區網IP:8001/api/sessions/a
 
 ### 步驟 4：把權杖發給朋友
 
-用安全的方式把 `$TOKEN` 交給他們，例如 Signal 或 1Password 的分享，不要用 LINE。
-拿到的人就能用網頁或 `curl` 連進來。
+用安全的方式把 `$TOKEN` 交給他們，例如 Signal 或 1Password 的分享。
+拿到的人就能用網頁或 `curl` 連進來。網頁上把它叫做**伺服器權杖**。
 
 ### 關掉 loopback 旁路（生產環境在反向代理後面）
 
@@ -172,7 +176,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
 
 ### 步驟 4：主機權杖給朋友，管理員權杖自己留著
 
-把 `$HOST` 給朋友，**不要**給 `$ADMIN`。頁面要他們登入時，
+把 `$HOST` 給朋友，**不要**給 `$ADMIN`。頁面問**伺服器權杖**時，
 貼上主機權杖就好；他們要儲存設定時，頁面會問管理員權杖，那只有你有。
 
 ---
@@ -237,8 +241,9 @@ kt admin invitations create --role user --expires-in-hours 168
 http://你的主機:8001/#invite=9f3a8b...
 ```
 
-打開後先輸入主機權杖，再選自己的使用者名稱與密碼；以後就用這組名稱
-與密碼登入。你也可以在頁面的**管理** → **邀請**建立邀請，它會直接顯示完整的連結。
+打開後先輸入主機權杖（頁面上叫**伺服器權杖**），再選自己的使用者名稱與密碼；以後就用這組名稱
+與密碼登入。你也可以在頁面上建立邀請：按左下角設定旁邊的**管理**圖示，
+再選**邀請**，它會直接顯示完整的連結。
 
 腳本可以用 `curl` 註冊與登入:
 
@@ -321,7 +326,7 @@ kt admin users disable alice
 ```bash
 kt admin users delete alice --yes
 # user 'alice' deleted (id=2).
-# note: per-user dir users/2/ kept (rm -rf to discard the user's sessions / prefs).
+# note: per-user dir /home/you/.kohakuterrarium/users/2 kept (rm -rf to discard the user's sessions / prefs).
 ```
 
 他的檔案**不會**一起刪掉。不想留的話，自己把那個資料夾刪除。
@@ -386,7 +391,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"   # 前面放反向代理處理 TLS
 secrets:
@@ -400,26 +405,32 @@ volumes:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT 在容器裡用這個使用者執行
 docker compose up -d
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
+
+KT 必須讀得到這些檔案，否則權杖就當作沒有設定，日誌裡會說明。
 
 完整的 Compose 範例在 [Docker 部署](../guides/deployment-docker.md)。
 
 ### systemd：透過 `LoadCredential=`
 
+先用 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 裝好服務，
+做法見 [systemd 部署](../guides/deployment-systemd.md)。下面的指令替它加上權杖。
+
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
-sudo cp packaging/systemd/auth-secrets.example.conf \
-    /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf
+sudo curl -fsSL -o /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf \
+    https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/packaging/systemd/auth-secrets.example.conf
 
 sudo mkdir -p /etc/kohakuterrarium/credentials
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/host_token
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/admin_token
 
 sudo systemctl daemon-reload

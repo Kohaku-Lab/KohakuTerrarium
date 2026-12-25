@@ -5,6 +5,8 @@ import time
 from collections.abc import Callable
 from ctypes import wintypes
 
+from kohakuterrarium.computer.windows.seat.hand.letters import Letters, Stroke
+
 _MOUSE, _KEYBOARD = 0, 1
 _MOVE, _ABSOLUTE, _WHEEL, _TILT = 0x1, 0x8000, 0x800, 0x1000
 _BUTTONS = {"left": (0x2, 0x4), "right": (0x8, 0x10), "middle": (0x20, 0x40)}
@@ -13,11 +15,13 @@ _NOTCH = 120
 _FULL = 65535
 _TO_SCAN_CODE = 4
 KEY_GAP_S = 0.012
+# Between the keys of a text; those held for one, as Shift, are read a moment later.
+STROKE_GAP_S, HELD_GAP_S = 0.004, 0.01
 # Windows names the place of another key for print screen.
 _PLACES = {0x2C: 0x37}
 # Apart from the number pad, which has the same places: page up to down, insert, delete,
-# print screen, the Windows and the menu key.
-_APART = frozenset({*range(0x21, 0x29), 0x2C, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D})
+# print screen, the Windows and the menu key, the right Alt.
+_APART = frozenset({*range(0x21, 0x29), 0x2C, 0x2D, 0x2E, 0x5B, 0x5C, 0x5D, 0xA5})
 _SET_FRONT_WAIT = 0x2001
 _MAY_ASK_ALL = 0x400
 NOT_LISTENING = (
@@ -79,6 +83,7 @@ class Devices:
         ]
         self._user = user
         self._stepped_aside = False
+        self.letters = Letters()
         self._kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         self._kernel.OpenProcess.restype = wintypes.HANDLE
         self._kernel.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -116,7 +121,7 @@ class Devices:
         amount = (notches * _NOTCH) & 0xFFFFFFFF
         self._mouse(_TILT if sideways else _WHEEL, data=amount)
 
-    def key(self, code: int, down: bool) -> None:
+    def key(self, code: int, down: bool, gap: float = KEY_GAP_S) -> None:
         """Press or release a key by its place, which games read too."""
         if down:
             self._check_front()
@@ -124,12 +129,30 @@ class Devices:
         flags = _BY_PLACE if place & 0xFF else 0
         flags |= _EXTENDED if place & 0xFF00 or code in _APART else 0
         if down:
-            self._keyboard(code, place & 0xFF, flags)
+            self._keyboard(code, place & 0xFF, flags, gap)
         else:
-            self._release(lambda: self._keyboard(code, place & 0xFF, flags | _UP))
+            self._release(lambda: self._keyboard(code, place & 0xFF, flags | _UP, gap))
+
+    def stroke(self, one: Stroke) -> None:
+        """Press and release a key together with those that are held for it."""
+        held: list[int] = []
+        try:
+            for code in one.held:
+                held.append(code)
+                self.key(code, True, HELD_GAP_S)
+            self._check_front()
+            flags = _BY_PLACE | (_EXTENDED if one.place & 0xFF00 else 0)
+            place = one.place & 0xFF
+            self._keyboard(one.code, place, flags, STROKE_GAP_S)
+            self._release(
+                lambda: self._keyboard(one.code, place, flags | _UP, STROKE_GAP_S)
+            )
+        finally:
+            for code in reversed(held):
+                self.key(code, False, HELD_GAP_S)
 
     def character(self, char: str) -> None:
-        """Type a character, whether the keyboard has it or not."""
+        """Give the program in front a character without a key."""
         self._check_front()
         units = char.encode("utf-16-le")
         codes = [
@@ -182,9 +205,9 @@ class Devices:
     def _mouse(self, flags: int, dx: int = 0, dy: int = 0, data: int = 0) -> None:
         self._send(_Input(_MOUSE, _Either(mouse=_MouseInput(dx, dy, data, flags))))
 
-    def _keyboard(self, code: int, scan: int, flags: int) -> None:
+    def _keyboard(self, code: int, scan: int, flags: int, gap: float = 0) -> None:
         self._send(_Input(_KEYBOARD, _Either(keyboard=_KeyInput(code, scan, flags))))
-        time.sleep(KEY_GAP_S if not flags & _UNICODE else 0)
+        time.sleep(gap)
 
     def _send(self, what: _Input) -> None:
         sent = self._user.SendInput(1, ctypes.byref(what), ctypes.sizeof(_Input))

@@ -1,4 +1,4 @@
-"""The practice session that was left, and how to come back to it."""
+"""The practice session that was left: how to come back to it, and when it stays closed."""
 
 from pathlib import Path
 
@@ -28,6 +28,21 @@ def way_back(lang: str) -> str:
             name = normalize_session_stem(row.path if row else file)
             return text("view.demo.back", lang, command=f"kt resume {name}")
     return ""
+
+
+def stays_closed(file: Path) -> bool:
+    """Whether ``file`` is a practice session that need not run any more (requires blocking).
+
+    Its lessons are over, the user put no other creature into it, and there is a session
+    that is no practice.
+    """
+    guide = practice.creature_folder(practice.GUIDE).resolve()
+    if state.load().lesson or _config_of(file) != guide:
+        return False
+    agents = read_session_meta(file, keys=("agents",)).get("agents") or ()
+    if not {practice.GUIDE, practice.REVIEWER}.issuperset(agents):
+        return False
+    return any(_config_of(other) != guide for other in files_here(file.parent))
 
 
 def _config_of(file: Path) -> Path | None:

@@ -19,7 +19,7 @@
 
     <FolderSheet v-if="isCompact && pickerOpen" :depth="1" :title="t('lab.rail.projects.add')" @close="pickerOpen = false" @pick="onFolder" />
     <DirectoryPicker v-else-if="!isCompact && pickerUsed" v-model="pickerOpen" @pick="onPick" />
-    <NewSession v-if="newPwd !== null" :key="newPwd" :initial-pwd="newPwd" @close="newPwd = null" />
+    <NewSession v-if="newIn" :key="newIn.id" :initial-pwd="newIn.path" :initial-node="projectNode(newIn) || undefined" @close="newIn = null" />
   </div>
 </template>
 
@@ -55,7 +55,7 @@ const cluster = useClusterStore()
 const { isCompact } = useDensity()
 const pickerOpen = ref(false)
 const pickerUsed = useOnce(pickerOpen)
-const newPwd = ref(null)
+const newIn = ref(null)
 const drag = ref(null)
 const hovered = ref(null)
 const DRAG_TYPE = "application/x-kt-project-drag"
@@ -277,7 +277,7 @@ function dropOnRoot(event) {
 }
 
 function startIn(project) {
-  newPwd.value = project.path
+  newIn.value = project
 }
 
 async function onPick(path) {

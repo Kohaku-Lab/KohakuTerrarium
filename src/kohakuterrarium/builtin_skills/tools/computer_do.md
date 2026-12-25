@@ -54,7 +54,7 @@ once it is still (1.5 s at most).
 | down, up | `x`, `y`; `button` |
 | drag | `path` of two points or more; `button`, `with`, `ms` for the whole way |
 | scroll | `dy` notches down, `dx` right, negative for the other way; `x`, `y`; `with` |
-| key | `keys` such as `ctrl+shift+s`; `count`; `ms` held down |
+| key | `keys` such as `ctrl+shift+s`, or several to press one after the other: `n 7 e shift+g`; `count`; `ms` held down |
 | menu | `text` such as `File > Save`, where a menu bar closes when it is clicked; not on every computer |
 | open | `text`: a program by name, a file or an address; `arguments` for the program; `timeout` seconds (20) for its window; not on a phone |
 | type | `text`, line breaks are Enter; `ms` between characters |

@@ -38,7 +38,7 @@ tags:
 
 ## 第 3 步：试用
 
-回到左边的 `clerk`，按**运行**，再按**启动**。输入 *Please reserve three ferns.* 对话里会出现 `reserve` 的调用，以及工具交回的内容。
+回到左边的 `clerk`，按**运行**，再按**启动**。输入 *Please reserve three ferns.* KT 会先问“允许工具 reserve？”，按**允许一次**。对话里会出现 `reserve` 的调用，以及工具交回的内容。
 
 在 Studio 改过之后，再按**运行**会用新的内容开始另一个会话。已经在运行的会话保持开始时的样子。
 

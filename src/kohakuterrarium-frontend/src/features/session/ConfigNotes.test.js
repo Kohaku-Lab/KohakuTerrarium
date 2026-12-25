@@ -1,6 +1,6 @@
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, expect, it } from "vitest"
+import { beforeEach, expect, it, vi } from "vitest"
 import { computed, defineComponent, h, nextTick, ref } from "vue"
 
 import ConfigNotes from "./ConfigNotes.vue"
@@ -16,6 +16,12 @@ const OTHER = { text: `${FILE}\`tols\` is unknown`, said: {} }
 const TOOL = { text: "Unknown built-in tool: 'reed'", said: {} }
 const creature = (name, ...config_notes) => ({ name, creature_id: `${name}_1`, config_notes })
 const session = (id, ...creatures) => ({ id, creatures })
+
+const registry = vi.hoisted(() => ({ newer: vi.fn(), update: vi.fn() }))
+vi.mock("@/platform/api/api", async (original) => ({
+  ...(await original()),
+  registryAPI: registry,
+}))
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -66,6 +72,25 @@ it("says one note of two creatures once, and nothing where there is none", () =>
   expect(lines()).toEqual([`alice and bob: ${TOOL.text}`])
   expect(wrapper.find("[data-test=config-notes-more]").exists()).toBe(false)
   expect(open(session("g1", { name: "carol" })).lines()).toEqual([])
+})
+
+it("updates the package that a note is about, where there is something newer", async () => {
+  const of = (name) => ({ text: `a.b of the package ${name} 1.0 is old`, said: {}, package: name })
+  registry.newer.mockResolvedValue({ packages: [{ name: "plants", version: "1.1" }] })
+  registry.update.mockResolvedValue({ status: "ok", complete: true, notes: [] })
+  const update = ({ wrapper }) => wrapper.find("[data-test=config-notes-update]")
+  const own = open(session("g1", creature("bob", of("mine"))))
+  const there = { ...creature("bob", of("plants")), home_node: "laptop" }
+  const elsewhere = open(session("g2", there))
+  const shown = open(session("g3", creature("alice", of("plants"), of("mine"))))
+  await flushPromises()
+  expect([own, elsewhere].map((one) => update(one).exists())).toEqual([false, false])
+  expect(update(shown).text()).toContain("plants")
+  registry.newer.mockResolvedValue({ packages: [] })
+  await update(shown).trigger("click")
+  await flushPromises()
+  expect(registry.update).toHaveBeenCalledWith("plants")
+  expect(update(shown).exists()).toBe(false)
 })
 
 it("names no creature for what the recipe of the team says, and none twice", async () => {
