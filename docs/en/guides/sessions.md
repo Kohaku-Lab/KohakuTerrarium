@@ -149,7 +149,7 @@ together. KohakuTerrarium removes no damaged session by itself.
 
 ### When this computer says no
 
-A full disk, a file held by an antivirus or a sync program such as OneDrive, a read-only folder or a drive that is not there: KT names the file and the reason, on the page, in ktui and in the terminal.
+A full disk, a file held by an antivirus or a sync program such as OneDrive, a read-only folder or a drive that is not there: KT names the file and the reason, on the page, in ktui and in the terminal. While the disk is full nobody can log in either, because a login is saved; who is logged in goes on.
 
 - **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. When the session or KT is closed before that, the latest messages are written to KT's own folder, or to the one for temporary files, and go into the session when KT starts or opens it again. The terminal and `kt serve stop` name the session and the file. Only when neither folder has room are they lost.
 - **A setting**: the old file stays as it is. Save again once the file can be written.
@@ -590,7 +590,8 @@ The whole of KT with its projects, Gems and settings: [Back up and move](back-up
 the `.kohakutr`, or a zip archive of it with its pictures and other files. It holds all of
 the session, also what tools returned. Whoever gets it opens it with **Open a session
 file** and can read it, search it and go on with it. A web page is only to be read, in any
-browser.
+browser. On a server with accounts, [**Give a copy to…**](authentication.md#layer-4-user-accounts)
+does the same without a file.
 
 ```bash
 # Backup

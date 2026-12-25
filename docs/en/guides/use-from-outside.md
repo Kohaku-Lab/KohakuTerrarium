@@ -149,6 +149,12 @@ connection it comes back by itself.
 
 If KT has [user accounts](authentication.md), pairing comes first and the login after it.
 
+Everybody with an account brings their own phone: **Settings → Phone and remote** shows them the
+code and the address while an administrator has one open, they allow the phone by its number
+themselves, and remove it there again. The phone can do what the account it logs in with may do;
+opening, closing and setting up an address stays with administrators. While no address is open,
+the page shows its own one, which works in the same network.
+
 ## Paired devices
 
 The list shows each device and when it was here last. **Remove** disconnects it at once. A
