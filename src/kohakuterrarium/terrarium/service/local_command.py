@@ -27,6 +27,7 @@ class LocalCommandServiceMixin:
         is_operator: bool = False,
         folders: OpenFolders | None = None,
         language: str = DEFAULT,
+        typed: str = "",
     ) -> dict[str, Any]:
         return await agent_execute_command(
             self._agent(creature_id),
@@ -39,4 +40,5 @@ class LocalCommandServiceMixin:
             is_operator=is_operator,
             folders=folders,
             language=language,
+            typed=typed,
         )

@@ -647,14 +647,15 @@ export const terrariumAPI = {
     return data
   },
 
-  /** Execute a slash command on a terrarium creature */
-  async executeCreatureCommand(id, name, command, args = "") {
+  /** Execute a slash command on a terrarium creature; the answer to a line `typed` into its conversation stays there */
+  async executeCreatureCommand(id, name, command, args = "", typed = "") {
     const { data } = await detached.post(
       `/sessions/${id}/creatures/${encodeTarget(name)}/command`,
       {
         command,
         args,
         language: useLocaleStore().locale,
+        typed,
       },
     )
     return data

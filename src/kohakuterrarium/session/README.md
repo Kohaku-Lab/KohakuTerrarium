@@ -38,6 +38,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `open_elsewhere.py` | Whether another KT has a saved session open, for the lists of sessions                                                       |
 | `open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
 | `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn they were the user                                |
+| `command_answers.py` | What a command answered a person: a row every view of the conversation shows and the model never reads                         |
 | `written_by.py`     | Puts the name of the giver on what the user of a copied session said                                                         |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |

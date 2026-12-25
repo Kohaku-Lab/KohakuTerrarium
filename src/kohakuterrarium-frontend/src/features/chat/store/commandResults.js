@@ -64,6 +64,50 @@ export function adoptLocalCommandResultSelections(pending, commandResults, curre
   }
 }
 
+/** Whether a row is an answer that only this page knows, not one read from the log. */
+export const isLocalAnswer = (row) => row?.role === "command_result" && !row.logged
+
+/** The answer a command was given, as the log keeps it in `evt`. */
+export function loggedAnswer(evt, id) {
+  const said = evt.detail || ""
+  const failed = evt.type === "activity:command_error"
+  return {
+    id,
+    role: "command_result",
+    logged: true,
+    answerId: evt.answer_id || "",
+    command: evt.command || "",
+    content: failed ? "" : said,
+    error: failed ? said : "",
+    data: evt.data || null,
+    timestamp: "",
+  }
+}
+
+/** `events` with every answer before what its command did, which it was logged after. */
+export function inOrderGiven(events) {
+  if (!events.some((evt) => evt.given_at)) return events
+  const shown = []
+  for (const evt of events) {
+    let at = shown.length
+    if (evt.given_at) while (at && (shown[at - 1].ts || 0) >= evt.given_at) at -= 1
+    shown.splice(at, 0, evt)
+  }
+  return shown
+}
+
+/** The `results` that no row of the log tells; the row that tells one goes on under its id. */
+function notLogged(rows, results) {
+  const logged = new Map(
+    rows.filter((row) => row?.logged && row.answerId).map((row) => [row.answerId, row]),
+  )
+  return results.filter((result) => {
+    const row = logged.get(result.answerId)
+    if (row) row.id = result.id
+    return !row
+  })
+}
+
 export function mergeLocalCommandResults(messages, commandResults, currentSelection = null) {
   const canonical = Array.isArray(messages) ? messages : []
   if (!commandResults?.length) return [...canonical]
@@ -71,7 +115,7 @@ export function mergeLocalCommandResults(messages, commandResults, currentSelect
   const normalizedCurrent = normalizeCommandResultBranchSelection(currentSelection)
   const viewKey = commandResultViewKey(normalizedCurrent)
   const buckets = Array.from({ length: canonical.length + 1 }, () => [])
-  for (const result of commandResults) {
+  for (const result of notLogged(canonical, commandResults)) {
     _adoptKnownSelection(result, normalizedCurrent, "_branchSelection")
     if (!_branchSelectionsAreCompatible(result?._branchSelection, normalizedCurrent)) continue
 
@@ -122,7 +166,7 @@ export function captureLocalCommandResultContext(messages, eventsKnown, branchSe
   return {
     branchSelection: eventsKnown ? normalizeCommandResultBranchSelection(branchSelection) : null,
     anchorIndex: eventsKnown
-      ? (messages || []).filter((message) => message.role !== "command_result").length
+      ? (messages || []).filter((message) => !isLocalAnswer(message)).length
       : null,
   }
 }
@@ -181,6 +225,7 @@ export function buildLocalCommandResultMessage({ id, commandText, response, cont
     command: commandText,
     content: response?.output || "",
     error: response?.error || "",
+    answerId: response?.answer_id || "",
     data: response?.data || null,
     timestamp,
     _anchorIndex: anchorIndex,

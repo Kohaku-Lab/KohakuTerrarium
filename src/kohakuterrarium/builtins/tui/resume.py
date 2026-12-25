@@ -33,6 +33,11 @@ from kohakuterrarium.builtins.tui.widgets import (
 from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.command_answers import (
+    COMMAND_ANSWERS,
+    COMMAND_ERROR,
+    in_order_given,
+)
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -47,7 +52,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
     turns: list[dict] = []
     current: dict | None = None
 
-    for evt in map(as_shown, events):
+    for evt in map(as_shown, in_order_given(events)):
         etype = evt.get("type", "")
         eid = evt.get("event_id")
         if isinstance(eid, int) and eid not in live_ids:
@@ -85,6 +90,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
             "compact_complete",
             "compact_skipped",
             "file_note",
+            *COMMAND_ANSWERS,
         ):
             # Written beside the turns: belongs to the nearest active or prior one.
             target = current if current else (turns[-1] if turns else None)
@@ -250,6 +256,10 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
 
         elif step_type == "file_note":
             widgets.append(SystemNotice(file_note_line(data), command=say("Session")))
+
+        elif step_type in COMMAND_ANSWERS and data.get("detail"):
+            failed, line = step_type == COMMAND_ERROR, str(data.get("command"))
+            widgets.append(SystemNotice(data["detail"], command=line, error=failed))
 
         elif step_type == "processing_error":
             kind = data.get("error_type") or "Error"
