@@ -55,6 +55,7 @@ export function provideLoneCanvas(tab) {
       if (isNewest()) pearls.setList(answer.creature, { ...scope(), creature: answer.creature }, { recorded: true, pearls: [answer.pearl] }) // prettier-ignore
       found.value = answer
       missing.value = trouble.value = ""
+      if (unsaved) own.sendAgain()
       setHere.value = own.of("")[0]?.[1] || {}
       return true
     } catch (error) {
@@ -96,11 +97,21 @@ export function provideLoneCanvas(tab) {
   const pageState = () => ({ state: { ...found.value?.state, ...setHere.value }, awaiting: false })
   function setState(patch) {
     setHere.value = { ...setHere.value, ...patch }
-    own.change("", pearlId, patch, (state) =>
-      pearlsAPI
-        .setState(scope(), state)
-        .catch((error) => ElMessage.error(t("pearl.saveFailed", { error: why(error) }))),
-    )
+    own.change("", pearlId, patch, saveState)
+  }
+  // Whether the last state could not be written; it goes again with the next look.
+  let unsaved = false
+  async function saveState(state, confirm) {
+    try {
+      await pearlsAPI.setState(scope(), state)
+      own.confirmed(confirm)
+      unsaved = false
+    } catch (error) {
+      const status = error?.response?.status
+      if (status && !unsaved) ElMessage.error(t("pearl.saveFailed", { error: why(error) }))
+      unsaved = !status || status >= 500 || status === 423
+      if (!unsaved) own.settle("", pearlId)
+    }
   }
   const why = (error) => {
     if (error?.response?.status === 423) return t("pearl.held")

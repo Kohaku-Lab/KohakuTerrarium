@@ -83,8 +83,11 @@ async def test_an_error_reaches_the_page_with_its_status_and_its_words(
     words = "why" if "why" in str(error) else type(error).__name__
     assert words in str(answer.json()["detail"])
     # An answer that says no more than "error of the server" is explained in the log.
-    explained = [one for one in caplog.records if one.exc_info]
-    assert [one.asked for one in explained] == ["GET /api/fails"] * (status == 500)
+    # Threads that other tests left behind write to it too.
+    explained = [
+        one.asked for one in caplog.records if one.exc_info and hasattr(one, "asked")
+    ]
+    assert explained == ["GET /api/fails"] * (status == 500)
 
 
 @pytest.mark.parametrize(

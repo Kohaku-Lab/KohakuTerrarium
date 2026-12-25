@@ -527,6 +527,7 @@ class Conversation:
                 parts.append(content_part_from_dict(item))
             elif kind == "image_url":
                 # Accept the legacy flat shape so older sessions remain readable.
+                place = (item.get("meta") or {}).get("place")
                 if "image_url" in item and isinstance(item["image_url"], dict):
                     img = item["image_url"]
                     url = img.get("url", "")
@@ -545,6 +546,7 @@ class Conversation:
                         detail=detail,
                         source_type=source_type,
                         source_name=source_name,
+                        place=place,
                     )
                 )
         return parts

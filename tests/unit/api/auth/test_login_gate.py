@@ -137,6 +137,7 @@ FOR_USERS = {
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",
+    "/api/studio/raise/": "files",
     "/api/studio/workspace/open": "files",
     "/api/studio/workspace/close": "files",
     "/api/studio/workspace/manifest/sync": "files",
