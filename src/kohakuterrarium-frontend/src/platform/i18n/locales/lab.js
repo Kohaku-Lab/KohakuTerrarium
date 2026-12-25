@@ -246,8 +246,8 @@ export default {
     "lab.history.status.elsewhereHint":
       "另一個 KT（例如終端機）正開著這個工作階段。請在那裡接著做，或先在那裡關掉它。",
     "lab.history.status.coming": "正在恢復",
-    "lab.history.status.elsewhere": "在另一個 KT 中開啟",
-    "lab.history.status.elsewhereHint": "這台電腦上的另一個 KT 正開著這個工作階段，請在那裡繼續",
+    "lab.history.status.elsewhere": "另一個 KT 正開著它",
+    "lab.history.status.elsewhereHint": "這台電腦上的另一個 KT 正開著這個工作階段，在那裡繼續就好",
     "lab.history.status.comingHint": "伺服器已重新啟動，正在恢復這個工作階段",
     "lab.history.turns": "{n} 輪",
     "lab.history.showQuote": "顯示最近的對話",
@@ -395,8 +395,8 @@ export default {
     "lab.history.status.elsewhereHint":
       "另一个 KT（例如终端）正开着这个会话。请在那里接着做，或先在那里关掉它。",
     "lab.history.status.coming": "正在恢复",
-    "lab.history.status.elsewhere": "在另一个 KT 中打开",
-    "lab.history.status.elsewhereHint": "这台电脑上的另一个 KT 正开着这个会话，请在那里继续",
+    "lab.history.status.elsewhere": "另一个 KT 正开着它",
+    "lab.history.status.elsewhereHint": "这台电脑上的另一个 KT 正开着这个会话，在那里继续就好",
     "lab.history.status.comingHint": "服务器已重新启动，正在恢复这个会话",
     "lab.history.turns": "{n} 轮",
     "lab.history.showQuote": "显示最近的对话",

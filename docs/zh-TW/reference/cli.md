@@ -153,8 +153,8 @@ Positional：
 - worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
   或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
   `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。
-  worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
-- 這台電腦上的 KT 開著的工作階段，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。
+  worker 離線或沒有執行 KT 時，會用一句話說明，結束碼為 `1`。
+- 這台電腦上的 KT 開著的工作階段，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和結束碼與 `kt run` 相同。
   工作階段會繼續開著；按 Ctrl+C 會停下這件工作。
 
 ### `kt list`

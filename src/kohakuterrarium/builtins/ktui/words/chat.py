@@ -845,8 +845,8 @@ WORDS = {
         "{machine} ist nicht verbunden",
     ),
     "open in another KT": (
-        "在另一個 KT 中開啟",
-        "在另一个 KT 中打开",
+        "另一個 KT 正開著它",
+        "另一个 KT 正开着它",
         "別の KT で開いています",
         "다른 KT에서 열려 있음",
         "in einem anderen KT offen",
@@ -1518,10 +1518,10 @@ WORDS = {
     "  working…": ("  處理中…", "  处理中…", "  処理中…", "  처리 중…", "  in Arbeit…"),
     # why a compaction did not happen
     "while you were away, before the model's cache of it ran out": (
-        "趁你不在、模型的快取還沒過期時",
-        "趁你不在、模型的缓存还没过期时",
-        "席を外している間に、モデルのキャッシュが切れる前に",
-        "자리를 비운 동안, 모델 캐시가 만료되기 전에",
+        "在你離開時、模型的快取到期之前",
+        "在你离开时、模型的缓存到期之前",
+        "離れている間、モデルのキャッシュが切れる前に",
+        "자리를 비운 동안, 모델의 캐시가 만료되기 전에",
         "während du weg warst, bevor der Cache des Modells ablief",
     ),
     "nothing to summarize yet": (

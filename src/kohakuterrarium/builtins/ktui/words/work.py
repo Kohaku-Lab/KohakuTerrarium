@@ -614,13 +614,13 @@ WORDS = {
     "the creature that had it was removed": (
         "負責的生物被移除了",
         "负责的生物被移除了",
-        "担当のクリーチャーが取り除かれました",
+        "担当のクリーチャーが削除されました",
         "맡은 크리처가 제거되었습니다",
         "die zuständige Kreatur wurde entfernt",
     ),
     "the creature that had it is not in this graph any more": (
-        "負責的生物已經不在這張圖裡",
-        "负责的生物已经不在这张图里",
+        "負責的生物已經不在這個關係圖裡",
+        "负责的生物已经不在这个关系图里",
         "担当のクリーチャーはもうこのグラフにいません",
         "맡은 크리처가 더 이상 이 그래프에 없습니다",
         "die zuständige Kreatur ist nicht mehr in diesem Graphen",
