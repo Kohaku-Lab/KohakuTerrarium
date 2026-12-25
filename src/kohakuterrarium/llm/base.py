@@ -179,14 +179,20 @@ class LLMProvider(Protocol):
         ...
 
 
-def fork_llm(llm: "LLMProvider") -> "LLMProvider":
+def fork_llm(llm: "LLMProvider", *, same_cache: bool = False) -> "LLMProvider":
     """Give a new conversation its own provider sibling when the provider can fork.
 
     A fork shares credentials and the HTTP client but owns its transport
-    session and per-turn state, so it never contends with its origin.
+    session and per-turn state, so it never contends with its origin. With
+    ``same_cache`` its requests go where those of ``llm`` are cached.
     """
     fork = getattr(llm, "fork", None)
-    return fork() if callable(fork) else llm
+    if not callable(fork):
+        return llm
+    sibling = fork()
+    if same_cache and callable(keep := getattr(sibling, "keep_cache_route", None)):
+        keep(llm)
+    return sibling
 
 
 @dataclass
@@ -275,6 +281,13 @@ class BaseLLMProvider:
     def cache_lifetime(self) -> float:
         """Seconds after a request in which its prompt may still be in a cache."""
         return UNSTATED
+
+    def cache_promise(self) -> float | None:
+        """Seconds after a request in which its prompt is in a cache; None: unknown."""
+        return None
+
+    def keep_cache_route(self, origin: Any) -> None:
+        """Send the requests of this fork to where those of ``origin`` are cached."""
 
     def takes_added_tools(self) -> bool:
         """Whether a user message may bring tools, as ``ADDED_TOOLS_KEY`` holds them.
