@@ -433,7 +433,7 @@ kt config edit [name]
 
 #### `kt config provider list`
 
-列出每个供应商的名称、类型、身分、自带的工具和地址（Base URL）。
+列出每个供应商的名称、类型、身份、自带的工具和地址（Base URL）。
 
 #### `kt config provider models`
 
@@ -441,7 +441,7 @@ kt config edit [name]
 
 #### `kt config provider add`
 
-会一项一项问：类型、地址（Base URL）、`api_key_env`、供应商的身分，以及要让生物使用哪些供应商自带的工具。类型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装的包带来的。
+会一项一项问：类型、地址（Base URL）、`api_key_env`、供应商的身份，以及要让生物使用哪些供应商自带的工具。类型有 `openai`、`anthropic`、`codex`、`grok-subscription`，以及已安装的包带来的。
 
 ```
 kt config provider add [name]
