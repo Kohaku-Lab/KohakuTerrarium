@@ -79,7 +79,7 @@ export function loggedAnswer(evt, id) {
     command: evt.command || "",
     content: failed ? "" : said,
     error: failed ? said : "",
-    data: evt.data || null,
+    data: evt.shown || null,
     timestamp: "",
   }
 }

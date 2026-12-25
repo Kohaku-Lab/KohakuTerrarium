@@ -34,7 +34,7 @@ def keep_answer(agent: Any, line: str, result: Any) -> str:
         "command": line.strip(),
         "detail": result.error or result.output,
         "answer_id": answer_id,
-        **({"data": data} if data and not result.error else {}),
+        **({"shown": data} if data and not result.error else {}),
         **({"given_at": result.given_at} if result.given_at else {}),
     }
     output.record_answer(COMMAND_ERROR if result.error else COMMAND_RESULT, row)
