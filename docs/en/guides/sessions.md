@@ -36,7 +36,9 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 
 A branch is the team as it was at that moment. A creature you removed later is in it, with
 its conversation, channels and wiring; one that joined later is not. Without an event,
-`/fork` copies the team as it is now. A session from an older KT may not know enough of
+`/fork` copies the team as it is now. It copies the whole team also when that is on several
+machines, wherever you type it, and saves the new session on the computer that runs KT for
+all of them. A session from an older KT may not know enough of
 somebody who left: then the branch says who is missing.
 
 ## When a creature stops

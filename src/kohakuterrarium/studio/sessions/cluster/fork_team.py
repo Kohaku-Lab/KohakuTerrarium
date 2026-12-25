@@ -92,8 +92,8 @@ async def fork_team(
     by_name = {part.name: part for part in parts}
     begins, own = by_name[asked], agent
     if as_now:
-        at_event_id, own = await _last_before(service, begins, _NOW), None
-        at["moment"] = _NOW
+        at_event_id, own = await _last_before(service, begins, _NOW) or 0, None
+        at |= {"moment": _NOW, "may_be_empty": True}
     elif at_event_id is None and agent is not None:
         begins, own = await asyncio.to_thread(_part_with, agent, parts, asked)
     made: dict[str, Forked] = {}
