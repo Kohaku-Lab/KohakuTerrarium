@@ -17,6 +17,7 @@ from kohakuterrarium.commands.read import (
     WaitCommand,
 )
 from kohakuterrarium.core.compact.window import (
+    answer_room,
     note_request,
     record_prompt_usage,
     sent_tokens,
@@ -732,6 +733,8 @@ class Controller:
         injected, self._pending_injections = self._pending_injections, []
         messages = beside_newest(messages, injected)
         tool_schemas = self._sent_tools = list(self._request_schemas())
+        if self.executor is not None:
+            self.executor.answer_room = answer_room(self)
 
         # Plugin pre-hook: transform messages before LLM call
         if self.plugins:

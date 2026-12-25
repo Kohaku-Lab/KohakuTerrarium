@@ -306,6 +306,17 @@ def _detached(value: Any, memo: dict[int, Any]) -> Any:
     return copied
 
 
+@dataclass(frozen=True)
+class FittedText:
+    """Texts that stand for longer ones, by their place in the content of a message.
+
+    ``known`` tells for which content and which limit they were made.
+    """
+
+    known: str
+    texts: dict[int, str]
+
+
 @dataclass
 class Message:
     """Conversation message with multimodal content and provider-owned extra fields."""
@@ -317,6 +328,8 @@ class Message:
     tool_calls: list[dict[str, Any]] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     extra_fields: dict[str, Any] = field(default_factory=dict)
+    # What the model gets of texts that its context has no room for; never saved.
+    fitted: FittedText | None = field(default=None, repr=False, compare=False)
 
     def __deepcopy__(self, memo: dict[int, Any]) -> "Message":
         """A copy that shares no mutable value with this message."""
@@ -372,6 +385,21 @@ class Message:
             tool_calls=data.get("tool_calls"),
             extra_fields=extras,
         )
+
+    def as_sent(self) -> "Message":
+        """This message as the model gets it, with its overlong texts cut."""
+        if self.fitted is None:
+            return self
+        sent, texts = copy(self), self.fitted.texts
+        sent.fitted = None
+        if isinstance(self.content, str):
+            sent.content = texts.get(0, self.content)
+        else:
+            sent.content = [
+                TextPart(text=texts[at]) if at in texts else part
+                for at, part in enumerate(self.content)
+            ]
+        return sent
 
     def get_text_content(self) -> str:
         """Extract text, joining text parts from multimodal content."""

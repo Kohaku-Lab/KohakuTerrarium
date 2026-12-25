@@ -31,6 +31,26 @@ A = {"path": "a.py"}
             "",
             [{"path": "a.py", "limit": 5}],
         ),
+        # A code block around a call goes with it, one before it does not.
+        (
+            f"So:\n```xml\n<tool_call>{ONE}</tool_call>\n```\nOk.",
+            False,
+            "So:\n\nOk.",
+            [A],
+        ),
+        (
+            f"```\n{f'<tool_call>{ONE}</tool_call>{chr(10)}' * 2}``` b",
+            True,
+            " b",
+            [A, A],
+        ),
+        (f"```py\nx\n```\n<tool_call>{ONE}</tool_call>", False, "```py\nx\n```\n", [A]),
+        (
+            "```xml\n<tool_call>?</tool_call>\n```",
+            False,
+            "```xml\n<tool_call>?</tool_call>\n```",
+            [],
+        ),
         (ONE.replace("arguments", "parameters"), True, "", [A]),
         (f"```json\n{ONE}\n```", True, "", [A]),
         # Text that only looks like one stays text.
