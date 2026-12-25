@@ -108,12 +108,13 @@ class Raising:
     # ── what is there ────────────────────────────────────────────
 
     async def place(self) -> _Place:
-        """The records of this engine, read once."""
+        """The records of this engine, with what another process changed in them."""
         place = _places.get(self.engine)
         if place is None:
             home = default_session_dir(self.engine)
             place = _Place(await asyncio.to_thread(Records.at, home))
-            place = _places.setdefault(self.engine, place)
+            return _places.setdefault(self.engine, place)
+        place.records.take_in(await asyncio.to_thread(place.records.changed))
         return place
 
     async def record(self) -> Raised:
