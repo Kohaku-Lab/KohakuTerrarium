@@ -26,10 +26,12 @@ from kohakuterrarium.session.store.records.artifacts import (
     DELETED_SUFFIX,
     write_artifact_bytes,
 )
-from kohakuterrarium.session.store.records.mentions import mentioned
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+mentioned = deferred("kohakuterrarium.session.store.records.mentions:mentioned")
 
 PICTURES = "given_images"
 FOLDERS = (PICTURES, FILES)

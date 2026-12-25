@@ -408,22 +408,27 @@ export function useTranscriptViewport({
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
-  // The end as it stood at the last gesture downwards: how far below the top of the last row then.
+  // The end of the text as last drawn: the browser scrolls no further, however much came since.
+  let drawnEnd = Infinity
+  // That end at the last gesture downwards, also as how far it was below the top of the last row.
   let wanted = null
   function wantEnd() {
     const el = viewportEl.value
     wanted = null
     if (!el || !shown || !atEnd.value || isNearBottom.value) return
     const row = [...el.querySelectorAll("[data-message-id]")].at(-1)
-    if (row) wanted = { row, below: textEnd(el) - topOf(el, row) }
+    const end = Math.min(drawnEnd, textEnd(el))
+    if (row) wanted = { row, end, below: end - topOf(el, row) }
   }
   const topOf = (el, row) =>
     (row.getBoundingClientRect().top - el.getBoundingClientRect().top) / cssZoom(el) + el.scrollTop
   /** Whether the reader came to the end they turned to, which an answer may have moved on meanwhile. */
   function reachedWanted(el) {
-    if (!wanted || !atEnd.value || !wanted.row.isConnected) return false
-    const left = topOf(el, wanted.row) + wanted.below - el.scrollTop - el.clientHeight
-    return left <= AT_END_PX
+    if (!wanted || !atEnd.value) return false
+    // The last row is replaced when its turn ends.
+    const { row, end, below } = wanted
+    const at = row.isConnected ? topOf(el, row) + below : end
+    return at - el.scrollTop - el.clientHeight <= AT_END_PX
   }
 
   function letGo(el) {
@@ -510,7 +515,9 @@ export function useTranscriptViewport({
     const content = viewport.firstElementChild
     if (typeof ResizeObserver === "undefined" || !content) return
     growthObserver = new ResizeObserver(() => {
-      if (!shown || !followGrowth || tailFrame !== null) return
+      if (!shown) return
+      drawnEnd = textEnd(viewport)
+      if (!followGrowth || tailFrame !== null) return
       if (noticeUp(viewport) === "reader") return
       if (isNearBottom.value && !isHistoryMode.value) goToTail(viewport)
     })
@@ -522,6 +529,7 @@ export function useTranscriptViewport({
   function stopGrowthObserver() {
     growthObserver?.disconnect()
     growthObserver = null
+    drawnEnd = Infinity
     growthViewport?.removeEventListener("click", pauseGrowthFollow, true)
     growthViewport?.removeEventListener("keydown", pauseGrowthFollow, true)
     growthViewport = null
@@ -885,6 +893,7 @@ export function useTranscriptViewport({
       readingEpoch += 1
       historyExpander.cancelInitialFill()
       scrolledUp = false
+      wanted = null
       scrollScheduler.invalidate()
       scrollScheduler.resume()
       historyExpander.cancelIdleExpand()
@@ -942,6 +951,7 @@ export function useTranscriptViewport({
     const index = messages.value.findIndex((m) => m.id === id)
     if (index < 0) return
     sent += 1
+    wanted = null
     scrollScheduler.suppress()
     cancelTailFrame()
     isNearBottom.value = false
