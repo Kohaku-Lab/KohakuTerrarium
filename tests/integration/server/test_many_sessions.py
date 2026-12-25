@@ -13,6 +13,7 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -61,8 +62,9 @@ def held_elsewhere(lock: Path):
         other.stdin.close()
 
 
-def listed(client: TestClient) -> dict[str, dict]:
-    rows = client.get("/api/sessions", params={"limit": 20}).json()["sessions"]
+def listed(client: TestClient, refresh: bool = False) -> dict[str, dict]:
+    asked = {"limit": 20, "refresh": refresh}
+    rows = client.get("/api/sessions", params=asked).json()["sessions"]
     return {row["name"]: row for row in rows}
 
 
@@ -183,7 +185,10 @@ def test_a_joined_session_is_deleted_with_all_it_was_joined_from(
 
     save(tmp_path, "other").close()
     team = saved_name(joined(joined(begun("Cats"), begun("Dogs")), begun("Birds")))
-    assert {*listed(client)} == {team, "other"}
+    # History opens with a new look; the files say it once both are written.
+    wait_until_sync(
+        lambda: {*listed(client, refresh=True)} == {team, "other"}, what="one row"
+    )
 
     if several:
         names = [team, "other"]

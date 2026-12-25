@@ -286,8 +286,11 @@ class TestTerrariumFilesAdapter:
                     body={"scope": "config://", "path": ""},
                     timeout=5.0,
                 )
+                # KT may have begun its log here meanwhile.
                 assert [
-                    (e["name"], e["is_dir"], e["size"]) for e in resp["entries"]
+                    (e["name"], e["is_dir"], e["size"])
+                    for e in resp["entries"]
+                    if e["name"] != "logs"
                 ] == [("test.txt", False, 5)]
 
                 # write_begin / write_chunk / write_commit — verbs 5,6,7
@@ -943,22 +946,24 @@ class TestWorkerSessionResume:
             async def agent():
                 return await resume_session(service, member)
 
-            # One that was ended stays so while its team comes back by itself and is
-            # opened at the same time, until it is asked for.
+            async def by_itself():
+                await bring_back(service, service.mirror.path_of(team))
+
+            # One that was ended stays so while its team is opened, or comes back by
+            # itself at the same time, until it is asked for.
             ended = beta.graph_id
-            await lifecycle.stop_session(service, team)
-            assert runs() == []
-            store = SessionStore(service.mirror.path_of(ended))
-            store.meta["conversation_open"] = False
-            store.close(update_status=False)
-            _, answer = await asyncio.gather(
-                bring_back(service, service.mirror.path_of(team)), page()
-            )
-            assert answer.status_code == 200, answer.text
-            assert "absent" not in answer.json() and runs() == ["alpha"]
-            answer = await page(ended)
-            assert answer.status_code == 200, answer.text
-            assert runs() == ["alpha", "beta"]
+            for also in ((), (by_itself,)):
+                await lifecycle.stop_session(service, team)
+                assert runs() == []
+                store = SessionStore(service.mirror.path_of(ended))
+                store.meta["conversation_open"] = False
+                store.close(update_status=False)
+                *_, answer = await asyncio.gather(*(one() for one in also), page())
+                assert answer.status_code == 200, answer.text
+                assert "absent" not in answer.json() and runs() == ["alpha"]
+                answer = await page(ended)
+                assert answer.status_code == 200, answer.text
+                assert runs() == ["alpha", "beta"]
 
             for order in ((page, agent), (agent, page)):
                 for creature in service.engine.list_creatures():
