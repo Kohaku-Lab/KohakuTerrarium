@@ -195,7 +195,8 @@ machine that could not join for this reason. `GET /api/lab/status` gives `lab_ve
 `kt_version` of the host and of each connected worker.
 
 The machines may have different clocks. The host measures how far the clock of each worker is from its
-own, and the lists of sessions go by the time of the host. When it is a minute or more off, Settings >
+own; the lists of sessions, and the time at which a silent service is asked again, go by the time of the
+host. When it is a minute or more off, Settings >
 **Machines** says so at that machine, and `clock_ahead` in `GET /api/lab/status` gives the seconds. The
 records inside a session keep the time of the machine that wrote them.
 

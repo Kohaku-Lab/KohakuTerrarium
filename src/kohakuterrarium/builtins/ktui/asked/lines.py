@@ -10,9 +10,7 @@ from pathlib import Path
 _DIFFS = {".diff", ".patch"}
 _HEAD = re.compile(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 # Both sides of a rename stand in the line; the file is the new one.
-_FILE = re.compile(
-    r"^(?:diff --git .*? b/(.+)|\+\+\+ (?:b/)?([^\t\n]+))$", re.MULTILINE
-)
+_FILE = re.compile(r"diff --git .*? b/(.+)")
 _OF_LINE = 120
 
 
@@ -55,8 +53,7 @@ def lines_of(name: str, text: str) -> list[Line]:
 
 def files_of(patch: str) -> list[str]:
     """The files a patch changes, those without lines to show included."""
-    found = [match[1] or match[2] for match in _FILE.finditer(patch)]
-    return list(dict.fromkeys(found))
+    return list(dict.fromkeys(_read(patch)[1]))
 
 
 def new_in_patch(before: str, now: str) -> str:
@@ -69,7 +66,13 @@ def new_in_patch(before: str, now: str) -> str:
 
 
 def _hunks(text: str) -> list[_Hunk]:
+    return _read(text)[0]
+
+
+def _read(text: str) -> tuple[list[_Hunk], list[str]]:
+    """The hunks of a patch, and the files its heads name."""
     found: list[_Hunk] = []
+    files: list[str] = []
     file = before = ""
     old = new = old_left = new_left = 0
     for row in text.splitlines():
@@ -84,11 +87,14 @@ def _hunks(text: str) -> list[_Hunk]:
             old, new = int(head[1]), int(head[3])
             old_left, new_left = (int(n) if n else 1 for n in (head[2], head[4]))
             found.append(_Hunk(file, row))
+        elif named := _FILE.fullmatch(row):
+            files.append(named[1])
         elif row.startswith("--- "):
             before = _named(row)
         elif row.startswith("+++ "):
             file = _named(row) or before
-    return found
+            files.append(file)
+    return found, files
 
 
 def _named(row: str) -> str:
@@ -96,4 +102,4 @@ def _named(row: str) -> str:
     return "" if name == "/dev/null" else name
 
 
-__all__ = ["Line", "is_patch", "lines_of", "new_in_patch"]
+__all__ = ["Line", "files_of", "is_patch", "lines_of", "new_in_patch"]

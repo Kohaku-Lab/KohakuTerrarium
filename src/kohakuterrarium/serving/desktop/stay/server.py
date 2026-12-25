@@ -18,6 +18,7 @@ from kohakuterrarium.serving.desktop.stay.record import (
     write_record,
 )
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -60,7 +61,7 @@ class StayingServer:
 
     def end(self) -> None:
         """Leave no record of a server that has ended."""
-        self._path.unlink(missing_ok=True)
+        remove_file(self._path)
 
     def _wait_for_window(self) -> None:
         logger.info("The window closed; a Gems lives here, so the server goes on")

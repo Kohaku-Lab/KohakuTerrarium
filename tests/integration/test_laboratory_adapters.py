@@ -71,7 +71,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.machines.holder import take_from_worker
+from kohakuterrarium.session.machines.holder import TOLD_KEY, take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -2859,6 +2859,8 @@ def _saved_meta(sessions: Path, sid: str) -> dict:
     meta.pop("last_active", None)
     # Counts the checkpoints, also those that changed nothing else.
     meta[MANIFEST_KEY] = {**(meta.get(MANIFEST_KEY) or {}), "revision": 0}
+    # Being told the same once more is no change either.
+    meta.pop(TOLD_KEY, None)
     return meta
 
 

@@ -37,6 +37,7 @@ export const LABELS = {
   "logs.keep_days": "settings.logs.keep",
   "open-file.tell": "settings.workspace.openFile",
   "pictures.shown": "looks.title",
+  "pictures.faces": "looks.faces",
   "pictures.size": "looks.size",
   "node.process": "settings.node.title",
   "updates.at_start": "software.mode.title",
@@ -88,6 +89,7 @@ const VALUES_OF = {
     larger: "settings.prefs.readingSize.larger",
   },
   "pictures.size": {
+    none: "looks.size.none",
     small: "looks.size.small",
     medium: "looks.size.medium",
     large: "looks.size.large",

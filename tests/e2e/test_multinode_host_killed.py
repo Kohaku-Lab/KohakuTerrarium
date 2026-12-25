@@ -301,7 +301,7 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
             server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
         wait_until_sync(lambda: titles(server) == alone, what=f"{alone} again")
         for listener in (mika, otto):
-            connect(server, ren, listener)
+            connect(server, ren, (ours, listener[1]))
         connect(server, mika, ren)
         connect(server, mika, otto)
         whole(server)

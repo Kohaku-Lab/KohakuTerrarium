@@ -146,7 +146,7 @@ KohakuTerrarium on the host"。所以更新時先更新主機。因此不能加�
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
 
-各台機器的時鐘可以不同。主機會測量每個 worker 的時鐘與自己相差多少，工作階段清單以主機的時間為準。相差一分鐘以上時，
+各台機器的時鐘可以不同。主機會測量每個 worker 的時鐘與自己相差多少，工作階段清單和下次詢問未回應服務的時間，都以主機的時間為準。相差一分鐘以上時，
 設定 → **機器**會在那台機器旁說明，`GET /api/lab/status` 的 `clock_ahead` 給出秒數。工作階段內部的記錄保留寫入它的那台機器的時間。
 
 還在執行 KohakuTerrarium 2 的 worker 可以連線，它的工作階段也能閱讀，
