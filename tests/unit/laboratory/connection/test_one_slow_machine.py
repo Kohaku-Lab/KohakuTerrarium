@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.gems.looks import get_looks
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat,
@@ -20,6 +21,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.looks.made import MadeLooks
 from kohakuterrarium.studio.persistence.resume.running import running_session
 from kohakuterrarium.studio.sessions import lifecycle
 from tests.unit.laboratory.connection.test_pictures_elsewhere import machines
@@ -30,6 +32,7 @@ pytestmark = pytest.mark.timeout(60)
 def pages(service):
     app = FastAPI()
     app.dependency_overrides[get_service] = lambda: service
+    app.dependency_overrides[get_looks] = lambda: MadeLooks([])
     app.add_exception_handler(KTError, kt_error_handler)
     for part in (chat, ctl, model, modules, pearls, state, waiting):
         app.include_router(part.router, prefix="/api/sessions")

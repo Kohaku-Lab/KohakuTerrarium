@@ -27,7 +27,7 @@
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
     <AdminTokenModal v-if="auth.pendingAdminPrompt" />
-    <LoginPromptModal v-if="auth.pendingLoginPrompt && !auth.gate" />
+    <LoginPromptModal v-if="auth.asksOverPage" />
   </div>
 </template>
 

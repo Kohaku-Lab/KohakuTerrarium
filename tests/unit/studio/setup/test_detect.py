@@ -237,7 +237,7 @@ async def test_the_subscriptions_stand_together_and_a_phone_leads_to_a_computer(
     monkeypatch,
 ):
     subscriptions = ["codex", "program:claude-code", "program:agy"]
-    ways = [source.view("en") for source in (await detect.find_sources()).other]
+    ways = (await SetupFlow().view("en", search=True))["other"]
     assert [way["id"] for way in ways[:3]] == subscriptions
     parts = [way["part"] for way in ways]
     assert parts == sorted(parts, reverse=True)

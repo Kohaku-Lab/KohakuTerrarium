@@ -481,7 +481,12 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             # What a part on another machine asks is asked in this session.
             assert gone_from(screen, "in another session")
             screen.app.inject({"key": "f2"})
+            await allows_once(screen)
+
+        async def allows_once(screen: Screen) -> None:
+            """At the open question, which takes no key in its first moment."""
             await screen.shows("Allow once")
+            await asyncio.sleep(0.5)
             screen.app.inject({"key": "down"}, {"key": "enter"})
 
         def gone_from(screen: Screen, words: str) -> bool:
@@ -597,11 +602,11 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             }
             at = f"/api/sessions/{session()['session_id']}/creatures/bay/input/answers"
             server.post(at, {"answers": [frame]})
-            await sees(
-                lambda: gone_from(screen, "F2 to answer"), "the answer elsewhere"
-            )
+            await screen.shows("three.txt? · answered elsewhere")
+            # With nothing left to answer here, the same key opens the one elsewhere.
             screen.app.inject({"key": "f2"})
-            await answers_the_question(screen)
+            await screen.shows("Allow it to write four.txt?  (Harbour)")
+            await allows_once(screen)
             await sees(lambda: not asked(), "nothing to wait for an answer")
             await sees(lambda: gone_from(screen, "in another session"), "the count")
             cable.plugged = True

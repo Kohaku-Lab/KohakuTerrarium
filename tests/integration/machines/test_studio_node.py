@@ -523,6 +523,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await wait_until(lambda: not any(is_at_work(one) for one in members))
     await ask("sessions.reread", session_id=team["session_id"])
     await _raise_creatures(ask, script, engine, team["session_id"])
+    await _become_two(ask, engine, alice)
     await ask("sessions.stop", session_id=team["session_id"])
     path = str(engine._session_stores[sid].path)
     # Who deletes a session hears that it runs, and stops it.
@@ -584,6 +585,8 @@ async def _raise_creatures(
     kept = (await ask("raising.generations", at=at))["generations"]
     assert [one["by"] for one in kept] == ["keeper", "hand"]
     first = kept[-1]["id"]
+    changed = await ask("raising.changed", at=at, generation=first, since="")
+    assert changed["now"]["id"] == first
     paired = await ask("raising.compare", at=at, left=kept[0]["id"], right="")
     assert len(paired["compared"]["sides"]) == 2
     await ask("raising.say_to_both", at=at, messages=["Hi"])
@@ -595,6 +598,10 @@ async def _raise_creatures(
     elsewhere = str(script.root / "elsewhere")
     moved = await ask("raising.work_in", at=at, folder=elsewhere)
     assert moved["trial"]["works_in"] == elsewhere
+    await ask("raising.skills", at=at)
+    read = {"path": str(folder / "config.yaml")}
+    await ask("raising.use_tool", at=at, tool="read", args=read)
+    assert (await ask("raising.sizes", at=at))["loaded"]
     assert await ask("raising.start_over", at=at, kind="trial")
     assert await ask("raising.rename", at=at, name="wren")
     assert await ask("raising.look", at=at) == {"moved_to": "wren"}
@@ -602,6 +609,17 @@ async def _raise_creatures(
     assert (await ask("raising.look", at=at))["keeper"]["session_id"]
     await ask("raising.forget", at=at)
     assert set(engine._session_stores) == running
+
+
+async def _become_two(ask, engine: Terrarium, creature: str) -> None:
+    """Make a bud of a creature, and have it give back what it learned."""
+    assert (await ask("sessions.bud_before", creature_id=creature))["cannot"] == ""
+    bud = await ask("sessions.bud", creature_id=creature, task="Look around")
+    two = [engine.get_creature(one) for one in (creature, bud["creature_id"])]
+    await wait_until(lambda: not any(is_at_work(one) for one in two))
+    await ask("sessions.give_back", creature_id=bud["creature_id"])
+    await wait_until(lambda: bud["creature_id"] not in engine, timeout=20)
+    await wait_until(lambda: not is_at_work(two[0]))
 
 
 async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:

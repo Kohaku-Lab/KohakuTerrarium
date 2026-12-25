@@ -2,7 +2,14 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const api = vi.hoisted(() => ({ request: vi.fn() }))
+const api = vi.hoisted(() => ({
+  request: vi.fn(),
+  // What this user has seen of the lessons on the pages.
+  get: async (url) => {
+    if (url !== "/lessons") throw new Error("not here")
+    return { data: { new: false, way: "", seen: [] } }
+  },
+}))
 vi.mock("@/platform/api/api", () => ({ default: api }))
 vi.mock("@/features/cluster/NodeScope.vue", () => ({
   default: {

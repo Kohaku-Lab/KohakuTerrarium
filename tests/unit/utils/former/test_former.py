@@ -50,7 +50,9 @@ def test_every_place_in_the_table_exists_and_no_former_one_does():
         for name in names:
             now = former.name_now(f"kohakuterrarium.{module}.{name}")
             home, _, there = now.rpartition(".")
-            assert hasattr(importlib.import_module(home), there), now
+            value = getattr(importlib.import_module(home), there)
+            if not here.joinpath(*module.split(".")).with_suffix(".py").exists():
+                assert _taken(f"kohakuterrarium.{module}", name) is value, now
 
 
 def test_nothing_of_our_own_uses_a_former_place():
@@ -77,19 +79,30 @@ from kohakuterrarium.browser.actions.kinds import KINDS
 from kohakuterrarium.browser.actions import KINDS as also
 from kohakuterrarium.builtins.plugins.goal import GoalPlugin
 from kohakuterrarium.builtins.plugins.goal.plugin import GoalPlugin as same
+from kohakuterrarium.laboratory.adapters import StudioCatalogAdapter
 from kohakuterrarium.terrarium.drive.goal_plugin import GoalPlugin as now
 
 assert GoalPlugin is same is now and also is KINDS
 """
+# What git leaves of a package that moved: its folders, with nothing but ``__pycache__``.
+_LEFT = """
+import kohakuterrarium.builtins.plugins, kohakuterrarium.laboratory
+kohakuterrarium.builtins.plugins.__path__.append("left")
+kohakuterrarium.laboratory.__path__.append("left")
+import kohakuterrarium.builtins.plugins.goal, kohakuterrarium.laboratory.adapters
+"""
 
 
-def test_a_former_place_gives_the_very_thing_and_is_told_once(tmp_path):
+@pytest.mark.parametrize("left", ["", _LEFT], ids=["clean", "after a pull"])
+def test_a_former_place_gives_the_very_thing_and_is_told_once(left, tmp_path):
     """In a process of its own: nothing is read before somebody asks."""
     (tmp_path / "pack.py").write_text(_PACK, encoding="utf-8")
+    for folder in ("goal", "adapters/studio"):
+        (tmp_path / "left" / folder / "__pycache__").mkdir(parents=True)
     code = (
         "import sys, kohakuterrarium.core.agent as first\n"
         "assert 'kohakuterrarium.utils.former' not in sys.modules\n"
-        "import pack"
+        f"{left}\nimport pack"
     )
     done = subprocess.run(
         [sys.executable, "-c", code],
@@ -106,7 +119,7 @@ def test_a_former_place_gives_the_very_thing_and_is_told_once(tmp_path):
     )
     assert done.returncode == 0, done.stderr
     told = [line for line in done.stderr.splitlines() if "former place" in line]
-    assert [line.count("terrarium.drive.goal_plugin") for line in told] == [0, 1, 1]
+    assert [line.count("terrarium.drive.goal_plugin") for line in told] == [0, 1, 1, 0]
     assert all("pack.py" in line for line in told)
 
 

@@ -340,13 +340,14 @@ class TestOpenSessions:
         monkeypatch.setattr(
             lifecycle,
             "list_sessions",
-            lambda _: [SimpleNamespace(session_id="home", node_id="_host")],
+            # A team is listed by its smallest id, also while that part is away.
+            lambda _: [SimpleNamespace(session_id="far", node_id="_host")],
         )
         session = SimpleNamespace(
             has_root=False, creatures=[], name="", pwd="", created_at=long_ago
         )
         monkeypatch.setattr(lifecycle, "get_session", lambda *_: session)
-        monkeypatch.setattr(open_sessions, "home_member", lambda _, sid: sid)
+        monkeypatch.setattr(open_sessions, "home_member", lambda *_: "home")
         rows = open_sessions.build_open_session_rows(
             service, tmp_path, {"home": {"meta": {"last_active": long_ago}}}
         )

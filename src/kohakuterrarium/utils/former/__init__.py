@@ -141,9 +141,10 @@ def _load(module: str) -> ModuleType:
 
 def _exists(module: str) -> bool:
     try:
-        return importlib.util.find_spec(module) is not None
+        spec = importlib.util.find_spec(module)
     except ModuleNotFoundError:
         return False
+    return spec is not None and spec.origin is not None
 
 
 __all__ = ["find_spec", "module_now", "name_now", "places"]
