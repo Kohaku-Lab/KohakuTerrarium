@@ -9,7 +9,7 @@ from typing import Any
 from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.session.repair.damage import shows_damage
 from kohakuterrarium.studio.persistence.session_index.current import current_index
-from kohakuterrarium.studio.usage.recorded import Used, recorded_in
+from kohakuterrarium.studio.usage.recorded import Used, recorded_in, starter_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -96,10 +96,12 @@ def spent(
     now: datetime,
     days: int = 7,
     owners: Mapping[Path, str] | None = None,
+    started_by: str = "",
 ) -> Spent:
     """What the sessions of these folders used today and on the days before it.
 
-    Of a folder in ``owners`` only the sessions of that owner count.
+    Of a folder in ``owners`` only the sessions of that owner count. ``started_by`` is
+    the id of a Gems or agent: only its own session and those it started count.
     """
     out = Spent(since=start_of_day(now, days - 1))
     start = out.since.timestamp()
@@ -119,6 +121,8 @@ def spent(
         if not path.is_file() or row.get("file_mtime", 0) < start:
             continue
         try:
+            if started_by and starter_in(path, index) != started_by:
+                continue
             found = recorded_in(path, index)
         except Exception as exc:  # noqa: BLE001 - the other sessions still count
             if row.get("damage") or shows_damage(exc):

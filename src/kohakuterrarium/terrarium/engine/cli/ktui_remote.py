@@ -12,8 +12,10 @@ import shutil
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
+from kohakuterrarium.builtins.ktui.given import tell_given
 from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.asked.managers import Managers
@@ -207,6 +209,7 @@ def show_in(shell: KtuiShell, session: RemoteSession) -> None:
     session.on_state = lambda level, text: shell.app.notify(text, level)
     session.on_link = lambda level, text: tell_link(shell, level, text)
     session.on_refused = shell.give_back
+    session.on_given = partial(tell_given, shell, session)
     session.on_connect = lambda: draw(session, shell)
     session.on_join = lambda creature: draw_newcomer(session, shell, creature)
 

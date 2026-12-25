@@ -25,6 +25,7 @@ from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_c
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -204,7 +205,8 @@ async def attach_io_cluster(
         try:
             async for frame in member.stream:
                 if not inputs.came(frame) and not copies.is_copy(frame):
-                    queue.put_nowait(frame)
+                    ahead = clock_ahead(service, member.node_id)
+                    queue.put_nowait(goes_on_here(frame, ahead))
         except NodeLostError:
             queue.put_nowait(None)
         except Exception as exc:

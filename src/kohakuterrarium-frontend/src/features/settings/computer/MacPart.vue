@@ -25,7 +25,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ place: { type: Object, required: true }, busy: { type: Boolean, default: false } })
 defineEmits(["control"])
 
-const FACTS = ["tried", "programs", "yours", "unsaved"]
+const FACTS = ["tried", "programs", "yours", "sound", "unsaved"]
 const PERMISSIONS = ["accessibility", "screen"]
 
 const { t } = useI18n()

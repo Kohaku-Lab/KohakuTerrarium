@@ -16,7 +16,7 @@ from kohakuterrarium.core.memory.kept.form import (
 )
 from kohakuterrarium.core.memory.model import NoteChange
 from kohakuterrarium.core.memory.shared import Make
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import remove_file, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -71,7 +71,7 @@ class KeptFolder:
             if new.text is None:
                 if path is not None and now is not None:
                     self._earlier.add(now, new)
-                    path.unlink(missing_ok=True)
+                    remove_file(path)
                 return new
             path = path or self._free_path(name)
             data = to_file(new, path)

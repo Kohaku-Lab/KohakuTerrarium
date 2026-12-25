@@ -31,7 +31,6 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidSta
 from kohakuterrarium.builtins.ktui.absence import (
     Absence,
     absence_of,
-    is_missed,
     session_away,
 )
 from kohakuterrarium.builtins.ktui.app_pass import AppPass
@@ -83,6 +82,10 @@ SELDOM_SECONDS = 60.0
 UPLOAD_PIECE = 64 * 1024
 
 T = TypeVar("T")
+
+
+async def _nothing() -> None:
+    pass
 
 
 class RemoteSession(FrameDispatch):
@@ -140,6 +143,8 @@ class RemoteSession(FrameDispatch):
         self.on_connect: Callable[[], Any] | None = None
         # told the id of a message that the server did not take
         self.on_refused: Callable[[str], Any] = lambda pending_id: None
+        # called when somebody may have given the user a copy of something
+        self.on_given: Callable[[], Awaitable[None]] = _nothing
 
     def _client(self) -> httpx.AsyncClient:
         return async_client(
@@ -372,14 +377,10 @@ class RemoteSession(FrameDispatch):
         await asyncio.gather(agent.load_commands(), agent.load_state())
 
     async def _members(self) -> list[dict]:
-        """The creatures of the session; of the one it is part of once a merge ended it.
-        The session goes by the id of a part that runs now."""
+        """The creatures of the session; of the one it is part of once a merge ended it."""
         listed = await self._listed()
-        missed = {info.get("graph_id") for info in listed if is_missed(info)}
-        there = {info.get("graph_id") for info in listed} - missed - {None}
-        if self.session_id in missed and there:
-            self.session_id = str(min(there))
-        self.ids = {self.session_id, *map(str, there | missed)}
+        parts = {str(info["graph_id"]) for info in listed if info.get("graph_id")}
+        self.ids = {self.session_id, *parts}
         return listed
 
     async def _listed(self) -> list[dict]:

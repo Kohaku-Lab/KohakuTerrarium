@@ -248,9 +248,8 @@ class ManagedAfar:
     ) -> dict[str, Any]:
         service = self._service
         there = sorted(graph for graph in team if graph in parts)
-        present = [graph for graph in there if not parts[graph]["away"]]
         here = [graph for graph in sorted(team) if is_session_here(service, graph)]
-        first = min([*present, *here] or there or sorted(team))
+        first = min(team)
         meta = meta_for(service)
         titles = (
             *(names.get(graph) for graph in sorted(team)),

@@ -38,9 +38,9 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
 )
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 # kohakutui is optional for KT: what needs it is imported once it is known to be there
@@ -174,7 +174,7 @@ def main(
     """Run the ``kt-ui`` entry point. ``kt-cli`` / ``kt-tui`` call it with their ``prog``
     and a ``preset`` that maps the remembered renderer to the one they open in."""
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     trust_as_the_system_does()
     keep_log_folder_small()
     ns = parse(sys.argv[1:] if argv is None else argv, prog)

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from kohakuterrarium.errors import ComputerRefusedError, KTError
+from kohakuterrarium.utils.file.room import is_full
 from kohakuterrarium.utils.file.share import can_lock, on_share
 
 FULL = "no_space"
@@ -18,6 +19,9 @@ NO_DRIVE = "no_drive"
 BROKEN = "broken"
 GONE = "gone"
 NO_LOCKS = "no_locks"
+IN_CLOUD = "in_cloud"
+TOO_LONG = "too_long"
+BAD_NAME = "bad_name"
 
 _SENTENCES = {
     FULL: "The disk is full, so {path} could not be written. Free some space.",
@@ -42,6 +46,15 @@ _SENTENCES = {
         "KT_SESSION_DIR for the sessions. Or have the share mounted with the option "
         "nobrl (SMB)."
     ),
+    IN_CLOUD: (
+        "{path} is only in the cloud and could not be fetched. Look whether OneDrive, "
+        "or the program that syncs this folder, is running and online."
+    ),
+    TOO_LONG: "The name of {path} is too long for this disk. Choose a shorter one.",
+    BAD_NAME: (
+        "Windows does not take the name of {path}. Leave out these characters: "
+        '< > : " | ? *'
+    ),
 }
 _NOTHING_SAVED = "The disk is full, so nothing can be saved. Free some space."
 _DRIVE_ALONE = "{drive} is not there. Connect that drive, or choose another folder."
@@ -52,6 +65,7 @@ _CODES = {
     errno.EPERM: DENIED,
     errno.EROFS: READ_ONLY,
     errno.EIO: BROKEN,
+    errno.ENAMETOOLONG: TOO_LONG,
 }
 # Sharing and lock violations, a write-protected disk, a full one, a drive not ready.
 _WINDOWS_CODES = {
@@ -62,7 +76,14 @@ _WINDOWS_CODES = {
     39: FULL,
     112: FULL,
     1117: BROKEN,
+    **dict.fromkeys((*range(358, 399), 404, 426), IN_CLOUD),
 }
+# A name that is too long or has a character Windows does not take, and what Python
+# makes of these and of a file that the cloud does not give.
+_NAME_CODES = {123, 206}
+# FILE_ATTRIBUTE_OFFLINE, _RECALL_ON_OPEN and _RECALL_ON_DATA_ACCESS
+_ELSEWHERE = 0x1000 | 0x40000 | 0x400000
+_NAME_MOST = 255
 # What SQLite says, which names no file.
 _DATABASE = {
     "database or disk is full": FULL,
@@ -96,6 +117,8 @@ def computer_refusal(
         return None
     said = str(error).lower()
     code = next((code for text, code in _DATABASE.items() if text in said), "")
+    if code == BROKEN and path and is_full(Path(path).parent):
+        code = FULL
     if isinstance(error, OSError):
         path = path or error.filename2 or error.filename or ""
         code = code or _code_of(error, path)
@@ -124,13 +147,25 @@ def cannot_lock(folder: Path) -> ComputerRefusedError | None:
     return None
 
 
+def unreadable_for_room(error: BaseException, folder: Path) -> bool:
+    """Whether a database in ``folder`` could not be opened because its disk is full."""
+    said = str(error).lower()
+    full = disk_full(error) is not None or "disk i/o error" in said
+    return full and is_full(folder)
+
+
 @contextmanager
 def opening_database(path: str | Path) -> Iterator[None]:
-    """Say of a database at ``path`` that fails in here when its share cannot lock files."""
+    """Say of a database at ``path`` that fails in here when that is because its disk is
+    full or its share cannot lock files.
+    """
+    folder = Path(path).parent
     try:
         yield
     except Exception as error:
-        if (refusal := without_locks(error, Path(path).parent)) is None:
+        if unreadable_for_room(error, folder):
+            raise ComputerRefusedError(FULL, _NOTHING_SAVED) from error
+        if (refusal := without_locks(error, folder)) is None:
             raise
         raise refusal from error
 
@@ -181,8 +216,24 @@ def _code_of(error: OSError, path: str | Path) -> str:
     if isinstance(error, FileNotFoundError):
         anchor = Path(os.fsdecode(path)).anchor
         return NO_DRIVE if anchor and not os.path.exists(anchor) else ""
-    code = _WINDOWS_CODES.get(getattr(error, "winerror", None) or 0)
-    return code or _CODES.get(error.errno or 0, "")
+    number = getattr(error, "winerror", None) or 0
+    if code := _WINDOWS_CODES.get(number) or _CODES.get(error.errno or 0):
+        return code
+    unnamed = os.name == "nt" and error.errno == errno.EINVAL and not number
+    return _code_of_name(path) if unnamed or number in _NAME_CODES else ""
+
+
+def _code_of_name(path: str | Path) -> str:
+    """Windows: why it takes ``path`` for no argument at all; "" when nothing shows."""
+    try:
+        if os.lstat(path).st_file_attributes & _ELSEWHERE:
+            return IN_CLOUD
+    except (OSError, ValueError):
+        pass
+    parts = Path(os.fsdecode(path)).parts[1:]
+    if any(len(part.encode("utf-16-le", "replace")) > 2 * _NAME_MOST for part in parts):
+        return TOO_LONG
+    return BAD_NAME if any(set(part) & set('<>:"|?*') for part in parts) else ""
 
 
 def why_unreadable(path: Path, error: Exception) -> str:
@@ -194,10 +245,14 @@ def why_unreadable(path: Path, error: Exception) -> str:
 
 
 __all__ = [
+    "BAD_NAME",
     "DENIED",
     "FULL",
+    "GONE",
     "HELD",
+    "NO_DRIVE",
     "READ_ONLY",
+    "TOO_LONG",
     "cannot_lock",
     "computer_refusal",
     "disk_full",
@@ -205,6 +260,7 @@ __all__ = [
     "is_cut_off",
     "make_folder_in",
     "opening_database",
+    "unreadable_for_room",
     "why_unreadable",
     "without_locks",
 ]

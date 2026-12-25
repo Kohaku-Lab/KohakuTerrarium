@@ -132,6 +132,13 @@ class TokenLedger:
         }
 
 
+def usage_beside(used: dict[str, Any]) -> dict[str, int | float]:
+    """Tokens spent beside a conversation in the ``token_usage`` shape."""
+    ledger = TokenLedger()
+    ledger.add_beside(used)
+    return ledger.totals()
+
+
 def ledger_for(agent: Any) -> TokenLedger:
     """Return ``agent``'s ledger, seeded from its current session store."""
     ledger = getattr(agent, "_token_ledger", None)

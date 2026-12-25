@@ -827,6 +827,8 @@ kt serve start [flags]
 | `--lab-token` | str | 自动生成并保存在 `<config dir>/host-token` | `lab-host`：worker 必须出示的共享令牌。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 配置目录；会设置 `KT_CONFIG_DIR`。 |
 
+磁盘满了也能启动，用来看已有的内容。如果连服务器的记录都存不下，命令会说明，并给出结束它的命令，因为 `status` 和 `stop` 找不到它。
+
 #### `kt serve stop`
 
 服务器保存会话后结束；有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。
@@ -990,6 +992,7 @@ Web server 的访问令牌、用户账号与邀请。见[登录与令牌](../gui
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
 | `kt admin users trust <username>` | 这个账号什么都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的生物会停止。 |
+| `kt admin users give <username> <session>` | 把这台电脑上[一个会话的副本](../guides/give-a-copy.md)送给账号：文件、名称或标题都可以。 |
 | `kt admin users reset-password <username>` | 询问两次新密码，并让该用户登出。会话都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API 令牌。`--yes` 跳过确认。 |

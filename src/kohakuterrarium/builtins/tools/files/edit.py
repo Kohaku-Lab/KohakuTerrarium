@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
-from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, refused
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -19,6 +19,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.atomic import wait_until_free
 from kohakuterrarium.utils.file.closest import cut, lines_with, not_there
 from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.guard import check_read_before_write
@@ -212,6 +213,7 @@ async def write_edited(
     """
     data = form.to_bytes(text)
     change = await asyncio.to_thread(text_change, file_path, original, text)
+    await asyncio.to_thread(wait_until_free, file_path)
     if stale := check_edit_guards(file_path, context):
         raise ChangedMeanwhile(stale.error)
     with open(file_path, "wb") as f:
@@ -375,8 +377,8 @@ class EditTool(BaseTool):
                 metadata={"change": change},
             )
 
-        except PermissionError:
-            return ToolResult(error=not_allowed(path))
+        except OSError as e:
+            return ToolResult(error=refused(path, e))
         except Exception as e:
             logger.error("Edit (search/replace) failed", error=str(e))
             return ToolResult(error=str(e))
@@ -458,8 +460,8 @@ class EditTool(BaseTool):
                 metadata={"change": change},
             )
 
-        except PermissionError:
-            return ToolResult(error=not_allowed(path))
+        except OSError as e:
+            return ToolResult(error=refused(path, e))
         except Exception as e:
             logger.error("Edit failed", error=str(e))
             return ToolResult(error=str(e))
