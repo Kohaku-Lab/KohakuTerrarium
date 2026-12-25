@@ -6,7 +6,7 @@ import MembersPanel from "@/features/room/members/MembersPanel.vue"
 
 vi.mock("@/features/room/members/MemberList.vue", () => ({ default: { template: "<div />" } }))
 vi.mock("@/features/session/model/sessionContext", () => ({
-  useSessionV2: () => ({ chat: {}, instance: { value: {} } }),
+  useSessionV2: () => ({ chat: {}, instance: { value: {} }, sessionId: { value: "g1" } }),
 }))
 vi.mock("@/features/room/model/useRoomMembers", () => ({
   useRoomMembers: () => ({ about: { value: "" } }),

@@ -83,6 +83,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.manage.afar.there": (
         (
             "manage.answer",
+            "manage.changed",
             "manage.graphs",
             "manage.heard",
             "manage.letter",
@@ -133,6 +134,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "raising.before",
             "raising.forget",
             "raising.look",
+            "raising.marks",
             "raising.open",
             "raising.rename",
             "raising.restore",

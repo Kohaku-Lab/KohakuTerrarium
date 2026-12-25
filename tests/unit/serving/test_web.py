@@ -112,8 +112,9 @@ def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
 
 
 def test_who_starts_a_server_in_a_terminal_hears_its_address_once_it_answers(
-    monkeypatch, capsys
+    monkeypatch, capsys, caplog
 ):
+    """And nothing of a browser that goes away, which asyncio calls an error."""
     app = _app()
     for name in ("configure_utf8_stdio", "set_level", "enable_stderr_logging"):
         monkeypatch.setattr(web_mod, name, lambda *_args, **_kwargs: None)
@@ -131,6 +132,14 @@ def test_who_starts_a_server_in_a_terminal_hears_its_address_once_it_answers(
     [(url, notes)] = heard
     assert url == "http://127.0.0.1:8123" and any("no login" in one for one in notes)
     assert capsys.readouterr().out == ""
+    loop = asyncio.new_event_loop()
+    lost = "Exception in callback _ProactorBasePipeTransport._call_connection_lost()"
+    for error in (ConnectionResetError(), RuntimeError()):
+        loop.call_exception_handler({"message": lost, "exception": error})
+    loop.close()
+    said = [one for one in caplog.records if one.name == "asyncio" and one.exc_info]
+    levels = {(one.exc_info[0], one.levelname) for one in said}
+    assert levels == {(ConnectionResetError, "INFO"), (RuntimeError, "ERROR")}
 
 
 @pytest.mark.xdist_group("ports")

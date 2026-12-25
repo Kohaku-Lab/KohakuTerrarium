@@ -57,10 +57,9 @@ describe("what the keeper changed, beside the talk", () => {
     const { w } = await open()
     expect(marked(w)).toEqual(["who", "does"])
     await w.find("[data-test='raise-before-does']").trigger("click")
-    const [was, is] = w
-      .findAll("[data-test='raise-compared-does'] .kt-v2-card")
-      .map((one) => one.text())
-    expect([was.includes("write"), is.includes("write")]).toEqual([false, true])
+    const told = w.find("[data-test='raise-compared-does']").text()
+    expect(told).toContain("write")
+    expect(told, "what stayed is not repeated").not.toContain("read")
 
     await w.find("[data-test='raise-take-back-does']").trigger("click")
     await flushPromises()
@@ -82,4 +81,17 @@ describe("what the keeper changed, beside the talk", () => {
     expect(store.dirty).toBe(true)
     w.unmount()
   })
+})
+
+it("offers the keeper a config that cannot be read, and shows the parts once it is mended", async () => {
+  const fault = Object.assign(new Error("Line 3 is no YAML"), { code: "invalid_config" })
+  creatureAPI.load.mockRejectedValueOnce(fault)
+  const { w, store } = await open()
+  await w.find("[data-test='parts-mend']").trigger("click")
+  expect(w.emitted("mend")).toEqual([["Line 3 is no YAML"]])
+  await store.refresh()
+  await flushPromises()
+  expect(w.find("[data-test='parts-mend']").exists()).toBe(false)
+  expect(w.text()).toContain("Reads letters")
+  w.unmount()
 })

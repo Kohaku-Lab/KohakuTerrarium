@@ -102,9 +102,9 @@ function open({ fewRows = false } = {}) {
   const inView = () =>
     rows(el).find((row) => row.getBoundingClientRect().bottom > 0)?.dataset.messageKey
   const mounted = () => rows(el).map((row) => Number(row.dataset.messageKey.slice(1)))
-  async function scroll(by, times) {
+  async function scroll(by, times, { byLayout = false } = {}) {
     for (let i = 0; i < times; i += 1) {
-      if (by < 0) viewport.handlers.onWheel({ deltaY: by })
+      if (by < 0 && !byLayout) viewport.handlers.onWheel({ deltaY: by })
       el.scrollTop += by
       viewport.handlers.onScroll()
       await pass(40)
@@ -167,6 +167,20 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
   expect(rows(el).length).toBeLessThan(350)
   await scroll(300, 20)
   expect(Number(inView().slice(1))).toBe(Number(resting.slice(1)) + 60)
+  wrapper.unmount()
+})
+
+it("goes on following when the newest rows are replaced by their stored ones", async () => {
+  const { chat, el, message, mounted, pass, scroll, wrapper } = open()
+  await pass()
+  // The new rows stand at a guessed height first, so the browser moves the view up.
+  chat.messagesByTab.long.splice(-2, 2, message(500), message(501))
+  await nextTick()
+  await scroll(-300, 1, { byLayout: true })
+  chat.messagesByTab.long.push(message(502))
+  await pass()
+  expect(mounted().at(-1)).toBe(502)
+  expect(el.scrollTop + el.clientHeight).toBe(el.scrollHeight)
   wrapper.unmount()
 })
 

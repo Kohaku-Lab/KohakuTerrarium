@@ -1,5 +1,6 @@
 """What a machine does for a manager that lives on another one."""
 
+import asyncio
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
@@ -11,6 +12,7 @@ from kohakuterrarium.studio.manage.afar.rows import (
     pearls_of,
     timed,
 )
+from kohakuterrarium.studio.manage.changed.folders import changed_since
 from kohakuterrarium.studio.manage.unattended import STARTED_BY, started_by, ungate
 from kohakuterrarium.studio.manage.watch.ears import tell_ears
 from kohakuterrarium.terrarium.multi_node.group.node import RemoteSender
@@ -48,6 +50,14 @@ async def graphs(
             if agent is not None:
                 one["exchanges"] = await timed(agent, one["exchanges"])
     return rows
+
+
+@node_op("manage.changed")
+async def changed(
+    service: Any, *, folders: list[str], since: float
+) -> list[dict[str, Any]]:
+    """What was committed and written in folders of this machine after ``since``."""
+    return await asyncio.to_thread(changed_since, folders, since)
 
 
 @node_op("manage.write")

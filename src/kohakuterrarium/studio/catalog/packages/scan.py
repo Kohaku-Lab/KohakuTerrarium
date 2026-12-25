@@ -121,7 +121,7 @@ def _parse_creature_detail(config_dir: Path) -> CatalogEntry | None:
             name=cfg.name,
             type="creature",
             path=config_dir,
-            description=cfg.description or "",
+            description=creature_in(config_dir)["description"] or "",
             model=cfg.model,
             tools=tools_list,
         )
@@ -172,7 +172,7 @@ def _parse_terrarium_detail(config_dir: Path) -> CatalogEntry | None:
         return None
 
 
-def _parse_creature_minimal(config_dir: Path) -> dict:
+def creature_in(config_dir: Path) -> dict:
     """Read minimal creature metadata without validating the full agent config.
 
     The directory name is a stable fallback when YAML is absent or malformed.
@@ -193,7 +193,7 @@ def _parse_creature_minimal(config_dir: Path) -> dict:
         return {"name": config_dir.name, "description": ""}
 
 
-def _parse_terrarium_minimal(config_dir: Path) -> dict:
+def recipe_in(config_dir: Path) -> dict:
     """Raw-YAML-only terrarium parse used by ``api.routes.configs``."""
     config_file = config_dir / "terrarium.yaml"
     if not config_file.exists():
@@ -320,7 +320,7 @@ def scan_creatures_in_dirs(base_dirs: list[Path]) -> list[dict]:
             config_file = config_dir / "config.yml"
         if not config_file.exists():
             return
-        minimal = _parse_creature_minimal(config_dir)
+        minimal = creature_in(config_dir)
         results.append(
             {
                 "name": minimal["name"],
@@ -385,7 +385,7 @@ def scan_terrariums_in_dirs(base_dirs: list[Path]) -> list[dict]:
             config_file = config_dir / "terrarium.yml"
         if not config_file.exists():
             return
-        minimal = _parse_terrarium_minimal(config_dir)
+        minimal = recipe_in(config_dir)
         results.append(
             {
                 "name": minimal["name"],
