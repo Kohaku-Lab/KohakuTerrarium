@@ -418,7 +418,11 @@ def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
         "base_config": "../watcher",
         "tools": ["glob"],
         "triggers": [
-            {"type": "schedule", "options": {"daily_at": "09:00"}, "prompt": "Look."}
+            {
+                "type": "schedule",
+                "options": {"daily_at": "09:00", "days": [5]},
+                "prompt": "Look.",
+            }
         ],
     }
     path = f"creatures/{studio.name}/config.yaml"
