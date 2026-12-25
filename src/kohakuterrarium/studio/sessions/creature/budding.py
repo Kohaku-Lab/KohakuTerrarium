@@ -52,10 +52,10 @@ async def give_back(service: TerrariumService, creature_id: str) -> dict[str, st
 
 
 async def _changed(
-    service: TerrariumService, name: str, creature_id: str, **args: Any
+    service: TerrariumService, operation: str, creature_id: str, /, **args: Any
 ) -> dict[str, Any]:
     try:
-        done = await _ask(service, name, creature_id, **args)
+        done = await _ask(service, operation, creature_id, **args)
     except NodeOperationError as exc:
         raise InvalidRequestError(
             "The KohakuTerrarium of that machine is older and does not know buds. "
@@ -67,12 +67,12 @@ async def _changed(
 
 
 async def _ask(
-    service: TerrariumService, name: str, creature_id: str, **args: Any
+    service: TerrariumService, operation: str, creature_id: str, /, **args: Any
 ) -> Any:
     asked = {"creature_id": creature_id, **args}
     if is_creature_here(service, creature_id):
-        return await ask_here(service, name, **asked)
-    return await service.node_call(name, asked, creature=creature_id)
+        return await ask_here(service, operation, **asked)
+    return await service.node_call(operation, asked, creature=creature_id)
 
 
 __all__ = ["bud", "bud_before", "give_back"]

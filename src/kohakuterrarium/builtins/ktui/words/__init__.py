@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.words import (
     around,
     asked,
     blocks,
+    budding,
     changed,
     chat,
     debug,
@@ -49,6 +50,7 @@ from kohakuterrarium.utils.template import values_of
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
     around,
+    budding,
     gems,
     changed,
     usage_words,

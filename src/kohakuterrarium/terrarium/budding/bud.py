@@ -322,6 +322,8 @@ async def _bring_up(
     await store.run(begin)
     is_given = original.agent._llm_is_given
     await inject_saved_state_async(made.agent, store, bud_key, keep_model=is_given)
+    # Who shows it reads its history from the session.
+    made.agent._pending_resume_events = None
     made.agent.go_on_from(original.agent)
     _listen(engine, original, made)
     _autosession.register_agents_in_meta(store, [bud_key])

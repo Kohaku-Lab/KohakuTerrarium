@@ -17,7 +17,9 @@ from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.pages.graph.budding import bud_of
 from kohakuterrarium.builtins.ktui.replay import draw, draw_above
+from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.turns import (
     ALL_TURNS,
@@ -115,6 +117,15 @@ class MessageActions:
             self._redraw(entry, turns=2 * more, running=is_open(entry.agent))
         finally:
             self._loading.discard(cid)
+
+    def begin_as_recorded(self, entry: "Entry") -> None:
+        """Show what a bud that joined while ktui runs knows, once it has its record."""
+        store, view = getattr(entry.agent, "session_store", None), entry.view
+        if view.saved or store is None or not bud_of(entry.creature):
+            return
+        view.saved = True
+        view.media = MediaPlace(session_path=store.path)
+        self._redraw(entry, running=is_open(entry.agent))
 
     def _there(self, entry: "Entry") -> bool:
         """Whether the creature's machine can be asked; says so when it is away."""
