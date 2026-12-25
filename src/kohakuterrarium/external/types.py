@@ -21,6 +21,7 @@ INTERFACES: frozenset[str] = frozenset(
         "approvals",
         "interrupt",
         "resume",
+        "fork",
         "model",
         "usage",
         "activity",
@@ -37,6 +38,7 @@ HOOKS_BY_INTERFACE: dict[str, tuple[str, ...]] = {
     "steer": ("steer",),
     "interrupt": ("interrupt_turn",),
     "resume": ("harness_state", "restore_harness"),
+    "fork": ("harness_place", "fork_harness"),
     "model": ("set_model",),
     "history_edit": ("regenerate_last_response", "edit_and_rerun", "rewind_to"),
 }

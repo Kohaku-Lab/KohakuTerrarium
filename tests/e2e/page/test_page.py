@@ -1256,9 +1256,9 @@ def test_the_save_keys_save_the_file_on_the_screen(tmp_path, browser):
             editor.get_by_text(f"of {name}").wait_for(timeout=SHOWN)
         look_at("one")
         editor.get_by_text("of one").click(timeout=SHOWN)
-        page.keyboard.press("Control+End")
+        page.keyboard.press("End")
         page.keyboard.type(" and more")
-        page.keyboard.press("Control+s")
+        page.keyboard.press("ControlOrMeta+s")
         wait_until_sync(
             lambda: files["one"].read_text() == "of one and more", what="the saved file"
         )

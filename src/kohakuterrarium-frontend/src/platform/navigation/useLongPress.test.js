@@ -25,6 +25,21 @@ describe("useLongPress", () => {
     expect(cb).toHaveBeenCalledTimes(1)
   })
 
+  it("drops the click of the finger that is lifted, and no later one", () => {
+    const clicked = vi.fn()
+    const menu = document.body.appendChild(document.createElement("div"))
+    menu.addEventListener("click", clicked)
+    const { onPointerDown } = useLongPress(vi.fn(), { delay: 500 })
+    onPointerDown(fakeEvent(100, 100))
+    vi.advanceTimersByTime(500)
+    menu.dispatchEvent(new Event("pointerup", { bubbles: true }))
+    menu.click()
+    expect(clicked).not.toHaveBeenCalled()
+    menu.click()
+    expect(clicked).toHaveBeenCalledTimes(1)
+    menu.remove()
+  })
+
   it("does not fire if released early", () => {
     const cb = vi.fn()
     const { onPointerDown, onPointerUp } = useLongPress(cb, { delay: 500 })

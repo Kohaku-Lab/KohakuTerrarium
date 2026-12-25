@@ -72,7 +72,7 @@ function mountTab(extraStubs = {}) {
       return () => h(ChatTab)
     },
   })
-  return mount(Host, { global: { stubs: { ...stubs, ...extraStubs } } })
+  return mount(Host, { attachTo: document.body, global: { stubs: { ...stubs, ...extraStubs } } })
 }
 
 const host = () => wrapper.find("[data-test='v2-chat-area']")

@@ -24,6 +24,11 @@ on:
         required: false
         default: true
         type: boolean
+      mac:
+        description: "Dry run only: label of a Mac of our own for the macOS jobs without a secret"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -339,7 +344,7 @@ jobs:
         with:
           ref: ${{ needs.meta.outputs.ref }}
 
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: "3.13"
 
@@ -814,7 +819,7 @@ jobs:
         with:
           ref: ${{ needs.meta.outputs.ref }}
 
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-python
         with:
           python-version: "3.13"
 
@@ -1305,6 +1310,9 @@ jobs:
   # release goes out without the macOS files, and they follow by themselves: a job
   # that got no Mac is started again by rerun-lost-jobs.yml. A macOS build that fails
   # adds nothing to the release.
+  #
+  # A dry run can take a Mac of our own (input ``mac``) for the jobs that hold no secret.
+  # The two that sign stay on GitHub's, and nothing that is published comes from ours.
   build-macos-release-tree:
     needs: [meta, build-wheel]
     strategy:
@@ -1320,7 +1328,9 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, plat: macos-arm64 }
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.dry_run && inputs.mac || matrix.os }}
+    permissions:
+      contents: read
     steps: *terminal-runtime-steps
 
   build-macos-desktop:
@@ -1338,7 +1348,9 @@ jobs:
       matrix:
         include:
           - { os: macos-latest, plat: macos-arm64, runtime: kt-runtime-macos-arm64.tar.gz }
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ inputs.dry_run && inputs.mac || matrix.os }}
+    permissions:
+      contents: read
     steps: *portable-steps
 
   # What only a Mac can show: the formula and the cask, from a server on the runner.

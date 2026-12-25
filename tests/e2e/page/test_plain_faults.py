@@ -119,26 +119,32 @@ def test_no_page_shows_a_plain_fault(tmp_path, browser):
 
 
 HEADER = "[data-test=session-v2] header:has([data-test^=v2-tab-])"
-# How often the bar folds or unfolds its tabs within ten frames, what of the name is cut off,
-# and the widths of the bar and of its parts by the frame in which they changed.
+# How often the bar folds or unfolds its tabs within ten frames, and what of the name is cut off.
 BAR = """(header) => new Promise((done) => {
   const bar = document.querySelector(header)
   const name = bar.querySelector(".truncate")
   const nav = bar.querySelector("nav")
   let [turns, frames, last] = [0, 0, nav.offsetWidth]
-  const widths = {}
-  let before = ""
   const look = () => {
-    const parts = [...bar.children].map((part) => part.offsetWidth).join("/")
-    const now = `${bar.clientWidth}: ${parts}, ${name.textContent}, ${bar.isConnected}`
-    if (now !== before) widths[frames] = before = now
     if (nav.offsetWidth !== last) turns += 1
     last = nav.offsetWidth
     if (++frames < 10) requestAnimationFrame(look)
-    else done([turns, Math.max(0, name.scrollWidth - name.clientWidth), widths])
+    else done([turns, Math.max(0, name.scrollWidth - name.clientWidth)])
   }
   requestAnimationFrame(look)
 })"""
+
+
+# How wide an element is at once after it got 32 px more.
+GROWN = """() => {
+  const one = document.body.appendChild(document.createElement("span"))
+  one.style.cssText = "position: absolute; padding: 0"
+  const before = one.offsetWidth
+  one.style.padding = "0 16px"
+  const grown = one.offsetWidth - before
+  one.remove()
+  return grown
+}"""
 
 
 def _seam(page) -> list[tuple]:
@@ -173,6 +179,7 @@ def test_the_bar_of_a_session_is_one_with_its_page_and_stands_still(tmp_path, br
         page.locator("[draggable]", has_text="clerk").click()
         bar = page.locator(HEADER)
         bar.wait_for()
+        assert page.evaluate(GROWN) == 32, "with less motion a change is there at once"
 
         seams = {}
         for column in (180, 320, 520):
@@ -196,9 +203,9 @@ def test_the_bar_of_a_session_is_one_with_its_page_and_stands_still(tmp_path, br
             for width in range(900, 1300, 16):
                 page.set_viewport_size({"width": width, "height": 800})
                 # It may fold once, for the new width.
-                turns, cut, widths = page.evaluate(BAR, HEADER)
+                turns, cut = page.evaluate(BAR, HEADER)
                 if turns > 1 or cut:
-                    restless[f"{tab}, window of {width}"] = turns, cut, widths
+                    restless[f"{tab}, window of {width}"] = turns, cut
         assert restless == {}
 
 

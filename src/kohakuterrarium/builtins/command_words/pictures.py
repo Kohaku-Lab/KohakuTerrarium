@@ -3,14 +3,14 @@
 # In the order of the other tables: zh-TW, zh-CN, ja, ko, de.
 WORDS = {
     "List models or switch: /model [name], for pictures /model pictures": (
-        "列出或更換模型：/model [名稱]，畫圖的模型用 /model pictures",
+        "列出或更換模型：/model [名稱]，圖片用的模型用 /model pictures",
         "列出或切换模型：/model [名称]，画图的模型用 /model pictures",
         "モデルを一覧・切り替え：/model [名前]、画像用は /model pictures",
         "모델을 보거나 바꿉니다: /model [이름], 이미지용은 /model pictures",
         "Modelle zeigen oder wechseln: /model [Name], für Bilder /model pictures",
     ),
     "The model that draws: /model pictures": (
-        "畫圖的模型：/model pictures",
+        "圖片用的模型：/model pictures",
         "画图的模型：/model pictures",
         "画像を描くモデル：/model pictures",
         "이미지를 그리는 모델: /model pictures",

@@ -3,7 +3,6 @@
 const DOCS = "https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs"
 const PARTS = ["guides", "concepts", "reference", "tutorials"]
 const TRANSLATED = ["zh-CN", "zh-TW"]
-const ENGLISH_ONLY = ["reference/module-layout-2.2"]
 
 /** The language the documentation is shown in for a language of the app. */
 export const guideLanguage = (locale) => (TRANSLATED.includes(locale) ? locale : "en")
@@ -11,6 +10,5 @@ export const guideLanguage = (locale) => (TRANSLATED.includes(locale) ? locale :
 /** The address of a page: a guide by its name alone, others as `concepts/studio`. */
 export function guideUrl(name, locale) {
   const path = PARTS.includes(name.split("/")[0]) ? name : `guides/${name}`
-  const language = ENGLISH_ONLY.includes(path) ? "en" : guideLanguage(locale)
-  return `${DOCS}/${language}/${path}.md`
+  return `${DOCS}/${guideLanguage(locale)}/${path}.md`
 }

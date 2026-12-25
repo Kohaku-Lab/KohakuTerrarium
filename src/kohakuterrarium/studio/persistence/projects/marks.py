@@ -69,7 +69,7 @@ def marks_in(document: Mapping[str, Any], user_id: int | None = None) -> Session
 def session_marks(user_id: int | None = None, *, strict: bool = True) -> SessionMarks:
     """The user's marks; without ``strict`` an unreadable file has none."""
     try:
-        return marks_in(read_document(user_id), user_id)
+        return marks_in(read_document(user_id, to_show=True), user_id)
     except ProjectsFileError as exc:
         if strict:
             raise

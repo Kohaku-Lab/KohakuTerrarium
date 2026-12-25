@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 from kohakuterrarium.browser.driver.processes import kill_tree
@@ -19,6 +20,11 @@ CLOSE_S = 5.0
 START_S = 1.0
 SET_UP_S = 30.0
 LOOK_S = 0.5
+# On a Mac a browser runs on after its last window was closed.
+OUTLIVES_WINDOWS = sys.platform == "darwin"
+PS_TIMEOUT_S = 5.0
+# One spare process for pages may be left when no page is; it is seen so many times.
+_SPARE, _EMPTY_LOOKS = 1, 3
 START_PAGE = "about:blank"
 # The logins are stored in the way the browser reads them when it is driven.
 _ARGS = (
@@ -47,8 +53,18 @@ class Window:
         return self._program.poll() is None
 
     async def closed(self) -> None:
+        """Wait until the user closed it; a program that runs on without one is ended."""
+        had_page, empty = False, 0
         while self.open():
             await asyncio.sleep(LOOK_S)
+            if not OUTLIVES_WINDOWS:
+                continue
+            pages = await asyncio.to_thread(_page_processes, self.pid)
+            had_page = had_page or pages > _SPARE
+            empty = empty + 1 if had_page and pages <= _SPARE else 0
+            if empty == _EMPTY_LOOKS:
+                with suppress(ProcessLookupError):
+                    os.kill(self.pid, signal.SIGTERM)
 
     async def close(self) -> None:
         """Ask it to close as its own button does, and end it when it does not."""
@@ -62,6 +78,28 @@ class Window:
             await asyncio.wait_for(self.closed(), CLOSE_S)
         except asyncio.TimeoutError:
             await asyncio.to_thread(kill_tree, self.pid)
+
+
+def _page_processes(browser: int) -> int:
+    """How many processes for pages ``browser`` has, those of its extensions left out."""
+    try:
+        told = subprocess.run(
+            ["ps", "-ww", "-axo", "ppid=,command="],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=PS_TIMEOUT_S,
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.debug("ps failed", error=type(exc).__name__)
+        return _SPARE + 1
+    return sum(
+        line.split(None, 1)[0] == str(browser)
+        and "--type=renderer" in line
+        and "--extension-process" not in line
+        for line in told.splitlines()
+        if line.strip()
+    )
 
 
 def has_screen() -> bool:

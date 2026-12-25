@@ -336,6 +336,41 @@ class Creature:
         if self._turn_observer is not None:
             self._turn_changed()
 
+    def stand_unless(
+        self,
+        cut_off: CutOff,
+        unless: Callable[[], Awaitable[bool]],
+        then: Callable[[], None],
+    ) -> None:
+        """Like :meth:`stand_cut_off` once ``unless`` came out false, followed by ``then``.
+
+        When it comes true its work comes back to it in another way.
+        """
+        self.cut_off = None
+        self._going_on = asyncio.create_task(self._stand_if_left(cut_off, unless, then))
+
+    async def _stand_if_left(
+        self,
+        cut_off: CutOff,
+        unless: Callable[[], Awaitable[bool]],
+        then: Callable[[], None],
+    ) -> None:
+        try:
+            await self.wait_restoration_ready()
+            if await unless():
+                return
+        except Exception as exc:
+            logger.warning(
+                "It is not known whether the work of a creature comes back",
+                creature=self.name,
+                error=str(exc),
+            )
+        self._going_on = None
+        observer = self._turn_observer
+        if observer is None or observer.started_at is None:
+            self.stand_cut_off(cut_off)
+            then()
+
     def go_on(self, unless: Callable[[], Awaitable[bool]] | None = None) -> bool:
         """Have it go on with what was cut off; whether there was something.
 

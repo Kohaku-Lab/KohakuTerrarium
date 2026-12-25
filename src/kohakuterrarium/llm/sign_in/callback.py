@@ -8,17 +8,13 @@ from urllib.parse import parse_qsl, urlsplit
 from kohakuterrarium.llm.sign_in import page
 from kohakuterrarium.llm.sign_in.failure import NoCallbackPort, SignInFailed
 from kohakuterrarium.utils.network.listening import keep_listening
+from kohakuterrarium.utils.network.staying import end_stays, stay
 
 Login = TypeVar("Login")
 
 READ_SECONDS = 5.0
 # how long the browser may take to receive the page once the sign-in has ended
 PAGE_SECONDS = 3.0
-# how long a page that is loaded again is still answered
-STAY_SECONDS = 30.0
-
-# the ended sign-ins of this process whose address still answers
-_staying: set[asyncio.Task[None]] = set()
 
 
 class Callback:
@@ -88,7 +84,7 @@ class Callback:
 
     async def _listen(self) -> asyncio.Server:
         keep_listening()
-        await _free_ports()
+        await end_stays()
         for port in self._ports:
             try:
                 return await asyncio.start_server(self._visit, "127.0.0.1", port)
@@ -106,10 +102,7 @@ class Callback:
                 told = True
         finally:
             if told:
-                staying = asyncio.create_task(asyncio.sleep(STAY_SECONDS))
-                _staying.add(staying)
-                staying.add_done_callback(lambda _: self._close(server))
-                staying.add_done_callback(_staying.discard)
+                stay(lambda: self._close(server))
             else:
                 rest = list(self._visits)
                 self._close(server)
@@ -166,15 +159,6 @@ class Callback:
         else:
             kind = "denied" if "error" in values else "no_code"
         self._code.set_exception(SignInFailed(kind, said, service=self._service))
-
-
-async def _free_ports() -> None:
-    """End the addresses of earlier sign-ins that still answer."""
-    loop = asyncio.get_running_loop()
-    earlier = [one for one in list(_staying) if one.get_loop() is loop]
-    for one in earlier:
-        one.cancel()
-    await asyncio.gather(*earlier, return_exceptions=True)
 
 
 async def _request(reader: asyncio.StreamReader) -> tuple[str, str]:

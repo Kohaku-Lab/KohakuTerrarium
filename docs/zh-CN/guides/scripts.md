@@ -1,58 +1,55 @@
 ---
-title: 在脚本里使用 KT
-summary: 从 shell 脚本、CI、cron、Makefile 或 PowerShell 交给生物一件任务，并按它的回答和退出码往下做。
+title: 在脚本里用 KT
+summary: 从 shell 脚本、CI、cron、Makefile 或 PowerShell 给生物派一个任务，再根据它的回答和退出码往下走。
 tags:
   - guides
   - cli
   - automation
 ---
 
-# 在脚本里使用 KT
+# 在脚本里用 KT
 
-`kt run --task` 交给生物一件任务，等它的工作全部做完就退出。`kt resume --task` 在已经有的会话里做同样的事；那个会话在 KT 里开着时（例如网页），任务就在那里做，那里也看得到。会话在另一台机器上、而那台机器断线时，命令会等它回来。
+`kt run --task` 给生物一个任务，等它手上的活全部干完就退出。`kt resume --task` 在已有的对话里做同样的事。如果某个 KT 正开着那个对话（比如在网页里），任务就在那边执行，那边也看得到。对话跑在另一台机器上、而那台机器断线时，命令会一直等它回来。
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md
 ```
 
-这一页的脚本都在 [`examples/scripts/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/scripts)，
-照着仓库的样子排好，可以直接复制过去。
+本页的脚本都在 [`examples/scripts/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/scripts) 里，目录结构已经排好，可以直接复制到你的仓库。
 
 | 在哪里 | 是什么 |
 |---|---|
-| 标准输出 | 只有回答。加上 `--json` 时是[一个 JSON 对象](#json-格式的回答)。 |
-| 标准错误 | 哪里出错、在等什么、没有人能回答的问题，以及怎么继续这个会话。 |
-| 退出码 | 怎么结束的，见下表。 |
+| 标准输出 | 只有回答，别的什么都没有。加 `--json` 时是[一个 JSON 对象](#json-格式的回答)。 |
+| 标准错误 | 哪里出了错、在等什么、没人能回答的问题，以及怎么继续这个对话。 |
+| 退出码 | 运行是怎么结束的，见下表。 |
 
-| 退出码 | 意思 |
+| 退出码 | 含义 |
 |---|---|
-| `0` | 做完了。 |
-| `1` | 运行失败：模型的服务出错或没有响应、没有密钥、生物无法启动。 |
-| `2` | 选项彼此不合，或任务是空的、读不到。 |
-| `124` | 超过 `--task-timeout` 或 `--task-background-wait`。 |
-| `130`、`143`、`129` | 被 Ctrl+C、`SIGTERM`（`docker stop`、`timeout`、取消的作业）或关掉的终端停止。生物启动的东西会一起结束，会话会存好。 |
+| `0` | 完成。 |
+| `1` | 运行失败：模型服务报错或没有回答、没有密钥、生物启动不了。 |
+| `2` | 选项之间冲突，或任务为空、读不出来。 |
+| `124` | 超过了 `--task-timeout` 或 `--task-background-wait`。 |
+| `130`、`143`、`129` | 被 Ctrl+C、`SIGTERM`（`docker stop`、`timeout`、被取消的作业）或终端关闭停掉。生物启动的东西会一并结束，对话记录会存好。 |
 
-失败的运行可能已经写出失败之前的部分回答，所以先看退出码。
+失败的运行可能已经输出了失败之前的那部分回答，所以要先看退出码。
 
-## 你的话与材料
+## 任务文字和素材
 
-`--task` 是你的话，`--task-file` 是文件里的文字，`-` 表示管道。两个一起用时，文字接在你的话后面：
+`--task` 放你自己写的话，`--task-file` 从文件读文字，写 `-` 就从管道读。两个一起用时，文件里的文字接在你的话后面：
 
 ```bash
 git log --oneline -20 | kt run @kt-biome/creatures/general --task "Which of these are bug fixes?" --task-file -
 ```
 
-只有 `--task` 时不会读管道，标准错误会说出来。
+只给 `--task` 时不会读管道，标准错误里会说明这一点。
 
-以 `/` 开头的 `--task` 是命令或技能，和聊天里一样：`--task "/release 1.2"`。所以不要用别人写的文字当开头，
-例如 issue 的标题，它可能就是 `/clear`。这种文字放进 `--task-file`：不论单独使用或接在你的话后面，都不会变成命令。
-在 Git Bash 里，`MSYS_NO_PATHCONV=1` 可以避免 `/release` 被改成路径。
+和聊天时一样，以 `/` 开头的 `--task` 是命令或技能：`--task "/release 1.2"`。所以别拿别人写的文字当它的开头，比如 issue 的标题，里面写的可能正好是 `/clear`。这类文字放进 `--task-file`：不管单独用还是接在你的话后面，它都不会被当成命令。在 Git Bash 里，`MSYS_NO_PATHCONV=1` 可以避免 `/release` 被改写成路径。
 
-没有 `--task` 的多行输入则是一段对话：标准输入的每一行是一条消息，各有自己的回答（[参考](../reference/cli.md#kt-run)）。
+不带 `--task` 时则是一问一答：标准输入的每一行是一条消息，各自得到回答（[参考](../reference/cli.md#kt-run)）。
 
-## 从变更写出提交信息
+## 根据改动写提交信息
 
-一只只会写字、没有任何工具的生物，所以文字里的内容不能让它做任何事。`.kt/writer/config.yaml`：
+用一只只会写字、没有任何工具的生物，这样喂给它的文字里不管写了什么，都没法让它动手。`.kt/writer/config.yaml`：
 
 ```yaml
 name: writer
@@ -62,7 +59,7 @@ system_prompt: |
 tools: []
 ```
 
-`commit-message.sh` 为已暂存的变更写一条信息，并在提交之前用你的编辑器打开给你看：
+`commit-message.sh` 为暂存区里的改动写提交信息，提交前先在你的编辑器里打开给你过目：
 
 ```bash
 #!/usr/bin/env bash
@@ -81,11 +78,11 @@ git diff --cached |
 git commit --edit --file "$message"
 ```
 
-`kt` 失败时，`set -e` 会结束脚本，什么都不会提交。
+`kt` 失败时，`set -e` 直接结束脚本，什么也不会提交。
 
-## 在 CI 里审查变更
+## 在 CI 里审查改动
 
-一只只能读、不能改任何东西的生物，`.kt/reviewer/config.yaml`：
+用一只只能读、什么都改不了的生物，`.kt/reviewer/config.yaml`：
 
 ```yaml
 name: reviewer
@@ -115,7 +112,7 @@ cat review.md
 grep -q '^VERDICT: pass' review.md
 ```
 
-最后一行决定脚本的退出码：有结论而且是 pass 才是 `0`。在 GitHub Actions 里，`.github/workflows/review.yml`：
+脚本的退出码由最后一行决定：只有结论写出来了并且是 pass，才返回 `0`。在 GitHub Actions 里用 `.github/workflows/review.yml`：
 
 ```yaml
 name: Review
@@ -142,12 +139,11 @@ jobs:
         run: cat review.md >> "$GITHUB_STEP_SUMMARY"
 ```
 
-GitHub 不会把密钥交给从 fork 来的 pull request，所以审查在那里会以 `1` 失败。
-其他 CI 需要的也是这三样：Python、`pip install kohakuterrarium`，以及环境里的密钥。在 `kt run` 用 `--llm` 指定模型，就不需要默认模型。
+GitHub 不会把任何 secrets 交给来自 fork 的 pull request，所以那种情况下审查会以 `1` 失败。换别的 CI 也只需要三样：Python、`pip install kohakuterrarium`、环境变量里的密钥。不想设默认模型的话，在 `kt run` 上用 `--llm` 指定。
 
-## 每晚一份报告
+## 每晚出一份报告
 
-主目录里的 `bin/nightly.sh`：
+主目录下的 `bin/nightly.sh`：
 
 ```bash
 #!/bin/sh
@@ -168,17 +164,17 @@ else
 fi
 ```
 
-在 `crontab -e` 里：
+在 `crontab -e` 里写：
 
 ```text
 15 6 * * 1-5 sh "$HOME/bin/nightly.sh"
 ```
 
-- cron 只有很短的 `PATH`，也没有你的 shell 的变量：脚本自己加上 `kt` 所在的文件夹，密钥则是用 `kt login` 存好的那一把。
-- cron 会把写到标准错误的内容寄给你。加上 `--no-session`，一切顺利时就什么都不会写。
-- 报告写完整了才会有它的名字。
+- cron 的 `PATH` 很短，也拿不到你 shell 里的变量：所以脚本自己把 `kt` 所在的目录加进去，密钥用的是 `kt login` 存下来的。
+- cron 会把写到标准错误的内容用邮件发给你。带 `--no-session` 时，一切顺利就什么也不往那里写。
+- 只有写完整了的报告才会用正式文件名。
 
-在 Windows 上由任务计划程序来做。主目录里的 `bin/nightly.ps1`：
+Windows 上交给任务计划程序。主目录下的 `bin/nightly.ps1`：
 
 ```powershell
 [Console]::OutputEncoding = $OutputEncoding = [Text.UTF8Encoding]::new()
@@ -192,7 +188,7 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $text | Set-Content -Encoding utf8 "reports/$(Get-Date -Format yyyy-MM-dd).md"
 ```
 
-在 PowerShell 里输入一次：
+在 PowerShell 里执行一次下面这段：
 
 ```powershell
 $run = New-ScheduledTaskAction -Execute powershell -Argument `
@@ -204,12 +200,12 @@ $how = New-ScheduledTaskSettingsSet -StartWhenAvailable `
 Register-ScheduledTask "KT nightly report" -Action $run -Trigger $when -Settings $how
 ```
 
-- 它在你登录时运行；电脑当时没开的话，之后会补做。
-- 哪里出错写在 `reports/nightly.log`，任务计划程序会显示退出码。
+- 只在你登录着的时候运行；到点时电脑关着的话，之后会补跑。
+- 出错信息在 `reports/nightly.log` 里，退出码在任务计划程序里看。
 
-## 对很多文件跑循环
+## 批量处理很多文件
 
-一个接一个。`translate.sh`：
+一个接一个处理，`translate.sh`：
 
 ```bash
 #!/usr/bin/env bash
@@ -232,9 +228,9 @@ done
 exit "$failed"
 ```
 
-已经有的不重做，失败的文件也不会挡住其他的：再跑一次脚本就会补上缺的。
+已经生成的不会重做，某个文件失败也不耽误后面的文件：再跑一遍脚本就能补齐缺的。
 
-同一件事，一次四个，`translate-four.sh`：
+同样的事，四个并行，`translate-four.sh`：
 
 ```bash
 #!/usr/bin/env bash
@@ -252,10 +248,9 @@ export -f translate
 printf '%s\0' notes/*.md | xargs -0 -n 1 -P 4 bash -c 'translate "$1"' translate
 ```
 
-有任何一个失败，`xargs` 会以 `123` 退出；再跑一次脚本就会补上缺的。
-可以同时运行好几个，在同一个文件夹里也行。每一个都有自己的会话文件，而一个会话文件一次只给一个运行使用。
+只要有一个失败，`xargs` 就以 `123` 退出；再跑一遍脚本补齐即可。可以同时开多个运行，在同一个目录里也没问题。每个运行有自己的记录文件，而一个记录文件同一时间只能给一个运行用。
 
-同一件事写成 `Makefile`，用 `make -j 4` 运行：
+同样的事写成 `Makefile`，配合 `make -j 4`：
 
 ```make
 all: $(patsubst notes/%.md,de/%.md,$(wildcard notes/*.md))
@@ -268,7 +263,7 @@ de/%.md: notes/%.md
 	mv $@.part $@
 ```
 
-## 一只接着一只
+## 生物接力
 
 `release.sh`：
 
@@ -282,11 +277,11 @@ kt run @kt-biome/creatures/general --no-session \
     --task "Make this shorter and clearer. Answer with the text only." --task-file - > release.md
 ```
 
-有了 `pipefail`，第一个失败时脚本就会失败。第二个会马上启动，并等文字进来。
+有了 `pipefail`，第一只失败时脚本就算失败。第二只会立刻启动，然后等文字传过来。
 
-整个团队也能接任务：`kt run ./my-team --task "..."` 把任务交给 root，等到没有成员还在工作，再打印 root 的最后一段回答。
+整个团队也能接任务：`kt run ./my-team --task "..."` 把任务交给 root，等到没有任何成员还在干活，再打印 root 的最后一条回答。
 
-## 在旧的会话里继续的运行
+## 在之前的对话里接着跑
 
 `diary.sh`：
 
@@ -302,13 +297,11 @@ else
 fi
 ```
 
-生物知道前几天说过什么。`kt run --session` 指定的文件里如果已经有会话，会在里面重新开始，标准错误会说出来。
-没有 `--session` 时，每次运行都有自己的文件，`kt resume` 会列出来；`--no-session` 则不存。
+生物记得前几天说过什么。如果给 `kt run --session` 的文件里已经有记录，它会在这个文件里从头开始，标准错误会提示这一点。不带 `--session` 时，每次运行单独存一个文件，`kt resume` 能列出来；带 `--no-session` 则什么都不存。
 
-想自己看看：`kt resume diary.kohakutr`。
+想亲自看看：`kt resume diary.kohakutr`。
 
-它也可以一直在这台电脑运行中的 KT 里开着，例如在网页里：这时由那个 KT 做这件任务，你在那里看得到，脚本照样拿到回答。
-问题会在那里等你回答，和其他开着的会话一样；可能没有人来时，请加上 `--task-timeout`。
+这个对话在本机某个正在运行的 KT 里开着也没关系（比如网页上）：任务就由那个 KT 来做，你在那边能看到过程，脚本照样拿到回答。生物有问题要问时，会像其他开着的对话一样在那里等你；可能没人来看的话，记得给这次运行加 `--task-timeout`。
 
 ## JSON 格式的回答
 
@@ -333,18 +326,18 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 
 | 字段 | |
 |---|---|
-| `status` | `ok`、`timeout` 或 `error`；插件结束或拒绝这一轮时是 `stopped` 或 `rejected`。 |
-| `error` | 标准错误上的那句话。 |
-| `session` | 给 `kt resume` 用的；`--no-session` 时是 `null`。 |
-| `questions` | 留在会话里等待回答的问题。 |
-| `tools` | 已结束的工具调用，按结束顺序，各附上错误。 |
-| `tokens` | 回答的那只生物为这件任务用掉的，不含任务开始前就在进行的压缩。价格不明时 `cost_usd` 是 `null`。 |
+| `status` | `ok`、`timeout` 或 `error`；插件中止或拒绝了这一轮时是 `stopped` 或 `rejected`。 |
+| `error` | 标准错误里也会打印的那句话。 |
+| `session` | 传给 `kt resume` 的值；带 `--no-session` 时是 `null`。 |
+| `questions` | 对话里还在等回答的问题。 |
+| `tools` | 已经结束的调用，按结束的先后排列，每条带自己的错误。 |
+| `tokens` | 给出回答的那只生物在这个任务上的用量；任务开始前就在进行的压缩不算在内。价格未知时 `cost_usd` 是 `null`。 |
 
-无法启动或被中断的运行什么都不打印。要在文字写出来的同时就读到，或看工具怎么运行，请用 [Python](programmatic-usage.md)。
+没能启动或中途被打断的运行什么都不打印。想边生成边读文字，或实时看工具运行，请用 [Python](programmatic-usage.md)。
 
-### 读取它的 Python 脚本
+### 读取结果的 Python 脚本
 
-`label_feedback.py` 为表格的每一行问一次，并按退出码决定怎么做：
+`label_feedback.py` 给表格的每一行问一次，并按退出码决定下一步：
 
 <!-- kt-docs: not run: it needs feedback.csv and the command kt -->
 ```python
@@ -399,34 +392,30 @@ if __name__ == "__main__":
     main()
 ```
 
-`124` 是某一次回答太慢，所以再试一次。其他的失败到了下一行也会一样，所以用同一个退出码结束。
-一直都要和生物一起工作的程序，用 [Python API](programmatic-usage.md) 来写比较好。
+`124` 只说明这一次回答太慢，所以再试一次。其他失败换到下一行照样会发生，所以直接用同样的退出码结束。长期要和生物打交道的程序，最好用 [Python API](programmatic-usage.md) 来写。
 
-## 没有人在的时候
+## 没人盯着的时候
 
-- **问题。** 生物用 `ask` 提问，或交出工作等你同意时，会得知没有人在，然后继续做或结束。标准错误会显示这个问题。
-  它会留在会话里，`kt resume` 会显示出来。必须等到答案才能继续的问题，则会写在它的回答里。
-- **许可。** `kt run --task` 使用工具前不会问。配置里有 `permgate` 的生物会问，你在里面开启了它的会话也会：
-  运行会停下来等，标准错误会写出在等什么。这种运行请加上 `--task-timeout`。
-- **后台任务**会等到做完，只等请求的服务器除外。`--task-timeout` 限制整个运行，`--task-background-wait` 只限制这段等待。
+- **问题。** 生物用 `ask` 提问，或把活儿交上来等你点头时，会被告知这里没人，然后它接着干或者结束。问题会显示在标准错误里，并留在对话记录中，`kt resume` 能看到。如果是非得等到答案才能往下走的问题，则会写在它的回答里。
+- **先问再做。** `kt run --task` 调用工具前不会问你。但配置了 `permgate` 的生物会问，你开启过询问的对话也会问：运行会停下来等，标准错误里写明在等什么。这类运行记得加 `--task-timeout`。
+- **后台任务**会等它做完，只有一直等请求的服务器例外。`--task-timeout` 限制整个运行，`--task-background-wait` 只限制这段等待。
 
-## 出错的时候
+## 出问题时
 
-| 情况 | 退出码 | 脚本得到什么 |
+| 情况 | 退出码 | 脚本拿到什么 |
 |---|---|---|
-| 没有密钥，或没有选模型 | `1` | 马上：标准错误会写出该输入哪个命令。标准输出什么都没有，用 `--json` 也一样。 |
-| 没有这只生物，或没有它的包 | `1` | 马上：怎么安装。标准输出什么都没有。 |
-| 电脑离线，或服务没有响应 | `1` | 大约 20 秒的短暂重试之后。用 `--json` 时有一份报告，`error` 会写出原因。 |
-| 超过 `--task-timeout` | `124` | 生物到那时写好的内容在标准输出；用 `--json` 时 `status` 是 `timeout`。 |
-| 选项或任务的文件不对 | `2` | 马上：哪里不合。 |
+| 没有密钥，或没选模型 | `1` | 立即退出：标准错误告诉你该执行哪条命令。标准输出为空，带 `--json` 也一样。 |
+| 找不到这只生物或它的包 | `1` | 立即退出：告诉你怎么安装。标准输出为空。 |
+| 电脑没网，或服务无响应 | `1` | 短暂重试约 20 秒后退出。带 `--json` 时会给一份报告，`error` 里写明原因。 |
+| 超过了 `--task-timeout` | `124` | 生物到那时为止写出的内容在标准输出里；带 `--json` 时 `status` 是 `timeout`。 |
+| 某个选项或任务文件有问题 | `2` | 立即退出：说明哪里不对。 |
 
-- 要改成等到网络或服务恢复：对模型的[供应商](models-and-keys.md)运行 `kt config provider outage NAME on`。
-  也请加上 `--task-timeout`。
-- 包的工具一直不结束时，`--task-timeout` 同样有效。如果怎样都停不下来，进程会在半分钟后以 `124` 结束，不打印回答。
+- 想改成一直等到网络或服务恢复：对该模型的[供应商](models-and-keys.md)执行 `kt config provider outage NAME on`。同时也要设一个 `--task-timeout`。
+- 包里的工具一直不返回时，`--task-timeout` 同样管用。如果某个工具怎么都停不掉，进程会在半分钟后以 `124` 结束，不打印回答。
 
 ## PowerShell
 
-选项都一样。第一行让 Windows PowerShell 与 PowerShell 7 用 UTF-8 读写程序的文字，`$LASTEXITCODE` 是退出码。`review.ps1`：
+选项完全一样。第一行让 Windows PowerShell 和 PowerShell 7 按 UTF-8 读写程序的文本；退出码在 `$LASTEXITCODE` 里。`review.ps1`：
 
 ```powershell
 [Console]::OutputEncoding = $OutputEncoding = [Text.UTF8Encoding]::new()
@@ -456,9 +445,9 @@ foreach ($note in Get-ChildItem notes/*.md) {
 }
 ```
 
-## 在容器里
+## 在容器里运行
 
-KT 把设置、会话与日志放在 `~/.kohakuterrarium`。没有主目录、或主目录不能写的用户，要指定别的地方：
+KT 把设置、对话记录和日志放在 `~/.kohakuterrarium`。用户没有主目录、或主目录不可写时，要指定另一个位置：
 
 ```bash
 docker run --rm --user 1000:1000 -v "$PWD:/work" -w /work \
@@ -466,4 +455,4 @@ docker run --rm --user 1000:1000 -v "$PWD:/work" -w /work \
   kt run .kt/reviewer --no-session --llm anthropic/claude-sonnet-5.6 --task "Look at src/."
 ```
 
-只用 `--no-session` 时，以只读方式挂载的 KT 文件夹就够了。另见 [Docker](deployment-docker.md)。
+只跑 `--no-session` 的话，KT 目录以只读方式挂载就够了。另见 [Docker](deployment-docker.md)。

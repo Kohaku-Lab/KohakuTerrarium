@@ -14,7 +14,7 @@ the canvas, a card in the chat, a form in the side panel. Widgets are drawn by
 **renderers** in the web interface, and partly in the terminal, and talk back
 to the creature with messages.
 
-Two optional builtin plugins let the creature answer with more than text:
+Two builtin plugins, on by default, let the creature answer with more than text:
 
 | Plugin | How the creature uses it | Renderer | What the creature writes |
 |---|---|---|---|
@@ -39,7 +39,7 @@ This guide covers:
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
 | Switch inline UI or the canvas off or on for a running creature | `/plugin disable ui.declarative` in its chat; `ui.apps` | the same | |
-| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Plugins** | | `plugins:` in its config |
 
 ## Presenting your answer
 
@@ -62,6 +62,8 @@ or leaves, and is absent when no part applies. Plugins add parts through
 ## Inline UI
 
 ### Turn it on
+
+It is on by default. An entry of its own states it in the config:
 
 ```yaml
 plugins:
@@ -227,7 +229,7 @@ Terminals draw no pages, so `ui.apps` does not offer `canvas` there; list
 
 ## The canvas (`canvas`)
 
-Enable the plugin on a creature:
+The plugin is on by default. An entry of its own sets its options:
 
 ```yaml
 plugins:

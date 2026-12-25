@@ -38,8 +38,7 @@ mkdir -p creatures/tutorial-creature/plugins
 
 兩個外掛都繼承 `kohakuterrarium.modules.plugin.base` 裡的 `BasePlugin`，再寫進設定檔的 `plugins:`。
 
-> 很久都不變的文字，例如一條規則，用 `get_prompt_content(context)` 放進系統提示詞。
-> 時間每次呼叫都不同，所以用下面的 `pre_llm_call` hook。
+> 很久都不變的文字，例如一條規則，用 `get_prompt_content(context)` 放進系統提示詞。時間每次呼叫都不同，所以用下面的 `pre_llm_call` hook。
 
 <a id="步驟-2撰寫脈絡注入外掛"></a>
 

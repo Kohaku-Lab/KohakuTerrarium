@@ -23,6 +23,16 @@ describe("graph context menus", () => {
   })
 
   it.each([
+    ["of KT", { history_edit: true, become_two: true }, true],
+    ["of an older machine", null, true],
+    ["that another program runs", { history_edit: false, become_two: false }, false],
+  ])("a creature %s: becomes two is offered %s, %s", (_, capabilities, offered) => {
+    const item = { status: "idle", running: true, capabilities }
+    const shown = ids(menuItemsFor({ kind: "creature", item }, view(), t))
+    expect(shown.includes("bud")).toBe(offered)
+  })
+
+  it.each([
     ["the one session it shows", { id: "g" }, false, true],
     ["several sessions", null, false, false],
     ["sample data", { id: "g" }, true, false],

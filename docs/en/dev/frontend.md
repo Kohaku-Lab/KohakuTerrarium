@@ -14,7 +14,7 @@ tree, store design, WebSocket protocols, and how to add a view.
 ## Dev loop
 
 Source lives in `src/kohakuterrarium-frontend/`. Built output lands in
-`src/kohakuterrarium/web_dist/` (configured in `vite.config.js:48`),
+`src/kohakuterrarium/web_dist/` (configured in `vite.config.js`),
 where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 

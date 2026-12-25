@@ -1,42 +1,38 @@
 ---
 title: 教程
-summary: 一步一步带你做：从第一只生物到团队、包和服务器。
+summary: 一步步带你从零跑起一个 Agent。
 tags:
   - tutorials
   - overview
 ---
 # 教程
 
-每一篇教程都做出一样东西，例如你的第一只生物，或两只一起工作的生物。需要的步骤都在里面，也会说每一步在做什么。
+教程是上手 KohakuTerrarium 的引导路线。每一篇只讲一项能力，从头到尾做一遍。一次读一篇，边读边敲命令。
 
-想知道为什么这样设计，看[概念](../concepts/README.md)。
-要查字段和参数，看[参考](../reference/README.md)。
-要完成某件具体的事，看[使用指南](../guides/README.md)。
+指南回答“某件事怎么做”，参考用来查，概念文档解释为什么设计成这样。教程是把它们串起来的桥：亲手做出一个具体的东西，一个想法就真正想通了。
 
-## 开始
+## 阅读顺序
 
-- [第一只生物](first-creature.md)：拿一只现成的生物来运行，再改成自己的。
-- [第一个生态瓶](first-terrarium.md)：用频道和输出接线让两只生物合作，再加一只和你对话的生物。
-- [第一次从 Python 使用](first-python-embedding.md)：在自己的程序里跑 Agent、给它工具、存下会话再恢复。
-- [第一个自定义工具](first-custom-tool.md)：写一个 Python 工具、注册它、接到生物的配置文件。
-- [第一个插件](first-plugin.md)：在每次调用工具前检查，在每次问模型前加上内容。
-- [第一个包](first-package.md)：把工具、有设置的插件和生物放进一个用 `kt install` 安装的文件夹。
-- [在 Studio 做第一个包](first-package-in-studio.md)：在网页上做一只有自己工具的生物，带到另一台电脑。
-- [分享包](sharing-a-package.md)：用 git 地址给别人、发布下一个版本、上架到市场。
+1. [第一只生物](first-creature.md)：安装、登录、运行、继续对话、改成自己的、加一个工具。单个 Agent 的完整流程走一遍。
+2. [第一个生态瓶](first-terrarium.md)：用频道把两只生物连起来，看消息怎么流动，也见识一下实实在在的局限。
+3. [第一次从 Python 使用](first-python-embedding.md)：在 Python 脚本里驱动一只生物。Agent 是程序里的对象，不只是命令行工具。
+4. [第一个自定义工具](first-custom-tool.md)：写一个 `BaseTool` 子类，在配置里注册，让模型调用它。
+5. [第一个插件](first-plugin.md)：在框架的接缝处加行为：一个往提示词里注入内容，一个给工具调用把关。
+6. [第一个包](first-package.md)：把一个工具、一个带设置项的插件和一只生物放进同一个文件夹，让 `kt install` 能装。
+7. [在 Studio 做第一个包](first-package-in-studio.md)：在网页上做一只带自有工具的生物，搬到另一台电脑上。
+8. [分享包](sharing-a-package.md)：用 git 地址发给别人、发布下一个版本、上架到市场。
 
-## 在服务器上跑起来之后
+## 跑到服务器上以后
 
-- [给你的主机加锁](locking-down-your-host.md)：四个级别，一级比一级严，
-  从什么都不用做，到主机令牌、管理员密码、每个人自己的登录。
-  这里只有要复制粘贴的命令；为什么这样设计，
-  看[登录与令牌](../guides/authentication.md)。
-
-每篇教程都假设你已经做完[快速开始](../guides/getting-started.md)。
+[给你的主机加锁](locking-down-your-host.md)：四个级别的认证，从自己电脑上什么都不设，到主机 Token、管理员密码和账号。[登录与 Token](../guides/authentication.md)里的原理可以跳过；这篇教程照着复制粘贴就行。
 
 <a id="参考"></a>
 
 ## 接着看
 
-- [使用指南](../guides/README.md)：怎么完成一件具体的事。
-- [概念](../concepts/README.md)：为什么是这样。
-- [参考](../reference/README.md)：每一个字段和接口。
+- [生物](../guides/creatures.md)：全部配置项。
+- [生态瓶](../guides/terrariums.md)：更复杂的拓扑。
+- [自定义模块](../guides/custom-modules.md)：不止写一个工具。
+- [插件](../guides/plugins.md)：每一个 hook，各自什么时候用。
+- [从 Python 使用](../guides/programmatic-usage.md)：完整的 Python 接口。
+- [概念](../concepts/README.md)：这一切背后的思路。

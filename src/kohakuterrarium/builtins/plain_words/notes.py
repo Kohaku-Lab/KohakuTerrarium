@@ -86,6 +86,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
         "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
     ),
+    "The program that runs this creature could not copy its conversation up to here, so it began a new one. It was given what was said before as text, without what its tools returned.": (
+        "跑這隻生物的程式沒辦法把到這裡為止的對話複製過來，所以開了一段新的。之前說過的話已經用文字交給它，但不含工具回傳的結果。",
+        "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果。",
+        "このクリーチャーを動かしているプログラムは、ここまでの会話を複製できなかったため、新しい会話を始めました。以前の内容はテキストで渡してありますが、ツールが返した結果は含まれていません。",
+        "이 크리처를 실행하는 프로그램이 여기까지의 대화를 복사하지 못해 새 대화를 시작했습니다. 전에 나눈 이야기는 텍스트로 전달했지만, 도구가 돌려준 결과는 들어 있지 않습니다.",
+        "Das Programm, das diese Kreatur ausführt, konnte sein Gespräch bis hierher nicht kopieren und hat ein neues begonnen. Was vorher gesagt wurde, hat sie als Text bekommen, ohne die Ergebnisse ihrer Werkzeuge.",
+    ),
+    "The program that runs this creature could not copy its conversation up to here, so it began a new one. It was given what was said before as text, without what its tools returned, and without the beginning, which was too long.": (
+        "跑這隻生物的程式沒辦法把到這裡為止的對話複製過來，所以開了一段新的。之前說過的話已經用文字交給它，但不含工具回傳的結果，開頭也因為太長而省略了。",
+        "运行这只生物的程序没能把聊天记录复制到这里，所以另开了新的。之前说过的内容已用纯文本交给它，但不包括当时工具返回的结果，开头部分也因为太长而略去了。",
+        "このクリーチャーを動かしているプログラムは、ここまでの会話を複製できなかったため、新しい会話を始めました。以前の内容はテキストで渡してありますが、ツールが返した結果と、長すぎた最初の部分は含まれていません。",
+        "이 크리처를 실행하는 프로그램이 여기까지의 대화를 복사하지 못해 새 대화를 시작했습니다. 전에 나눈 이야기는 텍스트로 전달했지만, 도구가 돌려준 결과와 너무 길었던 앞부분은 들어 있지 않습니다.",
+        "Das Programm, das diese Kreatur ausführt, konnte sein Gespräch bis hierher nicht kopieren und hat ein neues begonnen. Was vorher gesagt wurde, hat sie als Text bekommen, ohne die Ergebnisse ihrer Werkzeuge und ohne den Anfang, der zu lang war.",
+    ),
     "This session was on {machine} and goes on here now. What is still done on {machine} comes in as a branch once it is connected again. To work with it on {machine}, open it in the app or on the page of KT.": (
         "這段對話原本在 {machine} 上，現在在這裡繼續。{machine} 上之後還有進展的話，重新連上後會以分支加進來。想在 {machine} 上繼續，請用 KT 的 app 或網頁打開它。",
         "这个对话原来在 {machine} 上，现在在这里继续。{machine} 上如果还有新内容，重新连上后会作为分支加进来。想在 {machine} 上继续，请用应用或网页打开它。",
@@ -122,14 +136,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{service} hat {n} Bilder abgelehnt, darum macht der Sub-Agent {agent} ohne sie weiter.",
     ),
     "{service} refused {n} picture, so the side question goes on without it.": (
-        "{service} 拒絕了 {n} 張圖片，所以「順便問一下」略過它繼續做下去。",
+        "{service} 拒絕了 {n} 張圖片，所以順便問的那段略過它繼續做下去。",
         "{service} 拒绝了 {n} 张图片，所以“顺便问一下”跳过它继续做下去。",
         "{service} が画像 {n} 枚を拒否したため、サイド会話はそれなしで続けます。",
         "{service}에서 이미지 {n}장을 거부하여 곁가지 질문은 이미지 없이 계속됩니다.",
         "{service} hat {n} Bild abgelehnt, darum geht die Nebenfrage ohne es weiter.",
     ),
     "{service} refused {n} pictures, so the side question goes on without them.": (
-        "{service} 拒絕了 {n} 張圖片，所以「順便問一下」略過它們繼續做下去。",
+        "{service} 拒絕了 {n} 張圖片，所以順便問的那段略過它們繼續做下去。",
         "{service} 拒绝了 {n} 张图片，所以“顺便问一下”跳过它们继续做下去。",
         "{service} が画像 {n} 枚を拒否したため、サイド会話はそれらなしで続けます。",
         "{service}에서 이미지 {n}장을 거부하여 곁가지 질문은 이미지 없이 계속됩니다.",
@@ -164,14 +178,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{service} hat {n} Aufnahmen abgelehnt, darum macht der Sub-Agent {agent} ohne sie weiter.",
     ),
     "{service} refused {n} recording, so the side question goes on without it.": (
-        "{service} 拒絕了 {n} 段錄音或影片，所以「順便問一下」略過它繼續做下去。",
+        "{service} 拒絕了 {n} 段錄音或影片，所以順便問的那段略過它繼續做下去。",
         "{service} 拒绝了 {n} 段录音或视频，所以“顺便问一下”跳过它继续做下去。",
         "{service} が音声・動画 {n} 件を拒否したため、「ちなみに」の質問はそれなしで続けます。",
         "{service}에서 음성·동영상 {n}개를 거부해 곁가지 질문이 그것 없이 계속합니다.",
         "{service} hat {n} Aufnahme abgelehnt, darum geht die Nebenfrage ohne sie weiter.",
     ),
     "{service} refused {n} recordings, so the side question goes on without them.": (
-        "{service} 拒絕了 {n} 段錄音或影片，所以「順便問一下」略過它們繼續做下去。",
+        "{service} 拒絕了 {n} 段錄音或影片，所以順便問的那段略過它們繼續做下去。",
         "{service} 拒绝了 {n} 段录音或视频，所以“顺便问一下”跳过它们继续做下去。",
         "{service} が音声・動画 {n} 件を拒否したため、「ちなみに」の質問はそれらなしで続けます。",
         "{service}에서 음성·동영상 {n}개를 거부해 곁가지 질문이 그것들 없이 계속합니다.",
@@ -346,7 +360,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Das Plugin „{part}“ gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     ),
     "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once you allow {name} more.": (
-        "{name} 和它底下的生物共用的 ${limit} 金額上限用完了。你讓 {name} 多花一些，這隻生物就會繼續。",
+        "{name} 和它開出來的生物共用的 ${limit} 金額上限到了。你讓 {name} 多用一些，這隻生物就會繼續。",
         "{name} 和它下面的生物共用的 ${limit} 花费上限已经用完。给 {name} 放宽之后，这只生物会接着做。",
         "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} にもっと使うことを許すと、このクリーチャーは続けます。",
         "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용하면 이 크리처도 계속합니다.",

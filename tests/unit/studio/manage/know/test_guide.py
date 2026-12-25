@@ -1,7 +1,6 @@
 """``studio/manage/know/guide.py``: the documentation, listed, searched and read."""
 
 import os
-import re
 
 import pytest
 
@@ -188,12 +187,8 @@ def test_every_page_has_a_title_and_a_summary(language):
         assert page.title and page.summary, page.path
 
 
-def test_the_page_knows_what_has_no_translation():
-    """``platform/links/guide.js`` opens these in English."""
-    frontend = guide.docs_root().parent / "src/kohakuterrarium-frontend/src"
-    script = (frontend / "platform/links/guide.js").read_text("utf-8")
-    listed = re.search(r"ENGLISH_ONLY = \[(.*?)\]", script, re.S)[1]
+def test_every_page_has_its_translations():
+    """``platform/links/guide.js`` opens a page in the language of the app without asking."""
     for language in ("zh-TW", "zh-CN"):
         folder = guide.docs_root() / language
-        missing = {p for p in guide.pages("en") if not (folder / f"{p}.md").exists()}
-        assert set(re.findall(r'"([^"]+)"', listed)) == missing
+        assert [p for p in guide.pages("en") if not (folder / f"{p}.md").exists()] == []

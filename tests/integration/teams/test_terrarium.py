@@ -195,6 +195,9 @@ class _ChatSocket:
         self.ready.set()
         await asyncio.Future()
 
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
+
     async def send_json(self, frame):
         if frame.get("type") == "text":
             self.replies.put_nowait((frame["source"], frame["content"]))

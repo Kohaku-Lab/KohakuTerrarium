@@ -258,9 +258,9 @@ export default {
     "settings.models.ownPrice.hint":
       "每百万 Token 的美元价格，你付的和 KT 知道的不同时填写。留空就用 KT 的价格。",
     "settings.models.ownPrice.unknown":
-      "KT 没有这个模型的价格，所以它花的钱哪里都不算，金额上限也不算。请填你付的价格（每百万 Token 多少美元），免费的填 0。",
+      "KT 没有这个模型的价格，所以它花的钱哪里都不算，花费上限也不算。请填你付的价格（每百万 Token 多少美元），免费的填 0。",
     "settings.models.ownPrice.subscription":
-      "这个模型由订阅支付。价格只用来说明按 API 计价是多少，金额上限不计算它。",
+      "这个模型由订阅支付。价格只用来说明按 API 计价是多少，花费上限不计算它。",
     "settings.models.ownPrice.none": "价格未知",
     "settings.models.ownPrice.yours": "你填的价格",
     "settings.models.search": "搜索名称、模型或供应商",
