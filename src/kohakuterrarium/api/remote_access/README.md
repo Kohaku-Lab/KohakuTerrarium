@@ -29,7 +29,7 @@ agent  --> address --> entrance (own port) --> agents' door --> sign-in, or the 
 | `check/outside.py` | KT asks its own address unpaired; the gate signs its refusal |
 | `ways/` | how an address leads to the entrance: `home.py`, `cloudflare/`, `ngrok.py`, listed in `all.py`; `tunneled.py` is what the tunnels share, `download.py` gets a way's program after the user agreed |
 | `ways/setup/` | what a fixed address needs once: log in and choose a name, or paste a key |
-| `serving/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
+| `hosting/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
 | `routes.py` | `/api/remote-access`, for whoever runs this KT (`require_operator`), from anywhere |
 | `own_phones.py` | `/api/remote-access/mine`, for an account that does not run this KT: its own phones and nothing else |
 | `control.py` | the same routes for `kt serve tunnel`, signed with a key file in the config folder, from this computer only |

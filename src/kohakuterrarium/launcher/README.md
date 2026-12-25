@@ -4,14 +4,13 @@ Starts the packaged app. It keeps several releases of KT side by side in the fol
 `runtime/`, names one of them as the one to start, and updates or repairs them.
 
 It must run when the rest of KT does not. So nothing here imports from the rest of
-`kohakuterrarium`; `serving/android.py` alone does.
+`kohakuterrarium`.
 
 | Module | What it holds |
 |--------|---------------|
 | `bootloader.py`, `pointer.py` | prepare the folders and hand over to the release that is named |
 | `sidecar.py` | the entry of the Tauri desktop app: the server for its window |
 | `terminal.py`, `interpreter_mode.py` | the entry of the one-line install; the app behaving as `python` |
-| `serving/android.py` | the entry of the Android app |
 | `feeds.py`, `tags.py`, `downloader.py`, `urls.py`, `trust.py` | which release there is, its download, and whom to trust for it |
 | `update_runner.py`, `tree_ops.py`, `versions.py`, `_lock.py` | installing, updating, going back; one at a time |
 | `keeping.py`, `old_copies.py` | which releases stay to go back to, and the removal of the others by KT or by the user |

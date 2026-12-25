@@ -1,4 +1,4 @@
-# builtins/ktui/
+# terminal/ktui/
 
 KohakuTerrarium's terminal front end on [kohakutui](https://github.com/KohakuBlueleaf/KohakuTUI): one shell for
 every creature of a running engine, rendered inline (scrollback), hybrid or full screen. Run it with `kt run <creature> --mode ktui` or
@@ -357,4 +357,4 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 - `kohakuterrarium.llm.profiles` (presets, API keys, default model) and
   `studio.identity.mcp.servers` (MCP list) for `/model` and `/config`
 - `kohakuterrarium.studio.identity.llm` (providers, their model lists, saving a preset) and
-  `external.access` (which models a creature may use) for `/model`
+  `llm.profiles.access` (which models a creature may use) for `/model`

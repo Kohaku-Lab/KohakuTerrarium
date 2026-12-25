@@ -27,7 +27,7 @@ Comment + code + docstring are all for **WHAT**. *How* and *why* live in `docs/`
 1. No imports inside functions (except optional dependencies). What only one path of a module needs and is slow to load is named at the top with `deferred("package.module:name")` (`utils/deferred.py`)
 2. Groups in this order: built-in modules, third-party packages, KohakuTerrarium modules
 3. Within a group: `import` before `from`, shorter paths before longer ones (by dot count), then a-z
-4. Imports go one way, from the upper packages to the lower ones, without cycles (`docs/en/dev/dependency-graph.md`)
+4. A package imports its own layer and those below, in the order of `scripts/dep_graph_layers.json` (`docs/en/dev/dependency-graph.md`)
 
 ### Python Style
 - Python 3.10+ (CI runs 3.12 through 3.14); modern type hints: `list`, `tuple`, `dict`, `X | None` (NOT `List`, `Tuple`, `Dict`, `Optional`, `Union`)
@@ -138,7 +138,7 @@ A creature the user adds is privileged; one spawned by a creature is not; a reci
 
 ### Machines
 
-A host and its workers form a laboratory (`laboratory/`). A graph may have creatures on several of them. The host keeps a copy of every session; when a worker is away its creatures are shown as away and come back with it. A new operation on a creature must work across that line: write it as an operation of `studio/node/`, never against an engine found locally.
+A host and its workers form a laboratory (`laboratory/`, `machines/`). A graph may have creatures on several of them. The host keeps a copy of every session; when a worker is away its creatures are shown as away and come back with it. A new operation on a creature must work across that line: write it as an operation of `studio/node/`, never against an engine found locally.
 
 ### When a model service does not answer
 
@@ -218,7 +218,7 @@ Two payloads reach the model each turn: the system prompt and the native tool sc
 - A module of `api/routes/` declares the `Router` of `api/routing.py`, not FastAPI's `APIRouter`: its routes are analysed at their first request, not at the start of the server.
 - What a server starts and stops, and in which order, is in `api/lifespan.py`, one path for every mode.
 - Console commands start in `doors.py`, which needs only the standard library, so that an install that is not whole is told in sentences.
-- `launcher/` imports nothing from the rest of `kohakuterrarium` (`android.py` excepted): it must run when the rest does not.
+- `launcher/` imports nothing from the rest of `kohakuterrarium`: it must run when the rest does not.
 - MCP servers a creature uses (`mcp/`) are reached through meta-tools (`mcp_list`, `mcp_call`, ...), never injected as tools of their own; KT as an MCP server is `mcp_server/`.
 
 ## Where things are
@@ -231,9 +231,12 @@ Everything below is in `src/kohakuterrarium/`. Each package describes itself in 
 | `modules/`, `builtins/`, `builtin_skills/` | the protocols (input, trigger, tool, output, sub-agent, plugin, command), what ships with KT, its docs for the model |
 | `llm/`, `parsing/`, `prompt/`, `skills/`, `commands/` | providers and presets, the stream parser, prompt assembly, skills, commands of the text formats |
 | `session/` | session files: store, history, resume, search, migrations |
-| `terrarium/`, `laboratory/` | the engine with graphs, channels, recipes, Drives; the line between machines |
+| `terrarium/` | the engine: graphs, channels, recipes, Drives |
+| `laboratory/`, `machines/` | the line between machines; what runs at both ends of it |
 | `studio/` | management; also Gems (`gems/`: creatures that wake by themselves), Symbionts (`symbionts/`: outside agents that manage KT) and chat apps (`chat/`) |
-| `api/`, `cli/`, `serving/`, `link/` | the server, the command `kt`, web and desktop launch, the client an outside agent uses |
+| `api/`, `serving/` | the server; the web server and the desktop app as programs |
+| `cli/`, `terminal/`, `link/` | the command `kt`; the interfaces in a terminal (rich, KohakuTUI, textual); the client an outside agent uses |
+| `hosting/` | KT on this computer: installs, start at login, tunnels |
 | `browser/`, `computer/`, `screen/` | screens a creature works on, live for the user |
 | `packages/`, `external/`, `mcp/`, `mcp_server/` | packages and marketplace, creatures run by other programs, MCP in both directions |
 | `looks/`, `stickers/` | pictures of creatures, sticker packs |

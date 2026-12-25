@@ -1,4 +1,4 @@
-# builtins/tui/
+# terminal/textual/
 
 Full-screen terminal UI for agent interaction, built on the Textual framework.
 Provides a split-pane layout with an output area, tabbed side panel (status,

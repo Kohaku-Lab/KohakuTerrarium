@@ -1,4 +1,4 @@
-# builtins/cli_rich/
+# terminal/rich/
 
 Inline rich CLI mode, the default interactive experience for `kt run`.
 Uses **one** `prompt_toolkit.Application` as the sole renderer at the bottom
@@ -85,6 +85,6 @@ framework: `core/events`, `modules/input/base`, `modules/output/base`,
 
 ## See also
 
-- `../tui/`: alternative full-screen Textual UI (`--mode tui`)
+- `../textual/`: alternative full-screen Textual UI (`--mode tui`)
 - `../user_commands/README.md`: slash commands the completer surfaces
 - `../../cli/run/run.py`: where `RichCLIApp` is launched
