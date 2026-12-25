@@ -215,7 +215,10 @@ async def _triggers(caller: Caller, address: str) -> Any:
 
 async def _memory(caller: Caller, address: str) -> Any:
     names = _parts(address, 2)
-    return None if names is None else await read_memory(*names, caller.service())
+    if names is None:
+        return None
+    session_id, creature = names
+    return await read_memory(session_id, creature, caller.service())
 
 
 async def _of_creature(
