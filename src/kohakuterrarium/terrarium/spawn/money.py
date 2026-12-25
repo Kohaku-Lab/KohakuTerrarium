@@ -98,8 +98,11 @@ class MoneyOfTeams:
 
     def _known(self, creature: "Creature") -> "Team":
         """The team as last known, without what those here cost."""
-        members = dict(self._relatives(creature))
-        for one in self._engine._creatures.values():
+        here = self._engine._creatures.values()
+        gone = {cid for one in here for cid in _gone_ids(_saved(one).get(GONE) or {})}
+        relatives = self._relatives(creature).items()
+        members = {cid: one for cid, one in relatives if cid not in gone}
+        for one in here:
             members[one.creature_id] = self._here(one)
         return Team(members)
 
@@ -314,6 +317,7 @@ class MoneyOfTeams:
         one, link = self._here(creature), None
         creator = one.of or one.parent_id
         cost = {**await self.cost_of(creature), "name": creature.name, "of": one.of}
+        cost["former_ids"] = list(one.former_ids)
         if creator not in self._engine._creatures:
             link = getattr(self._engine, "_group_link", None)
         if link is not None:
@@ -468,6 +472,11 @@ def _cost_gone(creature: "Creature") -> dict[str, float]:
     return total
 
 
+def _gone_ids(gone: Mapping[str, Mapping[str, Any]]) -> set[str]:
+    """The ids that those in ``gone`` have and had."""
+    return {*gone, *(old for row in gone.values() for old in row.get("former_ids", ()))}
+
+
 def _add_gone(creature: "Creature", costs: Mapping[str, Mapping[str, Any]]) -> None:
     """Count those that are gone, by id with their names, each once with the most it is
     known to cost."""
@@ -475,8 +484,14 @@ def _add_gone(creature: "Creature", costs: Mapping[str, Mapping[str, Any]]) -> N
     for cid, cost in costs.items():
         if not any(cost_fields(cost).values()):
             continue
+        if cid not in gone and cid in _gone_ids(gone):
+            continue
+        former = list(cost.get("former_ids") or ())
+        for old in former:
+            gone.pop(old, None)
         if paid_usd(cost) >= paid_usd(gone.get(cid) or no_cost()):
-            gone[cid] = {**cost_fields(cost), "name": str(cost.get("name") or cid)}
+            name = str(cost.get("name") or cid)
+            gone[cid] = {**cost_fields(cost), "name": name, "former_ids": former}
     _save(creature, GONE, gone)
 
 

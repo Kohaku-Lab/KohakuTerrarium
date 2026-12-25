@@ -364,11 +364,12 @@ def file_note_text(note: dict) -> str:
                 else "What the model of a sub-agent or a compaction costs"
             )
             why = (
-                "a subscription pays for it"
+                "a subscription pays for it."
                 if note["why"] == "subscription"
-                else "KT does not know its price"
+                else "KT does not know its price. You can give it in Settings → Models, "
+                "under Price; from then on it counts."
             )
-            return f"{who} is not counted for the money limit: {why}."
+            return f"{who} is not counted for the money limit: {why}"
         case "plugin_failed":
             why = str(note["error"]).partition("\n")[0]
             return (
