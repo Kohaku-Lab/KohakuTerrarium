@@ -75,6 +75,8 @@ _BOOTSTRAP_FLAG = "bootstrap_completed"
 
 # The pause after each file that is read while lists are shown.
 _BETWEEN_SECONDS = 0.002
+# When the first look tries files again that somebody opens or makes just then.
+_AGAIN_SECONDS = (0.05, 0.2, 0.5)
 
 
 def sidecar_path_for(session_dir: Path) -> Path:
@@ -144,6 +146,11 @@ def _first_look(instance: SessionIndex, *, full: bool, behind: bool = False) -> 
         report = _run_reconcile(
             instance, instance.session_dir, full=full, on_read=on_read, **one_reader
         )
+        for pause in _AGAIN_SECONDS:
+            if report.aborted or not report.in_the_making:
+                break
+            instance._ending.wait(pause)
+            report = _run_reconcile(instance, instance.session_dir)
         if not report.aborted:
             instance.meta_put(_BOOTSTRAP_FLAG, "1")
             instance.all_read()
