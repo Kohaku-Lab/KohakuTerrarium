@@ -17,7 +17,7 @@ from kohakuterrarium.cli.config.prompts import (
     prompt_variation_groups as _prompt_variation_groups,
 )
 from kohakuterrarium.cli.identity.backend import print_look
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import cells
 from kohakuterrarium.llm.presets.catalog import successor_of
 from kohakuterrarium.llm.profiles.backend_registry import model_fields
@@ -111,10 +111,10 @@ def show_cli(name: str) -> int:
     try:
         profile = get_profile_for_identifier(name)
     except ValueError as e:
-        print(str(e))
+        print(reason(e))
         return 1
     if not profile:
-        print(str(unresolved_model(name)))
+        print(reason(unresolved_model(name)))
         return 1
     print(_format_profile(profile))
     if newer := successor_of(profile.provider, profile.name):
@@ -133,7 +133,7 @@ def add_or_update_cli(name: str | None = None) -> int:
             existing = None
     profile_name = arg_name or _prompt("Name")
     if not profile_name:
-        print("A name is required.")
+        print(say("A name is required."))
         return 1
 
     providers = sorted(load_backends().keys())
@@ -143,7 +143,7 @@ def add_or_update_cli(name: str | None = None) -> int:
     provider_name = _prompt_choice("Provider", providers, default_prov)
     model = _prompt("API model name", existing.model if existing else "")
     if not model:
-        print("Model is required.")
+        print(say("A model is required."))
         return 1
 
     existing_preset = (
@@ -172,11 +172,11 @@ def add_or_update_cli(name: str | None = None) -> int:
         ),
     )
     identifier = f"{profile.provider}/{profile.name}"
-    print(f"Saved model: {identifier}")
+    print(say("Saved model: {name}", name=identifier))
     print_look(provider_name, model)
-    if _confirm("Set as default model?", default=False):
+    if _confirm(say("Make it the default model?"), default=False):
         set_default(identifier)
-        print(f"Default model set to: {identifier}")
+        print(say("Default model: {name}", name=identifier))
     return 0
 
 
@@ -185,20 +185,19 @@ def delete_cli(name: str) -> int:
     try:
         profile = get_profile_for_identifier(name)
     except ValueError as e:
-        print(str(e))
+        print(reason(e))
         return 1
     if not profile:
-        print(f"Model not found: {name}")
+        print(reason(unresolved_model(name)))
         return 1
-    if not _confirm(
-        f"Delete model '{profile.provider}/{profile.name}'?", default=False
-    ):
-        print("Cancelled.")
+    identifier = f"{profile.provider}/{profile.name}"
+    if not _confirm(say("Delete the model {name}?", name=identifier), default=False):
+        print(say("Cancelled."))
         return 0
     if remove_profile(profile.name, profile.provider):
-        print(f"Deleted model: {profile.provider}/{profile.name}")
+        print(say("Deleted model: {name}", name=identifier))
         return 0
-    print(f"Model not found: {name}")
+    print(reason(unresolved_model(name)))
     return 1
 
 
@@ -209,7 +208,7 @@ def default_cli(name: str | None) -> int:
         return 0
     identifier, error = resolve_and_set_default(name)
     if error:
-        print(error)
+        print(reason(error))
         return 1
-    print(f"Default model set to: {identifier}")
+    print(say("Default model: {name}", name=identifier))
     return 0

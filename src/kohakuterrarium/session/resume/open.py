@@ -13,6 +13,7 @@ from kohakuterrarium.session.migrations import (
     ensure_latest_version,
     latest_readable_version,
 )
+from kohakuterrarium.session.output.text_buffer import record_cut_off_texts
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.repair.mend import mend_if_broken
@@ -32,7 +33,8 @@ def open_store_with_migration(
 
     Migration resolves the newest readable file while preserving the original
     path in failures. Live resumes may request a writer lock, and what they write to
-    is looked through for damage first; preview consumers remain lock-free.
+    is looked through for damage first and gets the text its last process had begun;
+    preview consumers remain lock-free.
     """
     report_progress("opening")
     try:
@@ -60,6 +62,7 @@ def open_store_with_migration(
                 store.close(update_status=False)
                 return open_store_with_migration(session_path, writer_lock=True)
             reject_retired_writer(store)
+            record_cut_off_texts(store)
         except BaseException:
             store.close(update_status=False)
             raise

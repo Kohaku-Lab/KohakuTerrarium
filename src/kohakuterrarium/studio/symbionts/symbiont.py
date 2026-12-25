@@ -452,15 +452,12 @@ class LivingSymbiont:
     def _caller(self) -> Caller:
         return Caller("symbiont", self.symbiont.id, self.name)
 
+    @property
+    def creature_id(self) -> str:
+        """None: it runs outside KT."""
+        return ""
+
     async def _run(self, tool: str, args: dict[str, Any]) -> Outcome:
-        if tool == "kt_send":
-            to, text = (str(args.get(key) or "").strip() for key in ("to", "text"))
-            if text and letters.write(self._engine, to, self.name, text):
-                outcome = Outcome(
-                    f"{to} has it.", did={"do": "wrote", "session": to, "text": text}
-                )
-                self._note(outcome)
-                return outcome
         outcome = await self._manage.call(self._caller(), tool, args, book=self._book)
         self._note(outcome)
         return outcome

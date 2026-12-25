@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { findHost, probeHost } from "@/platform/hosts/probe"
+import { AGAIN_MS, findHost, isReachable, probeHost } from "@/platform/hosts/probe"
 import { stubServers } from "@/platform/hosts/testing/fakeServers"
 
 const URL_A = "http://a:1"
@@ -96,4 +96,27 @@ it("tells a server that does not know this website, and sends it only the key of
   expect(old).toMatchObject({ status: "page", wrong: true })
   expect(old.fetch.mock.calls.map((call) => call[1].headers)).toEqual([{ "X-KT-Page-Key": "old" }])
   expect((await probe({ pages }, { pageKey: "k" })).status).toBe("ok")
+})
+
+it("a look that hangs on a dead connection is asked again beside it, and the first answer counts", async () => {
+  vi.useFakeTimers()
+  const given = []
+  const answers = [() => new Promise(() => {}), async () => ({ ok: true, json: async () => ({}) })]
+  vi.stubGlobal("fetch", (url, { signal }) => (given.push(signal), answers.shift()()))
+  const look = isReachable("", 5000)
+  await vi.advanceTimersByTimeAsync(AGAIN_MS + 10)
+  expect(await look).toBe(true)
+  expect(given.map((signal) => signal.aborted)).toEqual([true, false])
+  const nobody = vi.fn(
+    (url, { signal }) =>
+      new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("over")))),
+  )
+  vi.stubGlobal("fetch", nobody)
+  const silent = isReachable("", 5000)
+  await vi.advanceTimersByTimeAsync(5001)
+  expect(await silent).toBe(false)
+  const asked = nobody.mock.calls.length
+  await vi.advanceTimersByTimeAsync(20000)
+  expect(nobody).toHaveBeenCalledTimes(asked)
+  vi.useRealTimers()
 })

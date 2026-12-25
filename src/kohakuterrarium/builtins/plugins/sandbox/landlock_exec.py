@@ -2,10 +2,12 @@
 
 Usage: ``python -I -S landlock_exec.py --grants-fd N -- argv...``, where
 file descriptor ``N`` holds a JSON list of paths; it is closed before the
-command starts. The listed paths (directories or files) stay writable; every
-other write is refused by the kernel for the command and all of its
-descendants. Reads, execution and network are left open. Any failure to apply
-the policy exits 126 instead of running the command unconfined.
+command starts. ``--grants-file PATH`` reads the list from a file and removes it,
+for a command that is started by somebody who passes no descriptors on. The
+listed paths (directories or files) stay writable; every other write is refused
+by the kernel for the command and all of its descendants. Reads, execution and
+network are left open. Any failure to apply the policy exits 126 instead of
+running the command unconfined.
 
 Runs by file path before the command starts, so it imports only the stdlib.
 """
@@ -25,6 +27,7 @@ _RULE_PATH_BENEATH = 1
 _PR_SET_NO_NEW_PRIVS = 38
 
 GRANTS_FD_FLAG = "--grants-fd"
+GRANTS_FILE_FLAG = "--grants-file"
 
 WRITE_FILE = 1 << 1
 REMOVE_DIR = 1 << 4
@@ -140,19 +143,36 @@ def _add_path(libc: ctypes.CDLL, ruleset: int, path: str, handled: int) -> None:
 def read_grants(fd: int) -> list[str]:
     """The JSON list of paths read from ``fd`` to its end; closes ``fd``."""
     with open(fd, "rb", closefd=True) as stream:
-        paths = json.loads(stream.read())
+        return _paths_in(stream.read())
+
+
+def read_grants_file(path: str) -> list[str]:
+    """The JSON list of paths in the file ``path``, which is removed."""
+    with open(path, "rb") as stream:
+        data = stream.read()
+    os.unlink(path)
+    return _paths_in(data)
+
+
+def _paths_in(data: bytes) -> list[str]:
+    paths = json.loads(data)
     if not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
         raise ValueError("grants must be a JSON list of paths")
     return paths
 
 
 def main(args: list[str]) -> int:
-    """Apply the policy behind ``--grants-fd``, then exec the command after ``--``."""
-    if len(args) < 4 or args[0] != GRANTS_FD_FLAG or args[2] != "--":
+    """Apply the policy the first argument names, then exec the command after ``--``."""
+    flags = (GRANTS_FD_FLAG, GRANTS_FILE_FLAG)
+    if len(args) < 4 or args[0] not in flags or args[2] != "--":
         sys.stderr.write(f"usage: landlock_exec.py {GRANTS_FD_FLAG} N -- argv...\n")
         return 2
     try:
-        restrict_writes(read_grants(int(args[1])))
+        if args[0] == GRANTS_FILE_FLAG:
+            grants = read_grants_file(args[1])
+        else:
+            grants = read_grants(int(args[1]))
+        restrict_writes(grants)
     except (OSError, ValueError, TypeError) as exc:
         sys.stderr.write(f"kt sandbox: cannot apply Landlock policy: {exc}\n")
         return 126

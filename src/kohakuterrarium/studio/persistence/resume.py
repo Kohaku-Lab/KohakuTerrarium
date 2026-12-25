@@ -6,15 +6,13 @@ layer adds lifecycle metadata and returns a ``Session`` handle.
 
 import asyncio
 import os
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
 from pathlib import Path
 from typing import Any
-from weakref import WeakValueDictionary
 
-from kohakuterrarium.errors import SessionNotFoundError
-from kohakuterrarium.session.files import session_key
+from kohakuterrarium.errors import EndedMeanwhileError, SessionNotFoundError
 from kohakuterrarium.session.last_run import leave_open_turns
-from kohakuterrarium.session.machines import is_of_worker, take_from_worker
+from kohakuterrarium.session.machines.holder import is_of_worker, take_from_worker
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -22,10 +20,15 @@ from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
-from kohakuterrarium.session.unanswered import cut_short, note_unanswered
+from kohakuterrarium.session.machines.unanswered import cut_short, note_unanswered
+from kohakuterrarium.session.store.lifecycle.open import finish_owned
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
-from kohakuterrarium.studio.persistence.one_resume import FileResumes, one_resume
+from kohakuterrarium.studio.persistence.one_resume import (
+    GaveWayError,
+    giving_way,
+    one_resume,
+)
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
@@ -53,10 +56,6 @@ from kohakuterrarium.studio._runtime import as_engine
 logger = get_logger(__name__)
 
 
-# By session file: what the engine of this process is resuming.
-_resuming: WeakValueDictionary[str, FileResumes] = WeakValueDictionary()
-
-
 async def resume_session(
     service: "TerrariumService",
     path: Path | str,
@@ -78,7 +77,8 @@ async def resume_session(
     before belongs to this computer from then on, under the same id. One that runs
     already, here or on a worker, stays as it is and is the answer. Who asks for a
     file while it is being resumed hears how far that is and gets its session. A file
-    that somebody else is just opening is waited for.
+    that somebody else is just opening is waited for. Raises
+    :class:`EndedMeanwhileError` when the session is deleted or stopped meanwhile.
     """
     path = Path(path)
     # Reject missing paths before the resume layer can create an empty SQLite
@@ -111,21 +111,31 @@ async def _resume_from(
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
     connected = getattr(service, "connected_nodes", tuple)()
     cut = await asyncio.to_thread(cut_short, path, HOST_NODE, connected)
-    resumed = await job_here(
-        service,
-        "sessions.resume",
-        path=str(path),
-        **asked,
-        from_worker=from_worker,
-        ends=known,
-        cut=cut,
-        apart=ids_taken(service, resumes=normalize_session_stem(path)),
+    resumed = await _unless_ended(
+        job_here(
+            service,
+            "sessions.resume",
+            path=str(path),
+            **asked,
+            from_worker=from_worker,
+            ends=known,
+            cut=cut,
+            apart=ids_taken(service, resumes=normalize_session_stem(path)),
+        )
     )
     session = Session(**resumed)
     if from_worker:
         resumed_on(service, session.session_id, HOST_NODE, known)
     await hear_again(service)
     return session
+
+
+async def _unless_ended(work: Coroutine[Any, Any, Any]) -> Any:
+    """Do ``work``, a step of a resume that a deletion or a stop of the session ends."""
+    try:
+        return await giving_way(work)
+    except GaveWayError as exc:
+        raise EndedMeanwhileError(exc.how) from exc
 
 
 @node_op("sessions.resume", job=True)
@@ -138,18 +148,16 @@ async def resume_on_node(
     and gets its session.
     """
     file = Path(request["path"])
-    resumes = _resuming.setdefault(session_key(file), FileResumes())
 
     def report(phase: str, done: int | None, total: int | None) -> None:
         progress(phase=phase, done=done, total=total)
-        resumes.report(phase, done, total)
 
-    async with resumes.turn(progress):
-        with progress_sink(report):
+    with progress_sink(report):
+        async with one_resume(file):
             running = running_here(service, file)
             if running is not None and running[0] in meta_for(service):
                 return session_handle(as_engine(service), running[0]).to_dict()
-            return await once_open(lambda: _resume(service, **request))
+            return await _unless_ended(once_open(lambda: _resume(service, **request)))
 
 
 async def _resume(
@@ -194,6 +202,34 @@ async def _resume(
             io="hosted",
             **options,
         )
+    # From here on it runs: who cancels this finds a session that can be stopped.
+    return await finish_owned(
+        _register(
+            service,
+            sid,
+            file,
+            ends=ends if from_worker else None,
+            from_worker=from_worker,
+            cut=cut,
+            last_run=last_run,
+            restore_runs=restore_runs,
+        )
+    )
+
+
+async def _register(
+    service: Any,
+    sid: str,
+    file: Path,
+    *,
+    ends: Mapping[str, int] | None,
+    from_worker: bool,
+    cut: Mapping[str, Any] | None,
+    last_run: dict[str, Any],
+    restore_runs: bool,
+) -> dict[str, Any]:
+    """Make an adopted session one of Studio, as :func:`_resume` was asked to."""
+    engine = as_engine(service)
     _drop_replay_history(engine, sid)
 
     # Lifecycle registries must contain resumed graphs so listing and lookup
@@ -223,7 +259,7 @@ async def _resume(
         stores_for(service)[sid] = store
         await asyncio.to_thread(_index_hooks.attach, sid, store)
     _summary.track(engine)
-    if any(last_run.values()):
+    if last_run:
         await apply_run_classes(engine, sid, **last_run, nudge=False, send_inputs=False)
 
     await seat_who_asks(engine, sid)
@@ -231,7 +267,7 @@ async def _resume(
         "Resumed session registered with studio",
         session_id=sid,
         kind=kind,
-        path=path,
+        path=str(file),
     )
     return session_handle(engine, sid).to_dict()
 

@@ -12,12 +12,12 @@ WORDS = {
     "Your account is limited on this server and cannot run /{name}.": (
         "你的帳號在這台伺服器上受到限制，不能執行 /{name}。"
     ),
-    "No agent context.": "這裡沒有可用的生物。",
-    "no creature context": "這裡沒有可用的生物",
+    "There is no creature here.": "這裡沒有可用的生物。",
+    "no creature here": "這裡沒有可用的生物",
     "no focused creature": "沒有選取生物",
     "No creature selected": "沒有選取生物",
     "unknown creature: {name}": "沒有這隻生物：{name}",
-    "No agent / session store in context.": "這裡沒有生物，或沒有保存的工作階段。",
+    "There is no creature here, or no saved session.": "這裡沒有生物，或沒有儲存的工作階段。",
     "Failed to parse arguments: {error}": "無法解讀參數：{error}",
     "Working directory: {path}": "工作資料夾：{path}",
     "enabled": "已啟用",
@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "將目前工作階段分支到新檔案",
     "Show available commands": "顯示可用指令",
     "List running jobs for the focused creature": "列出目前這隻生物正在執行的工作",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear | from <project>": (
-        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | clear | from <專案>"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "顯示或修改記憶：[名稱] | set <名稱> <內容> | share <名稱> | keep <名稱> | delete <名稱> | before <名稱> | back <名稱> [編號] | clear | from <專案>"
     ),
     "<name>": "<名稱>",
     "<text>": "<內容>",
@@ -147,7 +147,7 @@ WORDS = {
     ),
     "{name}: no channels (single-creature setup?)": "{name}：沒有頻道（只有一隻生物？）",
     "Channels for {name}:": "{name} 的頻道：",
-    "listen: {channels}": "接收：{channels}",
+    "listen: {channels}": "收聽：{channels}",
     "send:   {channels}": "傳送：{channels}",
     "No jobs (executor unavailable)": "沒有工作（這裡不能執行工作）",
     "could not read jobs: {error}": "無法讀取工作：{error}",
@@ -165,7 +165,7 @@ WORDS = {
     "Compaction not configured.": "沒有設定壓縮。",
     "Compaction already in progress.": "正在壓縮中。",
     "Compaction already in progress": "正在壓縮中",
-    "Compaction unavailable — no controller is bound to this creature.": (
+    "Cannot compact: this creature has no controller.": (
         "無法壓縮：這隻生物沒有控制器。"
     ),
     "Compaction unavailable": "無法壓縮",
@@ -195,12 +195,12 @@ WORDS = {
     ),
     "Exiting session.": "正在結束工作階段。",
     "Are you sure you want to exit this session?": "確定要結束這個工作階段嗎？",
-    "This creature has no workspace controller.": "這隻生物不能切換工作資料夾。",
+    "The working folder of this creature cannot be switched.": "這隻生物不能切換工作資料夾。",
     "Working directory → {path}": "工作資料夾 → {path}",
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "設定面板需要終端機。在這裡請開啟應用程式的設定頁。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same changes, or\nedit {files} directly.": (
         "設定面板只在 Rich CLI 裡有。\n可以在命令列用 `kt config` 做同樣的修改，或\n直接編輯 {files}。"
     ),
     "Settings overlay unavailable in this frontend": "這個介面沒有設定面板",
@@ -209,8 +209,7 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "無法讀取系統提示詞：{error}",
     "(system prompt is empty)": "（系統提示詞是空的）",
-    "The model was told of these parts beside its messages. They become "
-    "part of the sent prompt with the next compaction: {parts}": (
+    "The model was told about these parts along with its messages. They become part of the system prompt with the next compaction: {parts}": (
         "這些部分已經隨訊息告訴模型了，下次壓縮時才會寫進系統提示詞：{parts}"
     ),
     # /help
@@ -221,13 +220,13 @@ WORDS = {
     "Submit message": "送出訊息",
     "Insert newline": "換行",
     "Go on in a new line": "接著寫下一行",
-    "Move in buffer (falls through to history at edges)": "在輸入中移動（到頭尾時改看歷史）",
+    "Move in the input (at its start or end: through the history)": "在輸入中移動（到頭尾時改看歷史）",
     "Force prev / next in history": "直接看上一則／下一則歷史",
     "Reverse-incremental history search": "邊打邊往回搜尋歷史",
     "Start / end of line": "行首／行尾",
     "Delete previous word": "刪除前一個詞",
-    "Kill to end / start of line": "剪下到行尾／行首",
-    "Yank (paste kill-ring)": "貼上剪下的文字",
+    "Cut to end / start of line": "剪下到行尾／行首",
+    "Paste what was cut last": "貼上剪下的文字",
     "Interrupt the running creature": "中斷執行中的生物",
     "Clear input, or Ctrl+C again to interrupt": "清除輸入，再按一次 Ctrl+C 就中斷",
     "Quit": "結束",
@@ -248,8 +247,8 @@ WORDS = {
         "Rich CLI 模型選擇（輸入不帶參數的 `/model` 開啟）："
     ),
     "Move through the models": "在模型清單中移動",
-    "Cycle variation option on the hovered row": "切換所在列的變體選項",
-    "Switch which variation group is being cycled": "換另一組變體",
+    "Switch the variation of the selected row": "切換所在列的變體選項",
+    "Go to another group of variations": "換另一組變體",
     "Apply the selected model + variations": "套用選取的模型與變體",
     "Cancel": "取消",
     "TUI model picker (opens on `/model` with no args or F3):": (
@@ -257,6 +256,10 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "記憶是空的",
+    "'{words}' still stands in '{name}'": "「{words}」還出現在「{name}」",
+    "Deleted: {names}. /memory back <name> brings one back": "已刪除：{names}。/memory back <名稱> 可以找回",
+    "Nothing is known of what '{name}' said before": "不知道「{name}」以前寫了什麼",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [編號] 會重新存入其中一份",
     "There is no former project '{name}' here": "這裡沒有以前的專案「{name}」",
     "{name} had {n} kept notes, and its folder is gone. If it is this project "
     "under its former name: /memory from {name}": (
@@ -277,7 +280,7 @@ WORDS = {
     "Deleted kept note '{name}'": "已刪除長期筆記「{name}」",
     "'{name}' is kept: later sessions have it too": "「{name}」會長期保留：之後的工作階段也有",
     "'{name}' is a team note: every creature of the graph has it": (
-        "「{name}」成為團隊筆記：圖中的每隻生物都有"
+        "「{name}」成為團隊筆記：同一關係圖裡的每隻生物都有"
     ),
     "Deleted {n} note": "已刪除 {n} 則筆記",
     "Deleted {n} notes": "已刪除 {n} 則筆記",
@@ -301,7 +304,7 @@ WORDS = {
         "切換：/model <provider>/<name>（例如 /model codex/gpt-6.2-sol、/model openai/gpt-6.2-sol@reasoning=high）"
     ),
     "Switch Model": "切換模型",
-    "No agent context for model switching.": "這裡沒有可以切換模型的生物。",
+    "There is no creature here whose model could be switched.": "這裡沒有可以切換模型的生物。",
     "Switched to: {name}": "已切換到：{name}",
     "Model switched to {name}": "模型已切換為 {name}",
     # /module, /plugin, /tool_options
@@ -322,8 +325,8 @@ WORDS = {
     "{n} opt": "{n} 個選項",
     "(priority {n})": "（優先度 {n}）",
     "from {origin}": "來自 {origin}",
-    "No runtime-mutable options.": "沒有執行時可改的選項。",
-    "{name} has no runtime-mutable options.": "{name} 沒有執行時可改的選項。",
+    "No options that can be changed while running.": "沒有執行時可改的選項。",
+    "{name} has no options that can be changed while running.": "{name} 沒有執行時可改的選項。",
     "Options:": "選項：",
     "options:": "選項：",
     "unavailable: {value} — {reason}": "不能使用：{value} — {reason}",
@@ -331,11 +334,11 @@ WORDS = {
     "Plugin '{name}' enabled.": "已啟用外掛「{name}」。",
     "Plugin '{name}' disabled.": "已停用外掛「{name}」。",
     "Tool '{name}' turned on.": "已啟用工具「{name}」。",
-    "Tool '{name}' turned off.": "已停用工具「{name}」。",
+    "Tool '{name}' turned off, for its sub-agents too.": "已停用工具「{name}」，它的子代理也不能用。",
     "Sub-agents": "子代理",
     "Sub-agent '{name}' turned on.": "已啟用子代理「{name}」。",
     "Sub-agent '{name}' turned off.": "已停用子代理「{name}」。",
-    "No {name} helper.": "這裡沒有 {name} 可用。",
+    "{name} is not available here.": "這裡沒有 {name} 可用。",
     "Reset all options on {name} to defaults.": "{name} 的選項已全部恢復預設。",
     "Cleared overrides on {name}.": "已清除 {name} 另外設定的選項。",
     "Unknown option {key!r} for {name}.": "{name} 沒有 {key!r} 這個選項。",
@@ -355,7 +358,7 @@ WORDS = {
     "Select a plugin to toggle it, or use /plugin enable|disable <name>": (
         "選一個外掛來切換，或用 /plugin enable|disable <name>"
     ),
-    "Tip: /module covers plugins + provider-native tools in one surface.": (
+    "Tip: /module covers plugins + provider-native tools in one place.": (
         "提示：/module 可以一起管理外掛與供應商原生工具。"
     ),
     "This creature does not expose native_tool_options.": (
@@ -369,7 +372,7 @@ WORDS = {
     "Set {name}: {options}": "已設定 {name}：{options}",
     "Expected key=value, got {text!r}": "要寫成 key=value，但寫的是 {text!r}",
     "Missing key in {text!r}": "{text!r} 少了名稱",
-    "No registry available.": "這裡沒有工具清單。",
+    "There is no list of tools here.": "這裡沒有工具清單。",
     "(defaults)": "（預設）",
     "No provider-native tools with editable options on this creature.": (
         "這隻生物沒有選項可改的供應商原生工具。"
@@ -383,7 +386,7 @@ WORDS = {
     "Tool: {name}": "工具：{name}",
     "(no editable options)": "（沒有可改的選項）",
     # /skill
-    "No skill registry on this creature.": "這隻生物不能使用技能。",
+    "This creature cannot use skills.": "這隻生物不能使用技能。",
     "Unknown /skill subcommand: {name!r}. Use list / enable / disable / toggle / show.": (
         "/skill 沒有這個子指令：{name!r}。可用：list / enable / disable / toggle / show。"
     ),
@@ -413,7 +416,7 @@ WORDS = {
     "{name} is already stopped": "{name} 已經停止",
     "stop failed: {error}": "無法停止：{error}",
     "Stopped {name}": "已停止 {name}",
-    "No trigger manager on this creature.": "這隻生物不能使用觸發器。",
+    "This creature cannot use triggers.": "這隻生物不能使用觸發器。",
     "Failed to list triggers: {error}": "無法列出觸發器：{error}",
     "No active triggers.": "沒有作用中的觸發器。",
     "Active triggers ({n}):": "作用中的觸發器（{n}）：",
@@ -460,18 +463,18 @@ WORDS = {
     "Drive": "驅力",
     "Drives": "驅力",
     "Drive created": "已建立驅力",
-    "Drive woken": "已喚醒驅力",
+    "Drive woken": "已叫醒驅力",
     "Drive paused": "已暫停驅力",
-    "Drive resumed": "已繼續驅力",
+    "Drive resumed": "已恢復驅力",
     "Drive cancelled": "已取消驅力",
-    "No drives in this graph.": "這個圖裡沒有驅力。",
+    "No drives in this graph.": "這個關係圖裡沒有驅力。",
     "no such drive: {name}": "沒有這個驅力：{name}",
     "recorded progress on {name}": "已記錄 {name} 的進度",
-    "/drives needs a running terrarium service; none is available in this context": (
+    "/drives needs a running terrarium; there is none here": (
         "/drives 需要執行中的生態瓶，這裡沒有"
     ),
     "/drives has no focused creature to act on": "/drives 沒有可以操作的生物",
-    "this mutation needs --revision N; run /drives show <id> to read it": (
+    "this change needs --revision N; run /drives show <id> to read it": (
         "這項變更需要 --revision N，用 /drives show <id> 查看"
     ),
     "--{name} must be an integer, got {value!r}": "--{name} 必須是整數，寫的是 {value!r}",
@@ -497,14 +500,14 @@ WORDS = {
     "completion": "完成方式",
     "Drive completed": "驅力已完成",
     "Drive assigned to {name}": "驅力已交給 {name}",
-    "No live drives with a goal in this graph.": "這個圖裡沒有進行中、有目標的驅力。",
+    "No live drives with a goal in this graph.": "這個關係圖裡沒有進行中、有目標的驅力。",
     "No live drive with a goal for this creature.": "這隻生物沒有進行中、有目標的驅力。",
-    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list 列出圖中進行中、有目標的驅力；show <id> 也能看已結束的；沒有給 id 時，會選目前這隻生物身上適用的驅力；resume 讓手動的驅力再進行一輪，resume <id> 會重新開始已取消的驅力",
-    "/goal needs a running terrarium; none is available in this context": (
+    "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list 列出關係圖中進行中、有目標的驅力；show <id> 也能看已結束的；沒有給 id 時，會選目前這隻生物身上適用的驅力；resume 讓手動的驅力再進行一輪，resume <id> 會重新開始已取消的驅力",
+    "/goal needs a running terrarium; there is none here": (
         "/goal 需要執行中的生態瓶，這裡沒有"
     ),
     "/goal has no focused creature to act on": "/goal 沒有可以操作的生物",
-    "/goal principal must be a user actor": "/goal 只能由使用者執行",
+    "only the user can use /goal": "/goal 只能由使用者執行",
     "note: {text}": "附註：{text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual：現在進行一輪，用 /goal resume 進行下一輪"
@@ -524,7 +527,7 @@ WORDS = {
     "Resumed by {who}": "由{who}繼續",
     "Started again by {who}": "由{who}重新開始",
     "Set to wait by {who}": "由{who}設為等待",
-    "Blocked by {who}": "由{who}標為受阻",
+    "Blocked by {who}": "由{who}標為卡住",
     "Paused by {who}": "由{who}暫停",
     "Completed by {who}": "由{who}完成",
     "Marked as failed by {who}": "由{who}標為失敗",
@@ -540,7 +543,7 @@ WORDS = {
     "{n} wakes pending:": "{n} 次喚醒待執行：",
     "Next check in {time}.": "{time} 後再檢查。",
     "Next check now.": "現在就檢查。",
-    "About to ask the agent whether the task is finished.": "即將詢問生物任務是否完成。",
+    "About to ask the agent whether the task is finished.": "即將詢問生物：任務完成了嗎？",
     "Nothing is scheduled.": "沒有任何排程。",
     "in {time}": "{time} 後",
     "{time} overdue": "已過 {time}",

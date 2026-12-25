@@ -14,7 +14,7 @@ export default {
     "overlays.petNotClosed":
       "The previous desktop pet could not close. Retry to finish switching pets.",
     "overlays.petUnsupported":
-      "Desktop pointer/presentation support is unavailable in this shell. Using in-app display.",
+      "This version of the app cannot show the desktop pet on the desktop, so it is shown in the window.",
   },
   "zh-TW": {
     "extensions.madeForOther":

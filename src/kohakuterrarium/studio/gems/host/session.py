@@ -9,11 +9,12 @@ from kohakuterrarium.errors import (
     GraphManifestPersistenceError,
     GraphManifestVersionError,
     InvalidRequestError,
+    NotFoundError,
     SessionNotFoundError,
     SessionNotResumableError,
 )
-from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import is_of_worker
+from kohakuterrarium.session.files import lasting_path, same_session
+from kohakuterrarium.session.machines.holder import is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption
@@ -21,6 +22,7 @@ from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.record.refusals import NO_GEM
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import OWN_KIND, find_startable
@@ -89,6 +91,9 @@ class GemSession:
         self._loading = loading
         self._lock = asyncio.Lock()
         self._replaced = ""
+        # What starts or loads its session now, and whether the Gem goes away.
+        self._coming: asyncio.Future[None] | None = None
+        self._leaving = False
 
     @property
     def id(self) -> str:
@@ -107,10 +112,13 @@ class GemSession:
         return self._engine._creatures.get(self._gem.state.creature_id)
 
     async def ready(self) -> Any:
-        """The creature, running, with the tools and words of the Gem."""
+        """The creature, running, with the tools and words of the Gem.
+
+        Raises :class:`NotFoundError` when the Gem is removed before that.
+        """
         async with self._lock:
             if not self.id:
-                await self._bring()
+                await self._come()
             creature = self.creature
             if not creature.is_running:
                 await self._engine.start(creature.creature_id)
@@ -147,11 +155,15 @@ class GemSession:
     async def leave(self) -> None:
         """Unload the session, which is an ordinary saved one from now on.
 
-        With other creatures in it, it goes on running as a session of the user.
+        With other creatures in it, it goes on running as a session of the user. One
+        that is just starting or loading does not go on.
         """
+        self._leaving = True
+        if self._coming is not None:
+            self._coming.cancel()
         async with self._lock:
             release(self._gem.state.session_path)
-            session_id = self.id
+            session_id = self.id or self._loaded()
             if not session_id:
                 return
             store = self._engine._session_stores[session_id]
@@ -161,7 +173,14 @@ class GemSession:
                 await lifecycle.stop_session(self._service, session_id)
                 return
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
-            await agent_toggle_plugin(self.creature.agent, GemsPlugin.name, False)
+            if self.creature is not None:
+                await agent_toggle_plugin(self.creature.agent, GemsPlugin.name, False)
+
+    def _loaded(self) -> str:
+        """The session of its file when a cut wake loaded it, else empty."""
+        path = self._gem.state.session_path
+        stores = self._engine._session_stores.items() if path else ()
+        return next((sid for sid, one in stores if same_session(one.path, path)), "")
 
     def _entitle(self, store: Any) -> None:
         """List it by what the user made the Gem for; its first prompt is a wake."""
@@ -174,6 +193,21 @@ class GemSession:
         async with self._lock:
             if self.id:
                 await lifecycle.stop_session(self._service, self.id)
+
+    async def _come(self) -> None:
+        """:meth:`_bring`, which :meth:`leave` ends."""
+        gone = NotFoundError(NO_GEM.format(name=self._gem.name))
+        if self._leaving:
+            raise gone
+        coming = self._coming = asyncio.ensure_future(self._bring())
+        try:
+            await coming
+        except asyncio.CancelledError:
+            if self._leaving and coming.cancelled():
+                raise gone from None
+            raise
+        finally:
+            self._coming = None
 
     async def _bring(self) -> None:
         if self._gem.state.session_path:

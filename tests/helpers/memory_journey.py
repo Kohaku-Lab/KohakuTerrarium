@@ -283,6 +283,65 @@ async def _exercise_long_use(root: Path, config: Path) -> None:
         assert listed == newest_first[::-1], "the newest stands beside the prompt"
         await autumn.run("and now?", timeout=5)
         assert "We left heroku for Fly." in _request(llm)
+        await _exercise_corrections(autumn, llm, service)
+
+
+async def _exercise_corrections(creature: Any, llm: ScriptedLLM, service: Any) -> None:
+    """One note is corrected and the others are named; what was lost is taken back."""
+    agent, cid = creature.agent, creature.creature_id
+    asked = UserCommandContext(agent=agent)
+
+    async def say(words: str) -> str:
+        done = await MemoryCommand().execute(words, asked)
+        return str(done.output or done.error)
+
+    # The creature: a note of the session makes a kept one doubtful, and an old
+    # note that it reads says how old it is.
+    llm.script = [ScriptEntry("ok")] * llm.call_count
+    llm.script += [
+        ScriptEntry(answer)
+        for answer in (
+            _native(action="write", name="plan", content="1. data in tools/club.db\n"),
+            "ok",
+            _native(action="write", name="data", where="kept", content="tools/club.db"),
+            _native(
+                action="edit", name="plan", old="tools/club.db", content="db/club.db"
+            ),
+            _native(action="read", name="deploy"),
+            _native(action="read", name="plan"),
+            _native(action="delete", name="deploy"),
+            "ok",
+            _native(action="read", name="plan"),
+            "ok",
+        )
+    ]
+    for turn in ("plan", "move the data", "read it"):
+        await creature.run(turn, timeout=5)
+    told = [str(m["content"]) for m in llm.last_messages if m["role"] == "tool"][-6:]
+    assert "'tools/club.db' still stands in these" in told[1]
+    assert "- data (kept, " in told[1]
+    assert told[3].startswith("1. data in db/club.db"), "this turn wrote it"
+    assert "This note" not in told[3] and "last changed 1 turn ago" in told[5]
+
+    # The user: the same for a correction, and what a note said before.
+    said = await say("set data There are 40 boats")
+    assert "still stands" not in said
+    await say('set "wishes" Short answers, 40 boats')
+    said = await say("set data There are 42 boats")
+    assert "'40 boats' still stands in 'wishes'" in said
+    listed = await say("before data")
+    assert listed.index("tools/club.db") < listed.index("40 boats"), "newest last"
+    await say("back data 2")
+    assert agent.kept_notes.get("data").text == "tools/club.db"
+
+    # The creature deleted a kept note; it is named and comes back to its place.
+    assert "Deleted: deploy" in await say("")
+    args = {"creature_id": cid, "name": "deploy", "where": "kept"}
+    (lost,) = (await service.node_call("memory.earlier", args, creature=cid))["texts"]
+    assert "git push heroku main" in lost["text"]
+    await say("back deploy")
+    assert agent.kept_notes.get("deploy").text == lost["text"]
+    assert "Deleted:" not in await say("")
 
 
 def _raw_types(store: SessionStore) -> set[str]:

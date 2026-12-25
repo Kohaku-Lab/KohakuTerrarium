@@ -10,7 +10,7 @@ KohakuVault's WAL and busy retries. Entry updates are last-writer-wins, and each
 index leaves a mark after a write, by which the others know to read the rows again.
 """
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import asdict, dataclass
@@ -25,7 +25,7 @@ from kohakuterrarium.session.files import (
     name_with_version,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
 from kohakuterrarium.session.vault.library import KVault, TextVault
@@ -51,7 +51,10 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
 )
 from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
-from kohakuterrarium.studio.persistence.session_index.said.place import place_of
+from kohakuterrarium.studio.persistence.session_index.said.place import (
+    place_of,
+    places_with,
+)
 from kohakuterrarium.studio.persistence.session_index.said.table import (
     SaidHit,
     SaidTable,
@@ -71,6 +74,8 @@ logger = get_logger(__name__)
 
 
 _ABSENT = object()
+# Sessions and their latest ``last_active`` per ``(node_id, pwd)``.
+Counts = dict[tuple[str, str], tuple[int, str]]
 # The key of the mark of one open index in ``meta``: how often it wrote.
 _WRITER = b"writer:"
 _FOLDERS = ("pwd", "config_path")
@@ -191,7 +196,7 @@ class SessionIndex:
         # The rows of ``entries`` by filename, see ``_see_others``.
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
-        self._counted: tuple[int, dict[tuple[str, str], tuple[int, str]]] | None = None
+        self._counted: tuple[int, dict[Only, Counts]] | None = None
         # What ``shown_stamp`` answered and the revision it is of.
         self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
@@ -604,7 +609,7 @@ class SessionIndex:
         here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
         return mirrored if mirrored.is_file() and not here.is_file() else here
 
-    def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
+    def location_counts(self, only: Only = EVERYTHING) -> Counts:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
         One pass over the entry table; project grouping folds these pairs.
@@ -614,11 +619,20 @@ class SessionIndex:
             revision = self._revision
             if has_moved():
                 # Where a moved folder is can change without a change of the rows.
-                key = ("locations", self._path, revision)
-                return dict(once(key, lambda: count_locations(self.matching())))
+                key = ("locations", self._path, revision, only)
+                counted = once(key, lambda: count_locations(self.matching(only=only)))
+                return dict(counted)
             if self._counted is None or self._counted[0] != revision:
-                self._counted = revision, count_locations(self.matching())
-            return dict(self._counted[1])
+                self._counted = revision, {}
+            counted = self._counted[1]
+            if only not in counted:
+                counted[only] = count_locations(self.matching(only=only))
+            return dict(counted[only])
+
+    def any_merged(self, names: Collection[str]) -> bool:
+        """Whether one of ``names`` was merged into another session."""
+        rows = self._kept().values()
+        return any(row.get("merged_into") and row.get("name") in names for row in rows)
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:
         """The sessions that were merged into ``name`` and are listed as that one."""
@@ -709,12 +723,14 @@ class SessionIndex:
         offset: int = 0,
         locations: set[tuple[str, str]] | None = None,
         only: Only = EVERYTHING,
+        first: Collection[str] = (),
     ) -> SessionIndexPage:
         """Return a filtered, sorted, optionally searched page.
 
         Filters use exact equality; ``locations`` keeps only rows whose raw
         ``(node_id, pwd)`` is in the set, and ``only`` narrows further. A row found by
-        words said in the session has ``said``, the place of them. Relevance sorting
+        words said in the session has ``said``, the place of them. The sessions named in
+        ``first`` stand before the others, in the same order. Relevance sorting
         preserves the BM25 order and is meaningful only with search text. Limits remain
         unbounded above because programmatic callers request the complete index;
         HTTP callers enforce their own page sizes.
@@ -731,7 +747,13 @@ class SessionIndex:
             reach=limit + offset,
         )
         return page_of(
-            rows, sort=sort, order=order, limit=limit, offset=offset, search=search
+            rows,
+            sort=sort,
+            order=order,
+            limit=limit,
+            offset=offset,
+            search=search,
+            first=first,
         )
 
     def _passes(
@@ -808,6 +830,13 @@ class SessionIndex:
             self._see_others()
             return self._said.state(filename)
 
+    def said_with(self, query: str) -> dict[str, str]:
+        """The session files in which each word of ``query`` was said, the last active one
+        first, with that part (see :func:`places_with`)."""
+        rows = sorted(self.rows(), key=lambda row: str(row.get("last_active") or ""))
+        names = [str(row["filename"]) for row in reversed(rows)]
+        return places_with(self._said, query, names)
+
     def keep_said(
         self,
         filename: str,
@@ -862,14 +891,12 @@ class SessionIndex:
         return self._path
 
 
-def count_locations(
-    rows: Iterable[dict[str, Any]],
-) -> dict[tuple[str, str], tuple[int, str]]:
-    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``.
+def count_locations(rows: Iterable[dict[str, Any]]) -> Counts:
+    """Number of rows and latest ``last_active`` per place.
 
-    A row counts once in every place it stands for.
+    A row counts once in every ``(node_id, pwd)`` it stands for.
     """
-    out: dict[tuple[str, str], tuple[int, str]] = {}
+    out: Counts = {}
     for row in rows:
         for key in dict.fromkeys(places_of(row)):
             count, latest = out.get(key, (0, ""))
@@ -885,11 +912,12 @@ def page_of(
     limit: int,
     offset: int,
     search: str = "",
+    first: Collection[str] = (),
 ) -> SessionIndexPage:
     """Sort stored rows and cut out one page of public rows.
 
     KohakuVault gives better hits a higher score; ``relevance`` puts those first
-    and ``asc`` turns that order round.
+    and ``asc`` turns that order round. The rows of the names ``first`` go before all.
     """
     sort = sort if sort in _VALID_SORT_KEYS else "last_active"
     if sort == "relevance":
@@ -898,6 +926,8 @@ def page_of(
             rows.reverse()
     else:
         rows = sorted(rows, key=lambda e: e.get(sort) or "", reverse=order != "asc")
+    if first:
+        rows = sorted(rows, key=lambda e: e.get("name") not in first)
     words = searched_words(search)
     page = [
         {**_strip_internal(e), "said": place_of(e, e.get(SAID) or (), words)}
@@ -915,6 +945,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop(PLACES, None)
     e.pop("team", None)
     e.pop("kin", None)
-    e.pop("said", None)
     e.pop("heard", None)
     return with_stop_reasons(e)

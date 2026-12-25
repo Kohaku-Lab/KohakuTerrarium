@@ -17,7 +17,7 @@ from kohakuterrarium.session.files import (
     normalize_session_stem,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.file.names import names_in, names_starting

@@ -119,6 +119,19 @@ Every change is an event of the log, stamped with its turn and branch:
 going back to an earlier branch goes back to its notes. `memory: false` in
 a creature's config leaves the tool out.
 
+A note goes wrong when one is corrected and another is not. After every change
+the notes that still say what it replaced (a name, a number with its word, a
+path) are named: to the creature when it made the change, to you when you did.
+A note that the creature reads says how old it is.
+
+What a note said before stays within reach. The Memory panel shows it under
+"earlier", with the lines that are gone marked, and lists the notes that were
+deleted; `ktui` has it in the note's menu, and `/memory before <name>` and
+`/memory back <name>` do the same. Texts of the session and of the team come
+from the event log. A kept note has its last 20 texts in the hidden folder
+`.earlier` beside the files, except one that may contain a key; delete that
+folder to forget them.
+
 A note belongs to its session unless it is **kept**: then later sessions
 have it too, for what stays true once the work at hand is done. The
 creature keeps one with `where: kept`, you with the
@@ -136,8 +149,7 @@ shows where the folder is. You may open, edit, copy or delete the files by hand.
   listed with their first line and the day of their last change, and
   `read` with `find` looks for words in all of them.
 - After the creature writes a kept note, it is told which others speak of the
-  same, or still have a name it has just replaced, and corrects or deletes what
-  is out of date.
+  same, and corrects or deletes what is out of date.
 - When a project's folder is renamed, its notes stay under the former name. While
   the new one has none, the Memory panel and `/memory` offer them, and
   `/memory from <project>` takes them over.

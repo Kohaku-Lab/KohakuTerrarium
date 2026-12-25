@@ -128,11 +128,12 @@ class ToolBlock(Collapsible):
         self.add_class("-done")
         self.title = self._build_title()
 
-    def mark_error(self, error: str = "") -> None:
+    def mark_error(self, error: str = "", output: str = "") -> None:
         self.state = "error"
         self.result_summary = error[:80]
-        if error:
-            self._output_widget.update(plain(error[:3000]))
+        shown = "\n".join(dict.fromkeys(filter(None, (error, output))))
+        if shown:
+            self._output_widget.update(plain(shown[:3000]))
         self.remove_class("-running")
         self.add_class("-error")
         self.title = self._build_title()
@@ -322,6 +323,8 @@ class SubAgentBlock(Collapsible):
     def mark_error(self, error: str = "") -> None:
         self.state = "error"
         self.result_summary = error[:60]
+        if error:
+            self._result_widget.update(plain(error[:2000]))
         self.remove_class("-running")
         self.add_class("-error")
         self.title = self._build_title()

@@ -27,6 +27,9 @@ class Link:
     # Who sends this to the bot is its owner; empty once that is known.
     code: str = ""
     pair_url: str = ""
+    # Who writes this to the bot in a place links it and is heard there; for an app
+    # in which a person has another id in every place.
+    place_code: str = ""
     # As :class:`ChatProblem` has them.
     problems: list[dict[str, Any]] = field(default_factory=list)
     # The language it was set up in.
@@ -78,6 +81,14 @@ class Place:
     parts: int = 0
     # A part on its way: {"seq", "part", "after"}; set after a crash or a lost answer.
     sending: dict[str, Any] | None = None
+    # Entries that go out as one message as they had to wait: {"until", "dated"}, the
+    # last one, and the time before which a text gets its date.
+    batch: dict[str, Any] | None = None
+    # Since when something waits here that cannot be sent, and whether the creature
+    # knows it; when what has arrived since had begun to wait.
+    held_since: float = 0
+    held_told: bool = False
+    came_late: float = 0
     # The id the app has given it since.
     moved_to: str = ""
     # Emoji the creature is told it can write here, the ones used most first, and what

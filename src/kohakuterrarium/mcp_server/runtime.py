@@ -291,7 +291,11 @@ class ToolRuntime(ToolCatalog):
     async def _call(self, name, args, caller):
         if name not in self.registry.list_tools():
             raise ValueError(f"Unknown tool: {name}")
-        event = settled_call(ToolCallEvent(name=name, args=dict(args)), self.registry)
+        event = settled_call(
+            ToolCallEvent(name=name, args=dict(args)),
+            self.registry,
+            self.executor.working_folder,
+        )
         if event.fault:
             return JobResult(job_id="", error=event.fault)
         try:

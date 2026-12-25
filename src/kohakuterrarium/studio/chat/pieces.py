@@ -21,11 +21,14 @@ def outgoing(
     files: list[str] | None = None,
     quiet: bool = False,
     reply_to: str = "",
+    last: str = "",
+    last_at: float = 0,
     whole: Path | None = None,
 ) -> list[Outgoing]:
     """The messages for ``text``; the files come with the last one.
 
     The first one answers the message ``reply_to``. An app without files gets their names.
+    ``last`` and ``last_at`` are those of :class:`Outgoing`.
 
     ``whole`` is where a text that is too long is written, to be sent as a file.
     """
@@ -59,6 +62,8 @@ def outgoing(
             speaker=speaker,
             files=load,
             quiet=quiet or number < len(texts),
+            last=last,
+            last_at=last_at,
         )
         for number, (text, load) in enumerate(zip(texts, files_of, strict=True), 1)
     ]

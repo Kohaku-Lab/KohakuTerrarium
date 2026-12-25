@@ -22,8 +22,7 @@ logger = get_logger(__name__)
 class AgentToolEnablementMixin:
     """``set_tool_enabled`` / ``is_tool_enabled`` / ``disabled_tools`` for ``Agent``.
 
-    Applies to this agent's own catalog only: sub-agents build their own
-    registry from their config and keep every tool they list.
+    What is off for the agent is off for its sub-agents.
     """
 
     registry: Any

@@ -14,7 +14,16 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.looks.made.faults import LookFault
-from kohakuterrarium.looks.made.limits import DRAFT, NEEDED, PARTS
+from kohakuterrarium.looks.made.limits import (
+    ACT,
+    ACTS,
+    DRAFT,
+    MOODS,
+    NEEDED,
+    PARTS,
+    is_part,
+    title_of,
+)
 from kohakuterrarium.looks.made.package import read_package
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.atomic import read_json, write_atomic, write_json
@@ -59,11 +68,18 @@ class Drafts:
             return self._put(draft, facts, files)
 
     def put(self, draft: str, part: str, name: str, content: bytes) -> dict[str, Any]:
-        """Take ``content`` as one picture of the draft, instead of what was there."""
-        if part not in PARTS:
-            raise InvalidRequestError(f"A look has {', '.join(PARTS)}")
+        """Take ``content`` as one picture of the draft, instead of what was there.
+
+        ``part`` is "act" for another act; it is called as its file ``name``, and takes the
+        place of one of that name.
+        """
+        if part != ACT and not is_part(part):
+            raise InvalidRequestError(f"A look has {', '.join((*PARTS, ACT))}")
         with _changing:
-            return self._put(draft, self.facts(draft), {part: (name, content)})
+            facts = self.facts(draft)
+            if part == ACT:
+                part = _act_for(title_of(name) or ACT, facts["parts"])
+            return self._put(draft, facts, {part: (name, content)})
 
     def drop(self, draft: str, part: str) -> dict[str, Any]:
         """Take one picture out of the draft."""
@@ -97,6 +113,8 @@ class Drafts:
         path = self.path(draft)
         for part, (name, content) in files.items():
             about: dict[str, Any] = {"file": name[:NAME_SHOWN]}
+            if part not in PARTS:
+                about["title"] = title_of(name) or ACT
             facts["parts"][part] = about
             try:
                 if isinstance(content, LookFault):
@@ -118,7 +136,20 @@ class Drafts:
             for name, content in pictures.items():
                 write_atomic(path / f"{name}.webp", content)
             version = time.time_ns() // 1_000_000
-            facts["look"] = {**look, "pictures": list(pictures), "version": version}
+            acts = {
+                part: {
+                    "title": one["title"],
+                    "mood": MOODS.get(one["title"].lower(), "idle"),
+                }
+                for part, one in good.items()
+                if part not in PARTS
+            }
+            facts["look"] = {
+                **look,
+                "acts": acts,
+                "pictures": list(pictures),
+                "version": version,
+            }
         write_json(path / FACTS, facts)
         return shown(draft, facts)
 
@@ -131,10 +162,24 @@ class Drafts:
                 shutil.rmtree(path, ignore_errors=True)
 
 
+def _act_for(title: str, parts: Mapping[str, Any]) -> str:
+    """The id for an act of that title: that of the one it replaces, else a free one."""
+    for part, one in parts.items():
+        if one.get("title") == title:
+            return part
+    ids = (f"{ACT}-{number}" for number in range(1, ACTS + 1))
+    free = next((one for one in ids if one not in parts), None)
+    if free is None:
+        raise InvalidRequestError(str(LookFault("acts")))
+    return free
+
+
 def shown(draft: str, facts: Mapping[str, Any]) -> dict[str, Any]:
     """What a client sees of a draft; ``missing`` has to come before it can be kept."""
     parts = {
-        part: {key: one[key] for key in ("file", "fault", "notes") if key in one}
+        part: {
+            key: one[key] for key in ("file", "title", "fault", "notes") if key in one
+        }
         for part, one in facts["parts"].items()
     }
     missing = [part for part in NEEDED if "clip" not in facts["parts"].get(part, {})]
@@ -151,7 +196,8 @@ def shown(draft: str, facts: Mapping[str, Any]) -> dict[str, Any]:
 
 def _notes(part: str, clip: "Clip") -> list[str]:
     """What may surprise in a picture that is taken all the same."""
-    stands_still = part not in ("still", "face") and len(clip.frames) == 1
+    loop = part in PARTS and part not in ("still", "face")
+    stands_still = loop and len(clip.frames) == 1
     return ["opaque"] * clip.is_opaque + ["stands_still"] * stands_still
 
 

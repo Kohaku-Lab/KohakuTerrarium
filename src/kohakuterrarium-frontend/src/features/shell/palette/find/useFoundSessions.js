@@ -1,6 +1,6 @@
 /**
  * Saved and running sessions for the search of the shell, by the same request as History: the
- * latest ones, and those that answer `text()`. What another server said is not shown.
+ * latest ones without those put away, and all that answer `text()`. What another server said is not shown.
  */
 
 import { computed, ref, watch } from "vue"
@@ -9,6 +9,7 @@ import { plainLine } from "@/features/chat/message/plainText"
 import { historyRow, liveOf, whenLabel } from "@/features/history/list/historyRows"
 import { openSaved } from "@/features/history/list/openSaved"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
 import { useAsked } from "@/features/shell/palette/find/useAsked"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -22,6 +23,7 @@ const FOUND = 8
 export function useFoundSessions(isOpen, text) {
   const { t } = useI18n()
   const conversations = useConversationsStore()
+  const marks = useSessionMarksStore()
   const recent = ref({ scope: null, sessions: [], total: 0 })
   const { found, looking, reading, failed, again } = useAsked(
     isOpen,
@@ -42,10 +44,16 @@ export function useFoundSessions(isOpen, text) {
 
   async function readRecent(refresh = false) {
     const scope = getRuntimeScope()
-    const answer = await sessionAPI.list({ limit: RECENT, refresh, gems: false }).catch(() => null)
+    const answer = await sessionAPI
+      .list({ limit: RECENT, refresh, gems: false, hidden: false })
+      .catch(() => null)
     if (scope !== getRuntimeScope()) return
     if (answer || !known.value)
-      recent.value = { scope, sessions: answer?.sessions || [], total: answer?.total ?? null }
+      recent.value = {
+        scope,
+        sessions: answer?.sessions || [],
+        total: answer ? (answer.total || 0) + (answer.hidden || 0) : null,
+      }
   }
 
   const isLive = (session) => Boolean(liveOf(session, conversations.liveBySavedName))
@@ -73,6 +81,7 @@ export function useFoundSessions(isOpen, text) {
       icon: "i-carbon-chat",
       label: row.label,
       description: [
+        marks.isHidden(row.key) && t("marks.hidden"),
         whenLabel(row.lastActive, t),
         row.damage && t(`history.damage.${row.damage}`),
         row.agents > 1 && row.agentNames.join(", "),

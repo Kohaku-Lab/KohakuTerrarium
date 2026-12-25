@@ -107,7 +107,7 @@ export default {
       "Sonst bleiben sie in der Liste und funktionieren wieder, sobald ein Anbieter mit diesem Namen hinzugefügt wird.",
     "deleteProvider.deletedToo": "Gelöschte Modelle: {names}",
     "deleteProvider.waiting": "Modelle, die jetzt keinen Anbieter haben: {names}",
-    "deleteProvider.choose": "Jetzt ohne nutzbares Modell, bitte ein anderes wählen für:",
+    "deleteProvider.choose": "Jetzt ohne nutzbares Modell. Wähle ein anderes für:",
     "deleteProvider.follows": "Diese nutzen wieder das Modell ihrer Kreatur:",
     "deleteProvider.use.default": "Standardmodell ({model})",
     "deleteProvider.use.subagent": "Sub-Agent {name} ({model})",

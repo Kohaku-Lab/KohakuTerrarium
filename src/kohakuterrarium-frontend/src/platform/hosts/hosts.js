@@ -39,7 +39,7 @@
  *   - ``activeHostId === null`` means **same-origin mode** — the
  *     frontend talks to its own origin via relative ``/api``, with the
  *     tokens of ``page`` and the login cookie of the browser.
- *   - ``activeHostId === <id>`` means **remote mode** — axios and
+ *   - ``activeHostId === <id>`` means **remote mode** — requests and
  *     WebSocket helpers route to that host's URL.
  *
  * Auth credential precedence (higher level wins for the Authorization
@@ -206,7 +206,7 @@ export const useHostsStore = defineStore("hosts", {
       return this.activeHost || this.pageHost
     },
 
-    /** Base URL for axios — ``""`` (same-origin) or ``http(s)://host:port``. */
+    /** Base URL of requests — ``""`` (same-origin) or ``http(s)://host:port``. */
     activeBaseURL() {
       return this.activeHost ? this.activeHost.url : ""
     },

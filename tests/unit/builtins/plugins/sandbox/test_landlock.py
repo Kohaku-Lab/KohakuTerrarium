@@ -413,3 +413,20 @@ class TestSpawnSite:
             await SandboxPlugin(os_enforce="off").run_subprocess_exec(
                 ["/nonexistent/kt-cmd"], cwd=tmp_path
             )
+
+
+@needs_landlock
+def test_a_program_that_somebody_else_starts_is_held_too(tree):
+    """MCP servers and desktops are started without a descriptor to read."""
+    workspace, home = tree
+    policy = SandboxPlugin(fs_write="workspace")
+    write = 'for path; do echo x > "$path"; done'
+    places = [workspace / "in.txt", home / "own" / "o.txt", home / "out.txt"]
+    (home / "own").mkdir()
+    argv = policy.confined(
+        ["sh", "-c", write, "sh", *map(str, places)],
+        workspace,
+        write_allow=[str(home / "own")],
+    )
+    subprocess.run(argv, capture_output=True, timeout=30)
+    assert [path.exists() for path in places] == [True, True, False]

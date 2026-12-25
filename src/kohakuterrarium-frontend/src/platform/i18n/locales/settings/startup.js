@@ -13,7 +13,7 @@ export default {
     "settings.startup.off": "Off",
   },
   "zh-TW": {
-    "settings.startup.desc": "電腦重新開機後，KohakuTerrarium 要不要自己執行。",
+    "settings.startup.desc": "電腦重新開機後，是否自動啟動 KohakuTerrarium。",
     "settings.startup.hint":
       "登入這台電腦後，KT 就在背景執行。Gems 和驅力會繼續活動，這個網頁也照常打得開。",
     "settings.startup.logout":
@@ -25,7 +25,7 @@ export default {
     "settings.startup.off": "關閉",
   },
   "zh-CN": {
-    "settings.startup.desc": "电脑重启后，KohakuTerrarium 要不要自己运行。",
+    "settings.startup.desc": "电脑重启后，是否自动启动 KohakuTerrarium。",
     "settings.startup.hint":
       "登录这台电脑后，KT 就在后台运行。Gems 和驱力会继续活动，这个网页也照常打得开。",
     "settings.startup.logout":
@@ -50,7 +50,8 @@ export default {
     "settings.startup.off": "オフ",
   },
   ko: {
-    "settings.startup.desc": "컴퓨터를 다시 시작한 뒤 KohakuTerrarium이 스스로 실행될지 정합니다.",
+    "settings.startup.desc":
+      "컴퓨터를 다시 시작한 뒤 KohakuTerrarium을 자동으로 실행할지 정합니다.",
     "settings.startup.hint":
       "이 컴퓨터에 로그인하면 KT가 백그라운드에서 실행됩니다. Gems와 드라이브가 계속 활동하고, 이 페이지도 평소처럼 열립니다.",
     "settings.startup.logout":
@@ -66,9 +67,9 @@ export default {
     "settings.startup.hint":
       "KT läuft im Hintergrund, sobald du dich an diesem Computer anmeldest. Gems und Drives machen weiter, und diese Seite öffnet sich wie gewohnt.",
     "settings.startup.logout":
-      "Wenn sich der Benutzer abmeldet, endet KT. Damit es weiterläuft, gib einmal in einem Terminal dieses Computers ein:",
+      "KT endet, wenn sich sein Nutzer abmeldet. Damit es weiterläuft, gib einmal in einem Terminal auf diesem Computer ein:",
     "settings.startup.hintThere":
-      "KT auf {computer} startet, wenn sich sein Benutzer dort anmeldet. Gems und Drives machen weiter, und diese Seite öffnet sich wie gewohnt.",
+      "KT auf {computer} startet, wenn sich sein Nutzer dort anmeldet. Gems und Drives machen weiter, und diese Seite öffnet sich wie gewohnt.",
     "settings.startup.others": "Ändern kann es, wer dieses KT betreibt.",
     "settings.startup.on": "An",
     "settings.startup.off": "Aus",

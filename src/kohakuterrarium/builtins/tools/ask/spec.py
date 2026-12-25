@@ -11,7 +11,12 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.tools.arguments import bool_arg
-from kohakuterrarium.builtins.tools.ask.shown import Shelf, is_diff, shown_items
+from kohakuterrarium.builtins.tools.ask.shown import (
+    Shelf,
+    is_diff,
+    path_of,
+    shown_items,
+)
 from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
@@ -171,7 +176,9 @@ def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
         if registry is None or registry.get_tool(name) is None:
             return None
         # As the call itself will arrive, which is compared with this one.
-        call = settled_call(ToolCallEvent(name, args), registry)
+        call = settled_call(
+            ToolCallEvent(name, args), registry, shelf.context.working_dir
+        )
         if call.fault:
             raise ValueError(f"`then`: {call.fault}")
         return call.name, call.args
@@ -217,6 +224,13 @@ def _written(entry: Any, is_call: Callable[[str, dict[str, Any]], Any]) -> str:
     )
 
 
+def files_of(args: dict[str, Any], context: Any) -> list[str]:
+    """The files, and the folder of a diff, that the asker wants to show."""
+    options = [one for one in _entries(args.get("options")) if isinstance(one, dict)]
+    shown = (one for given in (args, *options) for one in _entries(given.get("show")))
+    return [path for one in shown if (path := path_of(one, context))]
+
+
 def _entries(raw: Any) -> list[Any]:
     """The entries of a list; a call written as text gives it as JSON."""
     if isinstance(raw, str) and raw.lstrip().startswith("["):
@@ -229,4 +243,4 @@ def _line(raw: Any) -> str:
     return " ".join(str(raw or "").split())[:MAX_TITLE]
 
 
-__all__ = ["left_out", "question_event", "title_of"]
+__all__ = ["files_of", "left_out", "question_event", "title_of"]

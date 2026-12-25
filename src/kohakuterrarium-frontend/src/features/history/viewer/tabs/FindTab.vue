@@ -33,7 +33,7 @@
     </div>
 
     <!-- Results -->
-    <div class="flex-1 min-h-0 overflow-y-auto">
+    <div ref="list" class="flex-1 min-h-0 overflow-y-auto" @scroll.passive="top = list.scrollTop">
       <SearchReading :reading="reading" :meaning="meaning" :words-only="wordsOnly" :found="!!results.length" class="pb-2" />
       <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light kt-text-body">{{ t("sessionViewer.find.failed") }}: {{ error }}</div>
       <template v-else-if="(reading !== null || meaning !== null) && !results.length" />
@@ -42,16 +42,21 @@
 
       <div v-else class="flex flex-col gap-2">
         <div class="kt-text-caption text-warm-400">{{ t("sessionViewer.find.foundN", { n: filteredResults.length }) }}</div>
-        <button v-for="r in filteredResults" :key="`${r.agent || ''}-${r.round}-${r.block}`" class="text-left card p-2 flex flex-col gap-1 enabled:hover:bg-warm-50 dark:enabled:hover:bg-warm-800/40 transition-colors" :disabled="r.round == null" @click="openTurn(r)">
-          <div class="flex items-center gap-2 kt-text-caption text-warm-400 font-mono">
-            <span v-if="r.agent">{{ detail.labelOf(r.agent) }}</span>
-            <span v-if="r.block_type" :class="badgeClass(r.block_type)">{{ r.block_type }}</span>
-            <span v-if="r.tool_name">{{ t("sessionViewer.find.inTool", { name: r.tool_name }) }}</span>
-            <span v-if="r.channel">{{ t("sessionViewer.find.inChannel", { name: r.channel }) }}</span>
-            <span v-if="r.round != null" class="ml-auto">{{ t("sessionViewer.turn", { n: r.round }) }}</span>
-          </div>
-          <SaidHere class="kt-text-body text-warm-700 dark:text-warm-300 line-clamp-3" :text="partOf(r.content)" :search="asked" />
-        </button>
+        <div v-for="r in filteredResults" :key="`${r.agent || ''}-${r.round}-${r.block}`" class="relative card">
+          <button type="button" class="w-full text-left border-0 bg-transparent p-2 rounded-lg flex flex-col gap-1 enabled:hover:bg-warm-50 dark:enabled:hover:bg-warm-800/40 transition-colors" :disabled="!inChat(r) && r.round == null" data-test="find-result" @click="open(r)">
+            <div class="flex items-center gap-2 kt-text-caption text-warm-400 font-mono">
+              <span v-if="r.agent">{{ detail.labelOf(r.agent) }}</span>
+              <span v-if="r.block_type" :class="badgeClass(r.block_type)">{{ r.block_type }}</span>
+              <span v-if="r.tool_name">{{ t("sessionViewer.find.inTool", { name: r.tool_name }) }}</span>
+              <span v-if="r.channel">{{ t("sessionViewer.find.inChannel", { name: r.channel }) }}</span>
+              <span v-if="r.round != null" class="ml-auto" :class="inChat(r) ? 'pr-7' : ''">{{ t("sessionViewer.turn", { n: r.round }) }}</span>
+            </div>
+            <SaidHere class="kt-text-body text-warm-700 dark:text-warm-300 line-clamp-3" :text="partOf(r.content)" :search="asked" />
+          </button>
+          <span v-if="inChat(r) && r.round != null" class="absolute top-1 right-1"
+            ><button type="button" class="kt-tap-around w-6 h-6 flex items-center justify-center rounded border-0 bg-transparent kt-text-body text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('sessionViewer.find.trace')" :aria-label="t('sessionViewer.find.trace')" data-test="find-trace" @click="openTurn(r)"><span class="i-carbon-chart-line" /></button
+          ></span>
+        </div>
       </div>
     </div>
     <BuildEmbeddingsModal v-if="detail.name" v-model="buildModalOpen" :session-name="detail.name" :rebuild="false" @completed="onIndexBuilt" />
@@ -59,9 +64,10 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, onActivated, onDeactivated, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import { useChatStore } from "@/features/chat/store/chat"
 import SaidHere from "@/features/history/list/SaidHere.vue"
 import { wordsOf } from "@/features/history/list/searchedWords"
 import SearchReading from "@/features/history/search/SearchReading.vue"
@@ -102,6 +108,9 @@ const TYPE_CHIPS = {
 }
 
 const query = ref("")
+// Where the results were scrolled to: a page that is taken off the screen forgets it.
+const list = ref(null)
+let top = 0
 const mode = ref("auto")
 const agent = ref("")
 const activeChip = ref("")
@@ -176,18 +185,46 @@ function onClear() {
   search.prepare()
 }
 
+/** Whether the creature of a result has a conversation in this session. */
+const inChat = (r) => Boolean(r.agent) && (detail.targets || []).includes(r.agent)
+
+/** Show the place in the conversation; of who has none, its turn in the trace. */
+function open(r) {
+  if (!inChat(r)) return openTurn(r)
+  const said = { turn: r.round, text: extractTextPreview(r.content, 50000), tool: r.tool_name || "", words: wordsOf(asked.value) }
+  useChatStore(`session:${detail.name}`).landing = { tab: r.agent, said }
+  detail.setTab("conv")
+  router.replace({ query: { ...route.query, tab: "conv", turn: undefined } })
+}
+
 function openTurn(r) {
   if (r.round == null) return
   detail.setTab("trace")
   router.replace({ query: { ...route.query, tab: "trace", turn: r.round } })
 }
 
+let away = false
+onDeactivated(() => {
+  away = true
+  if (!searched.value) search.reset()
+})
+onActivated(() => {
+  if (list.value) list.value.scrollTop = top
+  if (!away) return
+  away = false
+  if (!searched.value) search.prepare()
+  refreshIndexStatus()
+})
+
 // Reset on session switch.
 watch(
   () => detail.name,
   () => {
-    onClear()
+    search.reset()
     query.value = ""
+    top = 0
+    if (away) return
+    search.prepare()
     refreshIndexStatus()
   },
   { immediate: true },

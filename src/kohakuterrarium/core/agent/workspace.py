@@ -89,14 +89,12 @@ class WorkspaceController:
     def snapshot_runtime(self) -> tuple:
         agent = self._agent
         executor = agent.executor
-        manager = getattr(agent, "subagent_manager", None)
         return (
             executor._working_dir,
             getattr(agent, "_path_guard", None),
             getattr(executor, "_path_guard", None),
             getattr(agent, "_file_read_state", None),
             getattr(executor, "_file_read_state", None),
-            getattr(manager, "_working_dir", None),
         )
 
     def restore_runtime(self, state: tuple) -> None:
@@ -108,11 +106,7 @@ class WorkspaceController:
             executor._path_guard,
             agent._file_read_state,
             executor._file_read_state,
-            subagent_pwd,
         ) = state
-        manager = getattr(agent, "subagent_manager", None)
-        if manager is not None:
-            manager._working_dir = subagent_pwd
 
     def get(self) -> str:
         """Return the agent's current resolved cwd as a string."""
@@ -220,9 +214,6 @@ class WorkspaceController:
         # Paths named so far start in the folder that is left now.
         keep_known_files(agent)
         executor._working_dir = resolved
-        manager = getattr(agent, "subagent_manager", None)
-        if manager is not None:
-            manager._working_dir = resolved
         agent._path_guard = new_guard
         executor._path_guard = new_guard
 

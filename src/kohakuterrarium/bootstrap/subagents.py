@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_confi
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_list
 from kohakuterrarium.core.config.files import config_folders
 from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.core.config.origin import package_of_entry
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLoadError
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.subagent import SubAgentManager
@@ -24,6 +25,7 @@ from kohakuterrarium.modules.subagent.config import (
     return_as_context_ignored,
 )
 from kohakuterrarium.modules.tool.origin import ToolOrigin
+from kohakuterrarium.packages.installed.at_fault import of_package
 from kohakuterrarium.packages.resolve import resolve_package_subagent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -187,16 +189,22 @@ def _own_definition(item: Any) -> str:
     return ", ".join(f"`{key}`" for key in fields)
 
 
-def unavailable_builtin(item: Any) -> str:
-    """One sentence when an entry names a built-in sub-agent that KT does not have."""
+def unavailable_builtin(item: Any, creature: AgentConfig | None = None) -> str:
+    """One sentence when an entry names a built-in sub-agent that KT does not have.
+
+    It names the package whose part of the config of ``creature`` has the entry.
+    """
     if item.type != "builtin" or _own_definition(item):
         return ""
     if get_builtin_subagent_config(item.name) is not None:
         return ""
+    package = package_of_entry(creature, "subagents", item.name) if creature else ""
+    remedy = "" if package else "Remove this entry; "
+    use = "use" if remedy else "Use"
     return (
-        f"Skipping unavailable builtin sub-agent {item.name!r}. "
-        "The remaining configuration will still load. Update kt-biome "
-        "or remove this entry; use explore/critic for bounded inspection "
+        f"Skipping unavailable builtin sub-agent {item.name!r}{of_package(package)}. "
+        f"The remaining configuration will still load. {remedy}{use} "
+        "explore/critic for bounded inspection "
         "and graph creatures for substantial delegated work."
     )
 
@@ -206,8 +214,9 @@ def create_subagent_config(
     loader: ModuleLoader | None,
     *,
     strict: bool = False,
+    creature: AgentConfig | None = None,
 ) -> SubAgentConfig | None:
-    """Resolve a builtin, module-backed, or inline sub-agent config.
+    """Resolve a builtin, module-backed, or inline sub-agent config of ``creature``.
 
     An entry that cannot be used raises :class:`ConfigError` in strict mode and
     is None otherwise. The bare name of an unknown builtin is None in both.
@@ -226,7 +235,8 @@ def create_subagent_config(
                         subagent_name=item.name,
                     )
                     return None
-                config_note(unavailable_builtin(item), subagent_name=item.name)
+                note = unavailable_builtin(item, creature)
+                config_note(note, subagent_name=item.name)
                 return None
 
             return _with_entry(config, item)
@@ -321,7 +331,9 @@ def init_subagents(
     for subagent_item in config.subagents:
         if subagent_item.name == "fork" and not config.fork_enabled:
             continue
-        sa_config = create_subagent_config(subagent_item, loader, strict=strict)
+        sa_config = create_subagent_config(
+            subagent_item, loader, strict=strict, creature=config
+        )
         if sa_config:
             _note_missing_prompts(sa_config, loader)
             subagent_manager.register(sa_config, origin=_origin(subagent_item, config))

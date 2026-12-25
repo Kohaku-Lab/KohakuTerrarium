@@ -44,7 +44,7 @@ def _process_from_environment() -> str:
     chosen = node.process_from_environment()
     if chosen is None:
         return ""
-    return f"The environment says {node.VARIABLE}={chosen}, which goes before this."
+    return f"The environment says {node.VARIABLE}={chosen}, which overrides this."
 
 
 NODE = group(

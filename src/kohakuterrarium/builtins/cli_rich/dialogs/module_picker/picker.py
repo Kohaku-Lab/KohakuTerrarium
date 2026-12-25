@@ -307,8 +307,10 @@ class ModulePicker:
         except Exception as e:
             self._flash = f"Toggle failed: {e}"
         else:
-            state = "on" if result["enabled"] else "off"
-            what = "Sub-agent" if entry.type == "subagent" else "Tool"
+            sub = entry.type == "subagent"
+            what = "Sub-agent" if sub else "Tool"
+            off = "off" if sub else "off, for its sub-agents too"
+            state = "on" if result["enabled"] else off
             self._flash = " ".join(
                 part
                 for part in (

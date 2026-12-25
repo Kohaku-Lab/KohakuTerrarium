@@ -19,7 +19,7 @@ own substantial delegated work. The parent retains planning and decisions.
 
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
-| Give a creature sub-agents | **Studio** → the creature → **Sub-agents** | | `subagents:` in its config |
+| Give a creature sub-agents | **Studio** → the creature → **What it can do** | | `subagents:` in its config |
 | Choose their model, prompt and limits | | | The entry under `subagents:` |
 | Give every creature that works in a project a sub-agent | | | [`.kt/subagents/NAME.md`](#sub-agents-of-a-project) in the project |
 | See them all, switch one off for a creature | **Settings** of the conversation → **Tools & Plugins** → **Sub-agents** | Settings → Tools; `/module disable NAME` | |
@@ -297,7 +297,7 @@ budgets, context hooks and lifecycle hooks are not shared.
 With `permgate` on the parent:
 
 - The question appears where the parent's own questions appear and names the
-  sub-agent: `Allow tool: write? (sub-agent worker)`.
+  sub-agent: `Allow it to write notes.md? (sub-agent worker)`.
 - "Always allow" holds for the whole session: a tool allowed on the parent's question
   is not asked about in a sub-agent, and the other way round.
 - A background sub-agent waits for the answer while the parent goes on. Without

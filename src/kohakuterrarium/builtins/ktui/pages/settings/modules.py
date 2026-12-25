@@ -53,6 +53,33 @@ def _about(module: dict) -> str:
     return " · ".join(part for part in (kind, label, description) if part)
 
 
+def _switch(module: dict) -> Row:
+    return Row(
+        label=module["name"],
+        detail=_about(module),
+        action=f"module:{module['type']}:{module['name']}",
+        enter="options" if module.get("schema") or module.get("options") else "",
+        on=module.get("enabled"),
+    )
+
+
+def _gaps(module: dict) -> list[Row]:
+    """What a guard that is on cannot hold back, below its switch."""
+    if not module.get("enabled"):
+        return []
+    words, rows = ModuleWords(module, system_language()), []
+    for gap in module.get("gaps") or ():
+        key = f"gap.{gap['what']}"
+        if label := words.option(key, "label"):
+            names = ", ".join(gap.get("names") or ())
+            detail = plain(
+                " ".join(filter(None, (words.option(key, "doc"), names))), 400
+            )
+            rows.append(Row(label, detail, faint=True))
+    head = words.option("gap", "label")
+    return [Row(head, faint=True), *rows] if rows and head else rows
+
+
 class Modules:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
@@ -83,16 +110,11 @@ class Modules:
                 self.shell.spawn(self.load(cid))
             return [Row(say("loading…"), faint=True)]
         return [
-            Row(
-                label=m["name"],
-                detail=_about(m),
-                action=f"module:{m['type']}:{m['name']}",
-                enter="options" if m.get("schema") or m.get("options") else "",
-                on=m.get("enabled"),
-            )
+            row
             for kind in kinds
             for m in self.loaded[cid]
             if m["type"] == kind
+            for row in (_switch(m), *_gaps(m))
         ]
 
     async def load(self, cid: str) -> None:

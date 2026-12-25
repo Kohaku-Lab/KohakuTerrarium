@@ -7,7 +7,7 @@ response handling outside the persistence layer.
 from pathlib import Path
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     resolve_artifact_file as resolve_artifact_file,

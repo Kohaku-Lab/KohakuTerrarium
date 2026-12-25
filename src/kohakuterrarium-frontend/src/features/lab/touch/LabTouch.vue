@@ -1,6 +1,6 @@
 <template>
   <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab-touch">
-    <TouchHeader root>
+    <TouchHeader root :pill="false">
       <template #title>
         <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
           <BrandMark class="round-left w-[30px] h-[30px] rounded-full shrink-0" />
@@ -19,12 +19,13 @@
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
+      <div class="px-4 py-3 empty:hidden"><NewerPackagesLine /></div>
       <div v-if="sessions.length" class="px-4 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <EarlyRows touch />
       <template v-if="open.length">
-        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="waiting.count.value" />
         <WaitingRow v-for="item in open" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
@@ -38,10 +39,10 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path })"><slot name="projects" /></LabProjects>
+      <LabProjects @open="openHistory($event.id)" @new="$emit('new', { pwd: $event.path, node: $event.node })"><slot name="projects" /></LabProjects>
 
       <LabCap v-if="!settled || saved.length || !recent.rows.value.length" :title="t('lab.recent')" />
-      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : t(recent.error.value ? "sessions.failedTitle" : "sessions.noSaved") }}</p>
+      <p v-if="!settled || (!saved.length && !recent.rows.value.length)" class="m-0 px-4 pb-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]">{{ recent.loading.value || !settled ? line : recent.error.value ? t("sessions.failedTitle") : recent.away?.value ? t("marks.count", { n: recent.away.value }) : t("sessions.noSaved") }}</p>
       <div v-for="r in settled ? saved : []" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
@@ -52,7 +53,7 @@
         </button>
         <button v-if="r.damage !== 'unreadable'" type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light" :class="recent.resuming.value && recent.resuming.value !== r.key ? 'opacity-50' : ''" :disabled="!!recent.resuming.value" :aria-label="`${t('common.resume')}: ${recentHeadline(r)}`" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
-      <button v-if="settled && recent.rows.value.length" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
+      <button v-if="settled && (recent.rows.value.length || recent.away?.value)" type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-all" @click="openHistory('')">
         <span class="i-carbon-recently-viewed text-[17px] text-warm-500 shrink-0" />
         <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("lab.history.openAll") }}</span>
         <span class="font-mono text-[13px] text-warm-500">{{ recent.total.value }}</span>
@@ -83,6 +84,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue"
 import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SitePill from "@/features/cluster/SitePill.vue"
 import SitePopover from "@/features/cluster/SitePopover.vue"
+import NewerPackagesLine from "@/features/catalog/newer/NewerPackagesLine.vue"
 import LabRestoreBanner from "@/features/lab/LabRestoreBanner.vue"
 import { useUsedOrder } from "@/features/lab/composables/useUsedOrder"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
@@ -97,6 +99,7 @@ import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { machineText, whenLabel } from "@/features/history/list/historyRows"
+import { standingOf } from "@/features/history/list/touch/rowParts"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
@@ -104,7 +107,6 @@ import { GO } from "@/features/shell/touch/inList"
 import PromptSheet from "@/features/shell/waiting/PromptSheet.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { openCount } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import EarlyRows from "@/features/shell/rail/EarlyRows.vue"
@@ -121,7 +123,8 @@ import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
  * for a decision, what runs, the machines that are away, the projects used last, a few sessions
  * saved lately, each with the way to all of them, then package groups. A running row opens its conversation and,
  * held, its details; the bar
- * at the bottom starts a session. The name in the title bar shows whole or not at all.
+ * at the bottom starts a session. The name in the title bar shows whole or not at all;
+ * the bar has no pill, as what waits stands first on this page.
  */
 const props = defineProps({
   bench: { type: Object, required: true },
@@ -161,7 +164,7 @@ const moreId = ref(null)
 const readingKey = ref("")
 const reading = computed(() => items.value.find((item) => item.key === readingKey.value) || null)
 const sessions = useUsedOrder(
-  () => props.bench.sessions.value,
+  () => props.bench.early.value,
   (s) => rowOf(s.id)?.last_active,
 )
 const digests = computed(() => props.bench.digests.value)
@@ -180,7 +183,8 @@ const openHistory = (project) => go({ kind: "saved-sessions", id: "saved-session
 
 /** Under a saved session: its title, its machine when that is another one, where it stands or comes from, and when it was last active. */
 function savedLine(r) {
-  const state = r.status === "away" ? t("lab.history.status.away") : ""
+  const waits = r.notBack?.length || ["away", "coming"].includes(r.status)
+  const state = waits ? t(standingOf(r).text) : ""
   const origin = r.keptFrom ? t("machine.copy.chip", { machine: r.keptFrom }) : ""
   return [recentTitle(r), machineText(r, t), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
 }

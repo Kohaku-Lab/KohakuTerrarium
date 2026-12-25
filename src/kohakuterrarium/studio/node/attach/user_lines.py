@@ -3,6 +3,7 @@ and on its machine.
 
 A line is started and asked for by the id its client gave it, so that a client whose
 connection was gone goes on where it was, and one that asks a second time starts nothing.
+The two requests of a client may overtake each other: a stop waits for its line.
 """
 
 import asyncio
@@ -35,6 +36,8 @@ class _Held:
 
 # By the engine of the creatures, then by id.
 _lines: WeakKeyDictionary[Any, dict[str, _Held]] = WeakKeyDictionary()
+# When a line that is not known was stopped, in the same way.
+_stopped: WeakKeyDictionary[Any, dict[str, float]] = WeakKeyDictionary()
 
 
 def _held(
@@ -76,6 +79,8 @@ async def run_line(
     if _held(service, creature_id, line_id) is None:
         held = _Held(creature_id, UserLine(line, folder, apart=True))
         _lines.setdefault(service.engine, {})[line_id] = held
+        if _stopped.get(service.engine, {}).pop(line_id, None) is not None:
+            held.line.stop()
         held.keeping = asyncio.create_task(_keep(service.engine, line_id, held))
     return {"machine": platform.node(), "folder": folder}
 
@@ -94,8 +99,14 @@ async def read_line(
 async def stop_line(
     service: LocalTerrariumService, *, creature_id: str, line_id: str
 ) -> bool:
-    """End a line and what it started; False for one that is not known."""
+    """End a line and what it started; False for one that is not known, which is not
+    started when it comes."""
     held = _held(service, creature_id, line_id)
     if held is not None:
         held.line.stop()
-    return held is not None
+        return True
+    now, stopped = time.monotonic(), _stopped.setdefault(service.engine, {})
+    for old in [key for key, at in stopped.items() if now - at > ALONE_SECONDS]:
+        del stopped[old]
+    stopped[line_id] = now
+    return False

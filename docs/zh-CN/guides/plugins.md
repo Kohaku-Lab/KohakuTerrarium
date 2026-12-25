@@ -22,7 +22,7 @@ tags:
 | 为运行中的一只生物开关插件、改它的选项 | 会话的 **设置** → **工具与插件** | `/plugin` | |
 | 每个新会话的默认 | 设置 → **工具与插件** | | |
 | 为运行中的一只生物关掉某个工具 | 会话的 **设置** → **工具与插件** | `/module` | |
-| 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
+| 写进生物本身 | **Studio** → 该生物 → **习惯** | | 生物设置的 `plugins:` |
 | 安装包里的插件 | **资源库** → **浏览** | | `kt install @<name>` |
 
 <a id="什么时候该写-plugintool-或-module"></a>
@@ -141,7 +141,7 @@ class ToolGuard(BasePlugin):
 
 ### 插件的持久状态
 
-`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。团队分布在几台机器上时，每台机器各存一份；用户始终允许的工具（`permgate`）由 KT 保持一致。
 
 要在恢复会话后仍然存在的状态，用 `context.get_state(key)` 与 `context.set_state(key, value)`。写入的内容只属于这个生物名称与这个插件名称，即使多只生物共享一个会话存储。没有连上 store 时，读取返回 `None`，写入不做任何事。
 
@@ -465,7 +465,7 @@ Sandbox 用两个 hook：
 - 以名称保持关闭。被移除后再次注册的工具（插件停用后再启用、以相同名称调用 `add_tool`）仍然是关闭的。
 - 会随会话保存，恢复（resume）时在 Agent 执行任何东西之前再次关闭。
 
-这个开关只作用于该 Agent。子代理依自己的配置建立工具集，保留它列出的每个工具。
+这个开关作用于该 Agent 和它的子代理：子代理的 `tools` 只能在 Agent 已开启的工具中再缩小范围。
 框架工具（`info`、`skill`、`send_channel`、`group_send`）也可以关闭；`/module`
 会显示警告，说明哪些功能会停止运作。`info` 关闭期间，原本需要先读取文档的工具不会被阻挡。
 

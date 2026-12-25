@@ -34,6 +34,7 @@
             </span>
           </div>
           <PluginStanding v-if="module.standing && module.enabled" :name="module.name" :standing="module.standing" :home="home" />
+          <PluginGaps v-if="module.gaps?.length && module.enabled" :name="module.name" :gaps="module.gaps" />
           <div v-if="hasOptions(module) && selected === keyOf(module)" class="px-4 pb-4">
             <ModuleEditForm ref="editors" :name="module.name" :schema="module.schema" :values="editorValues" :disabled="busy" :presentation="presentationOf(module)" :submit-fn="submitter(module)" @applied="editorValues = $event.options" />
           </div>
@@ -48,6 +49,7 @@ import { computed, onBeforeUnmount, ref } from "vue"
 
 import { moduleDescription, modulePresentation, moduleSearchText } from "./modulePresentation"
 import { groupTools, isTogglableTool, originLabel } from "./toolOrigin"
+import PluginGaps from "./PluginGaps.vue"
 import PluginStanding from "./PluginStanding.vue"
 import ToolOriginBadge from "./ToolOriginBadge.vue"
 
