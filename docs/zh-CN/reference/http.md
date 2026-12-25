@@ -333,7 +333,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物或团队用的会话是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续，`team` 表示 `creature` 是团队的名称；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，

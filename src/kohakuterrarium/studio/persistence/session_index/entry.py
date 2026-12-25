@@ -32,6 +32,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
 )
 from kohakuterrarium.studio.persistence.teams.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.raising.record import WHOSE
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
 
@@ -117,11 +118,14 @@ def _given(meta: dict[str, Any], turn: int) -> dict[str, Any]:
 
 
 def _raised_in(meta: dict[str, Any]) -> dict[str, str]:
-    """The ``folder`` of the creature that Studio raised there, and as which ``part``."""
+    """The ``folder`` of the creature that Studio raised there, its id as ``creature``, and
+    as which ``part``."""
     mark = meta.get("started_by")
     if not isinstance(mark, dict) or mark.get("kind") != STUDIO:
         return {}
-    return {"folder": str(mark.get("id") or ""), "part": str(mark.get("call") or "")}
+    whose = {WHOSE: str(mark[WHOSE])} if mark.get(WHOSE) else {}
+    part = str(mark.get("call") or "")
+    return {"folder": str(mark.get("id") or ""), "part": part, **whose}
 
 
 def _cut_off_in(meta: dict[str, Any], runs: Mapping[str, dict]) -> list[dict]:

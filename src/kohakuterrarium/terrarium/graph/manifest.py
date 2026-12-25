@@ -798,7 +798,7 @@ def checkpoint_graph(engine: "Terrarium", graph_id: str) -> GraphManifest | None
     revision = previous.revision + 1 if previous is not None else 1
     manifest = capture_manifest(engine, graph_id, revision=revision)
     if previous is not None:
-        _remember_left(store, previous, manifest)
+        remember_left(store, previous, manifest)
     before = None if previous is None else _as_dict(previous)
     note_step(store, graph_id, _as_dict(manifest), before)
     _seal_live(engine, store, manifest)
@@ -827,7 +827,7 @@ def _seal_live(
         vouch(store, parts, limited=limits_of(agent) is not None)
 
 
-def _remember_left(
+def remember_left(
     store: "SessionStore", before: GraphManifest, now: GraphManifest
 ) -> None:
     """Keep the names of the creatures that are no longer in the graph."""
@@ -857,6 +857,7 @@ __all__ = [
     "load_manifest",
     "manifest_to_dict",
     "parse_manifest",
+    "remember_left",
     "save_manifest",
     "with_creature_ids",
 ]

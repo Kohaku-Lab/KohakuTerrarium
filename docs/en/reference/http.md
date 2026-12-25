@@ -334,8 +334,9 @@ Side effects: the index is rebuilt on first request or after 30 seconds.
 Each row also has `"project": {"id", "name", "above"}` (the session's project, see
 [Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
 the session a [Gems](../guides/gems.md) lives in, else `null`. A session in which Studio raises a
-creature has `"studio": {"creature", "folder", "part", "now"}`: `part` is `trial`,
-`keeper` or `compared`, and `now` says that Studio goes on with it; other rows have `null`. Under multi-user auth
+creature or a team has `"studio": {"creature", "folder", "part", "now", "team"}`: `part` is
+`trial`, `keeper` or `compared`, `now` says that Studio goes on with it, and `team` that
+`creature` is the name of a team; other rows have `null`. Under multi-user auth
 the list reads the calling user's session folder only.
 
 The answer to a `search` has `unread`: in how many sessions what was said is not read yet;

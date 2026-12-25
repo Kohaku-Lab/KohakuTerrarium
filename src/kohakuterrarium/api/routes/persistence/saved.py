@@ -113,6 +113,7 @@ from kohakuterrarium.studio.persistence.store import (
     disk_usage_of,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.raising.record import Records
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.deleting import delete_team, describe_team
 from kohakuterrarium.studio.sessions.lifecycle import end_session
@@ -323,12 +324,14 @@ def _list_via_index(
     if unread is not None:
         result["unread"] = unread
     annotate_rows(view, result.get("sessions", []))
+    records = [Records.at(session_dir) for session_dir, _owner in listed]
     # Only local working directories can be checked from this host. Remote
     # workers report their own ``pwd_exists`` value when resuming.
     for row in result.get("sessions", []):
         row.pop("owners", None)
         row["kept_by"] = kept.get(row["name"])
-        row["studio"] = raised_in(row.get("studio"), raised.get(row["name"]))
+        now = raised.get(row["name"])
+        row["studio"] = raised_in(row.get("studio"), now, records)
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""
