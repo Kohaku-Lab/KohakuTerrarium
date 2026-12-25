@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text
-from kohakuterrarium.builtins.tools.files.missing import not_allowed, other_files
+from kohakuterrarium.builtins.tools.files.missing import other_files, refused
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -191,8 +191,8 @@ class WriteTool(BaseTool):
                 metadata={"change": change},
             )
 
-        except PermissionError:
-            return ToolResult(error=not_allowed(path))
+        except OSError as e:
+            return ToolResult(error=refused(path, e))
         except Exception as e:
             logger.error("Write failed", error=str(e))
             return ToolResult(error=str(e))

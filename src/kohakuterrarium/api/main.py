@@ -7,12 +7,12 @@ from kohakuterrarium.serving.ending import REQUESTS_SECONDS
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.page_socket import PageSocket
 from kohakuterrarium.api.started import config_dirs, server_address_lines
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.host_api import announce as announce_host_api
+from kohakuterrarium.utils.process_limits import lift_process_limits
 
 configure_utf8_stdio(log=True)
-raise_fd_limit(log=True)
+lift_process_limits(log=True)
 tune_server_interpreter()
 
 _creatures_dirs, _terrariums_dirs = config_dirs()

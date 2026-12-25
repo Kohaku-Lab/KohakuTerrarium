@@ -17,12 +17,6 @@ from kohakuterrarium.core.given.long_text import (
     may_be_long,
 )
 from kohakuterrarium.core.given.part import READ_BYTES, is_picture, smaller_picture
-from kohakuterrarium.core.given.played.parts import (
-    described,
-    filled,
-    lacks,
-    waits,
-)
 from kohakuterrarium.core.given.played.recording import NotPlayable, may_be_played
 from kohakuterrarium.core.given.shelf import called, inline_bytes, keep_file
 from kohakuterrarium.core.given.unseen import picture_place, picture_text
@@ -37,12 +31,18 @@ from kohakuterrarium.llm.message import (
 )
 from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.modules.tool.base import resolve_tool_path
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.media_types import media_type
 from kohakuterrarium.utils.text import fault_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.controller.controller import Controller
+
+described = deferred("kohakuterrarium.core.given.played.parts:described")
+filled = deferred("kohakuterrarium.core.given.played.parts:filled")
+lacks = deferred("kohakuterrarium.core.given.played.parts:lacks")
+waits = deferred("kohakuterrarium.core.given.played.parts:waits")
 
 logger = get_logger(__name__)
 

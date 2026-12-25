@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from kohakuterrarium import __version__
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.file.look import stat_of
 
@@ -408,7 +409,7 @@ def _write_disk() -> None:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 stream.write(payload)
-            os.replace(staging, path)
+            replace_file(staging, path)
         finally:
             if os.path.exists(staging):
                 os.unlink(staging)
