@@ -32,7 +32,7 @@ from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.session.run_sync.leave_out import whole_copy
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import new_conversation_id
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     push_index_update,

@@ -12,6 +12,7 @@ from kohakuvault import DataPacker
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.machines.holder import given_to
+from kohakuterrarium.session.mirror.files import is_file_name
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -23,7 +24,6 @@ from kohakuterrarium.session.sync import (
     NAMESPACE,
     SessionEventTee,
     SessionMirrorWriter,
-    _is_file_name,
     withdraw_session,
 )
 from tests.helpers.sessions.wal import wal_commits
@@ -674,7 +674,7 @@ class TestSessionIdsFromWorkers:
         ["/s", "C:s", "C:\\s", "\\\\host\\share\\s", "s\0", "s\n", " ", None, 7],
     )
     def test_names_that_are_no_file_names(self, session_id):
-        assert not _is_file_name(session_id)
+        assert not is_file_name(session_id)
 
     @pytest.mark.parametrize("kind", ["meta", "event", "withdraw", "ends"])
     @pytest.mark.parametrize(

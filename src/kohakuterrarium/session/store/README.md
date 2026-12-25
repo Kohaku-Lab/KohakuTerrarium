@@ -227,7 +227,7 @@ provider fields of a message go back to the provider, whose prompt cache applies
 only to the same bytes, so `records/conversation/key_order.py` saves their order beside them:
 the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
 places in the sorted keys, 0 when they are sorted. Segments and events are
-written with it and read without it, and `session/sync.py` sends it to a mirror.
+written with it and read without it, and `session/sync/` sends it to a mirror.
 A reader that does not know the field finds the values unchanged.
 
 Formats 2 and 3 keep whole conversations: one per checkpoint in the state

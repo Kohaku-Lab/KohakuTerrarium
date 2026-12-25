@@ -22,7 +22,7 @@ from kohakuterrarium.session.machines.holder import HOST_NODE, TEAM_KEY, is_of_w
 from kohakuterrarium.session.machines.parts import is_part
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.opening import once_open
-from kohakuterrarium.session.sync import SESSION_ENDED
+from kohakuterrarium.session.mirror.writer import SESSION_ENDED
 from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.node.sessions.here import (
     ask_here,

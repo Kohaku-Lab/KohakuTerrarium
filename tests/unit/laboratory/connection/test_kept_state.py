@@ -14,7 +14,7 @@ import pytest
 from kohakuterrarium.laboratory._internal.client import RequestFailedError
 from kohakuterrarium.machines.answers._worker_session import WorkerSessionAttacher
 from kohakuterrarium.modules.plugin.base import PluginContext
-from kohakuterrarium.session import sync
+from kohakuterrarium.session.mirror import files
 from kohakuterrarium.session.mirror import left_open
 from kohakuterrarium.session.state_sync.values import MOST_BYTES, digest
 from kohakuterrarium.session.store import SessionStore
@@ -346,7 +346,7 @@ async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
         path.parent.mkdir()
         path.touch()
         with monkeypatch.context() as full:
-            full.setattr(sync, "SessionStore", NoRoom)
+            full.setattr(files, "SessionStore", NoRoom)
             async with running(tmp_path, worker) as (store, _):
                 store.append_event("alice", "text", {"content": "first"})
                 await asyncio.sleep(1.5)
@@ -356,7 +356,7 @@ async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):
                 store.append_event("alice", "text", {"content": "second"})
                 await arrives("first", "second")
 
-                full.setattr(sync, "SessionStore", NoRoom)
+                full.setattr(files, "SessionStore", NoRoom)
                 store.append_event("alice", "text", {"content": "third"})
                 store.append_event("alice", "text", {"content": "fourth"})
                 await asyncio.sleep(0.5)
