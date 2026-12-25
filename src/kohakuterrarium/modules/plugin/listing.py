@@ -17,7 +17,7 @@ def place_in_lists(said: Mapping[str, Any]) -> dict[str, Any]:
     ``group`` that is one entry with it."""
     listed = said.get("listed", True)
     return {
-        "listed": listed is not False and not said.get("replaced_by"),
+        "listed": listed is not False,
         "group": listed if isinstance(listed, str) else "",
         "group_order": said.get("group_order") or 0,
         "settings_at": said.get("settings_at") or "",

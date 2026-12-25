@@ -44,6 +44,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
     for source in (
         waiting,
         creatures,
+        before,
         running,
         stopping,
         channels,
@@ -108,6 +109,23 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
             )
         )
     return out
+
+
+def before(shell: "KtuiShell") -> list[Entry]:
+    """The session of the server that ktui showed before this one."""
+    there = shell.came_from
+    if there is None:
+        return []
+    return [
+        Entry(
+            name=say("Back to {name}", name=there.called),
+            about=say("the session you came from"),
+            kind=say("session"),
+            action=f"session:{there.session_id}",
+            icon="‹",
+            words="back return previous other",
+        )
+    ]
 
 
 def running(shell: "KtuiShell") -> list[Entry]:

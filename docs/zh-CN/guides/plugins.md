@@ -161,7 +161,7 @@ class Forecast(BasePlugin):
 - `group_order` 决定这一项里开关的顺序，小的在前。
 - `settings_at` 写设置页里有这个插件所需东西的那一节，KT 的或包加上的都可以，也可写成 `section/card`；这一项会有一个打开它的按钮。
 - 不列出只是不显示。配置、`/plugin enable <name>`、`/module show <name>` 和 API 照样认得它；生物自己的配置写到的插件，Studio 都会显示。
-- 包可以在 `kohaku.yaml` 的条目写同样三个 key，以那里写的为准。那里有 `replaced_by` 的插件不会列出。
+- 包可以在 `kohaku.yaml` 的条目写同样三个 key，以那里写的为准。那里有 `gone` 或 `replaced_by` 的插件不会列出。
 - `standing()` 返回一个词，说明插件现在为它的生物做什么。KT 有对应文字时就会显示。
 
 KT 自己的插件里，`computer` 与 `browser` 是一项，`sandbox` 与 `budget` 各一项。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 与 `ui.view` 不列出。

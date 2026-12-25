@@ -91,7 +91,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 ## The `/goal` command set
 
 ```text
-/goal set [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
+/goal [set] [autonomy=continue_when_ready] [policy=user_confirm] [criteria=a;b] <objective>
 /goal show [id]
 /goal list
 /goal pause  [id]
@@ -108,7 +108,8 @@ context. It never accepts an actor string from the command text, and it
 stores no state of its own: every `show` / `list` reads live Drive
 state. A command without an id acts on the creature's most recent Drive
 that the command fits; give an id to choose another. `/goal set` always
-creates a new one.
+creates a new one, and so does a sentence without an action:
+`/goal make every test pass`.
 
 `/goal set` defaults to `autonomy=manual`: the creature works one turn
 now, and `/goal resume` wakes it for the next one. Pass

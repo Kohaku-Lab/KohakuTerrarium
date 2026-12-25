@@ -1,6 +1,8 @@
 """Which pictures a copy for another person brings, and under which path it has them."""
 
 import asyncio
+from contextlib import closing
+from urllib.parse import quote
 
 import pytest
 
@@ -14,6 +16,7 @@ from kohakuterrarium.studio.persistence.giving.copies import Receiver, give_sess
 from kohakuterrarium.studio.sessions.giving.along import files_along_session
 from kohakuterrarium.studio.sessions.giving.reach import Reach
 from kohakuterrarium.studio.sessions.giving.shown import files_shown
+from kohakuterrarium.studio.sessions.pearls.giving import give_pearl
 from kohakuterrarium.terrarium.graph.manifest import (
     MANIFEST_KEY,
     GraphManifest,
@@ -91,3 +94,43 @@ def test_two_creatures_with_a_picture_of_one_name_keep_each_their_own(tmp_path):
             assert text == "![a](a.png) ![b](<a.png>) ![c](gone.png)"
             found = carried_file(kept, "a.png", name)
             assert found.read_bytes() == PNG + name.encode()
+
+
+@pytest.mark.parametrize("escaped", [False, True])
+def test_a_picture_that_only_the_data_of_a_page_names_comes_along(tmp_path, escaped):
+    """The copy names it by its place, in a session with every version and alone."""
+    folder, path = tmp_path / "shed", tmp_path / "shed.kohakutr"
+    folder.mkdir()
+    (folder / "my a.png").write_bytes(PNG)
+    whole = (folder / "my a.png").as_posix()
+    whole, place = (quote(whole), "my%20a.png") if escaped else (whole, "my a.png")
+    gone = f"{folder.as_posix()}/gone.png"
+    data = {"pics": [{"at": whole}, f"see '{whole}'", gone], "n": 1}
+    store = SessionStore(str(path))
+    store.init_meta("shed", "agent", "", str(folder), ["ann"])
+    store.write_artifact("apps/docs/p.html", b"<p>Album</p>")
+    kind = {"media_type": "text/html", "size": 12, "data": data}
+    made = new_version("p", "page", "Album", "apps/docs/p.html", **kind)
+    store.append_event("ann", "user_message", {"content": "hi"}, turn_index=1)
+    spec = {"sha256": "p", "document_url": "/x", "data": data}
+    page = {"widget_id": "p", "renderer": "kt.app", "title": "Album", "spec": spec}
+    store.append_event("ann", "widget", page)
+    store.append_event("ann", EVENT_TYPE, made)
+    store.close(update_status=False)
+
+    taken = asyncio.run(files_along_session(None, path, Reach()))
+    assert taken.missing == [gone]
+    to = Receiver(tmp_path / "tom", tmp_path / "work")
+    coming = {"files": taken.files, "places": taken.places}
+    session = give_session(path, to, "mia", **coming)
+    alone = asyncio.run(give_pearl(None, path, "ann", "p", to.sessions, "mia", Reach()))
+    assert alone.pictures == (gone,)
+    told = {"pics": [{"at": place}, f"see '{place}'", gone], "n": 1}
+    for copy in (session, alone):
+        (file,) = to.sessions.glob(f"{copy.session}.kohakutr*[0-9r]")
+        found = carried_file(artifacts_folder(file), "my a.png", "ann")
+        assert found.read_bytes() == PNG
+        with closing(SessionStore.open_readonly(file)) as store:
+            events = {one["type"]: one for one in store.get_events("ann")}
+        assert events["widget"]["spec"]["data"] == told
+        assert events[EVENT_TYPE]["data"] == told

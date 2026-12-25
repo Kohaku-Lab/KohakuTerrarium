@@ -318,6 +318,7 @@ async def give_pearl_copy(
     creature: str,
     pearl_id: str,
     body: GiveRequest,
+    request: Request,
     user: User = Depends(get_current_user),
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
@@ -338,6 +339,7 @@ async def give_pearl_copy(
         service, *pearl, into.sessions, user.username, reach_of(paths)
     )
     await asyncio.to_thread(tell, person, made, user.username)
+    request.app.state.push.wake(person.id)
     return answer(person, made)
 
 

@@ -190,7 +190,7 @@ class Forecast(BasePlugin):
   the API know the plugin as before, and Studio shows every plugin that a creature's own
   config names.
 - In a package the entry in `kohaku.yaml` may say the same three keys, and has the last word.
-  A plugin with `replaced_by` there is not listed.
+  A plugin with `gone` or `replaced_by` there is not listed.
 - `standing()` returns one word for what the plugin does for its creature now. KT shows a text
   for it where it has one.
 
