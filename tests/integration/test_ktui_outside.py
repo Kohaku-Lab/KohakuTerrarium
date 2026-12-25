@@ -222,6 +222,7 @@ async def _a_part_left_out(terminal: _Terminal, boss: Machine) -> None:
     (boss.folder / "wall.md").write_text("White walls", encoding="utf-8")
     both = ("--show", "lamp.diff", "--show", "wall.md")
     await boss.run("ask", "user", "Take both?", "--yes", "I do it", *both)
+    await terminal.shows("Take both?", "wall.md")
     await terminal.answers("Leave a part out")
     await terminal.shows("Which part to leave out?")
     terminal.text("wall")

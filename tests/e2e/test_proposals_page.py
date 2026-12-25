@@ -194,6 +194,7 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         whole.get_by_text("menu.open()").wait_for(state="detached", timeout=SHOWN)
         whole.get_by_text("stale()").wait_for(timeout=SHOWN)
         page.get_by_text("say why").first.wait_for(timeout=SHOWN)
+        assert "2" in whole.locator("[data-test=shown-number]").inner_text()
         assert "The user decides this one" in _manager_says(server, "Fine by me")
         whole.locator("[data-test=question-tab-text]").click()
         remark = whole.locator("[data-test=question-said]")
@@ -356,7 +357,9 @@ def _told(server, session: str) -> str:
 
 
 def test_a_person_leaves_a_picture_out_and_marks_a_letter(tmp_path, browser):
-    host = Kt(tmp_path / "host", [SEND_IT, _ask(title="Which stamp?"), "Fine."])
+    host = Kt(
+        tmp_path / "host", [SEND_IT, "Handed in.", _ask(title="Which stamp?"), "Fine."]
+    )
     desk = Kt(tmp_path / "desk", [PICTURES, "Handed in."])
     for name in ("dawn.png", "moss.png"):
         (desk.work / name).write_bytes(noise_image(32, 24))

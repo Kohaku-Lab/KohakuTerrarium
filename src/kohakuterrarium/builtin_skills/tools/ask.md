@@ -31,8 +31,6 @@ A card for the user, who presses a button or answers.
 - Without `wait` the answer comes later as a message.
 - After a pressed yes each call of `then` runs once unasked.
 - `show` is copied as it is now; `git diff main` with uncommitted and new files.
-- A yes can name changes or parts to leave out: do that first. A call that has to
-  differ for it is asked about like any other.
 - Asked to change what you handed in, do it, then call `ask` with its `id`: `text`
   says what is different now, then the whole again.
 
@@ -57,6 +55,9 @@ An object, `{"tool": "write", "args": {...}}`, says the same.
 
 Work that speaks of a commit, a merge or a push, or shows a diff, and lists no command
 comes back once before the user sees it. Asked again, it is shown as it is.
+
+A yes can come with changes to make or parts to leave out. Do that first; a call that has
+to differ for it is asked about like any other.
 
 A command counts for the same working folder. A new version ends what the yes to an
 earlier one allowed.

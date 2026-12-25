@@ -107,7 +107,10 @@ export function answerIn(text, t) {
   const [pressed, yes, no, picked] = PRESSED.exec(said) || [""]
   const word = (yes && t("question.saidYes")) || (no && t("question.saidNo")) || picked
   const rest = said.slice(pressed.length).trim()
-  // Remarks are a list of their own.
-  const words = [word, rest].filter(Boolean).join(rest.startsWith("- ") ? "\n" : " · ")
+  const isList = rest.startsWith("- ") && (word || rest.includes("\n- "))
+  // Remarks are a list of their own, one alone is a sentence.
+  const words = isList
+    ? `${word || ""}\n${rest}`
+    : [word, rest.replace(/^- /, "")].filter(Boolean).join(" · ")
   return { title: found[1], by: found[2] || "", text: words }
 }

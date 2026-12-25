@@ -474,8 +474,9 @@ async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     talk.llm.script[8:] = ScriptedLLM([*closing, "Both."]).script
     await talk.say("yes, both")
     await talk.hears("Both.")
-    last = str(talk.llm.call_log[8]).rpartition("yes, both")[2]
-    assert all(one in last for one in ids)
+    before, now = talk.llm.call_log[7:9]
+    new = str([message for message in now if message not in before])
+    assert all(one in new for one in ids)
     assert talk.questions() == []
     await talk.rests()
 

@@ -2,7 +2,7 @@
 
 from kohakuterrarium.builtins.ktui.drawn import Drawn, Recorded
 from kohakuterrarium.builtins.ktui.replay import replay
-from kohakuterrarium.builtins.ktui.usage import Usage
+from kohakuterrarium.builtins.ktui.spent import Usage
 
 FIRST = [
     ("user_message", ("hi", None, 1)),
