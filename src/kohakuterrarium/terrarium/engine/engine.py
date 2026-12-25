@@ -11,6 +11,7 @@ union on graph merge, session-store copy on graph split).
 """
 
 import asyncio
+import time
 from collections.abc import (
     AsyncIterator,
     Awaitable,
@@ -43,6 +44,11 @@ import kohakuterrarium.terrarium.root as _root
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
+from kohakuterrarium.core.config.attention import (
+    changed_block,
+    channel_block,
+    newer_block,
+)
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import EndedMeanwhileError, HistoryMutationConflictError
@@ -50,6 +56,8 @@ from kohakuterrarium.llm.profiles.access import supports_history_edit
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
+from kohakuterrarium.terrarium.attention.settings import watch_attention_settings
+from kohakuterrarium.terrarium.attention.watch import look_again
 from kohakuterrarium.terrarium.budding.asked import BudAsked
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.creature.host import (
@@ -238,6 +246,7 @@ class Terrarium:
         # construction in tests doesn't require an event loop.
         self._runtime_prompt = RuntimeGraphPrompt(self)
         watch_spawn_settings(self)
+        watch_attention_settings(self)
 
     @classmethod
     async def from_recipe(
@@ -597,6 +606,10 @@ class Terrarium:
         self._spawn_limits_changed(set_budget(self, c, limits))
         await _checkpoint.checkpoint(self, c.graph_id)
 
+    def attention_settings_changed(self) -> None:
+        """Have every creature look when to read what waits for it in a channel."""
+        look_again(self)
+
     def spawn_settings_changed(self) -> None:
         """Give every creature the spawn tool its limit allows now."""
         self._spawn_limits_changed(list(self._creatures.values()))
@@ -831,12 +844,14 @@ class Terrarium:
         direct: bool = False,
         creator: str | None = None,
         closed: bool | None = None,
+        attention: "dict[str, Any] | str | None" = None,
     ) -> ChannelInfo:
         """Declare a channel inside a graph.
 
         ``creator`` is the id of the creature it belongs to. A closed channel
         gets new members only from its creator's line, privileged creatures and
-        the user; ``None`` closes a direct channel only.
+        the user; ``None`` closes a direct channel only. ``attention`` says when its
+        messages are read (:mod:`kohakuterrarium.core.config.attention`).
 
         Channel names are graph-unique. Graph topology channels are
         always broadcast — every listener receives every send. After
@@ -860,6 +875,7 @@ class Terrarium:
             direct=direct,
             creator=creator,
             closed=closed,
+            attention=channel_block(attention),
         )
         env = self._environments[gid]
         _channels.register_channel_in_environment(
@@ -876,18 +892,50 @@ class Terrarium:
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: "dict[str, Any] | str | None" = None,
     ) -> ChannelInfo:
-        """Change a channel's description or close or open it; None keeps one."""
+        """Change a channel's description, close or open it, or change when its messages
+        are read; None keeps one. Of ``attention`` only the fields named are changed."""
         gid = self._resolve_graph_id(graph)
+        if attention is not None:
+            known = self.get_graph(gid).channels.get(name)
+            before = known.attention if known is not None else None
+            attention = changed_block(before, attention, time.time())
         info = _topo.update_channel(
-            self._topology, gid, name, description=description, closed=closed
+            self._topology,
+            gid,
+            name,
+            description=description,
+            closed=closed,
+            attention=attention,
         )
         live = self._environments[gid].shared_channels.get(name)
         if live is not None:
             live.description = info.description
+        if attention is not None:
+            look_again(self, gid)
         self._emit_channel_change(gid, name)
         await _checkpoint.checkpoint(self, gid)
         return info
+
+    async def take_attention(
+        self, graph: GraphRef, channels: dict[str, dict[str, Any]]
+    ) -> None:
+        """Take over when channels are read, where another machine of the team said it
+        after this one; channels that are not here are passed over."""
+        gid, changed = self._resolve_graph_id(graph), []
+        known = self.get_graph(gid).channels
+        for name in known.keys() & channels.keys():
+            said = known[name].attention
+            if (block := newer_block(said, channel_block(channels[name]))) != said:
+                _topo.update_channel(self._topology, gid, name, attention=block)
+                changed.append(name)
+        if not changed:
+            return
+        look_again(self, gid)
+        for name in changed:
+            self._emit_channel_change(gid, name)
+        await _checkpoint.checkpoint(self, gid)
 
     def _emit_channel_change(self, gid: str, name: str) -> None:
         """Tell that a channel is new or was changed, with nobody wired anew."""
@@ -1581,6 +1629,9 @@ class Terrarium:
         """Fan out an event to every subscriber whose filter matches."""
         if event.kind in STRUCTURE:
             _checkpoint.note_attendance(self, event.ts)
+        link = getattr(self, "_broadcast_adapter", None)
+        if link is not None and event.kind is not EventKind.CHANNEL_MESSAGE:
+            link.listeners_changed()
         _observability.emit(self, event)
 
 

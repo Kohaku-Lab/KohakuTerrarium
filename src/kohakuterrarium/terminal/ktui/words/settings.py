@@ -1192,4 +1192,18 @@ WORDS = {
         "소리와 동영상을 여는 구성 요소를 삭제할까요?",
         "Löschen, was Töne und Videos öffnet?",
     ),
+    "Channel messages": (
+        "頻道訊息",
+        "频道消息",
+        "チャンネルのメッセージ",
+        "채널 메시지",
+        "Kanalnachrichten",
+    ),
+    "read at once by {words}": (
+        "立刻讀：{words}",
+        "立刻读：{words}",
+        "すぐ読むのは：{words}",
+        "바로 읽음: {words}",
+        "sofort gelesen: {words}",
+    ),
 }

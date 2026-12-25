@@ -569,6 +569,18 @@ kt config key delete <provider>
 kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
 ```
 
+### `kt config attention`
+
+显示或设置整个 KT 里，生物什么时候读频道的消息
+（[频道消息什么时候读](configuration.md#频道消息什么时候读)）。运行中的 KT 从下一条消息起就按新的值。
+
+```
+kt config attention {show | set <字段> <值|default>}
+```
+
+`<字段>` 是 `mode`（`addressed`、`everyone`、`named`）、`quiet_seconds`、`messages`、
+`pause_seconds` 或 `active_turns`。
+
 ### `kt config node`
 
 显示或选择服务器的生物在哪里运行（[节点进程](configuration.md#节点进程-nodejson)）。

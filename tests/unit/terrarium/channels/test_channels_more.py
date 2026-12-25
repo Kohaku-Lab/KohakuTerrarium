@@ -15,7 +15,7 @@ import pytest
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.terrarium.channels import channels as channels_mod
-from kohakuterrarium.terrarium.graph.topology import ChannelInfo
+from kohakuterrarium.terrarium.graph.topology import ChannelInfo, TopologyState
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 # ── _persist callback ─────────────────────────────────────────
@@ -41,6 +41,8 @@ class _FakeEngine:
     def __init__(self, store=None, broadcast_adapter=None):
         self._session_stores = {"g1": store} if store else {}
         self._broadcast_adapter = broadcast_adapter
+        self._topology = TopologyState()
+        self._creatures = {}
         self.emitted = []
 
     def _emit(self, ev):
@@ -54,6 +56,12 @@ class _FakeBroadcast:
 
     def peers_for(self, gid, name):
         return self._peers
+
+    def beside(self, gid, name):
+        return set()
+
+    def listeners_elsewhere(self, gid, name):
+        return []
 
     async def forward_send(self, gid, name, payload):
         self.forwarded.append((gid, name, payload))

@@ -38,6 +38,7 @@
         <input :key="nonce" type="checkbox" class="mt-0.5 accent-iolite" :checked="channel.closed" data-test="channel-closed" @change="setClosed($event.target.checked)" />
         <span>{{ t("graph.team.closed") }}</span>
       </label>
+      <AttentionRule :rule="ruleOf(channel)" :above="all" :change="(attention) => actions.updateChannel(channel, { attention })" />
     </section>
 
     <section class="pt-2 border-t border-warm-200 dark:border-warm-700">
@@ -51,6 +52,8 @@ import { computed, ref } from "vue"
 
 import { shownStatus, statusStyle } from "@/state/sessions/members/creatureStatus"
 import { channelDeleteRequest } from "@/features/graph/details/deleteRequests"
+import AttentionRule from "@/features/room/attention/AttentionRule.vue"
+import { ruleOf, useAttentionOfAll } from "@/features/room/attention/attention"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -67,6 +70,7 @@ defineEmits(["open-chat", "confirm"])
 const { t } = useI18n()
 const statusText = useStatusText()
 const live = useGraphLiveStore()
+const all = useAttentionOfAll()
 const draft = ref("")
 const posting = ref(false)
 const nonce = ref(0)

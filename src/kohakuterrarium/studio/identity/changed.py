@@ -17,6 +17,7 @@ from kohakuterrarium.studio.identity.drive_settings.settings import (
     drive_settings_path,
 )
 from kohakuterrarium.studio.identity.mcp.servers import mcp_config_path
+from kohakuterrarium.terrarium.attention import settings as attention
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.deferred import deferred
@@ -26,6 +27,7 @@ order_of_the_server = deferred("kohakuterrarium.hosting.at_login.server:order_pa
 computer_settings_path = deferred("kohakuterrarium.computer.settings:settings_path")
 
 _FILES = (
+    attention.settings_path,
     computer_settings_path,
     drive_settings_path,
     host_file,

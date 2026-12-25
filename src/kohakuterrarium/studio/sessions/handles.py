@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.core.config.attention import without_time
 from kohakuterrarium.terrarium.creature.naming import root_id
 from kohakuterrarium.terrarium.graph.attendance import attendance_rows
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
@@ -30,6 +31,7 @@ def channel_row(info: ChannelInfo) -> dict[str, Any]:
         "direct": info.direct,
         "creator": info.creator,
         "closed": info.closed,
+        "attention": without_time(info.attention),
         "former_names": list(info.former),
         "attendance": attendance_rows(info),
     }

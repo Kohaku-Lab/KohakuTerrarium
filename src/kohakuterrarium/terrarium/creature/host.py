@@ -167,6 +167,8 @@ class Creature:
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
+    # It listens to every channel to follow the team, as ``assign_root`` has it.
+    follows_team: bool = False
     # What the recipe that added it and its team says in vain; one of them has it.
     recipe_notes: list[str] = field(default_factory=list)
     # Names shown before a rename, oldest first; they still resolve to this
