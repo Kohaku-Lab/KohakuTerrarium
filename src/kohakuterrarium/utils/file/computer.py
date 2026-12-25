@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.errors import ComputerRefusedError, KTError
+from kohakuterrarium.utils.file.share import can_lock, on_share
 
 FULL = "no_space"
 DENIED = "denied"
@@ -14,6 +15,7 @@ READ_ONLY = "read_only"
 NO_DRIVE = "no_drive"
 BROKEN = "broken"
 GONE = "gone"
+NO_LOCKS = "no_locks"
 
 _SENTENCES = {
     FULL: "The disk is full, so {path} could not be written. Free some space.",
@@ -31,6 +33,11 @@ _SENTENCES = {
     GONE: (
         "{path} is not there. It was moved or deleted, or the drive it is on is not "
         "connected."
+    ),
+    NO_LOCKS: (
+        "The network share of {path} cannot lock files, which KT needs for its "
+        "databases. Have it mounted with the option nobrl (SMB), or set KT_CONFIG_DIR "
+        "to a folder of this computer."
     ),
 }
 _DRIVE_ALONE = "{drive} is not there. Connect that drive, or choose another folder."
@@ -85,7 +92,17 @@ def computer_refusal(
         return file_gone(path)
     if not code or not path:
         return None
+    if code == HELD and not isinstance(error, OSError):
+        folder = Path(path).parent
+        if on_share(folder) and not can_lock(folder):
+            code, path = NO_LOCKS, folder
     return _refused(code, path)
+
+
+def check_locks(folder: Path) -> None:
+    """Raise when ``folder`` is on a network share that cannot lock databases."""
+    if on_share(folder) and not can_lock(folder):
+        raise _refused(NO_LOCKS, folder)
 
 
 def is_cut_off(error: BaseException, path: str | Path) -> bool:
@@ -140,6 +157,7 @@ __all__ = [
     "FULL",
     "HELD",
     "READ_ONLY",
+    "check_locks",
     "computer_refusal",
     "file_gone",
     "is_cut_off",

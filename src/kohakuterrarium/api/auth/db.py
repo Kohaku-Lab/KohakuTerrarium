@@ -14,7 +14,9 @@ from typing import Iterator
 
 from kohakuterrarium.api.auth.migrations import run_migrations
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.computer import check_locks
 from kohakuterrarium.utils.file.private import ensure_private_file, restrict_to_owner
+from kohakuterrarium.utils.file.share import journal_mode
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,6 +34,7 @@ def open_connection(path: Path | None = None) -> sqlite3.Connection:
     """Open a caller-owned connection with foreign keys, WAL, and named rows."""
     target = path or auth_db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
+    check_locks(target.parent)
     ensure_private_file(target)
     for suffix in ("-wal", "-shm"):
         restrict_to_owner(target.with_name(target.name + suffix))
@@ -44,7 +47,7 @@ def open_connection(path: Path | None = None) -> sqlite3.Connection:
     )
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute(f"PRAGMA journal_mode = {journal_mode(target)}")
     return conn
 
 

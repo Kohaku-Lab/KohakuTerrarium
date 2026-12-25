@@ -22,6 +22,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 놓아주면 쓸 수 있습니다.",
         "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
     ),
+    "The network share of {path} cannot lock files, which KT needs for its databases. Have it mounted with the option nobrl (SMB), or set KT_CONFIG_DIR to a folder of this computer.": (
+        "{path} 所在的網路共用資料夾無法鎖定檔案，而 KT 的資料庫需要它。請用 nobrl 選項掛載（SMB），或把 KT_CONFIG_DIR 設成這台電腦上的資料夾。",
+        "{path} 所在的网络共享文件夹无法锁定文件，而 KT 的数据库需要它。请用 nobrl 选项挂载（SMB），或把 KT_CONFIG_DIR 设成这台电脑上的文件夹。",
+        "{path} のあるネットワーク共有はファイルをロックできませんが、KT のデータベースにはそれが必要です。nobrl オプション付きでマウントする（SMB）か、KT_CONFIG_DIR をこのコンピューターのフォルダーにしてください。",
+        "{path}이(가) 있는 네트워크 공유는 파일을 잠글 수 없는데, KT의 데이터베이스에는 잠금이 필요합니다. nobrl 옵션으로 마운트하거나(SMB) KT_CONFIG_DIR을 이 컴퓨터의 폴더로 설정하세요.",
+        "Die Netzwerkfreigabe von {path} kann keine Dateien sperren, was KT für seine Datenbanken braucht. Sie mit der Option nobrl einbinden (SMB) oder KT_CONFIG_DIR auf einen Ordner dieses Computers setzen.",
+    ),
     "{path} is on a disk that can only be read.": (
         "{path} 所在的磁碟只能讀取。",
         "{path} 所在的磁盘只能读取。",

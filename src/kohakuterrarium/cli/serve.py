@@ -21,7 +21,7 @@ from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import config_path, server_run_dir, with_home
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.computer import computer_refusal
+from kohakuterrarium.utils.file.computer import check_locks, computer_refusal
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.private import write_private_text
@@ -499,6 +499,7 @@ def _check_home() -> None:
             pass
     except OSError as exc:
         raise computer_refusal(exc, home) or exc from exc
+    check_locks(home)
 
 
 def serve_start_cli(args: argparse.Namespace) -> int:

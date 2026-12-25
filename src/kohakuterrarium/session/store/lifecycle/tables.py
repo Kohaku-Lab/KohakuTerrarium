@@ -17,8 +17,9 @@ from kohakuterrarium.session.store.records.secret_rows import (
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
-from kohakuterrarium.session.vault.pages import PAGE_SIZE
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, ready_share
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,7 +51,11 @@ def _never() -> bool:
 def new_table(path: str, name: str, policy: dict[str, TablePolicy]) -> KVault:
     """Open one table to write to; it does not pack its values yet."""
     return KVault(
-        path, table=name, page_size=PAGE_SIZE, **policy[name].kvault_options()
+        path,
+        table=name,
+        page_size=PAGE_SIZE,
+        enable_wal=not on_share(path),
+        **policy[name].kvault_options(),
     )
 
 
@@ -67,6 +72,8 @@ def open_store_tables(
 
     Read-only tables never write: a table missing from the file reads as empty.
     """
+    if not read_only:
+        ready_share(path)
     for name in TABLE_NAMES:
         if read_only:
             # One that may outlive a writer's start shares the WAL.

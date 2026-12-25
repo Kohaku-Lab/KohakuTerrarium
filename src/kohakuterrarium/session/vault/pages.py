@@ -1,10 +1,13 @@
-"""The page size of KT's KohakuVault files."""
+"""The page size of KT's KohakuVault files, and the way they are written."""
 
 import sqlite3
 from pathlib import Path
 
 from kohakuterrarium.session.vault.apart.process import run_apart
+from kohakuterrarium.session.vault.read import has_wal
 from kohakuterrarium.utils.file.beside import read_start
+from kohakuterrarium.utils.file.computer import check_locks
+from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,3 +35,20 @@ def shrink_pages(path: Path) -> None:
         run_apart("shrink", path, PAGE_SIZE)
     except sqlite3.Error as exc:
         logger.info("File keeps its page size", path=str(path), error=str(exc))
+
+
+def ready_share(path: str | Path) -> None:
+    """Prepare for the first opening here of a file that is on a share.
+
+    It leaves its write-ahead log unless somebody uses it; a share that cannot lock
+    files is refused.
+    """
+    path = Path(path)
+    if not on_share(path):
+        return
+    check_locks(path.parent)
+    try:
+        if has_wal(path):
+            run_apart("leave_wal", path)
+    except sqlite3.Error as exc:
+        logger.info("File keeps its log", path=str(path), error=str(exc))

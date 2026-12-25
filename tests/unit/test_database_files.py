@@ -24,6 +24,7 @@ SQLITE = {
     "terrarium/drive/snapshot/saved.py": "Drives, which only this library opens",
     "terrarium/drive/store/migration.py": "Drives, which only this library opens",
     "terrarium/drive/store/store.py": "Drives, which only this library opens",
+    "utils/file/share.py": "a file made for the question whether a share can lock",
 }
 # Who opens a table of KohakuVault, each counted as a user of its file.
 VAULT = {
