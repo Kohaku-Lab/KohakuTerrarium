@@ -66,6 +66,7 @@ export const WORDS = {
   "setup.install": "connect.install.open",
   "setup.command": "setup.copy",
   "setup.search": "setup.search",
+  "setup.elsewhere": [],
   "setup.sign-in": "setup.signIn.open",
   "setup.models": [],
   "setup.problem": [],

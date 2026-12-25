@@ -176,3 +176,22 @@ it("shows and updates the packages of the machine that was asked for", async () 
   await flushPromises()
   expect(installed.update).toHaveBeenCalledWith("biome", { onNode: "desk" })
 })
+
+it("shows what KT recommends first until something is searched for", async () => {
+  const packages = ["tea", "kt-agy", "kt-biome"].map((name) => ({
+    ...{ name, description: "" },
+    versions: [{ tag: "v1.0.0", fits: true }],
+  }))
+  // One of them is not in the marketplace.
+  const recommended = ["kt-biome", "kt-claude-code", "kt-agy"]
+  listPackages.mockResolvedValue({ packages, recommended, sources: [], unanswered: [] })
+  const w = shallowMount(CatalogTab, { global: { stubs: { CatalogCard: false } } })
+  await flushPromises()
+  const names = () => w.findAll(".card").map((card) => card.attributes("aria-label"))
+  expect(names()).toEqual(["kt-biome", "kt-agy", "tea"])
+  expect(w.find("[data-test=library-recommended]").exists()).toBe(true)
+  w.vm.$.setupState.query = "kt"
+  await flushPromises()
+  expect(w.find("[data-test=library-recommended]").exists()).toBe(false)
+  expect(names()).toHaveLength(2)
+})

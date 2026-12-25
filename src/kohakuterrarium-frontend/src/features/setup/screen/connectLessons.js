@@ -23,6 +23,11 @@ const result = (done = "done", values) => [
 
 const checked = [step("setup.send", "send", "click", STARTED), ...result()]
 
+const PROGRAMS = {
+  claude: ["claude-code", "Claude Code"],
+  agy: ["agy", "Google Antigravity"],
+}
+
 function program(id, name) {
   const values = { program: name }
   return [
@@ -35,14 +40,20 @@ function program(id, name) {
   ]
 }
 
+/** A phone has no such program: its way leads to the KT of a computer. */
+const elsewhere = (id, name) => [
+  step(`setup.way:program:${id}`, "program.way", "click", [], { program: name }),
+  step("setup.elsewhere", "program.elsewhere", "click", [], { program: name }),
+]
+
 const LESSONS = {
   codex: [
     step("setup.way:codex", "codex.way", "click"),
     step("setup.sign-in", "codex.page", "click", STARTED),
     ...result(),
   ],
-  claude: program("claude-code", "Claude Code"),
-  agy: program("agy", "Google Antigravity"),
+  claude: program(...PROGRAMS.claude),
+  agy: program(...PROGRAMS.agy),
   openrouter: [
     step("setup.way:key", "openrouter.way", "click"),
     step("setup.key-page:openrouter", "openrouter.page", "click", STARTED),
@@ -61,12 +72,14 @@ const LESSONS = {
 /** What somebody may have, in the order it is offered. */
 export const LESSON_IDS = Object.keys(LESSONS)
 
-/** Lead the user through lesson `id`, in the words of `t`. */
-export function showLesson(id, t) {
+/** Lead the user through lesson `id`, in the words of `t`; `sources` are the ways on the page. */
+export function showLesson(id, t, sources = []) {
+  const [provider] = PROGRAMS[id] || []
+  const away = provider && sources.some((one) => one.elsewhere && one.provider === provider)
   const send = t("setup.value.send")
   const said = ({ text, values, ...rest }) => ({
     ...rest,
     text: t(`connect.${text}`, { send, ...values }),
   })
-  return point(LESSONS[id].map(said))
+  return point((away ? elsewhere(...PROGRAMS[id]) : LESSONS[id]).map(said))
 }

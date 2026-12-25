@@ -219,7 +219,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | --- | --- |
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
-| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
+| `/setup`, `/login <provider>` | Connect a model, or install the packages KT recommends (`kt-biome`); sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/lesson [work\|graph\|palette]` | Show how the Work page, the Graph page or `ctrl+k` works, by doing it. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |

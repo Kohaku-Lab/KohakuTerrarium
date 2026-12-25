@@ -204,3 +204,12 @@ it("passes over the installation where the program is signed in already", async 
   wire.scripts.push([done])
   expect(await press("setup.way:program:claude-code")).toBe("setup.done")
 })
+
+it("leads from a phone to the KT of a computer, where the program is", async () => {
+  const away = { usable: false, elsewhere: true, how: "Start KT there", button: "Connect" }
+  const way = "setup.way:program:claude-code"
+  expect(await begin("claude", ownerView({ other: [program(away)] }))).toBe(way)
+  expect(await press(way)).toBe("setup.elsewhere")
+  await press("setup.elsewhere")
+  expect(step.value).toBeNull()
+})

@@ -8,7 +8,8 @@ from kohakuterrarium.studio.setup.programs import (
     installed,
     signed_in,
 )
-from kohakuterrarium.studio.setup.detect.source import Source
+from kohakuterrarium.studio.setup.detect.source import ELSEWHERE, Source
+from kohakuterrarium.utils.mobile_sandbox import is_mobile_profile
 
 
 def find_logins() -> list[Source]:
@@ -34,7 +35,9 @@ def find_programs() -> list[Source]:
 
 
 def _program(program: Program) -> Source:
-    if shutil.which(program.command) is None:
+    if is_mobile_profile():
+        detail = ELSEWHERE
+    elif shutil.which(program.command) is None:
         detail = "absent"
     else:
         detail = {True: "detail", None: "unknown", False: "signed_out"}[

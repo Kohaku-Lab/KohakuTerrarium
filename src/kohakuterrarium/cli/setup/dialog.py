@@ -19,11 +19,13 @@ from kohakuterrarium.studio.setup.connect.choice import (
 )
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.offers import STARTER
 from kohakuterrarium.studio.setup.programs import not_installed
 from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import config_path, saved_sessions_dir
 
 DEMO = {"type": "demo"}
+TAKE = {"type": "take"}
 _, GEM = WAYS
 
 
@@ -133,27 +135,57 @@ class Dialog:
         if back := self._flow.way_back(self._lang):
             say(back)
         sources = [*view["found"], *view["other"]]
+        heading = ""
         for number, source in enumerate(sources, start=1):
-            if number == 1 or number == len(view["found"]) + 1:
+            if source["part"] != heading:
+                heading = source["part"]
                 say()
-                say(texts["found" if number <= len(view["found"]) else "other"]["text"])
+                say(texts[heading]["text"])
             say(f"  {number}. {source['title']['text']}")
             say(f"     {described(source)}")
+        choices: list[dict[str, Any] | None] = [*sources]
+        starter = view["starter"]
+        about = f"{starter['detail']} {starter['state_text']}"
         say()
-        say(f"  {len(sources) + 1}. {texts['demo_title']['text']}")
+        say(texts["recommended"]["text"])
+        if starter["state"] == "installed":
+            say(f"  {starter['title']} ({STARTER})")
+        else:
+            choices.append(TAKE)
+            say(f"  {len(choices)}. {starter['title']} ({STARTER})")
+        say(f"     {about}")
+        say()
+        choices.append(DEMO)
+        say(f"  {len(choices)}. {texts['demo_title']['text']}")
         say(f"     {texts['demo']['text']}")
-        say(f"  {len(sources) + 2}. {self._prompts.text('ktui.later')}")
+        choices.append(None)
+        say(f"  {len(choices)}. {self._prompts.text('ktui.later')}")
         say(f"     {self._prompts.text('cli.later_connect')}")
         say()
-        number = self._prompts.choose([*sources, DEMO, None])
-        if number > len(sources):
+        picked = choices[self._prompts.choose(choices)]
+        if picked is None:
             raise Left
-        return DEMO if number == len(sources) else self._request(sources[number])
+        if picked is TAKE:
+            self._take(STARTER)
+            return None
+        return DEMO if picked is DEMO else self._request(picked)
+
+    def _take(self, package: str) -> None:
+        """Install a recommended package and say what came of it."""
+        self._prompts.say(self._prompts.text("cli.installing", package=package))
+        taken = asyncio.run(self._flow.take(package, self._lang))
+        if problem := taken["problem"]:
+            print_problem(self._prompts, problem)
+        else:
+            self._prompts.say(taken["offer"]["done"])
 
     def _request(self, source: dict[str, Any]) -> ConnectRequest | None:
         """What to send for a picked source; None goes back to the list."""
         prompts = self._prompts
         match source["kind"]:
+            case _ if source["elsewhere"]:
+                prompts.say(source["how"])
+                return None
             case "key":
                 width = max(len(page["name"]) for page in source["pages"])
                 for page in source["pages"]:

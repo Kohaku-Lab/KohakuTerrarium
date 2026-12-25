@@ -77,7 +77,10 @@
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        <template v-for="part in browseParts" :key="part.id">
+          <h2 v-if="part.title" class="m-0 col-span-full px-1 kt-text-body font-semibold text-warm-700 dark:text-warm-300" :class="part.id === 'others' ? 'mt-3' : ''" :data-test="`library-${part.id}`">{{ part.title }}</h2>
+          <CatalogCard v-for="pkg in part.packages" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        </template>
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -243,6 +246,18 @@ const currentList = computed(() => {
     if (!q) return true
     return `${packageName(pkg, t)} ${describe(pkg)}`.toLowerCase().includes(q)
   })
+})
+
+/** What KT recommends stands first while nothing is searched for. */
+const browseParts = computed(() => {
+  const all = currentList.value
+  const named = query.value.trim() || activeTag.value ? [] : marketplace.recommended
+  const first = named.map((name) => all.find((pkg) => pkg.name === name)).filter(Boolean)
+  if (!first.length) return [{ id: "all", packages: all }]
+  return [
+    { id: "recommended", title: t("library.recommended"), packages: first },
+    { id: "others", title: t("library.others"), packages: all.filter((pkg) => !first.includes(pkg)) },
+  ].filter((part) => part.packages.length)
 })
 
 const emptyTitle = computed(() => {

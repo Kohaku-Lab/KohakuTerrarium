@@ -38,6 +38,10 @@ def wait_until_free(path: Path) -> None:
     wait_until_sync(is_free, what=f"{path} to be free", timeout=30)
 
 
+PACKAGES = ("kt-biome", "kt-claude-code", "kt-agy")
+KNOWS_KT = {"kt.lessons.new": False} | {f"kt.offer.away.{p}": True for p in PACKAGES}
+
+
 class Kt:
     """The ``kt`` command of one user on one machine; ``script`` is what the model says.
 
@@ -56,11 +60,11 @@ class Kt:
         # The module that is the ``kt`` command.
         self.command = "kohakuterrarium"
         # A key and a default model, as after the first-run setup; the key is of nobody.
-        # Who has them knows KT: no lesson opens by itself.
+        # Who has them knows KT: no lesson opens by itself, no package is recommended.
         (home / "kt").mkdir()
         if script is not None:
             (home / "kt" / "api_keys.yaml").write_text("openai: not-a-key\n")
-            (home / "kt" / "ui_prefs.json").write_text('{"kt.lessons.new": false}')
+            (home / "kt" / "ui_prefs.json").write_text(json.dumps(KNOWS_KT))
         answers = home / "script.json"
         answers.write_text(json.dumps({"script": script}), encoding="utf-8")
         kept = {

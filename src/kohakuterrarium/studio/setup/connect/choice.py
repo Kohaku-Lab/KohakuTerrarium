@@ -39,12 +39,13 @@ def request_for(
 def described(source: dict[str, Any]) -> str:
     """What picking ``source`` does, in one text for a list."""
     detail = source["detail"]["text"]
+    between = "" if detail.endswith("。") else " "
     if source.get("usable"):
         if not source["installs"]:
-            return f"{detail}{'' if detail.endswith('。') else ' '}{source['terms']}"
-        between, stop = ("", "。") if detail.endswith("。") else (" ", ". ")
+            return f"{detail}{between}{source['terms']}"
+        stop = ". " if between else "。"
         return f"{detail}{between}{source['button']}{stop}{source['terms']}"
-    return detail
+    return f"{detail}{between}{source['note']}" if source.get("note") else detail
 
 
 def changed(request: ConnectRequest, action: str, value: str = "") -> ConnectRequest:

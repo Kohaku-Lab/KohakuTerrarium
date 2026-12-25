@@ -19,7 +19,10 @@
         <button type="button" :class="LINK" class="-ml-1 flex items-center gap-1.5" :aria-expanded="showing" data-test="setup-show" @click="showing = !showing"><span class="i-carbon-idea" aria-hidden="true" />{{ t("connect.show") }}<span :class="showing ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" /></button>
       </header>
       <LessonList v-if="showing" @pick="lead" />
-      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search"><LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
+      <SourceList v-if="view.searched" :view="view" :searching="searching" @pick="pick" @search="search">
+        <template #first><StarterCard v-if="view.starter" :offer="view.starter" :again="again" /></template>
+        <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
+      </SourceList>
       <template v-else>
         <p v-if="searching" class="m-0 flex items-center gap-2 kt-text-body text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
         <LessonsCard v-if="!view.lessons_over && !toGem" v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
@@ -58,6 +61,7 @@ import LessonsCard from "@/features/setup/screen/LessonsCard.vue"
 import LessonList from "@/features/setup/screen/LessonList.vue"
 import { showLesson } from "@/features/setup/screen/connectLessons"
 import SourceList from "@/features/setup/screen/SourceList.vue"
+import StarterCard from "@/features/setup/screen/StarterCard.vue"
 import { useSetupFlow } from "@/features/setup/screen/useSetupFlow"
 import { kept } from "@/features/pointing/lessons/lessons"
 import { ownFolder, showing } from "@/features/setup/state"
@@ -87,7 +91,7 @@ async function lead(id) {
   showing.value = false
   // The ways move up once the list has gone.
   await nextTick()
-  showLesson(id, t)
+  showLesson(id, t, view.value.other)
 }
 onBeforeUnmount(() => (showing.value = false))
 </script>

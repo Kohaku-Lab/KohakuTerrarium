@@ -27,6 +27,7 @@ from kohakuterrarium.studio.lessons.kept import choose_way, kept
 from kohakuterrarium.studio.lessons.lessons import WAYS
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.offers import STARTER
 from kohakuterrarium.studio.setup.programs import not_installed
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language, text
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
 LATER = "later"
 PICK = "pick"
 LESSONS = "lessons"
+AWAY = "away"
 _, GEM = WAYS
 # how often the offer checks whether a model was set up another way
 CHECK_SECONDS = 1.0
@@ -67,6 +69,8 @@ class Setup:
         self._flow = SetupFlow()
         self._offering = False
         self._question = ""
+        # what the offer says of the ready-made creatures when they are here already
+        self._starter_here = ""
         self._lessons = Lessons(shell, self._flow, self._leave_for, self.open)
         self._held: dict[str, tuple[Entry, str, Any]] = {}
         self._answered = False
@@ -96,6 +100,7 @@ class Setup:
         if await self._lessons.lead():
             return
         if not self.missing():
+            await self._tell_offers()
             return
         self._offering = True
         try:
@@ -123,6 +128,20 @@ class Setup:
             self._shell.spawn(self._shell.gems.new())
         if not self._shell.next_creature:
             self._release_held()
+
+    async def _tell_offers(self) -> None:
+        """One line for each recommended package that is of use here and not installed."""
+        if self._remote:
+            return
+        for offer in await self._flow.offers(self._lang):
+            line = f"{self._offered(offer)} · /setup"
+            self._shell.focused.view.render("notice", line, "muted", None)
+
+    @staticmethod
+    def _offered(offer: dict[str, Any]) -> str:
+        """The title of an offer, with its package where it does not say that."""
+        title, package = offer["title"], offer["package"]
+        return title if package in title else f"{title} ({package})"
 
     async def _must_choose_way(self) -> bool:
         """Somebody new was not asked yet what they want first."""
@@ -187,7 +206,8 @@ class Setup:
         chosen = not why.startswith(NO_MODEL_CHOSEN)
         title = self._text("ktui.notice" if chosen else "view.title", reason=why)
         back = await asyncio.to_thread(self._flow.way_back, self._lang)
-        about = "\n".join(filter(None, (self._text("view.intro"), back)))
+        here = self._starter_here
+        about = "\n".join(filter(None, (self._text("view.intro"), here, back)))
         asking = asyncio.create_task(
             self._shell.interactions.ask(
                 title,
@@ -207,18 +227,38 @@ class Setup:
 
     async def _items(self) -> list[dict[str, Any]]:
         view = await self._flow.view(self._lang, here=Path.cwd(), search=True)
-        items = []
-        for part in ("found", "other"):
-            for source in view[part]:
-                items.append(
-                    {
-                        "id": source["id"],
-                        "label": source["title"]["text"],
-                        "description": described(source),
-                        "group": view["texts"][part]["text"],
-                        "source": source,
-                    }
-                )
+        items = [
+            {
+                "id": source["id"],
+                "label": source["title"]["text"],
+                "description": described(source),
+                "group": view["texts"][source["part"]]["text"],
+                "source": source,
+            }
+            for source in (*view["found"], *view["other"])
+        ]
+        starter, group = view["starter"], view["texts"]["recommended"]["text"]
+        self._starter_here = ""
+        if starter["state"] == "installed":
+            self._starter_here = f"{STARTER} · {starter['state_text']}"
+        else:
+            items.append(
+                {
+                    "id": STARTER,
+                    "label": self._offered(starter),
+                    "description": f"{starter['detail']} · {starter['state_text']}",
+                    "group": group,
+                }
+            )
+        if not self.missing() and (waiting := await self._flow.offers(self._lang)):
+            items.append(
+                {
+                    "id": AWAY,
+                    "label": self._text("offer.all_away"),
+                    "description": ", ".join(offer["package"] for offer in waiting),
+                    "group": group,
+                }
+            )
         if view["connected"]:
             items.append(self._item(PICK))
         items.append(self._lessons_item(view))
@@ -251,6 +291,13 @@ class Setup:
             return not self.missing()
         if choice == LESSONS:
             return await self._start_lessons()
+        if choice == STARTER:
+            await self._take(choice)
+            return False
+        if choice == AWAY:
+            for offer in await self._flow.offers(self._lang):
+                await asyncio.to_thread(self._flow.put_away, offer["package"])
+            return True
         source = next(item["source"] for item in items if item["id"] == choice)
         event = await Steps(shell, self._flow, self._lang).connect(source)
         if event is None:
@@ -270,6 +317,19 @@ class Setup:
         if self._flow.fresh() and not self._held:
             await self._choose_start()
         return True
+
+    async def _take(self, package: str) -> None:
+        """Install a recommended package and say what came of it."""
+        while True:
+            fetching = asyncio.create_task(self._flow.take(package, self._lang))
+            await self._show_fetching(package, fetching)
+            taken = await fetching
+            if not taken["problem"]:
+                self._shell.app.notify(taken["offer"]["done"], "success")
+                return
+            steps = Steps(self._shell, self._flow, self._lang)
+            if await steps.solve(taken["problem"]) != "retry":
+                return
 
     async def _use(self, model: str) -> None:
         """Give the model to every creature here that has none, else to the focused one."""

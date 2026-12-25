@@ -47,6 +47,7 @@
   "setup.install": {"place": "settings/providers/first-model", "done": "click", "what": "Opens the page that says how to install the program of that way"},
   "setup.command": {"place": "settings/providers/first-model", "done": "click", "what": "Copies the command that signs in to that program"},
   "setup.search": {"place": "settings/providers/first-model", "done": "click", "what": "Looks again for logins and programs"},
+  "setup.elsewhere": {"place": "settings/providers/first-model", "done": "click", "what": "On a phone, in the way of a program that only a computer has: opens the form that adds the KT of that computer"},
   "setup.sign-in": {"place": "settings/providers/first-model", "done": "click", "what": "Opens the page to sign in"},
   "setup.models": {"place": "settings/providers/first-model", "done": "click", "what": "The models to choose from, when there are several"},
   "setup.problem": {"place": "settings/providers/first-model", "done": "next", "what": "Says what went wrong; leave it out with unless=setup.done"},

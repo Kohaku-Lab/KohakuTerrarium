@@ -22,7 +22,7 @@
     <GiveDialog v-if="given.asking" />
     <ToastCenter />
     <PagePointer />
-    <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
+    <HostsSheet v-if="hostPickerOpen" :first="hostPage" @close="hostPickerOpen = false" />
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
     <AdminTokenModal v-if="auth.pendingAdminPrompt" />
@@ -167,11 +167,14 @@ useBuiltinCommands()
 
 // Host picker state — accessed by ``HostChip`` via a global
 // event so we don't have to thread a prop through every shell
-// component.  The chip dispatches ``kt-open-host-picker`` on click.
+// component.  The chip dispatches ``kt-open-host-picker`` on click;
+// ``detail.page`` names the page it opens on.
 const hostPickerOpen = ref(false)
+const hostPage = ref("list")
 const tabs = useTabsStore()
 
-function openHostPicker() {
+function openHostPicker(event) {
+  hostPage.value = event.detail?.page || "list"
   hostPickerOpen.value = true
 }
 

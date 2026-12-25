@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ownerView, said, source } from "@/features/setup/testing"
+import { offer, ownerView, said, source } from "@/features/setup/testing"
 
 const api = vi.hoisted(() => ({
   view: vi.fn(),
@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   approvals: vi.fn(),
   dismiss: vi.fn(async () => {}),
   code: vi.fn(async () => {}),
+  take: vi.fn(),
 }))
 const wire = vi.hoisted(() => ({ requests: [], scripts: [], signals: [] }))
 const sessions = vi.hoisted(() => ({
@@ -280,6 +281,52 @@ describe("SetupScreen", () => {
       .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
       .map((part) => part.attributes("data-test"))
     expect(order).toEqual(["setup-source-server", "setup-demo", "setup-source-key"])
+  })
+
+  it("puts the subscriptions first and leads from a phone to the KT of a computer", async () => {
+    const away = {
+      part: "subscriptions",
+      elsewhere: true,
+      how: "Start KT there",
+      button: "Connect",
+    }
+    const other = [
+      source("codex", { part: "subscriptions" }),
+      source("program", { id: "program:claude-code", command: "claude auth login", ...away }),
+      source("key", { part: "other" }),
+    ]
+    const screen = await open(ownerView({ other }))
+    const order = screen
+      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
+      .map((part) => part.attributes("data-test"))
+    expect(order).toEqual([
+      "setup-source-codex",
+      "setup-source-program:claude-code",
+      "setup-demo",
+      "setup-source-key",
+    ])
+    await screen.find('[data-test="setup-source-program:claude-code"] button').trigger("click")
+    const pages = []
+    const listen = (event) => pages.push(event.detail.page)
+    window.addEventListener("kt-open-host-picker", listen)
+    await click(screen, "setup-elsewhere")
+    window.removeEventListener("kt-open-host-picker", listen)
+    expect(pages).toEqual(["add"])
+    expect(wire.requests).toEqual([])
+  })
+
+  it("offers kt-biome without a model, and says when it could not be fetched", async () => {
+    const screen = await open(ownerView({ starter: offer("kt-biome") }))
+    const failed = problem("package_install", [action("retry"), action("other_way")]).problem
+    api.take.mockResolvedValueOnce({ offer: null, problem: failed })
+    await click(screen, "offer-take-kt-biome")
+    expect(at(screen, "setup-act-other_way").exists()).toBe(false)
+    const installed = offer("kt-biome", { state: "installed" })
+    api.take.mockResolvedValueOnce({ offer: installed, problem: null })
+    await click(screen, "setup-act-retry")
+    expect(at(screen, "offer-state-kt-biome").text()).toContain("kt-biome is here")
+    expect(at(screen, "offer-take-kt-biome").exists()).toBe(false)
+    expect(at(screen, "setup-sources").exists()).toBe(true)
   })
 
   it("plays the demo, or the tutorial once a model is connected", async () => {

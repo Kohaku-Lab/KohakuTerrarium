@@ -79,11 +79,19 @@ Without the build step neither of them starts.
 kt setup
 ```
 
-It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, a model server that is running, such as Ollama, LM Studio, vLLM, llama.cpp or Rapid-MLX, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or the address of your own model server or of another provider, with its key and its kind of API where it needs them. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you say whether creatures ask before they change something, choose ready-made creatures or your own, and the first session opens.
+It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, a model server that is running, such as Ollama, LM Studio, vLLM, llama.cpp or Rapid-MLX, a signed-in Claude Code or Google Antigravity), then the subscriptions you can use (ChatGPT, Claude Code, Google Antigravity, Grok), then OpenRouter, pasting a key, or the address of your own model server or of another provider, with its key and its kind of API where it needs them. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you say whether creatures ask before they change something, choose ready-made creatures or your own, and the first session opens.
 
 Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: Settings → **Learn KT**, or `kt setup --tutorial`. The practice session ends by itself when you start a session of your own after the lessons; it stays in History.
 
 The web dashboard, the desktop app and the terminal interface first ask what you want: a creature that works with you, or a [Gems](gems.md) that looks after things by itself. What that way needs is asked on the way: a model when there is none, and for a creature also the two questions above. The start page offers this until a first session has answered. **Show me step by step** there, or **Connect a model** at the top of Settings → **Providers** (**Connect another model** once you have one), leads through one way at a time: a ChatGPT subscription, Claude Code or Google Antigravity from its installation on, an OpenRouter key, or another provider. To change the answers later: the model in Settings → **Providers**, asking first in Settings → **Behaviour**. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+
+The packages KT recommends are offered beside this, with a model or without: `kt-biome` with its ready-made creatures and
+teams (the apps bring it along), and `kt-claude-code` or `kt-agy` when Claude Code or Google Antigravity is on the
+computer. One press installs one. Later the Lab page and one line in the terminal interface name those that are still
+missing, until you install them or press **No, thanks**; in the terminal that is in `/setup`. The Library shows them first.
+
+On a phone that runs KT by itself, Claude Code, Antigravity and Grok are listed too. They run on a computer: start KT
+there, and **Connect to KT on a computer** on the phone opens the way to it.
 
 The pages explain themselves when you first need them. The first time you open Studio, a session with its graph, a
 second creature's channels, a canvas, the Library, or the settings for other machines, use from outside and
