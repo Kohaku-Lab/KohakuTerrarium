@@ -186,7 +186,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
-| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. |
+| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |

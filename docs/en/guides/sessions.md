@@ -544,7 +544,9 @@ is merged into another one, that one is pinned.
 The branch button under an answer copies the session up to that answer into a new one and
 opens it. The first session stays as it is. The new one has the files, turns and token
 counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
-shows what came from what. There is no button for a session on another machine or one that a Gems lives in.
+shows what came from what. The copy of a session on [another machine](laboratory.md) goes on on
+that machine, and while the machine is away it is made from what this computer has of it. The copy
+of the session a Gems lives in is an ordinary session; the Gems stays in its own.
 
 ## Projects
 
@@ -565,9 +567,10 @@ its filter shows one project only.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that
-  folder from then on. A running one moves when its turn has ended. Not possible for
-  sessions on other machines, with [external creatures](external-creatures.md), with
-  creatures in different folders, or with a sandbox that locks the folder.
+  folder from then on. A running one moves when its turn has ended. A session on
+  another machine moves to projects of that machine, while it is connected. Not possible with
+  [external creatures](external-creatures.md), with creatures in different folders, or with a
+  sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
   different folders) are listed as **unassigned**.
 

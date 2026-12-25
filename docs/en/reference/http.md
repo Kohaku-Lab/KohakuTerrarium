@@ -182,9 +182,10 @@ streams; these routes do not.
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/chat` | Send a message and wait for the whole answer. Body: [`AgentChat`](#agentchat). Returns `{"response"}`. |
-| `POST {creature}/input` | Hand in a message without waiting for the answer: `{content, event_id, branch_view?}`. `waiting` in the answer is set when the creature's machine is away. |
+| `POST {creature}/input` | Hand in a message without waiting for the answer: `{content, event_id, branch_view?, answers?}`. `answers` are the `ui_reply` and `widget_msg` frames given before the message, which count before it. `waiting` in the answer is set when the creature's machine is away. |
 | `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | The messages that wait for a machine, of one creature or of the session. |
 | `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
+| `DELETE {creature}/input/answers/{event_id}` | Take the answer to the question `event_id` out of the messages that wait. |
 | `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
 | `GET {creature}/command-inventory` | The commands and skills this creature has, their descriptions also in other languages (`description_i18n`). |
 | `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off; with the `event_id` of a queued message instead of `true`, that one is sent alone and the others stay queued. Returns `{"status": "interrupted"}`. |
@@ -371,8 +372,9 @@ Copy a session up to one place into a new one.
 - Body: `at_turn` with `agent` (default: the primary creature) and `branch` (the version of
   the turn, when it has several), or `at_event_id`; optional `name` and `mutate`
   (`{"kind", "args"}`).
-- Response: `{"session_id", "fork_point", "path", "name"}`; the new session is opened by `name`.
-- Status codes: `200`, `400` (no such place), `404`, `409` (a job runs across that place).
+- Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
+  `name`, on the machine `on_node` (empty for this one).
+- Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place).
 
 ### `GET /api/sessions/open`
 

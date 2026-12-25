@@ -194,6 +194,9 @@ update, update the host first. On the host, Settings > **Machines** names a
 machine that could not join for this reason. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
+The machines may have different clocks. What a session did carries the time of the machine it
+runs on, so with a clock that is wrong there it stands too early or too late in the lists.
+
 A worker that still runs KohakuTerrarium 2 connects and its sessions can be
 read, but its creatures do not answer until KohakuTerrarium is updated there.
 
@@ -677,7 +680,8 @@ What you send to a creature or channel on a worker that hangs or is away is not
 lost. A note says that the message waits, and it arrives once, in order, when the
 worker answers again or is back, also when you have closed the page. While the
 worker is away the chat shows its creatures as `away`, and your message above
-the text box, where you can take it back. When the session goes on on another
+the text box, where you can take it back. An answer you give to a question meanwhile waits in the
+same way and counts before what you wrote after it. When the session goes on on another
 worker, the message arrives there. It waits at the host for as long as it takes,
 also over a restart of the host, and the chat shows since when. It is sent with
 the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older

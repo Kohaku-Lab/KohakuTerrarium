@@ -39,7 +39,7 @@ you choose.
 | Answer | Holds for |
 |---|---|
 | **Allow once** | This call. |
-| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. |
+| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, on every machine they run on, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. |
 | **Deny** | This call. The creature is told and goes on. |
 | **Allow everything, never ask again** | The whole KT, see below. |
 
@@ -54,7 +54,8 @@ The two answers stand in Settings → **Behaviour** → **Ask before changes**.
   goes on as it began; switch `permgate` on in it, or ask your Gems to.
 - **No, never ask**, the same as **Allow everything, never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
   `permgate` too, and lets through what is being asked right now. To be asked again, choose
-  **Yes, ask me first**, or switch `permgate` on in a creature.
+  **Yes, ask me first**, or switch `permgate` on in a creature. Given on a question of a creature
+  on [another machine](laboratory.md), this answer holds for the creatures of that machine.
 
 With accounts on, "Allow everything, never ask again" on a question of an ordinary user's creature applies to that
 user's creatures only. The answer is stored in `approvals.json` in the config directory.
