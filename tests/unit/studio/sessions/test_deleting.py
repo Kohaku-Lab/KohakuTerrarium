@@ -16,14 +16,14 @@ from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.llm.media.stored import artifacts_folder
+from kohakuterrarium.machines.answers.terrarium.files import TerrariumFilesAdapter
 from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
-from kohakuterrarium.session.sync import SAVED_PATHS_FILE
+from kohakuterrarium.session.mirror.files import SAVED_PATHS_FILE
 from kohakuterrarium.studio.node.sessions import deleting as on_node
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
@@ -40,9 +40,9 @@ from kohakuterrarium.studio.sessions import deleting, lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import Terrarium
-from tests.helpers.fake_computer import FakePlace
-from tests.helpers.host_and_worker import host_and_worker
-from tests.helpers.old_sessions import OLD_FORMAT
+from tests.helpers.computer.fake_computer import FakePlace
+from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.sessions.old_sessions import OLD_FORMAT
 from tests.helpers.waiting import wait_until
 
 PICTURE = "generated_images/cat.png"
@@ -97,6 +97,7 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
             "desks": 1,
             "shown_elsewhere": False,
             "pearls": 0,
+            "joined": [],
             "node": "w1",
             "node_away": False,
         }
@@ -286,11 +287,13 @@ async def test_a_worker_keeps_the_pictures_that_a_fork_here_may_show(
         source = SessionStore(str(mirror))
         source.fork(str(one.sessions / "again.kohakutr"), at_event_id=1).close()
         source.close(update_status=False)
-        # The same when only the worker has the files.
-        shutil.move(artifacts_folder(mirror), tmp_path / "aside")
+        # The same when only the worker has the file. Its folder stays, for what the
+        # worker still sends.
+        picture = artifacts_folder(mirror) / PICTURE
+        shutil.move(picture, tmp_path / "aside.png")
         about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
         assert (about["files"], about["shown_elsewhere"]) == (1, True)
-        shutil.move(tmp_path / "aside", artifacts_folder(mirror))
+        shutil.copy(tmp_path / "aside.png", picture)
         answer = await one.http.delete(f"/sessions/{sid}?artifacts=true")
         assert answer.json()["artifacts"] == "kept"
         assert not there.exists() and not mirror.exists()

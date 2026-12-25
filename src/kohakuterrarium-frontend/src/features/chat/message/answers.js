@@ -19,6 +19,16 @@ export function endsAnswer(rows, index) {
   return true
 }
 
+const speaks = (row) => row?.role === "assistant" && isAnswer(row)
+
+/** Whether the creature begins to answer with the row at `index`; an error is not its word. */
+export function beginsAnswer(rows, index) {
+  if (!speaks(rows[index])) return false
+  for (let i = index - 1; i >= 0 && !startsTurn(rows[i]); i--)
+    if (speaks(rows[i])) return !sameTurn(rows[index], rows[i])
+  return true
+}
+
 /** What one row says, without its tool calls and pictures. */
 export function rowText(row) {
   if (!row.parts) return row.content || ""

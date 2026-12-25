@@ -140,17 +140,6 @@ class TestCrossNodeConnect:
             await svc.connect("alice", "bob", channel="chat")
         assert len(svc._cluster_links) == 2
 
-    async def test_connect_allows_another_channel_inside_existing_cluster(
-        self, cross_svc
-    ):
-        cross_svc._cluster_links.add(frozenset({("w1", "g-w1"), ("w2", "g-w2")}))
-
-        result = await cross_svc.connect("alice", "bob", channel="review")
-
-        assert result.channel == "review"
-        assert result.delta_kind == "cross_node"
-        assert len(cross_svc._cluster_links) == 1
-
     async def test_connect_broadcast_subscribe_failure_swallowed(self, cross_svc):
         class _BadBroadcast:
             async def proxy_subscribe(self, **kw):

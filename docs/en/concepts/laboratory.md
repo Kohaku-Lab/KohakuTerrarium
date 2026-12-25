@@ -97,7 +97,7 @@ directly instead of over the network. Workers run the same `Terrarium`
 class with the same session store layout; they connect outward instead of
 accepting connections.
 
-`laboratory/node/host.py:HostNode` holds what belongs to one host: the
+`machines/node/host.py:HostNode` holds what belongs to one host: the
 engine, the service, the connected workers and the copies of their
 sessions. A server without accounts has one. With
 [user accounts](../guides/authentication.md#layer-4-user-accounts) each
@@ -124,7 +124,7 @@ gRPC, raw TCP, or QUIC. Three reasons:
 WebSocket is not load-bearing on the design: the
 [transport layer](#four-layers) is a small Protocol that
 `InProcTransport` also implements (used by every test). Swapping in
-QUIC or a Unix socket would mean writing a new `_internal/transport_*.py`.
+QUIC or a Unix socket would mean writing a new `laboratory/_internal/transport_*.py`.
 
 ## The packet system
 
@@ -160,10 +160,10 @@ implementation.
 
 | Layer | Concern | Key files |
 |-------|---------|-----------|
-| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
-| **L2** Envelope | framing, routing metadata, signatures | `_internal/envelope.py` |
-| **L3** Connection | handshake, heartbeat, addressing, membership | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | user-visible delivery primitives + APP namespacing | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
+| **L1** Transport | byte stream between nodes (WebSocket or in-proc) | `laboratory/_internal/transport/ws.py`, `laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | framing, routing metadata, signatures | `laboratory/_internal/envelope.py` |
+| **L3** Connection | handshake, heartbeat, addressing, membership | `laboratory/_internal/host.py`, `laboratory/_internal/client.py`, `laboratory/_internal/protocol.py` |
+| **L4** Verbs | user-visible delivery primitives + APP namespacing | `laboratory/verbs.py` (`Channel`, `Topic`), `laboratory/_internal/app/` (`AppMessage`) |
 
 ### Envelope kinds
 
@@ -229,7 +229,7 @@ every listener (including listeners on worker-2) exactly as if both
 creatures lived in the same process. The Lab achieves this with two
 mechanisms:
 
-- **Cross-node connect** (`terrarium/multi_node/replication.py`).
+- **Cross-node connect** (`terrarium/multi_node/channels/replication.py`).
   When the user calls `service.connect(creatureA, creatureB)` and the
   two creatures live on different workers, the host:
   1. Adds the channel object on both workers' graphs.
@@ -269,6 +269,13 @@ node carry out its part. It answers a node only for the creatures that node runs
 A graph on one node asks the host only before it starts a creature, because one
 may be starting on another node.
 
+`/fork` asks the host too (`studio.fork`), wherever it was typed. The host has a copy
+of every part, so it copies the whole team, and the new session is on its computer. A
+session that is all on the host is copied where it runs.
+
+The host also tells a plugin on any node what became of a session it remembers
+(`studio.sessions`), such as that the user deleted it, for the host has the list.
+
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
 - When a creature is removed while the node of one of its children is away, that
@@ -298,7 +305,7 @@ is exactly one writer per session file. All events the creature
 generates land in that file first.
 
 At the moment the worker attaches the store, it also installs a
-**`SessionEventTee`** (`session/sync.py`). The tee:
+**`SessionEventTee`** (`session/sync/send.py`). The tee:
 
 1. Synchronously snapshots the store's `meta` and enqueues it as the
    first wire message.
@@ -458,7 +465,7 @@ inline-spawned creatures (the SDK case, and recipes where the user
 typed `--home-dir` to isolate worker disks) often have no folder to
 load from on this machine. To make those resumable on any node, the
 worker's `_ensure_store_meta`
-(`src/kohakuterrarium/laboratory/adapters/_worker_session.py`)
+(`src/kohakuterrarium/machines/answers/_worker_session.py`)
 captures the full `AgentConfig` via `pack_agent_config` and stores it
 under `meta["config_snapshot"]`. The graph manifest of the session holds
 the same for every creature, and resume rebuilds from it. Both have marks where
@@ -520,7 +527,7 @@ each member's mirror meta, so a cluster can be auto-discovered from
 any member's saved file (the route does this when `members` is
 omitted).
 
-**This is tested end-to-end** by `tests/e2e/test_multinode_journey.py`
+**This is tested end-to-end** by `tests/e2e/machines/test_journey.py`
 step *32g CF-6 cluster resume*: it spawns alpha on w1 + bravo on w2,
 forms a cross-node channel between them, drives chat traffic across
 the bridge, deletes both active sessions, then resumes via the

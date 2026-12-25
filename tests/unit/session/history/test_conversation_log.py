@@ -9,6 +9,7 @@ from kohakuterrarium.session.history.conversation_log import (
     read_conversation,
 )
 from kohakuterrarium.session.history.raw import append_user_event_pair
+from kohakuterrarium.session.pearls.record import EVENT_TYPE, deletion_of, new_version
 
 
 class Log:
@@ -346,3 +347,56 @@ def test_a_session_file_from_before_sources_reads_as_unknown(store):
     append_user_event_pair(store, "alice", payload, 1, 2, [], replaces=(1, 1))
     edited = read_conversation(store, "alice")
     assert [(r.text, r.source) for r in edited] == [("edited", "unknown")]
+
+
+def test_a_message_names_who_else_wrote_it():
+    log = Log()
+    log.ask("plan the pier", written_by="Mei")
+    log.ask("go on", turn=2, path=[(1, 1)])
+
+    assert [(r.sender, r.written_by) for r in log.read()] == [
+        ("user", "Mei"),
+        ("user", ""),
+    ]
+
+
+def test_a_call_has_the_versions_of_pearls_it_made(store):
+    where = {"turn_index": 1, "branch_id": 1}
+
+    def call(job, agent="alice"):
+        store.append_event(
+            agent, "tool_call", {"name": "canvas", "call_id": job, "args": {}}, **where
+        )
+
+    def version(pearl, file, job, agent="alice", **more):
+        made = new_version(
+            pearl, "doc", pearl.title(), file, media_type="", job_id=job, **more
+        )
+        store.append_event(agent, EVENT_TYPE, made, **where)
+
+    store.append_event("alice", "user_message", {"content": "make them"}, **where)
+    for job in ("one", "two", "three", "four"):
+        call(job)
+    version("plan", "a.md", "one")
+    version("list", "b.md", "one")
+    version("plan", "c.md", "two")
+    version("gone", "d.md", "three")
+    store.append_event(
+        "alice", EVENT_TYPE, deletion_of("gone", "doc", "Gone", ["d.md"]), **where
+    )
+    # A pearl of bob that alice changed, and one the user changed by hand.
+    version("chart", "e.md", "bobs", agent="bob")
+    version("chart", "f.md", "four", agent="bob", by="alice")
+    version("plan", "g.md", "", made_by="user")
+
+    made = {
+        r.name + str(at): [(p.pearl_id, p.number, p.title) for p in r.pearls]
+        for at, r in enumerate(read_conversation(store, "alice"))
+        if r.kind == "tool"
+    }
+    assert list(made.values()) == [
+        [("plan", 1, "Plan"), ("list", 1, "List")],
+        [("plan", 2, "Plan")],
+        [],
+        [("chart", 2, "Chart")],
+    ]

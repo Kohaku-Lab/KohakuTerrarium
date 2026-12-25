@@ -60,23 +60,30 @@ def _with_names(
 def with_costs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """``events`` with a cost on every token event.
 
-    An event without one counts as tokens of the model the agent, or the
-    sub-agent, used at that point, at the prices of that day.
+    An event without one, or recorded while the price was not known, counts as tokens
+    of the model the agent, or the sub-agent, used at that point, at the prices of that
+    day.
     """
     covered = cache(is_subscription)
     out = []
     for event, used in _with_names(events):
-        if used is not None and not cost_fields(event):
+        if used is not None and _is_open(cost_fields(event)):
             model, selector = used
             cost = estimated_cost(
                 model,
                 _tokens(event),
                 _moment(event.get("ts")),
                 covered(provider_of(selector)),
+                selector,
             )
             event = {**event, **cost}
         out.append(event)
     return out
+
+
+def _is_open(cost: dict[str, float]) -> bool:
+    """Whether what an event cost is still to be worked out."""
+    return not cost or bool(cost["unpriced_tokens"] and not cost["cost_usd"])
 
 
 def with_models(events: list[dict[str, Any]]) -> list[dict[str, Any]]:

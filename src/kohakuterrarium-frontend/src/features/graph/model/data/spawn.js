@@ -11,12 +11,6 @@ export const asOption = (limit) =>
   limit === null || limit === UNLIMITED ? UNLIMITED : String(limit)
 export const fromOption = (option) => (option === UNLIMITED ? option : Number(option))
 
-/** The offered numbers as options, with the current one among them. */
-export function optionsFor(offered, current) {
-  const numbers = new Set(typeof current === "number" ? [...offered, current] : offered)
-  return [...numbers].sort((a, b) => a - b).map(String)
-}
-
 /** The limits of the generations one after another, up to the first 0 or repeat. */
 export function byGeneration(first, ratio) {
   if (typeof first !== "number") return []

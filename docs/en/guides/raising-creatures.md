@@ -1,6 +1,6 @@
 ---
 title: Raise a creature
-summary: Say in Studio what a creature shall do, try it on your own files, tell it what was wrong, and run it.
+summary: Say in Studio what a creature shall do, try it on your own files, tell it what was wrong, and start a conversation with it.
 tags:
   - guides
   - studio
@@ -18,12 +18,16 @@ tool of your own and a package, see [First package in Studio](../tutorials/first
 | What you want to do | Where |
 |---|---|
 | Begin one | **Studio** at the top of the left column → **What shall it do?** → **Raise it** |
-| Tell the keeper what to change | The creature → **Build** |
+| Tell the keeper what to change | The creature → **Keeper** |
 | Talk with the creature | The creature → **Try** |
-| See what it is made of, change it by hand | The parts on the right; a click opens one |
-| Give it another name | Click its name at the top |
-| See whether a change made it better | **Try** → **Try both** |
-| Start a session of it | **Run** at the top right |
+| See what it is made of, change it by hand | The page of the creature; a click opens a part |
+| Give it a tool, a sub-agent, a skill, a plugin or an MCP server | The **+** at each kind under **What it is made of** |
+| Give it another name, or say what it is for | Click the name at the top, or the sentence below its picture |
+| Give it another picture | Click the picture |
+| See how it came to what it is, go back, compare | **How it came to this** at the top |
+| Make it a team, or one creature again | Say it to the keeper; **Back to one** beside **Who is in it** |
+| Work with it | **Start a conversation** at the top right |
+| Change how it compacts, searches or calls tools | **More settings** at the end of its page |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |
 
@@ -31,7 +35,8 @@ In [ktui](ktui.md), `/studio` lists your creatures. There you raise one, change 
 keeper, try it, rename it, start a session of it, or make one of the creature you are talking with. The
 parts and their files are on the page.
 
-Phones do not have Studio.
+On a phone and on a tablet held upright the design, the keeper and the try are three tabs at the
+bottom. A dot on one of them says that something changed there.
 
 ## Say what you want
 
@@ -60,8 +65,10 @@ administrator fills in these fields.
 
 ## Try it
 
-**Try** is a conversation with the creature as its files are now. A message above which stands
-**Asked by your keeper** came from the keeper while it was testing.
+**Try** is a trial: a conversation with the creature as its files are now, which is not among your
+conversations in **History**. For one that is, see [Start a conversation](#start-a-conversation). A message above which stands
+**Asked by your keeper** came from the keeper while it was testing. Above each answer stands who
+gives it: **Keeper** on the one side, the face and the name of the creature under **Try**.
 
 The creature works in an empty folder of its own at first. When your sentence speaks of a
 folder of yours, the keeper asks which one before it builds anything. To try it on something real, use
@@ -70,21 +77,87 @@ something, if your KT asks.
 
 ## Say what was wrong
 
-Go to **Build** and say it in your words: *The table is too long, I only need what went up.*
+Go to **Keeper** and say it in your words: *The table is too long, I only need what went up.*
 The keeper has read what you tried. It changes the part the fault came from and sends the same
 message again.
 
-The parts it changed are marked **changed**. **Before and after** shows the sentences, list
-entries and lines of files that are different, and nothing else. **Take back** makes one part
-what it was and leaves the others.
+**Not right** above the trial takes you there. The keeper also sees which part you have open, so
+"this tool" is enough.
+
+What it does counts at once. Beside each thing it touched stands **the keeper just changed this**,
+and what it wrote is marked in the text. **Take back** makes that one thing what it was and leaves
+the others, and what you typed since.
 
 When its files cannot be read or it does not start after a change, the page says why. **Let the
 keeper mend it** beside it has that repaired.
 
-## Compare two generations
+## Change it by hand
 
-Every change makes a new generation, and the earlier ones are kept. **Try both** loads the
-creature as it was before the last change beside the one you have now. What you write in the
+The page shows a turn of the creature, from left to right: what wakes it, the creature with the
+model it thinks with, and where its result goes. Below stand who it is and what it is made of:
+tools, sub-agents, skills, plugins and MCP servers. You write right where the text stands. Nothing
+has to be saved.
+
+The **+** at a kind opens the shelf: what comes with KT, what your packages bring and what you made,
+and how much each adds to what the creature reads every time. **Add** puts it in. When nothing fits,
+**Let the keeper make one**, or **Write it myself**.
+
+A click on a part opens its page:
+
+- **A tool**: what it is given and what comes back, when to use it, and beside that **Try it alone**,
+  which calls it once with what you fill in, in the folder of the trial. Below stands its code,
+  which you change right there when it is yours.
+- **A plugin**: where in a turn it steps in, its settings (the question mark beside one tells its
+  name, type and default), and **With it and without it**: the
+  creature answers the same question twice, and both answers stand beside each other.
+- **A sub-agent**: who it is, when it is sent, its tools and its model.
+- **A skill**: its text, and when the creature reads it.
+- **An MCP server**: how it is reached and what it can do.
+
+A part that does not say what it is for says so, and **Write a sentence** beside it takes you to the
+place. The creature chooses its tools and sub-agents by that sentence.
+
+Each page ends with who else in the project has the part: code that several creatures share changes
+for all of them.
+
+A tool that comes with KT or a package is not changed for everybody: **Make its own one** has the
+keeper write a version that only this creature has.
+
+**More settings**, the last line of the creature, has what is seldom changed: which model writes the
+summary when a conversation gets long, and when; how it searches earlier conversations; how it
+writes its tool calls, how many messages its model sees, what it is built on, and its version.
+Closed, the line says only what is not as usual.
+
+## When one is not enough
+
+Another creature is worth it when two things shall happen at the same time, when one shall not see
+what the other sees, or when it lives on another computer. To be able to do one thing more, a tool is
+enough.
+
+Say it to the keeper: *Somebody for the orders too.* It raises the second one at once, and the page
+shows the team in its jar: you beside it, its channels, its creatures, and a line for every way they
+talk. The conversation with the keeper and the trial go on. As long as nothing else was changed,
+**Back to one** makes it the one creature it was; the files of the other stay.
+
+- **What this team does** is one sentence, written where it stands.
+- **Who is in it** lists them. A click on one opens its page: there you change it like any other
+  creature, and below stands whom it hears and where its result goes. **Take … out of the team** is there
+  too. When only one is left, the team is that creature again.
+- **How they talk** has the channels, and who hands its result to whom. For another way, press
+  **Add a way** and say it to the keeper.
+- Under **Try** you talk with each of them or in a channel, where `@name` calls one.
+
+A member that comes from a package, or that is written in the file of the team, has no files here to
+change. **Make one of your own** has the keeper make one that is like it.
+
+The team is a folder too, `terrariums/<name>/`, and its members keep theirs under `creatures/`. How
+its file is written is in [Terrariums](terrariums.md).
+
+## Go back, or compare two generations
+
+Every change makes a new generation, and the earlier ones are kept. **How it came to this** lists
+them, each with what was asked for. **Back to then** makes the creature what it was. **Compare with
+now** loads that generation beside the one you have now. What you write in the
 box below goes to both; it stands once, with both answers beside each other below it. How an
 answer came about, its thinking and its tools, is one line that opens. The messages you tried
 last stand above the box: press one to ask it again, or **Ask all again**.
@@ -96,23 +169,25 @@ what that side is; what it was until then stays in the list, so you can go back 
 Each side works in a copy of the trial folder. A folder with more than 5,000 files or 200 MB is
 not copied: then both work in it, and the page says so.
 
-## Run it
+## Start a conversation
 
-**Run** starts a session of the creature, like any other session. The dialog shows the
+**Start a conversation** at the top right begins a session of the creature, like any other session:
+it stays in **History**, and the creature works in the folder you choose. The dialog shows the
 description of the creature, and with it what it expects to find in the folder you choose.
 
 A creature that wakes by itself says there when it does so next, and so does the empty
 conversation of its session. It wakes while KT is open and its session is running; the desktop
 app may stay in the tray.
 
-Say to the keeper when it shall wake, or set it yourself under **When it wakes**: **Wake it at
+Say to the keeper when it shall wake, or set it yourself with the **+** at **What wakes it**: **Wake it at
 intervals**, or **Wake it at a time**, every day, on certain weekdays or on certain days of the
 month, the last one too. How that is written in its config is in [Configuration](configuration.md).
 
-In **Try** the clock does not wake it. **Wake it now, as at 08:00** under **When it wakes** sends
+In **Try** the clock does not wake it. **Wake it now, as at 08:00** above the conversation sends
 the creature exactly what it is told at that time, so that you see what it does then.
 
-A running session keeps what it began with. After a change in Studio, **Run** starts another.
+A running session keeps what it began with. After a change in Studio, **Start a
+conversation** begins another.
 
 ## Where these conversations are
 

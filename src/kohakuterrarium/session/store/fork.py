@@ -18,19 +18,20 @@ from kohakuterrarium.session.building import (
 )
 from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
-from kohakuterrarium.session.file_note import NOT_IN_BRANCH
+from kohakuterrarium.core.conversation.file_note import NOT_IN_BRANCH
+from kohakuterrarium.core.scratchpad import entries_until
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.store.records.allowed import GRANTED
-from kohakuterrarium.session.store.records.artifacts import is_incoming
-from kohakuterrarium.session.store.records.forked import carry_checkpoints
+from kohakuterrarium.llm.media.stored import is_incoming
+from kohakuterrarium.session.store.records.conversation.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.questions import (
     OPEN_QUESTIONS,
     STOPPED_DRIVES,
 )
-from kohakuterrarium.session.store.records.snapshot import (
+from kohakuterrarium.session.store.records.conversation.snapshot import (
     clear_checkpoints,
     is_checkpoint_key,
     saved_agents,
@@ -60,7 +61,7 @@ from kohakuterrarium.session.store.team.latecomers import meta_without
 from kohakuterrarium.session.store.team.steps import is_team_row
 from kohakuterrarium.session.store.team.then import left_unsaid, team_then
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
-from kohakuterrarium.session.unread_mail import MAIL_PREFIX
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX, carry_later, with_mail
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -410,12 +411,20 @@ def _fill_child(
     at_event_id = at.at_event_id
     cut = Cut(source, taken)
     moment = moment_of(taken, at_event_id) if at.moment is None else at.moment
-    then = team_then(source, moment, _creature_of(at.who))
-    later = cut.latecomers() | then.apart
+    cut_at = at_event_id if at.who else None
+    then = team_then(source, moment, _creature_of(at.who), cut_at)
+    # Who had not done anything yet has its first event behind the cut as well.
+    there = then.names if then.is_known else ()
+    later = cut.latecomers().difference(there) | then.apart
     of_later = tuple(f"{agent}:" for agent in later)
-    in_range = [one for one in in_range if not one[0].startswith(_logs_of(then.apart))]
     child_meta = dict(parent_meta)
     then.change_meta(child_meta)
+    # The history of a bud begins with that of its original, whose team may be another.
+    begun_with = source.with_originals(
+        one for one in child_meta.get("agents") or () if one not in later
+    )
+    strange = _logs_of(then.apart.difference(begun_with))
+    in_range = [one for one in in_range if not one[0].startswith(strange)]
     child_meta = meta_of_its_own(child_meta)
     # Child identity and lineage replace parent-local metadata after copying;
     # some records belong only to the parent.
@@ -498,7 +507,8 @@ def _fill_child(
         and not is_team_row(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
-        # What waits for its turn waits in the parent, and only that one runs. A call
+        # What waits for its turn waits in the parent, and only that one runs, but for
+        # channel messages that are read later: ``carry_later`` below. A call
         # that a yes lets run once runs there too.
         and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
         and not k.endswith(GRANTED)
@@ -508,6 +518,8 @@ def _fill_child(
     for agent in saved_agents(source):
         if agent in later:
             continue
+        if notes := source.load_note_entries(agent):
+            dest.save_state(agent, notes=entries_until(notes, moment))
         clear_checkpoints(dest, agent)
         end = at.end_of(agent, source.global_max_event_id)
         # The event at the fork point may be another one now.
@@ -517,6 +529,7 @@ def _fill_child(
         key = f"{agent}:{CACHE_KEY}"
         dest.state[key] = source.state.get(key) or parent_session_id
     cut.say_usage(dest)
+    cut.begin_count(dest)
     cut.copy_channels(dest)
     _copy_table(source.subagents, dest.subagents)
     _copy_table(source.jobs, dest.jobs)
@@ -532,6 +545,8 @@ def _fill_child(
     dest._subagent_runs.clear()
     dest._global_event_id = 0
     dest._restore_counters()
+    for agent in (with_mail(source) | cut.behind) - later:
+        carry_later(source, dest, agent, cut.left_behind(agent))
     _copy_branch_views(source, dest)
     were, maybe = left_unsaid(source, then, moment, cut.wrote, cut.behind)
     if were or maybe:

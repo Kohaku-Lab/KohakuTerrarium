@@ -36,7 +36,7 @@ vi.mock("@/features/drives/store/driveSettingsApi", () => ({
     runtimeStatus: async () => ({}),
   },
 }))
-vi.mock("@/features/shell/update/appUpdateApi", () => ({
+vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: {
     getState: async () => ({
       launcher_install: true,

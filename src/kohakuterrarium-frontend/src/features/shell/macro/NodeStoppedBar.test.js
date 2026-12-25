@@ -5,15 +5,16 @@ import { nextTick } from "vue"
 
 import DiskFullBar from "./DiskFullBar.vue"
 import NodeStoppedBar from "./NodeStoppedBar.vue"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 
 const AT = new Date(2026, 0, 5, 14, 20).getTime() / 1000
 const STOPPED = { separate: true, state: "stopped", next_try: AT }
 const get = vi.hoisted(() => vi.fn())
 const start = vi.hoisted(() => vi.fn())
+const restart = vi.hoisted(() => vi.fn())
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
-  ownNodeAPI: { get, start },
+  ownNodeAPI: { get, start, restart },
 }))
 
 const room = () => document.documentElement.style.getPropertyValue("--kt-top-bar")
@@ -32,6 +33,23 @@ it("pushes the page down while the creatures are stopped, says when they come ba
   await bar.get("[data-test=node-start]").trigger("click")
   await vi.waitFor(() => expect(bar.text()).toBe(""))
   expect(room()).toBe("")
+  bar.unmount()
+})
+
+it("offers a restart once the creatures have not answered for long, not while they are busy", async () => {
+  setActivePinia(createPinia())
+  const busy = { separate: true, state: "busy", since: AT }
+  restart.mockResolvedValue({ separate: true, state: "restarting" })
+  const bar = mount(NodeStoppedBar)
+  const node = useNodeProcessStore()
+  node.status = busy
+  await nextTick()
+  expect(bar.text()).toBe("")
+  node.status = { ...busy, hangs: true }
+  await nextTick()
+  expect(bar.text()).toContain("14:20")
+  await bar.get("[data-test=node-hangs-restart]").trigger("click")
+  await vi.waitFor(() => expect(bar.text()).toBe(""))
   bar.unmount()
 })
 

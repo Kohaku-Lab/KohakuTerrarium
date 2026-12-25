@@ -22,11 +22,11 @@ from kohakuterrarium.core.tools.gate import (
     visible_tool_names,
 )
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.core.tools.schemas import build_tool_schemas
 from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalTool, ExternalToolResult
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
-from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -138,6 +138,7 @@ class HostToolsMixin:
 
     def _track(self, job_id: str, kind: str, name: str, task: asyncio.Task) -> None:
         self._jobs[job_id] = (kind, task)
+        self._begins(job_id)
         self.creature._direct_job_meta[job_id] = {
             "kind": kind,
             "name": name,
@@ -155,6 +156,7 @@ class HostToolsMixin:
             request_cancellation(task)
             self._jobs.pop(job_id, None)
             self.creature._clear_direct_job_tracking(job_id)
+            self._ends(job_id)
             raise
         try:
             result = task.result()
@@ -171,6 +173,7 @@ class HostToolsMixin:
         self.creature._tell_ended(ending)
         self.creature._clear_direct_job_tracking(job_id)
         self._jobs.pop(job_id, None)
+        self._ends(job_id)
         return ending
 
     async def execute_tool(

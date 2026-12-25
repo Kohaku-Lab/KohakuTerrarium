@@ -46,13 +46,13 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import PathText from "@/design/PathText.vue"
 import FolderPickerDialog from "@/features/studio/common/FolderPickerDialog.vue"
 import { workspaceLabel } from "@/features/studio/app/studioKinds"
-import { PROJECT_REF, SERVER_PROJECT_REF } from "@/features/studio/app/useStudioRoute"
+import { PROJECT_REF, SERVER_PROJECT_REF } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
-import { packagesAPI } from "@/features/studio/api/api"
+import { packagesAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The open workspace and where else Studio can work: the local project, installed packages, recent folders, any folder. */

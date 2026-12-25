@@ -16,9 +16,9 @@ vi.mock("@/platform/desktop/hostBridge", async (importOriginal) => ({
 
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { fileNoteText } from "@/features/chat/message/row/fileNoteText.js"
-import { activeSection } from "@/features/settings/store/settingsNav"
+import { useClusterStore } from "@/state/machines/cluster"
+import { fileNoteText } from "@/features/chat/message/refused/fileNoteText.js"
+import { activeSection } from "@/state/settings/settingsNav"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -875,4 +875,16 @@ describe("a call that a service refused", () => {
     expect(fileNoteText(t, { ...picture, subagent: "explore" })).toContain("explore")
     useLocaleStore().locale = "en"
   })
+})
+
+it.each([
+  ["group_send", { delivered: false, to: "scout", held_for: "quarry", note: "waits" }, /quarry/],
+  ["send_channel", { channel: "team", held_for: ["quarry", "attic"] }, /quarry, attic/],
+  ["group_send", { delivered: true, to: "scout" }, null],
+  ["read", { held_for: "quarry" }, null],
+])("says that the message of %s waits for a machine that was away", (name, result, said) => {
+  const tc = { type: "tool", name, status: "done", args: {}, result: JSON.stringify(result) }
+  const line = mountBlock(tc, false).find("[data-testid='tool-held']")
+  expect(line.exists()).toBe(!!said)
+  if (said) expect(line.text()).toMatch(said)
 })

@@ -36,6 +36,7 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
     KNOWN_KINDS,
     compute_effective,
     detect_class_name,
+    file_description,
     find_module_file,
     forget_file,
     list_creature,
@@ -47,7 +48,7 @@ from kohakuterrarium.studio.editors.workspace.manifest import (
 from kohakuterrarium.studio.editors.workspace.package import make_package
 from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import other_languages
+from kohakuterrarium.utils.wording.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 
 in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
@@ -345,6 +346,7 @@ class LocalWorkspace:
                             "\\", "/"
                         ),
                         "ref": self.ref_for(child, prefix),
+                        "description": file_description(child, kind),
                     }
                 )
         return results

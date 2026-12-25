@@ -26,10 +26,10 @@ from kohakuterrarium.studio.sessions import (
 )
 from kohakuterrarium.studio.sessions.creature import chat as _session_chat
 from kohakuterrarium.studio.sessions.creature import ctl as _session_ctl
-from kohakuterrarium.studio.sessions.drives import drives as _session_drives
 from kohakuterrarium.studio.sessions.search import search as _session_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.terrarium.drive.service import calls as _session_drives
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.studio import Studio
@@ -138,6 +138,7 @@ class _SessionsNS:
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         return await _session_topology.update_channel(
             self._studio._service,
@@ -145,6 +146,7 @@ class _SessionsNS:
             name,
             description=description,
             closed=closed,
+            attention=attention,
         )
 
     async def add_channel(

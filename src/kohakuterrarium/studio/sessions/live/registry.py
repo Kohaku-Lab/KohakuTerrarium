@@ -4,13 +4,14 @@ One small KVault file, ``<config_dir>/runtime/live.kvault``, separate from
 the session files. A row is keyed by the session file's resolved path:
 
     {path, session_id, session_dir, server, added_at, boot_id, claimed_by, failed,
-     coming, starting}
+     coming, starting, crashed}
 
 ``session_dir`` is the hosting engine's session directory, which tells boot
 which engine (shared or per user) restores it, and ``server`` which server
 hosts it when several share one config dir; ``coming`` is the boot that brings
-it back at this moment and ``starting`` is set until its start is over (see
-``live.starting``). Rows are added when a session goes live and removed only
+it back at this moment, ``starting`` is set until its start is over (see
+``live.starting``) and ``crashed`` is the boot of the node process it ran in, when that
+ended while its server went on. Rows are added when a session goes live and removed only
 by a user stop / end / delete, so a server shutdown or crash leaves them for the
 next boot.
 
@@ -33,9 +34,9 @@ from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.computer import opening_database, unreadable_for_room
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
-from kohakuterrarium.utils.file.room import is_full
 from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.platform.disk_room import is_full
 
 logger = get_logger(__name__)
 
@@ -171,6 +172,7 @@ class LiveSessions:
             "failed": None,
             "coming": None,
             "starting": starting,
+            "crashed": None,
         }
         with _lock:
             prev = self._kv.get(key)

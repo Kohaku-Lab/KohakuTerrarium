@@ -10,7 +10,7 @@ import {
   goStudio,
   rememberWorkspace,
   useStudioRoute,
-} from "@/features/studio/app/useStudioRoute"
+} from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 

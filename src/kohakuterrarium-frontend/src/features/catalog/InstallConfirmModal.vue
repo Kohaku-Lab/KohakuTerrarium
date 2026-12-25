@@ -71,7 +71,7 @@
     </div>
 
     <template #footer>
-      <el-button v-if="phase === 'success'" size="small" @click="onClose">{{ t("library.close") }}</el-button>
+      <el-button v-if="phase === 'success'" size="small" data-control="package.done" @click="onClose">{{ t("library.close") }}</el-button>
       <template v-else>
         <el-button size="small" :disabled="phase === 'installing'" @click="onClose">{{ t("library.cancel") }}</el-button>
         <el-button size="small" type="primary" :disabled="phase === 'installing' || !pkg" :loading="phase === 'installing'" data-control="package.confirm" @click="onInstall">
@@ -88,7 +88,7 @@ import { computed, ref, watch } from "vue"
 
 import InstallNotes from "@/features/catalog/InstallNotes.vue"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
-import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfService } from "@/features/chat/message/refused/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

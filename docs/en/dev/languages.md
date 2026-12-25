@@ -19,14 +19,14 @@ page: change the table with them.
 | Texts of | Files |
 | --- | --- |
 | the page | `src/kohakuterrarium-frontend/src/platform/i18n/locales/` |
-| the page of a session | `src/kohakuterrarium-frontend/src/features/session/model/strings/` |
-| ktui | `src/kohakuterrarium/builtins/ktui/words/`, the older front ends in its `older/` |
+| the page of a session | `src/kohakuterrarium-frontend/src/platform/i18n/locales/session/` |
+| ktui | `src/kohakuterrarium/terminal/ktui/words/`, the older front ends in its `older/` |
 | the plain terminal, the notes of a session | `src/kohakuterrarium/builtins/plain_words/` |
 | slash commands | `src/kohakuterrarium/builtins/command_words/` |
 | tools and plugins in Settings | `src/kohakuterrarium/builtins/module_words/` |
 | what KT says of a failed tool call, page and terminals | `src/kohakuterrarium/builtins/tool_words/` |
-| `kt` and its help | `src/kohakuterrarium/cli/words/`, `cli/select/words.py`, `cli/installs_words.py`, `studio/gems/words/`, `core/config/words/` |
-| what every surface says of a session or a package | `src/kohakuterrarium/session/open_words.py`, `packages/installed/newer_words.py` |
+| `kt` and its help | `src/kohakuterrarium/cli/words/`, `terminal/select/words.py`, `hosting/installs/words.py`, `studio/gems/words/`, `core/config/words/` |
+| what every surface says of a session or a package | `src/kohakuterrarium/session/occupancy/open_words.py`, `packages/installed/newer_words.py` |
 | the VS Code extension | `extensions/vscode/l10n/`, `extensions/vscode/package.nls*.json` |
 
 On the Python side the English sentence is the key of its translations: who changes it changes it where it is said too.
@@ -54,6 +54,7 @@ those of Taiwan and of the mainland, not one text converted.
 | channel, wire | 頻道、接線 | 频道、接线 |
 | graph | 關係圖 | 关系图 |
 | to spawn | 衍生 | 派生 |
+| to become two, bud, to give back | 分化、芽體、收回 | 分化、芽体、收回 |
 | branch of a conversation | 分支 | 分支 |
 | turn | 輪 | 轮 |
 | to resume a session | 繼續 | 继续 |

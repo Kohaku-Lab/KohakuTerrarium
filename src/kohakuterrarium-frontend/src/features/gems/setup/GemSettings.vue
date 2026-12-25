@@ -1,26 +1,26 @@
 <template>
   <div class="max-w-xl flex flex-col gap-7 pb-6" data-test="gem-settings">
-    <LoadingLine v-if="!ready" />
+    <WhoPart v-model:draft="draft" />
+    <ModelPart v-model:draft="draft" :models="choices.models" :standard="choices.standard" :known="known.standard" />
+    <BasePart v-model:draft="draft" :creatures="choices.creatures" />
+    <p class="m-0" :class="HINT" data-test="gem-reach">{{ known.options ? t(reachText(choices.everywhere)) : "&nbsp;" }}</p>
+    <CarePart v-model:draft="draft" :projects="choices.projects" :known="known.projects" />
+    <LoadingLine v-if="!known.options" />
     <template v-else>
-      <WhoPart v-model:draft="draft" />
-      <ModelPart v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
-      <BasePart v-model:draft="draft" :creatures="choices.creatures" />
-      <p class="m-0" :class="HINT" data-test="gem-reach">{{ t(reachText(choices.everywhere)) }}</p>
-      <CarePart v-model:draft="draft" :projects="choices.projects" />
       <IdeasPart v-model:draft="draft" :git="choices.git" />
       <RhythmPart v-model:draft="draft" :slots="choices.slots" :gem="gem.id" />
       <TimesPart v-model:draft="draft" :slots="choices.slots" :offset="gem.utc_offset ?? null" />
-      <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat" @begun="$emit('chat-begun')" /></TellPart>
-      <QuietPart v-model:draft="draft" />
-      <div class="flex items-center gap-2">
-        <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!changed || !canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>
-        <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.saveHint") }}</span>
-      </div>
-      <div class="kt-v2-line border-t pt-5 flex items-center gap-3">
-        <p class="m-0 flex-1 kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.removeHint") }}</p>
-        <button type="button" class="h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10" data-test="gem-remove" @click="$emit('remove')">{{ t("gems.settings.remove", { name: gem.name }) }}</button>
-      </div>
     </template>
+    <TellPart v-model:draft="draft"><ChatApps :id="gem.id" :begin="beginChat && known.options" @begun="$emit('chat-begun')" /></TellPart>
+    <QuietPart v-model:draft="draft" />
+    <div class="flex items-center gap-2">
+      <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!changed || !canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>
+      <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.saveHint") }}</span>
+    </div>
+    <div class="kt-v2-line border-t pt-5 flex items-center gap-3">
+      <p class="m-0 flex-1 kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.removeHint") }}</p>
+      <button type="button" class="h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10" data-test="gem-remove" @click="$emit('remove')">{{ t("gems.settings.remove", { name: gem.name }) }}</button>
+    </div>
   </div>
 </template>
 
@@ -28,7 +28,7 @@
 import { computed, ref, watch } from "vue"
 
 import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
-import LoadingLine from "@/design/text/LoadingLine.vue"
+import LoadingLine from "@/design/LoadingLine.vue"
 import CarePart from "@/features/gems/setup/CarePart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"
@@ -41,7 +41,7 @@ import TellPart from "@/features/gems/tell/TellPart.vue"
 import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/reach"
-import { HINT } from "@/features/gems/setup/words"
+import { HINT } from "@/design/settings/formText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Everything that can be set for a Gem that lives, on one page; what is changed holds from its next wake on. */
@@ -53,7 +53,7 @@ const props = defineProps({
 defineEmits(["save", "remove", "chat-begun"])
 
 const { t } = useI18n()
-const { choices, ready } = useChoices()
+const { choices, known } = useChoices()
 const draft = ref(draftOf(props.gem))
 const changed = computed(() => !sameDraft(draft.value, draftOf(props.gem)))
 

@@ -32,12 +32,14 @@
 import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import { whenLabel } from "@/features/history/list/historyRows"
+import { whenLabel } from "@/state/sessions/saved/historyRows"
 import { lastUsed } from "@/features/lab/model/lastProjects"
 import LabCap from "@/features/lab/touch/LabCap.vue"
-import { projectLabel } from "@/features/shell/store/projectName"
-import { newHereBlocker } from "@/features/shell/store/newHere"
-import { isRemoteProject, useProjectsStore } from "@/features/shell/store/projects"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { projectLabel } from "@/state/sessions/projects/projectName"
+import { newHereBlocker } from "@/state/sessions/projects/newHere"
+import { teamHere } from "@/state/sessions/names/sessionLabels"
+import { isRemoteProject, useProjectsStore } from "@/state/sessions/projects/projects"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -51,12 +53,18 @@ const SHOWN = 4
 
 const { t } = useI18n()
 const projects = useProjectsStore()
+const conversations = useConversationsStore()
 const allOpen = ref(false)
 const listed = computed(() => projects.projects.filter((p) => !p.hidden))
 const few = computed(() => lastUsed(listed.value).slice(0, SHOWN))
 
-/** Under a project: its machine, what runs, how many sessions, and when it was last used if nothing runs. */
+/**
+ * Under a project: its machine, what runs, how many sessions, or else the team of another that
+ * works in it, and when it was last used if nothing runs.
+ */
 function about(p) {
+  const [team] = p.session_count ? [] : conversations.teamsIn(p.id)
+  if (team) return [p.node, teamHere(t, team)].filter(Boolean).join(" · ")
   const running = p.running_count ? t("lab.rail.projects.running", { n: p.running_count }) : ""
   const all = p.session_count > (p.running_count || 0) || !p.running_count ? t("lab.rail.projects.sessions", { n: p.session_count }) : ""
   const node = isRemoteProject(p) ? p.node : ""

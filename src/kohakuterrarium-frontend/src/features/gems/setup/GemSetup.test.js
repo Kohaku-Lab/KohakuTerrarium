@@ -18,7 +18,7 @@ const { gems, config, bridge, http } = vi.hoisted(() => ({
   },
 }))
 vi.mock("@/platform/desktop/hostBridge", async (original) => ({ ...(await original()), ...bridge }))
-vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/platform/api/api", () => ({
   default: http,
   configAPI: {
@@ -36,14 +36,14 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import AppStays from "@/features/gems/stay/AppStays.vue"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useGemsStore } from "@/state/gems/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
-import { backToAsker, connecting } from "@/features/setup/state"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { backToAsker, connecting } from "@/state/setup/state"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 let wrapper
 async function open() {
@@ -147,6 +147,24 @@ it("sees everything unless its account is limited, and folders are only an extra
   expect(wrapper.text()).not.toContain("anywhere on this machine")
 })
 
+it("shows each part as soon as its own list is there", async () => {
+  let told
+  gems.options.mockReturnValue(new Promise((resolve) => (told = resolve)))
+  await open()
+  expect(part("gem-name").exists()).toBe(true)
+  await step(2)
+  expect(part("gem-attention").exists()).toBe(true)
+  expect(part("gem-rhythm-day").exists()).toBe(false)
+  expect(part("loading-line").exists()).toBe(true)
+  // How far it sees is not said before it is known.
+  expect(wrapper.text()).not.toContain("anywhere on this machine")
+  told({ rhythms: [], everywhere: true })
+  await flushPromises()
+  expect(part("gem-rhythm-day").exists()).toBe(true)
+  expect(part("loading-line").exists()).toBe(false)
+  expect(wrapper.text()).toContain("anywhere on this machine")
+})
+
 it("asks where to begin when KT knows no project", async () => {
   config.projects = []
   await open()
@@ -164,7 +182,12 @@ it("shows the way to an agent from outside, on the first step only", async () =>
   await open()
   const openTab = vi.spyOn(useTabsStore(), "openTab")
   await part("gem-invite-agent").trigger("click")
-  expect(openTab).toHaveBeenCalledWith({ kind: "symbiont", id: "symbiont" })
+  expect(openTab).toHaveBeenCalledWith({
+    kind: "symbiont",
+    id: "symbiont",
+    start: "manage",
+    program: "",
+  })
   await step(2)
   expect(part("gem-invite-agent").exists()).toBe(false)
 })

@@ -70,7 +70,7 @@ from kohakuterrarium.session.pearls.texts import (
     changes_between,
     keep_text,
 )
-from kohakuterrarium.utils.file.text_form import read_form
+from kohakuterrarium.utils.file.text.form import read_form
 
 MAX_DATA_BYTES = 64 * 1024
 # A longer list of what somebody else changed is left for the creature to read.
@@ -311,7 +311,15 @@ class CanvasTool(BaseTool):
             unseen=True,
         )
         kept = await self._add(
-            book, handle.id, "page", call.title, html, artifact, data, surface
+            book,
+            handle.id,
+            "page",
+            call.title,
+            html,
+            artifact,
+            data,
+            surface,
+            job_id=context.job_id,
         )
         shown = f"page {kept.pearl_id} version {kept.number} "
         shown += f"shown in {surface}" if looking else UNSEEN
@@ -330,7 +338,13 @@ class CanvasTool(BaseTool):
                 output=f"the {call.kind} is not kept: {NO_PLACE}", exit_code=0
             )
         kept = await self._add(
-            book, new_pearl_id(), call.kind, call.title, text, artifact
+            book,
+            new_pearl_id(),
+            call.kind,
+            call.title,
+            text,
+            artifact,
+            job_id=context.job_id,
         )
         return ToolResult(output=_made(kept, context), exit_code=0)
 
@@ -385,6 +399,7 @@ class CanvasTool(BaseTool):
                 size=len(picture.data),
                 change=_change_of(call, True, False) if call.edits else None,
                 by=by,
+                job_id=context.job_id,
             )
             kept = await book.add(version, picture.data)
             self._saw(kept)
@@ -561,7 +576,7 @@ class CanvasTool(BaseTool):
         if not changed and title == newest.title:
             return newest
         if newest.kind in PICTURES:
-            return await self._rename_picture(book, newest, title, desk.by)
+            return await self._rename_picture(desk, newest, title)
         artifact = keep_text(book.store, newest.kind, text)
         if handle is not None:
             spec = page_spec(text, book.store, artifact, data, self.allowed_hosts)
@@ -585,11 +600,12 @@ class CanvasTool(BaseTool):
             newest.surface,
             change,
             desk.by,
+            context.job_id,
         )
         return kept if changed else newest
 
     async def _rename_picture(
-        self, book: PearlBook, newest: KeptVersion, title: str, by: str
+        self, desk: Desk, newest: KeptVersion, title: str
     ) -> KeptVersion:
         """Give a picture or video another title; its content and version stay."""
         version = new_version(
@@ -600,10 +616,11 @@ class CanvasTool(BaseTool):
             media_type=newest.media_type,
             size=len(newest.content),
             change={"kind": "renamed"},
-            by=by,
+            by=desk.by,
             surface=newest.surface,
+            job_id=desk.context.job_id,
         )
-        self._saw(await book.add(version, newest.content))
+        self._saw(await desk.book.add(version, newest.content))
         return newest
 
     async def _add(
@@ -618,6 +635,7 @@ class CanvasTool(BaseTool):
         surface: str = "canvas",
         change: dict[str, Any] | None = None,
         by: str = "",
+        job_id: str = "",
     ) -> KeptVersion:
         content = text.encode("utf-8")
         version = new_version(
@@ -632,6 +650,7 @@ class CanvasTool(BaseTool):
             data=data,
             allowed_hosts=list(self.allowed_hosts),
             surface=surface,
+            job_id=job_id,
         )
         kept = await book.add(version, content)
         self._saw(kept)

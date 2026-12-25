@@ -90,7 +90,7 @@ class GroupChannelTool(GroupTool):
             "required": ["action", "channel"],
         }
 
-    def only_reads(self, args: dict[str, Any]) -> bool:
+    def only_reads(self, args: dict[str, Any], context: Any = None) -> bool:
         return (args.get("action") or "").strip() == "read"
 
     async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:

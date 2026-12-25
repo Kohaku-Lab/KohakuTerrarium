@@ -77,6 +77,7 @@
       <h4 class="kt-graph-section">{{ t("graph.section.lineage") }}</h4>
       <button v-if="parent" class="kt-text-caption text-left hover:underline" @click="view.select('creature', parent.id)">↑ {{ t("graph.team.madeBy", { name: parent.name }) }}</button>
       <div v-else class="kt-text-caption text-warm-500">{{ t("graph.team.addedByUser") }}</div>
+      <button v-if="creature.budOf" class="kt-text-caption text-left hover:underline" data-test="creature-bud-of" @click="view.select('creature', creature.budOf.creature_id)">↑ {{ t("budding.cameOutOf", { name: creature.budOf.name }) }}</button>
       <SpawnLimits :actions="actions" :creature="creature" />
       <button v-for="c in children" :key="c.id" class="kt-text-caption text-left hover:underline" @click="view.select('creature', c.id)">↓ {{ c.name }}</button>
     </section>
@@ -90,14 +91,14 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { offeredAction } from "@/features/cluster/away/absent"
+import { offeredAction } from "@/state/machines/absent"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { creatureDeleteRequest } from "@/features/graph/details/deleteRequests"
 import CreatureModelPicker from "@/features/graph/details/CreatureModelPicker.vue"
 import SpawnLimits from "@/features/graph/details/SpawnLimits.vue"
-import { formatTokens, percentOf } from "@/design/format/usage"
+import { formatTokens, percentOf } from "@/platform/cost/usage"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { channelNodeId, childrenOf } from "@/features/graph/model/data/model"
 import { useI18n } from "@/platform/i18n/i18n"

@@ -48,9 +48,11 @@ import { computed, inject, provide, ref, shallowRef } from "vue"
 import { agentAPI, terrariumAPI } from "@/platform/api/api"
 import { besideEditor } from "@/platform/hosts/besideEditor"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
-import { markDirectOpen } from "@/features/settings/store/settingsNav"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { markDirectOpen } from "@/state/settings/settingsNav"
+import { useClusterStore } from "@/state/machines/cluster"
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
+import { canBecomeTwo } from "@/features/budding/asked"
+import { becomeTwoIn } from "@/features/budding/becomeTwo"
 import { askForLook, hasLook } from "@/features/looks/choose/asked"
 import { provideLookByName } from "@/features/looks/figure/lookByName"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
@@ -59,11 +61,11 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { createUndo } from "./changes/undo"
 import { composerFiles, followEarlyFiles, hasComposerFiles } from "./composerFiles"
 import { openInEditor } from "./editor/openInEditor"
-import { createViewing } from "./files/reference/viewing"
+import { createViewing } from "@/features/files/reference/viewing"
 import { pinnedSide, setPinnedWindow } from "./pinnedWindow"
-import { visibleChannels } from "./sessionChannels"
+import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
-import { conversationOptions } from "./creatures"
+import { conversationOptions } from "@/state/sessions/members/creatures"
 import { createLayers } from "@/features/session/touch/model/layers"
 
 const KEY = Symbol("kt-session-v2")
@@ -220,6 +222,13 @@ export function createSessionV2({
     },
     /** Lets the user choose another look for a creature. */
     changeLook: (creature) => askForLook(sessionId.value, creature),
+    canBecomeTwo(creature) {
+      return canBecomeTwo(creature) && this.canRenameCreature(creature)
+    },
+    /** Asks how a creature shall become two; `place`, `{turn, branch, answer}`, is what the second one knows last. */
+    becomeTwo(creature, place) {
+      becomeTwoIn(this, creature, place)
+    },
     async renameCreature(creature, name) {
       const current = instance.value
       const scope = getRuntimeScope()

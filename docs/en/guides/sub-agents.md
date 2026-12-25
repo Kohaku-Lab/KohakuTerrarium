@@ -19,7 +19,7 @@ own substantial delegated work. The parent retains planning and decisions.
 
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
-| Give a creature sub-agents | **Studio** → the creature → **What it can do** | | `subagents:` in its config |
+| Give a creature sub-agents | **Studio** → the creature → **What it is made of** → **Sub-agents** | | `subagents:` in its config |
 | Choose their model, prompt and limits | | | The entry under `subagents:` |
 | Give every creature that works in a project a sub-agent | | | [`.kt/subagents/NAME.md`](#sub-agents-of-a-project) in the project |
 | See them all, switch one off for a creature | **Settings** of the conversation → **Tools & Plugins** → **Sub-agents** | Settings → Tools; `/module disable NAME` | |
@@ -178,7 +178,9 @@ subagents:
 question nor its answer becomes parent LLM input, and completion does not wake
 the parent controller. It can run while the parent is busy. A follow-up continues
 the side transcript, not a fresh snapshot of the parent's latest conversation;
-wait for completion or stop the side run before continuing it.
+wait for completion or stop the side run before continuing it. What it costs counts
+for the creature, in a row of its own in `kt usage`, and towards its
+[money limit](cost.md#stop-at-a-limit).
 
 With session persistence enabled, the transcript is saved under the same
 sub-agent run and job ID, with source provenance and an inherited-message count.

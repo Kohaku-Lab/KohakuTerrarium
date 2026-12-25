@@ -1,26 +1,26 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import ElementPlus, { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const { gems, files } = vi.hoisted(() => ({
   gems: {},
   files: { readBlob: vi.fn(async () => "x") },
 }))
-vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/state/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/platform/api/api", async (original) => {
   const real = await original()
   return { ...real, filesAPI: { ...real.filesAPI, ...files } }
 })
 
 import GemTab from "@/features/gems/page/GemTab.vue"
-import { backToAsker, connecting } from "@/features/setup/state"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { backToAsker, connecting } from "@/state/setup/state"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
+import { useGemsStore } from "@/state/gems/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { _resetWaitingForTests } from "@/features/waiting/useWaiting"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const HOUR = 3600
@@ -56,6 +56,8 @@ afterEach(() => {
   wrapper.unmount()
   _resetWaitingForTests()
 })
+// A part that the last test asked for is still on its way.
+afterAll(() => vi.dynamicImportSettled())
 
 it("says that it lives in another KT, and shows it once it came here", async () => {
   const here = gems.get

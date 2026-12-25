@@ -13,7 +13,7 @@
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSplits } from "@/features/session/model/useSplits"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 import { listText } from "@/platform/i18n/listText"
 

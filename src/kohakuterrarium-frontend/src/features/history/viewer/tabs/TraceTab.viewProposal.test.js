@@ -54,7 +54,7 @@ import {
   resetViewController,
 } from "@/features/chat/widgets/view/viewController"
 import { findView, resetViews, viewsOwnedBy } from "@/features/chat/widgets/view/views"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
 
 class Socket {

@@ -126,9 +126,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `GET {topology}/channels` | 会话的频道。`attendance` 依时间列出谁加入和离开：`{creature_id, name, ts, joined}`。 |
+| `GET {topology}/channels` | 会话的频道。`attention` 是为它设置的[消息什么时候读](configuration.md#频道消息什么时候读)，没有就是 `null`；`members` 用生物的 id。`attendance` 依时间列出谁加入和离开：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一个。内容：[`ChannelAdd`](#channeladd)。 |
-| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 读取一个；修改 `description` 或 `closed`；删除。删除或切断可能把会话分成两个。 |
+| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 读取一个；修改 `description`、`closed` 或 `attention`；删除。删除或切断可能把会话分成两个。 |
 | `POST {topology}/channels/{channel}/rename` | 重命名：`{name}`，团队的每台机器上都会改，离线的机器回来后再改。名字已被其他频道或生物使用时返回 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 发送消息。内容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是当前离线、回来后会收到的机器，`not_delivered_to` 是没有送达的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 让生物收听频道，或在频道上发言。内容：[`WireChannel`](#wirechannel)。 |
@@ -207,7 +207,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET \| PUT {creature}/working-dir` | 工作文件夹：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供应商运行的工具的选项：`{tool, values}`。 |
-| `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
+| `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`、`prompt`、`next_at`（秒）和 `time`：触发的时间，写法和配置文件相同；不看时钟的是 `null`。 |
+| `POST {creature}/triggers` | [定时提醒](../guides/creatures.md#定时提醒)：`{prompt, every_minutes \| hourly_at \| daily_at, days}`。返回 `{id, when, at, prompt}`。 |
+| `PUT \| DELETE {creature}/triggers/{trigger_id}` | 换掉其中一个的时间或内容（内容格式相同），或移除它。 |
 | `GET {creature}/system-prompt` | 模型实际收到的系统提示词：`{"text"}`。 |
 | `GET {creature}/env` | 它的机器的 `{"pwd", "env"}`，不含看起来像凭据的值。受限账号不能使用。 |
 | `GET \| PATCH {creature}/scratchpad` | [记忆](#get--put-apisessionssession_idcreaturescreature_idmemory)，格式是 `{key: value}`；`null` 删除一个键。 |
@@ -226,11 +228,21 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时连接的那只。返回 `{creature, folder, message}`。 |
+| `GET /api/setup/offers` | `{offers}`：KT 推荐、这里还没装、在这台主机上用得到，而且这位用户没有收起的包，每个是 `{package, program, kind, state, title, detail, button, ...}`。`kind` 是 `starter` 或 `program`，`program` 这时是它在 `/api/programs` 的 id；`state` 是 `missing`，包随 KT 附上时是 `ready`。 |
+| `POST /api/setup/offers/{package}` | 安装其中一个：`{offer, problem}`，其中一个是 null。 |
+| `DELETE /api/setup/offers/{package}` | 不再向这位用户提起它。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束（之后开始下一个会话时，练习会话会结束，那次回应里的 `put_away` 是它的 id；重启后也不会再回来，但留在历史里），`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
+| `GET /api/programs` | 可以当生物的 Claude Code、Codex 和 Antigravity，每个是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台机器上、有没有登录。查询参数：`lang`、`node`（一台已连接的机器）。 |
+| `POST /api/programs/{program}/prepare` | 缺少包时安装，检查程序，并返回启动它的生物所需的 `{creature, models: [{id, name}], model}`；要用户先做的事以 `{problem}` 返回，和首次设置相同。`program` 是 `claude-code`、`codex` 或 `agy`。不会问任何模型。查询参数：`lang`、`node`。 |
+| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 在手机的 KT App 里，用于 `claude-code` 和 `agy`：查看程序的进度；安装、更新到最新版本或继续；删除；中断下载。都返回 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying` 或空字符串。`GET /api/programs` 的每一行也有同样的 `kept`，在电脑上是 `null`，这时这些路由返回 404。 |
+| `DELETE /api/programs/{program}/sign-in` | 同样在那里：结束在终端里等待登录的程序，见 [`WS /ws/programs/{program}/sign-in`](#ws-wsprogramsprogramsign-in)。返回相同。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
+| `GET /api/lessons` | 用户看过哪些页面演示：`{new, way, seen}`。`new`：KT 第一次询问时，他还没有已保存的会话。`way`：他想先要什么，`creature`、`gem` 或空字符串。`seen`：演示的 id。 |
+| `POST /api/lessons/way` | 用户想先要什么：`{way}`。 |
+| `POST /api/lessons/{lesson}` | 一个演示开始，并算作看过：`{by_itself}`。返回 `{begins}`；想自己打开但已经看过时为 false。 |
 
 ## 开放了什么
 
@@ -333,11 +345,11 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name", "above"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。那里的行还有 `studio`：Studio 养生物用的会话是 `{"creature", "folder", "part", "now"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。`also_in` 是团队在其他机器上的生物所在的其他项目的 id：这样的项目不会再算一次、也不会再列一次这个会话。那里的行还有 `studio`：Studio 养生物或团队用的会话是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它继续，`team` 表示 `creature` 是团队的名称；其他是 `null`。清单用 `title`、`summary`、`preview`（最先说的话）里第一个有内容的称呼会话，与 `GET /api/sessions` 相同，都没有就用 `config_name`。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
-最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。生物所在的机器不在时，它的问题以 `away_at` 写明那台机器；回答会在这里等到机器回来。Studio 的行（`kept_by.kind` 是 `studio`）另有 `called`，即在那里说话的生物要显示的名字：`{"keeper": "tea-friend"}`。比较中的行还有 `generation`，即在那里说话的是哪一代：`{"id", "at", "by", "why", "now"}`。
+最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。生物所在的机器不在时，它的问题以 `away_at` 写明那台机器；回答会在这里等到机器回来。Studio 的行（`kept_by.kind` 是 `studio`）另有 `called`，即在那里说话的生物要显示的名字：`{"keeper": "tea-friend"}`。比较中的行还有 `generation`，即在那里说话的是哪一代：`{"id", "at", "by", "why", "now"}`。运行中的团队有一部分所在的机器不在时，`parts_away` 列出这些机器；`turn` 只说其余部分的状态。
 
 加上 `?since=<mark>` 时，回答是 `{"mark", "whole", "rows", "gone"}`：带有该 `mark` 的那次回答之后有变化的列，以及已经不在的每一列的 `id`。`mark` 为空或无法识别时是完整列表（`whole` 为真）。`?told=true` 供刚从 `/ws/changes` 得知变化的一方使用：列表可以和那则通知一样新。
 
@@ -347,19 +359,19 @@ Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /ap
 
 ### `DELETE /api/sessions/{session_name}`
 
-删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。正在恢复到其机器上的会话同样会删除：先结束恢复，再删除。
+删掉一个会话。接受 stem 或完整档名。加上 `?artifacts=true` 时，图片、视频和其他文件也会删除，除非另一个已保存的会话可能还要显示它们；默认保留。每台运行过该会话的机器上的副本也会删除，其文件遵循同一规则：立即删除，或在该机器回来后删除。正在恢复到其机器上的会话同样会删除：先结束恢复，再删除。并入它的会话会一起删除，`joined` 是它们的名称。
 
-Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名，多台以逗号分隔（没有则为空）；`node_waits` 为真时，只列出尚未删除副本的机器。
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined"}`。`artifacts` 是 `none`（没有这类文件）、`kept` 或 `deleted`；`node` 是有副本的机器名，多台以逗号分隔（没有则为空）；`node_waits` 为真时，只列出尚未删除副本的机器。
 
 ### `POST /api/sessions/delete`
 
 一次删除多个会话：`{"names": [...], "artifacts": false}`。每一个都按 `DELETE /api/sessions/{session_name}?team=true` 的方式删除；其中一个删不掉，不影响其他的。几个会话都显示的图片，不会为了同时被删除的会话而保留。
 
-Response：`{"deleted": [名称], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答删除前的确认：把 `GET /api/sessions/{session_name}/deletion` 的内容加总，其中 `files` 与 `bytes` 只计算会被删除的文件，`shown_elsewhere` 表示还有其他文件会保留。
+Response：`{"deleted": [名称], "joined": [名称], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答删除前的确认：把 `GET /api/sessions/{session_name}/deletion` 的内容加总，其中 `files` 与 `bytes` 只计算会被删除的文件，`shown_elsewhere` 表示还有其他文件会保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列出不在线的机器）。
+删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`joined`（并入它、会一起删除的会话的标题）、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列出不在线的机器）。
 
 ### `GET /api/sessions/left-files`
 
@@ -504,14 +516,28 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。回应中的 `waiting` 列出要等机器回来才会移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
-| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description`、`closed` 与／或 `attention`。`attention` 只改写到的字段，成员也是；`null` 拿掉一个。返回该频道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。带上 `message_id`（消息应有的 id）时，重复发送的消息只算一次。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
 | `GET /api/sessions/rooms` | 每个运行中的会话与频道：最新一条消息 `last`、用户还没读的数量 `new` 与从哪条开始 `first_new`，以及 `decisions` 的数量。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/read` | 用户读到了 `message_id`；不给就是全部已读。 |
+| `POST /api/sessions/rooms/{session_id}/{channel}/read-now` | 让生物现在就读在频道里等着它们的消息：body 为 `creatures`（它们的 id）；没写就是所有生物。返回 `readers`，也就是有东西可读的生物名字。 |
 | `POST /api/sessions/rooms/{session_id}/{channel}/stop` | 一次停下全部成员。它们在那之前互相说的话，会等到下一条不是队友写的消息才读。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/decisions` | 决定了事情的消息，新的在前。对 `…/decisions/{message_id}` 用 `PUT` 加上标记，用 `DELETE` 取消。 |
 | `GET /api/sessions/rooms/{session_id}/{channel}/find?q=` | 内容或写的人含有 `q` 每个词的最新消息，最多 `limit` 条。 |
 | `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | 频道消息的一页；`around=<message_id>` 返回包含该消息的那一页。回复其他消息的消息带有 `reply_to` 与 `quote`（`sender`、`sender_id` 与前 120 个字符）。 |
+
+### 一只生物分化成两只
+
+新的那只有什么，见[使用指南](../guides/become-two.md)。`{creature}` 代表
+`/api/sessions/{session_id}/creatures/{creature_id}`。
+
+| 方法 + 路径 | 用途 |
+|---|---|
+| `GET {creature}/bud` | 分化之前要知道的事：`{"cannot", "name", "folder", "same_folder"}`。`cannot` 是空的，或说明为什么不能：`outside`、`program`、`unsaved` 或 `older`。`name` 是它会得到的名字，`folder` 是这只生物的文件夹。`same_folder` 是空的，或说明为什么没有项目的副本：`not_a_repository`、`no_git`、`no_commit`、`sandbox` 或 `limited`。 |
+| `POST {creature}/bud` | 分化。字段都可以省略：`name`；`turn` 与 `branch`（从哪个回答之后开始，不给就是到现在为止的一切）；`folder`（`own` 或 `same`，不给时能有副本就用副本）；`task`（对新的那只说的话）；`word`（对原来那只说的话）。返回 `{"creature_id", "session_id", "name", "bud_of", "folder", "branch", "carried", "left"}`。`carried` 是还没 commit 就带过去的文件数，`left` 是太大而没带的新文件数。 |
+| `POST {creature}/give-back` | 分化出来的那只写下原来那只该知道的事，交给它，然后离开。立刻返回原来那只的 `{"creature_id", "name"}`，不等它做完。 |
+
+从另一只分化出来的生物，状态里有 `bud_of`：那只的 `{"creature_id", "name"}`。那只已经不在团队里时，`creature_id` 是空的。
 
 ### 运行中生物的 job
 
@@ -643,7 +669,8 @@ job 不存在时返回 404。
 生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
 `exit_code`、`left_out`（没有重新打开的会话）和 `next_try`（KT 何时再启动停下的进程，
-自 1970 年起的秒数，否则为 `null`）。两种情况都有 `disk_full`：KT 的磁盘是否满了、只能读取。`WS /ws/changes` 以 `node` 这一类通知变化。
+自 1970 年起的秒数，否则为 `null`）。`busy` 的进程没有回应的时间比 `KT_LOOP_END_SECONDS` 还多
+10 秒时，`hangs` 为 true；页面这时会提供重新启动，被结束的轮次等用户决定。两种情况都有 `disk_full`：KT 的磁盘是否满了、只能读取。`WS /ws/changes` 以 `node` 这一类通知变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
@@ -660,7 +687,7 @@ job 不存在时返回 404。
 ### `POST /api/sessions/{session_id}/go-on`
 
 让会话里被 KT 某次重启中断的生物全部接着做。Body `{"id"}`：`GET /api/sessions/open` 里 `cut_off`
-其中一条（`{id, creatures, at}`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
+其中一条（`{id, creatures, at, crashed}`，只有运行生物的进程结束时 `crashed` 为 `true`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
@@ -756,7 +783,9 @@ Body 与语义：
   + 派生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待审批的终态
   提案，没有则为 null。`goes_on_at` 是最近几个回合没有进展的 Drive 何时继续，
-  没有则为 null。`status_change` 是 `{"what", "by", "at"}`：什么给了
+  没有则为 null。`waits_for` 列出它的生物交出去、它正在等的工作，每项是
+  `{"kind", "name"}`，kind 为 `creature`、`subagent`、`tool`、`command`（没有名称）
+  或 `machine`（现在问不到的机器）；没有在等时为空。`status_change` 是 `{"what", "by", "at"}`：什么给了
   Drive 目前的状态（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 与时间；较早写下的记录没有它，为 null。
 - `propose` 在策略立即接受时返回更新后的 detail，或在需要验证器/另一个
@@ -1030,7 +1059,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/profiles`
 
-- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，写模型除了文字还收什么；`null` 表示由 KT 判断，省略则维持原样。
+- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，写模型除了文字还收什么；`null` 表示由 KT 判断。`price` 是用户付的价格 `{input, output, cached?, cache_write?}`，每百万 Token 的美元；`null` 表示用 KT 知道的价格。省略则各自维持原样。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1072,8 +1101,8 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/prices`
 
 - Query：`model`，选择器（`provider/preset@variation`）或模型 id。
-- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
-  是每百万 Token 的美元单价 `{input, cached, cache_write, output}`，不知道价格时为 `null`。
+- Response：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price`
+  是每百万 Token 的美元单价 `{input, cached, cache_write, output}`，不知道价格时为 `null`。`own` 表示价格是用户填的。
   `long` 是输入超过 `long_above` 个 Token 的请求单价。`subscription` 表示由固定方案支付。
   `source` 是价目页，`read_on` 是读取日期。
 
@@ -1083,6 +1112,12 @@ Response：`{"status": "deleted", "name"}`。
 
 整个 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要变更
 的值；`null` 恢复默认。变更立刻对运行中的生物生效。设有管理令牌时，`PUT` 需要它。
+
+#### `GET /api/settings/attention`、`PUT /api/settings/attention`
+
+整个 KT 里[频道消息什么时候读](configuration.md#频道消息什么时候读)：
+`{"mode", "quiet_seconds", "messages", "pause_seconds", "active_turns"}`。body 放要改的值，
+`null` 回到默认。设了管理 token 时，`PUT` 需要它。
 
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 
@@ -1268,6 +1303,12 @@ Response：`{"status": "removed", "name"}`。
 - 客户端发送：`{"type": "input", "data": "ls\n"}` 与 `{"type": "resize", "rows", "cols"}`。
 - 服务器发送：`{"type": "output", "data"}` 与 `{"type": "error", "data"}`。
 
+### `WS /ws/programs/{program}/sign-in`
+
+在手机的 KT App 里，用于 `claude-code` 和 `agy`：程序本身要求登录的终端。帧和生物的终端相同，
+最后是 `{"type": "ended", "code"}`，带程序的退出代码：登录成功是 0。客户端离开后程序会继续等 30 分钟，
+下一个客户端会再看到同一个问题。KT 不保存输入的任何内容。
+
 ### `WS /ws/sessions/{session_id}/observer`
 
 只有会话的频道消息：`{"type": "channel_message", "频道", "sender", "sender_id", "content", "message_id",
@@ -1314,8 +1355,9 @@ Response：`{"status": "removed", "name"}`。
   `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；用户每走一步
   `{type: "guide", guide, at, ended}`（`ended` 为空、`done` 或 `closed`）；链接 `/?open=PLACE&point=ID` 的指引用
   `{type: "take", guide}` 取得。
-- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps}`，步骤为
+- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps, lesson}`，步骤为
   `{control, text, done, unless?}`。回应 `take` 时没有 `ask`；指引已不存在时没有步骤。
+  `lesson` 是 KT 自己的演示的 id，文字由页面自己提供；不是演示时为空字符串。
 
 ### `WS /ws/logs`
 
@@ -1369,6 +1411,7 @@ Request / response 用到的 Pydantic 模型。
 | `name` | str | 是 | |
 | `config_path` | str \| None | 否 | |
 | `config_yaml` | str \| None | 否 | 设置本身。 |
+| `llm` | str | 否 | `""`。不用设置里的模型，改用 `provider/name`。 |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
 | `watched` | bool | 否 | `false`。有人看着这个会话，可以被询问。 |

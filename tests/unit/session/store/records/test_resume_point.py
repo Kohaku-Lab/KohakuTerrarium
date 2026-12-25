@@ -17,7 +17,7 @@ from kohakuterrarium.session.store.records.resume_point import (
     stage_point,
     text_messages,
 )
-from tests.helpers.resume_point import BRANCH, COMPACT, MESSAGES, stage_turn
+from tests.helpers.sessions.resume_point import BRANCH, COMPACT, MESSAGES, stage_turn
 
 
 @pytest.fixture

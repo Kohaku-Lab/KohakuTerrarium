@@ -34,7 +34,7 @@ Each has a README of its own.
 | `core/` | the agent: events, controller, turns, conversation, tools, jobs, compaction, waiting for a model service |
 | `bootstrap/` | builds the parts of an agent from its config |
 | `modules/` | what an extension implements: input, output, tool, trigger, sub-agent, user command, plugin, chat app |
-| `builtins/`       | Built-in tools, sub-agents, inputs, outputs, TUI, rich-CLI, user commands                     |
+| `builtins/` | built-in tools, sub-agents, inputs, outputs, plugins, user commands |
 | `builtin_skills/` | the texts about built-in tools and sub-agents that a model reads on demand |
 | `skills/` | skills of the user, the project and packages: finding, choosing, showing them to the model |
 | `llm/` | model services: providers, presets, profiles, prices, keys, retries |
@@ -56,7 +56,8 @@ Each has a README of its own.
 | Package | Purpose |
 | --- | --- |
 | `terrarium/` | the engine: graphs, channels, output wiring, `group_*` tools, Drives, `TerrariumService` |
-| `laboratory/` | the network between a host and its workers, and the node process beside the web server |
+| `laboratory/` | the line between a host and its workers: transport, delivery, streams |
+| `machines/` | what runs at both ends of that line: the node of a host, the answers of a worker |
 | `session/` | saved sessions (`.kohakutr`): store, history, resume, search |
 
 ### Managing KT
@@ -75,7 +76,9 @@ Each has a README of its own.
 | --- | --- |
 | `api/` | the server: HTTP, WebSocket, accounts, use from other devices |
 | `cli/` | the `kt` command |
-| `serving/`        | Web/desktop launch helpers + process-metrics aggregator                                       |
+| `terminal/` | the interfaces in a terminal: rich, KohakuTUI, textual, and what starts them |
+| `serving/` | the web server and the desktop app as programs |
+| `hosting/` | KT on this computer: installs, start at login, tunnels, process metrics |
 | `launcher/` | the start of the packaged app, its releases side by side, updates |
 | `mcp_server/` | KT as an MCP server (`kt mcp-serve`) |
 | `external/` | agents outside KT that take part in a session |
@@ -91,34 +94,28 @@ Each has a README of its own.
 
 ## Dependency flow
 
+A package imports its own layer and those below it. The order is in
+`scripts/dep_graph_layers.json`; `scripts/dep_graph.py --fail` and
+`tests/unit/test_dep_graph_lint.py` check every import against it.
+`docs/en/dev/dependency-graph.md` explains the layers.
+
 ```text
-api/, cli/, frontend, desktop
-          |
-          v
-       studio/          serving/ (launch glue + process metrics)
-          |
-          v
-      terrarium/
-          |
-          v
-bootstrap/ + builtins/ + modules/
-          |
-          v
-        core/
-          |
-          v
-parsing/ + prompt/ + llm/ + session/ + mcp/ + utils/
+cli
+serving
+terminal, api
+machines, mcp_server
+studio, package_check, compose, validate, testing
+terrarium
+hosting
+bootstrap, external, core/agent, session/resume
+builtins, stickers, mcp
+core, session, modules, prompt, skills, commands
+laboratory
+llm
+packages, parsing, browser, computer, screen, builtin_skills
+utils
+errors, link, launcher
 ```
-
-Key principles:
-
-- `utils/` is a leaf: imported by everything, imports nothing from the framework.
-- `modules/` defines protocols/base classes and stays implementation-light.
-- `core/` must never import `terrarium/`, `studio/`, `api/`, or `cli/`.
-- `terrarium/` may import `core/` and bootstrap/builtin factories; it does not make decisions or call LLMs itself.
-- `studio/` sits above `terrarium/` and centralizes user-facing management policies.
-- `api/` and `cli/` are top-layer adapters; they should delegate management work to `studio/` and runtime work to `terrarium/`.
-- Zero runtime import cycles are verified via `scripts/dep_graph.py` and `tests/unit/test_dep_graph_lint.py`.
 
 ## See also
 

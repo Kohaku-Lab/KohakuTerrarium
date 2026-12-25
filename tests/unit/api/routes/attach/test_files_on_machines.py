@@ -13,7 +13,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kohakuterrarium.api.errors import kt_error_handler
+from kohakuterrarium.api.answers.errors import kt_error_handler
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.routes.attach import files as routes
@@ -27,7 +27,7 @@ from kohakuterrarium.terrarium.service.node import registry
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.utils.limits import Limits
-from tests.helpers.node_link import WORKER, node_under_test
+from tests.helpers.machines.node_link import WORKER, node_under_test
 
 PLACES = ("here", "worker")
 
@@ -40,7 +40,7 @@ def folders(tmp_path, monkeypatch):
     (tmp_path / "config" / "keys.json").write_text("SECRET", encoding="utf-8")
     monkeypatch.setattr(source_mod, "_HEAD_BYTES", 1000)
     monkeypatch.setattr(pace, "PIECE_BYTES", 1000)
-    monkeypatch.setattr(pace, "_AT_FIRST", 3000)
+    monkeypatch.setattr(pace, "_FEWEST_ON_THE_WAY", 3000)
     monkeypatch.setattr(pace, "_MOST_ON_THE_WAY", 3000)
     return SimpleNamespace(
         work=tmp_path / "work", other=tmp_path / "other", config=tmp_path / "config"

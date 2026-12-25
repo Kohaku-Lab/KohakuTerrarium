@@ -42,6 +42,7 @@ function onEnter(event) {
   if (props.modelValue.trim() && !props.busy) emit("send")
 }
 
+defineExpose({ focus: () => area.value?.focus() })
 watch(
   () => props.modelValue,
   () => nextTick(fit),

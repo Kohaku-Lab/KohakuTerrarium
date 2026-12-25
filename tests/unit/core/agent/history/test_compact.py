@@ -8,12 +8,14 @@ import pytest
 
 import kohakuterrarium.core.agent.history.compact as compact_mod
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
-from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.message_history import (
+    replay_with_settled_tools,
+)
+from kohakuterrarium.session.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.session.resume.resume import inject_saved_state
-from kohakuterrarium.session.resume.build import build_conversation
+from kohakuterrarium.session.conversation.build import build_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 

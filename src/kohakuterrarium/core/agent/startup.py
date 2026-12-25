@@ -16,20 +16,20 @@ from kohakuterrarium.core.agent.mcp import (
 )
 from kohakuterrarium.core.agent.mcp_start import McpStart
 from kohakuterrarium.core.agent.observability import wire_plugin_failures
-from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.compact.config import CompactConfig, compact_config
 from kohakuterrarium.core.compact.manager import CompactManager
-from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
+from kohakuterrarium.core.recovery.budget import tell_note
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.client_slot import prepare_in_background
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.plugins_context import spawn_child_agent
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.wording.config_values import told_with
 
 logger = get_logger(__name__)
 
@@ -100,6 +100,7 @@ class AgentStartupMixin:
         self._consumer_task = asyncio.create_task(
             self._run_event_consumer(), name=f"event_consumer_{self.config.name}"
         )
+        self.reads_later.look()
 
         if self._termination_checker:
             self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)
@@ -123,16 +124,17 @@ class AgentStartupMixin:
             ctx = event.context or {}
             channel = ctx.get("channel", "")
             sender = ctx.get("sender", "")
-            content = content_display_text(ctx.get("raw_content", ""))
+            trigger = self.trigger_manager.get_trigger(trigger_id)
+            # What came, else what the trigger tells by itself.
+            said = ctx.get("raw_content") or getattr(trigger, "prompt", None) or ""
+            content = content_display_text(said)
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
             event.notice = EventNotice(
                 "trigger_fired",
                 detail,
                 {
                     "trigger_id": trigger_id,
-                    "ui_name": getattr(
-                        self.trigger_manager.get_trigger(trigger_id), "ui_name", ""
-                    ),
+                    "ui_name": getattr(trigger, "ui_name", ""),
                     "event_type": event.type,
                     "channel": channel,
                     "sender": sender,

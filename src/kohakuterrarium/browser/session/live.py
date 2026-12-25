@@ -7,10 +7,12 @@ from urllib.parse import urlsplit
 
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.downloads import Downloads
+from kohakuterrarium.browser.driver.protocol import ChooserDriver
 from kohakuterrarium.browser.errors import (
     BrowserError,
     BrowserTimeoutError,
     DialogOpenedError,
+    DialogPendingError,
     DriverError,
     PageClosedError,
 )
@@ -25,7 +27,6 @@ from kohakuterrarium.browser.live.inputs import checked
 from kohakuterrarium.browser.live.logins import FIELDS_JS, LoginSigns, signs_of
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.protocol import ChooserDriver
 from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
     CLOSED,
@@ -163,7 +164,7 @@ class SessionLiveMixin:
         if tab is None:
             return Glance()
         if self._dialogs.pending is not None:
-            raise DialogOpenedError("the page waits for the answer to its dialog")
+            raise DialogPendingError("the page waits for the answer to its dialog")
         script = private_js(with_text=bool(self._secrets.names))
         found = await self._call(
             tab, lambda: tab.page.probe(script, PROBE_TIMEOUT_S), PROBE_TIMEOUT_S, "it"

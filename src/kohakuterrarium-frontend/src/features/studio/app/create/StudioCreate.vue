@@ -100,15 +100,15 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
+import ConfigPicker from "@/features/newSession/ConfigPicker.vue"
 import CreatePreview from "@/features/studio/app/create/CreatePreview.vue"
-import { modelSelector, usableFirst } from "@/features/studio/creature/modelChoice"
+import { modelSelector, usableFirst } from "@/features/studio/common/modelChoice"
 import LimitedCodeNote from "@/features/studio/common/LimitedCodeNote.vue"
 import { toOwnProject } from "@/features/studio/app/ownProject"
 import { CREATURE_ICON, MODULE_KINDS } from "@/features/studio/app/studioKinds"
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
-import { catalogAPI, creatureAPI, moduleAPI, starterAPI } from "@/features/studio/api/api"
+import { catalogAPI, creatureAPI, moduleAPI, starterAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

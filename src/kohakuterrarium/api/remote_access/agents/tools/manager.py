@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Any
 from mcp.types import CallToolResult, TextContent, Tool
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.users import get_user_by_id
 from kohakuterrarium.api.auth.db import connection
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.remote_access.agents.store import Agent
 from kohakuterrarium.errors import KTError
 

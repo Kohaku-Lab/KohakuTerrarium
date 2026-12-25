@@ -4,7 +4,7 @@ import warnings
 from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.core.agent.left_out import parts_left_out
+from kohakuterrarium.core.config.foreign.left_out import parts_left_out
 from kohakuterrarium.terrarium.graph.manifest import ManifestCreature
 from kohakuterrarium.utils.deferred import deferred
 

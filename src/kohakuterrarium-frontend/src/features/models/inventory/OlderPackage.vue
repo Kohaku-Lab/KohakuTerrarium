@@ -9,7 +9,7 @@
 import { getActivePinia } from "pinia"
 import { computed } from "vue"
 
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useSharedT } from "@/platform/i18n/sharedT"
 

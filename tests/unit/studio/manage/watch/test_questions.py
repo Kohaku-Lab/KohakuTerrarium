@@ -11,9 +11,9 @@ from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
 )
 from kohakuterrarium.terrarium.service.direct import question_of, send_direct
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 
-from tests.helpers.gem_life import MONDAY, new_life
+from tests.helpers.managers.gem_life import MONDAY, new_life
 
 from tests.helpers.waiting import wait_until
 from tests.unit.terrarium.tools.team import context_of

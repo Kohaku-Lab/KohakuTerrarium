@@ -21,14 +21,14 @@ from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.api.auth import account_changes
+from kohakuterrarium.api.auth.accounts import changes as account_changes
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.scopes import (
+from kohakuterrarium.api.auth.nodes.scopes import (
     Scopes,
     _user_session_dir,
     is_shut,
@@ -41,12 +41,12 @@ from kohakuterrarium.api.auth.host_paths import (
     creature_limits,
     require_unlimited,
 )
-from kohakuterrarium.api.auth.kinds import split_folder
+from kohakuterrarium.api.auth.accounts.kinds import split_folder
 from kohakuterrarium.api.auth.logins import begin_login
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.open_sockets import CLOSE_CODE, OpenSockets
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import (
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.nodes.open_sockets import CLOSE_CODE, OpenSockets
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import (
     create_user,
     delete_user,
     get_user_by_id,
@@ -56,14 +56,14 @@ from kohakuterrarium.api.auth.users import (
     set_kind,
     set_role,
 )
-from kohakuterrarium.api.boot_restore import folder_refusal, service_resolver
+from kohakuterrarium.api.restore.boot import folder_refusal, service_resolver
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
-from kohakuterrarium.api.typed_rights import rights_now
-from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.api.caller.typed_rights import rights_now
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
+from kohakuterrarium.machines.answers.terrarium.files import _judge_sync
 from kohakuterrarium.laboratory.config import HostConfig
 from kohakuterrarium.packages import locations
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
@@ -72,7 +72,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 
-from tests.helpers.links import link_folder
+from tests.helpers.system.links import link_folder
 from tests.helpers.waiting import wait_until_sync
 from tests.unit.api.auth.test_host_paths import _inputs, _routes
 
@@ -869,14 +869,14 @@ class TestSockets:
         with sockets.of(ANN) as mine, sockets.of(BEN) as other:
             _, sent = mine.wrap(asyncio.Event().wait, send)
             _, others = other.wrap(asyncio.Event().wait, send)
-            await sent({"type": "websocket.send"})
+            await sent({"type": "websocket.accept"})
             sockets.end(ANN)
             await asyncio.sleep(0)
             for _ in range(2):
                 with pytest.raises(OSError):
                     await sent({"type": "websocket.send"})
             await others({"type": "websocket.send"})
-        assert passed == ["websocket.send", "websocket.close", "websocket.send"]
+        assert passed == ["websocket.accept", "websocket.close", "websocket.send"]
         sockets.end(ANN)
 
     def test_without_accounts_nothing_is_closed(self, host):

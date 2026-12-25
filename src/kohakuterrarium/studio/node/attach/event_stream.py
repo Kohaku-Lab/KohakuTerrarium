@@ -4,20 +4,21 @@ import asyncio
 import time
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
-from kohakuterrarium.core.conversation.continuation import (
-    encode_branch_view,
-    selected_branch_view,
-)
+from kohakuterrarium.core.conversation.file_note import is_of_a_turn
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.token_ledger import (
     context_figures,
     token_snapshot,
 )
-from kohakuterrarium.external.access import creature_capabilities
+from kohakuterrarium.llm.cost import COST_FIELDS
+from kohakuterrarium.llm.profiles.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.turn import OUTAGE_ACTIVITY, SILENCE_ACTIVITY
-from kohakuterrarium.session.file_note import is_of_a_turn
+from kohakuterrarium.session.conversation.continuation import (
+    encode_branch_view,
+    selected_branch_view,
+)
 
 MAX_CLIENT_RENDERERS = 256
 # Frames that have no place in the session log.
@@ -511,6 +512,7 @@ _STREAM_METADATA_KEYS = (
     "completion_tokens",
     "total_tokens",
     "cached_tokens",
+    *COST_FIELDS,
     # Running per-creature totals and context fill (token_usage, compaction, clear).
     "totals",
     "context_tokens",

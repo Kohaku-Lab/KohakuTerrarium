@@ -36,7 +36,7 @@ tags:
 - 选用：工具的调用必须与同一次回答里其他不安全的工具保持顺序时，标记 `is_concurrency_safe = False`
 - 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
-- 如果调用只读取、与用户或队伍对话、或只记 Agent 自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆盖 `only_reads(args)`，对那些调用返回 `True`
+- 如果调用只读取、与用户或队伍对话、或只记 Agent 自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它。工具只有一部分调用如此时，覆盖 `only_reads(args)`，对那些调用返回 `True`。`@kt.tool` 的函数写成 `@kt.tool(changes_nothing=True)`，或给一个以参数为输入的函数
 - 选用：参数只有模型看得懂时，覆盖 `explained(args, context)`，调用前的询问会显示它的返回值（`browser_act` 会在 ref 后面加上控件的名称）。工作与工作文件夹无关时，设 `runs_in_folder = False`
 - 选用：几个工具属于同一组时，为它们设置 `allowed_as = "myfamily_*"`；用户对其中一个选了“这个会话都允许”，就等于允许符合这个样式的每个工具（浏览器工具都是 `browser_*`）
 - 设 `shows_draft = True` 并实现 `draft(arguments)`，客户端便能在模型还在写调用时显示已写出的内容（例如 `canvas`）

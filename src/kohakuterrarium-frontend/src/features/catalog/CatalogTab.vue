@@ -13,6 +13,8 @@
         <span class="i-carbon-renew kt-text-body" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
+      <LessonEntry v-if="activeTab === 'browse'" id="library" class="tight:order-1" />
+
       <SitePicker v-if="activeTab !== 'modules'" v-model="machine" :label="t('library.machine')" execution-target data-test="library-machine" />
 
       <button v-if="auth.mayChangeHost && activeTab === 'installed' && !elsewhere" type="button" class="btn-secondary tight:order-2 !py-1 !px-2 !kt-text-body" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
@@ -75,7 +77,10 @@
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        <template v-for="part in browseParts" :key="part.id">
+          <h2 v-if="part.title" class="m-0 col-span-full px-1 kt-text-body font-semibold text-warm-700 dark:text-warm-300" :class="part.id === 'others' ? 'mt-3' : ''" :data-test="`library-${part.id}`">{{ part.title }}</h2>
+          <CatalogCard v-for="pkg in part.packages" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        </template>
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -128,11 +133,12 @@ import { updateFor } from "@/features/catalog/updates"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
-import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
-import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { openWorkspace } from "@/features/shell/rail/studioDoor"
+import NewSessionDialog from "@/features/newSession/NewSessionDialog.vue"
+import { setAppMode } from "@/state/tabs/useAppMode"
+import { openWorkspace } from "@/state/tabs/studioDoor"
 import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
-import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfUpdate } from "@/features/chat/message/refused/refusedTool.js"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { relativeTime } from "@/platform/time/relativeTime"
@@ -240,6 +246,18 @@ const currentList = computed(() => {
     if (!q) return true
     return `${packageName(pkg, t)} ${describe(pkg)}`.toLowerCase().includes(q)
   })
+})
+
+/** What KT recommends stands first while nothing is searched for. */
+const browseParts = computed(() => {
+  const all = currentList.value
+  const named = query.value.trim() || activeTag.value ? [] : marketplace.recommended
+  const first = named.map((name) => all.find((pkg) => pkg.name === name)).filter(Boolean)
+  if (!first.length) return [{ id: "all", packages: all }]
+  return [
+    { id: "recommended", title: t("library.recommended"), packages: first },
+    { id: "others", title: t("library.others"), packages: all.filter((pkg) => !first.includes(pkg)) },
+  ].filter((part) => part.packages.length)
 })
 
 const emptyTitle = computed(() => {

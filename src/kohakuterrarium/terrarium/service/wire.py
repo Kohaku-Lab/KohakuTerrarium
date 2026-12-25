@@ -41,7 +41,7 @@ from kohakuterrarium.core.config.serde import (
     unpack_agent_config,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.terrarium.drive.errors import (
     CrossNodeDriveNotSupportedError,
     DriveBackpressureError,
@@ -123,6 +123,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "screens": list(c.screens),
         "stopped_drives": list(c.stopped_drives),
         "pwd": c.pwd,
+        **({"bud_of": dict(c.bud_of)} if c.bud_of else {}),
         **({"prepared": True} if c.prepared else {}),
         **({"guest": dict(c.guest)} if c.guest else {}),
     }
@@ -165,6 +166,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         place=d.get("place"),
         screens=tuple(str(one) for one in d.get("screens") or ()),
         stopped_drives=tuple(d.get("stopped_drives") or ()),
+        bud_of=dict(d["bud_of"]) if d.get("bud_of") else None,
         pwd=str(d.get("pwd") or ""),
         prepared=bool(d.get("prepared")),
     )
@@ -184,6 +186,7 @@ def pack_channel_info(c: ChannelInfo) -> dict[str, Any]:
         "closed": c.closed,
         "attendance": c.attendance and [list(astuple(one)) for one in c.attendance],
         "former": list(c.former),
+        "attention": c.attention,
     }
 
 
@@ -197,6 +200,7 @@ def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
         attendance=d.get("attendance")
         and tuple(Attendance(*line) for line in d["attendance"]),
         former=tuple(d.get("former") or ()),
+        attention=d.get("attention"),
     )
 
 

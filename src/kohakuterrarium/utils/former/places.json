@@ -1,0 +1,488 @@
+{
+  "modules": {
+    "api.auth.asset_token": "api.auth.gates.asset_token",
+    "api.auth.crypto": "api.auth.accounts.crypto",
+    "api.auth.engine_pool": "api.auth.nodes.scopes",
+    "api.auth.invitations": "api.auth.accounts.invitations",
+    "api.auth.launch_token": "api.auth.gates.launch_token",
+    "api.auth.mcp_secret": "api.auth.gates.mcp_secret",
+    "api.auth.middleware": "api.auth.gates.host_token",
+    "api.auth.models": "api.auth.accounts.models",
+    "api.auth.sessions": "api.auth.accounts.sessions",
+    "api.auth.tokens": "api.auth.accounts.tokens",
+    "api.auth.users": "api.auth.accounts.users",
+    "api.auth.ws_auth": "api.auth.gates.subprotocol",
+    "api.boot_restore": "api.restore.boot",
+    "api.ext.refs": "packages.slots.refs",
+    "api.mcp_delegation": "api.mcp.delegation",
+    "api.mcp_tools": "api.mcp.tools",
+    "api.routes._local": "api.routes.app.local",
+    "api.routes.app_open": "api.routes.app.open",
+    "api.routes.app_secrets": "api.routes.app.secrets",
+    "api.routes.app_shims": "api.routes.app.shims",
+    "api.routes.app_update": "api.routes.app.update",
+    "api.routes.lab_clients": "api.routes.machines.clients",
+    "api.routes.nodes": "api.routes.machines.nodes",
+    "api.routes.persistence.cluster_merge": "api.routes.persistence.viewer.cluster_merge",
+    "api.routes.persistence.open_sessions": "api.routes.persistence.lists.open_sessions",
+    "api.routes.persistence.preflight_metadata": "api.routes.persistence.resume.preflight_metadata",
+    "api.routes.persistence.subagents": "api.routes.persistence.viewer.subagents",
+    "browser.egress": "browser.network.egress",
+    "browser.hidden": "browser.page.hidden",
+    "browser.images": "browser.page.images",
+    "browser.launch": "browser.driver.launch",
+    "browser.observe": "browser.page.observe",
+    "browser.policy": "browser.network.policy",
+    "browser.processes": "browser.driver.processes",
+    "browser.profiles": "browser.driver.profiles",
+    "browser.protocol": "browser.driver.protocol",
+    "browser.proxy": "browser.network.proxy",
+    "browser.refs": "browser.page.refs",
+    "browser.results": "browser.page.results",
+    "browser.snapshot": "browser.page.snapshot",
+    "builtins.cli_rich": "terminal.rich",
+    "builtins.cli_rich.dialogs.settings.render": "terminal.rich.dialogs.module_picker.render",
+    "builtins.ktui": "terminal.ktui",
+    "builtins.ktui.chrome": "terminal.ktui.frame.chrome",
+    "builtins.ktui.commands": "terminal.ktui.shell.commands",
+    "builtins.ktui.config": "terminal.ktui.settings.remembered",
+    "builtins.ktui.config_edit": "terminal.ktui.settings.edit",
+    "builtins.ktui.inline_ui": "terminal.ktui.ui.reply",
+    "builtins.ktui.launcher": "terminal.ktui.start.launcher",
+    "builtins.ktui.logtail": "terminal.ktui.logs.logtail",
+    "builtins.ktui.models": "terminal.ktui.models.items",
+    "builtins.ktui.remote_drives": "terminal.ktui.remote.drives",
+    "builtins.ktui.remote_frames": "terminal.ktui.remote.frames",
+    "builtins.ktui.remote_parts": "terminal.ktui.remote.parts",
+    "builtins.ktui.remote_proxies": "terminal.ktui.remote.proxies",
+    "builtins.ktui.runs": "terminal.ktui.view.calls.runs",
+    "builtins.ktui.servers": "terminal.ktui.remote.servers",
+    "builtins.ktui.sessions": "terminal.ktui.start.sessions",
+    "builtins.ktui.settings": "terminal.ktui.settings.settings",
+    "builtins.ktui.shell": "terminal.ktui.shell.shell",
+    "builtins.ktui.shell_input": "terminal.ktui.shell.input",
+    "builtins.ktui.tool_bodies": "terminal.ktui.view.calls.tool_bodies",
+    "builtins.ktui.tool_widgets": "terminal.ktui.ui.tool_widgets",
+    "builtins.ktui.trace": "terminal.ktui.view.calls.trace",
+    "builtins.ktui.ui_block": "terminal.ktui.ui.block",
+    "builtins.ktui.ui_controls": "terminal.ktui.ui.controls",
+    "builtins.ktui.ui_values": "terminal.ktui.ui.values",
+    "builtins.ktui.view": "terminal.ktui.view.view",
+    "builtins.ktui.view_notices": "terminal.ktui.view.notices",
+    "builtins.ktui.view_state": "terminal.ktui.view.state",
+    "builtins.ktui.view_subagents": "terminal.ktui.view.subagents",
+    "builtins.plugins.goal": "terrarium.drive.goal_plugin",
+    "builtins.terminal_attention": "terminal.rich.attention",
+    "builtins.tools.app": "builtins.tools.canvas",
+    "builtins.tools.app.show": "builtins.tools.canvas",
+    "builtins.tools.ask_user": "builtins.tools.ask",
+    "builtins.tools.media.canvas_image": "builtins.tools.canvas",
+    "builtins.tools.search_memory": "builtins.tools.search_history",
+    "builtins.tools.send_message": "terrarium.tools.send_message",
+    "builtins.tui": "terminal.textual",
+    "builtins.user_commands.drives": "terrarium.commands.drives",
+    "builtins.user_commands.scratchpad": "builtins.user_commands.memory",
+    "builtins.user_commands.spawn": "terrarium.commands.spawn",
+    "cli._aio_entrypoint": "cli.worker.aio",
+    "cli._config_layers": "cli.serve.config_layers",
+    "cli.marketplace": "cli.packages.marketplace",
+    "cli.memory": "cli.history",
+    "cli.picker": "terminal.select.picker",
+    "cli.select": "terminal.select",
+    "cli.select.args": "cli.parser.doors",
+    "cli.self_update": "cli.install.self_update",
+    "cli.serve_on_demand": "cli.serve.on_demand",
+    "cli.service": "cli.worker.service",
+    "cli.shims": "hosting.installs.shims",
+    "cli.version": "hosting.installs.version",
+    "core.agent.history.message_history": "session.conversation.message_history",
+    "core.agent.turn.budget_recovery": "core.recovery.budget",
+    "core.conversation.continuation": "session.conversation.continuation",
+    "core.conversation.media": "session.conversation.media",
+    "core.conversation.snapshot": "session.conversation.snapshot",
+    "core.conversation.source": "session.conversation.source",
+    "core.event_inbox": "core.incoming.inbox",
+    "core.mcp_registry": "core.config.mcp_servers",
+    "core.pending_input": "core.incoming.pending",
+    "core.tools.provider_tools": "core.agent.tools.provider_tools",
+    "external.access": "llm.profiles.access",
+    "laboratory.adapters": "machines.answers",
+    "laboratory.identity_cache": "machines.identity_cache",
+    "laboratory.profile_record": "machines.profile_record",
+    "launcher.android": "serving.android",
+    "launcher.dpi": "launcher.splash.dpi",
+    "launcher.splash_server": "launcher.splash.server",
+    "launcher.splash_window": "launcher.splash.window",
+    "llm.catalog_cache": "llm.discovery.cache",
+    "llm.catalog_endpoints": "llm.discovery.endpoints",
+    "llm.tools.build": "core.tools.schemas",
+    "mcp_server.records": "hosting.records",
+    "modules.sandbox.host_api": "utils.network.host_api",
+    "modules.sandbox.services": "utils.policies",
+    "modules.tool.request_replay": "llm.tools.request_replay",
+    "serving.process_metrics": "hosting.process_metrics",
+    "session.memory.async_search": "session.search.async_search",
+    "session.memory.blocks": "session.search.blocks",
+    "session.memory.legacy": "session.search.legacy",
+    "session.memory.navigation": "session.search.navigation",
+    "session.memory.rebuild": "session.search.rebuild",
+    "session.memory.resources": "session.search.resources",
+    "session.resume.build": "session.conversation.build",
+    "session.resume.checkpoint": "session.output.checkpoint",
+    "session.resume.target": "session.readonly.target",
+    "session.store.records.artifacts": "llm.media.stored",
+    "session.store.records.snapshot": "session.store.records.conversation.snapshot",
+    "studio.attach._event_stream": "studio.node.attach.event_stream",
+    "studio.attach.pty": "studio.node.attach.pty",
+    "studio.attach.widget_frames": "studio.node.attach.widget_frames",
+    "studio.attach.workspace.watch": "studio.node.attach.file_watch",
+    "studio.persistence.import_file": "studio.persistence.files.bring_in",
+    "studio.sessions.creature.command": "studio.node.creature.command",
+    "studio.sessions.creature.model": "studio.node.creature.model",
+    "studio.sessions.creature.modules": "studio.node.creature.modules",
+    "studio.sessions.creature.plugins": "studio.node.creature.plugins",
+    "studio.sessions.creature.state": "studio.node.creature.state",
+    "studio.sessions.drives.drives": "terrarium.drive.service.calls",
+    "studio.sessions.drives.serde": "terrarium.drive.service.serde",
+    "studio.sessions.memory": "studio.sessions.search",
+    "studio.sessions.wiring": "studio.node.sessions.changing.wiring",
+    "terrarium.creature.host_resources": "core.host_resources",
+    "terrarium.creature.ids": "session.creature_ids",
+    "terrarium.drive.fencing": "terrarium.drive.multi_node.fencing",
+    "terrarium.drive.lifecycle": "terrarium.drive.manager.lifecycle",
+    "terrarium.drive.memory": "terrarium.drive.repository.memory",
+    "terrarium.engine.cli": "terminal.launch",
+    "terrarium.multi_node.replication": "terrarium.multi_node.channels.replication",
+    "utils.desktop_launch": "hosting.desktop_launch",
+    "utils.drive_migration_lock": "session.drives.migration_lock",
+    "utils.fd_limit": "utils.process.fd_limit",
+    "utils.interpreter": "utils.process.interpreter",
+    "utils.mobile_sandbox": "utils.platform.mobile_sandbox",
+    "utils.startup_trace": "utils.process.startup_trace",
+    "utils.timeouts": "utils.timing.timeouts",
+    "utils.user_path": "utils.platform.user_path"
+  },
+  "names": {
+    "api.app": {
+      "drive_error_handler": "api.answers.errors",
+      "drive_error_status": "api.answers.errors",
+      "kt_error_handler": "api.answers.errors",
+      "kt_error_status": "api.answers.errors",
+      "lab_transport_error_handler": "api.answers.errors"
+    },
+    "api.auth.routes": {
+      "change_my_password": "api.auth.login_routes"
+    },
+    "api.routes.lab_status": {
+      "lab_status": "api.routes.machines.status"
+    },
+    "api.routes.persistence.memory_index": {
+      "BuildIndexRequest": "api.routes.persistence.search_index",
+      "router": "api.routes.persistence.search_index"
+    },
+    "api.routes.persistence.viewer": {
+      "get_session_diff": "api.routes.persistence.viewer.viewer",
+      "get_session_events": "api.routes.persistence.viewer.viewer",
+      "get_session_exchanges": "api.routes.persistence.viewer.viewer",
+      "get_session_export": "api.routes.persistence.viewer.viewer",
+      "get_session_summary": "api.routes.persistence.viewer.viewer",
+      "get_session_timeline": "api.routes.persistence.viewer.viewer",
+      "get_session_tree": "api.routes.persistence.viewer.viewer",
+      "get_session_turns": "api.routes.persistence.viewer.viewer",
+      "router": "api.routes.persistence.viewer.viewer"
+    },
+    "api.routes.sessions_v2.memory": {
+      "router": "api.routes.sessions_v2.search"
+    },
+    "browser.actions": {
+      "ACTION_NEUTRALS": "browser.actions.kinds",
+      "ALL_FIELDS": "browser.actions.kinds",
+      "Action": "browser.actions.kinds",
+      "ActionContext": "browser.actions.run",
+      "BUTTONS": "browser.actions.kinds",
+      "BatchReport": "browser.actions.report",
+      "DONE": "browser.actions.report",
+      "FAILED": "browser.actions.report",
+      "FIELDS": "browser.actions.kinds",
+      "KINDS": "browser.actions.kinds",
+      "MAX_TEXT_CHARS": "browser.actions.kinds",
+      "MODIFIERS": "browser.actions.kinds",
+      "Outcome": "browser.actions.report",
+      "PENDING": "browser.actions.report",
+      "REF_PATTERN": "browser.actions.kinds",
+      "SCROLL_DEFAULT_PX": "browser.actions.kinds",
+      "SCROLL_MAX_PX": "browser.actions.kinds",
+      "SKIPPED": "browser.actions.report",
+      "SLOW_KEY_S": "browser.actions.run",
+      "execute": "browser.actions.run",
+      "format_details": "browser.actions.report",
+      "format_report": "browser.actions.report",
+      "is_neutral": "browser.actions.parse",
+      "parse_actions": "browser.actions.parse",
+      "run_batch": "browser.actions.run"
+    },
+    "browser.driver": {
+      "ABANDON_TIMEOUT_S": "browser.driver.playwright",
+      "CLEANUP_TIMEOUT_S": "browser.driver.playwright",
+      "DETAIL_MAX_CHARS": "browser.driver.playwright",
+      "DRAG_STEPS": "browser.driver.playwright",
+      "PROCESS_READ_TIMEOUT_S": "browser.driver.playwright",
+      "PlaywrightBrowser": "browser.driver.playwright",
+      "PlaywrightDriver": "browser.driver.playwright",
+      "PlaywrightPage": "browser.driver.playwright",
+      "REASON_CHARS": "browser.driver.playwright",
+      "first_line": "browser.driver.playwright",
+      "load_playwright": "browser.driver.playwright",
+      "timeout_reason": "browser.driver.playwright"
+    },
+    "builtins.kt_ui.markup": {
+      "unparse": "builtins.kt_ui.markup.values"
+    },
+    "builtins.kt_ui.markup_lex": {
+      "Attr": "builtins.kt_ui.markup.lex",
+      "IMPLICIT_COMPONENTS": "builtins.kt_ui.markup.lex",
+      "RAW_CHILD": "builtins.kt_ui.markup.lex",
+      "TEXT_CHILD": "builtins.kt_ui.markup.lex",
+      "split_message": "builtins.kt_ui.markup.split"
+    },
+    "builtins.ktui.attach": {
+      "ComposerHelper": "terminal.ktui.shell.attach",
+      "ImageGrab": "terminal.ktui.shell.attach",
+      "MAX_SUGGESTIONS": "terminal.ktui.shell.attach",
+      "mentioned_files": "terminal.ktui.shell.attach",
+      "path_suggestions": "terminal.ktui.shell.attach",
+      "working_dir": "terminal.ktui.shell.attach"
+    },
+    "builtins.ktui.chrome_data": {
+      "DRIVE_EVERY": "terminal.ktui.frame.data",
+      "Drives": "terminal.ktui.frame.data",
+      "graph_of": "terminal.ktui.frame.data",
+      "jobs": "terminal.ktui.frame.data",
+      "members": "terminal.ktui.frame.data"
+    },
+    "builtins.ktui.page_modules": {
+      "module_service": "terminal.ktui.pages.settings.modules"
+    },
+    "builtins.ktui.replay": {
+      "replay": "terminal.ktui.history.replay"
+    },
+    "builtins.ktui.shell_extras": {
+      "Attention": "terminal.ktui.shell.attention"
+    },
+    "builtins.ktui.ui_charts": {
+      "PX_PER_ROW": "terminal.ktui.ui.charts"
+    },
+    "builtins.ktui.ui_map": {
+      "ICONS": "terminal.ktui.ui.links",
+      "MAX_EACH": "terminal.ktui.ui.layout",
+      "mount": "terminal.ktui.ui.mount"
+    },
+    "builtins.ktui.ui_slot": {
+      "Slot": "terminal.ktui.ui.slot"
+    },
+    "builtins.tools.app.documents": {
+      "digest": "session.state_sync.values"
+    },
+    "builtins.tools.media.canvas_image": {
+      "MAX_IMAGE_BYTES": "builtins.tools.files.read"
+    },
+    "builtins.tools.notebook.edit": {
+      "MAX_RESULT_DIFF_LINES": "builtins.tools.files.edit"
+    },
+    "builtins.tools.web.fetch": {
+      "DEFAULT_PORTS": "builtins.tools.network",
+      "USER_AGENT": "builtins.tools.web.page.ways"
+    },
+    "builtins.tools.web.search_duckduckgo": {
+      "DDGS": "builtins.tools.web.ddgs_package"
+    },
+    "builtins.user_commands": {
+      "DrivesCommand": "terrarium.commands.drives",
+      "SpawnCommand": "terrarium.commands.spawn"
+    },
+    "cli": {
+      "raise_fd_limit": "utils.process.fd_limit"
+    },
+    "cli._aliases": {
+      "add_client_alias": "cli.parser.lab",
+      "add_host_alias": "cli.parser.lab",
+      "dispatch_host_alias": "cli.serve.aliases"
+    },
+    "cli._main": {
+      "main": "cli"
+    },
+    "cli.admin.admin": {
+      "add_admin_subparser": "cli.parser.admin"
+    },
+    "cli.config.config": {
+      "add_config_subparser": "cli.parser.config"
+    },
+    "cli.doctor": {
+      "add_doctor_subparser": "cli.parser.model",
+      "dispatch_doctor": "cli.doctor.doctor",
+      "doctor_cli": "cli.doctor.doctor"
+    },
+    "cli.drive": {
+      "add_drive_subparser": "cli.parser.drive"
+    },
+    "cli.lab_client": {
+      "add_lab_client_subparser": "cli.parser.lab",
+      "lab_client_cli": "cli.worker.lab_client"
+    },
+    "cli.mcp.serve": {
+      "add_mcp_serve_subparser": "cli.parser.mcp"
+    },
+    "cli.mcp.setup": {
+      "add_setup_arguments": "cli.parser.mcp"
+    },
+    "cli.open_in_app": {
+      "add_open_subparser": "cli.parser.program"
+    },
+    "cli.packages": {
+      "edit_cli": "cli.packages.packages",
+      "install_cli": "cli.packages.packages",
+      "list_cli": "cli.packages.packages",
+      "show_agent_info_cli": "cli.packages.packages",
+      "uninstall_cli": "cli.packages.packages",
+      "update_cli": "cli.packages.packages"
+    },
+    "cli.resume": {
+      "resume_cli": "cli.resume.resume",
+      "run_engine_with_ktui": "cli.resume.resume",
+      "run_engine_with_rich_cli": "cli.resume.resume",
+      "run_engine_with_tui": "cli.resume.resume"
+    },
+    "cli.run": {
+      "resolve_then_run": "cli.run.run",
+      "run_agent_cli": "cli.run.run"
+    },
+    "cli.self_uninstall": {
+      "add_self_uninstall_subparser": "cli.parser.program",
+      "self_uninstall_cli": "cli.uninstall.command"
+    },
+    "cli.self_update": {
+      "add_self_update_subparser": "cli.parser.program"
+    },
+    "cli.serve": {
+      "add_serve_subparser": "cli.parser.server",
+      "run_server_internal": "cli.serve.serve",
+      "serve_cli": "cli.serve.serve",
+      "serve_logs_cli": "cli.serve.serve",
+      "serve_restart_cli": "cli.serve.serve",
+      "serve_start_cli": "cli.serve.serve",
+      "serve_status_cli": "cli.serve.serve",
+      "serve_stop_cli": "cli.serve.serve"
+    },
+    "cli.service": {
+      "add_service_subparser": "cli.parser.lab"
+    },
+    "cli.shims": {
+      "add_shims_subparser": "cli.parser.program",
+      "install_shims": "cli.install.shims",
+      "shims_cli": "cli.install.shims",
+      "shims_status": "cli.install.shims",
+      "shims_summary": "cli.install.shims",
+      "shims_uninstall": "cli.install.shims"
+    },
+    "cli.version": {
+      "format_version_report": "cli.install.told"
+    },
+    "core.agent.tools.enablement": {
+      "FRAMEWORK_TOOL_EFFECTS": "core.tools.switch"
+    },
+    "core.compact.manager": {
+      "DEFAULT_MAX_TOKENS": "core.compact.config",
+      "MAX_SUMMARY_SPLITS": "core.compact.writing"
+    },
+    "core.conversation.settled_refresh": {
+      "prepare_mutation_prefix": "session.conversation.settled_refresh"
+    },
+    "llm.anthropic.format": {
+      "CLAUDE_MODEL_RE": "llm.anthropic.models",
+      "model_accepts_sampling": "llm.anthropic.models"
+    },
+    "llm.codex.auth": {
+      "oauth_login": "llm.codex.sign_in.flow"
+    },
+    "llm.model_registry": {
+      "is_local_endpoint": "llm.endpoint"
+    },
+    "llm.profiles.resolve": {
+      "delete_backend": "llm.profiles.removal"
+    },
+    "llm.responses.ws_recovery": {
+      "event_field": "llm.responses.wire"
+    },
+    "mcp_server.workspaces": {
+      "WorkspaceRegistration": "mcp_server.registry"
+    },
+    "modules.plugin.base": {
+      "plugin_state_prefix": "session.store.records.plugin_state"
+    },
+    "session.memory.index": {
+      "SearchHits": "session.search.results",
+      "SearchResult": "session.search.results"
+    },
+    "session.memory.source_events": {
+      "SourcedEvent": "session.search.source_events"
+    },
+    "session.migrations": {
+      "acquire_legacy": "session.occupancy.gate"
+    },
+    "session.store.records.conversation": {
+      "ConversationRecordsMixin": "session.store.records.conversation.conversation"
+    },
+    "studio.deploy": {
+      "MAX_BUNDLE_FILE_BYTES": "laboratory.bundle"
+    },
+    "studio.editors.codegen.common": {
+      "Codegen": "studio.editors.codegen.contract",
+      "RoundTripError": "studio.editors.codegen.contract"
+    },
+    "studio.persistence.artifacts": {
+      "resolve_artifacts_dir": "studio.persistence.artifacts.folder"
+    },
+    "studio.persistence.resume": {
+      "announce_migration_if_needed": "session.resume.announce",
+      "open_store": "studio.persistence.resume.resume",
+      "resume_session": "studio.persistence.resume.resume"
+    },
+    "studio.persistence.viewer.rollups": {
+      "ERROR_EVENT_TYPES": "session.store.events.tally"
+    },
+    "studio.sessions.find": {
+      "find_creature": "studio.node.find"
+    },
+    "studio.sessions.recipe_merge": {
+      "apply_recipe_to_session": "studio.sessions.lifecycle"
+    },
+    "terrarium.creature.ops": {
+      "agent_get_module_options": "terrarium.creature.modules",
+      "agent_get_native_tool_options": "terrarium.creature.modules",
+      "agent_get_plugin_options": "terrarium.creature.modules",
+      "agent_list_modules": "terrarium.creature.modules",
+      "agent_list_plugins": "terrarium.creature.modules",
+      "agent_patch_scratchpad": "core.memory.as_user",
+      "agent_plugin_inventory": "terrarium.creature.modules",
+      "agent_scratchpad": "core.memory.as_user",
+      "agent_set_module_options": "terrarium.creature.modules",
+      "agent_set_native_tool_options": "terrarium.creature.modules",
+      "agent_set_plugin_options": "terrarium.creature.modules",
+      "agent_toggle_module": "terrarium.creature.modules",
+      "agent_toggle_plugin": "terrarium.creature.modules"
+    },
+    "terrarium.multi_node.channels": {
+      "channel_history": "terrarium.multi_node.channels.reading",
+      "cluster_members_for": "terrarium.multi_node.channels.reading",
+      "list_channels": "terrarium.multi_node.channels.reading"
+    },
+    "utils.file.newline": {
+      "CRLF": "utils.file.text.form",
+      "LF": "utils.file.text.form"
+    }
+  },
+  "instead": {
+    "utils.async_utils.run_with_timeout": "asyncio.wait_for",
+    "utils.async_utils.to_thread": "asyncio.to_thread"
+  }
+}

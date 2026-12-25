@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
 
+from kohakuterrarium.core.conversation.file_note import DAMAGED
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.building import (
     building_name,
@@ -15,7 +16,6 @@ from kohakuterrarium.session.building import (
     fold_in,
     is_being_built,
 )
-from kohakuterrarium.session.file_note import DAMAGED
 from kohakuterrarium.session.files import version_in_name
 from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.migrations.v4.migrate import convert_copy
@@ -50,7 +50,9 @@ from kohakuterrarium.session.store.lifecycle.version import (
     archive_family,
     detect_format_version,
 )
-from kohakuterrarium.session.store.records.snapshot import forget_checkpoints
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    forget_checkpoints,
+)
 from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
@@ -197,7 +199,7 @@ def _leave_out_later(copy: Path, taken: Mapping[str, int] | None) -> None:
     try:
         _forget_digests(store)
         for name, end in store.event_ends().items():
-            first = taken.get(name, 0)
+            first = max(taken.get(name, 0), store.own_start(name))
             if end <= first:
                 continue
             for key in scan_keys(store.events, f"{name}:e"):

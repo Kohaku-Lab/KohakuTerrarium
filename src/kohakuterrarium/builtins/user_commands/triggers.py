@@ -1,10 +1,22 @@
-"""List each active trigger's name, kind, state, and creation time."""
+"""``/triggers``: show what wakes the creature, and give it timed checks."""
 
-from rich.cells import set_cell_size
+from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
-from kohakuterrarium.builtins.command_words.trigger import trigger_kind, trigger_name
+from kohakuterrarium.builtins.command_words.trigger import (
+    next_text,
+    time_text,
+    trigger_kind,
+    trigger_name,
+)
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
+from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.modules.trigger.times import (
+    drop_agent_time,
+    set_agent_time,
+    time_of,
+)
+from kohakuterrarium.modules.trigger.when import read_typed
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -12,12 +24,21 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
 )
 
+_SETS = ("every", "hourly", "daily")
+_USAGE = (
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | "
+    "remove <number>"
+)
+
 
 @register_user_command("triggers")
 class TriggersCommand(BaseUserCommand):
     name = "triggers"
     aliases = ["trigger"]
-    description = "List active triggers (read-only)."
+    description = (
+        "Show what wakes the creature, or tell it something at set times: "
+        "every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>"
+    )
     layer = CommandLayer.AGENT
 
     async def _execute(
@@ -27,23 +48,81 @@ class TriggersCommand(BaseUserCommand):
         agent = context.agent
         if agent is None:
             return UserCommandResult(error=say("There is no creature here."))
-        tm = getattr(agent, "trigger_manager", None)
-        if tm is None:
+        if getattr(agent, "trigger_manager", None) is None:
             return UserCommandResult(output=say("This creature cannot use triggers."))
-        try:
-            entries = list(tm.list())
-        except Exception as exc:
-            return UserCommandResult(
-                error=say("Failed to list triggers: {error}", error=exc)
+        verb, _, rest = args.strip().partition(" ")
+        match verb.lower():
+            case "":
+                return UserCommandResult(output=_listed(say, agent))
+            case "remove" if rest.strip():
+                return await _remove(say, agent, rest.strip())
+            case word if word in _SETS:
+                return await _set(say, agent, args)
+        return UserCommandResult(error=say.usage(say(_USAGE)))
+
+
+def _timed(agent: Any) -> list[tuple[str, dict[str, Any]]]:
+    """The names and times of its triggers that go by a clock, as they are numbered."""
+    manager = agent.trigger_manager
+    times = [
+        (i.trigger_id, time_of(manager.get_trigger(i.trigger_id)))
+        for i in manager.list()
+    ]
+    return [(name, time) for name, time in times if time is not None]
+
+
+async def _set(say: Say, agent: Any, args: str) -> UserCommandResult:
+    try:
+        when, prompt = read_typed(args)
+    except ConfigError:
+        return UserCommandResult(error=say.usage(say(_USAGE)))
+    if not prompt:
+        return UserCommandResult(error=say.usage(say(_USAGE)))
+    row = await set_agent_time(agent, when, prompt)
+    times = time_text(when, say), next_text(row["at"], say)
+    said = [" · ".join(filter(None, times)), prompt]
+    if "daily_at" not in when:
+        said.append(say("A time that comes while it works is left out."))
+    return UserCommandResult(output="\n".join(said))
+
+
+async def _remove(say: Say, agent: Any, which: str) -> UserCommandResult:
+    timed = _timed(agent)
+    found = next((one for one in timed if one[0] == which), None)
+    if found is None and which.isdecimal() and 1 <= int(which) <= len(timed):
+        found = timed[int(which) - 1]
+    if found is None:
+        return UserCommandResult(
+            error=say("No timed check {which}; /triggers shows them", which=which)
+        )
+    name, time = found
+    row = await drop_agent_time(agent, name)
+    told = " · ".join(filter(None, (time_text(time, say), row["prompt"])))
+    return UserCommandResult(output=say("Removed: {what}", what=told))
+
+
+def _listed(say: Say, agent: Any) -> str:
+    manager = agent.trigger_manager
+    infos = manager.list()
+    if not infos:
+        return "\n".join([say("No active triggers."), say.usage(say(_USAGE))])
+    lines, number = [say("Active triggers ({n}):", n=len(infos))], 0
+    for info in infos:
+        trigger = manager.get_trigger(info.trigger_id)
+        name = trigger_name(info.trigger_id, info.trigger_type, say)
+        kind = trigger_kind(info.trigger_type, say)
+        time = time_of(trigger)
+        if time is None:
+            lines.append(
+                "  -  " + (name if name.startswith(kind) else f"{name} · {kind}")
             )
-        if not entries:
-            return UserCommandResult(output=say("No active triggers."))
-        lines = [say("Active triggers ({n}):", n=len(entries))]
-        for info in entries:
-            status = f"● {say('running')}" if info.running else f"○ {say('idle')}"
-            created = info.created_at.isoformat(timespec="seconds")
-            name = trigger_name(info.trigger_id, info.trigger_type, say)
-            kind = trigger_kind(info.trigger_type, say)
-            shown = name if name.startswith(kind) else f"{name} · {kind}"
-            lines.append(f"  {status:<10} {set_cell_size(shown, 40)} {created}")
-        return UserCommandResult(output="\n".join(lines))
+            continue
+        number += 1
+        parts = (
+            time_text(time, say),
+            "" if name.startswith(kind) else name,
+            next_text(manager.next_at(trigger), say),
+            " ".join((trigger.prompt or "").split()),
+        )
+        lines.append(f"  {number}. " + " · ".join(filter(None, parts)))
+    return "\n".join(lines)

@@ -21,12 +21,12 @@ from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.session.store import SessionStore
 
-from tests.helpers.compact_protocol import (
+from tests.helpers.protocols.compact_protocol import (
     CompactState,
     compact_successors,
     exercise_compact_trace,
 )
-from tests.helpers.edge_cover import edge_cover
+from tests.helpers.protocols.edge_cover import edge_cover
 
 
 class _Router:

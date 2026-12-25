@@ -21,6 +21,7 @@ NODE_SIDE = (
     "studio/audit/creatures.py",
     "studio/gems/",
     "studio/manage/",
+    "studio/raising/",
     "studio/symbionts/",
 )
 
@@ -33,12 +34,8 @@ EXCEPTIONS = {
     "studio/setup/tutorial/run.py": "the lessons beside the engine of this computer",
     "studio/hooks.py": "Python hooks on creatures of this process",
     "studio/attach/policies.py": "synchronous hints of the facade",
-    "studio/persistence/resume.py": "adopts a saved session; run by the node",
+    "studio/persistence/resume/resume.py": "adopts a saved session; run by the node",
     "studio/persistence/workspace_move.py": "moves a workspace; run by the node",
-    "studio/raising/compare.py": "two generations side by side; run by the node",
-    "studio/raising/from_session.py": "keeps a team or a creature; run by the node",
-    "studio/raising/keeper/desk.py": "shows the keeper its trial; run by the node",
-    "studio/raising/sessions.py": "the trial and the keeper; run by the node",
     "studio/sessions/live/after_start.py": "brings sessions back; run by the node",
     "studio/sessions/live/restore.py": "restarts sessions at boot",
     "studio/sessions/live/run_classes.py": "restarts sessions at boot",

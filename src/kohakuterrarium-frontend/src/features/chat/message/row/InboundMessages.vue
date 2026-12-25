@@ -24,7 +24,8 @@
         <span class="i-carbon-network-3 w-2.5 h-2.5" />
         {{ t("cluster.chat.crossSiteBadge") }}
       </span>
-      <span v-if="waiting" class="text-warm-500 kt-text-caption shrink-0">{{ t("chat.queued") }}</span>
+      <button v-if="later && room" type="button" class="text-warm-500 kt-text-caption shrink-0 hover:underline kt-tap-around" :title="t('attention.readNowHere')" data-testid="inbound-read-now" @click.stop="room.readHere(sent.map((message) => message.channel))" @keydown.enter.stop @keydown.space.stop>{{ t("attention.laterOne") }}</button>
+      <span v-else-if="waiting" class="text-warm-500 kt-text-caption shrink-0">{{ t(later ? "attention.laterOne" : "chat.queued") }}</span>
       <span v-if="opens" class="i-carbon-chevron-down kt-text-micro shrink-0 opacity-60 transition-transform" :class="{ 'rotate-180': open }" />
     </div>
     <div v-if="open" class="px-3 py-2 border-t kt-text-body text-warm-700 dark:text-warm-300 max-h-96 overflow-y-auto flex flex-col gap-1" :class="waiting ? 'border-amber/20' : 'border-iolite/10 dark:border-iolite/15'" data-testid="inbound-list">
@@ -46,9 +47,9 @@
 <script setup>
 import { computed, inject, ref } from "vue"
 
-import RoomQuote from "@/features/room/message/RoomQuote.vue"
-import { useRoom } from "@/features/room/model/room"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import RoomQuote from "@/features/chat/room/RoomQuote.vue"
+import { useRoom } from "@/features/chat/room/room"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "./senderScope.js"
 import { MAX_BANNER_GROUPS } from "@/features/chat/message/backgroundResult"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -60,6 +61,8 @@ const props = defineProps({
   // `{id, from, channel, text, crossNode, ping, replyTo, quote}` each (see features/chat/store/inbound/inboundGroups.js)
   messages: { type: Array, required: true },
   waiting: { type: Boolean, default: false },
+  // They wait for a later turn than the next one.
+  later: { type: Boolean, default: false },
   origin: { type: String, default: null },
 })
 const { t } = useI18n()

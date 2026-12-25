@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
   starterAPI: { list: vi.fn(async () => []), preview: vi.fn() },
   packagesAPI: { list: vi.fn(async () => []) },
 }))
-vi.mock("@/features/studio/api/api", () => api)
+vi.mock("@/features/studio/store/api", () => api)
 vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn(), success: vi.fn() } }))
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
@@ -42,7 +42,7 @@ vi.mock("@/features/studio/app/create/StudioCreate.vue", () => ({
 }))
 
 import StudioApp from "./StudioApp.vue"
-import { _resetStudioRouteForTests, goStudio, useStudioRoute } from "./useStudioRoute"
+import { _resetStudioRouteForTests, goStudio, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { useStudioWorkspace } from "./useStudioWorkspace"
 
 const SUMMARY = (root, extra = {}) => ({

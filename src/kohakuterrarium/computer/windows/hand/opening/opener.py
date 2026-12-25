@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.computer.windows.hand.api import SHOW_NOT_ACTIVE
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.desk.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceError
 from kohakuterrarium.computer.windows.hand.opening.find import (
@@ -39,7 +39,8 @@ RAN_ALREADY = (
 OPENED_AGAIN = "{name} was open here already and took it over"
 NO_WINDOW = (
     "no new window came within {seconds:g} s; it may be a program without one, slow, "
-    "or in a window the user has open"
+    "or in a window the user has open. An app that starts for the first time at times "
+    "shows none: open it once more then"
 )
 
 

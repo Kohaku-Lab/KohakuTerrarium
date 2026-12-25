@@ -10,7 +10,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.recipe.identity import RecipeIdentityReservations
 from kohakuterrarium.utils.ordered_set import OrderedSet
-from tests.helpers.node_link import remote_service
+from tests.helpers.machines.node_link import remote_service
 
 _RECIPE = """\
 terrarium:

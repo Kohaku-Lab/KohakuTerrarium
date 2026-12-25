@@ -20,7 +20,7 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.llm.catalog_endpoints import (
+from kohakuterrarium.llm.discovery.endpoints import (
     CATALOG_ENDPOINTS,
     CATALOG_KEY_ENVS,
     MIMO_ENDPOINT,
@@ -191,6 +191,11 @@ def profile_transaction():
         yield
     finally:
         lock.release()
+
+
+def in_snapshot() -> bool:
+    """Whether profiles are resolved here from one reading of the store, or a trial."""
+    return _snapshot.get() is not None
 
 
 def editing_profiles() -> bool:

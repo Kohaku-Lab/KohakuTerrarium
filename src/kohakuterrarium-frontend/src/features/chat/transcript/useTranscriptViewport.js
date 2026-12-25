@@ -252,8 +252,9 @@ export function useTranscriptViewport({
    * Whether the layout alone explains that a view at the end now has a smaller
    * offset: rows left the render window above it, the last one was replaced
    * (what came live by what was stored), the view got another size,
-   * the content got shorter by at least as much, or rows took their real height
-   * while the view is `arriving` at the end. Never while the reader makes a gesture.
+   * the content got shorter by at least as much, it got shorter and longer again
+   * between two looks, or rows took their real height while the view is `arriving`
+   * at the end. Never while the reader makes a gesture.
    */
   function movedByLayout(el, arriving) {
     if (gesture.acting()) return false
@@ -264,7 +265,9 @@ export function useTranscriptViewport({
     const up = lastScrollTop - el.scrollTop
     // A search in the page makes no gesture; it brings what it found to the middle of the view.
     // The offset may be a fraction of a point, the heights are whole.
-    return shorter > up - 1 || (arriving && shorter !== 0 && up < el.clientHeight / 2)
+    if (shorter > up - 1) return true
+    // What else measures the page while text is short has the browser take the view back at once.
+    return shorter !== 0 && up < (arriving ? el.clientHeight / 2 : NEAR_BOTTOM_PX)
   }
 
   const historyExpander = createChatHistoryExpander({
@@ -408,22 +411,27 @@ export function useTranscriptViewport({
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
-  // The end as it stood at the last gesture downwards: how far below the top of the last row then.
+  // The end of the text as last drawn: the browser scrolls no further, however much came since.
+  let drawnEnd = Infinity
+  // That end at the last gesture downwards, also as how far it was below the top of the last row.
   let wanted = null
   function wantEnd() {
     const el = viewportEl.value
     wanted = null
     if (!el || !shown || !atEnd.value || isNearBottom.value) return
     const row = [...el.querySelectorAll("[data-message-id]")].at(-1)
-    if (row) wanted = { row, below: textEnd(el) - topOf(el, row) }
+    const end = Math.min(drawnEnd, textEnd(el))
+    if (row) wanted = { row, end, below: end - topOf(el, row) }
   }
   const topOf = (el, row) =>
     (row.getBoundingClientRect().top - el.getBoundingClientRect().top) / cssZoom(el) + el.scrollTop
   /** Whether the reader came to the end they turned to, which an answer may have moved on meanwhile. */
   function reachedWanted(el) {
-    if (!wanted || !atEnd.value || !wanted.row.isConnected) return false
-    const left = topOf(el, wanted.row) + wanted.below - el.scrollTop - el.clientHeight
-    return left <= AT_END_PX
+    if (!wanted || !atEnd.value) return false
+    // The last row is replaced when its turn ends.
+    const { row, end, below } = wanted
+    const at = row.isConnected ? topOf(el, row) + below : end
+    return at - el.scrollTop - el.clientHeight <= AT_END_PX
   }
 
   function letGo(el) {
@@ -510,7 +518,9 @@ export function useTranscriptViewport({
     const content = viewport.firstElementChild
     if (typeof ResizeObserver === "undefined" || !content) return
     growthObserver = new ResizeObserver(() => {
-      if (!shown || !followGrowth || tailFrame !== null) return
+      if (!shown) return
+      drawnEnd = textEnd(viewport)
+      if (!followGrowth || tailFrame !== null) return
       if (noticeUp(viewport) === "reader") return
       if (isNearBottom.value && !isHistoryMode.value) goToTail(viewport)
     })
@@ -522,6 +532,7 @@ export function useTranscriptViewport({
   function stopGrowthObserver() {
     growthObserver?.disconnect()
     growthObserver = null
+    drawnEnd = Infinity
     growthViewport?.removeEventListener("click", pauseGrowthFollow, true)
     growthViewport?.removeEventListener("keydown", pauseGrowthFollow, true)
     growthViewport = null
@@ -792,7 +803,10 @@ export function useTranscriptViewport({
     },
     onWheel(event) {
       if (event.deltaY < 0) onReachUp()
-      else if (event.deltaY > 0) wantEnd()
+      else if (event.deltaY > 0) {
+        gesture.turnDown()
+        wantEnd()
+      }
     },
     onKeydown(event) {
       if (isUpKey(event) && !isWriting(event.target)) onReachUp()
@@ -885,6 +899,7 @@ export function useTranscriptViewport({
       readingEpoch += 1
       historyExpander.cancelInitialFill()
       scrolledUp = false
+      wanted = null
       scrollScheduler.invalidate()
       scrollScheduler.resume()
       historyExpander.cancelIdleExpand()
@@ -942,6 +957,7 @@ export function useTranscriptViewport({
     const index = messages.value.findIndex((m) => m.id === id)
     if (index < 0) return
     sent += 1
+    wanted = null
     scrollScheduler.suppress()
     cancelTailFrame()
     isNearBottom.value = false

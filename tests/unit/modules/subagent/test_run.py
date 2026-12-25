@@ -10,7 +10,7 @@ from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.outage import OutageDesk
+from kohakuterrarium.core.recovery.outage import OutageDesk
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.media.reference import current_media_session_path
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
@@ -29,7 +29,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits, current_limits, under
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 from tests.helpers.waiting import wait_until
 from tests.unit.modules.subagent.runs import (
     Holding,

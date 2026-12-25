@@ -5,15 +5,22 @@
  */
 
 import { askName } from "@/design/dialog/askName"
-import { noteDelivery } from "@/features/chat/store/channelDelivery"
-import { channelMessageId, idFor, placeOf, sendUnder } from "@/features/chat/store/sentAgain"
+import { askForBud } from "@/features/budding/asked"
+import { useGiveBack } from "@/features/budding/useGiveBack"
+import { noteDelivery } from "@/features/chat/store/inbound/channelDelivery"
+import {
+  channelMessageId,
+  idFor,
+  placeOf,
+  sendUnder,
+} from "@/features/chat/store/sending/sentAgain"
 import { channelNodeId } from "@/features/graph/model/data/model"
 import { useGraphLiveStore } from "@/features/graph/store/live"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { agentAPI, sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
 import { unansweredFrom } from "@/platform/api/refusals"
@@ -43,6 +50,7 @@ export function useGraphActions(view) {
   const { changeWaits } = useMachineTexts()
   const tabs = useTabsStore()
   const { t } = useI18n()
+  const takeBack = useGiveBack()
 
   const creatureById = (id) => view.model.creatures.find((c) => c.id === id)
 
@@ -65,9 +73,11 @@ export function useGraphActions(view) {
   /** Why a connection at this end (`{creature}` or `{channel}`) cannot be changed now, "" when it can. */
   const endWaits = (end) => changeWaits(attendantOf(end))
 
+  const saySample = () => notify.push({ level: "info", title: t("graph.toast.sampleReadOnly") })
+
   async function run(label, fn) {
     if (view.isSample) {
-      notify.push({ level: "info", title: t("graph.toast.sampleReadOnly") })
+      saySample()
       return null
     }
     try {
@@ -228,6 +238,9 @@ export function useGraphActions(view) {
   const removeChannel = async (ch) =>
     !mustWait(unattended(ch.sessionId)) &&
     run(t("graph.toast.removeFailed"), () => terrariumAPI.removeChannel(ch.sessionId, ch.name))
+  const becomeTwo = (c) =>
+    view.isSample ? saySample() : askForBud(c.sessionId, c, { then: () => live.refresh() })
+  const giveBack = async (c) => (await takeBack(c.sessionId, c)) && live.refresh()
   const interrupt = (c) =>
     run(t("graph.toast.actionFailed"), () => terrariumAPI.interruptCreature(c.sessionId, c.id))
   const start = (c) =>
@@ -321,6 +334,8 @@ export function useGraphActions(view) {
     removeChannel,
     renameCreature,
     renameChannel,
+    becomeTwo,
+    giveBack,
     interrupt,
     start,
     stop,

@@ -12,6 +12,7 @@ from kohakuterrarium.session.building import (
     discard_abandoned,
     place,
 )
+from kohakuterrarium.session.drives.migration_lock import drive_sidecar_path
 from kohakuterrarium.session.occupancy.gate import acquire_legacy, occupied
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.vault.apart.process import (
@@ -22,7 +23,6 @@ from kohakuterrarium.session.vault.apart.process import (
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE
 from kohakuterrarium.session.vault.read import is_snapshot_target
-from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
 

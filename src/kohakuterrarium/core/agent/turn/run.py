@@ -16,13 +16,13 @@ from kohakuterrarium.errors import (
     TurnTimeoutError,
     WrongLoopError,
 )
-from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
     create_user_input_event,
 )
-from kohakuterrarium.core.outage import go_on_event
+from kohakuterrarium.core.recovery.outage import go_on_event
 from kohakuterrarium.core.turn import (
     FollowUpCapture,
     ReplyCapture,
@@ -32,7 +32,7 @@ from kohakuterrarium.core.turn import (
     TurnResult,
 )
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import WorkClock, within
+from kohakuterrarium.utils.timing.work_clock import WorkClock, within
 
 logger = get_logger(__name__)
 
@@ -591,6 +591,8 @@ class AgentTurnMixin:
         # or failed independently. Cancellation must not become an empty success.
         if outcome is not None and status == "ok":
             status = outcome.status
+            if event.type == EventType.USER_INPUT:
+                capture.end_stopped(outcome.stopped)
         result = capture.build_result(status, duration_s=time.monotonic() - t0)
         result.interrupted_by_user = bool(outcome and outcome.interrupted_by_user)
         return result

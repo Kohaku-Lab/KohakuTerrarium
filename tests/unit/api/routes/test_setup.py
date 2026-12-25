@@ -7,14 +7,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.core.config.load import load_agent_config
@@ -24,7 +24,7 @@ from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.connect import attempt, openrouter
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.models.fake_model_server import fake_model_server
 
 KEY = "sk-canary-0123456789"
 CHANGES = (

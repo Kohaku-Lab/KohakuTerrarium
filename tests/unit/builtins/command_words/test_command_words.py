@@ -10,26 +10,29 @@ import pytest
 
 import kohakuterrarium
 from kohakuterrarium.builtins.command_words import WORDS, Say, translations
-from kohakuterrarium.builtins.command_words.drive import last_change
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
-from kohakuterrarium.builtins.plugins.goal import plugin as goal
-from kohakuterrarium.builtins.plugins.goal.plugin import GoalCommand
 from kohakuterrarium.builtins.plugins.persistent.command import PersistentCommand
 from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
 )
-from kohakuterrarium.builtins.user_commands import drives, help as help_command, memory
+from kohakuterrarium.builtins.user_commands import help as help_command, memory
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.terrarium.commands import drives
 from kohakuterrarium.terrarium.drive import status_change
-from kohakuterrarium.utils.language import LANGUAGES
+from kohakuterrarium.terrarium.drive.goal_plugin import plugin as goal
+from kohakuterrarium.terrarium.drive.goal_plugin.plugin import GoalCommand
+from kohakuterrarium.terrarium.drive.words import last_change
+from kohakuterrarium.utils.wording.language import LANGUAGES
 
 ROOT = Path(kohakuterrarium.__file__).parent
 SOURCES = [
     *(ROOT / "builtins/user_commands").glob("*.py"),
     *(ROOT / "builtins/plugins").rglob("*.py"),
+    *(ROOT / "terrarium/commands").glob("*.py"),
+    *(ROOT / "terrarium/drive/goal_plugin").rglob("*.py"),
     ROOT / "builtins/command_words/__init__.py",
-    ROOT / "builtins/command_words/drive.py",
+    ROOT / "terrarium/drive/words.py",
     ROOT / "builtins/command_words/origins.py",
     ROOT / "builtins/command_words/outage.py",
     ROOT / "builtins/command_words/refused.py",
@@ -37,11 +40,11 @@ SOURCES = [
     ROOT / "builtins/command_words/silence.py",
     ROOT / "builtins/command_words/trigger.py",
     ROOT / "builtins/command_words/turn_error.py",
-    ROOT / "terrarium/engine/cli/ktui_support.py",
+    ROOT / "terminal/launch/ktui_support.py",
     ROOT / "terrarium/creature/ops.py",
     ROOT / "terrarium/drive/standing.py",
     ROOT / "terrarium/drive/status_change.py",
-    ROOT / "terrarium/engine/cli/ktui_support.py",
+    ROOT / "terminal/launch/ktui_support.py",
     ROOT / "utils/refusal.py",
     ROOT / "utils/outside/words.py",
     ROOT / "launcher/outside/told.py",

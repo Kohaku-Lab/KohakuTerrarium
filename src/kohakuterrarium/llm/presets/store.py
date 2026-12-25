@@ -7,8 +7,8 @@ from dataclasses import fields
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.llm.catalog_endpoints import CATALOG_ENDPOINTS
 from kohakuterrarium.llm.dialect import validate_api_dialect
+from kohakuterrarium.llm.discovery.endpoints import CATALOG_ENDPOINTS
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.changes import REMOVED, is_changes, with_changes
 from kohakuterrarium.llm.profiles.backends import (
@@ -54,6 +54,11 @@ def forget_remote_preset(provider: str, name: str) -> None:
     for key in [k for k in _remote_presets if k[1] == name]:
         if provider in ("", key[0]):
             del _remote_presets[key]
+
+
+def remote_presets() -> dict[tuple[str, str], LLMPreset]:
+    """The presets that the host of this worker told."""
+    return dict(_remote_presets)
 
 
 def clear_remote_presets() -> None:

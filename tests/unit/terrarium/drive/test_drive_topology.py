@@ -216,7 +216,9 @@ class TestMerge:
         rec_a = await _mk_graph(rt.manager_for("gA"), "gA", assignee="wa")
         await _mk_graph(rt.manager_for("gB"), "gB", assignee="wb")
         # Force the destination import to fail mid-merge.
-        from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+        from kohakuterrarium.terrarium.drive.repository.memory import (
+            MemoryDriveRepository,
+        )
 
         async def _boom(self, payload):
             raise RuntimeError("disk full")
@@ -383,7 +385,9 @@ class _CountingProvider:
 
 class TestExplicitProviderStore:
     async def test_provider_repo_survives_session_store_attach(self, tmp_path):
-        from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+        from kohakuterrarium.terrarium.drive.repository.memory import (
+            MemoryDriveRepository,
+        )
 
         provider_repo = MemoryDriveRepository()
         engine = _FakeEngine()
@@ -406,7 +410,9 @@ class TestExplicitProviderStore:
             store_a.close()
 
     async def test_stateful_provider_called_once_per_graph(self, tmp_path):
-        from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+        from kohakuterrarium.terrarium.drive.repository.memory import (
+            MemoryDriveRepository,
+        )
 
         provider = _CountingProvider(MemoryDriveRepository())
         engine = _FakeEngine()
@@ -474,7 +480,9 @@ class TestExplicitProviderStore:
     async def test_split_uses_provider_destination_repos(self):
         # R1-10: a split routes each child through the SAME provider-aware resolver,
         # so a child lands in the provider factory's repo, not a default memory one.
-        from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+        from kohakuterrarium.terrarium.drive.repository.memory import (
+            MemoryDriveRepository,
+        )
 
         repos: dict[str, MemoryDriveRepository] = {}
 
@@ -516,7 +524,9 @@ class TestExplicitProviderStore:
         # ledger is replicated to both.
         from dataclasses import replace as _replace
 
-        from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+        from kohakuterrarium.terrarium.drive.repository.memory import (
+            MemoryDriveRepository,
+        )
 
         provider_repo = MemoryDriveRepository()
         engine = _FakeEngine()

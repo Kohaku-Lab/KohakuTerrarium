@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from kohakuterrarium.mcp_server.records import https_origin, workspace_identity
+from kohakuterrarium.hosting.records import https_origin, workspace_identity
 from kohakuterrarium.utils.file.lock import FileLock
 
 

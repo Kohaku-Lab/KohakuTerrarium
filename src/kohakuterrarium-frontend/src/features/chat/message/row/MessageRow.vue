@@ -8,7 +8,7 @@
   <ConversationMessage v-else-if="message.role === 'clear' || message.role === 'stopped'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
-  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null">
+  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled && !isSavingNote(message)" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null">
     <template v-if="message.note?.kind === 'needs_converter'" #note>
       <GetConverter class="mt-1" :node="chat.machineOfTab?.(messageTab) || ''" :size-mb="message.note.size_mb">
         <template #ready>
@@ -222,6 +222,9 @@
       <button v-if="canContinueApart" class="msg-action-btn" :title="t('chat.row.apart')" :aria-label="t('chat.row.apart')" :disabled="apart.busy.value" :aria-busy="apart.busy.value" data-test="continue-apart" @click="continueApart">
         <span class="i-carbon-branch kt-text-body" />
       </button>
+      <button v-if="canBecomeTwo" class="msg-action-btn" :title="t('budding.fromHere', { name: agentName })" :aria-label="t('budding.fromHere', { name: agentName })" data-test="become-two" @click="becomeTwo">
+        <span class="i-carbon-sprout kt-text-body" />
+      </button>
       <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
     </div>
   </div>
@@ -270,13 +273,13 @@ import { computed, h, inject, provide, reactive, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import { askerOf } from "./asker.js"
-import { errorText as wholeError, errorTitle, noModelReason } from "./messageError.js"
+import { errorText as wholeError, errorTitle, noModelReason } from "@/features/chat/message/refused/messageError.js"
 import { useLaterParts } from "./laterParts.js"
-import NoModelRow from "./NoModelRow.vue"
+import NoModelRow from "@/features/chat/message/refused/NoModelRow.vue"
 import MoreStep from "./MoreStep.vue"
-import RefusedRow from "./RefusedRow.vue"
-import { knowsRefusal } from "./refusal.js"
-import { isSettled } from "@/features/chat/message/fileNote.js"
+import RefusedRow from "@/features/chat/message/refused/RefusedRow.vue"
+import { knowsRefusal } from "@/features/chat/message/refused/refusal.js"
+import { isSavingNote, isSettled } from "@/features/chat/message/refused/fileNote.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
 import { systemText } from "@/features/chat/message/folderMoved"
@@ -294,23 +297,23 @@ import { answerIn } from "@/features/questions/model"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
 import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
-import { isPointing } from "@/features/canvas/pointing/pointing"
-import { WakeWords } from "@/features/gems/diary/lazyWakeWords"
+import { isPointing } from "@/features/files/reference/pointing"
+import { WakeWords } from "@/features/chat/message/row/lazyWakeWords"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
-import { sayToChat } from "@/features/chat/widgets/ktui/sayMessage.js"
+import { sayToChat } from "@/features/chat/widgets/ktui/live/sayMessage.js"
 import { makeWidgetHost } from "@/features/chat/widgets/widgetHost.js"
-import { widgetFromMessage } from "@/features/chat/widgets/widgetModel.js"
+import { widgetFromMessage } from "@/state/message/widgetModel.js"
 import { copyText } from "@/platform/clipboard/clipboard.js"
-import { useCodePin } from "@/features/chat/markdown/codePin.js"
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
-import { isSticker, useStickers } from "@/features/chat/markdown/stickers"
-import { CONTINUE_APART, useMessageActions } from "@/features/chat/message/messageActions.js"
+import { useCodePin } from "@/features/markdown/code/codePin.js"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
+import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
+import { isSticker, useStickers } from "@/features/markdown/stickers"
+import { BECOME_TWO, CONTINUE_APART, useMessageActions } from "@/features/chat/message/messageActions.js"
 import { contentToText, rowPlace, useMessageRowActions } from "@/features/chat/message/useMessageRowActions.js"
-import ActionButtons from "@/ext/kinds/ActionButtons.vue"
-import MessageDecorators from "@/ext/kinds/MessageDecorators.vue"
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
+import ActionButtons from "@/ext/kinds/actions/ActionButtons.vue"
+import MessageDecorators from "@/ext/kinds/chat/MessageDecorators.vue"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { MAX_BANNER_GROUPS, deliveredName, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
@@ -319,7 +322,7 @@ import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
 import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { firedName } from "@/features/chat/store/inbound/triggerName"
-import { clockOf } from "@/features/room/model/rows"
+import { clockOf } from "@/features/chat/room/rows"
 import { readSkillTurn } from "@/features/chat/message/skillTurn"
 
 const { t, locale } = useI18n()
@@ -473,7 +476,12 @@ const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
 const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
 const apart = inject(CONTINUE_APART, null)
 const canContinueApart = computed(() => Boolean(apart?.offered() && props.message.turnIndex && !messageTab.value?.startsWith("ch:")))
-const continueApart = () => apart.from({ turn: props.message.turnIndex, branch: props.message.branchId, agent: creatureNameFor(messageTab.value, chat._rootSourceName) })
+const agentName = computed(() => creatureNameFor(messageTab.value, chat._rootSourceName))
+const answerPlace = () => ({ turn: props.message.turnIndex, branch: props.message.branchId, agent: agentName.value })
+const continueApart = () => apart.from(answerPlace())
+const two = inject(BECOME_TWO, null)
+const canBecomeTwo = computed(() => Boolean(two && props.message.turnIndex && !messageTab.value?.startsWith("ch:") && two.offered(agentName.value)))
+const becomeTwo = () => two.from({ ...answerPlace(), answer: wholeAnswer().trim() })
 const noteSettled = computed(() => isSettled(chat.messagesByTab[messageTab.value], rowPlace(props)))
 /** The question the note is about is still the newest one. */
 const canAnswerAgain = computed(() => canRerun.value && !branchOperationBusy.value && props.message.note?.turn != null && !(chat.messagesByTab[messageTab.value] || []).slice(rowPlace(props) + 1).some((row) => row.role === "user"))

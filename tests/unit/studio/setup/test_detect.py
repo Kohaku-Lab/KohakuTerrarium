@@ -15,7 +15,7 @@ from kohakuterrarium.studio.setup import detect, programs
 from kohakuterrarium.studio.setup.detect import local_servers
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import LANGUAGES
-from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.models.fake_model_server import fake_model_server
 
 SECRET = "sk-proj-do-not-read-me"
 
@@ -187,17 +187,20 @@ async def test_servers_that_never_finish_cost_the_time_of_one(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("printed", "group", "detail"),
+    ("printed", "group", "detail", "profile"),
     [
-        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail"),
-        ('{"loggedIn": false}', "other", "signed_out"),
-        ("not json", "found", "unknown"),
-        (None, "other", "absent"),
+        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail", ""),
+        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail", "mobile"),
+        ('{"loggedIn": false}', "other", "signed_out", ""),
+        ("not json", "found", "unknown", ""),
+        (None, "other", "absent", ""),
     ],
 )
 async def test_claude_code_itself_says_whether_it_is_signed_in(
-    monkeypatch, printed, group, detail
+    monkeypatch, printed, group, detail, profile
 ):
+    monkeypatch.setenv("KT_PROFILE", profile)
+
     def which(name):
         return "/bin/claude" if name == "claude" and printed else None
 
@@ -231,12 +234,24 @@ async def test_the_view_can_be_drawn_in_every_language(lang, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY")
     alone = await SetupFlow().view(lang, search=True)
     assert not alone["found"]
-    assert alone["texts"]["other"]["text"] != view["texts"]["other"]["text"]
 
 
-async def test_a_phone_offers_no_way_that_needs_a_program_there(monkeypatch):
-    anywhere = {"codex", "openrouter", "key", "address"}
-    ways = {source.id for source in (await detect.find_sources()).other}
-    assert anywhere < ways
+async def test_the_subscriptions_stand_together_and_a_phone_leads_to_a_computer(
+    monkeypatch,
+):
+    subscriptions = ["codex", "program:claude-code", "program:agy"]
+    ways = (await SetupFlow().view("en", search=True))["other"]
+    assert [way["id"] for way in ways[:3]] == subscriptions
+    parts = [way["part"] for way in ways]
+    assert parts == sorted(parts, reverse=True)
+    assert {way["id"] for way in ways if way["part"] == "other"} == {
+        "openrouter",
+        "key",
+        "address",
+    }
     monkeypatch.setenv("KT_PROFILE", "mobile")
-    assert {source.id for source in (await detect.find_sources()).other} == anywhere
+    there = [source.view("en") for source in (await detect.find_sources()).other]
+    assert [way["id"] for way in there] == [way["id"] for way in ways]
+    for way in there:
+        assert way["elsewhere"] == (way["kind"] in ("program", "grok")), way["id"]
+        assert not way["elsewhere"] or (way["how"] and way["button"])

@@ -8,9 +8,9 @@
 <script setup>
 import { computed } from "vue"
 
-import { generationText } from "@/features/shell/waiting/generationText"
+import { generationText } from "@/state/waiting/generationText"
 import KButton from "@/features/studio/common/KButton.vue"
-import KSelect from "@/features/studio/common/KSelect.vue"
+import KSelect from "@/design/form/KSelect.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Over the answers of one of two compared generations: which one it is, and the button that keeps it. */

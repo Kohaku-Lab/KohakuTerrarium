@@ -38,15 +38,19 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.answers.errors import kt_error_status
 from kohakuterrarium.api.auth import User, get_optional_user
-from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_node, get_service
-from kohakuterrarium.api.errors import kt_error_status
 from kohakuterrarium.api.given.inbox import given_to
 from kohakuterrarium.api.push.pages import OpenPage
-from kohakuterrarium.api.routes.gems import get_gems
+from kohakuterrarium.api.routes.gems.gems import get_gems
+from kohakuterrarium.api.routes.machines.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.metrics import read_metrics
-from kohakuterrarium.api.routes.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.own_node import shown_state
 from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
     refreshed_open_list,
@@ -68,7 +72,6 @@ from kohakuterrarium.api.routes.sessions_v2.drives import (
 )
 from kohakuterrarium.api.routes.sessions_v2.guests import guests_of
 from kohakuterrarium.api.routes.symbionts import get_symbionts, symbiont_rows
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.attach.held_inputs import held_now
@@ -183,9 +186,10 @@ async def _drive(caller: Caller, address: str) -> Any:
     names = _parts(address, 2)
     if names is None:
         return None
+    session_id, drive_id = names
     service = caller.service()
     return [
-        await read(*names, service, caller.principal)
+        await read(session_id, drive_id, service, caller.principal)
         for read in (get_drive, list_deliveries, list_progress, list_audit)
     ]
 

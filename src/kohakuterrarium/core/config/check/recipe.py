@@ -9,7 +9,7 @@ _LOG_KEYS = frozenset({"output_log", "output_log_size"})
 _MEMBER_KEYS = _LOG_KEYS | frozenset(
     "channels privileged parent generation config".split()
 )
-_CHANNEL_KEYS = frozenset({"type", "description", "creator", "closed"})
+_CHANNEL_KEYS = frozenset({"type", "description", "creator", "closed", "attention"})
 
 
 def _member_notes(

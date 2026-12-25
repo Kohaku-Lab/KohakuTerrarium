@@ -9,7 +9,7 @@ from pathlib import Path
 
 from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.config_dir import config_path
-from kohakuterrarium.utils.process_identity import (
+from kohakuterrarium.utils.process.identity import (
     Match,
     created_at,
     identity,

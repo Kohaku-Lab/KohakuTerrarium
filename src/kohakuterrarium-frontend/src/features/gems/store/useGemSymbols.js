@@ -1,6 +1,6 @@
 import { ref, watch } from "vue"
 
-import { gemsAPI, symbolPicture } from "@/features/gems/api"
+import { gemsAPI, symbolPicture } from "@/state/gems/api"
 
 // New messages close together ask once.
 const WAIT_MS = 400

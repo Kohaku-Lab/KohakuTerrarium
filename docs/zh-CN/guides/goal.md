@@ -165,6 +165,12 @@ KT 不会判断目标是不是真的达成，只检查提出的人能不能提�
 
 你发了消息、计时器到了，或你改了、叫醒了这个驱力，它就马上继续。只要有一轮做了事，就不用再等。
 
+## 工作交出去了，驱力会等
+
+生物结束这一轮时，如果它生成的生物还在工作，或它自己的后台任务还在跑，驱力就不会再给它下一轮。其中一个写消息给它、做完了或失败了，驱力才继续；最晚等到全部都停下来。在别的机器上的生物也一样，机器离线的算还在工作。在后台只等着别人连接的服务器不算。你随时可以自己让驱力继续一轮。
+
+这段时间，每个列表都会用“正在工作”的记号写出它在等什么，而不是写进行中：“正在等：scout 和 writer”、“正在等：1 个命令”，超过三个时写“scout、writer，另外 2 个”。状态本身仍然是 `active`。
+
 <a id="预算会暂停绝不完成"></a>
 
 ## 额度用完是暂停，不是完成
@@ -218,5 +224,5 @@ KT 不会叫生物直接重做一次。如果某个步骤绝对不能做两次�
 
 - [驱力的概念](../concepts/multi-agent/drive.md)：驱力怎么运作。
 - [从 Python 使用驱力](programmatic-drive.md)：工具和 API。
-- 原始码：`kohakuterrarium.terrarium.drive.goal` 里的 `GoalDriveRegistration`，和 `kohakuterrarium.builtins.plugins.goal` 里的 `GoalPlugin`。
+- 原始码：`kohakuterrarium.terrarium.drive.goal` 里的 `GoalDriveRegistration`，和 `kohakuterrarium.terrarium.drive.goal_plugin` 里的 `GoalPlugin`。
 - [配置文件参考](../reference/configuration.md)：在 `drive-settings.yaml` 里打开或关掉注册项。

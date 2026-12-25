@@ -17,10 +17,10 @@ import {
   contributionOverlayOptions,
 } from "@/ext/host/registry"
 import { BUILTIN_UI_PACKAGES } from "@/ext/builtin/index"
-import { closeOwnerSocket } from "@/ext/host/ownerSocket"
+import { closeOwnerSocket } from "@/ext/host/frame/ownerSocket"
 import { enableRuntimeCompiler } from "@/ext/host/runtimeCompiler"
 import { SDK_VERSION, satisfiesRange } from "@/ext/sdk/version"
-import { installCommandShortcuts } from "@/ext/kinds/commands"
+import { installCommandShortcuts } from "@/ext/kinds/actions/commands"
 import { createPackageStorage, createPackagePreferences } from "@/ext/host/hostServices"
 import {
   hideOverlay,
@@ -34,9 +34,9 @@ import {
   applyStartupFallbacks,
   consumeStartupFallback,
 } from "@/ext/overlay/overlayStartup"
-import { startWorkContextTracking } from "@/ext/host/workContext"
+import { startWorkContextTracking } from "@/ext/host/work/workContext"
 import { requestOptions } from "@/ext/host/requestOptions"
-import { contributionKey, extState, findPackage, runtime } from "@/ext/host/state"
+import { contributionKey, extState, findPackage, runtime } from "@/ext/kinds/state"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -124,7 +124,7 @@ export async function loadFrameDocument(pkg) {
     token = await assetToken(pkg, { force: true })
     html = await deps.fetchText(urlFor(token))
   }
-  const { buildFrameDocument } = await import("@/ext/host/frameDocument")
+  const { buildFrameDocument } = await import("@/ext/host/frame/frameDocument")
   const full = new URL(urlFor(token), globalThis.location?.href || "http://localhost/")
   return buildFrameDocument(html, { base: new URL(".", full).href, origin: full.origin })
 }

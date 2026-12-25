@@ -7,16 +7,19 @@ shown as waiting; it moves into the conversation when a turn takes it.
 import asyncio
 from typing import Any
 
+import kohakuterrarium.session.store.records.channel_activity as channel_activity
+from kohakuterrarium.core.agent.turn.later import LATER, is_later
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.controller.context import format_events_for_context
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.given.carried import carried
-from kohakuterrarium.core.pending_input import pending_id_of, stamp_pending_id
+from kohakuterrarium.core.incoming.pending import pending_id_of, stamp_pending_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.session.history.inbound import (
+    CRASHED,
     MORE_ALLOWED,
     RESTARTED,
     SERVICE_BACK,
@@ -30,7 +33,7 @@ WAITING_ACTIVITY = "event_queue"
 PREVIEW_CHARS = 240
 MAX_WAITING_SHOWN = 100
 # What a creature is told by itself when it goes on; it is made anew each time.
-_GO_ON = frozenset({RESTARTED, SERVICE_BACK, MORE_ALLOWED})
+_GO_ON = frozenset({RESTARTED, CRASHED, SERVICE_BACK, MORE_ALLOWED})
 
 
 def _kind(event: TriggerEvent) -> str:
@@ -62,6 +65,22 @@ def is_mail(event: TriggerEvent) -> bool:
     return not made_anew and (event.context or {}).get("trigger") not in _GO_ON
 
 
+def _kept_mail(mail_id: str, event: TriggerEvent) -> dict[str, Any]:
+    """What the session file holds of an unread event."""
+    text = render_content_text(format_events_for_context([event]))
+    if not is_later(event):
+        return {"id": mail_id, "text": text}
+    context = event.context
+    return {
+        "id": mail_id,
+        "text": text,
+        LATER: True,
+        "channel": context.get("channel") or "",
+        "message_id": context.get("message_id") or "",
+        "sender": context.get("sender") or "",
+    }
+
+
 def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
     if kind == "job":
         return make_job_label(event.job_id or "")[1]
@@ -74,11 +93,19 @@ def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
     return text[: PREVIEW_CHARS - 1] + "…"
 
 
+def _in_channel(event: TriggerEvent, kind: str) -> dict[str, Any]:
+    if kind != "channel":
+        return {}
+    message_id = str(event.context.get("message_id") or "")
+    return {"message_id": message_id, LATER: is_later(event)}
+
+
 def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
     """Describe one queued event: id, kind, sender, channel and a preview.
 
     A user message keeps its whole text, so an interface can offer to edit it, and one
-    with files has their names as ``files`` and its words alone as ``text``.
+    with files has their names as ``files`` and its words alone as ``text``. A channel
+    message has its ``message_id``, and ``later`` when it opens no turn by itself.
     """
     event = env.event
     ctx = event.context or {}
@@ -100,6 +127,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
         and bool(pending_id)
         and isinstance(event.content, str),
         **(carried(event.content) if kind == "user" else {}),
+        **_in_channel(event, kind),
         **quoted(ctx),
     }
 
@@ -128,9 +156,29 @@ class AgentWaitingMixin:
         self._waiting_shown: list[dict[str, Any]] = []
         self._unsent: dict[str, dict[str, Any]] = {}
         self._waiting_scheduled = False
-        # The ids of what the session file holds as unread.
-        self._mail_kept: set[str] = set()
-        self._event_inbox.on_change = self._schedule_waiting
+        # What the session file holds as unread: its id, and the channel in which it is
+        # read later.
+        self._mail_kept: dict[str, str | None] = {}
+        self._event_inbox.on_change = self._inbox_changed
+        self.reads_later.on_activity = self._keep_activity
+
+    def _inbox_changed(self) -> None:
+        self._schedule_waiting()
+        self.reads_later.look()
+
+    def _keep_activity(self) -> None:
+        if self._session_output is not None:
+            self._session_output.keep_channel_activity(self.reads_later.activity())
+
+    def follow_session(self) -> None:
+        """Go on with what the session attached last knows, and have it hold what waits."""
+        if not self.reads_later.wrote:
+            saved = channel_activity.read(self.session_store, self.config.name)
+            self.reads_later.recall(saved)
+        else:
+            self._keep_activity()
+        self._mail_kept = {}
+        self._keep_mail()
 
     def hold_unsent(self, entry: dict[str, Any]) -> None:
         """Show the input ``{id, content}`` as not sent until the user decides."""
@@ -195,14 +243,15 @@ class AgentWaitingMixin:
             for env in (*running, *self._event_inbox.envelopes())
             if is_mail(env.event)
         }
-        if mail.keys() == self._mail_kept:
+        kept = {
+            mail_id: event.context.get("channel") if is_later(event) else None
+            for mail_id, event in mail.items()
+        }
+        if kept == self._mail_kept:
             return
-        self._mail_kept = set(mail)
+        self._mail_kept = kept
         self._session_output.keep_mail(
-            {
-                mail_id: render_content_text(format_events_for_context([event]))
-                for mail_id, event in mail.items()
-            }
+            [_kept_mail(mail_id, event) for mail_id, event in mail.items()]
         )
 
     def _schedule_waiting(self) -> None:

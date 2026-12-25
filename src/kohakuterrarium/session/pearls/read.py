@@ -4,8 +4,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.media.stored import (
+    resolve_artifact_file,
+    was_deleted,
+)
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.branch_paths import _coerce_branch_view
 from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
@@ -14,10 +18,6 @@ from kohakuterrarium.session.pearls.record import (
     is_by_others,
     is_deletion,
     own_file,
-)
-from kohakuterrarium.session.store.records.artifacts import (
-    resolve_artifact_file,
-    was_deleted,
 )
 
 _LISTED = (
@@ -43,6 +43,13 @@ def _events(store: Any, agent: str, branch_view: dict | None, *, every: bool) ->
     """
     events = _recorded(store, agent, branch_view, every=every)
     return events + _not_in(events, store, agent)
+
+
+def pearl_events(
+    store: Any, agent: str, branch_view: dict | None = None
+) -> list[dict[str, Any]]:
+    """The events that one conversation branch has of ``agent``'s pearls, oldest first."""
+    return _events(store, agent, branch_view, every=False)
 
 
 def hidden_pearls(store: Any) -> list[dict[str, Any]]:
@@ -185,7 +192,10 @@ def last_place(store: Any, agent: str) -> dict[str, Any]:
 def list_pearls(
     store: Any, agent: str, branch_view: dict | None = None
 ) -> list[dict[str, Any]]:
-    """The pearls one conversation branch shows, without page data or content."""
+    """The pearls one conversation branch shows, without page data or content.
+
+    What a bud has from its original, and has not changed, is listed there.
+    """
     return listed_pearls(store, agent, branch_view)[0]
 
 
@@ -194,7 +204,7 @@ def listed_pearls(
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     """:func:`list_pearls`, and the pearls the user deleted: the artifacts of each."""
     pearls, deleted = read_pearls(_events(store, agent, branch_view, every=False))
-    return [listed_pearl(pearl) for pearl in pearls], deleted
+    return [listed_pearl(pearl) for pearl in pearls if not pearl["inherited"]], deleted
 
 
 def listed_pearl(pearl: dict[str, Any]) -> dict[str, Any]:

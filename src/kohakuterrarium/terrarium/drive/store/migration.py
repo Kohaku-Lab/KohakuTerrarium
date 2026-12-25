@@ -14,6 +14,13 @@ from uuid import uuid4
 
 from kohakuvault.errors import KohakuVaultError
 
+from kohakuterrarium.session.drives.migration_lock import (
+    _MIGRATE_LOCK_TIMEOUT_S,
+    _MIGRATE_POLL_S,
+)
+from kohakuterrarium.session.drives.migration_lock import (
+    drive_sidecar_path as drive_sidecar_path,
+)
 from kohakuterrarium.session.drives.schema import DRIVE_SCHEMA, DRIVE_SCHEMA_VERSION
 from kohakuterrarium.session.occupancy.gate import acquire_legacy, occupied
 from kohakuterrarium.session.occupancy.registry import live_store_for
@@ -21,13 +28,6 @@ from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.read import is_snapshot_target, open_read_table
 from kohakuterrarium.terrarium.drive.errors import DriveSchemaVersionError
-from kohakuterrarium.utils.drive_migration_lock import (
-    _MIGRATE_LOCK_TIMEOUT_S,
-    _MIGRATE_POLL_S,
-)
-from kohakuterrarium.utils.drive_migration_lock import (
-    drive_sidecar_path as drive_sidecar_path,
-)
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.names import names_starting
 from kohakuterrarium.utils.logging import get_logger

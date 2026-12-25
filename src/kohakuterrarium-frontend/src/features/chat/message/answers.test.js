@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { answerText, endsAnswer } from "./answers"
+import { answerText, beginsAnswer, endsAnswer } from "./answers"
 
 const user = (text, more) => ({ role: "user", content: text, ...more })
 const says = (text, turnIndex = 1) => ({
@@ -14,6 +14,22 @@ const calls = (turnIndex = 1) => ({
   parts: [{ type: "tool", name: "read", result: "secret" }],
 })
 const ends = (rows) => rows.map((row, i) => row.role !== "user" && endsAnswer(rows, i))
+
+describe("beginsAnswer", () => {
+  it("is true once per answer, on the first row that the creature wrote", () => {
+    const failed = { role: "error", turnIndex: 1, content: "boom", isResponse: true }
+    const empty = { role: "assistant", turnIndex: 1, parts: [] }
+    const aside = user("and?", { injectedMidTurn: true })
+    const rows = [user("a"), failed, empty, calls(), aside, says("done"), user("b"), says("yes", 2)]
+    const at = rows.map((_, i) => i).filter((i) => beginsAnswer(rows, i))
+    expect(at).toEqual([3, 7])
+  })
+
+  it("is true again for a turn that follows without a message of the user", () => {
+    const rows = [user("a"), says("one", 1), { role: "bg_result" }, says("two", 2)]
+    expect(beginsAnswer(rows, 3)).toBe(true)
+  })
+})
 
 describe("endsAnswer", () => {
   it("is true once per answer, on its last row", () => {

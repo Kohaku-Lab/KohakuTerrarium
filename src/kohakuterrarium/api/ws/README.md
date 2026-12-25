@@ -9,6 +9,7 @@ the [HTTP API reference](../../../../docs/en/reference/http.md#websocket-endpoin
 | ------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `io.py`            | `/ws/sessions/{session_id}/creatures/{creature_id}/chat`    | Chat: input, answers and every activity of the creature's graph                                               |
 | `pty.py`           | `/ws/sessions/{session_id}/creatures/{creature_id}/pty`     | Terminal in the creature's working directory, on the machine it runs on                                       |
+| `program_sign_in.py` | `/ws/programs/{program}/sign-in` | The login of a program on the phone, in the program's own terminal |
 | `observer.py`      | `/ws/sessions/{session_id}/observer`                        | Only the channel messages of a session                                                                        |
 | `trace.py`         | `/ws/sessions/{session_name}/events`                        | The events of a running session as they are saved                                                             |
 | `search_build.py`  | `/ws/sessions/{session_name}/search/build`                  | Builds the search index of a saved session and reports progress                                               |
@@ -20,13 +21,13 @@ the [HTTP API reference](../../../../docs/en/reference/http.md#websocket-endpoin
 | `logs.py`          | `/ws/logs`                                                  | The log of this server process                                                                                |
 | `daemon_logs.py`   | `/ws/daemon/logs`                                           | The log of the background server, as `kt serve logs --follow`                                                 |
 
-`/ws/app/update` is in `routes/app_update.py` and `/ws/extensions/owner` in
+`/ws/app/update` is in `routes/app/update.py` and `/ws/extensions/owner` in
 `ext/owner_routes.py`, beside their HTTP routes.
 
 ## Dependency direction
 
 Imported by `api/app.py` only. A handler admits the connection
-(`api/auth/ws_auth.py`), gets the caller's service (`api/deps.py`) and hands
+(`api/auth/gates/subprotocol.py`), gets the caller's service (`api/deps.py`) and hands
 over to `studio/attach/` or to the service.
 
 ## Notes

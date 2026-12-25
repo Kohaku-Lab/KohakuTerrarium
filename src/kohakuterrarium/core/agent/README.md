@@ -35,6 +35,7 @@ agent/
 │   ├── mixin.py           AgentPromptMixin      compose, settle before a request, build anew
 │   ├── change.py          PromptChange          the difference and its words
 │   ├── fit.py             what a prompt leaves out for a model with little context
+│   ├── sizes.py           the tokens of each part that a request carries
 │   └── tools.py           the tool list that was sent, and what differs from it
 ├── turn/                  driving turns
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
@@ -47,6 +48,8 @@ agent/
 │   ├── ending.py          AgentEndingMixin      ends the creature at a `termination` limit, watches `idle_timeout`
 │   ├── mid_turn.py        takes queued events into the running turn at a round boundary
 │   ├── inbound.py         the session record of what joins a turn
+│   ├── later.py           ReadsLater            opens the turn for channel messages that need not be read at once
+│   ├── crossed.py         says when the sender of a message had not read the last one here
 │   ├── own_chat.py        channel messages that were answered in the creature's own chat
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
 │   ├── input.py           input polling + startup trigger
@@ -111,7 +114,7 @@ itself, so it is right after a rewind, on a branch and in a resumed session.
 
 ## The life of a turn
 
-An event is in the queue (`core/event_inbox.py`) from the moment it is produced. It leaves
+An event is in the queue (`core/incoming/inbox.py`) from the moment it is produced. It leaves
 it when a turn opens or between two rounds, and never enters running text.
 
 | Step | What happens | When it is stopped or breaks here |
@@ -169,7 +172,7 @@ of a run that was stopped or failed, carries what it had said.
 ## While the model's service does not answer
 
 `_run_controller_loop` (`turn/handlers.py`) asks `agent.outage`, an `OutageDesk`
-(`core/outage.py`), what to do with a fault that ended a request. For one that passes
+(`core/recovery/outage.py`), what to do with a fault that ended a request. For one that passes
 (`llm/recovery/outage.py`) it waits inside the turn, then sends the same request again,
 or, after half an answer, a `service_back` event that says where to go on. The desk tells
 the output `service_outage` with each wait; a user message, a stop, a model switch and the
@@ -180,7 +183,7 @@ idle time of `run_until_settled` stand still with `OutageDesk.waits`. A request 
 sent again begins no new round, so the tries leave nothing in the session.
 
 A request without an answer yet is not such a wait. `agent.silence`, a `SilenceDesk`
-(`core/silence.py`), tells the output `service_silence` when one has been out for 20 seconds, its
+(`core/recovery/silence.py`), tells the output `service_silence` when one has been out for 20 seconds, its
 own or that of a sub-agent, and again when the service gives a sign or begins to answer.
 
 ## Constructor order

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
-from kohakuterrarium.studio.persistence.saved_folders import saved_folders
+from kohakuterrarium.studio.persistence.resume.folders import saved_folders
 from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import (
     RefusalFor,
@@ -59,6 +59,15 @@ def at_work(session_dir: str | Path, boot_id: str) -> set[str]:
         if INTERRUPTED in classes.values():
             found.add(path_key(row["path"]))
     return found
+
+
+def crashed(session_dir: str | Path, boot_id: str) -> set[str]:
+    """Note in the live list that the node process ``boot_id`` ended while its server goes
+    on; gives the files of :func:`at_work` (blocking)."""
+    for row in rows_of(session_dir):
+        if row.get("boot_id") == boot_id:
+            live_sessions().update(row["path"], crashed=boot_id)
+    return at_work(session_dir, boot_id)
 
 
 def _refusal_under(limits: Limits | None) -> RefusalFor | None:
@@ -131,4 +140,4 @@ async def bring_one_back(service: Any, *, path: str) -> dict:
     )
 
 
-__all__ = ["at_work", "bring_back", "rows_of", "still_coming"]
+__all__ = ["at_work", "bring_back", "crashed", "rows_of", "still_coming"]

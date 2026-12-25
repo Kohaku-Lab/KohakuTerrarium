@@ -7,6 +7,7 @@ runtime contribution refresh share the same applicability rules.
 import asyncio
 import functools
 import time
+from collections.abc import Awaitable
 from functools import partial
 from typing import Any, Callable
 
@@ -35,7 +36,7 @@ from kohakuterrarium.modules.plugin.tool_visibility import (
     ToolVisibilityCollectorMixin,
 )
 from kohakuterrarium.utils.file.computer import GONE, NO_DRIVE
-from kohakuterrarium.utils.language import with_words
+from kohakuterrarium.utils.wording.language import with_words
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.loop_steps import Part, Tell, in_steps, part, run_step
 
@@ -67,6 +68,8 @@ class PluginManager(
         self._on_failure: Callable[..., None] | None = None
         # Hears what else the user has to know of a plugin from outside KT.
         self.tell_note: Tell | None = None
+        # Asked before each request for a limit of a creature above this one.
+        self.asks_above: Callable[[], Awaitable[StopTurn | None]] | None = None
         self._parts: dict[tuple[int, str], Part] = {}
         self._repeating: set[int] = set()
         # (plugin, hook) -> what it said, and which of them the observer knows.
@@ -273,6 +276,14 @@ class PluginManager(
             "description": getattr(plugin, "description", ""),
             "description_i18n": getattr(plugin, "description_i18n", {}),
             **place_in_lists({key: getattr(plugin, key, None) for key in SAID}),
+        }
+
+    def not_for_buds(self) -> set[tuple[str, str]]:
+        """The plugins and keys whose state a bud of the creature begins without."""
+        return {
+            (getattr(plugin, "name", ""), key)
+            for plugin in self._plugins
+            for key in getattr(plugin, "not_for_buds", ())
         }
 
     def get_plugin(self, name: str) -> "BasePlugin | None":
@@ -624,8 +635,18 @@ class PluginManager(
         return await self._first_stop("on_call_end", call)
 
     async def before_request(self) -> StopTurn | None:
-        """Ask every plugin whether the model may be asked; the first stop counts."""
-        return await self._first_stop("on_request")
+        """Ask every plugin whether the model may be asked; the first stop counts.
+
+        A limit above the creature comes before its own.
+        """
+        own = await self._first_stop("on_request")
+        above = await self.asks_above() if self.asks_above is not None else None
+        return above or own
+
+    def money_limit(self) -> dict[str, float] | None:
+        """The lowest limit that covers what the creature spawns, None without one."""
+        answers = (self.ask(p, "money_limit") for p in self._applicable_plugins())
+        return min(filter(None, answers), key=lambda one: one["hard"], default=None)
 
     def allow_more(self) -> bool:
         """Have the plugins raise a limit that ended a turn; whether one did."""

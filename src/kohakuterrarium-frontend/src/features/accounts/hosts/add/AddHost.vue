@@ -4,7 +4,7 @@
       <label :class="LABEL" for="kt-host-address">{{ t("hosts.add.address") }}</label>
       <div class="flex items-stretch gap-2">
         <input id="kt-host-address" ref="first" v-model="address" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" :class="[INPUT, 'flex-1', problem ? 'border-coral!' : '']" placeholder="192.168.1.20:8001" data-test="host-address" @input="reset" />
-        <button v-if="canScan" type="button" :class="[SECONDARY, 'px-3!']" :title="t('hosts.scan')" :aria-label="t('hosts.scan')" data-test="host-scan" @click="scan"><span class="i-carbon-qr-code kt-text-title" /></button>
+        <button v-if="canScan" type="button" :class="[SECONDARY, 'px-3!']" :title="t('hosts.scan')" :aria-label="t('hosts.scan')" data-test="host-scan" @click="scanning = !scanning"><span class="i-carbon-qr-code kt-text-title" /></button>
         <button v-if="!found" type="submit" :class="PRIMARY" :disabled="busy || !address.trim()" data-test="host-connect"><span v-if="busy" class="i-carbon-circle-dash animate-spin" />{{ t("hosts.add.connect") }}</button>
       </div>
       <QrCamera v-if="scanning" @found="scanned" @cancel="scanning = false" @failed="cameraFailed" />
@@ -38,7 +38,7 @@ import { nextTick, onMounted, ref } from "vue"
 
 import LoginPane from "@/features/accounts/auth/LoginPane.vue"
 import QrCamera from "@/features/accounts/hosts/add/QrCamera.vue"
-import { canScan, scanWithApp } from "@/features/accounts/hosts/add/scan"
+import { canScan } from "@/features/accounts/hosts/add/scan"
 import { ERROR, HINT, INPUT, LABEL, PRIMARY, SECONDARY, TOKEN_COMMAND } from "@/features/accounts/hosts/fields/styles"
 import PageCode from "@/features/accounts/hosts/fields/PageCode.vue"
 import TokenField from "@/features/accounts/hosts/fields/TokenField.vue"
@@ -141,11 +141,6 @@ function save() {
   emit("saved", id)
 }
 
-async function scan() {
-  if (!scanWithApp) return (scanning.value = !scanning.value)
-  const text = await scanWithApp().catch(() => "")
-  if (text) scanned(text)
-}
 function scanned(text) {
   scanning.value = false
   find(text)

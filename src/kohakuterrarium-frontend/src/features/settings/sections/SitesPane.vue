@@ -61,6 +61,7 @@
                 </td>
               </tr>
               <LoginNoteRow :state="logins[machine.nodeId]" :data-test="`login-note-${machine.nodeId}`" />
+              <NoteRow v-if="machine.addressNote" :data-test="`address-note-${machine.nodeId}`">{{ machine.addressNote }}</NoteRow>
             </template>
           </tbody>
         </table>
@@ -79,10 +80,11 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
+import { addressNote } from "@/features/cluster/addressNote"
 import { clockNote } from "@/features/cluster/clockNote"
-import { machineName } from "@/features/cluster/machineName"
-import { machineStatus } from "@/features/cluster/machineStatus"
+import { machineName } from "@/state/machines/machineName"
+import { machineStatus } from "@/state/machines/machineStatus"
 import AddMachine from "@/features/settings/lab/joining/AddMachine.vue"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import JoinSwitch from "@/features/settings/lab/joining/JoinSwitch.vue"
@@ -95,7 +97,7 @@ import { cannotStartAtLogin } from "@/features/settings/lab/startAtLogin"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 import { someoneWorks } from "@/features/graph/model/working"
 import { withContact } from "@/platform/hosts/contact"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -116,14 +118,14 @@ const absent = computed(() => {
   const away = cluster.away.map((machine) => machine.nodeId)
   const others = new Set([...blocked.value, ...cluster.newer].filter((nodeId) => !away.includes(nodeId)))
   const machines = [...cluster.away, ...[...others].map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
-  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId) }))
+  return machines.map((machine) => ({ ...machine, newer: cluster.newer.includes(machine.nodeId), addressNote: blocked.value.includes(machine.nodeId) ? "" : addressNote(machine.since, joining.status, t) }))
 })
 
 const hasMachines = computed(() => cluster.workerSites.length > 0 || absent.value.length > 0)
 
 /** The line under a machine; one with a note has it under the note. */
 const clock = (nodeId) => clockNote(cluster.clocks[nodeId], t, locale.value)
-const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) || clock(nodeId) ? "" : "border-b border-warm-100 dark:border-warm-800")
+const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) || clock(nodeId) || absent.value.some((one) => one.nodeId === nodeId && one.addressNote) ? "" : "border-b border-warm-100 dark:border-warm-800")
 
 async function readBlocked() {
   try {

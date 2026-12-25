@@ -49,7 +49,7 @@ from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import fault_text, says_yes
+from kohakuterrarium.utils.wording.carried import fault_text, says_yes
 
 logger = get_logger(__name__)
 
@@ -81,7 +81,8 @@ class SubAgentJob:
 
     @property
     def for_user(self) -> bool:
-        """Whether it is a side conversation, of which the creature hears nothing."""
+        """Whether it is a side conversation: the creature hears nothing of it and only
+        counts what it costs."""
         return self.subagent is not None and self.subagent.side is not None
 
 
@@ -362,7 +363,10 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         desk = getattr(self._host_agent, "silence", None)
         if desk is not None:
             child.controller.asks = partial(desk.asks, job=job.job_id)
-        if job.for_user or self._on_tool_activity is None:
+        if self._on_tool_activity is None:
+            return
+        if job.for_user:
+            child.on_tool_activity = partial(self._tell_side_spent, job)
             return
         told = self._on_tool_activity
 

@@ -11,10 +11,10 @@
 <script setup>
 import { computed } from "vue"
 
-import { effectiveSurface } from "@/ext/kinds/widgets.js"
+import { effectiveSurface } from "@/ext/kinds/chat/widgets.js"
 import WidgetBlock from "./WidgetBlock.vue"
 import { makeWidgetHost } from "./widgetHost.js"
-import { widgetFromMessage } from "./widgetModel.js"
+import { widgetFromMessage } from "@/state/message/widgetModel.js"
 import { useSharedT } from "@/platform/i18n/sharedT"
 
 /** Every widget of one chat tab whose renderer draws it on ``surface`` (the side-panel host). */

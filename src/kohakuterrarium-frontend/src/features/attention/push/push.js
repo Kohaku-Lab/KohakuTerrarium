@@ -6,7 +6,7 @@
 
 import { reactive } from "vue"
 
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { pushAPI } from "@/features/attention/push/api"
 import { keepPush, keptPush } from "@/features/attention/push/kept"
 import { readyNotices } from "@/features/attention/store/noticeWorker"
@@ -63,6 +63,8 @@ const WORDS = {
   allowTool: "chat.widget.allowTool",
   cutOffBody: "node.cutOff.told",
   cutOffMany: "node.cutOff.toldMany",
+  crashedBody: "node.crashed.told",
+  crashedMany: "node.crashed.toldMany",
   completedTitle: "attention.notify.completedTitle",
   completedBody: "attention.notify.completedBody",
   completedBodySummary: "attention.notify.completedBodySummary",
@@ -143,8 +145,10 @@ async function newestId(kept) {
   return (await answer?.json())?.body.was || kept.id
 }
 
+/** Show what this browser remembers, until the server has said what it knows. */
 function takeWishes() {
   const kept = keptPush()
+  push.on = !!kept
   for (const what of ["ended", "told", "given"]) push[what] = kept?.[what] ?? push[what]
 }
 
@@ -185,7 +189,8 @@ export async function switchPushOn(allow) {
 }
 
 async function leave() {
-  const { id } = keptPush() || {}
+  const kept = keptPush()
+  const id = kept && (await newestId(kept))
   keepPush(null)
   await keepForWorker(null)
   const worker = await readyNotices()

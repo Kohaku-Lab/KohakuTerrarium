@@ -1,14 +1,19 @@
 <template>
   <div class="h-full overflow-y-auto" data-test="studio-overview">
-    <div class="max-w-4xl mx-auto px-4 sm:px-8 pt-[clamp(1.5rem,9vh,6rem)] pb-12 flex flex-col gap-10">
+    <div class="max-w-4xl mx-auto px-4 sm:px-8 pb-12 flex flex-col gap-10" :class="alone ? 'pt-4' : 'pt-[clamp(1.5rem,9vh,6rem)]'">
+      <StudioWorkspaceMenu v-if="alone" class="!mx-0 !-mb-3 [--kt-shell-rail:var(--v2-card)]" />
       <section>
-        <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100 mb-4">{{ t("raise.start.title") }}</h1>
+        <div class="mb-4 flex items-center gap-2">
+          <h1 class="kt-text-h2 font-semibold text-warm-800 dark:text-warm-100">{{ t("raise.start.title") }}</h1>
+          <LessonEntry id="studio" />
+        </div>
+        <LessonQuestion v-if="ws.summary" id="studio" class="mb-4" :busy="busy || hasOwn" />
         <SentenceBox v-model="sentence" :busy="busy" @begin="begin" @empty="begin('')" @copy="goStudio({ view: 'new', kind: 'creatures', mode: 'fork' })" />
         <p v-if="installed" class="mt-2 kt-text-caption text-warm-500" data-test="studio-into-project">{{ t("raise.start.intoProject", { name: ws.summary.package.name }) }}</p>
         <p v-if="refusal" class="mt-2 kt-text-body text-coral" role="alert" data-test="studio-refusal">{{ refusal }}</p>
       </section>
 
-      <OwnThings v-if="ws.creatures.length || teams.length || parts.length" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="running = $event.ref" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
+      <OwnThings v-if="hasOwn" :creatures="ws.creatures" :teams="teams" :parts="parts" @creature="goStudio({ view: 'creature', name: folderOf($event) })" @team="goStudio({ view: 'team', name: teamFolderOf($event) })" @part="goStudio({ view: 'module', kind: $event.kind, name: $event.name })" />
 
       <div class="flex flex-col gap-6">
         <MakePart />
@@ -19,7 +24,6 @@
         </div>
       </div>
     </div>
-    <NewSessionDialog v-if="running" mode="terrarium" :initial-config="running" @started="(started) => started.opened && setAppMode('terrarium')" @close="running = ''" />
   </div>
 </template>
 
@@ -28,12 +32,13 @@ import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
-import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
-import { setAppMode } from "@/features/shell/rail/useAppMode"
+import LessonEntry from "@/features/pointing/lessons/LessonEntry.vue"
+import LessonQuestion from "@/features/pointing/lessons/LessonQuestion.vue"
+import StudioWorkspaceMenu from "@/features/studio/app/rail/StudioWorkspaceMenu.vue"
 import ElsewhereSection from "@/features/studio/app/package/ElsewhereSection.vue"
 import { isInstalled, toOwnProject } from "@/features/studio/app/ownProject"
-import { folderOf, workspaceModules } from "@/features/studio/app/studioKinds"
-import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { folderOf, teamFolderOf, workspaceModules } from "@/features/studio/app/studioKinds"
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import { beginWith } from "@/features/studio/raise/beginWith"
 import MakePart from "@/features/studio/start/MakePart.vue"
 import OwnThings from "@/features/studio/start/OwnThings.vue"
@@ -41,12 +46,16 @@ import SentenceBox from "@/features/studio/start/SentenceBox.vue"
 import { sentence } from "@/features/studio/start/sentence"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useCopy } from "@/platform/clipboard/useCopy"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The first page of Studio: one sentence that begins a creature, and what is there already. */
 const { t } = useI18n()
 const { copy } = useCopy()
 const ws = useStudioWorkspaceStore()
+const { compact, columns } = useShellKind()
+/** Whether no list stands beside it to choose the project in. */
+const alone = computed(() => compact.value && columns.value === 1)
 
 const teams = computed(() => ws.summary?.terrariums || [])
 /** A creature is being made. */
@@ -55,8 +64,6 @@ const busy = ref(false)
 const installed = computed(() => isInstalled(ws))
 /** Why none could be made. */
 const refusal = ref("")
-/** The team that shall run. */
-const running = ref("")
 
 /** Make a creature and open it; the keeper builds what the sentence says. */
 async function begin(said) {
@@ -77,6 +84,8 @@ async function begin(said) {
 }
 
 const parts = computed(() => workspaceModules(ws.summary))
+/** Whether the user has made something here. */
+const hasOwn = computed(() => ws.creatures.length + teams.value.length + parts.value.length > 0)
 
 async function copyRoot() {
   if (await copy(ws.root)) ElMessage.success(t("studioApp.overview.copied", { ref: ws.root }))

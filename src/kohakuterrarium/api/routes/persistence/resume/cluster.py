@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import HTTPException, Request
 from pydantic import BaseModel
 
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     record_before,
@@ -31,7 +32,6 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
     snapshot_mirror,
 )
 from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
-from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.machines.unanswered import cut_short
@@ -44,12 +44,12 @@ from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.left_out import known_there
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
+from kohakuterrarium.terrarium.multi_node.away.returns import Place
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import goes_on_at, resumed_on
-from kohakuterrarium.terrarium.multi_node.returns import Place
 from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -597,7 +597,8 @@ async def resume_cluster(
     roster: tuple = ()
     if callable(list_creatures):
         try:
-            roster = tuple(await list_creatures())
+            nodes = {node for _sid, _meta, node in resumed.values()}
+            roster = tuple(await list_creatures(nodes=nodes))
         except asyncio.CancelledError as exc:
             rollback_errors = await rollback_cluster_resume(
                 service,

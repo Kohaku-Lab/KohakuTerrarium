@@ -6,19 +6,16 @@ the documentation of tools inside the prompt, the part about presenting an answe
 tools. Those are named in one line of the prompt, and ``info`` brings them back.
 """
 
-import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from kohakuterrarium.core.conversation.text_size import closer_tokens
-from kohakuterrarium.core.tools.gate import (
-    visible_catalog,
-    visible_subagent_names,
-    visible_tool_names,
+from kohakuterrarium.core.agent.prompt.sizes import (
+    tokens_of,
+    tool_of,
+    visible_schema_tokens,
 )
 from kohakuterrarium.llm.room import Room
-from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.tool.doc_mode import DOC_MODE_FULL, DOC_MODE_STANDARD
 from kohakuterrarium.prompt.sections import Section
 from kohakuterrarium.utils.logging import get_logger
@@ -30,8 +27,6 @@ INFO, MEMORY = "info", "memory"
 _FIRST = (INFO, "read")
 # The memory of a creature comes before its other tools when it leaves most of the room.
 _MEMORY_SHARE = 4
-# The parts of a prompt that are about one tool, whose name follows.
-_OF_A_TOOL = ("guidance:", "function:", "doc:")
 # Of a token budget, the bytes of the index of skills: a sixteenth of the context.
 _SKILL_SHARE, _BYTES_PER_TOKEN = 16, 4
 
@@ -60,11 +55,13 @@ def fitted_sections(agent: Any, room: Room, compose: Compose) -> list[Section]:
     plain = replace(fit, presentation=False)
     if fit.doc_mode == DOC_MODE_FULL:
         plain = replace(plain, doc_mode=DOC_MODE_STANDARD)
-    beside = _tokens(agent.added_sections()) if hasattr(agent, "added_sections") else 0
-    schemas = _schema_tokens(agent)
+    beside = (
+        tokens_of(agent.added_sections()) if hasattr(agent, "added_sections") else 0
+    )
+    schemas = visible_schema_tokens(agent)
     for one in dict.fromkeys((fit, replace(plain, presentation=True), plain)):
         sections = compose(one)
-        if _tokens(sections) + beside + sum(schemas.values()) <= room.opening:
+        if tokens_of(sections) + beside + sum(schemas.values()) <= room.opening:
             return sections
     return _with_fewer_tools(agent, room, compose, plain, beside, schemas)
 
@@ -80,18 +77,18 @@ def _with_fewer_tools(
     registry = agent.registry
     if registry.get_tool(INFO) is None:
         agent._ensure_info_tool()
-        schemas = _schema_tokens(agent)
+        schemas = visible_schema_tokens(agent)
     own, families = _in_order(agent, schemas)
     registry.put_aside(name for family in families for name in family)
     sections = compose(fit)
     costs = dict(schemas)
     fixed = beside
     for section in sections:
-        name = _tool_of(section)
+        name = tool_of(section)
         if name in costs:
-            costs[name] += _tokens([section])
+            costs[name] += tokens_of([section])
         else:
-            fixed += _tokens([section])
+            fixed += tokens_of([section])
     left = max(room.opening - fixed, room.tools)
     if costs.get(MEMORY, left) <= left // _MEMORY_SHARE:
         families = [[one for one in family if one != MEMORY] for family in families]
@@ -112,7 +109,7 @@ def _with_fewer_tools(
         named = kept.union(more)
         registry.put_aside(name for name in costs if name not in named)
         sections = compose(fit)
-        size = _tokens(sections) + beside + sum(schemas[name] for name in named)
+        size = tokens_of(sections) + beside + sum(schemas[name] for name in named)
         if size <= room.opening or not more:
             break
         more.pop()
@@ -148,38 +145,6 @@ def _in_order(agent: Any, names: Iterable[str]) -> tuple[list[str], list[list[st
             families.setdefault(name.partition("_")[0], []).append(name)
     own.sort(key=lambda one: one[0])
     return [name for _, name in own], list(families.values())
-
-
-def _schema_tokens(agent: Any) -> dict[str, int]:
-    """The visible tools and sub-agents with what the schema of each takes."""
-    config, registry = agent.config, agent.registry
-    visibility = visible_catalog(
-        registry, getattr(agent, "plugins", None), getattr(agent, "output_router", None)
-    )
-    names = [
-        *visible_tool_names(registry, visibility),
-        *visible_subagent_names(registry, visibility),
-    ]
-    sizes = dict.fromkeys(names, 0)
-    if config.tool_format != "native":
-        return sizes
-    for schema in build_tool_schemas(
-        registry,
-        tool_doc_mode=config.tool_doc_mode,
-        background_jobs=config.background_jobs,
-    ):
-        if schema.name in sizes:
-            sizes[schema.name] = int(closer_tokens(json.dumps(schema.to_api_format())))
-    return sizes
-
-
-def _tool_of(section: Section) -> str:
-    begins = next((one for one in _OF_A_TOOL if section.key.startswith(one)), None)
-    return section.key.removeprefix(begins) if begins else ""
-
-
-def _tokens(sections: Iterable[Section]) -> int:
-    return int(sum(closer_tokens(one.group + one.text) for one in sections))
 
 
 __all__ = ["PromptFit", "fitted_sections"]

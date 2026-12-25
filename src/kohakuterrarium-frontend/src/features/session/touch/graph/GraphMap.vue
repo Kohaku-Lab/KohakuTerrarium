@@ -2,9 +2,9 @@
   <div ref="scroller" class="kt-graph-map kt-v2-canvas overflow-auto overscroll-contain" data-test="graph-map" @wheel="wheelAlong" @click.self="$emit('select', null)">
     <div class="relative mx-auto" :style="{ width: `${width}px` }">
       <div class="kt-v2-canvas sticky top-0 z-2 flex px-[5px] pt-2">
-        <button v-for="column in graph.columns" :key="column.id" type="button" class="kt-v2-line kt-v2-panel min-w-0 mx-[3px] h-16 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-opacity" :class="[column.dim ? 'opacity-35' : '', column.creature.status === 'away' ? 'border-dashed' : '', selected === column.id ? 'outline outline-2 outline-iolite' : '']" :style="{ width: `${step - 6}px` }" :aria-pressed="selected === column.id" :data-test="`graph-creature-${column.creature.name}`" @click="toggle(column.id)">
+        <button v-for="column in graph.columns" :key="column.id" type="button" class="kt-v2-line kt-v2-panel min-w-0 mx-[3px] h-16 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-opacity" :class="[column.dim ? 'opacity-35' : '', column.creature.status === 'away' ? 'border-dashed' : '', selected === column.id ? 'outline outline-2 outline-iolite' : '']" :style="{ width: `${step - 6}px` }" :aria-pressed="selected === column.id" :data-test="`graph-creature-${column.creature.name}`" :data-control="`graph.pick:${column.creature.name}`" @click="toggle(column.id)">
           <span class="h-4 flex items-center gap-1.5">
-            <span v-if="waiting.includes(column.creature.name)" :class="ASKS_SIGN" />
+            <CreatureMark v-if="signOf(column.creature)" :state="signOf(column.creature)" />
             <span v-else-if="column.creature.status === 'busy'" class="i-carbon-circle-dash animate-spin text-aquamarine" />
             <CreatureMark v-else-if="column.creature.status === 'away'" state="away" />
             <span v-else class="w-2 h-2 rounded-full" :class="statusStyle(column.creature.status).dot" />
@@ -54,11 +54,11 @@
 import { useElementSize } from "@vueuse/core"
 import { computed, ref } from "vue"
 
-import { ASKS_SIGN } from "@/design/signs"
-import CreatureMark from "@/design/CreatureMark.vue"
-import GuestMark from "@/design/GuestMark.vue"
+import CreatureMark from "@/design/marks/CreatureMark.vue"
+import GuestMark from "@/design/marks/GuestMark.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
-import { statusStyle } from "@/features/session/model/creatureStatus"
+import { statusStyle } from "@/state/sessions/members/creatureStatus"
+import { markOf } from "@/state/waiting/asks"
 import { lastRows } from "@/features/session/touch/graph/phoneGraph"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -71,7 +71,9 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({
   graph: { type: Object, required: true },
   selected: { type: String, default: null },
+  // The names of the creatures that stand still for the user, and of those with a question left open.
   waiting: { type: Array, default: () => [] },
+  asked: { type: Array, default: () => [] },
 })
 const emit = defineEmits(["select"])
 
@@ -98,6 +100,11 @@ const tops = computed(() => {
 })
 const height = computed(() => (tops.value.length ? tops.value[tops.value.length - 1] + ROW + 16 : 0))
 
+/** The question mark of `creature`, or "" for one that has none now. */
+function signOf({ name, status }) {
+  const mark = markOf(status, { waits: props.waiting.includes(name), asked: props.asked.includes(name) })
+  return mark === status ? "" : mark
+}
 const x = (col) => 5 + step.value * (col + 0.5)
 const top = (i) => tops.value[i]
 const y = (i) => (i < 0 ? 0 : top(i) + (props.graph.rows[i].kind === "channel" ? LINE.channel : LINE.link))

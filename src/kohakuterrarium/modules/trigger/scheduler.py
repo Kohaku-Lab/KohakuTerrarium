@@ -7,9 +7,9 @@ from typing import Any
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.when import read_when
-from kohakuterrarium.utils.clock import LOOK_AGAIN_S, Clock, follow_time_zone
 from kohakuterrarium.utils.days import Day, falls_on, read_days
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import LOOK_AGAIN_S, Clock, follow_time_zone
 
 logger = get_logger(__name__)
 
@@ -80,14 +80,19 @@ class SchedulerTrigger(BaseTrigger):
         hourly_at: int | None = None,
         prompt: str | None = None,
         days: list[Day] | str | None = None,
+        skip_busy: bool = False,
         **options: Any,
     ):
-        """Initialize one schedule mode and its emitted prompt."""
+        """Initialize one schedule mode and its emitted prompt.
+
+        With ``skip_busy`` a time that comes while a turn runs is left out.
+        """
         super().__init__(prompt=prompt, **options)
         self.every_minutes = every_minutes
         self.daily_at = daily_at
         self.hourly_at = hourly_at
         self.days = read_days(days) if days else None
+        self.skip_busy = skip_busy
         self.clock = Clock()
         self._stop_event: asyncio.Event | None = None
         # The time after which the next one counts.
@@ -100,6 +105,7 @@ class SchedulerTrigger(BaseTrigger):
             "hourly_at": self.hourly_at,
             "days": self.days,
             "prompt": self.prompt,
+            **({"skip_busy": True} if self.skip_busy else {}),
         }
 
     @classmethod
@@ -110,6 +116,7 @@ class SchedulerTrigger(BaseTrigger):
             hourly_at=data.get("hourly_at"),
             prompt=data.get("prompt"),
             days=data.get("days"),
+            skip_busy=bool(data.get("skip_busy")),
         )
 
     @classmethod

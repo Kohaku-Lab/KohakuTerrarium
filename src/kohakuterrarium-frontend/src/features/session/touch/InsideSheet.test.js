@@ -6,16 +6,18 @@ vi.mock("@/features/session/model/useSessionDrives", () => ({
   useSessionDrives: () => ({ store: drives }),
 }))
 const drives = vi.hoisted(() => ({ order: ["d1"], loaded: true }))
-vi.mock("@/features/shell/waiting/useWaiting", () => ({
-  useWaiting: () => ({ items: { value: [{ key: "1", sessionId: "g1", who: "worker" }] } }),
-}))
+vi.mock("@/features/waiting/useWaiting", () => {
+  const held = { key: "1", sessionId: "g1", who: "worker" }
+  const left = { key: "2", sessionId: "g1", who: "lead", asked: { text: "Blue?", wait: false } }
+  return { useWaiting: () => ({ items: { value: [held] }, all: { value: [held, left] } }) }
+})
 vi.mock("@/features/graph/store/live", () => ({
   useGraphLiveStore: () => ({ model: {}, acquire: vi.fn(), release: vi.fn() }),
 }))
 vi.mock("@/features/lab/model/labSessions", () => ({ buildSessions: () => [] }))
 
 import InsideSheet from "./InsideSheet.vue"
-import { awayInstance } from "@/features/session/model/creatures"
+import { awayInstance } from "@/state/sessions/members/creatures"
 import { PHONE_INSTANCE, mountInSession } from "@/features/session/testing/phoneHost"
 
 beforeEach(() => {
@@ -33,6 +35,7 @@ describe("InsideSheet", () => {
   it("lists the creatures and channels; a row leads to its conversation", async () => {
     const { at, ctx, chat } = open()
     expect(at("inside-creature-worker").text()).toContain("waits for you")
+    expect(at("inside-creature-lead").text()).toContain("For you to decide")
     expect(at("inside-creature-lead").text()).toContain("codex/gpt-6@reasoning=high")
     expect(at("inside-creature-lead").attributes("aria-current")).toBe("true")
     await at("inside-channel-tasks").trigger("click")

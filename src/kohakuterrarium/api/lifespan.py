@@ -13,25 +13,25 @@ from fastapi import FastAPI
 from kohakuterrarium.api.account_mode import AccountMode
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.at_work import sessions_at_work
-from kohakuterrarium.api.boot_restore import restore_on_boot
+from kohakuterrarium.api.restore.boot import restore_on_boot
 from kohakuterrarium.api.deps import _session_dir, stop_shared
-from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.packages.libraries.state import is_wanting
-from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
-from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
+from kohakuterrarium.hosting.process_metrics import get_aggregator
 from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
-from kohakuterrarium.studio.persistence.moved import follow_home
+from kohakuterrarium.studio.persistence.files.moved import follow_home
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.said.reader import SaidReader
+from kohakuterrarium.studio.sessions.live.auto_resume import auto_resume_enabled
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.process.startup_trace import mark as mark_startup
 
 keep_looking = deferred("kohakuterrarium.packages.installed.newer:keep_looking")
 bring_back = deferred("kohakuterrarium.packages.libraries.restore:bring_back")

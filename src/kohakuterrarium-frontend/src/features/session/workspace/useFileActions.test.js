@@ -19,7 +19,7 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import FileTreeView from "@/features/session/workspace/FileTreeView.vue"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useEditorStore } from "@/features/editor/editor"
 import { filesAPI } from "@/platform/api/api"
 
 const FILE = { path: "/w/src/a.js", name: "a.js", type: "file" }

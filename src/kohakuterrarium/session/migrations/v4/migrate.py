@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.file_note import UNREADABLE
+from kohakuterrarium.core.conversation.file_note import UNREADABLE
 from kohakuterrarium.session.files import version_in_name
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.migrations.v4.branch_paths import convert_events
@@ -16,7 +16,7 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY, source_record
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.path_codec import NODE_FORMAT_VERSION
 from kohakuterrarium.session.store.lifecycle.version import archive_family
-from kohakuterrarium.session.store.records.snapshot import is_records_key
+from kohakuterrarium.session.store.records.conversation.snapshot import is_records_key
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.utils.logging import get_logger
 

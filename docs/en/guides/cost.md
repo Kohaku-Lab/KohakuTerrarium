@@ -38,14 +38,15 @@ tiers. An endpoint that reports the dollars itself, such as OpenRouter, is belie
 
 - **A subscription** (Codex, Grok, Kimi Code, GLM Coding, OpenCode Go) shows *part of your subscription*, with
   what the same tokens would cost by API beside it. That amount is not charged.
-- **A model without a known price** is named as such, with its tokens. They are in no amount.
+- **A model without a known price** is named as such, with its tokens. They are in no amount until you
+  [give its price](#give-a-model-its-price).
 - **Older sessions**, recorded without a cost, are estimated from their tokens.
 
 `kt usage` adds up all sessions of the last days, by day, model, purpose, creature and session. A [Gems](gems.md),
 or an outside agent that manages this KT, tells you the same when you ask. What [raising creatures](raising-creatures.md)
 in Studio used is one line, **Studio**.
 
-Sub-agents, session summaries and web searches by a model are counted: in the totals, and in a row of their own. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
+Sub-agents, side conversations (`/btw`), session summaries and web searches by a model are counted: in the totals, and in a row of their own. So are creatures that left the session: **Status** lists them under the creatures, folded, with what each used; one click opens its conversation.
 Pictures and videos are counted as such, by number, model and size: at the price per picture or per second of the
 maker's list, or by the tokens the service reports for a picture. One without a price is named as not priced. The
 embeddings of the history search are counted by their tokens when a service makes them; a model on this computer costs
@@ -54,6 +55,26 @@ Compactions are counted at the price of the model that wrote them. So are reques
 far as the provider told their tokens: Anthropic tells the input at the start, OpenAI-style services and Codex tell
 everything only at the end. What a provider did not tell is not in the amounts. The bill of your provider is what
 counts.
+
+### Give a model its price
+
+For a model of your own server, one KT has no price for, or one you pay another price for: Settings → **Models** →
+the model → **All settings** → **Price**. In ktui it is in **edit** of the model under `/config`, and in
+[`llm_profiles.yaml`](../reference/configuration.md) it is the `price:` of a preset:
+
+```yaml
+presets:
+  big-one:
+    provider: my-server
+    model: big-one-70b
+    price: { input: 0.4, output: 1.2, cached: 0.1 }
+```
+
+The numbers are dollars for a million tokens. Input and output are needed; where the price of cached input or of
+writing to the cache is missing, that costs what input costs. For a free model give 0. Your price holds wherever KT
+counts money: in the session, in `kt usage` and for [limits](#stop-at-a-limit). A model with a price of yours is
+marked *your price*. In saved sessions and in `kt usage`, answers recorded without a price get yours too; a running
+session and a limit count with it from then on. What was already worked out stays. A model that a subscription pays for still counts for no limit.
 
 A provider of your own that a flat plan pays for: add `subscription: true` to its entry under `backends:` in
 [`llm_profiles.yaml`](../reference/configuration.md).
@@ -71,7 +92,7 @@ Without being asked:
 |---|---|---|
 | **[Gems](gems.md)** | They wake at the times of their rhythm, at a time they chose, and for news of sessions | The rhythm, plus `calm_wakes_per_hour` (6) for news |
 | **Timers and schedules** | At their times | Once per time; an interval counts from the end of the last turn |
-| **[Drives](goal.md)** with a goal, unless `autonomy=manual` | When their last turn ends | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
+| **[Drives](goal.md)** with a goal, unless `autonomy=manual` | When their last turn ends, and no creature or background job it gave work to still works | One turn after another; after two that got nothing done the pause grows from a minute to an hour |
 | **[Creatures wired in a circle](terrariums.md#creatures-wired-in-a-circle)** | At every turn end of the other | Until one has nothing to say; from the third round on both are told of the circle |
 | **Compaction** | When the context fills up | Once in 30 seconds; after failures the pause grows to 10 minutes |
 | **[Compact while idle](sessions.md#compact-while-idle)**, off at first | About a minute before the provider's cache of a long conversation runs out | Once in each idle time, and only if that is cheaper than coming back to all of it |
@@ -99,17 +120,29 @@ plugins:
       cost_budget: {soft: 4.0, hard: 5.0}
 ```
 
-`cost_budget` is what the whole session may cost: the creature, its sub-agents and its compactions, also after the
-session is opened again. At the second number the turn ends, and the page says what was spent. **Go on with $5.00
-more** below that line allows as much again and the creature takes up where it was; `alt+m` does it in ktui, `/more` in
-the other terminals and in chat apps.
+`cost_budget` is what the creature may cost with everything it starts: its sub-agents, your `/btw` questions, its
+compactions, and the creatures it spawned with those they spawned, also on another machine and also after the session is
+opened again. At the second number the turns of all of them end, and the creature with the limit says once what was
+spent, by itself and by the others, with the names of those who spent the most. **Go on with $5.00 more** below that
+line allows as much again, and everybody takes up where they were; `alt+m` does it in ktui, `/more` in the other
+terminals and in chat apps. In the chat of a spawned creature a line says whose limit it waits for. A `/btw` that the
+limit stops says the same; after more is allowed, ask it again. In a chat app the creature names
+the limit where you wrote to it, and its answer comes there after `/more`. What a removed creature cost still counts.
 
 Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
-the session, in the plugin's settings and in its panel. The request that passes the limit is still paid, so the amount
-can be a little above it.
+the session, in the plugin's settings and in its panel; a click there leads to where you
+[give the price](#give-a-model-its-price). Requests that are under way when the limit is reached are still
+paid, one for each creature at work, so the amount can be a little above it. Creatures on another machine hear of what
+the others spent every few seconds; while the machines do not reach each other, they count with what they last heard, and
+stop with the next request once they do again.
 
-Each creature has a limit of its own. One for everything is set at the provider, for example a monthly limit on the
-key.
+A creature run by a program of its own (see [external creatures](external-creatures.md)) does a whole turn before KT
+looks at the limit again, so one long turn can go well beyond it. The plugin's settings and its panel say so.
+
+A creature that you add yourself has a count of its own, and in a forked session every count begins at zero. A
+[bud](become-two.md) that you make begins at zero too, with the same limit for itself: two creatures can then spend twice
+as much. One that a creature makes is its child, and counts for it. A limit for everything is set at the provider, for
+example a monthly limit on the key.
 
 ## See also
 

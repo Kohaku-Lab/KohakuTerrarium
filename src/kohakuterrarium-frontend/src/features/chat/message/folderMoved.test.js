@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 
 import { folderMoved, systemText } from "@/features/chat/message/folderMoved"
-import words from "@/platform/i18n/locales/messageRow"
+import words from "@/platform/i18n/locales/chat/messageRow"
 
 // Without it a German or English page shows the sentence as the file has it, in Chinese too.
 it.each([
@@ -14,6 +14,10 @@ it.each([
   [
     "This is a copy. The files of its folder /a are not here; the working folder is now /b",
     "Der Arbeitsordner ist jetzt /b",
+  ],
+  [
+    "The messages before this one were made on the machine 'bay', in /a. Files changed there are not in the folder used now: /b.",
+    "Die Nachrichten darüber entstanden auf bay, in /a. Die dort geänderten Dateien liegen nicht in /b.",
   ],
   [
     "Files changed there are not in the folder used now",

@@ -1,11 +1,12 @@
 """A file on this machine as a part of a message, and what the model will get of it."""
 
 import base64
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.given.played.converter.here import CONVERTER, converts
-from kohakuterrarium.core.given.played.recording import SOUND_BYTES
+from kohakuterrarium.core.given.fitting import Fits, fits, fitting_rules
+from kohakuterrarium.core.given.played.recording import SOUND_BYTES, NotPlayable
 from kohakuterrarium.core.given.unseen import agent_senses
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart
@@ -15,9 +16,13 @@ from kohakuterrarium.modules.tool.base import (
     MAX_DEFAULT_LINES,
     MAX_LINE_CHARS,
 )
-from kohakuterrarium.utils.file.encoding import read_with
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.file.guard import is_binary_file
+from kohakuterrarium.utils.file.text.encoding import read_with
 from kohakuterrarium.utils.media_types import media_type
+
+converter = deferred_module("kohakuterrarium.core.given.played.converter.here")
+recording_of = deferred("kohakuterrarium.core.given.played.facts:recording_of")
 
 # What every provider takes as a picture.
 PICTURE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
@@ -31,6 +36,10 @@ _FORMATS = {"audio/mp4": "m4a", "audio/opus": "ogg"}
 PICTURE_BYTES = 5 * 1024 * 1024
 # A larger file is named with its place, not read into the message.
 READ_BYTES = 10 * 1024 * 1024
+# A recording that is longer by less than this is played as a whole.
+_SPARE_SECONDS = 0.5
+# Of a PDF with more pages the creature picks some itself.
+_PAGES = 20
 
 
 def is_picture(path: Path) -> bool:
@@ -79,22 +88,24 @@ def given_rules(agent: Any) -> dict[str, Any]:
     ``played_bytes``, and ``converter_mb`` what to download for the others, 0 where that is
     not possible. ``whole_text``: up to how many bytes it gets all of a text, of at most
     ``lines`` lines of ``line_chars`` characters. ``read_bytes``: from what size on it
-    gets only the place of a file.
+    gets only the place of a file. ``fits``: see :func:`fitting_rules`.
     """
     senses, llm = agent_senses(agent), getattr(agent, "llm", None)
+    room = room_of(llm)
     return {
         "pictures": senses.pictures,
         "sound": senses.sound,
         "video": senses.video,
         "frames": senses.pictures and not callable(getattr(agent, "supports", None)),
-        "converts": converts(),
-        "converter_mb": CONVERTER.fetchable_mb,
+        "converts": converter.converts(),
+        "converter_mb": converter.CONVERTER.fetchable_mb,
         "formats": sorted(senses.formats),
         "played_bytes": SOUND_BYTES,
-        "whole_text": int(DEFAULT_MAX_OUTPUT.fitted(room_of(llm))),
+        "whole_text": int(DEFAULT_MAX_OUTPUT.fitted(room)),
         "lines": MAX_DEFAULT_LINES,
         "line_chars": MAX_LINE_CHARS,
         "read_bytes": READ_BYTES,
+        "fits": fitting_rules(room),
     }
 
 
@@ -128,28 +139,57 @@ def _not_played(kind: str, size: int, rules: dict[str, Any]) -> str:
     return "frames" if rules.get("frames") else "video"
 
 
-def not_given(path: Path, rules: dict[str, Any]) -> str:
+def _cut(path: Path, kind: str, rules: dict[str, Any], fit: Fits) -> str:
+    """``heard`` or ``watched`` when only the first part of a recording is played."""
+    is_sound = kind.startswith("audio/")
+    most = fit.heard if is_sound else fit.watched
+    try:
+        if most is None or recording_of(path).seconds <= most + _SPARE_SECONDS:
+            return ""
+    except NotPlayable:
+        return ""
+    if not rules["converts"] and kind != "audio/wav":
+        return "converter" if rules.get("converter_mb") else "content"
+    return "heard" if is_sound else "watched"
+
+
+def not_given(path: Path, rules: dict[str, Any], fit: Fits | None = None) -> str:
     """What of a file the model does not get; empty when it gets all (blocking).
 
     ``picture``, ``sound`` (told how long and loud it is), ``frames`` (pictures from a
-    video), ``video``, ``converter`` (all of it once there is one), ``pages``, ``rest``
-    (only the beginning is shown) or ``content`` (only its place is told). The web page has
-    the same in ``whatIsGiven``.
+    video), ``video``, ``converter`` (all of it once there is one), ``heard`` and ``watched`` (only the first part is played), ``pages``,
+    ``few`` (only so many pages at once), ``rest`` (only the beginning is shown) or
+    ``content`` (only its place is told). ``fit`` is what the message brings; without it
+    ``path`` comes alone. The web page has the same in ``whatIsGiven``.
     """
     kind = media_type(path)
+    alone = is_picture(path)
+    fit = fit or fits(rules, not alone, alone)
     if path.is_dir():
         return "content"
     if is_picture(path):
         return "" if rules.get("pictures", True) else "picture"
     if kind.startswith(("video/", "audio/")):
-        return _not_played(kind, path.stat().st_size, rules)
+        missing = _not_played(kind, path.stat().st_size, rules)
+        return missing or _cut(path, kind, rules, fit)
     if path.stat().st_size > rules.get("read_bytes", READ_BYTES):
         return "content"
     if kind == "application/pdf":
-        return "pages"
+        return "few" if fit.pages is not None and fit.pages < _PAGES else "pages"
     if is_binary_file(path):
         return "content"
     return "" if "lines" not in rules or _is_whole(path, rules) else "rest"
+
+
+def last_not_given(paths: Sequence[Path], rules: dict[str, Any]) -> tuple[str, Fits]:
+    """:func:`not_given` of the last of the ``paths`` one message brings, or ``crowded``
+    for a picture without a place, and what the message brings of each (blocking)."""
+    last, pictures = paths[-1], sum(map(is_picture, paths))
+    fit = fits(rules, len(paths) - pictures, pictures)
+    missing = not_given(last, rules, fit)
+    if not missing and is_picture(last) and pictures > (fit.pictures or pictures):
+        missing = "crowded"
+    return missing, fit
 
 
 __all__ = [
@@ -159,6 +199,7 @@ __all__ = [
     "by_path",
     "given_rules",
     "is_picture",
+    "last_not_given",
     "not_given",
     "part_of",
     "smaller_picture",

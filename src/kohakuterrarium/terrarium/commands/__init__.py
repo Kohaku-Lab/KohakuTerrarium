@@ -3,7 +3,8 @@
 from kohakuterrarium.modules.user_command.offered import offer_commands
 
 offer_commands(
-    "kohakuterrarium.builtins.user_commands.drives",
-    "kohakuterrarium.builtins.user_commands.spawn",
-    "kohakuterrarium.builtins.user_commands.unsent",
+    "kohakuterrarium.terrarium.commands.bud",
+    "kohakuterrarium.terrarium.commands.drives",
+    "kohakuterrarium.terrarium.commands.spawn",
+    "kohakuterrarium.terrarium.commands.unsent",
 )

@@ -4,9 +4,10 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
-from kohakuterrarium.core.agent.left_out import LeftOut
+from kohakuterrarium.core.config.foreign.left_out import LeftOut
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.core.token_ledger import whole_cost
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -64,6 +65,9 @@ class _FakeAgent:
         self.subagents: list[Any] = []
         self._processing_task = None
         self.is_processing = False
+        # It never runs a turn, and nothing waits for one.
+        self.turn_over = True
+        self.has_pending_mid_turn_inputs = False
         self.trigger_manager = _FakeTriggerManager()
         self.output_router = _FakeOutputRouter()
         self.output_handlers: list[Any] = []
@@ -84,6 +88,10 @@ class _FakeAgent:
 
     def llm_identifier(self) -> str:
         return self.config.model
+
+    async def whole_cost(self) -> dict[str, float]:
+        """What the agent cost, counted as for a real one."""
+        return await whole_cost(self)
 
     def set_system_prompt_section(self, owner: str, content: str) -> None:
         """Keep what ``owner`` adds to the prompt, which no model here reads."""

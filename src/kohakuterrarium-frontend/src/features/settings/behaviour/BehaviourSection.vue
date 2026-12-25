@@ -9,6 +9,7 @@
       </SettingsGroup>
       <template v-if="auth.mayChangeHost">
         <SpawnSettingsPanel />
+        <AttentionSettingsPanel />
         <RestartCreatures />
         <SettingsFold :inside="[t('settings.sessionSummary.title'), t('settings.imageContext.title'), t('settings.node.title'), t('drive.title')]" :places="['session-summary', 'image-context', 'node', 'drives']">
           <SessionSummaryPanel />
@@ -25,15 +26,16 @@
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import DriveSettingsPanel from "@/features/drives/settings/DriveSettingsPanel.vue"
-import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import { tellsOpenFile } from "@/features/files/reference/tellsOpenFile"
+import SectionShell from "@/design/settings/SectionShell.vue"
+import AttentionSettingsPanel from "@/features/settings/AttentionSettingsPanel.vue"
 import ImageContextGroup from "@/features/settings/behaviour/ImageContextGroup.vue"
 import RestartCreatures from "@/features/settings/behaviour/RestartCreatures.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
 import SessionSummaryPanel from "@/features/settings/sections/SessionSummaryPanel.vue"
 import SpawnSettingsPanel from "@/features/settings/SpawnSettingsPanel.vue"
-import ApprovalsGroup from "@/features/setup/settings/ApprovalsGroup.vue"
+import ApprovalsGroup from "@/features/settings/behaviour/ApprovalsGroup.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -37,8 +37,8 @@ import { ElDialog } from "element-plus"
 
 import KButton from "@/features/studio/common/KButton.vue"
 import KField from "@/features/studio/common/KField.vue"
-import KInput from "@/features/studio/common/KInput.vue"
-import { creatureAPI, packagesAPI } from "@/features/studio/api/api"
+import KInput from "@/design/form/KInput.vue"
+import { creatureAPI, packagesAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()

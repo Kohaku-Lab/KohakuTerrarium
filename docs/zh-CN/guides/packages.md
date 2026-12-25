@@ -322,6 +322,8 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.WORKS)   # 有动静
   tell_sign(Sign.THINKS)  # 模型在思考
   ```
+
+  [外部生物](external-creatures.md)在 `run_turn` 里用同样的方式告知。
 - 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
 
   ```python
@@ -338,7 +340,7 @@ class MyProvider(BaseLLMProvider):
 - 发现阶段只读取清单；模块在第一次构建该后端的 profile 时才导入。
 - 在后端条目里写 `model_discovery: true`，并在类上提供异步类方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`
-  (`kohakuterrarium.llm.discovery.DiscoveredModel`)，设置页和 CLI 就能列出该后端的模型。
+  (`kohakuterrarium.llm.discovery.discovery.DiscoveredModel`)，设置页和 CLI 就能列出该后端的模型。
   `DiscoveredModel` 可以带 `preset=`，即建议的 preset 字段字典：`variation_groups`、
   `reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、
   `temperature`、`extra_body`、`provider_native_tools`。用户从目录保存模型时，这些字段
@@ -543,7 +545,7 @@ kt marketplace reset                         # restore the default-only source l
 | 形式 | 解析为 |
 |---|---|
 | `@kt-biome` | 第一个列出它的源里最新的未撤回 (non-yanked) 版本，优先选作者标明支持你的 KohakuTerrarium 的版本；都没标明时安装最新的并提示 |
-| `@kt-biome@v4.1.0` | 精确版本锁定（为了可复现，允许已撤回的版本） |
+| `@kt-biome@v4.1.0` | 精确版本锁定，`v` 写不写都可以（为了可复现，允许已撤回的版本） |
 | `@myfork/kt-biome` | 限定从别名为 `myfork` 的源解析 `kt-biome` |
 
 ### 配置源
@@ -566,7 +568,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### 从应用里浏览
 
-网页界面与桌面应用的 **资源库** 页面有 **浏览**（市场，可以直接安装）、
+网页界面与桌面应用的 **资源库** 页面有 **浏览**（市场，可以直接安装，KT 推荐的排在最前面）、
 **已安装**（你的包，可以更新与卸载）与 **模块**（包带来的内容）。背后跑的是同一套 `@<name>` 安装流程，所以 CLI 里的
 `kt install @kt-biome` 和应用里点安装 走的是同一条代码路径。
 

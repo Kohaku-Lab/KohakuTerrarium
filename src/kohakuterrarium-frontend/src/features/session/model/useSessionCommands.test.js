@@ -9,9 +9,9 @@ import { ElementDialog } from "@/design/dialog/laterDialogs"
 import { phoneChat, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
 import { createSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
-import { clearDockPanels, registerDockPanel } from "@/ext/kinds/dockPanels"
+import { clearDockPanels, registerDockPanel } from "@/ext/kinds/panels/dockPanels"
 import { useAccessStore } from "@/platform/hosts/access"
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { usePaletteStore } from "@/state/palette/palette"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 const mounted = []

@@ -9,6 +9,11 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.channel import quoted
+from kohakuterrarium.core.conversation.file_note import (
+    FILE_NOTE,
+    SAVED_AGAIN,
+    is_of_a_turn,
+)
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
@@ -19,11 +24,6 @@ from kohakuterrarium.modules.output.router.turn import (
     SILENCE_ACTIVITY,
     fails_turn,
     is_of_service,
-)
-from kohakuterrarium.session.file_note import (
-    FILE_NOTE,
-    SAVED_AGAIN,
-    is_of_a_turn,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -344,6 +344,7 @@ class SessionActivityMixin:
         prompt = metadata.get("prompt_tokens", 0)
         completion = metadata.get("completion_tokens", 0)
         cached = metadata.get("cached_tokens", 0)
+        context = metadata.get("context_tokens", prompt)
         self._add_to_totals(metadata)
         self._record(
             "token_usage",
@@ -353,12 +354,13 @@ class SessionActivityMixin:
                     "completion_tokens": completion,
                     "total_tokens": metadata.get("total_tokens", 0),
                     "cached_tokens": cached,
+                    **({"context_tokens": context} if context != prompt else {}),
                     **cost_fields(metadata),
                 },
                 metadata,
             ),
         )
-        self._persist_token_totals(metadata.get("context_tokens", prompt))
+        self._persist_token_totals(context)
 
     def _add_to_totals(self, metadata: dict) -> None:
         """Take over the running totals of a frame, or add its tokens to our own."""

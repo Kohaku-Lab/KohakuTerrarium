@@ -3,7 +3,8 @@
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from kohakuterrarium.session.file_note import GUARD, LEFT_OUT
+from kohakuterrarium.core.config.words import translated
+from kohakuterrarium.core.conversation.file_note import GUARD, LEFT_OUT
 
 UNLOCK = "KT_SANDBOX_ALLOW_UNLOCK=1"
 
@@ -243,7 +244,9 @@ def part_line(part: Mapping[str, str], say: Say) -> str:
 
 def guard_lines(name: str, guard: Mapping[str, Any], say: Say) -> tuple[str, str]:
     """What the creature ``name`` cannot do because of a guard, and what helps."""
-    failed = say(FAILED, name=name, plugin=guard["plugin"], error=guard["error"])
+    failed = say(
+        FAILED, name=name, plugin=guard["plugin"], error=translated(guard["error"])
+    )
     if guard.get("within"):
         helps = say(WITHIN, agent=guard["within"])
     elif guard.get("locked"):
@@ -268,12 +271,25 @@ def guards_in(standing: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return [one for one in standing if one["kind"] == GUARD]
 
 
+def beside_guards(
+    notes: Iterable[str], guards: Iterable[Mapping[str, Any]]
+) -> list[str]:
+    """The notes on a config without those whose fault one of the failing guards tells."""
+    failing = [(f"plugin {one['plugin']!r} ", one["error"]) for one in guards]
+    return [
+        note
+        for note in notes
+        if not any(plugin in note and error in note for plugin, error in failing)
+    ]
+
+
 __all__ = [
     "ALL",
     "ELSEWHERE",
     "SOME",
     "WITH_OPTION",
     "WORDS",
+    "beside_guards",
     "guard_lines",
     "guards_in",
     "part_line",

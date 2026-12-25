@@ -1,11 +1,11 @@
 """List several saved sessions as one: those merged into it, and those of its team."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.resume.joined import home_of
-from kohakuterrarium.studio.persistence.teams import team_of
+from kohakuterrarium.studio.persistence.teams.teams import team_of
 
 Row = dict[str, Any]
 Place = tuple[str, str]
@@ -19,7 +19,15 @@ SCORE = "_fts_score"
 # Where in the session the words of a search were said, a ``SaidHit`` for each word.
 SAID = "_said"
 
-_PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
+_PART_KEYS = (
+    "name",
+    "node_id",
+    "pwd",
+    "agents",
+    "status",
+    "lifecycle",
+    "merged_into",
+)
 # What a list says about the talk of a session: all of it is that of one creature.
 _TALK = ("last_user", "last_reply", "turn_count")
 _SUMMARY = ("summary", "summary_source")
@@ -63,7 +71,7 @@ def with_forks(rows: list[Row]) -> list[Row]:
     for row in rows:
         parent = str(row.get("parent_session_id") or "")
         if parent and not row.get("kept_from"):
-            names = _names(row)
+            names = names_of(row)
             child = min(names - {row["name"]}, default=row["name"])
             made.setdefault(parent, {})[child] = names
     if not made:
@@ -71,13 +79,14 @@ def with_forks(rows: list[Row]) -> list[Row]:
     out = []
     for row in rows:
         known = list(row.get("forked_children") or ())
-        found = {k: v for name in _names(row) for k, v in made.get(name, {}).items()}
+        found = {k: v for name in names_of(row) for k, v in made.get(name, {}).items()}
         more = [child for child, names in found.items() if names.isdisjoint(known)]
         out.append({**row, "forked_children": known + more} if more else row)
     return out
 
 
-def _names(row: Row) -> frozenset[str]:
+def names_of(row: Row) -> frozenset[str]:
+    """The name of a session's file and the id it gave itself."""
     return frozenset(((row.get("kin") or {}).get("names") or ())) | {row["name"]}
 
 
@@ -111,7 +120,32 @@ def merged_under(name: str, every: Iterable[Row]) -> list[Row]:
         for other, row in by_name.items()
         if other not in parts and _listed_as(other, by_name, teams) == home
     ]
-    return sorted(found, key=lambda row: row.get("last_active") or "", reverse=True)
+    return _last_first(found)
+
+
+def went_into(names: Collection[str], every: Iterable[Row]) -> list[Row]:
+    """The sessions that go on in one of ``names`` since they were merged, also through
+    others; those active last first."""
+    by_name = _named(every)
+
+    def goes_on_there(name: str) -> bool:
+        seen: set[str] = set()
+        while name in by_name and name not in seen:
+            seen.add(name)
+            name = by_name[name].get("merged_into") or ""
+            if name in names:
+                return True
+        return False
+
+    return _last_first(
+        row
+        for name, row in by_name.items()
+        if name not in names and goes_on_there(name)
+    )
+
+
+def _last_first(rows: Iterable[Row]) -> list[Row]:
+    return sorted(rows, key=lambda row: row.get("last_active") or "", reverse=True)
 
 
 def merged_homes(
@@ -281,8 +315,10 @@ __all__ = [
     "judge",
     "merged_homes",
     "merged_under",
+    "names_of",
     "nodes_of",
     "places_of",
+    "went_into",
     "with_forks",
     "with_stop_reasons",
 ]

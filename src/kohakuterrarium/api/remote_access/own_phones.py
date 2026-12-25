@@ -13,8 +13,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.dependencies import get_current_user
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pairing.desk import shown
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
@@ -25,7 +25,7 @@ from kohakuterrarium.api.remote_access.rules import (
 )
 from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.network.host_api import is_loopback
 
 router = Router()
 

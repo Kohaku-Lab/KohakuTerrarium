@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { asksOf, dockAsk, waitersOf } from "@/features/shell/waiting/asks"
+import { asksOf, dockAsk, waitersOf } from "@/state/waiting/asks"
 import { sessionState, stateLine } from "./inside"
 import { createLayers } from "./layers"
 import { shownJob, stripTabs } from "./strip"
-import { hiddenMarks } from "./hiddenMarks"
+import { hiddenMarks } from "@/features/chat/who/hiddenMarks"
 
 const approval = {
   uiEventType: "confirm",
@@ -65,6 +65,16 @@ describe("strip", () => {
       ["a", true],
       ["tasks", false],
     ])
+  })
+
+  it.each([
+    [{ running: true }, ["a"], ["a"], "waiting"],
+    [{ running: true }, [], ["a"], "asked"],
+    [{ running: false }, [], ["a"], "stopped"],
+    [{ running: true }, [], [], "idle"],
+  ])("marks a creature %j that %j wait and %j left a question", (about, waits, asked, mark) => {
+    const instance = { creatures: [{ name: "a", ...about }], channels: [] }
+    expect(stripTabs(instance, {}, waits, asked)[0].mark).toBe(mark)
   })
 
   it("shows the job that holds others up, else the newest", () => {

@@ -73,6 +73,7 @@ Task-oriented docs: "how do I do X". The full list is in [Guides](guides/README.
 - [Drives and /goal](guides/goal.md): a piece of work a creature keeps at over many turns until its goal is reached.
 - [Computer use](guides/computer-use.md): a screen of their own for creatures, in Docker, in WSL or beside yours on Linux.
 - [Browser](guides/browser.md): the `browser` plugin: a real Chromium, its six tools, network policy, sandbox and permgate.
+- [Connect Claude Code, Codex, agy and others](guides/connect-agents.md): have KT start one in a team, let it come into a session, or let it manage KT; which one when.
 - [Symbionts](guides/symbionts.md): invite Claude Code, Codex or another agent outside KT into a session, or let it manage the whole KT, with `kt-link`.
 - [External creatures](guides/external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
 

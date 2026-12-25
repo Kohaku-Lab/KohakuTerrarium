@@ -1,4 +1,4 @@
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { usePaletteStore } from "@/state/palette/palette"
 import { openDesktopSettings } from "@/features/shell/desktop/desktopSettings"
 import {
   exportDiagnostics,

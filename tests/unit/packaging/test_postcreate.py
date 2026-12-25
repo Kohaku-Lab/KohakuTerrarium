@@ -25,6 +25,9 @@ def project(tmp_path):
     files = {
         "app/src/main/AndroidManifest.xml": ACTIVITY,
         "app/src/main/java/org/beeware/android/MainActivity.java": "theirs",
+        "app/src/main/res/xml/network_security_config.xml": "only the phone",
+        "app/src/main/res/xml/file_paths.xml": "theirs",
+        "template/app/src/main/res/xml/network_security_config.xml": "every address",
         "app/src/main/assets/sandbox/bin/arm64-v8a/old": "old",
         "app/src/main/jniLibs/arm64-v8a/libold.so": "old",
         "template/app/src/main/java/org/kohaku/terrarium/MainActivity.java": "ours",
@@ -59,12 +62,18 @@ def test_the_project_gets_our_activity_and_the_programs_of_the_sandbox(project):
         f"{package}/MainActivity.java",
         f"{package}/Service.java",
     }
+    # A computer in the home network has no TLS, which Briefcase's own rules refuse.
+    rules = main / "res" / "xml"
+    assert (rules / "network_security_config.xml").read_text() == "every address"
+    assert (rules / "file_paths.xml").read_text() == "theirs"
     manifest = (main / "AndroidManifest.xml").read_text(encoding="utf-8")
     assert 'android:name="org.kohaku.terrarium.MainActivity"' in manifest
     assert '".MainActivity"' not in manifest
     # Android starts programs only from here, and packs only these names.
     assert _files(main / "jniLibs") == {"arm64-v8a/libbash.so", "x86_64/libbash.so"}
-    assert _files(main / "assets/sandbox/bin") == _files(project / "bin")
+    # and nothing is in the app twice.
+    others = {"manifest.json", "arm64-v8a/busybox"}
+    assert _files(main / "assets/sandbox/bin") == others
 
 
 @pytest.mark.parametrize(

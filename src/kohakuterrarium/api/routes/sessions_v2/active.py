@@ -15,9 +15,11 @@ from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.caller.session_folders import get_session_owner
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.link.keys import LinkKeys
-from kohakuterrarium.api.routes.looks import get_looks
+from kohakuterrarium.api.routes.gems.looks import get_looks
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import is_restoring
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
@@ -37,9 +39,7 @@ from kohakuterrarium.api.schemas import (
     SpawnBudget,
     TerrariumCreate,
 )
-from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.start_errors import start_errors_told
-from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.looks.made import MadeLooks
 from kohakuterrarium.studio.node.sessions.here import (
@@ -440,8 +440,7 @@ async def active_session_rows(service: TerrariumService) -> list[dict]:
     visible on the next read.
     """
     await follow_sessions(service)
-    sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
-    return [s.to_dict() for s in sessions]
+    return [one.to_dict() for one in await lifecycle.listed_sessions(service)]
 
 
 async def active_session_row(service: TerrariumService, session_id: str) -> dict:
@@ -635,19 +634,26 @@ async def add_session_creature(
     )
     try:
         with start_errors_told():
-            cid = await _added(service, session_id, cfg, watched=req.watched)
+            cid = await _added(
+                service, session_id, cfg, llm=req.llm, watched=req.watched
+            )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
     return {"creature_id": cid, "status": "running"}
 
 
 async def _added(
-    service: TerrariumService, session_id: str, config: CreatureConfig, *, watched: bool
+    service: TerrariumService,
+    session_id: str,
+    config: CreatureConfig,
+    *,
+    llm: str | None,
+    watched: bool,
 ) -> str:
     """The id of a creature that joined; a mistyped field in its config is a 400."""
     try:
         return await lifecycle.add_creature(
-            service, session_id, config, watched=watched
+            service, session_id, config, llm=llm, watched=watched
         )
     except (TypeError, AttributeError) as e:
         raise HTTPException(400, error_text(e)) from e

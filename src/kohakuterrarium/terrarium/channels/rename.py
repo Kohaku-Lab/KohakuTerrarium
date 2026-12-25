@@ -141,6 +141,10 @@ def rename_live_channel(
                 persist_triggers = getattr(manager, "_persist_resumable_triggers", None)
                 if persist_triggers is not None:
                     persist_triggers()
+        for creature in creatures:
+            desk = getattr(creature.agent, "reads_later", None)
+            if desk is not None:
+                desk.renamed(old, new)
         engine._emit(
             EngineEvent(
                 kind=EventKind.TOPOLOGY_CHANGED,

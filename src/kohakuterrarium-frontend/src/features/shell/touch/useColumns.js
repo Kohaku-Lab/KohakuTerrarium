@@ -1,18 +1,19 @@
 import { computed, ref, watch } from "vue"
 
-import { LISTED_IN, LISTS, STUDIO_ROOT, rootOf } from "@/features/shell/touch/model/roots"
-import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
+import { LISTED_IN, LISTS, STUDIO_ROOT, rootOf } from "@/features/shell/touch/roots"
+import { useStudioRoute } from "@/features/studio/app/useOpenStudio"
+import { setAppMode, useAppMode } from "@/state/tabs/useAppMode"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { HOME } from "@/platform/navigation/stack"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const isList = (id) => LISTS.includes(id)
 
 /**
  * What the touch shell shows where. In one column `main` is the active page.
  * In two (`two`) the left holds one of the session lists (`list`) and `main`
- * the active page, or null while a list itself is active; with `studio` both are Studio's. `go` opens a main
- * page; a list then changes the left and leaves the session open. History may
+ * the active page, or null while a list itself is active; with `studio` both are Studio's, and
+ * while something is open there (`making`) it has the whole width. `go` opens a main page; a list then changes the left and leaves the session open. History may
  * be asked for one `project`, or with "" for all.
  */
 export function useColumns() {
@@ -20,7 +21,8 @@ export function useColumns() {
   const { columns } = useShellKind()
   const two = computed(() => columns.value === 2)
   const { inStudio } = useAppMode()
-  const studio = computed(() => two.value && inStudio.value)
+  const { route } = useStudioRoute()
+  const making = computed(() => inStudio.value && route.value.view !== "overview")
   const listId = ref(HOME)
   const lastOpened = ref(null)
 
@@ -48,12 +50,13 @@ export function useColumns() {
 
   return {
     two,
-    studio,
+    studio: inStudio,
+    making,
     main,
     list: computed(() => tabs.byId[listId.value] || { id: listId.value, kind: listId.value }),
     /** The main page the bar marks. */
     current: computed(() => {
-      if (studio.value) return STUDIO_ROOT.id
+      if (inStudio.value) return STUDIO_ROOT.id
       const id = tabs.activeId
       if (!two.value || (rootOf(id) && !isList(id))) return id
       return LISTED_IN[tabs.activeTab?.kind] || listId.value

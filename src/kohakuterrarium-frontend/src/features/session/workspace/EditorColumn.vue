@@ -5,11 +5,13 @@
         <button v-for="path in editor.openFilePaths" :key="path" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="!activeExtra && editor.activeFilePath === path ? 'bg-warm-100 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="path" @click="selectFile(path)">
           <span v-if="editor.openFiles[path]?.dirty" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
           <span class="truncate">{{ baseName(path) }}</span>
+          <SiteChip v-if="isElsewhere(editor.openFiles[path]?.node)" :node-id="editor.openFiles[path].node" always-show />
           <span class="i-carbon-close kt-text-caption text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeFile(path)" />
         </button>
         <button v-for="d in extras" :key="d.id" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md kt-text-body shrink-0 max-w-48" :class="activeExtra === d.id ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="d.path" @click="activeExtra = d.id">
           <span class="shrink-0" :class="d.file ? (fileKind(d.path) === 'image' ? 'i-carbon-image' : 'i-carbon-document') : 'i-carbon-compare'" />
           <span class="truncate">{{ baseName(d.path) }}</span>
+          <SiteChip v-if="isElsewhere(d.node)" :node-id="d.node" always-show />
           <span class="i-carbon-close kt-text-caption text-warm-400 opacity-0 group-hover:opacity-100 hover:text-warm-700" :title="t('close')" @click.stop="closeExtra(d.id)" />
         </button>
       </div>
@@ -62,28 +64,29 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue
 import PathText from "@/design/PathText.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
-import { findPlace } from "@/features/canvas/pointing/fileReference"
+import SiteChip from "@/features/cluster/SiteChip.vue"
+import { findPlace } from "@/features/files/reference/fileReference"
 import MonacoEditor from "@/features/editor/MonacoEditor.vue"
 import { VditorEditor } from "@/features/editor/lazyVditor"
 import { useFileMarks } from "@/features/session/model/changes/fileMarks"
 import { useSettled } from "@/features/session/model/changes/useSettled"
-import { fileKind } from "@/features/session/model/files/fileKind"
-import { filesAt } from "@/features/session/model/files/filesAt"
-import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
+import { fileKind } from "@/features/files/fileKind"
+import { THIS_SERVER, filesAt } from "@/features/files/filesAt"
+import { creaturePlace } from "@/features/files/reference/creaturePlace"
+import { useAskAbout } from "@/features/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { baseName, languageOf } from "@/features/session/model/workspace/languageOf"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { baseName, languageOf } from "@/features/files/languageOf"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
 import FileSide from "@/features/session/side/FileSide.vue"
 import ChangeBar from "@/features/session/workspace/ChangeBar.vue"
 import ChangeStrip from "@/features/session/workspace/ChangeStrip.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
-import { fullPath, pathKey } from "@/features/session/model/files/paths"
-import FileViewHost from "@/ext/kinds/FileViewHost.vue"
-import { defaultFileView, fileViewsFor } from "@/ext/kinds/fileViews"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { fullPath, pathKey } from "@/features/files/paths"
+import FileViewHost from "@/ext/kinds/panels/FileViewHost.vue"
+import { defaultFileView, fileViewsFor } from "@/ext/kinds/panels/fileViews"
+import { useEditorStore } from "@/features/editor/editor"
 import { displayAccelerator } from "@/platform/desktop/accelerator"
 import { readWorkspaceText } from "@/platform/api/workspaceFiles"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
@@ -142,6 +145,15 @@ watch(
   (path) => path && path === currentFile.value?.path && (activeExtra.value = null),
 )
 
+const isElsewhere = (node) => !!node && node !== THIS_SERVER
+
+/** Ask about the changed file at `path` of another machine than `node`; false when the user keeps it. */
+async function giveWay(path, node) {
+  const inTheWay = () => editor.openFiles[path]?.dirty && editor.openFiles[path].node !== node
+  if (inTheWay()) await closeFile(path)
+  return !inTheWay()
+}
+
 const inFolder = (path) => fullPath(ctx.instance.value?.pwd || "", path)
 /** The open tab of the file at `path`, whatever way it is spelled, or `path` for a new one. */
 const tabOf = (path) => editor.openFilePaths.find((open) => pathKey(fullPath("", open)) === pathKey(fullPath("", path))) || path
@@ -150,34 +162,35 @@ const tabOf = (path) => editor.openFilePaths.find((open) => pathKey(fullPath("",
 let wanted = ""
 
 /** Open a file of the workspace; one that the editor cannot show gets a view of its own, which also says why. */
-async function openFile(path) {
+async function openFile(path, node = editor.node) {
   activeExtra.value = null
   const whole = inFolder(path)
   const at = tabOf(whole === fullPath("", path) ? path : whole)
   wanted = at
+  if (!(await giveWay(at, node))) return
   if (EDITED.includes(fileKind(at)) || defaultFileView(at)) {
-    await editor.openFile(at)
+    await editor.openFile(at, node)
     if (editor.openFiles[at] || wanted !== at) return
   }
-  showFile(at)
+  showFile(at, node)
 }
 
-function showFile(path) {
-  const id = `file:${editor.node}:${pathKey(fullPath("", path))}`
+function showFile(path, node) {
+  const id = `file:${node}:${pathKey(fullPath("", path))}`
   const scope = { session: ctx.instanceId.value, creature: "" }
-  if (!extras.value.some((one) => one.id === id)) extras.value = [...extras.value, { id, path, file: { path, machine: editor.node, scope } }]
+  if (!extras.value.some((one) => one.id === id)) extras.value = [...extras.value, { id, path, node, file: { path, machine: node, scope } }]
   activeExtra.value = id
 }
 
-function showDiff({ path, old, new: next }) {
+function showDiff({ path, node, old, new: next }) {
   wanted = ""
-  const existing = extras.value.find((d) => d.path === path && d.old === old && d.new === next)
+  const existing = extras.value.find((d) => d.path === path && d.node === node && d.old === old && d.new === next)
   if (existing) {
     activeExtra.value = existing.id
     return
   }
   const id = `diff:${++diffSeq}`
-  extras.value = [...extras.value, { id, path, old, new: next }]
+  extras.value = [...extras.value, { id, path, node, old, new: next }]
   activeExtra.value = id
 }
 
@@ -208,12 +221,12 @@ function say(text) {
 
 /** Lines of the shown change: old ones as removed, new ones where the file has them now. */
 async function markedInDiff({ side, quote }) {
-  const { path } = currentDiff.value
+  const { path, node } = currentDiff.value
   const { text, cut } = quote()
-  const file = { path, machine: editor.node, text, cut }
+  const file = { path, machine: node, text, cut }
   if (side === "old") return { ...file, diff: true, text: text.replace(/^/gm, "-") }
   try {
-    const { content } = await filesAt(editor.node).readFile(inFolder(path))
+    const { content } = await filesAt(node).readFile(path)
     const found = findPlace(content, { text, cut })
     return found ? { ...file, lines: [found.from, found.to] } : file
   } catch {
@@ -256,6 +269,7 @@ async function openNamed({ path, line, endLine, place: said, machine, scope }) {
     return false
   }
   path = tabOf(path)
+  if (!(await giveWay(path, node))) return true
   const wasOpen = !!editor.openFiles[path]
   await editor.openFile(path, node)
   if (editor.activeFilePath !== path) return false

@@ -104,6 +104,7 @@ _OTHER = {
     "startup_trigger": {"prompt": "Go."},
     "termination": {"max_turns": 3},
     "session_key": "here",
+    "attention": {"shop": {"mode": "everyone"}},
     "memory": {"enabled": True},
     "history": {"embedding": {"provider": "none"}},
     "compact": {"threshold": 0.1},

@@ -12,8 +12,8 @@ from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.tools.send import SendChannelTool
-from tests.helpers.host_and_worker import host_and_worker
-from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

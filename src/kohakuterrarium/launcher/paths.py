@@ -59,6 +59,11 @@ def active_pointer_path() -> Path:
     return runtime_dir() / "active"
 
 
+def left_pointer_path() -> Path:
+    """The file that names the release the user went back from."""
+    return runtime_dir() / "left"
+
+
 def manifest_cache_dir() -> Path:
     """Where last-fetched channel manifests + ETag metadata live."""
     return runtime_dir() / "manifest-cache"
@@ -172,6 +177,7 @@ __all__ = [
     "version_dir",
     "package_releases_dir",
     "active_pointer_path",
+    "left_pointer_path",
     "manifest_cache_dir",
     "settings_path",
     "lock_path",

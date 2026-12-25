@@ -11,7 +11,7 @@ tags:
 The test suite lives under `tests/` and splits into **three tiers**
 (`tests/unit/`, `tests/integration/`, `tests/e2e/`); see
 [Three-tier discipline](#three-tier-discipline) below. A reusable
-harness under `src/kohakuterrarium/testing/` (and `tests/e2e/_lab_harness.py`)
+harness under `src/kohakuterrarium/testing/` (and `tests/e2e/machines/_lab_harness.py`)
 covers fake LLMs, real lab workers, and journey scaffolding.
 
 ## Three-tier discipline
@@ -78,21 +78,21 @@ the loop.
 ## Browser-backed tests
 
 Most browser tests run without a browser: the session is driven by a scripted
-driver (`tests/helpers/browser_driver.py`) that implements the real driver
+driver (`tests/helpers/browser/driver.py`) that implements the real driver
 protocol. A few run real Chromium through Playwright against a loopback
-fixture site (`tests/helpers/browser_site.py`, pages in
+fixture site (`tests/helpers/browser/site.py`, pages in
 `tests/fixtures/browser/site/`):
 
-- `tests/integration/test_browser.py`: the `browser/` workflow. A real agent
+- `tests/integration/screen/test_browser.py`: the `browser/` workflow. A real agent
   with the `browser` plugin and a scripted LLM navigates, snapshots, acts in
   batches, answers a dialog, works in a new tab, uploads, downloads, takes a
   screenshot, evaluates script, hits the network policy, is interrupted
   mid-action, is disabled and re-enabled at runtime, and stops; the test
   checks the fixture server's state, the files on disk and that no Chromium
   process survives.
-- `tests/unit/browser/test_driver.py`: the Playwright driver behind a real
-  session. `browser/driver.py` gets its coverage from it.
-- `tests/unit/browser/test_hidden.py`: the hidden-text probe in a real page.
+- `tests/unit/browser/driver/test_driver.py`: the Playwright driver behind a real
+  session. `browser/driver/playwright.py` gets its coverage from it.
+- `tests/unit/browser/page/test_hidden.py`: the hidden-text probe in a real page.
 
 They need Playwright and its Chromium:
 
@@ -103,7 +103,7 @@ playwright install chromium
 
 Without either they skip; any other launch failure fails. The CI job
 `test-browser` installs both and fails on a skip; the other CI jobs skip
-them, and `browser/driver.py` is a coverage carve-out. The tests find Playwright's browser cache in the operator's real
+them, and `browser/driver/playwright.py` is a coverage carve-out. The tests find Playwright's browser cache in the operator's real
 home even though the suite redirects `HOME`; set `PLAYWRIGHT_BROWSERS_PATH`
 to use another cache, or `KT_CHROMIUM_PATH` (for the page-probe fixture) to
 use a specific binary.
@@ -114,7 +114,7 @@ The integration workflow, `test_driver.py` and the Chromium tests in
 worker, one after the other.
 
 ```bash
-pytest tests/integration/test_browser.py tests/unit/browser/test_driver.py -n 0
+pytest tests/integration/screen/test_browser.py tests/unit/browser/driver/test_driver.py -n 0
 ```
 
 ## The testing harness
@@ -297,23 +297,23 @@ The folders under `tests/unit/` are the folders of `src/kohakuterrarium/`:
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
 Every core folder has one workflow file under `tests/integration/`, for example
-`test_core.py`, `test_session.py` and `test_terrarium.py`. A further step of a workflow
+`tests/integration/creature/test_core.py`, `tests/integration/sessions/test_session.py` and `tests/integration/teams/test_terrarium.py`. A further step of a workflow
 goes into the function that is there.
 
 Full user journeys go under `tests/e2e/`: one fat function per
 journey. Examples:
 
-- `test_multinode_journey.py`: `{programmatic, HTTP+WS} × multi-node`,
+- `tests/e2e/machines/test_journey.py`: `{programmatic, HTTP+WS} × multi-node`,
   drives two real lab workers (in-process via `RealLabWorker`)
   through the entire dashboard surface: spawn, chat, cross-node
   connect, hot-plug, close, list saved, resume, cluster resume.
-- `test_prog_studio.py`, `test_prog_terrarium.py`: programmatic
+- `tests/e2e/python/test_studio.py`, `tests/e2e/python/test_terrarium.py`: programmatic
   journeys exercising the Studio + Terrarium APIs directly.
-- `test_page.py`: the real page in Chromium on a real server.
-- `test_kt_command.py`: the `kt` command, from the marketplace to an answer.
-- `test_multinode_host_killed.py`: real host and worker processes, with the
+- `tests/e2e/page/test_page.py`: the real page in Chromium on a real server.
+- `tests/e2e/command/test_kt_command.py`: the `kt` command, from the marketplace to an answer.
+- `tests/e2e/machines/test_host_killed.py`: real host and worker processes, with the
   host killed.
-- `test_api_creature.py`: the dashboard's HTTP+WS surface for a
+- `tests/e2e/server/test_creature.py`: the dashboard's HTTP+WS surface for a
   single creature.
 
 ## Testing multi-node code
@@ -326,7 +326,7 @@ meaningful. Three patterns:
 
 When testing a worker-side adapter or `IdentityCache`, use a tiny
 fake that implements `LabSender` / `LabRegistrar`. Example:
-`tests/unit/laboratory/test_worker_session_snapshot.py`
+`tests/unit/machines/test_worker_session_snapshot.py`
 drives the attacher of a real engine with a `_RecordingNode` in place of the
 line to the host.
 
@@ -337,12 +337,12 @@ For workflows that span the actual Lab dispatch logic
 `laboratory/_internal/transport/inproc.py`. It implements the
 same `Transport` Protocol as the WebSocket transport but
 keeps everything in one event loop. See
-`tests/unit/laboratory/test_client_host.py::_start_host` for
+`tests/unit/laboratory/wire/test_client_host.py::_start_host` for
 the canonical setup helper.
 
 ### E2E: `RealLabWorker`
 
-The journey tier uses `tests/e2e/_lab_harness.RealLabWorker`. It
+The journey tier uses `tests/e2e/machines/_lab_harness.RealLabWorker`. It
 is the worker of `kt lab-client`, with all its adapters,
 against a real `HostEngine` on a real WebSocket transport.
 Despite "real lab," it shares the test's event loop, so
@@ -357,7 +357,7 @@ Conventions:
 - Spawn workers with `--home-dir` pointed at a `tmp_path`
   subdirectory so each test has its own credential store.
 - Use the `_BugLog` fail-accumulator pattern (see
-  `test_multinode_journey.py`) for journeys that should report
+  `tests/e2e/machines/test_journey.py`) for journeys that should report
   multiple failures in one run instead of bailing on the first
   red assertion.
 - Multi-node tests live alongside single-node ones; there's no

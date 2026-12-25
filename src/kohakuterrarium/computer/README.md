@@ -240,7 +240,7 @@ picture is put together from the windows of the desk alone.
 `macos.background` is made like `windows.background`: one process for each desk,
 `macos/hand/`, the same lines, the same driver. `hand/system/` holds every call into macOS
 (ctypes) and loads only there; the rest is tested with a Mac made of plain values
-(`tests/helpers/fake_mac.py`).
+(`tests/helpers/computer/fake_mac.py`).
 
 - **Permissions.** macOS counts Accessibility and Screen Recording for the app that answers
   for a process: KohakuTerrarium.app, or the terminal `kt` was started in. A running
@@ -266,17 +266,24 @@ picture is put together from the windows of the desk alone.
   chooses from it by name through Accessibility.
 - **Signs as keys.** The driver knows letters, digits and the signs a key writes alone.
   `system/letters.py` reads the layout in use, and `keys.py` finds the keys for `*` or `?`.
-- **Open and Save panels** that are windows of their own are drawn by another program of
-  macOS, which the driver sends no keys. Escape and Return press their buttons instead.
+- **Open and Save panels** are drawn by another program of macOS, which misses clicks and
+  some keys sent to the one they belong to. `system/panels.py` presses their buttons and
+  chooses their files through Accessibility; a name is written as keys, or into the field
+  when those do not arrive, and is read back.
+- **Sheets**, the dialogs that hang on a window, macOS gives as a picture together with
+  that window, made small. `system/pictures.py` takes the sheet alone; where that is empty,
+  `sheets.py` cuts it out.
 - **The end** closes each window by its own button, where a document that was never saved
   asks. TextEdit closes such a one without a question when it quits as a whole.
-- **Refused by the driver:** clicks in Tk, which asks the real pointer where it is.
+- **Refused by the driver:** clicks in Tk, which asks the real pointer where it is, and the
+  right mouse button where macOS would show its menu in front of the user.
 - **Words** need the onnxruntime wheel for Apple silicon and macOS 14.
 - **Tried** with `scripts/mac_trial/` on GitHub's Macs with macOS 15.8, Apple silicon and
-  Intel: opening beside the user, typing with Pinyin on, menus, the wheel, waiting, Safari,
-  and on Apple silicon words and ktui. Not seen yet: the three points above on signs,
-  panels and the end, drags, clicks at an exact point, menus of the right button, the live
-  view, sound, macOS 26. No person has used it.
+  Intel, and macOS 26.7: opening beside the user, typing with Pinyin on, menus, the wheel,
+  drags, clicks at an exact point of a page, signs in Calculator, saving under a name, the
+  live view, the question about unsaved work, ktui, and on Apple silicon words. Not seen
+  yet: choosing a file in an Open panel, a sheet taken alone, sound, and on macOS 26 that
+  it waits for the user. No person has used it.
 
 ## The program beside a Linux screen
 
@@ -292,7 +299,7 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   opened stays: on Linux a program with a window or detached with `setsid` or in a sandbox
   such as flatpak's, with all it started and what reads its output (`linux/hand/ending.py`); on Windows a program with
   a window or outside the console of the script, as with `Start-Process`
-  with the launcher of the Python it runs in (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
+  with the launcher of the Python it runs in (`windows/hand/programs/scripts.py`); on a phone every app. On Linux the keys and buttons that
   are still pressed are let go, also those the script pressed.
 - A `run` has ten minutes when no `timeout` is given (`SCRIPT_S` in `steps/run.py`); the
   hands have no time of their own. A script on Linux or Windows that waits for nothing but

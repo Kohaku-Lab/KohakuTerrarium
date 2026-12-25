@@ -16,9 +16,9 @@ from kohakuterrarium.builtins.tools.browser.tabs import BrowserTabsTool
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.core.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 
 
 class _Router:
@@ -293,7 +293,7 @@ async def test_a_tool_without_a_clear_answer_is_asked_about(tmp_path, answer):
     """Only a plain True lets a call pass that the gate would ask about."""
 
     class Many(BashTool):
-        def only_reads(self, args):
+        def only_reads(self, args, context=None):
             if isinstance(answer, Exception):
                 raise answer
             return answer

@@ -24,7 +24,6 @@ WORDS = {
     "disabled": "사용 안 함",
     "running": "실행 중",
     "stopped": "중지됨",
-    "idle": "대기 중",
     "yes": "예",
     "no": "아니요",
     "status": "상태",
@@ -83,7 +82,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "이 세션의 제공자 기본 도구 옵션 확인 또는 재정의(예: /tool_options <tool> <option>=<value>)"
     ),
-    "List active triggers (read-only).": "활성 트리거 나열(읽기 전용).",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "크리처를 깨우는 것을 보거나 정해진 시각에 알려 주기: every 30m <글> | hourly 15 <글> | daily 09:00 <글> | remove <번호>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "보내지 않은 메시지: 나열, send [NUMBER]로 보내기, drop [NUMBER]으로 버리기"
     ),
@@ -428,9 +427,22 @@ WORDS = {
     "stop failed: {error}": "중지 실패: {error}",
     "Stopped {name}": "{name}을(를) 중지했습니다",
     "This creature cannot use triggers.": "이 크리처는 트리거를 쓸 수 없습니다.",
-    "Failed to list triggers: {error}": "트리거를 나열할 수 없습니다: {error}",
     "No active triggers.": "활성 트리거가 없습니다.",
     "Active triggers ({n}):": "활성 트리거({n}):",
+    "every day at {time}": "매일 {time}",
+    "every hour at minute {n}": "매시 {n}분",
+    "every second": "매초",
+    "every {n:g} seconds": "{n:g}초마다",
+    "every minute": "매분",
+    "every {n} minutes": "{n}분마다",
+    "every hour": "매시간",
+    "every {n} hours": "{n}시간마다",
+    "{when}, only on {days}": "{when}, {days}에만",
+    "next {when}": "다음 {when}",
+    "A time that comes while it works is left out.": "작업 중에 온 시각은 건너뜁니다.",
+    "No timed check {which}; /triggers shows them": "정해진 알림 {which}이(가) 없습니다. /triggers로 볼 수 있습니다",
+    "Removed: {what}": "삭제함: {what}",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <글> | hourly 15 <글> | daily 09:00 on mon,thu <글> | remove <번호>",
     "timer": "타이머",
     "schedule": "예약",
     "channel": "채널",
@@ -554,7 +566,10 @@ WORDS = {
     # /more, and the line of a turn that a money limit ended
     "Go on beyond the money limit that ended the turn": "턴을 끝낸 금액 한도를 넘어 계속하기",
     "The creature goes on.": "크리처가 계속합니다.",
+    "The money limit of {name} is reached. Allow more there.": "{name}의 금액 한도에 도달했습니다. 그쪽에서 더 허용하세요.",
     "The money limit is not reached, so nothing was changed.": "금액 한도에 도달하지 않아 아무것도 바꾸지 않았습니다.",
+    "{command} allows more; then ask again.": "{command}: 한도를 늘립니다. 그런 다음 다시 물어보세요.",
+    "More is allowed. Ask again.": "한도를 늘렸습니다. 다시 물어보세요.",
     "{command} goes on.": "{command}: 계속합니다.",
     "Stopped": "중지됨",
     # /persistent and /computer

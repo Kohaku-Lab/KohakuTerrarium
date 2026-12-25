@@ -7,9 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.llm.media.stored import artifacts_dir_for
 from kohakuterrarium.modules.plugin.base import PluginContext
-from kohakuterrarium.session import run_state
+from kohakuterrarium.session import run_state, unread_mail
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     replay_conversation,
@@ -18,7 +19,6 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.output.text_buffer import cut_off_texts
 from kohakuterrarium.session.store.fork import check_fork_stability, perform_fork
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.session.store.team.steps import BEFORE_KEY, note_step
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
@@ -243,6 +243,20 @@ def test_state_and_channels_come_along(source, fork):
     assert child.get_channel_messages("ch")[0]["content"] == "hello world"
 
 
+def test_a_fork_has_the_notes_without_the_work_after_its_cut(source, fork):
+    """Else a creature is told of steps still open for work its branch never saw."""
+    end = source.append_event("alice", "text", {"content": "a"})[1]
+    then = source.get_events("alice")[-1]["ts"]
+    source.save_conversation("alice", [{"role": "user", "content": "one"}])
+    files = [["a.py", 1, 1, then - 1.0], ["b.py", 2, 1, then + 1.0]]
+    saved = {"version": 1, "code": {"k": "v"}, "recorded": True, "files": files}
+    source.save_state("alice", notes=saved)
+    cut = fork(at_event_id=end).load_note_entries("alice")
+    assert cut == {**saved, "files": files[:1]}
+    now = fork("now", at_event_id=end, moment=float("inf"))
+    assert now.load_note_entries("alice") == saved
+
+
 def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(source, fork):
     """With those of the parent it would be compacted at once, and know what came later."""
 
@@ -274,12 +288,40 @@ def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(source, fork)
     assert told == ["early"]
 
 
+def test_what_waited_to_be_read_later_at_the_cut_waits_in_the_fork(source, fork):
+    """Fault: a message that came before the cut and was read after it was in the channel
+    of the fork, and its creature never got it."""
+    waiting = []
+
+    def said(number):
+        row = {"content": f"m{number}", "message_id": f"msg_{number}", "sender": "bob"}
+        row["ts"] = 1.0 if number < 3 else time.time() + 60
+        source.save_channel_message("team", row)
+        about = {"id": f"p{number}", "text": f"m{number}", "sender": "bob"}
+        about |= {"later": True, "channel": "team", "message_id": f"msg_{number}"}
+        waiting.append(about)
+        unread_mail.keep(source, "alice", waiting)
+
+    said(1)
+    said(2)
+    cut = source.append_event("alice", "text", {"content": "a"}, turn_index=1)[1]
+    # After the cut the first is read, and a third comes.
+    read = {"content": "m1", "from": "bob", "later": True, "pending_id": "p1"}
+    read |= {"channel": "team", "message_id": "msg_1"}
+    source.append_event("alice", "inbound_message", read, turn_index=2)
+    del waiting[0]
+    said(3)
+    left = unread_mail.left_unread(fork(at_event_id=cut), "alice")
+    assert sorted(one["id"] for one in left) == ["p1", "p2"]
+
+
 def test_a_fork_is_not_of_the_team_on_other_machines(source, fork):
-    helper = {"creature_id": "helper", "parent_elsewhere": "lead", "generation": 1}
+    here = {"creature_id": "helper_1", "name": "helper", "generation": 1}
+    helper = {**here, "parent_elsewhere": "lead"}
     plan = {"name": "plan", "creator_elsewhere": "lead"}
     source.meta["live_graph_manifest"] = {"creatures": [helper], "channels": [plan]}
     assert fork().meta["live_graph_manifest"] == {
-        "creatures": [{"creature_id": "helper", "generation": 1}],
+        "creatures": [here],
         "channels": [{"name": "plan"}],
     }
     assert source.meta["live_graph_manifest"]["creatures"] == [helper]
@@ -404,8 +446,11 @@ def _become(store, graph):
     store.meta["agents"] = [one["name"] for one in graph["creatures"]]
 
 
-def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path):
+@pytest.mark.parametrize("clock", ["runs", "stands"])
+def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path, monkeypatch, clock):
     """Who, and which channel, was taken out after the cut would be lost for good."""
+    if clock == "stands":
+        monkeypatch.setattr(time, "time", lambda: 1_700_000_000.0)
     source = open_store("team.kohakutr")
     news = {
         "name": "news",

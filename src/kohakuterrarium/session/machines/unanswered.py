@@ -4,7 +4,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.file_note import ANSWERING
+from kohakuterrarium.core.conversation.file_note import ANSWERING
 from kohakuterrarium.session.machines.holder import is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.note import add_file_note
@@ -14,11 +14,13 @@ from kohakuterrarium.session.run_state import (
     read_lifecycle,
     stop_reason,
 )
+from kohakuterrarium.session.store.inherited.begun import BUDDED
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_ENDS = frozenset({"processing_end", "processing_error", "context_cleared"})
+# What comes before a bud was the question of another one.
+_ENDS = frozenset({"processing_end", "processing_error", "context_cleared", BUDDED})
 
 
 def cut_short(

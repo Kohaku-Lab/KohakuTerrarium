@@ -1,18 +1,18 @@
 /**
  * Which lines of files the creatures of a session changed and nobody has committed
  * or taken back since. One for a session: `refresh()` reads the conversations and
- * asks git, `changed(path)` marks a file in a list, `paths` are those on this server and
+ * asks git, `changed(path, node)` marks a file in a list, `paths` are those on this server and
  * `marksIn(file)` gives the places in a text.
  */
 
 import { computed, shallowReactive, shallowRef, toRaw } from "vue"
 
 import { findChange, placesOf } from "@/features/chat/tools/change/changeHunks"
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { changesOf } from "@/features/session/model/changes/changesOf"
-import { THIS_SERVER } from "@/features/session/model/files/filesAt"
-import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { fullPath, pathKey } from "@/features/session/model/files/paths"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import { changesOf } from "@/features/chat/changes/changesOf"
+import { THIS_SERVER } from "@/features/files/filesAt"
+import { creaturePlace } from "@/features/files/reference/creaturePlace"
+import { fileKey, fullPath, pathKey } from "@/features/files/paths"
 import { useChanges } from "@/features/session/touch/files/useChanges"
 import { terrariumAPI } from "@/platform/api/api"
 
@@ -25,9 +25,9 @@ export function useFileMarks(ctx) {
 }
 
 function create(ctx) {
-  // By path key: `{path, creature, node, items}`, items oldest first.
+  // By `fileKey`: `{path, creature, node, items}`, items oldest first.
   const files = shallowRef(new Map())
-  // By path key: the lines git calls changed, as `[from, to]`; null when git knows nothing of the file.
+  // By `fileKey`: the lines git calls changed, as `[from, to]`; null when git knows nothing of the file.
   const uncommitted = shallowReactive(new Map())
   const git = useChanges(ctx)
   let asked = 0
@@ -39,7 +39,7 @@ function create(ctx) {
       const creature = creatureNameFor(tab, ctx.chat._rootSourceName)
       const { node } = creaturePlace(ctx, creature)
       for (const item of changesOf(messages)) {
-        const key = keyOf(item.change.path)
+        const key = fileKey(node, item.change.path)
         const file = found.get(key) || { path: item.change.path, node, items: [] }
         file.items.push({ ...item, creature })
         found.set(key, file)
@@ -66,11 +66,12 @@ function create(ctx) {
     const root = answer?.root && `${keyOf(answer.root)}/`
     for (const [key, file] of files.value) {
       if (!file.items.some((item) => item.creature === creature)) continue
-      if (!root || !key.startsWith(root)) {
+      const at = keyOf(file.path)
+      if (!root || !at.startsWith(root)) {
         uncommitted.set(key, null)
         continue
       }
-      const row = answer.files.find((one) => keyOf(fullPath(answer.root, one.path)) === key)
+      const row = answer.files.find((one) => keyOf(fullPath(answer.root, one.path)) === at)
       const lines = row ? await linesOf(creature, answer.root, row) : []
       if (!current()) return
       uncommitted.set(key, lines)
@@ -94,8 +95,8 @@ function create(ctx) {
 
   const open = ({ change, creature }, n) => !ctx.undo.isUndone(creature, change, n)
 
-  function changed(path) {
-    const key = keyOf(path)
+  function changed(path, node) {
+    const key = fileKey(node, path)
     const file = files.value.get(key)
     if (!file || uncommitted.get(key)?.length === 0) return false
     return file.items.some((item) => placesOf(item.change).some((n) => open(item, n)))
@@ -106,9 +107,9 @@ function create(ctx) {
    * only gone has `to` before `from`. `saved` is the text on disk, which git compared.
    */
   function marksIn({ path, node, text, saved }) {
-    const key = keyOf(path)
+    const key = fileKey(node, path)
     const file = files.value.get(key)
-    if (!file || file.node !== node) return []
+    if (!file) return []
     const lines = text.split("\n")
     const disk = saved == null || saved === text ? lines : saved.split("\n")
     const ranges = uncommitted.get(key)

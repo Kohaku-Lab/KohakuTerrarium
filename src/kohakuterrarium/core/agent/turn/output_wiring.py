@@ -11,8 +11,8 @@ race where a completed job's queued follow-up still owns the emission.
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.output_wiring import CIRCLE_ROUNDS
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.session.history.inbound import RESTARTED
@@ -111,6 +111,10 @@ class AgentOutputWiringMixin:
         if ending.failure and me in failed:
             return
         failed = [one for one in failed if one != me] + [me] * bool(ending.failure)
+        if getattr(self, "_turn_held", False):
+            # It goes on with this turn later.
+            self._wire_passed = passed
+            return
         if self._has_unfinished_turn_bg_jobs():
             logger.debug(
                 "Output wiring deferred — this turn still owes a "
@@ -137,7 +141,6 @@ class AgentOutputWiringMixin:
             "content": content,
             "source_event_type": trigger_event.type,
             "turn_index": turn_index,
-            "entries": entries,
             **({"failed": failed} if failed else {}),
         }
         note = self._unfinished_note(trigger_event, ending)
@@ -149,6 +152,7 @@ class AgentOutputWiringMixin:
             if entries:
                 await resolver.emit(
                     **turn,
+                    entries=entries,
                     note=note,
                     **({"passed": passed} if passed else {}),
                     **({"ends": True} if ends else {}),
@@ -167,6 +171,7 @@ class AgentOutputWiringMixin:
     async def _tell_rest(self, *_turn: Any) -> None:
         """Let those go on who wait for a word that this creature might still say."""
         self.turn_over = True
+        self.reads_later.look()
         resolver = getattr(self, "_wiring_resolver", None)
         if resolver is None:
             return

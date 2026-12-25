@@ -56,13 +56,14 @@
       </div>
       <p v-if="unread" class="m-0 flex items-center gap-1.5 kt-text-caption text-warm-500 tabular-nums" role="status" data-test="history-unread"><span v-if="reading" class="i-carbon-circle-dash animate-spin" />{{ t(reading ? "history.searchingOn" : "history.notSearched", { n: unread }) }}</p>
 
+      <TeamsHere v-if="teamsHere" :project-id="project" class="kt-v2-card overflow-hidden" />
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
         <span class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("sessions.failedTitle") }}</span>
         <span class="kt-text-caption text-warm-500">{{ error }}</span>
         <button type="button" :class="GHOST" @click="fetchSessions(true)"><span class="i-carbon-renew" />{{ t("common.retry") }}</button>
       </div>
       <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center kt-text-body text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
-      <div v-else-if="!rows.length" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
+      <div v-else-if="!rows.length && (away || !teamsHere)" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
         <span class="kt-text-body text-warm-600 dark:text-warm-300">{{ reading ? line : filtered ? t("sessions.noMatch", { query: search }) : narrowed ? t("history.noneHere") : away ? t("marks.count", { n: away }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
         <span v-if="filtered && !reading && !unread" class="kt-text-caption text-warm-500" data-test="history-covers">{{ t("find.covers") }}</span>
         <span v-if="filtered && !reading && away" class="kt-text-caption text-warm-500 tabular-nums" data-test="history-away">{{ t("marks.count", { n: away }) }}</span>
@@ -70,7 +71,7 @@
         <span v-if="!filtered && !project && !narrowed && !away" class="kt-text-caption text-warm-500">{{ t("sessions.noSavedHint") }}</span>
       </div>
 
-      <ul v-else class="history-list kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
+      <ul v-else-if="rows.length" class="history-list kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
         <template v-for="{ key: entryKey, head, row: r } in entries" :key="entryKey">
           <li v-if="head" class="kt-v2-line border-b flex items-center gap-2 px-4 py-1.5 bg-warm-100/60 dark:bg-warm-800/40 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-300" :data-test="`history-group-${head.id || NO_PROJECT}`">
             <span :class="head.id ? 'i-carbon-folder' : 'i-carbon-document-blank'" class="shrink-0" />
@@ -172,21 +173,22 @@
 import { computed, ref } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
-import { canGive } from "@/features/accounts/giving/giveCopy"
-import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
+import { canGive } from "@/features/canvas/giving/giveCopy"
+import BuildEmbeddingsModal from "@/features/history/search/BuildEmbeddingsModal.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
-import { machineName } from "@/features/cluster/machineName"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { machineName } from "@/state/machines/machineName"
+import { useClusterStore } from "@/state/machines/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import { EXPORTS } from "@/features/history/list/exports"
 import { markEntries } from "@/features/history/list/markEntries"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { awayOn, groupByProject, machineText, whenLabel } from "@/features/history/list/historyRows"
+import { awayOn, groupByProject, machineText, whenLabel } from "@/state/sessions/saved/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
 import { statusText } from "@/features/history/list/statusText"
-import { useIndexReading } from "@/features/history/list/useIndexReading"
+import { useIndexReading } from "@/state/sessions/saved/useIndexReading"
 import { PAGE, useSavedSessions } from "@/features/history/list/useSavedSessions"
-import { NO_PROJECT } from "@/features/shell/store/projects"
+import TeamsHere from "@/features/history/list/TeamsHere.vue"
+import { NO_PROJECT } from "@/state/sessions/projects/projects"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -220,7 +222,7 @@ const STATUS_CHIP = {
 
 const { t } = useI18n()
 const cluster = useClusterStore()
-const { rows, total, offset, loading, error, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, away, showAway, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
+const { rows, total, offset, loading, error, search, sort, sorts, unread, reading, narrowing, chosen: choice, importFile, project, projectOptions, grouped, away, showAway, resumeOn, resuming, embeddings, filtered, teamsHere, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
 const { month, creature, months, creatures, narrowed } = narrowing
 const { choosing, chosen, all, deleting, isChosen, toggle: pick, toggleAll, marking, setMark, remove: deleteChosen } = choice
 const { line } = useIndexReading(() => loading.value)

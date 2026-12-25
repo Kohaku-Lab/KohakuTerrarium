@@ -19,7 +19,7 @@ from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from kohakuterrarium.session.readonly.metadata import (
     read_session_meta as read_meta_strict,
 )
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.readonly.target import resolve_resume_path
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import (
@@ -122,12 +122,16 @@ class TestResumeIntoEngine:
         assert graph_id == "new-graph"
         assert seen == [latest_path]
 
-    async def test_unknown_session_type_raises(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "bogus")
+    async def test_unknown_session_type_raises(self, tmp_path):
+        path = tmp_path / "x.kohakutr"
+        store = SessionStore(path)
+        store.init_meta("x", "agent", "x", str(tmp_path), ["alice"])
+        store.meta["config_type"] = "bogus"
+        store.close(update_status=False)
         t = await TestTerrariumBuilder().build()
         try:
             with pytest.raises(ValueError, match="Unknown saved-session"):
-                await resume_mod.resume_into_engine(t, tmp_path / "x.kohakutr")
+                await resume_mod.resume_into_engine(t, path)
         finally:
             await t.shutdown()
 

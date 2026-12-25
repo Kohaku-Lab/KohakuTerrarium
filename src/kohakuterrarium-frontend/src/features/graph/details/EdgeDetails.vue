@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
-      <div class="kt-text-caption uppercase tracking-wider" :class="edge.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : edge.kind === 'direct' ? 'text-sage-ink' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.kind}`) }}</div>
+      <div class="kt-text-caption uppercase tracking-wider" :class="edge.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : edge.kind === 'direct' ? 'text-sage-ink' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.bud ? "bud" : edge.kind}`) }}</div>
       <div class="flex items-center gap-2 kt-text-body min-w-0">
         <button class="font-semibold truncate hover:underline" @click="selectEnd(fromId)">{{ fromName }}</button>
         <span class="text-warm-400">{{ edge.kind === "channel" && edge.mode === "both" ? "⇄" : "→" }}</span>
@@ -46,7 +46,7 @@
       </div>
     </template>
 
-    <div v-if="(edge.kind === 'via' && !members.length) || edge.kind === 'lineage'" class="kt-text-caption text-warm-500">{{ t(`graph.edge.explain.${edge.kind}`, { channels: (edge.labels || []).join(", ") }) }}</div>
+    <div v-if="(edge.kind === 'via' && !members.length) || edge.kind === 'lineage'" class="kt-text-caption text-warm-500">{{ t(`graph.edge.explain.${edge.bud ? "bud" : edge.kind}`, { channels: (edge.labels || []).join(", ") }) }}</div>
     <div v-if="edge.kind === 'direct'" class="kt-text-caption text-warm-500">{{ t(edge.implicit ? "graph.edge.explain.direct" : "graph.edge.explain.directAssigned") }}</div>
 
     <section v-if="editable" class="pt-2 border-t border-warm-200 dark:border-warm-700">
@@ -58,7 +58,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({

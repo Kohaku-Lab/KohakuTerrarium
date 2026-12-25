@@ -5,7 +5,8 @@ from typing import Any
 
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.plain_words import many, say
-from kohakuterrarium.session.file_note import (
+from kohakuterrarium.core.config.words import translated
+from kohakuterrarium.core.conversation.file_note import (
     ANSWER_AGAIN,
     CUT_OFF,
     PICTURE_LEFT_OUT,
@@ -13,13 +14,21 @@ from kohakuterrarium.session.file_note import (
     other_branch,
     part_named,
 )
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 _QUIET = (CUT_OFF, PICTURE_LEFT_OUT)
 ENTRIES = ("{n} entry of the history", "{n} entries of the history")
 OTHERS = ("{n} other record", "{n} other records")
 
 
+LIMIT_SHARED = (
+    "The money limit of ${limit} that {name} and the creatures below it share is reached. "
+    "This creature goes on once you allow {name} more."
+)
+
+GIVE_PRICE = (
+    "You can give it in Settings → Models, under Price; from then on it counts."
+)
 # By why it is not counted, and whether the model is named.
 MONEY = {
     ("price", True): (
@@ -87,6 +96,10 @@ REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {mo
 LONG_MESSAGE = "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts."
 
 
+def _why(note: Mapping[str, Any]) -> str:
+    return translated(str(note["error"]))
+
+
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
     since, until = away_times(note)
     yield many(
@@ -145,6 +158,26 @@ def _without_key(note: dict) -> str:
         "give it there with “{command}”, then open the session again.",
         key=note["key"],
         command=note["command"],
+    )
+
+
+def _not_saved(note: Mapping[str, Any]) -> str:
+    """That a session waits to be saved; ``machine`` is the other one that keeps its file."""
+    error = (note.get("said") or {}).get(system_language()) or note.get("error") or ""
+    if machine := note.get("machine"):
+        return say(
+            "This session could not be saved on {machine}: {error}. KT keeps trying by "
+            "itself. Remove the cause on {machine}; if KT is closed there before that "
+            "works, the latest messages are kept in another folder of {machine} if there "
+            "is room, and are back when KT opens the session again.",
+            error=error,
+            machine=machine,
+        )
+    return say(
+        "This session could not be saved: {error}. KT keeps trying by itself. If the "
+        "session or KT is closed before that works, the latest messages are kept in "
+        "another folder if there is room, and are back when KT opens the session again.",
+        error=error,
     )
 
 
@@ -211,6 +244,21 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     "Everything that could still be read is here."
                 )
             ]
+        case "began_as_bud":
+            said = [
+                say(
+                    "From here on this is a bud of {of}. What is above was said with {of}.",
+                    of=note["of"],
+                )
+            ]
+            if note.get("folder"):
+                said.append(
+                    say(
+                        "It works in {folder}, on the branch {branch}.",
+                        folder=note["folder"],
+                        branch=note["branch"],
+                    )
+                )
         case "cut_off":
             said = [say("This turn was cut off before it was done.")]
         case "new_conversation" if note.get("elsewhere"):
@@ -228,17 +276,7 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 )
             ]
         case "not_saved":
-            said = [
-                say(
-                    "This session could not be saved: {error}. KT keeps trying by "
-                    "itself. If the session or KT is closed before that works, the "
-                    "latest messages are kept in another folder if there is room, and "
-                    "are back when KT opens the session again.",
-                    error=(note.get("said") or {}).get(system_language())
-                    or note.get("error")
-                    or "",
-                )
-            ]
+            said = [_not_saved(note)]
         case "not_in_branch":
             said = [*_not_in_branch(note)]
         case "folder_gone":
@@ -272,21 +310,25 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
             said = [_without_key(note)]
+        case "limit_above":
+            said = [say(LIMIT_SHARED, name=note["name"], limit=note["limit"])]
         case "money_not_counted":
             line = MONEY[note["why"], bool(note.get("model"))]
             said = [say(line, model=note.get("model", ""))]
+            if note["why"] == "price":
+                said.append(say(GIVE_PRICE))
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             plugin = part_named(note, hook=False)
-            said = [say(line, plugin=plugin, hook=note["hook"]), note["error"]]
+            said = [say(line, plugin=plugin, hook=note["hook"]), _why(note)]
         case "call_unchecked":
             line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
             plugin = part_named(note, hook=False)
-            said = [say(line, plugin=plugin, tool=note["tool"]), note["error"]]
+            said = [say(line, plugin=plugin, tool=note["tool"]), _why(note)]
         case "guard_failed":
             said = [
                 say(GUARD_FAILED, plugin=part_named(note, hook=False)),
-                note["error"],
+                _why(note),
             ]
         case "held_up":
             line = (
@@ -296,7 +338,7 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             said = [say(line, part=part_named(note), seconds=note["seconds"])]
         case "output_failed":
             line = "The output “{part}” failed, so something is missing there."
-            said = [say(line, part=part_named(note)), note["error"]]
+            said = [say(line, part=part_named(note)), _why(note)]
         case "text_repeated":
             line = (
                 "The plugin “{part}” gives the model the same text again with every "

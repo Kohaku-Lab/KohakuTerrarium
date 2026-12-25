@@ -41,7 +41,7 @@ import { computed, nextTick, ref } from "vue"
 import { authorName } from "@/features/memory/author"
 import EarlierTexts from "@/features/memory/EarlierTexts.vue"
 import MemoryConflict from "@/features/memory/MemoryConflict.vue"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
 

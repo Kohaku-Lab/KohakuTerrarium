@@ -6,7 +6,7 @@
  *   sessionId    scope to one session, or null for every session
  *   groupBy      "auto" | "none" | "host" | "session"
  *   layers       visibility per link kind (LAYER_IDS): channel memberships, wires,
- *                lineage, a privileged creature's listens and assigned sends,
+ *                lineage, who came out of whom (`buds`), a privileged creature's listens and assigned sends,
  *                and direct creature → creature reach
  *   channelMode  "node" (channels drawn as hubs) | "inline" (creature→creature edges labelled by channel)
  *   collapsed    Set of group ids rendered as one aggregate node
@@ -14,13 +14,14 @@
  *   focusId      node whose neighbourhood stays lit (others are dimmed)
  */
 
-import { asksUser } from "@/features/session/model/creatureStatus"
-import { sortHosts } from "@/features/cluster/hosts"
+import { asksUser } from "@/state/sessions/members/creatureStatus"
+import { sortHosts } from "@/state/machines/hosts"
 
 export const DEFAULT_LAYERS = Object.freeze({
   channels: true,
   wires: true,
   lineage: false,
+  buds: true,
   privilegedListen: true,
   privilegedSend: true,
   direct: true,
@@ -281,7 +282,8 @@ export function projectGraph(model, options = {}) {
     } else if (e.kind === "wire") {
       if (layers.wires) rawEdges.push(e)
     } else if (e.kind === "lineage") {
-      if (layers.lineage) rawEdges.push(e)
+      const spawned = !e.bud || e.spawned
+      if ((e.bud && layers.buds) || (spawned && layers.lineage)) rawEdges.push(e)
     } else if (e.kind === "direct") {
       if (layers.direct) rawEdges.push(e)
     } else rawEdges.push(e)

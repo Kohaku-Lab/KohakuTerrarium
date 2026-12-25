@@ -10,9 +10,10 @@ from datetime import datetime
 import pytest
 
 from kohakuterrarium.core.events import EventType
+from kohakuterrarium.modules.trigger import scheduler
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
 from kohakuterrarium.testing.clock import FakeClock
-from kohakuterrarium.utils.clock import follow_time_zone
+from kohakuterrarium.utils.timing.clock import follow_time_zone
 
 
 async def _settled():
@@ -120,7 +121,9 @@ def summer_time():
         ),
     ],
 )
-async def test_the_times_of_a_schedule(schedule, start, hours, fired):
+async def test_the_times_of_a_schedule(schedule, start, hours, fired, monkeypatch):
+    # Sixty days have 86,400 minutes to look at the clock in.
+    monkeypatch.setattr(scheduler, "LOOK_AGAIN_S", 3600.0)
     async with _Watched(start, **schedule) as one:
         await one.wait(hours)
         assert one.fired == fired

@@ -1,7 +1,7 @@
 # Checks on a real Android phone
 
 What no test here can see: a first installation, and how the app ends on a real device.
-About 25 minutes.  Walk the list with an APK of the workflow `android.yml` before it is
+About 30 minutes.  Walk the list with an APK of the workflow `android.yml` before it is
 released: on GitHub, Actions -> the Android workflow -> Run workflow, with **sign** on.
 
 ## Before you start
@@ -38,14 +38,31 @@ Use a phone without KT, or a second user of the phone.  Do not uninstall a KT in
 | Do | You must see |
 |---|---|
 | Open the APK from the file manager or the browser | Android asks once whether that app may install others, then installs KT |
-| Open KT and allow notifications | "Starting KohakuTerrarium host…", then the setup page; note how long it took |
+| Open KT and allow notifications | "Starting KohakuTerrarium…", then the question where KT should run; note how long it took |
+| Choose **Run on this phone** | The setup page |
 | Choose the demo without a key and finish its first lesson | Answers come, and the approval box works |
-| Install a package from the Library | It installs; the phone has no git |
+| Install a package from the Library | It installs |
 | Restart the phone and open KT | The session of the demo is there |
 | Install a newer signed APK over it | Android says "update"; the session is there, and the setup does not come again |
 
-Wrong: "This takes longer than usual" or "The KohakuTerrarium host stopped" at the first start, "App not installed", or a setup
+Wrong: "This takes longer than usual" or "KohakuTerrarium stopped on this phone" at the first start, "App not installed", or a setup
 that asks a second time.
+
+## 0a. Claude Code and Antigravity on the phone
+
+Needs a subscription of the tester.  Claude Code once, Antigravity once.
+
+| Do | You must see |
+|---|---|
+| Settings, "Claude Code, Codex, agy …", "Work in a team", open the row, "Install here" | The download counts up; about 130 MB, then the first start |
+| During the download press "Stop", then "Go on with the download" | It goes on where it was |
+| "Sign in": the program itself opens in a terminal. "Open the page", sign in there, copy the code, come back, "Paste the code" | The row says "installed and signed in on this phone" |
+| "Use it", choose a model, start the session, ask for `git clone` of a small project and a file | The answer comes, the files are there |
+| Ask for something that takes a minute, turn the screen off, look again after two minutes | The turn is done |
+| Install a newer APK over it and open the session | It answers; nothing has to be installed or signed in again |
+| "Remove" | About 300 MB are free again |
+
+Wrong: "it does not start on this phone".  Copy the whole line; it says what the program said.
 
 ## 1. Swipe the app away during a turn
 
@@ -62,12 +79,12 @@ second line is missing in the log.
 
 | Do | You must see |
 |---|---|
-| Start the long turn, swipe KT away, and tap its icon within a second | "Starting KohakuTerrarium host…", then the page, within about half a minute |
+| Start the long turn, swipe KT away, and tap its icon within a second | "Starting KohakuTerrarium…", then the page, within about half a minute |
 | Read the log | Either `opened again while saving; booting a new host`, or, if you were slower than the save, a normal start; no `FATAL EXCEPTION` |
 | Wait a minute | The page still works: send a message, an answer comes |
 | Swipe it away once more | It ends as in check 1 |
 
-Wrong: "The KohakuTerrarium host stopped", an empty page, or a page that does not answer.
+Wrong: "KohakuTerrarium stopped on this phone", an empty page, or a page that does not answer.
 
 Try it three times: how fast you are decides which way it goes.
 
@@ -111,6 +128,21 @@ To try the same on any phone, start the long turn and force KT to stop:
 ```bash
 adb -s <serial> shell am force-stop com.kohaku.terrarium.kohakuterrarium
 ```
+
+## 5. The KT of a computer
+
+Needs a computer with KT in the same Wi-Fi.
+
+| Do | You must see |
+|---|---|
+| On the first page, tap the line "Runs on this phone" and choose **Connect to my computer**; the camera opens by itself: hold the code of the computer in its frame | Android asks once for the camera; the page of the computer with a number, and after the computer allowed it "Runs on" with its name |
+| Swipe KT away and open it again | The page of the computer, without a code; no notification of a host on the phone |
+| End KT on the computer, open the app again | The name of the computer "does not answer", with a way to the phone; once KT runs on the computer again, its page comes by itself |
+| Tap the line, choose **This phone**, and go back the same way | Each time the sessions of that place |
+| Turn the phone while the computer is on the page | The page stays |
+
+Wrong: "Nothing answers there" although the browser of the phone opens the address, or a code
+that the camera shows and the app does not read.
 
 ## What to write down
 

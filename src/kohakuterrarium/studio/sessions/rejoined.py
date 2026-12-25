@@ -9,7 +9,7 @@ import asyncio
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.pearls.copies import delete_waiting_pearls
 from kohakuterrarium.studio.sessions.registry import (
@@ -19,12 +19,12 @@ from kohakuterrarium.studio.sessions.registry import (
 from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta, take_status
 from kohakuterrarium.studio.sessions.stop.remote import mark_members, stop_members
 from kohakuterrarium.studio.sessions.store_attach import mirror_dir
+from kohakuterrarium.terrarium.multi_node.away.left_behind import carry_out
+from kohakuterrarium.terrarium.multi_node.away.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
-from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
-from kohakuterrarium.terrarium.multi_node.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
@@ -56,6 +56,7 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
         if node_id not in service.unanswered_nodes():
             if await carry_out(service):
                 creatures = await service.list_creatures()
+            _leave_taken(service, node_id)
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
             if service.team_names is not None:
@@ -81,7 +82,8 @@ async def stop_returned(
         forget_graphs(service, [session_id])
         return
     if session_id not in meta:
-        await _enter(service, node_id, await service.list_creatures())
+        there = await service.list_creatures(nodes={node_id})
+        await _enter(service, node_id, there)
     await stop_members(service, [session_id], **how)
 
 
@@ -173,6 +175,19 @@ async def _facts_of(
     except Exception as exc:  # noqa: BLE001 - a worker without the operation
         logger.info("worker does not describe its sessions", error=str(exc))
         return {session_id: {} for session_id in session_ids}
+
+
+def _leave_taken(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Give up the sessions of a worker that somebody took while it was away without
+    asking this host, as ``kt resume --here`` in a terminal does."""
+    known, homes = meta_for(service), graph_homes(service)
+    for graph_id, meta in list(known.items()):
+        if meta.get("on_node") != node_id or homes.get(graph_id) != node_id:
+            continue
+        if is_being_resumed(service, graph_id):
+            continue
+        if retire_taken(service, node_id, graph_id):
+            del known[graph_id]
 
 
 async def _enter(

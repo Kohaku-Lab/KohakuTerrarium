@@ -51,7 +51,8 @@ _OWNER = "runtime-graph"
 _ARRIVALS = (
     "Arrivals are tagged `[direct from <sender>]`, `[output-wire from <sender>]` or "
     "`[Channel '<name>' from <sender>, id <id>]`; to answer a channel message, pass "
-    "its id as `reply_to`."
+    "its id as `reply_to`. In a channel message, `@name` has that one read it at once; "
+    "the others read it a little later."
 )
 
 _REFRESH_DEBOUNCE_SEC = 0.1
@@ -326,6 +327,7 @@ def _build_team_block(engine: "Terrarium", creature: "Creature", graph: Any) -> 
         creator=creator.name if creator else elsewhere.get("creator") or None,
         has_team=bool(children_of(graph, creature.creature_id))
         or elsewhere.get("has_team", False),
+        limits=engine.money.limits_over(creature),
     )
 
 

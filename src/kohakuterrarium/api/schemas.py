@@ -1,10 +1,10 @@
 """Pydantic request/response models for the HTTP API."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 
 class TerrariumCreate(BaseModel):
@@ -40,6 +40,7 @@ class CreatureAdd(BaseModel):
     name: str
     config_path: str | None = None
     config_yaml: str | None = None
+    llm: str | None = None  # The model to start with instead of the config's.
     listen_channels: list[str] = []
     send_channels: list[str] = []
     watched: bool = False  # A person sees the session and can be asked.
@@ -135,6 +136,8 @@ class ChannelUpdate(BaseModel):
 
     description: str | None = None
     closed: bool | None = None
+    # Fields of a rule; one of null goes back to what holds without it.
+    attention: dict[str, Any] | None = None
 
 
 class SpawnBudget(BaseModel):

@@ -1,10 +1,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { giveSession } from "@/features/accounts/giving/giveCopy"
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { giveSession } from "@/features/canvas/giving/giveCopy"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
+import { useClusterStore } from "@/state/machines/cluster"
 import { MARKS } from "@/features/history/list/markEntries"
-import { historyRow, knownBy, liveOf, statusNow } from "@/features/history/list/historyRows"
+import { historyRow, knownBy, liveOf, statusNow } from "@/state/sessions/saved/historyRows"
 import {
   editSummary,
   regenerateSummary,
@@ -12,21 +12,20 @@ import {
 } from "@/features/history/list/sessionLabelActions"
 import { exportSession } from "@/features/history/list/exports"
 import { importSession } from "@/features/history/list/importSession"
-import { openSaved } from "@/features/history/list/openSaved"
+import { openSaved } from "@/state/sessions/saved/openSaved"
 import { useChosenSessions } from "@/features/history/list/useChosenSessions"
 import { useComingBack } from "@/features/history/list/useComingBack"
 import { useNarrowing } from "@/features/history/list/useNarrowing"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
-import { openCreatureInStudio, placeIn } from "@/features/shell/rail/studioDoor"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { projectLabel } from "@/features/shell/store/projectName"
-import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
-import { namesOf, useSessionMarksStore } from "@/features/shell/store/sessionMarks"
-import { useListInStep } from "@/features/shell/store/useListInStep"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { openCreatureInStudio, placeIn } from "@/state/tabs/studioDoor"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { projectLabel } from "@/state/sessions/projects/projectName"
+import { NO_PROJECT, projectNode, useProjectsStore } from "@/state/sessions/projects/projects"
+import { namesOf, useSessionMarksStore } from "@/state/sessions/saved/sessionMarks"
+import { useListInStep } from "@/state/sessions/saved/useListInStep"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
-import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 import { downloadUrl } from "@/platform/links/imageLightbox"
 import { loadPart } from "@/platform/pageVersion/lazyView"
@@ -64,7 +63,6 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const projects = useProjectsStore()
   const marks = useSessionMarksStore()
   const { resuming, resume: resumeRow } = useResumeSession()
-  const { hasStudio } = useShellKind()
 
   const sessions = ref(place?.sessions || [])
   const total = ref(place?.total || 0)
@@ -95,7 +93,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   const rows = computed(() =>
     sessions.value.map((session) => {
-      const row = historyRow(session)
+      const row = historyRow(session, t)
       const live = liveOf(session, conversations.liveBySavedName)
       const status = statusNow(row, live)
       const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))
@@ -104,6 +102,13 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     }),
   )
   const filtered = computed(() => !!search.value.trim())
+  /** Whether the whole list of a project is shown in which teams of others work. */
+  const teamsHere = computed(
+    () =>
+      !filtered.value &&
+      !narrowing.narrowed.value &&
+      conversations.teamsIn(project.value).length > 0,
+  )
   const sorts = computed(() => (filtered.value ? [...SORTS, BEST] : SORTS))
   const size = computed(() => (endless && grouped.value ? WHOLE : PAGE))
   const hasMore = computed(() => endless && read.value < total.value)
@@ -306,9 +311,9 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     return `${awaySentence(machine)} ${onReturn(machine)}`
   }
 
-  /** Go on with a session; one that Studio goes on with is opened there, where there is a Studio. */
+  /** Go on with a session; one that Studio goes on with is opened there. */
   async function resume(row, attachMode = "chat") {
-    const place = attachMode === "chat" && hasStudio.value && row.studio?.now && placeIn(row.studio)
+    const place = attachMode === "chat" && row.studio?.now && placeIn(row.studio)
     if (place && (await openCreatureInStudio(place))) return
     await resumeRow(row, { attachMode, onNode: resumeOn.value })
   }
@@ -426,6 +431,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resuming,
     embeddings,
     filtered,
+    teamsHere,
     fetchSessions,
     more,
     page,

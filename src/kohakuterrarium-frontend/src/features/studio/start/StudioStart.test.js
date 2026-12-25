@@ -2,17 +2,17 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/features/studio/api/api", () => ({
+vi.mock("@/features/studio/store/api", () => ({
   workspaceAPI: { get: vi.fn(), open: vi.fn() },
   starterAPI: { list: vi.fn(async () => []) },
   raiseAPI: { begin: vi.fn() },
 }))
-vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
+vi.mock("@/features/newSession/NewSessionDialog.vue", () => ({
   default: { name: "NewSessionDialog", props: ["mode", "initialConfig"], template: "<i />" },
 }))
 
-import { raiseAPI, workspaceAPI } from "@/features/studio/api/api"
-import { _resetStudioRouteForTests, useStudioRoute } from "@/features/studio/app/useStudioRoute"
+import { raiseAPI, workspaceAPI } from "@/features/studio/store/api"
+import { _resetStudioRouteForTests, useStudioRoute } from "@/state/tabs/useStudioRoute"
 import { takeForKeeper } from "@/features/studio/raise/begun"
 import { sentence } from "@/features/studio/start/sentence"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -117,10 +117,7 @@ describe("StudioStart", () => {
     await at(w, "studio-creature-Post").trigger("click")
     expect(route.value).toEqual({ view: "creature", name: "post" })
     await at(w, "studio-terrarium-morning").trigger("click")
-    expect(w.findComponent({ name: "NewSessionDialog" }).props()).toMatchObject({
-      mode: "terrarium",
-      initialConfig: "@/terrariums/morning",
-    })
+    expect(route.value).toEqual({ view: "team", name: "morning" })
     w.unmount()
   })
 

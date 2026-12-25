@@ -343,5 +343,5 @@ enabled. See
   `drive_registrations:` manifest slot.
 - [Terrariums](terrariums.md): the engine that hosts the Drive runtime.
 - The built-in Goal composition (`kohakuterrarium.terrarium.drive.goal` +
-  `kohakuterrarium.builtins.plugins.goal`): a full Goal registration +
+  `kohakuterrarium.terrarium.drive.goal_plugin`): a full Goal registration +
   plugin built only on this public surface.

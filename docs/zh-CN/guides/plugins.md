@@ -327,7 +327,7 @@ plugins:
 插件也可以自己结束该轮：在 `on_call_end` 返回 `StopTurn(reason)`。用户会看到原因，Agent
 等待下一个输入。请见 [hook 参考](../reference/plugin-hooks.md)。
 
-要拦下的是下一次请求本身时，在 `on_request` 返回它。`context.cost()` 会说会话到目前花了多少，含子代理。写在 `kept_by_creature` 里的选项留在生物那里：子代理里的那份插件拿不到。
+要拦下的是下一次请求本身时，在 `on_request` 返回它。`context.cost()` 会说会话到目前花了多少，含子代理；`context.team_cost()` 会说它生出的生物花了多少；`context.counted_apart` 是原来那只和各芽体的名字，它们花的钱两边都不含。写在 `kept_by_creature` 里的选项留在生物那里：子代理里的那份插件拿不到。
 
 ## 示例：token accounting
 

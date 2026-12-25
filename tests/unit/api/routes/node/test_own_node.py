@@ -6,10 +6,10 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_node
 from kohakuterrarium.api.routes.own_node import router
-from kohakuterrarium.laboratory.node.apart.keeper import STOPPED, NodeStatus
-from kohakuterrarium.laboratory.node.apart.node import ApartNode
-from kohakuterrarium.laboratory.node.apart.order import NodeOrder
-from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.machines.node.apart.keeper import STOPPED, NodeStatus
+from kohakuterrarium.machines.node.apart.node import ApartNode
+from kohakuterrarium.machines.node.apart.order import NodeOrder
+from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.terrarium import Terrarium
 
 
@@ -49,6 +49,7 @@ def test_a_stopped_process_says_why_and_starts_again(ask, tmp_path, monkeypatch)
         "exit_code": 9,
         "next_try": 612,
         "left_out": ["walk"],
+        "hangs": False,
         "disk_full": False,
     }
     started = []

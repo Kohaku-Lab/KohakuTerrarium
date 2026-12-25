@@ -5,8 +5,8 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
-import { useTopBar } from "@/features/shell/macro/useTopBar"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
+import { useTopBar } from "@/design/dom/useTopBar"
 import { useI18n } from "@/platform/i18n/i18n"
 import { serverSilent } from "@/platform/ws/serverSilent"
 
@@ -15,7 +15,7 @@ const { t } = useI18n()
 const node = useNodeProcessStore()
 const bar = ref(null)
 useTopBar(bar)
-const shown = computed(() => node.isDiskFull && !node.isStopped && !serverSilent.value)
+const shown = computed(() => node.isDiskFull && !node.isStopped && !node.hangs && !serverSilent.value)
 </script>
 
 <style scoped>

@@ -12,14 +12,16 @@ from typing import Any
 from kohakuterrarium.builtins.plugins.budget.command import MoreCommand
 from kohakuterrarium.builtins.plugins.budget.money import (
     default_uncounted,
-    dollars,
     next_step,
     reached,
+    whole_turns,
+    who_spent,
     without_price,
 )
-from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
+from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet, dollars
+from kohakuterrarium.core.conversation.file_note import MONEY_NOT_COUNTED
 from kohakuterrarium.core.conversation.slips import beside_newest
-from kohakuterrarium.llm.cost import no_cost, paid_usd
+from kohakuterrarium.llm.cost import add_cost, no_cost, paid_usd
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -27,14 +29,14 @@ from kohakuterrarium.modules.plugin.base import (
 )
 from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
-from kohakuterrarium.session.file_note import MONEY_NOT_COUNTED
+from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 
 _UNITS = {"turn": "model calls", "walltime": "seconds", "tool_call": "tool calls"}
 _AXES = (*_UNITS, "cost")
 _OPTIONS = tuple(f"{name}_budget" for name in _AXES)
 _HARD = frozenset({AlarmState.HARD, AlarmState.CRASH})
 # The saved states: what the user allowed beyond the limit, and which notes were shown.
-_MORE, _TOLD = "cost_more", "cost_told"
+_MORE, _TOLD = f"{NOT_IN_FORKS}cost_more", "cost_told"
 
 
 class BudgetPlugin(BasePlugin):
@@ -47,6 +49,7 @@ class BudgetPlugin(BasePlugin):
     # Budget gates run before most user plugins to prevent downstream side effects.
     priority = 5
     kept_by_creature = frozenset({"cost_budget"})
+    not_for_buds = frozenset({_MORE, _TOLD})
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -78,10 +81,11 @@ class BudgetPlugin(BasePlugin):
                 "default": None,
                 "placeholder": '{"soft": 4, "hard": 5}',
                 "doc": (
-                    "US dollars that the session costs, sub-agents included: "
-                    "{soft: N, hard: M}. At soft the creature is reminded, at hard its "
-                    "turn ends and the user can let it go on. Tokens without a known "
-                    "price or paid by a subscription are not counted."
+                    "US dollars that the session costs, with its sub-agents and the "
+                    "creatures it spawned: {soft: N, hard: M}. At soft the creature is "
+                    "reminded, at hard the turns of all of them end and the user can "
+                    "let them go on. Tokens without a known price or paid by a "
+                    "subscription are not counted."
                 ),
             },
         }
@@ -112,7 +116,9 @@ class BudgetPlugin(BasePlugin):
         self._pending: list[tuple[str, AlarmState]] = []
         self._retained_axes: dict[str, BudgetAxis] = {}
         self._context: PluginContext | None = None
+        # What it cost with those below it, the dollars of these alone, and their names.
         self._cost = no_cost()
+        self._team, self._who = 0.0, ""
         # What the user allowed beyond the money limit ``_more_of``.
         self._more = 0.0
         self._more_of = _limits(self.options["cost_budget"])
@@ -174,11 +180,17 @@ class BudgetPlugin(BasePlugin):
         budgets = self._budgets
         if budgets is None:
             return {"configured": False, "axes": {}, "hard_walled": False}
+        bud_of, buds = self._apart()
         return {
             "configured": True,
             "axes": budgets.snapshot(),
             "hard_walled": budgets.is_hard_walled(),
             "uncounted": without_price(self._cost) if budgets.cost else [],
+            "whole_turns": bool(budgets.cost and self._whole_turns()),
+            "team": self._team if budgets.cost else 0.0,
+            "who": self._who if budgets.cost else "",
+            "bud_of": bud_of,
+            "buds": buds,
         }
 
     async def on_load(self, context: PluginContext) -> None:
@@ -203,7 +215,9 @@ class BudgetPlugin(BasePlugin):
         await self._count_money()
         self._tell_uncounted()
         axis = self._reached()
-        return reached(axis, self._more_of[1]) if axis is not None else None
+        if axis is None:
+            return None
+        return reached(axis, self._more_of[1], self._team, self._who)
 
     async def on_turn_end(self, event: Any, interrupted: bool) -> None:
         await self._count_money()
@@ -217,23 +231,50 @@ class BudgetPlugin(BasePlugin):
         self.ui_emit("state", self.ui_state())
         return True
 
+    def money_limit(self) -> dict[str, float] | None:
+        axis = self._budgets.cost if self._budgets is not None else None
+        if axis is None or axis.hard <= 0:
+            return None
+        return {"soft": axis.soft, "hard": axis.hard}
+
     def contribute_user_commands(self) -> dict[str, Any]:
         return {"more": MoreCommand()}
 
     def gaps(self) -> list[dict[str, Any]]:
-        """That money is not counted for the model it runs, or a new creature would."""
+        """What the money limit does not reach, for its creature or for a new one."""
         if self._budgets is None or self._budgets.cost is None:
             return []
+        bud_of, buds = self._apart()
         context = self._context
         model, why = context.uncounted if context is not None else default_uncounted()
-        if not why:
-            return []
-        return [{"what": f"cost_{why}", "names": [model], "first": True}]
+        found = [(f"cost_{why}", [model])] if why else []
+        if (whole := self._whole_turns()) is not None:
+            found.append(("cost_turn", whole))
+        if bud_of:
+            found.append(("cost_bud_of", [bud_of]))
+        if buds:
+            found.append(("cost_buds", buds))
+        return [{"what": w, "names": names, "first": True} for w, names in found]
+
+    def _apart(self) -> tuple[str, list[str]]:
+        """Whose bud the creature is, and its own buds, when it has a money limit."""
+        if self._context is None or self._budgets is None or self._budgets.cost is None:
+            return "", []
+        return self._context.counted_apart
+
+    def _whole_turns(self) -> list[str] | None:
+        context = self._context
+        return whole_turns(context.host_agent if context is not None else None)
 
     async def _count_money(self) -> None:
         if self._context is None or self._budgets is None or self._budgets.cost is None:
             return
+        team = await self._context.team_costs()
         self._cost = await self._context.cost()
+        for _name, cost in team:
+            add_cost(self._cost, cost)
+        paid = [(name, paid_usd(cost)) for name, cost in team]
+        self._team, self._who = sum(each for _name, each in paid), who_spent(paid)
         self._budgets.spend(paid_usd(self._cost))
         self._pending.extend(self._budgets.drain_alarms())
         self.ui_emit("state", self.ui_state())
@@ -422,13 +463,16 @@ def _axis_line(axis: BudgetAxis) -> str:
 
 
 def _money_line(axis: BudgetAxis) -> str:
-    what = "- US dollars this session costs, your sub-agents included"
+    what = (
+        "- US dollars this session costs, your sub-agents and the creatures you "
+        "spawned included"
+    )
     if axis.hard <= 0:
         return f"{what}: a reminder every ${dollars(axis.soft)}"
     reminder = f"a reminder at ${dollars(axis.soft)}, " if axis.soft > 0 else ""
     return (
-        f"{what}: {reminder}your turn ends at ${dollars(axis.hard)}, and only the user "
-        "can let you go on"
+        f"{what}: {reminder}the turns of all of you end at ${dollars(axis.hard)}, and "
+        "only the user can let you go on"
     )
 
 

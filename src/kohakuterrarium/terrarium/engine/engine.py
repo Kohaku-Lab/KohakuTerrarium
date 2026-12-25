@@ -11,6 +11,7 @@ union on graph merge, session-store copy on graph split).
 """
 
 import asyncio
+import time
 from collections.abc import (
     AsyncIterator,
     Awaitable,
@@ -41,15 +42,24 @@ import kohakuterrarium.terrarium.resume.resume as _resume
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 import kohakuterrarium.terrarium.root as _root
 import kohakuterrarium.terrarium.graph.topology as _topo
+import kohakuterrarium.terrarium.spawn.elsewhere as _elsewhere
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
+from kohakuterrarium.core.config.attention import (
+    changed_block,
+    channel_block,
+    newer_block,
+)
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import EndedMeanwhileError, HistoryMutationConflictError
-from kohakuterrarium.external.access import supports_history_edit
+from kohakuterrarium.llm.profiles.access import supports_history_edit
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
+from kohakuterrarium.terrarium.attention.settings import watch_attention_settings
+from kohakuterrarium.terrarium.attention.watch import look_again
+from kohakuterrarium.terrarium.budding.asked import BudAsked
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -75,6 +85,7 @@ from kohakuterrarium.terrarium.session.precopy import (
     topology_change,
 )
 from kohakuterrarium.terrarium.spawn.budget import Place, set_budget
+from kohakuterrarium.terrarium.spawn.money import MoneyOfTeams
 from kohakuterrarium.terrarium.spawn.settings import watch as watch_spawn_settings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.terrarium.graph.attendance import STRUCTURE
@@ -89,7 +100,11 @@ from kohakuterrarium.terrarium.graph.topology import (
     TopologyDelta,
     TopologyState,
 )
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import (
+    CreatureInfo,
+    DriveInfo,
+    SessionInfo,
+)
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
@@ -100,7 +115,11 @@ from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.config import TerrariumConfig
 
+_bud = deferred("kohakuterrarium.terrarium.budding.bud:bud")
+_give_back = deferred("kohakuterrarium.terrarium.budding.give_back:give_back")
 _creature_info = deferred("kohakuterrarium.terrarium.creature.info:creature_info")
+_drives_known = deferred("kohakuterrarium.terrarium.creature.info:drives_known")
+_sessions_known = deferred("kohakuterrarium.terrarium.creature.info:sessions_known")
 _pearls_of = deferred("kohakuterrarium.terrarium.creature.team_pearls:pearls_of")
 
 _logger = get_logger(__name__)
@@ -228,7 +247,9 @@ class Terrarium:
         # lazily on the first ``async with`` / ``__aenter__`` so a sync
         # construction in tests doesn't require an event loop.
         self._runtime_prompt = RuntimeGraphPrompt(self)
+        self.money = MoneyOfTeams(self)
         watch_spawn_settings(self)
+        watch_attention_settings(self)
 
     @classmethod
     async def from_recipe(
@@ -548,6 +569,24 @@ class Terrarium:
         if creature.creature_id in self:
             await self.remove_creature(creature, split=False)
 
+    async def bud(
+        self, creature: CreatureRef, asked: BudAsked | None = None, **how: Any
+    ) -> Creature:
+        """Make a second creature out of ``creature``, which goes on undisturbed.
+
+        The bud has its settings and its conversation up to now, or up to the end of
+        ``turn``, and is in the same graph. ``asked`` or the fields of a
+        :class:`BudAsked` as keywords say how it shall be. It needs a session.
+        """
+        return await _bud(self, self._creature(creature), asked or BudAsked(**how))
+
+    async def give_back(self, creature: CreatureRef) -> Creature:
+        """Have a bud write its original what it learned; returns the original.
+
+        The bud is removed after that turn.
+        """
+        return await _give_back(self, self._creature(creature))
+
     async def settle(self, creature: CreatureRef) -> None:
         """Give an added creature the settings it waits for, and record that it has them."""
         c = self._creature(creature)
@@ -569,6 +608,10 @@ class Terrarium:
         c = self._creature(creature)
         self._spawn_limits_changed(set_budget(self, c, limits))
         await _checkpoint.checkpoint(self, c.graph_id)
+
+    def attention_settings_changed(self) -> None:
+        """Have every creature look when to read what waits for it in a channel."""
+        look_again(self)
 
     def spawn_settings_changed(self) -> None:
         """Give every creature the spawn tool its limit allows now."""
@@ -637,6 +680,7 @@ class Terrarium:
         if self._creatures.get(cid) is not c:
             # Whoever started it has taken it back.
             return
+        spent = await self.money.spent(c)
         # A creature-scoped Drive orphans-and-blocks on removal,
         # a graph-scoped one unassigns / auto-assigns among the remaining
         # graph members — never a silent semantic reassignment.
@@ -682,6 +726,7 @@ class Terrarium:
                 old_env.remove_session(c.agent.session.key, c.agent.session)
             for child in map(self._creatures.get, orphans):
                 child.parent_creature_id = heir
+            self.money.left(c, heir, spent)
             if is_guest(c) and not c.agent.left:
                 self._dismissed_guests.add(cid)
                 store = self._session_stores.get(old_gid)
@@ -757,6 +802,16 @@ class Terrarium:
         """Who ``agent`` is here, and where it works; None for no creature (blocking)."""
         return _creature_info(self, agent, working_dir)
 
+    async def sessions_known(
+        self, agent: Any, session_ids: list[str]
+    ) -> dict[str, SessionInfo]:
+        """What became of these sessions, as the list that ``agent`` belongs to knows."""
+        return await _sessions_known(self, agent, session_ids)
+
+    async def drives_known(self, agent: Any) -> list[DriveInfo]:
+        """The Drives that the creature of ``agent`` works on, oldest first."""
+        return await _drives_known(self, agent)
+
     def pearls_of(self, name: str, context: ToolContext) -> tuple[Any, Any | None]:
         """The pearls that ``name`` made and its agent, for the creature of ``context``.
 
@@ -794,12 +849,14 @@ class Terrarium:
         direct: bool = False,
         creator: str | None = None,
         closed: bool | None = None,
+        attention: "dict[str, Any] | str | None" = None,
     ) -> ChannelInfo:
         """Declare a channel inside a graph.
 
         ``creator`` is the id of the creature it belongs to. A closed channel
         gets new members only from its creator's line, privileged creatures and
-        the user; ``None`` closes a direct channel only.
+        the user; ``None`` closes a direct channel only. ``attention`` says when its
+        messages are read (:mod:`kohakuterrarium.core.config.attention`).
 
         Channel names are graph-unique. Graph topology channels are
         always broadcast — every listener receives every send. After
@@ -823,6 +880,7 @@ class Terrarium:
             direct=direct,
             creator=creator,
             closed=closed,
+            attention=channel_block(attention),
         )
         env = self._environments[gid]
         _channels.register_channel_in_environment(
@@ -839,18 +897,56 @@ class Terrarium:
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: "dict[str, Any] | str | None" = None,
     ) -> ChannelInfo:
-        """Change a channel's description or close or open it; None keeps one."""
+        """Change a channel's description, close or open it, or change when its messages
+        are read; None keeps one. Of ``attention`` only the fields named are changed."""
         gid = self._resolve_graph_id(graph)
+        if attention is not None:
+            known = self.get_graph(gid).channels.get(name)
+            before = known.attention if known is not None else None
+            attention = changed_block(before, attention, time.time())
         info = _topo.update_channel(
-            self._topology, gid, name, description=description, closed=closed
+            self._topology,
+            gid,
+            name,
+            description=description,
+            closed=closed,
+            attention=attention,
         )
         live = self._environments[gid].shared_channels.get(name)
         if live is not None:
             live.description = info.description
+        if attention is not None:
+            await self._look_again(gid)
         self._emit_channel_change(gid, name)
         await _checkpoint.checkpoint(self, gid)
         return info
+
+    async def _look_again(self, gid: str) -> None:
+        """Follow a new rule of a channel. A creature that now waits for another turn
+        to read may be the one whose word somebody waited for."""
+        look_again(self, gid)
+        await _wiring.install_output_wiring_resolver(self).rests()
+
+    async def take_attention(
+        self, graph: GraphRef, channels: dict[str, dict[str, Any]]
+    ) -> None:
+        """Take over when channels are read, where another machine of the team said it
+        after this one; channels that are not here are passed over."""
+        gid, changed = self._resolve_graph_id(graph), []
+        known = self.get_graph(gid).channels
+        for name in known.keys() & channels.keys():
+            said = known[name].attention
+            if (block := newer_block(said, channel_block(channels[name]))) != said:
+                _topo.update_channel(self._topology, gid, name, attention=block)
+                changed.append(name)
+        if not changed:
+            return
+        await self._look_again(gid)
+        for name in changed:
+            self._emit_channel_change(gid, name)
+        await _checkpoint.checkpoint(self, gid)
 
     def _emit_channel_change(self, gid: str, name: str) -> None:
         """Tell that a channel is new or was changed, with nobody wired anew."""
@@ -1342,6 +1438,8 @@ class Terrarium:
         if not self._creatures and not self._running:
             return
         self._shutting_down = True
+        self.money.close()
+        _elsewhere.stop_asking(self)
         # The stop loop can be cancelled mid-await; run store closure +
         # subscriber teardown in ``finally`` so a leaked writer lock (which
         # blocks any later adopt of the same file) can't outlive shutdown.
@@ -1544,6 +1642,9 @@ class Terrarium:
         """Fan out an event to every subscriber whose filter matches."""
         if event.kind in STRUCTURE:
             _checkpoint.note_attendance(self, event.ts)
+        link = getattr(self, "_broadcast_adapter", None)
+        if link is not None and event.kind is not EventKind.CHANNEL_MESSAGE:
+            link.listeners_changed()
         _observability.emit(self, event)
 
 

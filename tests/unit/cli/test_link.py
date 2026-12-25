@@ -162,3 +162,62 @@ def test_the_whole_kt_needs_no_session(kt):
     code, said = kt("remove", "old", "--kt")
     assert code == 1 and "Invited: codex" in said
     assert all(asked[2].startswith("symbionts") for asked in kt.asked)
+
+
+def _programs(kt, session: str = "g1") -> None:
+    """The server knows Claude Code, ready, and Codex, not signed in."""
+    ready = {"name": "x", "detail": "", "usable": True, "installs": False}
+    models = [{"id": "claude-code/opus", "name": "opus"}, {"id": "p/m", "name": "m"}]
+    prepared = {"creature": "@a/b", "models": models, "model": "claude-code/opus"}
+    away = {
+        "title": {"text": "Not signed in"},
+        "cause": {"text": "Codex needs your account."},
+        "actions": [{"id": "sign_in"}],
+    }
+    kt.answers |= {
+        ("GET", "programs"): [
+            {**ready, "id": "claude-code", "name": "Claude Code"},
+            {**ready, "id": "codex", "name": "Codex"},
+        ],
+        ("POST", "programs/claude-code/prepare"): prepared,
+        ("POST", "programs/codex/prepare"): {"problem": {"detail": "", **away}},
+        ("GET", f"sessions/active/{session}/creatures"): [{"name": "claude-code"}],
+        ("POST", f"sessions/active/{session}/creatures"): {"creature_id": "c2"},
+        ("POST", "sessions/active/creature"): {"session_id": "g9"},
+    }
+
+
+def test_a_program_is_added_to_the_open_session_under_a_free_name(kt):
+    _programs(kt)
+    code, said = kt("add", "claude", "--model", "m")
+    assert code == 0 and "claude-code-2" in said
+    method, _base, path, body, _headers = kt.asked[-1]
+    assert (method, path) == ("POST", "sessions/active/g1/creatures")
+    assert (body["config_path"], body["llm"]) == ("@a/b", "p/m")
+    assert body["name"] == "claude-code-2"
+
+
+def test_without_a_session_a_program_starts_one_in_this_folder(
+    kt, tmp_path, monkeypatch
+):
+    _programs(kt)
+    monkeypatch.chdir(tmp_path)
+    kt.answers[("GET", "sessions/active")] = []
+    code, said = kt("add", "claude")
+    assert code == 0 and "kt attach g9" in said
+    body = kt.asked[-1][3]
+    assert (body["pwd"], body["llm"]) == (str(tmp_path), "claude-code/opus")
+
+
+def test_what_is_missing_is_said_and_nothing_added(kt):
+    _programs(kt)
+    code, said = kt("add", "codex")
+    assert code == 1 and "kt login codex" in said
+    assert not [one for one in kt.asked if one[2].endswith("creatures")]
+
+
+def test_without_a_terminal_the_three_ways_are_listed(kt):
+    code, said = kt()
+    assert code == 0 and not kt.asked
+    for way in ("kt link add", "kt link invite", "kt link invite --kt"):
+        assert way in said

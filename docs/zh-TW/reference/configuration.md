@@ -72,6 +72,7 @@ tags:
 | `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 決定誰共用保留的筆記：`project`（預設，同一個專案資料夾的所有工作階段）、`creature`（這隻生物的所有工作階段），或一個資料夾的路徑（相對於生物的資料夾）。 |
 | `history` | dict | `{}` | 否 | 工作階段歷史的搜尋：`history.embedding` 的各個 key。見 [歷史搜尋](#歷史搜尋)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
+| `attention` | dict | `{}` | 否 | 頻道名稱對應到這隻生物什麼時候讀那裡的訊息，和其他生物不同時才寫。見 [頻道訊息什麼時候讀](#頻道訊息什麼時候讀)。 |
 | `output_wiring` | list | `[]` | 否 | 每隻生物的輪次輸出自動路由。見 [輸出接線](#輸出接線)。 |
 | `skills` | list[str] | `[]` | 否 | 要打開的套件 skill。套件的 skill 沒列在這裡就是停用；`"*"` 打開找到的所有套件 skill。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | 系統提示詞裡 skill 索引的位元組上限。 |
@@ -667,6 +668,55 @@ spawn:
 被衍生的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見
 [特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 
+### 頻道訊息什麼時候讀
+
+在聽一個頻道的每隻生物都會收到每則訊息。這裡決定誰立刻讀，也就是為它開一個回合；
+其他生物稍後把收到的一起讀。
+
+| 訊息 | 立刻讀的 |
+|---|---|
+| 用 `@名字` 點名，或回覆一則訊息 | 被點名的，以及被回覆的那隻 |
+| 有 `@all` | 所有生物 |
+| 使用者寫的，沒有點名 | 正在對話的：最近 3 個回合內在這個頻道寫過。一隻都沒有時，所有生物 |
+| 生物寫的，沒有點名 | 唯一的另一個監聽者。有好幾隻在聽時，沒有。配方的 `root` 每個頻道都聽，旁邊有其他監聽者時不算。生物還欠生成它的那隻一個回答時，那隻也會立刻讀 |
+
+頻道安靜 60 秒，或累積 10 則時，生物就讀等著它的訊息，但離上次這樣讀至少隔 3 分鐘。
+它為了別的事開始的回合，或正在進行的回合，會順便帶上。等著的訊息跟工作階段一起保存，
+重新啟動不會遺失。數字和規則都能改：
+
+```yaml
+# 寫在配方的頻道
+channels:
+  review:
+    description: 要看的修改
+    attention:
+      mode: addressed      # 如上；everyone：每則都立刻讀；
+                           # named：只有被點名才立刻讀
+      quiet_seconds: 60
+      messages: 10
+      pause_seconds: 180
+      active_turns: 3
+      members:
+        archivist: named   # 只寫模式，或寫同樣的欄位
+```
+
+```yaml
+# 寫在生物的設定，用頻道名稱
+attention:
+  review: named
+  alarm: { quiet_seconds: 10, pause_seconds: 0 }
+```
+
+沒寫的欄位，依序看：頻道的 `members`、生物的設定、頻道、整個 KT。用 `named` 時，沒點到名的
+訊息會等到別的事開始一個回合。
+
+整個 KT 的值在設定裡（網頁的「行為」、`kt ui` 的「頻道訊息」），也可以用
+[`kt config attention`](cli.md#kt-config-attention) 改，存在 `~/.kohakuterrarium/attention.json`。
+worker 上的生物用主機的值。頻道和成員各自的設定在頻道的成員那裡和關係圖裡，會跟著工作階段保存，
+從它做成的配方也會帶上。
+
+`group_send`、輸出接線和暫停中的生物不受影響。別人聊天不會叫醒 Gems（[什麼時候醒來](../guides/gems.md#什麼時候醒來)）。
+
 ---
 
 ## 節點程序 (`node.json`)
@@ -751,6 +801,7 @@ terrarium:
       description: str
       creator: str       # 它屬於哪個成員
       closed: bool       # 預設 false
+      attention: str | dict   # 它的訊息什麼時候讀；預設跟 KT 一樣
     # 或簡寫，字串就是 description：
     # <name>: "description"
 ```
@@ -800,6 +851,7 @@ terrarium:
 | `description` | str | `""` | 會寫在頻道拓樸提示詞裡。 |
 | `creator` | str |（無）| 頻道屬於哪個成員。這個成員和它上面的生物可以修改、關閉、刪除它。沒寫時屬於特權生物。 |
 | `closed` | bool | `false` | 只有建立者、它上面的生物和特權生物能加入成員。 |
+| `attention` | str \| dict | 跟 KT 一樣 | [它的訊息什麼時候讀](#頻道訊息什麼時候讀)；`members` 用名字寫個別的生物。 |
 
 所有圖頻道都是廣播：每個監聽者都收到每一次 send。
 舊的 `type:` 欄位仍會被解析，但引擎層直接忽略；新設定請省略它。
@@ -993,6 +1045,11 @@ presets:
     provider_native_tools: [str, ...]  # 選用，沒寫時用 backend 的
     background: true | false   # 選用，在生物旁邊做事的小模型
     takes: [image, audio, video]  # 選用，模型除了文字還收什麼；沒寫就由 KT 判斷
+    price:                     # 選用，每百萬 Token 的美元價格；KT 不知道或和你付的不同時填
+      input: float
+      output: float
+      cached: float            # 選用，沒寫就和 input 同價
+      cache_write: float       # 選用，同上
     context_window: int        # 選用，模型的視窗大小，只供顯示
     context_aliases:           # 選用，給 @context=<name> 用的名稱
       <name>: int

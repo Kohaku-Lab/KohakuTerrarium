@@ -9,7 +9,7 @@ import pytest
 
 from kohakuterrarium.studio.attach.workspace import roots as roots_mod
 from kohakuterrarium.studio.attach.workspace.roots import BrowseRoots, assigned_roots
-from tests.helpers.fake_drives import FakeDrives
+from tests.helpers.system.fake_drives import FakeDrives
 from tests.helpers.waiting import wait_until
 
 

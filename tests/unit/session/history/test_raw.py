@@ -14,7 +14,7 @@ from kohakuterrarium.session.history.raw import (
     append_user_event_pair,
     select_raw_history_prefix,
 )
-from tests.helpers.log_rows import exchange, row
+from tests.helpers.sessions.log_rows import exchange, row
 
 
 @pytest.mark.parametrize("coordinates", [(None, None, None), (2, 3, [(1, 1)])])

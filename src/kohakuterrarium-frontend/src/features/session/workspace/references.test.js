@@ -15,12 +15,12 @@ vi.mock("@/platform/api/api", () => {
   }
 })
 
-import { pointedFile } from "@/features/canvas/pointing/fileReference"
-import { useFileLinks } from "@/features/chat/markdown/fileLinks"
-import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
-import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
+import { pointedFile } from "@/features/files/reference/fileReference"
+import { useFileLinks } from "@/features/markdown/fileLinks"
+import { provideConversationFiles } from "@/features/session/model/canvas/conversationFiles"
+import { tellsOpenFile } from "@/features/files/reference/tellsOpenFile"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { useEditorStore } from "@/features/editor/editor"
 import api, { filesAPI } from "@/platform/api/api"
 
 import WorkspaceTab from "./WorkspaceTab.vue"
@@ -127,7 +127,7 @@ describe("the Workspace and its chat", () => {
     fileColumn.vm.$emit("open-file", "src/cart.py")
     await flushPromises()
     expect(useEditorStore().openFilePaths).toEqual([CART])
-    const edit = { path: "src/cart.py", old: "x = 1\n", new: "    return 0\n" }
+    const edit = { path: CART, node: "_host", old: "x = 1\n", new: "    return 0\n" }
     fileColumn.vm.$emit("open-diff", edit)
     await nextTick()
     const askDiff = async (side, text) => {

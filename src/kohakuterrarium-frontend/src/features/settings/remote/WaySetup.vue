@@ -54,8 +54,8 @@
 import { computed, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
-import SecretInput from "@/design/text/SecretInput.vue"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import SecretInput from "@/design/settings/SecretInput.vue"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The open step of setting up a fixed address: log in, choose a name, or paste a key. */

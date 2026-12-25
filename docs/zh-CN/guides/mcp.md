@@ -24,7 +24,7 @@ MCP 是一种让程序提供工具给 AI 使用的通用协定。你把服务器
 | 为每只生物加入服务器 | 设置 → **MCP 服务器** | `ctrl+k` → **MCP 服务器** | `kt config mcp add` |
 | 看它能不能用 | 设置 → **MCP 服务器** → **测试** | `ctrl+k` → **MCP 服务器** → 该服务器 → **测试** | `kt config mcp test <name>` |
 | 修改或移除 | 设置 → **MCP 服务器** → 该服务器 | `ctrl+k` → **MCP 服务器** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
-| 只给一只生物 | **Studio** → 该生物 → **会做什么** | | 生物设置的 `mcp_servers:` |
+| 只给一只生物 | **Studio** → 该生物 → **它由什么组成** → **工具**的 **+** → **接 MCP** | | 生物设置的 `mcp_servers:` |
 | 看一只生物有哪些服务器 | | | `kt mcp list --agent <path>` |
 
 改了设置之后，正在运行的生物从下一条消息开始跟上：新加的和改过的可以用，移除的就没有了。写在生物自己配置里的，要重新打开它的会话才会换。
@@ -203,6 +203,8 @@ disable_provider_tools: [mcp_read_resource]
 
 结果里的图片会给模型看，也显示在聊天里。声音和其他文件会存起来，并告诉模型放在哪里。超过 96 KB 的文字只给模型前面的部分，
 全文会存起来让它继续读。服务器说它的工具变了，KT 就重新读取。
+
+在生物[改动前先询问](asking-before-changes.md)的地方，服务器标了 `readOnlyHint` 的工具不会询问就运行。KT 在这里相信服务器；想每次都被问，就在 `permgate` 的 `gated_tools` 里写上 `mcp_call`。
 
 ## 读取资源
 

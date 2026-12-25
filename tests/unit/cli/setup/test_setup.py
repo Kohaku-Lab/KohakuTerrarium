@@ -14,10 +14,11 @@ from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.studio.lessons.kept import choose_way
 from kohakuterrarium.studio.setup import approvals, start, state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from tests.helpers.fake_model_server import fake_model_server
+from tests.helpers.models.fake_model_server import fake_model_server
 
 pytestmark = pytest.mark.real_llm_provider
 
@@ -47,6 +48,7 @@ def server(monkeypatch, tmp_path):
 @pytest.fixture
 def answers(monkeypatch):
     """What the user types, in order; running out of it is the end of input."""
+    choose_way("creature")
     typed: list[str] = []
 
     def read(question=""):
@@ -115,6 +117,28 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert "kt-biome could not be installed" in printed and "no network" in printed
     assert opened == [(start.OWN_CREATURE, tmp_path)]
     assert answers == []
+
+
+def test_somebody_new_may_want_a_gems_first_and_is_asked_once(
+    server, answers, opened, capsys
+):
+    choose_way("")
+    assert _setup() == 1
+    printed = capsys.readouterr().out
+    assert "What would you like first?" in printed and "Paste an API key" not in printed
+    answers += ["2"]
+    assert _setup() == 1
+    choice = _number(capsys, "Paste an API key")
+    choose_way("")
+    answers += ["2", choice, KEY, "n"]
+    assert _setup() == 0
+    printed = capsys.readouterr().out
+    assert "kt gems new" in printed and "Do creatures ask" not in printed
+    assert opened == [] and answers == []
+    answers += ["y"]
+    assert _setup() == 0, "it left again, and a model is connected already"
+    printed = capsys.readouterr().out
+    assert "Paste an API key" in printed and "What would you like first?" not in printed
 
 
 def test_how_to_begin_is_not_asked_of_who_has_chosen_already(

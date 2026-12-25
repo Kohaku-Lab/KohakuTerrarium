@@ -11,9 +11,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from questions import answer_all, titles_of
 from report import Report, only_on_a_runner, photograph
 
-from tests.helpers.fake_model_server import Answer, fake_model_server
+from tests.helpers.models.fake_model_server import Answer, fake_model_server
 
 HERE = Path(__file__).parent
 PAGES = HERE.parents[1] / "docs" / "en" / "tutorials"
@@ -206,6 +207,7 @@ class Trial:
             await asyncio.sleep(0.7)
             came[key] = log.read_text(encoding="utf-8")[len(before) :].split("\n")[:-1]
         await self.person("--press", "q")
+        assert came["ctrl+c"], (f"no key reached {name}", came)
         return came
 
     async def _keys_in_terminal(self, name: str) -> list[str]:
@@ -238,7 +240,10 @@ class Trial:
         subprocess.run(["/usr/bin/open", "-a", ITERM], check=True, timeout=60)
         await asyncio.sleep(20)
         await self.picture("iterm")
-        return await self._keys_in("iterm", log)
+        asked = answer_all()
+        subprocess.run(["/usr/bin/open", "-a", ITERM], check=True, timeout=60)
+        await asyncio.sleep(3)
+        return asked, await self._keys_in("iterm", log)
 
     async def option_as_meta_in_terminal(self):
         """The same with the check box of Terminal's profile ticked."""
@@ -263,13 +268,28 @@ class Trial:
         )
         return profile, await self._keys_in_terminal("terminal-meta")
 
+    async def option_arrow_in_ktui(self):
+        """With that box ticked an arrow with Option goes to another conversation."""
+        await self.in_a_window("team-meta", "kt", "ui", "terrariums/writer-team.yaml")
+        seen = [titles_of(TERMINAL)[0]]
+        for key in ("option+down", "option+down", "option+up"):
+            await self.person("--press", key)
+            await asyncio.sleep(2)
+            seen.append(titles_of(TERMINAL)[0])
+            await self.picture(f"team-meta-{len(seen) - 1}-{key}")
+        await self.person("--press", "ctrl+c", "ctrl+c", "--pause", "0.4")
+        await asyncio.sleep(6)
+        first, second, _, back = (title.split("·")[0] for title in seen)
+        assert first != second == back, seen
+        return seen
+
     async def run(self) -> int:
         for does in (
             *(self.a_new_shell_has_python, self.the_language_of_kt),
             *(self.connects_a_model, self.first_creature, self.in_ktui_and_back),
             *(self.first_package, self.first_terrarium),
             *(self.option_key_in_terminal, self.option_as_meta_in_terminal),
-            self.option_key_in_iterm,
+            *(self.option_arrow_in_ktui, self.option_key_in_iterm),
         ):
             await self.check(does.__name__.strip("_").replace("_", " "), does)
         return self.report.failed

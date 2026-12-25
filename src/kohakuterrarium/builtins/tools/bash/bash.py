@@ -27,17 +27,17 @@ from kohakuterrarium.modules.tool.base import (
     refusal_metadata,
 )
 from kohakuterrarium.modules.tool.folder import command_place
-from kohakuterrarium.utils.command_output import output_text
 from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import (
+from kohakuterrarium.utils.platform.mobile_sandbox import (
     bundled_sh_command,
     is_mobile_profile,
     sandbox_bin_dir,
     sandbox_binary,
 )
-from kohakuterrarium.utils.timeouts import resolve_timeout_arg
+from kohakuterrarium.utils.process.command_output import output_text
+from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 
 logger = get_logger(__name__)
 
@@ -85,10 +85,11 @@ def _resolve_override_executable(override: str | None) -> str | None:
 
 
 def _resolve_shell_executable(shell_type: str) -> str | None:
-    # Android's executable system shell is preferred over app-data binaries,
-    # which may be blocked by platform W^X or noexec policy. Bash-like requests
-    # share this POSIX shell because stock Android does not ship those binaries.
+    # The app brings a bash of its own (hosting/on_phone). Without it bash-like
+    # requests share the system's shell, because Android has no other.
     if is_mobile_profile() and shell_type in {"bash", "sh", "zsh"}:
+        if shell_type == "bash" and (own := shutil.which("bash")):
+            return own
         system_sh = Path("/system/bin/sh")
         if system_sh.is_file():
             return str(system_sh)

@@ -11,9 +11,9 @@ from kohakuterrarium.core.given.files import (
     drop_unused,
     as_session_files,
 )
-from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.host_resources import engine_of
+from kohakuterrarium.core.incoming.pending import pending_id_of
 from kohakuterrarium.llm.message import content_parts_to_dicts
-from kohakuterrarium.terrarium.creature.host_resources import engine_of
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.logging import get_logger
 

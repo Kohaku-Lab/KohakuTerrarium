@@ -1,5 +1,5 @@
 import { extensionTabMeta } from "@/ext/host/registry"
-import { firstSessionName } from "@/features/shell/store/sessionName"
+import { firstSessionName } from "@/state/sessions/names/sessionName"
 
 /** The name a session tab keeps; its id only when it has none. */
 const kept = (tab) => firstSessionName([tab.config_name], tab.target) || tab.target
@@ -39,7 +39,7 @@ export function tabTitle(tab, t) {
     case "stats":
       return t("shell.stats.title")
     case "symbiont":
-      return tab.name || t("guests.mark")
+      return tab.name || t("programs.section")
     case "code-editor":
       return tab.slug ?? "editor"
     case "gem":

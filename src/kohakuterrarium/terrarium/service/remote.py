@@ -31,7 +31,7 @@ from collections.abc import AsyncIterator, Collection
 from dataclasses import asdict, replace
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import encode_branch_view
+from kohakuterrarium.session.conversation.continuation import encode_branch_view
 from kohakuterrarium.errors import (
     ChannelRenameError,
     ConflictError,
@@ -106,7 +106,7 @@ from kohakuterrarium.terrarium.service.wire import (
 )
 from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 logger = get_logger(__name__)
 
@@ -810,6 +810,8 @@ class RemoteTerrariumService(
                     "language": language,
                     "typed": typed,
                 },
+                # It may copy the sessions of a whole team.
+                timeout=TURN_REQUEST_TIMEOUT,
             )
         )
         return body
@@ -951,6 +953,7 @@ class RemoteTerrariumService(
         *,
         description: str | None = None,
         closed: bool | None = None,
+        attention: dict[str, Any] | None = None,
     ) -> ChannelInfo:
         body = _maybe_raise(
             await self._req(
@@ -960,6 +963,7 @@ class RemoteTerrariumService(
                     "name": name,
                     "description": description,
                     "closed": closed,
+                    "attention": attention,
                 },
             )
         )

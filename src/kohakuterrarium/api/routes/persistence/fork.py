@@ -9,18 +9,23 @@ from pathlib import Path
 
 from fastapi import Depends
 
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved_parts import parts_or_404
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import ForkRequest, ForkResponse
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.machines.holder import NODE_KEY, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.studio.persistence.teams import Part, had_team
+from kohakuterrarium.studio.persistence.teams.teams import Part, had_team
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.sessions.cluster import fork_team as _fork
 from kohakuterrarium.terrarium.multi_node.record import teams_saved
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred_module
+
+_fork = deferred_module("kohakuterrarium.studio.sessions.cluster.fork_team")
 
 router = Router()
 

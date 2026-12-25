@@ -39,21 +39,21 @@
 <script setup>
 import { computed } from "vue"
 
-import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
+import { MediaImage } from "@/features/markdown/media/MediaPreview.js"
 import GivenFile from "@/features/chat/message/GivenFile.vue"
 import WaitingLine from "@/features/chat/tools/WaitingLine.vue"
 import { builtinToolBody } from "@/features/chat/tools/bodies/builtinToolBodies"
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { fileScope } from "@/features/session/model/files/conversationFiles"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import { fileScope } from "@/features/session/model/canvas/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useStopJob } from "@/features/session/model/status/useStopJob"
-import { elapsedLabel } from "@/features/session/model/widgets/widgetData"
 import SubagentSide from "@/features/session/side/SubagentSide.vue"
 import { durationLabel, findJob, jobText } from "@/features/session/touch/work/jobs"
-import TouchPage from "@/features/shell/touch/TouchPage.vue"
-import { toolRenderers } from "@/ext/kinds/renderers"
-import { inConversation, safeMediaParts } from "@/features/chat/markdown/mediaRefs"
+import TouchPage from "@/features/phone/TouchPage.vue"
+import { toolRenderers } from "@/ext/kinds/chat/renderers"
+import { inConversation, safeMediaParts } from "@/features/markdown/media/mediaRefs"
 import { useI18n } from "@/platform/i18n/i18n"
+import { elapsedLabel } from "@/platform/time/elapsedLabel"
 
 /** One job (`payload.id`): what it was given and its output, or the sub-agent's own conversation; stop it, or see it in its chat. */
 const props = defineProps({ payload: { type: Object, required: true } })

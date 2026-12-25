@@ -14,8 +14,8 @@ from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
 from kohakuterrarium.llm.recovery.status import observe_model_recovery
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
-from tests.helpers.native_image_gen import NativeImageGenTool
-from tests.helpers.response_socket import (
+from tests.helpers.models.native_image_gen import NativeImageGenTool
+from tests.helpers.models.response_socket import (
     ASSIST1,
     MESSAGES,
     USER1,

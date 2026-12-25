@@ -16,17 +16,18 @@ external/
 ├── types.py      INTERFACES, ExternalInput, ExternalTool, ExternalToolResult,
 │                 HookDecision, ApprovalOption, check_interfaces
 ├── binding.py    which class a config + model selection builds (used by Agent.__new__)
-├── access.py     which models a creature may select (exclusive_models / locked_creature)
 ├── handle.py     ExternalModelHandle: identity-only agent.llm; every model call refuses
 ├── harness.py    ExternalHarnessMixin  hook defaults; open/close; harness state save/restore
 ├── turn.py       ExternalTurnMixin     run_turn instead of the controller loop; steer; interrupt
+├── unasked.py    what a turn that a limit stopped was to say, in the session until a turn begins
 ├── model.py      ExternalModelMixin    agent.llm from the bound profile; queued set_model; no compaction
 ├── history.py    ExternalHistoryMixin  regen/edit/rewind/branch refusal; prompt-change notice
 ├── guest.py      GuestCreature: the seat of an agent outside KT (used by terrarium/guest)
 └── host/         ExternalHost (self.host), assembled from:
     ├── output.py   emit_text / emit_thought / emit_activity / emit_usage / emit_image / end_turn
     ├── tools.py    tools / execute_tool / subagents / run_subagent
-    ├── policy.py   pre_tool_hook / request_approval
+    ├── policy.py   pre_tool_hook / request_approval (about a call: permgate's card)
+    ├── waiting.py  the harness's open request at the creature's SilenceDesk
     └── prompt.py   system_prompt
 ```
 
@@ -37,7 +38,7 @@ external/
    `Agent.__init__`.
 2. Every override keeps the agent method's contract (return value, raised
    types), so callers outside this package need no change.
-3. `binding.py`, `access.py` and `types.py` never import `assembly`;
+3. `binding.py`, `llm/profiles/access.py` (which models a creature may select) and `types.py` never import `assembly`;
    `core/agent/assembly` imports `binding` to choose the class, and every
    `switch_model` calls `access.check_model_selection`.
 4. Tests mirror the tree under `tests/unit/external/`; the reusable fake is

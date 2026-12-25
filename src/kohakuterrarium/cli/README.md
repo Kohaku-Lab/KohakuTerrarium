@@ -18,41 +18,41 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `parser/`        | The options and help texts of all commands, by topic                                                                     |
 | `words/`         | What the commands say in the six languages: `say`, `reason` for the errors of others, `help/` for the help texts, `serving/` for the commands that run or reach a server, `layout.py` for tables |
 | `editor.py`      | Opens a file for a command in the editor of the user                                                                     |
-| `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
-| `piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
+| `run/run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
+| `run/piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
 | `questions.py`   | Approvals and other questions on a plain terminal, answered by the next typed line |
 | `task/`          | `--task` of `kt run` / `kt resume`: what is given (`given.py`), the run around the work (`work.py`; the work itself is `terrarium/task/`), work for a session that a running KT has (`there.py`), what is told meanwhile (`news.py`), the answer as text or JSON (`answer.py`) |
 | `stopped.py`     | A run stopped by Ctrl+C, `SIGTERM` or a closing terminal: an orderly end and its exit code |
-| `resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
-| `resume_there.py` | `kt resume` of a session that another machine or a running KT has: it goes on there, shown in ktui or given its work |
+| `resume/resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
+| `resume/there.py` | `kt resume` of a session that another machine or a running KT has: it goes on there, shown in ktui or given its work |
 | `session_file.py` | Which session file `kt resume`, `kt history` and `kt drive` mean: by path, name, part of a name, or picked from a list |
-| `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
+| `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terminal/launch/ktui_remote.py`)                       |
 | `entry/beside.py` | `kt web` beside a KT that runs: opens the page of that one |
-| `doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
-| `way_out.py`     | The part of `kt doctor` about the way to the internet: proxy, certificates, what is out of reach |
+| `doctor/doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
+| `doctor/way_out.py`     | The part of `kt doctor` about the way to the internet: proxy, certificates, what is out of reach |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
 | `setup/`         | `kt setup`: connect a model by questions (`dialog.py`) or flags (`headless.py`), then start (`command.py`)             |
-| `packages.py`    | `kt list` / `kt info` / `kt install` / `kt uninstall` / `kt update` / `kt edit`                                          |
-| `marketplace.py` | `kt marketplace`: list / add / remove / refresh / search / info over marketplace sources                                |
+| `packages/packages.py`    | `kt list` / `kt info` / `kt install` / `kt uninstall` / `kt update` / `kt edit`                                          |
+| `packages/marketplace.py` | `kt marketplace`: list / add / remove / refresh / search / info over marketplace sources                                |
 | `model.py`       | `kt model list/default/show`: compatibility wrapper that delegates to `config_cli`                                      |
 | `history.py`     | `kt history` with its short forms `kt search` / `kt embedding`: search, index, rebuild                                        |
 | `gem/`           | `kt gems`: the Gems of the running KT server over HTTP: set up, wake, rest, diary, list, settings (`gem.py`), chat apps (`chat.py`) |
-| `serve_unrecorded.py` | Finds the address of a server that could not be recorded on a full disk |
-| `serve.py`       | `kt serve start/stop/status`: manage a detached web server process (PID + state files under `~/.kohakuterrarium/run/`)  |
-| `serve_on_demand.py` | The same server started in the background when none runs (`kt-ui --daemon`); it stops itself once unused |
+| `serve/unrecorded.py` | Finds the address of a server that could not be recorded on a full disk |
+| `serve/serve.py`       | `kt serve start/stop/status`: manage a detached web server process (PID + state files under `~/.kohakuterrarium/run/`)  |
+| `serve/on_demand.py` | The same server started in the background when none runs (`kt-ui --daemon`); it stops itself once unused |
 | `config/`        | `kt config` command group (`config.py`): unified LLM profile / backend / API-key / MCP management (+ interactive `prompts.py`) |
 | `identity/`      | Settings backends behind `kt config`: `llm`, `keys`, `mcp`, `codex`, `backend`, `drive`, `settings`                    |
 | `extension/`     | `kt extension list` / `info` / `new` (`extension.py`): inspect installed package extension modules; `scaffold.py` generates packages |
 | `admin/`         | Auth-layer administration (`admin.py`: admin token, users) (+ `qr.py`)                                                   |
-| `select/`        | Shared selection logic for interactive commands, with CLI and TUI front ends (`cli.py`, `tui.py`, `args.py`)             |
+| `terminal/select/`        | Shared selection logic for interactive commands, with CLI and TUI front ends (`cli.py`, `tui.py`, `args.py`)             |
 | `entry/`         | Console-script entry points: `kt-ui` (ktui: launcher, start, resume, attach, `--daemon`), `kt-cli` / `kt-tui` (ktui inline / full screen; the old front ends as `legacy-cli` / `legacy-tui` and without kohakutui) |
 | `mcp/`           | `kt mcp serve` / `setup`                                                                                                 |
-| `link.py`        | `kt link invite` / `list` / `remove`, for a session or the whole KT; every other word goes to the `kt-link` client (`link/client/`)                   |
-| `service.py`     | Multi-node service runner (+ `lab_client.py`)                                                                            |
-| `login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`serving/at_login/`) |
-| `self_update.py` | Launcher-managed self-update                                                                                             |
+| `link.py`        | `kt link`: which of the three ways; `add` (`connect/as_creature.py`), `invite` / `list` / `remove`, for a session or the whole KT; every other word goes to the `kt-link` client (`link/client/`)                   |
+| `worker/service.py`     | Multi-node service runner (+ `worker/lab_client.py`)                                                                            |
+| `worker/login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`hosting/at_login/`) |
+| `install/self_update.py` | Launcher-managed self-update                                                                                             |
 | `uninstall/`     | `kt self-uninstall` (`command.py`): what of this computer belongs to this KT (`own.py`), its commands, downloads, window files, system services and keychain logins, and what removes the program itself |
-| `version.py`     | `kt --version` report (Python, git, platform, install source)                                                            |
+| `hosting/installs/version.py`     | `kt --version` report (Python, git, platform, install source)                                                            |
 
 The top-level `kt run` entry point invokes `cli/__init__.py:main()` via the
 `pyproject.toml` console script.
@@ -60,9 +60,9 @@ The top-level `kt run` entry point invokes `cli/__init__.py:main()` via the
 ## Dependency direction
 
 Imported only as the process entry point. Imports nearly everything it
-drives: `terrarium/engine` (+ `engine/cli/`),
+drives: `terrarium/engine`, `terminal/launch/`,
 `serving/web`, `serving/desktop`, `session/resume`, `session/store`, `llm/*`,
-`packages/`, `builtins/cli_rich`, `utils/logging`.
+`packages/`, `terminal/rich`, `utils/logging`.
 
 Nothing inside the framework imports `cli/`; it is the top of the graph.
 
@@ -70,9 +70,9 @@ Nothing inside the framework imports `cli/`; it is the top of the graph.
 
 - `cli/__init__.py:main()`: argparse + dispatch
 - `cli/commands.py:COMMANDS`: every command
-- `cli/run.py:run_agent_cli()`: creature / recipe launcher via the engine
-- `cli/resume.py:resume_cli()`: session resume
-- `cli/serve.py:serve_cli()`: detached web server control
+- `cli/run/run.py:run_agent_cli()`: creature / recipe launcher via the engine
+- `cli/resume/resume.py:resume_cli()`: session resume
+- `cli/serve/serve.py:serve_cli()`: detached web server control
 - `cli/config/config.py:config_cli()`: unified profile / backend / key config
 
 ## Notes
@@ -96,4 +96,4 @@ Nothing inside the framework imports `cli/`; it is the top of the graph.
 
 - `../api/README.md`: the HTTP server `kt serve` / `kt web` launches
 - `../serving/README.md`: static frontend / desktop app launcher
-- `run.py`: agent / terrarium execution implementation
+- `run/run.py`: agent / terrarium execution implementation

@@ -9,7 +9,7 @@ from typing import Any
 from kohakuterrarium.api.routes.persistence.lists.kept import raised_now
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.studio.node.sessions.here import ask_here
-from kohakuterrarium.studio.persistence.running import (
+from kohakuterrarium.studio.persistence.resume.running import (
     ask_workers,
     running_session,
     where_running,
@@ -26,16 +26,16 @@ async def running_members(
     service: Any, members: list[ClusterMember], session_dir: Path
 ) -> dict[str, tuple[str, str]]:
     """The members of a saved team that run already."""
-    await ask_workers(service)
-    found: dict[str, tuple[str, str]] = {}
+    paths: dict[str, Path] = {}
     for member in members:
         path = await asyncio.to_thread(
             resolve_session_path_in, member.file or member.sid, session_dir
         )
-        place = await where_running(service, path) if path is not None else None
-        if place is not None:
-            found[member.sid] = place
-    return found
+        if path is not None:
+            paths[member.sid] = path
+    await ask_workers(service, paths.values())
+    places = {sid: await where_running(service, path) for sid, path in paths.items()}
+    return {sid: place for sid, place in places.items() if place is not None}
 
 
 def is_together(

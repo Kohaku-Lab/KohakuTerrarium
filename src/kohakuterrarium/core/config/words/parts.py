@@ -314,12 +314,33 @@ WORDS: dict[str, tuple[str, ...]] = {
         "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
         "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Sub-Agenten",
     ),
-    "What the model of a sub-agent or a compaction costs is not counted for the money limit: KT does not know its price.": (
-        "子代理或壓縮的模型花的錢不算進金額上限：KT 不知道它的價格。",
-        "子代理或压缩的模型花的钱不算进金额上限：KT 不知道它的价格。",
-        "サブエージェントか圧縮のモデルの費用は金額の上限に数えません：KT は価格を知りません。",
-        "하위 에이전트나 압축 모델의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다.",
-        "Was das Modell eines Sub-Agenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht.",
+    "the money limit of ${limit} is reached: ${used} used, ${own} by itself and ${team} by the creatures it spawned ({who})": (
+        "已達 ${limit} 的金額上限：已用了 ${used}，自己 ${own}，它生出的生物 ${team}（{who}）",
+        "已达 ${limit} 的金额上限：已用了 ${used}，自己 ${own}，它生出的生物 ${team}（{who}）",
+        "金額の上限 ${limit} に達しました：${used} を使いました。自分で ${own}、生み出したクリーチャーが ${team}（{who}）",
+        "금액 한도 ${limit}에 도달했습니다: ${used} 사용, 자신이 ${own}, 생성한 크리처가 ${team}({who})",
+        "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, davon ${own} selbst und ${team} von den Kreaturen, die es gestartet hat ({who})",
+    ),
+    "the money limit of ${limit} of {name} is reached": (
+        "已達 {name} 的 ${limit} 金額上限",
+        "已达 {name} 的 ${limit} 金额上限",
+        "{name} の金額の上限 ${limit} に達しました",
+        "{name}의 금액 한도 ${limit}에 도달했습니다",
+        "Die Geldgrenze von ${limit} von {name} ist erreicht",
+    ),
+    "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once {name} is allowed more.": (
+        "{name} 和它底下的生物共用的 ${limit} 金額上限已到。{name} 可以多用一些之後，這個生物就會繼續。",
+        "{name} 和它下面的生物共用的 ${limit} 金额上限已到。{name} 可以多用一些之后，这个生物就会继续。",
+        "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} がもっと使えるようになると、このクリーチャーは続けます。",
+        "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용되면 이 크리처도 계속합니다.",
+        "Die Geldgrenze von ${limit}, die {name} und die Kreaturen darunter teilen, ist erreicht. Diese Kreatur macht weiter, sobald {name} mehr erlaubt ist.",
+    ),
+    "What the model of a sub-agent or a compaction costs is not counted for the money limit: KT does not know its price. You can give it in Settings → Models, under Price; from then on it counts.": (
+        "子代理或壓縮的模型花的錢不算進金額上限：KT 不知道它的價格。你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
+        "子代理或压缩的模型花的钱不算进金额上限：KT 不知道它的价格。你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
+        "サブエージェントか圧縮のモデルの費用は金額の上限に数えません：KT は価格を知りません。設定 → モデル の「価格」で入れられます。それからは数えます。",
+        "하위 에이전트나 압축 모델의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다. 설정 → 모델의 ‘가격’에서 적을 수 있으며, 그때부터 포함됩니다.",
+        "Was das Modell eines Sub-Agenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht. Du kannst ihn unter Einstellungen → Modelle bei „Preis“ angeben; ab dann zählt es.",
     ),
     "What the model of a sub-agent or a compaction costs is not counted for the money limit: a subscription pays for it.": (
         "子代理或壓縮的模型花的錢不算進金額上限：由訂閱支付。",
@@ -328,12 +349,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하위 에이전트나 압축 모델의 비용은 금액 한도에 포함되지 않습니다: 구독으로 지불됩니다.",
         "Was das Modell eines Sub-Agenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: Ein Abo bezahlt es.",
     ),
-    "What {name} costs is not counted for the money limit: KT does not know its price.": (
-        "{name} 花的錢不算進金額上限：KT 不知道它的價格。",
-        "{name} 花的钱不算进金额上限：KT 不知道它的价格。",
-        "{name} の費用は金額の上限に数えません：KT は価格を知りません。",
-        "{name}의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다.",
-        "Was {name} kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht.",
+    "What {name} costs is not counted for the money limit: KT does not know its price. You can give it in Settings → Models, under Price; from then on it counts.": (
+        "{name} 花的錢不算進金額上限：KT 不知道它的價格。你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
+        "{name} 花的钱不算进金额上限：KT 不知道它的价格。你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
+        "{name} の費用は金額の上限に数えません：KT は価格を知りません。設定 → モデル の「価格」で入れられます。それからは数えます。",
+        "{name}의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다. 설정 → 모델의 ‘가격’에서 적을 수 있으며, 그때부터 포함됩니다.",
+        "Was {name} kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht. Du kannst ihn unter Einstellungen → Modelle bei „Preis“ angeben; ab dann zählt es.",
     ),
     "What {name} costs is not counted for the money limit: a subscription pays for it.": (
         "{name} 花的錢不算進金額上限：由訂閱支付。",

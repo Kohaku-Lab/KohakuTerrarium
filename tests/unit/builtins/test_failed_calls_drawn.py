@@ -11,17 +11,17 @@ import pytest
 from kohakutui import App
 from rich.console import Console
 
-from kohakuterrarium.builtins.cli_rich.commit import ScrollbackCommitter, SessionReplay
-from kohakuterrarium.builtins.cli_rich.live_region import LiveRegion
-from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
-from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.replay import replay
-from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.tui.output import TUIOutput
-from kohakuterrarium.builtins.tui.session import TUISession
-from kohakuterrarium.builtins.tui.widgets import ToolBlock
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.core.jobs.job import JobResult
+from kohakuterrarium.terminal.ktui.history.replay import replay
+from kohakuterrarium.terminal.ktui.output import KtuiOutput
+from kohakuterrarium.terminal.ktui.view.view import CreatureView
+from kohakuterrarium.terminal.rich.commit import ScrollbackCommitter, SessionReplay
+from kohakuterrarium.terminal.rich.live_region import LiveRegion
+from kohakuterrarium.terminal.rich.output import RichCLIOutput
+from kohakuterrarium.terminal.textual.output import TUIOutput
+from kohakuterrarium.terminal.textual.session import TUISession
+from kohakuterrarium.terminal.textual.widgets import ToolBlock
 from tests.helpers.waiting import wait_until
 
 JOB = "bash_6ebd80aa"
@@ -67,7 +67,7 @@ async def test_in_ktui():
             screens.append(_rows("\n".join(app.screen())))
         finally:
             app.stop()
-    assert REASON in "".join(screens[0])
+    assert "Ended with code 2" in "".join(screens[0])
     assert screens[0] == screens[1]
 
 

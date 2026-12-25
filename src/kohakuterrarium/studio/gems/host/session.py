@@ -17,7 +17,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.session.machines.holder import HOST_NODE, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.lenient import is_damage
 from kohakuterrarium.studio._runtime import as_engine
@@ -35,7 +35,7 @@ from kohakuterrarium.studio.manage.targets import (
 )
 from kohakuterrarium.studio.manage.unattended import GATE, clear_started, mark_started
 from kohakuterrarium.studio.manage.views import sessions, with_file
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
 from kohakuterrarium.studio.sessions.owner import record_owner
@@ -177,6 +177,8 @@ class GemSession:
                 return
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             if self.creature is not None:
+                self.creature.agent.reads_later.is_resting = None
+                self.creature.agent.reads_later.look()
                 await agent_toggle_plugin(
                     self.creature.agent, GemsPlugin.name, False, by_hand=False
                 )
@@ -310,6 +312,7 @@ class GemSession:
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
+        agent.reads_later.is_resting = self._is_resting
         agent.outage.clock = self._clock
         if agent._path_guard.mode == "warn":
             # No folder is outside for somebody who looks after all of them.
@@ -325,6 +328,10 @@ class GemSession:
                 await agent_toggle_plugin(agent, name, wanted, by_hand=False)
         if self._desk.prompt() not in agent.get_system_prompt():
             agent.refresh_system_prompt()
+
+    def _is_resting(self) -> bool:
+        until = self._gem.state.rest_until
+        return until is not None and until > self._clock.now()
 
     def _folder(self) -> str:
         """Where it starts: what its user named first, the account's folder, or its own."""

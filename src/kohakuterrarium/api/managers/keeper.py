@@ -12,20 +12,20 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from kohakuterrarium.api.account_folder import account_folder
-from kohakuterrarium.api.auth.db import connection
-from kohakuterrarium.api.auth.first_admin import (
+from kohakuterrarium.api.auth.accounts.first_admin import (
     active_users,
     earlier_session_dirs,
 )
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.users import get_user_by_id
+from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.scopes import AccountShutError, _user_session_dir
-from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.api.auth.nodes.scopes import AccountShutError, _user_session_dir
+from kohakuterrarium.api.caller.account_folder import account_folder
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.api.managers.facts import server_facts
+from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.laboratory._internal.client import RequestAbortedError
-from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.studio.node.sessions.news import tell_asked
 from kohakuterrarium.terrarium.service.node.link import NodeLostError

@@ -15,7 +15,7 @@ from fastapi import Depends
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.serving.process_metrics import added_up, get_aggregator
+from kohakuterrarium.hosting.process_metrics import added_up, get_aggregator
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, record_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -61,7 +61,7 @@ async def read_metrics(service: TerrariumService) -> dict[str, Any]:
     parts = list(told.values())
     if directory_of(service) is None:
         # Creatures of this computer count in this process.
-        parts.append(get_aggregator().told())
+        parts.append(await run_in_io_executor(get_aggregator().told))
     gauges = await run_in_io_executor(_session_gauges, service)
     gauges["mcp_servers_connected"] = sum(connections.values())
     gauges["jobs_running"] = sum(jobs.values())

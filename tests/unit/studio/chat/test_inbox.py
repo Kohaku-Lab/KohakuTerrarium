@@ -7,7 +7,7 @@ import pytest
 from kohakuterrarium.studio.chat import inbox, texts
 from kohakuterrarium.studio.chat.record import GROUP, MINE, ChatRecord, Place
 
-from tests.helpers.fake_chat import until
+from tests.helpers.managers.fake_chat import until
 from tests.unit.studio.chat.conftest import collect
 
 
@@ -151,6 +151,17 @@ async def test_an_outage_is_tried_through_and_said_once(dm, chat):
     await until(lambda: dm.door.record.heard and dm.door.record.heard[0].handed)
     dm.finish(failed=True)
     await until(lambda: len(_sorry(chat)) == 2)
+
+
+async def test_a_money_limit_names_the_way_on_and_is_not_tried_again(dm, chat):
+    dm.write("dm", "ann", "hi")
+    await until(lambda: dm.listener.heard)
+    dm.door.inbox.began(dm.door.record.heard[0].key)
+    dm.door.inbox.ended(failed=True, money={"limit": "1.50", "more": "2.00"})
+    await until(lambda: len(chat.texts("dm")) == 2)
+    said = chat.texts("dm")[-1]
+    assert all(part in said for part in ("$1.50", "$2.00", "/more"))
+    assert dm.door.record.heard[0].again_at > dm.clock.now() + max(inbox.RETRY_S)
 
 
 async def test_the_model_is_back_before_the_next_try(dm, monkeypatch):

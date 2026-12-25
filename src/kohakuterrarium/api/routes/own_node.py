@@ -11,17 +11,20 @@ from fastapi import Depends, HTTPException
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.deps import get_node
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.laboratory.node.apart.keeper import READY
-from kohakuterrarium.laboratory.node.apart.node import ApartNode
-from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.machines.node.apart.keeper import READY
+from kohakuterrarium.machines.node.apart.node import ApartNode
+from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.room import has_no_room
+from kohakuterrarium.utils.platform.disk_room import has_no_room
 
 router = Router()
 
 
 def node_state(node: HostNode | None) -> dict[str, Any]:
-    """What a page shows of ``node``; ``since`` is a time of day in seconds."""
+    """What a page shows of ``node``; ``since`` is a time of day in seconds.
+
+    One that ``hangs`` is busy for so long that it may never answer again.
+    """
     if not isinstance(node, ApartNode):
         return {"separate": False, "state": READY}
     status = node.keeper.status
@@ -33,6 +36,7 @@ def node_state(node: HostNode | None) -> dict[str, Any]:
         "exit_code": status.exit_code,
         "next_try": status.next_try and int(status.next_try),
         "left_out": [Path(path).stem for path in status.left_out],
+        "hangs": status.hangs,
     }
 
 

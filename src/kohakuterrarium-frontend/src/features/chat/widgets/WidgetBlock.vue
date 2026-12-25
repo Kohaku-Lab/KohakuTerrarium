@@ -59,11 +59,11 @@
 import { computed, onErrorCaptured, ref, watch } from "vue"
 import { ElButton, ElDialog } from "element-plus"
 
-import { effectiveSurface, findWidgetRenderer, widgetBare, widgetHidden } from "@/ext/kinds/widgets.js"
+import { effectiveSurface, findWidgetRenderer, widgetBare, widgetHidden } from "@/ext/kinds/chat/widgets.js"
 import { ensureBuiltinWidgetRenderers } from "./builtin.js"
 import "./builtinViews.js"
 import { provideWidget, useWidgetSurfaceOpener } from "./useWidget.js"
-import { legacyKindOf } from "./widgetModel.js"
+import { legacyKindOf } from "@/state/message/widgetModel.js"
 import { useSharedT } from "@/platform/i18n/sharedT"
 
 const t = useSharedT()

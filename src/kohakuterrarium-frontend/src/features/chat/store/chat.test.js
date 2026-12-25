@@ -3,12 +3,12 @@ import { computed, isReactive } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
-import { useInstancesStore } from "@/features/shell/store/instances"
-import { subscribeAttentionEdges } from "@/features/attention/store/attention"
+import { useInstancesStore } from "@/state/sessions/instances"
+import { subscribeAttentionEdges } from "@/state/attention/attention"
 import { _replayEvents, useChatStore } from "./chat.js"
-import { workForScope, clearAttentionRegistry } from "@/features/attention/store/attention.js"
+import { workForScope, clearAttentionRegistry } from "@/state/attention/attention.js"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useNotificationsStore } from "@/state/attention/notifications"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -151,6 +151,32 @@ describe("chat store — websocket ownership", () => {
 
       expect(sockets).toHaveLength(1)
       expect(chat.wsStatus).toBe("closed")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("connects at once to a session that runs again, however long it has tried in vain", () => {
+    vi.useFakeTimers()
+    try {
+      const sockets = installFakeWebSocket()
+      const chat = useChatStore()
+      const instance = {
+        id: "back",
+        graph_id: "back",
+        type: "creature",
+        creatures: [{ name: "kohaku" }],
+        channels: [],
+      }
+      chat.initForInstance(instance)
+      for (let tries = 0; tries < 6; tries++) {
+        sockets.at(-1).onclose()
+        vi.advanceTimersByTime(10000)
+      }
+      sockets.at(-1).onclose()
+      const before = sockets.length
+      chat.initForInstance(instance)
+      expect(sockets).toHaveLength(before + 1)
     } finally {
       vi.useRealTimers()
     }

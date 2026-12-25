@@ -7,12 +7,12 @@ from contextlib import contextmanager
 from typing import TextIO
 
 from kohakuterrarium.builtins.prompt_line import prompt_line
+from kohakuterrarium.core.conversation.file_note import FILE_NOTE
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.model import how_to_answer, in_full
-from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -28,6 +28,7 @@ trigger_name = deferred("kohakuterrarium.builtins.command_words.trigger:trigger_
 file_note_line = deferred("kohakuterrarium.builtins.outputs.file_note:file_note_line")
 many = deferred("kohakuterrarium.builtins.plain_words:many")
 say = deferred("kohakuterrarium.builtins.plain_words:say")
+said_beside = deferred("kohakuterrarium.builtins.command_words.turn_error:said_beside")
 
 _FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
 
@@ -234,7 +235,7 @@ class StdoutOutput(BaseOutputModule):
         job_id = metadata.get("job_id", "")
         status = say("error" if metadata.get("error") else "side conversation")
         started = activity_type == "btw_started"
-        text = say(detail) if started else detail or str(metadata.get("error") or "")
+        text = say(detail) if started else said_beside(detail, metadata)
         self._begin()
         _write_safe(sys.stdout, f"\n[btw {job_id} · {status}]\n{text}\n[/btw]\n")
         _flush_safe(sys.stdout)

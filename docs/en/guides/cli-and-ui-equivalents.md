@@ -37,6 +37,7 @@ Legend:
 | `kt config mcp list/add/delete` | Settings → **MCP Servers** | ✅ |
 | `kt config mcp edit` | Settings → MCP Servers → row **Edit** button → modal | ✅ |
 | `kt config spawn show/set` | Settings → **Behaviour** → How many creatures a creature may add | ✅ |
+| `kt config attention show/set` | Settings → **Behaviour** → Messages in a channel | ✅ |
 | `kt config node show/set` | Settings → **Behaviour** → **Advanced** → Where creatures run | ✅ |
 | `kt config logs show/set` | Settings → **Files** → Log files | ✅ |
 | `kt config compaction show/set` | Settings → **Models** → Model for compaction, Compact while idle | ✅ |
@@ -57,7 +58,7 @@ Legend:
 | `kt history search/index` | The same as `kt search` and `kt embedding` | ✅ |
 | `kt history rebuild` | None: nothing may have the session open | 🔧 |
 | `kt drive ...` | **Drives** of an open session; History → **View** → **Drives** for a saved one | ✅ |
-| `kt link invite/list/remove` | **+** in the list of agents → **Outside agent**, see [Symbionts](symbionts.md) | ✅ |
+| `kt link add/invite/list/remove` | **+** in the list of agents → **Claude Code, Codex, agy …**, see [Connect Claude Code, Codex, agy and others](connect-agents.md) | ✅ |
 | `kt gems ...` | The **Gems** row of the sidebar, see [Gems](gems.md) | ✅ |
 
 ## Packages

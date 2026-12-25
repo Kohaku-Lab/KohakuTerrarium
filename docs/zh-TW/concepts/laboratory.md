@@ -94,7 +94,7 @@ Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
 執行同一個 `Terrarium` class，工作階段儲存佈局也相同；它們**主動往外連**，
 而不是接受連線。
 
-`laboratory/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
+`machines/node/host.py:HostNode` 持有屬於一個主機的一切：引擎、service、
 已連線的 worker，以及它們工作階段的副本。沒有帳號的伺服器只有一個。啟用
 [使用者帳號](../guides/authentication.md#第-4-層使用者帳戶)時每個帳號有自己的，
 彼此不共用任何東西。設定 → **機器** 的開關和 `--mode lab-host` 為所有帳號的 worker 開啟同一個位址；
@@ -118,7 +118,7 @@ gRPC、不是原始 TCP、也不是 QUIC。三個原因：
 
 WebSocket 對設計來說並非 load-bearing：[傳輸層](#四個層級)
 是一個小 Protocol，`InProcTransport` 也實作它（每個測試都會用）。
-換成 QUIC 或 Unix socket 只需要寫一份新的 `_internal/transport_*.py`。
+換成 QUIC 或 Unix socket 只需要寫一份新的 `laboratory/_internal/transport_*.py`。
 
 ## 封包系統
 
@@ -152,10 +152,10 @@ Header 是 msgpack（小、schema 彈性、快）。Payload 是任意 bytes，
 
 | 層級 | 關注點 | 關鍵檔案 |
 |------|---------|-----------|
-| **L1** Transport | 節點之間的 byte stream（WebSocket 或程序內） | `_internal/transport/ws.py`, `_internal/transport/inproc.py` |
-| **L2** Envelope | 成幀、路由 metadata、簽章 | `_internal/envelope.py` |
-| **L3** Connection | handshake、heartbeat、定址、成員管理 | `_internal/host.py`, `_internal/client.py`, `_internal/protocol.py` |
-| **L4** Verbs | 使用者可見的傳遞原語 + APP 命名空間 | `verbs.py` (`Channel`, `Topic`), `_internal/app/` (`AppMessage`) |
+| **L1** Transport | 節點之間的 byte stream（WebSocket 或程序內） | `laboratory/_internal/transport/ws.py`, `laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | 成幀、路由 metadata、簽章 | `laboratory/_internal/envelope.py` |
+| **L3** Connection | handshake、heartbeat、定址、成員管理 | `laboratory/_internal/host.py`, `laboratory/_internal/client.py`, `laboratory/_internal/protocol.py` |
+| **L4** Verbs | 使用者可見的傳遞原語 + APP 命名空間 | `laboratory/verbs.py` (`Channel`, `Topic`), `laboratory/_internal/app/` (`AppMessage`) |
 
 ### Envelope 種類
 
@@ -214,7 +214,7 @@ Studio 永遠不需要知道一隻生物住在程序內還是遠端機器上。
 包括 worker-2 上的 listener，就好像兩隻生物住在同一個程序裡
 一樣。Lab 用兩個機制達成這點：
 
-- **跨節點 connect**（`terrarium/multi_node/replication.py`）。
+- **跨節點 connect**（`terrarium/multi_node/channels/replication.py`）。
   當使用者呼叫 `service.connect(creatureA, creatureB)` 且兩隻
   生物住在不同 worker 時，主機會：
   1. 在兩個 worker 的圖上各加一個頻道物件。
@@ -249,6 +249,11 @@ Studio 永遠不需要知道一隻生物住在程序內還是遠端機器上。
 節點執行自己的那一部分。主機只替節點自己執行的生物回答。只在一個節點上的圖
 只在啟動生物之前詢問主機，因為另一個節點上可能正有一隻在啟動。
 
+`/fork` 不論在哪裡輸入，也會詢問主機（`studio.fork`）。主機有每一部分的副本，所以複製的
+是整個團隊，新工作階段存在主機上。全部都在主機上的工作階段，則在它執行的地方複製。
+
+任何節點上的外掛想知道它記著的工作階段後來怎麼樣了（例如使用者刪掉了它），也由主機回答（`studio.sessions`），因為列表在主機上。
+
 - 變更需要的節點離線時，什麼都不會變更，回答會說明它從何時起離線；之後也不會補做。
   `group_send` 訊息則會等待。
 - 移除一隻生物時，如果它某個孩子所在的節點離線，那個孩子會在節點回來時交給上一層的
@@ -272,7 +277,7 @@ Lab 中最獨特的設計選擇是持久化的運作方式。
 都先落在那個檔案。
 
 worker 在掛上 store 的當下，也會安裝一個
-**`SessionEventTee`**（`session/sync.py`）。Tee 會：
+**`SessionEventTee`**（`session/sync/send.py`）。Tee 會：
 
 1. 同步快照 store 的 `meta` 並把它當成第一則線路訊息排入佇列。
 2. 訂閱 store 的 append callback。
@@ -409,7 +414,7 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，
 衍生的生物（SDK 情境，以及使用者用 `--home-dir` 隔離 worker
 磁碟的 recipe）通常在這台機器上沒有資料夾可以載入。為了讓那些
 生物可以在任何節點恢復，worker 的 `_ensure_store_meta`
-（`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）透過
+（`src/kohakuterrarium/machines/answers/_worker_session.py`）透過
 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在
 `meta["config_snapshot"]` 下。工作階段的圖清單替每隻生物保存同樣的
 內容，恢復時照它重建。只有沒有清單的工作階段，才在 folder 存在時用
@@ -465,7 +470,7 @@ Cluster member 清單在 `stop_session` 時被持久化到每個 member
 的鏡像 meta，所以 cluster 可以從任何一個 member 的存檔自動
 被探索出來（route 在省略 `members` 時就會這麼做）。
 
-**這個流程被 `tests/e2e/test_multinode_journey.py` 的步驟
+**這個流程被 `tests/e2e/machines/test_journey.py` 的步驟
 *32g CF-6 cluster resume* 做端到端測試**：它在 w1 生 alpha、
 w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推過
 這座橋、刪掉兩個 active session、然後透過 members API resume，

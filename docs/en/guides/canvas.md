@@ -25,7 +25,7 @@ version, and you can go back to any of them.
 | Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card on the page **Pearls** | `/pearls` → the pearl → `d` | |
 | Put a code block on it | **Open in canvas** on the block | | |
 | Switch it off or on for a running creature | `/plugin disable ui.apps` in its chat | the same | |
-| Give it to a creature in every client | **Studio** → the creature → **What it can do** | | `canvas` under `tools:` in its config |
+| Give it to a creature in every client | **Studio** → the creature → **What it is made of** → **Tools** | | `canvas` under `tools:` in its config |
 
 It is on by default. The creatures of `kt-biome` can also make pearls while you talk to them in the
 terminal. In ktui, `/pearls` lists those of every session: a document or code is read there, with its

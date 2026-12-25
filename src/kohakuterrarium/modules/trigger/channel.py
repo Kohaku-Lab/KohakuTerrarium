@@ -3,18 +3,22 @@
 import asyncio
 from collections import defaultdict
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import (
+    UNREAD,
     AgentChannel,
+    ChannelMessage,
     ChannelRegistry,
     ChannelSubscription,
     short_id,
 )
-from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.events import LATER, EventType, TriggerEvent
 from kohakuterrarium.core.session import get_channel_registry
 from kohakuterrarium.llm.message import TextPart, normalize_content_parts
 from kohakuterrarium.modules.trigger.base import BaseTrigger
+from kohakuterrarium.modules.trigger.channel_text import read_now_too
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -112,6 +116,10 @@ class ChannelTrigger(BaseTrigger):
         self.on_arrival: Callable[["ChannelTrigger"], None] | None = None
         # Gives a line to add to the first message that is read.
         self.first_note: Callable[[], str] | None = None
+        # Says whether a message waits and opens no turn by itself.
+        self.reads_later: Callable[[ChannelMessage], bool] | None = None
+        # Names the others who read a message now too.
+        self.read_with: Callable[[ChannelMessage], list[str]] | None = None
 
     async def _on_start(self) -> None:
         """Resolve registry on start."""
@@ -221,6 +229,24 @@ class ChannelTrigger(BaseTrigger):
             events.append(self._message_to_event(msg))
         return events
 
+    def recorded_event(self, row: dict[str, Any]) -> TriggerEvent:
+        """The event of a message as the session recorded it."""
+        return self._message_to_event(
+            ChannelMessage(
+                sender=row.get("sender") or "",
+                content=row.get("content") or "",
+                metadata=dict(row.get("metadata") or {}),
+                timestamp=datetime.fromtimestamp(row.get("ts") or 0),
+                message_id=row.get("message_id") or "",
+                reply_to=row.get("reply_to"),
+                channel=self.channel_name,
+                sender_id=row.get("sender_id"),
+                quote=row.get("quote"),
+                attention=row.get("attention"),
+            ),
+            is_new=False,
+        )
+
     def _should_skip(self, msg: Any) -> bool:
         """Return whether sender filters exclude a delivered message."""
         if self.filter_sender and msg.sender != self.filter_sender:
@@ -233,7 +259,7 @@ class ChannelTrigger(BaseTrigger):
             return True
         return False
 
-    def _message_to_event(self, msg: Any) -> TriggerEvent:
+    def _message_to_event(self, msg: Any, *, is_new: bool = True) -> TriggerEvent:
         """Build an event whose prompt carries the text and whose content keeps media parts."""
         media: list[Any] = []
         if isinstance(msg.content, list):
@@ -247,8 +273,11 @@ class ChannelTrigger(BaseTrigger):
         answered = self._answered(msg)
         if answered:
             content = f"{answered}\n{content}" if content else answered
+        later = self.reads_later is not None and self.reads_later(msg)
         note = self.first_note() if self.first_note is not None else ""
         self.first_note = None
+        if is_new and not later and self.read_with is not None:
+            note = "\n".join(filter(None, [read_now_too(self.read_with(msg)), note]))
         if note:
             content = f"{content}\n{note}" if content else note
         event_prompt = self._render_prompt(msg, content)
@@ -268,6 +297,9 @@ class ChannelTrigger(BaseTrigger):
                 "answered": answered,
                 "note": note,
                 **msg.metadata,
+                "sender_id": msg.sender_id,
+                UNREAD: (msg.attention or {}).get(UNREAD) or [],
+                LATER: later,
             },
         )
         if event_prompt is not None:

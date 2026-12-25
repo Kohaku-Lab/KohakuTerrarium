@@ -8,6 +8,8 @@ import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.history.inbound import RESTARTED, as_shown
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.studio.sessions.live.after_start import crashed
 from kohakuterrarium.studio.sessions.live.run_classes import (
     CONTINUE_NUDGE,
     GO_ON,
@@ -15,6 +17,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     lost_text,
     read_killed_jobs,
     read_run_classes,
+    read_whole_run,
 )
 from kohakuterrarium.terrarium import Terrarium
 from tests.helpers.waiting import wait_until
@@ -98,6 +101,34 @@ def test_a_cut_off_turn_keeps_its_restart_until_the_next_one(tmp_path, monkeypat
     rs.leave_to_user(store, "a")
     assert found() is None
     store.close(update_status=False)
+
+
+def test_the_end_of_the_node_process_alone_is_told_from_a_restart(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "s.kohakutr"
+    monkeypatch.setattr(rs, "BOOT_ID", "node")
+    store = SessionStore(str(path))
+    store.init_meta("s", "agent", "", ".", ["a"])
+    rs.set_lifecycle(store, live=True)
+    rs.write_run(store, "a", rs.STARTED)
+    store.close(update_status=False)
+    where = {"session_id": "s", "session_dir": str(tmp_path)}
+    live_sessions().add(path, **where, boot_id="node")
+    # The server asks, a process of its own.
+    monkeypatch.setattr(rs, "BOOT_ID", "server")
+    assert not read_whole_run(path)["crashed"]
+    assert crashed(tmp_path, "other") == set()
+    assert not read_whole_run(path)["crashed"]
+    assert len(crashed(tmp_path, "node")) == 1
+    assert read_whole_run(path)["crashed"]
+    # The next process has it, and then all of KT ends: that is a restart.
+    monkeypatch.setattr(rs, "BOOT_ID", "next")
+    store = SessionStore(str(path))
+    rs.set_lifecycle(store, live=True)
+    store.close(update_status=False)
+    live_sessions().add(path, **where, boot_id="next")
+    assert not read_whole_run(path)["crashed"]
 
 
 def test_a_turn_that_ended_with_its_host_in_this_boot_was_cut_off(tmp_path):

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "./chat.js"
 import { isMediaPinned } from "@/features/chat/tools/pinnedMedia.js"
-import { isOpenQuestion, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
-import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/widgets"
+import { isOpenQuestion, widgetFromMessage } from "@/state/message/widgetModel"
+import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/chat/widgets"
 
 let storage
 beforeEach(() => {

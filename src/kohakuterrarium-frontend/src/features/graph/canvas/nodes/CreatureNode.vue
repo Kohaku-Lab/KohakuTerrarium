@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
+  <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']" :data-control="`graph.node:${c.name}`">
     <NodePorts :node-id="id" kind="creature" :name="c.name" :direction="data.direction" :lit="data.litPort" />
 
     <CardFigure :creature="c" :dimmed="!!data.dimmed" :open="!!data.open" />
@@ -40,17 +40,17 @@
 import { computed, inject } from "vue"
 import { useVueFlow } from "@vue-flow/core"
 
-import GuestMark from "@/design/GuestMark.vue"
+import GuestMark from "@/design/marks/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import StatusSign from "@/features/graph/canvas/nodes/StatusSign.vue"
 import NodePorts from "@/features/graph/canvas/ports/NodePorts.vue"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import CardFigure from "@/features/looks/graph/CardFigure.vue"
 import { lodForZoom } from "@/features/graph/graphTheme"
-import { ASKS_FRAME, asksUser, shownStatus, statusStyle } from "@/features/session/model/creatureStatus"
+import { ASKS_FRAME, asksUser, shownStatus, statusStyle } from "@/state/sessions/members/creatureStatus"
 import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
-import GraphSlots from "@/ext/kinds/GraphSlots.vue"
+import GraphSlots from "@/ext/kinds/graph/GraphSlots.vue"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { useI18n } from "@/platform/i18n/i18n"
 

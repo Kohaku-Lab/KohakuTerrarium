@@ -10,6 +10,7 @@ from kohakuterrarium.core.agent.model_room import (
     follow_model_server,
     tell_what_was_missing,
 )
+from kohakuterrarium.core.agent.turn.later import LATER, is_later
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
     AgentOutputWiringMixin,
@@ -20,7 +21,7 @@ from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
     run_pre_tool_dispatch,
 )
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.agent.turn.waiting import is_mail
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
@@ -42,7 +43,7 @@ from kohakuterrarium.core.compact.idle.watch import IdleCompaction
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.event_inbox import (
+from kohakuterrarium.core.incoming.inbox import (
     EventEnvelope,
     TurnOutcome,
     keeps_own_turn,
@@ -54,8 +55,8 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.memory.store import notes_of
-from kohakuterrarium.core.outage import Tries, Woken, service_back_event
-from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.recovery.outage import Tries, Woken, service_back_event
+from kohakuterrarium.core.incoming.pending import stamp_pending_id
 from kohakuterrarium.core.spoken import SpokenText
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.cost import cost_fields
@@ -72,7 +73,7 @@ from kohakuterrarium.parsing import (
 )
 from kohakuterrarium.session.pearls.generated import keep_answered_picture
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import says_yes
+from kohakuterrarium.utils.wording.carried import says_yes
 
 logger = get_logger(__name__)
 
@@ -229,6 +230,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             logger.info("Rejecting ingress while paused", event_type=event.type)
             return None
 
+        if ctx.get(LATER):
+            stamp_pending_id(event)
+            self._put_in_inbox(EventEnvelope(event, capture=capture))
+            return None
+
         joins = (
             not is_rerun
             and not keeps_own_turn(event)
@@ -257,7 +263,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
     def _put_in_inbox(self, env: EventEnvelope) -> None:
         """Queue an event; a word of the user ends the waiting for a model's service."""
-        if (env.event.context or {}).get("insert_front"):
+        if is_later(env.event):
+            self.reads_later.hold(env)
+        elif (env.event.context or {}).get("insert_front"):
             self._event_inbox.put_front([env])
         else:
             self._queue_event(env)
@@ -279,6 +287,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self._answered_events = 0
         self._last_turn_text = []
         self._turn_stopped = ""
+        self._turn_held = False
         self._turn_worked = False
         # Fresh turn — forget the previous turn's backgrounded jobs so the
         # output-wiring guard only defers on work THIS turn spawns.
@@ -750,11 +759,14 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # results are appended (so the native assistant.tool_calls →
         # role=tool pairing stays intact) and BEFORE the next LLM round
         # so the model sees the new input.
-        if not feedback_parts and not native_results_added:
+        ending = not feedback_parts and not native_results_added
+        if ending:
             # The turn ends here unless another message joins it.
             active_run = getattr(self, "_active_event_run", None)
             self._answered_events = len(active_run or ())
-        injected_count = await self._drain_mid_turn_pending_inputs(controller)
+        injected_count = await self._drain_mid_turn_pending_inputs(
+            controller, ending=ending
+        )
         if injected_count:
             native_results_added = True
 

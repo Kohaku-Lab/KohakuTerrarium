@@ -37,6 +37,8 @@ class TeamThen:
     # Everybody of whom the steps tell when they left.
     told: set[str] = field(default_factory=set)
     is_changed: bool = False
+    # Whether the steps tell everything since ``moment``.
+    is_known: bool = False
 
     @property
     def names(self) -> list[str]:
@@ -57,11 +59,17 @@ class TeamThen:
             meta["channel_renames"] = [one for one in renames if one["new"] in there]
 
 
-def team_then(source: Any, moment: float, who: str = "") -> TeamThen:
+def team_then(
+    source: Any, moment: float, who: str = "", at_event_id: int | None = None
+) -> TeamThen:
     """The team that the session ``source`` had at ``moment`` (blocking).
 
     Where it was several teams that became one later, it is that of ``who``.
+    ``at_event_id``, the event that ends the cut, says which of the changes in that very
+    moment came before it, unless files were copied into this one: their ids are of others.
     """
+    if source.meta.get("merged_at") or source.meta.get("split_at"):
+        at_event_id = None
     present = source.meta.get(MANIFEST_KEY)
     present = dict(present) if isinstance(present, Mapping) else None
     rows = {
@@ -72,15 +80,19 @@ def team_then(source: Any, moment: float, who: str = "") -> TeamThen:
     steps = steps_of(rows.items())
     since = source.state.get(SINCE_KEY)
     known = {} if since is None else {SINCE_KEY: since}
+    is_known = since is not None and since <= moment
     if not steps:
-        return TeamThen(present, known)
+        return TeamThen(present, known, is_known=is_known)
     main = present["graph_id"] if present else steps[0][1]["graph"]
     graphs = {main: shape_of(present or {})}
     left: dict[str, Mapping[str, Any]] = {}
     head = steps[0][1]["before"][0]["head"]
     undone = 0
     for _key, step in steps:
-        if step["ts"] <= moment:
+        if step["ts"] < moment or (
+            step["ts"] == moment
+            and (at_event_id is None or step.get("event", 0) < at_event_id)
+        ):
             break
         undone += 1
         if (after := graphs.pop(step["graph"], None)) is None:
@@ -93,7 +105,7 @@ def team_then(source: Any, moment: float, who: str = "") -> TeamThen:
             main = step["before"][0]["graph"]
     chosen = next((one for one, g in graphs.items() if who in g["creatures"]), main)
     team = graphs.pop(chosen)
-    then = TeamThen(present, is_changed=undone > 0)
+    then = TeamThen(present, is_changed=undone > 0, is_known=is_known)
     then.apart = {key for one in graphs.values() for key in one["creatures"]}
     then.told = {
         key for _, step in steps for one in step["before"] for key in one["left"]

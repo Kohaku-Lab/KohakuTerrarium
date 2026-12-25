@@ -60,8 +60,12 @@ def with_transport(
 
 
 def _kept_alive() -> list[tuple[int, int, int]]:
-    """Signs of life each minute: a company's network drops a silent connection."""
-    names = {"TCP_KEEPINTVL": 60, "TCP_KEEPCNT": 5, "TCP_KEEPIDLE": 60}
+    """Signs of life after half a minute of silence.
+
+    They hold a connection open through a network that drops silent ones, and end one
+    whose other side is gone, as after a change of the address, within 90 seconds.
+    """
+    names = {"TCP_KEEPIDLE": 30, "TCP_KEEPINTVL": 10, "TCP_KEEPCNT": 6}
     known = [(getattr(socket, name, None), value) for name, value in names.items()]
     return [
         (socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1),

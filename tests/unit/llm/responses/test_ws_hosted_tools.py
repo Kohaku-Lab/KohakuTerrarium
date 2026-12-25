@@ -17,8 +17,8 @@ from kohakuterrarium.llm.responses.ws import (
 from kohakuterrarium.llm.responses.ws_recovery import WSRecovery
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
-from tests.helpers.native_image_gen import NativeImageGenTool
-from tests.helpers.response_socket import (
+from tests.helpers.models.native_image_gen import NativeImageGenTool
+from tests.helpers.models.response_socket import (
     ASSIST1,
     USER1,
     USER2,

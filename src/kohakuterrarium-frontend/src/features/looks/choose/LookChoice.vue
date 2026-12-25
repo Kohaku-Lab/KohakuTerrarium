@@ -23,8 +23,8 @@
 import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { LINK } from "@/features/gems/setup/words"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { LINK } from "@/design/settings/formText"
+import { useGemsStore } from "@/state/gems/gems"
 import { looksAPI } from "@/features/looks/own/api"
 import OwnLook from "@/features/looks/own/OwnLook.vue"
 import { allLooks, lookName } from "@/features/looks/store/catalog"

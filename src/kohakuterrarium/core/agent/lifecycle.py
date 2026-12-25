@@ -98,6 +98,7 @@ class AgentLifecycleMixin:
         answers somebody else goes on. False when nothing was stopped.
         """
         self._event_inbox.set_aside(is_from_teammate)
+        self.reads_later.leave_to_next()
         run = getattr(self, "_active_event_run", None) or []
         others = any(not is_from_teammate(env.event) for env in run)
         if not run or (only_that and others):
@@ -138,7 +139,7 @@ class AgentLifecycleMixin:
         if self._session_output is not None:
             self._session_output.mark_paused(self._paused)
 
-    def keep_first_task(self, known: dict[str, bool | None]) -> None:
+    def keep_first_task(self, known: dict[str, Any]) -> None:
         """Have the session know what this creature owes its creator."""
         if self._session_output is not None:
             self._session_output.mark_first_task(known)

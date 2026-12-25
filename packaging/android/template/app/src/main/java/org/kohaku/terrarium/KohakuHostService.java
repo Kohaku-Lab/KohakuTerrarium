@@ -86,7 +86,7 @@ public class KohakuHostService extends Service {
 
     // How long the main thread may wait for Python in onDestroy; input
     // that is not handled for 5 s counts as "not responding".  Python
-    // needs PHONE_REQUESTS_SECONDS (serving/ending.py) and the saving.
+    // needs PHONE_REQUESTS_SECONDS (hosting/ending.py) and the saving.
     private static final long DESTROY_WAIT_MS = 4000;
     // After onTimeout the system allows "a few seconds" until stopSelf.
     private static final long TIMEOUT_WAIT_MS = 5000;
@@ -274,7 +274,7 @@ public class KohakuHostService extends Service {
 
     /**
      * Boot CPython via Chaquopy on a worker thread, then call
-     * ``kohakuterrarium.launcher.android.main()`` which binds
+     * ``kohakuterrarium.serving.android.main()`` which binds
      * uvicorn + writes the port file.
      */
     private void bootPython() {
@@ -334,13 +334,14 @@ public class KohakuHostService extends Service {
                     {"KT_PROFILE", "mobile"},
                     {"KT_CONFIG_DIR", configDir.getAbsolutePath()},
                     {"KT_SANDBOX_BIN_DIR", sandboxBinDir},
+                    {"KT_NATIVE_LIB_DIR", nativeLibDir},
                     {"KT_PORT_FILE", portFile.getAbsolutePath()},
                     {"KT_SERVE_PORT", "8001"},
                 };
                 for (String[] pair : variables) {
                     environ.callAttr("__setitem__", pair[0], pair[1]);
                 }
-                py.getModule("kohakuterrarium.launcher.android")
+                py.getModule("kohakuterrarium.serving.android")
                     .callAttr("main");
             } catch (Throwable t) {
                 Log.e(TAG, "Python host crashed", t);

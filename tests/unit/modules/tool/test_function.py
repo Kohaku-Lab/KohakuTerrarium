@@ -80,3 +80,20 @@ def test_the_use_of_the_network_is_what_the_function_declares(declared, seen):
     for wrapped in (FunctionTool(_repeat, **declared), tool(**declared)(_repeat)):
         found = (wrapped.url_arguments, wrapped.network_hosts, wrapped.network_access)
         assert found == seen
+
+
+@pytest.mark.parametrize(
+    ("declared", "always", "once", "twice"),
+    [
+        ({}, False, False, False),
+        ({"changes_nothing": True}, True, False, False),
+        ({"changes_nothing": lambda args: args["count"] == 1}, False, True, False),
+        # a word that is not a plain yes does not let a call pass
+        ({"changes_nothing": lambda args: "yes"}, False, False, False),
+    ],
+)
+def test_what_a_function_says_of_changes(declared, always, once, twice):
+    for wrapped in (FunctionTool(_repeat, **declared), tool(**declared)(_repeat)):
+        assert wrapped.changes_nothing is always
+        assert wrapped.only_reads({"count": 1}) is once
+        assert wrapped.only_reads({"count": 2}) is twice

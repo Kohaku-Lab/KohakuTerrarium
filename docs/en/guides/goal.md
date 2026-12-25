@@ -22,7 +22,7 @@ until your next message, `/goal pause` until you resume it.
 `/goal` needs no setup: it is on in the page, the desktop app, ktui, `kt run` and
 a `Terrarium` of your own. It is a composition on top of the generic
 [Drive](../concepts/multi-agent/drive.md) runtime: `GoalPlugin`
-(`kohakuterrarium.builtins.plugins.goal`) adds the command, and
+(`kohakuterrarium.terrarium.drive.goal_plugin`) adds the command, and
 `GoalDriveRegistration` (`kohakuterrarium.terrarium.drive.goal`) the kind of Drive
 called `goal`. Everything `/goal` does is also reachable through the Drive tools
 and APIs in the [programmatic guide](programmatic-drive.md).
@@ -239,6 +239,19 @@ when it goes on. It goes on at once when the creature gets any other turn, such
 as your message or a timer, when you change or wake the Drive, and after the next turn
 that does something the pause is over.
 
+## A Drive waits for the work its creature gave away
+
+When the creature ends its turn while creatures it spawned, or its own background
+jobs, still work, the Drive gives it no further turn. It goes on when one of them
+writes to it, ends or fails, and at the latest when none of them works any more.
+This holds for creatures on other machines too; one whose machine is away counts
+as working. A server that runs in the background and only waits for connections is
+not waited for. You can always give the Drive a turn yourself.
+
+Meanwhile every list shows what it waits for in place of "active", with the sign of
+something at work: "waits for scout and writer", "waits for a command", with more than three
+"waits for scout, writer and 2 more". The status itself stays `active`.
+
 ## Budgets pause, they never complete
 
 A Drive's `budgets` bound how far `continue_when_ready` autonomy runs
@@ -326,6 +339,6 @@ boundary.
   service APIs `/goal` calls under the hood.
 - The built-in implementation: `GoalDriveRegistration` + the GoalSpec
   helpers in `kohakuterrarium.terrarium.drive.goal`; `GoalPlugin` + the
-  `/goal` command in `kohakuterrarium.builtins.plugins.goal`.
+  `/goal` command in `kohakuterrarium.terrarium.drive.goal_plugin`.
 - [Configuration reference](../reference/configuration.md#drive-settings-drive-settingsyaml):
   enabling the registration in `drive-settings.yaml`.

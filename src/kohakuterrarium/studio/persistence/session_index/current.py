@@ -5,17 +5,21 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY, merged_into
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndex,
     get_session_index_default,
     open_session_index,
 )
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.folding import went_into
 from kohakuterrarium.studio.persistence.session_index.only import is_studios
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
 )
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.persistence.viewer.paths import canonical_files
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moment import moment
 
@@ -59,6 +63,44 @@ class CurrentEntries:
         """Whether one of ``names`` was merged into another session."""
         rows = self._rows.values()
         return any(row.get("merged_into") and row.get("name") in names for row in rows)
+
+    def joined_into(self, names: Collection[str]) -> dict[str, str]:
+        """The sessions that were joined into one of ``names``, with what a list calls
+        each. It does not wait for the first look at all files."""
+        rows = self._rows_so_far()
+        if rows is None:
+            rows = self._rows.values()
+        return {
+            row["name"]: SessionIndexEntry.from_dict(row).shown or row["name"]
+            for row in went_into(names, rows)
+        }
+
+    def _rows_so_far(self) -> list[dict[str, Any]] | None:
+        """The rows there are while the first look at the files is not over, else None;
+        of the files that it has not reached only those of merged sessions."""
+        known: set[str] = set()
+        rows = []
+        try:
+            index = open_session_index(self._folder)
+            if index._startup_reconciled or index.reads_behind:
+                return None
+            for row in index.rows():
+                known.add(row["filename"])
+                rows.append(row)
+        except Exception as error:  # noqa: BLE001 - the files say the same, slower
+            logger.warning("Session index not used", error=str(error), exc_info=True)
+        for found in canonical_files(self._folder):
+            if found.name in known:
+                continue
+            try:
+                meta = read_session_meta(found.path, keys=(SUCCESSOR_KEY,))
+                entry = read_entry_from_disk(found.path) if merged_into(meta) else None
+            except Exception as error:  # noqa: BLE001 - one file holds up no deletion
+                logger.info("A session was not asked", error=str(error))
+                continue
+            if entry is not None:
+                rows.append(entry.to_dict())
+        return rows
 
     def of(self, file: Path) -> SessionIndexEntry | None:
         """The entry of ``file``; None when the file cannot be read."""

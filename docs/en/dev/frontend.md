@@ -54,19 +54,29 @@ built bundle as part of the installed package.
 
 ```
 src/kohakuterrarium-frontend/src/
-├── main.js, App.vue           # start, router, the frame of the page
+├── main.js, App.vue                 # start, router, the frame of the page
 ├── style.css, print.css, fonts.css  # theme variables, the printed page, fonts
-├── features/                  # one folder per subject, with its components, stores and helpers
-│   ├── session/               # a session: chat, graph, status, workspace, debug, settings, dock, side, touch
-│   ├── chat/                  # transcript, messages, tool calls, composer, markdown, widgets, the chat store
-│   ├── shell/                 # list on the left, tabs, phone shell, new session, palette, windows, updates
-│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/
-│   ├── cluster/ lab/ accounts/ settings/ setup/ guests/ attention/
-│   └── gems/ symbionts/
-├── design/                    # controls and layout parts without a subject
-├── platform/                  # API client, sockets, preferences, languages, theme, hosts, desktop bridge
-├── ext/                       # the host of UI extensions and the SDK
-└── public/chat/               # what the shared chat package offers to other apps
+├── structure.json                   # the order of the folders: who may import whom
+├── platform/                        # API client, sockets, languages, theme, hosts, desktop bridge; knows no feature
+├── design/                          # controls and layout parts without a subject
+├── state/                           # what several features ask and none of them draws; no components
+│   ├── sessions/                    # running and saved sessions, their members, projects and names
+│   ├── tabs/ settings/ palette/     # what is open and where it is
+│   ├── machines/ gems/ setup/       # machines, Gems, how far the first run is
+│   └── attention/ waiting/ resume/ newSession/ message/
+├── features/                        # one folder per subject, with its components, stores and helpers
+│   ├── shell/                       # the frame: list on the left, tabs, phone shell, palette, windows
+│   ├── session/                     # a session: its pages, dock, side views, members, phone layout
+│   ├── chat/                        # transcript, messages, tool calls, composer, inline UI, rooms
+│   ├── graph/ canvas/ drives/ memory/ screen/ files/ editor/    # what stands beside a chat
+│   ├── lab/ history/ waiting/ newSession/ find/ places/         # ways to a session and to a page
+│   ├── settings/ setup/ accounts/ models/ cluster/ update/      # settings, first run, sign-in, machines
+│   ├── catalog/ studio/                                         # packages, creature and module editing
+│   ├── gems/ symbionts/                                         # who looks after the whole KT
+│   ├── markdown/ pageFrame/ pictures/ stickers/ looks/          # text, pages and pictures in a message
+│   └── phone/ questions/ attention/ pointing/                   # parts that many of the others show
+├── ext/                             # the host of UI extensions, their kinds, overlays, the SDK
+└── public/chat/                     # what the shared chat package offers to other apps
 ```
 
 ## Layout of a session
@@ -95,30 +105,30 @@ drawn, loaded or scrolled is made there once.
 
 `features/chat/transcript/` holds which rows are mounted, following the end, the place of the reader and paging. A place
 that needs a row of its own form passes `draw(row, message, context)` instead of a switch. The message box of a session is
-`features/session/chat/ChatComposer.vue`.
+`features/chat/composer/ChatComposer.vue`.
 
-Of a conversation that goes on for hours the page holds the newest part (`chat/store/history/held.js`); what comes before
+Of a conversation that goes on for hours the page holds the newest part (`features/chat/store/history/held.js`); what comes before
 it is read again when somebody scrolls up. Nothing is let go of while a reader is above the end or has left the
 conversation there. So `messagesByTab` is never the whole conversation: ask the server for that.
 
-What a turn changed is one card, `features/session/chat/TurnChanges.vue`, on every surface: whole where there is room, one
+What a turn changed is one card, `features/chat/changes/TurnChanges.vue`, on every surface: whole where there is room, one
 line that opens to it with `folded` (a node, the side of Workspace), and with `show` on the phone, which has a page for one
 change. The answer to a command that a person typed is a row of the log (`session/command_answers.py`), so a reloaded and a
 saved conversation show it. It also goes to every window that has the conversation open, which knows by `answer_id` one it has
-already; until the log is read the page shows its own copy (`chat/store/commandResults.js`).
+already; until the log is read the page shows its own copy (`features/chat/store/commandResults.js`).
 
-When a tool fails with a sentence that KT itself wrote, `chat/tools/saidErrors.js` finds its text, and
+When a tool fails with a sentence that KT itself wrote, `features/chat/tools/saidErrors.js` finds its text, and
 the opened call has what the tool said below. The sentences and their texts are in `builtins/tool_words/` of the Python
 package, which the terminals read as well. The test reads the tools: who changes a sentence there changes it in that folder.
 What a program or a service says is never translated.
 
-A row keeps its message object when the log takes the place of the live stream (`chat/store/continuedRows.js`), so what the
+A row keeps its message object when the log takes the place of the live stream (`features/chat/store/continuedRows.js`), so what the
 reader opened or marked in it stays. State of a row is therefore never kept under the id of its message.
 
 Scrolling up a long conversation stays smooth because a row that did not change is not drawn again:
 
 - `keptRows` gives Vue the same vnode for a row until its message, or something reactive that `draw` read, changes. So
-  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`transcript/places.js`), which
+  `draw` must not read the whole list; what a row needs from it goes through `perMessage` (`features/chat/transcript/places.js`), which
   tells the row only when the answer for its message changes.
 - What appears only under the pointer (`useLaterParts`) is drawn once the rows stand still, or at once under the pointer
   and the keyboard.
@@ -133,34 +143,13 @@ Scrolling up a long conversation stays smooth because a row that did not change 
 
 ## Where a file goes
 
-A file belongs to the feature whose subject it is about. `design/` takes what has no subject, `platform/` what every
-feature needs and that knows none of them. `platform` imports only `platform`; `design` imports `design` and
-`platform`. A folder holds at most about 25 files; split it by subject before that.
+A file belongs to the feature whose subject it is about. `state/` takes what several features ask and none of them
+draws, `design/` what has no subject, `platform/` what every feature needs and that knows none of them.
 
-## What a screen reader hears
-
-`platform/announce/` says what happens without being asked; the rest is told by names. `tests/helpers/ears.py` reads the
-browser's accessibility tree and names what could not be told: the page and phone journeys of `tests/e2e/` call it at
-every stop and expect nothing.
-
-- Every button, field, tab, picture and dialog has a name in the language of the page. Two of a kind in one place have
-  two names: a button in a row says of which row it is (`aria-describedby`, or the name of the thing in its own).
-- The name comes first, then what it is, how it stands and what is new: `rowWords` in `design/stateWords.js`.
-- A colour, a dot or an icon that means something has words too. What only decorates is `aria-hidden`; an `ElIcon` is
-  hidden by itself (`platform/announce/heardParts.js`).
-- A tooltip that repeats the name is not read a second time; the same file sees to it.
-- `say(text)` from `platform/announce/say.js` waits for its turn, `{ urgent: true }` interrupts: only questions,
-  approvals and refusals do.
-- A running reply is told in whole paragraphs, a long one in sentences, code and tables at once
-  (`features/session/chat/spokenPieces.js`). While nothing comes, "still working" is said now and then, but not while
-  the turn waits for the user.
-- What asks is a group whose name is the question and what its answer waits for, so that whoever comes to its first button
-  hears both.
-- Readers say of a button only its name, so no control lies inside another. A row that is pressed as a whole has a
-  `RowButton` (`design/`) over it as its first child; the other buttons of the row lie beside that.
-- Where the arrow keys do something of their own, the place that takes the focus is a `toolbar` (the graph) inside an
-  `application`: Orca passes the keys on inside one, and says nothing of an application that takes the focus itself.
-- A page has one `main`. What opens over it takes the focus and gives it back.
+All folders stand in one order, in `src/structure.json`. A folder imports its own files and those of the folders before
+it, so no two features import each other. A feature that has to show a part of a later one gets it from its caller, or
+from the shell at the start. A folder holds at most 20 files without tests. `src/structure.test.js` checks both; its
+message says what to do with a wrong import.
 
 ## Sizes of text
 
@@ -217,7 +206,7 @@ A line that joins several names with an arrow gets `dir="ltr"`. A path is cut wi
 
 ## Keys, tokens and logins
 
-A field for one is `design/text/SecretInput.vue`: it shows dots, and no browser offers to save it as the password of
+A field for one is `design/settings/SecretInput.vue`: it shows dots, and no browser offers to save it as the password of
 KT. The type `password` is only for people who sign in to KT (`features/accounts/`); `npm run lint` refuses it elsewhere.
 
 ## Choosing one of several
@@ -242,7 +231,7 @@ Upstream model recovery uses transient `type: "model_recovery"` frames with
 `source`, `turn_index`, `branch_id`, `request_id`, `request_started_at`,
 `sequence`, and `phase` (`"waiting"`, `"reconnecting"`, or `null`). The
 `session_info.model_recovery` field carries the current snapshot on local and
-remote attach. `features/chat/store/recovery.js` rejects stale request/sequence markers and
+remote attach. `features/chat/store/sending/recovery.js` rejects stale request/sequence markers and
 clears at turn end; the chat store gates display by the viewed branch. These
 frames are excluded from the session transcript. They
 describe the model connection, independently of the browser's `wsStatus`.
@@ -264,10 +253,10 @@ File system watcher (watchfiles). Messages:
 
 ## Adding a view to a session
 
-1. Create the component under `features/session/` (`dock/widgets/`, `side/`, or a folder for a page).
+1. Create the component under `features/session/` (`features/session/dock/widgets/`, `features/session/side/`, or a folder for a page).
 2. Name it in `WIDGETS`, `SIDES` or `TABS` of `features/session/model/registry.js`.
 3. Add its button in `features/session/model/sessionModel.js` (`MORE_ITEMS`, `dockItems` or `SESSION_TABS`).
-4. Add its texts (`widget.<id>.title`, `side.<id>.title` or `tab.<id>`) in `features/session/model/strings/`, in every
+4. Add its texts (`widget.<id>.title`, `side.<id>.title` or `tab.<id>`) in `platform/i18n/locales/session/`, in every
    language.
 
 A view that belongs to a package is a [UI extension](../guides/ui-extensions.md) instead.
@@ -278,7 +267,7 @@ The canvas detector observes tool-result replacements as well as transcript
 growth, so a background completion can update an older message while the
 controller is idle. Jobs that made a picture retain their
 `canvas_preview` metadata in live events and persisted history; a job that changed
-a file has the lines in `change` (`utils/file/change.py`). For earlier records missing that metadata,
+a file has the lines in `change` (`utils/file/text/change.py`). For earlier records missing that metadata,
 successful `canvas` image results supply the image and path directly.
 
 Canvas dismissal records are browser-local and scoped by attach target. Tool
@@ -340,7 +329,7 @@ same way.
 
 ## Theme
 
-`platform/theme/theme.js` manages dark/light mode. Components use
+`platform/prefs/theme.js` manages dark/light mode. Components use
 `useThemeStore().dark` reactively. CSS uses `html.dark` class for dark
 mode overrides. UnoCSS `dark:` prefix works throughout.
 
@@ -355,4 +344,4 @@ inside `:global(...)`, for example
 target component selector.
 
 Vditor and xterm.js have their own theme systems; both watch
-`theme.dark` (`platform/theme/theme.js`) and call their respective theme-switch APIs.
+`theme.dark` (`platform/prefs/theme.js`) and call their respective theme-switch APIs.

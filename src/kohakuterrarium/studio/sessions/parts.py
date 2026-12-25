@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.laboratory.file_transfer import stream_write_path
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.artifact_sync.names import folder_files
 from kohakuterrarium.session.building import discard, place
 from kohakuterrarium.session.machines.holder import HOST_NODE
@@ -24,15 +25,14 @@ from kohakuterrarium.session.machines.parts import (
     kept_apart_as,
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.target import SUCCESSOR_KEY
 from kohakuterrarium.session.resume.staged import staged_path
-from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.run_state import read_lifecycle
 from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.session.run_sync.leave_out import whole_copy
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import new_conversation_id
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.mirror.writer import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     push_index_update,

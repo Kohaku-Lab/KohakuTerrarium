@@ -19,11 +19,11 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
 )
-from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
@@ -90,7 +90,7 @@ async def _drain_turn(agent, timeout_s: float = 10.0) -> None:
 
 
 def _make_env(event):
-    from kohakuterrarium.core.event_inbox import EventEnvelope
+    from kohakuterrarium.core.incoming.inbox import EventEnvelope
 
     return EventEnvelope(event)
 
@@ -859,7 +859,7 @@ class TestPR3ResumeAfterBackground:
         """Background-dispatched tool completes after the turn: the
         rebuilt provider message list has one tool message for the call and
         the late result appears once (no placeholder double)."""
-        from kohakuterrarium.core.agent.history.message_history import (
+        from kohakuterrarium.session.conversation.message_history import (
             replay_with_settled_tools,
         )
         from kohakuterrarium.session.store import SessionStore
@@ -953,7 +953,7 @@ class TestPR3ResumeAfterBackground:
         """Edit while the background job runs: no refusal, the job keeps
         running, and its late result lands on the NEW branch (the old
         branch shows only the dispatch ack)."""
-        from kohakuterrarium.core.agent.history.message_history import (
+        from kohakuterrarium.session.conversation.message_history import (
             replay_with_settled_tools,
         )
         from kohakuterrarium.session.store import SessionStore

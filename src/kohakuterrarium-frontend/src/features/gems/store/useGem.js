@@ -2,8 +2,8 @@
 
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
-import { gemsAPI } from "@/features/gems/api"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { gemsAPI } from "@/state/gems/api"
+import { useGemsStore } from "@/state/gems/gems"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"

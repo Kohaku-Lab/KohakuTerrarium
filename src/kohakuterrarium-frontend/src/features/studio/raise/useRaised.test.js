@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { flushPromises, mount } from "@vue/test-utils"
 
-import { creatureAPI, raiseAPI } from "@/features/studio/api/api"
+import { creatureAPI, raiseAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -139,7 +139,7 @@ describe("two generations side by side", () => {
     await raised.compare()
     late(await asked())
     await looking
-    expect(compare.mock.calls).toEqual([["tea", "0002", ""]])
+    expect(compare.mock.calls).toEqual([["tea", "0002", "", ""]])
     expect(raised.state.value.compared).toEqual(pair)
   })
 

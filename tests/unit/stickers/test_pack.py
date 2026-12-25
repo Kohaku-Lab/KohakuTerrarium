@@ -4,7 +4,7 @@ import pytest
 
 from kohakuterrarium.stickers.pack import read_pack
 
-from tests.helpers.stickers import write_pack
+from tests.helpers.packages.stickers import write_pack
 
 
 @pytest.mark.parametrize(

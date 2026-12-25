@@ -1,6 +1,6 @@
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue"
 
-import { carriesFile } from "@/features/session/model/files/reference/fileDrag"
+import { carriesFile } from "@/features/files/reference/fileDrag"
 
 const fromOutside = (event) => Array.from(event.dataTransfer?.types || []).includes("Files")
 const hasFiles = (event) => fromOutside(event) || carriesFile(event)

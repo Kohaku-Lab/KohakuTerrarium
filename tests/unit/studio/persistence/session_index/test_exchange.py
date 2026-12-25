@@ -132,6 +132,18 @@ def test_a_prompt_from_a_channel_is_shown_as_it_was_said():
     assert (exchange["user"], exchange["reply"]) == ("Morning all.", SAID)
 
 
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        ('[answer to q_1a2b3c "Which?"] picked "留著"', "留著"),
+        ('[answer to q_1a2b3c "Which?"] picked "a, b"\nand soon', "a, b\nand soon"),
+        ('picked "a" myself', 'picked "a" myself'),
+    ],
+)
+def test_a_picked_answer_is_shown_as_its_option_alone(said, shown):
+    assert latest_exchange([_user(said)])["last_user"] == shown
+
+
 def test_a_prompt_is_shown_without_the_running_jobs_listed_before_it():
     jobs = JobStore()
     jobs.register(

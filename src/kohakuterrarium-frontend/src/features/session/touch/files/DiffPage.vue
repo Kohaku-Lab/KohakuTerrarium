@@ -39,18 +39,18 @@ import { computed, nextTick, ref, shallowRef, watch } from "vue"
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
 import { countChanges, movePick, partOf } from "@/design/diff/diffLines"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
-import { placeName, quoteLines } from "@/features/canvas/pointing/fileReference"
-import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
+import { placeName, quoteLines } from "@/features/files/reference/fileReference"
+import { creatureNameFor, tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { baseName } from "@/features/session/model/workspace/languageOf"
+import { baseName } from "@/features/files/languageOf"
 import SayAbout from "@/features/session/touch/files/SayAbout.vue"
-import { callHunks, writtenFiles } from "@/features/session/touch/files/changes"
-import { fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
+import { callHunks, writtenFiles } from "@/features/chat/changes/turnPaths"
+import { fileKey, fullPath, pathBelow, pathKey } from "@/features/files/paths"
 import { ACTION, FOOT, NOTE } from "@/features/session/touch/files/look"
 import { useChanges } from "@/features/session/touch/files/useChanges"
-import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
-import TouchPage from "@/features/shell/touch/TouchPage.vue"
+import { creaturePlace } from "@/features/files/reference/creaturePlace"
+import { useAskAbout } from "@/features/files/reference/useAskAbout"
+import TouchPage from "@/features/phone/TouchPage.vue"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { cssZoom } from "@/platform/textSize/cssZoom"
@@ -87,7 +87,7 @@ let request = 0
 const list = computed(() => props.payload.list || [])
 const at = computed(() => props.payload.at || 0)
 const name = computed(() => baseName(props.payload.path))
-const written = computed(() => writtenFiles(ctx.chat, ctx.instance.value).get(pathKey(props.payload.path)))
+const written = computed(() => writtenFiles(ctx.chat, ctx.instance.value).get(fileKey(creaturePlace(ctx, props.payload.creature).node, props.payload.path)))
 const rebuilt = computed(() => !loading.value && !error.value && !diff.value?.status)
 const hunks = computed(() => (rebuilt.value ? callHunks(written.value?.calls) : diff.value?.hunks || []))
 const counts = computed(() => {

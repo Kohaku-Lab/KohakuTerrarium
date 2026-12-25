@@ -11,10 +11,10 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 
-import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
 import { svgDraft } from "@/features/canvas/look/svgDraft"
-import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
+import CodeFileView from "@/features/files/CodeFileView.vue"
 import { textZoom } from "@/platform/textSize/sizes"
 
 /**

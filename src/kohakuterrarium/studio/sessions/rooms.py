@@ -82,6 +82,16 @@ async def stop_team(service: Any, session_id: str, room: str) -> bool:
     return True
 
 
+async def read_now(
+    service: Any, session_id: str, room: str, creatures: list[str] | None = None
+) -> list[str]:
+    """Have the members of a room, all or those ``creatures``, read now what they would
+    read there later; the names of those who had something to read."""
+    args = {"room": room, "creatures": creatures}
+    answers = await _ask(service, session_id, "rooms.read_now", **args)
+    return sorted(name for names in answers for name in names)
+
+
 async def decisions_in(
     service: Any, session_id: str, room: str
 ) -> list[dict[str, Any]]:
@@ -123,6 +133,7 @@ __all__ = [
     "decide",
     "decisions_in",
     "find_in",
+    "read_now",
     "read_up_to",
     "rooms_of",
     "stop_team",

@@ -12,15 +12,16 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.protocol import too_old
+from kohakuterrarium.terrarium.graph.ownership import ancestors, descendants
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
     absence,
     lost,
 )
-from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
+from kohakuterrarium.terrarium.multi_node.group.joined import ids_now, joined_context
 from kohakuterrarium.terrarium.multi_node.group.kin import KinAcrossMachines
-from kohakuterrarium.terrarium.multi_node.group.node import DELIVER, DRIVES
+from kohakuterrarium.terrarium.multi_node.group.node import DELIVER, DRIVES, MONEY
 from kohakuterrarium.terrarium.multi_node.group.parts import (
     gather_parts,
     is_there,
@@ -125,7 +126,7 @@ class GroupHost:
         """
         service = self.service
         if service.home_of(creature_id) is None:
-            await service.list_creatures()
+            await service.list_creatures(nodes={machine})
         if service.home_of(creature_id) != machine:
             raise UnknownAskerError(f"{machine!r} does not run {creature_id!r}")
         own = await part_of(service, machine, creature_id=creature_id)
@@ -208,6 +209,38 @@ class GroupHost:
         if refusal and (starting or is_starting(service, creature_id)):
             return {"away": machine}
         return {"refused": refusal} if refusal else {"to": creature_id}
+
+    async def money(
+        self, machine: str, *, creature_id: str, to: str, word: str, value: Any
+    ) -> bool:
+        """Bring a word on the money of a team up to a creator, or down from it.
+
+        False while its machine is away; one that is not in the line of the asker, or
+        whose KT does not know of it, is told nothing.
+        """
+        parts, gctx = await self._joined(machine, creature_id)
+        now = ids_now(one for part in parts for one in part["creatures"])
+        lines = {"held": ancestors, "gone": ancestors, "go_on": descendants}
+        target = now.get(to)
+        if word not in lines or target not in lines[word](gctx.graph, creature_id):
+            return True
+        there = next(
+            part
+            for part in parts
+            if any(one["creature_id"] == target for one in part["creatures"])
+        )
+        if not is_there(there):
+            return False
+        body = {"to": to, "word": word, "value": value}
+        node, service = there["machine"], self.service
+        call = service.node_call(MONEY, body, node=node, timeout=DELIVER_SECONDS)
+        try:
+            await while_heard(service._host, node, call)
+        except NodeOperationError:
+            return True
+        except (NodeLostError, RequestAbortedError, RequestTimeoutError):
+            return False
+        return True
 
     async def act(
         self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]

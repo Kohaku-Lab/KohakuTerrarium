@@ -8,7 +8,7 @@ agent and without a sandbox.
 The package depends on nothing in the framework except `kohakuterrarium.errors`
 and `kohakuterrarium.utils` (`tests/unit/test_dep_graph_lint.py` enforces it,
 counting imports inside functions and under `TYPE_CHECKING`). Playwright is
-imported lazily by `driver.py` alone; `import kohakuterrarium.browser` loads no
+imported lazily by `driver/playwright.py` alone; `import kohakuterrarium.browser` loads no
 submodule at all (the facade resolves names on first use, PEP 562).
 
 It is built for a trusted local user's agent. Its network confinement is the
@@ -209,6 +209,10 @@ starts it and returns. `BrowserProcesses` defers giving back its handles or
 pidfds while a kill or a liveness check uses them, so a `release` (for
 instance from a profile check seeing the browser gone) can never let a kill
 reach a reused pid. With no running loop the kill runs in place.
+
+macOS has neither handles nor pidfds. There `ps` tells when each process of the browser
+began, and a kill reaches those that still have that beginning, also when the browser
+process itself has ended before its helpers.
 
 The Playwright driver is killed through a hold of its own like the browser.
 Where it cannot be held (no pidfd on that POSIX Python, or the handle could not

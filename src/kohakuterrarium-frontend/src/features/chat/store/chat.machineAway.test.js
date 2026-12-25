@@ -3,11 +3,11 @@ import { nextTick } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "./chat.js"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useClusterStore } from "@/state/machines/cluster"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
-import { workForScope } from "@/features/attention/store/attention"
+import { useNotificationsStore } from "@/state/attention/notifications"
+import { workForScope } from "@/state/attention/attention"
 
 vi.mock("@/platform/api/api", async (original) => {
   const actual = await original()

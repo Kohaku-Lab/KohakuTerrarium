@@ -8,7 +8,9 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -85,10 +87,26 @@ def test_the_first_start_installs_reports_progress_and_serves_from_the_release(
     assert served == {
         "port": 8123,
         "parent_pid": 77,
-        "pythonpath": [str(site), *map(str, deps), *before],
+        "pythonpath": [str(site), str(site / "extra"), *map(str, deps), *before],
         "launcher_exec": "1",
         "dependencies": ["release", "package"],
     }
+
+
+def test_nothing_is_printed_after_the_server_has_ended(monkeypatch, tmp_path):
+    """Fault: Python aborts (exit -6) when it ends while a thread still prints."""
+    ready = PrepareResult(site_packages=tmp_path, version_root=tmp_path, version="9")
+    monkeypatch.setattr(sidecar, "prepare", lambda *_a, **_k: ready)
+    monkeypatch.setattr(sidecar, "export_release_path", lambda _site: None)
+    monkeypatch.setattr(
+        sidecar.interpreter_mode, "activate_release", lambda _site: None
+    )
+    server = SimpleNamespace(run_server_child=lambda *_a, **_k: 0)
+    monkeypatch.setitem(sys.modules, "kohakuterrarium.serving.desktop.server", server)
+    before = threading.enumerate()
+    # The server ends without a word in the state file.
+    assert sidecar.main(["--state-path", str(tmp_path / "state.json")]) == 0
+    assert threading.enumerate() == before
 
 
 def test_a_runtime_that_cannot_be_prepared_is_told_in_the_state_file(

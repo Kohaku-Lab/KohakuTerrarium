@@ -118,7 +118,8 @@ Order, project and the machine to resume on are behind the button beside the sea
 list down reads it again.
 
 A tablet shows two columns: the lists with the bar of pages on the left, the open page on the right.
-There the bar has **Studio** too, with its creatures on the left and the open one on the right.
+**Studio** is in the bar on both. What is open there has the whole screen, and the way back is at the
+top left.
 
 The layout of the desktop can be chosen on a tablet as well (Settings, Appearance). Its lists, tabs and
 menus then have room for a finger. What a mouse does with a right-click, a finger does by holding a tab or

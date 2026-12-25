@@ -1,7 +1,6 @@
 import { describe as suite, expect, it } from "vitest"
 
-import { describe } from "./describe"
-import { unsavedParts, withDraft } from "./draft"
+import { withDraft } from "./draft"
 
 // A creature that has `read` and a timer from its base and `write` and `add_schedule` of its own.
 const SAVED = {
@@ -29,39 +28,49 @@ const EFFECTIVE = {
   compacts: true,
 }
 
-const t = (key, values) => (values ? `${key} ${JSON.stringify(values)}` : key)
-const told = (config, effective = EFFECTIVE) =>
-  Object.fromEntries(
-    describe({ t, config, prompt: "", effective: withDraft(effective, SAVED, config) }).map(
-      (one) => [one.id, JSON.stringify(one)],
-    ),
-  )
-const changedWords = (config) => {
-  const before = told(SAVED)
-  const after = told(config)
-  return Object.keys(before).filter((id) => before[id] !== after[id])
-}
+const factsOf = (change) => withDraft(EFFECTIVE, SAVED, { ...SAVED, ...change })
 
-suite("the parts of a creature with unsaved changes", () => {
+suite("the facts of a creature with unsaved changes", () => {
   it.each([
-    ["its description", { description: "Reads letters." }, ["who"]],
-    ["how hard it thinks", { controller: {} }, ["thinks"]],
-    ["a tool more", { tools: [...SAVED.tools, "grep"] }, ["does"]],
-    ["its own tool gone", { tools: SAVED.tools.slice(1) }, ["does"]],
-    ["the plan of its own time gone", { tools: ["write"] }, ["wakes"]],
     [
-      "another time",
-      { triggers: [{ ...SAVED.triggers[0], options: { interval: 7200 } }] },
-      ["wakes"],
+      "a tool more",
+      { tools: [...SAVED.tools, "grep"] },
+      "tools",
+      ["read", "write", "add_schedule", "grep"],
     ],
-    ["no memory", { memory: { enabled: false } }, ["remembers"]],
-    ["no memory, the short way", { memory: false }, ["remembers"]],
-    ["no compaction", { compact: { enabled: false } }, ["remembers"]],
-    ["its own plugin gone", { plugins: [] }, ["habits"]],
-  ])("tells %s, and the other parts as they were", (_what, change, parts) => {
-    const config = { ...SAVED, ...change }
-    expect(changedWords(config)).toEqual(parts)
-    expect([...unsavedParts({ config: SAVED }, { config })]).toEqual(parts)
+    ["its own tool gone", { tools: SAVED.tools.slice(1) }, "tools", ["read", "add_schedule"]],
+    ["the plan of its own time gone", { tools: ["write"] }, "wakers", []],
+    ["its own plugin gone", { plugins: [] }, "plugins", ["budget"]],
+    ["how hard it thinks", { controller: {} }, "reasoning_effort", ""],
+    ["no memory, the short way", { memory: false }, "remembers", false],
+    ["no compaction", { compact: { enabled: false } }, "compacts", false],
+  ])("have %s", (_what, change, fact, value) => {
+    expect(factsOf(change)[fact]).toEqual(value)
+    const { [fact]: _, ...others } = factsOf(change)
+    const { [fact]: __, ...before } = factsOf({})
+    if (fact !== "wakers") expect(others).toEqual(before)
+  })
+
+  it("have a time once, also where YAML made a number of it", () => {
+    const saved = { triggers: [{ type: "schedule", options: { daily_at: 1080 }, prompt: "Look." }] }
+    const effective = {
+      triggers: [
+        {
+          type: "schedule",
+          name: "",
+          daily_at: 1080,
+          interval: null,
+          channel: null,
+          prompt: "Look.",
+        },
+      ],
+    }
+    const draft = {
+      triggers: [{ type: "schedule", options: { daily_at: "19:00" }, prompt: "Look." }],
+    }
+    expect(withDraft(effective, saved, draft).triggers.map((one) => one.daily_at)).toEqual([
+      "19:00",
+    ])
   })
 
   it("keeps what comes from the base when its own is taken away", () => {
@@ -85,10 +94,5 @@ suite("the parts of a creature with unsaved changes", () => {
     expect(facts.wakers).toEqual(["add_schedule"])
     expect(facts.triggers.map((one) => one.interval)).toEqual([3600])
     expect(facts.remembers).toBe(false)
-  })
-
-  it("counts a changed prompt to who it is", () => {
-    const before = { config: SAVED, prompts: { "system.md": "a" } }
-    expect([...unsavedParts(before, { ...before, prompts: { "system.md": "b" } })]).toEqual(["who"])
   })
 })

@@ -4,8 +4,8 @@
  * canvas artifacts); none touches chat messages.
  */
 
-import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { visibleChannels } from "@/features/session/model/sessionChannels"
+import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
+import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 
 /**
  * The creature a per-creature widget acts on, by real name: the open
@@ -43,16 +43,6 @@ export function channelRows(instance, unreadCounts = {}) {
       unread: unreadCounts[`ch:${ch.name}`] || 0,
     }
   })
-}
-
-/** Elapsed seconds since `startedAt` as a short label ("" when unknown). */
-export function elapsedLabel(startedAt, now = Date.now()) {
-  if (!startedAt) return ""
-  const secs = Math.max(0, Math.floor((now - startedAt) / 1000))
-  if (secs < 60) return `${secs}s`
-  const mins = Math.floor(secs / 60)
-  if (mins < 60) return `${mins}m ${secs % 60}s`
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`
 }
 
 const TYPE_ICONS = {

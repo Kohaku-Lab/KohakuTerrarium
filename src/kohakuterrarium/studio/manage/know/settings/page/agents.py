@@ -1,8 +1,9 @@
 """How creatures run, what they start with, and where they work at a screen."""
 
 from kohakuterrarium.computer import settings as computer
-from kohakuterrarium.laboratory.node import settings as node
+from kohakuterrarium.core.config.attention import EVERYONE, NAMED
 from kohakuterrarium.llm.codex.image.budget import global_image_count
+from kohakuterrarium.studio.identity import node_settings as node
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.drive_settings.settings import settings_status
 from kohakuterrarium.studio.identity.module_defaults import (
@@ -16,6 +17,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     setting,
 )
 from kohakuterrarium.studio.manage.know.settings.write import modules, running, system
+from kohakuterrarium.terrarium.attention import settings as attention
 from kohakuterrarium.terrarium.spawn import settings as spawn
 
 LINE = 160
@@ -36,6 +38,18 @@ def _spawn(here: Here) -> str:
     if isinstance(chosen.first, str):
         return chosen.in_words
     return f"{chosen.in_words} (the last number holds for each further generation)"
+
+
+def _attention(here: Here) -> str:
+    rule = attention.load_settings()
+    if rule.mode == EVERYONE:
+        return "everybody reads a message at once"
+    if rule.mode == NAMED:
+        return "only who is named reads a message at once, the others with another turn"
+    return (
+        "those a message is for read it at once, the others after "
+        f"{rule.quiet_seconds:g} quiet seconds or {rule.messages} messages"
+    )
 
 
 def _process(here: Here) -> str:
@@ -137,6 +151,16 @@ ENTRIES = (
         "terrariums",
         words=("team", "limit"),
         write=running.SPAWN,
+    ),
+    setting(
+        "runtime",
+        "attention",
+        "Which creatures read a channel message at once, and when the others do.",
+        _attention,
+        "terrariums",
+        words=("channel", "team", "turns", "cost"),
+        matters_in=("cost",),
+        write=running.ATTENTION,
     ),
     setting(
         "runtime",

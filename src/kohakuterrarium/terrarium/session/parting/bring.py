@@ -4,13 +4,13 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.session.conversation.continuation import (
     load_persisted_branch_view,
     persist_branch_view,
 )
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import resolve_selected_branches
-from kohakuterrarium.session.machines.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import AHEAD_KEY, PART_KEY
 from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session.event_ids import EventIdMap, remap_references
@@ -24,12 +24,16 @@ from kohakuterrarium.terrarium.session.record_copy import ArtifactCopy
 
 
 class Away(NamedTuple):
-    """What a part has for the session it belongs to."""
+    """What a part has for the session it belongs to.
+
+    ``ahead`` is by how many seconds the clock of its machine was ahead of the host's.
+    """
 
     part: str
     machine: str
     folder: str
     creatures: list[AwayRows]
+    ahead: float = 0.0
 
 
 def read_away(store: SessionStore, path: str | Path) -> Away:
@@ -51,7 +55,11 @@ def read_away(store: SessionStore, path: str | Path) -> Away:
         ArtifactCopy(source, store, same=True).finish()
         of = meta.get(PART_KEY) or {}
         return Away(
-            part, str(of.get("machine") or ""), str(meta.get("pwd") or ""), found
+            part,
+            str(of.get("machine") or ""),
+            str(meta.get("pwd") or ""),
+            found,
+            float(of.get(AHEAD_KEY) or 0.0),
         )
     finally:
         source.close(update_status=False)
@@ -78,6 +86,7 @@ def add_branch(
         machine=away.machine,
         part=away.part,
         folders=(away.folder, str(store.meta.get("pwd") or "")),
+        ahead=away.ahead,
     )
     ids = EventIdMap()
     for event_id in rows.shared:

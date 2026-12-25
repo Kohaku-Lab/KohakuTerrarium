@@ -11,7 +11,7 @@ import { computed, onBeforeUnmount, onMounted, watchEffect } from "vue"
 import OverlayFrame from "@/ext/overlay/OverlayFrame.vue"
 import { isOverlayVisible, overlays, syncViewport } from "@/ext/overlay/overlays"
 import { windowActive, petPresentationBlocked } from "@/ext/overlay/overlayWindows"
-import { runtime } from "@/ext/host/state"
+import { runtime } from "@/ext/kinds/state"
 
 // A native renderer does not mount ExtensionContribution in the main window.
 // Load its entry here so its optional controller can own session transport.

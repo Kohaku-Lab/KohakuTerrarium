@@ -52,7 +52,7 @@
     <template #footer>
       <div class="flex justify-end gap-2">
         <button type="button" class="btn-secondary px-3 py-1.5" @click="$emit('close')">{{ t("graph.action.cancel") }}</button>
-        <button type="submit" :form="formId" class="btn-primary px-3 py-1.5" :disabled="!canSubmit || busy">{{ t("graph.action.create") }}</button>
+        <button type="submit" :form="formId" data-control="graph.create" class="btn-primary px-3 py-1.5" :disabled="!canSubmit || busy">{{ t("graph.action.create") }}</button>
       </div>
     </template>
   </ModalShell>

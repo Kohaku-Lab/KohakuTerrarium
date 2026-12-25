@@ -3,7 +3,7 @@
 Operator automation over a saved session: resume it through the managed
 :class:`~kohakuterrarium.studio.studio.Studio` surface (which resolves the node's
 Drive settings), run one record operation through the
-:mod:`kohakuterrarium.studio.sessions.drives.drives` façade, print a stable table or
+:mod:`kohakuterrarium.terrarium.drive.service.calls` façade, print a stable table or
 ``--json`` (the service DTO shape), then shut the engine down.
 
 Mutations that omit ``--revision`` fail with a refetch instruction rather than
@@ -17,11 +17,9 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
-from kohakuterrarium.builtins.command_words.drive import last_change
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import facts, table
-from kohakuterrarium.studio.sessions.drives import drives as _drives
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium.drive.errors import (
     DriveConflictError,
@@ -31,8 +29,10 @@ from kohakuterrarium.terrarium.drive.errors import (
     DrivePermissionError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.terrarium.drive.service import calls as _drives
+from kohakuterrarium.terrarium.drive.standing import standing_text, stop_text
+from kohakuterrarium.terrarium.drive.words import last_change
+from kohakuterrarium.utils.wording.language import system_language
 
 # Local operator console: the CLI acts as the trusted node operator.
 _ACTOR = ActorRef("user", "local")
@@ -276,7 +276,7 @@ def _print_rows(rows: list[dict[str, Any]]) -> None:
     """Print the compact Drive table."""
     words = Say(system_language())
     lines = (
-        (r["drive_id"], words(standing_word(r)), r["revision"], r["kind"], r["title"])
+        (r["drive_id"], standing_text(r, words), r["revision"], r["kind"], r["title"])
         for r in rows
     )
     head = ("id", "state", "revision", "kind", "title")
@@ -288,10 +288,14 @@ def _print_detail(record: dict[str, Any]) -> None:
     words = Say(system_language())
     stopped = record.get("stopped")
     changed = record.get("status_change")
+    # A delivery has a state and no status.
+    state = words(str(record.get("state") or ""))
+    if "status" in record:
+        state = standing_text(record, words)
     rows = (
         ("id", record.get("drive_id")),
         ("title", record.get("title")),
-        ("state", words(str(record.get("status") or record.get("state") or ""))),
+        ("state", state),
         ("last change", changed and last_change(words, changed)),
         ("why", stopped and stop_text(stopped, words)),
         ("last result", stopped and stopped["last"]),

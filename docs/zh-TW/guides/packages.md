@@ -313,6 +313,8 @@ class MyProvider(BaseLLMProvider):
   tell_sign(Sign.WORKS)   # 有動靜
   tell_sign(Sign.THINKS)  # 模型在思考
   ```
+
+  [外部生物](external-creatures.md)在 `run_turn` 裡用同樣的方式告知。
 - 錯誤可以用屬性 `refusal`（一個字典）說明自己是什麼。聊天、終端機和首次設定就會用使用者的語言顯示標題和處理辦法：
 
   ```python
@@ -329,7 +331,7 @@ class MyProvider(BaseLLMProvider):
 - 探索階段只讀取 manifest；模組在第一次建立該後端的 profile 時才匯入。
 - 在後端項目裡寫 `model_discovery: true`，並在類別上提供非同步類別方法
   `discover_models(cls, backend) -> list[DiscoveredModel]`
-  (`kohakuterrarium.llm.discovery.DiscoveredModel`)，設定頁和 CLI 就能列出該後端的模型。
+  (`kohakuterrarium.llm.discovery.discovery.DiscoveredModel`)，設定頁和 CLI 就能列出該後端的模型。
   `DiscoveredModel` 可以帶 `preset=`，也就是建議的 preset 欄位字典：`variation_groups`、
   `reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、
   `temperature`、`extra_body`、`provider_native_tools`。使用者從目錄儲存模型時，這些欄位
@@ -525,7 +527,7 @@ kt marketplace reset                         # 還原成只剩預設來源
 | 形式 | 解析成 |
 |---|---|
 | `@kt-biome` | 第一個有列出它的來源裡，`kt-biome` 最新的未下架版本，優先選作者標明支援你的 KohakuTerrarium 的版本；都沒標明時安裝最新的並提示 |
-| `@kt-biome@v4.1.0` | 精確的版本鎖定 (為了可重現性，允許已下架的版本) |
+| `@kt-biome@v4.1.0` | 精確的版本鎖定，`v` 寫不寫都可以 (為了可重現性，允許已下架的版本) |
 | `@myfork/kt-biome` | 限定到別名 `myfork` 來源的 `kt-biome` |
 
 ### 設定來源
@@ -547,7 +549,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # 這次呼叫繞過快取
 
 ### 從 app 裡瀏覽
 
-網頁介面與桌面應用程式的 **資源庫** 頁面有 **瀏覽**（市集，可以直接安裝）、**已安裝**（你的套件，可以更新與解除安裝）與 **模組**（套件帶來的內容）。背後跑的是同一套 `@<name>` 安裝流程，所以 CLI 的 `kt install @kt-biome` 和在 app 裡點安裝 走的是同一條程式路徑。
+網頁介面與桌面應用程式的 **資源庫** 頁面有 **瀏覽**（市集，可以直接安裝，KT 推薦的排在最前面）、**已安裝**（你的套件，可以更新與解除安裝）與 **模組**（套件帶來的內容）。背後跑的是同一套 `@<name>` 安裝流程，所以 CLI 的 `kt install @kt-biome` 和在 app 裡點安裝 走的是同一條程式路徑。
 
 ## 探索指令
 

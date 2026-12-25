@@ -7,6 +7,7 @@ its key here. One without a translation is said in English.
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import (
+    budding,
     de,
     editing,
     ja,
@@ -18,14 +19,14 @@ from kohakuterrarium.builtins.command_words import (
     zh_tw,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import DEFAULT, closest
+from kohakuterrarium.utils.wording.language import DEFAULT, closest
 
 cell_len = deferred("rich.cells:cell_len")
 
 
 def _of_all(nth: int) -> dict[str, str]:
     """The tables that hold every language, in the ``nth`` one."""
-    tables = refused, stopped, editing, origins
+    tables = refused, stopped, editing, origins, budding
     return {e: said for table in tables for e, said in table.words(nth).items()}
 
 

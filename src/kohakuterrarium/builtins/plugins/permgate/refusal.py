@@ -1,6 +1,6 @@
 """What a tool call that was not allowed ends with, and how to read it back."""
 
-from kohakuterrarium.utils.template import values_of
+from kohakuterrarium.utils.wording.template import values_of
 
 _BLOCKED = "permgate: tool {tool} blocked by user ({action})."
 _UNANSWERED = "permgate: no response for {tool} within {limit} — denied."

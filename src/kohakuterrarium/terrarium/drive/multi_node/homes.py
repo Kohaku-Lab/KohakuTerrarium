@@ -19,11 +19,11 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveNotFoundError,
     DriveValidationError,
 )
-from kohakuterrarium.terrarium.drive.fencing import (
+from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef
+from kohakuterrarium.terrarium.drive.multi_node.fencing import (
     FencingRegistry,
     monotonic_token_counter,
 )
-from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.record import resumed_at
 from kohakuterrarium.utils.logging import get_logger
@@ -279,14 +279,14 @@ async def resolve_unique_home(
             if rec == generation:
                 return VerifiedHome(home, generation)
     claimants: list[str] = []
-    for node_id in connected_nodes:
-        try:
-            hosted = await probe(node_id)
-        except Exception as exc:
+    for node_id, hosted in await ask_each(
+        (node, probe(node)) for node in connected_nodes
+    ):
+        if isinstance(hosted, BaseException):
             # Partial evidence cannot authorize mutation; quarantine remains
             # until a later complete probe proves a unique home.
             cache.quarantine(kind, object_id)
-            raise DriveRouteIndeterminateError(kind, object_id, node_id) from exc
+            raise DriveRouteIndeterminateError(kind, object_id, node_id) from hosted
         if hosted:
             claimants.append(node_id)
     return _verdict(

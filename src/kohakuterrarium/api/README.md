@@ -19,6 +19,7 @@ account, or in the one node of a server without accounts.
 | `main.py`     | Uvicorn entrypoint (`python -m kohakuterrarium.api.main`), default port 8001                                                  |
 | `deps.py`     | `get_service()`: the `MultiNodeTerrariumService` of the account a request comes from                                          |
 | `node.py`     | `make_node()`: a `HostNode` (engine, service, workers) for one account, or for a server without accounts                      |
+| `node_watch.py` | Tells the terminal and the log of a server that the process of its creatures hangs, starts again or is stopped |
 | `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
 | `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
 | `account_mode.py` | What depends on accounts, and turning them on or off while the server runs |
@@ -36,7 +37,7 @@ account, or in the one node of a server without accounts.
 
 ## Dependency direction
 
-Imported by: `cli/serve.py` (to launch the server), `serving/web.py`
+Imported by: `cli/serve/serve.py` (to launch the server), `serving/web.py`
 (to embed alongside the SPA), `api/main.py` (uvicorn entrypoint).
 
 Imports: `fastapi`, `pydantic`, `uvicorn`; `terrarium/` (engine),
@@ -61,7 +62,7 @@ imports from `api/`.
 /{full_path:page}` serves the Vue SPA's `index.html` (real files under
   `static_dir/assets/` are served first, so hashed bundles win).
 - The node of a server without accounts is made at the first call that needs
-  it; with accounts `auth/scopes.py` makes one for each. `lifespan.py` stops
+  it; with accounts `auth/nodes/scopes.py` makes one for each. `lifespan.py` stops
   them all; `main.py` uses uvicorn's default lifespan integration, so that
   also happens on SIGTERM.
 - `deps.py` reads `KT_SESSION_DIR` (default `~/.kohakuterrarium/sessions`)

@@ -12,6 +12,7 @@ from kohakuterrarium.session.store.derived import StoreDerivedMixin
 from kohakuterrarium.session.store.events.append import EventAppendMixin
 from kohakuterrarium.session.store.events.digest_store import EventDigestMixin
 from kohakuterrarium.session.store.events.read import EventReadMixin
+from kohakuterrarium.session.store.inherited.store import InheritedHistoryMixin
 from kohakuterrarium.session.store.joined.store import JoinedNamesMixin
 from kohakuterrarium.session.store.lifecycle.affinity import StoreAffinityMixin
 from kohakuterrarium.session.store.lifecycle.handle import StoreHandleMixin
@@ -22,10 +23,10 @@ from kohakuterrarium.session.store.lifecycle.version import (
 )
 from kohakuterrarium.session.store.meta import StoreMetaMixin
 from kohakuterrarium.session.store.records.channels import ChannelRecordsMixin
-from kohakuterrarium.session.store.records.conversation import (
+from kohakuterrarium.session.store.records.conversation.conversation import (
     ConversationRecordsMixin,
 )
-from kohakuterrarium.session.store.records.conversation_rows import (
+from kohakuterrarium.session.store.records.conversation.rows import (
     ConversationRowsMixin,
 )
 from kohakuterrarium.session.store.records.guests import GuestRecordsMixin
@@ -62,6 +63,7 @@ class SessionStore(
     PearlChangesMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
+    InheritedHistoryMixin,
     StoreDerivedMixin,
     BranchIndexMixin,
 ):
@@ -100,6 +102,7 @@ class SessionStore(
         self._init_subagents()
         self._init_state_rows()
         self._init_joined()
+        self._init_inherited()
 
         # Construction failures must not strand tables or the writer lock.
         try:
@@ -117,9 +120,11 @@ class SessionStore(
         self._restore_event_counters()
         if self._join_names():
             self._restore_event_counters()
+        self._show_inherited()
         self._begin_pearls_by_others()
         self._restore_channel_counters()
         self._restore_subagent_counters()
+        self._number_inherited_runs()
 
         if self._event_seq or self._channel_seq:
             logger.debug(

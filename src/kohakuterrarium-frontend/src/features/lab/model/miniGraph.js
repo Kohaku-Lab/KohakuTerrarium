@@ -8,7 +8,7 @@
  * dots. Fits a `width`×`height` box. Pure.
  */
 
-import { asksUser } from "@/features/session/model/creatureStatus"
+import { asksUser } from "@/state/sessions/members/creatureStatus"
 
 const PAD = 10
 const NODE_H = 22

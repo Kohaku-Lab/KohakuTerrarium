@@ -13,7 +13,7 @@ tags:
 
 `ExternalCreature` 繼承 KT 的生物執行期類別（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、頻道、輸出接線與工作階段都像對待其他生物一樣使用它。不同的只有一步：一般生物執行 KT 的控制器迴圈，外部生物改為呼叫你寫的 `run_turn`。
 
-有兩個套件帶來可以直接使用的外部生物，只要那個程式已在這台電腦上安裝並登入：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code)（Claude Code）與 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy)（Google Antigravity；先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。本頁其餘部分說明如何自己寫一個。
+有兩個套件帶來可以直接使用的外部生物，只要那個程式已在這台電腦上安裝並登入：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code)（Claude Code）與 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy)（Google Antigravity；先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。[連接 Claude Code、Codex、agy 等](connect-agents.md)會替你安裝並啟動它們。本頁其餘部分說明如何自己寫一個。
 
 **迴圈是 harness 的。** KT 不會一步一步指揮它，也不會把它當成模型來用。KT 提供的工具、子代理、規則、核准和輸出，都由 harness 在需要時來呼叫。
 
@@ -90,14 +90,14 @@ class MyHarnessCreature(ExternalCreature):
 | `interrupt` | `interrupt_turn()` 要求 harness 停止 | 中斷只標記輪次並取消它正在等待的 KT 工具呼叫；輪次在 harness 結束時結束 |
 | `resume` | 儲存並恢復 harness 狀態；在另一台機器上，或 `restore_harness` 拋出例外時，會開始新的對話，聊天裡會說明（類別上的 `resumes_anywhere = True`：狀態在每台機器上都有效） | 恢復的工作階段啟動新的 harness；工作階段歷史仍可見 |
 | `model` | 允許的切換會呼叫 `set_model()` | 拒絕切換模型並給出明確訊息 |
-| `usage` | `host.emit_usage()` 更新 Token 與上下文佔用；帶 `cost_usd` 時也更新代理程式回報的金額 | 沒有用量更新 |
+| `usage` | `host.emit_usage()` 更新 Token 與上下文佔用；帶 `cost_usd` 時也更新代理程式回報的金額。`prompt_tokens` 是這一輪的全部輸入，包括快取的部分；`context_used` 是上下文目前的佔用量 | 沒有用量更新 |
 | `activity` | `host.emit_activity()` 顯示內建工具呼叫 | 不顯示內建工具呼叫 |
 | `thoughts` | `host.emit_thought()` 顯示推理內容 | 捨棄推理內容 |
 | `images` | 傳入輸入圖片；`host.emit_image()` 顯示圖片 | 圖片以簡短說明取代；輸出圖片被捨棄 |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 顯示 harness 的壓縮 | 不顯示 |
 | `history_edit` | 子類別覆寫 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新產生 / 編輯 / 回退 / 從其他分支繼續都回答「此生物不支援」；`/branch` 切換還需要覆寫 `select_branch` |
 
-外部生物一律如此：KT 壓縮關閉（`/compact` 回答 "Compaction not configured."），LLM 層級外掛鉤子（`pre_llm_call`、`post_llm_call`）從不觸發，因為不會發生 KT 模型呼叫。
+外部生物一律如此：KT 壓縮關閉（`/compact` 回答 "Compaction not configured."），LLM 層級外掛鉤子（`pre_llm_call`、`post_llm_call`）從不觸發，因為不會發生 KT 模型呼叫。它也不能[分化成兩隻](become-two.md)，因為 KT 只有它對話的一部分。
 
 ## Host 服務
 
@@ -106,9 +106,10 @@ class MyHarnessCreature(ExternalCreature):
 - **`system_prompt()`**：渲染後的 `system.md`（或以 `update_system_prompt(replace=True)` 設定的提示詞）、外掛提供時的「Presenting your answer」段落、生物宣告 `tools` 時的群組與 MCP 段落，以及所有 `update_system_prompt` 附加內容。從不包含 KT 的工具清單、工具文件、呼叫語法、輸出格式與執行模型段落。harness 的對話持續期間它一直回傳同樣的文字，harness 的提示詞快取因此保持有效；開啟或恢復對話時原樣傳入。
 - **`tools()`** 回傳生物可見且已開啟之工具的 `ExternalTool(name, description, parameters)`（工具開關與外掛可見性生效）。**`execute_tool(name, args, call_id)`** 透過 `pre_tool_dispatch`、執行器及其 `pre/post_tool_execute` 鏈（sandbox、permgate、repeat guard、budget 等）執行真正的 KT 工具，像模型工具呼叫一樣記錄，並回傳 `ExternalToolResult(text, images, is_error, job_id, metadata)`。呼叫一律執行完成才返回；中斷會取消它們。
 - **`subagents()`** / **`run_subagent(name, task, call_id)`** 執行一般的 KT 子代理。子代理需要自己的模型：繼承父模型的子代理會以明確的錯誤失敗，上下文分叉類子代理不會提供。
-- **`pre_tool_hook(name, args)`** 為 harness 內建工具執行 `pre_tool_execute` 外掛鏈但不執行任何東西，回傳 `HookDecision`（`allow`、帶新 `args` 的 `modify`、或帶 `message` 的 `deny`）。請依相近的 KT 工具命名內建工具（`bash`、`read`、`write` 等），讓感知路徑與指令的外掛套用其規則。
-- **`request_approval(title, details, options, *, default=None, timeout_s=None)`** 顯示與 permgate 相同的確認對話框，回傳所選選項 id（無人回答時回傳預設值）。
+- **`pre_tool_hook(name, args, *, call_id="", call_name="")`** 為 harness 內建工具執行 `pre_tool_execute` 外掛鏈但不執行任何東西，回傳 `HookDecision`（`allow`、帶新 `args` 的 `modify`、或帶 `message` 的 `deny`）。請依相近的 KT 工具命名內建工具（`bash`、`read`、`write` 等），讓感知路徑與指令的外掛套用其規則。`agreed` 為真時，使用者已經被問過這一次呼叫並且允許了：harness 不要再問一次。`call_id` 和 `call_name` 是這次呼叫在 `emit_activity` 裡的 `id` 和 `name`；使用者的回答會顯示在它那一行。
+- **`request_approval(title, details, options, *, default=None, timeout_s=None, tool="", args=None, call_id="", call_name="")`** 詢問使用者，回傳所選選項 id（無人回答時回傳預設值）。問的是工具呼叫時，像 `pre_tool_hook` 那樣給出 `tool` 和 `args`，選項要帶 ACP 的 `kind`：`allow_once` 和 `reject_once` 各一個。使用者看到的就是 KT 自己在工具呼叫前的詢問，用他們的語言，並有「這個工作階段都允許」和「全部允許，之後不再問」。以前選過其中之一時不會再問，直接回傳 `allow_once` 的 id。`allow_always` 的選項不會顯示，由 KT 的「這個工作階段都允許」代替。`call_id` 和 `call_name` 同 `pre_tool_hook`。沒有 `tool` 時，照原樣顯示你的 `title`、`details` 和選項文字。
 - **輸出接收器**：`emit_text`、`emit_thought`、`emit_activity(kind, payload)`（`tool_start` / `tool_update` / `tool_done` / `tool_error`，payload 含 `id`、`name`、`args`、`output`、`error`）、`emit_usage`、`emit_image` 與 `end_turn(reason, error=None)`。未宣告介面的接收器會捨棄輸入；`end_turn` 之後的輸出被捨棄。
+- **什麼都沒來**的時間到了 20 秒，聊天會像對模型一樣，說服務收到了請求，還沒有開始回答。時間從這一輪開始、以及最後一個工具呼叫結束時算起，到有文字或下一個呼叫為止。有推理內容時改說模型在思考。在 `run_turn` 裡，`tell_sign(Sign.THINKS)` 不帶文字也能告知這件事，`tell_sign(Sign.WORKS)` 表示有動靜（`kohakuterrarium.llm.stream.signs`）。沒有宣告 `activity` 的 harness 不會有這一行，因為 KT 不知道它的工具呼叫。
 - **`session_store`**：生物的工作階段儲存，或 `None`。
 
 ## 將後端綁定到生物類別

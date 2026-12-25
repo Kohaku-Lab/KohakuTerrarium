@@ -22,7 +22,7 @@ import LaterDialog from "@/design/dialog/LaterDialog.vue"
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
 import { useOnce } from "@/design/dom/useOnce"
 import { useI18n } from "@/platform/i18n/i18n"
-import { installWorkspaceResumeResolver } from "@/features/shell/newSession/workdirPrompt"
+import { installWorkspaceResumeResolver } from "@/state/resume/workdirPrompt"
 
 const { t } = useI18n()
 const open = ref(false)

@@ -100,14 +100,14 @@
 import { computed, h, inject } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
-import { formatTokens } from "@/design/format/usage"
-import { plainLine } from "@/features/chat/message/plainText"
-import { canGive, giveSession } from "@/features/accounts/giving/giveCopy"
+import { formatTokens } from "@/platform/cost/usage"
+import { plainLine } from "@/state/message/plainText"
+import { canGive, giveSession } from "@/features/canvas/giving/giveCopy"
 import { exportSession } from "@/features/history/list/exports"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { SAVED_SESSION_TITLE } from "@/features/shell/store/useSavedSessionTitle"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { SAVED_SESSION_TITLE } from "@/state/sessions/names/useSavedSessionTitle"
 import { costIn, hasCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { dateText } from "@/platform/time/dateText"
@@ -135,10 +135,11 @@ const lineageDescription = computed(() => {
   return ""
 })
 
-const STATUSES = ["running", "paused", "completed", "crashed", "error"]
+const STATUSES = ["running", "completed", "crashed", "error"]
 const statusText = computed(() => {
   if (detail.standing) return t(`lab.history.status.${detail.standing}`)
   const status = summary.value.status
+  if (status === "paused") return t("common.status.stopped")
   return STATUSES.includes(status) ? t(`sessionViewer.status.${status}`) : status || "—"
 })
 

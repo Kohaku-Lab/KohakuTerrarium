@@ -8,23 +8,26 @@ from typing import Literal
 from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.answers.content_headers import untrusted_content_headers
+from kohakuterrarium.api.answers.file_answer import file_answer
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     machine_of,
     place_to_read,
     resolve_creature_id,
 )
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
 from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.studio.persistence.artifact_source import pearl_source
-from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copies
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, kept_copies
+from kohakuterrarium.studio.persistence.artifacts.source import pearl_source
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id
+from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id, creatures_in
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -133,7 +136,7 @@ async def list_session_pearls(
     request says why.
     """
     scope = record_of(service).team_of(service, session_id)
-    ids = [c.creature_id for c in await service.list_creatures() if c.graph_id in scope]
+    ids = [c.creature_id for c in await creatures_in(service, scope)]
     copies = await kept_copies(service, session_id)
     if not ids and not copies:
         raise HTTPException(404, f"Session not found: {session_id}")

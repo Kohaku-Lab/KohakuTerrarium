@@ -8,7 +8,7 @@ from websockets import serve
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
-from tests.helpers.response_socket import completed, over_ws, turn
+from tests.helpers.models.response_socket import completed, over_ws, turn
 
 pytestmark = pytest.mark.real_llm_provider
 
@@ -61,6 +61,7 @@ def _sent(client):
     """The options of a socket without the way of this computer to the service."""
     options = dict(client.connect_kwargs["websocket_connection_options"])
     assert options.pop("proxy") is None and options.pop("ssl").check_hostname
+    del options["create_connection"]
     return options
 
 

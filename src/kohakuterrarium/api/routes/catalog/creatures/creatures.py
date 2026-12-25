@@ -51,7 +51,8 @@ class ScaffoldBody(BaseModel):
 
 class SaveBody(BaseModel):
     config: dict = Field(default_factory=dict)
-    prompts: dict[str, str] = Field(default_factory=dict)
+    #: A text for each file, None for one that goes.
+    prompts: dict[str, str | None] = Field(default_factory=dict)
     #: The settings that go, each as the keys that lead to it.
     removed: list[list[str]] = Field(default_factory=list)
 
@@ -108,7 +109,7 @@ async def scaffold_creature(
                 ws.fork_creature, body.name, body.fork_from  # type: ignore[attr-defined]
             )
         return await asyncio.to_thread(
-            ws.scaffold_creature,  # type: ignore[attr-defined]
+            ws.scaffold_creature,
             body.name,
             body.base_config,
             starter=body.starter,

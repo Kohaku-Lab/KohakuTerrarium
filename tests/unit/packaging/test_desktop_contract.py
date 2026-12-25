@@ -10,14 +10,14 @@ import re
 import pytest
 
 from kohakuterrarium.cli import open_in_app
-from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS
+from kohakuterrarium.hosting import desktop_launch
+from kohakuterrarium.hosting import ending
+from kohakuterrarium.hosting.at_login.server import ServerStart
+from kohakuterrarium.hosting.at_login.worker import LoginStart
+from kohakuterrarium.hosting.installs.shims import SHIM_SUBCOMMANDS
 from kohakuterrarium.launcher import package_install
-from kohakuterrarium.serving import ending
-from kohakuterrarium.serving.at_login.server import ServerStart
-from kohakuterrarium.serving.at_login.worker import LoginStart
 from kohakuterrarium.session.files import name_with_version
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
-from kohakuterrarium.utils import desktop_launch
 from tests.helpers.scripts import ROOT
 
 TAURI = ROOT / "packaging" / "desktop" / "src-tauri"
@@ -95,7 +95,7 @@ def _allowed(name: str) -> set[str]:
         (
             "tray.rs",
             "TRAY_ITEM_EVENT",
-            "ext/kinds/trayItems.js",
+            "ext/kinds/actions/trayItems.js",
             "TRAY_ITEM_EVENT",
         ),
         (
@@ -181,7 +181,7 @@ def test_the_shell_starts_the_server_the_way_python_expects():
     module = re.search(r'"kohakuterrarium\.(launcher\.[a-z_]+)"\.into\(\)', backend)
     assert (SRC / module[1].replace(".", "/")).with_suffix(".py").is_file()
     readers = {
-        "KT_PYTHON": "utils/interpreter.py",
+        "KT_PYTHON": "utils/process/interpreter.py",
         "KT_BUNDLED_RELEASE_DIR": "launcher/paths.py",
         "KT_BOOTSTRAP_DIR": "launcher/paths.py",
     }

@@ -4,7 +4,6 @@ import asyncio
 import json
 from typing import Any
 
-from kohakuterrarium.browser import results as fmt
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
@@ -15,9 +14,10 @@ from kohakuterrarium.browser.errors import (
     PageClosedError,
     PageNavigatingError,
 )
-from kohakuterrarium.browser.images import downscale, image_size, mime_type
-from kohakuterrarium.browser.observe import origin_of
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.page import results as fmt
+from kohakuterrarium.browser.page.images import downscale, image_size, mime_type
+from kohakuterrarium.browser.page.observe import origin_of
 from kohakuterrarium.browser.session.types import (
     EVAL_MAX_CHARS,
     FULL_PAGE_MAX_HEIGHT,

@@ -88,6 +88,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. `folder` says who shares the kept notes: `project` (default: all sessions in the same project folder), `creature` (all sessions of this creature), or the path of a folder, relative to the creature's. |
 | `history` | dict | `{}` | no | Search of the session history: the keys of `history.embedding`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
+| `attention` | dict | `{}` | no | Channel name to when this creature reads its messages, where not as the others do. See [When a channel message is read](#when-a-channel-message-is-read). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
@@ -931,6 +932,61 @@ Of a spawned creature's config only `limit` counts, and it can only lower what
 the rule gives. See
 [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
 
+### When a channel message is read
+
+Every creature that listens to a channel gets every message. This says which of
+them read it at once, in a turn of its own. The others read theirs together a
+little later.
+
+| The message | Reads it at once |
+|---|---|
+| names somebody with `@name`, or answers a message | those named, and whose message it answers |
+| has `@all` | everyone |
+| of the user, to nobody | those in the conversation: they wrote in the channel within their last 3 turns. Without any, everyone |
+| of a creature, to nobody | the only other listener. Where several listen, nobody. The `root` of a recipe, which listens to every channel, does not count beside another. While a creature still owes the one that spawned it an answer, that one reads it too |
+
+A creature reads what waits for it when the channel has been quiet for 60 seconds
+or 10 messages wait, but not sooner than 3 minutes after it did so last. A turn
+that it takes for another reason, or that goes on already, takes them along. They
+are kept with the session: a restart loses none. The numbers and the rule itself
+can be set:
+
+```yaml
+# at a channel of a recipe
+channels:
+  review:
+    description: Changes to look at
+    attention:
+      mode: addressed      # as above; everyone: each message at once;
+                           # named: at once only when named
+      quiet_seconds: 60
+      messages: 10
+      pause_seconds: 180
+      active_turns: 3
+      members:
+        archivist: named   # a mode alone, or the same fields
+```
+
+```yaml
+# in the config of a creature, for channels by name
+attention:
+  review: named
+  alarm: { quiet_seconds: 10, pause_seconds: 0 }
+```
+
+What is left out comes from the next one in this line: the channel's `members`, the
+creature's config, the channel, the whole KT. With `named`, a message without the
+name waits until something else opens a turn.
+
+The values of the whole KT are in Settings (web: Behaviour; `kt ui`: Channel
+messages) and in [`kt config attention`](cli.md#kt-config-attention), stored in
+`~/.kohakuterrarium/attention.json`. Creatures on workers follow those of the host.
+Those of a channel and its members are at the members of the channel and in the
+graph; they stay with the session and go along with a recipe made from it.
+
+`group_send`, output wiring and a paused creature do not depend on this. A Gems is not
+woken by the talk of others ([when a Gems wakes](../guides/gems.md#when-a-gems-wakes)).
+
 ---
 
 ## Node process (`node.json`)
@@ -1022,6 +1078,7 @@ terrarium:
       description: str
       creator: str       # the member it belongs to
       closed: bool       # default false
+      attention: str | dict   # when its messages are read; default as KT has it
     # or shorthand: string = description:
     # <name>: "description"
 ```
@@ -1080,6 +1137,7 @@ Channel entry fields:
 | `description` | str | `""` | Documented in the channel topology prompt. |
 | `creator` | str | (none) | The member the channel belongs to. That member and those above it may change, close and delete it. Without one it belongs to the privileged creatures. |
 | `closed` | bool | `false` | Only its creator, those above it and privileged creatures add members. |
+| `attention` | str \| dict | as KT has it | [When its messages are read](#when-a-channel-message-is-read); `members` holds single creatures by name. |
 
 All graph channels are broadcast: every listener receives every send.
 A legacy `type:` key is still parsed but ignored at the engine layer;
@@ -1306,6 +1364,11 @@ presets:
     provider_native_tools: [str, ...]  # optional; the backend's without it
     background: true | false   # optional; the small model for work beside a creature
     takes: [image, audio, video]  # optional; what the model gets beside text; without it KT finds out
+    price:                     # optional; dollars for a million tokens, when KT's own is not known or not yours
+      input: float
+      output: float
+      cached: float            # optional; without it cached input costs what input costs
+      cache_write: float       # optional; the same
     context_window: int        # optional; size of the model's window, only shown
     context_aliases:           # optional; names for @context=<name>
       <name>: int

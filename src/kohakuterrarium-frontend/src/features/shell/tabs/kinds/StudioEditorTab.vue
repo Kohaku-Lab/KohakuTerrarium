@@ -21,14 +21,16 @@
 <script setup>
 import { computed, provide } from "vue"
 
+import { goStudio } from "@/state/tabs/useStudioRoute"
 import StudioHomePage from "@/features/studio/pages/StudioHomePage.vue"
 import StudioWorkspacePage from "@/features/studio/pages/StudioWorkspacePage.vue"
 import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"
 import StudioModulePage from "@/features/studio/pages/StudioModulePage.vue"
 import { STUDIO_NAV_INJECT_KEY } from "@/features/studio/store/useStudioNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { setAppMode } from "@/state/tabs/useAppMode"
 import { useI18n } from "@/platform/i18n/i18n"
-import { buildStudioTabId } from "@/features/shell/tabs/store/tabsUrl"
+import { buildStudioTabId } from "@/state/tabs/tabsUrl"
 
 /**
  * A Studio page in a shell tab — the workspace picker, a workspace, a
@@ -73,6 +75,14 @@ provide(STUDIO_NAV_INJECT_KEY, {
       entity: name,
       entityKind: "creature",
     })
+  },
+  // Teams are only in Studio itself.
+  openTeam(name, { member = "" } = {}) {
+    goStudio({ view: "team", name, member })
+    setAppMode("studio")
+  },
+  goOnAsCreature(name) {
+    this.openCreature(name)
   },
   openModule(moduleKind, name, opts = {}) {
     const ws = opts.workspace || ""

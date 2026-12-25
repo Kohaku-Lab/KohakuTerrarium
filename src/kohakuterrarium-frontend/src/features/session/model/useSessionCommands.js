@@ -8,10 +8,10 @@
 import { computed, onBeforeUnmount, onMounted, watch } from "vue"
 
 import { MORE_ITEMS, sessionTabs } from "@/features/session/model/sessionModel"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { dockPanelList } from "@/ext/kinds/dockPanels"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { dockPanelList } from "@/ext/kinds/panels/dockPanels"
 import { useAccessStore } from "@/platform/hosts/access"
-import { usePaletteStore } from "@/features/shell/palette/palette"
+import { usePaletteStore } from "@/state/palette/palette"
 
 export const SESSION_COMMAND = "session:"
 
@@ -54,7 +54,7 @@ export function useSessionCommands(ctx, { phone }) {
       id: "invite",
       label: t("command.invite"),
       icon: "i-carbon-partnership",
-      keywords: "claude code codex agent symbiont",
+      keywords: "claude code codex agy antigravity agent symbiont invite",
       handler: () => {
         ctx.setTab("chat")
         ctx.openAdd("guest")

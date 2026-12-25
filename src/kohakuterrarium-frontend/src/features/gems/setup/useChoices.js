@@ -1,10 +1,13 @@
-/** What the setup offers: creatures, models, the standard model, projects and the times of each rhythm. */
+/**
+ * What the setup offers: creatures, models, the standard model, projects and the times of each
+ * rhythm. Each comes by itself; `known` tells which have been asked for and answered.
+ */
 
-import { onMounted, reactive, ref } from "vue"
+import { onMounted, reactive } from "vue"
 
-import { gemsAPI } from "@/features/gems/api"
+import { gemsAPI } from "@/state/gems/api"
 import { nameOf } from "@/features/gems/model/diary"
-import { projectLabel } from "@/features/shell/store/projectName"
+import { projectLabel } from "@/state/sessions/projects/projectName"
 import { configAPI, projectsAPI, settingsAPI } from "@/platform/api/api"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
@@ -20,37 +23,41 @@ export function useChoices() {
     everywhere: true,
     git: false,
   })
-  const ready = ref(false)
+  const known = reactive({
+    creatures: false,
+    models: false,
+    standard: false,
+    projects: false,
+    options: false,
+  })
 
   // One list that cannot be had leaves the others usable.
-  const ask = (request, take) => request.then(take, () => {})
+  const ask = (name, request, take) =>
+    request.then(take, () => {}).finally(() => (known[name] = true))
 
-  async function load() {
-    await Promise.all([
-      ask(configAPI.listCreatures(), (rows) => (choices.creatures = rows || [])),
-      ask(configAPI.getModels(), (rows) => {
-        choices.models = (rows || [])
-          .filter((one) => one.available)
-          .map((one) => (one.provider ? `${one.provider}/${one.name}` : one.name))
-      }),
-      ask(settingsAPI.getDefaultModel(), (answer) => {
-        choices.standard = answer?.default_model || answer?.name || ""
-      }),
-      ask(projectsAPI.list(), ({ projects }) => {
-        choices.projects = (projects || [])
-          .filter((one) => !one.hidden && (one.node || LOCAL) === LOCAL)
-          .map((one) => ({ path: one.path, name: projectLabel(one) || nameOf(one.path) }))
-      }),
-      ask(gemsAPI.options(), ({ rhythms, everywhere, git }) => {
-        choices.git = git === true
-        choices.everywhere = everywhere !== false
-        choices.slots = Object.fromEntries(rhythms.map((one) => [one.id, one.slots]))
-      }),
-    ])
-    ready.value = true
+  function load() {
+    ask("creatures", configAPI.listCreatures(), (rows) => (choices.creatures = rows || []))
+    ask("models", configAPI.getModels(), (rows) => {
+      choices.models = (rows || [])
+        .filter((one) => one.available)
+        .map((one) => (one.provider ? `${one.provider}/${one.name}` : one.name))
+    })
+    ask("standard", settingsAPI.getDefaultModel(), (answer) => {
+      choices.standard = answer?.default_model || answer?.name || ""
+    })
+    ask("projects", projectsAPI.list(), ({ projects }) => {
+      choices.projects = (projects || [])
+        .filter((one) => !one.hidden && (one.node || LOCAL) === LOCAL)
+        .map((one) => ({ path: one.path, name: projectLabel(one) || nameOf(one.path) }))
+    })
+    ask("options", gemsAPI.options(), ({ rhythms, everywhere, git }) => {
+      choices.git = git === true
+      choices.everywhere = everywhere !== false
+      choices.slots = Object.fromEntries(rhythms.map((one) => [one.id, one.slots]))
+    })
   }
 
   onMounted(load)
   useServerChanged(["settings", "packages"], load)
-  return { choices, ready }
+  return { choices, known }
 }

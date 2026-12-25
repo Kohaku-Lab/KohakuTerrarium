@@ -14,18 +14,18 @@
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { quickStarts } from "@/features/lab/model/quickStarts"
-import { historyRow, liveOf, resumeNode, statusNow } from "@/features/history/list/historyRows"
+import { quickStarts } from "@/features/newSession/quickStarts"
+import { historyRow, liveOf, resumeNode, statusNow } from "@/state/sessions/saved/historyRows"
 import { useComingBack } from "@/features/history/list/useComingBack"
-import { openSaved } from "@/features/history/list/openSaved"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { tellNotResumed } from "@/features/shell/resume/notResumed"
-import { useConversationsStore } from "@/features/shell/store/conversations"
+import { openSaved } from "@/state/sessions/saved/openSaved"
+import { useClusterStore } from "@/state/machines/cluster"
+import { tellNotResumed } from "@/state/resume/notResumed"
+import { useConversationsStore } from "@/state/sessions/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
-import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
-import { fromSidebar } from "@/features/shell/store/sidebarStart"
-import { useListInStep } from "@/features/shell/store/useListInStep"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useSessionMarksStore } from "@/state/sessions/saved/sessionMarks"
+import { fromSidebar } from "@/state/sessions/sidebarStart"
+import { useListInStep } from "@/state/sessions/saved/useListInStep"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
@@ -52,7 +52,7 @@ export function useRecentSessions(refreshKey) {
 
   const rows = computed(() =>
     sessions.value.map((s) => {
-      const row = historyRow(s)
+      const row = historyRow(s, t)
       const live = liveOf(s, conversations.liveBySavedName)
       return { ...row, live, status: statusNow(row, live) }
     }),

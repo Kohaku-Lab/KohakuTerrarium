@@ -9,6 +9,9 @@ from kohakuterrarium.studio.setup.connect.request import APIS
 from kohakuterrarium.studio.setup.texts import message, text
 
 PROGRAM_READY = ("detail", "unknown")
+# This device cannot have the program; the KT of a computer has it.
+ELSEWHERE = "elsewhere"
+SUBSCRIPTIONS = ("codex", "program", "grok")
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,8 @@ class Source:
     # Where the program is installed from, and the command that signs in to it.
     page: str = ""
     command: str = ""
+    # The program as KT itself installs it here, None where the user does that.
+    kept: dict[str, Any] | None = None
     values: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -42,6 +47,12 @@ class Source:
     def port(self) -> int | None:
         """The port of a server that was found."""
         return urlsplit(self.base_url).port
+
+    @property
+    def part(self) -> str:
+        """Under which heading it stands while it is not found: ``subscriptions`` or
+        ``other``."""
+        return "subscriptions" if self.kind in SUBSCRIPTIONS else "other"
 
     def view(self, lang: str) -> dict[str, Any]:
         """Everything a screen needs to offer this source, in ``lang``."""
@@ -60,6 +71,10 @@ class Source:
             "port": self.port,
             **self.values,
         }
+        there = self.detail == ELSEWHERE
+        detail = f"source.{ELSEWHERE if there else f'{self.kind}.{self.detail}'}"
+        if self.kept is not None:
+            detail = f"source.kept.{self.detail}"
         shown = {
             "id": self.id,
             "kind": self.kind,
@@ -70,20 +85,26 @@ class Source:
             "package": self.package,
             "models": list(self.models),
             "title": message(title, lang, **values),
-            "detail": message(f"source.{self.kind}.{self.detail}", lang, **values),
+            "detail": message(detail, lang, **values),
+            "elsewhere": there,
+            "command": "" if there else self.command,
         }
+        if there:
+            shown["how"] = text("source.how.elsewhere", lang, **values)
+            shown["button"] = text("source.button.elsewhere", lang, **values)
         if self.kind == "program":
-            button = "button" if self.installs else "button_ready"
-            shown["button"] = text(f"source.program.{button}", lang, **values)
+            note = "installs" if self.installs else "installed"
             shown["installs"] = self.installs
             shown["usable"] = self.detail in PROGRAM_READY
             shown["terms"] = text("source.program.terms", lang, **values)
-            shown |= {
-                "here": self.detail != "absent",
-                "page": self.page,
-                "command": self.command,
-            }
-            if not shown["usable"]:
+            shown["note"] = text(f"source.program.{note}", lang, **values)
+            shown["here"] = self.detail != "absent"
+            shown["page"] = self.page
+            shown["kept"] = self.kept
+            if not there:
+                button = "button" if self.installs else "button_ready"
+                shown["button"] = text(f"source.program.{button}", lang, **values)
+            if not (there or shown["usable"]):
                 how = f"source.program.how.{self.detail}"
                 shown["how"] = text(how, lang, **values, page=self.page)
         if self.kind == "address":
@@ -102,4 +123,4 @@ class Source:
         return shown
 
 
-__all__ = ["PROGRAM_READY", "Source"]
+__all__ = ["ELSEWHERE", "PROGRAM_READY", "Source"]

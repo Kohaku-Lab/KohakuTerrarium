@@ -2,9 +2,9 @@
 
 from typing import Any
 
-from kohakuterrarium.core.agent.part_notes import teller, tell_or_keep
-from kohakuterrarium.core.agent.standing import wire_guards
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.agent.notes.parts import teller, tell_or_keep
+from kohakuterrarium.core.agent.notes.standing import wire_guards
+from kohakuterrarium.core.incoming.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import (
@@ -16,7 +16,7 @@ from kohakuterrarium.core.memory.model import (
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.core.memory.team.notes import TeamNotes
 from kohakuterrarium.packages.installed.at_fault import package_of
-from kohakuterrarium.session.file_note import CALL_UNCHECKED, PLUGIN_FAILED
+from kohakuterrarium.core.conversation.file_note import CALL_UNCHECKED, PLUGIN_FAILED
 from kohakuterrarium.core.shown_name import shown_name as shown_name
 from kohakuterrarium.utils.logging import get_logger
 

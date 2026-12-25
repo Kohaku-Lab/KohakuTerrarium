@@ -11,7 +11,7 @@ import kohakuterrarium
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.serving.running_server import RunningServer
+from kohakuterrarium.hosting.running_server import RunningServer
 from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
@@ -34,25 +34,26 @@ from kohakuterrarium.studio.manage.point.controls import controls
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.file.scope import FolderScope
-from tests.helpers.login_starts import use_system
+from tests.helpers.system.login_starts import use_system
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = (
     FRONTEND / "features/settings/builtinSections.js",
     FRONTEND / "features/setup/section.js",
 )
-CHANGED = FRONTEND / "features/settings/changed/changedText.js"
+CHANGED = FRONTEND / "state/settings/changedText.js"
 # Their values are named by what the user calls them: a plugin, a package, a server.
 NAMED_BY_THINGS = {
     *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems"),
     "service-outage",
 }
-PLACES = FRONTEND / "features/shell/places/places.js"
+PLACES = FRONTEND / "features/places/places.js"
 ROW = re.compile(r'<SettingsRow\b(?:[^>"]|"[^"]*")*?\s:?title="([^"]+)"')
 TEXT = re.compile(r"t\([`']([^`']+)[`']")
 # Rows of the settings page that ``kt_set`` does not change, by the text on them, and the
 # entry that tells of them. A new row is named here, or ``changedText.js`` has its value.
 TOLD_ROWS = {
+    "appPlace.list": "ways",
     "browser.logins": "computer-places",
     "browser.program": "computer-places",
     "computer.new.": "computer-places",
@@ -61,6 +62,7 @@ TOLD_ROWS = {
     "density.layout": "display",
     "files.where.": "folders",
     "joining.": "machines-join",
+    "lesson.": "lessons",
     "looks.shown": "pictures",
     "people.": "people",
     "remote.agents.": "agents",
@@ -94,6 +96,7 @@ IDS = [entry.id for entry in ENTRIES]
 # What changes a setting, and the entry that tells of it; None is no setting but a step
 # of one. A new route has to be named here, and a new setting gets an entry.
 ROUTES = {
+    "/api/settings/attention": "attention",
     "/api/settings/backends": "own-providers",
     "/api/settings/codex-login": "subscriptions",
     "/api/settings/codex-login-stream": "subscriptions",
@@ -149,6 +152,7 @@ ROUTES = {
     "/api/setup/connect": "first-model",
     "/api/setup/detect": "first-model",
     "/api/setup/dismiss": None,
+    "/api/setup/offers": "packages",
     "/api/setup/reopen": "first-model",
     "/api/setup/start": None,
     "/api/setup/tutorial": "learn",
@@ -529,6 +533,7 @@ CHANGES = {
     "display": ({"zoom": "120%", "text_size": "larger"}, {"zoom": 9}),
     "notifications": ({"sound": "on"}, {"sound": "maybe"}),
     "spawn": ({"first": 4, "ratio": 0.25}, {"ratio": "x"}),
+    "attention": ({"mode": "everyone", "messages": 4}, {"mode": "nobody"}),
     "image-context": ({"count": 7}, {"count": 0}),
     "session-summary": ({"source": "off"}, {"source": "tea"}),
     "service-outage": (

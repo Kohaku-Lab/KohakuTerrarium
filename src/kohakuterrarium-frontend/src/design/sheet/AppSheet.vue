@@ -25,7 +25,7 @@
 <script setup>
 import { computed, inject, ref } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import { LAYER_COVERED, LAYER_Z } from "@/design/sheet/layerZ"
 import { useSheetDrag } from "@/design/sheet/useSheetDrag"
 import { useBackClose } from "@/platform/navigation/useBackClose"

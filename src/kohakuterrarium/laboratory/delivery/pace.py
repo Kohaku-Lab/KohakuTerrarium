@@ -10,8 +10,7 @@ from weakref import WeakKeyDictionary
 # One message on a connection; base64 and its envelope come on top.
 PIECE_BYTES = 256 * 1024
 _MOST_ON_THE_WAY = 4 * PIECE_BYTES
-_FEWEST_ON_THE_WAY = 32 * 1024
-_AT_FIRST = 128 * 1024
+_FEWEST_ON_THE_WAY = 8 * 1024
 
 # How long a piece may wait behind others on the line.
 _WAIT_SECONDS = 0.4
@@ -26,12 +25,12 @@ class Pace:
 
     ``take`` waits for room and says how many bytes the next piece may have, which
     is ``size`` when the caller needs just that; ``done`` follows with when it was
-    taken. The room grows while the answers come quickly and shrinks when pieces
-    queue up on a slow line.
+    taken. The room begins with one small piece, whose time is that of the line itself,
+    grows while the answers come as quickly and shrinks when pieces queue up.
     """
 
     def __init__(self) -> None:
-        self._room = _AT_FIRST
+        self._room = _FEWEST_ON_THE_WAY
         self._on_the_way = 0
         self._quickest = float("inf")
         self._waiting: deque[tuple[asyncio.Future[int], int]] = deque()
@@ -56,7 +55,9 @@ class Pace:
     def done(self, size: int, taken_at: float) -> None:
         """Give back the room of a piece that was answered, or lost."""
         took = time.monotonic() - taken_at
-        self._quickest = min(self._quickest, took)
+        # The smallest piece waited for nothing: so quick is the line now.
+        alone = self._room == _FEWEST_ON_THE_WAY and self._on_the_way == size
+        self._quickest = took if alone else min(self._quickest, took)
         waited = took - self._quickest
         if waited > _WAIT_SECONDS:
             self._room = max(_FEWEST_ON_THE_WAY, self._room * 3 // 4)

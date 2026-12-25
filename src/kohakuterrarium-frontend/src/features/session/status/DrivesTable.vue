@@ -29,7 +29,9 @@
             <button type="button" class="block max-w-full truncate text-left bg-transparent border-0 p-0 text-inherit [font:inherit]" @click.stop="open(row)">{{ row.title || row.drive_id }}</button>
           </td>
           <td class="px-2 py-1.5">
-            <span class="flex items-center gap-1 whitespace-nowrap" :class="TONE_TEXT[lookOf(row).tone]"><span :class="lookOf(row).icon" />{{ words.standing(row) }}</span>
+            <span class="flex items-start gap-1" :class="[TONE_TEXT[lookOf(row).tone], row.waits_for?.length ? 'w-36 whitespace-normal' : 'whitespace-nowrap']"
+              ><span class="shrink-0 mt-0.5" :class="lookOf(row).icon" /><span class="min-w-0 break-words" data-test="drive-standing">{{ words.standing(row) }}</span></span
+            >
             <span class="block max-w-64"><StoppedLines :record="row" /></span>
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
@@ -52,7 +54,7 @@ import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { machinesAway } from "@/features/session/model/widgets/machinesAway"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useDriveText } from "@/features/drives/store/useDriveText"

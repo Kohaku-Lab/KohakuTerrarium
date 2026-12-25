@@ -16,7 +16,7 @@ from kohakuterrarium.session.pearls.read import (
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, deletion_of, own_file
 from kohakuterrarium.session.pearls.told import NOTED_BY, deletion_slip
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     FileState,
     deleted_state,
     state,
@@ -53,7 +53,7 @@ def deletion_in(
         for one in every_pearl(store, name):
             if (name, one["pearl_id"]) == (agent, pearl_id):
                 pearl = one
-            else:
+            elif not one["inherited"]:
                 elsewhere.update(version["artifact"] for version in one["versions"])
     begun = None
     if pearl is not None:

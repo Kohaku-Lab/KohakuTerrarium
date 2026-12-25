@@ -11,14 +11,15 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER, without_file
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
-from kohakuterrarium.studio.persistence.artifact_use import count_files
+from kohakuterrarium.studio.persistence.artifacts.use import count_files
+from kohakuterrarium.studio.persistence.deleted import note_deleted
 from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     normalize_session_stem,
 )
 from kohakuterrarium.terrarium.service.node.registry import node_op
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.deferred import deferred
 
 delete_desks_of = deferred("kohakuterrarium.computer.desks:delete_desks_of")
@@ -45,6 +46,8 @@ async def delete_saved(
         for session_id in session_ids:
             await unread.enter_async_context(engine._deleting_ended(session_id))
         files |= {*await asyncio.to_thread(files_of, engine, session_ids)}
+        # For creatures that run here without the host.
+        await asyncio.to_thread(note_deleted, saved_sessions_dir(), session_ids)
         if artifacts:
             await delete_desks_of(session_ids)
             for folder in await asyncio.to_thread(without_file, session_ids):

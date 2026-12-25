@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_con
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.recipe.again import said_by_recipe
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.terrarium.session.autosession import (
     announce_opening,
@@ -35,7 +36,7 @@ from kohakuterrarium.terrarium.session.autosession import (
 )
 from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
 
 logger = get_logger(__name__)
 
@@ -158,8 +159,13 @@ async def start_terrarium(
     name: str | None = None,
     llm: str | None = None,
     watched: bool = False,
+    comes_back: bool = True,
+    clock_rests: bool = False,
 ) -> Session:
-    """Apply a recipe into a fresh graph and start every creature."""
+    """Apply a recipe into a fresh graph and start every creature.
+
+    ``comes_back`` and ``clock_rests`` as in :func:`start_creature`.
+    """
     _live.track(service.engine)
     return await _live.as_start(
         service.engine,
@@ -171,8 +177,10 @@ async def start_terrarium(
             name=name.strip() if name else "",
             llm=llm,
             watched=watched,
+            clock_rests=clock_rests,
         ),
         partial(_take_back, service),
+        comes_back=comes_back,
     )
 
 
@@ -185,6 +193,7 @@ async def _start_terrarium(
     name: str,
     llm: str | None,
     watched: bool,
+    clock_rests: bool,
 ) -> Session:
     defaults = session_defaults(watched)
     engine = service.engine
@@ -226,6 +235,8 @@ async def _start_terrarium(
         store = await _recipe_store(
             path, cfg, config_path=config_path, pwd=pwd, name=name
         )
+        if clock_rests:
+            await store.run(store.meta.__setitem__, CLOCK_RESTS, True)
         try:
             await engine.attach_session(sid, store)
         except BaseException:
@@ -278,27 +289,9 @@ async def _recipe_store(
         path,
         name,
         session_id=path.stem,
-        config_type="terrarium",
-        config_path=config_path or "",
         pwd=pwd or str(default_workdir()),
         agents=[c.name for c in cfg.creatures] + (["root"] if cfg.root else []),
-        terrarium_name=cfg.name,
-        terrarium_channels=[
-            {
-                "name": ch.name,
-                "type": ch.channel_type,
-                "description": ch.description,
-            }
-            for ch in cfg.channels
-        ],
-        terrarium_creatures=[
-            {
-                "name": c.name,
-                "listen": c.listen_channels,
-                "send": c.send_channels,
-            }
-            for c in cfg.creatures
-        ],
+        **said_by_recipe(cfg, config_path or ""),
     )
 
 

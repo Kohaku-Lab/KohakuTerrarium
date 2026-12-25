@@ -6,7 +6,7 @@ import {
   configNameOf,
   conversationOptions,
   guestOfTab,
-} from "./creatures"
+} from "@/state/sessions/members/creatures"
 
 describe("conversationOptions", () => {
   it("puts the privileged node first, then creatures, then channels, without direct-message aliases", () => {
@@ -114,6 +114,7 @@ describe("channelMembers", () => {
     }
     expect(channelMembers(instance, "tasks", "root")).toEqual([
       {
+        id: "root",
         name: "root",
         key: "root",
         status: "running",
@@ -124,6 +125,7 @@ describe("channelMembers", () => {
         site: "",
       },
       {
+        id: "alpha",
         name: "alpha",
         key: "alpha",
         status: "running",
@@ -134,6 +136,7 @@ describe("channelMembers", () => {
         site: "desk",
       },
       {
+        id: "worker",
         name: "worker",
         key: "worker",
         status: "stopped",

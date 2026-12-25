@@ -5,7 +5,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.testclient import WebSocketDenialResponse
 
-from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.gates.entrance_mark import device_of
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.gate import (
     CHECK_HEADER,
@@ -14,7 +14,7 @@ from kohakuterrarium.api.remote_access.entrance.gate import (
 )
 from kohakuterrarium.api.remote_access.pairing.devices import TOUCH_SECONDS
 
-from tests.helpers.entrance import Entrance
+from tests.helpers.network.entrance import Entrance
 
 PUBLIC = Address("https://kt.example", "https://kt.example")
 # The test client asks another host for sockets.
@@ -159,6 +159,14 @@ class TestStrangers:
             assert "/pair/start" in answer.text
             assert answer.headers["cache-control"] == "no-store"
             assert answer.headers["x-frame-options"] == "DENY"
+
+    def test_any_page_learns_that_a_kt_is_here_and_nothing_else(self, client):
+        mark = "access-control-allow-origin"
+        page = {"Origin": "http://127.0.0.1:8001"}
+        known = client.get("/healthz", headers=page)
+        assert (known.status_code, known.headers[mark]) == (401, "*")
+        assert known.json()["detail"]["error"] == "pairing_required"
+        assert mark not in client.get("/api/sessions", headers=page).headers
 
     def test_a_refusal_is_signed_for_a_checker(self, client, entrance):
         answer = client.get("/api/x", headers={CHECK_HEADER: "abc"})

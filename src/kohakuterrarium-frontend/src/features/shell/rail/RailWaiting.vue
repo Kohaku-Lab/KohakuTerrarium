@@ -9,9 +9,9 @@
 <script setup>
 import { computed } from "vue"
 
-import { useAppMode } from "@/features/shell/rail/useAppMode"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useAppMode } from "@/state/tabs/useAppMode"
+import { useWaiting } from "@/features/waiting/useWaiting"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What is open for the user, as a row of the sidebar while there is something. Beside Studio, whose place the list would take, it leads to the only one at once. */

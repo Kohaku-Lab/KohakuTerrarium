@@ -15,7 +15,8 @@ Layout this script expects:
 
     packaging/android/
     ├── template/                       ← source of overrides
-    │   └── app/src/main/java/...       ← Java to drop in
+    │   ├── app/src/main/java/...       ← Java to drop in
+    │   └── app/src/main/res/...        ← resources to drop in
     └── bin/                            ← CI-populated busybox tree
         ├── manifest.json
         ├── arm64-v8a/busybox
@@ -31,7 +32,9 @@ It:
 
   1. Copies ``template/app/src/main/java/org/kohaku/terrarium/*.java``
      into the generated tree's same path.
-  2. Copies ``bin/`` into ``build/.../app/src/main/assets/sandbox/bin/``.
+     and the files of ``template/app/src/main/res/`` over the generated ones.
+  2. Copies the ``lib*.so`` of ``bin/`` into ``jniLibs`` and the rest into
+     ``build/.../app/src/main/assets/sandbox/bin/``.
   3. Removes Briefcase's default placeholder Activity (it ships
      ``org.beeware.android.MainActivity``; we use our own).
   4. Patches the generated ``AndroidManifest.xml`` so the launcher
@@ -43,6 +46,7 @@ CI runs this between ``create`` and ``build``.
 import argparse
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -99,8 +103,10 @@ def main(argv: list[str] | None = None) -> int:
 
     rc = 0
     rc |= copy_java_overrides(args.template, gen)
+    rc |= copy_resources(args.template, gen)
     rc |= copy_sandbox_jni_libs(args.sandbox, gen, args.skip_sandbox_check)
     rc |= copy_sandbox_assets(args.sandbox, gen, args.skip_sandbox_check)
+    rc |= build_pure_wheels(gen)
     rc |= patch_android_requirements(gen)
     rc |= patch_launcher_activity(gen)
     rc |= patch_allow_backup(gen)
@@ -127,6 +133,26 @@ def copy_java_overrides(template_dir: Path, generated: Path) -> int:
         print(f"  java   {src.name} -> {dst.relative_to(generated)}")
     if count == 0:
         print("warning: no .java files found in template", file=sys.stderr)
+    return 0
+
+
+def copy_resources(template_dir: Path, generated: Path) -> int:
+    """Copy ``template/app/src/main/res/`` over the generated resources.
+
+    ``xml/network_security_config.xml`` is among them: Briefcase's own permits
+    cleartext to the phone itself only, and it outweighs the attribute
+    ``usesCleartextTraffic``.
+    """
+    src_root = template_dir / "app" / "src" / "main" / "res"
+    if not src_root.is_dir():
+        print(f"error: template res dir missing: {src_root}", file=sys.stderr)
+        return 1
+    dst_root = generated / "src" / "main" / "res"
+    for src in src_root.rglob("*.xml"):
+        dst = dst_root / src.relative_to(src_root)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        print(f"  res    {src.name} -> {dst.relative_to(generated)}")
     return 0
 
 
@@ -187,7 +213,7 @@ def copy_sandbox_jni_libs(sandbox_dir: Path, generated: Path, skip_check: bool) 
 
 
 def copy_sandbox_assets(sandbox_dir: Path, generated: Path, skip_check: bool) -> int:
-    """Copy ``packaging/android/bin/<abi>/*`` into
+    """Copy ``packaging/android/bin/<abi>/*`` but its ``lib*.so`` into
     ``app/src/main/assets/sandbox/bin/<abi>/*``.
 
     Kept as a fallback alongside :func:`copy_sandbox_jni_libs` for
@@ -216,7 +242,8 @@ def copy_sandbox_assets(sandbox_dir: Path, generated: Path, skip_check: bool) ->
 
     copied = 0
     for src in sandbox_dir.rglob("*"):
-        if not src.is_file():
+        # What goes into jniLibs is not packed a second time.
+        if not src.is_file() or src.match("lib*.so"):
             continue
         rel = src.relative_to(sandbox_dir)
         dst = dst_root / rel
@@ -238,17 +265,13 @@ _ANDROID_DROP_PACKAGES: tuple[str, ...] = (
     # ``read_pdf`` tool consumers already lazy-import → absence is
     # a graceful tool-unavailable error, not a boot crash.
     "pymupdf",
-    # gitpython itself is pure-Python and installs fine, but it
-    # shells out to the system ``git`` binary which Android
-    # doesn't ship.  Currently unused in our source; keeping out
-    # of Android prevents future regressions where someone adds
-    # an importer expecting git to work.
+    # gitpython: unused in our source; the app calls its own git.
     "gitpython",
     # bcrypt 4.x migrated from C/cffi to Rust/PyO3 (Oct 2022); the
     # Chaquopy curated index tops out at 3.2.2 and we pin the
     # framework at ``>=4.0.0`` in pyproject.  Android doesn't run
     # the L4 multi-user auth surface (a phone is single-tenant),
-    # so dropping the dep + lazy-importing in api/auth/crypto.py
+    # so dropping the dep + lazy-importing in api/auth/accounts/crypto.py
     # is the chosen carve-out instead of building bcrypt as a
     # fourth maturin wheel.  Importing :mod:`kohakuterrarium.api.auth`
     # without bcrypt is fine — only ``hash_password`` /
@@ -444,6 +467,37 @@ _ABI_WHEEL_TAGS: dict[str, str] = {
     "aarch64": "arm64_v8a",
     "x86_64": "x86_64",
 }
+
+
+# Pure Python, but its maker offers wheels for computers only, each with a program in it.
+# Chaquopy installs no source archives, so a wheel is built from the one on PyPI.
+_ANDROID_PURE_WHEELS: tuple[str, ...] = ("claude-agent-sdk",)
+
+
+def build_pure_wheels(generated: Path) -> int:
+    """Build a wheel for each package of ``_ANDROID_PURE_WHEELS`` and name its file in
+    ``app/requirements.txt`` in place of the package."""
+    req_path = generated / "requirements.txt"
+    if not req_path.is_file():
+        return 0
+    folder = (generated / "wheels").resolve()
+    lines = req_path.read_text(encoding="utf-8").splitlines()
+    for index, line in enumerate(lines):
+        name = _extract_package_name(line.strip())
+        if name not in _ANDROID_PURE_WHEELS or ".whl" in line:
+            continue
+        fresh = folder / name
+        shutil.rmtree(fresh, ignore_errors=True)
+        pip = [sys.executable, "-m", "pip", "wheel", "--quiet", "--no-deps"]
+        command = [*pip, "--no-binary", name, "--wheel-dir", str(fresh), line.strip()]
+        if subprocess.run(command, check=False).returncode != 0:
+            print(f"error: no wheel could be built of {name}", file=sys.stderr)
+            return 1
+        (wheel,) = fresh.glob("*-none-any.whl")
+        lines[index] = wheel.as_posix()
+        print(f"  requirements  {name} -> {wheel.name}")
+    req_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return 0
 
 
 def patch_android_requirements(generated: Path) -> int:

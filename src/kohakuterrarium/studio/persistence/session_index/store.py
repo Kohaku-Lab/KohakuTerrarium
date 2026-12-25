@@ -80,7 +80,7 @@ from kohakuterrarium.utils.file.computer import (
 )
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import once
-from kohakuterrarium.utils.file.room import is_full
+from kohakuterrarium.utils.platform.disk_room import is_full
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import has_moved, now_at
 
@@ -151,6 +151,7 @@ SEARCH_COLUMNS = (
     "summary",
     "last_user",
     "last_reply",
+    "given_by",
 )
 
 # Unsupported sort keys fall back to ``last_active``.

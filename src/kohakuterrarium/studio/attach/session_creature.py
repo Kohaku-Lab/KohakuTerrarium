@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.routing import creatures_in
+from kohakuterrarium.terrarium.multi_node.routing import creatures_called, creatures_in
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
@@ -66,7 +66,7 @@ async def find_session_creature(
     matches. :data:`ANY_SESSION` searches every session.
     """
     if session_id == ANY_SESSION:
-        everywhere = await service.list_creatures()
+        everywhere = await creatures_called(service, name_or_id)
         return pick_creature(everywhere, name_or_id, one_session=False)
     return pick_creature(await _of_session(service, session_id), name_or_id)
 

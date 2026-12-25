@@ -8,7 +8,7 @@ import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
-from kohakuterrarium.browser.protocol import DownloadDriver
+from kohakuterrarium.browser.driver.protocol import DownloadDriver
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

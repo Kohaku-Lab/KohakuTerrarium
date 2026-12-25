@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { nextTick, ref } from "vue"
 
 const opened = vi.hoisted(() => [])
-vi.mock("@/features/shell/places/places", () => ({
+vi.mock("@/features/places/places", () => ({
   openPlace: (parts) => opened.push(parts.join("/")),
 }))
 
@@ -278,6 +278,25 @@ it("skips what only opens the next step, and goes on when something was chosen",
   expect(step.value.text).toBe("save")
 })
 
+it("waits for a control that comes back, though a later one was there all the time", async () => {
+  const box = put('<div data-control="studio.say"><textarea></textarea></div>')
+  put('<button data-control="studio.try">Try</button>')
+  point([
+    { control: "studio.say", text: "say" },
+    { control: "studio.back", text: "back", done: "next" },
+    { control: "studio.try", text: "try" },
+  ])
+  await nextTick()
+  await show()
+  box.remove()
+  await show()
+  await show()
+  expect(step.value.text).toBe("say")
+  put('<button data-control="studio.back">Back</button>')
+  await show()
+  expect(step.value.text).toBe("back")
+})
+
 it("takes no guide with a control that no page has", () => {
   expect(
     point([
@@ -286,4 +305,13 @@ it("takes no guide with a control that no page has", () => {
     ]),
   ).toBe(false)
   expect(step.value).toBeNull()
+})
+
+it("marks the control that can be used, not the same one on a page that lies under it", async () => {
+  const under = put(`<div inert><div data-control="session.say"></div></div>`)
+  const over = put(`<div data-control="session.say"></div>`)
+  point([{ control: "session.say", text: "Write here." }])
+  await show()
+  expect(over.querySelector("[data-pointed]")).toBeTruthy()
+  expect(under.querySelector("[data-pointed]")).toBeNull()
 })

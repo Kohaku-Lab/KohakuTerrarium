@@ -23,7 +23,7 @@ tags:
 
 ### 1.1 Agent 生命周期（独立生物）
 
-CLI 入口在 `cli/run.py:run_agent_cli()`。它会验证配置文件路径、挑一种 I/O 模式 (`cli` / TUI)，然后一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方则用 `engine.apply_recipe(…)`)，再把引擎交给 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。程序化嵌入则直接用 `await Agent.build(…)` 构建 Agent。
+CLI 入口在 `cli/run/run.py:run_agent_cli()`。它会验证配置文件路径、挑一种 I/O 模式 (`cli` / TUI)，然后一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方则用 `engine.apply_recipe(…)`)，再把引擎交给 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。程序化嵌入则直接用 `await Agent.build(…)` 构建 Agent。
 
 `Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 会依固定顺序跑一连串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_plugins`、`_init_subagents`、`_init_output`、`_init_skills`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。这个类由每个主题一个 mixin 组成，各自的用途见 `core/agent/README.md`。
 
@@ -39,7 +39,7 @@ Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前�
 
 一切都走 `TriggerEvent` (`core/events.py`)。字段：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。类型包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-每个生成事件的地方都调用 `agent.post_event(event)`，它在返回之前就把事件放进 Agent 的 `EventInbox` (`core/event_inbox.py`)。每个 Agent 有一个消费者 (`core/agent/turn/event_loop.py`)，以最前面的事件开启轮次；`core/agent/turn/mid_turn.py` 在每个轮次边界把等待中的事件并入运行中的轮次。可堆叠事件合并成同一条 user message；不可堆叠事件与被等待的 `run()` 有自己的轮次，只会挡住同一个发送者后来的事件。
+每个生成事件的地方都调用 `agent.post_event(event)`，它在返回之前就把事件放进 Agent 的 `EventInbox` (`core/incoming/inbox.py`)。每个 Agent 有一个消费者 (`core/agent/turn/event_loop.py`)，以最前面的事件开启轮次；`core/agent/turn/mid_turn.py` 在每个轮次边界把等待中的事件并入运行中的轮次。可堆叠事件合并成同一条 user message；不可堆叠事件与被等待的 `run()` 有自己的轮次，只会挡住同一个发送者后来的事件。
 
 事件在客户端的显示内容放在 `event.notice` (`EventNotice`)，轮次取走事件时才发出。在那之前它属于 `agent.waiting_events`，每次变动都以 `event_queue` activity 发布。每条不是用户送来的消息，在会话记录里只有一行 `inbound_message`：模型读到的完整文字，加上显示内容；`session/history/inbound.py:as_shown` 把它转成客户端要画的那一行。等待列表不写入记录，所以重放的顺序与当时看到的一致。
 
@@ -120,9 +120,9 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 ### 1.8 等待模型服务
 
-`llm/recovery/outage.py` 分辨哪些错误会自己过去（连不上、服务过载、有明确结束时间的频率限制），哪些需要人处理（没有额度、密钥错误）。遇到会自己过去的错误时，这一轮不会失败：生物的 `OutageDesk` (`core/outage.py`) 会留住它，每次等得更久一点再问一次；同一个进程里等同一个服务的生物会轮流问。子代理在它所属生物的 `OutageDesk` 等。客户端从 `service_outage` activity 读到状态，也可以结束等待或立刻再问。等待期间，工作的时间限制会停住 (`utils/work_clock.py`)。每个供应商要等多久是一项设置 (`llm/profiles/outage.py`)。
+`llm/recovery/outage.py` 分辨哪些错误会自己过去（连不上、服务过载、有明确结束时间的频率限制），哪些需要人处理（没有额度、密钥错误）。遇到会自己过去的错误时，这一轮不会失败：生物的 `OutageDesk` (`core/recovery/outage.py`) 会留住它，每次等得更久一点再问一次；同一个进程里等同一个服务的生物会轮流问。子代理在它所属生物的 `OutageDesk` 等。客户端从 `service_outage` activity 读到状态，也可以结束等待或立刻再问。等待期间，工作的时间限制会停住 (`utils/timing/work_clock.py`)。每个供应商要等多久是一项设置 (`llm/profiles/outage.py`)。
 
-请求已经发出、还没有回答，是另一回事：没有任何东西出错。生物的 `SilenceDesk` (`core/silence.py`) 在 20 秒后以 `service_silence` activity 说明，并不改变请求本身。`chat_with_recovery` 在那里登记生物或子代理的每个请求，在第一个字或工具调用时结束。在那之前服务在做什么，由供应商经 `llm/stream/signs.py` 告知：请求发出了、有数据进来、模型在思考。前两项由 `sign_hooks` 的 hook 从连接上读到，因为 SDK 会丢掉 keep-alive。
+请求已经发出、还没有回答，是另一回事：没有任何东西出错。生物的 `SilenceDesk` (`core/recovery/silence.py`) 在 20 秒后以 `service_silence` activity 说明，并不改变请求本身。`chat_with_recovery` 在那里登记生物或子代理的每个请求，在第一个字或工具调用时结束。在那之前服务在做什么，由供应商经 `llm/stream/signs.py` 告知：请求发出了、有数据进来、模型在思考。前两项由 `sign_hooks` 的 hook 从连接上读到，因为 SDK 会丢掉 keep-alive。外部生物不经 KT 发出请求；它的 `ExternalHost` (`external/host/waiting.py`) 在一轮开始时、以及最后一个运行中的调用结束后登记一个。
 
 ---
 
@@ -130,7 +130,7 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 ### 2.1 Session 持久化
 
-一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。较旧格式的文件会在旁边转换成一个新文件 (`session/migrations/`)，原来的文件不变。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`messages` (保存的对话，切成共用的段)。搜索索引是 `.kt-search` 里单独的文件 (`session/search/beside.py`)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
+一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)，格式版本是 4 (`session/store/lifecycle/version.py`)。较旧格式的文件会在旁边转换成一个新文件 (`session/migrations/`)，原来的文件不变。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`messages` (保存的对话，切成共用的段)。搜索索引是 `.kt-search` 里单独的文件 (`session/search/beside.py`)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `llm/media/stored.py` 管理。
 
 写入发生的时机：
 
@@ -247,9 +247,9 @@ Transport：`stdio` (子进程走 stdin/stdout) 与 `streamable_http`、`http` /
 
 ### 3.8 机器与进程
 
-`HostNode` (`laboratory/node/host.py`) 是一个账号 (或没有账号的服务器) 的引擎，以及服务它的 worker 的部分。默认情况下，这个引擎在网页服务器旁边自己的进程里运行 (`laboratory/node/apart/`)，死掉时会被重新启动；两者之间的连接，与 host 和另一台电脑上的 worker 之间的相同。
+`HostNode` (`machines/node/host.py`) 是一个账号 (或没有账号的服务器) 的引擎，以及服务它的 worker 的部分。默认情况下，这个引擎在网页服务器旁边自己的进程里运行 (`machines/node/apart/`)，死掉时会被重新启动；两者之间的连接，与 host 和另一台电脑上的 worker 之间的相同。
 
-要对生物做任何事，都是问 `TerrariumService` (`terrarium/service/`)，由它找到生物所在的机器。在那里执行的是 `studio/node/` 的一个操作，用 `@node_op` 以名称注册。worker 记录自己的会话，host 保留每一份的副本 (`session/sync.py`)，所以 worker 不在时仍然可以读取与恢复。
+要对生物做任何事，都是问 `TerrariumService` (`terrarium/service/`)，由它找到生物所在的机器。在那里执行的是 `studio/node/` 的一个操作，用 `@node_op` 以名称注册。worker 记录自己的会话，host 保留每一份的副本 (`session/sync/`、`session/mirror/`)，所以 worker 不在时仍然可以读取与恢复。
 
 相关文档见 [concepts/laboratory.md](../concepts/laboratory.md)。
 

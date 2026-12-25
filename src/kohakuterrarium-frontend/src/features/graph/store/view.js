@@ -13,14 +13,14 @@ import { DEFAULT_LAYERS, LAYER_IDS, projectGraph } from "@/features/graph/model/
 import { generateSampleSnapshot } from "@/features/graph/model/data/sample"
 import { DEFAULT_ASPECT } from "@/features/graph/model/layout/auto"
 import { DEFAULT_PRIVILEGED_LINKS, PRIVILEGED_LINK_MODES } from "@/features/graph/model/views/flow"
-import { useSessionNames } from "@/features/shell/store/useSessionNames"
+import { useSessionNames } from "@/state/sessions/names/useSessionNames"
 import {
   getHybridPrefSync,
   readLocalJsonPref,
   setHybridPref,
   writeLocalJsonPref,
 } from "@/platform/prefs/uiPrefs"
-import { lastingWatch } from "@/platform/reactivity/lastingWatch"
+import { lastingWatch } from "@/platform/ws/lastingWatch"
 import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 
 export const VIEW_MODES = ["network", "flow", "tiers", "bus"]
@@ -227,6 +227,7 @@ function setupView(key) {
               ...layers.value,
               channels: true,
               lineage: false,
+              buds: false,
               privilegedListen: true,
               privilegedSend: true,
               direct: view.value === "flow" && layers.value.direct,

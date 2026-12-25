@@ -31,9 +31,16 @@ async def marks(service: Any, *, creatures: str) -> dict[str, str]:
 
 
 @node_op("raising.open")
-async def open_session(service: Any, *, at: dict[str, str], kind: str) -> dict:
-    """Load the trial or the keeper; the answer is that of :func:`look`."""
+async def open_session(
+    service: Any, *, at: dict[str, str], kind: str, grows: bool = False
+) -> dict:
+    """Load the trial or the keeper; the answer is that of :func:`look`.
+
+    ``grows`` says that the page shows teams, so that the keeper may make one.
+    """
     raising = Raising(service, **at)
+    if grows:
+        await raising.show_teams()
     await raising.open(_known(kind))
     return await raising.look()
 
@@ -58,10 +65,17 @@ async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str,
     return await raising.look()
 
 
+@node_op("raising.show")
+async def show(service: Any, *, at: dict[str, str], what: str) -> None:
+    await Raising(service, **at).show(what)
+
+
 @node_op("raising.wake")
-async def wake(service: Any, *, at: dict[str, str], trigger: str) -> dict[str, Any]:
+async def wake(
+    service: Any, *, at: dict[str, str], trigger: str, creature: str = ""
+) -> dict[str, Any]:
     raising = Raising(service, **at)
-    await raising.wake(trigger)
+    await raising.wake(trigger, creature)
     return await raising.look()
 
 
@@ -73,14 +87,23 @@ async def give(service: Any, *, at: dict[str, str], values: dict[str, str]) -> d
 
 
 @node_op("raising.before")
-async def before(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
-    return await Raising(service, **at).compared_before()
+async def before(
+    service: Any, *, at: dict[str, str], member: str = ""
+) -> dict[str, Any]:
+    return await Raising(service, **at).compared_before(member)
 
 
 @node_op("raising.restore")
-async def restore(service: Any, *, at: dict[str, str], files: list[str]) -> dict:
+async def restore(
+    service: Any,
+    *,
+    at: dict[str, str],
+    files: list[str],
+    member: str = "",
+    talk: bool = False,
+) -> dict:
     raising = Raising(service, **at)
-    await raising.restore(files)
+    await raising.restore(files, member, talk)
     return await raising.look()
 
 
@@ -90,17 +113,21 @@ async def generations(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
 
 
 @node_op("raising.go_back")
-async def go_back(service: Any, *, at: dict[str, str], generation: str) -> dict:
+async def go_back(
+    service: Any, *, at: dict[str, str], generation: str, member: str = ""
+) -> dict:
     raising = Raising(service, **at)
-    await raising.go_back(generation)
+    await raising.go_back(generation, member)
     await raising.end_comparison()
     return await raising.look()
 
 
 @node_op("raising.compare")
-async def compare(service: Any, *, at: dict[str, str], left: str, right: str) -> dict:
+async def compare(
+    service: Any, *, at: dict[str, str], left: str, right: str, without: str = ""
+) -> dict:
     raising = Raising(service, **at)
-    await raising.compare(left, right)
+    await raising.compare(left, right, without)
     return await raising.look()
 
 
@@ -125,11 +152,52 @@ async def begun(service: Any, *, at: dict[str, str], wish: str) -> None:
 
 @node_op("raising.rename")
 async def rename(
-    service: Any, *, at: dict[str, str], name: str, description: str = ""
+    service: Any,
+    *,
+    at: dict[str, str],
+    name: str,
+    description: str = "",
+    member: str = "",
 ) -> dict[str, Any]:
     raising = Raising(service, **at)
-    await raising.rename(name, description)
+    await raising.rename(name, description, member)
     return await raising.look()
+
+
+@node_op("raising.add_creature")
+async def add_creature(
+    service: Any,
+    *,
+    at: dict[str, str],
+    name: str,
+    description: str = "",
+    uses: str = "",
+    channels: list[str] | None = None,
+) -> dict[str, Any]:
+    """Raise one creature more; the answer names the folder of the team."""
+    raising = Raising(service, **at)
+    await raising.add_creature(name, description, uses, channels or [])
+    return {**await raising.look(), "folder": str(raising.folder)}
+
+
+@node_op("raising.remove_creature")
+async def remove_creature(
+    service: Any, *, at: dict[str, str], name: str
+) -> dict[str, Any]:
+    """Take one out; the answer names the folder of what is raised then."""
+    raising = Raising(service, **at)
+    await raising.remove_creature(name)
+    return {**await raising.look(), "folder": str(raising.folder)}
+
+
+@node_op("raising.back_to_one")
+async def back_to_one(
+    service: Any, *, at: dict[str, str], as_before: bool = True
+) -> dict[str, Any]:
+    """Raise only the creature again that the team grew from; the answer as above."""
+    raising = Raising(service, **at)
+    await raising.back_to_one(as_before)
+    return {**await raising.look(), "folder": str(raising.folder)}
 
 
 @node_op("raising.forget")
@@ -138,6 +206,8 @@ async def forget(service: Any, *, at: dict[str, str]) -> None:
 
 
 __all__ = [
+    "add_creature",
+    "back_to_one",
     "before",
     "begun",
     "compare",
@@ -150,9 +220,11 @@ __all__ = [
     "look",
     "marks",
     "open_session",
+    "remove_creature",
     "rename",
     "restore",
     "say_to_both",
+    "show",
     "start_over",
     "wake",
     "work_in",

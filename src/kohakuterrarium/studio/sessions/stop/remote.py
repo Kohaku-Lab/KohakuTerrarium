@@ -3,11 +3,12 @@
 A team can have members on this computer as well; they stop with the others.
 """
 
+import asyncio
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.readonly.target import current_file
 from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
     paths_here,
@@ -18,12 +19,13 @@ from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.studio.sessions.started_elsewhere import stopped_there
 from kohakuterrarium.studio.sessions.stop import marks
-from kohakuterrarium.terrarium.multi_node.record import record_of
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
-from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
+from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import (
     absent_sessions,
     stop_later,
 )
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -134,10 +136,9 @@ async def _remote_creature_ids(
 ) -> list[str]:
     """Resolve every creature in the remote member graphs before teardown."""
     by_session: dict[str, list[str]] = {session_id: [] for session_id in session_ids}
-    list_creatures = getattr(service, "list_creatures", None)
-    if callable(list_creatures):
+    if callable(getattr(service, "list_creatures", None)):
         try:
-            roster = await list_creatures()
+            roster = await creatures_in(service, session_ids)
         except Exception as exc:  # noqa: BLE001 - metadata remains a safe fallback
             logger.warning(
                 "Failed to enumerate remote session creatures",
@@ -145,15 +146,8 @@ async def _remote_creature_ids(
                 exc_info=True,
             )
             roster = ()
-        for info in roster or ():
-            graph_id = getattr(info, "graph_id", None) or (
-                info.get("graph_id") if isinstance(info, dict) else None
-            )
-            creature_id = getattr(info, "creature_id", None) or (
-                info.get("creature_id") if isinstance(info, dict) else None
-            )
-            if graph_id in by_session and creature_id:
-                by_session[graph_id].append(str(creature_id))
+        for info in roster:
+            by_session[info.graph_id].append(info.creature_id)
 
     resolved: list[str] = []
     seen: set[str] = set()
@@ -237,6 +231,8 @@ async def stop_session(
     )
     if lost:
         await mark_members(service, lost, **how)
+        copies = marks.host_copies(lost, meta, mirror_dir)
+        await asyncio.to_thread(marks.note_stopped, copies)
         forget_graphs(service, lost)
     if teams is not None:
         teams.stopped(whole)
@@ -246,9 +242,9 @@ async def stop_session(
         waits_for=sorted(set(absent.values())),
     )
     waiting = stop_absent(service, absent, meta, end_conversation=end_conversation)
-    if not set(absent.values()).isdisjoint(service.connected_nodes()):
+    if back := set(absent.values()) & set(service.connected_nodes()):
         # A machine that is just back is told once its creatures are listed.
-        await service.list_creatures()
+        await service.list_creatures(nodes=back)
     return waiting
 
 
@@ -310,7 +306,10 @@ async def stop_members(
         )
     # A lost reply can mean the worker already unloaded the graph, so a failure
     # keeps the marks until a retry confirms that all members are stopped.
-    await _unload_remote_sessions(service, targets, meta)
+    at_rest = await _unload_remote_sessions(service, targets, meta)
+    # No runtime of theirs writes how they ended.
+    copies = marks.host_copies(at_rest, meta, mirror_dir)
+    await asyncio.to_thread(marks.note_stopped, copies)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
     forget_graphs(service, [*cluster_session_ids, *own])
@@ -362,8 +361,12 @@ def _remote_unload_targets(session_ids, meta) -> list[tuple[str, str, str]]:
     return targets
 
 
-async def _unload_remote_sessions(service, targets, meta) -> None:
-    """Unload worker graphs through the session adapter, preserving saved state."""
+async def _unload_remote_sessions(service, targets, meta) -> list[str]:
+    """Unload worker graphs through the session adapter, preserving saved state.
+
+    Returns the sessions that ran no more, or had only begun to come back.
+    """
+    at_rest = []
     for session_id, node, session_path in targets:
         response = await service._host.request(
             to_node=node,
@@ -378,6 +381,8 @@ async def _unload_remote_sessions(service, targets, meta) -> None:
         if not isinstance(response, dict) or response.get("ok") is not True:
             raise RuntimeError(f"remote session unload failed: {response!r}")
         removed = set(response.get("removed", ()))
+        if response.get("ran") is False:
+            at_rest.append(session_id)
         stopped_there(session_id, meta.get(session_id) or {}, removed)
         home = getattr(service, "_home", {})
         for creature_id in removed:
@@ -389,3 +394,4 @@ async def _unload_remote_sessions(service, targets, meta) -> None:
                 cache[key] = remaining
             else:
                 cache.pop(key, None)
+    return at_rest

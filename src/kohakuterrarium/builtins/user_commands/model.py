@@ -2,7 +2,7 @@
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
-from kohakuterrarium.external.access import selectable_entries
+from kohakuterrarium.llm.profiles.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,

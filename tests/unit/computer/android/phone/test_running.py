@@ -8,7 +8,7 @@ from kohakuterrarium.computer.android.phone import running
 from kohakuterrarium.computer.android.phone.adb import AdbServer
 from kohakuterrarium.computer.android.phone.running import Starter
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
-from tests.helpers.fake_android import FakePhone
+from tests.helpers.computer.fake_android import FakePhone
 
 
 @pytest.fixture

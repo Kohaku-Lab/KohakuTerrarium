@@ -14,7 +14,7 @@ from kohakuterrarium.builtins.tools.subprocess.newest_output import (
     KEPT_BYTES,
     NewestOutput,
 )
-from kohakuterrarium.utils import command_output
+from kohakuterrarium.utils.process import command_output
 
 if sys.platform == "win32":
     import msvcrt

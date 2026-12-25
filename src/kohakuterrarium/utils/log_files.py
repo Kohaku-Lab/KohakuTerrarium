@@ -16,7 +16,7 @@ from typing import Any, NamedTuple
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir, config_path
 from kohakuterrarium.utils.logging import LOG_NAME, get_logger, log_dir
-from kohakuterrarium.utils.process_identity import is_running
+from kohakuterrarium.utils.process.identity import is_running
 
 logger = get_logger(__name__)
 

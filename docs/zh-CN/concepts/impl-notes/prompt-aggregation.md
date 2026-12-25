@@ -92,7 +92,7 @@ tools:
 
 ### schema 的构建
 
-`llm/tools/build.py` 只陈述一次框架语义，而不是每个工具各说一次：
+`core/tools/schemas.py` 只陈述一次框架语义，而不是每个工具各说一次：
 
 - `run_in_background` 只出现在声明了 `supports_background` 的工具上。直接调用后才发现很慢的情况，由运行中的转后台（`core/jobs/backgroundify.py`）处理；为后台启动的命令也走这条路，启动后才转，所以模型读得到它最初的输出。
 - 子代理的上下文隔离写在 `## Execution model`，不在每个 `task` 参数里重复。
@@ -122,7 +122,7 @@ tools:
 - **具确定性。** 相同的设置、registry 与插件集合，生成逐字节稳定的提示词。
 - **两份内容不重复。** 供应商已经以 schema 传送的东西，不在文字里再说一次。
 - **条件是双向的。** 每个区段的出现*与*不出现，都在 `tests/unit/prompt/test_aggregator.py` 中断言。
-- **有预算。** 参考生物的框架内容超过目标时，`tests/integration/test_prompt_budget.py` 会让构建失败。
+- **有预算。** 参考生物的框架内容超过目标时，`tests/integration/creature/test_prompt_budget.py` 会让构建失败。
 - **文档不会脱节。** `tests/unit/test_tool_doc_shape.py` 断言每个工具类的描述等于它文件里的描述，并且每个有 schema 的工具都有文档文件，反之亦然。
 
 ## 代码中的位置
@@ -130,7 +130,7 @@ tools:
 - `src/kohakuterrarium/prompt/aggregator.py`：组合函数。
 - `src/kohakuterrarium/prompt/framework_hints.py`：标准块。
 - `src/kohakuterrarium/prompt/tool_contributions.py`：`## Tool guidance`。
-- `src/kohakuterrarium/llm/tools/build.py`：构建原生 schema。
+- `src/kohakuterrarium/core/tools/schemas.py`：构建原生 schema。
 - `src/kohakuterrarium/modules/tool/doc_mode.py`：决定层级。
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`：实时的图块。
 - `src/kohakuterrarium/builtin_skills/`：分层的文档。

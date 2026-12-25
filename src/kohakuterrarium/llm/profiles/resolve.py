@@ -53,7 +53,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
-from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.discovery.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.drafts import (
     backfill_reasoning_groups,
     draft_kind,
@@ -511,6 +511,7 @@ def _write_profile(
                 else profile.context_window
             ),
             takes=profile.takes,
+            price=existing_preset.price if existing_preset else None,
         )
         preset.inherit_context_fold(existing_preset)
 
@@ -1042,6 +1043,7 @@ def list_all() -> list[dict[str, Any]]:
             "selected_variations": dict(profile.selected_variations or {}),
             "background": bool(preset and preset.background),
             "takes": profile.takes,
+            "price": preset.price if preset else None,
             # whether KT or a package ships a model of this name, also under a changed one
             "built_in": (profile.provider, profile.name) in catalog,
             # the model to take instead of one that is kept for old configs

@@ -1,24 +1,25 @@
 """The switch for other machines: addresses that come and go, and who may press it."""
 
 import socket
+import time
 from contextlib import asynccontextmanager
 
 import pytest
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.tokens import create_token
+from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.machines.joining import Joining, JoiningError
 from kohakuterrarium.api.routes.identity.audit import joining_findings
-from tests.helpers.ports import free_port
+from tests.helpers.network.ports import free_port
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -83,6 +84,24 @@ async def test_the_page_never_shows_an_address_the_computer_lost(tmp_path):
         await wait_until(lambda: joining.state == "open", timeout=10)
         assert joining.address == f"ws://[{NEW}]:{port}"
         assert await _reaches(port, NEW) and not await _reaches(port, OLD)
+
+
+async def test_the_page_can_say_which_address_a_machine_that_left_still_knows(tmp_path):
+    """Else nobody learns why it stays away, not even after a restart at the new address."""
+    network, port = Network(), free_port(OLD)
+    async with network.runs(tmp_path) as joining:
+        await joining.change(on=True, port=port)
+        assert joining.overview()["former_addresses"] == []
+    network.lost, network.found = {OLD}, NEW
+    async with network.runs(tmp_path) as joining:
+        former = joining.overview()["former_addresses"]
+        assert [one["address"] for one in former] == [f"ws://{OLD}:{port}"]
+        assert abs(former[0]["until"] - time.time()) < 60
+        # The page is told of the next change without being loaded again.
+        network.lost, network.found, version = {NEW}, OLD, joining.version
+        await wait_until(lambda: joining.version > version, timeout=10)
+        former = joining.overview()["former_addresses"]
+        assert [one["address"] for one in former][1:] == [f"ws://[{NEW}]:{port}"]
 
 
 async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):

@@ -9,7 +9,7 @@ import asyncio
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.io import attach_io
@@ -44,7 +44,11 @@ class _Door:
         async with self._opening:
             if self._is_open:
                 return False
-            await accept_with_auth_echo(self._websocket)
+            try:
+                await accept_with_auth_echo(self._websocket)
+            except OSError as exc:
+                # The client left before it was attached.
+                raise WebSocketDisconnect(1006) from exc
             self._is_open = True
             return True
 

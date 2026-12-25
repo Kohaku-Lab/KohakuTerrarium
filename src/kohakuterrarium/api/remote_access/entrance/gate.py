@@ -18,7 +18,10 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDevice
+from kohakuterrarium.api.auth.gates.entrance_mark import (
+    ENTRANCE_SCOPE_KEY,
+    PairedDevice,
+)
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
@@ -45,6 +48,9 @@ _DROPPED_PREFIXES = (b"x-forwarded-", b"cf-", b"tailscale-")
 _DROPPED_HEADERS = frozenset(
     {b"cookie", b"forwarded", b"x-real-ip", b"cdn-loop", b"true-client-ip"}
 )
+# What this path answers is the same for everybody, so any page may read it: the app of a
+# phone tells by it that a KT is at an address.
+_KNOWN_PATH = "/healthz"
 _COMMON_HEADERS = {
     "Cache-Control": "no-store",
     "Referrer-Policy": "no-referrer",
@@ -168,6 +174,8 @@ class EntranceGate:
             }
             answer = JSONResponse({"detail": error}, 401)
         answer.headers.update(_COMMON_HEADERS)
+        if scope["path"] == _KNOWN_PATH:
+            answer.headers["Access-Control-Allow-Origin"] = "*"
         check = headers.get(CHECK_HEADER, "")
         if check and len(check) <= _MAX_CHECK_CHARS and check.isascii():
             answer.headers[PROOF_HEADER] = self.proof(check)

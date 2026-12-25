@@ -23,6 +23,11 @@ from kohakuterrarium.session.store.events.discovery import (
 )
 from kohakuterrarium.session.store.events.path_codec import coded_events
 from kohakuterrarium.session.store.events.seq_index import event_seq
+from kohakuterrarium.session.store.inherited.begun import (
+    BUDS_KEY,
+    InheritedEvents,
+    beginnings_in,
+)
 from kohakuterrarium.session.store.joined.chains import live_creatures
 from kohakuterrarium.session.store.joined.names import (
     JOINED_KEY,
@@ -32,7 +37,7 @@ from kohakuterrarium.session.store.joined.names import (
     resolve_joined,
 )
 from kohakuterrarium.session.store.records.secret_rows import SettingsTable
-from kohakuterrarium.session.store.records.storage import ConversationTable
+from kohakuterrarium.session.store.records.conversation.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.session.vault.lenient import LenientTable
@@ -118,6 +123,8 @@ class SessionReadView:
                 joined = self._joined_names()
                 if joined:
                     self._handles[table] = joined.events(self._handles[table])
+                if begun := beginnings_in(self.get("meta", BUDS_KEY)):
+                    self._handles[table] = InheritedEvents(self._handles[table], begun)
             if table == "conversation":
                 whole = self._handles[table]
                 self._handles[table] = ConversationTable(

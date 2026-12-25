@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
@@ -22,14 +22,14 @@ from kohakuterrarium.llm.media.reference import (
     session_media_path,
     written_path,
 )
-from kohakuterrarium.session.artifact_sync.names import INCOMING_FOLDER, folder_files
-from kohakuterrarium.session.resume.images import history_image_urls
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     artifact_target,
     artifacts_folder,
     carried_name,
     was_deleted,
 )
+from kohakuterrarium.session.artifact_sync.names import INCOMING_FOLDER, folder_files
+from kohakuterrarium.session.resume.images import history_image_urls
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles, pace_from
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_in_parts
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem

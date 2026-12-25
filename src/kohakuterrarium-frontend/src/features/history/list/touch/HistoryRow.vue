@@ -11,13 +11,16 @@
         <span class="flex flex-wrap-reverse mt-px overflow-hidden text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
           <span v-if="stands" class="max-w-full truncate mr-3.5">
             <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }}</template>
-            <template v-else-if="asks.length"
-              ><span class="align-[-2px] mr-1.5" :class="ASKS_SIGN" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], row.label, t) }}</span>
+            <template v-else-if="stuck.length"
+              ><span class="align-[-2px] mr-1.5" :class="ASKS_SIGN" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(stuck[0], row.label, t) }}</span>
+            </template>
+            <template v-else-if="open"
+              ><span class="align-[-2px] mr-1.5" :class="OPEN_SIGN" /><span class="sr-only">{{ t("question.list") }}: </span><span data-test="history-left">{{ waitLine(open, row.label, t) }}</span>
             </template>
             <template v-else-if="standing"
               ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ standing.text ? t(standing.text) : statusText(row, t) }}</span>
             </template>
-            <template v-if="row.failed && standing.id !== 'failed' && !asks.length && !resuming">
+            <template v-if="row.failed && standing?.id !== 'failed' && !stuck.length && !open && !resuming">
               · <span class="text-coral" data-test="history-failed">{{ t("history.failed") }}</span>
             </template>
           </span>
@@ -36,15 +39,16 @@
 <script setup>
 import { computed } from "vue"
 
-import { ASKS_SIGN } from "@/design/signs"
-import { machineText } from "@/features/history/list/historyRows"
+import { ASKS_SIGN, OPEN_SIGN } from "@/design/signs"
+import { machineText } from "@/state/sessions/saved/historyRows"
 import SaidHere from "@/features/history/list/SaidHere.vue"
 import { statusText } from "@/features/history/list/statusText"
 import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
-import { recentUnder } from "@/features/lab/model/recentRow"
-import SessionJar from "@/features/lab/touch/SessionJar.vue"
-import { waitLine } from "@/features/shell/waiting/approval"
-import { waitersOf } from "@/features/shell/waiting/asks"
+import { recentUnder } from "@/features/history/list/touch/recentRow"
+import SessionJar from "@/features/history/list/touch/SessionJar.vue"
+import { isPatient } from "@/features/questions/model"
+import { waitLine } from "@/state/waiting/approval"
+import { waitersOf } from "@/state/waiting/asks"
 import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
@@ -72,9 +76,17 @@ const emit = defineEmits(["open", "more"])
 const { t } = useI18n()
 const under = computed(() => recentUnder(props.row))
 const creatures = computed(() => creaturesOf(props.row))
-const waits = computed(() => waitersOf(props.asks))
+// What somebody stands still for.
+const stuck = computed(() => props.asks.filter((ask) => !isPatient(ask)))
+const waits = computed(() => waitersOf(stuck.value))
 const standing = computed(() => (props.row.damage ? null : standingOf(props.row)))
-const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
+/** A question left open, while there is nothing else to say of where the session stands. */
+const open = computed(() => {
+  const busy = creatures.value.some((creature) => creature.status === "busy")
+  const rests = !standing.value || (standing.value.id === "running" && !busy)
+  return rests && !props.row.damage && !stuck.value.length ? props.asks[0] : null
+})
+const stands = computed(() => props.resuming || stuck.value.length > 0 || Boolean(open.value) || Boolean(standing.value))
 const parts = computed(() => {
   const { keptFrom, startedBy, givenBy, gemId, studio, projectName, pwdName, hidden } = props.row
   return [hidden && t("marks.hidden"), props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", studio && t(`history.studio.${studio.part}`, { name: studio.creature }), startedBy && t("symbionts.startedBy", { name: startedBy }), givenBy && t("give.from", { name: givenBy }), projectName ? props.project && projectName : pwdName].filter(Boolean)

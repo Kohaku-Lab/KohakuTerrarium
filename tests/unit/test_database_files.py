@@ -24,7 +24,7 @@ SQLITE = {
     "terrarium/drive/snapshot/saved.py": "Drives, which only this library opens",
     "terrarium/drive/store/migration.py": "Drives, which only this library opens",
     "terrarium/drive/store/store.py": "Drives, which only this library opens",
-    "utils/file/room.py": "the accounts, which only this library opens",
+    "utils/platform/disk_room.py": "the accounts, which only this library opens",
     "utils/file/share.py": "a file made for the question whether a share can lock",
 }
 # Who opens a table of KohakuVault, each counted as a user of its file.
@@ -60,8 +60,9 @@ PLAIN = {
     "session/search/tables/inside.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
     "session/vault/held.py": "Windows only, where closing takes no lock away",
+    "studio/persistence/deleted.py": "a text file with a line for each session",
     "studio/persistence/giving/copies.py": "files that a session shows",
-    "studio/persistence/raw_file.py": "writes into the archive that is sent",
+    "studio/persistence/files/raw.py": "writes into the archive that is sent",
     "studio/persistence/viewer/export_pictures.py": "pictures of a session",
     "studio/sessions/giving/along.py": "files that a session shows",
     "studio/sessions/parts.py": "pictures and other artifacts",

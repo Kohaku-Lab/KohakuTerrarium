@@ -11,12 +11,12 @@ from typing import Any
 from fastapi import Depends, Request
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.accounts.models import User
+from kohakuterrarium.api.auth.accounts.users import list_users
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, verify_admin_token
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.unsaved_logins import unsaved_logins
-from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
@@ -34,7 +34,7 @@ from kohakuterrarium.studio.audit.finding import (
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.network.host_api import is_loopback
 
 on_node = deferred("kohakuterrarium.studio.audit.report:on_node")
 report = deferred("kohakuterrarium.studio.audit.report:report")

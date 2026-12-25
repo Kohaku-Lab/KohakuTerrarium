@@ -52,6 +52,10 @@ store/
 │   ├── chains.py        which names continue one another
 │   ├── names.py         JoinedNames             key, name and manifest views
 │   └── state.py         newest per-creature state under the first name
+├── inherited/           a bud's history begins with rows of its original, stored once
+│   ├── begin.py         begin_bud               the first rows of a bud, and the settings it takes along
+│   ├── begun.py         Beginning               which rows are shared, and the views that show them
+│   └── store.py         InheritedHistoryMixin   where a bud's own rows start; applied on open and by `budded`
 ├── team/                the team as it was at an earlier moment, for a fork
 │   ├── steps.py         note_step               a row for each change of the team: how it was before
 │   ├── then.py          team_then               the graph record of then; who cannot be told
@@ -61,6 +65,7 @@ store/
     ├── conversation_rows.py ConversationRowsMixin  the same row by row, for a copy on another machine
     ├── channels.py      ChannelRecordsMixin
     ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
+    ├── channel_activity.py                      in which turns a creature last wrote in each channel; a fork forgets it
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
@@ -105,8 +110,9 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → `_init_state_rows` → `_init_joined` → open
-tables → restore counters → join record names (restores the event counters again if it joined any).
+`_init_channels` → `_init_subagents` → `_init_state_rows` → `_init_joined` →
+`_init_inherited` → open tables → restore counters → join record names (restores the event
+counters again if it joined any) → show the beginnings that buds share.
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
@@ -138,7 +144,7 @@ paths and conversations are made again from the events where that is possible.
 one from its readable rows and the file of the older format. `older.py` keeps what
 an older KT wrote into the old file of a converted session as a session of its own.
 Each of these leaves a `file_note` event (`note.py`, texts in
-`session/file_note.py`), one line in every
+`core/conversation/file_note.py`), one line in every
 view of the history.
 
 Only SQLite's own words for damage count (`is_corruption`): a file that is locked,
@@ -213,7 +219,7 @@ name; a read-only open computes the same view and writes nothing.
 ## Conversation checkpoints
 
 A file of format 4 keeps conversations in the table `messages`
-(`records/segments.py`). `c:<hash>` is a segment: 32 messages at fixed positions,
+(`records/conversation/segments.py`). `c:<hash>` is a segment: 32 messages at fixed positions,
 fewer when they are over 12 KB. `r:<agent>:<slot>` is one saved conversation: the
 segments it is made of, its unfinished end, and what a checkpoint records about
 it (path, watermark, compact counters). The row written last is the latest
@@ -224,10 +230,10 @@ is used is counted when the file is first written to and kept in memory.
 
 KohakuVault returns the keys of a dict in alphabetical order. The parts, tool calls and
 provider fields of a message go back to the provider, whose prompt cache applies
-only to the same bytes, so `records/key_order.py` saves their order beside them:
+only to the same bytes, so `records/conversation/key_order.py` saves their order beside them:
 the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
 places in the sorted keys, 0 when they are sorted. Segments and events are
-written with it and read without it, and `session/sync.py` sends it to a mirror.
+written with it and read without it, and `session/sync/` sends it to a mirror.
 A reader that does not know the field finds the values unchanged.
 
 Formats 2 and 3 keep whole conversations: one per checkpoint in the state
@@ -259,7 +265,7 @@ invalidates checkpoint authority, even when keys and logical event IDs do not
 change. Ordinary appends invalidate the point; same-or-earlier-turn hook timing
 can advance its physical position without changing the conversation watermark.
 
-`session/resume/checkpoint.py` checks the supported state and installs a bound on
+`session/output/checkpoint.py` checks the supported state and installs a bound on
 occupied turns. A first ordinary input beyond that bound can allocate its branch
 without reconstructing historical branch maxima. Queries at or below the bound
 still use the normal complete index. Unsupported cases retain legacy restoration;

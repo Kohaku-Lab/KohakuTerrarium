@@ -296,6 +296,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "플러그인 ‘{part}’이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
         "Das Plugin „{part}“ gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     ),
+    "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once you allow {name} more.": (
+        "{name} 和它底下的生物共用的 ${limit} 金額上限已到。你讓 {name} 多用一些之後，這個生物就會繼續。",
+        "{name} 和它下面的生物共用的 ${limit} 金额上限已到。你让 {name} 多用一些之后，这个生物就会继续。",
+        "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} にもっと使うことを許すと、このクリーチャーは続けます。",
+        "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용하면 이 크리처도 계속합니다.",
+        "Die Geldgrenze von ${limit}, die {name} und die Kreaturen darunter teilen, ist erreicht. Diese Kreatur macht weiter, sobald du {name} mehr erlaubst.",
+    ),
     "KT does not know the price of {model}, so what it costs is not counted for the money limit.": (
         "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
         "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
@@ -309,6 +316,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "サブエージェントか圧縮が、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
         "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
         "Ein Sub-Agent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+    ),
+    "You can give it in Settings → Models, under Price; from then on it counts.": (
+        "你可以在 設定 → 模型 的「價格」裡填寫，之後就會算。",
+        "你可以在 设置 → 模型 的“价格”里填写，之后就会算。",
+        "設定 → モデル の「価格」で入れられます。それからは数えます。",
+        "설정 → 모델의 ‘가격’에서 적을 수 있으며, 그때부터 포함됩니다.",
+        "Du kannst ihn unter Einstellungen → Modelle bei „Preis“ angeben; ab dann zählt es.",
     ),
     "Your subscription pays for {model}, so nothing of it is counted for the money limit.": (
         "{model} 由你的訂閱支付，所以完全不算進金額上限。",
@@ -366,6 +380,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 곳에서 온 이 세션에서 빠진 것을 확인하고 사용",
         "was in dieser Sitzung von woanders weggelassen ist, und es verwenden",
     ),
+    "From here on this is a bud of {of}. What is above was said with {of}.": (
+        "從這裡開始是分化自 {of} 的生物。上面的對話是和 {of} 說的。",
+        "从这里开始是分化自 {of} 的生物。上面的对话是和 {of} 说的。",
+        "ここからは {of} から分かれたクリーチャーです。上の会話は {of} とのものです。",
+        "여기부터는 {of}에서 나뉜 크리처입니다. 위의 대화는 {of}와 나눈 것입니다.",
+        "Ab hier ist das eine Kreatur, die von {of} stammt. Was darüber steht, wurde mit {of} gesprochen.",
+    ),
+    "It works in {folder}, on the branch {branch}.": (
+        "它在 {folder} 工作，分支 {branch}。",
+        "它在 {folder} 工作，分支 {branch}。",
+        "{folder} で作業しています（ブランチ {branch}）。",
+        "{folder}에서 작업합니다(브랜치 {branch}).",
+        "Sie arbeitet in {folder}, auf dem Branch {branch}.",
+    ),
     "This turn was cut off before it was done.": (
         "這一輪還沒做完就中斷了。",
         "这一轮还没做完就中断了。",
@@ -379,6 +407,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
         "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
         "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
+    ),
+    "This session could not be saved on {machine}: {error}. KT keeps trying by itself. Remove the cause on {machine}; if KT is closed there before that works, the latest messages are kept in another folder of {machine} if there is room, and are back when KT opens the session again.": (
+        "這個工作階段無法存到 {machine} 上：{error}。KT 會自動重試；請到 {machine} 上排除問題。若在成功之前關閉那裡的 KT，只要 {machine} 還有空間，最近的對話會放在那裡的另一個資料夾，下次開啟這個工作階段時就會回來。",
+        "这个会话无法保存到 {machine} 上：{error}。KT 会自动重试；请到 {machine} 上排除问题。如果在成功之前关闭那里的 KT，只要 {machine} 还有空间，最近的对话会放在那里的另一个文件夹，下次打开这个会话时就会回来。",
+        "このセッションを {machine} に保存できませんでした：{error}。KT は自動で再試行します。{machine} 側で原因を取り除いてください。成功する前にそこの KT を終了した場合、{machine} に空きがあれば最新のメッセージは別のフォルダーに保存され、次にこのセッションを開いたときに元に戻ります。",
+        "이 세션을 {machine}에 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. {machine}에서 원인을 해결하세요. 성공하기 전에 그곳의 KT를 닫으면 {machine}에 공간이 있는 한 최근 대화를 그곳의 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
+        "Diese Sitzung konnte auf {machine} nicht gespeichert werden: {error}. KT versucht es von selbst weiter; behebe die Ursache auf {machine}. Wird KT dort vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner von {machine}, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     ),
     "Part of this session could not be read:": (
         "這個工作階段有一部分無法讀取：",

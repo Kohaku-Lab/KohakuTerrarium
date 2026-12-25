@@ -25,7 +25,7 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.computer.shared import reader_package
-from tests.helpers.fake_reader import serve_wheels, write_reader
+from tests.helpers.computer.fake_reader import serve_wheels, write_reader
 
 RUNS_HERE = (
     sys.platform.startswith("linux")

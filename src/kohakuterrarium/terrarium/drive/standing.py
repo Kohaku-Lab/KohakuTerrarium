@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from functools import reduce
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.models import (
@@ -45,6 +46,15 @@ _DELIVERIES = {
     "acknowledged": "done",
     "retry_wait": "retrying",
     "dead_letter": "undeliverable",
+}
+# With more of them than this, the first two are named and the rest counted.
+_NAMED = 3
+_WAITED = {
+    "creature": "{name}",
+    "subagent": "sub-agent {name}",
+    "tool": "the tool {name}",
+    "command": "a command",
+    "machine": "another machine",
 }
 _REASONS = {"dependency_ready": "dependency ready", "manual_wake": "woken by hand"}
 
@@ -217,13 +227,46 @@ def stop_text(
 
 
 def standing_word(row: Mapping[str, Any]) -> str:
-    """The status of a Drive row, or ``stopped`` or ``resting`` for an active one that
-    has no turn now."""
+    """The status of a Drive row, or ``stopped``, ``waits`` or ``resting`` for an active
+    one that has no turn now."""
     if row["status"] != "active":
         return str(row["status"])
     if row.get("stopped"):
         return "stopped"
+    if row.get("waits_for"):
+        return "waits"
     return "resting" if row.get("goes_on_at") else "active"
+
+
+def standing_text(row: Mapping[str, Any], say: Callable[..., str] = in_english) -> str:
+    """How a Drive row stands, for example ``waits for scout and writer``."""
+    word = standing_word(row)
+    if word != "waits":
+        return say(word)
+    return say("waits for {what}", what=_listed(_waited(row["waits_for"], say), say))
+
+
+def _waited(given: Sequence[Mapping[str, Any]], say: Callable[..., str]) -> list[str]:
+    """What is waited for, each once, and all commands as one."""
+    commands = sum(one["kind"] == "command" for one in given)
+    named = {**_WAITED, "command": "{n} commands"} if commands > 1 else _WAITED
+    said = (
+        say(named.get(one["kind"], "{name}"), name=one["name"], n=commands)
+        for one in given
+    )
+    return list(dict.fromkeys(said))
+
+
+def _listed(names: list[str], say: Callable[..., str]) -> str:
+    """``a, b and c``, or ``a, b and 3 more``."""
+    if len(names) == 1:
+        return names[0]
+    cut = len(names) > _NAMED
+    first = names[: 2 if cut else -1]
+    some = reduce(lambda so_far, one: say("{some}, {one}", some=so_far, one=one), first)
+    if cut:
+        return say("{some} and {n} more", some=some, n=len(names) - len(first))
+    return say("{some} and {last}", some=some, last=names[-1])
 
 
 __all__ = [
@@ -233,6 +276,7 @@ __all__ = [
     "delivery_text",
     "last_line",
     "reason_text",
+    "standing_text",
     "standing_word",
     "stop_of",
     "stop_text",

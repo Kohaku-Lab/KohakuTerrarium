@@ -4,7 +4,7 @@ import threading
 import pytest
 
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
-from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
+from kohakuterrarium.hosting.tunnel.cloudflared.program import ProgramError
 
 
 class _Program:

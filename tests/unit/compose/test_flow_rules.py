@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from kohakuterrarium.compose import BaseRunnable, Router, first, pure
 from kohakuterrarium.compose.core import value_is_given
 from kohakuterrarium.errors import FlowStoppedError, NotDoneError, TurnTimeoutError
-from kohakuterrarium.utils.work_clock import waiting_for_person
+from kohakuterrarium.utils.timing.work_clock import waiting_for_person
 
 
 class _Stopped(BaseRunnable):

@@ -1,10 +1,11 @@
-import { useAuditStore } from "@/features/settings/audit/audit"
+import { useAuditStore } from "@/state/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useClusterStore } from "@/features/cluster/store/cluster"
-import { bringsOwnPhone } from "@/features/settings/remote/ownPhone"
-import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useClusterStore } from "@/state/machines/cluster"
+import { inPhoneApp } from "@/platform/device/phoneApp"
+import { bringsOwnPhone } from "@/state/remote/ownPhone"
+import { useRemoteAccessStore } from "@/state/remote/remoteAccess"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
-import { registerBuiltinSections } from "@/features/settings/store/settingsSectionRegistry"
+import { registerBuiltinSections } from "@/state/settings/settingsSectionRegistry"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 
 const mayChangeHost = () => useAuthStore().mayChangeHost
@@ -54,7 +55,7 @@ const BUILTIN_SECTIONS = [
     order: 10,
     visible: () => {
       const remote = useRemoteAccessStore()
-      if (bringsOwnPhone()) return true
+      if (bringsOwnPhone() || inPhoneApp()) return true
       return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
     },
   },

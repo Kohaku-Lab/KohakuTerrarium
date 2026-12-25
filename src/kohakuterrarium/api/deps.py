@@ -1,7 +1,7 @@
 """The service, the rights and the session folder of a request.
 
 A server without accounts has one node for every request. With accounts each has its
-own, from :class:`~kohakuterrarium.api.auth.scopes.Scopes`.
+own, from :class:`~kohakuterrarium.api.auth.nodes.scopes.Scopes`.
 """
 
 import os
@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import Depends
 from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.dependencies import (
     get_auth_config,
@@ -20,15 +21,14 @@ from kohakuterrarium.api.auth.dependencies import (
     login_required_error,
     refuse_anonymous,
 )
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.scopes import (
+from kohakuterrarium.api.auth.nodes.scopes import (
     AccountShutError,
     Scopes,
     _user_session_dir,
 )
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.api.node import make_node
-from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
-from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.machines.node.host import HostNode
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium import TerrariumService
@@ -132,6 +132,13 @@ def live_services(state: Any) -> list[TerrariumService]:
     if has_accounts(state):
         return state.scopes.live_services()
     return [] if _service is None else [_service]
+
+
+def live_nodes(state: Any) -> dict[int | None, HostNode]:
+    """The nodes that run now, by account; None for a server without accounts."""
+    if has_accounts(state):
+        return state.scopes.live_nodes()
+    return {} if _node is None else {None: _node}
 
 
 def awake_services(state: Any) -> list[TerrariumService]:

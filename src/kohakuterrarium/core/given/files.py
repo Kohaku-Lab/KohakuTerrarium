@@ -7,10 +7,10 @@ from itertools import count
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.given.shelf import FILES, keep_file, numbered
-from kohakuterrarium.core.pointing import is_pointing
+from kohakuterrarium.core.incoming.inbox import EventInbox
+from kohakuterrarium.core.incoming.pointing import is_pointing
 from kohakuterrarium.core.tools.output import (
     artifact_served_url,
     materialize_file_part,
@@ -21,15 +21,17 @@ from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     session_media_path,
 )
-from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
-from kohakuterrarium.session.store.records.artifacts import (
+from kohakuterrarium.llm.media.stored import (
     DELETED_SUFFIX,
     write_artifact_bytes,
 )
-from kohakuterrarium.session.store.records.mentions import mentioned
+from kohakuterrarium.llm.message import FilePart, ImagePart, content_part_from_dict
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+mentioned = deferred("kohakuterrarium.session.store.records.mentions:mentioned")
 
 PICTURES = "given_images"
 FOLDERS = (PICTURES, FILES)

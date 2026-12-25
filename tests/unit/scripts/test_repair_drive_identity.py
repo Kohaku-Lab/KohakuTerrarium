@@ -17,7 +17,7 @@ from kohakuterrarium.terrarium.graph.manifest import (
     save_manifest,
 )
 from kohakuterrarium.terrarium.drive.errors import DriveStorageError
-from kohakuterrarium.terrarium.drive.memory import MemoryDriveRepository
+from kohakuterrarium.terrarium.drive.repository.memory import MemoryDriveRepository
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.repository.repository import Mutation
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest

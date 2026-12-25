@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ownerView, said, source } from "@/features/setup/testing"
+import { offer, ownerView, said, source } from "@/features/setup/testing"
 
 const api = vi.hoisted(() => ({
   view: vi.fn(),
@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   approvals: vi.fn(),
   dismiss: vi.fn(async () => {}),
   code: vi.fn(async () => {}),
+  take: vi.fn(),
 }))
 const wire = vi.hoisted(() => ({ requests: [], scripts: [], signals: [] }))
 const sessions = vi.hoisted(() => ({
@@ -17,7 +18,7 @@ const sessions = vi.hoisted(() => ({
   lessons: vi.fn(async () => {}),
 }))
 
-vi.mock("@/features/setup/setupApi", () => ({
+vi.mock("@/state/setup/setupApi", () => ({
   setupAPI: api,
   async *connectEvents(request, signal) {
     wire.requests.push(request)
@@ -27,18 +28,25 @@ vi.mock("@/features/setup/setupApi", () => ({
   },
 }))
 const accept = vi.hoisted(() => vi.fn(async () => {}))
-vi.mock("@/features/settings/audit/audit", () => ({ useAuditStore: () => ({ accept }) }))
+vi.mock("@/state/audit/audit", () => ({ useAuditStore: () => ({ accept }) }))
 vi.mock("@/features/setup/sessions", () => ({
   openFirstSession: sessions.first,
   openTutorial: sessions.lessons,
   errorOf: (error) => error.message,
 }))
 
+const lessons = vi.hoisted(() => ({
+  get: vi.fn(async () => ({ data: { new: false, way: "", seen: [] } })),
+  post: vi.fn(),
+}))
+vi.mock("@/platform/api/api", () => ({ default: lessons }))
+
+import { kept } from "@/features/pointing/lessons/lessons"
 import SetupScreen from "./SetupScreen.vue"
-import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
+import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
 import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
-import { connectModel, connecting, ownFolder, setup } from "@/features/setup/state"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { connectModel, connecting, ownFolder, setup } from "@/state/setup/state"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
@@ -102,6 +110,29 @@ describe("SetupScreen", () => {
     await click(screen, "setup-start-own")
     expect(sessions.first).toHaveBeenCalledWith("own", "")
     expect(accept.mock.calls).toEqual([["approvals.off"]])
+  })
+
+  it("asks somebody new first what they want, and leads to a Gems without the other questions", async () => {
+    lessons.get.mockResolvedValue({ data: { new: true, way: "", seen: [] } })
+    kept.of = ""
+    const way = {
+      title: said("What first?"),
+      options: ["creature", "gem"].map((id) => ({ id, title: said(id), detail: said("") })),
+    }
+    const screen = await open(ownerView({ way }))
+    expect(at(screen, "setup-source-key").exists()).toBe(false)
+    lessons.post.mockResolvedValue({ data: {} })
+    await click(screen, "setup-way-gem")
+    expect(lessons.post).toHaveBeenCalledWith("/lessons/way", { way: "gem" })
+    expect(at(screen, "setup-way-back").exists()).toBe(true)
+    wire.scripts.push([done])
+    connected({ way })
+    await screen.find('[data-test="setup-source-key"] button').trigger("click")
+    await type(screen, "key", "sk-1")
+    expect(at(screen, "setup-approvals").exists()).toBe(false)
+    expect(sessions.first).not.toHaveBeenCalled()
+    Object.assign(kept, { isNew: false, way: "" })
+    lessons.get.mockResolvedValue({ data: { new: false, way: "", seen: [] } })
   })
 
   it("does not report the recommended package as something newly opened", async () => {
@@ -250,6 +281,52 @@ describe("SetupScreen", () => {
       .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
       .map((part) => part.attributes("data-test"))
     expect(order).toEqual(["setup-source-server", "setup-demo", "setup-source-key"])
+  })
+
+  it("puts the subscriptions first and leads from a phone to the KT of a computer", async () => {
+    const away = {
+      part: "subscriptions",
+      elsewhere: true,
+      how: "Start KT there",
+      button: "Connect",
+    }
+    const other = [
+      source("codex", { part: "subscriptions" }),
+      source("program", { id: "program:claude-code", command: "claude auth login", ...away }),
+      source("key", { part: "other" }),
+    ]
+    const screen = await open(ownerView({ other }))
+    const order = screen
+      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
+      .map((part) => part.attributes("data-test"))
+    expect(order).toEqual([
+      "setup-source-codex",
+      "setup-source-program:claude-code",
+      "setup-demo",
+      "setup-source-key",
+    ])
+    await screen.find('[data-test="setup-source-program:claude-code"] button').trigger("click")
+    const pages = []
+    const listen = (event) => pages.push(event.detail.page)
+    window.addEventListener("kt-open-host-picker", listen)
+    await click(screen, "setup-elsewhere")
+    window.removeEventListener("kt-open-host-picker", listen)
+    expect(pages).toEqual(["add"])
+    expect(wire.requests).toEqual([])
+  })
+
+  it("offers kt-biome without a model, and says when it could not be fetched", async () => {
+    const screen = await open(ownerView({ starter: offer("kt-biome") }))
+    const failed = problem("package_install", [action("retry"), action("other_way")]).problem
+    api.take.mockResolvedValueOnce({ offer: null, problem: failed })
+    await click(screen, "offer-take-kt-biome")
+    expect(at(screen, "setup-act-other_way").exists()).toBe(false)
+    const installed = offer("kt-biome", { state: "installed" })
+    api.take.mockResolvedValueOnce({ offer: installed, problem: null })
+    await click(screen, "setup-act-retry")
+    expect(at(screen, "offer-state-kt-biome").text()).toContain("kt-biome is here")
+    expect(at(screen, "offer-take-kt-biome").exists()).toBe(false)
+    expect(at(screen, "setup-sources").exists()).toBe(true)
   })
 
   it("plays the demo, or the tutorial once a model is connected", async () => {

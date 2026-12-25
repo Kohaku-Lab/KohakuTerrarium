@@ -10,24 +10,24 @@ from itertools import combinations, permutations
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from kohakuterrarium.terrarium.graph.topology import find_components
-from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
-from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
-from kohakuterrarium.terrarium.multi_node.hearing import (
+from kohakuterrarium.terrarium.multi_node.channels.hearing import (
     hearing,
     note_hearing,
     stop_hearing,
 )
+from kohakuterrarium.terrarium.multi_node.channels.replication import (
+    forget_graphs,
+    record_cluster_link,
+    subscribe,
+    unsubscribe,
+)
+from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
+from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
     Bridge,
     Subscription,
     teams_changed,
-)
-from kohakuterrarium.terrarium.multi_node.replication import (
-    forget_graphs,
-    record_cluster_link,
-    subscribe,
-    unsubscribe,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -109,7 +109,7 @@ async def change_and_settle(
         return await change()
     done = await change()
     members = {c["creature_id"] for part in old for c in part["creatures"]}
-    listed = await service.list_creatures()
+    listed = await service.list_creatures(nodes={part["machine"] for part in old})
     changed = {one.graph_id for one in listed if one.creature_id in members}
     for failure in (await settle(service, old, changed)).failures:
         logger.warning("a channel between machines is not heard", reason=failure)

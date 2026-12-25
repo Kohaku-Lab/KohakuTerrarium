@@ -258,4 +258,4 @@ engine = await Terrarium.resume(
 - [驅力與 /goal](goal.md)：用驅力做成的 `/goal`。
 - [設定檔](../reference/configuration.md)：`DriveRuntimeConfig` 的欄位、`drive-settings.yaml`，以及套件 manifest 的 `drive_registrations:`。
 - [生態瓶](terrariums.md)：執行這一切的引擎。
-- `kohakuterrarium.terrarium.drive.goal` 和 `kohakuterrarium.builtins.plugins.goal`：`/goal` 的程式碼，完全用這一頁的介面寫成，可以拿來參考。
+- `kohakuterrarium.terrarium.drive.goal` 和 `kohakuterrarium.terrarium.drive.goal_plugin`：`/goal` 的程式碼，完全用這一頁的介面寫成，可以拿來參考。

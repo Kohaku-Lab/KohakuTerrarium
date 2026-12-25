@@ -33,18 +33,14 @@
 import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import KButton from "@/design/ActionButton.vue"
 import { joinEncryption } from "@/features/cluster/joinAddress"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"
 import { copyText } from "@/platform/clipboard/clipboard"
+import { INSTALL } from "@/platform/links/install"
 import { useI18n } from "@/platform/i18n/i18n"
 
-const RELEASE = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable"
-const INSTALL = [
-  { system: "Linux, macOS", command: `curl -fsSL ${RELEASE}/install.sh | sh` },
-  { system: "Windows (PowerShell)", command: `irm ${RELEASE}/install.ps1 | iex` },
-]
 /** The same line with a name for the machine, or one that also starts it at login. */
 const visible = defineModel({ type: Boolean, default: false })
 

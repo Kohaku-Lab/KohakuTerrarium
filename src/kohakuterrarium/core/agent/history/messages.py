@@ -23,7 +23,7 @@ from kohakuterrarium.core.agent.history.last_answer import (
     read_answer_window,
     summary_tells_answer,
 )
-from kohakuterrarium.core.agent.history.message_history import (
+from kohakuterrarium.session.conversation.message_history import (
     live_user_turns as _live_user_turns,
     max_branch_id_for_turn as _max_branch_id_for_turn,
     prepare_branch_view,
@@ -39,8 +39,8 @@ from kohakuterrarium.core.agent.history.raw_history import (
     shown_message,
 )
 from kohakuterrarium.core.given.files import keep_given
-from kohakuterrarium.core.agent.turn.startup_output import output_turn
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.core.incoming.startup_output import output_turn
+from kohakuterrarium.session.conversation.continuation import (
     live_branch_path,
     persist_branch_view,
     require_no_active_compact,
@@ -60,15 +60,15 @@ from kohakuterrarium.core.conversation.locator import (
     results_before,
     place_in_turn,
 )
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
 from kohakuterrarium.core.conversation.slips import bound_slips
-from kohakuterrarium.core.conversation.source import (
+from kohakuterrarium.session.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
 )
-from kohakuterrarium.core.viewing import carry_viewing
-from kohakuterrarium.core.ways import carry_ways
-from kohakuterrarium.core.conversation.settled_refresh import (
+from kohakuterrarium.core.incoming.viewing import carry_viewing
+from kohakuterrarium.core.incoming.ways import carry_ways
+from kohakuterrarium.session.conversation.settled_refresh import (
     needs_saved_results,
     prepare_mutation_prefix,
 )
@@ -80,7 +80,9 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
 from kohakuterrarium.session.history.prefix_window import read_prefix_window
 from kohakuterrarium.session.history.replay import REWOUND_EVENT
-from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
+from kohakuterrarium.session.store.records.conversation.snapshot import (
+    save_agent_snapshot,
+)
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     append_user_event_pair,
@@ -699,16 +701,16 @@ class AgentMessagesMixin:
             captured, in_place, source, resolved_idx
         )
         msgs = source.conversation.get_messages()
-        target = msgs[resolved_idx]
-        if not is_answerable_message(target):
-            logger.warning("Can only edit user messages", role=target.role)
+        edited = msgs[resolved_idx]
+        if not is_answerable_message(edited):
+            logger.warning("Can only edit user messages", role=edited.role)
             return False
         # Compute the user-message position so we can map back to a
         # turn_index in the event log.
         resolved_user_position = (
             sum(1 for m in msgs[: resolved_idx + 1] if is_user_turn_message(m)) - 1
         )
-        resolved_turn = turn_index or target.metadata.get("turn_index")
+        resolved_turn = turn_index or edited.metadata.get("turn_index")
         if resolved_turn is None:
             if any(is_summary_message(msg) for msg in msgs):
                 raise ConflictError(
@@ -717,7 +719,7 @@ class AgentMessagesMixin:
             resolved_turn = self._turn_index_for_user_position(
                 resolved_user_position, branch_view=branch_view
             )
-        resolved_branch = target.metadata.get("branch_id") or (branch_view or {}).get(
+        resolved_branch = edited.metadata.get("branch_id") or (branch_view or {}).get(
             resolved_turn, source.branch_id
         )
         reconstructed = await self._prepare_changed_summary_inputs(

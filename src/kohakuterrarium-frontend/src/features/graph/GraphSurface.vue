@@ -33,25 +33,24 @@ import { computed, nextTick, onMounted, onUnmounted, provide, ref, watch } from 
 
 import "@/features/graph/graph.css"
 import { ASKS_SIGN } from "@/design/signs"
-import BusView from "@/features/graph/views/bus/BusView.vue"
+import BusView from "@/features/graph/views/BusView.vue"
 import FlowView from "@/features/graph/views/flow/FlowView.vue"
-import NetworkView from "@/features/graph/views/network/NetworkView.vue"
+import NetworkView from "@/features/graph/views/NetworkView.vue"
 import TiersView from "@/features/graph/views/tiers/TiersView.vue"
-import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
+import GraphContextMenu from "@/design/menu/GraphContextMenu.vue"
 import { menuItemsFor } from "@/features/graph/canvas/graphMenus"
 import { deleteRequestForSelection, sessionStopRequest } from "@/features/graph/details/deleteRequests"
 import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
-import NewSession from "@/features/shell/newSession/NewSession.vue"
-import { asksUser } from "@/features/session/model/creatureStatus"
-import { makeCreature, saveTeam } from "@/features/shell/rail/studioDoor"
+import NewSession from "@/features/newSession/NewSession.vue"
+import { asksUser } from "@/state/sessions/members/creatureStatus"
+import { makeCreature, saveTeam } from "@/state/tabs/studioDoor"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
 import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
-import { useShellKind } from "@/platform/device/useShellKind"
-import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
-import { graphNodeInfo } from "@/ext/kinds/graphSlots"
+import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions/actions"
+import { graphNodeInfo } from "@/ext/kinds/graph/graphSlots"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useGraphViewStore } from "@/features/graph/store/view"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -64,7 +63,6 @@ const props = defineProps({
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
-const { hasStudio } = useShellKind()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
@@ -204,8 +202,7 @@ const shownSession = computed(() => {
 
 function openMenu({ target: clicked, ...anchor }) {
   const target = clicked.kind === "pane" ? { ...clicked, item: shownSession.value } : clicked
-  // Phones have no Studio.
-  const own = menuItemsFor(target, view, t).filter((item) => hasStudio.value || item.id !== "make-creature")
+  const own = menuItemsFor(target, view, t)
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
   if (items.length) menu.value = { ...anchor, target, items, title: menuTitle(target) }
@@ -254,6 +251,10 @@ function onMenuPick(id) {
       return target.kind === "channel" ? actions.renameChannel(item) : actions.renameCreature(item)
     case "look":
       return askForLook(item.sessionId, item)
+    case "bud":
+      return actions.becomeTwo(item)
+    case "give-back":
+      return actions.giveBack(item)
     case "new-channel-from":
       quickAdd.value = { kind: "channel", context: { creatureId: item.id, handle: "send" } }
       return

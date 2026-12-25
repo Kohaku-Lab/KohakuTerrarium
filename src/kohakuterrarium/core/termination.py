@@ -5,7 +5,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Any, Callable
 
-from kohakuterrarium.core.config.check.wording import (
+from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.work_clock import WaitGroup, WorkClock
+from kohakuterrarium.utils.wording.config_values import (
     A_MAPPING,
     A_NUMBER,
     A_TEXT,
@@ -13,9 +16,6 @@ from kohakuterrarium.core.config.check.wording import (
     wrong_kind,
     wrong_list,
 )
-from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.work_clock import WaitGroup, WorkClock
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.scratchpad import Scratchpad

@@ -58,6 +58,8 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。工作階段沒有儲存時為空。 |
 | `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用；路徑會寫成完整的，KT 知道資料夾搬過家時也不變；沒有就是設定的名字）、`project_key`、`working_dir`、`called`（現在的名字）。 |
 | `await memory()` | `list[MemoryNote]`：生物現在有的筆記，包括工作階段的、團隊的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 為 `False` 表示在工作階段開始和壓縮之後，生物只拿到筆記的名字或開頭。 |
+| `await sessions(ids)` | `dict[str, SessionInfo]`：外掛記著的那些工作階段後來怎麼樣了，每個 id 一項。見[下文](#外掛記著的工作階段)。 |
+| `await drives()` | `list[DriveInfo]`：生物正在做的目標與其他 Drive，由舊到新，已結束的也在內。各有 `drive_id`、`kind`（目標為 `goal`）、`title`、`status`、`objective`（目標要達成什麼）、`stopped`（進行中或受阻的為什麼沒有下一輪，否則為空）、`created`、`changed`。 |
 | `data_dir()` | 外掛放檔案的資料夾，比工作階段活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
 | `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進工作階段總量，不算作生物的上下文。`llm` 是所問的模型：給了它，這些 Token 才有費用。 |
@@ -74,14 +76,49 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `source` | slip 是誰加的：外掛或 KT 某部分的名字。記憶項目則是它的位置：`session`、`team`（整個圖共用的筆記）或 `kept`（以後的工作階段也有的筆記）；各處可以各有一則同名的。生物的記錄裡只有它自己或它的使用者改過的團隊筆記。使用者的訊息則是從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的工作階段為 `unknown`。 |
 | `ok` | 呼叫失敗或被停止時為 `False`。 |
 | `visible` | 生物的上下文裡是否還有它：沒有被壓縮掉，也沒有被清除。 |
+| `written_by` | `sender` 為 `user` 的訊息：寫的人不是這裡的使用者，而是把工作階段送給他的人時，是那個人的名字；否則為空。 |
+| `pearls` | 一次工具呼叫做出或修改的珍珠，各是一個 `PearlRef`：`pearl_id`、`number`（版本，和頁面上顯示的一樣）、`kind`、`title`。使用者刪掉的不在內。KT 3.0 之前記錄的呼叫只有當時顯示的圖片。 |
 
 其他生物的訊息就是這隻生物讀到的原文。KT 3.0 之前記錄的工作階段只有縮短過的內容。
+
+### 外掛記著的工作階段
+
+在 `data_dir()` 裡有檔案的外掛，可能比使用者更久地記得一個工作階段。引用之前先問：
+
+```python
+from kohakuterrarium.modules.plugin import BasePlugin, PluginContext
+
+class Diary(BasePlugin):
+    name = "diary"
+
+    def __init__(self, options=None):
+        super().__init__()
+        self.notes = {}                 # 它記下的 id，按工作階段
+
+    async def on_load(self, context: PluginContext) -> None:
+        for session_id, info in (await context.sessions(self.notes)).items():
+            if info.state == "deleted":
+                del self.notes[session_id]
+```
+
+生物所在工作階段的 id 是 `context.session_store.load_meta()["session_id"]`。`SessionInfo` 的欄位：
+
+| 欄位 | 意思 |
+|---|---|
+| `session_id` | 你問的 id。 |
+| `state` | `saved`；`deleted`：使用者刪掉了，請忘掉從它知道的一切；或 `unknown`。 |
+| `hidden` | 使用者是否在列表裡把它收起來了。這時不要主動提起它；使用者可能再把它放回來，所以留著你知道的。 |
+| `given_by` | 把副本送給使用者的人的名字，否則為空。那個人寫的訊息在對話裡有 `written_by`。 |
+
+`unknown` 不代表已刪除。以下情況 KT 都會這樣回答：工作階段是在檔案管理員裡或 KT 3.0 之前刪掉的、放在 KT 不列出的資料夾裡，以及 worker 連不到主機時的每一個工作階段。與別的工作階段合併過或拆分過的，只要還有一個帶著它內容的工作階段在，就是 `saved`。分叉是獨立的工作階段：分叉還是 `saved` 時，原本的可以是 `deleted`。在 worker 上由主機回答，因為列表在主機上。從別的電腦拿來、不是透過 KT 贈送的工作階段檔案，不會說明是誰寫的。
 
 同一個專案的所有子資料夾與 Git worktree 的 `project_key` 都相同，可以當資料夾名。
 
 把使用者在選項裡選的 `provider/model` 交給 `background_model()`，它就用那一個，不能用時會拋出錯誤。沒有給的時候只用生物自己的供應商，所以內容不會送給還沒看過它的人。順序是：你標了 `background: true` 的模型（[設定](configuration.md)）、KT 所知該供應商與廠商的小模型、生物自己的模型並用最少的推理（`is_own`）。`parallel` 為 `False` 表示伺服器不該同時收到另一個請求，請等輪次結束。
 
-`examples/plugins/turn_journal.py` 用到 `memory()` 以外的全部。
+生物[分化成兩隻](../guides/become-two.md)時，新的那隻一開始就有外掛用 `set_state` 存在工作階段裡的資料副本。只屬於原本那隻的 key（例如它花了多少），寫在類別屬性 `not_for_buds = frozenset({"spent"})` 裡。
+
+`examples/plugins/turn_journal.py` 用到 `memory()`、`sessions()`、`drives()` 以外的全部。
 
 ---
 
@@ -139,6 +176,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理呼叫結束後（包含被拒絕的呼叫），在下一次請求模型之前。 | `None` 不改變任何東西；`StopTurn(reason)` 結束該輪：不再請求模型，使用者會看到 `Stopped: <reason>`，agent 等待下一個輸入。 |
 | `on_request` | `async on_request() -> StopTurn \| None` | 每次請求模型之前，子代理的也一樣；外部代理則在每一輪之前。 | `None` 放行；`StopTurn(reason)` 改為結束該輪，即使使用者寫了新的內容。 |
 | `allow_more` | `allow_more() -> bool` | 使用者讓生物超過結束該輪的上限繼續做。`StopTurn` 的 `parts` 裡有 `more` 時才會提供。 | 這個外掛有這樣的上限並且提高了，就回傳 `True`；生物接著做下去。 |
+| `money_limit` | `money_limit() -> dict \| None` | 每當這隻生物生出的生物要請求模型時，以及組成它的系統提示時。 | `{"hard": 美元, "soft": 美元}`，包含使用者提高的部分：這隻生物和它生出的合計到 `hard` 時，那些生物的這一輪也結束。沒有上限時回傳 `None`。 |
 
 `CallEnd` 與 `StopTurn` 來自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（呼叫被拒絕或無法啟動時為

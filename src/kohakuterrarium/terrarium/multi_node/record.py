@@ -21,14 +21,14 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
-from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannels
-from kohakuterrarium.terrarium.multi_node.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.away.deleted_channels import DeletedChannels
+from kohakuterrarium.terrarium.multi_node.away.heirs import Heirs
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
-from kohakuterrarium.terrarium.multi_node.line_limits import WaitingLineLimits
-from kohakuterrarium.terrarium.multi_node.notes import Note, Notes
-from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreatures
+from kohakuterrarium.terrarium.multi_node.away.line_limits import WaitingLineLimits
+from kohakuterrarium.terrarium.multi_node.away.notes import Note, Notes
+from kohakuterrarium.terrarium.multi_node.away.removed_creatures import RemovedCreatures
 from kohakuterrarium.terrarium.multi_node.renamed_channels import RenamedChannels
-from kohakuterrarium.terrarium.multi_node.returns import GraphReturn, Returns
+from kohakuterrarium.terrarium.multi_node.away.returns import GraphReturn, Returns
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -140,6 +140,8 @@ class HostRecord:
     joining: set[str] = field(default_factory=set)
     # One for each start or resume whose sessions may run before their team is known.
     gathering: set[object] = field(default_factory=set)
+    # Graphs that run again while the absent members of their team are not known yet.
+    assembling: set[str] = field(default_factory=set)
     # Workers that told the teams they had before this host started.
     told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
@@ -160,6 +162,16 @@ class HostRecord:
             yield
         finally:
             self.gathering.discard(mark)
+
+    @contextmanager
+    def assembles(self, graph_ids: Collection[str]) -> Iterator[None]:
+        """While these graphs come back, before their team is known."""
+        new = set(graph_ids) - self.assembling
+        self.assembling |= new
+        try:
+            yield
+        finally:
+            self.assembling -= new
 
     @property
     def notes(self) -> tuple[Notes[Any], ...]:
@@ -523,11 +535,11 @@ class SettingsKeeper(Protocol):
     async def follow(self, node: str) -> None:
         """Tell a worker every change from then on."""
 
+    async def bring_up_to_date(self, node: str) -> None:
+        """Tell a worker now what changed since it was told last."""
+
     def heed(self, node: str, answer: Mapping[str, Any]) -> None:
         """Look at an answer of the user to a creature of ``node``."""
-
-    def ask_again(self) -> None:
-        """Somebody had the creatures of a worker ask again."""
 
 
 def teams_changed(service: object) -> None:

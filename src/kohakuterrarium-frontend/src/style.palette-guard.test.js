@@ -4,7 +4,7 @@ import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import unoConfig from "../uno.config.js"
-import { GEM_TOKENS, TERMINAL_DARK } from "./features/chat/message/gemTokens.js"
+import { GEM_TOKENS, TERMINAL_DARK } from "./features/markdown/code/gemTokens.js"
 
 const SRC = "src"
 const SKIP_DIRS = new Set(["node_modules", "locales"])
@@ -131,7 +131,7 @@ describe("palette guard", () => {
 
   it("shows done in sage, and work in progress in amber", () => {
     const read = (name) => readFileSync(join(SRC, name), "utf8")
-    expect(read("design/StatusDot.vue")).toMatch(/case "done":\s+return "bg-sage"/)
+    expect(read("design/marks/StatusDot.vue")).toMatch(/case "done":\s+return "bg-sage"/)
     expect(read("design/format/colors.js")).toMatch(/case "done":\s+return GEM\.sage/)
     expect(read("features/chat/message/row/conversation-message.css")).toContain(
       "--kt-conversation-success: var(--kg-ink-sage)",

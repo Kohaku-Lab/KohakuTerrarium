@@ -3,7 +3,7 @@
 They stay in the team, and are resumed on their machine once it is back. So is a
 member that ended with the process of its machine while its team runs on, and every
 other session that ended so. Why one did not come back is kept in
-:mod:`~kohakuterrarium.terrarium.multi_node.returns`; what may work a little later is
+:mod:`~kohakuterrarium.terrarium.multi_node.away.returns`; what may work a little later is
 tried again a few times.
 """
 
@@ -15,15 +15,15 @@ from weakref import WeakKeyDictionary
 
 from fastapi import HTTPException
 
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.api.routes.persistence.resume.missed import gave_way
-from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.laboratory.passing import may_pass
+from kohakuterrarium.machines.passing import may_pass
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.studio.persistence.one_resume import (
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
     by_itself,
     leave_as_it_is,
 )
@@ -34,7 +34,8 @@ from kohakuterrarium.studio.sessions.cluster.members import (
     creatures_in,
     saved_creatures,
 )
-from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
+from kohakuterrarium.terrarium.multi_node.away.absent import expect_back, not_removed
+from kohakuterrarium.terrarium.multi_node.away.returns import FailedReturn, Place
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -42,8 +43,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     record_of,
     teams_changed,
 )
-from kohakuterrarium.terrarium.multi_node.returns import FailedReturn, Place
-from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes, machines_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -148,17 +148,21 @@ async def without_ended(
     asked: Path,
     find: Callable[[ClusterMember], Path | None],
 ) -> list[ClusterMember]:
-    """Those of a running team to resume when the session of ``asked`` is opened.
+    """Those of a team to resume when the session of ``asked`` is opened.
 
-    A member that was ended comes back only when it is asked for itself.
+    A member that was ended comes back only when it is asked for itself, or with a team
+    that rests and whose session of ``asked`` was ended too, or is away while all of
+    ``there`` were ended.
     """
+    if not running and await _has_ended(asked):
+        return list(there)
     left = []
     for one in there:
         path = await asyncio.to_thread(find, one)
         own = path is None or same_session(path, asked)
         if own or one.sid in running or not await _has_ended(path):
             left.append(one)
-    return left
+    return left or list(there)
 
 
 def rejoins_teams(function: Rejoin) -> Rejoin:
@@ -340,7 +344,7 @@ async def keep_trying(service: Any, node: str) -> None:
     """Bring back a little later what a passing failure kept away from a machine.
 
     Runs for as long as that is connected; each session is tried a few times only, see
-    :data:`~kohakuterrarium.terrarium.multi_node.returns.WAITS`.
+    :data:`~kohakuterrarium.terrarium.multi_node.away.returns.WAITS`.
     """
     returns = record_of(service).returns
     while True:
@@ -414,7 +418,8 @@ async def expect_members(
         team = record_of(service).team_of(service, session_id)
         await join_channels(service, {*team, *resumed})
         # Its creatures learn whom they work with from the next list.
-        await service.list_creatures()
+        homes = machines_of(service, {*team, *resumed})
+        await service.list_creatures(nodes=set(homes.values()))
     return absent_members(service, session_id)
 
 

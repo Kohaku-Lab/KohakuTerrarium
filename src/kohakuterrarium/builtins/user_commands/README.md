@@ -1,7 +1,7 @@
 # builtins/user_commands/
 
 The slash commands. One command per file, registered with `@register_user_command(name)`
-(`registry.py`). `/drives`, `/spawn` and `/unsent` act on a whole graph and are in
+(`registry.py`). `/bud`, `/give-back`, `/drives`, `/spawn` and `/unsent` act on a whole graph and are in
 `terrarium/commands/`.
 
 | Command | Purpose |
@@ -46,6 +46,6 @@ The slash commands. One command per file, registered with `@register_user_comman
 ## See also
 
 - `../../modules/user_command/README.md`: protocol, layer enum, UI payloads
-- `../cli_rich/completer.py`: slash-command tab completion
+- `../../terminal/rich/completer.py`: slash-command tab completion
 - `../../core/agent/history/messages.py`: how an answer is taken back and asked again
 - `../../api/routes/catalog/commands.py`: the list over HTTP

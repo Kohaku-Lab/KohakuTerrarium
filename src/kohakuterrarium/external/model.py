@@ -2,7 +2,7 @@
 
 ``agent.llm`` is an :class:`ExternalModelHandle` built from the selected
 profile; no provider is constructed and KT compaction stays off. A switch the
-backend flags allow (``external/access.py``) goes to ``set_model`` before the
+backend flags allow (``llm/profiles/access.py``) goes to ``set_model`` before the
 next turn when ``model`` is declared; the subclass may still refuse it there.
 """
 
@@ -16,9 +16,9 @@ from kohakuterrarium.errors import (
     ExternalBackendBindingError,
     ExternalCreatureUnsupportedError,
 )
-from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.external.binding import selected_profile
 from kohakuterrarium.external.handle import ExternalModelHandle
+from kohakuterrarium.llm.profiles.access import check_model_selection
 from kohakuterrarium.llm.profiles.backend_registry import (
     bound_backend,
     load_creature_class,

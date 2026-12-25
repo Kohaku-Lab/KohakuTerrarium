@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import set_service, shared_node
 from kohakuterrarium.api.routes import health as health_route
-from kohakuterrarium.api.routes import lab_status as lab_status_route
+from kohakuterrarium.api.routes.machines import status as lab_status_route
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 
 BIND = "127.0.0.1:8100"

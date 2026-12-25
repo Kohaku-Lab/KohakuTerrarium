@@ -10,8 +10,9 @@ tags:
 # From 2.2 to 3.0
 
 For authors of something written for 2.2. Every import that the 2.2.7 documentation shows
-still works, and the methods of `BaseTool` and `BasePlugin` are still there. Most packages
-need one line in `kohaku.yaml`.
+still works. Where a module has moved, the log names its new place once
+([Module layout in 3.0](../reference/module-layout-3.0.md)). The methods of `BaseTool` and
+`BasePlugin` are still there too. Most packages need one line in `kohaku.yaml`.
 
 Coming from a version before 2.2, read [Module layout in 2.2](../reference/module-layout-2.2.md) first.
 
@@ -88,6 +89,19 @@ subagents:
 
 The old tool names keep one config working on both. The short form `- read` needs 3.0:
 2.2.7 reads only `{ name: read, type: builtin }`.
+
+A creature no longer takes a turn for every message of a channel. It reads one at once
+when `@name` or an answer is for it, when it is the only listener, or when the user
+writes to the channel; the others together a little later. A team that relied on
+every message opening a turn for everyone gets that back with one line at the channel:
+
+```yaml
+channels:
+  review: { description: Changes to look at, attention: everyone }
+```
+
+2.2 ignores the line. See
+[When a channel message is read](../reference/configuration.md#when-a-channel-message-is-read).
 
 ## A plugin or a tool
 

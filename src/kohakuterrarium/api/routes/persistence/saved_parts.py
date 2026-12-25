@@ -7,11 +7,11 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.repair.damage import damage_told
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.persistence.teams import Part, parts_of
+from kohakuterrarium.studio.persistence.teams.teams import Part, parts_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 

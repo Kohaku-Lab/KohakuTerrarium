@@ -19,8 +19,8 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import { MARKS, markEntries } from "@/features/history/list/markEntries"
 import { renameSession } from "@/features/history/list/sessionLabelActions"
-import { useSessionMarksStore } from "@/features/shell/store/sessionMarks"
-import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useSessionMarksStore } from "@/state/sessions/saved/sessionMarks"
+import { useSessionTitle } from "@/state/sessions/names/useSessionTitle"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What a running session is about, its latest messages on demand, and open, rename, pin, put away or stop it. */

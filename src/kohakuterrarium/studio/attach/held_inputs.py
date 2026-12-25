@@ -184,7 +184,7 @@ def take_answer_back(service: Any, creature_id: str, event_id: str) -> None:
         if len(left) == len(given):
             continue
         if not left and not _says_something(message):
-            service.messages.withdraw(message)
+            service.messages.withdraw(message, also_later=True)
             continue
         message.body["frame"] = {**message.body["frame"], ANSWERS: left}
         service.messages.keep(message)

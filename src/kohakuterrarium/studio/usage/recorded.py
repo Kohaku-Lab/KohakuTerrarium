@@ -9,6 +9,7 @@ from typing import Any
 from kohakuterrarium import __version__
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields, made_media
+from kohakuterrarium.llm.presets.own_prices import own_prices_mark
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
@@ -158,6 +159,11 @@ def _state_of(path: Path) -> tuple[int, ...]:
     return tuple(state)
 
 
+def _known_as(path: Path) -> list[Any]:
+    """What a kept row must have been worked out from to be right still."""
+    return [__version__, _LAYOUT, own_prices_mark(), *_state_of(path)]
+
+
 def _starter(meta: Mapping[str, Any]) -> str:
     mark = meta.get("started_by")
     return str(mark.get("id") or "") if isinstance(mark, dict) else ""
@@ -168,7 +174,7 @@ def starter_in(path: Path, index: SessionIndex) -> str:
 
     ``index`` keeps it until the file has changed.
     """
-    state = [__version__, _LAYOUT, *_state_of(path)]
+    state = _known_as(path)
     kept = index.known_use(path.name)
     if kept is not None and kept.get("state") == state:
         return kept["started_by"]
@@ -180,9 +186,9 @@ def starter_in(path: Path, index: SessionIndex) -> str:
 def recorded_in(path: Path, index: SessionIndex) -> Recorded:
     """:func:`recorded` of a session file, read again only when it has changed.
 
-    ``index`` keeps it, for this KT, whose prices are in it.
+    ``index`` keeps it, for this KT and the user's prices, which are in it.
     """
-    state = [__version__, _LAYOUT, *_state_of(path)]
+    state = _known_as(path)
     kept = index.known_use(path.name)
     is_known = kept is not None and kept.get("state") == state
     if is_known and kept["rows"] is not None:

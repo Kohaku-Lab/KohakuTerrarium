@@ -7,7 +7,7 @@ from pathlib import Path
 from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.session.own.parts import vouch
-from kohakuterrarium.session.resume.target import reject_retired_writer
+from kohakuterrarium.session.readonly.target import reject_retired_writer
 from kohakuterrarium.session.store.workspace_move import (
     commit_workspace_move,
     was_notified,

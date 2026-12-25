@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
 }))
 const confirm = vi.hoisted(() => vi.fn(async () => {}))
 const lessons = vi.hoisted(() => vi.fn(async () => {}))
-vi.mock("@/features/setup/setupApi", () => ({ setupAPI: api }))
+vi.mock("@/state/setup/setupApi", () => ({ setupAPI: api }))
 vi.mock("element-plus", () => ({ ElMessageBox: { confirm } }))
 vi.mock("@/features/setup/sessions", () => ({
   openTutorial: lessons,
@@ -21,7 +21,8 @@ vi.mock("@/features/setup/screen/SetupScreen.vue", () => ({
 }))
 
 import SetupSection from "./SetupSection.vue"
-import { setup } from "@/features/setup/state"
+import { setup } from "@/state/setup/state"
+import { useAuthStore } from "@/platform/hosts/auth"
 
 const view = (extra = {}) =>
   ownerView({ needed: false, fresh: false, connected: true, model: "m/x", ...extra })
@@ -67,9 +68,14 @@ describe("SetupSection", () => {
     expect(at(section, "setup-section-error").text()).toBe("no engine")
   })
 
-  it("shows somebody who may not change it only what they are told", async () => {
+  it("shows somebody who may not change it what they are told, and their own lessons", async () => {
+    useAuthStore().capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
     const section = await open({ audience: "guest", reason: "not_ready", needed: false, texts: {} })
     expect(at(section, "setup-screen").exists()).toBe(true)
-    expect(section.findAll("button")).toEqual([])
+    const offered = section.findAll("button").map((one) => one.attributes("data-test"))
+    expect(offered).toContain("setup-lesson-graph")
+    // Neither the tutorial, nor a lesson about what only an administrator changes.
+    expect(offered.filter((one) => !one.startsWith("setup-lesson-"))).toEqual([])
+    expect(offered).not.toContain("setup-lesson-machines")
   })
 })

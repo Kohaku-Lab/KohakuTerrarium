@@ -8,9 +8,9 @@ import pytest
 from fastapi import HTTPException
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.host_paths import HostPaths
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal import client as client_module
@@ -24,13 +24,13 @@ from kohakuterrarium.laboratory._internal.protocol import (
     LAB_PROTOCOL_VERSION,
     host_can_serve,
 )
-from kohakuterrarium.laboratory.adapters import TerrariumEventsAdapter
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.machines.answers import TerrariumEventsAdapter
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from tests.helpers.lab_sockets import join, laboratory, make_older
-from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.machines.lab_sockets import join, laboratory, make_older
+from tests.helpers.machines.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -52,11 +52,13 @@ def test_a_worker_fits_a_host_that_is_as_new_or_newer():
 # below a new LAB_PROTOCOL_VERSION, or here when workers do without the answer.
 ASKED_OF_HOSTS = {
     "1.1": {
+        "studio.fork": "team",
         "studio.identity": "get_api_key get_codex_token get_compact_model"
         " get_default_model get_profile get_session_summary",
-        "terrarium.broadcast": "heard_in hears hears_less inject subscribe"
+        "studio.sessions": "known",
+        "terrarium.broadcast": "heard_in hears hears_less inject listeners subscribe"
         " unsubscribe",
-        "terrarium.group": "act call_off drives files is_awaited machines parts"
+        "terrarium.group": "act call_off drives files is_awaited machines money parts"
         " release reserve send spawn",
         "terrarium.output_wire": "inject",
         "terrarium.session.sync": "artifact_end artifact_piece artifacts channel conversation"

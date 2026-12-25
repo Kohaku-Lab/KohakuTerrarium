@@ -35,7 +35,7 @@ try:
     import kohakutui  # noqa: F401  (ktui's renderer, in the ``ktui`` extra)
 except ImportError:
     # without the extra the ktui suites cannot import, so they are not collected
-    collect_ignore = ["integration/test_ktui.py", "unit/builtins/ktui"]
+    collect_ignore = ["integration/terminal/test_ktui.py", "unit/terminal/ktui"]
 
 # Ensure ``src/`` is on the import path even outside the editable
 # install — some CI configurations don't run ``pip install -e .`` first.
@@ -94,20 +94,21 @@ def _popen_init_apart(self, *args, **kwargs):
 
 subprocess.Popen.__init__ = _popen_init_apart
 
-from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS  # noqa: E402
+from kohakuterrarium.llm.discovery.endpoints import CATALOG_KEY_ENVS  # noqa: E402
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP  # noqa: E402
 from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
-from kohakuterrarium.serving.at_login import entries as login_entries  # noqa: E402
-from kohakuterrarium.utils import user_path  # noqa: E402
+from kohakuterrarium.hosting.at_login import entries as login_entries  # noqa: E402
+from kohakuterrarium.utils.platform import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
-from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
-from tests.helpers import resume_shadow, windows_runs  # noqa: E402
-from tests.helpers.closed_ports import ask_once  # noqa: E402
-from tests.helpers.browser_site import enforce_browser  # noqa: E402
-from tests.helpers.fake_winreg import FakeWinreg  # noqa: E402
+from kohakuterrarium.utils.process.job import join_own_job  # noqa: E402
+from tests.helpers.sessions import resume_shadow
+from tests.helpers.system import whole_teardown, windows_runs
+from tests.helpers.network.closed_ports import ask_once  # noqa: E402
+from tests.helpers.browser.site import enforce_browser  # noqa: E402
+from tests.helpers.system.fake_winreg import FakeWinreg  # noqa: E402
 
 if sys.platform == "win32":
     # A test that is killed or over its time limit runs no cleanup; the servers it
@@ -353,6 +354,7 @@ def pytest_configure(config):
     nothing changes for explicit ``--timeout-method`` overrides.
     """
     windows_runs.install(config)
+    whole_teardown.install()
     if sys.platform != "win32":
         try:
             config.option.timeout_method = "signal"
@@ -564,7 +566,7 @@ def _resume_window_shadow(monkeypatch):
         resume_shadow.shadowed_compact_inputs,
     )
     monkeypatch.setattr(
-        "kohakuterrarium.core.agent.history.message_history._indexed_turn_content",
+        "kohakuterrarium.session.conversation.message_history._indexed_turn_content",
         resume_shadow.shadowed_turn_content,
     )
     monkeypatch.setattr(
@@ -588,7 +590,7 @@ def native_image_gen(monkeypatch):
     """
     from kohakuterrarium.builtins import tool_catalog
     from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
-    from tests.helpers.native_image_gen import (
+    from tests.helpers.models.native_image_gen import (
         NativeImageGenTool,
         translate_image_gen_tool,
     )

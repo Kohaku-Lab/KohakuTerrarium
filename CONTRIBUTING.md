@@ -102,17 +102,17 @@ We do not review PRs with red CI. Before opening a PR:
 
 The CI matrix that must pass is defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-- **Lint**: `ruff check` + `black --check` (Python 3.13)
-- **Tests**: `pytest tests/unit/` then `pytest tests/integration/`. Linux on Python 3.12, 3.13 and 3.14, Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel). macOS runners are scarce: pull requests and pushes to `main` test macOS on Python 3.13 only, and the daily scheduled run and runs started by hand cover all three versions ([`scripts/ci_matrix.py`](scripts/ci_matrix.py)). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
-- **End to end**: `pytest tests/e2e/` in two Linux jobs (Python 3.13), one machine (with the built frontend and Chromium, `KT_TEST_REQUIRE_BROWSER=1`) and several machines (the files with `multinode` or `cross_node` in their name).
-- **Browser**: `pytest tests/unit/browser/ tests/integration/test_browser.py` with Chromium installed (Linux, Python 3.13)
-- **File-size guards**: `pytest tests/unit/test_file_sizes.py`
-- **Dependency-graph guard**: `pytest tests/unit/test_dep_graph_lint.py`
+- **Guards**: `ruff check`, `black --check`, `pytest tests/unit/test_file_sizes.py`, `pytest tests/unit/test_dep_graph_lint.py` and [`python scripts/check_calls.py`](scripts/check_calls.py) (Python 3.13). The last one needs Node.js and about a minute: it finds calls with wrong arguments, and names and attributes that KT does not have, which is what two branches break together without a conflict. Where the code is right and only its types say less, make the types say it; what is left is in `scripts/check_calls_allowlist.json` with a reason
+- **Tests**: `tests/unit/` and `tests/integration/`, shared by several jobs of each system and Python version. Each runs one part of the test files (`2-of-5`), which [`scripts/ci_parts.py`](scripts/ci_parts.py) chooses by their size. Linux on Python 3.12, 3.13 and 3.14, Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel). macOS runners are scarce: pull requests and pushes to `main` test macOS on Python 3.13 only, and the daily scheduled run and runs started by hand cover all three versions ([`scripts/ci_matrix.py`](scripts/ci_matrix.py)). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **End to end**: `tests/e2e/` in three Linux jobs (Python 3.13), two for one machine (with the built frontend and Chromium, `KT_TEST_REQUIRE_BROWSER=1`) and one for several machines (`tests/e2e/machines/`).
+- **Browser**: `pytest tests/unit/browser/ tests/integration/screen/test_browser.py` with Chromium installed (Linux, Python 3.13)
 - **Frontend**: `npm ci`, `npm run format:check`, `npm run test:desktop-dev`, a selection of the vitest suites (desktop, extensions, history and branches, tool and plugin settings) and `npm run build` in `src/kohakuterrarium-frontend/`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`. The other vitest suites do not run in CI (`npm test` runs them all)
 - **Desktop shell**: `cargo fmt --check`, `cargo clippy` and `cargo test` in `packaging/desktop/src-tauri/` on Windows and Linux (x64 and arm64). A pull request adds macOS only when it changes `packaging/desktop/`, `packaging/icons/`, `ci.yml` or `scripts/ci_matrix.py`; every other run includes it
 - **VS Code extension**: format check, tests, build and package check in `extensions/vscode/`
 - **Website**: the tests in `art/creatures/`, and every piece of code on the build page of `site/` run against this KohakuTerrarium with a scripted model (Linux, Python 3.13). A pull request runs it only when it changes `site/`, `art/`, `docs/`, `src/kohakuterrarium/`, `ci.yml` or `scripts/ci_matrix.py`
 - **Wheel build**: builds the wheel, installs it into a clean venv, runs `kt --help`, `kt app --help`, `kt-cli --help`, `kt-tui --help` and `kt shims status`
+
+The files of a part, to run them on your computer: `python scripts/ci_parts.py 2-of-5 tests/unit tests/integration --without tests/unit/test_file_sizes.py tests/unit/test_dep_graph_lint.py --to part.txt`, then `pytest @part.txt`.
 
 A new push to a pull request cancels the run of the previous one. A macOS job can end as cancelled because GitHub had no runner for it; [`rerun-lost-jobs.yml`](.github/workflows/rerun-lost-jobs.yml) re-runs such jobs, up to three times, when nothing else in the run failed.
 
@@ -226,7 +226,7 @@ Before opening the PR:
 
 We removed the inline code snippets from this document on purpose; they drift from reality every release. Use the existing implementations as the source of truth:
 
-- **A built-in tool**: read [`src/kohakuterrarium/builtins/tools/README.md`](src/kohakuterrarium/builtins/tools/README.md) and copy the pattern from a small existing tool such as `files/glob.py` or `files/grep.py`. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/tools/`](src/kohakuterrarium/builtin_skills/tools/).
+- **A built-in tool**: read [`src/kohakuterrarium/builtins/tools/README.md`](src/kohakuterrarium/builtins/tools/README.md) and copy the pattern from a small existing tool such as `src/kohakuterrarium/builtins/tools/files/glob.py` or `src/kohakuterrarium/builtins/tools/files/grep.py`. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/tools/`](src/kohakuterrarium/builtin_skills/tools/).
 - **A built-in sub-agent**: read [`src/kohakuterrarium/builtins/subagents/README.md`](src/kohakuterrarium/builtins/subagents/README.md) and use an existing config such as `explore.py` or `summarize.py` as the template. Add the matching skill doc under [`src/kohakuterrarium/builtin_skills/subagents/`](src/kohakuterrarium/builtin_skills/subagents/).
 - **An LLM preset**: see `src/kohakuterrarium/llm/presets/README.md`, or use `kt config llm add` to register a user preset.
 - **An example agent or terrarium**: copy an existing folder under `examples/agent-apps/` or `examples/terrariums/` and adapt the config + system prompt.

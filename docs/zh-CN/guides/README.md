@@ -34,6 +34,7 @@ tags:
 - [养一只生物](raising-creatures.md)：在 Studio 说出它要做什么、试用、说哪里不对，然后运行。
 - [做一只生物](creatures.md)：写提示词、选工具、子代理和模型，再分享给别人。
 - [生态瓶](terrariums.md)：让好几只生物一起工作：频道、输出接线，以及在运行中增加或减少成员。
+- [一只生物分化成两只](become-two.md)：第二只知道第一只知道的一切，并有项目自己的一份副本。
 - [组合代数](composition.md)：用 `>>`、`&`、`|`、`*` 把 Agent 和函数串起来。
 - [从 Python 使用](programmatic-usage.md)：在自己的程序里运行生物。
 - [从 Python 使用驱力](programmatic-drive.md)：创建和管理驱力，以及恢复之后会怎样。
@@ -55,6 +56,7 @@ tags:
 
 - [插件](plugins.md)：不改工具，就能在调用前后加上自己的规则，或在提示词里加内容。
 - [子代理](sub-agents.md)：内置的和自己写的子代理、它们的额度和压缩。
+- [连接 Claude Code、Codex、agy 等](connect-agents.md)：由 KT 在团队里启动、让它进一个会话，或让它管理 KT；什么时候用哪一种。
 - [外部生物](external-creatures.md)：把别的 Agent 程序当成 KT 的生物。
 - [共生者](symbionts.md)：用 `kt-link` 邀请 Claude Code、Codex 或其他 KT 外面的 Agent 进入会话，或让它管理整个 KT。
 - [自定义模块](custom-modules.md)：自己写工具、触发器、输入、输出和子代理。
