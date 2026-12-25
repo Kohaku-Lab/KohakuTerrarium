@@ -16,7 +16,7 @@ from kohakuterrarium.studio.symbionts.messages import last_deed
 from kohakuterrarium.terminal.ktui.around.moving import offer_server
 from kohakuterrarium.terminal.ktui.around.outside import Outside
 from kohakuterrarium.terminal.ktui.asked.card import shown_message
-from kohakuterrarium.terminal.ktui.format import one_line
+from kohakuterrarium.terminal.ktui.format import one_line, said_line
 from kohakuterrarium.terminal.ktui.remote.errors import RemoteError
 from kohakuterrarium.terminal.ktui.setup import as_creature
 from kohakuterrarium.terminal.ktui.words import say
@@ -317,7 +317,9 @@ def _here(guest: dict[str, Any]) -> str:
 def last_words(guest: dict[str, Any]) -> str:
     """What it did last, in one line; empty when that is not known."""
     last = guest.get("last")
-    return deed_words(last["what"], last["to"], last["text"]) if last else ""
+    if not last:
+        return ""
+    return deed_words(last["what"], last["to"], said_line(last["text"], RECORD_WIDTH))
 
 
 def deed_words(what: str, to: str, text: str) -> str:
@@ -350,7 +352,9 @@ def entry_words(entry: dict[str, Any], symbiont: dict[str, Any]) -> str:
         deed = last_deed([entry], symbiont["name"])
         if deed is None:
             return ""
-        said = deed_words(deed["what"], deed["to"], deed["text"])
+        said = deed_words(
+            deed["what"], deed["to"], said_line(deed["text"], RECORD_WIDTH)
+        )
     return one_line(f"{clock}  {said}", RECORD_WIDTH)
 
 

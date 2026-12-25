@@ -3,6 +3,7 @@
 import { rowText } from "@/features/chat/message/answers"
 import { splitMentions } from "@/features/markdown/mentions"
 import { extractTextPreview } from "@/state/message/multimodal"
+import { plainLine } from "@/state/message/plainText"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
 import { dateLanguage, dateText } from "@/platform/time/dateText"
 
@@ -155,26 +156,12 @@ export const inLanguage = (text, t) =>
     (_, kind, name) => `[${t(`room.part.${PART_TEXT[kind]}`)}${name ? ` ${name}` : ""}]`,
   )
 
-// The rows of a table have no form on one line: the bars go, with the line under the heading.
-const withoutTable = (text) =>
-  /\|\s*:?--/.test(text)
-    ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+/gm, "|").replace(/(?:\s*\|)+\s*/g, "  ")
-    : text
-
-/** `text` on one line, without the marks of Markdown. */
-export const plain = (text) =>
-  withoutTable(text)
-    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
-    .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
-    .replace(/^\s*>\s/gm, "")
-    .replace(/```\w*/g, " ")
-    .replace(/[*`]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
+/** What `text`, written in Markdown and with inline UI, says on one line. */
+export const lineOf = (text, t) => inLanguage(plainLine(withoutUi(text || "", INLINE_UI)), t)
 
 /** The quote of a row on one line. */
 export function quoteOf(row) {
-  const text = Array.from(plain(readableOf(row))).slice(0, QUOTE_CHARS)
+  const text = Array.from(plainLine(readableOf(row))).slice(0, QUOTE_CHARS)
   return { sender: row.sender, sender_id: row.senderId || "", text: text.join("") }
 }
 
@@ -205,7 +192,13 @@ export function answeredApart(row, rows, names) {
   return answered.filter((name) => (toAll || meant.has(name)) && !here.has(name))
 }
 
-const squeezed = (text) => plain(text).replace(/\s+/g, "")
+// A found text can be cut anywhere, so each mark goes by itself, with its partner or without.
+const squeezed = (text) =>
+  (/\|\s*:?--/.test(text) ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+|\|/gm, "") : text)
+    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
+    .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
+    .replace(/^\s*>\s/gm, "")
+    .replace(/```\w*|[*`]|\s+/g, "")
 const PROBE_CHARS = 40
 
 /**

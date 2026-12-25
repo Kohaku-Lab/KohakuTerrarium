@@ -13,6 +13,7 @@
 <script setup>
 import { openSaved } from "@/state/sessions/saved/openSaved"
 import { setAppMode } from "@/state/tabs/useAppMode"
+import { plainLine } from "@/state/message/plainText"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -30,8 +31,9 @@ const conversations = useConversationsStore()
 const runningOf = (one) => conversations.rows.find((row) => row.is_live && row.saved_name === one.name)
 const givenName = (one) => runningOf(one)?.title || one.title
 // As the Lab lists its sessions: the name the user gave it, what it is about below that.
-const nameOf = (one) => givenName(one) || one.summary || one.name
-const under = (one) => (one.summary !== nameOf(one) && one.summary) || ""
+const about = (one) => plainLine(one.summary)
+const nameOf = (one) => givenName(one) || about(one) || one.name
+const under = (one) => (about(one) !== nameOf(one) && about(one)) || ""
 
 function open(one) {
   if (!one.name) {

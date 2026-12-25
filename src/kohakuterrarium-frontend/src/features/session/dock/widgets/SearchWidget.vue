@@ -21,7 +21,7 @@
           <span class="flex-1" />
           <span v-if="r.score != null && !isCompact" class="font-mono">{{ formatScore(r.score) }}</span>
         </div>
-        <div class="mt-0.5 kt-text-body text-warm-700 dark:text-warm-200 break-words" :class="mode === 'side' ? 'line-clamp-6' : 'line-clamp-3'">{{ plain(r.content || "") }}</div>
+        <div class="mt-0.5 kt-text-body text-warm-700 dark:text-warm-200 break-words" :class="mode === 'side' ? 'line-clamp-6' : 'line-clamp-3'">{{ lineOf(r.content, t) }}</div>
       </button>
     </div>
   </div>
@@ -37,7 +37,7 @@ import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
 import { savedSessionName } from "@/features/session/model/savedSession"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
-import { plain } from "@/features/chat/room/rows"
+import { lineOf } from "@/features/chat/room/rows"
 import { useDensity } from "@/platform/device/useDensity"
 
 /** History search; a result opens its creature's conversation where it was said. */

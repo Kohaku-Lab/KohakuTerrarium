@@ -49,10 +49,12 @@ import { computed, inject, ref } from "vue"
 
 import RoomQuote from "@/features/chat/room/RoomQuote.vue"
 import { useRoom } from "@/features/chat/room/room"
+import { lineOf } from "@/features/chat/room/rows"
 import MarkdownRenderer from "@/features/markdown/MarkdownRenderer.vue"
 import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "./senderScope.js"
 import { MAX_BANNER_GROUPS } from "@/features/chat/message/backgroundResult"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { senderOf, sendersOf } from "@/features/chat/store/inbound/inboundGroups"
 import { readableNote } from "@/features/chat/store/inbound/senderNote"
 
@@ -66,6 +68,7 @@ const props = defineProps({
   origin: { type: String, default: null },
 })
 const { t } = useI18n()
+const inRoom = useV2T()
 const scope = inject(SENDER_SCOPE_KEY, null)
 const names = inject(CREATURE_NAMES_KEY, null)
 /** The messages, each from the name of who sent it. */
@@ -79,7 +82,7 @@ const open = ref(false)
 const last = computed(() => sent.value[sent.value.length - 1])
 const senders = computed(() => sendersOf(sent.value, t("chat.row.you")))
 const opens = computed(() => sent.value.length > 1 || !!last.value.text)
-const preview = computed(() => readableNote(last.value.text, t).trim().split("\n", 1)[0].slice(0, 300))
+const preview = computed(() => lineOf(readableNote(last.value.text, t).slice(0, 2000), inRoom).slice(0, 300))
 
 /** One message that answers another says so above itself. */
 const answered = computed(() => (sent.value.length === 1 && last.value.quote ? last.value : null))

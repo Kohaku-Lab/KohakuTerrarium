@@ -12,6 +12,7 @@ from urllib.parse import quote
 
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.studio.persistence.listed.waiting import noted_in
+from kohakuterrarium.utils.wording.plain import plain_text
 
 WAITS, ENDED, TOLD, GIVEN = "waits", "ended", "told", "given"
 # Stands in ``Item.side`` for the word that a device has for it.
@@ -75,7 +76,8 @@ class Read:
 
 
 def _name_of(row: dict[str, Any]) -> str:
-    named = (row.get(key) for key in ("title", "summary", "preview", "config_name"))
+    about = (plain_text(str(row.get(key) or "")) for key in ("summary", "preview"))
+    named = (row.get("title"), *about, row.get("config_name"))
     return next((" ".join(str(name).split()) for name in named if name), "")
 
 

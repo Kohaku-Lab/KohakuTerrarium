@@ -16,12 +16,13 @@ from kohakuterrarium.studio.persistence.session_index.said.finding import (
     PATIENCE,
     SaidPlaces,
 )
-from kohakuterrarium.terminal.ktui.format import age, one_line, who_is_in
+from kohakuterrarium.terminal.ktui.format import age, one_line, said_line, who_is_in
 from kohakuterrarium.terminal.ktui.remote.servers import (
     OPEN,
     client_of,
     refusal,
     said_below,
+    shown_name,
     to_decide_by_name,
 )
 from kohakuterrarium.terminal.ktui.said_search import Look, SavedEntry
@@ -80,8 +81,7 @@ def names_of(row: Row) -> tuple[str, ...]:
 
 def called(row: Row) -> str:
     """What the lists call the session."""
-    shown = row.get("title") or row.get("summary") or row.get("preview") or ""
-    return one_line(str(shown), 60) or str(row["name"])
+    return one_line(shown_name(row), 60) or str(row["name"])
 
 
 def machines_of(row: Row) -> list[str]:
@@ -116,16 +116,15 @@ def entry_of(row: Row) -> SavedEntry:
     """The session as a line of a list; its action is the name the server knows it by."""
     who = row.get("terrarium_name") or who_is_in(row.get("creatures") or ())
     who = who or who_is_in(row.get("agents") or ())
-    shown = row.get("title") or row.get("summary") or row.get("preview")
     turns = many(int(row.get("turn_count") or 0), "{n} turn", "{n} turns")
     asks = row.get("to_decide") or 0
     waits = many(asks, "{n} for you to decide", "{n} for you to decide") if asks else ""
-    turns = turns if shown else say("nothing said yet")
+    turns = turns if shown_name(row) else say("nothing said yet")
     giver = (row.get("given") or {}).get("by")
     given = say("from {name}", name=giver) if giver else ""
     said = (
         waits,
-        one_line(said_below(row), 60),
+        said_line(said_below(row), 60),
         _open_in(row),
         given,
         who,
