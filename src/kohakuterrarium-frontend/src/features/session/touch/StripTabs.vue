@@ -26,7 +26,7 @@ import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import { creatureState } from "@/features/session/model/creatures"
-import { hiddenMarks } from "@/features/chat/panel/hiddenMarks"
+import { hiddenMarks } from "@/features/session/touch/model/hiddenMarks"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 import { useI18n } from "@/platform/i18n/i18n"
 

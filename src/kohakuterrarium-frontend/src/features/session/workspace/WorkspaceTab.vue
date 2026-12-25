@@ -34,7 +34,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
-import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import ChatColumn from "@/features/chat/column/ChatColumn.vue"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"

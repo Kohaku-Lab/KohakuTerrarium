@@ -3,7 +3,7 @@
  * pictures and kt.ui blocks load them, read as the creature that wrote them.
  */
 
-import { defineComponent } from "vue"
+import { defineComponent, h } from "vue"
 
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { provideFileMedia } from "@/features/session/model/files/workspaceMedia"
@@ -49,3 +49,7 @@ export const SenderFiles = defineComponent({
     return () => [slots.default?.()].flat()[0]
   },
 })
+
+/** The drawn `row` of `message`, with the paths in it resolved for whoever sent it. */
+export const withSenderFiles = (message, row) =>
+  message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row

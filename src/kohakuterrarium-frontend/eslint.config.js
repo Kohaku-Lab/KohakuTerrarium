@@ -6,7 +6,7 @@ export default [
   vuePrettier,
   {
     rules: {
-      // Allow single-word component names (our panels are named e.g. ChatPanel)
+      // Allow component names of one word (e.g. Dock)
       "vue/multi-word-component-names": "off",
       // Don't require explicit emit declarations in <script setup>
       "vue/require-explicit-emits": "off",

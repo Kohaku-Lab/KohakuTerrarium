@@ -55,9 +55,9 @@ import {
   placeAt,
   placeBefore,
   placeReached,
-} from "@/features/session/chat/keptPlaces"
-import { createReaderGesture, isUpKey, isWriting } from "@/features/session/chat/readerGesture"
-import { createRowsAround, idOf, placeOf } from "@/features/session/chat/rowsAround"
+} from "@/features/chat/transcript/keptPlaces"
+import { createReaderGesture, isUpKey, isWriting } from "@/features/chat/transcript/readerGesture"
+import { createRowsAround, idOf, placeOf } from "@/features/chat/transcript/rowsAround"
 import { smoothScroll } from "@/platform/device/motion"
 
 const NEAR_BOTTOM_PX = 80
