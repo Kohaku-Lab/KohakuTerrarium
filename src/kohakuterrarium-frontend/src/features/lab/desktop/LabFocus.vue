@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2-canvas absolute inset-0 flex flex-col" data-test="lab-focus">
-    <nav class="kt-v2-line shrink-0 h-11 flex items-center gap-1 px-3 border-b overflow-x-auto" :aria-label="t('lab.focus.sessions')">
+    <nav class="kt-v2-line shrink-0 h-11 [@media(pointer:coarse)]:h-12 flex items-center gap-1 px-3 border-b overflow-x-auto" :aria-label="t('lab.focus.sessions')">
       <button type="button" class="shrink-0 h-7 px-2.5 rounded-lg flex items-center gap-1.5 kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" data-test="lab-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("lab.focus.all") }}</button>
       <span class="kt-v2-edge shrink-0 h-4 mx-1 border-l" />
       <button v-for="s in sessions" :key="s.id" type="button" class="shrink-0 h-7 px-2.5 rounded-lg flex items-center gap-1.5 kt-text-body" :class="s.id === session.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :aria-current="s.id === session.id ? 'true' : undefined" :data-test="`lab-focus-chip-${s.id}`" @click="$emit('focus', s.id)">
