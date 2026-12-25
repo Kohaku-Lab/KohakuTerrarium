@@ -337,7 +337,8 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
     with serve() as server:
         saved, away = end(server)
         assert server.post(f"/api/sessions/active/{away}/keep", {})["kept"]
-        server.post(f"/api/sessions/{saved}/resume", {})
+        # Asked for by the part that is not there.
+        server.post(f"/api/sessions/{away}/resume", {})
         with join():
             whole(server)
 
@@ -397,7 +398,7 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
             assert f"Speak, {name}" in told and f"{other} speaks" in told
         said = [m["content"] for m in server.get(f"{saved}/ch:plan")["messages"]]
         for name in ("ren", "mika"):
-            assert said.count(f"{name} speaks") == rounds
+            assert said.count(f"@all {name} speaks") == rounds
         answer = server.post(f"/api/sessions/{row['name']}/resume", {})
         assert [one["name"] for one in answer["absent"]] == ["ren"]
         with join():
