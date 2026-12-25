@@ -455,6 +455,29 @@ def test_a_recorded_stop_of_the_user_stands_behind_what_was_done_until_then(app)
     assert "/late" in late and "Stopped by you" in after
 
 
+def test_a_limit_can_be_raised_until_the_creature_goes_on(app):
+    """A goal is given turns meanwhile, which the limit lets do nothing."""
+    parts = {"code": "cost_reached", "limit": "1.00", "used": "1.20", "more": "1.00"}
+    begins, ends = {"type": "processing_start"}, {"type": "processing_end"}
+    told = {"error_type": "Stopped", "error": "the money limit", "stop_parts": parts}
+    events = [
+        begins,
+        {"type": "text_chunk", "content": "Half the wall"},
+        {"type": "processing_error", **told},
+        ends,
+        begins,
+        ends,
+    ]
+    lines = Lines(app, inline=False)
+    replay(lines.view, events)
+    assert lines.view.may_allow_more
+    lines.view.processing = True
+    assert not lines.view.may_allow_more
+    lines.view.processing = False
+    replay(lines.view, [begins, {"type": "text_chunk", "content": "It stands"}, ends])
+    assert not lines.view.may_allow_more
+
+
 def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     view = CreatureView(app, "c", "coder")
     view.set_focused(True)

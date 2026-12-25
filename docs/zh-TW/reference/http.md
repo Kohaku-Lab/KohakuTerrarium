@@ -360,19 +360,19 @@ Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`G
 
 ### `DELETE /api/sessions/{session_name}`
 
-刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。每台執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。正在恢復到其機器上的工作階段同樣會刪除：先結束恢復，再刪除。
+刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。每台執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。正在恢復到其機器上的工作階段同樣會刪除：先結束恢復，再刪除。併入它的工作階段會一起刪除，`joined` 是它們的名稱。
 
-Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的機器。
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits", "joined"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的機器。
 
 ### `POST /api/sessions/delete`
 
 一次刪除多個工作階段：`{"names": [...], "artifacts": false}`。每一個都按 `DELETE /api/sessions/{session_name}?team=true` 的方式刪除；其中一個刪不掉，不影響其他的。幾個工作階段都顯示的圖片，不會為了同時被刪除的工作階段而保留。
 
-Response：`{"deleted": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
+Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error"}], "artifacts", "desks_left", "node", "node_waits"}`。`POST /api/sessions/deletion`（`{"names": [...]}`）回答刪除前的確認：把 `GET /api/sessions/{session_name}/deletion` 的內容加總，其中 `files` 與 `bytes` 只計算會被刪除的檔案，`shown_elsewhere` 表示還有其他檔案會保留。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
+刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`joined`（併入它、會一起刪除的工作階段的標題）、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
 
 ### `GET /api/sessions/left-files`
 
@@ -784,7 +784,9 @@ Body 與語義：
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
   提案，沒有則為 null。`goes_on_at` 是最近幾個回合沒有進展的 Drive 何時繼續，
-  沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  沒有則為 null。`waits_for` 列出它的生物交出去、它正在等的工作，每項是
+  `{"kind", "name"}`，kind 為 `creature`、`subagent`、`tool`、`command`（沒有名稱）
+  或 `machine`（現在問不到的機器）；沒有在等時為空。`status_change` 是 `{"what", "by", "at"}`：什麼給了
   Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
   `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
@@ -1058,7 +1060,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/profiles`
 
-- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，寫模型除了文字還收什麼；`null` 表示由 KT 判斷，省略則維持原樣。
+- Body：`ProfileRequest`。`takes` 是 `image`、`audio`、`video` 的列表，寫模型除了文字還收什麼；`null` 表示由 KT 判斷。`price` 是使用者付的價格 `{input, output, cached?, cache_write?}`，每百萬 Token 的美元；`null` 表示用 KT 知道的價格。省略則各自維持原樣。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/profiles/{provider}/{name}`
@@ -1100,8 +1102,8 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/prices`
 
 - Query：`model`，選擇器（`provider/preset@variation`）或模型 id。
-- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
-  是每百萬 Token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。
+- Response：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price`
+  是每百萬 Token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。`own` 表示價格是使用者填的。
   `long` 是輸入超過 `long_above` 個 Token 的請求單價。`subscription` 表示由固定方案支付。
   `source` 是價目頁，`read_on` 是讀取日期。
 

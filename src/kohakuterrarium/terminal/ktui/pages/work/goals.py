@@ -22,7 +22,7 @@ from kohakuterrarium.terrarium.drive.standing import (
     cause_text,
     delivery_text,
     reason_text,
-    standing_word,
+    standing_text,
     stop_text,
 )
 from kohakuterrarium.terrarium.drive.status_change import actor_text
@@ -288,7 +288,7 @@ class GoalDetail(Detail):
         name = entry.view.name if entry else cid
         who = say("for {name}", name=name) if cid else say("for nobody yet")
         stopped = stop_text(self.row["stopped"], say)
-        parts = [stopped or say(standing_word(self.row)), who]
+        parts = [stopped or standing_text(self.row, say), who]
         if wake:
             parts.append(say("next look {wake}", wake=wake))
         return " · ".join(parts)

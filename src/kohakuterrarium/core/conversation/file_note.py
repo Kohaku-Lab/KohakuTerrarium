@@ -60,6 +60,10 @@ PLUGIN_FAILED = "plugin_failed"
 # ``model`` is not known, "subscription" when one pays; without ``model`` a sub-agent's.
 MONEY_NOT_COUNTED = "money_not_counted"
 
+# The turn waits: the creature ``name`` above this one reached its money limit of ``limit``
+# dollars, and what this one costs counts for it.
+LIMIT_ABOVE = "limit_above"
+
 # The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
 CALL_UNCHECKED = "call_unchecked"
 
@@ -346,6 +350,12 @@ def file_note_text(note: dict) -> str:
                 f"This creature works without {note['key']}, which is not on the "
                 f"computer it runs on: {_where_to_give(note)}."
             )
+        case "limit_above":
+            return (
+                f"The money limit of ${note['limit']} that {note['name']} and the "
+                "creatures below it share is reached. This creature goes on once "
+                f"{note['name']} is allowed more."
+            )
         case "money_not_counted":
             model = note.get("model")
             who = (
@@ -354,11 +364,12 @@ def file_note_text(note: dict) -> str:
                 else "What the model of a sub-agent or a compaction costs"
             )
             why = (
-                "a subscription pays for it"
+                "a subscription pays for it."
                 if note["why"] == "subscription"
-                else "KT does not know its price"
+                else "KT does not know its price. You can give it in Settings → Models, "
+                "under Price; from then on it counts."
             )
-            return f"{who} is not counted for the money limit: {why}."
+            return f"{who} is not counted for the money limit: {why}"
         case "plugin_failed":
             why = str(note["error"]).partition("\n")[0]
             return (

@@ -37,6 +37,7 @@ from kohakuterrarium.terrarium.drive.goal import (
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.drive.standing import standing_text
 from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.drive.words import last_change
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -229,7 +230,7 @@ class GoalCommand(BaseUserCommand):
             )
         items = [
             {
-                "label": f"{v.record.title} [{ctx.say('status')}: {v.record.status.value}]",
+                "label": f"{v.record.title} [{ctx.say('status')}: {_state(ctx.say, v)}]",
                 "description": (
                     f"id={v.record.drive_id} "
                     f"{ctx.say('owner')}={v.record.owner.format()} "
@@ -437,7 +438,7 @@ def _set_notes(say: Say, spec: dict[str, Any], others: list[Any]) -> list[str]:
         notes.append(say("goes on by itself until it is reached; /goal pause holds it"))
     if others:
         listed = ", ".join(
-            f"{v.record.drive_id} [{v.record.status.value}]" for v in others[:5]
+            f"{v.record.drive_id} [{_state(say, v)}]" for v in others[:5]
         )
         more = " " + say("(+{n} more)", n=len(others) - 5) if len(others) > 5 else ""
         notes.append(
@@ -562,7 +563,7 @@ def _panel(say: Say, title: str, view: Any, **values: str) -> UserCommandResult:
     fields = [
         {"key": "id", "value": record.drive_id},
         {"key": say("objective"), "value": str(spec.get("objective", record.title))},
-        {"key": say("status"), "value": record.status.value},
+        {"key": say("status"), "value": _state(say, view)},
         {"key": say("last change"), "value": changed},
         {"key": say("revision"), "value": str(record.revision)},
         {"key": say("owner"), "value": record.owner.format()},
@@ -571,17 +572,22 @@ def _panel(say: Say, title: str, view: Any, **values: str) -> UserCommandResult:
         {"key": say("completion"), "value": str(spec.get("completion_policy", "-"))},
     ]
     text = (
-        f"{title}: {record.drive_id} [{say('status')}: {record.status.value}] — "
+        f"{title}: {record.drive_id} [{say('status')}: {_state(say, view)}] — "
         f"{record.title}"
     )
     return UserCommandResult(output=text, data=ui_info_panel(title, fields))
+
+
+def _state(say: Say, view: Any) -> str:
+    """How a Drive stands, for example ``waits for scout and writer``."""
+    return standing_text(view.to_dict(), say)
 
 
 def _list_text(say: Say, views: list[Any]) -> str:
     lines = [f"{say('Drives')}:"]
     for v in views:
         lines.append(
-            f"  {v.record.drive_id}  [{say('status')}: {v.record.status.value}]  "
+            f"  {v.record.drive_id}  [{say('status')}: {_state(say, v)}]  "
             f"{v.record.title}  → {_assignee_of(v)}"
         )
     return "\n".join(lines)

@@ -240,7 +240,9 @@ class GemPlaces:
             if found.stopped and not live:
                 self.door.inbox.cut()
             else:
-                self.door.inbox.ended(failed=found.failed, with_user=found.with_user)
+                self.door.inbox.ended(
+                    failed=found.failed, with_user=found.with_user, money=found.money
+                )
             return
         key, again, _ = found.key.partition(AGAIN)
         came_from = key.removeprefix("chat:").rpartition("/")[0] if key else ""

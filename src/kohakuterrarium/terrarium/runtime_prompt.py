@@ -327,6 +327,7 @@ def _build_team_block(engine: "Terrarium", creature: "Creature", graph: Any) -> 
         creator=creator.name if creator else elsewhere.get("creator") or None,
         has_team=bool(children_of(graph, creature.creature_id))
         or elsewhere.get("has_team", False),
+        limits=engine.money.limits_over(creature),
     )
 
 

@@ -283,6 +283,7 @@ class _Replay:
                 for url, name in files_of(data.get("content")):
                     view.render("given", url, name)
             case "text" | "text_chunk":
+                view.went_on()
                 self.text.append(str(data.get("content", "") or ""))
                 turn, branch = data.get("turn_index"), data.get("branch_id")
                 if isinstance(turn, int) and isinstance(branch, int):
@@ -304,6 +305,7 @@ class _Replay:
                     view.render("notice", f"{title} · {answer}", "muted", None)
             case "tool_call":
                 self.flush_text()
+                view.went_on()
                 name = str(data.get("name", ""))
                 call_id = str(data.get("call_id", ""))
                 args = data.get("args")
@@ -438,7 +440,6 @@ class _Replay:
             self.last = max(at, self.last or at)
         elif kind == "processing_start":
             self.began = at
-            self.view.more = False
 
     def _is_of_this_turn(self, call_id: str) -> bool:
         """Whether the call was made since the last turn began."""

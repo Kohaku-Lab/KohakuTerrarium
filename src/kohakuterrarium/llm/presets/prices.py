@@ -67,6 +67,8 @@ class Price:
     priority: float | None = None
     source: str = ""
     read_on: str = READ_ON
+    # Whether the user gave it, see ``own_prices``.
+    is_own: bool = False
 
     def at(
         self, prompt: int = 0, *, tier: str = "", when: datetime | None = None

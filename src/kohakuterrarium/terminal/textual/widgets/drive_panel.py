@@ -35,7 +35,7 @@ from kohakuterrarium.terminal.rich.dialogs.drive.format import (
     owner_assignee,
     project_view,
     scope_label,
-    status_label,
+    standing_label,
     warning_badges,
 )
 from kohakuterrarium.terminal.textual.widgets.drive_panel_goal import (
@@ -56,7 +56,7 @@ from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
 # What the count of active Drives has in it.
-GOING = frozenset({"active", "resting", "waiting"})
+GOING = frozenset({"active", "resting", "waits", "waiting"})
 _DRIVE_EVENT_KINDS = frozenset(
     {
         EventKind.DRIVE_CREATED,
@@ -130,7 +130,7 @@ def detail_lines(row: dict[str, Any], progress: list[Any]) -> list[str]:
         f"[b]{escape(str(row['title']))}[/b]",
         _line("id", row["drive_id"]),
         _line("kind", f"{row['kind']}  ({say('revision')} {row['revision']})"),
-        _line("state", status_label(standing_word(row))),
+        _line("state", standing_label(row)),
     ]
     if stopped := row.get("stopped"):
         lines.append(_line("why", stop_text(stopped, say)))
@@ -307,7 +307,7 @@ class DriveScreen(ModalScreen[None]):
             badges = "".join(f" ({t})" for t, _ in warning_badges(row))
             # User-controlled cells must bypass Textual markup parsing.
             table.add_row(
-                Text(status_label(standing_word(row))),
+                Text(standing_label(row)),
                 Text(row["title"][:28] + badges),
                 Text(owner_assignee(row)),
             )

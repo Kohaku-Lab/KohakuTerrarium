@@ -8,6 +8,7 @@ works, what arrives from where, what the graph looks like right now. Blocks
 that describe a subject the runtime does not have are not emitted at all.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from kohakuterrarium.utils.logging import get_logger
@@ -194,12 +195,14 @@ def team_block(
     child_limit: int | None,
     creator: str | None,
     has_team: bool,
+    limits: Sequence[tuple[str, str]] = (),
 ) -> str:
     """Tell a creature which others are its own and how its team may grow.
 
     ``limit`` is how many creatures may live below it and ``child_limit`` below
     each new child; None is unlimited. ``creator`` is the name of the creature
-    that spawned it.
+    that spawned it. ``limits`` are the money limits it works under, each the name of the
+    creature that has it and the dollars.
     """
     lines: list[str] = []
     if privileged:
@@ -220,6 +223,12 @@ def team_block(
             lines.append("Ask it when the work needs another creature.")
     if may_spawn:
         lines += _TEAM_SPAWN.strip().splitlines()
+    for name, dollars in limits:
+        lines.append(
+            f"`{name}` and all creatures below it, you too, may cost ${dollars} "
+            "together: at that your turn ends, until the user allows more. Spend "
+            "sparingly."
+        )
     return "\n".join([_DEFAULT_GROUP_GROWTH, "", *lines])
 
 

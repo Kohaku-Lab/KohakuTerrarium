@@ -13,6 +13,7 @@ from kohakuterrarium.session.conversation.continuation import (
     load_persisted_branch_view,
     persist_branch_view,
 )
+from kohakuterrarium.session.store.cut import TEAM_MONEY_KEY, USED_BEFORE_KEY
 from kohakuterrarium.session.store.identity import CACHE_KEY
 from kohakuterrarium.session.store.inherited.begun import Beginning
 from kohakuterrarium.session.store.records.allowed import GRANTED
@@ -40,6 +41,8 @@ _ITS_OWN = frozenset(
         "noted_damage",
         BRANCH_VIEW_STATE_SUFFIX,
         GRANTED.strip(":"),
+        USED_BEFORE_KEY.strip(":"),
+        TEAM_MONEY_KEY.strip(":"),
     }
 )
 

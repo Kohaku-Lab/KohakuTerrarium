@@ -18,7 +18,8 @@ from typing import Any
 from kohakuterrarium.llm.cache_lifetime import lasts_longer
 from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.presets.media_prices import media_price_of
-from kohakuterrarium.llm.presets.prices import Rates, price_of
+from kohakuterrarium.llm.presets.own_prices import known_price
+from kohakuterrarium.llm.presets.prices import Rates
 from kohakuterrarium.llm.profiles.backends import is_subscription
 from kohakuterrarium.llm.profiles.types import model_identity_for
 
@@ -78,7 +79,7 @@ def uncounted_by(provider: str, model: str) -> str:
         return ""
     if is_subscription(provider):
         return "subscription"
-    if provider in _TELL_DOLLARS or price_of(model) is not None:
+    if provider in _TELL_DOLLARS or known_price(model, provider) is not None:
         return ""
     return "price"
 
@@ -191,7 +192,7 @@ def call_cost(llm: Any, usage: Mapping[str, Any]) -> dict[str, float]:
     extra = getattr(llm, "extra_body", None)
     extra = extra if isinstance(extra, dict) else {}
     tier = getattr(llm, "service_tier", "") or extra.get("service_tier") or ""
-    price = price_of(model)
+    price = known_price(model, provider, model_identity_for(llm).preset or "")
     rates = price and price.at(
         _count(usage, "context_used", "prompt_tokens"), tier=str(tier)
     )
@@ -215,7 +216,7 @@ def estimated_cost(
     tokens may come from many requests, so rates for long requests stay out.
     ``covered`` says whether a subscription pays; ``None`` asks the provider.
     """
-    price = price_of(model)
+    price = known_price(model)
     rates = price and price.at(when=when)
     dollars = _dollars(rates, usage, False) if rates else None
     if covered is None:

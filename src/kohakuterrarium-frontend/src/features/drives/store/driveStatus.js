@@ -19,15 +19,21 @@ const STATUS_DISPLAY = {
   // An active one that has no turn now: see `standingOf`.
   stopped: { icon: "i-carbon-stop-outline", tone: "warn" },
   resting: { icon: "i-carbon-time", tone: "info" },
+  // The sign of what is at work: its creatures and jobs are.
+  waits: { icon: "i-carbon-circle-dash animate-spin", tone: "good" },
 }
 
-/** What a list of drives can be narrowed to; one that rests counts as active. */
-export const DRIVE_STATUSES = Object.keys(STATUS_DISPLAY).filter((status) => status !== "resting")
+const COUNT_AS_ACTIVE = ["resting", "waits"]
+/** What a list of drives can be narrowed to; one that rests or waits for its team counts as active. */
+export const DRIVE_STATUSES = Object.keys(STATUS_DISPLAY).filter(
+  (status) => !COUNT_AS_ACTIVE.includes(status),
+)
 
-/** How `record` stands: its status, or "stopped" or "resting" for an active one without a turn now. */
+/** How `record` stands: its status, or "stopped", "waits" or "resting" for an active one without a turn now. */
 export function standingOf(record) {
   if (record?.status !== "active") return record?.status
   if (record.stopped) return "stopped"
+  if (record.waits_for?.length) return "waits"
   return Date.parse(record.goes_on_at || "") > Date.now() ? "resting" : "active"
 }
 

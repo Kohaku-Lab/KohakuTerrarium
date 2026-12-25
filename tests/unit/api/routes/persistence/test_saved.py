@@ -44,6 +44,7 @@ def test_delete_success(monkeypatch, tmp_path, asked):
         "bytes": 11,
         "shown_elsewhere": False,
         "pearls": 2,
+        "joined": [],
         "desks": 0,
         "node": "",
         "node_away": False,

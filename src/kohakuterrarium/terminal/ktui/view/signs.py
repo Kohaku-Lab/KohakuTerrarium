@@ -3,5 +3,6 @@
 ASKS = "?"  # waits for an answer or a decision of the user
 IDLE = "○"
 STOPPED = "●"
+WORKS = "⚙"
 
-__all__ = ["ASKS", "IDLE", "STOPPED"]
+__all__ = ["ASKS", "IDLE", "STOPPED", "WORKS"]

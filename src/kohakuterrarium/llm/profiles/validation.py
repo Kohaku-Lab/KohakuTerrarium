@@ -1,7 +1,7 @@
 """Field validation for presets a user, an editor or a package supplies."""
 
 from kohakuterrarium.llm.profiles.context import context_aliases
-from kohakuterrarium.llm.profiles.types import TAKES, LLMPreset
+from kohakuterrarium.llm.profiles.types import PRICE_PARTS, TAKES, LLMPreset, price_in
 from kohakuterrarium.llm.profiles.variations import check_variation_groups
 
 
@@ -38,6 +38,12 @@ def check_preset(preset: LLMPreset) -> None:
         not isinstance(takes, list) or not all(kind in TAKES for kind in takes)
     ):
         raise ValueError(f"takes must be a list of {', '.join(TAKES)}, or empty")
+    if preset.price is not None and price_in(preset.price) != preset.price:
+        parts = " and ".join(PRICE_PARTS[2:])
+        raise ValueError(
+            "price must have input and output, in dollars for a million tokens, and "
+            f"may have {parts}"
+        )
     aliases = preset.context_aliases
     if not isinstance(aliases, dict) or context_aliases(aliases) != aliases:
         raise ValueError("context_aliases must map names to positive whole numbers")

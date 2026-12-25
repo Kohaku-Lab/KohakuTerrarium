@@ -248,6 +248,10 @@ This holds for creatures on other machines too; one whose machine is away counts
 as working. A server that runs in the background and only waits for connections is
 not waited for. You can always give the Drive a turn yourself.
 
+Meanwhile every list shows what it waits for in place of "active", with the sign of
+something at work: "waits for scout and writer", "waits for a command", with more than three
+"waits for scout, writer and 2 more". The status itself stays `active`.
+
 ## Budgets pause, they never complete
 
 A Drive's `budgets` bound how far `continue_when_ready` autonomy runs

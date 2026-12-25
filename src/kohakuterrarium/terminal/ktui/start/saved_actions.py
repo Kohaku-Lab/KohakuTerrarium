@@ -16,8 +16,8 @@ from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.repair.words import UNREADABLE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (
-    delete_saved,
-    describe_deletion,
+    delete_row,
+    describe_row,
     session_ids,
 )
 from kohakuterrarium.studio.persistence.listed.rows import row_in
@@ -51,6 +51,8 @@ from kohakuterrarium.terminal.ktui.start.sessions import (
 from kohakuterrarium.terminal.ktui.words import reason_of, say
 
 SEP = "|"
+# How many of the conversations that go along are named.
+NAMED = 4
 
 
 @dataclass(frozen=True)
@@ -203,16 +205,11 @@ async def _rename(ui: Asking, path: str, name: str, title: str, url: str) -> Non
 
 def _describe(names: tuple[str, ...]) -> tuple[dict | None, set[str]]:
     """What deleting the sessions ``names``, one team, concerns, and their ids (blocking)."""
-    found = [about for name in names if (about := describe_deletion(name))]
-    ids = {one for name in names for one in session_ids(session_targets_of(name))}
-    if not found:
-        return None, ids
-    nodes = dict.fromkeys(node for about in found for node in about["nodes"])
-    return {
-        "node": ", ".join(nodes),
-        "shown_elsewhere": any(about["shown_elsewhere"] for about in found),
-        **{key: sum(a[key] for a in found) for key in ("files", "bytes", "pearls")},
-    }, ids
+    about = describe_row(names)
+    going = about["names"] if about else names
+    return about, {
+        one for name in going for one in session_ids(session_targets_of(name))
+    }
 
 
 async def delete_asked(
@@ -248,6 +245,10 @@ async def _sure_to_delete(
         ui.notify(say("{name} is not there any more", name=name), "warning")
         return None
     lines = [say("This cannot be undone.")]
+    if joined := about.get("joined"):
+        lines.append(
+            say("What was joined into it goes too: {names}.", names=_some(joined))
+        )
     actions = [
         {"id": "keep", "label": say("Delete")},
         {"id": "back", "label": say("Back")},
@@ -291,21 +292,25 @@ async def _sure_to_delete(
     return await ui.ask(Card(title=title, body=body, actions=actions, default="back"))
 
 
+def _some(titles: list[str]) -> str:
+    """The first few of ``titles``, and how many more there are."""
+    more = [f"+{len(titles) - NAMED}"] if len(titles) > NAMED else []
+    return ", ".join([*(literal(one_line(one, 40)) for one in titles[:NAMED]), *more])
+
+
 async def _delete_now(
     name: str, names: tuple[str, ...], url: str, artifacts: bool
 ) -> tuple[str, bool]:
     """Why the session was not deleted, "" when it was, and whether files of it stay."""
     if url:
         return await delete_session(url, name, artifacts=artifacts) or "", False
-    stay = False
-    for one in names:
-        try:
-            done = await asyncio.to_thread(delete_saved, one, artifacts=artifacts)
-        except (OSError, KTError) as exc:
-            return reason_of(exc), stay
-        stay = stay or done.artifacts == "kept"
-    await asyncio.to_thread(forget_marks, names)
-    return "", stay
+    try:
+        done = await asyncio.to_thread(delete_row, names, artifacts=artifacts)
+    except (OSError, KTError) as exc:
+        return reason_of(exc), False
+    gone = {normalize_session_stem(path) for one in done for path in one.files}
+    await asyncio.to_thread(forget_marks, {*names, *gone})
+    return "", any(one.artifacts == "kept" for one in done)
 
 
 __all__ = ["SEP", "Asking", "act_on_listed", "act_on_saved", "delete_asked"]

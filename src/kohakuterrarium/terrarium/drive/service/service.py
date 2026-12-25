@@ -144,6 +144,7 @@ class DriveServiceMixin(DriveHistoryReadMixin):
             pending_proposal_id=manager.pending_proposal_id(record),
             goes_on_at=goes_on.isoformat() if goes_on else None,
             stopped=stopped.to_dict() if stopped else None,
+            waits_for=standing.waits_for,
         )
 
     async def get_drive(

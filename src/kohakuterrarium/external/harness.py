@@ -18,6 +18,12 @@ from kohakuterrarium.core.conversation.file_note import (
 )
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalInput
+from kohakuterrarium.external.unasked import (
+    UNASKED_SUFFIX,
+    Unasked,
+    packed,
+    unpacked,
+)
 from kohakuterrarium.laboratory.machine_id import machine_id
 from kohakuterrarium.utils.logging import get_logger
 
@@ -114,6 +120,7 @@ class ExternalHarnessMixin:
                 self._harness_open = True
             if self._harness_restore_pending and self.session_store is not None:
                 self._harness_restore_pending = False
+                await self._read_unasked()
                 await self._restore_saved_harness()
 
     async def _restore_saved_harness(self) -> None:
@@ -154,6 +161,26 @@ class ExternalHarnessMixin:
                 creature=self.config.name,
                 error=str(exc),
             )
+
+    async def _keep_unasked(self, waiting: list[Unasked]) -> None:
+        """Hold ``waiting``, also in the session, for the next turn that may begin."""
+        before, self._unasked = self._unasked, waiting
+        store, key = self.session_store, f"{self.config.name}:{UNASKED_SUFFIX}"
+        if store is None or not (before or waiting):
+            return
+        try:
+            await _on_store(store, _save_record, store, key, packed(waiting))
+        except Exception as exc:
+            logger.warning(
+                "What waits for the harness was not saved",
+                creature=self.config.name,
+                error=str(exc),
+            )
+
+    async def _read_unasked(self) -> None:
+        store, key = self.session_store, f"{self.config.name}:{UNASKED_SUFFIX}"
+        rows = await _on_store(store, store.state.get, key)
+        self._unasked = unpacked(rows) or self._unasked
 
     def _begin_anew(self, elsewhere: bool) -> None:
         self._new_conversation = {"kind": NEW_CONVERSATION, "elsewhere": elsewhere}
@@ -236,8 +263,8 @@ async def _on_store(store: Any, fn: Any, *args: Any) -> Any:
     return fn(*args)
 
 
-def _save_record(store: Any, key: str, record: dict) -> None:
-    """Write the harness state record (store thread)."""
+def _save_record(store: Any, key: str, record: dict | list) -> None:
+    """Write a record of the harness (store thread)."""
     store.state[key] = record
 
 

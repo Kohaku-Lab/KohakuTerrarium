@@ -11,7 +11,7 @@
     <div v-if="open" class="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
       <div class="max-w-4xl mx-auto w-full px-8 pt-6 tight:px-4 tight:pt-3 flex flex-col gap-4 min-h-full">
         <KButton v-if="!isCompact" variant="ghost" class="self-start -ml-3 max-md:!hidden" data-models-back @click="models.back"><span class="i-carbon-arrow-left" />{{ title }}</KButton>
-        <ModelEditor class="flex-1 pb-6" v-bind="editor" @save="models.save" @cancel="models.close" @clone="(model) => models.startFrom(model)" @delete="models.remove" @use="(kind) => use(kind, models.editing.value)" @configure="configure" />
+        <ModelEditor ref="page" class="flex-1 pb-6" v-bind="editor" @save="models.save" @cancel="models.close" @clone="(model) => models.startFrom(model)" @delete="models.remove" @use="(kind) => use(kind, models.editing.value)" @configure="configure" />
       </div>
     </div>
 
@@ -20,7 +20,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onMounted, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import LoadingLine from "@/design/LoadingLine.vue"
@@ -30,10 +30,12 @@ import ModelEditor from "@/features/settings/models/ModelEditor.vue"
 import ModelList from "@/features/settings/models/ModelList.vue"
 import ModelsInUse from "@/features/settings/models/use/ModelsInUse.vue"
 import { useModelsInUse } from "@/features/settings/models/use/useModelsInUse"
-import { optionsText } from "@/features/settings/models/presetModel"
+import { optionsText, presetKey } from "@/features/settings/models/presetModel"
 import { useModelPresets } from "@/features/settings/models/useModelPresets"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import { useInnerPage } from "@/state/settings/innerPage"
+import { pricePlace } from "@/features/settings/models/ownPrice"
+import { askedAnchor } from "@/state/settings/settingsNav"
 import { connectModel } from "@/state/setup/state"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -55,6 +57,7 @@ const inUse = useModelsInUse()
 const query = ref("")
 const adding = ref(false)
 const addFrom = ref("")
+const page = ref(null)
 const open = computed(() => models.open.value)
 const ready = computed(() => models.loaded.value && inUse.ready.value)
 
@@ -93,6 +96,19 @@ onMounted(load)
 useServerChanged(["settings", "packages"], load)
 // A key saved or removed changes which models can be used.
 watch(() => props.backends, load)
+
+// A link to the price of a model opens that model.
+watch(
+  [askedAnchor, models.presets],
+  ([anchor, presets]) => {
+    const asked = anchor && presets.find((one) => pricePlace(presetKey(one)) === anchor)
+    if (!asked) return
+    askedAnchor.value = ""
+    models.select(asked)
+    nextTick(() => page.value?.givePrice())
+  },
+  { immediate: true },
+)
 
 defineExpose({ models })
 </script>

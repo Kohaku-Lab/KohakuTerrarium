@@ -357,7 +357,7 @@ await studio.sessions.stop(session.session_id)      # 正在執行的工作階�
 deleted_paths = studio.persistence.delete(name)
 ```
 
-加上 `artifacts=True` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；`describe_deletion(name)` 會告訴你有多少。
+併入它的工作階段會一起刪除。加上 `artifacts=True` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；`describe_deletion(name)` 會告訴你有多少，`joined` 則是會一起刪除的工作階段。
 
 <a id="attach-政策"></a>
 
