@@ -1,5 +1,5 @@
 <template>
-  <div ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="$emit('close')" @contextmenu.prevent.stop="$emit('close')">
+  <div ref="backdropEl" class="kt-tap fixed inset-0 z-[60]" @click.stop="$emit('close')" @contextmenu.prevent.stop="$emit('close')">
     <div ref="menuEl" role="menu" :aria-label="tab.label || tab.id" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-48 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" @click.stop @contextmenu.prevent.stop>
       <div class="px-3 py-1 text-warm-400 truncate kt-text-micro border-b border-warm-200 dark:border-warm-700 mb-1">
         {{ tab.id }}

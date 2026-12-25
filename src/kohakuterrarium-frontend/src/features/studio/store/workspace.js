@@ -2,6 +2,7 @@ import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
 import { workspaceAPI } from "@/features/studio/api/api"
+import { onNoWorkspace } from "@/features/studio/api/lostFolder"
 
 const RECENT_KEY = "studio:recent-workspaces"
 const RECENT_MAX = 8
@@ -163,6 +164,13 @@ export const useStudioWorkspaceStore = defineStore("studio-workspace", () => {
       loading.value = false
     }
   }
+
+  onNoWorkspace(async () => {
+    const mine = root.value
+    if (!mine) return false
+    const res = await workspaceAPI.open(mine, { unlessOpen: true })
+    return res.root === mine
+  })
 
   return {
     // state

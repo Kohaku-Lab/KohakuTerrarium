@@ -95,6 +95,18 @@ describe("graph actions", () => {
     )
   })
 
+  it("puts a creature on the channel the new way before it takes the old one off", async () => {
+    const asked = []
+    terrariumAPI.wireCreature.mockImplementation(async (...at) => asked.push(["on", at.at(-1)]))
+    terrariumAPI.unwireCreature.mockImplementation(async (...at) => asked.push(["off", at.at(-1)]))
+    const actions = useGraphActions(makeView())
+    await actions.setMembership({ id: "b", sessionId: "g1" }, "x", "listen", "send")
+    expect(asked).toEqual([
+      ["on", "send"],
+      ["off", "listen"],
+    ])
+  })
+
   it("removes both directions of a send+listen membership", async () => {
     const actions = useGraphActions(makeView())
     await actions.removeEdge({

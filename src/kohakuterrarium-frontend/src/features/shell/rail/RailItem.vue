@@ -1,5 +1,5 @@
 <template>
-  <div :draggable="!editingName" class="rail-item group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
+  <div :draggable="!editingName" class="rail-item group flex items-center gap-2 [@media(pointer:coarse)]:gap-x-1.5 px-3 py-1.5 [@media(pointer:coarse)]:py-0.5 [@media(pointer:coarse)]:min-h-11 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
     <!-- What it does now -->
     <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"
       ><span class="flex kt-text-micro"><CreatureMark :state="mark" aria-hidden="true" :data-test="instance.is_live ? 'project-session-running' : undefined" /></span
@@ -28,7 +28,7 @@
     <button class="rail-item__surface w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" :aria-label="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat"><span class="i-carbon-chat" /></button>
     <button class="rail-item__surface w-5 h-5 flex items-center justify-center rounded kt-text-caption shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" :aria-label="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector"><span class="i-carbon-radar" /></button>
 
-    <button type="button" class="w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
+    <button type="button" class="[@media(pointer:coarse)]:-ml-1.5 [@media(pointer:coarse)]:-mr-3 w-5 h-5 flex items-center justify-center shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
       <RailContextMenu v-if="menuPosition" :name="shownName" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" :marks="marked" @end="endConversation" @leave="keepOf" @mark="setMark" />
@@ -243,6 +243,13 @@ async function endConversation() {
 @container (max-width: 199px) {
   .rail-item__surface {
     display: none;
+  }
+}
+@media (pointer: coarse) {
+  @container (max-width: 319px) {
+    .rail-item__surface {
+      display: none;
+    }
   }
 }
 </style>

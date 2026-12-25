@@ -303,6 +303,9 @@ def test_creatures_and_channels_are_added_by_options(
         manifest = load_manifest(store)
     finally:
         store.close()
+    # Put together here, they stay together when a line between them is taken off.
+    [held] = {one.member_group for one in manifest.creatures}
+    assert held
     assert [member.name for member in manifest.creatures] == ["worker", "helper"]
     for edges in (manifest.listen, manifest.send):
         assert {(who.split("_")[0], channel) for who, channel in edges} == {

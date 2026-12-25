@@ -13,6 +13,8 @@ bookkeeping:
   topology channels into them, repoints affected creatures, and
   re-injects listen triggers so messages flow on the new env's
   channel objects.
+- :func:`unwire_creature` takes one listen or send edge of one creature
+  away, with the same split bookkeeping.
 - :func:`remove_channel_from_graph` is the body of
   :meth:`Terrarium.remove_channel` — tears down listen triggers,
   drops the channel from the live registry, removes it from topology
@@ -47,6 +49,7 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.session.precopy import topology_change
 
 if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import CreatureRef, Terrarium
 
 
@@ -106,34 +109,75 @@ def _disconnect(
     )
     still_sends = engine._topology.graph_of(sid).send_edges.get(sid, ())
     for ch in targets:
-        remove_channel_trigger(
-            receiver_creature.agent,
-            subscriber_id=record_key(receiver_creature),
-            channel_name=ch,
-        )
-        if ch in receiver_creature.listen_channels:
-            receiver_creature.listen_channels.remove(ch)
-        if ch in sender_creature.send_channels and ch not in still_sends:
-            sender_creature.send_channels.remove(ch)
+        _drop_live_edge(receiver_creature, ch, "listen")
+        if ch not in still_sends:
+            _drop_live_edge(sender_creature, ch, "send")
 
     if delta.kind == "split":
         apply_split_bookkeeping(engine, delta)
     elif targets:
-        # Intra-graph unwire still mutated listen/send lists, so the
-        # runtime-graph prompt block must refresh both peers.
-        engine._emit(
-            EngineEvent(
-                kind=EventKind.TOPOLOGY_CHANGED,
-                graph_id=gid,
-                payload={
-                    "kind": "nothing",
-                    "old_graph_ids": [gid],
-                    "new_graph_ids": [gid],
-                    "affected": sorted({sid, rid}),
-                },
-            )
-        )
+        _tell_unwired(engine, gid, {sid, rid})
     return DisconnectionResult(channels=list(targets), delta_kind=delta.kind)
+
+
+async def unwire_creature(
+    engine: "Terrarium",
+    creature_id: str,
+    channel: str,
+    direction: str,
+    *,
+    also_tell: Collection[str] = (),
+) -> _topo.TopologyDelta:
+    """Take the ``"listen"`` or ``"send"`` edge of one creature on a channel away.
+
+    Everybody else on the channel goes on as before. The graph splits when nothing
+    else holds its parts together. ``also_tell`` are creatures whose prompt is to
+    say it too.
+    """
+    creature = engine.get_creature(creature_id)
+
+    def change(state: _topo.TopologyState) -> _topo.TopologyDelta:
+        return _topo.drop_edges(state, channel, [(creature_id, direction)])
+
+    async with topology_change(engine, [creature.graph_id], change):
+        graph_id = creature.graph_id
+        delta = change(engine._topology)
+        _drop_live_edge(creature, channel, direction)
+        if delta.kind == "split":
+            apply_split_bookkeeping(engine, delta)
+        else:
+            _tell_unwired(engine, graph_id, {creature_id, *also_tell})
+    for changed in delta.new_graph_ids:
+        await engine.checkpoint_graph(changed)
+    await engine._drain_drive_topology()
+    return delta
+
+
+def _drop_live_edge(creature: "Creature", channel: str, direction: str) -> None:
+    """Take an edge that left the topology off the live creature."""
+    if direction == "listen":
+        remove_channel_trigger(
+            creature.agent, subscriber_id=record_key(creature), channel_name=channel
+        )
+        if channel in creature.listen_channels:
+            creature.listen_channels.remove(channel)
+    elif channel in creature.send_channels:
+        creature.send_channels.remove(channel)
+
+
+def _tell_unwired(
+    engine: "Terrarium", graph_id: str, affected: Collection[str]
+) -> None:
+    """Have the prompts of ``affected`` say the lines of a graph that did not split."""
+    payload = {
+        "kind": "nothing",
+        "old_graph_ids": [graph_id],
+        "new_graph_ids": [graph_id],
+        "affected": sorted(affected),
+    }
+    engine._emit(
+        EngineEvent(kind=EventKind.TOPOLOGY_CHANGED, graph_id=graph_id, payload=payload)
+    )
 
 
 def apply_split_bookkeeping(engine: "Terrarium", delta: _topo.TopologyDelta) -> None:
@@ -160,9 +204,8 @@ def apply_split_bookkeeping(engine: "Terrarium", delta: _topo.TopologyDelta) -> 
 
     Shared between :func:`terrarium.channels.disconnect_creatures`,
     :func:`remove_channel_from_graph`,
-    :meth:`Terrarium.remove_creature`, and the
-    ``group_channel(action='unwire')`` tool path so all four handle
-    splits identically.
+    :meth:`Terrarium.remove_creature` and :func:`unwire_creature`, so all
+    four handle splits identically.
     """
     if delta.kind != "split":
         return
@@ -297,10 +340,9 @@ def _remove_channel(
     # 4. Drop from topology (clears edges + propagates split if any).
     delta = _topo.remove_channel(engine._topology, graph_id, name)
 
-    # 5. Split bookkeeping shared with disconnect_creatures + the
-    # group_channel(action="unwire") tool path. If no split happened,
-    # still emit so runtime-graph prompts refresh their listen/send
-    # lists after the channel disappeared.
+    # 5. Split bookkeeping shared with disconnect_creatures and
+    # unwire_creature. If no split happened, still emit so runtime-graph
+    # prompts refresh their listen/send lists after the channel disappeared.
     if delta.kind == "split":
         apply_split_bookkeeping(engine, delta)
     else:

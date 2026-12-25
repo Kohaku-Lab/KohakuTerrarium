@@ -125,6 +125,7 @@ def _resume(ns: argparse.Namespace, query: str | None) -> int:
             llm=llm,
             log_stderr=log_stderr,
             missing_images=getattr(ns, "missing_images", None),
+            all_parts=bool(getattr(ns, "all_parts", False)),
             here=bool(getattr(ns, "here", False)),
         )
 

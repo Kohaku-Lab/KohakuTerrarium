@@ -836,6 +836,14 @@ pre,
   }
 }
 
+/* On Windows and Linux the bar of a touch screen lies beside the content, in the colours
+ * of a light page. */
+@media (pointer: coarse) {
+  html {
+    scrollbar-color: var(--color-border) transparent;
+  }
+}
+
 /* Element Plus — warm theme overrides for both modes */
 :root {
   --el-color-primary: var(--kg-mark-iolite);

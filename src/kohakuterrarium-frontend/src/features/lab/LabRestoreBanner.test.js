@@ -25,6 +25,7 @@ import LabRestoreBanner from "./LabRestoreBanner.vue"
 const failedRow = {
   path: "/s/beta.kohakutr",
   session_id: "beta",
+  title: "March receipts",
   failed: "pwd missing",
   restored_this_boot: false,
 }
@@ -68,6 +69,7 @@ describe("LabRestoreBanner", () => {
     await flushPromises()
     expect(w.text()).toContain('lab.restore.failed:{"n":1}')
     expect(w.find("[data-test='lab-restore-beta']").text()).toContain("pwd missing")
+    expect(w.find("[data-test='lab-restore-beta']").text()).toContain("March receipts")
     expect(w.emitted("restored")).toHaveLength(1)
   })
 

@@ -2,7 +2,7 @@
   <div class="min-w-0 flex flex-wrap items-start gap-x-2 gap-y-1" data-test="return-failed">
     <div class="min-w-0 flex-1 basis-48">
       <slot />
-      <p class="m-0 break-words kt-text-caption" :class="touch ? 'text-warm-700 dark:text-warm-200' : 'text-warm-600 dark:text-warm-300'" data-test="return-error">{{ failed.error }}</p>
+      <p class="m-0 break-words kt-text-caption" :class="touch ? 'text-warm-700 dark:text-warm-200' : 'text-warm-600 dark:text-warm-300'" data-test="return-error">{{ inPageLanguage(failed, "error") }}</p>
       <p v-if="failed.againAt" class="m-0 kt-text-caption" :class="touch ? 'text-warm-600 dark:text-warm-400' : 'text-warm-500'" data-test="return-again">{{ t("machine.triesAgain", { time: momentLabel(failed.againAt, locale) }) }}</p>
     </div>
     <div class="shrink-0 flex items-center gap-1">
@@ -19,10 +19,11 @@ import { ElMessage } from "element-plus"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * Why a session did not come back, `{error, againAt, path}`, with Retry (bring
+ * Why a session did not come back, `{error, said, againAt, path}`, with Retry (bring
  * it back now) and Dismiss (leave it). `done` follows either. The slot says
  * which session it is where the place does not.
  */
@@ -52,7 +53,7 @@ const retry = () =>
   run(async () => {
     const outcome = await sessionAPI.retryRestore(props.failed.path)
     if (outcome?.status === "restored") ElMessage.success(t("lab.restore.retried"))
-    else if (outcome?.error) ElMessage.error(outcome.error)
+    else if (outcome?.error) ElMessage.error(inPageLanguage(outcome, "error"))
   })
 
 const dismiss = () => run(() => sessionAPI.dismissRestore(props.failed.path))
