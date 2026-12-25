@@ -157,7 +157,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "kohakuterrarium.studio.setup.tutorial.ops": (
-        ("tutorial.act", "tutorial.remove", "tutorial.start", "tutorial.view"),
+        (
+            "tutorial.act",
+            "tutorial.put_away",
+            "tutorial.remove",
+            "tutorial.start",
+            "tutorial.view",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.audit": (
@@ -203,6 +209,16 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
     "kohakuterrarium.studio.node.attach.user_lines": (
         ("attach.read_line", "attach.run_line", "attach.stop_line"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.sessions.rooms": (
+        (
+            "rooms.decide",
+            "rooms.decisions",
+            "rooms.find",
+            "rooms.read",
+            "rooms.states",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.sessions.searching": (

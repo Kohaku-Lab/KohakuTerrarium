@@ -156,6 +156,7 @@ from kohakuterrarium.api.routes.sessions_v2 import (
     drives as sessions_drives,
     guests as sessions_guests,
     search as sessions_search,
+    rooms as sessions_rooms,
     topology as sessions_topology,
     wiring as sessions_wiring,
 )
@@ -676,6 +677,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # ``/api/sessions/{sid}/creatures/{cid}/...`` URL hierarchy.
     app.include_router(
         sessions_active.router, prefix="/api/sessions/active", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_rooms.router, prefix="/api/sessions/rooms", tags=["sessions"]
     )
     app.include_router(
         sessions_topology.router,

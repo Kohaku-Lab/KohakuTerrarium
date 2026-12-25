@@ -3368,6 +3368,19 @@ terrarium:
         ).json()
         assert [m["content"] for m in said["messages"]].count("said once") == 1
 
+        # What someone who follows the channel asks of it.
+        room = f"/api/sessions/rooms/{session_id}/team"
+        state = client.get("/api/sessions/rooms").json()[session_id]["team"]
+        assert (state["last"]["text"], state["decisions"]) == ("said once", 0)
+        assert client.post(f"{room}/read", json={}).status_code == 200
+        assert client.put(f"{room}/decisions/msg_once").json() == {"decided": True}
+        [mark] = client.get(f"{room}/decisions").json()["messages"]
+        found = client.get(f"{room}/find", params={"q": "once"}).json()
+        assert [mark["message_id"]] == [m["message_id"] for m in found["messages"]]
+        client.delete(f"{room}/decisions/msg_once")
+        assert client.get(f"{room}/decisions").json()["messages"] == []
+        assert client.put(f"{room}/decisions/msg_none").status_code == 404
+
         # Sending to a channel that does not exist → 400.
         resp = client.post(
             f"/api/sessions/topology/{session_id}/channels/ghost/send",

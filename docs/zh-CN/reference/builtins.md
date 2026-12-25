@@ -242,7 +242,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - **`send_channel`**：把消息广播到调用者已接线为 send 的频道。特权生物能在组的每一条
   频道上发送，包括只有其他机器上的生物在用的频道。
-  参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
+  参数：`channel`（必填）、`message`（必填）、`reply_to`、`decision`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只生物：调用者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。

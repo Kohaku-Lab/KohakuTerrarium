@@ -223,7 +223,9 @@ class LocalChanges:
         rows, older, newer = await store.run(
             store.read_channel_messages, name, limit, before=before, around=around
         )
-        rows = await store.run(lambda: [with_files(row, store) for row in rows])
+        rows = await store.run(
+            lambda: [with_files(row, store) for row in store.with_decisions(rows)]
+        )
         return {"messages": rows, "older": older, "newer": newer, "missing": []}
 
     def output_wires(self, creature_id: str) -> list[dict[str, Any]]:

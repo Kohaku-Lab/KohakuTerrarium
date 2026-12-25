@@ -74,7 +74,7 @@ def team_channel(
         store = SessionStore.open_readonly(path)
         try:
             known = known or target in session_targets(store, store.load_meta())
-            rows = store.get_channel_messages(name)
+            rows = store.with_decisions(store.get_channel_messages(name))
         finally:
             store.close(update_status=False)
         histories.append([recorded_channel_message(name, row) for row in rows])

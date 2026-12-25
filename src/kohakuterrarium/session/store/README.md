@@ -54,6 +54,7 @@ store/
 └── records/             keyed record tables
     ├── conversation.py  ConversationRecordsMixin  snapshots, state, rollups
     ├── channels.py      ChannelRecordsMixin
+    ├── rooms.py         RoomRecordsMixin        what is new, decided or said in a channel
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
