@@ -137,10 +137,19 @@ the launcher.
 their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
 `setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
 (`installer.ps1`), and the `.msi` ignores a folder of `setup.exe` without an app in it
-(`msi-hooks.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+(`msi-hooks.wxs`).
+
+KT is installed once, whichever of the two brings it. The `.msi` runs the uninstaller of `setup.exe` before
+it copies files (`KtRemoveSetup`) and installs into its folder. `setup.exe` has the `.msi` removed: with
+windows on Tauri's page about an installed app, without them in `KT_REMOVE_MSI`, where Windows asks for the
+rights of an administrator unless setup has them.
 
 Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
-and `bootstrap/` with the libraries of packages in them. An update does neither.
+and `bootstrap/` with the libraries of packages in them. An update does neither, and an uninstaller that
+another installer of KT runs only ends the server: the `kt` commands, the releases and the starts at login
+are for the KT that comes. It knows this by the switch `/KTREPLACED` (from the `.msi`) or by a mutex that
+`setup.exe` holds (`KT_REPLACING`). Commands and starts that name the folder of the old KT follow the app at its
+next start (`refresh_installed_shims`, `at_login/moved.py`).
 
 A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
 `removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the

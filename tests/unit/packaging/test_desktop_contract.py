@@ -15,7 +15,7 @@ from kohakuterrarium.hosting import ending
 from kohakuterrarium.hosting.at_login.server import ServerStart
 from kohakuterrarium.hosting.at_login.worker import LoginStart
 from kohakuterrarium.hosting.installs.shims import SHIM_SUBCOMMANDS
-from kohakuterrarium.launcher import package_install
+from kohakuterrarium.launcher import leave_app, package_install
 from kohakuterrarium.session.files import name_with_version
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from tests.helpers.scripts import ROOT
@@ -287,6 +287,18 @@ def test_both_windows_installers_look_for_the_app_where_the_bundler_writes_it():
     assert set(re.findall(r'Key="([^"]+)"', names)) == {place}
     assert re.findall(r'FileSearch [^>]*Name="([^"]+)"', names) == [f"{program}.exe"]
     assert f"'{place}'" in (TAURI / "installer.ps1").read_text(encoding="utf-8")
+
+
+def test_an_uninstaller_is_told_that_the_other_installer_takes_its_place():
+    """Under two names it says farewell: the kt commands and the version before are gone."""
+    hooks = (TAURI / "nsis-hooks.nsh").read_text(encoding="utf-8")
+    wix = (TAURI / "msi-hooks.wxs").read_text(encoding="utf-8")
+    assert re.search(r'!define KT_REPLACING "([^"]+)"', hooks)[1] == leave_app.REPLACING
+    asked = re.search(r'GetOptions} \$R8 "(/\w+)"', hooks)[1]
+    given = re.search(r'Id="KtRemoveSetup".* ExeCommand="([^"]+)"', wix)[1].split()
+    assert asked in given and "/S" in given
+    # NSIS takes all that follows for the folder, spaces too
+    assert given[-1].startswith("_?=")
 
 
 def test_the_words_of_the_installer_are_those_of_the_bundler_in_use():

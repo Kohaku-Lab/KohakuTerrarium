@@ -21,6 +21,9 @@ between them.
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
 | Platforms | Windows, macOS on Apple silicon, Linux (x64, arm64) | Windows, macOS, Linux (best effort) |
 
+On Windows KT is installed once: the `.exe` takes the place of an installed `.msi`, and the `.msi` that
+of an installed `.exe`. Sessions, settings, the terminal commands and the version to go back to stay.
+
 ## Where to set it
 
 What only the desktop app has is set in its window, under Settings → **Desktop**:

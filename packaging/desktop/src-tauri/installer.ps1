@@ -40,13 +40,22 @@ function Stop-Workers {
         $_.ExecutablePath -and $_.CommandLine -match '\\(server-)?at-login\\keeper\.py' -and
         $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase')
     })
-    $keepers.CommandLine | Set-Content -Encoding Unicode -LiteralPath $env:KT_WORKERS_FILE
+    $keepers.CommandLine | Add-Content -Encoding Unicode -LiteralPath $env:KT_WORKERS_FILE
     foreach ($one in $keepers) { taskkill /PID $one.ProcessId /T /F }
 }
 
 # Has KT remove what it downloaded and what it added to this computer; sessions and settings stay.
-function Invoke-SelfUninstall {
-    & "$($python)python.exe" -I (Join-Path $app 'bootstrap\kohakuterrarium\launcher\leave_app.py')
+# With WORDS it runs that kt command instead.
+function Invoke-SelfUninstall([string[]] $Words) {
+    & "$($python)python.exe" -I (Join-Path $app 'bootstrap\kohakuterrarium\launcher\leave_app.py') @Words
+}
+
+# Has the start of the app at login name this app when the one it named is gone.
+function Update-AppStart {
+    $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    $line = [string] (Get-ItemProperty -LiteralPath $run -ErrorAction SilentlyContinue).KohakuTerrarium
+    if ($line -notmatch '^"?(.+?\\kohakuterrarium\.exe)"?(.*)$' -or (Test-Path -LiteralPath $Matches[1])) { return }
+    Set-ItemProperty -LiteralPath $run -Name KohakuTerrarium "$(Join-Path $app 'kohakuterrarium.exe')$($Matches[2])"
 }
 
 # Removes the app's Python and launcher when the Python to be installed (KT_NEW_PYTHON) is another version, so that their files do not mix.
@@ -139,6 +148,9 @@ switch ($Action) {
     'before' { Stop-Workers }
     'leave' { Invoke-SelfUninstall }
     'before-install' { Stop-Workers; Remove-OtherPython }
+    'after-install' { Update-AppStart }
+    'end-server' { Invoke-SelfUninstall 'serve', 'stop' }
+    'replaced' { Remove-KnownFolder; Remove-FileTypes }
     'removed' {
         Remove-Starts; Remove-Commands; Remove-KnownFolder; Remove-FileTypes
         Write-Note @(Remove-Programs; Remove-Releases)
