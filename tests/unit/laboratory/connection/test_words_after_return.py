@@ -33,6 +33,7 @@ from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.two_workers import read_by
@@ -194,8 +195,8 @@ async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
     add = Terrarium.add_creature
 
     async def add_slowly(engine, *args, **how):
-        # And while the session has its graph and not its creatures.
-        await asyncio.sleep(0.15)
+        # What waited is tried again while its sender is still being built.
+        await asyncio.sleep(0.3)
         return await add(engine, *args, **how)
 
     monkeypatch.setattr(Terrarium, "adopt_session", adopt_slowly)
@@ -203,7 +204,6 @@ async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
     app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
     async with host_and_worker(tmp_path, monkeypatch) as one:
         _lead, far = await _team(one)
-        TerrariumOutputWireAdapter(one.engine, one.client)
 
         async def say(text):
             engine = one.node.engine
@@ -276,19 +276,21 @@ async def test_whoever_speaks_is_told_when_nobody_will_listen_again(
         assert one.engine._broadcast_adapter.waiting_of(far.creature_id) == []
 
 
-@pytest.mark.parametrize("way", ["directly", "by a wire"])
+@pytest.mark.parametrize("way", ["directly", "by a wire", "in a channel"])
 async def test_words_have_arrived_when_the_file_of_the_receiver_has_them(
     tmp_path, monkeypatch, way
 ):
     """Fault: a worker killed just after its answer has lost what nobody sends again."""
     async with host_and_worker(tmp_path, monkeypatch) as one:
         lead, far = await _team(one)
-        TerrariumOutputWireAdapter(one.engine, one.client)
         engine, writes = one.node.engine, threading.Event()
         # The disk of the worker is slow.
         far.agent.session_store.submit(writes.wait, 20)
         if way == "directly":
             sending = engine._group_link.send(lead, "far", "hello")
+        elif way == "in a channel":
+            message = ChannelMessage("lead", "hello", sender_id=lead.creature_id)
+            sending = send_and_confirm(_channel(engine, "lead")[1], message)
         else:
             sending = engine._output_wire_adapter.forward_event(
                 target_name="far",

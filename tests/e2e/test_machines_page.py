@@ -7,7 +7,8 @@ Its creature shows in the list. Switched off, the machine is away; switched on a
 
 In the second journey a creature here gets one there to help it. The session stays in the
 project of this computer, the page shows who works where, asks for the one there in the
-name of its machine, and looks into the folders of that machine.
+name of its machine, and looks into the folders of that machine. That one freezes while
+its creature asks: the person answers all the same, and once it runs again the work goes on.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -20,6 +21,7 @@ import shlex
 import socket
 from contextlib import ExitStack
 
+import psutil
 import pytest
 from PIL import Image
 
@@ -193,7 +195,7 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
     door, errors = f"127.0.0.1:{free_port()}", []
     lab = ("--mode", "lab-host", "--lab-token", "for-this-test", "--lab-bind", door)
     join = ("--host", f"ws://{door}", "--token", "for-this-test", "--name", "desk")
-    with kt.serve(*lab) as server, other.start("lab-client", *join):
+    with kt.serve(*lab) as server, other.start("lab-client", *join) as desk:
         wait_until_sync(
             lambda: server.get("/api/lab/status")["clients"],
             what="the other machine",
@@ -242,7 +244,80 @@ def test_a_session_whose_helper_works_on_another_machine(tmp_path, browser):
             walk = _team_on_a_phone if name == "phone" else _team_in_a_window
             walk(page, str(other.work))
             page.close()
+
+        def calls() -> int:
+            counters = server.get("/api/metrics/snapshot")["counters"]
+            return sum(counters.get("llm_calls_total", {}).values())
+
+        assert calls() == 3, "two of river here, one of bay there"
+        there = psutil.Process(desk.process.pid)
+        there = [there, *there.children(recursive=True)]
+        for process in there:
+            process.suspend()
+        try:
+            wait_until_sync(
+                lambda: server.get("/api/lab/status")["away"],
+                what="the machine to count as away",
+                timeout=60,
+            )
+            page = browser.new_page(
+                viewport={"width": 1280, "height": 860}, locale="en-US"
+            )
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"{server.url}/?tabs=stats")
+            page.locator("[data-test=stats-not-counted]").wait_for(timeout=SHOWN)
+            _looks(page, "away-stats")
+            small = browser.new_page(
+                viewport={"width": 390, "height": 844}, locale="en-US"
+            )
+            small.goto(f"{server.url}/?open=history")
+            _answers_while_it_is_away(page, small, server)
+        finally:
+            for process in there:
+                process.resume()
+        page.get_by_text("It is tidy.").first.wait_for(timeout=60_000)
+        assert page.locator("[data-test=answer-awaits]:visible").count() == 0
+        wait_until_sync(lambda: calls() == 4, what="the call there to count")
+        _looks(page, "away-back")
     assert errors == []
+
+
+def _answers_while_it_is_away(page, small, server) -> None:
+    """Allow in ``page`` what bay asks; a page opened later has the answer too."""
+    later = re.compile("desk gets the answer once it is back")
+    small.locator("[data-test^='history-row-']:visible").click(timeout=SHOWN)
+    small.get_by_text("bay", exact=True).last.click(timeout=SHOWN)
+    small.locator("[data-test=prompt-later]:visible").get_by_text(later).wait_for(
+        timeout=SHOWN
+    )
+    _looks(small, "away-phone-question")
+
+    page.goto(f"{server.url}/?open=history")
+    _open_helper(page)
+    page.locator("[data-test=answer-later]:visible").get_by_text(later).wait_for(
+        timeout=SHOWN
+    )
+    _looks(page, "away-question")
+    page.get_by_role("button", name="Allow once").click()
+    waits = page.get_by_text(re.compile("waits for desk")).first
+    waits.wait_for(timeout=SHOWN)
+    page.reload()
+    waits.wait_for(timeout=SHOWN)
+    _looks(page, "away-answered")
+    # Another device learns of it when its page is looked at again.
+    small.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
+    small.get_by_text(later).first.wait_for(state="hidden", timeout=SHOWN)
+    _looks(small, "away-phone-answered")
+    small.close()
+
+
+def _open_helper(page) -> None:
+    page.locator("[data-test=project-row]:visible").click(timeout=SHOWN)
+    inside = page.locator("[data-test=project-sessions]:visible")
+    inside.locator("div[data-test^='project-session-']").click(timeout=SHOWN)
+    helper = page.locator("[data-test='switch-bay']:visible").first
+    helper.get_by_text("desk").wait_for(timeout=SHOWN)
+    helper.click()
 
 
 def _team_in_a_window(page, there: str) -> None:
@@ -251,12 +326,7 @@ def _team_in_a_window(page, there: str) -> None:
     def part(name: str):
         return page.locator(f"[data-test='{name}']:visible").first
 
-    page.locator("[data-test=project-row]:visible").click(timeout=SHOWN)
-    inside = page.locator("[data-test=project-sessions]:visible")
-    inside.locator("div[data-test^='project-session-']").click(timeout=SHOWN)
-    helper = part("switch-bay")
-    helper.get_by_text("desk").wait_for(timeout=SHOWN)
-    helper.click()
+    _open_helper(page)
     part("confirm-machine").get_by_text("desk").wait_for(timeout=SHOWN)
     assert part("conversation-rail").locator("[data-look]").count() == 2
     _looks(page, "team-wide-chat")

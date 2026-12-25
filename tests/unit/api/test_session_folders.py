@@ -536,6 +536,7 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
     }
     assert knowing == {
         "account_mode.py",
+        "auth/carry_over.py",
         "auth/first_admin.py",
         "auth/namespace.py",
         "boot_restore.py",

@@ -364,9 +364,11 @@ async def cross_node_disconnect(
     sender_home: str,
     receiver_home: str,
     channel: str | None,
+    heard_by_others: Collection[str],
 ) -> DisconnectionResult:
     """Cross-node disconnect — undo wire on each side and unsubscribe
-    the cross-forward."""
+    the cross-forward, as far as nobody else uses them. The sender goes on with
+    the channels ``heard_by_others`` of its team."""
     info_send = await service.service_for(sender_home).get_creature_info(sender_id)
     info_recv = await service.service_for(receiver_home).get_creature_info(receiver_id)
     if info_send is None:
@@ -380,9 +382,10 @@ async def cross_node_disconnect(
         # since the API caller is expected to pass the channel name.
         # Surface as an explicit error.
         raise ValueError("cross-node disconnect requires an explicit channel name")
-    await service.wire_creature(
-        info_send.graph_id, sender_id, chan_name, "send", enabled=False
-    )
+    if chan_name not in heard_by_others:
+        await service.wire_creature(
+            info_send.graph_id, sender_id, chan_name, "send", enabled=False
+        )
     await service.wire_creature(
         info_recv.graph_id, receiver_id, chan_name, "listen", enabled=False
     )

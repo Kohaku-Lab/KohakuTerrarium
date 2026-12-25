@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 # In the order zh-TW, zh-CN, ja, ko, de.
 WORDS: dict[str, tuple[str, ...]] = {
-    "builtin": ("內建", "内置", "内蔵", "기본 제공", "eingebaut"),
+    "builtin": ("內建", "内置", "組み込み", "내장", "eingebaut"),
     "runtime": (
         "執行時加入",
         "运行时加入",

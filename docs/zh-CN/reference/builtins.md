@@ -37,10 +37,10 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 ### 文件操作
 
- **`read`**：读取文本、图片或 PDF 内容。会记录每个文件的读取状态。图片会以 `base64` data URL 返回。PDF 支持需要
-`pymupdf`。直接执行。
+ **`read`**：读取文本、图片、PDF、声音或视频。会记录每个文件的读取状态。图片会以 `base64` data URL 返回。PDF 支持需要
+`pymupdf`。声音和视频会直接给听得懂、看得懂的模型；其他模型收到长度、响度和频谱图，视频则有从中截取的图片（[说明](../guides/giving-files.md)）。直接执行。
 
-- 参数：`path`（str）、`offset`（int，可选）、`limit`（int，可选）。
+- 参数：`path`（str）、`offset`（int，可选）、`limit`（int，可选）：行数、PDF 的页数，或录音与视频的秒数。
 
  **`write`**：创建或覆盖文件。会创建父目录。除非先读取过文件，否则会阻止覆盖。直接执行。
 
@@ -365,7 +365,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/fork [event_id] [--name name]` | | 把会话复制成新的 `.kohakutr` 文件，当前这个不变。 |
 | `/btw <question>` | | 带着对话的上下文问一个旁支问题。问题与回答都不会进入对话。 |
 | `/btw --continue\|--open\|--stop <job_id>` | | 继续一个旁支问题（`--continue <job_id> <question>`）、再次显示，或停止它。 |
-| `/memory [name]` | `/scratchpad`, `/pad` | 显示或修改记忆：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`before <name>`（以前写的内容）、`back <name> [number]`（重新存入以前的内容或已删除的笔记）、`clear`、`from <project>`（文件夹改名前的笔记）。 |
+| `/memory [name]` | `/scratchpad`, `/pad` | 显示或修改记忆：`set <name> <text>`、`share <name>`、`keep <name>`、`here <name>`（保留或团队的笔记改为只留在这个会话）、`delete <name>`、`before <name>`（以前写的内容）、`back <name> [number]`（重新存入以前的内容或已删除的笔记）、`clear`、`from <project>`（文件夹改名前的笔记）。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切换插件。 |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 插件与工具和它们的选项：列出、切换、修改。 |
 | `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 显示或修改由供应商运行的工具的选项，只对这个会话有效。`--reset` 清除。 |

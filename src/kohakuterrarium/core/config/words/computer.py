@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "백신이나 OneDrive 같은 다른 프로그램이 {path}을(를) 사용 중입니다. 그 프로그램이 사용을 끝내면 쓸 수 있습니다.",
         "Ein anderes Programm benutzt {path}, etwa ein Virenscanner oder OneDrive. Sobald es die Datei loslässt, geht es wieder.",
     ),
+    "The network share of {path} cannot lock files, so the databases of KT do not work there. Choose another folder: KT_CONFIG_DIR or --home-dir for all of KT, KT_SESSION_DIR for the sessions. Or have the share mounted with the option nobrl (SMB).": (
+        "{path} 所在的網路共用資料夾無法鎖定檔案，所以 KT 的資料庫在那裡不能用。請選別的資料夾：整個 KT 用 KT_CONFIG_DIR 或 --home-dir，只有工作階段用 KT_SESSION_DIR。也可以用 nobrl 選項掛載那個共用資料夾（SMB）。",
+        "{path} 所在的网络共享文件夹无法锁定文件，所以 KT 的数据库在那里不能用。请选别的文件夹：整个 KT 用 KT_CONFIG_DIR 或 --home-dir，只有会话用 KT_SESSION_DIR。也可以用 nobrl 选项挂载那个共享文件夹（SMB）。",
+        "{path} のあるネットワーク共有はファイルをロックできないため、KT のデータベースはそこでは動きません。別のフォルダーを選んでください。KT 全体は KT_CONFIG_DIR か --home-dir、セッションだけなら KT_SESSION_DIR です。または共有を nobrl オプション付きでマウントしてください（SMB）。",
+        "{path}이(가) 있는 네트워크 공유는 파일을 잠글 수 없어서 KT의 데이터베이스가 그곳에서 작동하지 않습니다. 다른 폴더를 고르세요. KT 전체는 KT_CONFIG_DIR 또는 --home-dir, 세션만이면 KT_SESSION_DIR입니다. 또는 공유를 nobrl 옵션으로 마운트하세요(SMB).",
+        "Die Netzwerkfreigabe von {path} kann keine Dateien sperren, deshalb funktionieren die Datenbanken von KT dort nicht. Wähle einen anderen Ordner: KT_CONFIG_DIR oder --home-dir für ganz KT, KT_SESSION_DIR für die Sitzungen. Oder binde die Freigabe mit der Option nobrl ein (SMB).",
+    ),
     "{path} is on a disk that can only be read.": (
         "{path} 所在的磁碟只能讀取。",
         "{path} 所在的磁盘只能读取。",

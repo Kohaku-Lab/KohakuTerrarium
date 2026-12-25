@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.terrarium.multi_node.bridges import end_subscriptions, hear_again
+from kohakuterrarium.terrarium.multi_node.group.looking import LooksAgain
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
 from kohakuterrarium.terrarium.multi_node.group.returned import ReturnedMachines
 from kohakuterrarium.terrarium.multi_node.left_behind import is_due
@@ -51,6 +52,7 @@ class KinAcrossMachines:
         self._counted: dict[str, list["CreatureInfo"]] = {}
         self._orphans: list[Orphan] = []
         self._returned = ReturnedMachines(service)
+        self._again = LooksAgain(service)
 
     def returns(self, node: str) -> None:
         """A machine that was away listed its creatures; call before they are taken in."""
@@ -65,6 +67,8 @@ class KinAcrossMachines:
         there, away = self._there(), self._away()
         self._returned.compare()
         due = is_due(self._service) or self._returned.is_due()
+        if due:
+            self._again.later()
         if len(there) + len(away) < 2 and not self._told and not due:
             return
         self._counted = self._with_awaited(there | away)
@@ -110,7 +114,8 @@ class KinAcrossMachines:
             await asyncio.wait([self._telling])
 
     async def close(self) -> None:
-        """Stop telling."""
+        """Stop telling and looking."""
+        await self._again.close()
         if self._telling is not None:
             self._telling.cancel()
             await asyncio.gather(self._telling, return_exceptions=True)

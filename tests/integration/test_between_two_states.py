@@ -178,6 +178,12 @@ def _turns_wrong(name, rows) -> list[str]:
     return wrong
 
 
+def _is_sent(row) -> bool:
+    """Whether ``row`` told its creature that its direct message was delivered."""
+    is_sending = row["type"] == "tool_result" and row.get("name") == "group_send"
+    return is_sending and "delivered" in str(row.get("output"))
+
+
 def _ended_text(rows) -> str:
     """What the turns that came to their end said."""
     ends = [at for at, row in enumerate(rows) if row["type"] == "processing_end"]
@@ -191,6 +197,8 @@ async def _wrong(world, known) -> list[str]:
     for creature in (world.ada, world.bob):
         name, store = creature.name, creature.agent.session_store
         rows = await store.run(store.get_events, name)
+        if any(_is_sent(row) for row in rows):
+            known = [*known, ("bob", "~G1~")]
         ended = _ended_text(rows)
         wrong += _read_wrong(name, world.heard(creature), rows, known)
         wrong += _turns_wrong(name, rows)

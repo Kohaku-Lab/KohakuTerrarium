@@ -33,9 +33,10 @@ class MultiOutputRouter(OutputRouter):
 
     async def stop(self) -> None:
         """Stop all output modules."""
-        for output in self.outputs.values():
-            await output.stop()
-        await super().stop()
+        try:
+            await self.give_all(self.outputs.values(), "stop")
+        finally:
+            await super().stop()
 
     async def write_to(self, name: str, content: str) -> None:
         """Write content directly to a named output when registered."""
@@ -47,5 +48,4 @@ class MultiOutputRouter(OutputRouter):
     async def flush(self) -> None:
         """Flush all output modules."""
         await super().flush()
-        for output in self.outputs.values():
-            await output.flush()
+        await self.give_all(self.outputs.values(), "flush")

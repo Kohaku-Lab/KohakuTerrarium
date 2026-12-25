@@ -22,6 +22,8 @@ def responses_usage(usage: Any) -> dict[str, int]:
     written = event_field(input_details, "cache_write_tokens")
     if written:
         result["cache_write_tokens"] = written
+    if heard := event_field(input_details, "audio_tokens"):
+        result["audio_tokens"] = heard
     output_details = event_field(usage, "output_tokens_details")
     reasoning = event_field(output_details, "reasoning_tokens")
     if reasoning is not None:

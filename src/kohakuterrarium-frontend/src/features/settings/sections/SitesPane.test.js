@@ -294,3 +294,19 @@ it("lets an administrator have the command for the machine of somebody else", as
   await flushPromises()
   expect(useJoiningStore().command()).toContain("--token=code-2")
 })
+
+it("says that the clock of a machine is wrong, not that it is a few seconds off", async () => {
+  const cluster = useClusterStore()
+  const site = (nodeId) => ({ nodeId, isHost: false, status: "online", creatures: 0 })
+  cluster.sites = [site("desk"), site("attic"), site("barn")]
+  cluster.clocks = { desk: 185, attic: -7200, barn: 30 }
+  for (const density of ["regular", "compact"]) {
+    useDensity().setOverride(density)
+    const wrapper = await show()
+    const notes = wrapper.findAll("[data-test^='clock-note-']").map((one) => one.text())
+    expect(notes).toHaveLength(2)
+    expect(notes[0]).toContain("3 minutes ahead")
+    expect(notes[1]).toContain("2 hours behind")
+    wrapper.unmount()
+  }
+})

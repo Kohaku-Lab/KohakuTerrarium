@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession, is_lost
@@ -18,8 +19,10 @@ from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import (
     FIRST,
     GIVEN,
+    WEEK,
     Cause,
     due,
+    is_early,
     next_morning,
     next_wake,
 )
@@ -35,7 +38,7 @@ from kohakuterrarium.studio.gems.talk.reasons import (
     heard,
     is_letter,
 )
-from kohakuterrarium.studio.gems.talk.wake_text import wake_text
+from kohakuterrarium.studio.gems.talk.wake_text import shorter, wake_text
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.change.change import interrupt
 from kohakuterrarium.studio.manage.clock import clock_of
@@ -105,7 +108,14 @@ class LivingGem:
         )
         self.reach = reach
         self.session = GemSession(
-            service, gem, self.desk, reach, folder.home, clock, loading
+            service,
+            gem,
+            self.desk,
+            reach,
+            folder.home,
+            clock,
+            loading,
+            self._wakes_at,
         )
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
@@ -176,7 +186,7 @@ class LivingGem:
         if self._wake_task is not None and self._wake_task.done():
             self._close_wake(self._wake_task)
         if self.is_busy():
-            self._hand_letters()
+            await self._hand_letters()
             self.places.at_work()
             if self._wake_task is not None:
                 times.append(self._make_room(now))
@@ -323,6 +333,12 @@ class LivingGem:
         news = self._news(self.gem.state.news_tried)
         return [due for due in map(self._due, news) if due > now]
 
+    def _wakes_at(self) -> float:
+        """When it wakes next, for news that are held back too."""
+        now = self._clock.now()
+        cause = next_wake(self.gem, self.folder.work, now)
+        return min([cause.at, *self._letters_due(now)])
+
     def _held_until(self, sender: str) -> float:
         """When words of this manager may wake it: later the longer both write to and fro."""
         now, state, sender = self._clock.now(), self.gem.state, sender.casefold()
@@ -346,7 +362,7 @@ class LivingGem:
         handed = self.gem.state.news_handed
         return [e for e in self.folder.news.after(seq) if e["seq"] not in handed]
 
-    def _hand_letters(self) -> None:
+    async def _hand_letters(self) -> None:
         """Queue what creatures wrote for the turn it is in, like every message.
 
         Other managers are no part of its work: it reads them at its next wake.
@@ -374,6 +390,7 @@ class LivingGem:
         if letters:
             if state.open_wake is not None:
                 state.open_wake["reasons"].append(WROTE)
+            await until_kept(creature.agent)
             self.save()
 
     def _saw(self, session: SessionView, creatures: list[str]) -> None:
@@ -421,6 +438,8 @@ class LivingGem:
         reasons = list(dict.fromkeys(reasons)) or [cause.reason]
         state.rest_until = state.rest_from = None
         state.figure = ""
+        if any(c.slot for c in found) and is_early(self.gem.settings, now):
+            state.early_at = now
         state.last_wake, state.used_until = now, now + merge
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
@@ -443,7 +462,7 @@ class LivingGem:
         try:
             creature = await self.session.ready()
             if now - max(state.last_end or 0, self.desk.talked_at) >= CACHE_KEPT_S:
-                shortened = creature.agent.shorten_old_results(keep=NOTES)
+                shortened = creature.agent.shorten_old_results(NOTES, shorter)
             replaced = self.session.take_replaced()
             # News alone do not have it look at everything.
             looks = not news or not OF_ITS_DAY.isdisjoint(reasons)
@@ -466,6 +485,7 @@ class LivingGem:
                 looked_at=looked_at,
                 unopened=self.folder.results.unopened(),
                 around=around,
+                language=await self.desk.language(),
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
@@ -567,7 +587,7 @@ class LivingGem:
                 "said": report.said,
                 "nothing": report.outcome == "done"
                 and not (did or report.changed or self.desk.wrote)
-                and not {FIRST, GIVEN}.intersection(reasons),
+                and not {FIRST, GIVEN, WEEK}.intersection(reasons),
                 "calls": report.calls,
                 "tokens": {
                     "in": report.tokens_in,

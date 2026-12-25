@@ -6,6 +6,7 @@ functions read and write the file (require blocking).
 """
 
 from collections.abc import Collection
+from contextlib import nullcontext
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
@@ -35,19 +36,21 @@ def keep(store: Any, agent: str, waiting: dict[str, str]) -> None:
         {"id": mail_id, "text": text, "boot_id": run_state.BOOT_ID}
         for mail_id, text in waiting.items()
     ]
-    with store.at_once():
+    # The log says already what is no longer here.
+    has_new = not waiting.keys() <= {one["id"] for one in _read(store, agent)}
+    with store.at_once() if has_new else nullcontext():
         store.state[f"{MAIL_PREFIX}{agent}"] = [*earlier, *now]
 
 
 async def until_kept(agent: Any) -> None:
-    """Over when all that ``agent`` was sent so far is in its session file, if it has one."""
+    """Return once all that ``agent`` was sent so far outlasts the end of KT.
+
+    Whoever sent it is told after this. The file is written in order, so that what was
+    handed in before is there. Without a session file there is nothing to wait for.
+    """
     store = getattr(agent, "session_store", None)
     if store is not None and not store.closed:
-        await store.run(_after_all_before)
-
-
-def _after_all_before() -> None:
-    """The file is written in order: what was handed in before is there now."""
+        await store.run(store.secure)
 
 
 def left_unread(store: Any, agent: str) -> list[dict[str, Any]]:

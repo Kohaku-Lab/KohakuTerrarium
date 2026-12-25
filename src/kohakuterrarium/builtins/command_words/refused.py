@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from kohakuterrarium.builtins.command_words import refused_tools
 from kohakuterrarium.utils.config_dir import to_run
+from kohakuterrarium.utils.outside.words import ON_THE_WAY
 from kohakuterrarium.utils.refusal import TITLES, Refusal, told_apart
 
 _AGAIN = "Enter it again with {command}."
@@ -56,6 +57,7 @@ _HELP = {
     "busy": _LATER,
     "away": _LATER,
     "refused": _CONTENT,
+    **ON_THE_WAY,
 }
 # Going on as it is would only be refused again.
 _CHANGES = ("content", "picture", "size", "refused")

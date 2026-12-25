@@ -48,9 +48,9 @@ prompt texts and the other hooks of the parent's plugins do not reach it.
 An option that a plugin does not have changes nothing, and the start says so with the name
 that was meant.
 
-`computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
-by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `computer` adds nothing until a place
-is turned on in the settings. `persistent` adds its prompt text
+`browser`, `computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
+by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `browser` and `computer` add nothing until the browser
+or a place is turned on in the settings. `persistent` adds its prompt text
 and its tool only while the user has switched the mode on with `/persistent on`.
 `repeat_guard` adds no prompt text and no tool; the
 `ui.*` pair adds nothing until an attached client draws their renderer, so a
@@ -197,8 +197,8 @@ presets: `src/kohakuterrarium/modules/sandbox/presets.py`.
   they do. A script that calls `shutil.rmtree(os.environ["HOME"])` fails
   with `Operation not permitted` (macOS) or `Permission denied` (Linux).
   `workspace` allows writes under the creature's working directory, the system temp
-  directories, the user caches (`~/.cache`, `~/Library/Caches`, `~/.npm`)
-  and `/dev`; `deny` allows only `/dev`; `broad` allows everything.
+  directories, the user caches (`~/.cache`, `~/Library/Caches`, `~/.npm`), what
+  the package runners download (see [below](#where-each-rule-holds)) and `/dev`; `deny` allows only `/dev`; `broad` allows everything.
   `fs_deny` paths are then unwritable, and so are the directory entries
   above them, so a denied path cannot be moved away by renaming a parent.
   `fs_write_allow` entries are writable again, so a narrow exception such as
@@ -265,7 +265,7 @@ Every way by which a creature touches files, hosts or programs, and what decides
 | `ask` (files it shows), `group_add_node` (a folder as config), files a Gems sends | path | – | – |
 | Computers with a desktop of their own (Docker, WSL, Android) | the project folder on Docker and WSL: `fs_read`, `fs_write` and `fs_deny` | `network`; addresses in `open` steps | `run` and `open`: commands |
 | Computers that use this machine (Windows, Mac, second seat, second Linux screen) | files in `open` steps; what `run` writes on a Mac and everything on Linux, where the kernel can hold it | `network=deny` closes the place; addresses in steps | `run` and `open`: commands |
-| MCP servers | what the program writes, where the kernel can hold it; a `file://` resource | address, redirects and sign-in | commands |
+| MCP servers | what the program writes, where the kernel can hold it (the caches of `uvx`, `npx` and other package runners are open); a `file://` resource | address, redirects and sign-in | commands |
 | Tools of packages | what they declare: `path_arguments`, `touches` | `url_arguments`, `network_hosts`, `network_access`, `touches` | `subprocess_runner`, `touches` |
 | Sub-agents | all of the above, by the rules of the creature and by a sandbox of their own: the tighter of the two | the same | the same |
 | Spawned creatures | all of the above, see "Spawned creatures" | the same | the same |
@@ -277,8 +277,24 @@ but each call to it is judged anew; it starts again when the working folder chan
 kernel holds it. With `os_enforce=require` a place that cannot hold what programs write
 (Windows, Mac, the second seat) does not open.
 
-**What no rule reaches.** The settings show it below the switch while the sandbox is on, for a
-creature with the names of its own tools, plugins and servers:
+**Package runners.** Most MCP servers are started with `npx` or `uvx`, which download them
+first. `fs_write=workspace` leaves these folders writable, and KT makes the missing ones for
+the programs that are installed, since Landlock cannot allow a folder that is not there:
+
+| Program | Folders |
+|---|---|
+| `uv`, `uvx` | `~/.cache/uv`, `~/.local/share/uv/python`, the file `~/.local/share/uv/tools/.lock`; or `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`, `UV_TOOL_DIR` |
+| `npm`, `npx` | `~/.npm`, or `npm_config_cache` |
+| `pip` | `~/.cache/pip`, or `PIP_CACHE_DIR` |
+| `pnpm` | `~/.cache/pnpm`, `~/.local/share/pnpm/store`, `~/Library/pnpm/store` |
+| `yarn`, `bun`, `deno` | `~/.cache/yarn`, `~/.bun/install/cache`, `~/.cache/deno`; or `YARN_CACHE_FOLDER`, `BUN_INSTALL_CACHE_DIR`, `DENO_DIR` |
+
+Tools you installed yourself with `uv tool install` stay closed. With `fs_write=deny` the
+caches are closed too, and a server that must be downloaded does not start.
+
+**What no rule reaches.** The settings show it below the switch while the sandbox is on: openly
+what commands can do and whether every file can be read and every host reached, the rest in a
+fold. For a creature it has the names of its own tools, plugins and servers:
 
 - which files a command reads, and which hosts it reaches beyond an address written in it;
 - on Windows, and with `os_enforce=off`, what a command writes;

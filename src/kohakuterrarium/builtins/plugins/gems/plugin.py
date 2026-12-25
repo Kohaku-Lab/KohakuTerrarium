@@ -107,7 +107,7 @@ class GemsPlugin(BasePlugin):
         name = current_tool_name(str(kwargs.get("tool_name") or ""))
         question = (getattr(result, "metadata", None) or {}).get("question")
         if name == "ask" and question and (desk := self.desk()) is not None:
-            desk.ask(question)
+            desk.ask(**question)
 
     def doc_topics(self, context: PluginContext | None) -> list[str]:
         return [*TOPICS, WAYS] if self.desk(context) is not None else []

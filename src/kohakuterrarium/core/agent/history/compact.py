@@ -3,7 +3,7 @@
 Agent compaction helpers for overflow recovery and dedicated LLM selection.
 """
 
-from collections.abc import Set
+from collections.abc import Callable, Set
 from dataclasses import dataclass
 from typing import Any
 from weakref import ReferenceType, ref
@@ -18,7 +18,10 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.core.compact.manager import CompactManager
-from kohakuterrarium.core.conversation.elide import elide_after_compact
+from kohakuterrarium.core.conversation.elide import (
+    elide_after_compact,
+    shorten_messages,
+)
 from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
@@ -180,17 +183,24 @@ class AgentCompactMixin:
             manager.config.at_most = tokens
             self._publish_session_info()
 
-    def shorten_old_results(self, keep: Set[str] = frozenset()) -> int:
+    def shorten_old_results(
+        self,
+        keep: Set[str] = frozenset(),
+        shorter: Callable[[str], str] | None = None,
+    ) -> int:
         """Keep only the first lines of the tool results its model has answered.
 
         For a conversation that goes on after such a pause that no provider has it in
         its cache any more. Results of the tools in ``keep`` stay whole. An agent that
-        does not compact its conversation itself is left alone. Returns how many it
+        does not compact its conversation itself is left alone. ``shorter`` says what
+        is left of the text of each answered message. Returns how many results it
         shortened.
         """
         if self.compact_manager is None:
             return 0
         keep_known_files(self)
+        if shorter is not None:
+            shorten_messages(self.controller.conversation, shorter)
         return elide_after_compact(self.controller, keep)
 
     def _wire_overflow_rescue(self) -> None:

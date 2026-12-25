@@ -261,7 +261,7 @@ studio.catalog.packages.update(pkg_name)
 ```python
 tools = studio.catalog.builtins.list("tools")
 bash_info = studio.catalog.builtins.info("bash")
-schema = studio.catalog.introspect.builtin_schema("tool")
+schema = studio.catalog.introspect.builtin_schema("tools")
 ```
 
 有些呼叫需要一個工作區，也就是在網頁的 Studio 裡編輯的那個資料夾：

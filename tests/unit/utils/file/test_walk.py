@@ -454,6 +454,24 @@ class TestIterMatchingFiles:
         assert _rel_set(tmp_path, actual) == {"src/a.py", "src/nested/b.py"}
         assert list(iter_matching_files(tmp_path, pattern, cap=1)) == expected[:1]
 
+    @pytest.mark.parametrize(
+        "pattern, found",
+        [
+            ("**/*.{md,txt}", {"a.md", "n/b.txt", "n/{c}.md"}),
+            ("*.{md,txt}", {"a.md"}),
+            ("{n,o}/**/*.{txt,py}", {"n/b.txt", "o/d.py"}),
+            ("{a,*}.md", {"a.md"}),
+            ("n/{b,x{y,z}}.txt", {"n/b.txt"}),
+            ("**/{c}.md", {"n/{c}.md"}),
+        ],
+    )
+    def test_braces_stand_for_each_of_their_parts(self, tmp_path, pattern, found):
+        files = {"a.md": "", "n": {"b.txt": "", "{c}.md": ""}, "o": {"d.py": ""}}
+        _build_tree(tmp_path, files)
+        paths = list(iter_matching_files(tmp_path, pattern))
+        assert _rel_set(tmp_path, paths) == found
+        assert len(paths) == len(found), "each file is found once"
+
     def test_recursive_matcher_is_reused_for_all_candidates(
         self, tmp_path, monkeypatch
     ):

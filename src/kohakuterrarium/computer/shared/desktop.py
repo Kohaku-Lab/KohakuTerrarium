@@ -9,6 +9,7 @@ from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import LOOK_EVERY_S
 from kohakuterrarium.computer.shared.words import words_of
+from kohakuterrarium.computer.sound.recording import HandRecording
 
 
 class DesktopScreen:
@@ -70,6 +71,9 @@ class DesktopScreen:
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         return (await self._hand.ask("step", step=step))["note"]
+
+    async def listen(self, seconds: float) -> HandRecording:
+        return await HandRecording.begin(self._hand, seconds)
 
     async def let_go(self) -> None:
         await self._hand.ask("let_go")

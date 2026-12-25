@@ -27,6 +27,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { inSight } from "@/platform/device/pageInSight"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { setAppMode, useAppMode } from "@/features/shell/rail/useAppMode"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { translate } from "@/platform/i18n/i18n"
 import { lastingWatch } from "@/platform/reactivity/lastingWatch"
@@ -42,7 +43,7 @@ function create() {
   const { nameOf } = useSessionNames()
   const tabs = useTabsStore()
   const symbionts = useSymbiontsStore()
-  const { appMode } = useAppMode()
+  const { inStudio } = useAppMode()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -69,11 +70,11 @@ function create() {
       return chat ? [{ sessionId: chat._instanceGraphId || id, chat }] : []
     }),
   )
-  // The sessions with answers of this page that KT does not have.
+  // The sessions with answers of this page that their creatures do not have.
   const unsent = computed(() =>
     chats.value.filter(({ chat }) => Object.keys(chat.answersOut || {}).length),
   )
-  // Who has an answer of this page that waits for a connection.
+  // Who has an answer of this page that waits for a connection or a machine.
   const answered = computed(() => {
     const keys = new Set()
     for (const { sessionId, chat } of unsent.value) {
@@ -88,7 +89,7 @@ function create() {
     const answers = unsent.value.flatMap(({ chat }) => Object.values(chat.answersOut))
     const rows = chats.value.flatMap(({ chat }) => Object.values(chat.queuedMessagesByTab || {}))
     return (
-      answers.filter((answer) => !answer.ended).length +
+      answers.filter((answer) => !answer.ended && !answer.machine).length +
       rows.flat().filter((row) => row.awaitsLink).length
     )
   })
@@ -124,7 +125,7 @@ function create() {
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
   // What holds up the session on the screen is asked there.
   const beside = ({ sessionId, scope }) =>
-    appMode.value === "studio" || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
+    inStudio.value || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
   const elsewhere = computed(() =>
     all.value.filter((item) => !inSight.value || isPatient(item) || beside(item)),
   )
@@ -188,6 +189,18 @@ function create() {
     void conversations.fetchAll()
   }
 
+  /** Open the saved session of `row`; null, with the list and why, when it cannot run here now. */
+  async function wake(row) {
+    try {
+      return await conversations.openSurface(row, "chat")
+    } catch (error) {
+      const locale = useLocaleStore().current || "en"
+      tabs.openTab({ kind: "waiting", id: "waiting" })
+      tellNotResumed((key, params) => translate(locale, key, params), error)
+      return null
+    }
+  }
+
   /** Show the conversation `item` waits in, a question of `ask` as a whole, at the thing `shown` of it. */
   async function show(item, shown = "") {
     open.value = false
@@ -198,9 +211,7 @@ function create() {
       return
     }
     const asleep = item.row && !item.row.is_live
-    const target = asleep
-      ? await conversations.openSurface(item.row, "chat")
-      : item.scope || item.sessionId
+    const target = asleep ? await wake(item.row) : item.scope || item.sessionId
     if (!target) return
     const question = questionId(item)
     if (question) wantedQuestions[target] = { id: question, show: shown }
@@ -302,7 +313,7 @@ function create() {
  * someone stands still for, `all` also the questions left open. `elsewhere` is `all` without
  * what holds up the session on the screen, while the user is at this window; `count` is the
  * number of those, which each of them shows, and `held` that someone stands still for one.
- * `unsent` are the sessions with answers that KT does not have yet.
+ * `unsent` are the sessions with answers that their creatures do not have yet.
  */
 export function useWaiting() {
   if (!shared) {

@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.dependencies import refuse_anonymous
@@ -83,6 +84,7 @@ class Mine:
             key=body.key,
             user=self.id,
             proof=proof_of(self.request, self.user),
+            server=run_state.SERVER_KEY or "",
             words=words,
             wants=wants,
         )

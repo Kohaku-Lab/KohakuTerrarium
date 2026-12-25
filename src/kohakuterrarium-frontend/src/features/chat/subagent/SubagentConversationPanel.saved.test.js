@@ -21,11 +21,12 @@ vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) })
 // The production ToolCallBlock is loaded through the panel's own async import;
 // its first transform can take a second or two, so wait for it to land rather
 // than assuming a fixed number of microtask flushes.
+const READ_FILE = 'button[aria-expanded][aria-label*="read_file"]'
+
 async function waitForLeaf(wrapper) {
   await vi.waitFor(
     () => {
-      const header = wrapper.findAll('[role="button"]').find((b) => b.text().includes("read_file"))
-      expect(header).toBeTruthy()
+      expect(wrapper.find(READ_FILE).exists()).toBe(true)
     },
     { timeout: 10000, interval: 25 },
   )
@@ -129,10 +130,7 @@ describe("SubagentConversationPanel saved runs (shared Dashboard surface)", () =
     // The real ToolCallBlock rendered the saved tool call collapsed; its raw
     // result is reachable behind the toggle, never shown by default.
     expect(wrapper.text()).not.toContain("RAW_SAVED_TOOL_OUTPUT")
-    const toolHeader = wrapper
-      .findAll('[role="button"]')
-      .find((b) => b.text().includes("read_file"))
-    await toolHeader.trigger("click")
+    await wrapper.find(READ_FILE).trigger("click")
     await flushPromises()
     expect(wrapper.text()).toContain("RAW_SAVED_TOOL_OUTPUT")
 

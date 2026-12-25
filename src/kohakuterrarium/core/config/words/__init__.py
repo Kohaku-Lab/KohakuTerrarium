@@ -21,6 +21,7 @@ from kohakuterrarium.core.config.words import (
     settings,
 )
 from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.outside.words import of_the_way
 from kohakuterrarium.utils.template import pattern_of
 
 # the order of the translations of a sentence
@@ -141,7 +142,13 @@ def translated(text: str, language: str | None = None) -> str:
 
 @lru_cache(maxsize=512)
 def _translated(text: str, language: str) -> str:
-    if language not in LANGUAGES or len(text) > _LONGEST:
+    if len(text) > _LONGEST:
+        return text
+    place = LANGUAGES.index(language) if language in LANGUAGES else None
+    if way := of_the_way(text, place):
+        said, rest = way
+        return f"{said}\n{_translated(rest, language)}" if rest else said
+    if place is None:
         return text
     if (whole := _found(SENTENCES, text, language)) is not None:
         return whole
@@ -156,10 +163,15 @@ def _translated(text: str, language: str) -> str:
 
 
 def in_all_languages(text: str) -> dict[str, str]:
-    """``text`` in every language, empty when nobody translated it."""
+    """``text`` in every language, empty when nobody translated it.
+
+    English is among them where what helps comes with it.
+    """
     if translated(text, LANGUAGES[0]) == text:
         return {}
-    return {language: translated(text, language) for language in LANGUAGES}
+    said = {language: translated(text, language) for language in LANGUAGES}
+    english = translated(text, "en")
+    return said | ({"en": english} if english != text else {})
 
 
 __all__ = ["LANGUAGES", "PIECES", "SENTENCES", "in_all_languages", "translated"]

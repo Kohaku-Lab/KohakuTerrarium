@@ -25,6 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium import browser
+from kohakuterrarium.browser.actions.effect import NO_FIELD, NOTHING_SEEN, SAME_TEXT
 from kohakuterrarium.browser.errors import BrowserClosedError, BrowserUnavailableError
 from kohakuterrarium.builtins.plugins.browser.reading import read_page_for
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
@@ -213,6 +214,38 @@ def items_page(number: int):
         handler.wfile.write(body)
 
     return route
+
+
+KEY = {"kind": "press", "key": "a"}
+AT_FOCUS = {"kind": "type", "text": "hi"}
+IN_FIELD = {"kind": "type", "name": "A", "text": "hi"}
+# What a page does with keys, and what each action on it is told besides ``done``.
+EFFECTS = [
+    ("<p>Text only", [(KEY, NOTHING_SEEN), (AT_FOCUS, NO_FIELD)]),
+    ("<input type=password autofocus>", [(AT_FOCUS, ""), (KEY, "")]),
+    (
+        "<input aria-label=A oninput=\"this.value = ''\">",
+        [(IN_FIELD, SAME_TEXT), ({**IN_FIELD, "slowly": True}, SAME_TEXT)],
+    ),
+    # a page that took the key and answers only later
+    (
+        "<script>onkeydown = event => { event.preventDefault();"
+        "setTimeout(() => document.body.append('late'), 3000) }</script>",
+        [(KEY, ""), (AT_FOCUS, "")],
+    ),
+    # a game whose text never changes
+    (
+        "<canvas id=c></canvas><script>let x = 0; onkeydown = () => {"
+        "c.getContext('2d').fillRect(x += 20, 9, 9, 9) }</script>",
+        [(KEY, ""), (AT_FOCUS, "")],
+    ),
+    # an editor that takes the text out of a hidden field and draws it
+    (
+        "<canvas id=c></canvas><textarea aria-label=A oninput=\"c.getContext('2d')"
+        ".fillRect(9, 9, 9, 9); this.value = ''\"></textarea>",
+        [({**IN_FIELD, "slowly": True}, "")],
+    ),
+]
 
 
 @pytest.fixture
@@ -554,6 +587,20 @@ class TestBrowserIntegration:
             pressed = site.hits["/pressed"]
             await asyncio.sleep(0.5)
             assert site.hits["/pressed"] == pressed < 500
+
+            # Keys that change nothing are told, and only they.
+            for number, (body, steps) in enumerate(EFFECTS):
+                site.html(
+                    f"/keys/{number}", f"<!doctype html><title>Keys</title>{body}"
+                )
+                await creature.call("browser_navigate", url=site.url(f"/keys/{number}"))
+                told = await creature.call(
+                    "browser_act", actions=[action for action, _ in steps]
+                )
+                assert f"Actions: {len(steps)} of {len(steps)} done" in told
+                for line, (_, says) in zip(told.split("\n")[2:], steps):
+                    kept = [s for s in (NO_FIELD, NOTHING_SEEN, SAME_TEXT) if s in line]
+                    assert kept == ([says] if says else []), (body, line)
 
             # A click that redirects to a forbidden host reads as a blocked navigation.
             leave = await creature.call("browser_navigate", url=site.url("/leave.html"))

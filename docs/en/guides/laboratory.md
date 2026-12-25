@@ -30,7 +30,7 @@ To open this KT in the browser of another computer, with the creatures staying h
 | Disconnect or block it | Settings → **Machines** → the machine's menu | | |
 | Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
 
-**Run on** and **Manage on** appear while other machines may join, or while one that did is away.
+**Run on** and **Manage on** appear while another machine is connected.
 
 ## When to use it
 
@@ -194,6 +194,11 @@ update, update the host first. On the host, Settings > **Machines** names a
 machine that could not join for this reason. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
+The machines may have different clocks. The host measures how far the clock of each worker is from its
+own, and the lists of sessions go by the time of the host. When it is a minute or more off, Settings >
+**Machines** says so at that machine, and `clock_ahead` in `GET /api/lab/status` gives the seconds. The
+records inside a session keep the time of the machine that wrote them.
+
 A worker that still runs KohakuTerrarium 2 connects and its sessions can be
 read, but its creatures do not answer until KohakuTerrarium is updated there.
 
@@ -271,7 +276,7 @@ the warning stays there.
 `Settings → Providers` has a **Manage on:** dropdown that picks the
 node whose credential store you're editing.
 
-- **Host**: keys + Codex tokens land on the host (the lab-host
+- **This computer**: keys + Codex tokens land on the host (the lab-host
   process's `--home-dir`).
 - **A worker name**: keys + Codex login route to that worker via
   Lab APP; the worker writes to its OWN `--home-dir`. For
@@ -315,7 +320,7 @@ host start a child on another worker, but not on the host itself.
 In **New session**, **Run on** shows
 the host and the connected workers. The host is selected at first. If the
 selected worker disconnects, choose a site again before
-starting. Pick a worker, choose the creature, click **Start**. **Browse…** shows the
+starting. Pick a worker, choose the creature and its working folder, click **Start**. **Browse…** shows the
 folders of that worker, from its home folder on.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
@@ -353,6 +358,11 @@ it there.
 **Add creature** in a running session has **Run on** too. A creature on another machine
 than the session starts there in the folder you choose and joins the session by a channel,
 one of the session or a new one, `team`.
+
+A session on another machine is worked on like one of this computer, in the page, on the phone and in ktui:
+rename, pin, search or export it, move it to another project of that machine, or go on from its middle in a
+new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer; it cannot be
+moved to another project or continued from its middle.
 
 ### From the HTTP API
 
@@ -632,6 +642,10 @@ again by itself. Until then the host remembers what it runs:
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- The channels of the team go on, also when the team was started on the machine that is
+  away: the others read and write there, and you can add, change and remove channels.
+- Creatures that you parted from each other stay parted when their machine or the host is
+  back.
 - The chat of such a creature, in the browser and in ktui, shows what the host's mirror
   has of it, with the time up to which that reaches. What the mirror does not have
   shows once the worker is back.
@@ -677,7 +691,10 @@ What you send to a creature or channel on a worker that hangs or is away is not
 lost. A note says that the message waits, and it arrives once, in order, when the
 worker answers again or is back, also when you have closed the page. While the
 worker is away the chat shows its creatures as `away`, and your message above
-the text box, where you can take it back. When the session goes on on another
+the text box, where you can take it back. An answer you gave to a question before the
+worker was known to be away waits in the same way and counts before what you wrote after it. A question
+that is still open can be answered at once, in the browser and in a terminal: the host keeps the answer, the
+question says that it waits, and you can take it back until the worker is there. When the session goes on on another
 worker, the message arrives there. It waits at the host for as long as it takes,
 also over a restart of the host, and the chat shows since when. It is sent with
 the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older

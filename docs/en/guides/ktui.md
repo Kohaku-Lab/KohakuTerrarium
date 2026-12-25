@@ -22,7 +22,9 @@ kt run my-creature --mode ktui         # the same from kt run
 
 The launcher lists the sessions that run, the saved ones, and what can be started. Type to search: a
 saved session is found by its title and by what was said in it. `enter` goes on with it, `→` offers to
-rename, delete or stop it, `esc` and `ctrl+c` leave.
+rename, pin, hide, delete or stop it, `esc` and `ctrl+c` leave. Hidden ones stand at the end, under
+**hidden sessions**. With `--url`, and with `/resume` in a session of a KT server, the list holds what
+that server has, its [other machines](laboratory.md) included; each session names its machine.
 
 ## Three layouts
 
@@ -78,8 +80,9 @@ than 15 minutes.
 | `alt+v` | Attach the picture or files on the clipboard. `/attach <path>` attaches a file or a folder. An image dropped on the terminal, or its path pasted, is attached too. See [Give a creature files](giving-files.md). |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
+| `alt+g` | Download what [opens every kind of sound and video](giving-files.md#sound-and-video), where the creature runs. |
 | `esc` | One step back: close, leave a page, clear the draft. |
-| `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
+| `esc` `esc` | Stop what you see: the creature, the whole team of a channel, or your `!` command that runs last. |
 | `ctrl+l` | Draw the screen again. |
 | `ctrl+z` | On Linux and macOS: put KT aside; `fg` brings it back. |
 | `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
@@ -130,7 +133,7 @@ Every creature has a conversation, a draft and a queue of its own.
 - `@name message` sends one message to another creature and keeps you where you are.
 - In a channel, what you write is sent to it as `human`. `ctrl+↑` picks a message: `r` answers it, `d` marks it as a
   decision or takes the mark away, `c` copies it. `/find` shows what was decided and finds messages by their words or writer.
-- `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on.
+- `ctrl+k` and **Stop …** beside a channel stops one creature that works; the others go on. `esc` twice stops everybody who works there.
 - `ctrl+b` lists creatures, sub-agents, jobs and approvals.
 
 On the Graph page, the arrow keys move over the creatures, the channels and where they cross:
@@ -155,7 +158,7 @@ While a machine is away, its creatures stay in the list with a `–`:
 
 - What you write to one waits at the server and arrives when the machine is back.
 - A call or a `!` command that ran there says that it waits for the machine. It may go on there meanwhile.
-- A question stays, and can be answered once the machine is back.
+- A question stays and can be answered at once. The answer waits at the server and arrives when the machine is back.
 - A `!` command that you type now is not kept: it says that it was not run.
 
 If a machine comes back but a creature cannot go on there, for example because its folder is gone, the Graph
@@ -186,7 +189,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
-| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. |
+| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. Attached to a server these are the sessions of that server, with those of its other machines. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/find` | On a channel: what was decided in it; type to find messages. |

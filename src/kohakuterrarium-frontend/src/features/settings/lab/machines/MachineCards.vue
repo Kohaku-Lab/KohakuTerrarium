@@ -13,6 +13,7 @@
         <MachineMenu v-if="machine.connected" :node-id="machine.nodeId" @command="(command) => $emit('command', command, machine.site)" />
         <KButton v-else-if="machine.blocked" size="sm" data-test="site-unblock" @click="$emit('unblock', machine.nodeId)">{{ t("cluster.settings.unblock") }}</KButton>
       </div>
+      <p v-if="machine.clock" class="m-0 pl-7 kt-text-caption text-warm-500" :data-test="`clock-note-${machine.nodeId}`">{{ machine.clock }}</p>
       <div v-if="logins[machine.nodeId]" class="flex items-center gap-3 pl-7">
         <div class="flex-1 min-w-0">
           <div class="kt-text-body text-warm-700 dark:text-warm-200">{{ t("cluster.login.header") }}</div>
@@ -29,8 +30,10 @@ import { computed } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { clockNote } from "@/features/cluster/clockNote"
 import { machineName } from "@/features/cluster/machineName"
 import { machineStatus } from "@/features/cluster/machineStatus"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -38,7 +41,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The machines of the lab on a touch screen, one under the other in the width
  * of the page: the connected `sites`, then the `absent` ones, each with its
- * status, what can be done with it and whether it starts at login.
+ * status, what can be done with it, whether its clock is wrong and whether it starts at login.
  */
 const props = defineProps({
   sites: { type: Array, required: true },
@@ -48,7 +51,8 @@ const props = defineProps({
 })
 defineEmits(["command", "unblock", "changed"])
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const cluster = useClusterStore()
 const { awayShort } = useMachineTexts()
 
 /** What to know about its start at login, or "". */
@@ -70,8 +74,9 @@ const connected = computed(() =>
     icon: site.isHost ? "i-carbon-home text-warm-500" : "i-carbon-bare-metal-server text-warm-500",
     status: t(machineStatus(site).label),
     tone: machineStatus(site).text,
-    count: site.creatures === null ? "" : `${t("cluster.settings.headers.creatures")}: ${site.creatures}`,
+    count: site.creatures === null ? "" : t("common.fact", { label: t("cluster.settings.headers.creatures"), value: site.creatures }),
     why: loginNote(site.nodeId, false),
+    clock: clockNote(cluster.clocks[site.nodeId], t, locale.value),
     test: `site-${site.nodeId}`,
   })),
 )

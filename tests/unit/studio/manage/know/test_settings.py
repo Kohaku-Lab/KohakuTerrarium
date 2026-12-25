@@ -57,6 +57,7 @@ TOLD_ROWS = {
     "browser.program": "computer-places",
     "computer.new.": "computer-places",
     "computer.place.": "computer-places",
+    "converter.row": "computer-places",
     "density.layout": "display",
     "files.where.": "folders",
     "joining.": "machines-join",
@@ -100,11 +101,13 @@ ROUTES = {
     "/api/settings/computer": "computer-places",
     "/api/settings/config-files": "config-files",
     "/api/settings/default-model": "models",
+    "/api/settings/compact-idle": "compaction-model",
     "/api/settings/compact-model": "compaction-model",
     "/api/settings/drives": "drives",
     "/api/settings/keys": "keys",
     "/api/settings/logs": "logs",
     "/api/settings/mcp": "mcp",
+    "/api/settings/media": "computer-places",
     "/api/settings/module-defaults": "modules",
     "/api/settings/node": "node",
     "/api/settings/profiles": "models",
@@ -212,6 +215,7 @@ def test_every_section_and_card_of_the_page_has_an_entry():
     assert sections == {section for section, _ in in_page}
     drawn: dict[str, str] = {}
     folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    folders += ("features/converter",)
     for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):
             for card in CARD.findall(file.read_text("utf-8")):
@@ -238,6 +242,7 @@ def test_every_row_of_the_page_is_changed_or_told_of():
     changed = set(re.findall(r'": "([\w.]+)",$', CHANGED.read_text("utf-8"), re.M))
     found = set()
     folders = "features/settings", "features/setup/settings", "features/accounts/people"
+    folders += ("features/converter",)
     for folder in folders:
         for file in (FRONTEND / folder).rglob("*.vue"):
             for title in ROW.findall(file.read_text("utf-8")):
@@ -530,7 +535,10 @@ CHANGES = {
         {"acme": {"tries": -1}},
     ),
     "models": (None, {"default": "no/such"}),
-    "compaction-model": ({"model": "acme/cheap"}, {"model": "no/such"}),
+    "compaction-model": (
+        {"model": "acme/cheap", "when_idle": "on"},
+        {"when_idle": "perhaps"},
+    ),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
     "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),
     "packages": (None, {"remove": "nothing"}),

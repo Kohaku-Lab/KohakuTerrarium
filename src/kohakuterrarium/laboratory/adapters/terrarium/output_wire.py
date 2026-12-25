@@ -223,7 +223,7 @@ class TerrariumOutputWireAdapter:
         output.waited = True
         return Delivery.HELD
 
-    def _give_up(self, _target: Any, output: _Output) -> bool:
+    async def _give_up(self, _target: Any, output: _Output) -> bool:
         """Tell the source of a held output that it did not arrive."""
         body = output.body
         source, target = body["source_creature_id"], body["target_name"]
@@ -234,7 +234,9 @@ class TerrariumOutputWireAdapter:
         )
         text = f"An output of yours did not reach {target!r}, which no longer runs."
         content = body["event"].get("content", "")
-        return tell_sender(self._engine, source, body["source_graph_id"], text, content)
+        return await tell_sender(
+            self._engine, source, body["source_graph_id"], text, content
+        )
 
     async def _request(
         self, peer: str, msg_type: str, body: dict[str, Any]

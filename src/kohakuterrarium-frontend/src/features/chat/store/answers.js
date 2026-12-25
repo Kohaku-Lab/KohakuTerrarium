@@ -2,8 +2,11 @@
  * Answers of the user to questions, until the server has them. One given without a
  * connection, or on one that ended, is sent over the next one, also when the page was
  * closed meanwhile: this device keeps it beside the messages that are not answered yet.
- * `answersOut` names those that wait; each can be taken back. One whose question ended
- * first is not sent, and stays there as `ended` until the user closes it.
+ * One for a creature whose machine is away goes to the server, which holds it until the
+ * machine is back; from then on this device keeps it no more.
+ * `answersOut` names those that wait, with the `machine` for one the server holds; each can
+ * be taken back. One whose question ended first is not sent, and stays there as `ended`
+ * until the user closes it.
  *
  * These actions are mixed into the chat store.
  */
@@ -14,6 +17,7 @@ import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { unsentKeyFor } from "@/features/chat/store/unanswered"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { answerGiven } from "@/features/questions/answerGiven"
+import { keepRemarks } from "@/features/questions/remarks"
 import { promptSummary } from "@/features/shell/waiting/approval"
 import { terrariumAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
@@ -48,12 +52,20 @@ function specOf({ payload = {} }) {
   }
 }
 
-function showAnswer(message, { repliedActionId, repliedValues }, { given, waits }) {
+/** What an answer keeps of its question, which can be missing here. */
+const askedBy = (message) => ({
+  viaWidget: !!message?.viaWidget,
+  spec: message ? specOf(message) : {},
+  about: message ? promptSummary(message) : "",
+})
+
+function showAnswer(message, { repliedActionId, repliedValues }, { given, waits, machine = "" }) {
   message.replied = given
   message.repliedActionId = given ? repliedActionId : ""
   message.repliedValues = given ? repliedValues : null
   message.answerOut = given
   message.answerWaits = waits
+  message.answerWaitsFor = machine
 }
 
 /** Whether the question `message` has just this answer: it arrived before the connection ended. */
@@ -73,18 +85,17 @@ export const answerActions = {
 
   /**
    * Answer the question `eventId` of `tab`; the page shows it as answered at once. False
-   * when the answer cannot reach its creature, now or over the next connection.
+   * when the answer cannot reach its creature, now, over the next connection or once its
+   * machine is back.
    */
   submitUIReply(tab, eventId, actionId, values) {
-    const reaches = this._ws?.readyState === WebSocket.OPEN || this.keepsTrying()
-    if (this.machineAwayAt(tab) || !reaches) return false
+    const linked = this._ws?.readyState === WebSocket.OPEN || this.keepsTrying()
+    if (!linked && !this.machineAwayAt(tab)) return false
     const message = this._findWidgetMessage(tab, eventId)
     const answer = {
       repliedActionId: actionId,
       repliedValues: values || null,
-      viaWidget: !!message?.viaWidget,
-      spec: message ? specOf(message) : {},
-      about: message ? promptSummary(message) : "",
+      ...askedBy(message),
       ended: false,
       sentAs: newId(),
     }
@@ -93,6 +104,7 @@ export const answerActions = {
     this._answers.set(eventId, entry)
     this._keepAnswer(eventId, entry)
     if (message) showAnswer(message, answer, { given: true, waits: false })
+    keepRemarks(eventId, [])
     this._sendAnswer(eventId, entry)
     return true
   },
@@ -118,9 +130,13 @@ export const answerActions = {
 
   _sendAnswer(eventId, entry) {
     const { tab, answer } = entry
+    if (this.machineAwayAt(tab)) {
+      this._letAnswerWait(eventId, entry)
+      entry.handing ??= this._handOver(eventId, entry).finally(() => (entry.handing = null))
+      return
+    }
     const linked = this._ws?.readyState === WebSocket.OPEN && !serverSilent.value
-    if (!linked || this.machineAwayAt(tab) || this._isOffSocket(tab))
-      return this._letAnswerWait(eventId, entry)
+    if (!linked || this._isOffSocket(tab)) return this._letAnswerWait(eventId, entry)
     entry.socket = this._ws
     delete this.answersOut[eventId]
     const message = this._findWidgetMessage(tab, eventId)
@@ -129,18 +145,95 @@ export const answerActions = {
     this._socketWatch?.sent()
   },
 
-  /** The answers to the creature of `tab` that wait: a message said after them carries them. */
+  /** Give the server an answer to hold for a machine that is away; what fails is tried again. */
+  async _handOver(eventId, entry) {
+    try {
+      const frames = [frameOf(eventId, entry)]
+      const { waiting } = await terrariumAPI.sendAnswers(this._instanceGraphId, entry.tab, frames)
+      if (this._answers?.get(eventId) !== entry) return
+      if (waiting.length) this._noteHeld(eventId, entry, waiting[0].machine)
+      else this._settleAnswer(eventId)
+    } catch (err) {
+      console.warn("Answer not handed over:", err)
+      this._planReview()
+    }
+  },
+
+  /** The server holds an answer for `machine`: this device sends it no more. */
+  _noteHeld(eventId, entry, machine) {
+    entry.held = this.machineAwayAt(entry.tab) || machine
+    entry.socket = null
+    keepWork(unsentKeyFor(this._instanceId), eventId, null)
+    this._letAnswerWait(eventId, entry)
+  },
+
+  /** Take in the answers to the creature of `tab` that the server holds, also of other devices. */
+  _adoptHeld(tab, answers) {
+    this._answers ??= markRaw(new Map())
+    for (const { event_id: eventId, action_id: action, values, machine } of answers) {
+      let entry = this._answers.get(eventId)
+      // One that is on its way there takes the place of this one.
+      const said = { repliedActionId: action, repliedValues: values }
+      if (entry && (!entry.held || hasAnswer(entry.answer, said))) continue
+      const message = this._findWidgetMessage(tab, eventId)
+      const answer = { ...said, ...askedBy(message), ended: false, sentAs: "" }
+      entry = { tab, answer, socket: null, waited: true }
+      this._answers.set(eventId, entry)
+      if (message && isOpenQuestion(message))
+        showAnswer(message, answer, { given: true, waits: true })
+      this._noteHeld(eventId, entry, machine)
+    }
+  },
+
+  /**
+   * The server holds the answers `eventIds` no more: the creature of `tab` got them, which its
+   * history shows, or another device took them back.
+   */
+  async _settleHeld(tab, eventIds, generation) {
+    if (!this.machineAwayAt(tab)) {
+      const read = await this._resyncHistory(tab, { generation, suppressErrors: true })
+      if (!read || generation !== this._instanceGeneration) return
+    }
+    for (const eventId of eventIds) {
+      const entry = this._answers?.get(eventId)
+      if (!entry?.held) continue
+      const message = this._findWidgetMessage(tab, eventId)
+      const stands = message?.answerOut && !message.answerCounted
+      if (message && !stands && !isOpenQuestion(message)) this._closeAnswer(eventId, entry, message)
+      else this._reopen(eventId, entry)
+    }
+  },
+
+  /** The question of an answer that waited has ended, by this answer or without it. */
+  _closeAnswer(eventId, entry, message) {
+    if (hasAnswer(message, entry.answer)) this._settleAnswer(eventId)
+    else this._endAnswer(eventId, entry)
+  },
+
+  /** Forget an answer that nobody got; its question is open again. */
+  _reopen(eventId, entry) {
+    this._settleAnswer(eventId)
+    keepRemarks(eventId, entry.answer.repliedValues?.remarks || [])
+    const message = this._findWidgetMessage(entry.tab, eventId)
+    if (message?.answerOut) showAnswer(message, entry.answer, { given: false, waits: false })
+  },
+
+  /** The answers to the creature of `tab` that this device keeps: a message said after them carries them. */
   _answersBefore(tab) {
     return [...(this._answers || [])]
-      .filter(([, entry]) => entry.tab === tab && !entry.answer.ended)
+      .filter(([, entry]) => entry.tab === tab && !entry.answer.ended && !entry.held)
       .map(([eventId, entry]) => frameOf(eventId, entry))
   },
 
   _letAnswerWait(eventId, entry) {
     entry.waited = true
-    this.answersOut[eventId] = { tab: entry.tab, ...entry.answer }
+    const { ended } = entry.answer
+    const machine = (!ended && entry.held) || ""
+    this.answersOut[eventId] = { tab: entry.tab, ...entry.answer, machine }
     const message = this._findWidgetMessage(entry.tab, eventId)
-    if (message?.answerOut) message.answerWaits = !entry.answer.ended
+    if (!message?.answerOut) return
+    message.answerWaits = !ended
+    message.answerWaitsFor = machine
   },
 
   /** The server has the answer, or it is not to be sent any more. */
@@ -153,6 +246,7 @@ export const answerActions = {
   /** Nobody waits any more for an answer that did not get through: say so, once. */
   _endAnswer(eventId, entry) {
     entry.answer.ended = true
+    entry.held = ""
     this._keepAnswer(eventId, entry)
     this._letAnswerWait(eventId, entry)
     const lang = useLocaleStore().current || "en"
@@ -186,15 +280,16 @@ export const answerActions = {
   /** Over a new connection whose history is loaded: send what is not acknowledged. */
   _sendAnswersAgain() {
     for (const [eventId, entry] of [...(this._answers || [])]) {
-      if (entry.answer.ended || entry.socket === this._ws) continue
+      if (entry.answer.ended || (entry.socket && entry.socket === this._ws)) continue
       const message = this._findWidgetMessage(entry.tab, eventId)
       if (message && !message.answerOut && !isOpenQuestion(message)) {
-        if (hasAnswer(message, entry.answer)) this._settleAnswer(eventId)
-        else this._endAnswer(eventId, entry)
+        this._closeAnswer(eventId, entry, message)
         continue
       }
       if (message) showAnswer(message, entry.answer, { given: true, waits: false })
-      this._sendAnswer(eventId, entry)
+      if (message && !entry.answer.about) Object.assign(entry.answer, askedBy(message))
+      if (entry.held) this._letAnswerWait(eventId, entry)
+      else this._sendAnswer(eventId, entry)
     }
   },
 
@@ -202,8 +297,14 @@ export const answerActions = {
   async takeAnswerBack(eventId) {
     const entry = this._answers?.get(eventId)
     if (!entry) return
-    // A message that waits at the server may carry it.
-    if (!entry.answer.ended && this.queuedMessagesByTab[entry.tab]?.some((row) => row.waitsFor)) {
+    if (entry.handing) {
+      await entry.handing
+      if (this._answers?.get(eventId) !== entry) return
+    }
+    // The server may hold it for a machine, by itself or with a message that waits.
+    const elsewhere = entry.held || (entry.waited && !!this.machineOfTab(entry.tab))
+    const carried = this.queuedMessagesByTab[entry.tab]?.some((row) => row.waitsFor)
+    if (!entry.answer.ended && (elsewhere || carried)) {
       try {
         await terrariumAPI.withdrawAnswer(this._instanceGraphId, entry.tab, eventId)
       } catch (err) {
@@ -212,9 +313,7 @@ export const answerActions = {
       }
       if (this._answers?.get(eventId) !== entry) return
     }
-    this._settleAnswer(eventId)
-    const message = this._findWidgetMessage(entry.tab, eventId)
-    if (message?.answerOut && !entry.answer.ended)
-      showAnswer(message, entry.answer, { given: false, waits: false })
+    if (entry.answer.ended) this._settleAnswer(eventId)
+    else this._reopen(eventId, entry)
   },
 }

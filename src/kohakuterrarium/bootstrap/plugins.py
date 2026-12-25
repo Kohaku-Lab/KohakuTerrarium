@@ -22,6 +22,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.packages.words import said_by_package
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -80,6 +81,11 @@ def init_plugins(
     _discover_package_plugins(manager, config_names, loader)
 
     return manager
+
+
+def load_plugin(name: str) -> BasePlugin | None:
+    """The plugin called ``name`` of KohakuTerrarium or of a package, or None."""
+    return _load_one({"name": name}, None)
 
 
 def _pre_import_packages_for_config(plugin_configs: list[dict[str, Any]]) -> None:
@@ -214,6 +220,10 @@ def _load_one(
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if not module.startswith("kohakuterrarium."):
+            said = said_by_package("plugin", plugin.name, _options_of(plugin))
+            plugin.description_i18n = said.about
+            plugin.option_words = said.options
         if configured:
             for note in unknown_options(plugin, options or {}):
                 config_note(note)
@@ -233,6 +243,14 @@ def _load_one(
         )
         logger.debug("Plugin failure", plugin_name=name, exc_info=True)
         return None
+
+
+def _options_of(plugin: BasePlugin) -> dict[str, Any]:
+    """The options a plugin declares; none where it fails to say them."""
+    try:
+        return type(plugin).option_schema() or {}
+    except Exception:
+        return {}
 
 
 def _discover_package_plugins(

@@ -8,6 +8,7 @@
     </template>
     <div class="flex flex-col gap-6" data-test="computer-settings">
       <BrowserGroup ref="browser" :node="node" />
+      <ConverterGroup ref="converter" :node="node" />
       <template v-if="settings">
         <SettingsGroup data-place="computer-places" :title="t('computer.places.title')" :description="t('computer.places.hint')">
           <PlaceRow v-for="place in places" :key="place.id" :place="place" :first="place.id === first" :busy="busy" @choose="choose(place, $event)" @set-up="setUp(place)" @control="(name, value) => run(() => computerAPI.control(node, place.id, name, value))" @clear="clear(place)" />
@@ -44,6 +45,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
+import ConverterGroup from "@/features/converter/ConverterGroup.vue"
 import BrowserGroup from "@/features/settings/computer/BrowserGroup.vue"
 import LicenceDialog from "@/features/settings/computer/LicenceDialog.vue"
 import PlaceRow from "@/features/settings/computer/PlaceRow.vue"
@@ -53,13 +55,14 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
-/** Settings: the browser of the creatures, the places where they work at a screen, what a new desktop reaches, and the desktops that are kept. */
+/** Settings: the browser of the creatures, what opens the sounds and videos they get, the places where they work at a screen, what a new desktop reaches, and the desktops that are kept. */
 /** A place of another system than this machine's can never be used here. */
 const FOREIGN = new Set(["not_linux", "not_windows", "not_macos"])
 
 const { t } = useI18n()
 const node = ref("_host")
 const browser = ref(null)
+const converter = ref(null)
 const {
   value: settings,
   error,
@@ -93,7 +96,7 @@ async function look() {
   await Promise.all([take(), readDesks()])
 }
 
-const lookAgain = () => Promise.all([look(), browser.value.look()])
+const lookAgain = () => Promise.all([look(), browser.value.look(), converter.value.look()])
 
 async function clear(place) {
   await run(() => computerAPI.clear(node.value, place.id))

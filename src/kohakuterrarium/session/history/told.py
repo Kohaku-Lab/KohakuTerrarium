@@ -11,7 +11,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.slips import SLIPS_KEY
-from kohakuterrarium.core.jobs.ending import ending_of, put_before
+from kohakuterrarium.core.jobs.ending import Ending, put_before
 from kohakuterrarium.llm.message import Message, content_parts_to_dicts
 from kohakuterrarium.session.store.events.digest import job_of
 
@@ -77,7 +77,7 @@ def told_once(
     """``events`` with each result either as it was told or as its tool returned it.
 
     A result that came back and was never told stands in the place of the word that
-    its job runs, or, for a call in the text of an answer, is a message of its own.
+    its job runs.
     """
 
     def counts(event: dict[str, Any]) -> bool:
@@ -111,14 +111,9 @@ def told_once(
         if row["role"] == "tool"
         for job in untold.intersection(row["running"])
     }
-    apart = {job for row in rows for job in untold.intersection(row["running"])}
-    apart -= promised
     kept = []
     for event in events:
         kind = event.get("type")
-        if kind == "tool_result" and job_of(event) in apart:
-            kept.append(_message_of(event))
-            continue
         if kind == "tool_result" and (
             job_of(event) in ended or job_of(event) in promised
         ):
@@ -150,33 +145,47 @@ def _in_place_of(word: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]
     return {**result, **place, "_source_event_id": source}
 
 
-def _message_of(result: dict[str, Any]) -> dict[str, Any]:
-    """``result`` as the message that tells it apart from its call."""
-    job = job_of(result)
-    ending = ending_of(job, result)
-    metadata = {
-        "origin_known": False,
-        "kind": TOOL_FEEDBACK_KIND,
-        "job_ids": [job],
-        "tool_result_phase": "final",
-    }
-    return {
-        **result,
-        "type": JOB_TOLD,
-        "role": "user",
-        "content": put_before(ending.delivery_line(), ending.told()),
-        "metadata": metadata,
-        "jobs": [job],
-        "running": [],
-    }
-
-
 def place_ahead(messages: list[dict[str, Any]], begun: int) -> int:
     """Where the messages begin that opened the turn; none is before ``begun``."""
     at = len(messages)
     while at > begun and messages[at - 1]["role"] == "user":
         at -= 1
     return at
+
+
+def tell_uncalled(messages: list[dict[str, Any]], endings: dict[int, Ending]) -> None:
+    """Tell each result whose call no answer holds as one that comes by itself.
+
+    Calls written in the text of an answer have such results. They stand behind the
+    results that answer a call. ``endings`` are by the ``id()`` of the messages.
+    """
+    called = {
+        call.get("id")
+        for message in messages
+        for call in message.get("tool_calls") or ()
+    }
+    kept: list[dict[str, Any]] = []
+    waiting: list[dict[str, Any]] = []
+    for message in messages:
+        ending = endings.get(id(message))
+        if ending is None or message["tool_call_id"] in called:
+            if message["role"] != "tool":
+                kept += waiting
+                waiting = []
+            kept.append(message)
+            continue
+        content = put_before(ending.delivery_line(), ending.told())
+        told = {"role": "user", "content": content}
+        if "metadata" in message:
+            told["metadata"] = {
+                **message["metadata"],
+                "origin_known": False,
+                "delivered": True,
+                "kind": TOOL_FEEDBACK_KIND,
+                "job_ids": [ending.job_id],
+            }
+        waiting.append(told)
+    messages[:] = kept + waiting
 
 
 def in_call_order(messages: list[dict[str, Any]], running: Collection[int]) -> None:
@@ -208,6 +217,7 @@ __all__ = [
     "in_call_order",
     "place_ahead",
     "running_words",
+    "tell_uncalled",
     "told_message",
     "told_once",
     "told_row",

@@ -93,6 +93,7 @@ class TeamModel(ScriptedLLM):
             {
                 "~E1~": ("explore", {"task": "Look for ~E1~"}),
                 "~M2~": ("mark", {"what": "~M2~"}),
+                "~G1~": ("group_send", {"to": "bob", "message": "psst ~G1~"}),
             },
             {"~Q1~": ("ask", {"title": "Which ~Q1~", "wait": True})},
             {"~Q2~": ("ask", {"title": "And ~Q2~"})},

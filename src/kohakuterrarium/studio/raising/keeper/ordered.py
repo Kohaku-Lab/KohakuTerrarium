@@ -5,6 +5,7 @@ for its trial, was asked for. What the keeper changes there is marked and taken 
 with one press.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -31,16 +32,19 @@ def by_keeper(raising: Any) -> Judge:
     return judge
 
 
-def by_trial(raising: Any) -> Judge:
-    """The judge for the creature on trial: its own tools, files and commands."""
+def by_trial(
+    folder: Callable[[], Path | None], own_tools: Callable[[], set[str]]
+) -> Judge:
+    """The judge for a creature on trial: its own tools, files and commands.
+
+    ``folder`` is the one Studio made for it, None while it works in another.
+    """
 
     def judge(tool: Any, args: dict[str, Any], context: Any) -> bool:
-        trial = raising.own_trial_folder()
+        trial = folder()
         if trial is None:
             return False
-        return tool.tool_name in raising.own_tools() or _works_in(
-            tool, args, context, [trial]
-        )
+        return tool.tool_name in own_tools() or _works_in(tool, args, context, [trial])
 
     return judge
 

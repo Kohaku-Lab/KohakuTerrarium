@@ -68,7 +68,7 @@ async def test_provider_failures_do_not_become_empty_results():
     def offline(request):
         raise httpx.ConnectError("private address")
 
-    with pytest.raises(ModelDiscoveryError, match="Could not reach"):
+    with pytest.raises(ModelDiscoveryError, match="api.deepseek.com cannot be reached"):
         await discover_models("deepseek", transport=httpx.MockTransport(offline))
     assert (
         await discover_models(

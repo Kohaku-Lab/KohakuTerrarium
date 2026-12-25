@@ -12,6 +12,7 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
 from kohakuterrarium.packages.resolve import is_package_ref
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.child_model import (
     caller_model,
     model_payload,
@@ -316,6 +317,7 @@ async def _set_to_work(
     if asked.task:
         task = explained(caller, asked.task, to=child)
         deliver_direct(caller, child, task, SPAWN_KIND)
+        await until_kept(child.agent)
     return ""
 
 

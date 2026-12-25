@@ -5,9 +5,16 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.given.waiting import converter_note
 from kohakuterrarium.core.outage import go_on_event
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.llm.served import LLAMACPP, LMSTUDIO, NAMES, OLLAMA, VLLM, Served
-from kohakuterrarium.session.file_note import CALLS_AS_TEXT, LITTLE_ROOM, REQUEST_CUT
+from kohakuterrarium.session.file_note import (
+    CALLS_AS_TEXT,
+    LITTLE_ROOM,
+    LONG_MESSAGE,
+    REQUEST_CUT,
+)
 from kohakuterrarium.session.history.inbound import NOW_LISTED
 
 # With fewer tokens of context a creature works, but much is left out.
@@ -51,6 +58,8 @@ async def follow_model_server(agent: Any) -> None:
 def tell_what_was_missing(agent: Any) -> None:
     """Say what the model did without in the request that it has answered."""
     _tell_calls_as_text(agent)
+    if (note := converter_note(agent.controller)) is not None:
+        tell_note(agent.output_router, {**note, "turn": agent._turn_index})
     served, size = agent.model_server, getattr(agent.controller, "sent_tokens", 0)
     if not isinstance(served, Served) or served.program not in _CUTS_SILENTLY:
         return
@@ -63,6 +72,17 @@ def tell_what_was_missing(agent: Any) -> None:
         "program": NAMES[served.program],
         "model": agent.llm.config.model,
         "room": served.room,
+        "size": round(size, -2),
+    }
+    tell_note(agent.output_router, note)
+
+
+def tell_long_message(agent: Any, size: int) -> None:
+    """Say before a request that the model does not get all of a message at once."""
+    note = {
+        "kind": LONG_MESSAGE,
+        "model": agent.llm.config.model,
+        "room": room_of(agent.llm).tokens,
         "size": round(size, -2),
     }
     tell_note(agent.output_router, note)
@@ -114,4 +134,9 @@ def _tell_once(agent: Any, note: dict[str, Any]) -> None:
         tell_note(agent.output_router, note)
 
 
-__all__ = ["called_in_vain", "follow_model_server", "tell_what_was_missing"]
+__all__ = [
+    "called_in_vain",
+    "follow_model_server",
+    "tell_long_message",
+    "tell_what_was_missing",
+]
