@@ -1602,6 +1602,9 @@ export default {
   "lab.history.status.running": "実行中",
   "lab.history.status.crashed": "途中で切断",
   "lab.history.status.shutdown": "サーバー停止",
+  "lab.history.status.ofPort": "ポート {port} で実行",
+  "lab.history.status.ofPortHint":
+    "ポート {port} の KT で動いていました。そのポートで KT を起動すると自動で戻ります。ここで再開することもできます",
   "lab.history.status.crashedHint": "このセッションの実行中にサーバーが落ちました",
   "lab.history.status.shutdownHint": "このセッションの実行中にサーバーが停止されました",
   "lab.history.status.elsewhereHint":

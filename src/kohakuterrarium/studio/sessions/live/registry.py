@@ -58,6 +58,12 @@ def hosted_by_another_server(row: dict) -> bool:
     return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
 
 
+def port_of(row: dict) -> int | None:
+    """The port of the server that ran the session of ``row``, as it was asked for."""
+    kind, _, port = str(row.get("server") or "").partition(":")
+    return int(port) if kind == "port" and port.isdigit() else None
+
+
 class LiveSessions:
     """Read and write the live-session rows of one registry file."""
 

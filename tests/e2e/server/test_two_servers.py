@@ -66,6 +66,8 @@ def test_a_gems_lives_in_one_of_two_servers(tmp_path):
             what="the session to be free",
             timeout=30,
         )
+        # Only a server with that port brings it back, which is said here.
+        assert saved(second)["solo"]["of_port"] == first.port
 
         def lives_here() -> bool:
             try:

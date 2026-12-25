@@ -857,6 +857,13 @@ WORDS = {
         "다른 KT에서 열려 있음",
         "in einem anderen KT offen",
     ),
+    "ran in the KT on port {port}": (
+        "先前在連接埠 {port} 的 KT 裡執行",
+        "先前在端口 {port} 的 KT 里运行",
+        "ポート {port} の KT で実行",
+        "포트 {port}의 KT에서 실행됨",
+        "lief im KT auf Port {port}",
+    ),
     "comes back on {machine}": (
         "正在 {machine} 上恢復",
         "正在 {machine} 上恢复",

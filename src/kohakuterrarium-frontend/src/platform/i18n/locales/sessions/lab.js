@@ -84,6 +84,9 @@ export default {
     "lab.history.status.running": "running",
     "lab.history.status.crashed": "cut off",
     "lab.history.status.shutdown": "server stopped",
+    "lab.history.status.ofPort": "ran on port {port}",
+    "lab.history.status.ofPortHint":
+      "It ran in the KT on port {port}. Start KT there and it comes back by itself, or resume it here",
     "lab.history.status.crashedHint": "The server went down while this session was running",
     "lab.history.status.shutdownHint": "The server was stopped while this session was running",
     "lab.history.status.elsewhereHint":
@@ -240,6 +243,9 @@ export default {
     "lab.history.status.running": "執行中",
     "lab.history.status.crashed": "被中斷",
     "lab.history.status.shutdown": "伺服器已停止",
+    "lab.history.status.ofPort": "先前在連接埠 {port}",
+    "lab.history.status.ofPortHint":
+      "它原本在連接埠 {port} 的 KT 裡執行。在那個連接埠啟動 KT，它就會自動回來；也可以在這裡繼續",
     "lab.history.status.crashedHint": "這個工作階段執行時伺服器中斷了",
     "lab.history.status.shutdownHint": "這個工作階段執行時伺服器被停止",
     "lab.history.status.elsewhereHint":
@@ -388,6 +394,9 @@ export default {
     "lab.history.status.running": "运行中",
     "lab.history.status.crashed": "被中断",
     "lab.history.status.shutdown": "服务器已停止",
+    "lab.history.status.ofPort": "先前在端口 {port}",
+    "lab.history.status.ofPortHint":
+      "它原本在端口 {port} 的 KT 里运行。在那个端口启动 KT，它就会自动回来；也可以在这里继续",
     "lab.history.status.crashedHint": "这个会话运行时服务器中断了",
     "lab.history.status.shutdownHint": "这个会话运行时服务器被停止",
     "lab.history.status.elsewhereHint":
