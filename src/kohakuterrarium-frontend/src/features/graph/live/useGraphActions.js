@@ -135,15 +135,13 @@ export function useGraphActions(view) {
   async function setMembership(creature, channelName, from, to) {
     if (mustWait(creature)) return null
     const has = (mode, dir) => mode === "both" || mode === dir
+    const only = (one, other) =>
+      ["listen", "send"].filter((dir) => has(one, dir) && !has(other, dir))
+    const at = [creature.sessionId, creature.id, channelName]
     return run(t("graph.toast.connectFailed"), async () => {
-      for (const dir of ["listen", "send"]) {
-        const before = has(from, dir)
-        const after = has(to, dir)
-        if (before === after) continue
-        if (after)
-          await terrariumAPI.wireCreature(creature.sessionId, creature.id, channelName, dir)
-        else await terrariumAPI.unwireCreature(creature.sessionId, creature.id, channelName, dir)
-      }
+      // Added first, so it never leaves the channel, and its session, on the way.
+      for (const dir of only(to, from)) await terrariumAPI.wireCreature(...at, dir)
+      for (const dir of only(from, to)) await terrariumAPI.unwireCreature(...at, dir)
       return true
     })
   }

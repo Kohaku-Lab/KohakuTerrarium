@@ -69,7 +69,7 @@ class Pending:
     # whether its dialog takes words now and not one of the answers it offers
     in_words: bool = False
     # what the user said to lines of its files, ``{place, text}``; it goes with the answer
-    remarks: list[dict[str, str]] = field(default_factory=list)
+    remarks: list[dict[str, Any]] = field(default_factory=list)
     # the version before this one, if this ktui saw it
     former: Former | None = None
 
