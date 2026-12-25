@@ -40,6 +40,14 @@ async def read_room(
     return {"changed": changed}
 
 
+@router.post("/{session_id}/{channel}/stop")
+async def stop_team(
+    session_id: str, channel: str, service: TerrariumService = Depends(get_service)
+) -> dict[str, bool]:
+    """Stop all members of a channel at once; ``stopped`` when somebody was at work."""
+    return {"stopped": await rooms.stop_team(service, session_id, channel)}
+
+
 @router.get("/{session_id}/{channel}/decisions")
 async def list_decisions(
     session_id: str, channel: str, service: TerrariumService = Depends(get_service)

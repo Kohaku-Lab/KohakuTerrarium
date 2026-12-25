@@ -57,7 +57,9 @@ def kept_names(
     here = file_key(session_dir)
     for path, by in kept_files():
         key = session_key(path)
-        if key in but or os.path.dirname(key) != here:
+        name = normalize_session_stem(path)
+        # The records of Studio know a creature by the name it has now.
+        if name in names or key in but or os.path.dirname(key) != here:
             continue
         keeper: dict[str, str] | None = by
         try:
@@ -65,8 +67,23 @@ def kept_names(
         except Exception:  # noqa: BLE001 - it is just being loaded, by its keeper
             pass
         if keeper is not None:
-            names[normalize_session_stem(path)] = keeper
+            names[name] = keeper
     return names
 
 
-__all__ = ["kept_names"]
+def raised_in(
+    made: dict[str, str] | None, kept: dict[str, str] | None
+) -> dict[str, Any] | None:
+    """The creature Studio raised in a session: ``creature``, ``folder``, ``part``, ``now``.
+
+    ``now``: Studio goes on with this very session, which is ``kept``.
+    """
+    if not made:
+        return None
+    now = bool(kept) and kept["kind"] == STUDIO
+    folder = kept["id"] if now else made["folder"]
+    part = made["part"]
+    return {"creature": Path(folder).name, "folder": folder, "part": part, "now": now}
+
+
+__all__ = ["kept_names", "raised_in"]

@@ -72,7 +72,7 @@ export default {
   },
   ja: {
     "raise.compare.both": "両方を試す",
-    "raise.compare.hint": "変更前と今のクリーチャーが、同じメッセージに並んで答えます",
+    "raise.compare.hint": "変更前と今のこのクリーチャーが、同じメッセージに並んで答えます",
     "raise.compare.title": "2つの世代に同じメッセージ",
     "raise.compare.apart": "それぞれお試し用フォルダーのコピーで作業し、元のファイルは変わりません",
     "raise.compare.same": "フォルダーが大きいためコピーせず、両方とも {folder} で直接作業します",
@@ -121,7 +121,8 @@ export default {
     "raise.compare.hint":
       "Die Kreatur vor einer Änderung und jetzt, mit denselben Nachrichten nebeneinander",
     "raise.compare.title": "Zwei Generationen, dieselben Nachrichten",
-    "raise.compare.apart": "Jede arbeitet in einer Kopie des Testordners; dort ändert sich nichts",
+    "raise.compare.apart":
+      "Jede arbeitet in einer Kopie des Ordners zum Ausprobieren; dort ändert sich nichts",
     "raise.compare.same": "Beide arbeiten direkt in {folder}; er ist zu groß für eine Kopie",
     "raise.compare.leave": "Verlassen",
     "raise.compare.which": "Welche Generation",

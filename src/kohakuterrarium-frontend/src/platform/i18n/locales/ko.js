@@ -53,6 +53,7 @@ export default {
   "common.resume": "재개",
   "common.retry": "다시 시도",
   "common.rootAgent": "루트 크리처",
+  "common.fact": "{label}: {value}",
   "common.save": "저장",
   "common.settings": "설정",
   "common.status.running": "실행 중",

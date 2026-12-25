@@ -41,7 +41,7 @@
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
-        <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 text-warm-500" :disabled="movePending" />
+        <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 [@media(pointer:coarse)]:!mr-0 text-warm-500" :disabled="movePending" />
         <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :row="guestRow" @stop="stopGuest" @leave="removeGuest" />
         <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
@@ -104,6 +104,7 @@ import ActionButtons from "@/ext/kinds/ActionButtons.vue"
 import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { useStopBesideSend } from "@/features/chat/composer/useStopBesideSend"
 import { handleSlashKeydown } from "@/features/chat/composer/slash/slashKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
 import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
@@ -270,16 +271,10 @@ function onKeydown(e) {
   }
 }
 
-// Stop appears where Send was, so the second tap of a double tap must not reach it.
-const SETTLE_MS = 700
-let sentAt = 0
-function send() {
-  sentAt = Date.now()
-  return props.composer.send()
-}
-function interrupt() {
-  if (!isCompact.value || Date.now() - sentAt > SETTLE_MS) props.composer.interrupt()
-}
+const { send, stop: interrupt } = useStopBesideSend(isCompact, {
+  send: () => props.composer.send(),
+  stop: () => props.composer.interrupt(),
+})
 </script>
 
 <style scoped src="../../chat/composer/composer-look.css"></style>

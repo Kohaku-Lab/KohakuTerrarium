@@ -217,6 +217,9 @@ def test_a_change_acts_in_the_running_trial(studio):
     assert rows and all(row["kept_by"]["kind"] == "studio" for row in rows)
     listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
     assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
+    folder = str(studio.folder())
+    raised = {"creature": studio.name, "folder": folder, "part": "trial"}
+    assert [row["studio"] for row in listed] == [{**raised, "now": True}]
     counted = studio.ask("GET", "/projects")
     assert not counted["projects"] and not counted["unassigned"]["session_count"]
 
@@ -230,6 +233,9 @@ def test_a_change_acts_in_the_running_trial(studio):
     studio.raising("/start-over", kind="trial")
     assert studio.say("trial", "Hello") == "You are a bird. (1)"
     assert studio.raising()["trial"]["works_in"] == str(pond)
+    listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
+    assert sorted(row["studio"]["now"] for row in listed) == [False, True]
+    assert {row["studio"]["creature"] for row in listed} == {studio.name}
 
     # Deleted, it leaves its conversation to History.
     sid = studio.raising()["trial"]["session_id"]
@@ -249,6 +255,19 @@ def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):
     studio.ask("POST", f"{path}/name", name="mail-friend")
     names = {one.name for one in (studio.root / "creatures").iterdir()}
     assert names == {"tea-friend", "mail-friend"}
+
+
+def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
+    """As after a restart of KT, or when nobody looked at the page for a while."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    for kind in ("trial", "keeper"):
+        studio.say(kind, "Hello")
+        found = studio.raising()[kind]["session_id"]
+        studio.ask("DELETE", f"/sessions/active/{found}")
+        assert studio.raising()[kind]["session_id"] == ""
+        assert studio.raising()[kind]["exists"]
+        studio.raising("/start-over", kind=kind)
+        assert not studio.raising()[kind]["exists"]
 
 
 def test_the_keeper_builds_a_creature(studio):
@@ -293,10 +312,11 @@ def test_the_keeper_builds_a_creature(studio):
                         "path": "creatures/tea-friend/config.yaml",
                         "content": yaml.safe_dump(config | {"name": "tea-friend"}),
                     },
-                )
+                ),
+                # Of the same answer: it finds what was just written.
+                ("try_tool", {"tool": "brew", "args": {"tea": "oolong"}}),
             ]
         ),
-        ScriptEntry(calls=[("try_tool", {"tool": "brew", "args": {"tea": "oolong"}})]),
         ScriptEntry(calls=[("try_creature", {"message": "How long for green?"})]),
         ScriptEntry("It knows how long a tea brews."),
     ]

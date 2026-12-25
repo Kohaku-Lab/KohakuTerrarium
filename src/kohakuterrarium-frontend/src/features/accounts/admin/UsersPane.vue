@@ -235,7 +235,7 @@ async function reload() {
   }
 }
 
-const said = (label, value) => `${t(label)}: ${formatTs(value)}`
+const said = (label, value) => t("common.fact", { label: t(label), value: formatTs(value) })
 
 /** Closes the sheet and goes on with its account. */
 function leaveSheet(next) {

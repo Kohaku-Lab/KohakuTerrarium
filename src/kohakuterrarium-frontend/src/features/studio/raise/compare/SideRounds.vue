@@ -1,6 +1,6 @@
 <template>
   <div v-for="(round, at) in rounds" :key="at" class="compare-cell min-w-0 px-4 pt-3 pb-5 flex flex-col gap-3" :class="{ 'is-last': at > 0 && at === rounds.length - 1 }" :style="{ gridRow: rowOf(at) + 1, gridColumn: column }" data-test="raise-compare-answer">
-    <button v-if="steps[at].tools.length || steps[at].thought" type="button" class="kt-tap-around self-start max-w-full border-none bg-transparent p-0 flex items-center gap-1.5 kt-text-caption text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :aria-expanded="isOpen(at)" data-test="raise-compare-steps" @click="opened[at] = !opened[at]">
+    <button v-if="steps[at].tools.length || steps[at].thought" type="button" class="kt-tap-around [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:-mt-2 self-start max-w-full border-none bg-transparent p-0 flex items-center gap-1.5 kt-text-caption text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :aria-expanded="isOpen(at)" data-test="raise-compare-steps" @click="opened[at] = !opened[at]">
       <span class="i-carbon-chevron-right shrink-0 transition-transform" :class="{ 'rotate-90': isOpen(at) }" aria-hidden="true" />
       <span class="shrink-0">{{ t("raise.compare.steps") }}</span>
       <span class="min-w-0 truncate">{{ namesOf(steps[at]) }}</span>

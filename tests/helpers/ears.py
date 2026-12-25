@@ -11,6 +11,8 @@ TOLD_BY_NAME = frozenset(
 )
 # Of these, two with one name leave it open which is which.
 TOLD_APART = frozenset("button link combobox textbox tab".split())
+# A reader may take what stands in one of these for a part of its name.
+WHOLE = frozenset("button link checkbox radio switch menuitem option".split())
 # Going into one of these is told with its name; an article is read from its own beginning.
 AROUND = frozenset(
     "region group form dialog radiogroup toolbar tabpanel navigation".split()
@@ -18,7 +20,7 @@ AROUND = frozenset(
 
 
 def unheard(page: Any) -> list[str]:
-    """What a screen reader could not tell of ``page``: unnamed things, twins, a main in a main."""
+    """What a screen reader could not tell of ``page``: unnamed things, twins, a main or a control in another."""
     cdp = page.context.new_cdp_session(page)
     try:
         nodes = cdp.send("Accessibility.getFullAXTree")["nodes"]
@@ -32,7 +34,7 @@ def _faults(nodes: list[dict]):
     by_id = {node["nodeId"]: node for node in nodes}
     told = []
 
-    def walk(node: dict, around: tuple[str, ...], in_main: bool):
+    def walk(node: dict, around: tuple[str, ...], in_main: bool, whole: str = ""):
         role = _text(node, "role")
         if not node.get("ignored"):
             name = _text(node, "name")
@@ -42,6 +44,10 @@ def _faults(nodes: list[dict]):
                 yield node, "a main in a main"
             if role in TOLD_APART and name:
                 told.append((node, (role, name, _text(node, "description"), around)))
+            if role in WHOLE:
+                if whole:
+                    yield node, f"{role} {name!r} in {whole}"
+                whole = f"{role} {name!r}"
             in_main = in_main or role == "main"
             if role == "article":
                 around = (*around, node["nodeId"])
@@ -49,7 +55,7 @@ def _faults(nodes: list[dict]):
                 around = (*around, name)
         for child in node.get("childIds", ()):
             if child in by_id:
-                yield from walk(by_id[child], around, in_main)
+                yield from walk(by_id[child], around, in_main, whole)
 
     yield from walk(nodes[0], (), False)
     times = Counter(words for _, words in told)

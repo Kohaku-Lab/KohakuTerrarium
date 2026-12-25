@@ -60,9 +60,9 @@ const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const about = computed(() => {
   const { row } = props
-  const what = [recentTitle(row), row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
-  const where = [row.projectName || row.pwd, machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
-  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.givenBy && t("give.from", { name: row.givenBy }), row.migratedFrom && t("lab.history.migrated")]
+  const what = [recentTitle(row), !row.studio && row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
+  const where = [row.projectName || (!row.studio && row.pwd), machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
+  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.studio && t(`history.studio.${row.studio.part}`, { name: row.studio.creature }), row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.givenBy && t("give.from", { name: row.givenBy }), row.migratedFrom && t("lab.history.migrated")]
   return [what, where, from].map((line) => [...new Set(line.filter(Boolean))].join(" · ")).filter(Boolean)
 })
 const note = computed(() => {

@@ -25,6 +25,7 @@ trigger machinery owned by that module. The dependency is one-way
 back), satisfying the dep-graph cycle check.
 """
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 import kohakuterrarium.terrarium.session.coord as _session_coord
@@ -55,12 +56,14 @@ async def disconnect_creatures(
     receiver: "CreatureRef",
     *,
     channel: str | None = None,
+    heard_elsewhere: Collection[str] = (),
 ) -> DisconnectionResult:
     """Body of :meth:`Terrarium.disconnect`.
 
-    Drops the listen/send edge pair (sender→channel→receiver) for the
-    named channel — or, when ``channel`` is None, every channel where
-    sender currently sends to and receiver currently listens on. May
+    The receiver stops listening to the named channel — or, when
+    ``channel`` is None, to every channel where sender currently sends.
+    The sender leaves one that no other creature listens to, here or
+    among ``heard_elsewhere``. May
     split the graph; emits ``TOPOLOGY_CHANGED`` either way (split
     handler emits its own; intra-graph unwire emits a no-split event
     so per-creature prompts refresh).
@@ -71,13 +74,19 @@ async def disconnect_creatures(
     async with topology_change(
         engine,
         [gid],
-        lambda state: _topo.disconnect(state, sid, rid, channel=channel),
+        lambda state: _topo.disconnect(
+            state, sid, rid, channel=channel, heard_elsewhere=heard_elsewhere
+        ),
     ):
-        return _disconnect(engine, sid, rid, channel)
+        return _disconnect(engine, sid, rid, channel, heard_elsewhere)
 
 
 def _disconnect(
-    engine: "Terrarium", sid: str, rid: str, channel: str | None
+    engine: "Terrarium",
+    sid: str,
+    rid: str,
+    channel: str | None,
+    heard_elsewhere: Collection[str],
 ) -> DisconnectionResult:
     """Apply a disconnect to the engine in one loop step."""
     sender_creature = engine.get_creature(sid)
@@ -92,7 +101,10 @@ def _disconnect(
         if channel is not None
         else sorted(g.send_edges.get(sid, set()) & g.listen_edges.get(rid, set()))
     )
-    delta = _topo.disconnect(engine._topology, sid, rid, channel=channel)
+    delta = _topo.disconnect(
+        engine._topology, sid, rid, channel=channel, heard_elsewhere=heard_elsewhere
+    )
+    still_sends = engine._topology.graph_of(sid).send_edges.get(sid, ())
     for ch in targets:
         remove_channel_trigger(
             receiver_creature.agent,
@@ -101,7 +113,7 @@ def _disconnect(
         )
         if ch in receiver_creature.listen_channels:
             receiver_creature.listen_channels.remove(ch)
-        if ch in sender_creature.send_channels:
+        if ch in sender_creature.send_channels and ch not in still_sends:
             sender_creature.send_channels.remove(ch)
 
     if delta.kind == "split":
