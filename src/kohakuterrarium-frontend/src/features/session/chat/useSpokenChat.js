@@ -16,10 +16,11 @@ const STILL_QUIET_MS = 60000
 /**
  * Tells a screen reader what goes on in the conversation on screen: that a turn began, the
  * answer in whole paragraphs while it is written, that long work goes on, and the end. In a
- * channel, each new message of someone else. `scope`, `tabKey`, `name`, `rows` and `working`
- * are functions, `t` the texts of the app.
+ * channel, each new message of someone else. `scope`, `tabKey`, `name`, `rows`, `working` and
+ * `waits`, whether the turn stands still for the user, and `away`, whether its machine is gone, are
+ * functions, `t` the texts of the app.
  */
-export function useSpokenChat({ scope, tabKey, name, rows, working, isChannel, t }) {
+export function useSpokenChat({ scope, tabKey, name, rows, working, waits, away, isChannel, t }) {
   let onScreen = true
   let leave = () => {}
   let turn = null
@@ -54,6 +55,8 @@ export function useSpokenChat({ scope, tabKey, name, rows, working, isChannel, t
     if (words) {
       say(turn.named ? words : t("said.answer", { name: name(), text: words }))
       turn = { ...turn, named: true, quiet: QUIET_MS, since: Date.now() }
+    } else if (waits()) {
+      turn.since = Date.now()
     } else if (!whole && Date.now() - turn.since >= turn.quiet) {
       say(t(tool ? "said.stillAt" : "said.still", { name: name(), what: tool }))
       turn = { ...turn, quiet: STILL_QUIET_MS, since: Date.now() }
@@ -80,7 +83,7 @@ export function useSpokenChat({ scope, tabKey, name, rows, working, isChannel, t
     if (now) return begin()
     if (!turn) return
     look(true)
-    if (onScreen && !turn.named) say(t("said.done", { name: name() }))
+    if (onScreen && !turn.named && !away()) say(t("said.done", { name: name() }))
     end()
   })
   watch(

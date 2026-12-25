@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { defineComponent, nextTick } from "vue"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 
 const { navigation, prefs, edgeState, i18n, shellState, submitReply } = vi.hoisted(() => ({
   navigation: vi.fn(),
@@ -50,6 +50,7 @@ vi.mock("@/features/chat/store/chat", () => ({
 vi.mock("@/features/attention/attentionNavigation", () => ({
   navigateToAttention: navigation,
   attentionTargetLabel: ({ scope, tab }) => `${scope}/${tab}`,
+  whoAsks: ({ tab }) => tab,
 }))
 // What waits in all: `lists.all` is `[{ id, scope }]` here.
 const lists = vi.hoisted(() => ({ opened: vi.fn(), lead: vi.fn() }))
@@ -77,6 +78,7 @@ import {
   publishAttention,
 } from "@/features/attention/store/attention"
 
+import { heardHere } from "@/features/attention/heard"
 import { loadChatStores } from "@/features/chat/store/chatStores"
 
 import { useAttentionEffects } from "./useAttentionEffects"
@@ -154,6 +156,30 @@ describe("useAttentionEffects", () => {
     expect(Notification).toHaveBeenCalledTimes(2)
     first.unmount()
     second.unmount()
+  })
+
+  it("tells who listens to a conversation what the call is that may run or not", async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => vi.useRealTimers())
+    Object.defineProperty(document, "hidden", { configurable: true, value: false })
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true })
+    const leave = heardHere("g", "ada")
+    const w = mountEffects()
+    edgeState.listener({
+      scope: "g",
+      tab: "ada",
+      kind: "waiting-input",
+      eventId: "call-1",
+      tool: "bash",
+      detail: `command: rm notes.md ${"x".repeat(900)}`,
+      options: [{ id: "allow_once", label: "Allow once" }],
+    })
+    await vi.advanceTimersByTimeAsync(200)
+    const told = i18n.t.mock.calls.find(([key]) => key === "said.asks")[1].text
+    expect(told).toContain("rm notes.md")
+    expect(told.length).toBeLessThan(400)
+    leave()
+    w.unmount()
   })
 
   it("takes a notification away once its question is answered somewhere, and opens that very one", async () => {

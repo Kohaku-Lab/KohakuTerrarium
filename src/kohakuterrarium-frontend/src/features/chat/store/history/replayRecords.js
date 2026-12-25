@@ -19,20 +19,23 @@ function _samePairs(raw, pairs) {
   return true
 }
 
-/** The ``[turn, branch]`` pairs of a recorded path; neighbours with equal paths share one list. */
+function _isPair(item) {
+  return (
+    Array.isArray(item) &&
+    item.length === 2 &&
+    typeof item[0] === "number" &&
+    typeof item[1] === "number"
+  )
+}
+
+/** The ``[turn, branch]`` pairs of a recorded path: the list itself when it holds nothing else. */
 export function branchPathPairs(raw) {
   if (!Array.isArray(raw)) return []
   const known = _pairsOf.get(raw)
   if (known) return known
   let pairs = _latestPairs
   if (!_samePairs(raw, pairs)) {
-    pairs = []
-    for (const item of raw) {
-      if (Array.isArray(item) && item.length === 2) {
-        const [turn, branch] = item
-        if (typeof turn === "number" && typeof branch === "number") pairs.push([turn, branch])
-      }
-    }
+    pairs = raw.every(_isPair) ? raw : raw.filter(_isPair)
     _latestPairs = pairs
   }
   _pairsOf.set(raw, pairs)

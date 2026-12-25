@@ -1,7 +1,7 @@
 """Which way to a summary costs less, and whether an idle conversation is worth one.
 
-The ways are worked out in dollars at the listed prices of the models. What a plan
-pays is worked out the same way: it uses up the plan as fast.
+The ways are worked out in dollars at the listed prices of the models. They stand for
+the use of a plan too, whose own weights are not published.
 """
 
 from collections.abc import Mapping

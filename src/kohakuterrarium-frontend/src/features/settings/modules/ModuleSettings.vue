@@ -108,7 +108,7 @@ const visible = computed(() =>
   modules.value.filter((module) => {
     const matchesType = tab.value === "plugins" ? module.type === "plugin" : module.type !== "plugin"
     const text = `${moduleSearchText(module)} ${originLabel(module.origin)}`
-    return matchesType && text.toLowerCase().includes(query.value.toLowerCase())
+    return matchesType && module.listed !== false && text.toLowerCase().includes(query.value.toLowerCase())
   }),
 )
 const sections = computed(() => {

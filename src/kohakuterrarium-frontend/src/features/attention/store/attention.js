@@ -184,6 +184,9 @@ export function reduceAttention(state, event) {
   return next
 }
 
+/** What the answers to the question `event` are: those of a confirm prompt and those of `ask`. */
+export const answersTo = (event) => ({ ...confirmPrompt(event), ...answersOf(event) })
+
 /** The question and answer buttons of a confirm prompt, as `{ prompt, detail, options }`, and of an approval its tool. */
 function confirmPrompt(event) {
   const widget = event.type === "widget"
@@ -238,7 +241,7 @@ export function reduceAttentionEdge(state, event, target = {}) {
         kind,
         ...(eventId ? { eventId } : {}),
         ...(target.summary ? { summary: target.summary } : {}),
-        ...(kind === "waiting-input" ? { ...confirmPrompt(event), ...answersOf(event) } : {}),
+        ...(kind === "waiting-input" ? answersTo(event) : {}),
       }
     : null
   if (edge?.scope && edge?.tab) {

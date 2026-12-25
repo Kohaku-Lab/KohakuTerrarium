@@ -26,6 +26,8 @@ clears the others.
    `GET /api/symbionts`. A question has the same id everywhere.
 4. **`/ws/changes` says that it changed** (`open_sessions`, `symbionts`), at most twice a second. What no engine
    event tells (a question of a Symbiont, one declined in a session that sleeps) is said with `tell_asked(service)`.
+   An answer that is held for a machine that is away, or taken back, is told as the kind `held` too: an open chat
+   then reads what is held.
 
 A client reads the list when it is told, and only without the line on a beat of its own.
 
@@ -51,7 +53,7 @@ name that is the first line of the wish. `who` and `creature` stay what the sess
 | Rail, pill, Home, History, tabs, lists on a phone | `useWaiting` | in every session, also one that sleeps | with the question |
 | Graph (cards, groups, the button in the head) and Lab | `useWaiting`, over `graph/store/live.js` | while a creature stands still for it | with the question |
 | Title and icon of the page, tray, status bar of VS Code | `useWaiting().count` | for what is not on the screen before the user | with the question |
-| Notification of the page | `useWaiting`, over `waiting/notices.js` | once for each question, when the user is not at the page | with the question, or when it is opened |
+| Notification of the page | `useWaiting`, over `waiting/notices.js` | once for each question, when the user is not at the page, also for one that came with the history after a lost connection | with the question, or when it is opened |
 | Web push (KT closed) | the same list, `api/push/watch.py` | when no page of that device is in front | a message takes it away 2 seconds after the question is over |
 | ktui: card and queue | the chat socket, or the engine itself with `kt run` | when it is asked | with the question; the line says how it ended |
 | ktui: other sessions, title | the same list, `builtins/ktui/asked/` | in an attached ktui | with the question |
@@ -65,8 +67,11 @@ name that is the first line of the wish. `who` and `creature` stay what the sess
 - **A hidden page** keeps the line only when it shows something outside itself (title, icon, tray, notifications),
   and then only for the two lists above (`hearHidden` in `serverChanges/feed.js`). The server reads them for it at news,
   and every 32 seconds without. A phone puts a hidden page to sleep; web push stands in for it.
-- **A machine that is away** cannot be answered. What its creatures ask is left out everywhere and comes back with it. A
-  notification that was sent stays meanwhile.
+- **A machine that is away** has no engine to ask, so its questions are read from the copy of its session
+  (`studio/attach/asked_away.py`) and named with `away_at`, the machine. They are listed, counted and notified like
+  the rest, and every place says that the machine hears the answer when it is back. The host holds the answer
+  (`studio/attach/held_inputs.py`); from then on the question waits for nobody, and is there again when the answer is
+  taken back. What is to be stopped, or goes on on another machine, asks nothing.
 - **A stopped session** keeps its open question, and the answer brings the session back. A creature that is removed takes
   its question with it.
 - **An account whose node process sleeps or starts** (`OwnDirectory.is_current` is false) is listed by what the files of
@@ -74,7 +79,7 @@ name that is the first line of the wish. `who` and `creature` stay what the sess
 - **After a restart of KT** an open question of `ask` is there again from the session. A permission belongs to the
   call that was cut off, and goes with it.
 - **"Never ask again"** given in one process is taken up by the node process within a second
-  (`studio/node/process.py`).
+  (`studio/node/process.py`), and by every worker (`studio/sessions/cluster/host_settings.py`).
 
 ## A new place
 

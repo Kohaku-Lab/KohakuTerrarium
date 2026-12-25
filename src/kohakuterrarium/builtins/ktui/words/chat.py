@@ -843,8 +843,8 @@ WORDS = {
         "{machine} ist nicht verbunden",
     ),
     "open in another KT": (
-        "在另一個 KT 中開啟",
-        "在另一个 KT 中打开",
+        "另一個 KT 正開著它",
+        "另一个 KT 正开着它",
         "別の KT で開いています",
         "다른 KT에서 열려 있음",
         "in einem anderen KT offen",
