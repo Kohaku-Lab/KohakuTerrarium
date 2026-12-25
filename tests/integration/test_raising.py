@@ -251,6 +251,19 @@ def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):
     assert names == {"tea-friend", "mail-friend"}
 
 
+def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
+    """As after a restart of KT, or when nobody looked at the page for a while."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    for kind in ("trial", "keeper"):
+        studio.say(kind, "Hello")
+        found = studio.raising()[kind]["session_id"]
+        studio.ask("DELETE", f"/sessions/active/{found}")
+        assert studio.raising()[kind]["session_id"] == ""
+        assert studio.raising()[kind]["exists"]
+        studio.raising("/start-over", kind=kind)
+        assert not studio.raising()[kind]["exists"]
+
+
 def test_the_keeper_builds_a_creature(studio):
     begun = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
     studio.name = begun
