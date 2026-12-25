@@ -1,9 +1,12 @@
-"""E2E journey: a person leaves a long conversation, comes back, and reads its last line.
+"""E2E journey: a person reads the last line of a long conversation.
 
 They go to another page of the session and to the Lab. Whenever the conversation is on the
 page again, from its first picture on, its last line stands above the figure at the message
-box; somebody who had scrolled up is where they were, without the figure. In both engines
-that show KT: Chromium, and WebKit, which the desktop app has on macOS and Linux.
+box. They write a long message and wait while the creature works: the view stays at the end
+and the figure where she is, as long as nobody scrolls. Somebody who scrolled up is where
+they were after they come back, without the figure. Without figures the buttons below the
+last answer are whole. In both engines that show KT: Chromium, and WebKit, which the
+desktop app has on macOS and Linux.
 
 Needs the built page, Playwright and its browsers, as ``test_page.py``.
 """
@@ -18,6 +21,8 @@ pytestmark = pytest.mark.timeout(180)
 SHOWN = 30_000
 SENTENCE = "Moss grows slowly on the shady side of the jar. "
 ANSWER = "\n\n".join(f"Paragraph {n}. {SENTENCE * 8}" for n in range(30))
+# Nothing can be read of it while the line counts the seconds, from ten on.
+LATE = {"match": "Friday", "response": "  ", "chunk_size": 2, "delay_per_chunk": 14}
 
 # What stands on the page after each picture: how far the last line ends above the message
 # box, whether the figure is there, and where the line at the top is.
@@ -44,8 +49,17 @@ WATCH = """() => {
 }"""
 
 
+# The conversation is lower for one layout, and as high again before anybody looks.
+BLINK = """() => {
+  const view = [...document.querySelectorAll(".kt-transcript-viewport")].at(-1)
+  view.firstElementChild.style.marginTop = "-20px"
+  void (view.scrollHeight + view.scrollTop)
+  view.firstElementChild.style.marginTop = ""
+}"""
+
+
 def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
-    kt = Kt(tmp_path / "home", [ANSWER])
+    kt = Kt(tmp_path / "home", [LATE, {"response": ANSWER}])
     (kt.home / "moss").mkdir()
     (kt.home / "moss/config.yaml").write_text(
         "name: moss\nsystem_prompt: You help.\nlook: Jade\n", "utf-8"
@@ -69,13 +83,14 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
         page.evaluate(WATCH)
         tabs = page.locator("[data-test=session-v2] header [role=tab]")
         lab = page.get_by_role("button", name="Lab", exact=True).first
+        opened = page.get_by_role("tab", name="Hello").first
 
         def away_and_back() -> list[list[dict]]:
             """What was seen since the return, from the Graph page and from the Lab."""
             returns = []
             for leave, back in (
                 (tabs.nth(1).click, tabs.nth(0).click),
-                (lab.click, page.go_back),
+                (lab.click, opened.click),
             ):
                 leave()
                 page.wait_for_function("() => !now()", timeout=SHOWN)
@@ -95,6 +110,22 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             assert seen[-1]["figure"]
             assert min(one["above"] for one in seen) >= at_rest()["tall"]
 
+        box = page.locator("textarea:visible").last
+        page.evaluate("() => void (seen.length = 0)")
+        box.press_sequentially(SENTENCE * 6 + "Until Friday.")
+        page.keyboard.press("Enter")
+        page.locator("[data-test=session-v2]").get_by_text("s so far").wait_for(
+            timeout=SHOWN
+        )
+        for _ in range(3):
+            page.evaluate(BLINK)
+            page.wait_for_timeout(400)
+        assert all(one["figure"] for one in page.evaluate("() => seen"))
+        assert not page.locator("[data-test=jump-to-latest]").count()
+        page.locator("[data-test=session-v2]").get_by_text("KohakUwUing").wait_for(
+            state="detached", timeout=SHOWN
+        )
+
         page.locator(".kt-transcript-viewport:visible").last.hover()
         page.mouse.wheel(0, -900)
         figure.wait_for(state="detached", timeout=SHOWN)
@@ -103,3 +134,17 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
             assert not any(one["figure"] for one in seen)
             again, stands = seen[-1]["reads"]
             assert again == name and abs(stands - stood) <= 2
+
+        page.evaluate("localStorage.setItem('kt.looks', '0')")
+        page.reload()
+        page.locator("[data-test=jump-to-latest]").click(timeout=SHOWN)
+        page.wait_for_function(
+            """() => {
+              const buttons = [...document.querySelectorAll(".chat-msg-actions")].at(-1)
+              if (!buttons) return false
+              const view = buttons.closest(".kt-transcript-viewport").getBoundingClientRect()
+              const { top, bottom } = buttons.getBoundingClientRect()
+              return top > view.top && bottom + 4 <= view.bottom
+            }""",
+            timeout=SHOWN,
+        )

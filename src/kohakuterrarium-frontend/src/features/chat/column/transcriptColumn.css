@@ -30,7 +30,7 @@
   /* Room to scroll the last lines out from under a window (`roomBelow` of the column). */
   margin-bottom: var(--kt-v2-room-below, 0);
   /* What a figure on the composer keeps free of lines, as a part of the list, so that its growth is followed. */
-  padding: 0 1rem var(--kt-figure-room, 0px);
+  padding: 0 1rem calc(var(--kt-figure-room, 0px) + var(--below-last, 0px));
   transition:
     margin-left 0.18s ease,
     padding-bottom var(--kt-figure-room-ease, 0s) ease-out;
@@ -107,6 +107,10 @@
 }
 /* The buttons of an answer hang below it where a mouse points; with a finger they have a row of their own. */
 @media not (pointer: coarse) {
+  .kt-v2-transcript :deep(.kt-conversation-list) {
+    /* Those of the last answer reach 1.25rem down, further than the end of the view. */
+    --below-last: 0.75rem;
+  }
   .kt-v2-transcript
     :deep(
       .kt-conversation-list :is(.kt-below-answer, .kt-command-answer, .kt-conversation-file-note)
@@ -141,6 +145,7 @@
 }
 /* The rows of a channel set their own distances. */
 .kt-v2-transcript--room :deep(.kt-conversation-list) {
+  --below-last: 0px;
   gap: 0;
 }
 .kt-v2-transcript--room :deep(.kt-transcript-message-anchor) {

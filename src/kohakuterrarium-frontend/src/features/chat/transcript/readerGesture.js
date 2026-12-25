@@ -1,6 +1,7 @@
 /**
  * Whether the reader moves a scroll view themselves: a wheel or a key upwards, a
- * finger, the scroll bar, or a selection drawn past the edge. A scroll the reader
+ * finger, the scroll bar, the middle button, Tab to something that is out of view, or
+ * a selection drawn past the edge. A scroll the reader
  * set going (a flick, a smooth key step) belongs to the gesture until it rests, or
  * until a wheel or a key turns it towards the end.
  * `toEnd` is called for a key that asks for the end of the view, `down` for one that
@@ -23,15 +24,23 @@ export function createReaderGesture({ toEnd, down } = {}) {
   let view = null
   let held = false
   let onBar = false
+  // The view may follow the mouse after a click with the middle button, until the next click or key.
+  let drifts = false
+  let tabbedAt = -Infinity
   let lastAt = -Infinity
 
   const sign = () => (lastAt = performance.now())
   /** The reader turns towards the end: what moves the view up from now on is not theirs. */
-  const turnDown = () => (lastAt = -Infinity)
-  const acting = () => held || performance.now() - lastAt < GESTURE_MS
+  function turnDown() {
+    drifts = false
+    lastAt = -Infinity
+  }
+  const isRecent = (at) => performance.now() - at < GESTURE_MS
+  const acting = () => held || drifts || isRecent(lastAt)
 
   function onDown(event) {
     held = !!view?.contains(event.target)
+    drifts = held && event.button === 1 && !event.target.closest?.("a")
     if (event.type === "pointerdown") onBar = event.pointerType === "mouse" && event.target === view
     if (held) sign()
   }
@@ -45,6 +54,8 @@ export function createReaderGesture({ toEnd, down } = {}) {
   }
   // After a click on its text a view scrolls by keys that arrive at the page's body.
   function onKey(event) {
+    drifts = false
+    if (event.key === "Tab") tabbedAt = performance.now()
     if (event.target !== document.body && !view?.contains(event.target)) return
     if (isUpKey(event)) sign()
     else if (isWriting(event.target)) return
@@ -56,6 +67,10 @@ export function createReaderGesture({ toEnd, down } = {}) {
       down?.()
     }
   }
+  // The browser brings what gets the focus into view before it says so.
+  function onFocus(event) {
+    if (isRecent(tabbedAt) && view?.contains(event.target)) sign()
+  }
   const LISTENERS = [
     ["pointerdown", onDown],
     ["touchstart", onDown],
@@ -64,12 +79,13 @@ export function createReaderGesture({ toEnd, down } = {}) {
     ["touchend", onRelease],
     ["touchcancel", onRelease],
     ["keydown", onKey],
+    ["focusin", onFocus],
   ]
 
   function detach() {
     for (const [name, listener] of LISTENERS) document.removeEventListener(name, listener, true)
     view = null
-    held = onBar = false
+    held = onBar = drifts = false
   }
 
   function attach(viewport) {
