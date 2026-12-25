@@ -63,7 +63,8 @@ from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
-from kohakuterrarium.builtins.ktui.words import reason_of, say, tell
+from kohakuterrarium.builtins.ktui.words import reason_of, say
+from kohakuterrarium.builtins.ktui.words_of_the_engine import tell
 from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.packages.installed.newer import updates_for
 from kohakuterrarium.utils.logging import get_logger

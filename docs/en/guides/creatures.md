@@ -252,9 +252,8 @@ tools:
       backend: duckduckgo
   # Expose a universal trigger as a setup tool: the LLM can install it
   # at runtime by calling this tool name. The framework wraps the trigger
-  # class with `CallableTriggerTool`; the short description is prefixed
-  # with "**Trigger**: " so the LLM knows it's installing a long-lived
-  # side-effect rather than running an immediate action.
+  # class with `CallableTriggerTool`. Each time it fires the creature gets a
+  # message `[Trigger <id> fired]`, until it calls `delete_trigger` with that id.
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }

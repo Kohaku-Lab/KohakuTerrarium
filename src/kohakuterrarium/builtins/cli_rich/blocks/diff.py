@@ -30,6 +30,8 @@ from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
+from kohakuterrarium.builtins.ktui.words import many
+
 
 @dataclass
 class Hunk:
@@ -62,6 +64,11 @@ class FileDiff:
                 name = name[2:]
             return name
         return "(unknown)"
+
+
+def more_lines(n: int) -> str:
+    """How many lines are not shown."""
+    return many(n, "… {n} more line", "… {n} more lines")
 
 
 _LEFT_OUT_RE = re.compile(r"^\.\.\. (\d+) more lines (removed|added)$")
@@ -303,6 +310,6 @@ def render_unified_diff(
 
     if lines_used < total_body_lines:
         remaining = total_body_lines - lines_used
-        rendered.append(Text(f"  … ({remaining} more lines)", style="dim"))
+        rendered.append(Text("  " + more_lines(remaining), style="dim"))
 
     return Group(*rendered)

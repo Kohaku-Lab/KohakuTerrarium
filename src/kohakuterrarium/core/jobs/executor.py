@@ -145,7 +145,8 @@ class Executor(ExecutorContextMixin):
         tool = self._tools.get(tool_name)
         if tool is None:
             raise ValueError(
-                REMOVED_TOOLS.get(tool_name) or f"Tool not registered: {tool_name}"
+                REMOVED_TOOLS.get(tool_name)
+                or f"You have no tool '{tool_name}'. Use one of those you have."
             )
 
         if job_id is None:
@@ -575,10 +576,13 @@ class Executor(ExecutorContextMixin):
         return self._retained_results()
 
     def stopped_because(self, job_id: str, reason: str) -> None:
-        """Note what the result of a running job says once it is cancelled."""
+        """Note what the result of a running job says once it is cancelled.
+
+        The first reason stays.
+        """
         task = self._tasks.get(job_id)
         if task is not None and not task.done():
-            self._stop_reasons[job_id] = reason
+            self._stop_reasons.setdefault(job_id, reason)
 
     async def cancel(self, job_id: str) -> bool:
         """Request cancellation without waiting for execution or result delivery.

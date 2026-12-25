@@ -97,10 +97,14 @@ def test_old_calls_shrink_once_and_the_placeholder_is_no_content():
     short = shortened_arguments(made)
     assert short["title"] == "x" and "3 KB" in short["content"]
     assert shortened_arguments(short) is None
-    edited = shortened_arguments({"action": "edit", "pearl": "p_1", "edits": EDITS})
+    long = [*EDITS, {"old": "o" * 400, "new": "n" * 400}]
+    edited = shortened_arguments({"action": "edit", "pearl": "p_1", "edits": long})
     assert "edits" not in edited and "pearl=p_1" in edited["content"]
-    former = shortened_arguments({"update": "w_1", "patch": EDITS})
+    former = shortened_arguments({"update": "w_1", "patch": long})
     assert "patch" not in former and "pearl=w_1" in former["html"]
+    # The words in its place would take as many tokens as a small change.
+    small = {"action": "edit", "pearl": "p_1", "edits": EDITS}
+    assert shortened_arguments(small) is None
     assert shortened_arguments({"action": "read", "pearl": "p_1"}) is None
     recorded = "[app document (3 KB) omitted after compaction]"
     assert shortened_arguments({"title": "x", "html": recorded}) is None

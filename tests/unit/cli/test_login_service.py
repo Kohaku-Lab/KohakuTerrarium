@@ -83,7 +83,7 @@ def test_install_needs_an_address_and_a_token(
     # On Linux the files of a service of the whole computer are written here.
     monkeypatch.chdir(tmp_path)
     assert _service("install", *HOST[:2]) == 2
-    assert "--host-token is required" in capsys.readouterr().err
+    assert "--host-token is needed" in capsys.readouterr().err
     assert _service("install", "--no-install", *HOST) == 0
     assert started == [] and installed() == []
 

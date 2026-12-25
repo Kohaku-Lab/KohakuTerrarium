@@ -1082,14 +1082,13 @@ class TestModulesIntegration:
                     "[add_schedule/]",
                     match="install a schedule",
                 ),
-                ScriptEntry("schedule installed", match="trigger_id="),
+                ScriptEntry("schedule installed", match="Set, id "),
             ]
         )
         # Register the universal CallableTriggerTool for SchedulerTrigger
         # exactly as the bootstrap layer exposes setup-able triggers.
         sched_tool = CallableTriggerTool(SchedulerTrigger)
         assert sched_tool.tool_name == "add_schedule"
-        assert sched_tool.description.startswith("**Trigger**:")
         agent.registry.register_tool(sched_tool)
         agent.executor.register_tool(sched_tool)
 
@@ -1169,7 +1168,7 @@ class TestModulesIntegration:
             # Full documentation renders the trigger-tool header + params.
             full_doc = sched_tool.get_full_documentation()
             assert "# add_schedule" in full_doc
-            assert "**Trigger tool.**" in full_doc
+            assert "delete_trigger" in full_doc
             assert "- `prompt` (string) (required)" in full_doc
 
             # Calling _execute with no ToolContext → clean error result.
@@ -3311,7 +3310,7 @@ class TestModulesIntegration:
             await agent.add_plugin(AppsPlugin())
             web.set_client_renderers({"kt.ui": 1, "kt.app": 1})
             prompt = agent.get_system_prompt()
-            assert "When inline UI is not enough, use `canvas`: a full page" in prompt
+            assert "When inline UI is not enough, make a page too" in prompt
             assert "stays inline as `html`" in prompt
             assert "→ `html` (a sandboxed frame" in prompt
 

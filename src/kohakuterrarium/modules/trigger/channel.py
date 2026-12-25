@@ -28,7 +28,8 @@ class ChannelTrigger(BaseTrigger):
 
     setup_tool_name = "watch_channel"
     setup_description = (
-        "Listen on a named channel and wake the agent when a message arrives."
+        "Wake yourself when a message arrives on a named channel. Use it outside a "
+        "group. Not for a channel of your group - use group_channel."
     )
     setup_param_schema = {
         "type": "object",
@@ -53,12 +54,10 @@ class ChannelTrigger(BaseTrigger):
         "required": ["channel_name"],
     }
     setup_full_doc = (
-        "Installs a ChannelTrigger. The agent wakes up whenever a message is "
-        "delivered to `channel_name`. Use `{content}`, `{channel}`, `{sender}`, "
-        "`{message_id}`, `{short_id}`, or message metadata placeholders inside `prompt` to "
-        "inline incoming message details. `filter_sender` limits the trigger "
-        "to a specific sender. The creature's own name is auto-registered as "
-        "the `ignore_sender` to prevent self-triggering."
+        "You are woken whenever a message is delivered to `channel_name`. `prompt` "
+        "may hold `{content}`, `{channel}`, `{sender}`, `{message_id}`, `{short_id}` "
+        "and names of the message's metadata. `filter_sender` limits it to one "
+        "sender. Your own messages do not wake you. `delete_trigger` ends it."
     )
 
     @classmethod

@@ -19,6 +19,8 @@ from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
 from rich.text import Text
 
+from kohakuterrarium.builtins.ktui.words import say
+
 # Bound panel height while keeping the cursor inside a scrolling viewport.
 VISIBLE_ROWS = 12
 
@@ -221,7 +223,9 @@ class ModelPicker:
         total = len(self._entries)
 
         if start > 0:
-            rows.append(Text(f"  ↑ {start} more above", style="dim bright_black"))
+            rows.append(
+                Text(f"  {say('↑ {n} more', n=start)}", style="dim bright_black")
+            )
 
         prev_provider = None
         for i in range(start, end):
@@ -234,24 +238,26 @@ class ModelPicker:
             rows.append(self._render_row(entry, i == self._cursor))
 
         if end < total:
-            rows.append(Text(f"  ↓ {total - end} more below", style="dim bright_black"))
+            rows.append(
+                Text(f"  {say('↓ {n} more', n=total - end)}", style="dim bright_black")
+            )
         if self._all:
             mark = "  › " if self._on_more() else "    "
-            text = f"{mark}{len(self._all) - total} more models"
+            text = mark + say("{n} more models", n=len(self._all) - total)
             rows.append(Text(""))
             rows.append(Text(text, style="bold" if self._on_more() else "dim"))
 
         hint = Text()
         hint.append("↑↓", style="cyan")
-        hint.append(" select  ", style="dim")
+        hint.append(f" {say('choose')}  ", style="dim")
         hint.append("←→", style="cyan")
-        hint.append(" variation  ", style="dim")
+        hint.append(f" {say('option')}  ", style="dim")
         hint.append("tab", style="cyan")
-        hint.append(" group  ", style="dim")
+        hint.append(f" {say('next field')}  ", style="dim")
         hint.append("enter", style="cyan")
-        hint.append(" apply  ", style="dim")
+        hint.append(f" {say('take it')}  ", style="dim")
         hint.append("esc", style="cyan")
-        hint.append(" cancel", style="dim")
+        hint.append(f" {say('cancel')}", style="dim")
 
         selector_line = Text()
         current = self._current()
@@ -260,7 +266,7 @@ class ModelPicker:
             selector_line.append(self._compose_selector(current), style="bold cyan")
 
         body = Group(*rows, Text(""), selector_line, Text(""), hint)
-        title = Text("Select Model", style="bold magenta")
+        title = Text(say("Switch Model"), style="bold magenta")
         return Panel(
             body,
             title=title,
@@ -302,7 +308,7 @@ class ModelPicker:
 
         if not entry.get("available", True):
             gone = entry.get("provider_missing")
-            why = "provider gone" if gone else "unavailable"
+            why = say("its provider is gone" if gone else "unavailable")
             line.append(f"  ({why})", style="dim yellow")
         return line
 

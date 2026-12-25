@@ -254,5 +254,7 @@
   "settings.moduleValue.shell": "命令行",
   "settings.moduleValue.transparent": "透明",
   "settings.moduleValue.webp": "WebP",
-  "settings.moduleValue.workspace": "仅工作区"
+  "settings.moduleValue.workspace": "仅工作区",
+  "settings.moduleField.gif.label": "会动的图片",
+  "settings.moduleField.gif.doc": "生物可以要求生成 GIF。服务必须支持。"
 }

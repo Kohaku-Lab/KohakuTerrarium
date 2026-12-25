@@ -214,8 +214,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 每个通用触发器类别都会通过
 `modules/trigger/callable.py:CallableTriggerTool` 包装成各自的工具。生物可以在 `tools:`
 下面列出触发器的 `setup_tool_name`，并指定
-`type: trigger` 来选择启用。工具描述会带上 `**Trigger**: ` 前缀，
-让 LLM 知道调用它会安装一个长期存在的副作用。这三个工具都会立即返回已安装的 trigger ID；触发器本身则在后台执行。
+`type: trigger` 来选择启用。这三个工具都会立即返回已安装的 trigger ID；触发器本身则在后台执行。
+计时器和排程每次触发时，生物会收到 `[Trigger <id> fired]` 这一行和下面的 prompt；用这个 id 调用 `delete_trigger` 就会结束。
 
  **`add_timer`**（包装 `TimerTrigger`）：安装周期性计时器。
 

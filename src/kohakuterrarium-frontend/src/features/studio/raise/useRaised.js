@@ -3,7 +3,7 @@
  * saved here, or written into the files by anybody, acts in the trial.
  */
 
-import { onMounted, reactive, ref } from "vue"
+import { computed, onMounted, reactive, ref } from "vue"
 
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
@@ -140,6 +140,8 @@ export function useRaised(name, { moved }) {
   })
 
   return {
+    /** What it is called, also while its config cannot be read. */
+    title: computed(() => creature.config.name || name()),
     state: raising.state,
     look: raising.look,
     side,

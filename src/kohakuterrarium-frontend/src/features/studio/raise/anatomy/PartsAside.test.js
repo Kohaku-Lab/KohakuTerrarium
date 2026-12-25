@@ -83,3 +83,16 @@ describe("what the keeper changed, beside the talk", () => {
     w.unmount()
   })
 })
+
+it("offers the keeper a config that cannot be read, and shows the parts once it is mended", async () => {
+  const fault = Object.assign(new Error("Line 3 is no YAML"), { code: "invalid_config" })
+  creatureAPI.load.mockRejectedValueOnce(fault)
+  const { w, store } = await open()
+  await w.find("[data-test='parts-mend']").trigger("click")
+  expect(w.emitted("mend")).toEqual([["Line 3 is no YAML"]])
+  await store.refresh()
+  await flushPromises()
+  expect(w.find("[data-test='parts-mend']").exists()).toBe(false)
+  expect(w.text()).toContain("Reads letters")
+  w.unmount()
+})

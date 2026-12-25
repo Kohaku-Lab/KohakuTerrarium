@@ -10,10 +10,7 @@ from kohakuterrarium.core.tools.gate import enabled_visibility, renderer_visibil
 from kohakuterrarium.modules.plugin.base import ToolVisibility
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolConfig
 from kohakuterrarium.modules.tool.base import ToolResult
-from kohakuterrarium.prompt.aggregator import (
-    aggregate_system_prompt,
-    build_context_message,
-)
+from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
 
 
@@ -497,15 +494,6 @@ class TestSectionOrder:
         reg = _registry(_tool("read", "Read"), _tool("grep", "Search"))
         first = aggregate_system_prompt("base", reg)
         assert first == aggregate_system_prompt("base", reg)
-
-
-class TestBuildContextMessage:
-    def test_events_only(self):
-        assert build_context_message("EVENTS") == "EVENTS"
-
-    def test_job_status_leads(self):
-        out = build_context_message("EVENTS", job_status="job-1 running")
-        assert out.index("## Running Jobs") < out.index("EVENTS")
 
 
 def _gated_tool(name, desc, renderers, *, doc_mode=None, contribution=None):

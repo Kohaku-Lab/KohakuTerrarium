@@ -71,6 +71,10 @@ _MCP_HELP = {
     "busy": _WAIT,
 }
 _SIGNS_IN = {"grok-subscription": "grok login"}
+# httpx for an address that is not reached: the title says it already
+_NO_WAY_THROUGH = "All connection attempts failed"
+_NOT_FOUND = "command not found: "
+_NO_COMMAND = "this computer has no command {command}"
 
 
 def said_title(refusal: Refusal, say: Callable[..., str]) -> str:
@@ -85,7 +89,7 @@ def said_service(
     """The title, what helps and the reason, a line each."""
     lines = [said_title(refusal, say)]
     lines += _help(refusal, say, tool)
-    if refusal.said:
+    if refusal.said and refusal.said != _NO_WAY_THROUGH:
         lines.append(said_reason(refusal, say))
     return lines
 
@@ -93,7 +97,10 @@ def said_service(
 def said_reason(refusal: Refusal, say: Callable[..., str]) -> str:
     """The service's own words, or the reason that KT found."""
     if refusal.kind in NOTICED_HERE:
-        return say(_REASON, said=refusal.said)
+        command = refusal.said.removeprefix(_NOT_FOUND)
+        known = command != refusal.said
+        said = say(_NO_COMMAND, command=command) if known else refusal.said
+        return say(_REASON, said=said)
     if not refusal.service:
         return refusal.said
     return say(_SAID, service=refusal.service, said=refusal.said)
