@@ -17,6 +17,7 @@ from kohakuterrarium.session.store.records.conversation_rows import (
     is_conversation_row,
     keeps_conversation_rows,
     read_conversation_rows,
+    segments_of,
     write_conversation_row,
 )
 from kohakuterrarium.session.store.records.state_rows import (
@@ -33,6 +34,10 @@ _LONGEST_MESSAGE = 48 * 1024 * 1024
 
 def _any(store: SessionStore) -> bool:
     return True
+
+
+def _none(row: Any) -> Iterable[str]:
+    return ()
 
 
 @dataclass(frozen=True)
@@ -53,6 +58,8 @@ class Shelf:
     takes: Callable[[SessionStore], bool] = _any
     # The length of the longest text of a row that is sent.
     most: int = MOST_BYTES
+    # The rows that the value of a row names.
+    refers: Callable[[Any], Iterable[str]] = _none
 
     @property
     def piece_type(self) -> str:
@@ -92,6 +99,7 @@ CONVERSATIONS = Shelf(
     delete_conversation_rows,
     keeps_conversation_rows,
     _LONGEST_MESSAGE,
+    segments_of,
 )
 SHELVES = (STATE, DRIVES, CONVERSATIONS)
 

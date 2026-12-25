@@ -1,4 +1,7 @@
-"""A message that takes too much of the model's context: its ends, and a file with the rest."""
+"""A message that takes too much of the model's context: its ends, and a file with the rest.
+
+Of its pictures the model gets as many as there is room for, and the names of the others.
+"""
 
 import hashlib
 from collections.abc import Callable
@@ -45,28 +48,37 @@ def may_be_long(message: Message, most: int) -> bool:
     return chars * _MOST_TOKENS_A_CHAR > most
 
 
-def fit(message: Message, llm: Any, keep: Callable[[str], str]) -> int:
+def fit(
+    message: Message, llm: Any, keep: Callable[[str], str], unseen: dict[int, str]
+) -> int:
     """Settle what the model gets of the texts of ``message`` (blocking).
 
-    ``keep`` writes a text into a file and returns its path. Returns the tokens of a
-    message that is cut from now on, 0 for one that stays as it was.
+    ``keep`` writes a text into a file and returns its path. ``unseen`` are the words
+    for pictures there is no room for, by their place. Returns the tokens of a text
+    that is cut from now on, 0 for one that stays as it was.
     """
-    most, texts = longest_message(llm), _texts(message)
-    known = hashlib.sha256(repr((most, texts)).encode("utf-8", "replace")).hexdigest()
+    most = longest_message(llm)
+    texts = _texts(message) if may_be_long(message, most) else []
+    made_of = repr((most, texts, unseen)).encode("utf-8", "replace")
+    known = hashlib.sha256(made_of).hexdigest()
     if message.fitted is not None and message.fitted.known == known:
         return 0
     sizes = {at: closer_tokens(text) for at, text in texts}
-    message.fitted = None
-    if sum(sizes.values()) <= most:
-        return 0
-    share = max(_LEAST_TOKENS, room_of(llm).attached // len(texts))
-    cut = {at: _ends(text, share, keep) for at, text in texts if sizes[at] > share}
-    message.fitted = FittedText(known, cut)
-    return int(sum(sizes.values()))
+    size = sum(sizes.values())
+    cut = dict(unseen)
+    if is_long := size > most:
+        share = max(_LEAST_TOKENS, room_of(llm).attached // len(texts))
+        long = ((at, text) for at, text in texts if sizes[at] > share)
+        cut |= {at: ends(text, share, keep, "message") for at, text in long}
+    message.fitted = FittedText(known, cut) if cut else None
+    return int(size) if is_long else 0
 
 
-def _ends(text: str, tokens: int, keep: Callable[[str], str]) -> str:
-    """The beginning and the end of ``text``, and between them where all of it is."""
+def ends(text: str, tokens: int, keep: Callable[[str], str], what: str) -> str:
+    """The beginning and the end of ``text``, and between them where all of it is.
+
+    ``what`` it is a text of: a message or a file.
+    """
     lines = _in_lines(text)
     path, limit = keep(lines), DefaultMaxOutput.of_tokens(tokens)
     first = beginning(lines, limit // 2, limit)
@@ -74,7 +86,7 @@ def _ends(text: str, tokens: int, keep: Callable[[str], str]) -> str:
     left = len(lines) - len(first) - len(last)
     at = first.count("\n") + 1
     note = (
-        f"[{left} of the {len(lines)} characters of this message are left out here, "
+        f"[{left} of the {len(lines)} characters of this {what} are left out here, "
         "because your context has no room for them. All of it is in "
         f"{shown_file(path)}: read it in parts from line {at} on, or search it.]"
     )
@@ -93,4 +105,4 @@ def _in_lines(text: str) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["FILE_NAME", "fit", "longest_message", "may_be_long"]
+__all__ = ["FILE_NAME", "ends", "fit", "longest_message", "may_be_long"]

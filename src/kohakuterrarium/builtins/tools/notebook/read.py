@@ -5,7 +5,7 @@ import os
 import time
 from typing import Any
 
-from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, refused
 from kohakuterrarium.builtins.tools.notebook.utils import (
     NotebookError,
     cell_display_id,
@@ -108,8 +108,8 @@ class NotebookReadTool(BaseTool):
             notebook = await asyncio.to_thread(load_notebook, file_path)
         except NotebookError as e:
             return ToolResult(error=str(e))
-        except PermissionError:
-            return ToolResult(error=not_allowed(path))
+        except OSError as e:
+            return ToolResult(error=refused(path, e))
 
         data = notebook.data
         cells = data["cells"]

@@ -27,6 +27,7 @@ from kohakuterrarium.utils.config_dir import (
     with_home,
 )
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.atomic import open_to_read, remove_file
 from kohakuterrarium.utils.file.computer import cannot_lock, computer_refusal
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -131,7 +132,7 @@ def _load_state(path: Path | None = None) -> dict:
     if not path.exists():
         return {}
     try:
-        with open(path, encoding="utf-8") as f:
+        with open_to_read(path, encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
     except Exception:
@@ -148,10 +149,7 @@ def _save_state(data: dict) -> None:
 def _remove_runtime_files() -> None:
     """Remove daemon PID and state files."""
     for path in (pid_path(), state_path()):
-        try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
+        remove_file(path)
 
 
 def _current_runtime() -> dict:

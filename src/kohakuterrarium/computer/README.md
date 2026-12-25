@@ -17,7 +17,7 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `behind/` | what programs behind the user's own have in common on Windows and macOS: the place, the screen, the driver and its download, KohakuTerrarium's browser on the desk |
 | `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them |
 | `macos/` | the same on a Mac; `permissions.py` has the two switches of macOS |
-| `sound/` | what a desk plays: `takes.py` records beside a screen, `recording.py` reaches it from KohakuTerrarium |
+| `sound/` | what a desk plays: `takes.py` records beside a screen, `live.py` gives it to who hears it live, `mixing.py` makes one sound of several programs, `recording.py` reaches both from KohakuTerrarium |
 | `shared/` | getting files, and talking to a program beside a screen |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
@@ -59,7 +59,10 @@ program that attacks the Linux kernel.
 
 A desk in Docker or WSL has a sound output that nobody hears (PulseAudio with a null
 sink, `/run/kt/sound`): without one, programs such as MuseScore do not play. A recording
-of the source `default` has what is played; `listen` takes it from there.
+of the source `default` has what is played; `listen` takes it from there. A desk of
+`linux.direct` has such a server in its `run/` folder where `pulseaudio` is installed.
+Elsewhere it is one more output of the sound server of the user, PulseAudio or PipeWire,
+which goes with the desk; `run/output.json` says which of the two.
 
 `linux.docker` makes new desks of the image of this version, or else of the newest one
 there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
@@ -296,9 +299,16 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   sound (`Source` in `sound/takes.py`), beside its screen: on Linux the monitor of the
   desk's output (`linux/hand/sound.py`), in the second seat the output of its Windows
   session, in the background of Windows the processes the desk owns, each heard once and
-  mixed (`windows/sound/programs.py`), never the output the user hears. What the user's
-  windows play is not in it, nor an app of the Microsoft Store, which Windows starts
-  itself. `linux.direct` and macOS have no `listen`. The live view has no sound.
+  mixed (`windows/sound/programs.py`), never the output the user hears. An app of the
+  Microsoft Store is started by Windows itself and counts from its first window on
+  (`windows/hand/playing.py`). On a Mac each program that is heard has a tap of Core Audio
+  (`macos/hand/system/sound.py`), which macOS gives from 14.2 on and after asking the user;
+  helpers count for the program in whose name they work (`macos/hand/playing.py`). On both,
+  a program in which the user has a window is not heard.
+- The user hears a desk live from the same sources: `hear` is answered beside the step that
+  runs, half a second is kept, and a listener that asks no more for ten seconds is gone.
+- `Features.deaf` says as a code why a place has no sound: `linux.direct` without a sound
+  server or without `parec` (`linux/direct/sound.py`), a Mac older than 14.2.
 - A creature gets a whole picture, and then only what differs from the last whole one: a
   sentence, or the part, as long as that is less than a sixth of the screen
   (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a
