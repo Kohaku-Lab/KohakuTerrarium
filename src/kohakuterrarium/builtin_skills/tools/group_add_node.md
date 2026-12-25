@@ -1,6 +1,6 @@
 ---
 name: group_add_node
-description: 'Spawn a creature into your group, with an optional first task. Use it when work needs its own inbox and session.'
+description: 'Spawn a creature that works beside you, with an optional first task. Use it to share out work too large for one, or work that goes on.'
 category: builtin
 tags: [group]
 ---
@@ -24,9 +24,9 @@ Adds a creature to your graph as your child: it and what it spawns are your team
 
 ## Behavior
 
-- Its plain text does not reach you. Ask it in the task to answer with
-  `group_send`, or spawn it without a task, wire its output to you with
-  `group_wire` and dispatch with `group_send`.
+- It works while you go on or end your turn. Its prompt tells it to `group_send`
+  you its result, which starts your next turn. Its plain text does not reach you.
+- You are told when it fails or ends its first task without writing to you.
 - It takes your approval, sandbox and other plugin policies, and is never
   privileged.
 - Refused when as many creatures live below you, or below one above you, as may,
