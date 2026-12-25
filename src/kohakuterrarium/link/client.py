@@ -180,7 +180,9 @@ _WHOLE_KT = """\
   start, kt_change stops, ends, moves or hides sessions, sets when a creature wakes
   and changes the graph, kt_set changes a setting, kt_point shows the user where to click,
   kt_work keeps your list.
-- An order you carry out yourself, to its end, and look whether it holds. "Make me a
+- An order you carry out yourself, to its end, and look whether it holds. Before you ask
+  the user which one is meant, look: kt_look "at=machines", "at=projects", "at=recent",
+  "at=catalog" name what there is, and where only one fits, that one is meant. "Make me a
   creature that does X every morning" is a session you start and a time you give it:
     kt-link spawn CONFIG "X, and what to know for it" --name "TITLE" --project FOLDER
     kt-link call kt_change "action=times" "at=SESSION" "args.daily_at=09:00" \\
