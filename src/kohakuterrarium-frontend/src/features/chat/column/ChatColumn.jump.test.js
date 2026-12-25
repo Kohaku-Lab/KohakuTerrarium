@@ -40,6 +40,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots =
       refreshHistoryHead: vi.fn(async () => ({ applied: true })),
       runningJobCountForTab: () => 0,
     }),
+    sessionId: ref("session"),
     instance: ref({ id: "session" }),
     focused: ref(true),
     column: { actions: shallowRef(null), attachments: ref([]), scrollPositions: new Map() },

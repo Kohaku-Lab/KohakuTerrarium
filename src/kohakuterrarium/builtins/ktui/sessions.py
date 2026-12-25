@@ -27,6 +27,7 @@ from kohakuterrarium.session.files import (
     same_session,
     session_key,
 )
+from kohakuterrarium.session.open_elsewhere import said_open_in
 from kohakuterrarium.session.resume.held import held_as_it_is
 from kohakuterrarium.session.repair.words import ROWS, SENTENCES, UNREADABLE
 from kohakuterrarium.studio.persistence.listed.rows import (
@@ -123,7 +124,8 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     agents = [name for one in parts for name in one.creatures or one.agents]
     who = saved.terrarium_name or ", ".join(agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
-    said = (to_decide(parts), who, turns if about else say("nothing said yet"), where)
+    turns = turns if about else say("nothing said yet")
+    said = (to_decide(parts), _open_in(row), who, turns, where)
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(
@@ -133,6 +135,11 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
         action=str(path),
         words=_words(saved),
     )
+
+
+def _open_in(row: Row) -> str:
+    """Where the part of this computer is open; "" when nobody has it open."""
+    return said_open_in(row.here) if row.here is not None else ""
 
 
 def to_decide(sessions: Iterable[SessionIndexEntry]) -> str:

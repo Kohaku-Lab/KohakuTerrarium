@@ -659,7 +659,10 @@ Common per-type options:
 
 - `timer`: `interval` (seconds, default `60`), `immediate` (bool, default `false`).
 - `schedule`: one of `daily_at` (`"HH:MM"`, 24 hours), `hourly_at` (minute, `0` to `59`)
-  and `every_minutes` (`1` to `1440`, counted from midnight).
+  and `every_minutes` (`1` to `1440`, counted from midnight). `days` (optional) with any of
+  them: a list of weekdays (`mon` to `sun`), days of the month (`1` to `31`) and `last`; it
+  fires on each day that is in the list, without `days` on every day. A day that a month does
+  not have is its last day.
 - `context`: `debounce_ms` (int, default `100`); a debounced context-update trigger.
 - `channel`: `channel` (name), `filter_sender` (optional).
 
@@ -678,6 +681,7 @@ A creature that shall set its own times gets the setup tool: a `tools` entry wit
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `cooldown_seconds` | float | `30` | Shortest time between two automatic compactions. After one that came to nothing it doubles with each further failure, up to ten minutes. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
+| `when_idle` | int | the setting | From how many tokens on the conversation is compacted once while the creature is idle, shortly before the provider's cache of it runs out and only if that is cheaper ([Compact while idle](../guides/sessions.md#compact-while-idle)). `0` is never. Without it the setting for all creatures (`compact_when_idle:` in `llm_profiles.yaml`), which is off at first. |
 
 ### Output wiring
 
@@ -1256,6 +1260,7 @@ version: 3
 default_model: <preset name>
 
 compact_model: <preset name>   # optional: model for compaction
+compact_when_idle: 100000      # optional: compact idle conversations from this many tokens on; 0 or absent: never
 
 # Optional exact sub-agent name → default model selector mapping.
 subagent_models:
@@ -1296,6 +1301,7 @@ presets:
     api_dialect: str           # optional; the backend's without it
     provider_native_tools: [str, ...]  # optional; the backend's without it
     background: true | false   # optional; the small model for work beside a creature
+    takes: [image, audio, video]  # optional; what the model gets beside text; without it KT finds out
     context_window: int        # optional; size of the model's window, only shown
     context_aliases:           # optional; names for @context=<name>
       <name>: int

@@ -65,7 +65,8 @@ A creature works in KT, not in the window. It goes on as long as the KT it runs 
 | The lid: the computer sleeps | They stand still and go on when it wakes. **Keep the computer awake** in Settings → **Desktop** prevents that |
 
 Sessions that ran come back when the same KT starts again, and a creature that was in the
-middle of a turn goes on with it. Anything else you open from **History** → **Resume**.
+middle of a turn goes on with it. One that you had paused or stopped stays so. Each is told once which of
+its jobs ended with KT, and what others wrote to it that it had not read. Anything else you open from **History** → **Resume**.
 
 ## When you deleted a session
 
@@ -109,7 +110,7 @@ When history is stable, editing and regenerating a user turn rebuild its origina
 
 Saved assistant messages and settled tool results retain their structured content and call/result pairing. A failed tool may return diagnostic media or partial files; its saved output remains structured, with error and exit status recorded separately. Replaying a settled result does not execute the tool again. Different generated image bytes use different artifact paths, so a new sibling does not overwrite the earlier generated image. A settled background result is available to compatible branches that retain its call, but not to a branch that excludes that call; saving a result does not itself continue an unselected branch.
 
-Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
+Inline bytes are immutable copies: data URLs and inline file contents, including binary `FilePart.data_base64`, are retained in saved history, so mutating a derived workspace copy of an extracted file does not change later replay. The bytes of a sound or a video that a tool returns become a file beside the session instead. Binary files are not reduced to display placeholders before storage. Request preparation still uses the existing file reader and provider capabilities; saving bytes does not imply that every MIME type is readable by the model, and display previews continue to omit base64 payloads. Live workspace paths (`file://` and similar) remain dynamic and are reread from disk when a request is prepared.
 
 Generated artifacts live beside the session file in `<session>.artifacts/` (`generated_images/`, `generated_videos/`, `tool_outputs/`). An explicit `--session` path, programmatic `session=`, or `Terrarium(session_dir=...)` owns those artifacts even when `KT_SESSION_DIR` points at a different default directory. Outgoing provider requests resolve stored artifact URLs to data URLs at the provider boundary; the conversation snapshot keeps the compact session-relative reference. Local images are resolved only for the content the provider selects: images removed by an existing request budget, or from roles the provider does not send as images, do not need to be readable for that request.
 
@@ -377,7 +378,7 @@ A session that a [worker](laboratory.md) has goes on on that worker, through the
 this computer; the list names its machine. `--here` goes on with it on this computer.
 
 A session that a KT on this computer runs already is shown from there, as `kt attach` does.
-With `--task`, or without a terminal, it says instead where the session is open.
+With `--task`, or with lines on standard input, that KT does the work and the answers come back here.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
@@ -502,31 +503,28 @@ synchronize this marker with the saved store before the rail refreshes.
 
 Resume is singleflight per saved session: concurrent browser requests share
 one server operation, while cancellation of one waiter does not cancel the
-shared resume. A failed operation can be retried. Cluster resume is all-or-error:
-if any member cannot resume or any saved link cannot be restored, the server
+shared resume. A failed operation can be retried. In a team over several
+machines, members whose machine is away do not hold up the others and
+[join later](laboratory.md#resume). For the others the resume is all-or-error:
+if one of them cannot resume or any saved link cannot be restored, the server
 compensates already resumed members, removes partial runtime metadata, preserves
 the original saved lifecycle, and returns a non-success response rather than a
 degraded partial cluster.
 
 ## Finding saved sessions in Studio
 
-The **History** page shows the name of the terrarium or of the primary creature, and
-below it the title. Resume, history, and deletion use the file name. Open chat
-and inspector tabs refresh their names when runtime metadata arrives, without
-closing the tab.
+A row of the **History** page says the title or the name of the session first, below it the
+summary and where that comes from (such as **from the first prompt**), then its creature,
+its turns and its working folder. The small arrow on the row opens the latest exchange.
 
-Listing previews use the latest nonempty user message in the primary creature's
-saved active conversation, excluding tool feedback. Legacy sessions without a
-readable snapshot fall back to their first user-input event. An empty saved
-conversation has an empty preview. This is a short text preview, not an AI summary;
-compacted snapshots may not contain older user messages.
+A session that another KT has open, such as `kt run` in a terminal, says so in its row.
 
 Search, choose a project, a month or a creature, and sort by **Recently active**,
 **Newest** or, for a search, **Best match** on that page. The search covers all saved
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
 and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
-session at it. In **Find** a click on a result opens the place in the conversation, and the
+**Find** tab with the same words searched. There a click on a result opens the place in the conversation, and the
 small button on it the turn in **Trace**.
 
 The words are read once for each session. After an update KT does that by itself in the
@@ -547,7 +545,9 @@ is merged into another one, that one is pinned.
 The branch button under an answer copies the session up to that answer into a new one and
 opens it. The first session stays as it is. The new one has the files, turns and token
 counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
-shows what came from what. There is no button for a session on another machine or one that a Gems lives in.
+shows what came from what. The new one starts on the machine of
+the first. There is no button for a team spread over several machines, while that machine is away,
+or for the session a Gems lives in.
 
 ## Projects
 
@@ -556,23 +556,26 @@ running and saved sessions, so the history of one repository is in one place. **
 lists all sessions, the last used first; **Group by project** sorts them by project, and
 its filter shows one project only.
 
-- Every distinct session folder (`pwd`) is a **found** project. Nothing is
+- Every distinct session folder (`pwd`) is a project. Nothing is
   stored for it. A session in a subfolder of a known project folder belongs
-  to that project; with nested projects the deepest one wins.
-- **Add folder**, rename, pin, or hide makes it a **saved** project. Saved
-  projects persist in `projects.json` in the config folder (per user,
+  to that project; with nested projects the deepest one wins. The folder of an installed
+  package is no project.
+- **New session** offers the folder you worked in last on that machine.
+- The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
+  in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
-- **Forget** removes only the saved record. The sessions stay, and a folder
-  that still has sessions shows again as a found project.
+- **Forget** removes only that record. The sessions stay, and a folder
+  that still has sessions is still listed.
 - Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
 - **Move a session to another project** by dragging it there: its creatures work in that
-  folder from then on. A running one moves when its turn has ended. Not possible for
-  sessions on other machines, with [external creatures](external-creatures.md), with
-  creatures in different folders, or with a sandbox that locks the folder.
+  folder from then on. A running one moves when its turn has ended. A
+  session on another machine moves between the projects of that machine while it is connected. Not
+  possible for a team spread over several machines, with [external creatures](external-creatures.md),
+  with creatures in different folders, or with a sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
-  different folders) are listed as **unassigned**.
+  different folders) are listed under **No project**.
 
 A folder on a remote worker node is a different project from the same path
 on this host. See [HTTP API: Projects](../reference/http.md#projects) for the
@@ -794,6 +797,18 @@ compact:
 Compaction runs in the background (see [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
 
 The summary costs the full input price of the model that writes it, so a cheaper model can be chosen for every creature: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. One example that was tried is DeepSeek V4.1 Flash (the preset `openrouter/deepseek-v4.1-flash-1214`, not the dearer `openrouter/deepseek-v4.1-flash`): in a small trial with three long conversations its summaries served the later work as well as those of Claude Sonnet 5.6, for 0.003 to 0.014 USD and one to three minutes each. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
+
+### Compact while idle
+
+A provider keeps a conversation in its cache only for a while: Claude for five minutes, or for an hour where KT asks for it. Whoever comes back later pays for all of it anew. **Compact while idle** summarizes a long conversation once, about a minute before that, while the summary can still be read from the cache. It is off at first: a summary loses detail, and it costs money while nobody is there.
+
+- **Where:** Settings → **Models** → **Compact while idle** on the page and the phone, the same entry on ktui's Settings page, `kt config compaction set when_idle <tokens|on|off>`, or `when_idle: 150000` under `compact:` of one creature (`0` = never for this one). You choose from how many tokens on; `on` is 100,000.
+- **What it saves:** a conversation of 200,000 tokens with Claude Opus 5.6 (4 USD per million tokens of input, 5 when written to the cache, 0.20 read from it, 20 for output). Coming back to all of it costs 1.00 USD. The summary costs about 0.30 USD, of which 0.04 are for reading the conversation, and coming back to the 50,000 tokens that are left costs 0.25: 0.55 USD together. If you do not come back at all, the 0.30 USD are spent for nothing.
+- **When it does nothing:** KT works out both ways with the prices it knows. It leaves the conversation alone when the summary would save less than a tenth, when it does not know a price, while anything runs or waits (a turn, a background job, a question to you, a model service that is away), when a timer or a Gems is about to wake the creature, and when the computer slept until the cache was gone. It happens once in each idle time.
+- **With which models:** only where the provider says how long its cache lasts: Claude at Anthropic (API key) and through OpenRouter, and GPT-5.6 and later with an API key at OpenAI or through OpenRouter. Not with a ChatGPT login, Gemini, DeepSeek or Grok, and not with older Claude models while they think, because these lose their cache with the next message anyway.
+- **Who writes it:** the creature's own model, asked in the conversation itself, so that nearly all of it comes from the cache. A **Model for compaction** that you chose writes it instead. It has none of the conversation in its cache; KT counts it at its full price.
+
+The line in the chat says that it happened while you were away, and opens to the summary. The session keeps every message, and editing or rerunning an older one goes back behind the summary as after every compaction.
 
 Manual compaction:
 

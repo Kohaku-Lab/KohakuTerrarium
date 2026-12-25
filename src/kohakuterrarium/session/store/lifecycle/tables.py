@@ -1,5 +1,6 @@
 """Open the native tables backing a ``SessionStore``."""
 
+from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -16,8 +17,11 @@ from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.library import KVault
-from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, ready_share
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.session.vault.watched import WatchedTable
+from kohakuterrarium.utils.file.computer import opening_database
+from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -47,10 +51,19 @@ def _never() -> bool:
     return False
 
 
+def _tell_state(store: Any, keys: Iterable[Any]) -> None:
+    store.tell_state(keys)
+    store.tell_marks(keys)
+
+
 def new_table(path: str, name: str, policy: dict[str, TablePolicy]) -> KVault:
     """Open one table to write to; it does not pack its values yet."""
     return KVault(
-        path, table=name, page_size=SESSION_PAGE_SIZE, **policy[name].kvault_options()
+        path,
+        table=name,
+        page_size=SESSION_PAGE_SIZE,
+        enable_wal=not on_share(path),
+        **policy[name].kvault_options(),
     )
 
 
@@ -67,17 +80,20 @@ def open_store_tables(
 
     Read-only tables never write: a table missing from the file reads as empty.
     """
+    if not read_only:
+        ready_share(path)
     for name in TABLE_NAMES:
         if read_only:
             # One that may outlive a writer's start shares the WAL.
             table = open_read_table_or_absent(
                 Path(path), name, snapshot=snapshot, **policy[name].kvault_options()
             )
-        else:
+            setattr(store, name, table)
+            continue
+        with opening_database(path):
             table = new_table(path, name, policy)
-        setattr(store, name, table)
-        if not read_only:
             # The first read; one that fails must leave the table to its store.
+            setattr(store, name, table)
             table.enable_auto_pack()
     if not read_only:
         for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
@@ -89,8 +105,8 @@ def open_store_tables(
             )
             setattr(store, name, table)
     store.meta = SettingsTable(store.meta)
-    store.state = WatchedSettingsTable(store.state, store.tell_state)
-    store.messages = LenientTable(store.messages)
+    store.state = WatchedSettingsTable(store.state, partial(_tell_state, store))
+    store.messages = WatchedTable(store.messages, store.tell_conversation)
     store.events = coded_events(
         store.events,
         store.event_paths,

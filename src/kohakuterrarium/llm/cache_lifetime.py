@@ -1,11 +1,14 @@
-"""How long a provider may still have the beginning of the last request in its cache.
+"""How long a provider has the beginning of the last request in its cache.
 
-The tables hold seconds: the longest time the provider's documentation promises for
-the setting that KT sends, which is its default where the user chose none.
+The tables hold seconds: the longest time the provider's documentation names for
+the setting that KT sends, which is its default where the user chose none. A
+``*_lifetime`` tells when the cache is gone for sure, a ``*_promise`` until when it is
+there for sure; that one is ``None`` where the documentation says no such time.
 """
 
 from typing import Any
 
+from kohakuterrarium.llm.anthropic.models import drops_thinking
 from kohakuterrarium.llm.responses.models import gpt_version
 
 MINUTE = 60.0
@@ -47,3 +50,27 @@ def openai_lifetime(model: str | None, extra: dict[str, Any]) -> float:
     options = extra.get("prompt_cache_options")
     chosen = str(options.get("ttl")) if isinstance(options, dict) else ""
     return OPENAI.get(chosen, OPENAI[OPENAI_DEFAULT])
+
+
+def anthropic_promise(model: str | None, extra: dict[str, Any]) -> float | None:
+    """The time in which a new user message finds all before it in Claude's cache."""
+    if drops_thinking(model) and _thinks(extra):
+        return None
+    return anthropic_lifetime(extra) or None
+
+
+def openai_promise(model: str | None, extra: dict[str, Any]) -> float | None:
+    """The shortest time that OpenAI names for ``model``: GPT-5.6 and later have one."""
+    version = gpt_version(model)
+    if version is None or version < OPENAI_SINCE:
+        return None
+    return openai_lifetime(model, extra)
+
+
+def _thinks(extra: dict[str, Any]) -> bool:
+    """Whether the settings of a request turn thinking on."""
+    for name in ("thinking", "reasoning"):
+        chosen = extra.get(name)
+        if isinstance(chosen, dict) and chosen.get("type") != "disabled":
+            return True
+    return False

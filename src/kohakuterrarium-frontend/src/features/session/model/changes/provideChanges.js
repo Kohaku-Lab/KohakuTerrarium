@@ -11,13 +11,17 @@ export function useUndoHosts() {
   const ctx = useSessionV2()
   const { undo } = ctx
   const editor = useEditorStore()
-  return (who) => ({
-    shortPath: (path) => pathBelow(creaturePlace(ctx, who()).pwd, fullPath("", path)),
-    able: () => undo.runs(),
-    follow: () => undo.follow(who()),
-    isUndone: (change, n) => undo.isUndone(who(), change, n),
-    run: (items, options) => undo.run(who(), items, { ...options, editor }),
-  })
+  return (who) => {
+    const pwd = () => creaturePlace(ctx, who()).pwd
+    return {
+      pwd,
+      shortPath: (path) => pathBelow(pwd(), fullPath("", path)),
+      able: () => undo.runs(),
+      follow: () => undo.follow(who()),
+      isUndone: (change, n) => undo.isUndone(who(), change, n),
+      run: (items, options) => undo.run(who(), items, { ...options, editor }),
+    }
+  }
 }
 
 /** Undo for the cards below the calling component, of what the creature `who()` changed. */

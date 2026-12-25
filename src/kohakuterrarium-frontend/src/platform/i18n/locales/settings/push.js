@@ -47,7 +47,7 @@ export default {
     "settings.push.ended": "回覆完成時",
     "settings.push.endedHint": "只通知你自己交代的事。",
     "settings.push.told": "Gems 有結果時",
-    "settings.push.toldHint": "安靜時間不會通知，也只有設定用通知告訴你的 Gems 才會。",
+    "settings.push.toldHint": "安靜時間不會通知；而且只有設定成用通知告訴你的 Gems 才會發。",
     "settings.push.try": "試試看",
     "settings.push.tryHint": "現在就發一則通知到這台裝置。",
     "settings.push.tryNow": "發送",
@@ -64,9 +64,9 @@ export default {
     "settings.push.short.unsupported": "這個瀏覽器做不到",
     "settings.push.short.denied": "已封鎖",
     "settings.push.why.otherHost":
-      "這個網頁來自另一個 KT，不是你正在用的這個。請用這個 KT 自己的網址開啟，再到那裡打開。",
+      "這個頁面不是從你正在用的這個 KT 開啟的，而是從另一個。請用這個 KT 自己的網址開啟頁面，再在那裡打開通知。",
     "settings.push.why.insecure":
-      "瀏覽器只允許 https 網址，或執行 KT 的那台電腦使用這項功能。到「手機與遠端」把 KT 開放到網際網路，再用那個網址開啟。",
+      "瀏覽器只在 https 網址，或在執行 KT 的那台電腦上，才允許這項功能。到「手機與遠端」把 KT 開放到網際網路，再在這台裝置上用那個網址開啟。",
     "settings.push.why.homescreen":
       "iPhone 和 iPad 只有主畫面上的網頁能用：點「分享」，選「加入主畫面」，從那裡開啟 KT，再到這裡打開。",
     "settings.push.why.unsupported": "這個瀏覽器無法在網頁關閉時接收通知，無痕視窗也不行。",
@@ -82,7 +82,7 @@ export default {
     "settings.push.ended": "回复完成时",
     "settings.push.endedHint": "只通知你自己交代的事。",
     "settings.push.told": "Gems 有结果时",
-    "settings.push.toldHint": "安静时间不会通知，也只有设置用通知告诉你的 Gems 才会。",
+    "settings.push.toldHint": "安静时间不会通知；而且只有设置成用通知告诉你的 Gems 才会发。",
     "settings.push.try": "试试看",
     "settings.push.tryHint": "现在就发一条通知到这台设备。",
     "settings.push.tryNow": "发送",
@@ -99,9 +99,9 @@ export default {
     "settings.push.short.unsupported": "这个浏览器做不到",
     "settings.push.short.denied": "已阻止",
     "settings.push.why.otherHost":
-      "这个网页来自另一个 KT，不是你正在用的这个。请用这个 KT 自己的网址打开，再到那里开启。",
+      "这个页面不是从你正在用的这个 KT 打开的，而是从另一个。请用这个 KT 自己的网址打开页面，再在那里开启通知。",
     "settings.push.why.insecure":
-      "浏览器只允许 https 网址，或运行 KT 的那台电脑使用这项功能。到“手机与远程”把 KT 开放到互联网，再用那个网址打开。",
+      "浏览器只在 https 网址，或在运行 KT 的那台电脑上，才允许这项功能。到“手机与远程”把 KT 开放到互联网，再在这台设备上用那个网址打开。",
     "settings.push.why.homescreen":
       "iPhone 和 iPad 只有主屏幕上的网页能用：点“共享”，选“添加到主屏幕”，从那里打开 KT，再到这里开启。",
     "settings.push.why.unsupported": "这个浏览器无法在网页关闭时接收通知，无痕窗口也不行。",
@@ -111,22 +111,22 @@ export default {
   ja: {
     "settings.push.title": "KT を閉じている間も通知",
     "settings.push.hint":
-      "ページを閉じていても、スマホをロックしていても、あなたを待っていることがあればこの端末に通知します。ブラウザーの提供元のプッシュサービスを通りますが、内容は読まれません。",
+      "ページを閉じていても、スマホをロックしていても、あなたを待っていることがあればこのデバイスに通知します。ブラウザーの提供元のプッシュサービスを通りますが、内容は読まれません。",
     "settings.push.passing":
       "このアドレスは次に開くと変わるため、その後は通知を押しても開けません。自分のドメインか ngrok ならアドレスは変わりません。",
-    "settings.push.ended": "返答が終わったとき",
+    "settings.push.ended": "回答が終わったとき",
     "settings.push.endedHint": "自分で頼んだことだけです。",
-    "settings.push.told": "Gems に結果があるとき",
+    "settings.push.told": "Gems から結果の報告があるとき",
     "settings.push.toldHint":
       "通知を控える時間には届きません。KT の通知で知らせる設定の Gems だけです。",
     "settings.push.try": "試す",
-    "settings.push.tryHint": "この端末に今すぐ通知を送ります。",
+    "settings.push.tryHint": "このデバイスに今すぐ通知を送ります。",
     "settings.push.tryNow": "送る",
     "settings.push.sent": "送りました。まもなく表示されます。",
-    "settings.push.device": "端末",
+    "settings.push.device": "デバイス",
     "settings.push.other": "KT を閉じている間も通知を受け取ります。",
     "settings.push.remove": "外す",
-    "settings.push.trouble": "前回の通知は届きませんでした: {why}",
+    "settings.push.trouble": "前回の通知は届きませんでした：{why}",
     "settings.push.noService":
       "ブラウザーがプッシュサービスに接続できません。初めから無効のブラウザーや、遮断しているネットワークもあります。",
     "settings.push.openRemote": "スマホとリモート",
@@ -138,7 +138,7 @@ export default {
     "settings.push.why.otherHost":
       "このページは、使っている KT とは別の KT のものです。この KT 自身のアドレスで開き、そこでオンにしてください。",
     "settings.push.why.insecure":
-      "ブラウザーがこれを許すのは、https のアドレスか KT が動いているパソコンだけです。「スマホとリモート」で KT をインターネットに開き、そのアドレスをこの端末で使ってください。",
+      "ブラウザーがこれを許すのは、https のアドレスか KT が動いているコンピューターだけです。「スマホとリモート」で KT をインターネットに開き、そのアドレスをこのデバイスで使ってください。",
     "settings.push.why.homescreen":
       "iPhone と iPad ではホーム画面のページだけで使えます。「共有」から「ホーム画面に追加」を選び、そこから KT を開いて、ここでオンにしてください。",
     "settings.push.why.unsupported":
@@ -189,23 +189,23 @@ export default {
     "settings.push.hint":
       "Dieses Gerät meldet sich, wenn etwas auf dich wartet, auch bei geschlossener Seite oder gesperrtem Handy. Das läuft über den Push-Dienst des Browser-Herstellers, der nichts davon lesen kann.",
     "settings.push.passing":
-      "Diese Adresse ist beim nächsten Öffnen eine andere, dann führt eine Mitteilung ins Leere. Mit eigener Domain oder ngrok bleibt die Adresse gleich.",
+      "Diese Adresse ist beim nächsten Öffnen eine andere, dann führt eine Benachrichtigung ins Leere. Mit eigener Domain oder ngrok bleibt die Adresse gleich.",
     "settings.push.ended": "Wenn eine Antwort fertig ist",
     "settings.push.endedHint": "Nur bei dem, worum du selbst gebeten hast.",
     "settings.push.told": "Wenn ein Gems ein Ergebnis hat",
     "settings.push.toldHint":
-      "Nicht in seiner Ruhezeit, und nur wenn es dir Mitteilungen schicken darf.",
+      "Nicht in seiner Ruhezeit, und nur wenn es dir Benachrichtigungen schicken darf.",
     "settings.push.try": "Ausprobieren",
-    "settings.push.tryHint": "Schickt diesem Gerät jetzt eine Mitteilung.",
+    "settings.push.tryHint": "Schickt diesem Gerät jetzt eine Benachrichtigung.",
     "settings.push.tryNow": "Senden",
     "settings.push.sent": "Gesendet. Sie sollte gleich erscheinen.",
     "settings.push.device": "Ein Gerät",
-    "settings.push.other": "Bekommt auch Mitteilungen, während KT geschlossen ist.",
+    "settings.push.other": "Bekommt auch Benachrichtigungen, während KT geschlossen ist.",
     "settings.push.remove": "Entfernen",
-    "settings.push.trouble": "Die letzte Mitteilung kam nicht an: {why}",
+    "settings.push.trouble": "Die letzte Benachrichtigung kam nicht an: {why}",
     "settings.push.noService":
       "Der Browser erreicht seinen Push-Dienst nicht. In manchen Browsern ist er abgeschaltet, manche Netze sperren ihn.",
-    "settings.push.openRemote": "Handy und Fernzugriff",
+    "settings.push.openRemote": "Handy & Fernzugriff",
     "settings.push.short.otherHost": "Nicht für dieses KT",
     "settings.push.short.insecure": "Braucht https",
     "settings.push.short.homescreen": "Home-Bildschirm nötig",
@@ -214,12 +214,12 @@ export default {
     "settings.push.why.otherHost":
       "Die Seite stammt von einem anderen KT als dem, das du benutzt. Öffne dieses KT unter seiner eigenen Adresse und schalte es dort ein.",
     "settings.push.why.insecure":
-      "Browser erlauben das nur unter einer https-Adresse oder auf dem Computer, auf dem KT läuft. Öffne KT unter „Handy und Fernzugriff“ fürs Internet und benutze auf diesem Gerät diese Adresse.",
+      "Browser erlauben das nur unter einer https-Adresse oder auf dem Computer, auf dem KT läuft. Öffne KT unter „Handy & Fernzugriff“ fürs Internet und benutze auf diesem Gerät diese Adresse.",
     "settings.push.why.homescreen":
       "Auf iPhone und iPad geht das nur für Seiten auf dem Home-Bildschirm: Tippe auf „Teilen“, dann „Zum Home-Bildschirm“, öffne KT von dort und schalte es hier ein.",
     "settings.push.why.unsupported":
-      "Dieser Browser kann bei geschlossener Seite keine Mitteilungen empfangen, ein privates Fenster auch nicht.",
+      "Dieser Browser kann bei geschlossener Seite keine Benachrichtigungen empfangen, ein privates Fenster auch nicht.",
     "settings.push.why.denied":
-      "Mitteilungen sind für diese Adresse blockiert. Erlaube sie in den Website-Einstellungen des Browsers und öffne diese Seite neu.",
+      "Benachrichtigungen sind für diese Adresse blockiert. Erlaube sie in den Website-Einstellungen des Browsers und öffne diese Seite neu.",
   },
 }

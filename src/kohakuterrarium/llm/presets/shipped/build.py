@@ -22,12 +22,14 @@ def shipped(
     groups: dict[str, Group] | None = None,
     small: bool = False,
     instead: str | None = None,
+    takes: str = "",
     **fields: Any,
 ) -> Body:
     """A preset of ``model`` that works with ``context`` tokens of its ``window``.
 
     ``small`` marks the model for work beside a creature; ``instead`` makes the
-    preset one that is kept and not offered.
+    preset one that is kept and not offered; ``takes`` names what the model gets
+    beside text.
     """
     preset: Body = {
         "model": model,
@@ -42,6 +44,8 @@ def shipped(
         preset["variation_groups"] = groups
     if small:
         preset["background"] = True
+    if takes:
+        preset["takes"] = takes.split()
     if instead is not None:
         preset[SUCCESSOR] = instead
     return preset

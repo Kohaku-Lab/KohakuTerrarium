@@ -3,6 +3,9 @@
 // How the notes begin that KT puts behind a summary for the model.
 const NOTES_BEGIN = "[Your memory at this point"
 
+// The heading and the line KT writes over the user's messages behind a summary.
+const WORDS_BEGIN = /^### What The User Wrote\n[^\n]*$/m
+
 // Reasons of the server that say the same to a reader.
 const REASONS = {
   too_short: "nothing",
@@ -35,11 +38,21 @@ export function readSummary(event) {
   return { summary: points.slice(0, -added).join(""), withMemory: true }
 }
 
+/** The summary as a reader sees it: what KT wrote into it for the model stands in the reader's language. */
+export const summaryToRead = (t, summary) =>
+  summary.replace(WORDS_BEGIN, () => `### ${t("chat.row.youWrote")}\n${t("chat.row.youWroteNote")}`)
+
 /** Who wrote the summary, and the model that could not; nothing when the event does not say. */
 export function writerOf(event) {
   const name = event.llm_name || event.model || ""
   const failed = event.failed_model
   return { ...(name && { writtenBy: name }), ...(failed && { failedModel: failed }) }
+}
+
+/** What made KT compact, when nobody asked for it and it was not full, and the error that ended it. */
+export function whyOf(event) {
+  const { because, error } = event
+  return { ...(because && { because }), ...(error && { error }) }
 }
 
 /** The row that is still running, of `round` if there is one. */

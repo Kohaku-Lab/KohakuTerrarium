@@ -308,6 +308,7 @@ class TestApiIntegration:
         resp = client.get("/api/configs/server-info")
         assert resp.status_code == 200
         assert resp.json()["cwd"] == os.getcwd()
+        assert resp.json()["last_workdir"] == ""
 
         resp = client.get("/api/catalog/commands")
         assert resp.status_code == 200
@@ -3387,6 +3388,7 @@ terrarium:
         client.delete(f"{room}/decisions/msg_once")
         assert client.get(f"{room}/decisions").json()["messages"] == []
         assert client.put(f"{room}/decisions/msg_none").status_code == 404
+        assert client.post(f"{room}/stop").json() == {"stopped": False}
 
         # Sending to a channel that does not exist → 400.
         resp = client.post(

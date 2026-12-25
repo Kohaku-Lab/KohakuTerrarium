@@ -26,6 +26,7 @@ from kohakuterrarium.mcp_server.management import (
 )
 from kohakuterrarium.mcp_server.origins import answer_at
 from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.tunnel.cloudflared.program import kept_program
 from kohakuterrarium.serving.tunnel.cloudflared.temporary import TemporaryAddress
 from kohakuterrarium.serving.tunnel.openai.client import (
@@ -357,7 +358,7 @@ async def serve(store: EndpointStore, run_id: str) -> None:
         snapshot["instance_id"] = app.state.mcp_instance_id
         logging.getLogger("httpx").setLevel(logging.WARNING)
         logging.getLogger("httpcore").setLevel(logging.WARNING)
-        server = uvicorn.Server(
+        server = QuietServer(
             uvicorn.Config(
                 app,
                 access_log=False,

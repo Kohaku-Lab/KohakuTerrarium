@@ -7,13 +7,15 @@ again. User documentation: `docs/en/guides/gems.md`.
 gems/
 ├── record/      what is on disk, one folder per Gems: gem.json (model, settings), results;
 │                folder.py puts them together with the list, the diary and the news
-├── rhythm/      times (every way to write a time), plan (next_wake, due)
+├── rhythm/      times (every way to write a time), plan (next_wake, due), month (what a
+│                month uses: the guess, and from what it used)
 ├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
 │                session, turn, desk (its tools' other side)
 ├── places/      the chat apps a Gems is reached through: reads its session for the door
 │                of studio/chat, hears for it
 ├── creature/    the default creature of a Gems and of the sessions it starts
+├── uses.py      what a Gems used, and what a month of each rhythm uses with a model
 └── view.py      what HTTP clients are shown
 ```
 
@@ -26,7 +28,8 @@ gems/
 - `rhythm/plan.py:next_wake` is a pure function of the record and the present time. It
   returns a time for every state, at the latest on the local day after the last wake.
 - One process lets a Gems live: `host.py` holds the lock of its folder. The API server
-  keeps one `GemHost` per account engine (`api/gems/keeper.py`).
+  keeps one `GemHost` per account engine (`api/gems/keeper.py`), which looks again every minute.
+  A Gems of another process is refused by id and name, and its session is kept here too.
 - State that must survive is saved before a wake begins (`open_wake`), so a cut wake is
   found at the next start and counts as a failed one.
 - The live-session registry does not restore the session of a Gems (`keep` in
@@ -35,14 +38,21 @@ gems/
 - `keep` also names who keeps the session. The API marks its rows `kept_by`, and the
   page shows it in History only: elsewhere the row of the Gems stands for it.
 - `view.py` lists under `questions` what the creature of a Gems asks and nobody answered yet; `user_answers` answers one.
+  The result that rings for it has its id as `question` and counts as opened once it is over (`Desk.note_answers`).
+- A card of `ask` rings like a result (`Desk.ask`) with its title and text. While nobody has
+  answered it, a new version changes that result and does not ring (`Results.renew`).
 - Two managers write to each other by letters (`studio/manage/letters.py:write`), never into
   the session of the other one: a letter waits for the end of a rest or of a wake, and `LivingGem` holds
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
 - `host/traces.py` tells whether the commands of a wake left a commit, a branch or a changed
-  file; without that, and without a deed, the diary calls the wake `nothing`.
+  file; without that, and without a deed, the diary calls the wake `nothing`. A new note or
+  time of an entry of the list is no deed; the look back at the week is never `nothing`.
 - A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
+  Of the texts of earlier wakes `wake_text.shorter` leaves out the list and what ran then.
+- A missed time within `EARLY_S` before the first one of a day is that one: `GemState.early_at`
+  notes it, and the slot does not come again.
 - Every time that a Gems is told is by the clock of its user (`timezone`): what is told in
   `studio/manage` goes through `manage/clock.py:minute`.
 - A wake at a time of its own (`OF_ITS_DAY`), or without news, is told what changed since the

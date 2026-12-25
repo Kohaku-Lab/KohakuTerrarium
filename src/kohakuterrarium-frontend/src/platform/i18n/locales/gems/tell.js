@@ -135,14 +135,13 @@ export default {
       "聊天軟體沒有回應（{error}）。看看這台電腦有沒有連上網路，再試一次。",
     "gems.chat.check": "再檢查一次",
     "gems.chat.pair": "把這個代碼傳給 {name}：",
-    "gems.chat.placeCode": "要用在群組，把它加進去，在那裡寫一次：",
+    "gems.chat.placeCode": "要在群組裡用，先把它加進去，再在那裡寫一次：",
     "gems.chat.waits": "{count} 則在這裡等著送出。",
     "gems.chat.refused.not_now": "這個軟體目前不接受傳到那裡的訊息。",
     "gems.chat.pairQr": "配對連結的 QR code",
     "gems.chat.pairLink": "或打開這個連結",
     "gems.chat.write": "現在到 {app} 寫給它：私訊，或在頻道、群組裡寫 @{name}。",
-    "gems.chat.missed":
-      "KT 關著時你寫的話，{app} 不會保留。KT 開著時請再寫一次。",
+    "gems.chat.missed": "KT 關著時你寫的話，{app} 不會保留。KT 開著時請再寫一次。",
     "gems.chat.invite": "加到伺服器或群組",
     "gems.chat.disconnect": "中斷連接",
     "gems.chat.forget": "移除 {place}",
@@ -209,15 +208,14 @@ export default {
       "聊天软件没有回应（{error}）。看看这台电脑有没有连上网络，再试一次。",
     "gems.chat.check": "再检查一次",
     "gems.chat.pair": "把这个代码发给 {name}：",
-    "gems.chat.placeCode": "要用在群里，把它加进去，在那里写一次：",
+    "gems.chat.placeCode": "要在群里用，先把它加进去，再在那里写一次：",
     "gems.chat.waits": "{count} 条在这里等着发出。",
     "gems.chat.refused.not_now": "这个软件目前不接受发到那里的消息。",
     "gems.chat.pairQr": "配对链接的二维码",
     "gems.chat.pairLink": "或打开这个链接",
     "gems.chat.write": "现在到 {app} 写给它：私信，或在频道、群组里写 @{name}。",
-    "gems.chat.missed":
-      "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
-    "gems.chat.invite": "加到服务器或群",
+    "gems.chat.missed": "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
+    "gems.chat.invite": "添加到服务器或群",
     "gems.chat.disconnect": "断开连接",
     "gems.chat.forget": "移除 {place}",
     "gems.chat.mine": "只给我：整段对话都出现在这里",
@@ -241,7 +239,7 @@ export default {
     "gems.tell.chat": "チャットアプリ（Discord など）",
     "gems.tell.chatLater": "始めるとすぐに、この設定に進みます。",
     "gems.tell.whereHint":
-      "通知は KT を開いているとき、またはトレイにあるときに届きます。設定 → 通知で、KT を閉じているときの通知をオンにした端末には、そのときも届きます。",
+      "通知は KT を開いているとき、またはトレイにあるときに届きます。設定 → 通知で、KT を閉じているときの通知をオンにしたデバイスには、そのときも届きます。",
     "gems.tell.windowMarks":
       "ここでは KT の通知は表示されません。結果が出ると、KT のアイコンが知らせます。",
     "gems.tell.onlyDiary": "ここでは KT の通知は表示されません。結果は日記で確認できます。",
@@ -402,7 +400,7 @@ export default {
     "gems.tell.chat": "Eine Chat-App wie Discord",
     "gems.tell.chatLater": "Das richtest du ein, sobald es gestartet ist.",
     "gems.tell.whereHint":
-      "Mitteilungen kommen, solange KT offen ist oder im Infobereich läuft. Schaltest du sie unter Einstellungen → Mitteilungen auch für ein geschlossenes KT ein, bekommt dieses Gerät sie auch dann.",
+      "Benachrichtigungen kommen, solange KT offen ist oder im Infobereich läuft. Schaltest du sie unter Einstellungen → Benachrichtigungen auch für ein geschlossenes KT ein, bekommt dieses Gerät sie auch dann.",
     "gems.tell.windowMarks":
       "KT zeigt hier keine Benachrichtigungen. Gibt es ein Ergebnis, macht das Symbol von KT darauf aufmerksam.",
     "gems.tell.onlyDiary":

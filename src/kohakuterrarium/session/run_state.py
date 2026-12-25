@@ -47,6 +47,8 @@ STOP_CRASH = "crash"
 STOP_AWAY = "away"
 # It ran when the server went down, and the server is bringing it back.
 STOP_COMING = "coming"
+# Another KT process has it open.
+STOP_ELSEWHERE = "elsewhere"
 
 _frozen: set[str] = set()
 

@@ -40,6 +40,7 @@ class AgentStartupMixin:
     """Bring a built agent's modules up: ``start`` and the steps it runs."""
 
     _mcp_start: McpStart | None = None
+    _idle_compacting: asyncio.Task[None] | None = None
     spawn_for_plugin = staticmethod(spawn_child_agent)
 
     async def start(self) -> None:
@@ -103,6 +104,9 @@ class AgentStartupMixin:
             self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)
             self._termination_checker.start()
             self._watch_idle()
+        self._idle_compacting = asyncio.create_task(
+            self.idle_compaction.run(), name=f"idle_compaction_{self.config.name}"
+        )
 
         self._loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)
 

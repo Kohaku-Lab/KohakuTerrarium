@@ -3,14 +3,24 @@
 import { SCHEDULE } from "./schedule"
 
 const named = (list) => (list || []).map((one) => (typeof one === "string" ? one : one?.name))
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+/** A setting as text, its keys in one order. */
+export const settingText = (value) =>
+  JSON.stringify(value ?? null, (_, one) =>
+    one && typeof one === "object" && !Array.isArray(one)
+      ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : one,
+  )
+/** Whether two settings say the same; the order of keys says nothing. */
+export const same = (a, b) => settingText(a) === settingText(b)
 const isWaker = (tool) => tool?.type === "trigger"
 const isOn = (block) => block !== false && block?.enabled !== false
 
 const triggerFacts = (one) => {
   const given = { ...one, ...(one.options || {}) }
   const { interval, channel } = given
-  const times = SCHEDULE.filter((key) => given[key] != null).map((key) => [key, given[key]])
+  const times = [...SCHEDULE, "days"]
+    .filter((key) => given[key] != null)
+    .map((key) => [key, given[key]])
   return {
     type: one.type || "",
     name: one.name || "",

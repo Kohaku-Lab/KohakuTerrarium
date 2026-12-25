@@ -81,6 +81,7 @@ class HostNode:
             self.laboratory,
             self.session_dir / "mirror",
             is_here=lambda session_id: self.service.is_here(graph_id=session_id),
+            clock_ahead=self.laboratory.clock_ahead,
         )
         self._shelf = MessageShelf(self.session_dir / HOST_SHELF)
         self.service.messages.keep_on(self._shelf.line("typed"))
@@ -190,6 +191,7 @@ class HostNode:
         Again before the first worker joins: another process may have added to it.
         """
         self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+        self.record.renamed_channels.keep_on(self._shelf.line("renames"))
         self.record.deleted_channels.keep_on(self._shelf.line("channels"))
         self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
         self.record.line_limits.keep_on(self._shelf.line("limits"))

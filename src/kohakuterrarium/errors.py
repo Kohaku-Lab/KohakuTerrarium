@@ -383,6 +383,22 @@ class SessionLockedError(SessionError, ConflictError, RuntimeError):
         self.holder_pid = holder_pid
 
 
+class HeldUpError(KTError, RuntimeError):
+    """Code of a package that held up everything else in KT and was ended for it.
+
+    It ran for ``seconds`` without an ``await``; ``place`` is the line it was at.
+    """
+
+    def __init__(self, seconds: float, place: str = "") -> None:
+        at = f" at {place}" if place else ""
+        super().__init__(
+            f"its code ran for {seconds:.0f} s without an `await`{at}. Nothing else in "
+            "KT could go on meanwhile, so KT ended it. Long work belongs behind "
+            "`await`, for example `await asyncio.to_thread(function)`"
+        )
+        self.seconds, self.place = seconds, place
+
+
 class PluginBlockError(Exception):
     """Block a tool or sub-agent call and expose the reason as its result."""
 

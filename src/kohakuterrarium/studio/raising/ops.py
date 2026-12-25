@@ -54,13 +54,47 @@ async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str,
 
 @node_op("raising.before")
 async def before(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
-    return await Raising(service, **at).compared()
+    return await Raising(service, **at).compared_before()
 
 
 @node_op("raising.restore")
 async def restore(service: Any, *, at: dict[str, str], files: list[str]) -> dict:
     raising = Raising(service, **at)
     await raising.restore(files)
+    return await raising.look()
+
+
+@node_op("raising.generations")
+async def generations(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
+    return await Raising(service, **at).generations()
+
+
+@node_op("raising.go_back")
+async def go_back(service: Any, *, at: dict[str, str], generation: str) -> dict:
+    raising = Raising(service, **at)
+    await raising.go_back(generation)
+    await raising.end_comparison()
+    return await raising.look()
+
+
+@node_op("raising.compare")
+async def compare(service: Any, *, at: dict[str, str], left: str, right: str) -> dict:
+    raising = Raising(service, **at)
+    await raising.compare(left, right)
+    return await raising.look()
+
+
+@node_op("raising.say_to_both")
+async def say_to_both(service: Any, *, at: dict[str, str], messages: list[str]) -> dict:
+    raising = Raising(service, **at)
+    await raising.say_to_both(messages)
+    return await raising.look()
+
+
+@node_op("raising.end_comparison")
+async def end_comparison(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
+    raising = Raising(service, **at)
+    await raising.end_comparison()
     return await raising.look()
 
 
@@ -80,12 +114,17 @@ async def forget(service: Any, *, at: dict[str, str]) -> None:
 
 __all__ = [
     "before",
+    "compare",
+    "end_comparison",
     "forget",
+    "generations",
+    "go_back",
     "look",
     "marks",
     "open_session",
     "rename",
     "restore",
+    "say_to_both",
     "start_over",
     "work_in",
 ]

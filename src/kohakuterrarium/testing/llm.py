@@ -10,6 +10,7 @@ from typing import Any, AsyncIterator
 from kohakuterrarium.llm.base import ChatResponse, NativeToolCall
 from kohakuterrarium.llm.cache_lifetime import UNSTATED
 from kohakuterrarium.llm.message import Message
+from kohakuterrarium.llm.media.played import PLAYED
 from kohakuterrarium.llm.media.reference import (
     current_media_session_path,
     resolve_session_image_urls,
@@ -39,6 +40,9 @@ class ScriptedLLM:
 
     # The tools that the last answer calls, as every provider tells them.
     last_tool_calls: Sequence[NativeToolCall] = ()
+    # What the model takes beside text (see ``BaseLLMProvider``); None: pictures.
+    takes: Sequence[str] | None = None
+    plays = PLAYED
 
     def __init__(self, script: list[ScriptEntry] | list[str] | None = None):
         """Initialize from entries or strings, defaulting to one ``"OK"`` response."""
@@ -58,6 +62,8 @@ class ScriptedLLM:
         self.tool_log: list[list[str]] = []
         # Set to 0 for a provider whose cache never lasts until the next request.
         self.cache_seconds: float = UNSTATED
+        # The time in which a prompt is in the cache for sure; None: not known.
+        self.cache_promised: float | None = None
         # Whether a message may bring tools (see ``BaseLLMProvider``).
         self.adds_tools: bool = False
         # Provider-style usage of the most recent call; empty when unscripted.
@@ -69,6 +75,9 @@ class ScriptedLLM:
 
     def cache_lifetime(self) -> float:
         return self.cache_seconds
+
+    def cache_promise(self) -> float | None:
+        return self.cache_promised
 
     def takes_added_tools(self) -> bool:
         return self.adds_tools

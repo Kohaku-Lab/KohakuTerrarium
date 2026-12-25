@@ -87,6 +87,9 @@ class FrameDispatch:
         for creature in self.creatures.values():
             if creature.name == name:
                 return creature
+        for creature in self.creatures.values():
+            if name in creature.former_names:
+                return creature
         return None
 
     def input_waits(self, machine: str, why: str = "") -> None:
@@ -101,7 +104,16 @@ class FrameDispatch:
         )
         self.on_state("warning", said)
 
-    def _answer_settled(self, frame: dict) -> None:
+    def answer_waits(self, machine: str, why: str = "") -> None:
+        """An answer waits at the server; ``why`` when its machine is there."""
+        said = (
+            say("{why} · the answer waits for it", why=why)
+            if why
+            else say("{machine} gets the answer once it is back", machine=machine)
+        )
+        self.on_state("warning", said)
+
+    def answer_settled(self, frame: dict) -> None:
         """An answer arrived; what was typed for one that did not is shown again."""
         typed = self.typed_answers.pop(frame.get("event_id"), "")
         if frame.get("status") in (None, "accepted", "ok"):
@@ -129,11 +141,16 @@ class FrameDispatch:
 
     async def _look_for(self, name: str) -> None:
         """Read who is in the session; frames of one that is not are dropped."""
+        known = set(self.creatures)
         try:
             await self.follow_members()
         finally:
-            if self._by_name(name) is None:
+            creature = self._by_name(name)
+            if creature is None:
                 self._early.pop(name, None)
+            elif creature.creature_id in known:
+                # it has another name since
+                await self._catch_up(creature, name)
 
     async def _meet(self, creature: "RemoteCreature") -> None:
         """Draw a creature that is new here: its history, then what it did since."""
@@ -141,6 +158,12 @@ class FrameDispatch:
         try:
             if self.on_join is not None:
                 await self.on_join(creature)
+        finally:
+            await self._catch_up(creature, name)
+
+    async def _catch_up(self, creature: "RemoteCreature", name: str) -> None:
+        """Draw the frames that came under ``name`` while the creature was not known by it."""
+        try:
             while frames := self._early.get(name):
                 try:
                     await self._show(creature, frames.popleft())
@@ -183,7 +206,7 @@ class FrameDispatch:
             self.input_waits(frame.get("machine", ""))
             return
         if kind == "ui_reply_ack":
-            self._answer_settled(frame)
+            self.answer_settled(frame)
             return
         if kind == "widget_ack":
             self._click_settled(frame)

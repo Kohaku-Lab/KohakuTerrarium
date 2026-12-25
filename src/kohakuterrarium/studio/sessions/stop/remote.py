@@ -250,7 +250,11 @@ async def stop_session(
         session_id=session_id,
         waits_for=sorted(set(absent.values())),
     )
-    return stop_absent(service, absent, meta, end_conversation=end_conversation)
+    waiting = stop_absent(service, absent, meta, end_conversation=end_conversation)
+    if not set(absent.values()).isdisjoint(service.connected_nodes()):
+        # A machine that is just back is told once its creatures are listed.
+        await service.list_creatures()
+    return waiting
 
 
 def stop_absent(

@@ -4,7 +4,7 @@ Every operation takes ``account``, which is the :class:`Reach` as plain data: it
 ``folders`` are a :attr:`FolderScope.given`, None when every path may be named, and its
 ``server`` what the server knows of the settings the account sees; ``own_server`` is a
 :attr:`RunningServer.given`, None for an account that does not run this KT. The
-answer comes with the number of managers that are there.
+answer comes with the number of managers that are there and the ids of what they ask.
 """
 
 import asyncio
@@ -24,6 +24,9 @@ class Host(Protocol):
 
     def living(self) -> Sequence[Any]:
         """Those who are there now."""
+
+    def asks(self) -> Sequence[str]:
+        """The ids of the questions they put to the user in no session."""
 
     async def start(self) -> None: ...
 
@@ -114,7 +117,8 @@ class Hosts:
             ) -> dict[str, Any]:
                 host = await self._host_in(service, account)
                 answer = await run(host, **args)
-                return {"answer": answer, "living": len(host.living())}
+                there = {"living": len(host.living()), "asks": list(host.asks())}
+                return {"answer": answer, **there}
 
             # The registry tells two operations of the same name apart by these.
             ask.__module__, ask.__qualname__ = run.__module__, run.__qualname__

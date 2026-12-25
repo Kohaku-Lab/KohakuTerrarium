@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.compact.aim import Aim
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.compact.branch import (
     capture_compact_metadata,
@@ -18,7 +19,11 @@ from kohakuterrarium.core.compact.splice import (
     select_compact_boundary,
     splice_conversation,
 )
-from kohakuterrarium.core.compact.text import summary_input, what_follows
+from kohakuterrarium.core.compact.text import (
+    summary_input,
+    summary_request,
+    what_follows,
+)
 from kohakuterrarium.core.compact.words import with_words, words_in
 from kohakuterrarium.core.compact.writing import SummaryWriting
 from kohakuterrarium.core.known_files.record import keep_known_files, read_known_files
@@ -52,15 +57,23 @@ class CompactRound:
     """
 
     def __init__(
-        self, manager: "CompactManager", messages: list, boundary: int, size: int
+        self,
+        manager: "CompactManager",
+        messages: list,
+        boundary: int,
+        size: int,
+        aim: Aim,
     ) -> None:
         self._manager = manager
+        self._aim = aim
         self._conversation = manager._controller.conversation
         self._messages = messages
         self._boundary = boundary
         # Tokens of the request before it.
         self._size = size
         self._number = manager._compact_count + 1
+        # Why it began, where that is not plain; every notice of it has that.
+        self._why = {"because": aim.because} if aim.because else {}
         # What the end tells of the summary: its writer and what that took.
         self._written: dict[str, Any] = {}
         # Which recorded events the summary stands for.
@@ -71,7 +84,7 @@ class CompactRound:
         manager.tell(
             "compact_start",
             f"Compacting context (round {self._number})",
-            {"round": self._number},
+            {"round": self._number, **self._why},
         )
         self.task = asyncio.create_task(self._run())
         # A task that is cancelled before its first step runs none of its code.
@@ -107,7 +120,7 @@ class CompactRound:
         if reason not in ("cancelled", "sealed"):
             self._manager.rest()
         logger.info("Compact skipped", agent=self._manager._agent_name, reason=reason)
-        told = {"reason": reason, "round": self._number, **self._written}
+        told = {"reason": reason, "round": self._number, **self._why, **self._written}
         self._manager.tell("compact_skipped", message, told)
 
     async def _compact(self) -> None:
@@ -128,7 +141,8 @@ class CompactRound:
             live_turn_window(messages, boundary) if keeps_user else recent
         )
         text = await asyncio.to_thread(summary_input, captured)
-        summary = await self._summarize(text + what_follows(messages[boundary:]))
+        text += what_follows(messages[boundary:])
+        summary = await self._summarize(text, captured)
         summary = await self._with_what_must_stay(summary, captured, keeps_user)
 
         # No await until the end is told: the change and its record are one step.
@@ -183,15 +197,20 @@ class CompactRound:
                     self._metadata = metadata
                     return captured
 
-    async def _summarize(self, text: str) -> str:
-        """Have the summary written, and tell what that took and what went wrong."""
-        manager = self._manager
-        writing = SummaryWriting(
-            manager._llm, manager.summary_tokens, manager.config.max_tokens
-        )
+    async def _summarize(self, text: str, captured: list) -> str:
+        """Have the summary written, and tell what that took and what went wrong.
+
+        ``text`` is what ``captured`` says; a model that has read it is only asked.
+        """
+        manager, aim = self._manager, self._aim
+        writing = SummaryWriting(manager._llm, aim.summary, manager.config.max_tokens)
+        if aim.behind is not None:
+            staying = self._messages[self._boundary :]
+            asked = summary_request(captured, staying, aim.summary)
+            writing.ask_behind(aim.behind, asked)
         why = "The model answered with nothing"
         try:
-            if summary := await writing.write(text, manager.config.compact_model):
+            if summary := await writing.write(text, aim.compact_model):
                 return summary
         except Exception as e:
             also = ""
@@ -208,6 +227,10 @@ class CompactRound:
                     manager.on_used(writing.used)
         logger.error("Summary failed", agent=manager._agent_name, error=why)
         said = "Summarization failed, the context is unchanged"
+        if aim.because:
+            # Nobody waits for it, and what the user does next works as before.
+            self._written["error"] = why
+            raise _Skipped("summary_failed", said)
         manager.tell(
             "processing_error",
             f"[CompactError] {said}",
@@ -219,7 +242,7 @@ class CompactRound:
         self, summary: str, captured: list, keeps_user: bool
     ) -> str:
         """The summary with exact values it left out and with the user's own words."""
-        room = self._manager.carried_tokens
+        room = self._aim.carried
         summary = await asyncio.to_thread(
             carry_over, earlier_summary(captured), summary, room
         )
@@ -267,6 +290,7 @@ class CompactRound:
             f"Context auto-compact done (round {self._number})",
             {
                 **self._metadata,
+                **self._why,
                 "summary": noted.text,
                 NOTES_CHARS: noted.added,
                 **self._written,

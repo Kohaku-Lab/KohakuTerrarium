@@ -832,10 +832,19 @@ class Terrarium:
             )
         )
 
-    async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
-        """Rename a local channel while retaining its live delivery queues."""
+    async def rename_channel(
+        self, graph: GraphRef, old: str, new: str, *, team: Collection[str] = ()
+    ) -> str:
+        """Rename a local channel while retaining its live delivery queues.
+
+        ``team`` are the graphs, on any machine, that rename it too; without them a
+        channel shared with other machines is refused.
+        """
         gid = self._resolve_graph_id(graph)
-        name = rename_live_channel(self, gid, old, new)
+        name = rename_live_channel(self, gid, old, new, shared=bool(team))
+        broadcast = getattr(self, "_broadcast_adapter", None)
+        if team and broadcast is not None:
+            broadcast.rename({gid, *team}, old, name)
         await _checkpoint.checkpoint(self, gid)
         return name
 
@@ -917,15 +926,17 @@ class Terrarium:
         receiver: CreatureRef,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> "DisconnectionResult":
         """Drop a sender → receiver link.  May split a graph.
 
         When ``channel`` is None, every sender→receiver edge is
-        unwired.  Body lives in
+        unwired.  Others who listen go on hearing the sender; those on
+        other machines listen to ``heard_elsewhere``.  Body lives in
         ``terrarium.channel_lifecycle.disconnect_creatures``.
         """
         result = await _lifecycle.disconnect_creatures(
-            self, sender, receiver, channel=channel
+            self, sender, receiver, channel=channel, heard_elsewhere=heard_elsewhere
         )
         graph_ids = (
             graph.graph_id
@@ -1067,6 +1078,7 @@ class Terrarium:
         strict: bool = True,
         start: bool = True,
         session: "bool | str | Path | SessionStore | None" = None,
+        session_name: str = "",
         creature_builder=None,
         created_ids: list[str] | None = None,
         io: str = "config",
@@ -1075,7 +1087,8 @@ class Terrarium:
     ) -> GraphTopology:
         """Apply a terrarium recipe into this engine.
 
-        ``session`` follows ``add_creature`` and creates one graph store.
+        ``session`` follows ``add_creature`` and creates one graph store, which is
+        called ``session_name`` from its first record on.
         ``created_ids`` collects only creatures added by this call.
         ``on_applied`` runs after the members are in place and before the
         checkpoint; if it raises, the whole application rolls back.
@@ -1091,6 +1104,7 @@ class Terrarium:
                 strict=strict,
                 start=start,
                 session=session,
+                session_name=session_name,
                 creature_builder=creature_builder,
                 created_ids=created_ids,
                 io=io,
@@ -1109,6 +1123,7 @@ class Terrarium:
         strict: bool,
         start: bool,
         session: "bool | str | Path | SessionStore | None",
+        session_name: str,
         creature_builder: Any,
         created_ids: list[str] | None,
         io: str,
@@ -1135,7 +1150,11 @@ class Terrarium:
         async def open_session(graph: GraphTopology) -> None:
             nonlocal minted
             minted = await _autosession.mint_for_recipe(
-                self, graph.graph_id, recipe=recipe, session=session
+                self,
+                graph.graph_id,
+                recipe=recipe,
+                session=session,
+                name=session_name,
             )
 
         kwargs["before_start"] = open_session

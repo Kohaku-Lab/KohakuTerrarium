@@ -40,6 +40,7 @@ from kohakuterrarium.studio.persistence.session_index.store import (
     SessionIndexPage,
 )
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -66,7 +67,7 @@ __all__ = [
 
 
 # Keeping the derived sidecar beside sessions makes directory moves
-# self-contained.
+# self-contained; for sessions on a share it is on this computer.
 _SIDECAR_NAME = ".kt-index.kvault"
 
 # Completed bootstraps use incremental reconciliation on later starts.
@@ -78,7 +79,7 @@ _BETWEEN_SECONDS = 0.002
 
 def sidecar_path_for(session_dir: Path) -> Path:
     """Return the canonical sidecar path for a session directory."""
-    return session_dir / _SIDECAR_NAME
+    return on_this_computer(session_dir) / _SIDECAR_NAME
 
 
 _singletons: dict[str, SessionIndex] = {}
@@ -131,7 +132,6 @@ def get_session_index_default(session_dir: Path | None = None) -> SessionIndex:
 
 def _first_look(instance: SessionIndex, *, full: bool, behind: bool = False) -> None:
     """Bring ``instance`` up to the files, for the first time in this process."""
-    folder = Path(instance.path).parent
 
     def on_read(done: int, total: int) -> None:
         instance.reading = IndexReading(done, total, instance.replaces_older)
@@ -142,7 +142,7 @@ def _first_look(instance: SessionIndex, *, full: bool, behind: bool = False) -> 
     try:
         one_reader = {"workers": 1} if behind else {}
         report = _run_reconcile(
-            instance, folder, full=full, on_read=on_read, **one_reader
+            instance, instance.session_dir, full=full, on_read=on_read, **one_reader
         )
         if not report.aborted:
             instance.meta_put(_BOOTSTRAP_FLAG, "1")
@@ -163,7 +163,7 @@ def _read_behind(instance: SessionIndex) -> None:
             _first_look(instance, full=False, behind=True)
             if instance._startup_reconciled:
                 # What came or went meanwhile.
-                _run_reconcile(instance, Path(instance.path).parent)
+                _run_reconcile(instance, instance.session_dir)
     except Exception:
         logger.exception("session index not brought up to date")
     finally:
@@ -190,8 +190,8 @@ def open_session_index(session_dir: Path | None = None) -> SessionIndex:
         if cached is not None:
             cached.ready()
             return cached
-        sidecar = sidecar_path_for(folder.expanduser().resolve(strict=False))
-        instance = SessionIndex(sidecar)
+        folder = folder.expanduser().resolve(strict=False)
+        instance = SessionIndex(sidecar_path_for(folder), folder)
         _singletons[cache_key] = instance
         return instance
 

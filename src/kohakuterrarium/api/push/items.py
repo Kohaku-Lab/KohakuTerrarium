@@ -24,9 +24,10 @@ class Item:
     the newest result of a Gems that nobody opened (``told``).
 
     ``row`` is the id of its session in the list, ``scope`` the one a page opens it by,
-    ``names`` all it is known by there. ``how`` is the state the turn ended in, ``more``
+    ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
     how many other results wait beside this one, ``since`` the time from which a result
-    may be told; 0 where the list does not say it.
+    may be told; 0 where the list does not say it. ``here``: whether its session runs in
+    this server, and is not only read from its file.
     """
 
     id: str
@@ -41,12 +42,15 @@ class Item:
     how: str = ""
     more: int = 0
     since: float = 0.0
+    here: bool = True
+    saved: str = ""
 
 
 @dataclass(frozen=True)
 class Read:
     """One reading of the list: what waits and which turns ended, and the ids of the
-    sessions. ``unclear`` ones may have questions that were not read; ``asked`` is when a
+    sessions. ``unclear`` ones may have questions that were not read, as on a machine that is
+    away; ``asked`` is when a
     person last asked each for something, and of a Gems its result that rang last."""
 
     items: dict[str, Item]
@@ -110,6 +114,7 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
         session=_name_of(row),
         who=str(turn.get("creature") or ""),
         how=state,
+        saved=str(row.get("saved_name") or ""),
     )
 
 
@@ -132,9 +137,11 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 who=str(one.get("creature") or ""),
                 tool=str(one.get("tool") or ""),
                 text=str(one.get("text") or ""),
+                here=bool(row.get("is_live")),
+                saved=str(row.get("saved_name") or ""),
             )
         if not row.get("is_live") or row.get("turn") is None:
-            if row.get("is_live"):
+            if row.get("is_live") or row.get("is_away"):
                 unclear.add(row_id)
             if row_id in asked:
                 now[row_id] = asked[row_id]
@@ -167,6 +174,11 @@ def outside_items(symbionts: list[dict[str, Any]]) -> dict[str, Item]:
                 text=asked["text"],
             )
     return found
+
+
+def is_elsewhere(gem: dict[str, Any]) -> bool:
+    """Whether another server has this Gems, so that its row does not tell its results."""
+    return gem["state"] == "elsewhere"
 
 
 def told_items(
@@ -215,6 +227,7 @@ __all__ = [
     "Item",
     "Read",
     "end_id",
+    "is_elsewhere",
     "outside_items",
     "read_items",
     "told_items",

@@ -10,7 +10,7 @@
       <p v-if="note" class="m-0 text-[13px] leading-[19px] text-warm-700 dark:text-warm-200" data-test="history-note">{{ note }}</p>
       <dl v-if="row.lastUser || row.lastReply" class="kt-v2-canvas m-0 px-3 py-2 rounded-[10px] flex flex-col gap-1 text-[13.5px] leading-[19px] text-warm-800 dark:text-warm-100" data-test="history-last">
         <div v-if="row.lastUser" class="line-clamp-2 [overflow-wrap:anywhere]">
-          <dt class="inline mr-1.5 font-medium text-warm-600 dark:text-warm-400">{{ t("chat.you") }}</dt>
+          <dt class="inline mr-1.5 font-medium text-warm-600 dark:text-warm-400">{{ row.lastUserBy || t("chat.you") }}</dt>
           <dd class="inline m-0">{{ plainLine(row.lastUser) }}</dd>
         </div>
         <div v-if="row.lastReply" class="line-clamp-2 [overflow-wrap:anywhere]">
@@ -54,15 +54,15 @@ const props = defineProps({
 })
 defineEmits(["close", "act", "read"])
 
-const HINTS = ["crashed", "shutdown", "coming", "away"]
+const HINTS = ["crashed", "shutdown", "coming", "away", "elsewhere"]
 
 const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const about = computed(() => {
   const { row } = props
-  const what = [recentTitle(row), row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
-  const where = [row.projectName || row.pwd, machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
-  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.givenBy && t("give.from", { name: row.givenBy }), row.migratedFrom && t("lab.history.migrated")]
+  const what = [recentTitle(row), !row.studio && row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
+  const where = [row.projectName || (!row.studio && row.pwd), machineText(row, t), row.lastActive && momentLabel(row.lastActive, locale.value)]
+  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.studio && t(`history.studio.${row.studio.part}`, { name: row.studio.creature }), row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.givenBy && t("give.from", { name: row.givenBy }), row.migratedFrom && t("lab.history.migrated")]
   return [what, where, from].map((line) => [...new Set(line.filter(Boolean))].join(" · ")).filter(Boolean)
 })
 const note = computed(() => {

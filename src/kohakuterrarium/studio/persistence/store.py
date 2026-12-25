@@ -57,6 +57,7 @@ from kohakuterrarium.utils import drive_migration_lock
 from kohakuterrarium.utils.config_dir import saved_sessions_dir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.path import coerce_fs_path
+from kohakuterrarium.utils.file.share import on_this_computer
 from kohakuterrarium.utils.logging import get_logger
 
 screen_pictures = deferred_module("kohakuterrarium.screen.kept")
@@ -103,7 +104,8 @@ def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
     try:
         groups = session_file_groups(session_dir)
         older = {found.place for group in groups for found in group[1:]}
-        for folder in (session_dir, session_dir / MIRROR_FOLDER):
+        folders = (session_dir, session_dir / MIRROR_FOLDER)
+        for folder in dict.fromkeys((*folders, *map(on_this_computer, folders))):
             for kind, size in _sizes_in(folder, older):
                 sizes[kind] += size
     except OSError as exc:

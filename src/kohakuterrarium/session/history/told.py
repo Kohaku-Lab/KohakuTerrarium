@@ -9,7 +9,9 @@ says the same words.
 from collections.abc import Collection, Iterable
 from typing import Any
 
+from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.slips import SLIPS_KEY
+from kohakuterrarium.core.jobs.ending import Ending, put_before
 from kohakuterrarium.llm.message import Message, content_parts_to_dicts
 from kohakuterrarium.session.store.events.digest import job_of
 
@@ -101,8 +103,7 @@ def told_once(
     in_text = {
         str(event.get("tool_call_id") or job_of(event))
         for event in events
-        if event.get("type") == "tool_call"
-        and job_of(event) in told - untold - answered
+        if event.get("type") == "tool_call" and job_of(event) in told - answered
     }
     promised = {
         job
@@ -152,6 +153,41 @@ def place_ahead(messages: list[dict[str, Any]], begun: int) -> int:
     return at
 
 
+def tell_uncalled(messages: list[dict[str, Any]], endings: dict[int, Ending]) -> None:
+    """Tell each result whose call no answer holds as one that comes by itself.
+
+    Calls written in the text of an answer have such results. They stand behind the
+    results that answer a call. ``endings`` are by the ``id()`` of the messages.
+    """
+    called = {
+        call.get("id")
+        for message in messages
+        for call in message.get("tool_calls") or ()
+    }
+    kept: list[dict[str, Any]] = []
+    waiting: list[dict[str, Any]] = []
+    for message in messages:
+        ending = endings.get(id(message))
+        if ending is None or message["tool_call_id"] in called:
+            if message["role"] != "tool":
+                kept += waiting
+                waiting = []
+            kept.append(message)
+            continue
+        content = put_before(ending.delivery_line(), ending.told())
+        told = {"role": "user", "content": content}
+        if "metadata" in message:
+            told["metadata"] = {
+                **message["metadata"],
+                "origin_known": False,
+                "delivered": True,
+                "kind": TOOL_FEEDBACK_KIND,
+                "job_ids": [ending.job_id],
+            }
+        waiting.append(told)
+    messages[:] = kept + waiting
+
+
 def in_call_order(messages: list[dict[str, Any]], running: Collection[int]) -> None:
     """Order the results behind each answer as its calls.
 
@@ -181,6 +217,7 @@ __all__ = [
     "in_call_order",
     "place_ahead",
     "running_words",
+    "tell_uncalled",
     "told_message",
     "told_once",
     "told_row",

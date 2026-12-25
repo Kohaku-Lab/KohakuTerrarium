@@ -20,6 +20,11 @@ class PromptLine:
         self._standing, self._pushed = prompt, ""
         self._screen = sys.stdout
 
+    @property
+    def prompt(self) -> str:
+        """The prompt that waits for a line; "" for none."""
+        return self._standing or self._pushed
+
     def was_read(self) -> None:
         """The person ended the line."""
         self._standing = self._pushed = ""

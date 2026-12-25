@@ -503,6 +503,8 @@ _STREAM_METADATA_KEYS = (
     "messages_compacted",
     "notes_chars",
     "failed_model",
+    # What made KT compact by itself in an idle time.
+    "because",
     "session_id",
     "llm_name",
     "model",

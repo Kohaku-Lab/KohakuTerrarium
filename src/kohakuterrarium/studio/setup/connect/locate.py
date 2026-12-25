@@ -10,6 +10,7 @@ from kohakuterrarium.studio.setup.connect import check
 from kohakuterrarium.studio.setup.connect.request import Target
 from kohakuterrarium.studio.setup.problems import problem
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.outside.clients import async_client
 
 httpx = deferred_module("httpx")
 
@@ -57,7 +58,7 @@ async def _takes_requests(place: Target) -> bool:
     key = place.key or NO_KEY
     headers = {"Authorization": f"Bearer {key}"}
     try:
-        async with httpx.AsyncClient(timeout=_ASK_SECONDS, headers=headers) as client:
+        async with async_client(timeout=_ASK_SECONDS, headers=headers) as client:
             response = await client.post(f"{place.base_url}/{path}", json={})
     except httpx.HTTPError:
         # The list was asked a moment before: the address itself is not at fault.

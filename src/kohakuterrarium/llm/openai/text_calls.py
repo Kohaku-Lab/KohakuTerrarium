@@ -42,6 +42,9 @@ _PARAMETER = re.compile(
     r"<parameter=([^>\s]+)>\n?(.*?)\n?(?:</parameter>|(?=<parameter=)|\Z)", re.DOTALL
 )
 _FENCE = re.compile(r"\s*```[a-z_]*\s*\n")
+# A code block that many small models put around their calls, up to the first call.
+_OPENED_FENCE = re.compile(r"(?:```[a-z_]*\s*|`{1,2})\Z")
+_FENCE_MARK = "```"
 _BARE = '{"name":"'
 # Braces that a small model forgets at the end.
 _FORGOTTEN = ("", "}", "}}")
@@ -132,6 +135,10 @@ class TextCalls:
         self._state = "begin" if bare else "text"
         self._held = ""
         self._name = ""
+        # The code block that was opened around the calls, not shown.
+        self._fence = ""
+        # How many fences the text shown so far has: an odd one is still open.
+        self._fences = 0
         self.calls: list[dict[str, str]] = []
 
     def feed(self, text: str) -> str:
@@ -150,12 +157,16 @@ class TextCalls:
                 self._state, self._name, self._held = "text", "", after
                 shown += self._take(body, f"{_OPEN}{body}{_CLOSE}")
                 continue
+            if self._fence and not self._past_fence():
+                return shown
             before, opened, after = self._held.partition(_OPEN)
             if not opened:
                 kept = _begun(before)
                 self._held = before[len(before) - kept :]
-                return shown + before[: len(before) - kept]
-            shown += before
+                seen = before[: len(before) - kept]
+                self._fences += seen.count(_FENCE_MARK)
+                return shown + seen
+            shown += self._without_fence(before)
             self._state, self._held = "call", after
 
     def rest(self) -> str:
@@ -167,7 +178,7 @@ class TextCalls:
             case "begin":
                 body = _FENCE.sub("", held, count=1).strip().removesuffix("```")
                 return self._take(body, held)
-        return held
+        return "" if self._fence and _FENCE_MARK.startswith(held.strip()) else held
 
     @property
     def writing(self) -> str:
@@ -188,6 +199,28 @@ class TextCalls:
         found = _ARGUMENTS.search(self._held)
         return self._held[found.end() :] if found else ""
 
+    def _past_fence(self) -> bool:
+        """Leave out the end of the code block around the calls, once it is there."""
+        text = self._held.lstrip()
+        if text.startswith(_FENCE_MARK):
+            self._fence, self._held = "", text.removeprefix(_FENCE_MARK)
+        elif _FENCE_MARK.startswith(text) or _OPEN.startswith(text):
+            return False
+        elif text.startswith(_OPEN):
+            self._held = text
+        else:
+            self._fence = ""
+        return True
+
+    def _without_fence(self, before: str) -> str:
+        """``before`` a call, without a code block that begins at its end."""
+        found = _OPENED_FENCE.search(before)
+        is_open = (self._fences + before.count(_FENCE_MARK)) % 2
+        if found and found[0].startswith(_FENCE_MARK) and is_open:
+            before, self._fence = before[: found.start()], found[0]
+        self._fences += before.count(_FENCE_MARK)
+        return before
+
     def _may_be_bare(self) -> bool:
         text = self._held.lstrip()
         if text.startswith("```"[: len(text)]):
@@ -205,7 +238,10 @@ class TextCalls:
         for name, arguments in found:
             call_id = f"call_{uuid4().hex[:12]}"
             self.calls.append({"id": call_id, "name": name, "arguments": arguments})
-        return "" if found else whole
+        if found:
+            return ""
+        fence, self._fence = self._fence, ""
+        return fence + whole
 
     def _read(self, body: str) -> list[tuple[str, str]]:
         for end in _FORGOTTEN:
@@ -254,7 +290,9 @@ def _call_of(row: Any) -> tuple[str, str] | None:
 def _begun(text: str) -> int:
     """How many characters at the end of ``text`` may begin a call."""
     sizes = range(min(len(_OPEN) - 1, len(text)), 0, -1)
-    return next((n for n in sizes if text.endswith(_OPEN[:n])), 0)
+    size = next((n for n in sizes if text.endswith(_OPEN[:n])), 0)
+    fence = _OPENED_FENCE.search(text[: len(text) - size])
+    return size + (len(fence[0]) if fence else 0)
 
 
 __all__ = ["TextCalls", "with_calls_in_text"]

@@ -10,7 +10,7 @@ node; a session with no folder is unassigned.
 import os
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -173,6 +173,7 @@ class ProjectView:
         self._by_id: dict[str, ProjectRoot] = {}
         self._resolved: dict[Location, ProjectRoot | None] = {}
         self._locations: dict[str | None, set[Location]] = defaultdict(set)
+        self._groups = groups
         self.unassigned = _Counts()
         live_pairs = [(str(n or ""), str(p or "")) for n, p in live]
         for record in records:
@@ -243,6 +244,13 @@ class ProjectView:
                     break
         self._resolved[raw] = found
         return found
+
+    def latest_folders(self, node: str) -> Iterator[str]:
+        """The folders of projects that sessions on ``node`` worked in, the last first."""
+        worked = sorted(self._groups.items(), key=lambda one: one[1][1], reverse=True)
+        for raw, _ in worked:
+            if normalize_node(raw[0]) == node and self.resolve(*raw) is not None:
+                yield normalize_path(raw[1], node)[0]
 
     def get(self, project_id_: str) -> ProjectRoot | None:
         return self._by_id.get(project_id_)

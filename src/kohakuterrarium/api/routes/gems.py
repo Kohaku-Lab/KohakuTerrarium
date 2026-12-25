@@ -72,6 +72,17 @@ async def gem_options(gems: AccountManagers = Depends(get_gems)) -> dict[str, An
     return await gems.ask("options")
 
 
+@router.get("/options/month")
+async def gem_month(
+    model: str = "", gem: str = "", gems: AccountManagers = Depends(get_gems)
+) -> dict[str, Any]:
+    """By rhythm, about what a month uses: tokens, and money where it is paid by use.
+
+    ``model`` left out: the one the Gems ``gem`` has, or a new one gets.
+    """
+    return await gems.ask("month", model=model, gem_id=gem)
+
+
 @router.get("/{gem_id}")
 async def show_gem(
     gem_id: str, gems: AccountManagers = Depends(get_gems)

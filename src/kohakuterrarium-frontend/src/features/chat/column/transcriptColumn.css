@@ -125,6 +125,9 @@
   margin-left: 0;
   padding-inline: 0;
 }
+.kt-v2-transcript--narrow :deep(.kt-answer-width) {
+  max-width: none;
+}
 /* The rows of a channel set their own distances. */
 .kt-v2-transcript--room :deep(.kt-conversation-list) {
   gap: 0;

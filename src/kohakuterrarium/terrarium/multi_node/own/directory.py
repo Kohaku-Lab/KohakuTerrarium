@@ -38,6 +38,8 @@ class OwnDirectory:
     about: Mapping[str, Any] = field(default_factory=dict)
     # The node has ended until somebody needs it, and brings all of this back then.
     asleep: bool = False
+    # Whether the process that runs now said this, and not the one before it.
+    is_current: bool = False
     # A graph that ended -> the one its creatures were in after that.
     went_on: dict[str, str] = field(default_factory=dict)
     # Called after a report, with the ids of the graphs that changed or went.
@@ -54,6 +56,7 @@ class OwnDirectory:
         if report.get("full"):
             changed |= set(self.graphs)
             self.graphs = {}
+            self.is_current = True
         for graph_id, one in packed.items():
             if one is None:
                 self.graphs.pop(graph_id, None)

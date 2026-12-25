@@ -489,12 +489,16 @@ class TestNodeProcessIntegration:
             assert "You help." in get(f"{creature}/system-prompt")["text"]
             assert get("/api/sessions/active")[0]["session_id"] == sid
             url = f"/api/sessions/active/terrariums/{sid}/rename"
-            assert client.post(url, json={"name": "Walk"}).status_code == 200
+            with _open_sessions_page(client) as shows:
+                assert client.post(url, json={"name": "Walk"}).status_code == 200
+                shows(lambda: row_of(sid)["title"] == "Walk")
             assert get("/api/sessions/active")[0]["name"] == "Walk"
             # The process of the creatures writes the list of saved sessions too.
             assert get("/api/sessions")["sessions"][0]["title"] == "Walk"
             title = f"/api/sessions/{row_of(sid)['saved_name']}/title"
-            assert client.put(title, json={"title": "Stroll"}).status_code == 200
+            with _open_sessions_page(client) as shows:
+                assert client.put(title, json={"title": "Stroll"}).status_code == 200
+                shows(lambda: row_of(sid)["title"] == "Stroll")
             assert get("/api/sessions")["sessions"][0]["title"] == "Stroll"
             assert client.put(title, json={"title": "Walk"}).status_code == 200
 
@@ -666,6 +670,9 @@ class TestNodeProcessIntegration:
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
             assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            names = [one.name for one in keeper.log_paths[0].parent.iterdir()]
+            for pid in (first_pid, keeper.status.pid):
+                assert sum(f"_pid{pid}_" in name for name in names) == 1
             ended = [
                 i for i, one in enumerate(frames) if "process ended" in one["text"]
             ]

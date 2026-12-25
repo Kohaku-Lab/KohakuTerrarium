@@ -32,6 +32,11 @@ import httpx
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.live.run_classes import (
+    INTERRUPTED,
+    read_run_classes,
+    read_waiting_inputs,
+)
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until_sync
@@ -267,7 +272,8 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
             lambda: server.get("/api/lab/status")["clients"], what="bay", timeout=60
         )
         mika = add(server, host, "mika", "_host")
-        connect(server, mika, add(server, host, "otto", "_host"))
+        otto = add(server, host, "otto", "_host")
+        connect(server, mika, otto)
         ren = add(server, bay, "ren", "bay", typed="ren")
         ours, called = room(server)[0], "ren"
         # Whichever is listed first, they are called as a person called one of them, or
@@ -281,8 +287,10 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         connect(server, ren, (ours, mika[1]))
         assert titles(server) == [called]
         # Apart again, each has its own name.
-        ends = {"sender": ren[1], "receiver": mika[1], "channel": "plan"}
-        server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
+        # Otto hears the channel too.
+        for listener in (mika, otto):
+            ends = {"sender": ren[1], "receiver": listener[1], "channel": "plan"}
+            server.post(f"/api/sessions/topology/{room(server)[0]}/disconnect", ends)
         wait_until_sync(lambda: titles(server) == alone, what=f"{alone} again")
         connect(server, ren, (ours, mika[1]))
         connect(server, mika, ren)
@@ -540,6 +548,12 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                 lambda: "Tell me all" in str(server.get(at)), what="solo to begin"
             )
             type_to(server, solo, "And then?")
+            (copy,) = [p for p in host.sessions(".kohakutr") if solo[0] in p.name]
+            wait_until_sync(
+                lambda: read_run_classes(copy) == {"solo": INTERRUPTED}
+                and read_waiting_inputs(copy).get("solo"),
+                what="the turn of solo and what waits for it to be noted",
+            )
             desk.kill()
             here(server, "bay")
             assert server.get(of_solo)["stop_reason"] == "away"
@@ -590,8 +604,12 @@ def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
                     what="what was typed to it",
                 )
                 assert team_of(server, tom).keys() == {"tom", "lea"}
+                # What was typed is read with the turn that goes on, or right after it.
                 wait_until_sync(
-                    lambda: said(server, solo)[-1:] == ["Here is the rest."],
+                    lambda: all(
+                        one in str(said(server, solo))
+                        for one in ("Here is the rest.", "And then?")
+                    ),
                     what="solo to go on",
                     timeout=60,
                 )

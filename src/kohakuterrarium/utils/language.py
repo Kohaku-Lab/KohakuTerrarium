@@ -96,6 +96,17 @@ def other_languages(entry: Any) -> dict[str, str]:
     return {language: text for language, text in pairs if language and text}
 
 
+def with_words(
+    schema: dict[str, Any], words: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """The options of ``schema``, each with what ``words`` says of it in other languages
+    as ``i18n``."""
+    return {
+        option: {**(spec or {}), "i18n": words[option]} if option in words else spec
+        for option, spec in schema.items()
+    }
+
+
 def _are_texts(*values: Any) -> bool:
     return all(isinstance(value, str) for value in values)
 
