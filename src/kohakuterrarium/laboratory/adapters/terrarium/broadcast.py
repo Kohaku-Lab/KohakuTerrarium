@@ -267,13 +267,24 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if one[0] in graphs and one[3] in graphs[one[0]].channels
         ]
 
+    def beside(self, graph_id: str, channel: str) -> set[str]:
+        """The other graphs here that hear the same channel of a peer: they are parts of
+        one team, and what is said in one is heard in all."""
+        found: set[str] = set()
+        for (_peer, _graph, name), targets in self._targets.items():
+            if name == channel:
+                fed = set().union(*(self._fed(*one, name) for one in targets.items()))
+                found |= fed if graph_id in fed else set()
+        return found - {graph_id}
+
     def forward_send(
         self,
         graph_id: str,
         channel: str,
         wire_message: dict[str, Any],
     ) -> Coroutine[Any, Any, dict[str, Delivery]]:
-        """Forward a local channel message to every peer that is subscribed now.
+        """Forward a local channel message to every peer that is subscribed now, and to
+        the graphs here that are parts of the same team.
 
         Returns how it fared with each. A peer out of reach stays subscribed and
         gets the message when it is back; one that no longer listens does not. The
@@ -292,6 +303,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         store = self._engine._session_stores.get(graph_id)
         path = getattr(store, "path", None)
         session = str(path) if path else None
+        await self._send_beside(graph_id, channel, wire_message, session)
         outcomes = await asyncio.gather(
             *(
                 self._held.send(
@@ -301,6 +313,25 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             )
         )
         return {peer: how for (peer, _known_as), how in zip(peers, outcomes)}
+
+    async def _send_beside(
+        self,
+        graph_id: str,
+        channel: str,
+        wire_message: dict[str, Any],
+        session: str | None,
+    ) -> None:
+        """Send a message of a graph into the same channel of those ``beside`` it."""
+        graphs = self.beside(graph_id, channel)
+        if not graphs:
+            return
+        content = await asyncio.to_thread(
+            with_pictures, wire_message.get("content"), session
+        )
+        environments = self._engine._environments
+        channels = [environments[one].shared_channels.get(channel) for one in graphs]
+        await self._send_into(channels, {**wire_message, "content": content})
+        await self._until_kept(graphs)
 
     def keep_on(self, shelf: MessageShelf) -> None:
         """Keep messages that wait on disk, and go on with those of before."""
@@ -808,6 +839,20 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         if not channels:
             await self._until_kept(known)
             return {"injected": True}
+        with self._seen.taking(seen_as, set().union(*known.values())):
+            await self._send_into(channels, message)
+        await self._until_kept(known)
+        return {"injected": True}
+
+    async def _until_kept(self, graph_ids: Iterable[str]) -> None:
+        """Return once what these graphs were sent outlasts the end of KT."""
+        for graph_id in graph_ids:
+            store = self._engine._session_stores.get(graph_id)
+            if store is not None and not store.closed:
+                await store.run(store.secure)
+
+    async def _send_into(self, channels: list[Any], message: dict[str, Any]) -> None:
+        """Send a message of another graph through local channels, marked as that."""
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
         ts_raw = message.get("timestamp", "")
@@ -821,22 +866,6 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 stamped = datetime.now()
         else:
             stamped = datetime.now()
-        with self._seen.taking(seen_as, set().union(*known.values())):
-            await self._send_into(channels, message, stamped)
-        await self._until_kept(known)
-        return {"injected": True}
-
-    async def _until_kept(self, graph_ids: Iterable[str]) -> None:
-        """Return once what these graphs were sent outlasts the end of KT."""
-        for graph_id in graph_ids:
-            store = self._engine._session_stores.get(graph_id)
-            if store is not None and not store.closed:
-                await store.run(store.secure)
-
-    async def _send_into(
-        self, channels: list[Any], message: dict[str, Any], stamped: datetime
-    ) -> None:
-        """Send a peer's message through local channels, marked as a peer's."""
         for channel in channels:
             msg = ChannelMessage(
                 sender=message.get("sender", ""),

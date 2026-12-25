@@ -61,6 +61,9 @@ from kohakuterrarium.terrarium.service.dto import (
 )
 from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
+from kohakuterrarium.terrarium.channels.lifecycle import (
+    unwire_creature as _unwire_creature,
+)
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
@@ -91,6 +94,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     build_runtime_graph_snapshot_for as _build_runtime_graph_snapshot_for,
     chat_branches_for as _chat_branches_for,
     chat_history_for as _chat_history_for,
+    member_to_wire as _member_to_wire,
     normalize_command_args,
     session_attach_policies_for as _session_attach_policies_for,
     wire_creature_on_engine as _wire_creature_on_engine,
@@ -1150,17 +1154,17 @@ class LocalTerrariumService(
         enabled: bool = True,
         join: bool = False,
     ) -> None:
-        if join and enabled:
+        if not enabled:
+            edge = (channel, direction)
+            member = _member_to_wire(self._engine, graph_id, creature_id, *edge)
+            await _unwire_creature(self._engine, member.creature_id, *edge)
+            return
+        if join:
             graph_id = await self._engine.join_channel_graph(
                 creature_id, graph_id, channel
             )
         _wire_creature_on_engine(
-            self._engine,
-            graph_id,
-            creature_id,
-            channel,
-            direction,
-            enabled=enabled,
+            self._engine, graph_id, creature_id, channel, direction
         )
         await self._engine.checkpoint_graph(graph_id)
 

@@ -278,6 +278,7 @@ async def _resume_reserved_manifest(
             for creature in created:
                 await engine.settle(creature)
                 record = run_state.read_run(store, record_key(creature)) or {}
+                creature.recall_first_task(record)
                 if record.get("paused"):
                     creature.pause()
         engine._restoring_stores.end(manifest.graph_id)

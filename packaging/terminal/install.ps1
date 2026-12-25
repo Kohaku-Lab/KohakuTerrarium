@@ -133,8 +133,23 @@ function Install-KohakuTerrarium {
         & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
         $global:LASTEXITCODE = 0
     }
+    Show-KtLostSettings
     Write-Host "Start with:  kt-ui in the terminal, or kt web in the browser"
     Write-Host "(open a new terminal if 'kt-ui' is not found yet)"
+}
+
+# The settings of this window that KT needs in every one, and how to keep them.
+function Show-KtLostSettings {
+    $lost = "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "PIP_INDEX_URL", "KT_MARKETPLACE_SOURCES" | Where-Object {
+        [Environment]::GetEnvironmentVariable($_) -and
+        -not [Environment]::GetEnvironmentVariable($_, "User") -and
+        -not [Environment]::GetEnvironmentVariable($_, "Machine")
+    }
+    if (-not $lost) { return }
+    Write-Host "KT needs these settings of this window in new ones too: $($lost -join ', '). To keep them:"
+    foreach ($name in $lost) {
+        Write-Host "    [Environment]::SetEnvironmentVariable('$name', `$env:$name, 'User')"
+    }
 }
 
 # Download $uri, to $file when one is given, or say what stands in the way.
@@ -147,6 +162,9 @@ function Get-KtFile([string] $uri, [string] $file) {
         $said = "$($_.Exception.Message) $($_.Exception.InnerException.Message)".Trim()
         $helps = if ($said -match "407") {
             'The proxy of this network wants a name and a password: $env:HTTPS_PROXY = "http://NAME:PASSWORD@HOST:PORT", then run this again.'
+        } elseif ($said -match "403") {
+            $there = if (([uri] $uri).Host -eq "github.com") { "github.com and githubusercontent.com" } else { ([uri] $uri).Host }
+            "The network does not let you there. Ask whoever runs it to allow $there, then run this again."
         } elseif ($said -match "SSL|TLS|certificate|trust") {
             "This network may use a certificate of its own. Ask for its file, add it to the trusted root certificates of Windows, then run this again."
         } elseif ($said -match "404") {

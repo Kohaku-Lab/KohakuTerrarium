@@ -20,6 +20,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
@@ -155,6 +156,19 @@ def last_before(store: SessionStore, moment: float) -> int:
         ),
         default=0,
     )
+
+
+def is_nobody_yet(store: SessionStore, at_event_id: int) -> bool:
+    """Whether every creature of the session joined it after this event."""
+    events = [
+        (key, event)
+        for key, event in store.get_all_events()
+        if isinstance(event.get("event_id"), int)
+    ]
+    if not events or min(event["event_id"] for _key, event in events) <= at_event_id:
+        return False
+    everybody = set(store.load_meta().get("agents") or ())
+    return bool(everybody) and everybody <= Cut(store, ()).latecomers()
 
 
 def end_of_turn(

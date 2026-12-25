@@ -23,7 +23,7 @@
         </StoppedDrive>
         <div v-else class="flex items-stretch">
           <WaitingRow class="flex-1 min-w-0" :item="item" :now="since[questionId(item)]" :beside="!!questionId(item)" @click="waiting.show(item)" />
-          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 px-3 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
+          <button v-if="questionId(item)" type="button" class="kt-v2-line shrink-0 min-w-11 pl-3 pr-4 border-x-0 border-t-0 border-b bg-transparent kt-text-body text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :title="t('question.no')" :data-test="`waiting-decline-${item.key}`" @click="guard(() => waiting.decline(item))">{{ t("question.notNeeded") }}</button>
         </div>
       </template>
     </section>
@@ -42,7 +42,7 @@ import PromptCard from "@/features/shell/waiting/PromptCard.vue"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
-import { askedAt, bySession } from "@/features/shell/waiting/model"
+import { askedAt, bySession, shownWho } from "@/features/shell/waiting/model"
 import { questionId, useSinceAsked } from "@/features/shell/waiting/sinceAsked"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
@@ -67,7 +67,7 @@ const { guard } = useSettledTap()
 const groups = computed(() =>
   bySession(waiting.all.value).map(({ id, items }) => {
     const said = waiting.sessionName(id)
-    const name = items.every((item) => item.who === said) ? "" : said
+    const name = items.every((item) => shownWho(item) === said) ? "" : said
     // An agent outside KT has no session to open.
     return { id, items, name, titled: !items[0].symbiont && (!!name || items.some((item) => item.message || item.drive)) }
   }),

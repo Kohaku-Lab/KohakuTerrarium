@@ -165,9 +165,9 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team; one that is away does it when it is back. 409 `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
-| `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
+| `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. The others on the channel go on as before; a creature that nothing else holds in the session goes on in one of its own. |
 | `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them, which is called like the receiver's; a name that a person gave goes before one KT made. |
-| `POST {topology}/disconnect` | Cut the connection, with the same body. |
+| `POST {topology}/disconnect` | The receiver no longer hears the sender: the same body. The sender stays on a channel that others listen to. |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use; with `creature` (one of session b) and `direction` (`send` or `listen`) only that creature is put on the channel of session a, and only that way. Without `creature` a creature of each session is connected. Returns `{"session_id", "merged"}`. |
 | `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
 | `DELETE {wiring}/outputs/{edge_id}` | Remove a wire. |
@@ -379,6 +379,7 @@ Copy a session up to one place into a new one.
 - Response: `{"session_id", "fork_point", "path", "name", "on_node"}`; the new session is opened by
   `name`, on the machine `on_node` (empty for this one).
 - A team on several machines is copied as a whole: each part on its machine, up to the same moment.
+- A creature that joined after that place is not in the new session, nor are the channels it made.
   `at_event_id` counts in the session that is asked. The answer is about the copy of that one.
 - Status codes: `201`, `400` (no such place), `404`, `409` (a job runs across that place, or what
   another machine wrote last has not arrived here yet).
@@ -402,6 +403,8 @@ the call or of the question, at most 200 characters; `args` (`{name, value}` eac
 the file, creature or channel of a call where there is one. It is the oldest open
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
+A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
+speaks there: `{"keeper": "tea-friend"}`.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty

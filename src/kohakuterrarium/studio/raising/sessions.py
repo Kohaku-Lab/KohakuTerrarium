@@ -551,6 +551,13 @@ class Raising:
         if creature is not None:
             await stop_session(self.service, session_id=creature.graph_id)
 
+    async def begun(self, wish: str) -> None:
+        """The creature was made for ``wish``, by which it is known until it has a name."""
+        place, record = await self.place(), await self.record()
+        async with place.lock:
+            record.wish = next(iter(wish.strip().splitlines()), "").strip()
+            await asyncio.to_thread(place.records.save)
+
     async def rename(self, name: str, description: str = "") -> None:
         """Give the creature another name; both conversations go along."""
         place, record = await self.place(), await self.record()
@@ -568,7 +575,8 @@ class Raising:
                     place.pairs[str(folder)] = pair
                 record = place.records.rename(self.folder, folder)
                 self.folder = folder
-                await asyncio.to_thread(place.records.save)
+            record.wish = ""
+            await asyncio.to_thread(place.records.save)
             if (keeper := self.live(record.keeper)) is not None:
                 self._equip(keeper)
 

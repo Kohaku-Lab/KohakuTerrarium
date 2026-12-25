@@ -77,4 +77,5 @@ def shell(*entries, channels=("review", "tasks"), **graph):
         said=said,
         app=SimpleNamespace(notify=lambda text, level: said.append(text)),
         sync_creatures=lambda: None,
+        splits=SimpleNamespace(moved={}),
     )

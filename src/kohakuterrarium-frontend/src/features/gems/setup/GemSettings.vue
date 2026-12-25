@@ -1,6 +1,7 @@
 <template>
   <div class="max-w-xl flex flex-col gap-7 pb-6" data-test="gem-settings">
-    <template v-if="ready">
+    <LoadingLine v-if="!ready" />
+    <template v-else>
       <WhoPart v-model:draft="draft" />
       <ModelPart v-model:draft="draft" :models="choices.models" :standard="choices.standard" />
       <BasePart v-model:draft="draft" :creatures="choices.creatures" />
@@ -27,6 +28,7 @@
 import { computed, ref, watch } from "vue"
 
 import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
+import LoadingLine from "@/design/text/LoadingLine.vue"
 import CarePart from "@/features/gems/setup/CarePart.vue"
 import ModelPart from "@/features/gems/setup/ModelPart.vue"
 import RhythmPart from "@/features/gems/setup/RhythmPart.vue"

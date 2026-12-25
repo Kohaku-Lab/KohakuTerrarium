@@ -5,7 +5,7 @@
     <span v-if="users" class="shrink-0 px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light" data-testid="work-window-yours">{{ t("chat.call.yourWindow") }}</span>
     <span class="flex-1" />
     <span v-if="failed" class="shrink-0 max-w-[50%] truncate text-coral" role="alert" :title="failed">{{ failed }}</span>
-    <button v-if="job && terrariumAPI.stopCreatureTask" type="button" class="relative shrink-0 px-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 disabled:opacity-50" :class="isCompact ? 'h-7 px-3 after:content-empty after:absolute after:-inset-2' : 'h-6'" :disabled="job.cancelling" :title="t('chat.call.stopHolder', { name: job.name })" data-testid="work-window-stop" @click.stop="stop">{{ t("chat.call.stopIt") }}</button>
+    <button v-if="job && terrariumAPI.stopCreatureTask" type="button" class="kt-tap-around shrink-0 px-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 disabled:opacity-50" :class="isCompact ? 'h-7 px-3' : 'h-6 [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:px-3'" :disabled="job.cancelling" :title="t('chat.call.stopHolder', { name: job.name })" data-testid="work-window-stop" @click.stop="stop">{{ t("chat.call.stopIt") }}</button>
   </div>
 </template>
 

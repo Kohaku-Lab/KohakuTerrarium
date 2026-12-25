@@ -37,6 +37,11 @@ export function contentToText(content) {
   return ""
 }
 
+/** Where the row with these props stands in its conversation now, null outside of one. */
+export function rowPlace({ messageIdx }) {
+  return typeof messageIdx === "function" ? messageIdx() : messageIdx
+}
+
 // Same IME semantics the composer uses: a keydown that is mid-composition (or
 // the legacy keyCode 229) must never commit or cancel the inline editor.
 function isComposingKey(event) {
@@ -173,7 +178,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
   /** What the answer that ends at this row says, or the row alone when its place is not known. */
   function wholeAnswer() {
     const rows = chat?.messagesByTab?.[messageTab.value]
-    const index = props.messageIdx
+    const index = rowPlace(props)
     const known = rows?.[index] && logicalKey(rows[index]) === logicalKey(props.message)
     return known ? answerText(rows, index) : rowText(props.message)
   }
@@ -309,7 +314,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     const ownsTarget = captureTarget()
     const sourceRowRevision = rowRevision
     const sourceTab = messageTab.value
-    const targetIdx = props.messageIdx
+    const targetIdx = rowPlace(props)
     const targetLocator = sourceMessage.locator ? { ...sourceMessage.locator } : null
     const targetTurnIndex = sourceMessage.turnIndex
     const targetUserPosition = sourceMessage.userPosition

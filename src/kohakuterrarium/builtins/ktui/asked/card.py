@@ -74,32 +74,33 @@ def is_asked(payload: dict | None) -> bool:
     return bool((payload or {}).get("question_id"))
 
 
-def left_out(place: str) -> dict[str, str]:
+def left_out(place: str) -> dict[str, Any]:
     """The remark that a yes shall not take what is shown at ``place``."""
-    return {"place": place, "text": say("Leave this out")}
+    return {"place": place, "text": say("Leave this out"), "out": True}
 
 
 def remark_lines(
-    remarks: Sequence[dict[str, str]], marked: Collection[str] = ()
+    remarks: Sequence[dict[str, Any]], marked: Collection[str] = ()
 ) -> list[str]:
     """What the user said to parts of it so far; the parts in ``marked`` show themselves
     that they are left out."""
     return [
-        f"✗ {one['place']}" if one == left_out(one["place"]) else f"✎ {words_of(one)}"
+        f"✗ {one['place']}" if one.get("out") else f"✎ {words_of(one)}"
         for one in remarks
-        if one["place"] not in marked or one != left_out(one["place"])
+        if one["place"] not in marked or not one.get("out")
     ]
 
 
-def brief(spec: dict[str, Any], remarks: Sequence[dict[str, str]] = ()) -> str:
+def brief(spec: dict[str, Any], remarks: Sequence[dict[str, Any]] = ()) -> str:
     """The card at the input: everything but its title, with the options by number and
     the ``remarks`` that go with the answer."""
     parts = [_MARKS.sub(lambda m: m[1] or m[2], str(spec.get("text") or ""))]
+    out = {one["place"] for one in remarks if one.get("out")}
     names = [name_of(item) for item in spec.get("show") or ()]
     if shown := spec.get("show"):
         parts.append(
             "\n".join(
-                f"{'✗' if left_out(name) in remarks else '↗'} {name}{_size(item)}"
+                f"{'✗' if name in out else '↗'} {name}{_size(item)}"
                 for name, item in zip(names, shown)
             )
         )

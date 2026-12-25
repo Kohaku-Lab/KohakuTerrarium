@@ -65,7 +65,7 @@ def _say(device: PushDevice, word: str, **values: str) -> str:
 
 def _target(item: Item) -> str:
     """The session and who in it, as the page names them."""
-    session, who = _short(item.session, _NAME), _short(item.who, _NAME)
+    session, who = _short(item.session, _NAME), _short(item.called or item.who, _NAME)
     return " · ".join(dict.fromkeys(name for name in (session, who) if name))
 
 

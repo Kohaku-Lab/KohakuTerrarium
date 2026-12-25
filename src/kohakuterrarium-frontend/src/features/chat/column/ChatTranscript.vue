@@ -14,6 +14,8 @@ import JumpToLatest from "@/features/chat/column/JumpToLatest.vue"
 import { startsTurn } from "@/features/chat/message/answers"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
+import { useMathAhead } from "@/features/chat/transcript/mathAhead"
+import { perMessage, placesIn } from "@/features/chat/transcript/places"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -44,11 +46,13 @@ const t = useV2T()
 const { chat, viewport } = props.conversation
 const tabKey = computed(() => props.conversation.tabKey.value)
 const page = computed(() => props.conversation.page.value)
+useMathAhead(viewport.messages)
+const placeOf = placesIn(viewport.messages)
 
 // The last answer is one only when it is finished.
 const writing = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
 const lastTurnAt = computed(() => viewport.messages.value.findLastIndex(startsTurn))
-const isWritten = (index) => !writing.value || index < lastTurnAt.value
+const isWritten = perMessage((message) => !writing.value || placeOf(message) < lastTurnAt.value)
 
 const detailButton = (key) =>
   h(
@@ -64,15 +68,22 @@ const detailButton = (key) =>
     it("sessionViewer.detail.title"),
   )
 
+// Where a message stands changes with every page put above it; its row asks only when it has to know.
+const askers = new WeakMap()
+function askPlace(message) {
+  if (!askers.has(message)) askers.set(message, () => placeOf(message))
+  return askers.get(message)
+}
+
 function renderMessage(message, context) {
   const row = h(ChatMessage, {
     key: "row",
     message,
     prevMessage: context.previousMessage,
     isFirst: context.isFirst,
-    messageIdx: context.absoluteIndex,
+    messageIdx: askPlace(message),
     isLastAssistant: context.isLastAssistant,
-    endsAnswer: context.endsAnswer && isWritten(context.absoluteIndex),
+    endsAnswer: context.endsAnswer && isWritten(message),
     tabId: tabKey.value,
   })
   const drawn = props.draw(row, message, context)
