@@ -13,14 +13,16 @@ Free functions keep cluster fan-out and merge logic separate from the
   ``limit``; falls back to a direct read for non-cluster graphs.
 """
 
-from collections.abc import Awaitable, Callable, Hashable, Iterable
+from collections.abc import Awaitable, Callable, Collection, Hashable, Iterable
 from functools import partial
 from typing import Any
 
 from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
+from kohakuterrarium.terrarium.multi_node.asking import ask_each, first_fit
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
-from kohakuterrarium.terrarium.multi_node.late import NotYetError
+from kohakuterrarium.terrarium.multi_node.late import NotYetError, in_the_end
 from kohakuterrarium.terrarium.multi_node.names import graph_homes
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.soon import ask_soon
 from kohakuterrarium.terrarium.graph.attendance import joined_info
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
@@ -57,12 +59,48 @@ async def part_with_channel(service, graph_id: str, name: str) -> str:
     members = cluster_members_for(service, graph_id)
     if graph_id in {sid for _node, sid in members}:
         return graph_id
-    for (_node, sid), channels in await channels_of(service, members):
-        if isinstance(channels, BaseException):
-            continue
-        if any(channel.name == name for channel in channels):
-            return sid
-    return graph_id
+    found = await first_fit(channel_requests(service, members), partial(has, name))
+    return found[1] if found else graph_id
+
+
+def has(name: str, channels: Iterable[ChannelInfo]) -> bool:
+    return any(channel.name == name for channel in channels)
+
+
+def channel_requests(
+    service, members: Iterable[tuple[str, str]]
+) -> list[tuple[tuple[str, str], Awaitable[Any]]]:
+    """Ask for the channels that each of these graphs has now, for who decides by it."""
+    return [
+        ((node, sid), service.service_for(node).list_channels(sid))
+        for node, sid in members
+        if node in service._remotes
+    ]
+
+
+async def graphs_with(
+    service, members: Iterable[tuple[str, str]], name: str
+) -> list[tuple[str, str]]:
+    """Which of these graphs have a channel now; each is waited for."""
+    answers = await ask_each(channel_requests(service, members))
+    return [
+        place
+        for place, channels in answers
+        if not isinstance(channels, BaseException) and has(name, channels)
+    ]
+
+
+async def channel_named(
+    service, graph_id: str, name: str, *, now: bool = False
+) -> ChannelInfo | None:
+    """A channel of a session; before it is said to be missing, late machines are
+    waited for. Who decides by it asks for it as it is ``now``."""
+    members = cluster_members_for(service, graph_id)
+    found = [] if now and members else await service.list_channels(graph_id)
+    if members and not has(name, found):
+        for _place, there in await ask_each(channel_requests(service, members)):
+            found = found if isinstance(there, BaseException) else [*found, *there]
+    return next((one for one in found if one.name == name), None)
 
 
 async def ask_members(
@@ -73,7 +111,8 @@ async def ask_members(
 ) -> list[tuple[tuple[str, str], Any]]:
     """Ask the connected nodes of a cluster ``what``, each for its own graph.
 
-    Of a late one the answer is what it said last, see :func:`ask_soon`.
+    Of a late one the answer is what it said last, see :func:`ask_soon`. When nobody
+    has an answer the late ones are waited for.
     """
     there = [one for one in members if one[0] in service._remotes]
     answers = await ask_soon(
@@ -83,16 +122,9 @@ async def ask_members(
             for node, sid in there
         ],
     )
+    if all(isinstance(answer, BaseException) for _node, answer in answers):
+        answers = await ask_each((node, in_the_end(answer)) for node, answer in answers)
     return [(one, answer) for one, (_node, answer) in zip(there, answers)]
-
-
-async def channels_of(
-    service, members: Iterable[tuple[str, str]]
-) -> list[tuple[tuple[str, str], Any]]:
-    """The channels that each of these graphs has, or why that is not known."""
-    return await ask_members(
-        service, members, "channels", lambda svc, sid: svc.list_channels(sid)
-    )
 
 
 async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
@@ -102,14 +134,17 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     worker-B's side — the replica is registered on worker-A's engine but
     per-member channel state can diverge in principle).  Fan out across
     all cluster members and union by channel name; for a non-cluster
-    graph this degenerates to the single-worker case.
+    graph this degenerates to the single-worker case. A late machine that never told
+    its channels has those that its creatures are known to be on.
     """
     members = cluster_members_for(service, graph_id)
     if members:
         found: dict[str, ChannelInfo] = {}
-        for member, chans in await channels_of(service, members):
+        for member, chans in await ask_members(
+            service, members, "channels", lambda svc, sid: svc.list_channels(sid)
+        ):
             if isinstance(chans, NotYetError):
-                continue
+                chans = _known_channels(service, *member)
             if isinstance(chans, BaseException):
                 logger.warning("list_channels failed on %s", member, exc_info=chans)
                 continue
@@ -122,6 +157,16 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     except KeyError:
         return ()
     return await service.service_for(node_id).list_channels(graph_id)
+
+
+def _known_channels(service, node: str, graph_id: str) -> Collection[ChannelInfo]:
+    names = {
+        name
+        for one in record_of(service).creatures.get(node, ())
+        if one.graph_id == graph_id
+        for name in (*one.listen_channels, *one.send_channels)
+    }
+    return [ChannelInfo(name) for name in sorted(names)]
 
 
 def join_histories(histories: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:

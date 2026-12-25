@@ -1,9 +1,12 @@
 """Go on without the machines that answer late."""
 
 import asyncio
+import pickle
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable
+from copy import deepcopy
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.laboratory._internal.client import (
@@ -20,8 +23,8 @@ SOON_SECONDS = 1.0
 AGAIN_SECONDS = 0.25
 # So long after its last answer a late machine counts as told of now.
 CURRENT_SECONDS = 20.0
-# So many last answers are kept.
-KEPT_ANSWERS = 1000
+# The last answers that are kept have so many bytes together.
+KEPT_BYTES = 32 * 1024 * 1024
 
 _NO_ANSWER = (RequestAbortedError, RequestTimeoutError, TimeoutError)
 
@@ -36,17 +39,44 @@ class NotYetError(RequestTimeoutError):
 
 @dataclass(frozen=True)
 class Said:
-    """What a machine answered: now (``is_new``), or the last time it was asked."""
+    """What a machine answered, and when it was asked for that."""
 
     value: Any
-    is_new: bool = True
+    asked: float
+    # What it said an earlier time, for it is late now.
+    is_kept: bool = False
 
 
 @dataclass(frozen=True)
 class _Last:
-    value: Any
+    """An answer that is kept, packed: every reader gets one of their own."""
+
+    packed: bytes
+    asked: float
     # A slow machine is left alone for as long as its last answer took.
     rests_until: float
+
+    def said(self) -> Said:
+        return Said(pickle.loads(self.packed), self.asked, is_kept=True)
+
+
+Request = Callable[[], Awaitable[Any]]
+# Hears what comes after nobody waits for it any more: the answer or failure, and
+# whether it is another one than before.
+CameLate = Callable[[Any, bool], None]
+
+
+@dataclass(eq=False)
+class _Asked:
+    """The newest request for one thing."""
+
+    before: _Last | None
+    # When it left; None while it lets the machine rest.
+    sent: float | None = None
+    task: "asyncio.Future[Any] | None" = None
+    came_late: CameLate | None = None
+    # Somebody wanted to know after it had left: the machine is asked once more.
+    again: tuple[Request, CameLate] | None = None
 
 
 class LateMachines:
@@ -57,8 +87,9 @@ class LateMachines:
         self._late: set[str] = set()
         self._going_on: set[asyncio.Future[Any]] = set()
         # (machine, what was asked) -> the newest request for it, and its last answer.
-        self._asked: dict[tuple[str, Hashable], asyncio.Future[Any]] = {}
+        self._asked: dict[tuple[str, Hashable], _Asked] = {}
         self._last: OrderedDict[tuple[str, Hashable], _Last] = OrderedDict()
+        self._bytes = 0
         self._failed: set[tuple[str, Hashable]] = set()
         self._heard: dict[str, float] = {}
 
@@ -83,57 +114,47 @@ class LateMachines:
         return await self._wait(node, self._begin(node, request, within), within)
 
     async def soon(
-        self,
-        node: str,
-        what: Hashable,
-        request: Callable[[], Awaitable[Any]],
-        came_late: Callable[[Any, bool], None],
+        self, node: str, what: Hashable, request: Request, came_late: CameLate
     ) -> Said:
         """The answer of ``node``, or what it said last to the same when it is late.
 
-        :class:`NotYetError` when it is late and never said it. An answer or failure
-        that comes afterwards goes to ``came_late``, with whether it is another one than
-        before. A late machine is not asked the same twice at a time.
+        It is for what is shown: nothing is decided from an answer that ``is_kept``.
+        :class:`NotYetError` when the machine is late and never said it. What comes
+        afterwards goes to ``came_late``. A late machine is not asked the same twice at
+        a time: who asks while an earlier request is under way hears of the next one.
         """
         key, loop = (node, what), asyncio.get_running_loop()
         last, asked = self._last.get(key), self._asked.get(key)
-        if node not in self._late:
-            asked = None
-        if asked is not None:
+        if asked is not None and node in self._late:
+            if asked.sent is not None:
+                asked.again = (request, came_late)
             if last is not None:
-                return Said(last.value, is_new=False)
-            return Said(await self._wait(node, asked, SOON_SECONDS, is_own=False))
+                return last.said()
+            answer = await self._wait(node, asked.task, SOON_SECONDS, is_own=False)
+            return Said(deepcopy(answer), asked.sent)
         rests = 0.0
         if last is not None and node in self._late:
             rests = max(0.0, last.rests_until - loop.time())
-        had_failed = key in self._failed
-        asked = self._begin(node, _after(rests, request), SOON_SECONDS, rests)
-        self._keep(key, asked, rests)
-
-        def ended(task: asyncio.Future[Any]) -> None:
-            if task.cancelled():
-                return
-            if (failure := task.exception()) is not None:
-                came_late(failure, not had_failed)
-                return
-            answer = task.result()
-            is_same = last is not None and not had_failed and answer == last.value
-            came_late(answer, not is_same)
-
+        asked = self._send(key, request, rests)
         if rests:
-            asked.add_done_callback(ended)
-            return Said(last.value, is_new=False)
+            asked.came_late = came_late
+            return last.said()
         try:
-            return Said(await self._wait(node, asked, SOON_SECONDS))
+            answer = await self._wait(node, asked.task, SOON_SECONDS, is_own=False)
         except NotYetError:
-            asked.add_done_callback(ended)
+            asked.came_late = came_late
             if last is None:
                 raise
-            return Said(last.value, is_new=False)
+            return last.said()
+        except asyncio.CancelledError:
+            # Others may wait for the same.
+            asked.came_late = came_late
+            raise
+        return Said(answer, asked.sent)
 
     def outdate(self, node: str, what: Hashable) -> None:
         """A change on ``node`` made its last answer to ``what`` wrong."""
-        self._last.pop((node, what), None)
+        self._drop((node, what))
         self._asked.pop((node, what), None)
 
     def forget(self, node: str) -> None:
@@ -141,7 +162,7 @@ class LateMachines:
         self._late.discard(node)
         self._heard.pop(node, None)
         for key in [key for key in self._last if key[0] == node]:
-            del self._last[key]
+            self._drop(key)
         for key in [key for key in self._asked if key[0] == node]:
             del self._asked[key]
         self._failed = {key for key in self._failed if key[0] != node}
@@ -172,33 +193,67 @@ class LateMachines:
         task.add_done_callback(ended)
         return task
 
-    def _keep(
-        self, key: tuple[str, Hashable], task: "asyncio.Future[Any]", rests: float
-    ) -> None:
-        """Remember the answer of ``task``, unless a newer request had its own."""
+    def _send(
+        self, key: tuple[str, Hashable], request: Request, rests: float
+    ) -> _Asked:
+        """Ask for something once the machine has rested."""
         loop = asyncio.get_running_loop()
-        begun = loop.time() + rests
-        self._asked[key] = task
+        asked = self._asked[key] = _Asked(self._last.get(key))
 
-        def ended(_task: asyncio.Future[Any]) -> None:
-            if self._asked.get(key) is not task:
-                return
+        async def send() -> Any:
+            if rests:
+                await asyncio.sleep(rests)
+            asked.sent = loop.time()
+            return await request()
+
+        asked.task = self._begin(key[0], send(), SOON_SECONDS, rests)
+        asked.task.add_done_callback(partial(self._ended, key, asked))
+        return asked
+
+    def _ended(
+        self, key: tuple[str, Hashable], asked: _Asked, task: "asyncio.Future[Any]"
+    ) -> None:
+        """Keep an answer, unless a newer request has its own, and tell of it."""
+        is_newest = self._asked.get(key) is asked
+        if is_newest:
             del self._asked[key]
-            if task.cancelled():
-                return
-            if task.exception() is not None:
-                self._failed.add(key)
-                return
-            self._failed.discard(key)
-            now = loop.time()
-            took = now - begun
-            rests = now + took if took > SOON_SECONDS else now
-            self._last[key] = _Last(task.result(), rests)
-            self._last.move_to_end(key)
-            while len(self._last) > KEPT_ANSWERS:
-                self._last.popitem(last=False)
+        if task.cancelled():
+            return
+        failure, had_failed = task.exception(), key in self._failed
+        answer = task.result() if failure is None else failure
+        if is_newest:
+            self._keep(key, asked, answer)
+            if asked.again is not None:
+                request, came_late = asked.again
+                last, now = self._last.get(key), asyncio.get_running_loop().time()
+                rests = max(0.0, last.rests_until - now) if last else 0.0
+                self._send(key, request, rests).came_late = came_late
+        if asked.came_late is None:
+            return
+        if failure is not None:
+            is_news = not had_failed
+        else:
+            is_news = had_failed or asked.before is None
+            is_news = is_news or asked.before.said().value != answer
+        asked.came_late(answer, is_news)
 
-        task.add_done_callback(ended)
+    def _keep(self, key: tuple[str, Hashable], asked: _Asked, answer: Any) -> None:
+        if isinstance(answer, BaseException):
+            self._failed.add(key)
+            return
+        self._failed.discard(key)
+        now = asyncio.get_running_loop().time()
+        took = now - asked.sent
+        rests_until = now + took if took > SOON_SECONDS else now
+        self._drop(key)
+        self._last[key] = _Last(pickle.dumps(answer), asked.sent, rests_until)
+        self._bytes += len(self._last[key].packed)
+        while self._bytes > KEPT_BYTES:
+            self._drop(next(iter(self._last)))
+
+    def _drop(self, key: tuple[str, Hashable]) -> None:
+        if (last := self._last.pop(key, None)) is not None:
+            self._bytes -= len(last.packed)
 
     async def _wait(
         self,
@@ -222,10 +277,20 @@ class LateMachines:
         raise NotYetError(node, task)
 
 
-async def _after(rests: float, request: Callable[[], Awaitable[Any]]) -> Any:
-    if rests:
-        await asyncio.sleep(rests)
-    return await request()
+async def in_the_end(answer: Any) -> Any:
+    """``answer``; where a machine has :class:`NotYetError`, what it says when it does."""
+    if isinstance(answer, NotYetError):
+        return await asyncio.shield(answer.going_on)
+    if isinstance(answer, BaseException):
+        raise answer
+    return answer
 
 
-__all__ = ["AGAIN_SECONDS", "SOON_SECONDS", "LateMachines", "NotYetError", "Said"]
+__all__ = [
+    "AGAIN_SECONDS",
+    "SOON_SECONDS",
+    "LateMachines",
+    "NotYetError",
+    "Said",
+    "in_the_end",
+]

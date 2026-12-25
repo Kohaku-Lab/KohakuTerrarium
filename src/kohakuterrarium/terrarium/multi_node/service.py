@@ -65,13 +65,13 @@ from kohakuterrarium.terrarium.multi_node.channels.reading import (
 )
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
-from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
 from kohakuterrarium.terrarium.multi_node.channels.replication import (
     cross_node_connect,
     cross_node_disconnect,
     ensure_channel_replicated,
+    wire_in_team,
 )
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
@@ -596,6 +596,7 @@ class MultiNodeTerrariumService(
     ) -> ChannelInfo:
         graph_id = part_there(self, graph_id)
         node_id = await self._resolve_graph_home(graph_id)
+        self._record.deleted_channels.is_back(graph_id, name)
         return await self.service_for(node_id).add_channel(graph_id, name, description)
 
     async def rename_channel(
@@ -1040,13 +1041,9 @@ class MultiNodeTerrariumService(
         target_home = await self._resolve_home(creature_id)
         target_graph = await self._creature_graph_id(creature_id) or graph_id
         if target_home is not None:
-            await self._ensure_channel_replicated(
-                target_home, target_graph, channel, direction=direction
-            )
-            if direction == "listen" and self._cluster_members_for(target_graph):
-                await send_earlier(
-                    self, target_graph, creature_id, channel, target_home
-                )
+            place = (target_home, target_graph)
+            await wire_in_team(self, place, creature_id, channel, direction)
+            return
         await self._route_per_creature(
             creature_id,
             lambda svc: svc.wire_creature(

@@ -1,11 +1,16 @@
-"""A channel deleted while a worker is away, and the host that is started again."""
+"""A channel deleted while a worker is away, when that or the host comes back."""
+
+import asyncio
 
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
+from kohakuterrarium.terrarium.multi_node import late
 from tests.helpers.machines.host_and_worker import host_and_worker
+from tests.helpers.machines.two_workers import two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -70,3 +75,38 @@ async def test_a_new_channel_of_that_name_is_left_alone(tmp_path, monkeypatch):
         await _joined(one)
         assert "aside" in one.engine.get_graph(there).channels
         assert not one.service._record.deleted_channels
+
+
+async def test_it_stays_deleted_when_another_machine_answers_late(monkeypatch):
+    """What the late one said before the channel was deleted does not bring it back."""
+    monkeypatch.setattr(late, "SOON_SECONDS", 0.1)
+    monkeypatch.setattr(late, "AGAIN_SECONDS", 0.02)
+    async with two_workers() as (service, engines, _w1, w2):
+        ids = {}
+        for name, node in (("ann", "_host"), ("bob", "w1"), ("cat", "w2")):
+            config = AgentConfig(name=name)
+            info = await service.add_creature(config, on_node=node)
+            ids[name] = info.creature_id
+        for channel in ("keep", "aside"):
+            for name in ("bob", "cat"):
+                await service.connect(ids["ann"], ids[name], channel=channel)
+        team = (await service.get_creature_info(ids["ann"])).graph_id
+        assert {one.name for one in await service.list_channels(team)} == {
+            "keep",
+            "aside",
+        }
+        await service.leave()
+        await service.remove_channel(team, "aside")
+
+        for name, handler in list(w2._app_extensions.items()):
+
+            async def held(message, handler=handler):
+                await asyncio.sleep(0.3)
+                return await handler(message)
+
+            w2._app_extensions[name] = held
+        await service.come_back()
+        await learn_sessions(service, "w1")
+        await wait_until(lambda: not service._record.deleted_channels, timeout=20)
+        [there] = engines["w1"].list_graphs()
+        assert set(there.channels) == {"keep"}

@@ -14,6 +14,7 @@ Each helper receives the service explicitly because replication mutates its
 cluster-link and cross-subscription caches.
 """
 
+import asyncio
 from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -23,19 +24,19 @@ from kohakuterrarium.terrarium.events import (
     DisconnectionResult,
 )
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
+from kohakuterrarium.terrarium.multi_node.channels.earlier import send_earlier
 from kohakuterrarium.terrarium.multi_node.channels.hearing import (
     forget_hearing,
     hearing,
     stop_hearing,
 )
 from kohakuterrarium.terrarium.multi_node.channels.reading import (
-    channels_of,
     cluster_members_for,
+    graphs_with,
 )
 from kohakuterrarium.terrarium.multi_node.channels.subscribing import SubscribesOthers
 from kohakuterrarium.terrarium.multi_node.late import SOON_SECONDS, NotYetError
 from kohakuterrarium.terrarium.multi_node.record import record_of, teams_changed
-from kohakuterrarium.terrarium.multi_node.soon import list_soon
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -227,7 +228,7 @@ async def guard_names_across(
     if sender_members & receiver_members:
         return
     nodes = {node for node, _graph in sender_members | receiver_members}
-    listed, _late = await list_soon(service, nodes=nodes)
+    listed = await service.list_creatures(nodes=nodes)
     sender_aliases, receiver_aliases = (
         _graph_aliases(listed, {graph for _node, graph in members})
         for members in (sender_members, receiver_members)
@@ -272,43 +273,35 @@ async def cross_node_connect(
         raise KeyError(sender_id)
     if info_recv is None:
         raise KeyError(receiver_id)
-    await guard_names_across(
-        service,
-        sender_home,
-        info_send.graph_id,
-        receiver_home,
-        info_recv.graph_id,
-    )
     chan_name = channel or channel_between(info_send.name, info_recv.name)
+    sides = ((sender_home, info_send.graph_id), (receiver_home, info_recv.graph_id))
+    members = set().union(*(_logical_graph_members(service, *one) for one in sides))
+    # At once, so that a late machine is waited for only one time.
+    _, having = await asyncio.gather(
+        guard_names_across(service, *sides[0], *sides[1]),
+        graphs_with(service, sorted(members), chan_name),
+    )
+    having = sorted({*having, *sides})
     # Another pair of the two graphs may use the channel already.
     key = (receiver_home, sender_home, info_send.graph_id, chan_name)
     is_new = info_recv.graph_id not in hearing(service, key)
     # Both nodes need the channel object — add_channel is idempotent
     # at the engine layer when the channel already exists, but we
     # wrap each in try/except to tolerate that.
-    for node_id, gid in (
-        (sender_home, info_send.graph_id),
-        (receiver_home, info_recv.graph_id),
-    ):
+    for node_id, gid in sides:
+        record_of(service).deleted_channels.is_back(gid, chan_name)
         try:
             await service.service_for(node_id).add_channel(gid, chan_name)
         except Exception:
             logger.debug("add_channel on %s for %s already present", node_id, chan_name)
-    sender, receiver = (
-        (sender_home, info_send.graph_id),
-        (receiver_home, info_recv.graph_id),
-    )
+    sender, receiver = sides
     link = frozenset({sender, receiver})
     if is_new:
         record_cluster_link(service, link)
     # Per-side wiring.
     try:
-        await service.wire_creature(
-            info_send.graph_id, sender_id, chan_name, "send", enabled=True
-        )
-        await service.wire_creature(
-            info_recv.graph_id, receiver_id, chan_name, "listen", enabled=True
-        )
+        await wire_in_team(service, sender, sender_id, chan_name, "send", having)
+        await wire_in_team(service, receiver, receiver_id, chan_name, "listen", having)
     except Exception:
         if is_new:
             drop_cluster_link(service, link)
@@ -365,6 +358,28 @@ async def cross_node_disconnect(
     )
 
 
+async def wire_in_team(
+    service: "MultiNodeTerrariumService",
+    place: tuple[str, str],
+    creature_id: str,
+    channel: str,
+    direction: str,
+    having: Collection[tuple[str, str]] | None = None,
+) -> None:
+    """Put the creature of ``place`` on a channel of its team; ``having`` is as for
+    :func:`ensure_channel_replicated`."""
+    node_id, graph_id = place
+    await ensure_channel_replicated(
+        service, node_id, graph_id, channel, direction=direction, having=having
+    )
+    if direction == "listen" and cluster_members_for(service, graph_id):
+        await send_earlier(service, graph_id, creature_id, channel, node_id)
+    await service._route_per_creature(
+        creature_id,
+        lambda svc: svc.wire_creature(graph_id, creature_id, channel, direction),
+    )
+
+
 async def ensure_channel_replicated(
     service: "MultiNodeTerrariumService",
     target_node: str,
@@ -372,12 +387,14 @@ async def ensure_channel_replicated(
     channel: str,
     *,
     direction: str | None = None,
+    having: Collection[tuple[str, str]] | None = None,
 ) -> None:
     """Replicate ``channel`` onto ``target_graph`` if it lives elsewhere.
 
     Fan out across the other nodes of the cluster for the graphs that host a
     channel with the same name; declare it on the target graph where it is
-    missing, and subscribe the graphs to each other so messages flow.
+    missing, and subscribe the graphs to each other so messages flow. ``having`` are
+    those graphs, for who knows them already.
 
     The ``direction`` argument controls the cross-subscription
     topology:
@@ -399,12 +416,15 @@ async def ensure_channel_replicated(
         # graph_id unknown to this node — let the downstream wire
         # call raise the canonical error.
         return
-    sources = await graphs_with_channel(
-        service, channel, exclude=target_node, graph_id=target_graph
-    )
+    if having is None:
+        having = await graphs_with_channel(
+            service, channel, exclude=target_node, graph_id=target_graph
+        )
+    sources = [place for place in having if place[0] != target_node]
     if not sources:
         # Without the channel anywhere the wire call raises the canonical error.
         return
+    record_of(service).deleted_channels.is_back(target_graph, channel)
     missing = not any(getattr(c, "name", None) == channel for c in existing)
     if missing:
         try:
@@ -436,13 +456,8 @@ async def graphs_with_channel(
 ) -> list[tuple[str, str]]:
     """The ``(node, graph)`` pairs of a graph's cluster that host ``channel``."""
     members = cluster_members_for(service, graph_id)
-    answers = await channels_of(service, [one for one in members if one[0] != exclude])
-    return [
-        member
-        for member, channels in answers
-        if not isinstance(channels, BaseException)
-        and any(getattr(item, "name", None) == channel for item in channels)
-    ]
+    others = [one for one in members if one[0] != exclude]
+    return await graphs_with(service, others, channel)
 
 
 __all__ = [
@@ -457,4 +472,5 @@ __all__ = [
     "record_cluster_link",
     "subscribe",
     "unsubscribe",
+    "wire_in_team",
 ]

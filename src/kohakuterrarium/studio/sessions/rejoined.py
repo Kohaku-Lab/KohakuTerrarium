@@ -24,19 +24,16 @@ from kohakuterrarium.terrarium.multi_node.away.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
-from kohakuterrarium.terrarium.multi_node.soon import list_soon
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.soon import list_soon
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
-    from kohakuterrarium.terrarium.service.service import (
-        CreatureInfo,
-        TerrariumService,
-    )
+    from kohakuterrarium.terrarium.service.dto import CreatureInfo
 
 logger = get_logger(__name__)
 
@@ -89,7 +86,7 @@ async def stop_returned(
 
 
 async def follow_sessions(
-    service: "TerrariumService",
+    service: "MultiNodeTerrariumService",
     *,
     nodes: Collection[str] | None = None,
     wait: bool = False,

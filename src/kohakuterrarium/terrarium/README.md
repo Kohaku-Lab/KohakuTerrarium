@@ -120,8 +120,14 @@ There is one way to ask several machines, `multi_node/soon.py`: `list_soon` for 
 creatures, `ask_soon` for anything else (`node_call_each(soon=True)` for a node operation).
 Each answers with what is known at once; the answer of a late machine is taken in when it
 comes and told through `service.on_machines`. `multi_node/late.py` knows who is late and what
-it said last, `multi_node/taking.py` takes in what a machine says it runs. Whoever cannot do
-without a machine names it, `list_creatures(nodes=...)`, and waits for that one alone.
+it said last, `multi_node/taking.py` takes in what a machine says it runs.
+
+What a machine said last is for what is shown. It is kept with the time it was asked, every
+reader gets a copy, and who reads while an earlier request is under way hears of the next one.
+An order is never decided from it, and nothing is said to be missing or to have failed by it:
+`list_until` and `channel_named` wait for the late machines before they say so, `list_soon`
+names those whose answer is an earlier one, and whoever cannot do without a machine names it,
+`list_creatures(nodes=...)`, or asks it by itself (`graphs_with`, `ask_each`).
 
 A team across machines is known by its links (`multi_node/record.py`). Studio keeps it
 in the host's copy of every member's session (`studio/sessions/cluster/saved_teams.py`),
