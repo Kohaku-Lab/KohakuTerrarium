@@ -37,6 +37,7 @@ from kohakuterrarium.studio.manage.views import (
 )
 from kohakuterrarium.studio.persistence.projects import session_scope
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
+from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.direct import Question
@@ -108,6 +109,16 @@ async def look(
         f"Nothing is called {at!r}. kt_look without arguments lists what runs, "
         "at='recent' what is saved"
     )
+
+
+async def glance(
+    service: Any, reach: Reach, caller: Caller, since: float
+) -> tuple[str, str]:
+    """What runs now, and the saved sessions that something happened in after ``since``."""
+    views, unknown = await _others(service, caller)
+    own = session_name(service, caller.home) if caller.home else ""
+    saved = await asyncio.to_thread(_saved_lines, reach, "", None, own, since)
+    return _running(views) + unknown, "\n".join(saved) or "- none"
 
 
 def cut(text: Any, limit: int = LINE) -> str:
@@ -373,10 +384,26 @@ def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
 
 
 def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
-    """The saved sessions that fit, without ``own``, the one the caller lives in."""
+    lines = _saved_lines(reach, search, project, own)
+    return "\n".join(lines) or "No saved session fits."
+
+
+def _saved_lines(
+    reach: Reach,
+    search: str,
+    project: str | None,
+    own: str,
+    since: float | None = None,
+) -> list[str]:
+    """The saved sessions that fit, without ``own``, the one the caller lives in.
+
+    With ``since`` only those that something happened in after it.
+    """
     index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
-    page = index.list(search=search, limit=LISTED, locations=locations)
+    page = index.list(
+        search=search, limit=LISTED, locations=locations, only=Only(since=since)
+    )
     lines, passed = [], 0
     for row in page.rows:
         if row["name"] == own:
@@ -393,7 +420,7 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
         lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
-    return "\n".join(lines) or "No saved session fits."
+    return lines
 
 
 def _local_minute(stamp: str) -> str:
@@ -429,4 +456,4 @@ def _project_id(reach: Reach, name: str, live: list[tuple[str, str]]) -> str | N
     return None
 
 
-__all__ = ["creature_state", "cut", "look", "member_line"]
+__all__ = ["creature_state", "cut", "glance", "look", "member_line"]

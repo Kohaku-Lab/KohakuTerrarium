@@ -49,6 +49,8 @@ class GemState:
     follows: dict[str, str] = field(default_factory=dict)
     # What it was told of sessions on other machines; see ``ListenerState``.
     told_elsewhere: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # The act its figure shows until it wakes again, empty for what is usual.
+    figure: str = ""
 
 
 @dataclass

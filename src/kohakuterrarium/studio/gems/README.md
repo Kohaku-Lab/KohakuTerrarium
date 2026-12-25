@@ -46,5 +46,10 @@ gems/
 - A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
+- A wake without news is told what runs and which saved sessions something happened in since
+  the last finished one (`Manage.glance`), so that it does not have to ask for it.
+- `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,
+  one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
+  tells whether its quiet hours are on.
 - `view.py` lists under `ringing` the unread results whose time has come. Each page shows
   them as notifications (`features/gems/notices`) and remembers which it has shown.

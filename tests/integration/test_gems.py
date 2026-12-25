@@ -28,6 +28,7 @@ from kohakuterrarium.session.occupancy.registry import (
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.gems.ops import used
 from kohakuterrarium.studio.gems.talk.reasons import TALKED
@@ -83,7 +84,7 @@ class TestGemsIntegration:
         # Set up: it wakes at once, knows what it is, and keeps a list.
         minds.gem = [
             call("kt_work", what="look at the tests", wake="daily 15:00"),
-            call("kt_work", wake="in 365d", note="far away"),
+            call("kt_work", wake="in 365d", note="far away", figure="sleep"),
             "I have made a plan.",
         ]
         await life.host.create(
@@ -117,10 +118,16 @@ class TestGemsIntegration:
         assert look in own_looks()
         assert ruby.folder.load().look == look
         assert ruby.session.creature.get_status()["look"] == look
+        # What it chose for its figure is shown until it wakes again.
+        shown = view.row(ruby)
+        assert (shown["figure"], shown["quiet_hours"]) == ("sleep", False)
+        assert ruby.folder.load().state.figure == "sleep"
+        assert own_looks()[look].acts[0][1] in minds.prompts[0]
         # Another one that the user chooses in the session is the look of the Gems too.
         in_session = ruby.session.creature.creature_id
         await lifecycle.set_look(life.service, in_session, "kohaku")
         assert ruby.folder.load().look == "kohaku"
+        assert shown["creature_id"] == in_session
 
         # A week in which nobody speaks: three wakes a day, each with its reason.
         asked = len(minds.read)
@@ -138,6 +145,8 @@ class TestGemsIntegration:
         # Nothing found: one answer of the model per wake, no message, no session.
         assert len(minds.read) - asked == len(week)
         assert ruby.folder.results.newest(5) == []
+        assert view.row(ruby)["figure"] == ""
+        assert "What runs now:\nNo session is running." in minds.read[-1]
         assert len(life.engine.list_creatures()) == 1
         assert week[1]["reasons"] == ["g1 is due: look at the tests"]
         assert week[-1]["reasons"] == ["end of the week: look back at it"]

@@ -66,6 +66,7 @@ def wake_text(
     shortened: bool = False,
     written: Iterable[Written] = (),
     unopened: Sequence[str] = (),
+    around: tuple[str, str] = ("", ""),
 ) -> str:
     """The text of one wake: time, why, what happened, and the list.
 
@@ -73,7 +74,8 @@ def wake_text(
     file what its session does now; ``held`` says what of its words waits in KT.
     ``unopened`` are the results nobody opened yet, newest first. ``shortened``:
     of what its tools returned earlier only the first lines are left. ``written``
-    tells what became of the folders it looks after.
+    tells what became of the folders it looks after. ``around`` is what runs, and
+    which sessions have something new since the last finished wake.
     """
     zone = zone_of(gem.settings.timezone)
     moment = local(now, zone)
@@ -96,6 +98,11 @@ def wake_text(
     lines += held
     lines.append("\nYour list:")
     lines += work_lines(items, states, partial(say_rule, zone=zone)) or ["- empty"]
+    runs, new = around
+    if runs:
+        lines += ["\nWhat runs now:", runs]
+    if new:
+        lines += ["\nSessions with something new since you last looked:", new]
     if unopened:
         lines.append(
             "\nYour user has these results and, as far as KT knows, has not opened them "

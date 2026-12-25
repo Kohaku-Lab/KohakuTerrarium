@@ -418,6 +418,7 @@ class LivingGem:
             state.chosen_at, state.chosen_for = None, ""
         reasons = list(dict.fromkeys(reasons)) or [cause.reason]
         state.rest_until = state.rest_from = None
+        state.figure = ""
         state.last_wake, state.used_until = now, now + merge
         state.news_tried = self.folder.news.last_seq
         state.open_wake = {"at": now, "reasons": reasons}
@@ -447,6 +448,9 @@ class LivingGem:
                 written = await asyncio.to_thread(
                     written_since, self.gem.looks_after, state.looked_at
                 )
+            around = ("", "")
+            if not news and FIRST not in reasons:
+                around = await self.desk.around(state.looked_at or state.last_end)
             text = wake_text(
                 self.gem,
                 now=now,
@@ -459,6 +463,7 @@ class LivingGem:
                 shortened=bool(shortened),
                 written=written,
                 unopened=self.folder.results.unopened(),
+                around=around,
             )
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."

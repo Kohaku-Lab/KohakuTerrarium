@@ -184,6 +184,10 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "'weekdays 08:30', 'weekly mon 08:30', 'none'. Without item and "
                     "what: your own next time; note says what for."
                 ),
+                "figure": _text(
+                    "What your figure shows until you wake again, for example how "
+                    "this wake went; one of those in your instructions, or 'none'."
+                ),
             },
         },
     },

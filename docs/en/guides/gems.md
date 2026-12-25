@@ -168,22 +168,30 @@ there it gives you the link. Saved sessions are deleted on the page only.
 
 An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
 
+## What its figure does
+
+Its figure works while it works, calls you while it has a question for you, and sleeps in
+its quiet hours. After a wake a Gems may choose what the figure does until the next one, so
+that you see how it went before you read a word: one sits in the rain, another shows a
+thumb up. When you come back after more than ten minutes, it greets you.
+
 ## A picture of your own
 
 KT draws a Gems as one of its small dragon girls. To use your own drawing, open its row →
-**Settings** → **Look** → **Your own** (the first step when you set one up). Choose a
-zip file with all pictures, or one picture after the other; on a phone that is easier.
+**Settings** → **Look** → **Your own** (the first step when you set one up). One picture
+is enough: KT moves it a little as a whole. Choose a zip file with all pictures, or one picture after the other; on a phone that is easier.
 You see it act before you take it. **Download an example** on that page gives you a zip
 file that works, to replace the pictures in.
 
 | Picture | Name in the zip file | |
 |---|---|---|
 | Still | `still.png` | needed: stands there when nothing moves |
-| Working | `working.webp` | needed: moves while it works |
+| Working | `working.webp` | moves while it works |
 | Waiting | `waiting.webp` | calls you when it has a question |
 | Idle | `idle.webp` | moves now and then |
 | Sleeping | `sleeping.webp` | after three minutes without anything |
 | Face | `face.png` | for small places; KT cuts one out of the still picture otherwise |
+| Acts | any other name | shown now and then; `glad` after work is done, `sorry` after a failure |
 
 - PNG, WebP or GIF; the moving ones are animated WebP, GIF or APNG. The endings may differ
   from those in the table.

@@ -30,6 +30,12 @@ def test_a_quiet_wake_has_only_what_applies():
     assert "Your list:\n- empty" in text
 
 
+def test_what_goes_on_is_told_where_it_is_known():
+    text = _text(around=("Ada: idle", "- none"))
+    assert "What runs now:\nAda: idle\n" in text
+    assert "What runs now" not in _text()
+
+
 def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own():
     own = "this time is your own"
     news = [{"kind": "failed", "session": "", "title": "", "creature": "x"}]

@@ -7,6 +7,7 @@ from typing import Any, Callable
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.looks.made import MadeLooks, looks_folder
 from kohakuterrarium.stickers import shelf, without_marks
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
@@ -63,6 +64,11 @@ class Desk:
         self._changed = changed
         self._saw = saw
         self.agent: Any = None
+        self._made = MadeLooks(
+            [looks_folder(path) for path in manage.reach.session_dirs]
+        )
+        # What its look can do, and which look that is.
+        self._acts: tuple[str, dict[str, str]] = ("", {})
         # Its chat apps; set by the Gem.
         self.places: Any = None
         # When the user wrote to it last, since KT runs.
@@ -89,6 +95,7 @@ class Desk:
             everywhere=everywhere,
             stickers=self._gem.settings.stickers and bool(shelf()),
             others=self._others(),
+            acts=self.acts(),
         )
 
     def _others(self) -> list[str]:
@@ -96,6 +103,13 @@ class Desk:
         house = letters.house(as_engine(self._service), "gems")
         names = [one.name for one in house.living()] if house is not None else []
         return sorted(name for name in names if name != self._gem.name)
+
+    def acts(self) -> dict[str, str]:
+        """What its figure can do: each act by the words it is told with."""
+        look = self._gem.look
+        if self._acts[0] != look:
+            self._acts = (look, self._made.acts(look))
+        return self._acts[1]
 
     def user_writes(self) -> None:
         """Whoever writes to it has seen the results that have rung."""
@@ -139,6 +153,15 @@ class Desk:
             began = ((own and own.turn_status()) or {}).get("started_at")
             if began:
                 self.loose_since = datetime.fromisoformat(began).timestamp()
+
+    async def around(self, since: float | None) -> tuple[str, str]:
+        """What runs, and the sessions with something new after ``since``; empty if unknown."""
+        caller = Caller("gem", self._gem.id, self._gem.name, home=self._home())
+        try:
+            return await self._manage.glance(caller, since or 0)
+        except Exception as exc:  # noqa: BLE001 - it can still look by itself
+            logger.warning("What goes on in KT is not known", error=str(exc))
+            return "", ""
 
     def take_did(self) -> list[dict[str, Any]]:
         """What it did since the last entry of the diary; it counts as written down."""
@@ -200,8 +223,12 @@ class Desk:
         self._saw(session, creatures)
 
     def work(self, args: dict[str, Any], session: SessionView | None) -> Outcome:
-        """Show the list, change an entry of it, or choose the next wake-up."""
+        """Show the list, change an entry of it, choose the next wake-up or an act."""
         given = {key: args[key] for key in args if args[key] not in (None, "")}
+        if "figure" in given:
+            self._gem.state.figure = self._act(str(given.pop("figure")))
+            if not given:
+                return Outcome("Your figure shows it when this turn is over.")
         item_id, what = given.get("item"), given.get("what")
         if not given:
             return Outcome(self.show())
@@ -225,6 +252,16 @@ class Desk:
         zone = zone_of(self._gem.settings.timezone)
         lines = work_lines(self._folder.work, {}, partial(say_rule, zone=zone))
         return "\n".join(lines) or "Your list is empty."
+
+    def _act(self, said: str) -> str:
+        """The act that is meant by ``said``, its name with or without the meaning."""
+        name, acts = said.strip().casefold(), self.acts()
+        if name == "none":
+            return ""
+        for words, act in acts.items():
+            if name in (act, words.casefold()):
+                return act
+        raise InvalidRequestError(f"'figure' is one of {', '.join(acts)}, or none")
 
     def _choose_wake(self, given: dict[str, Any]) -> Outcome:
         if "wake" not in given:
