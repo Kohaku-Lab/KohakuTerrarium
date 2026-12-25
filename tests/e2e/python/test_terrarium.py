@@ -51,7 +51,7 @@ from kohakuterrarium.terrarium.tools.send import (
     GroupSendTool,
     SendChannelTool,
 )
-from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
+from kohakuterrarium.terrarium.tools.spawn.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM

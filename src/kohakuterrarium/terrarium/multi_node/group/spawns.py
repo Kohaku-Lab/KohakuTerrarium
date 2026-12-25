@@ -168,7 +168,7 @@ class HostSpawns:
     ) -> dict[str, Any]:
         """Start a child of a creature of ``machine`` on the machine ``to``.
 
-        ``order`` was made there by ``terrarium/tools/spawn_elsewhere.py``. The
+        ``order`` was made there by ``terrarium/tools/spawn/elsewhere.py``. The
         answer is what the tool says, or ``refused``. With an ``order_id`` it can be
         called off.
         """

@@ -24,8 +24,8 @@ from kohakuterrarium.terrarium.tools.context import (
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct, explained
 from kohakuterrarium.terrarium.tools.inherit import child_working_dir
 from kohakuterrarium.terrarium.tools.permission import bud_refusal
-from kohakuterrarium.terrarium.tools.spawn_elsewhere import SpawnAsked
-from kohakuterrarium.terrarium.tools.spawn_place import (
+from kohakuterrarium.terrarium.tools.spawn.elsewhere import SpawnAsked
+from kohakuterrarium.terrarium.tools.spawn.place import (
     failed,
     place_for,
     remove_new,

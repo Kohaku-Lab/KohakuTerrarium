@@ -6,7 +6,7 @@ from typing import Any
 import kohakuterrarium.terrarium.tools.channel as _channel_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.lifecycle as _lifecycle_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.send as _send_mod  # noqa: F401
-import kohakuterrarium.terrarium.tools.spawn as _spawn_mod  # noqa: F401
+import kohakuterrarium.terrarium.tools.spawn.spawn as _spawn_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.status as _status_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.wire as _wire_mod  # noqa: F401
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool

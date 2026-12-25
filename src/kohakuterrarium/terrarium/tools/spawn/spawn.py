@@ -38,9 +38,9 @@ from kohakuterrarium.terrarium.tools.inherit import (
     child_workspace_refusal,
     inherited_settings,
 )
-from kohakuterrarium.terrarium.tools.spawn_bud import bud_here
-from kohakuterrarium.terrarium.tools.spawn_elsewhere import SpawnAsked, spawn_elsewhere
-from kohakuterrarium.terrarium.tools.spawn_place import (
+from kohakuterrarium.terrarium.tools.spawn.bud import bud_here
+from kohakuterrarium.terrarium.tools.spawn.elsewhere import SpawnAsked, spawn_elsewhere
+from kohakuterrarium.terrarium.tools.spawn.place import (
     failed,
     place_for,
     remove_new,

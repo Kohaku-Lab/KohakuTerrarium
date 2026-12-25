@@ -20,7 +20,7 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.tools import group as tg
 from kohakuterrarium.terrarium.tools import channel as channel_mod
 from kohakuterrarium.terrarium.tools import send as send_mod
-from kohakuterrarium.terrarium.tools import spawn as spawn_mod
+from kohakuterrarium.terrarium.tools.spawn import spawn as spawn_mod
 from kohakuterrarium.terrarium.tools import status as status_mod
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig

@@ -78,7 +78,7 @@ terrarium/
 │   └── carried.py         a recipe or creature with all it names, for another machine
 ├── tools/                 the group_* tool surface
 │   ├── group.py           registration; every creature has them all
-│   ├── spawn.py           group_add_node: spawn_place.py  spawn_bud.py  spawn_elsewhere.py
+│   ├── spawn/             group_add_node: spawn.py  place.py  bud.py  elsewhere.py
 │   └── lifecycle.py  channel.py  send.py  status.py  wire.py  common.py  hooks.py  context.py
 ├── budding/               a creature becomes two, and takes the second one back
 ├── service/               TerrariumService abstraction
@@ -89,7 +89,7 @@ terrarium/
 │   └── service.py  cluster.py  routing.py  runtime_options.py  channels/  away/  group/
 ├── wiring/                deterministic turn-output routing (wiring.py, output.py resolver)
 ├── drive/                 the Drive runtime resource
-├── commands/              /drives, /spawn, /unsent: commands that act on a graph
+├── commands/              /bud, /give-back, /drives, /spawn, /unsent: commands that act on a graph
 ├── task/                  one task given from outside, until the creature and its team rest: order.py  work.py  news.py  rest.py  account.py
 ├── guest/                 the seat of an agent outside KT: seat.py  record.py  talk.py  requests.py
 ├── events.py              EngineEvent, EventKind, EventFilter
