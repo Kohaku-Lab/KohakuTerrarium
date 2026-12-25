@@ -190,6 +190,8 @@ export function useRaised(name, { moved }) {
     startOver,
     workIn,
     wake,
+    /** Keep what the creature needs from the user: `{[variable]: value}`. */
+    give: raising.give,
     compare,
     sayToBoth,
     endComparison,

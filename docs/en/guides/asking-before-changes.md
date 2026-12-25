@@ -18,8 +18,8 @@ that on or off, for the whole KT or one creature, and for choosing which tools n
 |---|---|---|---|
 | Ask, or never ask, in the whole KT | Settings → **Behaviour** → **Ask before changes** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` or `free` |
 | Answer a question | In the chat | `F2` | |
-| Choose which tools need no answer | Settings → **Tools & Plugins** → **Plugins** → `permgate` | | |
-| Switch it for one running creature | The session's Settings → **Tools & Plugins** → **Plugins** → `permgate` | `/plugin` → `permgate` | |
+| Choose what it asks about, how long it waits and where the question appears | Settings → **Behaviour** → **Ask before changes** → **What it asks about, and how** | | |
+| Switch it for one running creature | `/plugin enable permgate` or `disable` in its chat | the same | |
 | Fix it in a creature's own config | | | [`permgate`](../reference/builtin-plugins.md#permgate) under `plugins:` |
 
 ## When a creature asks
@@ -40,9 +40,12 @@ you choose.
 | Answer | Holds for |
 |---|---|
 | **Allow once** | This call. |
-| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, on every machine they run on, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. |
+| **Always allow … in this session** | This tool in this session, for every creature and sub-agent in it, on every machine they run on, after a resume too. What they ask about it already goes on as well. One yes covers all browser tools, or all computer tools. A copy that you give to somebody or export, and a session that you import, begins without it. |
 | **Deny** | This call. The creature is told and goes on. |
 | **Allow everything, never ask again** | The whole KT, see below. |
+
+A question of a creature may list calls that run without asking after your yes. Each runs once, also when KT was
+started again in between.
 
 A creature that is spawned by one that asks, asks too. A session that a [Gems](gems.md) or an
 [agent outside KT](symbionts.md) starts never asks: nobody sits in front of it.
@@ -56,8 +59,8 @@ question, with the answers **Yes, ask me first** and **No, never ask**.
   goes on as it began; switch `permgate` on in it, or ask your Gems to.
 - **Off**, the same as **Allow everything, never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
   `permgate` too, and lets through what is being asked right now. To be asked again, turn
-  it on, or switch `permgate` on in a creature. Given on a question of a creature
-  on [another machine](laboratory.md), this answer holds for the creatures of that machine.
+  it on, or switch `permgate` on in a creature. Both hold for the creatures
+  on [other machines](laboratory.md#settings-that-hold-on-every-machine) too, wherever the question came from.
 
 With accounts on, "Allow everything, never ask again" on a question of an ordinary user's creature applies to that
 user's creatures only. The answer is stored in `approvals.json` in the config directory.

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>A creature wants to hear what the programs it opened on this Mac play.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>A program running in KohakuTerrarium wants to control another app.</string>
 	<key>NSCameraUsageDescription</key>

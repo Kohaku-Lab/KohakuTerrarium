@@ -64,7 +64,6 @@ const STATUS_CHIP = {
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
   coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
-  elsewhere: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 const { t } = useI18n()
 const wordsId = useId()

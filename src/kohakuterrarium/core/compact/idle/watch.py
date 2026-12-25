@@ -6,16 +6,16 @@ it does, a summary costs little; afterwards the next request pays for all of it 
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.compact.aim import IDLE, Aim
-from kohakuterrarium.core.compact.idle.from_cache import FromCache
-from kohakuterrarium.core.compact.idle.worth import (
-    Sizes,
-    chosen_cost,
-    own_cost,
-    pays,
-    whole_cost,
+from kohakuterrarium.core.compact.arguments import shortened
+from kohakuterrarium.core.compact.from_cache import (
+    LATEST_S,
+    FromCache,
+    cached_now,
+    seconds_left,
 )
 from kohakuterrarium.core.compact.splice import detached_copies
 from kohakuterrarium.core.compact.text import (
@@ -23,20 +23,28 @@ from kohakuterrarium.core.compact.text import (
     summary_prompt,
     summary_request,
 )
-from kohakuterrarium.core.compact.window import counted_tokens, measured_prompt
-from kohakuterrarium.core.controller.beside import still_sent
-from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
+from kohakuterrarium.core.compact.window import (
+    counted_tokens,
+    history_scale,
+    history_tokens,
+)
+from kohakuterrarium.core.compact.worth import (
+    Sizes,
+    chosen_cost,
+    own_cost,
+    pays,
+    whole_cost,
+)
+from kohakuterrarium.core.compact.writing import chosen_model
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.llm.cost import selector_of
 from kohakuterrarium.llm.profiles.compact_idle import idle_tokens_for
-from kohakuterrarium.llm.profiles.compact_model import CREATURES_OWN, compact_model_for
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# So long before the cache runs out it begins, and later than this not any more.
+# So long before the cache runs out it begins, and not later than ``LATEST_S``.
 LEAD_S = 60.0
-LATEST_S = 15.0
 # The summary of an idle conversation takes at most this part of its size.
 _SUMMARY_SHARE = 16
 _LEAST_SUMMARY = 512
@@ -48,24 +56,14 @@ class IdleCompaction:
     def __init__(self, agent: Any) -> None:
         self._agent = agent
         self._changed = asyncio.Event()
-        # When the newest request went out, on a clock that nobody sets.
-        self._sent_at: float | None = None
-        # The model it went to: another one has another cache.
-        self._sent_to: Any = None
         # Whether this idle time had its chance.
         self._looked = False
-        # The models that did not write a summary from their cache.
-        self._unfit: set[str] = set()
         # By who wakes the creature: when that is next, None when nobody knows.
         self.wakes: dict[str, Callable[[], float | None]] = {}
 
     @property
     def _clock(self) -> Any:
         return self._agent.outage.clock
-
-    def request_goes_out(self) -> None:
-        """Count the life of the cache from now on."""
-        self._sent_at, self._sent_to = self._clock.elapsed(), self._agent.llm
 
     def turn_ended(self) -> None:
         """The creature may be idle from now on."""
@@ -76,7 +74,7 @@ class IdleCompaction:
         """Wait for the moment after each turn, until this is cancelled."""
         while True:
             self._changed.clear()
-            left = None if self._looked else self._left()
+            left = None if self._looked else seconds_left(self._agent.controller)
             if left is None:
                 await self._changed.wait()
                 continue
@@ -94,17 +92,8 @@ class IdleCompaction:
                     exc_info=True,
                 )
 
-    def _left(self) -> float | None:
-        """The seconds for which the conversation is still cached, None when unknown."""
-        llm = self._agent.llm
-        promise = getattr(llm, "cache_promise", None)
-        lasts = promise() if callable(promise) else None
-        if not lasts or self._sent_at is None or llm is not self._sent_to:
-            return None
-        return self._sent_at + lasts - self._clock.elapsed()
-
     def _too_late(self) -> bool:
-        left = self._left()
+        left = seconds_left(self._agent.controller)
         return left is None or left < LATEST_S
 
     def _is_idle(self) -> bool:
@@ -115,7 +104,7 @@ class IdleCompaction:
         if not agent.is_running or not agent.only_waits():
             return False
         now = self._clock.now()
-        until = now + (self._left() or 0)
+        until = now + (seconds_left(agent.controller) or 0)
         triggers = agent.trigger_manager
         known = [triggers.next_at(one) for one in triggers.sources()]
         known += [wakes() for wakes in self.wakes.values()]
@@ -139,45 +128,47 @@ class IdleCompaction:
             return
         if manager.compact_for(aim, size):
             await manager.wait_for_current()
-            if aim.behind.unfit:
-                self._unfit.add(selector_of(self._sent_to))
 
     async def _plan(self, manager: Any, least: int) -> tuple[Aim, int] | None:
         """What to do and for how large a request; None when it is not worth it."""
         host = self._agent.controller
-        measured, size = measured_prompt(host), counted_tokens(host)
-        if measured is None or size < least:
+        size = counted_tokens(host)
+        if not size or size < least:
             return None
         summary = min(manager.summary_tokens, size // _SUMMARY_SHARE)
         summary = max(_LEAST_SUMMARY, summary)
-        model = await self._chosen(manager)
-        aim = Aim(min(manager.config.aims_at, least // 2), summary, model, IDLE)
+        model = await chosen_model(manager.config.compact_model, host.llm) or "inherit"
+        messages = host.conversation.get_messages()
+        history, scale = history_tokens(host, messages[1:]), history_scale(host, size)
+        aim = Aim(least // 2, summary, model, IDLE)
+        # What stays in any case, the summary and some of the latest messages.
+        smallest = size - int(history * scale) + manager.added_by(aim) + least // 4
+        target = min(manager.config.aims_at, max(aim.target, smallest))
+        aim = replace(aim, target=target)
         cut = manager.cut_for(aim, size)
         if cut <= 1:
             return None
-        messages = host.conversation.get_messages()
         covered, staying = messages[1:cut], messages[cut:]
         asked = summary_request(covered, staying, summary)
-        same = await still_sent(host)
-        # Of a request that changed in between, what the last one read is still there.
-        cached = measured.read
-        if same == len(host.sent_marks):
-            cached += measured.written
+        cached = await cached_now(host)
+        copies = await detached_copies(staying)
+        kept = history_tokens(host, shortened(host, self._agent, copies))
+        left = size - int((history - kept) * scale)
         sizes = Sizes(
             whole=size,
             cached=cached,
             asking=text_tokens(asked),
             answer=summary,
-            left=size - _part(covered, messages, size) + manager.added_by(aim),
+            left=max(0, left) + manager.added_by(aim),
         )
         whole = whole_cost(host.llm, sizes)
         own_pays = (
             cached > 0
-            and selector_of(host.llm) not in self._unfit
+            and selector_of(host.llm) not in manager.unfit
             and pays(own_cost(host.llm, sizes), whole)
         )
         worth = own_pays
-        if model not in CREATURES_OWN:
+        if model != "inherit":
             copies = await detached_copies(covered)
             text = await asyncio.to_thread(summary_input, copies)
             read = text_tokens(summary_prompt(summary)) + text_tokens(text)
@@ -185,23 +176,16 @@ class IdleCompaction:
             worth = pays(chosen_cost(host.llm, model, sizes), whole)
         if not worth:
             return None
-        behind = FromCache(host, cached, self._too_late, own_pays)
-        return Aim(aim.target, summary, model, IDLE, behind), size
-
-    async def _chosen(self, manager: Any) -> str:
-        """The model that writes the summary, ``inherit`` for the creature's own.
-
-        The own one, chosen by its name, also reads from its cache.
-        """
-        chosen = await compact_model_for(manager.config.compact_model)
-        own = selector_of(self._agent.llm).partition("@")[0]
-        return "inherit" if chosen.partition("@")[0] in ("", own) else chosen
-
-
-def _part(some: list, messages: list, size: int) -> int:
-    """The tokens of ``some`` of the ``messages`` of a request of ``size`` tokens."""
-    counted = estimate_messages_tokens(some)
-    return int(counted * min(1.0, size / estimate_messages_tokens(messages)))
+        behind = FromCache(
+            host,
+            asked,
+            cached,
+            self._too_late,
+            manager.unfit,
+            pays=own_pays,
+            alone=True,
+        )
+        return replace(aim, behind=behind), size
 
 
-__all__ = ["IdleCompaction", "LATEST_S", "LEAD_S"]
+__all__ = ["IdleCompaction", "LEAD_S"]

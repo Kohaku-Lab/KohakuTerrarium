@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-event-card" :class="['accent-' + (spec.accent || 'warning'), isResolved ? 'ui-event-done' : 'ui-event-open']">
+  <div class="ui-event-card" :class="['accent-' + (spec.accent || 'warning'), isResolved ? 'ui-event-done' : 'ui-event-open']" role="group" :aria-label="heard || null">
     <div class="ui-event-header">
       <span class="i-carbon-warning-alt text-amber kt-text-body" />
       <span class="kt-text-body font-medium text-[var(--kg-ink-amber)]">{{ t("chat.widget.confirm") }}</span>
@@ -38,6 +38,11 @@ const spec = computed(() => props.widget.spec || {})
 const { isResolved, resolvedLabel, repliedActionId } = useResolution(props)
 const { t } = useI18n()
 const words = computed(() => confirmWords(spec.value, t))
+// Whoever comes to the buttons hears what is asked, and that the answer waits for a machine.
+const heard = computed(() => {
+  const machine = !isResolved.value && props.widget.resolution?.awayAt
+  return [words.value.prompt, machine && t("interaction.getsLater", { machine })].filter(Boolean).join(" · ")
+})
 const approval = computed(() => approvalOf({ uiEventType: "confirm", payload: spec.value }))
 
 /** An approval shows Allow once filled and Deny as a quiet red word; any other prompt shows its default filled. */

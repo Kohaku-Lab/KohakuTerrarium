@@ -6,6 +6,7 @@
  * prompt that is a file (`leadFromFile` for the lead).
  */
 
+import { groupName, inARow, moduleEntries } from "@/features/settings/modules/moduleEntries"
 import { habitText } from "@/features/studio/creature/habits"
 import { listText } from "@/platform/i18n/listText"
 
@@ -86,10 +87,13 @@ const plain = (text) =>
     .replace(/\r\n/g, "\n")
     .trim()
 
-function who({ config, prompt, effective, t }) {
-  const description = (config.description || "").trim()
+const nameIn = (prompt, name) =>
+  String(prompt || "").replace(/\{\{-?\s*agent_name\s*-?\}\}/g, () => name || "")
+
+function who({ config, prompt, effective, described, t }) {
+  const description = (config.description || described || "").trim()
   const unwritten = plain(prompt) === plain(effective.unwritten_prompt)
-  const said = unwritten ? "" : excerpt(prompt)
+  const said = unwritten ? "" : excerpt(nameIn(prompt, config.name))
   const fromFile = !config.system_prompt
   const line = { text: said, ...(fromFile ? { fromFile } : { whole: plain(prompt) }) }
   return {
@@ -187,9 +191,14 @@ function remembers({ effective, t }) {
 
 function habits({ effective, pluginOf, t }) {
   const options = effective.plugin_options || {}
-  const lines = (effective.plugins || []).filter(Boolean).map((name) => {
-    const text = habitText(pluginOf(name), options[name], t)
-    return text ? { text } : { label: name, text: "" }
+  // what the creature's own config names is told in any case
+  const plugins = (effective.plugins || [])
+    .filter(Boolean)
+    .map((name) => ({ type: "plugin", name, ...pluginOf(name), listed: true }))
+  const lines = moduleEntries(plugins).map(({ group, modules }) => {
+    const text = inARow(modules.map(({ name }) => habitText(pluginOf(name), options[name], t)))
+    if (group) return { label: groupName(group, t), text }
+    return text ? { text } : { label: modules[0].name, text: "" }
   })
   return { lines, empty: t("raise.habits.none") }
 }
@@ -211,7 +220,8 @@ const TELL = { who, thinks, does, wakes, remembers, habits, team }
 /**
  * Every part in words. `facts`: the `path` of the creature, its `config` and `prompt`,
  * what it comes to (`effective`, see `withDraft`), the `models` and `teams` there
- * are, its folder's `own` tools, `pluginOf(name)` and `t`.
+ * are, its folder's `own` tools, `pluginOf(name)`, `t`, and `described`, what the package
+ * says of it when its config says nothing.
  */
 export function describe(facts) {
   const known = { teams: [], own: [], models: [], pluginOf: () => null, ...facts }

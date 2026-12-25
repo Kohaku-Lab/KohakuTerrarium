@@ -35,6 +35,8 @@ class _Service:
                 return remembered.decisions(allowed)
             if name == "approvals.team_join":
                 return remembered.join(allowed, args["parts"])
+            if name == "rooms.team_read":
+                return {}
             if name == "memory.team_read":
                 return self.odd.get(worker, board.rows())
             return board.join(args["rows"])
@@ -68,7 +70,11 @@ async def test_every_part_has_every_note(three):
     three.calls.clear()
     await sync.sync("g-w1")
     asked = {name for _, name in three.calls}
-    assert asked == {"memory.team_read", "approvals.team_read"}, "nothing to send"
+    assert asked == {
+        "memory.team_read",
+        "approvals.team_read",
+        "rooms.team_read",
+    }, "nothing to send"
 
 
 async def test_what_is_always_allowed_counts_on_every_machine_until_taken_back(three):

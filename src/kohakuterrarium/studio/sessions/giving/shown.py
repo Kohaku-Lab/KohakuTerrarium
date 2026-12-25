@@ -1,19 +1,19 @@
 """Which files a pearl or a session shows by their path (requires blocking for a session)."""
 
-import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from markdown_it import MarkdownIt
+
 from kohakuterrarium.llm.media.reference import written_path
-from kohakuterrarium.session.pearls.read import shown_pearls
-from kohakuterrarium.session.pearls.record import PICTURES
+from kohakuterrarium.session.pearls.read import every_pearl
 from kohakuterrarium.session.store import SessionStore
 
-_MARKDOWN = re.compile(r"!\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))")
-_REFERENCE = re.compile(r"^ {0,3}\[[^\]\n]+\]:\s*(?:<([^>\n]+)>|(\S+))", re.MULTILINE)
+SHOWS_PICTURES = ("page", "doc")
 # Pictures that a page names as a whole path, as the page looks for them.
 _NAMED = re.compile(
     r"[\"'(=]\s*([^\"'()<>\n]+?\.(?:png|jpe?g|gif|webp|svg|avif|bmp))(?=[\"')\s>])",
@@ -23,41 +23,54 @@ _SEEN = re.compile(r"file://[^\s\"'\\<>()]+")
 _ELSEWHERE = re.compile(
     r"[\\/]{2}|#|/api(?:/|$)|(?![a-z]:[\\/])[a-z][a-z\d+.-]*:", re.I
 )
+_markdown = MarkdownIt()
+# The files of this computer are among the pictures.
+_markdown.validateLink = lambda _url: True
 
 
-def files_shown(kind: str, text: str, data: Any = None) -> set[str]:
-    """The paths of the pictures that a pearl of ``kind`` shows."""
+@dataclass(frozen=True)
+class Shown:
+    """A file by its path; ``written`` is how the text or the data has it."""
+
+    path: str
+    written: str
+
+
+def files_shown(kind: str, text: str, data: Any = None) -> list[Shown]:
+    """The pictures that a pearl of ``kind`` shows, in their order."""
     match kind:
         case "doc":
-            return _paths(_in_markdown(text))
+            return _files(_in_markdown(text))
         case "page":
-            said = f"{text}\n{json.dumps(data, ensure_ascii=False)}"
-            return _paths(found[1] for found in _NAMED.finditer(said))
+            named = [found[1].strip() for found in _NAMED.finditer(text)]
+            said = "\n".join(f'"{one}"' for one in _texts(data))
+            in_data = [found[1].strip() for found in _NAMED.finditer(said)]
+            return _files([*named, *in_data])
         case _:
-            return set()
+            return []
 
 
 def files_of_session(
     path: Path,
 ) -> tuple[dict[str, set[str]], list[tuple[str, dict[str, Any]]]]:
-    """The paths each creature of a session shows, and the newest versions of its pearls.
+    """The paths that each creature of a session shows in what it said, and its pearls.
 
-    A version goes with the name of its creature; what is in it is for
-    :func:`files_shown`.
+    Of these every version that may show pictures, with the name of its creature; what
+    is in it is for :func:`files_shown`.
     """
     store = SessionStore.open_readonly(path, snapshot=True)
     try:
         said: dict[str, set[str]] = {}
-        newest = []
+        pearls = []
         for creature in store.load_meta().get("agents") or []:
             said[creature] = set()
             for event in store.get_events(creature):
                 said[creature] |= _in_event(event)
-            for pearl in shown_pearls(store, creature):
-                if pearl["kind"] not in PICTURES:
-                    version = pearl["versions"][-1]
-                    newest.append((creature, version | {"kind": pearl["kind"]}))
-        return said, newest
+            for pearl in every_pearl(store, creature):
+                if (kind := pearl["kind"]) in SHOWS_PICTURES:
+                    versions = pearl["versions"]
+                    pearls += [(creature, one | {"kind": kind}) for one in versions]
+        return said, pearls
     finally:
         store.close(update_status=False)
 
@@ -65,25 +78,40 @@ def files_of_session(
 def _in_event(event: dict[str, Any]) -> set[str]:
     seen = {written_path(url) for url in _SEEN.findall(str(event))}
     if event.get("type") == "text_chunk":
-        seen |= _paths(_in_markdown(str(event.get("content") or "")))
+        text = str(event.get("content") or "")
+        seen |= {one.path for one in _files(_in_markdown(text))}
     return seen
 
 
-def _in_markdown(text: str) -> Iterable[str]:
-    for pattern in (_MARKDOWN, _REFERENCE):
-        for found in pattern.finditer(text):
-            yield found[1] or found[2]
+def _in_markdown(text: str) -> Iterator[str]:
+    if "![" not in text:
+        return
+    for block in _markdown.parse(text):
+        for part in block.children or ():
+            if part.type == "image":
+                yield str(part.attrs.get("src") or "")
 
 
-def _paths(names: Iterable[str]) -> set[str]:
-    found = set()
+def _texts(data: Any) -> Iterator[str]:
+    """Every text in what a page was given."""
+    if isinstance(data, str):
+        yield data
+    elif isinstance(data, Mapping):
+        for value in data.values():
+            yield from _texts(value)
+    elif isinstance(data, (list, tuple)):
+        for value in data:
+            yield from _texts(value)
+
+
+def _files(names: Iterable[str]) -> list[Shown]:
+    found = {}
     for name in names:
-        name = name.strip()
-        if name.startswith("file://"):
-            found.add(written_path(name))
-        elif name and not _ELSEWHERE.match(name):
-            found.add(unquote(name))
-    return found
+        on_disk = name.startswith("file://")
+        path = written_path(name) if on_disk else unquote(name)
+        if path and (on_disk or not _ELSEWHERE.match(path)):
+            found[name] = Shown(path, name)
+    return list(found.values())
 
 
-__all__ = ["files_of_session", "files_shown"]
+__all__ = ["SHOWS_PICTURES", "Shown", "files_of_session", "files_shown"]

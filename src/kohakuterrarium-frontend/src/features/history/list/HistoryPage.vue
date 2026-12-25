@@ -15,7 +15,7 @@
         <button type="button" :class="GHOST" data-test="history-import" @click="importFile()">
           <span class="i-carbon-document-import" /><span class="history-word">{{ t("history.openFile") }}</span>
         </button>
-        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" data-test="history-choose" @click="choosing = !choosing">
+        <button type="button" :class="[GHOST, choosing ? '!border-iolite !text-iolite' : '']" :aria-pressed="choosing" data-control="history.choose" data-test="history-choose" @click="choosing = !choosing">
           <span class="i-carbon-checkbox-checked" /><span class="history-word">{{ t("history.choose") }}</span>
         </button>
         <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
@@ -45,7 +45,7 @@
         <button type="button" :class="[GHOST, grouped ? '!border-iolite !text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
-        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-test="history-show-hidden" @click="showAway = !showAway">
+        <button v-if="!filtered && (away || showAway)" type="button" :class="[GHOST, showAway ? '!border-iolite !text-iolite' : '']" :aria-pressed="showAway" :title="t(showAway ? 'marks.stopShowing' : 'marks.show')" data-control="history.hidden" data-test="history-show-hidden" @click="showAway = !showAway">
           <span :class="showAway ? 'i-carbon-view' : 'i-carbon-view-off'" /><span v-if="!showAway" class="kt-text-caption tabular-nums">{{ away }}</span>
         </button>
       </div>
@@ -145,7 +145,7 @@
                     <el-dropdown-item v-if="r.hasVectorIndex" command="rebuildEmbeddings"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-else command="buildEmbeddings"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-for="(one, i) in EXPORTS" :key="one.id" :divided="!i" :command="one.id"><span :class="one.icon" class="mr-1" />{{ t(one.text) }}</el-dropdown-item>
-                    <el-dropdown-item v-if="canGive()" divided command="give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canGive()" divided command="give" data-control="history.give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
                     <el-dropdown-item divided command="delete" data-control="history.delete"><span class="i-carbon-trash-can mr-1 text-coral" />{{ t("common.delete") }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -172,7 +172,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { canGive } from "@/features/accounts/people/giveCopy"
+import { canGive } from "@/features/accounts/giving/giveCopy"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { machineName } from "@/features/cluster/machineName"
@@ -216,7 +216,6 @@ const STATUS_CHIP = {
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
   coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
-  elsewhere: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 
 const { t } = useI18n()

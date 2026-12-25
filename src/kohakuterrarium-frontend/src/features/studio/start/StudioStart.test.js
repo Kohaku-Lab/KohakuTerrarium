@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/features/studio/api/api", () => ({
-  workspaceAPI: { get: vi.fn() },
+  workspaceAPI: { get: vi.fn(), open: vi.fn() },
   starterAPI: { list: vi.fn(async () => []) },
   raiseAPI: { begin: vi.fn() },
 }))
@@ -11,7 +11,7 @@ vi.mock("@/features/shell/newSession/NewSessionDialog.vue", () => ({
   default: { name: "NewSessionDialog", props: ["mode", "initialConfig"], template: "<i />" },
 }))
 
-import { raiseAPI } from "@/features/studio/api/api"
+import { raiseAPI, workspaceAPI } from "@/features/studio/api/api"
 import { _resetStudioRouteForTests, useStudioRoute } from "@/features/studio/app/useStudioRoute"
 import { takeForKeeper } from "@/features/studio/raise/begun"
 import { sentence } from "@/features/studio/start/sentence"
@@ -75,6 +75,22 @@ describe("StudioStart", () => {
     expect(useStudioRoute().route.value).toEqual({ view: "creature", name: "new-creature" })
     expect(takeForKeeper("new-creature")).toContain("Read my mail")
     expect(sentence.value).toBe("")
+    w.unmount()
+  })
+
+  it.each([
+    ["an installed package: into the user's project", { linked: false }, ["@"]],
+    ["a folder of the user that is a package: there", { linked: true }, []],
+  ])("raises a creature while there is open %s", async (_what, how, opened) => {
+    const order = []
+    workspaceAPI.open.mockImplementation(async (path) => (order.push(path), SUMMARY))
+    raiseAPI.begin.mockImplementation(async () => (order.push("begin"), { name: "new-creature" }))
+    const w = await open({ ...SUMMARY, root: "/pkg", package: { name: "garden", ...how } })
+    expect(at(w, "studio-into-project").exists()).toBe(!how.linked)
+    await at(w, "studio-sentence-text").setValue("Read my mail")
+    await at(w, "studio-sentence-text").trigger("keydown", { key: "Enter" })
+    await flushPromises()
+    expect(order).toEqual([...opened, "begin"])
     w.unmount()
   })
 

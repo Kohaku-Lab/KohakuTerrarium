@@ -205,6 +205,18 @@ class TestWhen:
         record_prompt_usage(manager._controller, reply, {"prompt_tokens": 9_000})
         assert not manager.should_compact()
 
+    async def test_what_no_message_shows_belongs_to_the_history(self):
+        """The thinking of a model is sent again with its answers. Counted as something
+        that stays, a session of few and long turns is never compacted."""
+        conv = _conversation(turns=0)
+        for number in range(8):
+            _more(conv, [number])
+            conv.append("assistant", "x" * 12_000)
+        manager = _manager(conv, max_tokens=80_000)
+        _answered(manager, 69_000)
+        assert manager.should_compact()
+        assert (await _compact(manager)).ends == _DONE
+
     @pytest.mark.parametrize("ago,due", [(0, False), (3600, True), (-86_400, True)])
     def test_the_cooldown_ends_also_when_the_clock_was_set_back(self, ago, due):
         manager = _manager(_conversation(), max_tokens=1000)

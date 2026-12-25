@@ -29,6 +29,7 @@
         <PartsColumn :parts="parts" :unsaved="unsaved" :changes="changes" :before="was" :busy="busy" :building="building" @open="$emit('open', $event)" @take-back="takeBack">
           <template #wakes><WakeNow v-if="wakes.length" class="px-4 pb-3" :wakes="wakes" :busy="waking" @wake="$emit('wake', $event)" /></template>
         </PartsColumn>
+        <slot />
       </div>
 
       <footer v-if="store.dirty" class="kt-v2-line shrink-0 px-4 py-2.5 flex items-center gap-2 border-t" data-test="raise-unsaved">
@@ -59,7 +60,7 @@ import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The side of a creature's page: its parts in words, or one of them (`part`) with its settings; what is to be said of its files, and Save while there is a draft. */
+/** The side of a creature's page: its parts in words, or one of them (`part`) with its settings; what is to be said of its files, and Save while there is a draft. The slot stands below the parts. */
 const props = defineProps({
   part: { type: String, default: "" },
   /** How often it was saved here. */

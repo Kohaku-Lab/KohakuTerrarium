@@ -4,10 +4,12 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.inputs.cli import CLIInput
+from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
 from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli.words import say
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.modules.output.questions.model import SUBMIT, in_full
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.deferred import deferred
 
@@ -16,6 +18,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 said_options = deferred("kohakuterrarium.builtins.ktui.questions:said_options")
+say_question = deferred("kohakuterrarium.builtins.ktui.words:say")
 said_prompt = deferred("kohakuterrarium.builtins.ktui.questions:said_prompt")
 
 _ASKS = ("confirm", "selection", "ask_text", "card")
@@ -26,7 +29,8 @@ class TypedAnswers:
     """Puts the questions of every creature of ``engine`` one after the other to the person
     who talks to ``focus``, whose terminal input it is.
 
-    What ``ask`` puts is not among them: the output shows it, and a message answers it.
+    What the ``focus`` puts with ``ask`` is not among them: its output shows it, and a
+    message answers it.
     """
 
     def __init__(self, engine: "Terrarium", focus: "Creature") -> None:
@@ -34,9 +38,8 @@ class TypedAnswers:
         self._waiting: list[_Question] = []
         self._outputs: dict[str, _Asks] = {}
         self._over = False
-        # The prompt that stood before the first question.
-        self._before = ""
         focus.agent.input.asked = self._typed
+        focus.agent.input.is_asked = lambda: bool(self._waiting)
         only = EventFilter(kinds={EventKind.CREATURE_STARTED})
         self._started = engine.subscribe(only)
         for creature in engine.list_creatures():
@@ -53,15 +56,18 @@ class TypedAnswers:
         heard = self._outputs.get(creature.creature_id)
         router = creature.agent.output_router
         if heard is None or heard.router is not router:
-            self._outputs[creature.creature_id] = _Asks(self, creature)
+            talks = creature is self._focus
+            self._outputs[creature.creature_id] = _Asks(self, creature, talks)
+            shown = router.default_output
+            if not talks and isinstance(shown, StdoutOutput):
+                shown.writes_questions = False
 
     async def ask(self, question: "_Question") -> None:
         if self._over:
-            question.reply("cancel")
+            question.leave()
             return
         self._waiting.append(question)
         if len(self._waiting) == 1:
-            self._before = prompt_line.prompt
             await self._show()
 
     def closed(self, event_id: str | None) -> None:
@@ -72,7 +78,15 @@ class TypedAnswers:
             return
         prompt_line.leave()
         print(say("It is not asked any more."))
-        self._next(self._before)
+        if self._waiting:
+            self._next()
+        else:
+            self._focus.agent.input.ask_again()
+
+    def end(self) -> None:
+        """The run ends: ask nothing more, no line either."""
+        self._over, self._waiting = True, []
+        self._focus.agent.input.put_away()
 
     def _typed(self, line: str | None) -> bool:
         """Take a line as the answer; None: nothing more is typed."""
@@ -80,7 +94,7 @@ class TypedAnswers:
             self._over = True
             waiting, self._waiting = self._waiting, []
             for one in waiting:
-                one.reply("cancel")
+                one.leave()
             return False
         if not self._waiting:
             return False
@@ -92,17 +106,16 @@ class TypedAnswers:
             return True
         self._waiting.pop(0)
         question.reply(*answer)
-        self._next("")
+        self._next()
         return True
 
-    def _next(self, prompt: str) -> None:
-        """Show the next question, or without one ``prompt``."""
-        if self._waiting:
-            self._showing = asyncio.create_task(self._show())
-        elif prompt:
-            prompt_line.show(prompt)
+    def _next(self) -> None:
+        """Show the next question, if there is one."""
+        self._showing = asyncio.create_task(self._show())
 
     async def _show(self) -> None:
+        if not self._waiting:
+            return
         question = self._waiting[0]
         named = question.creature is not self._focus
         await question.creature.agent.output_router.default_output.flush()
@@ -117,6 +130,8 @@ class _Question:
     def __init__(self, creature: "Creature", event: OutputEvent) -> None:
         self.creature, self.id = creature, str(event.id or "")
         self._event, self._payload = event, event.payload or {}
+        # Whether ``ask`` put it: it waits in the session, and any words answer it.
+        self._stays = bool(self._payload.get("question_id"))
         options = said_options(self._payload)
         if event.type == "card":
             actions = self._payload.get("actions") or []
@@ -126,6 +141,9 @@ class _Question:
     def text(self, name: str) -> str:
         """All of it, and how to answer; ``name`` says who asks."""
         payload = self._payload
+        if self._stays:
+            whole = in_full(payload, say_question)
+            return f"\n? {name}: {whole}\n{self.how()}"
         asked = said_prompt(payload) or payload.get("title") or self._event.type
         about = str(payload.get("detail") or payload.get("body") or "").strip("\n")
         lines = [f"\n? {f'{name}: ' if name else ''}{asked}"]
@@ -137,6 +155,9 @@ class _Question:
 
     def how(self) -> str:
         """How to answer it."""
+        if self._stays and self._options:
+            several = "Type a number from 1 to {n}; Enter alone: {answer}"
+            return say(several, n=len(self._options), answer=say("no answer"))
         if self._event.type == "ask_text":
             return say(
                 "Type the answer; Enter alone: {answer}", answer=self._no_words()
@@ -154,12 +175,19 @@ class _Question:
     def _no_words(self) -> str:
         return str(self._payload.get("default") or "") or say("no answer")
 
+    def leave(self) -> None:
+        """Answer it for somebody who left: no."""
+        offered = [one.get("id") for one in self._options]
+        self.reply("deny" if "deny" in offered else "cancel")
+
     def _default(self) -> str | None:
         default = self._payload.get("default")
         return default if isinstance(default, str) else None
 
     def read(self, line: str) -> tuple[str, dict[str, Any]] | None:
         """The action and the values that ``line`` means; None when it means none."""
+        if self._stays:
+            return (SUBMIT, {"text": line}) if line else ("cancel", {})
         if self._event.type == "ask_text":
             text = line or str(self._payload.get("default") or "")
             return ("submit", {"text": text}) if text else ("cancel", {})
@@ -185,10 +213,15 @@ class _Question:
         if said.isdecimal():
             return ids[int(said) - 1] if 0 < int(said) <= len(ids) else None
         for one in self._options:
-            if said in (str(one.get("id")), str(one.get("label")).casefold()):
+            if said in (str(one.get(key)).casefold() for key in ("id", "label")):
                 return str(one.get("id"))
         meant = _YES_NO.get(said)
         return meant if meant in ids else None
+
+    def leave(self) -> None:
+        """Nobody is left who answers: a question of ``ask`` stays open in the session."""
+        if not self._stays:
+            self.reply("cancel")
 
     def reply(self, action: str, values: dict[str, Any] | None = None) -> None:
         said = UIReply(event_id=self.id, action_id=action, values=values or {})
@@ -200,9 +233,11 @@ class _Asks(BaseOutputModule):
 
     supports_interactive = True
 
-    def __init__(self, desk: TypedAnswers, creature: "Creature") -> None:
+    def __init__(self, desk: TypedAnswers, creature: "Creature", talks: bool) -> None:
         super().__init__()
         self._desk, self._creature = desk, creature
+        # Whether what the person types is a message to this creature.
+        self._talks = talks
         self.router = creature.agent.output_router
         self.router.add_secondary(self)
 
@@ -214,7 +249,7 @@ class _Asks(BaseOutputModule):
 
     async def emit(self, event: OutputEvent) -> None:
         asked = event.interactive and event.type in _ASKS and event.id
-        if asked and not (event.payload or {}).get("question_id"):
+        if asked and not (self._talks and (event.payload or {}).get("question_id")):
             await self._desk.ask(_Question(self._creature, event))
 
     def on_supersede(self, event_id: str | None) -> None:

@@ -11,7 +11,8 @@ tags:
 
 `kt run --task` gives a creature one task, waits until all of its work is done and exits.
 `kt resume --task` does the same in a session that is already there. When a KT has that session
-open, in the page for example, the task is done there and shown there too.
+open, in the page for example, the task is done there and shown there too. If the session runs on
+another machine and that loses its connection, the command waits until it is back.
 
 ```bash
 kt run @kt-biome/creatures/general --task "Summarise the README in five lines." > summary.md
@@ -355,7 +356,7 @@ kt run @kt-biome/creatures/general --json --task "How many tests are there?" | j
 | `session` | What `kt resume` takes; `null` with `--no-session`. |
 | `questions` | The questions that wait in the session for an answer. |
 | `tools` | The calls that ended, in that order, each with its error. |
-| `tokens` | Those of the creature that answers, for this task. `cost_usd` is `null` where a price is not known. |
+| `tokens` | Those of the creature that answers, for this task; not those of a compaction that was under way before it. `cost_usd` is `null` where a price is not known. |
 
 A run that could not start, or was interrupted, prints nothing. For the text while it is
 written, or the tools as they run, use [Python](programmatic-usage.md).

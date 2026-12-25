@@ -207,8 +207,9 @@ async def read_file_raw(
     """Serve a file's bytes with its media type; how ``file://`` media loads.
 
     ``session`` and ``creature`` name the reader as in :func:`read_file`; then only a
-    ``download`` may be larger than what a page shows, and what is not there comes from
-    what the session brought along. ``conversation`` and ``speaker`` name the session and
+    ``download`` may be larger than what a page shows. A session that does not run gives
+    the files below its folder, and what is not there comes from what it brought along.
+    ``conversation`` and ``speaker`` name the session and
     creature that show the file, so that it is read on their machine.
     """
     if conversation:
@@ -217,20 +218,21 @@ async def read_file_raw(
         )
     if not _is_scoped(session, creature):
         return file_answer(await files.open(path), request.headers)
+    limit = None if download else scoped_files.MAX_SHOWN_BYTES
     try:
         source = await scoped_files.open_file(
             service(),
             session,
             creature,
             path,
-            limit=None if download else scoped_files.MAX_SHOWN_BYTES,
+            limit=limit,
             private_closed=not paths.everything,
             here=paths.places(),
         )
-    except WorkspaceFileError:
-        source = await media.kept(session, path)
-        if source is None:
-            raise
+    except WorkspaceFileError as exc:
+        source = await media.instead(session, creature, path, exc)
+        if limit is not None and source.size > limit:
+            raise WorkspaceFileError("too_large", f"{path} is too large.") from None
     return file_answer(source, request.headers)
 
 

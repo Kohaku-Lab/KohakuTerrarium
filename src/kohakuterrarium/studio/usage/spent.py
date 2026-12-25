@@ -9,7 +9,7 @@ from typing import Any
 from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.session.repair.damage import shows_damage
 from kohakuterrarium.studio.persistence.session_index.current import current_index
-from kohakuterrarium.studio.usage.recorded import Used, recorded_in
+from kohakuterrarium.studio.usage.recorded import Used, recorded_in, starter_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -96,10 +96,12 @@ def spent(
     now: datetime,
     days: int = 7,
     owners: Mapping[Path, str] | None = None,
+    started_by: str = "",
 ) -> Spent:
     """What the sessions of these folders used today and on the days before it.
 
-    Of a folder in ``owners`` only the sessions of that owner count.
+    Of a folder in ``owners`` only the sessions of that owner count. ``started_by`` is
+    the id of a Gems or agent: only its own session and those it started count.
     """
     out = Spent(since=start_of_day(now, days - 1))
     start = out.since.timestamp()
@@ -108,17 +110,21 @@ def spent(
         index = current_index(folder)
         owner = (owners or {}).get(folder)
         rows += [
-            (index.path_of(row["filename"]), row, index)
+            (row, index)
             for row in index.matching(every_file=True)
-            if owner is None or owner in (row.get("owners") or ())
+            if row.get("file_mtime", 0) >= start
+            and (owner is None or owner in (row.get("owners") or ()))
         ]
     # The latest session comes first and keeps what others are copies of.
-    rows.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
+    rows.sort(key=lambda one: one[0].get("last_active") or "", reverse=True)
     marks: set[tuple[Any, ...]] = set()
-    for path, row, index in rows:
-        if not path.is_file() or row.get("file_mtime", 0) < start:
+    for row, index in rows:
+        path = index.path_of(row["filename"])
+        if not path.is_file():
             continue
         try:
+            if started_by and starter_in(path, index) != started_by:
+                continue
             found = recorded_in(path, index)
         except Exception as exc:  # noqa: BLE001 - the other sessions still count
             if row.get("damage") or shows_damage(exc):

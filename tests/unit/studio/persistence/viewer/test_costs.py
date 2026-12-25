@@ -106,3 +106,10 @@ def test_a_saved_session_shows_what_is_paid_covered_and_unknown(tmp_path):
     first, second = sorted(turns, key=lambda t: t["turn_index"])
     assert (first["cost_usd"], first["covered_usd"]) == (2, 2)
     assert (second["cost_usd"], second["covered_usd"]) == (0.6, 0)
+
+
+def test_a_creature_that_is_on_another_machine_has_not_left():
+    here = {"present": ["ann"], "left": [{"name": "bob"}, {"name": "eve"}]}
+    there = {"present": ["bob"], "left": []}
+    both = merge_summary([("a", here), ("b", there)], "s")
+    assert [one["name"] for one in both["left"]] == ["eve"]

@@ -119,7 +119,7 @@ class AgentClearWayMixin:
     def _refuse_while_paused(self) -> None:
         if getattr(self, "_paused", False):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is paused",
+                "The creature is paused. Start it again first.",
                 code="paused",
             )
 
@@ -128,7 +128,7 @@ class AgentClearWayMixin:
         self._refuse_while_paused()
         if not getattr(self, "_running", True):
             raise HistoryMutationConflictError(
-                "Cannot rerun conversation while the agent is not running",
+                "The creature is stopped. Start it again first.",
                 code="not_running",
             )
 
@@ -362,6 +362,6 @@ class AgentClearWayMixin:
             )
         except asyncio.TimeoutError as exc:
             raise HistoryMutationConflictError(
-                "Cannot change conversation history while compaction is running",
+                "The conversation is being compacted. Try again once that is done.",
                 code="compaction_running",
             ) from exc

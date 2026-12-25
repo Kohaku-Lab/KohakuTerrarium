@@ -2,6 +2,8 @@
 
 import asyncio
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Iterable, Coroutine
@@ -55,6 +57,11 @@ class TriggerManager:
         self._triggers: dict[str, BaseTrigger] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._created_at: dict[str, datetime] = {}
+        # Those of the config, and which of them were taken away since.
+        self._configured: set[str] = set()
+        self._dropped: set[str] = set()
+        # Whether what is there now comes from the session store.
+        self._restoring = False
         self._process_event = process_event
         self._post_event = post_event
         self._running_turn = running_turn
@@ -106,7 +113,20 @@ class TriggerManager:
         for trigger in self._triggers.values():
             self._bind_host(trigger)
 
+    def _take_arrived(self, trigger: BaseTrigger) -> None:
+        """Queue what a running ``trigger`` has received; also while triggers pause."""
+        trigger_id = self._id_of(trigger)
+        if self._post_event is not None and trigger.is_running and trigger_id:
+            self._post_backlog(trigger_id, trigger)
+
+    def _id_of(self, trigger: BaseTrigger) -> str:
+        """The id under which ``trigger`` is registered now, or ""."""
+        found = (key for key, value in self._triggers.items() if value is trigger)
+        return next(found, "")
+
     def _bind_host(self, trigger: Any) -> None:
+        if hasattr(trigger, "on_arrival"):
+            trigger.on_arrival = self._take_arrived
         bind = getattr(trigger, "bind_host", None)
         if not callable(bind):
             return
@@ -119,6 +139,21 @@ class TriggerManager:
                 error=str(e),
                 exc_info=True,
             )
+
+    @contextmanager
+    def restoring(self) -> Iterator[None]:
+        """Take in the saved triggers inside of this block, which saves nothing itself."""
+        self._restoring = True
+        try:
+            yield
+        finally:
+            self._restoring = False
+
+    def configure(self, trigger_id: str, trigger: BaseTrigger) -> None:
+        """Register a trigger that the config names; ``start_all`` starts it."""
+        self._triggers[trigger_id] = trigger
+        self._created_at[trigger_id] = datetime.now()
+        self._configured.add(trigger_id)
 
     async def add(
         self,
@@ -163,7 +198,7 @@ class TriggerManager:
 
     def _persist_resumable_triggers(self) -> None:
         """Snapshot every resumable trigger into the session store."""
-        if self._session_store is None:
+        if self._session_store is None or self._restoring:
             return
         try:
             self._session_store.save_state(
@@ -177,7 +212,8 @@ class TriggerManager:
                     }
                     for tid, t in self._triggers.items()
                     if getattr(t, "resumable", False)
-                ],
+                ]
+                + [{"trigger_id": tid, "dropped": True} for tid in self._dropped],
             )
         except Exception as e:
             logger.warning("Failed to save trigger state", error=str(e), exc_info=True)
@@ -187,6 +223,9 @@ class TriggerManager:
         trigger = self._triggers.pop(trigger_id, None)
         if trigger is None:
             return False
+        if trigger_id in self._configured:
+            self._configured.discard(trigger_id)
+            self._dropped.add(trigger_id)
 
         # Removal was decided above, so converge the persisted snapshot
         # BEFORE any cancellable await: if the caller is cancelled while
@@ -365,14 +404,7 @@ class TriggerManager:
                 if event and self.clock_rests and _goes_by_clock(trigger):
                     continue
                 if event:
-                    trigger_id = next(
-                        (
-                            key
-                            for key, value in self._triggers.items()
-                            if value is trigger
-                        ),
-                        trigger_id,
-                    )
+                    trigger_id = self._id_of(trigger) or trigger_id
                     logger.info(
                         "Trigger fired",
                         trigger_id=trigger_id,

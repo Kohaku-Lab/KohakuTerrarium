@@ -40,6 +40,25 @@ class Brew(BaseTool):
 """
 
 
+SHOP = """\
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class Shop(BaseTool):
+    tool_name = "shop"
+    description = "Look into the tea shop."
+
+    def __init__(self, account="", code="", of=""):
+        super().__init__()
+        self._login = account, code
+
+    async def _execute(self, args, **kwargs):
+        if not all(self._login):
+            return ToolResult(error="There is no login.")
+        return ToolResult(output=f"signed in with {len(self._login[1])} letters")
+"""
+
+
 class _Model(ScriptedLLM):
     """Both creatures of Studio, told apart by their system prompts."""
 
@@ -48,6 +67,7 @@ class _Model(ScriptedLLM):
     trial: list[ScriptEntry] = []
     # What stood last before every answer of a creature that is not the keeper.
     told: list[str] = []
+    read_by_trial: list[str] = []
     # The creature of the trial does not answer while this is there.
     held: Path | None = None
 
@@ -66,6 +86,7 @@ class _Model(ScriptedLLM):
             self.read_by_keeper.append(json.dumps(messages, ensure_ascii=False))
             entry = self.keeper.pop(0) if self.keeper else ScriptEntry("Done.")
         else:
+            self.read_by_trial.append(json.dumps(messages, ensure_ascii=False))
             said = [m for m in messages if m["role"] == "user"]
             self.told.append(str(said[-1]["content"]) if said else "")
             entry = ScriptEntry(f"{system.splitlines()[0]} ({len(said)})")
@@ -81,6 +102,7 @@ class _Studio:
         self.client = client
         self.root = root
         self.name = ""
+        self.kept = root.parent / "sessions"
 
     def ask(self, method: str, url: str, /, status: int = 200, **body: Any) -> Any:
         answer = self.client.request(method, f"/api{url}", json=body or None)
@@ -153,6 +175,7 @@ def studio(tmp_path, monkeypatch):
     monkeypatch.setattr(_Model, "read_by_keeper", [])
     monkeypatch.setattr(_Model, "trial", [])
     monkeypatch.setattr(_Model, "told", [])
+    monkeypatch.setattr(_Model, "read_by_trial", [])
     monkeypatch.setattr(_Model, "held", tmp_path / "held")
     approvals.choose(False)
     root = tmp_path / "workspace"
@@ -245,6 +268,8 @@ def test_a_change_acts_in_the_running_trial(studio):
     sid = studio.raising()["trial"]["session_id"]
     studio.ask("DELETE", f"/studio/creatures/{studio.name}?confirm=true")
     assert sid not in [row["session_id"] for row in studio.ask("GET", "/sessions/open")]
+    left = studio.ask("GET", "/sessions?hidden=false&refresh=true")
+    assert (left["sessions"], left["hidden"]) == ([], 2)
 
 
 def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):
@@ -261,6 +286,44 @@ def test_a_creature_under_a_name_that_is_free_again_is_a_new_one(studio):
     assert names == {"tea-friend", "mail-friend"}
 
 
+def test_the_folder_the_user_picks_is_where_it_is_tried(studio):
+    """The keeper asks once; the creature is told of the new folder and no fault of its own."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    config = {"name": "n", "system_prompt_file": "prompts/system.md"}
+    studio.save("You read notes.", **config, tools=[{"name": "read"}])
+    assert studio.say("trial", "Read them") == "You read notes. (1)"
+    notes = studio.root.parent / "my notes"
+    notes.mkdir()
+    question = {"title": "Which folder has your notes?", "folder": True, "wait": True}
+    # The other choice is to pick one.
+    question["options"] = [{"name": "Made-up examples first"}]
+    _Model.keeper += [
+        ScriptEntry(calls=[("ask", question)]),
+        ScriptEntry(calls=[("work_in", {"folder": str(notes)})]),
+        ScriptEntry(calls=[("try_creature", {"message": "And now?"})]),
+        ScriptEntry("It reads your notes."),
+    ]
+    found = studio.raising("/open", kind="keeper")["keeper"]
+    at = f"/ws/sessions/{found['session_id']}/creatures/{found['creature_id']}/chat"
+    with studio.client.websocket_connect(at) as ws:
+        ws.send_json({"type": "input", "content": "Sum up my notes"})
+        while (asked := ws.receive_json()).get("type") != "widget":
+            pass
+        # By this the page offers to pick one.
+        assert asked["payload"]["spec"]["folder"] is True
+        reply = {
+            "type": "ui_reply",
+            "event_id": asked["event_id"],
+            "action_id": "submit",
+        }
+        ws.send_json({**reply, "values": {"text": str(notes)}})
+        studio.until(lambda: studio.said("keeper")[-1:] == ["It reads your notes."])
+    there = studio.raising()["trial"]
+    assert (there["works_in"], there["apart"]) == (str(notes), False)
+    assert notes.as_posix() not in _Model.read_by_trial[0]
+    assert "right for the folder of that time" in _Model.read_by_trial[1]
+
+
 def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
     """As after a restart of KT, or when nobody looked at the page for a while."""
     studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
@@ -272,6 +335,57 @@ def test_a_conversation_that_is_not_loaded_is_ended_all_the_same(studio):
         assert studio.raising()[kind]["exists"]
         studio.raising("/start-over", kind=kind)
         assert not studio.raising()[kind]["exists"]
+    # What was said while raising it is no work of the user in the History of KT.
+    seen = studio.ask("GET", "/sessions?hidden=false&refresh=true")
+    assert (seen["sessions"], seen["hidden"]) == ([], 2)
+    assert len(studio.ask("GET", "/sessions")["sessions"]) == 2
+
+
+def test_a_creature_gets_what_only_its_user_has(studio):
+    """A login goes from the page to the tool, and neither into a session nor to a model."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    config = yaml.safe_load((studio.folder() / "config.yaml").read_text("utf-8"))
+    options = {"account": "${TEA_ACCOUNT}", "code": "${TEA_CODE}", "of": "${TEA_OF:x}"}
+    tool = {"name": "shop", "type": "custom", "module": "./tools/shop.py"}
+    config["tools"] = [tool | {"class": "Shop", "options": options}]
+    (studio.folder() / "tools").mkdir(exist_ok=True)
+    (studio.folder() / "tools" / "shop.py").write_text(SHOP, encoding="utf-8")
+    studio.save("You sell tea.", **config)
+    _Model.keeper += [
+        ScriptEntry(calls=[("look_at_creature", {}), ("try_tool", {"tool": "shop"})]),
+        ScriptEntry("I need your login."),
+    ]
+    studio.say("keeper", "Sell tea")
+    assert "TEA_ACCOUNT (not given yet), TEA_CODE (not given yet)" in str(
+        _Model.read_by_keeper
+    )
+    trial = studio.raising("/open", kind="trial")
+    given = {"TEA_ACCOUNT": "leaf@example.org", "TEA_CODE": "green-and-black"}
+    assert [(one["name"], one["given"]) for one in trial["needs"]] == [
+        (name, "") for name in given
+    ]
+    after = studio.raising("/values", values=given)
+    assert [one["given"] for one in after["needs"]] == ["kt", "kt"]
+    # The trial has it at once, in the same conversation.
+    assert after["trial"]["session_id"] == trial["trial"]["session_id"]
+    assert after["trial"]["revision"] != trial["trial"]["revision"]
+    _Model.keeper += [
+        ScriptEntry(calls=[("try_tool", {"tool": "shop"})]),
+        ScriptEntry("It is open."),
+    ]
+    studio.say("keeper", "Done")
+    assert "signed in with 15 letters" in str(_Model.read_by_keeper)
+    studio.say("trial", "Hello")
+    kept = [
+        one.read_bytes()
+        for one in studio.kept.rglob("*.kohakutr*")
+        if one.name.endswith((".kohakutr", "-wal"))
+    ]
+    assert kept and not any(
+        value.encode() in one for one in kept for value in given.values()
+    )
+    forgotten = studio.raising("/values", values={"TEA_CODE": ""})
+    assert [one["given"] for one in forgotten["needs"]] == ["kt", ""]
 
 
 def test_the_keeper_builds_a_creature(studio):

@@ -15,6 +15,13 @@ import {
 const t = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key)
 
 describe("history rows", () => {
+  it("names who wrote the last message of a copy until its user writes one", () => {
+    const copy = (asked) => ({ name: "a", given: { by: "mia", asked } })
+    expect(historyRow(copy("tom")).lastUserBy).toBe("tom")
+    expect(historyRow(copy("")).lastUserBy).toBe("")
+    expect(historyRow({ name: "own", turn_count: 0 }).lastUserBy).toBe("")
+  })
+
   it("labels by name, then summary, then what was said first, then recipe, never by the storage name's id", () => {
     const base = {
       name: "pair_3d736342ab",

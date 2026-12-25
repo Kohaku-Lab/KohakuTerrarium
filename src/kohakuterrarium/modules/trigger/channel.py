@@ -108,6 +108,8 @@ class ChannelTrigger(BaseTrigger):
         self._registry = registry
         self._session = session
         self._subscription: ChannelSubscription | None = None
+        # Takes what is there, set by the manager that runs the trigger.
+        self.on_arrival: Callable[["ChannelTrigger"], None] | None = None
         # Gives a line to add to the first message that is read.
         self.first_note: Callable[[], str] | None = None
 
@@ -151,8 +153,13 @@ class ChannelTrigger(BaseTrigger):
         channel = self._registry.get(self.channel_name)
         if isinstance(channel, AgentChannel):
             self._subscription = channel.subscribe(
-                self.subscriber_id or f"trigger_{self.channel_name}_{id(self):x}"
+                self.subscriber_id or f"trigger_{self.channel_name}_{id(self):x}",
+                self._arrived,
             )
+
+    def _arrived(self) -> None:
+        if self.on_arrival is not None:
+            self.on_arrival(self)
 
     def release(self) -> list[TriggerEvent]:
         """Stop listening and return what was received but not read yet."""

@@ -8,6 +8,7 @@
       <PathText v-if="isPath" class="font-mono kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :path="line" />
       <span v-if="item.drive" class="block truncate kt-text-caption text-warm-500">{{ stoppedLine(item.drive) }}</span>
       <span v-else-if="line && !isPath" class="kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'block truncate font-mono !kt-text-body' : 'line-clamp-2'">{{ line }}</span>
+      <span v-if="item.awayAt" class="block kt-text-caption text-warm-500" data-test="waiting-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</span>
       <SinceAsked v-if="now" :now="now" />
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>
@@ -27,7 +28,8 @@ import { stopWords } from "@/features/drives/store/stopWords"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
-import { askedAt, isPatient, openCount } from "@/features/shell/waiting/model"
+import { isPatient } from "@/features/questions/model"
+import { askedAt, openCount } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. `now` is what became of its work, see `useSinceAsked`. `beside` leaves room on a phone for a control next to it. */

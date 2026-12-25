@@ -1,5 +1,5 @@
 <template>
-  <QuestionView v-if="found" :key="payload.id" class="h-full" :message="found.message" :versions="found.versions" :show="payload.show || ''" :away="ctx.chat.machineAwayAt(found.tab)" :next="next?.payload.title || ''" @next="questions.open(next.eventId)" @answer="answer" @pearl="questions.openPearl" />
+  <QuestionView v-if="found" :key="payload.id" class="h-full" :message="found.message" :versions="found.versions" :show="payload.show || ''" :away="ctx.chat.machineAwayAt(found.tab)" :machine="ctx.chat.machineOfTab(found.tab)" :next="next?.payload.title || ''" @next="questions.open(next.eventId)" @answer="answer" @pearl="questions.openPearl" />
   <p v-else class="m-0 p-6 text-center kt-text-body text-warm-500">{{ t("question.notHere") }}</p>
 </template>
 

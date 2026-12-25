@@ -4,6 +4,7 @@ from typing import Any
 
 from kohakuterrarium.core.events import create_error_event
 from kohakuterrarium.laboratory.delivery.held import Delivery
+from kohakuterrarium.session.unread_mail import until_kept
 
 # How much of a message its sender is reminded of when it is given up.
 _QUOTED_CHARS = 500
@@ -27,7 +28,7 @@ def absent_sender(engine: Any, graph_id: str) -> Delivery:
     return Delivery.LOST if removed else Delivery.HELD
 
 
-def tell_sender(
+async def tell_sender(
     engine: Any, creature_id: str | None, graph_id: str, text: str, content: Any
 ) -> bool:
     """Tell it ``text`` and what ``content`` was; False until its session runs.
@@ -45,6 +46,7 @@ def tell_sender(
         quoted = words_of(content)[:_QUOTED_CHARS]
         event = create_error_event("message_not_delivered", f"{text} It was: {quoted}")
         creature.agent.post_event(event)
+        await until_kept(creature.agent)
     return True
 
 

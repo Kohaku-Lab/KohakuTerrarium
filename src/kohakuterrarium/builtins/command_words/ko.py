@@ -331,6 +331,7 @@ WORDS = {
     "Turn a tool off / on: {commands}": "도구 끄기 / 켜기: {commands}",
     "{n} opt": "옵션 {n}개",
     "(priority {n})": "(우선순위 {n})",
+    "part of {name}": "{name}의 일부",
     "from {origin}": "출처: {origin}",
     "No options that can be changed while running.": "실행 중에 바꿀 수 있는 옵션이 없습니다.",
     "{name} has no options that can be changed while running.": "{name}에는 실행 중에 바꿀 수 있는 옵션이 없습니다.",

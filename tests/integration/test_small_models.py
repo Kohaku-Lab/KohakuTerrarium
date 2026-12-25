@@ -5,16 +5,20 @@ old messages without a word, so a request that is too long fails nowhere: the se
 tells what it had to leave out.
 """
 
+import base64
+import io
 import json
 import re
 import shutil
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.llm.senses import senses_of
 from kohakuterrarium.session.file_note import (
     CALLS_AS_TEXT,
@@ -26,7 +30,8 @@ from kohakuterrarium.session.file_note import (
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import Answer
-from tests.helpers.small_server import Seen, small_server
+from tests.helpers.recordings import film, tone
+from tests.helpers.small_server import Seen, media_tokens, small_server, tokens_of
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -231,3 +236,107 @@ async def test_a_long_message_is_cut_once_the_server_has_told_its_context(tmp_pa
     assert note["room"] == 8_192 < note["size"]
     path, _ = re.search(PLACE, server.seen[-1].text).groups()
     assert Path(path).read_text("utf-8").replace("\n", "") == words
+
+
+def _pdf(path: Path, pages: int) -> None:
+    pymupdf = pytest.importorskip("pymupdf")
+    made = pymupdf.open()
+    for number in range(pages):
+        rows = [f"page {number + 1} row {row} {'of words ' * 6}" for row in range(40)]
+        made.new_page().insert_text((72, 72), "\n".join(rows))
+    made.save(path)
+
+
+def _photo(name: str) -> ImagePart:
+    raw = io.BytesIO()
+    Image.new("RGB", (64, 48)).save(raw, "PNG")
+    url = "data:image/png;base64," + base64.b64encode(raw.getvalue()).decode("ascii")
+    return ImagePart(url=url, source_name=name)
+
+
+@pytest.mark.parametrize("tells", [True, False])
+async def test_files_that_are_given_leave_room_for_the_rest(tmp_path, tells):
+    """A sound of ten minutes alone takes more than the whole context.
+
+    The same files are whole again for a model that has room for them.
+    """
+    pytest.importorskip("av")
+    room, plan = 16_384, []
+    (tmp_path / "talk.wav").write_bytes(tone(600))
+    film(tmp_path / "walk.mp4", 30)
+    _pdf(tmp_path / "book.pdf", 15)
+    (tmp_path / "log.txt").write_text("one more line of a log\n" * 4_000, "utf-8")
+    creature = tmp_path / "creature"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: kind\ncontroller: {llm: own/small, tool_format: native}\n"
+        "system_prompt: Be kind.\ntools: [read]\n",
+        "utf-8",
+    )
+
+    def model(seen: Seen) -> Answer:
+        if "You are summarizing" in seen.text:
+            return Answer("### Key Facts\nNone\n")
+        return plan.pop(0) if plan else Answer("Done.")
+
+    def size(message: dict) -> int:
+        said = [one.get("text") or "" for one in message["content"]]
+        return media_tokens(message) + sum(map(tokens_of, said))
+
+    with (
+        real_llm_providers(),
+        small_server("llamacpp", room, model, tells=tells) as server,
+        small_server("vllm", 200_000, model, name="large") as roomy,
+    ):
+        for name, one in (("own", server), ("big", roomy)):
+            save_backend(LLMBackend(name, "openai", base_url=one.base_url))
+            save_api_key(name, "any")
+            preset = LLMPreset("small", model=one.name, provider=name)
+            preset.max_context, preset.takes = 200_000, ["image", "audio"]
+            save_profile(preset)
+        async with Terrarium(session_dir=str(tmp_path / "s")) as engine:
+            host = await engine.add_creature(str(creature), pwd=str(tmp_path))
+
+            async def give(*given, script=()) -> dict:
+                """Give files; the last request, in which they are the newest."""
+                plan[:] = script
+                await host.run([TextPart("Look."), *given], timeout=60)
+                return server.seen[-1].messages[-1]
+
+            def file(name: str) -> FilePart:
+                return FilePart(name=name, path=str(tmp_path / name))
+
+            heard = await give(file("talk.wav"))
+            assert 0 < media_tokens(heard) <= size(heard) < room // 2
+            # What was sent stays, or the server reads the whole talk anew.
+            await host.run("And?", timeout=60)
+            assert heard in server.seen[-1].messages
+
+            # The words that come with a part of it say where the next one begins.
+            text = "\n".join(one.get("text", "") for one in heard["content"])
+            on = {
+                "path": "talk.wav",
+                "offset": int(re.search(r"offset=(\d+)", text)[1]),
+            }
+            calls = Answer(raw_calls=(("call_1", "read", json.dumps(on)),))
+            more = await give(script=(calls, Answer("Heard.")))
+            assert 0 < media_tokens(more) <= size(more) < room // 2
+
+            several = [_photo(f"{number}.png") for number in range(12)]
+            for given in (
+                [file("walk.mp4")],
+                [file("book.pdf")],
+                [file("log.txt")],
+                several,
+                [file("talk.wav"), file("book.pdf"), file("log.txt"), *several],
+            ):
+                got = await give(*given)
+                assert room // 16 < size(got) < room // 2, given
+            names = "\n".join(one.get("text", "") for one in got["content"])
+            assert all(one.source_name in names for one in several)
+            assert len(server.refused) == (not tells)
+
+            host.agent.switch_model("big/small")
+            await host.run("Again?", timeout=60)
+            [last] = [m for m in roomy.seen[-1].messages if "11.png" in json.dumps(m)]
+            assert media_tokens(last) >= 12 * 800 + 600 * 32

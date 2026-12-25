@@ -145,8 +145,10 @@ little later, so a power cut may take the last seconds. What a user typed is the
 exception: a message, its edit or withdrawal, and a message in a room are shown as
 sent only once the drive has them, together with everything recorded before them.
 That costs about a millisecond for each on an SSD and one turn of the disk on a hard
-drive. The host does the same with what waits for a machine that is away. On macOS a
-drive may still hold it in its own cache.
+drive. The host does the same with what waits for a machine that is away. A message
+from another creature waits in the session file of its receiver until a turn reads
+it, and its sender is told that it was delivered after that. On macOS a drive may
+still hold it in its own cache.
 
 ### Session formats
 
@@ -168,6 +170,12 @@ it locked, the conversation goes on in memory: messages are shown and answered, 
 one line in the chat says what is wrong. KT tries again every second and then writes
 everything. Only what was said since is lost if the session or KT is closed before that. A locked file
 holds up the first message for about five seconds, the ones after it not at all.
+
+SQLite reads a database with a write-ahead log through a small file of shared memory,
+which a full disk does not take. A database that nobody has open is then read without it,
+as one that does not change (`immutable=1`). The accounts are read the same way; where
+they lack a migration, a copy in memory gets it. The index of the sessions and the list of
+the open ones go on in memory, and return to their files once there is room.
 
 The same holds for a session folder on a drive that is pulled out or drops off the
 network: the conversation goes on, and everything is written once the drive is back.
@@ -300,6 +308,9 @@ disk; none of them is load-bearing on its own:
    another terminal while the server was down) get picked up
    automatically. A failure here logs loudly but never blocks
    server startup; stale data is preferable to no service.
+   After an update of KT that keeps another index, the new sidecar
+   takes over the rows of the old one (`older_rows.py`), so lists are
+   there at once, and the files are read behind them, newest first.
 
 ### Why a sidecar (not in-memory)
 
@@ -313,9 +324,9 @@ disk; none of them is load-bearing on its own:
   pre-sidecar path opened 1000 files even to render the first page.
 
 The sidecar is safe to delete; the next `get_session_index_default`
-call rebuilds it. There is no migration path because there is no
-schema in it that the source of truth (the `.kohakutr` files
-themselves) does not already hold.
+call rebuilds it. Rows are never migrated: every file is read again,
+because the source of truth (the `.kohakutr` files themselves) holds
+all that is in it.
 
 ## Where it lives in the code
 

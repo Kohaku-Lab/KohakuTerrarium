@@ -69,7 +69,9 @@ class FilePart:
     # Of a sound or a video, from which second on and how many; None for all of it.
     start: float | None = None
     seconds: float | None = None
-    # What the model gets of it: its ``path`` on this machine and the ``parts``.
+    # What the model gets of it: its ``path`` on this machine and the ``parts``; also
+    # ``whole``, all parts when these are cut for a small context, and for how
+    # ``much``: the tokens, and whether the model sees.
     shown: dict[str, Any] | None = None
     type: Literal["file"] = "file"
 
