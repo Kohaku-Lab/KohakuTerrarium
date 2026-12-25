@@ -103,12 +103,30 @@ def test_version_wins_over_a_command(monkeypatch, capsys, argv):
         "run agent --task-background-wait=-1",
         "run agent --task-background-wait=nan",
         "run agent --task-background-wait=soon",
+        "client --token --name desk",
+        "client --token",
     ],
 )
 def test_options_that_make_no_sense_are_refused(line):
     with pytest.raises(SystemExit) as stopped:
         build_parser().parse_args(line.split())
     assert stopped.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "line, option",
+    [
+        ("client --token KEY --name desk", "token"),
+        ("lab-client --name desk --token KEY", "token"),
+        ("serve start --lab-token KEY", "lab_token"),
+        ("service install --client --host-token KEY", "host_token"),
+    ],
+)
+@pytest.mark.parametrize("key", ["-Zk3f", "--k3f", "-", "k3f"])
+def test_a_key_may_begin_with_any_letter_a_host_puts_there(line, option, key):
+    args = build_parser().parse_args(line.replace("KEY", key).split())
+    assert getattr(args, option) == key
+    assert getattr(args, "name", None) in (None, "desk")
 
 
 def test_the_output_is_utf8_before_anything_is_said(monkeypatch):
