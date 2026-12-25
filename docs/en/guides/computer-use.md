@@ -167,11 +167,12 @@ Know this before you open it:
 Fields for text get what the creature types as text. Programs that do not say they have
 one, such as games and Blender, get the keys of the keyboard, and an input method makes way
 meanwhile. With Chinese, Japanese or Korean as the only keyboards of your Windows the input
-method cannot make way: the creature is then told to paste instead, or, with the input
-method on plain letters, that capitals and signs may be wrong. Add an English keyboard in
-the language settings of Windows to avoid it. Characters without a key, such as Chinese,
-always go as text, which some of these programs ignore. When the window does not change, the
-creature is told so, and can paste from the clipboard instead.
+method cannot make way: the text then goes as text, or, with the input method on plain
+letters, with keys, and the creature is told that capitals and signs may be wrong. Add an
+English keyboard in the language settings of Windows to avoid it. Characters without a key,
+such as Chinese, always go as text, which some of these programs, such as Blender, ignore.
+When the window does not change, the creature is told so, and can paste from the clipboard
+instead.
 
 What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
 reset` leaves the seat as it is. On its row in the settings:

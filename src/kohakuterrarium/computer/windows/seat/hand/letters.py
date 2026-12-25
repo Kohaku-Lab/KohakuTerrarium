@@ -52,9 +52,9 @@ class Letters:
     """Which characters go as keys. While it is entered, the input method of the window
     in front can be taken out of their way.
 
-    ``in_the_way`` when it composes and cannot make way: it would take the keys of a
-    text. ``is_slow`` when it leaves them alone but looks at each one, so that a program
-    that reads the keys by itself sees Shift too late.
+    One that composes and cannot make way would take the keys of a text: none go then.
+    ``is_slow`` when it leaves them alone but looks at each one, so that a program that
+    reads the keys by itself sees Shift too late.
     """
 
     def __init__(self, fields: Fields | None = None) -> None:
@@ -83,11 +83,11 @@ class Letters:
         self._front, self._by_key = 0, True
         self._layouts: dict[int, int] = {}
         self._modes: dict[int, list[tuple[int, int]]] = {}
-        self.is_slow = self.in_the_way = False
+        self.is_slow = False
 
     def __enter__(self) -> "Letters":
         self._front, self._layouts, self._modes = 0, {}, {}
-        self.is_slow = self.in_the_way = False
+        self.is_slow = False
         return self
 
     def __exit__(self, *_exc) -> None:
@@ -101,16 +101,12 @@ class Letters:
 
     def stroke(self, char: str) -> Stroke | None:
         """The key for ``char``; ``None`` when there is no single one, in a field for
-        text, or with an input method ``in_the_way``."""
+        text, or when an input method would take it."""
         front = self._user.GetForegroundWindow() or 0
         if front != self._front:
             self._front = front
-            self._by_key = not self._fields.takes_text()
-            window = self._focus(front)
-            slow = self._by_key and not self._has_plain_layout(window)
-            self.is_slow = self.is_slow or slow
-            self.in_the_way = slow and self._composes(window)
-        if not self._by_key or self.in_the_way or ord(char) > 0xFFFF:
+            self._by_key = not self._fields.takes_text() and self._leaves_keys(front)
+        if not self._by_key or ord(char) > 0xFFFF:
             return None
         layout = self._layout(self._focus(front))
         return self._found(char, layout)
@@ -151,6 +147,15 @@ class Letters:
         window = self._focus(self._user.GetForegroundWindow() or 0)
         if not self._has_plain_layout(window):
             self._to_letters(window)
+
+    def _leaves_keys(self, front: int) -> bool:
+        """Whether the program gets the keys as they are."""
+        window = self._focus(front)
+        if self._has_plain_layout(window):
+            return True
+        leaves = not self._composes(window)
+        self.is_slow = self.is_slow or leaves
+        return leaves
 
     def _has_plain_layout(self, window: int) -> bool:
         """Whether no input method belongs to its keyboard, now or until the end."""
