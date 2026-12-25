@@ -201,7 +201,7 @@ worker 在掛上 store 的當下，也會安裝一個 **`SessionEventTee`**（`s
 3. 把每一個事件透過 namespace 為 `terrarium.session.sync` 的 APP 訊息（snapshot 是 type `meta`、每次 append 是 type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的成員和頻道在恢復時也會回來。為生物選擇的內容（模型、外掛、工具及其選項、提示詞修改、所顯示的分支）一儲存就會送出。
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相同。送出前先詢問鏡像已有什麼。
-6. 送出生物和外掛保存的狀態（type `state` 和 `state_piece`）：計時器和其他觸發器、釘選的訊息、已知檔案、計數、scratchpad、等待輪到的輸入、哪些生物被使用者停止、外部程式的對話，以及外掛用 `set_state` 和 `set_session_state` 保存的內容。`state` 表的每一列都會送出，只有 `session/store/records/state_rows.py` 裡列出的除外；被刪除的列在鏡像裡也會刪除。送出在沒有記錄等待時進行：短時間內的多次寫入合併送出，而且只送鏡像沒有的列。對話結束時，這些內容送達之後工作階段才算送完，因為恢復從鏡像讀取它們。超過 8 MiB 的值，或不是一般資料的值，留在 worker，並寫入其 log。模型讀到的對話也以同樣的方式送出（type `conversation` 和 `conversation_piece`，每列最多 48 MiB）。在別處繼續的對話會送出同樣的系統提示詞和訊息，所以供應商對它們的快取仍然有效。紀錄檔旁邊的 Drive 也以同樣的方式逐列送出（type `drives` 和 `drives_piece`）。所以電腦離線時仍能讀取 Drive，對話在哪裡恢復，Drive 就在哪裡。鏡像不會因此喚醒任何生物：只有執行該工作階段的電腦才會。
+6. 送出生物和外掛保存的狀態（type `state` 和 `state_piece`）：計時器和其他觸發器、釘選的訊息、已知檔案、計數、scratchpad、等待輪到的輸入、哪些生物被使用者停止、外部程式的對話，以及外掛用 `set_state` 和 `set_session_state` 保存的內容。`state` 表的每一列都會送出，只有 `session/store/records/state_rows.py` 裡列出的除外；被刪除的列在鏡像裡也會刪除。送出在沒有記錄等待時進行：短時間內的多次寫入合併送出，而且只送鏡像沒有的列。對話結束時，這些內容送達之後整段對話才算送完，因為恢復從鏡像讀取它們。超過 8 MiB 的值，或不是一般資料的值，留在 worker，並寫入其 log。模型讀到的對話也以同樣的方式送出（type `conversation` 和 `conversation_piece`，每列最多 48 MiB）。在別處繼續的對話會送出同樣的系統提示詞和訊息，所以供應商對它們的快取仍然有效。紀錄檔旁邊的 Drive 也以同樣的方式逐列送出（type `drives` 和 `drives_piece`）。所以電腦離線時仍能讀取 Drive，對話在哪裡恢復，Drive 就在哪裡。鏡像不會因此喚醒任何生物：只有執行這段對話的電腦才會。
 7. 送出每個已結束的 sub-agent 的對話（type `runs` 和 `run_piece`），一次一小塊，而且只在沒有其他內容等待時送出。中斷的傳輸會從停下的地方繼續。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進自己的對話目錄下的**鏡像 store**（`<KT_CONFIG_DIR>/sessions/mirror/<graph_id>.kohakutr`）。鏡像是一個真實的 `SessionStore`，跟 worker 的完全一樣，只是以追加方式對著線路驅動的串流開啟。
