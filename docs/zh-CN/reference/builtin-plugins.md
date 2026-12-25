@@ -66,7 +66,7 @@ plugins:
 | `fs_deny` | list[str] | 路径 | `[]` | 在内置列表之外再拒绝的路径（支持环境变量展开）。 |
 | `network_allowlist` | list[str] | 主机名 | `[]` | `network=allow` 时的允许列表。空列表 = 网络允许时全允许。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子进程的核心写入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支持时启用，`require`＝不支持时拒绝启动，`off`＝只做规则检查。 |
-| `host_api` | enum | `deny` / `allow` | `deny` | 本机上使用同一设置目录的 KohakuTerrarium API 服务器（包括托管该生物的服务器）是否可达。`deny` = 工具、`network_policy` 服务与子进程都不能连接到这些服务器监听的端口，生物因而无法通过 HTTP API 修改自己的沙箱或其他会话。子进程仅在 macOS 上由核心拦截；在 Linux 上 shell 命令仍可连接。 |
+| `host_api` | enum | `deny` / `allow` | `deny` | 本机上使用同一设置目录的 KohakuTerrarium API 服务器（包括托管该生物的服务器）是否可达。`deny` = 工具、`network_policy` 服务与子进程都不能连接到这些服务器监听的端口，生物因而无法通过 HTTP API 修改自己的沙盒或其他会话。子进程仅在 macOS 上由核心拦截；在 Linux 上 shell 命令仍可连接。 |
 | `fs_write_allow` | list[str] | 路径 | `[]` | 你指定的例外：即使在 `fs_deny` 之内也可写（`fs_write=deny` 时除外）。 |
 | `locked` | bool | true / false | false | 拒绝运行时停用、修改选项与切换工作文件夹（HTTP 返回 409）。运行时只能打开不能关闭；以 `KT_SANDBOX_ALLOW_UNLOCK=1` 重启服务才能解锁。 |
 | `blocked_tools` | list[str] | 工具名 | `[]` | 不论参数都不允许调用的工具。 |
@@ -83,7 +83,7 @@ plugins:
 
 ### 行为
 
-- **沙箱自己出错时**：检查崩溃的调用会被拒绝，沙箱的选项写错时也一样。生物会读到是沙箱出错，不是它的调用有问题。对话上方有一条写着原因的警告，直到沙箱恢复正常；上面的按钮可以关掉沙箱（终端里用 `/plugin disable sandbox`）。`backend` 是 `audit` 或 `off` 时，调用照常继续。
+- **沙盒自己出错时**：检查崩溃的调用会被拒绝，沙盒的选项写错时也一样。生物会读到是沙盒出错，不是它的调用有问题。对话上方有一条写着原因的警告，直到沙盒恢复正常；上面的按钮可以关掉沙盒（终端里用 `/plugin disable sandbox`）。`backend` 是 `audit` 或 `off` 时，调用照常继续。
 - **路径范围**：`workspace` 允许工作文件夹（写入时还包括系统临时目录与用户缓存）；`broad` 到处都允许；`deny` 挡下所有路径。不论哪个范围，拒绝列表都优先：内置列表包含凭据与 shell 启动文件、`/etc` 与 KohakuTerrarium 的设置目录，再加上你的 `fs_deny`。选项写 `default` 表示使用配置文件的值。
 - **网络闸门**：当 `network=allow` 且设置了 `network_allowlist` 时，
   只有列表上的主机能过；否则在网络允许时全过。当 `network=deny` 时，
@@ -121,16 +121,16 @@ plugins:
   与 `fs_write_allow`。相对路径以 Agent 当下的工作文件夹解析（切换工作
   目录后跟着变）；在没有 Agent 的宿主（例如 MCP 工具服务器）里，以插件
   加载时的目录解析。audit 模式下记录后允许；每次调用都跟随插件当下的选项。
-- **衍生的生物**：由带沙箱的生物衍生出来的生物
-  （`group_add_node`）运行同一个沙箱。它以衍生者的
+- **衍生的生物**：由带沙盒的生物衍生出来的生物
+  （`group_add_node`）运行同一个沙盒。它以衍生者的
   选项为起点（包括 `locked` 与 `fs_write_allow`），即使自身设置没有启用
-  沙箱也会被打开。子生物自身设置里的项目只能收紧：`fs_read`、
+  沙盒也会被打开。子生物自身设置里的项目只能收紧：`fs_read`、
   `fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取两者中较严格
   的一方；`fs_deny` 与 `blocked_tools` 合并；两份 `network_allowlist` 只保留
   共同的主机（没有共同主机则关闭网络）；子生物的 `fs_write_allow`
   项目只有在衍生者可写的位置才保留。衍生者限制写入
   （`fs_write=workspace`）时，工作文件夹位于其可写根目录之外的子生物
-  会被拒绝。衍生者的沙箱关闭时不传递任何设置。由用户启动的生物
+  会被拒绝。衍生者的沙盒关闭时不传递任何设置。由用户启动的生物
   不受影响。
 - **持有服务**：插件在整个生命周期内发布同一组 `network_policy` 与
   `write_policy` 对象，组件可以跨调用持有。选项变更立即作用在持有的对象
@@ -144,10 +144,10 @@ plugins:
   服务在每个方面都取两者中较严的一方。
 - **子进程闸门**：插件通过 `runtime_services()` 发布 `subprocess_runner` 服务。需要启动子进程的工具（`bash` 等）从 `ToolContext.runtime_services` 取用。交给 `asyncio.create_subprocess_exec` 之前，runner 会拒绝：`syscall=pure` 时的一切启动、`syscall=fs` 且 `fs_write=deny` 时的一切启动，以及 `network=deny` 时含有网址或启动已知网络程序（`curl`、`git`、`pip`、`python`……）的命令。命令在生物文件夹以外的地方运行时，工具会传入 `workspace=<生物的文件夹>`：不论命令在哪里运行，可写范围都属于那个文件夹。
 - **内核层的写入限制**（macOS 与 Linux）：runner 启动每个命令时，让系统内核限制它与它启动的所有进程，不论它们做什么。调用 `shutil.rmtree(os.environ["HOME"])` 的脚本会得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允许写入生物的工作文件夹、系统临时目录、用户缓存（`~/.cache`、`~/Library/Caches`、`~/.npm`）、包运行器的下载文件夹（见[下方](#每条规则管到哪里)）与 `/dev`；`deny` 只允许 `/dev`；`broad` 全部允许。之后 `fs_deny` 的路径变成不可写，它们上层的目录条目也一样，所以无法靠改名上层目录把被拒绝的路径移走。`fs_write_allow` 的条目重新可写，所以 `~/.ssh/sockets`（ssh 连接共享）或 `~/.config/gcloud` 这种小范围的例外，在上层被拒绝时仍然有效。`fs_write=workspace` 时，`write` / `edit` 的检查接受相同的目录。
-  - **macOS** 在 `sandbox-exec` 下以 Seatbelt 配置文件运行命令。会在沙箱外运行工作的启动器（`open`、`osascript`、`launchctl` 与 LaunchServices / Apple Events 服务）会被拒绝；连到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）与 iTerm2 控制 socket 的连接也一样，因为它们会运行不受限制的命令。这是一份拒绝列表：其他本机 unix socket 仍连得到，因为默认全部拒绝也会切断 DNS（`mDNSResponder`）与 `ssh-agent`。
+  - **macOS** 在 `sandbox-exec` 下以 Seatbelt 配置文件运行命令。会在沙盒外运行工作的启动器（`open`、`osascript`、`launchctl` 与 LaunchServices / Apple Events 服务）会被拒绝；连到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）与 iTerm2 控制 socket 的连接也一样，因为它们会运行不受限制的命令。这是一份拒绝列表：其他本机 unix socket 仍连得到，因为默认全部拒绝也会切断 DNS（`mDNSResponder`）与 `ssh-agent`。
   - **Linux** 使用 Landlock（核心 5.13 以上并启用 Landlock，Ubuntu、Debian、Fedora 与 Arch 的现行核心都是；不需要 root 或额外包），由一个在命令之前启动的小程序套用。Landlock 只能授予权限，所以可写目录里的 `fs_deny` 路径，是改为授予它旁边的条目来排除的。因此，被拒绝路径的上层目录里不能直接创建新的东西（`fs_write=broad` 加上默认的拒绝列表时，这包括家目录本身），而且可写目录与 `fs_write_allow` 的路径在命令启动时必须存在。命令带着 `no_new_privs` 运行，所以 `sudo` 等 setuid 程序无法取得权限。`truncate(2)` 从核心 6.2（Landlock ABI 3）起受限制；5.19（ABI 2）之前，跨目录的改名或链接一律被拒绝。Landlock 不管 metadata，所以对用户拥有的文件仍可运行 `chmod`、`chown` 与修改扩展属性（内容与目录条目仍受保护）。Linux 上不拒绝启动器与控制 socket：命令仍能通过 socket 使用 `systemd-run --user`、Docker 或 tmux。
 
-  核心不限制读取与网络，所以密钥仍读得到。命令会得到服务器的全部环境变量（包括 API 密钥）与系统的临时目录。这项限制针对意外的损害（弄错目标的 `rmtree`、不该有的 `open`）；它不是防止程序刻意逃脱的边界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登录一次。那样启动的工作不受限制；不可信任的程序请用另一个用户或在虚拟机里运行。共享的 `/tmp` 仍可写，所以生物仍可能损坏其他进程放在那里的暂存文件；在工作区里创建的硬链接也能用来写入原文件。Agent 连得到本机 API，所以请设置 `locked: true`，让它无法关掉沙箱。命令在自己的进程分组里运行，超时或取消会结束整棵进程树。其他平台（Windows）在 `auto` 下不受限制地运行；要改成拒绝，用 `require`。
+  核心不限制读取与网络，所以密钥仍读得到。命令会得到服务器的全部环境变量（包括 API 密钥）与系统的临时目录。这项限制针对意外的损害（弄错目标的 `rmtree`、不该有的 `open`）；它不是防止程序刻意逃脱的边界，例如提交 launchd 或 systemd 工作，或用 `ssh localhost` 再登录一次。那样启动的工作不受限制；不可信任的程序请用另一个用户或在虚拟机里运行。共享的 `/tmp` 仍可写，所以生物仍可能损坏其他进程放在那里的暂存文件；在工作区里创建的硬链接也能用来写入原文件。Agent 连得到本机 API，所以请设置 `locked: true`，让它无法关掉沙盒。命令在自己的进程分组里运行，超时或取消会结束整棵进程树。其他平台（Windows）在 `auto` 下不受限制地运行；要改成拒绝，用 `require`。
 - **`backend=audit`**：违规会通过 Agent logger 记录而不抛出。适合
   在新 workload 上做第一轮发现。
 - **热重设**：调用插件的 `refresh_options()` 会重建内部能力结构；
@@ -251,7 +251,7 @@ plugins:
 
 用量属于运行中的插件实例。修改上限会保留已计入的用量，并为改动的轴重新计算警告；没有改动的轴保留待发的警告。停用一个轴再启用时，先前的计数还在，但停用期间的工作不计入。这些计数不随进程结束或会话恢复保存。
 
-金额不在这里计数：它是 KT 自己对会话的记录，见[费用](../guides/cost.md)，所以恢复之后仍然正确，也包含设上限之前花的钱。不知道价格的或由订阅支付的不在其中；对话里的一行、设置和面板会说明。子代理里的那份插件把 `cost_budget` 留给它的生物。
+金额不在这里计数：它是 KT 自己对会话的记录，见[费用](../guides/cost.md)，所以之后再继续时仍然正确，也包含设上限之前花的钱。不知道价格的或由订阅支付的不在其中；对话里的一行、设置和面板会说明。子代理里的那份插件把 `cost_budget` 留给它的生物。
 
 ### 示例
 
@@ -489,7 +489,7 @@ plugins:
       allowed_hosts: [fonts, cdn.jsdelivr.net]
 ```
 
-桥接、沙箱与压缩时的行为见[聊天小工具](../guides/chat-widgets.md)。
+桥接、沙盒与压缩时的行为见[聊天小工具](../guides/chat-widgets.md)。
 
 ## `ui.declarative`
 
