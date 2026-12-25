@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.core.recovery.silence import Request
-from kohakuterrarium.llm.stream.signs import Sign
+from kohakuterrarium.llm.stream.signs import Again, Sign
 
 
 class HostWaitMixin:
@@ -43,9 +43,10 @@ class HostWaitMixin:
         self._running.clear()
         self._answers()
 
-    def hears(self, sign: Sign) -> None:
-        """Take a sign that the harness is at work; one that thinks has asked its model."""
-        if sign is Sign.THINKS:
+    def hears(self, sign: Sign | Again) -> None:
+        """Take a sign that the harness is at work; one that thinks, or asks again, has
+        asked its model."""
+        if sign is Sign.THINKS or isinstance(sign, Again):
             self.waits()
         if self._request is not None:
             self._request.sign(sign)

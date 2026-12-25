@@ -696,7 +696,7 @@ job 不存在時回傳 404。
 
 結束生物對模型服務的等待。Body `{"stop": bool}`：`false`（預設）立刻再問一次，`true` 不再嘗試。Response：`{"waited": bool}`，沒有在等時為 `false`。等待期間，生物的 `turn` 帶有 `"outage": {"service", "at", "try", "of", "who"}`：下次嘗試的時間、第幾次、總共幾次（0：沒有上限），以及在等的子代理，沒有則為空字串。`waits_since`（或 null）與 `waited_s` 說明輪次裡有多少時間不是在工作。聊天 socket 以 `service_outage` frame 送出同樣的內容，等待結束時為 `null`。
 
-服務收到請求 20 秒還沒有開始回答，不算這種等待。聊天 socket 在清單有變時以 `service_silence` frame 送出 `"silence": [{"service", "waits_since", "how", "job"}]`，全部都有回答後為空清單；`session_info` 也帶有它。`how` 是 `silent`、`works`（服務有送來動靜）或 `thinks`；`job` 是提問的子代理的 job id，生物自己的請求則為空字串。
+服務收到請求 20 秒還沒有開始回答，不算這種等待。聊天 socket 在清單有變時以 `service_silence` frame 送出 `"silence": [{"service", "waits_since", "how", "job"}]`，全部都有回答後為空清單；`session_info` 也帶有它。`how` 是 `silent`、`works`（服務有送來動靜）、`thinks`，或立刻送出的 `again`：服務沒有回答，正在再問一次，`try` 與 `of` 的意思同上；`job` 是提問的子代理的 job id，生物自己的請求則為空字串。
 
 ## Gems
 

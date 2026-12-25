@@ -123,7 +123,7 @@ LLM 之後的路徑是一條改寫鏈：外掛可以改寫最終的助理文字�
 
 `llm/recovery/outage.py` 分辨哪些錯誤會自己過去（連不上、服務過載、有明確結束時間的頻率限制），哪些需要人處理（沒有額度、金鑰錯誤）。遇到會自己過去的錯誤時，這一輪不會失敗：生物的 `OutageDesk` (`core/recovery/outage.py`) 會留住它，每次等得更久一點再問一次；同一個程序裡等同一個服務的生物會輪流問。子代理在它所屬生物的 `OutageDesk` 等。用戶端從 `service_outage` activity 讀到狀態，也可以結束等待或立刻再問。等待期間，工作的時間限制會停住 (`utils/timing/work_clock.py`)。每個供應商要等多久是一項設定 (`llm/profiles/outage.py`)。
 
-請求已經送出、還沒有回答，是另一回事：沒有任何東西出錯。生物的 `SilenceDesk` (`core/recovery/silence.py`) 在 20 秒後以 `service_silence` activity 說明，並不改變請求本身。`chat_with_recovery` 在那裡登記生物或子代理的每個請求，在第一個字或工具呼叫時結束。在那之前服務在做什麼，由供應商經 `llm/stream/signs.py` 告知：請求送出了、有資料進來、模型在思考。前兩項由 `sign_hooks` 的 hook 從連線上讀到，因為 SDK 會丟掉 keep-alive。外部生物不經 KT 發出請求；它的 `ExternalHost` (`external/host/waiting.py`) 在一輪開始時、以及最後一個執行中的呼叫結束後登記一個。
+請求已經送出、還沒有回答，是另一回事：沒有任何東西出錯。生物的 `SilenceDesk` (`core/recovery/silence.py`) 在 20 秒後以 `service_silence` activity 說明，並不改變請求本身。`chat_with_recovery` 在那裡登記生物或子代理的每個請求，在第一個字或工具呼叫時結束。在那之前服務在做什麼，由供應商經 `llm/stream/signs.py` 告知：請求送出了、有資料進來、模型在思考。前兩項由 `sign_hooks` 的 hook 從連線上讀到，因為 SDK 會丟掉 keep-alive。供應商自行再問一次出錯的服務時，以 `tell_again` 說明，會立刻顯示。外部生物不經 KT 發出請求；它的 `ExternalHost` (`external/host/waiting.py`) 在一輪開始時、以及最後一個執行中的呼叫結束後登記一個。
 
 ---
 

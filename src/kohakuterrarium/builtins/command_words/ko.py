@@ -620,6 +620,9 @@ WORDS = {
     "The model of {service} is thinking and has not begun to answer": (
         "{service} 모델이 생각하는 중이며 아직 답을 시작하지 않았습니다"
     ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "{service} 서비스가 답하지 않아 다시 묻고 있습니다({of}번 중 {n}번째)"
+    ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 서비스가 응답하지 않습니다.",
     "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에게 응답하지 않습니다.",
