@@ -7,6 +7,7 @@ from typing import TypeVar
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.utils.timing.found_at import found_at
 
 Answer = TypeVar("Answer")
 
@@ -29,6 +30,7 @@ async def unless_held_up(
         while True:
             if directory.is_held_up and not tried:
                 tried = True
+                found_at()
                 if (found := await instead()) is not None:
                     return found
             if directory.is_silent():

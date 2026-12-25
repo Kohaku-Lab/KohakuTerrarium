@@ -107,6 +107,7 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.found_at import reading
 
 newer_stamp = deferred("kohakuterrarium.packages.installed.newer:stamp")
 stamp_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:stamp_of")
@@ -551,6 +552,16 @@ async def _fingerprint(caller: Caller, name: str, look: Look) -> tuple[str, bool
         return f"unread:{uuid.uuid4().hex}", False
 
 
+@dataclass(frozen=True)
+class Found:
+    """What a reading of a kind found: its fingerprint, and what the kind was made of
+    then, see :class:`Marks`. That is None unless the fingerprint surely stands for it,
+    and the next beat reads again."""
+
+    stamp: str
+    made_of: tuple[Any, ...] | None
+
+
 class Watch:
     """The kinds one socket watches: their last reading and the readings under way.
 
@@ -569,12 +580,10 @@ class Watch:
         self._awaited: set[str] = set()
         self._names: list[str] = []
         self._quiet = False
-        self._seen: dict[str, str] = {}
-        # What the kinds were made of at their last readings, see :class:`Marks`; and
-        # how often news came, of sessions, turns and requests.
-        self._made_of: dict[str, tuple[Any, ...] | None] = {}
+        self._seen: dict[str, Found] = {}
+        # How often news came, of sessions, turns and requests.
         self._heard = 0
-        self._reading: dict[str, asyncio.Task[str]] = {}
+        self._reading: dict[str, asyncio.Task[Found]] = {}
 
     @property
     def kinds(self) -> list[str]:
@@ -583,7 +592,8 @@ class Watch:
 
     def told(self, kinds: list[str]) -> dict[str, Any]:
         """``kinds`` with their stamps, for a message."""
-        return {"kinds": kinds, "stamps": {name: self._seen[name] for name in kinds}}
+        stamps = {name: self._seen[name].stamp for name in kinds}
+        return {"kinds": kinds, "stamps": stamps}
 
     def choose(self, names: list[str], *, quiet: bool = False) -> None:
         """Watch exactly ``names``; a kind that stays keeps its last reading.
@@ -649,7 +659,7 @@ class Watch:
         names = [name for name in names if name not in self._reading]
         look = Look()
         sources = {source for name in names for source in _split(name)[0].of}
-        marks = Marks(self._caller, self._heard, sources)
+        marks = Marks(self._caller, self._heard, sources, look)
         shared = replace(self._caller, within=within)
         for name in names:
             caller, read = shared, all_
@@ -658,23 +668,25 @@ class Watch:
                 self._due.discard(name)
                 self._awaited.add(name)
             self._reading[name] = asyncio.create_task(
-                self._print_of(caller, name, look, marks, read)
+                self._find(caller, name, look, marks, read)
             )
 
-    async def _print_of(
+    async def _find(
         self, caller: Caller, name: str, look: Look, marks: Marks, read: bool
-    ) -> str:
-        """The fingerprint of a kind: the last one, unless ``read``, while nothing it is
-        made of has moved."""
+    ) -> Found:
+        """Read a kind; unless ``read`` the last finding stays while nothing it is made
+        of has moved."""
         # Taken before the reading: what moves meanwhile is seen on the next beat.
         made_of = await marks.of(_split(name)[0].of)
         known = self._seen.get(name)
         if not read and made_of is not None and known is not None:
-            if made_of == self._made_of.get(name):
+            if made_of == known.made_of:
                 return known
-        found, stays = await _fingerprint(caller, name, look)
-        self._made_of[name] = made_of if stays else None
-        return found
+        with reading() as this:
+            stamp, stays = await _fingerprint(caller, name, look)
+        # What was found earlier may lack what moved the marks.
+        is_of_then = stays and this.as_of >= marks.made_at
+        return Found(stamp, made_of if is_of_then else None)
 
     async def settle(self) -> tuple[bool, list[str]]:
         """Take the finished readings: whether a kind joined, and the kinds that changed."""
@@ -687,7 +699,7 @@ class Watch:
             current = self._reading.pop(name).result()
             if name not in self._seen:
                 joined = True
-            elif current != self._seen[name]:
+            elif current.stamp != self._seen[name].stamp:
                 changed.append(name)
             self._seen[name] = current
             self._awaited.discard(name)

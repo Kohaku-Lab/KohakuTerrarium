@@ -1,6 +1,7 @@
 """What a list is made of, as marks that tell whether it can be another without reading it."""
 
 import asyncio
+import math
 import os
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -25,8 +26,9 @@ from kohakuterrarium.studio.persistence.projects import projects_path
 from kohakuterrarium.studio.sessions.live import registry_file
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.file.look import is_dir, one_look, stat_of
+from kohakuterrarium.utils.file.look import Look, is_dir, one_look, stat_of
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.found_at import moment
 
 newer_stamp = deferred("kohakuterrarium.packages.installed.newer:stamp")
 
@@ -151,19 +153,31 @@ def _try(read: Callable[[Any], Any], source: str, caller: Any) -> Any:
         return None
 
 
-def _read_blocking(caller: Any, sources: list[str]) -> dict[str, Any]:
-    with one_look():
+def _read_blocking(caller: Any, sources: list[str], look: Look | None) -> dict:
+    with one_look(look):
         return {one: _try(_BLOCKING[one], one, caller) for one in sources}
 
 
 class Marks:
     """The marks of one beat, made together for all the lists that are read."""
 
-    def __init__(self, caller: Any, heard: int, wanted: Iterable[str]) -> None:
-        """``heard`` is another number after all that ``caller``'s page was told."""
+    def __init__(
+        self,
+        caller: Any,
+        heard: int,
+        wanted: Iterable[str],
+        look: Look | None = None,
+    ) -> None:
+        """``heard`` is another number after all that ``caller``'s page was told.
+
+        ``look`` is the one the lists are read with, so that they see the same files.
+        """
         self._caller = caller
         self._heard = heard
         self._wanted = set(wanted)
+        self._look = look
+        # The moment they were all made: a reading as of then has what they stand for.
+        self.made_at = math.inf
         self._made: asyncio.Task[dict[str, Any]] | None = None
 
     async def of(self, sources: tuple[str, ...]) -> tuple[Any, ...] | None:
@@ -180,7 +194,10 @@ class Marks:
     async def _make(self) -> dict[str, Any]:
         made: dict[str, Any] = {RUNS: _try(self._runs, RUNS, self._caller)}
         if blocking := sorted(self._wanted & _BLOCKING.keys()):
-            made |= await run_in_io_executor(_read_blocking, self._caller, blocking)
+            made |= await run_in_io_executor(
+                _read_blocking, self._caller, blocking, self._look
+            )
+        self.made_at = moment()
         return made
 
     def _runs(self, caller: Any) -> Any:

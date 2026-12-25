@@ -22,6 +22,7 @@ tasks and blocking calls.
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `timing/clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
 | `timing/together.py` | `until_next`: parts that look at something every so often wake the process at the same moments |
+| `timing/found_at.py` | `found_at`, `reading`: an answer that was found before it was asked for says so, and who notes "nothing changed since" beside it hears that |
 | `days.py` | `read_days`, `falls_on`: weekdays and days of the month as a schedule names them; one that a month lacks is its last day |
 | `wording/language.py` | `LANGUAGES`, `closest`, `system_language`: which of the web page's languages a person reads; `prefer` sets another one for the whole process |
 | `wording/plain.py` | `plain_text`: what a text written in Markdown says, for places that draw plain text |

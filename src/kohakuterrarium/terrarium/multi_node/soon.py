@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium.multi_node.taking import (
     begin_list,
     take_in,
 )
+from kohakuterrarium.utils.timing.found_at import found_at
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.service.dto import CreatureInfo
@@ -48,16 +49,25 @@ async def say_soon(
     service: Any, questions: Iterable[Question]
 ) -> list[tuple[str, Any]]:
     """As :func:`ask_soon`, with each answer as it was ``Said``."""
-    late = record_of(service).late
+    late, at = record_of(service).late, asyncio.get_running_loop().time()
 
     def came_late(_answer: Any, is_news: bool) -> None:
         if is_news:
             _tell(service)
 
-    return await ask_each(
+    answers = await ask_each(
         (node, late.soon(node, what, request, came_late))
         for node, what, request in questions
     )
+    _tell_of_older(answers, at)
+    return answers
+
+
+def _tell_of_older(answers: Iterable[tuple[str, Any]], at: float) -> None:
+    """Say so when a machine gave no answer to what was asked ``at`` that time."""
+    for _node, said in answers:
+        if not isinstance(said, Said) or said.is_kept or said.asked < at:
+            found_at()
 
 
 @dataclass(frozen=True)
@@ -108,6 +118,7 @@ async def list_soon(
         )
         for node in asked
     )
+    _tell_of_older(answers, at)
     new, known, old = [], set(), set()
     for node, said in answers:
         if isinstance(said, Said) and not said.is_kept:
