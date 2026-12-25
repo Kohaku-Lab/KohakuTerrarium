@@ -61,14 +61,14 @@ def test_settled_lookup_identity_visits_are_linear(monkeypatch, count):
     events = calls + results
     before = copy.deepcopy(events)
     visits = 0
-    original = history._tool_identity
+    original = history.job_of
 
     def counted(event):
         nonlocal visits
         visits += 1
         return original(event)
 
-    monkeypatch.setattr(history, "_tool_identity", counted)
+    monkeypatch.setattr(history, "job_of", counted)
     actual = history.include_settled_tool_results(events, set(range(2 * count)))
     expected = [item for pair in zip(calls, map(_projected, results)) for item in pair]
     assert actual == expected
@@ -145,7 +145,7 @@ def test_identity_aliases_preserve_first_match(
     events = [first, second, result]
     before = copy.deepcopy(events)
     actual = history.include_settled_tool_results(events, {1, 2, 3})
-    if matched or not history._tool_identity(result):
+    if matched or not history.job_of(result):
         assert actual == events
         assert all(left is right for left, right in zip(actual, events))
     else:

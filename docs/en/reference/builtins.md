@@ -326,7 +326,7 @@ fires, the creature gets its prompt below the line `[Trigger <id> fired]`;
 
 **`add_schedule`** (wraps `SchedulerTrigger`): Clock-aligned schedule.
 
-- Args: `prompt` (required); exactly one of `every_minutes`, `daily_at` (HH:MM), `hourly_at` (0-59). A time that the computer slept through comes once when it wakes.
+- Args: `prompt` (required); exactly one of `every_minutes`, `daily_at` (HH:MM), `hourly_at` (0-59); optional `days` (`mon` to `sun`, `1` to `31`, `last`; a day that the month does not have is its last day). A time that the computer slept through comes once when it wakes.
 
 ### Group tools
 
