@@ -66,6 +66,10 @@ async def cached_now(host: Any) -> int:
     return measured.read + (measured.written if same == sent else 0)
 
 
+class _NoSummary(LLMError):
+    """The model answered, but not with a summary."""
+
+
 class FromCache:
     """One such request of the controller ``host``: made, sent and judged.
 
@@ -122,10 +126,11 @@ class FromCache:
                 yield chunk
                 limit = most * _TOO_LONG
                 if len(said) > limit and text_tokens(said) > limit:
-                    raise LLMError("its answer is too long for a summary")
+                    raise _NoSummary("its answer is too long for a summary")
             self._check(llm, said)
         except Exception as exc:
-            if classify_openai_error(exc) not in _PASSING:
+            passing = classify_openai_error(exc) in _PASSING
+            if isinstance(exc, _NoSummary) or not passing:
                 self._unfit.add(selector_of(llm))
             raise
         if self._missed(getattr(llm, "last_usage", None) or {}):
@@ -134,11 +139,11 @@ class FromCache:
     def _check(self, llm: Any, said: str) -> None:
         called = getattr(llm, "last_tool_calls", None)
         if called or self._host.words_of(said).strip() != said.strip():
-            raise LLMError("it called a tool instead of writing a summary")
+            raise _NoSummary("it called a tool instead of writing a summary")
         if getattr(llm, "answer_was_cut", False) is True:
-            raise LLMError("its summary was cut off")
+            raise _NoSummary("its summary was cut off")
         if sum(heading in said for heading in SUMMARY_HEADINGS) < _LEAST_HEADINGS:
-            raise LLMError("its answer is no summary")
+            raise _NoSummary("its answer is no summary")
 
     def _missed(self, usage: Mapping[str, Any]) -> bool:
         return bool(usage) and cached_in(usage)[0] * _MISSED < self._cached

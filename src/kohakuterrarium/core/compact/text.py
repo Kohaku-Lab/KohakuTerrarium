@@ -236,7 +236,9 @@ def summary_request(covered: list, staying: list, answer: int) -> str:
         if message.role == "user"
         and (message.metadata or {}).get("kind") != TOOL_FEEDBACK_KIND
     ]
-    last = f"In it the user said last:\n\n{_named(asked[-1], False)}\n\n"
+    last = ""
+    if asked:
+        last = f"In it the user said last:\n\n{_named(asked[-1], False)}\n\n"
     stays = (
         "The messages after it are not part of it. They stay as they are and are read "
         f"right after your summary. They begin:\n\n{shown}\n\n"
@@ -254,7 +256,7 @@ def summary_request(covered: list, staying: list, answer: int) -> str:
         f'- Of an earlier summary, the notes from "{AT_THIS_POINT}" on and the part '
         f'"{WORDS_HEADING}" come back by themselves: leave them out\n\n'
         "The part to summarize begins after the system prompt and ends with this "
-        f"message:\n\n{_named(covered[-1], True)}\n\n{last if asked else ''}"
+        f"message:\n\n{_named(covered[-1], True)}\n\n{last}"
         f"{stays if staying else 'Nothing comes after it.'}"
     )
 
