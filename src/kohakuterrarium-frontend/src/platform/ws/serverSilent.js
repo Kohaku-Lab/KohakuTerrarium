@@ -1,5 +1,6 @@
 /** Whether the server of this page has stopped answering, and answers again. */
 
+import { getActivePinia } from "pinia"
 import { ref } from "vue"
 
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -7,6 +8,7 @@ import { isReachable } from "@/platform/hosts/probe"
 
 /** A server that only lost one socket is back before this. */
 export const FIRST_LOOK_MS = 1500
+/** From the beginning of one look to that of the next. */
 export const NEXT_LOOK_MS = 5000
 const ANSWER_MS = 5000
 
@@ -33,7 +35,8 @@ export const wayDied = () => void (deadWays.value += 1)
 
 /** A connection or the network was lost: look whether the server still answers, until it does. */
 export function doubtServer({ now = false } = {}) {
-  if (document.visibilityState === "hidden") return
+  // A page that is still being loaded has nobody to tell yet.
+  if (document.visibilityState === "hidden" || !getActivePinia()) return
   if (now && !serverSilent.value) lookAgain()
   timer ??= setTimeout(look, now ? 0 : FIRST_LOOK_MS)
 }
@@ -67,5 +70,5 @@ async function look() {
   // A slow network may bring other things first.
   if (answers || heardAt > begun) return trustServer()
   serverSilent.value = true
-  timer = setTimeout(look, NEXT_LOOK_MS)
+  timer = setTimeout(look, Math.max(0, begun + NEXT_LOOK_MS - Date.now()))
 }

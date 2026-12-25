@@ -1,4 +1,4 @@
-import { useChatStore } from "@/features/chat/store/chat"
+import { loadChatStores } from "@/features/chat/store/chatStores"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { matchesInstance } from "@/features/shell/store/matchesInstance"
 import { useSessionNames } from "@/features/shell/store/useSessionNames"
@@ -24,7 +24,7 @@ export function openSessionScopeAt(scope, groupId, index = -1) {
 export function navigateToAttention({ scope, tab }) {
   if (!scope || !tab) return false
   openSessionScope(scope)
-  useChatStore(scope).openTab(tab)
+  void loadChatStores().then((useChatStore) => useChatStore(scope).openTab(tab))
   return true
 }
 

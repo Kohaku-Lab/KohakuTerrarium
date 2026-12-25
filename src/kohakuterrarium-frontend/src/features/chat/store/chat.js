@@ -79,6 +79,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { costIn, madeMedia, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
+import { giveChatStores } from "@/features/chat/store/chatStores"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
 import { awayText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
@@ -7928,3 +7929,4 @@ export function useChatStore(scope) {
   }
   return _factoryFor(null)()
 }
+giveChatStores(useChatStore)

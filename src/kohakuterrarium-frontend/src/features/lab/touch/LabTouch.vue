@@ -164,7 +164,7 @@ const moreId = ref(null)
 const readingKey = ref("")
 const reading = computed(() => items.value.find((item) => item.key === readingKey.value) || null)
 const sessions = useUsedOrder(
-  () => props.bench.sessions.value,
+  () => props.bench.early.value,
   (s) => rowOf(s.id)?.last_active,
 )
 const digests = computed(() => props.bench.digests.value)
