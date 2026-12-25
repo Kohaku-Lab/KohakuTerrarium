@@ -9,6 +9,7 @@ import { computed, watch } from "vue"
 
 import ModelSwitcherShared from "@/features/models/switcher/ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "@/features/models/switcher/modelSwitcherContext"
+import { usePictures } from "@/features/models/pictures/usePictures"
 import { creatureNameFor } from "@/state/sessions/members/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/platform/i18n/sessionTexts"
@@ -66,6 +67,10 @@ provideModelSwitcherContext({
   modelAccess: computed(() => accessOf(creature.value)),
   selectTarget: () => {},
   switchModel,
+  pictures: usePictures(
+    () => session.sessionId.value,
+    () => (creature.value ? creatureName.value : ""),
+  ),
   saveForNew: useForNewCreatures(),
   inventory: useModelInventory(),
   onHostChange: (callback) => watch(() => hosts.activeHostId, callback),

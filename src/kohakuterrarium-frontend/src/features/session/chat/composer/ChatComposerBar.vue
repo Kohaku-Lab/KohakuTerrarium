@@ -9,6 +9,7 @@
           <span class="i-carbon-time text-amber/60 kt-text-body shrink-0" />
           <QueueEdit v-if="editingId === qm.eventId" :message="qm" :chat="chat" :tab="tabKey || ''" :save-file="attachmentSaver(chat, tabKey)" @save="(parts) => saveEdit(qm, parts)" @cancel="editingId = null" />
           <template v-else>
+            <AnsweredQuote v-if="answeredBy(qm)" class="!w-auto max-w-1/3" :quote="answeredBy(qm)" :tab="tabKey || ''" one-line />
             <QueueFiles :message="qm" />
             <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
@@ -39,6 +40,9 @@
 
     <ViewingLine v-if="composer.viewing && !guest" :viewing="composer.viewing" />
     <p v-if="movePending" class="kt-text-caption text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
+    <ReplyBar v-if="room?.replying.value" class="pl-2.5 pr-1.5" @drop="room.dropReply">
+      <AnsweredQuote :quote="room.replying.value" :tab="tabKey || ''" jumps @jump="room.goToAnswered(room.replying.value)" />
+    </ReplyBar>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
         <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 [@media(pointer:coarse)]:!mr-0 text-warm-500" :disabled="movePending" />
@@ -81,6 +85,10 @@ import GuestPresence from "@/features/symbionts/guests/GuestPresence.vue"
 import { guestsAPI } from "@/features/symbionts/guests/guestsApi"
 import UnheardNote from "@/features/symbionts/guests/UnheardNote.vue"
 import { useGuest } from "@/features/symbionts/guests/useGuest"
+import AnsweredQuote from "@/features/chat/room/AnsweredQuote.vue"
+import ReplyBar from "@/features/chat/room/ReplyBar.vue"
+import { useRoom } from "@/features/chat/room/room"
+import { splitAnswered } from "@/state/message/answered"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/state/machines/useMachineTexts"
 import { firstMessageOf } from "@/state/newSession/firstMessage"
@@ -116,7 +124,7 @@ import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waiting
 
 /**
  * The v2 composer: queued messages and other events that wait for the creature, the pending-question banner, and the
- * chat composer with the slash menu, the model pill, whether the creature asks
+ * chat composer with the message that is being answered over it, the slash menu, the model pill, whether the creature asks
  * before changes, and the context meter in its toolbar. On phones the pill is the model chip and compact /
  * clear live in the session menu. State and actions come from the
  * column's `useComposerSend` (the `composer` prop). Emits `show-pending`
@@ -163,6 +171,12 @@ const removeGuest = () =>
   )
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
+const room = useRoom()
+const box = { focus: () => composerEl.value?.textarea?.focus({ preventScroll: true }) }
+room?.useComposer(box)
+onBeforeUnmount(() => room?.useComposer(null))
+/** What a queued message answers; one that this page did not send brings it from the server. */
+const answeredBy = (qm) => qm.quote || splitAnswered(qm.rawContent).quote
 const attaching = ref(false)
 const slashMenuId = `v2-slash-menu-${useId()}`
 const mentionsId = `v2-mentions-${useId()}`
@@ -272,6 +286,11 @@ function onKeydown(e) {
     dismiss: slash.dismiss,
   })
   if (handled) return
+  if (e.key === "Escape" && room?.replying.value) {
+    e.preventDefault()
+    room.dropReply()
+    return
+  }
   if (shouldSendOnEnter(e, { isTouch: byFinger.value })) {
     e.preventDefault()
     send()

@@ -396,26 +396,6 @@ function onContextMenu(event) {
   color: var(--kg-muted);
   font-size: var(--kt-fs-caption);
 }
-.room-row--flash::before {
-  content: "";
-  position: absolute;
-  inset: 0 -0.625rem -0.375rem;
-  border-radius: 0.75rem;
-  background: var(--kg-wash-iolite);
-  pointer-events: none;
-  animation: room-flash 2.2s forwards;
-}
-@keyframes room-flash {
-  60% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .room-row--flash::before {
-    animation-timing-function: step-end;
-  }
-}
 </style>
+
+<style scoped src="./flash.css"></style>

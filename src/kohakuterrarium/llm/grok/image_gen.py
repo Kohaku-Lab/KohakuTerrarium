@@ -8,11 +8,6 @@ from kohakuterrarium.llm.media.made import Told, nobody
 from kohakuterrarium.llm.message import ImagePart
 
 DEFAULT_GROK_IMAGE_MODEL = "grok-imagine-image-2.0"
-GROK_IMAGE_MODEL_SUGGESTIONS = (
-    "grok-imagine-image-2.0",
-    "grok-imagine-image-quality",
-    "grok-imagine-image",
-)
 
 
 class GrokImageClient:
@@ -42,17 +37,15 @@ class GrokImageClient:
 
     async def edit(self, args: dict[str, Any], told: Told = nobody) -> list[ImagePart]:
         prompt = str(args.get("prompt") or "").strip()
-        image_url = str(args.get("image_url") or "").strip()
         if not prompt:
             raise ValueError("prompt is required")
-        if not image_url:
+        named = args.get("image_urls") or [args.get("image_url")]
+        urls = [_readable(str(url).strip()) for url in named if url]
+        if not urls:
             raise ValueError("image_url is required for editing")
-        if image_url.startswith(("file://", "/api/sessions/")):
-            image_url = resolve_artifact_url(image_url)
-            if not image_url.startswith("data:image/"):
-                raise ValueError("image_url could not be resolved to a local image")
         payload = _generation_payload(args, prompt)
-        payload["image"] = {"url": image_url, "type": "image_url"}
+        pictures = [{"url": url, "type": "image_url"} for url in urls]
+        payload |= {"images": pictures} if pictures[1:] else {"image": pictures[0]}
         response = await self.media.request_json(
             "POST",
             "images/edits",
@@ -61,6 +54,15 @@ class GrokImageClient:
         )
         told(response.data)
         return _image_parts(response.data, payload["model"])
+
+
+def _readable(url: str) -> str:
+    """``url`` as xAI can read it: a picture of this computer goes along itself."""
+    if url.startswith(("file://", "/api/sessions/")):
+        url = resolve_artifact_url(url)
+        if not url.startswith("data:image/"):
+            raise ValueError("image_url could not be resolved to a local image")
+    return url
 
 
 def _generation_payload(args: dict[str, Any], prompt: str) -> dict[str, Any]:
@@ -108,6 +110,5 @@ def _image_parts(data: dict[str, Any], model: str) -> list[ImagePart]:
 
 __all__ = [
     "DEFAULT_GROK_IMAGE_MODEL",
-    "GROK_IMAGE_MODEL_SUGGESTIONS",
     "GrokImageClient",
 ]

@@ -25,6 +25,8 @@ export const LABELS = {
   "notifications.badge_icon": "settings.prefs.faviconBadge",
   "notifications.window": "settings.prefs.desktopAttention",
   "models.default": "settings.changed.defaultModel",
+  "picture-model.model": "pictureModel.title",
+  "picture-model.last_pictures": "pictureModel.last",
   "compaction-model.model": "compactModel.title",
   "compaction-model.when_idle": "compactIdle.title",
   "session-summary.source": "settings.sessionSummary.source",

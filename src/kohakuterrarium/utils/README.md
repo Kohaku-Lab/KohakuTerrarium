@@ -25,6 +25,7 @@ tasks and blocking calls.
 | `timing/found_at.py` | `found_at`, `reading`: an answer that was found before it was asked for says so, and who notes "nothing changed since" beside it hears that |
 | `days.py` | `read_days`, `falls_on`: weekdays and days of the month as a schedule names them; one that a month lacks is its last day |
 | `wording/language.py` | `LANGUAGES`, `closest`, `system_language`: which of the web page's languages a person reads; `prefer` sets another one for the whole process |
+| `wording/answered.py` | `quote_of`, `part_of_quote`, `split_answered`, `answered_line`, `told_answered`: the earlier message of a chat that a message answers, as it is sent, shown and told to the model |
 | `wording/plain.py` | `plain_text`: what a text written in Markdown says, for places that draw plain text |
 | `wording/sentences.py` | `speaker`: says the sentences of a table in the language of the user |
 | `install/` | This KT as something installed: how it got here and its commands (`kind`), what is wrong with its libraries (`health`), what a command says then (`trouble`) |

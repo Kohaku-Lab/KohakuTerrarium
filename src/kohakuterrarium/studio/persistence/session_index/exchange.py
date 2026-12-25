@@ -23,6 +23,7 @@ from kohakuterrarium.session.history.speaker import (
 )
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.stickers.marks import without_marks
+from kohakuterrarium.utils.wording.answered import answered_in
 
 QUOTE_LIMIT = 400
 # The source of a summary that a person wrote.
@@ -67,6 +68,8 @@ def _name_of(part: Any) -> str:
         given = meta.get("source_type") == "attachment"
         return str(given and meta.get("source_name") or "[image]")
     if kind == "file":
+        if answered_in(part) is not None:
+            return ""
         return str((part.get("file") or {}).get("name") or "[file]")
     return f"[{kind or 'attachment'}]"
 

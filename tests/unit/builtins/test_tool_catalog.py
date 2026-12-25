@@ -210,4 +210,4 @@ def test_the_turn_waits_for_every_tool_but_those_that_take_minutes():
         for name, tool in tools_there.items()
         if tool.execution_mode is not ExecutionMode.DIRECT
     }
-    assert slow == {"image_gen", "grok_image_gen", "video_gen"}
+    assert slow == {"image_gen", "video_gen"}

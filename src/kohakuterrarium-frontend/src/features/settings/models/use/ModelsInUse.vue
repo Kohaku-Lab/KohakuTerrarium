@@ -10,6 +10,7 @@
         <KButton v-if="inUse.compaction.value" size="sm" variant="ghost" class="tight:-ml-2 tight:[@media(pointer:coarse)]:!-ml-4" data-compaction-own @click="ownModel">{{ t("settings.models.ownModel") }}</KButton>
       </div>
     </SettingsRow>
+    <PictureModel />
     <CompactWhenIdle v-if="usable" />
   </div>
 </template>
@@ -22,6 +23,7 @@ import KButton from "@/design/ActionButton.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import ModelPick from "@/features/models/choice/ModelPick.vue"
 import CompactWhenIdle from "@/features/settings/models/use/CompactWhenIdle.vue"
+import PictureModel from "@/features/settings/models/use/PictureModel.vue"
 import { presetKey } from "@/features/settings/models/presetModel"
 import { connectModel } from "@/state/setup/state"
 import { apiErrorDetail } from "@/platform/api/apiErrors"

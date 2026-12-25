@@ -52,7 +52,7 @@ from kohakuterrarium.terminal.ktui.ui.reply import ReplyStream
 from kohakuterrarium.terminal.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.terminal.ktui.history.spent import Usage
 from kohakuterrarium.terminal.ktui.view.commands import CommandCells
-from kohakuterrarium.terminal.ktui.view.inbound import InboundCells
+from kohakuterrarium.terminal.ktui.view.inbound import InboundCells, answered_line
 from kohakuterrarium.terminal.ktui.view.notices import NoticeCells
 from kohakuterrarium.terminal.ktui.view.subagents import SubagentCells
 from kohakuterrarium.terminal.ktui.view.state import (
@@ -80,6 +80,7 @@ from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
 from kohakuterrarium.terminal.ktui.words import say
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.wording.answered import answered_words
 
 logger = get_logger(__name__)
 
@@ -173,7 +174,7 @@ class CreatureView(
         self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
         # how many files each queued message carries, for those that do
-        self._carries: dict[str, int] = {}
+        self._carries: dict[str, tuple[int, dict | None]] = {}
         # those of them that the server is not known to have
         self._unsent: set[str] = set()
         self._init_inbound()
@@ -484,15 +485,16 @@ class CreatureView(
         pending_id: str | None = None,
         turn: int | None = None,
         by: str | None = None,
+        quote: dict[str, Any] | None = None,
     ) -> None:
         self._assistant_end()
         if pending_id:
             self._queue_remove(pending_id)
         if turn is not None:
             self._turn = turn
-        node = self.doc.add(self._user_cell(text, turn, by))
+        node = self.doc.add(self._user_cell(text, turn, by, quote))
         node.seal()
-        self.messages[node.id] = Message("user", text, turn, node, by)
+        self.messages[node.id] = Message("user", text, turn, node, by, quote)
 
     def mark_versions(self, versions: dict[int, tuple[int, int]]) -> None:
         """Full screen: the messages in place say which version of their turn is shown."""
@@ -504,7 +506,8 @@ class CreatureView(
     def _redraw_message(self, message: Message) -> None:
         """A message of the user again in its place, with what its turn has now."""
         before = message.node
-        cell = self._user_cell(message.text, message.turn, message.by)
+        said = (message.text, message.turn, message.by, message.quote)
+        cell = self._user_cell(*said)
         node = self.doc.replace(before, cell)
         if node is None:
             return
@@ -514,12 +517,15 @@ class CreatureView(
             node.id if i == before.id else i: m for i, m in self.messages.items()
         }
 
-    def _user_cell(self, text: str, turn: int | None, by: str | None) -> Cell:
+    def _user_cell(
+        self, text: str, turn: int | None, by: str | None, quote: dict | None
+    ) -> Cell:
         """A message of the user, its keys, and which version of its turn it is.
 
-        ``by`` names somebody else who was the user then.
+        ``by`` names somebody else who was the user then, ``quote`` tells of the message
+        that this one answers.
         """
-        actions = list(USER_ACTIONS) if turn is not None else USER_ACTIONS[:1]
+        actions = list(USER_ACTIONS) if turn is not None else USER_ACTIONS[:2]
         trailer = None
         shown, count = self.versions.get(turn, (0, 0)) if turn is not None else (0, 0)
         if count > 1:
@@ -530,10 +536,18 @@ class CreatureView(
         return Cell(
             role="user",
             title=by,
-            children=message_body(shown_message(text)),
+            children=[*self._quoted(quote), *message_body(shown_message(text))],
             actions=named(actions),
             trailer=trailer,
         )
+
+    def _quoted(self, quote: dict | None) -> list[Text]:
+        """The line above an answer that tells what it answers."""
+        if not quote:
+            return []
+        mine = quote.get("name") or say("you")
+        whose = self.name if quote.get("by") == "creature" else mine
+        return [Text(answered_line(whose, answered_words(quote)), tone="muted")]
 
     def adopt_turn(self, turn: int) -> None:
         """The turn of the last message, learnt after it was drawn (a session in a server
@@ -585,7 +599,7 @@ class CreatureView(
             if self._reply.text.strip():
                 self._assistant.update(
                     actions=named(
-                        REPLY_ACTIONS if self._turn is not None else REPLY_ACTIONS[:1]
+                        REPLY_ACTIONS if self._turn is not None else REPLY_ACTIONS[:2]
                     )
                 )
                 self.messages[self._assistant.id] = Message(
@@ -684,10 +698,12 @@ class CreatureView(
 
     # -- queued input ---------------------------------------------------
 
-    def queue(self, pending_id: str, text: str, files: int = 0) -> None:
-        """Shows a message with so many ``files`` as waiting; one that stands there
-        keeps its place."""
-        self._carries[pending_id] = files
+    def queue(
+        self, pending_id: str, text: str, files: int = 0, quote: dict | None = None
+    ) -> None:
+        """Shows a message with so many ``files`` and the ``quote`` it answers as waiting;
+        one that stands there keeps its place."""
+        self._carries[pending_id] = (files, quote)
         if pending_id in self._queued:
             self._queued[pending_id] = (text, self._queued[pending_id][1])
             self.mark_sent(pending_id)
@@ -706,13 +722,13 @@ class CreatureView(
             node.update(value=self._queue_line(pending_id, text))
 
     def _queue_line(self, pending_id: str, text: str) -> str:
-        files = self._carries.get(pending_id, 0)
+        beside = self._carries.get(pending_id, (0, None))
         said = (
             "  not sent yet · {text}  (ctrl+x cancels the last)"
             if pending_id in self._unsent
             else "  queued · {text}  (ctrl+x cancels the last)"
         )
-        return say(said, text=with_files(shown_message(text), files))
+        return say(said, text=with_files(shown_message(text), *beside))
 
     def _queue_add(self, pending_id: str, text: str) -> None:
         row = Text(self._queue_line(pending_id, text), tone="faint")

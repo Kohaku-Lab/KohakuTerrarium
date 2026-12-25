@@ -60,6 +60,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         adding,
         commands,
         asks,
+        draws,
         models,
         plugins,
         settings,
@@ -278,6 +279,23 @@ def asks(shell: "KtuiShell") -> list[Entry]:
             action=f"asks:{entry.creature.creature_id}",
             icon="?",
             words=f"{say('Ask me first')} {say('Go ahead')} ask approve allow permission",
+        )
+    ]
+
+
+def draws(shell: "KtuiShell") -> list[Entry]:
+    """Which model draws for the creature on screen."""
+    entry = shell.focused
+    now = shell.draws.words(entry)
+    if not now:
+        return []
+    return [
+        Entry(
+            name=say("Model for pictures"),
+            about=now,
+            kind=say("creature"),
+            action=f"draws:{entry.creature.creature_id}",
+            words="pictures images draw image_gen model",
         )
     ]
 

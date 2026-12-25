@@ -1,0 +1,20 @@
+{
+  "about": "What an answer tells of the message it answers. The page (state/message/answered.js) and Python (utils/wording/answered.py) must both make 'said' of 'given' and show 'words'.",
+  "cases": [
+    {
+      "given": {"by": "creature", "turn": 12, "text": "## The plan\n\n1. **Move** the tests of `parser.py`\n2. Delete the old folder", "before": "What now?"},
+      "said": {"target": "message", "by": "creature", "turn": 12, "text": "The plan 1. Move the tests of parser.py 2. Delete the old folder"},
+      "words": "The plan 1. Move the tests of parser.py 2. Delete the old folder"
+    },
+    {
+      "given": {"by": "creature", "turn": 3, "text": "Done.", "before": "Fix the *flaky* test"},
+      "said": {"target": "message", "by": "creature", "turn": 3, "text": "Done.", "after": "Fix the flaky test"},
+      "words": "Done."
+    },
+    {
+      "given": {"by": "user", "text": "看看這個"},
+      "said": {"target": "message", "by": "user", "text": "看看這個"},
+      "words": "看看這個"
+    }
+  ]
+}

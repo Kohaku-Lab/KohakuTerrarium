@@ -26,6 +26,8 @@ LABELS = {
     "notifications.badge_icon": "Marks on the browser icon",
     "notifications.window": "Desktop window attention",
     "models.default": "Default model",
+    "picture-model.model": "Model for pictures",
+    "picture-model.last_pictures": "Last pictures",
     "compaction-model.model": "Model for compaction",
     "session-summary.source": "Written by",
     "session-summary.every_n_turns": "Again after how many turns",

@@ -133,6 +133,14 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
         assert await during(
             "add_creature", **inline(model="openai/gpt-6", subagents=subagents)
         ) == {"openai", "deepseek"}
+        draws = {"name": "image_gen", "options": {"model": "openai/gpt-image-2"}}
+        assert await during("add_creature", **inline(tools=[draws])) == {"openai"}
+        chosen = {"model": "openai/gpt-image-2", "last_pictures": 2}
+        call = {"name": "pictures.choose_for_one", "args": chosen}
+        identity._lending._lent.clear()
+        assert await keys_during(host, worker, "call", call, "terrarium.node") == {
+            "openai"
+        }
         resume = {"models": ["openai/gpt-6", "mine"]}
         identity._lending._lent.clear()
         assert await keys_during(
