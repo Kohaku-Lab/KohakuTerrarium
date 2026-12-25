@@ -208,7 +208,8 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
         page.keyboard.press("Enter")
 
         # From the creature: the new tool is plugged into it without being asked.
-        page.locator("[data-test=raise-name]", has_text="店員").wait_for(timeout=SHOWN)
+        renamed = page.locator("[data-test=studio-rail-creature-店員][aria-current]")
+        renamed.wait_for(timeout=SHOWN)
         click("raise-part-does")
         click("pool-make-own")
         click("create-kind-tools")

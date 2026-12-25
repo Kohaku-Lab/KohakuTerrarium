@@ -198,6 +198,13 @@ _CONTENT_MARKERS = (
     "at most 0 image",
     "multimodal model",
     "support vision",
+    # A sound that it does not take.
+    "input_audio",
+    "audio input",
+    "support audio",
+    "unsupported audio",
+    "invalid audio",
+    "audio format",
     # A single field over a schema length limit.
     "string too long",
     "string_too_long",

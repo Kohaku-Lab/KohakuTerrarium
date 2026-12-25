@@ -48,10 +48,13 @@ async def plugin(tmp_path):
     return plugin
 
 
+HERE = SimpleNamespace(host_agent=None)
+
+
 def shown(plugin) -> tuple:
     visibility = plugin.get_tool_visibility(None)
     hidden = visibility.hidden_tools if visibility else frozenset()
-    return hidden, plugin.get_prompt_content(None), bool(plugin.runtime_services(None))
+    return hidden, plugin.get_prompt_content(HERE), bool(plugin.runtime_services(None))
 
 
 async def test_choosing_a_place_turns_it_on_for_a_running_creature(plugin):

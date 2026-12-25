@@ -4,8 +4,13 @@ from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
-from kohakuterrarium.bootstrap.unknown import misnamed_hooks, no_plugin
+from kohakuterrarium.bootstrap.unknown import (
+    misnamed_hooks,
+    no_plugin,
+    unknown_options,
+)
 from kohakuterrarium.builtins.plugin_catalog import (
+    in_subagents,
     is_default_on,
     list_catalog_plugins,
     lookup_plugin,
@@ -31,6 +36,7 @@ def init_plugins(
     *,
     strict: bool = False,
     catalog_defaults: bool = True,
+    for_subagent: bool = False,
 ) -> PluginManager:
     """Load configured plugins and register discovered plugins as disabled.
 
@@ -38,6 +44,8 @@ def init_plugins(
     policy plugin is unsafe. Discovery remains lenient so unrelated broken
     packages cannot block the agent. ``catalog_defaults=False`` discovers the
     default-on catalog plugins disabled too (a host with no chat client).
+    ``for_subagent`` discovers nothing but the default-on ones that a sub-agent
+    has a use for: nobody turns on another one in it.
     """
     manager = PluginManager()
     merged_configs = _merge_default_plugin_specs(
@@ -57,8 +65,15 @@ def init_plugins(
             if isinstance(cfg, dict) and cfg.get("enabled") is False:
                 manager.disable(plugin.name)
 
+    if for_subagent:
+        useful = [spec for spec in list_catalog_plugins() if in_subagents(spec["name"])]
+        _discover_catalog_plugins(manager, config_names, loader, useful)
+        return manager
+
     # Unconfigured catalog plugins remain available for runtime enablement.
-    _discover_catalog_plugins(manager, config_names, loader, catalog_defaults)
+    _discover_catalog_plugins(
+        manager, config_names, loader, list_catalog_plugins(), catalog_defaults
+    )
 
     # Unconfigured package plugins also remain available but inactive.
     _discover_package_plugins(manager, config_names, loader)
@@ -97,10 +112,11 @@ def _discover_catalog_plugins(
     manager: PluginManager,
     already_loaded: set[str],
     loader: ModuleLoader | None,
+    specs: list[dict[str, Any]],
     defaults: bool = True,
 ) -> None:
     """Register unconfigured built-in plugins as available, disabled unless default-on."""
-    for spec in list_catalog_plugins():
+    for spec in specs:
         name = spec.get("name", "")
         if not name or name in already_loaded:
             continue
@@ -192,6 +208,9 @@ def _load_one(
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if configured:
+            for note in unknown_options(plugin, options or {}):
+                config_note(note)
         if (configured or package) and not module.startswith("kohakuterrarium."):
             for note in misnamed_hooks(plugin):
                 config_note(f"@{package}: {note}" if package else note)

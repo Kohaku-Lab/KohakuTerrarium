@@ -68,6 +68,10 @@ class JoinedIndex:
         """The session folders it lists."""
         return tuple(folder for index, _ in self._parts for folder in index.folders)
 
+    def shown_stamp(self) -> tuple[int, ...]:
+        """The stamps of the folders, whoever the sessions belong to."""
+        return tuple(one for index, _ in self._parts for one in index.shown_stamp())
+
     def location_counts(
         self, only: Only = EVERYTHING
     ) -> dict[tuple[str, str], tuple[int, str]]:

@@ -95,7 +95,12 @@ class Raising:
         return place
 
     async def record(self) -> Raised:
-        return (await self.place()).records.of(self.folder)
+        records = (await self.place()).records
+        if records.of(self.folder).moved_to:
+            # Another creature may have the name by now.
+            if await asyncio.to_thread(self.folder.is_dir):
+                records.forget(self.folder)
+        return records.of(self.folder)
 
     def live(self, path: str) -> Any:
         """The creature of the session with that file while it is loaded, else None."""

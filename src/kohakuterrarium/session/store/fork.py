@@ -7,8 +7,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.building import (
     building_name,
     copy_artifacts,
@@ -17,7 +15,7 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
-from kohakuterrarium.session.pearls.record import is_deletion
+from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import is_incoming
 from kohakuterrarium.session.store.records.forked import carry_checkpoints
@@ -53,6 +51,7 @@ from kohakuterrarium.session.vault.io import (
     scan_keys,
     write_rows,
 )
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -379,8 +378,8 @@ def _fill_child(
                 fork_point_key = key
                 break
 
-    if any(is_deletion(evt) for _, evt in in_range):
-        dest.note_pearls_deleted(True)
+    if any(is_by_others(evt) for _, evt in in_range):
+        dest.note_pearls_by_others(True)
     if mutate is None or fork_point_event is None:
         write_rows(dest.events, in_range, what="event")
     else:
