@@ -34,6 +34,7 @@ from kohakuterrarium.session.store.events.digest import (
     RESULT_TYPES,
     STUB_FLAG,
     STUB_TYPE,
+    job_of,
 )
 from kohakuterrarium.session.store.events.lineage import ROOT
 from kohakuterrarium.utils.logging import get_logger
@@ -125,7 +126,7 @@ def part_of(
     within a turn.
     """
     events = dedupe_adjacent_duplicate_events(events)
-    finished = {_job(e) for e in events if e.get("type") in RESULT_TYPES}
+    finished = {job_of(e) for e in events if e.get("type") in RESULT_TYPES}
     live = select_live_event_ids(events, branch_view=branches)
     versions = _numbered(_branches(events, branches), branches)
     events = [
@@ -225,7 +226,7 @@ def read_part(
             [
                 e
                 for e in events
-                if e.get("type") in CALL_TYPES and _job(e) not in outline.finished
+                if e.get("type") in CALL_TYPES and job_of(e) not in outline.finished
             ]
         )
         events += [e for e in ended if e.get("_synthetic_resume")]
@@ -447,14 +448,10 @@ class _Outline:
         return []
 
 
-def _job(event: dict) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")
-
-
 def _later(events: list[dict], finished: set[str]) -> set[str]:
     """The calls among ``events`` that are ``finished`` by a result not among them."""
-    calls = {_job(e) for e in events if e.get("type") in CALL_TYPES}
-    here = {_job(e) for e in events if e.get("type") in RESULT_TYPES}
+    calls = {job_of(e) for e in events if e.get("type") in CALL_TYPES}
+    here = {job_of(e) for e in events if e.get("type") in RESULT_TYPES}
     return calls & (finished - here)
 
 

@@ -470,7 +470,7 @@ describe("HistoryPage: resume", () => {
     await flushPromises()
     await row(w, "saved").find('[data-test="history-resume"]').trigger("click")
     await flushPromises()
-    expect(messages.error).toHaveBeenCalledWith("sessions.resumeFailed")
+    expect(messages.error.mock.lastCall[0].message).toBe("sessions.resumeFailed")
     expect(row(w, "saved").find('[data-test="history-resume"]').element.disabled).toBe(false)
   })
 })

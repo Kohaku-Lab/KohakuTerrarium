@@ -16,6 +16,7 @@ from kohakuterrarium.session.store.events.digest import (
     COMPACT_TYPES,
     RESULT_TYPES,
     STUB_FLAG,
+    job_of,
 )
 from kohakuterrarium.session.store.records.snapshot import load_records
 from kohakuterrarium.utils.logging import get_logger
@@ -105,9 +106,7 @@ def read_resume_window(
         return None
     tail = store.get_events_from_seq(namespace, floor)
     tail_results = {
-        str(event.get("call_id") or event.get("job_id") or "")
-        for event in tail
-        if event.get("type") in _RESULT_TYPES
+        job_of(event) for event in tail if event.get("type") in _RESULT_TYPES
     }
     with store.digest_lock:
         stubs = dict(digest.stubs(floor, selected))

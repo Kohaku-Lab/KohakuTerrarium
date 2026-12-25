@@ -13,6 +13,8 @@ const FILE_TOOLS = new Set([
   "notebook_read",
   "notebook_edit",
 ])
+// What these write is shown as a change below the line, which names only the file.
+const CHANGE_TOOLS = new Set(["write", "edit", "multi_edit", "notebook_edit"])
 // The row cuts the line where it ends; this only keeps a whole file out of it.
 const MAX_VALUE = 200
 // Tools whose result has its own card in the chat; only these arguments say anything beside it.
@@ -126,6 +128,8 @@ export function toolArgPieces(shown, { carded = false } = {}) {
     !Object.keys(args).some((key) => PATH_KEYS.has(key))
   )
     return [{ text: call.args.slice(0, MAX_VALUE), file: null }]
+  if (CHANGE_TOOLS.has(call.name) && Object.keys(args).some((key) => PATH_KEYS.has(key)))
+    shownKeys = [...PATH_KEYS]
   const lead = leadOf(args, shownKeys || LEADS, STEP_TOOLS[call.name])
   return leadFirst(args, lead)
     .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
