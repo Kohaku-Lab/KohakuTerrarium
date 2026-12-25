@@ -43,6 +43,7 @@ from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
 from kohakuterrarium.core.agent.turn.requests import AgentRequestsMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.core.agent.turn.waiting import AgentWaitingMixin
+from kohakuterrarium.core.compact.idle.watch import IdleCompaction
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
@@ -198,6 +199,7 @@ class Agent(
         self._init_call_ends_state()
 
         self.compact_manager: Any = None
+        self.idle_compaction = IdleCompaction(self)
         self.plugins: Any = None  # PluginManager | None
         attach_session_helpers(self)
         self.missing_keys = MissingKeys()

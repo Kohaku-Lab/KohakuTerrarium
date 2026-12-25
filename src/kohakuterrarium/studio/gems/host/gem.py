@@ -105,7 +105,14 @@ class LivingGem:
         )
         self.reach = reach
         self.session = GemSession(
-            service, gem, self.desk, reach, folder.home, clock, loading
+            service,
+            gem,
+            self.desk,
+            reach,
+            folder.home,
+            clock,
+            loading,
+            self._wakes_at,
         )
         self.places = self.desk.places = GemPlaces(self, clock, reach)
 
@@ -322,6 +329,12 @@ class LivingGem:
         """When letters may wake it that are held back."""
         news = self._news(self.gem.state.news_tried)
         return [due for due in map(self._due, news) if due > now]
+
+    def _wakes_at(self) -> float:
+        """When it wakes next, for news that are held back too."""
+        now = self._clock.now()
+        cause = next_wake(self.gem, self.folder.work, now)
+        return min([cause.at, *self._letters_due(now)])
 
     def _held_until(self, sender: str) -> float:
         """When words of this manager may wake it: later the longer both write to and fro."""

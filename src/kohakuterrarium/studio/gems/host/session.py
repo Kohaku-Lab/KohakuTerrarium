@@ -1,6 +1,7 @@
 """The session a Gem lives in: made, loaded again, made anew when it is lost."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,7 @@ class GemSession:
         home: Path,
         clock: Any,
         loading: asyncio.Semaphore,
+        wakes_at: Callable[[], float],
     ):
         self._service = service
         self._engine = as_engine(service)
@@ -89,6 +91,7 @@ class GemSession:
         self._clock = clock
         # Held while its file is resumed, by a few Gems at a time.
         self._loading = loading
+        self._wakes_at = wakes_at
         self._lock = asyncio.Lock()
         self._replaced = ""
         # What starts or loads its session now, and whether the Gem goes away.
@@ -311,6 +314,7 @@ class GemSession:
             agent._path_guard.mode = "off"
         # Every wake reads the whole conversation again.
         agent.keep_conversation_to(self._gem.settings.compact_at or None)
+        agent.idle_compaction.wakes["gems"] = self._wakes_at
         environment = self._engine._environments[self.id]
         environment.register(DESK_KEY, self._desk)
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):
