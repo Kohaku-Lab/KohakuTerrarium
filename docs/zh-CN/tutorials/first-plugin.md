@@ -202,7 +202,7 @@ kt ui creatures/tutorial-creature
 - 生命周期：`on_load`、`on_unload`、`on_disable`、`on_agent_start`、`on_agent_stop`
 - LLM：`pre_llm_call`、`post_llm_call`
 - 工具：`pre_tool_dispatch`、`pre_tool_execute`、`post_tool_execute`、`on_call_end`
-- Sub-agent：`pre_subagent_run`、`post_subagent_run`
+- 子代理：`pre_subagent_run`、`post_subagent_run`
 - 回调：`on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`、`on_session_attach`、`on_compact_start`、`on_compact_end`
 - 能加上的东西：`get_prompt_content`、`contribute_tools`、`contribute_user_commands`
 
