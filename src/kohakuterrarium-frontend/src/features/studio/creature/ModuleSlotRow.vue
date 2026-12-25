@@ -8,7 +8,7 @@
       <span v-else class="shrink-0 w-4" aria-hidden="true" />
 
       <div :class="[kindIcon, 'kt-text-body shrink-0', kindInk]" :title="t(`studioApp.kind.${kind}s.noun`)" />
-      <span class="shrink-0 max-w-[45%] kt-text-body font-mono text-warm-800 dark:text-warm-200 truncate" :title="name">{{ name }}</span>
+      <span class="shrink-0 max-w-[45%] kt-text-body text-warm-800 dark:text-warm-200 truncate" :class="label && label !== name ? '' : 'font-mono'" :title="name">{{ label || name }}</span>
       <span class="flex-1 min-w-0 kt-text-caption text-warm-500 truncate" :title="description">{{ description }}</span>
 
       <span v-if="inherited" class="kt-text-micro px-2 py-0.5 rounded-full bg-warm-200/60 dark:bg-warm-800 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
@@ -91,6 +91,8 @@ const { t, locale } = useI18n()
 const props = defineProps({
   kind: { type: String, required: true }, // tool | subagent | trigger | plugin
   name: { type: String, required: true },
+  /** What it is called in the group it is part of. */
+  label: { type: String, default: "" },
   type: { type: String, default: "builtin" },
   inherited: { type: Boolean, default: false },
   entry: { type: Object, default: () => ({}) },

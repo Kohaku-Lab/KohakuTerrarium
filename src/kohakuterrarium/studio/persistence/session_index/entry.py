@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.given import given_in, is_asked_by_giver
+from kohakuterrarium.session.given import asked_by, given_in
 from kohakuterrarium.session.machines.holder import workers_of
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
@@ -110,9 +110,9 @@ def starter_name(meta: dict[str, Any]) -> str:
 
 
 def _given(meta: dict[str, Any], turn: int) -> dict[str, Any]:
-    """Who gave the session; ``asked`` when they said what was said last, in ``turn``."""
+    """Who gave the session; ``asked`` names who else said what was said last, in ``turn``."""
     mark = given_in(meta)
-    return mark and mark | {"asked": is_asked_by_giver(mark, primary_agent(meta), turn)}
+    return mark and mark | {"asked": asked_by(mark, primary_agent(meta), turn)}
 
 
 def _raised_in(meta: dict[str, Any]) -> dict[str, str]:

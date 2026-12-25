@@ -74,19 +74,37 @@ Flow:
    checkpoint behind all session events that were queued before. Completion reports the in-memory
    result, not a guarantee that persistence has finished.
 
+### Asked from the cache, or from the text
+
+The creature's own model can write the summary in two ways. `from_cache.py` asks for it
+behind the messages and the tool list of the last request, byte for byte, because a
+provider's cache only holds from the beginning. The message names the last one to
+summarize, what the user said last in that part, and the first ones that stay. The other
+way sends the older part as text to a fresh conversation, which no cache knows.
+
+`cheaper_from_cache` takes the first way when all of this holds; otherwise the text goes out:
+
+- the last request went to this model, and its cache is still there: for the time the
+  provider promises, five minutes where it names none,
+- the provider reported cached tokens for it, and the conversation still begins with it,
+- request and summary fit into the window,
+- it costs less at the listed prices. Without a known price a cached token counts as half.
+
+An answer that calls a tool, is cut off, is too long or has no sections of a summary is not
+used, and the text goes out then. After that, or when the cache did not have the
+conversation, this model is asked from the text until the creature starts anew.
+
 ### The one while idle
 
 `core/compact/idle/` begins the same compaction with another aim. Three things differ:
 
-- **The request.** The summary is asked for behind the messages and the tool list of the
-  last request, byte for byte, because a provider's cache only holds from the beginning.
-  The other compactions send the older part as text to a fresh conversation, which no
-  cache knows; they stay that way, since a summary written from inside the conversation
-  has not been compared with one written from the text.
+- **The request.** It is only ever asked from the cache: when that fails, the text does not
+  go out in its place.
 - **The size.** It goes down to half of the tokens from which on the setting applies, and
-  the summary takes at most a sixteenth of the conversation: both are paid for.
+  the summary takes at most a sixteenth of the conversation: both are paid for. Where the
+  prompt, the tools and the summary alone take that much, a quarter of the setting is kept
+  of the latest messages.
 - **The end.** A failure is told in its row and not as an error, since nobody waits for it.
-  A model that did not write a summary this way is not asked so again until the creature starts anew.
 
 ## Invariants preserved
 

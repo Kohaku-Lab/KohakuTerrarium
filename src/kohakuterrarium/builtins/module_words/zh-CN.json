@@ -266,5 +266,17 @@
   "settings.moduleValue.webp": "WebP",
   "settings.moduleValue.workspace": "仅工作区",
   "settings.moduleField.gif.label": "会动的图片",
-  "settings.moduleField.gif.doc": "生物可以要求生成 GIF。服务必须支持。"
+  "settings.moduleField.gif.doc": "生物可以要求生成 GIF。服务必须支持。",
+  "settings.moduleGroup.screens.label": "电脑和浏览器",
+  "settings.moduleGroup.screens.doc": "让生物在自己的屏幕上操作程序，也会自己用网站。",
+  "settings.moduleInfo.plugin.computer.part": "自己的电脑",
+  "settings.moduleInfo.plugin.browser.part": "浏览器",
+  "settings.moduleInfo.plugin.computer.standing.open": "可以在选好的电脑上工作。",
+  "settings.moduleInfo.plugin.browser.standing.shared": "使用共用的浏览器，有设置里的登录。",
+  "settings.moduleInfo.plugin.browser.standing.limited": "使用自己的空白浏览器，因为它的网络受到限制。设置里的登录对它无效。",
+  "settings.moduleInfo.plugin.browser.standing.own": "按照自己的选项，使用自己的浏览器。设置里的登录对它无效。",
+  "settings.moduleInfo.plugin.browser.standing.apart": "使用自己的空白浏览器，因为它的账号不能使用这台电脑的程序。",
+  "settings.moduleInfo.plugin.browser.standing.closed": "浏览器没有打开。",
+  "settings.moduleInfo.plugin.browser.standing.missing": "浏览器已经打开，但这里还没有浏览器程序。",
+  "settings.moduleInfo.plugin.computer.standing.closed": "还没有打开任何可供它使用的电脑。"
 }

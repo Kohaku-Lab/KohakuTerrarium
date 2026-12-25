@@ -40,6 +40,8 @@ class ModuleEntry:
     enabled: bool | None = None
     priority: int | None = None
     origin: str = ""
+    # its name in the list, when it is a part of an entry
+    called: str = ""
 
 
 @dataclass

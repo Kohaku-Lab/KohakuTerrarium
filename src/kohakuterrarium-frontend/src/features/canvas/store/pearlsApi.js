@@ -87,7 +87,7 @@ export const pearlsAPI = {
   async savedAs(scope) {
     return (await api.get(`${base(scope)}/saved-as`)).data
   },
-  /** Give the person called `to` a copy of the newest version; answers `{to}`, their name. */
+  /** Give the person called `to` a copy of the newest version; answers `{to, left, pictures}`. */
   async give(scope, to) {
     return (await api.post(`${saved(scope)}/give`, { to }, { timeout: 0 })).data
   },

@@ -414,6 +414,13 @@ class HostRecord:
             )
         return found
 
+    def going_on(self, service: "MultiNodeTerrariumService") -> set[str]:
+        """The teams of which a part runs while the one they are called after does not."""
+        links = {*service._cluster_links, *self.links}
+        running = graph_homes(service).keys()
+        teams = groups_of(links).items() if self.links else ()
+        return {lead for lead, team in teams if lead not in running and team & running}
+
     def returning(
         self, service: "MultiNodeTerrariumService", node_id: str
     ) -> list[str]:

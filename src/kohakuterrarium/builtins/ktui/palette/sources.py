@@ -22,7 +22,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.settings import shown_item
 from kohakuterrarium.builtins.ktui.words import say
-from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.module_words import ModuleWords, together
 from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
@@ -44,6 +44,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
     for source in (
         waiting,
         creatures,
+        before,
         running,
         stopping,
         channels,
@@ -108,6 +109,23 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
             )
         )
     return out
+
+
+def before(shell: "KtuiShell") -> list[Entry]:
+    """The session of the server that ktui showed before this one."""
+    there = shell.came_from
+    if there is None:
+        return []
+    return [
+        Entry(
+            name=say("Back to {name}", name=there.called),
+            about=say("the session you came from"),
+            kind=say("session"),
+            action=f"session:{there.session_id}",
+            icon="‹",
+            words="back return previous other",
+        )
+    ]
 
 
 def running(shell: "KtuiShell") -> list[Entry]:
@@ -251,17 +269,18 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
     """The plugins of the creature on screen (none until they are read)."""
     modules = shell.chrome.pages.settings.modules
     out = []
-    for module in modules.loaded.get(shell.focused.creature.creature_id, []):
-        if module["type"] != "plugin":
-            continue
-        on = bool(module.get("enabled"))
-        about = one_line(ModuleWords(module, system_language()).about, 120)
+    loaded = modules.loaded.get(shell.focused.creature.creature_id, [])
+    for entry in together(m for m in loaded if m["type"] == "plugin"):
+        module, words = entry[0], ModuleWords(entry[0], system_language())
+        on = any(m.get("enabled") for m in entry)
+        about = one_line(words.group_about if words.group else words.about, 120)
+        action = f"plugin:{module['name']}"
         out.append(
             Entry(
-                name=str(module["name"]),
+                name=words.group or str(module["name"]),
                 about=" · ".join(p for p in (say("on" if on else "off"), about) if p),
                 kind=say("plugin"),
-                action=f"plugin:{module['name']}",
+                action=f"plugins:{module['group']}" if words.group else action,
                 icon="✓" if on else "○",
             )
         )

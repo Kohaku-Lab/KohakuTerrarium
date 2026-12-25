@@ -208,6 +208,19 @@ class TestSymbionts:
             # The user asked it for a dark page and a key: the first it does, for every
             # browser of the user, the second is theirs.
             assert "look: " in await kt_link("call", "kt_look", '{"at": "settings"}')
+            # Several places in one call are all told; a list may have lost its quotes.
+            said = await kt_link("call", "kt_look", "at=machines", "at=packages")
+            assert "This computer: KT" in said and "Installed packages" in said, said
+            options = ("values.name=permgate", "values.options.allowlist=[write,edit]")
+            said = await kt_link("call", "kt_set", "setting=modules", *options)
+            assert "allowlist: none → write, edit" in said, said
+            await kt_link(
+                "call",
+                "kt_set",
+                "setting=modules",
+                options[0],
+                "values.options.allowlist=[]",
+            )
             # The server is this process, and says that it made the file of the updates.
             capsys.readouterr()
             change = {"setting": "look", "values": {"theme": "dark"}}
@@ -237,6 +250,8 @@ class TestSymbionts:
             assert [e["text"] for e in entries if e.get("do") == "set"] == [
                 "start_at_login: off → on",
                 "theme: system → dark",
+                "permgate allowlist: write, edit → none",
+                "permgate allowlist: none → write, edit",
             ]
 
             # Asked how to do that, it shows the way: with no page open by a link.

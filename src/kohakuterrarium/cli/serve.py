@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.cli._config_layers import (
     apply_cli_to_overrides,
@@ -32,6 +33,7 @@ from kohakuterrarium.utils.file.computer import cannot_lock, computer_refusal
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.private import write_private_text
+from kohakuterrarium.utils.file.room import tells_full
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging, get_logger
 from kohakuterrarium.utils.process_identity import (
@@ -47,6 +49,9 @@ install_lines = deferred("kohakuterrarium.utils.install.trouble:install_lines")
 at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
 serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
 serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
+address_without_record = deferred(
+    "kohakuterrarium.cli.serve_unrecorded:address_without_record"
+)
 require_scripted_server = deferred(
     "kohakuterrarium.llm.scripted_server:require_scripted_server"
 )
@@ -188,15 +193,19 @@ def explain_mismatch(pid: int, found: Match) -> str:
             pid=pid,
             since=since,
         )
-    by_hand = f"taskkill /PID {pid} /T /F" if sys.platform == "win32" else f"kill {pid}"
     unclear = say(
         "Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it "
         "is left alone. If it is, end it with: {command}",
         pid=pid,
         since=since,
-        command=by_hand,
+        command=_by_hand(pid),
     )
     return f"{unclear}\n{say('If it is not, delete {path}', path=state_path())}"
+
+
+def _by_hand(pid: int) -> str:
+    """The command that ends the process."""
+    return f"taskkill /PID {pid} /T /F" if sys.platform == "win32" else f"kill {pid}"
 
 
 def _clock(at: datetime) -> str:
@@ -311,6 +320,17 @@ def _write_started_state(
     )
     server_run_dir().mkdir(parents=True, exist_ok=True)
     pid_path().write_text(str(pid), encoding="utf-8")
+
+
+def _is_recorded(pid: int, **facts: Any) -> bool:
+    """Record a server that was started; False when the disk is too full for that."""
+    try:
+        _write_started_state(pid=pid, **facts)
+    except OSError as exc:
+        if not tells_full(exc):
+            raise
+        return _load_state().get("pid") == pid
+    return True
 
 
 def _spawn_server_process(
@@ -593,14 +613,19 @@ def _start_in_background(args: argparse.Namespace, given: dict) -> int:
         lab_bind=getattr(args, "lab_bind", "") or "",
         lab_token=getattr(args, "lab_token", "") or "",
     )
-    _write_started_state(
-        pid=pid,
+    recorded = _is_recorded(
+        pid,
         host=args.host,
         port=args.port,
         dev=args.dev,
         log_level=args.log_level,
         given=given,
     )
+    if not recorded and (url := address_without_record(pid)):
+        print(say("The KT server runs in the background now."))
+        _print_facts(("address", url), ("process", pid))
+        print(say(sentences.NOT_RECORDED, command=_by_hand(pid)))
+        return 0
     status = _wait_until_bound(pid)
     if status == "dead":
         print(say("The KT server did not start; its log says why."))

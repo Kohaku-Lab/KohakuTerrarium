@@ -47,7 +47,10 @@ def startables() -> list[Startable]:
 def find_startable(name: str, reach: Reach) -> Startable:
     """The creature or team ``name``: a name of the catalog, a ref or a folder."""
     known = startables()
-    for fits in (lambda s: s.ref == name, lambda s: s.name == name):
+    for fits in (
+        lambda s: name in (s.ref, s.ref.removeprefix("@")),
+        lambda s: s.name == name,
+    ):
         found = [entry for entry in known if fits(entry)]
         if len(found) > 1:
             refs = ", ".join(entry.ref for entry in found)
