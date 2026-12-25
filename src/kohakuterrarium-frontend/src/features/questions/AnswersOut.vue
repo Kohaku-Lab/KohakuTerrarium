@@ -6,7 +6,7 @@
       >{{ answer.said && answer.about ? ` · ${answer.about}` : answer.about }}</span
     >
     <span v-if="answer.ended" class="text-coral-shadow dark:text-coral-light kt-text-caption shrink-0" :title="t('chat.answerEndedHint')" data-test="answer-ended">{{ t("chat.answerEnded") }}</span>
-    <span v-else class="text-warm-500 kt-text-caption shrink-0" :title="t('chat.awaitsLinkHint')">{{ t("chat.awaitsLink") }}</span>
+    <span v-else class="text-warm-500 kt-text-caption shrink-0" :title="answer.machine ? t('interaction.getsLater', { machine: answer.machine }) : t('chat.awaitsLinkHint')" data-test="answer-awaits">{{ answerAwaits(answer.machine, t) }}</span>
     <button type="button" class="i-carbon-close text-warm-400 hover:text-coral kt-text-body shrink-0" :title="t(answer.ended ? 'common.close' : 'question.takeBack')" :aria-label="t(answer.ended ? 'common.close' : 'question.takeBack')" data-test="answer-out-back" @click="chat.takeAnswerBack(answer.id)" />
   </div>
 </template>
@@ -14,12 +14,12 @@
 <script setup>
 import { computed } from "vue"
 
-import { answerGiven } from "@/features/questions/answerGiven"
+import { answerAwaits, answerGiven } from "@/features/questions/answerGiven"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The answers of the session of `chat` that KT does not have yet; each can be taken back until
- * it is sent. One whose question ended first stays, not sent, until the user closes it.
+ * The answers of the session of `chat` that their creatures do not have yet; each can be taken
+ * back until it is sent. One whose question ended first stays, not sent, until the user closes it.
  */
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -34,10 +34,11 @@ function isHere(tab) {
 }
 const here = computed(() => Object.entries(props.chat.answersOut || {}).filter(([, answer]) => isHere(answer.tab)))
 const answers = computed(() =>
-  here.value.map(([id, { spec, about, ended, ...resolution }]) => ({
+  here.value.map(([id, { spec, about, ended, machine, ...resolution }]) => ({
     id,
     about,
     ended,
+    machine,
     said: answerGiven(spec, resolution, t),
   })),
 )

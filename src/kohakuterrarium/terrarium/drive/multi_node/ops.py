@@ -9,6 +9,7 @@ revision. The host service supplies remote access, graph-home resolution, and
 the drive route cache.
 """
 
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.errors import (
@@ -41,6 +42,26 @@ from kohakuterrarium.terrarium.multi_node.asking import ask_each
 
 class MultiNodeDriveServiceMixin:
     """Route drive reads and mutations to authoritative worker services."""
+
+    async def _parts_of(self, graph_id: str) -> list[tuple[str, str]]:
+        """The machines a graph lies on, each with the name of the graph there."""
+        members = getattr(self, "_cluster_members_for", None)
+        parts = list(members(graph_id)) if callable(members) else []
+        if len(parts) > 1:
+            return parts
+        return [(await self._resolve_graph_home(graph_id), graph_id)]
+
+    async def _part_with(
+        self, graph_id: str, creature_id: str | None
+    ) -> tuple[str, str]:
+        """The part of a graph a creature is in; without one, the part of that name."""
+        parts = await self._parts_of(graph_id)
+        if len(parts) > 1 and creature_id is not None:
+            for node_id, part_id in parts:
+                found = await self.service_for(node_id).get_creature_info(creature_id)
+                if found is not None and found.graph_id == part_id:
+                    return node_id, part_id
+        return next((part for part in parts if part[1] == graph_id), parts[0])
 
     async def get_drive(
         self, drive_id: str, *, actor: ActorRef, is_privileged: bool = False
@@ -127,15 +148,20 @@ class MultiNodeDriveServiceMixin:
         actor: ActorRef,
         is_privileged: bool = False,
     ) -> None:
+        absent = DriveNotFoundError(f"no Drive {drive_id!r} in graph {graph_id!r}")
         try:
-            node_id = await self._resolve_graph_home(graph_id)
+            parts = await self._parts_of(graph_id)
         except KeyError as exc:
-            raise DriveNotFoundError(
-                f"no Drive {drive_id!r} in graph {graph_id!r}"
-            ) from exc
-        await self.service_for(node_id).assert_drive_in_graph(
-            drive_id, graph_id, actor=actor, is_privileged=is_privileged
-        )
+            raise absent from exc
+        for node_id, part_id in parts:
+            try:
+                await self.service_for(node_id).assert_drive_in_graph(
+                    drive_id, part_id, actor=actor, is_privileged=is_privileged
+                )
+                return
+            except DriveNotFoundError:
+                continue
+        raise absent
 
     async def list_drive_progress(
         self,
@@ -242,10 +268,12 @@ class MultiNodeDriveServiceMixin:
         is_privileged: bool = False,
         operator: bool = False,
     ) -> DriveView:
-        node_id = await self._resolve_graph_home(graph_id)
+        node_id, part_id = await self._part_with(graph_id, request.assignee_creature_id)
+        if request.scope_type == "graph" and request.scope_id == graph_id:
+            request = replace(request, scope_id=part_id)
         return await self.service_for(node_id).create_drive(
             request,
-            graph_id=graph_id,
+            graph_id=part_id,
             actor=actor,
             is_privileged=is_privileged,
             operator=operator,
@@ -289,7 +317,9 @@ class MultiNodeDriveServiceMixin:
     ) -> DriveView:
         home = await resolve_drive_home(self, drive_id, actor=actor, use_cache=False)
         try:
-            assignee_home = await self._resolve_graph_home(assignee_graph_id)
+            assignee_home, assignee_graph_id = await self._part_with(
+                assignee_graph_id, assignee_creature_id
+            )
         except KeyError:
             # Unknown graph placement is delegated to the authoritative worker
             # instead of being misclassified as a cross-node assignment.

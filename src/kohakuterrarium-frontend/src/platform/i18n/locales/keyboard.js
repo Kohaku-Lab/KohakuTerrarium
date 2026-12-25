@@ -7,8 +7,9 @@ export default {
     "keys.takes": "Enter gives it the keys; Ctrl and Alt pressed together take them back.",
     "keys.hasThem": "The keys go here now. Ctrl + Alt takes them back.",
     "keys.terminal": "Terminal",
-    "keys.graph":
-      "Graph. The arrow keys go from node to node, Enter opens the conversation in it, Tab goes to its connections.",
+    "keys.graph": "Graph",
+    "keys.graphHow":
+      "The arrow keys go from node to node, Enter opens the conversation in it, Tab goes to its connections.",
     "keys.line": "Enter shows what this line does.",
     "keys.editor": "Tab types a tab here, F6 leaves the editor.",
     "said.working": "{name} is working.",
@@ -38,7 +39,8 @@ export default {
     "keys.takes": "按 Enter 把按鍵交給它，同時按 Ctrl 和 Alt 收回。",
     "keys.hasThem": "按鍵現在都送到這裡，按 Ctrl + Alt 收回。",
     "keys.terminal": "終端機",
-    "keys.graph": "關係圖。方向鍵在節點之間移動，Enter 開啟裡面的對話，Tab 走到它的連接點。",
+    "keys.graph": "關係圖",
+    "keys.graphHow": "方向鍵在節點之間移動，Enter 開啟裡面的對話，Tab 走到它的連接點。",
     "keys.line": "按 Enter 看這條線的用途。",
     "keys.editor": "在這裡按 Tab 會輸入定位字元，按 F6 離開編輯器。",
     "said.working": "{name} 正在工作。",
@@ -67,7 +69,8 @@ export default {
     "keys.takes": "按 Enter 把按键交给它，同时按 Ctrl 和 Alt 收回。",
     "keys.hasThem": "按键现在都送到这里，按 Ctrl + Alt 收回。",
     "keys.terminal": "终端",
-    "keys.graph": "关系图。方向键在节点之间移动，Enter 打开里面的对话，Tab 走到它的端口。",
+    "keys.graph": "关系图",
+    "keys.graphHow": "方向键在节点之间移动，Enter 打开里面的对话，Tab 走到它的端口。",
     "keys.line": "按 Enter 看这条线的用途。",
     "keys.editor": "在这里按 Tab 会输入制表符，按 F6 离开编辑器。",
     "said.working": "{name} 正在工作。",
@@ -96,8 +99,8 @@ export default {
     "keys.takes": "Enter でキー入力を渡し、Ctrl と Alt の同時押しで戻します。",
     "keys.hasThem": "キー入力はここに送られています。Ctrl + Alt で戻ります。",
     "keys.terminal": "ターミナル",
-    "keys.graph":
-      "グラフ。矢印キーでノード間を移動し、Enter でその会話を開き、Tab で接続点へ進みます。",
+    "keys.graph": "グラフ",
+    "keys.graphHow": "矢印キーでノード間を移動し、Enter でその会話を開き、Tab で接続点へ進みます。",
     "keys.line": "Enter でこの線の働きを表示します。",
     "keys.editor": "ここでは Tab でタブが入力され、F6 でエディターを離れます。",
     "said.working": "{name} が作業中です。",
@@ -126,8 +129,9 @@ export default {
     "keys.takes": "Enter를 누르면 키 입력을 넘기고, Ctrl과 Alt를 함께 누르면 되돌립니다.",
     "keys.hasThem": "키 입력이 이곳으로 전달됩니다. Ctrl + Alt로 되돌립니다.",
     "keys.terminal": "터미널",
-    "keys.graph":
-      "그래프. 화살표 키로 노드 사이를 이동하고, Enter로 그 안의 대화를 열고, Tab으로 연결점으로 갑니다.",
+    "keys.graph": "그래프",
+    "keys.graphHow":
+      "화살표 키로 노드 사이를 이동하고, Enter로 그 안의 대화를 열고, Tab으로 연결점으로 갑니다.",
     "keys.line": "Enter를 누르면 이 선이 하는 일을 보여 줍니다.",
     "keys.editor": "여기서 Tab은 탭 문자를 입력하고, F6으로 편집기를 나갑니다.",
     "said.working": "{name}: 작업 중입니다.",
@@ -156,8 +160,9 @@ export default {
     "keys.takes": "Enter gibt die Tasten dorthin, Strg und Alt zusammen holen sie zurück.",
     "keys.hasThem": "Die Tasten gehen jetzt hierhin. Strg + Alt holt sie zurück.",
     "keys.terminal": "Terminal",
-    "keys.graph":
-      "Graph. Die Pfeiltasten gehen von Knoten zu Knoten, Enter öffnet das Gespräch darin, Tab führt zu seinen Anschlüssen.",
+    "keys.graph": "Graph",
+    "keys.graphHow":
+      "Die Pfeiltasten gehen von Knoten zu Knoten, Enter öffnet das Gespräch darin, Tab führt zu seinen Anschlüssen.",
     "keys.line": "Enter zeigt, was diese Linie tut.",
     "keys.editor": "Tab schreibt hier einen Tabulator, F6 verlässt den Editor.",
     "said.working": "{name} arbeitet.",

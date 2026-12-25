@@ -85,6 +85,7 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
+import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useQuiet } from "@/features/chat/column/useQuiet"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
@@ -113,7 +114,7 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * One chat column of the session: the transcript of the active
  * conversation (or, as `second`, of the one beside it) in a centered reading
  * column and the composer under it; an empty conversation shows a greeting with the composer centered.
- * A channel is a room (`features/room/`) with its own composer.
+ * A channel is a room with its own composer.
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
@@ -134,7 +135,7 @@ const props = defineProps({
   strip: { type: Boolean, default: true },
   // Whether the beginning of the conversation names the folder it works in.
   place: { type: Boolean, default: true },
-  // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
+  // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page, unless the user wants none in the chats.
   figureSize: { type: Number, default: undefined },
   // The place whose text size it has (`platform/textSize/places.js`).
   textPlace: { type: String, default: "chat" },
@@ -166,7 +167,7 @@ const pictures = useGemSymbols({
 provideSymbols(pictures)
 useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
-const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
+const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, asksBy: useSessionWaits(ctx).asksBy, lands: !props.tab })
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
 // Nobody gives the rest of the messages of a creature that left; the composer says that it did.
 const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => (props.place ? baseName(creature.value?.pwd) : "") })
@@ -251,7 +252,7 @@ const workState = computed(() => {
 const { holds, sleep } = figureOfGem(() => gemOfCreature(ctx.instance.value?.id, creature.value?.creature_id))
 const { asleep, wake } = useSleep(() => ["idle", "failed"].includes(workState.value), sleep)
 const situation = computed(() => situationOf(workState.value, asleep.value))
-const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
+const figurePx = computed(() => (chatPx.value ? (props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value)) : 0))
 const greetingEl = ref(null)
 // Whether something lies open over the message box.
 const choosing = ref(false)

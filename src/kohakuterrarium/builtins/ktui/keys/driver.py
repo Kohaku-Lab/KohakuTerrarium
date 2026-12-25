@@ -78,7 +78,7 @@ class Keys:
             outage=not on_channel and bool(entry.view.outage),
             converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
-            waiting=shell.interactions.answerable,
+            waiting=shell.interactions.count,
             stopped=len(shell.elsewhere.stopped()),
             elsewhere=shell.elsewhere.count,
             queued=entry.view.cancellable,

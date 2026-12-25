@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.llm.base import BaseLLMProvider
 from kohakuterrarium.llm.create import create_llm_from_profile_name
 from kohakuterrarium.core.compact.carry import carry_over
+from kohakuterrarium.core.compact.idle.from_cache import FromCache
 from kohakuterrarium.core.compact.text import (
     EARLIER_SUMMARY_PREFIX,
     pieces_for_summary,
@@ -114,6 +115,13 @@ class SummaryWriting:
         # The chosen one, once it is built, with its provider and API model.
         self._chosen: Any = None
         self._tried = ("", "")
+        # How the creature's own model writes behind the conversation, and the request.
+        self._behind: tuple[FromCache, str] | None = None
+
+    def ask_behind(self, behind: FromCache, asked: str) -> None:
+        """Have the creature's own model write ``asked`` as an answer to what it has
+        read, not from the text."""
+        self._behind = (behind, asked)
 
     async def write(self, text: str, configured: str | None) -> str:
         """The summary of ``text``; ``configured`` is the creature's ``compact_model``.
@@ -137,8 +145,24 @@ class SummaryWriting:
                     model=chosen,
                     error=str(exc),
                 )
+        if self._behind is not None:
+            return await self._from_cache(*self._behind)
         own = own_writer(self._own, self._answer, self._window)
         return await self._by(own, text)
+
+    async def _from_cache(self, behind: FromCache, asked: str) -> str:
+        llm, result = behind.sibling(), ""
+        before = getattr(llm, "last_usage", None)
+        try:
+            async with closed_after(behind.answer(llm, asked, self._answer)) as answer:
+                async for chunk in answer:
+                    result += chunk
+        finally:
+            self._count_request(llm, before)
+            if not behind.shares(llm):
+                await _close(llm)
+        self.name, self.model = selector_of(llm), identity(llm)[1]
+        return without_slip_text(result).strip()
 
     async def _by_chosen(self, name: str, text: str) -> str:
         writer = await chosen_writer(name, self._answer, self._window, self._own)

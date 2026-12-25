@@ -126,6 +126,9 @@ class TestGemsIntegration:
         assert "Monday, 2027-01-04 08:00" in minds.read[0]
         ruby = life.ruby
         assert ruby.gem.state.chosen_at == clock.now() + 365 * DAY
+        # Whoever would compact its idle conversation knows when it wakes: at nine.
+        wakes = ruby.session.creature.agent.idle_compaction.wakes["gems"]()
+        assert clock.now() < wakes <= MONDAY + 9.5 * HOUR
         assert not ruby.session.creature.agent.plugins.is_enabled("permgate")
         own_file = ruby.gem.state.session_path
         assert own_file not in [row["path"] for row in live_sessions().rows()]

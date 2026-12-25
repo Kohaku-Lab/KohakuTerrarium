@@ -5,7 +5,7 @@
       <div class="flex items-center gap-2">
         <span :class="[status.icon, TONE_TEXT[status.tone], 'kt-text-emphasis shrink-0']" />
         <span class="font-semibold kt-text-body text-warm-800 dark:text-warm-100 truncate flex-1">{{ record.title || record.drive_id }}</span>
-        <el-tag size="small" effect="plain">{{ record.kind }}</el-tag>
+        <el-tag size="small" effect="plain">{{ words.kind(record.kind) }}</el-tag>
         <button v-if="closable" type="button" class="text-warm-400 hover:text-coral" :title="t('close')" @click="$emit('close')">
           <span class="i-carbon-close" />
         </button>
@@ -25,8 +25,8 @@
       <div v-if="attention" class="rounded border-l-3 border-l-coral bg-coral/10 px-2 py-1.5 flex items-start gap-1.5">
         <span class="i-carbon-warning-alt text-coral mt-0.5 shrink-0" />
         <div class="kt-text-caption text-warm-700 dark:text-warm-300">
-          <div v-if="record.status === 'blocked' && !stop">{{ record.status_reason ? t("why.blockedBy", { reason: record.status_reason }) : t("why.blocked") }}</div>
-          <div v-else-if="record.status === 'failed'">{{ record.status_reason ? t("why.failedBy", { reason: record.status_reason }) : t("why.failed") }}</div>
+          <div v-if="record.status === 'blocked' && !stop">{{ record.status_reason ? t("why.blockedBy", { reason: words.cause(record.status_reason) }) : t("why.blocked") }}</div>
+          <div v-else-if="record.status === 'failed'">{{ record.status_reason ? t("why.failedBy", { reason: words.cause(record.status_reason) }) : t("why.failed") }}</div>
           <div v-if="record.assignment_state === 'orphaned'">{{ t("why.orphaned") }}</div>
           <div v-if="availability">{{ t("why.unavailable", { label: words.availability(record.availability) }) }}</div>
           <div v-if="flags?.deadLetter">{{ t("why.deadLetter") }}</div>
@@ -87,10 +87,10 @@
       <!-- Presentation (bounded, user-facing) -->
       <section v-if="hasContent(record.presentation)">
         <div class="drive-section-title">{{ t("section.presentation") }}</div>
-        <DriveJsonBlock :value="record.presentation" />
+        <DriveRaw :value="record.presentation" :of="t('section.presentation')"><DriveFacts :value="record.presentation" /></DriveRaw>
       </section>
 
-      <!-- Spec / evidence — sensitive, collapsed unless revealed -->
+      <!-- Spec -->
       <section>
         <div class="drive-section-title">
           {{ t("section.spec") }}
@@ -99,14 +99,14 @@
           </button>
         </div>
         <div v-if="!showSpec" class="kt-text-caption text-warm-400 italic">{{ t("spec.collapsed") }}</div>
-        <DriveJsonBlock v-else-if="hasContent(record.spec)" :value="record.spec" />
+        <DriveRaw v-else-if="hasContent(record.spec)" :value="record.spec" :of="t('section.spec')"><DriveFacts :value="record.spec" /></DriveRaw>
         <div v-else class="kt-text-caption text-warm-400 italic">{{ t("spec.none") }}</div>
       </section>
 
       <!-- Terminal proposal / verification -->
-      <section v-if="record.terminal_evidence">
+      <section v-if="hasContent(record.terminal_evidence)">
         <div class="drive-section-title">{{ t("section.evidence") }}</div>
-        <DriveJsonBlock :value="record.terminal_evidence" />
+        <DriveRaw :value="record.terminal_evidence" :of="t('section.evidence')"><DriveFacts :value="record.terminal_evidence" /></DriveRaw>
       </section>
 
       <!-- Progress timeline -->
@@ -132,14 +132,16 @@
       <!-- Audit summary -->
       <section v-if="audit.length">
         <div class="drive-section-title">{{ t("section.audit") }}</div>
-        <ul class="flex flex-col gap-1 kt-text-caption">
-          <li v-for="a in audit" :key="a.audit_id || a.created_at" class="flex items-center gap-2">
-            <span class="font-mono text-warm-500">{{ a.operation }}</span>
-            <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ words.status(a.before_status) }} → {{ words.status(a.after_status) }}</span>
-            <span class="flex-1" />
-            <span class="text-warm-400">{{ words.who(a.actor, names) }} · {{ ago(a.created_at) }}</span>
-          </li>
-        </ul>
+        <DriveRaw :value="audit" :of="t('section.audit')"
+          ><ul class="flex flex-col gap-1 kt-text-caption">
+            <li v-for="a in audit" :key="a.audit_id || a.created_at" class="flex items-center gap-2">
+              <span class="text-warm-600 dark:text-warm-300" data-test="drive-operation">{{ words.word("op", a.operation) }}</span>
+              <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ words.status(a.before_status) }} → {{ words.status(a.after_status) }}</span>
+              <span class="flex-1" />
+              <span class="text-warm-400">{{ words.who(a.actor, names) }} · {{ ago(a.created_at) }}</span>
+            </li>
+          </ul></DriveRaw
+        >
       </section>
     </div>
 
@@ -181,7 +183,8 @@
 import { computed, ref, watch } from "vue"
 
 import DriveDeliveryList from "@/features/drives/DriveDeliveryList.vue"
-import DriveJsonBlock from "@/features/drives/DriveJsonBlock.vue"
+import DriveFacts from "@/features/drives/DriveFacts.vue"
+import DriveRaw from "@/features/drives/DriveRaw.vue"
 import StoppedDrive from "@/features/drives/StoppedDrive.vue"
 import { useStopOf } from "@/features/drives/store/useStopOf"
 import { useDriveText } from "@/features/drives/store/useDriveText"
@@ -212,13 +215,15 @@ const { t } = words
 const now = useNow(10000)
 const ago = (time) => words.ago(time, now.value)
 const goesOn = computed(() => words.goesOn(props.record, now.value))
-const showSpec = ref(false)
+/** The spec of a goal is its objective and terms; that of another kind may hold anything. */
+const opensSpec = () => props.record?.kind === "goal"
+const showSpec = ref(opensSpec())
 const progressText = ref("")
 
 watch(
   () => props.record?.drive_id,
   () => {
-    showSpec.value = false
+    showSpec.value = opensSpec()
     progressText.value = ""
   },
 )

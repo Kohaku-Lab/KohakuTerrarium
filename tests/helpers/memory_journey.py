@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.user_commands.memory import MemoryCommand
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.memory.model import USER
 from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END, PLAIN
+from kohakuterrarium.core.memory.saved import restore_scratchpad
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.llm.base import NativeToolCall
@@ -17,7 +18,6 @@ from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.conversation_log import read_conversation
 from kohakuterrarium.session.resume.branch import replayed_messages_for
-from kohakuterrarium.session.resume.memory import restore_scratchpad
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService

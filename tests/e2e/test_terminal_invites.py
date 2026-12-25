@@ -4,12 +4,15 @@ Their session runs in ktui itself. Asked for an agent, ktui lets the session go 
 server, which it starts, and shows it again there; while that server cannot start, the session
 goes on in ktui, which says so. The agent runs the line it is given, asks,
 and gets its answer from ktui. The server is a real process of its own. `kt resume` shows the
-session from there while it runs, and tells a script where it is open. Once it has ended,
+session from there while it runs, a script's task is done there, and `kt web` opens the page
+of that server instead of starting another one. Once it has ended,
 the session is resumed without one, and what the agent asked last still stands there.
 """
 
 import asyncio
 import re
+import sys
+import webbrowser
 from pathlib import Path
 
 import pytest
@@ -21,7 +24,7 @@ from tests.helpers.waiting import wait_until
 pytest.importorskip("kohakutui")
 
 from kohakuterrarium.builtins.ktui import interactions  # noqa: E402
-from kohakuterrarium.cli import resume_there  # noqa: E402
+from kohakuterrarium.cli import main, resume_there  # noqa: E402
 from kohakuterrarium.cli.entry.follow import run_and_follow  # noqa: E402
 from kohakuterrarium.cli.resume import resume_cli  # noqa: E402
 from kohakuterrarium.cli.run import run_agent_cli  # noqa: E402
@@ -131,9 +134,14 @@ def test_an_agent_is_invited_from_a_session_in_ktui_itself(
         with at_the_terminal(looks_again):
             assert resume_cli(file.stem, None, "INFO", io_mode="ktui") == 0
         assert f":{port}" in capsys.readouterr().err
-        # A script is told where it is open, and nothing is done.
-        refused = kt.run("resume", file.stem, "--task", "go on")
-        assert refused.returncode == 1 and f"port {port}" in refused.stderr
+        done = kt.run("resume", file.stem, "--task", "go on")
+        assert (done.returncode, done.stdout) == (0, "Noted here.\n"), done.stderr
+        monkeypatch.setattr(webbrowser, "open", lambda url: True)
+        monkeypatch.setattr("sys.argv", ["kt", "web"])
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+        monkeypatch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+        assert main() == 0
+        assert f"http://127.0.0.1:{port}" in capsys.readouterr().out
         assert "Codex" in kt.run("link", "list").stdout
     finally:
         kt.run("serve", "stop")

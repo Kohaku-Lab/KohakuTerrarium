@@ -17,9 +17,14 @@ from fastapi import Depends, HTTPException, Request
 
 from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence._executor import (
+    run_in_persistence_executor,
+)
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.studio.persistence import projects
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -64,17 +69,37 @@ async def _open_defaults(work: WorkFolders, service: Any, node: str) -> dict[str
     return {"cwd": cwd or "", "workdir": cwd or "", "platform": system}
 
 
+async def _last_worked_in(
+    folders: SessionFolders, work: WorkFolders, service: Any, node: str
+) -> str:
+    """The folder of the caller's latest session on ``node`` that is open to them."""
+
+    def look() -> str:
+        return projects.last_folder(folders.index(), node)
+
+    try:
+        found = await run_in_persistence_executor(look)
+        return await work.check(found, service=service, node=node) if found else ""
+    except HTTPException:
+        return ""
+    except Exception:
+        logger.exception("the last folder of the sessions is not known", node=node)
+        return ""
+
+
 @router.get("")
 async def server_info(
     on_node: str | None = None,
     service: Any = Depends(get_service),
     work: WorkFolders = Depends(get_work_folders),
     folder: Path | None = Depends(get_account_folder),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, str]:
     """Return server environment info (cwd, platform, etc.).
 
     ``workdir`` is where a new session of the caller works unless another folder is
-    chosen: with accounts on their own folder, otherwise ``cwd``.
+    chosen: with accounts on their own folder, otherwise ``cwd``. ``last_workdir`` is
+    where their latest session there works, empty when there was none.
 
     With ``on_node`` set to a connected worker's name, asks that
     worker for its default working directory via the
@@ -82,6 +107,14 @@ async def server_info(
     instead of the host's cwd. A limited account gets the first folder open to it
     there, or an empty text.
     """
+    info = await _defaults(on_node, service, work, folder)
+    last = await _last_worked_in(folders, work, service, on_node or "_host")
+    return {**info, "last_workdir": last}
+
+
+async def _defaults(
+    on_node: str | None, service: Any, work: WorkFolders, folder: Path | None
+) -> dict[str, str]:
     if work.limited:
         return await _open_defaults(work, service, on_node or "_host")
     if on_node and on_node != "_host" and hasattr(service, "default_workdir"):

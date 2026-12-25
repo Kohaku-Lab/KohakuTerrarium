@@ -1,6 +1,6 @@
 """What ``kt web`` says in a terminal, in the language of the user."""
 
-import kohakuterrarium.cli.words.serve as sentences
+import kohakuterrarium.cli.words.serving.serve as sentences
 from kohakuterrarium.cli.words import say, told
 from kohakuterrarium.utils.logging import current_log_path
 

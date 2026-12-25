@@ -10,6 +10,7 @@ from typing import Any
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.studio.attach.held_inputs import (
     ChatPlace,
+    answers_alone,
     confirmed_as,
     input_message,
 )
@@ -17,6 +18,7 @@ from kohakuterrarium.studio.node.attach.input_ops import (
     ANSWERS,
     CONFIRMS_INPUT,
     INPUT_TAKEN,
+    answers_before,
 )
 from kohakuterrarium.studio.node.attach.widget_frames import CONFIRMS
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -43,6 +45,15 @@ class _Open:
         return self.message.body["frame"]
 
 
+@dataclass
+class _Answer:
+    """An answer to a question, and where the creature that asked is."""
+
+    place: ChatPlace
+    node: str
+    frame: dict[str, Any]
+
+
 class TypedInputs:
     """Sends the frames of one client and keeps each input until it is confirmed.
 
@@ -50,7 +61,7 @@ class TypedInputs:
     confirmed when the client or the machine leaves is sent on without the client,
     by the next server process if need be; the machine takes it once. It carries the
     answers to questions that were given before it and are not confirmed either, so
-    that they still count.
+    that they still count. Answers with no input after them are sent on by themselves.
 
     A client that puts ``confirm`` in an input gets the frame ``input_taken`` with
     that id once it need not keep the input itself.
@@ -65,7 +76,7 @@ class TypedInputs:
         self._messages = getattr(service, "messages", None)
         self._open: dict[str, _Open] = {}
         # The answers that the machine did not acknowledge, by their question.
-        self._answers: dict[str, dict[str, Any]] = {}
+        self._answers: dict[str, _Answer] = {}
         # The ids that the machine confirms and the client waits for.
         self._asked: set[str] = set()
         self._watching: asyncio.Task | None = None
@@ -100,14 +111,16 @@ class TypedInputs:
         elif kind in ("input_cancel", "input_edit") and frame.get("event_id"):
             self._change(kind, frame)
         elif kind == "ui_reply" or (kind == "widget_msg" and frame.get(CONFIRMS)):
-            self._answers[str(frame.get("event_id"))] = frame
+            answer = _Answer(place, stream.node, frame)
+            self._answers[str(frame.get("event_id"))] = answer
         await stream.send(frame)
         await self._confirm(asked, kept)
 
     def _after_answers(self, frame: dict[str, Any]) -> dict[str, Any]:
         """An input with the open answers to the same creature, unless it has its own."""
         target = frame.get("target")
-        given = [one for one in self._answers.values() if one.get("target") == target]
+        open_ones = [one.frame for one in self._answers.values()]
+        given = [one for one in open_ones if one.get("target") == target]
         return {ANSWERS: given, **frame} if given else frame
 
     async def _confirm(self, asked: str | None, message: Message | None) -> None:
@@ -162,7 +175,15 @@ class TypedInputs:
             self._watching.cancel()
         for one in self._open.values():
             self._send_on(one.message)
+            for answer in answers_before(one.frame):
+                self._answers.pop(str(answer.get("event_id")), None)
         self._open.clear()
+        for answer in self._answers.values():
+            frame = answers_alone([answer.frame], answer.frame.get("target"))
+            self._send_on(
+                input_message(self._authority, answer.place, answer.node, frame)
+            )
+        self._answers.clear()
 
     def _send_on(self, message: Message) -> None:
         self._messages.put(message).add_done_callback(partial(_note, message))

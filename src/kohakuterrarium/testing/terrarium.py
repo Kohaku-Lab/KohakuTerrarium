@@ -16,6 +16,9 @@ class _FakeTriggerManager:
         self._triggers: dict[str, Any] = {}
         self._created_at: dict[str, Any] = {}
 
+    def bind_hosts(self) -> None:
+        """The triggers of a fake agent need nothing of it."""
+
 
 class _FakeOutputRouter:
     def __init__(self) -> None:

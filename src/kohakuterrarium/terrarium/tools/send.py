@@ -25,8 +25,10 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.session.store.records.rooms import DECISION
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.graph.ownership import channel_users
+from kohakuterrarium.terrarium.spawn.answer import note_answer
 from kohakuterrarium.terrarium.tools.across import host_link, link_of
 from kohakuterrarium.terrarium.tools.common import (
     HOST_SILENT,
@@ -105,6 +107,7 @@ class GroupSendTool(BaseTool):
                 sent = await link.send(gctx.caller, to_id, said)
                 if sent.refusal:
                     return err(_with_outside(gctx, sent.refusal))
+                note_answer(gctx.engine, gctx.caller, to_id)
                 return ok(sent.to_dict())
             return err(_with_outside(gctx, target_error.error or ""))
         if target.creature_id == gctx.caller.creature_id:
@@ -116,6 +119,8 @@ class GroupSendTool(BaseTool):
             return err(refusal)
         said = explained(gctx.caller, message, to=target)
         deliver_direct(gctx.caller, target, said, "group_send")
+        await until_kept(target.agent)
+        note_answer(gctx.engine, gctx.caller, target.creature_id)
         # Generate a tracking id for the model's reference; the
         # underlying TriggerEvent doesn't carry one of its own.
         message_id = f"direct_{uuid.uuid4().hex[:12]}"
@@ -265,6 +270,10 @@ class SendChannelTool(BaseTool):
             reply_to=reply_to,
         )
         sent = await send_and_confirm(ch, msg)
+        listeners = (
+            cid for cid, on in graph.listen_edges.items() if channel_name in on
+        )
+        note_answer(gctx.engine, gctx.caller, *listeners)
         result = {
             "channel": channel_name,
             **sent.to_dict(),

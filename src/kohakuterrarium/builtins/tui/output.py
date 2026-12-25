@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
 )
 from kohakuterrarium.builtins.ktui.questions import said_options, said_prompt
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.builtins.tui import attention
 from kohakuterrarium.builtins.tui._injection import handle_user_input_injected

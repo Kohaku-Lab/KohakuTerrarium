@@ -34,6 +34,16 @@ OF_ALL_WINDOWS = frozenset(
 )
 
 
+# What the keys with signs are called on a US keyboard, by their number.
+_US_SIGNS = {
+    **{24: "=", 27: "-", 30: "]", 33: "[", 39: "'", 41: ";", 42: "\\"},
+    **{43: ",", 44: "/", 47: ".", 50: "`"},
+}
+
+# What each key writes by its number, for each set of keys held besides.
+Layout = dict[tuple[str, ...], dict[int, str]]
+
+
 def split_keys(keys: str) -> tuple[list[str], str]:
     """``cmd+shift+s`` as the held keys and the one that is pressed."""
     held, pressed = [], ""
@@ -49,3 +59,20 @@ def split_keys(keys: str) -> tuple[list[str], str]:
 def writes(held: list[str], key: str) -> bool:
     """Whether the key puts a letter into a text, which an input method would take."""
     return len(key) == 1 and not set(held) - {"shift"}
+
+
+def keys_of(sign: str, layout: Layout) -> tuple[list[str], str] | None:
+    """The keys to hold and the one to press for ``sign``; ``None`` where no key has it."""
+    plain = layout[()]
+    for held, written in layout.items():
+        for number, one in written.items():
+            if one != sign or number not in plain:
+                continue
+            name = plain[number]
+            # the driver takes a plus for shift and =, wherever it lies
+            if (sign, held, name) == ("+", ("shift",), "="):
+                return [], sign
+            if name == "+" and _US_SIGNS.get(number, "+") not in plain.values():
+                name = _US_SIGNS.get(number, name)
+            return list(held), name
+    return None

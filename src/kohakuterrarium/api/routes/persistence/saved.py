@@ -52,6 +52,7 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import running_n
 from kohakuterrarium.api.routes.persistence.projects_call import user_id_of
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
+from kohakuterrarium.api.routes.persistence.lists.open_rows import say_open_elsewhere
 from kohakuterrarium.api.routes.persistence.lists.worker_rows import judge_worker_rows
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -110,6 +111,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.deleting import delete_team, describe_team
 from kohakuterrarium.studio.sessions.lifecycle import end_session
+from kohakuterrarium.studio.sessions.live.tracking import STUDIO
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
@@ -265,8 +267,8 @@ def _list_via_index(
     ``listed`` is ``SessionFolders.listed()``. ``project`` and ``user_id`` select
     project membership from that user's saved projects. For a search, what was said in
     the sessions is read on for ``read_seconds``; ``unread`` counts those left over.
-    With the names of the ``running`` sessions those that the user put away are left out,
-    and ``hidden`` counts them.
+    With the names of the ``running`` sessions those that the user put away and the
+    conversations of Studio are left out, and ``hidden`` counts them.
     """
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
@@ -300,9 +302,12 @@ def _list_via_index(
     marks = marks_now(index, user_id)
     away: frozenset[str] = frozenset()
     hidden = 0
-    if running is not None and marks.hidden:
+    tries = {name for name, by in kept.items() if by["kind"] == STUDIO}
+    if running is not None:
+        tries |= {row["name"] for row in index.rows() if row.get("studio")}
+    if running is not None and (marks.hidden or tries):
         rows = index.matching(only=only, **query)
-        away = out_of_sight(marks.hidden, rows, running)
+        away = out_of_sight(marks.hidden, rows, running) | tries
         hidden = sum(row["name"] in away for row in rows)
         only = replace(only, without=only.without | away)
     page = index.list(
@@ -370,7 +375,8 @@ async def list_sessions(
     ``after`` and ``before`` are times of the last activity, ``creature`` a name in the
     session, and without ``gems`` the sessions that Gems live in are left out.
     Without ``hidden`` the sessions the user put away are, unless they run or ask, and
-    the answer counts them; with ``pinned_first`` the pinned ones stand before the rest.
+    so are the conversations of Studio; the answer counts them. With ``pinned_first``
+    the pinned ones stand before the rest.
     """
     return await saved_rows(
         request.app,
@@ -412,6 +418,7 @@ async def saved_rows(
     show_given(rows, "name")
     await run_in_persistence_executor(say_coming, app, folders, rows)
     await run_in_persistence_executor(say_gems_coming, app, folders, rows)
+    await run_in_persistence_executor(say_open_elsewhere, folders, rows)
     return found
 
 
