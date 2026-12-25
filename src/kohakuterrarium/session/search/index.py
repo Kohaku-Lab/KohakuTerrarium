@@ -708,21 +708,19 @@ class HistoryIndex:
             if row is None:
                 continue
             text, meta = row
-            hit = (
-                SearchResult(
-                    content=text,
-                    round_num=meta["round"],
-                    block_num=meta["block"],
-                    agent=meta["agent"],
-                    block_type=meta["type"],
-                    score=score,
-                    ts=meta["ts"],
-                    tool_name=meta["tool_name"],
-                    channel=meta["channel"],
-                    block_id=meta["block_id"],
-                    source_ref=meta.get("source_ref", ""),
-                    source_fingerprint=meta.get("source_fingerprint", ""),
-                )
+            hit = SearchResult(
+                content=text,
+                round_num=meta["round"],
+                block_num=meta["block"],
+                agent=meta["agent"],
+                block_type=meta["type"],
+                score=score,
+                ts=meta["ts"],
+                tool_name=meta["tool_name"],
+                channel=meta["channel"],
+                block_id=meta["block_id"],
+                source_ref=meta.get("source_ref", ""),
+                source_fingerprint=meta.get("source_fingerprint", ""),
             )
             hits.append(hit if shared is None else shared.as_own(hit))
         return hits

@@ -13,8 +13,12 @@ _SAME = "- `{of}` works in the same folder: you both change the same files."
 _OWN = """- You work in a copy of your own, `{folder}`, on the branch `{branch}`. The paths \
 above that begin with `{source}` are `{of}`'s: use the same file below `{root}`. Files that \
 Git ignores, such as installed packages, are not in it.{carried}
-- When your work is done, commit it and hand it in with `ask`: show `git diff {base}`, and \
-let `then` be `git -C "{source}" merge {branch}`."""
+- When your work is done, commit it and {hand_in}."""
+_TO_USER = """hand it in with `ask`: show `git diff {base}`, and let `then` be \
+`git -C "{source}" merge {branch}`"""
+_TO_CREATURE = (
+    """write `{to}` that it is on the branch `{branch}`, which it can merge"""
+)
 _CARRIED = """ {number} files that `{of}` had not committed are in your copy as they were, \
 not committed either; if the merge says that local changes would be overwritten, they have \
 to be committed over there first."""
@@ -29,23 +33,28 @@ _FOLDER_STAYS = (
 )
 
 
-def beginning(name: str, of: str, own: OwnFolder | None) -> str:
-    """The slip that tells a bud who it is."""
+def beginning(name: str, of: str, own: OwnFolder | None, to: str = "") -> str:
+    """The slip that tells a bud who it is.
+
+    ``to`` is the creature that wanted it; the user did when it is empty.
+    """
     text = _BEGIN.format(name=name, of=of)
     if own is None:
         return f"{text}\n{_SAME.format(of=of)}"
     carried = _CARRIED.format(number=own.carried, of=of) if own.carried else ""
     if own.left:
         carried += _LEFT.format(number=own.left)
-    told = _OWN.format(
-        folder=own.folder,
-        branch=own.branch,
-        source=own.source,
-        root=own.root,
-        base=own.commit[:12],
-        of=of,
-        carried=carried,
-    )
+    facts = {
+        "folder": own.folder,
+        "branch": own.branch,
+        "source": own.source,
+        "root": own.root,
+        "base": own.commit[:12],
+        "of": of,
+        "to": to,
+    }
+    hand_in = (_TO_CREATURE if to else _TO_USER).format(**facts)
+    told = _OWN.format(**facts, carried=carried, hand_in=hand_in)
     return f"{text}\n{told}"
 
 

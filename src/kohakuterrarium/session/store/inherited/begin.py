@@ -31,7 +31,14 @@ _USAGE = "token_usage"
 _CONTEXT = "last_prompt_tokens"
 # Rows ``<creature>:<name>`` about what it waits for, has spent or has open.
 _ITS_OWN = frozenset(
-    {"bud", _USAGE, "triggers", "noted_damage", BRANCH_VIEW_STATE_SUFFIX, GRANTED.strip(":")}
+    {
+        "bud",
+        _USAGE,
+        "triggers",
+        "noted_damage",
+        BRANCH_VIEW_STATE_SUFFIX,
+        GRANTED.strip(":"),
+    }
 )
 
 

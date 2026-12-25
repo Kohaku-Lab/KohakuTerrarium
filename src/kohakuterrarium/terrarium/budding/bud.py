@@ -3,7 +3,6 @@
 import asyncio
 import re
 import time
-from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -56,6 +55,7 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+
 def refusal(creature: Creature) -> str:
     """Why ``creature`` cannot become two; empty when it can."""
     if is_guest(creature):
@@ -87,10 +87,11 @@ def why_same_folder(engine: "Terrarium", creature: Creature) -> str:
         return "limited"
     if child_workspace_refusal(creature.agent, str(buds_place(engine))):
         return "sandbox"
-    return why_not(_folder_of(creature))
+    return why_not(folder_of(creature))
 
 
-def _folder_of(creature: Creature) -> str:
+def folder_of(creature: Creature) -> str:
+    """The folder ``creature`` works in."""
     return str(creature.agent.executor._working_dir)
 
 
@@ -100,20 +101,21 @@ async def bud(
     asked: BudAsked = BudAsked(),
     *,
     parent: Creature | None = None,
-    admit: Callable[[], None] | None = None,
+    **adding: Any,
 ) -> Creature:
     """Make a bud of ``original`` and start it; ``original`` is not interrupted.
 
     The user makes it without ``parent``: it is privileged when the original is, else it
-    has the same creator. With ``parent`` it is a child of that creature. ``admit``
-    raises to refuse it when it joins. A failure leaves nothing behind.
+    has the same creator. With ``parent`` it is a child of that creature, which gives it
+    its task. ``adding`` are further arguments of ``Terrarium.add_creature``. A failure
+    leaves nothing behind.
     """
     if why := refusal(original):
         raise InvalidRequestError(why)
     if asked.folder not in ("", OWN, SAME):
         raise InvalidRequestError(f"folder is {OWN!r} or {SAME!r}")
     with under(limits_of(original)):
-        return await engine.arrivals.run(_bud(engine, original, asked, parent, admit))
+        return await engine.arrivals.run(_bud(engine, original, asked, parent, adding))
 
 
 async def _bud(
@@ -121,7 +123,7 @@ async def _bud(
     original: Creature,
     asked: BudAsked,
     parent: Creature | None,
-    admit: Callable[[], None] | None,
+    adding: dict[str, Any],
 ) -> Creature:
     graph_id = original.graph_id
     name = _name_for(engine, original, asked.name.strip())
@@ -130,7 +132,7 @@ async def _bud(
     try:
         # It is in the record of the graph only with its own record.
         with _checkpoint.suppress(engine):
-            made = await _add(engine, original, name, own, parent, admit)
+            made = await _add(engine, original, name, own, parent, adding)
             try:
                 await _bring_up(engine, original, made, taken, store, own, parent)
             except BaseException:
@@ -209,13 +211,13 @@ async def _own_folder(
     why = await asyncio.to_thread(why_same_folder, engine, original)
     if why and wanted == OWN:
         raise InvalidRequestError(
-            f"{name} cannot get a copy of its own of {_folder_of(original)}: "
+            f"{name} cannot get a copy of its own of {folder_of(original)}: "
             f"{_WHY[why]}"
         )
     if why:
         return None
     place = buds_place(engine)
-    return await asyncio.to_thread(make_own, _folder_of(original), place, name)
+    return await asyncio.to_thread(make_own, folder_of(original), place, name)
 
 
 _WHY = {
@@ -233,12 +235,13 @@ async def _add(
     name: str,
     own: OwnFolder | None,
     parent: Creature | None,
-    admit: Callable[[], None] | None,
+    adding: dict[str, Any],
 ) -> Creature:
     """The new creature with everything its original was built with, not started."""
     agent = original.agent
     model = caller_model(agent)
-    pwd = own.folder if own is not None else _folder_of(original)
+    pwd = own.folder if own is not None else folder_of(original)
+
     # What a creature passes on to a child holds for a bud of its team as well.
     def passed_on(built: Creature) -> dict[str, Any]:
         return inherited_settings(parent.agent, built.agent, pwd)
@@ -261,7 +264,7 @@ async def _add(
         start=False,
         settings=settings,
         _generation=original.generation if parent is None else None,
-        _admit=admit,
+        **adding,
     )
     if model.live is not None:
         if made.agent.llm is agent.llm:
@@ -307,7 +310,7 @@ async def _bring_up(
     made.agent.attach_session_store(store)
     made.descent = descent
     made.agent.add_slip(
-        beginning(made.name, original.name, own),
+        beginning(made.name, original.name, own, parent.name if parent else ""),
         source=SOURCE,
         key="begun",
         in_summary=True,
@@ -349,4 +352,4 @@ def _say(engine: "Terrarium", creature: Creature, text: str) -> None:
     run_detached(run_kept(creature, [entry], partial(engine.wake, creature)))
 
 
-__all__ = ["bud", "buds_place", "refusal", "why_same_folder"]
+__all__ = ["bud", "buds_place", "folder_of", "refusal", "why_same_folder"]
