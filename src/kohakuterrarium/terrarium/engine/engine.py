@@ -580,7 +580,9 @@ class Terrarium:
             if not c.agent.left:
                 c.agent.output_router.widgets.questions.cancel_all()
         ran = c.is_running
-        if c.graph_id in self._restoring_stores:
+        if c.graph_id in self._restoring_stores and not self.arrivals.brings(
+            c.graph_id
+        ):
             # The others go on coming back without it.
             ran = True
             with c.kept_stopped():
