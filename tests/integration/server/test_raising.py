@@ -419,6 +419,12 @@ def test_studio_tells_what_a_creature_reads_did_and_cost(studio):
     assert steep["tokens"] == parts["plugin", "steep"]["tokens"] > 0
     assert (steep["hooks"], steep["brings"]) == (["post_tool_execute"], ["prompt"])
 
+    # What a tool says of itself, and what it takes.
+    write = studio.ask("GET", f"{path}/tools/write")
+    assert write["description"] and not write["fault"]
+    assert {"path", "content"} <= {one["name"] for one in write["params"]}
+    assert studio.ask("GET", f"{path}/tools/kettle")["params"] == []
+
     # A tool is called as the creature would, with its plugins and in its folder.
     tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
     assert (tried["ok"], tried["output"]) == (True, "oolong: 4 minutes, steeped")
@@ -445,6 +451,22 @@ def test_studio_tells_what_a_creature_reads_did_and_cost(studio):
     assert told["used"]["trial"]["tokens_in"] == sum(
         one["tokens_in"] for one in (newest, older)
     )
+
+    # The same question with a plugin and without it.
+    compared = studio.ask("POST", f"{path}/compare", without="steep")["compared"]
+    read = len(_Model.read_by_trial)
+    studio.ask("POST", f"{path}/compare/say", messages=["Which tea?"])
+    studio.until(lambda: all(_answers(studio, one) for one in compared["sides"]))
+    steeped = ["Everything is steeped." in one for one in _Model.read_by_trial[read:]]
+    assert sorted(steeped) == [False, True]
+    studio.ask("DELETE", f"{path}/compare")
+
+    # The keeper hears what the page has open, and a look in the config is its picture.
+    studio.ask("POST", f"{path}/shown", what="the tool brew")
+    studio.say("keeper", "Make this one shorter")
+    assert "the tool brew" in _Model.read_by_keeper[-1]
+    studio.save("You sell tea.", **config, look="onyx")
+    assert studio.raising()["looks"][""] == "onyx"
 
 
 def test_a_creature_gets_what_only_its_user_has(studio):

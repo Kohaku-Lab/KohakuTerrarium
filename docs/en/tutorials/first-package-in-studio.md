@@ -23,18 +23,19 @@ that takes both along.
    of KT for what you make yourself.
 2. Under **What shall it do?** write: *Be the clerk of a plant shop and answer the questions of
    customers in one or two friendly sentences.*
-3. **Raise it**. On the side **Build** you now talk with the keeper, a creature of KT that
+3. **Raise it**. Under **Keeper** you now talk with the keeper, a creature of KT that
    builds yours. It looks up what KT has, writes the files and tries the result. In the folder
    of your creature it does that without a question. It asks before anything outside of it,
    and before it installs something: then choose **Allow once** or **Deny**.
-4. While it works, look at **Try** as well: there the new creature answers. A mark at **Build**
+4. While it works, look at **Try** as well: there the new creature answers. A mark at **Keeper**
    or **Try** shows where somebody waits for you.
 5. When the keeper is done it says what it made. Click the name at the top and call the
    creature `clerk`.
 
-On the right stands what the creature is made of: **Who it is**, **What it thinks with**,
-**What it can do** and so on. What the keeper touched carries the word **changed**, with
-**Before and after** and **Take back**. A click on a part opens it, and you change it by hand.
+Beside it the page shows a turn of the creature: **What wakes it**, the creature with the model it
+thinks with, and **Where its result goes**; below that **Who it is, and how it works** and **What it
+is made of**. Beside what the keeper touched stand **the keeper just changed this** and **Take
+back**. You change everything by hand too, right where it stands, and nothing has to be saved.
 
 Without the keeper: **Start empty** gives you a creature that only talks, and **Copy one…**
 begins with one you have.
@@ -44,30 +45,28 @@ begins with one you have.
 Under **Try**, write *Does a fern like the sun?* The creature answers with the files as they
 are now, and it works in a folder of its own, away from yours.
 
-Is an answer not what you want? Go to **Build** and say so: *It should mention that a Boston
+Is an answer not what you want? Go to **Keeper** and say so: *It should mention that a Boston
 fern is safe for cats.* The keeper changes the part that is wrong and sends the message again.
 
 ## Step 3: A tool of its own
 
 The keeper also writes tools when what you ask for needs one. This one you make yourself:
 
-1. On the right open **What it can do**. Under **This workspace** choose **Make your own…**,
-   then **A tool it can call**.
-2. Start from **Return a value** and name it `reserve`. Under **What is it for?** write *Reserve
-   plants for a customer.*: the model reads this when it decides whether to call it. The tick
-   beside `clerk` is set: the tool is plugged into it.
-3. **Create Tool**. The tool works already: it gives back the text it got.
-4. Under **Form** you change the description, the parameters and the code. Make this the last
-   line of the code:
+1. Under **What it is made of** press the **+** at **Tools**. The shelf opens: what comes with KT, what
+   your packages bring and what you made. **Add** puts one in.
+2. Nothing there reserves plants, so choose **Write it myself**. Name it `reserve`, and under **When
+   it uses this** write *Reserve plants for a customer.*: the model reads this when it decides
+   whether to call it.
+3. **Make it**. The page of the tool opens, and the tool works already: it gives back the text it got.
+4. Under **Code** make this the last line, and **Save**:
 
    <!-- kt-docs: not run: one line of a function -->
    ```python
    return ToolResult(output=f"Reserved: {args['text']}", exit_code=0)
    ```
 
-5. On the right, under **Try it**, write *three ferns* for `text` and choose **Run it**. KT
-   saves the tool and calls it once: what it answers stands there, or the mistake with the
-   line it is in.
+5. Under **Try it alone** write *three ferns* for `text` and choose **Run**. KT calls the tool once:
+   what it answers stands there, or the mistake with the line it is in.
 6. Go back to `clerk`, choose **Try** and write *Please reserve three ferns.* The call of
    `reserve` stands in the conversation with what the tool gave back.
 
@@ -82,7 +81,7 @@ The first page of Studio shows the folder at the bottom; a click copies it. In i
 ```text
 creatures/clerk/config.yaml
 creatures/clerk/prompts/system.md
-modules/tools/reserve.py
+creatures/clerk/tools/reserve.py
 ```
 
 You can change them with any editor. In configs the folder is called `@`, so your creature is
