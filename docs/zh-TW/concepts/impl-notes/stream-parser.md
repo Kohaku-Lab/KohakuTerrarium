@@ -20,7 +20,7 @@ tags:
 2. **區塊一關閉就立刻派送。** 每個工具都會與 LLM 其餘輸出並行執行；
    到 LLM 講完時，有些工具可能已經完成。
 
-方案 2 的回應速度顯著更好（尤其是在長串流輪次且包含多個工具呼叫時），
+方案 2 反應快得多（尤其是在長串流輪次且包含多個工具呼叫時），
 而這正是框架採用的做法。
 
 ## 曾考慮的方案
@@ -77,7 +77,7 @@ LLM 輸出的串流會逐塊送入 parser 狀態機。Parser 會依照目前設�
 - `src/kohakuterrarium/core/agent/tools/dispatch.py`：submit-from-event 路徑，
   將 parser 輸出接到 executor。
 
-## 另請參閱
+## 延伸閱讀
 
 - [組合一個 agent](../foundations/composing-an-agent.md)：從輪次層級
   理解本頁所放大的流程。

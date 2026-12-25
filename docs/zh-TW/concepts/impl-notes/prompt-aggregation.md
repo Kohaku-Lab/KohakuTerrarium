@@ -135,7 +135,7 @@ tools:
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`：即時的圖區塊。
 - `src/kohakuterrarium/builtin_skills/`：分層的文件。
 
-## 另請參閱
+## 延伸閱讀
 
 - [外掛](../modules/plugin.md)：在執行時貢獻提示詞區段。
 - [工具](../modules/tool.md)：工具文件如何註冊。

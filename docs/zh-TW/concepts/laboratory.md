@@ -1,6 +1,6 @@
 ---
 title: 多台電腦怎麼連在一起（Laboratory）
-summary: KohakuTerrarium 如何跨越多台電腦：基於 WebSocket 的傳輸層、自訂封包系統，以及讓 Studio 與 Terrarium 把遠端節點當成本地節點看待的透明化技巧。
+summary: KohakuTerrarium 怎麼跨多台電腦：用 WebSocket 傳輸、自己的封包格式，以及怎麼讓 Studio 和 Terrarium 把遠端節點當成本機一樣用。
 tags:
   - concepts
   - laboratory
@@ -19,7 +19,7 @@ tags:
 `kt serve start --mode lab-host`、新增 worker、挑選針對節點的憑證）
 請見 [使用多台電腦](../guides/laboratory.md)。
 
-## 兩種階層，一個心智模型
+## 單機和多機，是同一套結構
 
 每個伺服器都是一個 laboratory 的主機。有沒有 worker，層級結構完全相同，
 差別只在有沒有網路跳躍。
@@ -87,7 +87,7 @@ user-facing UI (web / CLI / TUI / desktop)
 
 Studio 仍然只呼叫單一的 `TerrariumService` Protocol。在這個
 Protocol 後面，`MultiNodeTerrariumService` 會把對單一生物的
-操作分流 route 到對應的節點。Studio 從來不需要 import Lab。
+操作轉到對應的節點。Studio 從來不需要 import Lab。
 
 這台電腦和其他節點一樣也是一個節點，id 是 `_host`：生物在它上面執行，
 一個團隊也可以橫跨它和 worker。service 直接詢問它，不經過網路。Worker
@@ -116,7 +116,7 @@ gRPC、不是原始 TCP、也不是 QUIC。三個原因：
    的二進位 frame 裡；我們不需要在 byte stream 上重新發明
    訊息邊界。
 
-WebSocket 對設計來說並非 load-bearing：[傳輸層](#四個層級)
+設計並不依賴 WebSocket：[傳輸層](#四個層級)
 是一個小 Protocol，`InProcTransport` 也實作它（每個測試都會用）。
 換成 QUIC 或 Unix socket 只需要寫一份新的 `laboratory/_internal/transport_*.py`。
 
@@ -188,7 +188,7 @@ traceback 留在出錯節點的 log 裡；對方節點沒有連線或中途離�
 會在 worker 的 `unreachable` 狀態旁給出原因；`GET /api/sessions/active` 的回應標頭
 `X-KT-Unanswered-Nodes` 會列出沒有回覆的 worker，它們的對話依最後已知的狀態顯示。
 
-## 透明化目標 1：Studio 看到單一系統
+## 目標一：在 Studio 看來只有一套系統
 
 Studio 永遠不需要知道一隻生物住在 process 內還是遠端電腦上。
 `TerrariumService` Protocol
@@ -205,9 +205,9 @@ Studio 永遠不需要知道一隻生物住在 process 內還是遠端電腦上�
 
 在 lab-host 模式下，Studio 持有的是 composite。每一個過去呼叫
 `engine.add_creature(...)` 的 Studio 方法現在改呼叫
-`service.add_creature(..., on_node="worker-1")`。網路跳躍消失了。
+`service.add_creature(..., on_node="worker-1")`。Studio 感覺不到中間隔著網路。
 
-## 透明化目標 2：Terrarium 看到單一引擎
+## 目標二：在 Terrarium 看來只有一個引擎
 
 頻道與圖拓樸也是單一命名空間。worker-1 上呼叫
 `send_channel("ch1", "hello")` 的生物應該要送達每個 listener，
@@ -265,9 +265,9 @@ Studio 永遠不需要知道一隻生物住在 process 內還是遠端電腦上�
 - Drive 留在被指派生物所在的節點。使用者在另一個節點上恢復對話
   時，它會隨對話一起過去。
 
-## Session：以事件同步做鏡像
+## 對話：用事件同步做鏡像
 
-Lab 中最獨特的設計選擇是持久化的運作方式。
+Lab 裡最特別的設計是資料怎麼保存。
 
 ### 權威寫入者 + 讀取側鏡像
 
@@ -357,8 +357,7 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，
   對話資料夾裡會留一筆記錄，主機重新啟動後仍在，等 worker 重
   新加入時執行，先於主機詢問它在執行什麼。在此之前，主機不接收該
   對話的事件。
-- 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是恢復
-  的真理來源。
+- 主機的鏡像檔案只能盡量跟上。恢復時一律以 worker 本機的檔案為準。
 
 ### 為什麼這樣設計
 
@@ -384,7 +383,7 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，
 - 單一檔案簡化了 fork / search / viewer 的程式路徑。
 - 鏡像是忠實複本；你可以 `cp` 出來在任何節點上恢復。
 
-## Resume：把磁碟 image 推回去
+## 恢復：把檔案送回去
 
 恢復跑的還是同一個 `engine.adopt_session(path)`，只是在
 多節點模式下，path 在主機上、引擎在 worker 上。主機橋接這個
@@ -493,10 +492,9 @@ w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推�
 | 團隊的一台電腦不在線時恢復 | ✅ 其他成員先恢復，它的生物等電腦回來後加入 |
 | 恢復到請求指定、但離線的 worker | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
 
-## Identity：local-first
+## 身分：先用自己的
 
-LLM 憑證是 per-process，不是 per-cluster。預設是
-**local-first**：
+LLM 憑證屬於每個 process，不是整個叢集共用的。預設**先用自己的**：
 
 1. Worker 的 `IdentityCache.sync_api_key(provider)` 首先讀
    worker 自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 與供應商
@@ -519,7 +517,7 @@ adapter 會把它持久化到 worker 本地的檔案。Codex 登入也一樣：
 OAuth 流程，所以瀏覽器是在 worker 的電腦上開啟、產生的 token
 住在 worker 的磁碟上。
 
-## 節點定向的設定
+## 按節點的設定
 
 有些執行期設定是按 **執行節點** 的，而不是按 cluster。
 [Drive](./multi-agent/drive.md)是當前的例子，它遵循和 identity
@@ -574,13 +572,12 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   看不到該路徑時會被拒絕。請先用 `studio.deploy` 推送 bundle，
   然後用 worker 側的 `recipe://` 路徑生成。
 
-## Cluster-wide 摺疊
+## 整個叢集合併顯示
 
-使用者在網頁介面開啟一段對話時，看到的是**一個**對話、
-**一份**生物清單，即使 cluster 橫跨三個 worker。摺疊發生在兩個
-地方：
+使用者在網頁介面打開一段對話時，看到的是**一段**對話、**一份**生物清單，
+即使叢集跨了三個 worker。合併顯示發生在兩個地方：
 
-- **列舉**（`studio.sessions.cluster_fold`）。已儲存對話清單、
+- **清單**（`studio.sessions.cluster_fold`）。已儲存對話清單、
   active session 清單、執行期圖快照，全都把同一個 cluster 的
   member 聯集到 primary sid 之下（字典序最小的 member sid =
   primary），該成員的 worker 離線時也一樣。前端不會為一個 cluster 看到 N 個分開的對話。
