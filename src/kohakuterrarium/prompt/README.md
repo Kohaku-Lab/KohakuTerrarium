@@ -13,7 +13,7 @@ changed since.
 | `__init__.py`     | Re-exports loader, template, and aggregator functions                                                                                                                                          |
 | `loader.py`       | `load_prompt`, `load_prompt_with_fallback`, `load_prompts_folder`: read markdown prompt files                                                                                                  |
 | `template.py`     | `PromptTemplate`, `render_template`, `render_template_safe`: Jinja2-based variable substitution                                                                                                |
-| `aggregator.py`   | `aggregate_system_prompt`, `build_context_message`: compose the gated framework sections                                                                                                        |
+| `aggregator.py`   | `aggregate_system_prompt`: compose the gated framework sections                                                                                                        |
 | `sections.py` | `Section`: one keyed part of a prompt, `compose()` |
 | `presentation.py` | `## Presenting your answer`, from what plugins contribute |
 | `framework_hints.py` | Six canonical, overrideable prose blocks (execution model, call syntax, output model, untrusted content, group model, group growth)                                                          |

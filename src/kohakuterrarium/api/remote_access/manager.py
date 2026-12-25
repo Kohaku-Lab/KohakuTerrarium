@@ -18,7 +18,8 @@ from kohakuterrarium.api.remote_access.entrance.connections import Connections
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.opening import Check, Entrance, Opening, Timing
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
-from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk, shown
+from kohakuterrarium.api.remote_access.pairing.desk import shown
+from kohakuterrarium.api.remote_access.pairing.desks import PairingDesks
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.remote_access.ways.base import Way, WayError
@@ -52,7 +53,8 @@ class RemoteAccess:
     ) -> None:
         folder = config_path() / "remote-access"
         self.folder = folder
-        self.desk = PairingDesk(self._note_change)
+        self.desks = PairingDesks(self._note_change)
+        self.desk = self.desks.main
         self.devices = DeviceStore(folder / "devices.json")
         self.connections = Connections(self._note_change, self.devices.ids)
         self._app = app
@@ -62,7 +64,7 @@ class RemoteAccess:
         self.pages = ForeignPages(self.devices, self.public, self._note_change)
         self.agents = Agents(folder, self._note_change, keeper)
         self._phones = Devices(
-            folder / "reopen.json", self.desk, self.devices, self.connections
+            folder / "reopen.json", self.desks, self.devices, self.connections
         )
         self._timing = timing
         self._check = check
@@ -89,6 +91,11 @@ class RemoteAccess:
     def is_open(self) -> bool:
         """Whether somebody comes in here, or may again without anybody's help."""
         return any(audience.is_open for audience in self._audiences)
+
+    @property
+    def open_at(self) -> str | None:
+        """The address where devices come in now."""
+        return self._phones.origin if self._phones.state == "open" else None
 
     async def open(self, way_id: str, audience: Audience | None = None) -> None:
         """Open a way for the user's devices, or for ``audience``.
@@ -167,7 +174,7 @@ class RemoteAccess:
         return stop if in_use and self._is_shared(way) else None
 
     def _entrance(self, opening: Opening) -> Entrance:
-        gate = EntranceGate(self._app, self.desk, self.devices, self.connections)
+        gate = EntranceGate(self._app, self.desks, self.devices, self.connections)
         door = self.agents.door(gate, lambda: self.agents in opening.audiences)
         return Entrance(gate, door)
 
@@ -305,6 +312,7 @@ class RemoteAccess:
                     "id": device.id,
                     "name": device.name,
                     "place": device.place,
+                    "owner": device.owner,
                     "page": website_of(device),
                     "added_at": device.added_at,
                     "used_at": device.used_at,

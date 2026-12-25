@@ -33,6 +33,7 @@ _SENTENCES = {
         "connected."
     ),
 }
+_NOTHING_SAVED = "The disk is full, so nothing can be saved. Free some space."
 _DRIVE_ALONE = "{drive} is not there. Connect that drive, or choose another folder."
 _CODES = {
     errno.ENOSPC: FULL,
@@ -61,6 +62,12 @@ _DATABASE = {
     "disk i/o error": BROKEN,
     "locking protocol": BROKEN,
 }
+# A full disk in the text of an error that crossed a process; the first is ``_SENTENCES``.
+_FULL_SAID = re.compile(
+    r"the disk is full, so |database or disk is full|"
+    r"\[(?:errno 28|winerror (?:39|112))\]",
+    re.IGNORECASE,
+)
 # The file that is written first, or the lock beside it, tells people nothing.
 _BESIDE = re.compile(r"(?:\.[^.]+\.kt-tmp|\.lock)$")
 
@@ -86,6 +93,17 @@ def computer_refusal(
     if not code or not path:
         return None
     return _refused(code, path)
+
+
+def disk_full(error: BaseException | None) -> ComputerRefusedError | None:
+    """The refusal of a full disk when ``error``, or what it came from, tells of one."""
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        if _FULL_SAID.search(str(error)):
+            return ComputerRefusedError(FULL, _NOTHING_SAVED)
+        seen.add(id(error))
+        error = error.__cause__ or error.__context__
+    return None
 
 
 def is_cut_off(error: BaseException, path: str | Path) -> bool:
@@ -141,6 +159,7 @@ __all__ = [
     "HELD",
     "READ_ONLY",
     "computer_refusal",
+    "disk_full",
     "file_gone",
     "is_cut_off",
     "make_folder_in",

@@ -26,7 +26,7 @@ class TestPackageBackendLogin:
         monkeypatch.setattr(auth_mod, "login_with_api_key", _no_key_prompt)
         assert login_cli("echo") == 1
         out = capsys.readouterr().out
-        assert "pkg-x" in out and "signed in" in out
+        assert "sign in to echo through its package pkg-x" in out
 
     def test_a_program_with_its_own_sign_in_is_named_with_its_command(
         self, kt_home, monkeypatch, capsys

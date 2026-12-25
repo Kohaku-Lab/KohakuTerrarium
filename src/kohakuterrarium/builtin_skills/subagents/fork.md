@@ -7,31 +7,26 @@ tags: [context, inspection, side-conversation]
 
 # fork
 
-A default-on, read-only helper with a detached snapshot of parent context.
-Unlike `explore` and `critic`, it can use the conversation already in progress.
-The parent retains planning and decisions.
+A read-only helper that has a snapshot of the conversation so far.
 
 ## Task shape
 
-Supply the side question and its scope. Inherited context is background, not a
-request to continue unfinished work. The child's current tool inventory wins
-over inventories mentioned in the inherited context.
+Supply the side question and its scope. The conversation is background for it, not
+a request to continue unfinished work.
 
 ## Returns
 
 A direct answer with evidence and explicit uncertainty or missing context.
-Normal dispatch returns to the controller; `/btw` answers only the user.
 
 ## Limits
 
 - Only `read`, `glob`, `grep`, `tree`. No writes, shell, web, graph coordination,
   or recursive delegation.
-- Inherited model, isolated provider required. Never reuse the parent provider.
-- Reminded to finish every 12 model calls and every 40 tool calls; nothing stops it.
-- No automatic compaction or shared parent iteration pool.
-- Report partial findings rather than inventing completion.
 
 ## Reference
+
+A run is reminded to finish every 12 model calls and every 40 tool calls; nothing
+stops it.
 
 ### Configuration and provider isolation
 

@@ -33,7 +33,8 @@ CREATE TABLE sessions (
     expires_at  TEXT NOT NULL,
     created_at  TEXT NOT NULL,
     user_agent  TEXT,
-    last_seen   TEXT
+    last_seen   TEXT,
+    token_id    INTEGER
 );
 CREATE INDEX idx_sessions_user_id  ON sessions(user_id);
 CREATE INDEX idx_sessions_expires  ON sessions(expires_at);
@@ -44,7 +45,8 @@ CREATE TABLE api_tokens (
     token_hash    TEXT NOT NULL UNIQUE,
     name          TEXT NOT NULL,
     last_used_at  TEXT,
-    created_at    TEXT NOT NULL
+    created_at    TEXT NOT NULL,
+    user_agent    TEXT
 );
 CREATE INDEX idx_api_tokens_user_id ON api_tokens(user_id);
 

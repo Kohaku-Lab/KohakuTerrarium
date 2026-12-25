@@ -5,6 +5,7 @@ host answers workers, which get the logins their creatures use and nothing else.
 """
 
 import asyncio
+import time
 from dataclasses import asdict
 from typing import Any
 
@@ -194,6 +195,7 @@ class StudioIdentityAdapter:
             "tokens": {
                 "access_token": tokens.access_token,
                 "expires_at": tokens.expires_at,
+                "expires_in": tokens.expires_at - time.time(),
                 "account_id": tokens.account_id
                 or account_id_from_id_token(tokens.id_token),
             }

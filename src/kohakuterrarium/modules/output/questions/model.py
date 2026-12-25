@@ -2,6 +2,7 @@
 
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -149,22 +150,34 @@ def answer_message(
     return f"{head} {answer_words(answer)}"
 
 
-def as_text(spec: dict[str, Any]) -> str:
-    """The whole question for a client that draws only text."""
+def _plain(sentence: str, **values: Any) -> str:
+    return sentence.format(**values) if values else sentence
+
+
+def as_text(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
+    """The whole question for a client that draws only text; ``say`` translates."""
     parts = [spec["title"]]
     if spec.get("text"):
         parts += ["", spec["text"]]
     if shown := [_shown_line(one) for one in spec.get("show") or ()]:
         parts += ["", *shown]
-    for name, label in (("yes", "Yes means"), ("undo", "To undo"), ("until", "Until")):
-        if spec.get(name):
-            parts.append(f"{label}: {spec[name]}")
+    if spec.get("yes"):
+        parts.append(say("Yes means: {what}", what=spec["yes"]))
+    if spec.get("undo"):
+        parts.append(say("To undo: {how}", how=spec["undo"]))
+    if spec.get("until"):
+        parts.append(say("Until: {when}", when=spec["until"]))
     if spec.get("then"):
-        how = "in its own program" if spec.get("outside") else "without asking again"
-        parts += [f"After a yes, {how}:", *_indented(spec["then"])]
+        again = "After a yes, without asking again:"
+        after = "After a yes, in its own program:" if spec.get("outside") else again
+        parts += [say(after), *_indented(spec["then"])]
     if spec.get("ran"):
-        parts += ["It ran:", *(f"  {one}" for one in ran_lines(spec))]
-    parts += [f"{one['by']} says: {one['text']}" for one in spec.get("said") or ()]
+        lines = ran_lines(spec, say("failed"))
+        parts += [say("It ran:"), *(f"  {one}" for one in lines)]
+    parts += [
+        say("{who} says: {text}", who=one["by"], text=one["text"])
+        for one in spec.get("said") or ()
+    ]
     return "\n".join(parts)
 
 
@@ -183,22 +196,23 @@ def without_address(text: str) -> str:
     return text[found.end() :].replace(_RUNS, "", 1).replace(_RUN_THEM, "", 1)
 
 
-def in_full(spec: dict[str, Any]) -> str:
+def in_full(spec: dict[str, Any], say: Callable[..., str] = _plain) -> str:
     """The question with its numbered options, for a place that has no buttons."""
-    lines = [as_text(spec)]
+    lines = [as_text(spec, say)]
     for option in spec.get("options") or ():
         note = option.get("description")
         lines.append(f"{option['id']}. {option['label']}{f' - {note}' if note else ''}")
     return "\n".join(lines)
 
 
-def as_card(event: OutputEvent) -> OutputEvent | None:
+def as_card(event: OutputEvent, say: Callable[..., str] = _plain) -> OutputEvent | None:
     """A question nobody stands still for, as a card without buttons, else None."""
     spec = event.payload or {}
     if not spec.get("question_id") or spec.get("wait"):
         return None
-    title, _, body = in_full(spec).partition("\n")
-    body = f"{body.strip()}\n\n(Write your answer, now or later.)".strip()
+    title, _, body = in_full(spec, say).partition("\n")
+    how = say("(Write your answer, now or later.)")
+    body = f"{body.strip()}\n\n{how}".strip()
     return OutputEvent(type="card", payload={"title": title, "body": body})
 
 

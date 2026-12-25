@@ -33,7 +33,14 @@ describe("toolArgPieces", () => {
 
   it("puts what the call is about first and without its name, whatever the order of the arguments", () => {
     const edits = [{ old: "a", new: "b" }]
-    expect(text({ name: "multi_edit", args: { edits, path: "a.py" } })).toMatch(/^a\.py edits=/)
+    // What a tool changes stands below its line, which names only the file.
+    for (const args of [
+      { edits, path: "a.py" },
+      { content: "x = 1", path: "a.py" },
+    ]) {
+      expect(text({ name: "multi_edit", args })).toBe("a.py")
+      expect(text({ name: "write", args: JSON.stringify(args) })).toBe("a.py")
+    }
     expect(text({ name: "bash", args: { timeout: 9, command: "ls" } })).toMatch(/^ls timeout=9$/)
     expect(text({ name: "grep", args: { path: "src", pattern: "low" } })).toBe("low path=src")
   })

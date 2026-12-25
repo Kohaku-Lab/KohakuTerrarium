@@ -5,6 +5,8 @@ import os
 import sys
 from pathlib import Path
 
+from kohakuterrarium.cli.words import reason, say
+from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.serving.at_login.worker import SETTINGS, LoginStart, installed
 from kohakuterrarium.utils.config_dir import config_path, own_home
 from kohakuterrarium.utils.logging import get_logger
@@ -25,7 +27,7 @@ def login_service_cli(args: argparse.Namespace) -> int:
             case _:
                 return _status(args.name)
     except OSError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
 
 
@@ -65,31 +67,40 @@ def _install(args: argparse.Namespace) -> int:
     }
     for flag, value in (("--host-url", "host_url"), ("--host-token", "host_token")):
         if not settings[value]:
-            print(f"ERROR: {flag} is required for client install", file=sys.stderr)
+            print(say("{flag} is needed.", flag=flag), file=sys.stderr)
             return 2
     if args.no_install:
-        print(f"Would start the worker of {start.home} whenever you log in.")
+        would = "The worker in {folder} would start whenever you log in. Nothing was changed."
+        print(say(would, folder=start.home))
         return 0
     start.stop()
     start.on(settings, os.environ)
     start.start()
-    print(f"Worker {args.name!r} runs now, and again whenever you log in.")
-    print(f"  settings: {start.home / SETTINGS}")
-    print(f"  log:      {start.log}")
+    runs = "Worker '{name}' runs now, and again whenever you log in."
+    print(say(runs, name=args.name))
+    rows = (
+        ("settings", start.home / SETTINGS),
+        ("log", start.log),
+        ("to undo", f"kt service uninstall --client --name {args.name}"),
+    )
+    print("\n".join(facts((say(name), value) for name, value in rows)))
     if command := start.entries.to_outlive_logout():
-        print(
-            "  It ends when you log out. To let it run on, and start with the computer:"
+        ends = (
+            "It ends when you log out. To let it run on, and start with the computer: "
+            "{command}"
         )
-        print(f"            {command}")
-    print("  If it is still open in a terminal, end it there: one of a name can join.")
-    print(f"  undo:     kt service uninstall --client --name {args.name}")
+        print(say(ends, command=command))
+    print(
+        say("If it is still open in a terminal, end it there: one of a name can join.")
+    )
     return 0
 
 
 def _uninstall(name: str | None) -> int:
     found = _named(name)
     if len(found) > 1:
-        print("Several workers start at login; name one with --name:", file=sys.stderr)
+        several = "Several workers start at login; name one with --name:"
+        print(say(several), file=sys.stderr)
         for start in found:
             print(f"  {start.worker}  ({start.home})", file=sys.stderr)
         return 2
@@ -97,12 +108,13 @@ def _uninstall(name: str | None) -> int:
         return _status(name)
     start = found[0]
     start.off()
-    stopped = start.stop()
-    print(
-        f"Worker {start.worker!r} does not start at login any more"
-        + (", and is stopped." if stopped else ".")
+    gone = (
+        "Worker '{name}' does not start at login any more, and is stopped."
+        if start.stop()
+        else "Worker '{name}' does not start at login any more."
     )
-    print(f"Kept: {start.home}")
+    print(say(gone, name=start.worker))
+    print(say("Kept: {folder}", folder=start.home))
     return 0
 
 
@@ -110,32 +122,40 @@ def _status(name: str | None) -> int:
     found = _named(name)
     for start in found:
         print(f"{start.worker}: {_describe(start)}")
-        print(f"  folder: {start.home}")
+        print(f"  {say('folder')}: {start.home}")
     if not found:
-        which = f"No worker {name!r}" if name else "No worker"
-        print(f"{which} of this user starts at login.")
+        none = (
+            "No worker '{name}' of this user starts at login."
+            if name
+            else "No worker of this user starts at login."
+        )
+        print(say(none, name=name))
     return 0
 
 
 def _describe(start: LoginStart) -> str:
     if gone := start.missing():
-        return (
-            f"points to nothing, {gone} is not there any more. "
-            f"Install it again: kt service install --client --name {start.worker}"
+        return say(
+            "points to nothing, {path} is not there any more. Install it again: "
+            "{command}",
+            path=gone,
+            command=f"kt service install --client --name {start.worker}",
         )
-    starts = "starts at login" if start.is_on() else start.entries.SWITCHED_OFF
-    pid = start.running()
-    return f"{starts}, running now (process {pid})" if pid else f"{starts}, not running"
+    starts = say("starts at login" if start.is_on() else start.entries.SWITCHED_OFF)
+    if pid := start.running():
+        return say("{starts}, running now (process {pid})", starts=starts, pid=pid)
+    return say("{starts}, not running", starts=starts)
 
 
 def _edit(name: str | None) -> int:
     for start in _named(name):
-        print(f"{start.worker}: {start.home / SETTINGS} (read at the next start)")
+        file = start.home / SETTINGS
+        print(f"{start.worker}: {say('{path} (read at the next start)', path=file)}")
     return 0
 
 
 def login_note(name: str, home_given: bool = False) -> str:
-    """One line for a worker started by hand: a broken entry, or the offer, once.
+    """For a worker started by hand: a broken entry, or the offer, once.
 
     ``home_given``: its folder came with ``--home-dir`` and not from the terminal.
     """
@@ -153,18 +173,19 @@ def login_note(name: str, home_given: bool = False) -> str:
     except OSError as exc:
         logger.debug("the start at login cannot be read", error=str(exc))
         return ""
-    offer = (
+    offer = say(
         "It can start by itself whenever you log in: switch that on in Settings > "
-        "Sites of the host"
+        "Machines of the host."
     )
     # The command takes the parent of a folder that has the name of the worker.
     below = f' --home-dir "{start.home.parent}"' if start.home.name == name else ""
     if home_given and own_home() and not below:
-        return f"{offer}."
-    return (
-        f"{offer}, or here with: kt service install --client --name {name} "
+        return offer
+    command = (
+        f"kt service install --client --name {name} "
         f"--host-url <address> --host-token <token>{below}"
     )
+    return f"{offer}\n{say('Or here with: {command}', command=command)}"
 
 
 __all__ = ["login_note", "login_service_cli", "starts_at_login"]

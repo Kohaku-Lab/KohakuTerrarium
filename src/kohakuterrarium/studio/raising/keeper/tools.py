@@ -99,8 +99,6 @@ class TryCreature(KeeperTool):
         },
     }
     required = ("message",)
-    # It talks; what the creature then does is asked about in the trial.
-    changes_nothing = True
 
     async def use(self, desk: KeeperDesk, args: dict[str, Any]) -> ToolResult:
         message = str(args.get("message") or "").strip()
@@ -142,7 +140,10 @@ class NameCreature(KeeperTool):
         },
         "description": {
             "type": "string",
-            "description": "One line for the user, in the language of the user",
+            "description": (
+                "What it does in one line, and what it expects in the folder it works in "
+                "when it reads something there; in the language of the user"
+            ),
         },
     }
     required = ("name", "description")

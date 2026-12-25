@@ -9,6 +9,13 @@ WORDS = {
         "토큰(표시되지 않음): ",
         "Token (wird nicht angezeigt): ",
     ),
+    "{app} does not keep what you write while KT is off. Write it again once KT runs.": (
+        "KT 關著時你寫的話，{app} 不會保留。KT 開著時請再寫一次。",
+        "KT 关着时你写的话，{app} 不会保留。KT 开着时请再写一次。",
+        "KT が動いていない間に書いたことは {app} に残りません。KT が動いているときにもう一度書いてください。",
+        "KT가 꺼져 있는 동안 쓴 내용은 {app}에 남지 않습니다. KT가 켜져 있을 때 다시 써 주세요.",
+        "{app} behält nicht, was du schreibst, während KT aus ist. Schreib es noch einmal, sobald KT läuft.",
+    ),
     "{name} is connected.": (
         "{name} 已連接。",
         "{name} 已连接。",

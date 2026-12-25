@@ -35,6 +35,7 @@ _SESSION_FIELDS = (
     "project",
     "status",
     "last_active",
+    "given",
 )
 
 

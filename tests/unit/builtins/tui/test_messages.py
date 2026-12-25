@@ -41,7 +41,7 @@ async def test_dynamic_message_text_is_literal_during_layout() -> None:
         title = trigger.query_one(CollapsibleTitle).render().plain
         assert HOSTILE_TEXT in title
         notice = app.query_one("#notice", SystemNotice)
-        assert notice.render_str(notice.border_title).plain == f"/{HOSTILE_TEXT}"
+        assert notice.render_str(notice.border_title).plain == HOSTILE_TEXT
         assert notice.has_class("--error")
 
 
