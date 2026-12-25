@@ -14,8 +14,11 @@ export function useAsking(session, name) {
   const told = ref(null)
   const busy = ref(false)
   const error = ref("")
-  const at = computed(() => (session.sessionId.value && name() ? `${session.sessionId.value}\n${name()}` : ""))
-  const works = () => !!session.chat.processingByTab?.[tabKeyFor(name(), session.chat._rootSourceName)]
+  const at = computed(() =>
+    session.sessionId.value && name() ? `${session.sessionId.value}\n${name()}` : "",
+  )
+  const works = () =>
+    !!session.chat.processingByTab?.[tabKeyFor(name(), session.chat._rootSourceName)]
 
   async function perform(call) {
     const place = at.value
