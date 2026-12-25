@@ -52,6 +52,10 @@ the session in one place, whole, with at most the rows lost that were in memory 
 | mirrored to the host (`sync.py`) | what the machine sends that has the session now; a part recorded elsewhere is brought in before its file is deleted | sent again from where the host's copy ends |
 | deleted (`studio/persistence/`) | noted for the other machines first, then the files here | the machines that were away delete theirs when they are back |
 
+The last row of a turn is `processing_end`, or `processing_error`. A stop runs the hook
+`on_agent_stop` after it, so a `plugin_hook_timing` can follow; that row is no part of the
+conversation, and nothing that asks how a session ended counts it.
+
 A row about one file (event counters, digests, the clean continuation point, text without
 an event, the former search index) goes into no copy; `is_of_one_file` in
 `store/records/state_rows.py` names them for merge, split, fork and mirror alike. A fork
