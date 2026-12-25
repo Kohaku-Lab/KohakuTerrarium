@@ -450,7 +450,8 @@ listener receives every send):
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`:
   cross-graph connect auto-merges (environments union, session stores merge).
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`:
-  may auto-split (each side gets its own store copy).
+  the receiver stops listening; the sender leaves the channel when nobody else
+  listens to it. May auto-split (each side gets its own store copy).
 - `engine.environment(graph) -> Environment`: public handle for a
   graph's live environment (raises `KeyError` on unknown graph).
 - `engine.channel(graph, name)`: live broadcast-channel handle (or

@@ -73,6 +73,7 @@ from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.group.limits import spread_limits
 from kohakuterrarium.terrarium.multi_node.group.settle import (
     change_one_machine,
+    heard_by_others,
     join_channels,
 )
 from kohakuterrarium.terrarium.multi_node.joining import wire_from_elsewhere
@@ -710,6 +711,7 @@ class MultiNodeTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
         async with changing_teams(self):
             sender_home = await self._resolve_home(sender_id)
@@ -718,12 +720,20 @@ class MultiNodeTerrariumService(
                 raise KeyError(sender_id)
             if receiver_home is None:
                 raise KeyError(receiver_id)
+            others = await heard_by_others(self, (sender_id, receiver_id))
+            others |= set(heard_elsewhere)
             if sender_home == receiver_home:
                 here = self.service_for(sender_home)
                 return await change_one_machine(
                     self,
                     (sender_id, receiver_id),
-                    partial(here.disconnect, sender_id, receiver_id, channel=channel),
+                    partial(
+                        here.disconnect,
+                        sender_id,
+                        receiver_id,
+                        channel=channel,
+                        heard_elsewhere=others,
+                    ),
                 )
             return await cross_node_disconnect(
                 self,
@@ -732,6 +742,7 @@ class MultiNodeTerrariumService(
                 sender_home,
                 receiver_home,
                 channel,
+                others,
             )
 
     def _cluster_lock(self) -> asyncio.Lock:

@@ -219,7 +219,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-`connect()` 連起兩張圖時，會把它們合成一張：共用的東西合在一起，工作階段也合成一份（`parent_session_ids` 記著它從哪裡來），新加入的生物開始聽頻道。`disconnect()` 可能把圖分成兩張，這時兩邊各有一份原來的對話。可以執行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+`connect()` 連起兩張圖時，會把它們合成一張：共用的東西合在一起，工作階段也合成一份（`parent_session_ids` 記著它從哪裡來），新加入的生物開始聽頻道。`disconnect()` 讓一隻生物不再聽到另一隻，頻道的其他聽眾照常聽到。它可能把圖分成兩張，這時兩邊各有一份原來的對話。可以執行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 合併後的工作階段保留使用者取的名稱。兩邊都沒有或都有時，沿用 `into` 所指生物的工作階段名稱；沒有給 `into` 時，沿用生物較多的那個，再看哪個較早開始。
 

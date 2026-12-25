@@ -27,6 +27,7 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
 from kohakuterrarium.session.vault.aside import keep_aside, take_in
 from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.utils.file.outlast import force_commits_to_disk
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -207,6 +208,10 @@ class StoreHandleMixin:
     def at_once(self) -> AbstractContextManager[None]:
         """What this thread writes inside is committed as it is written."""
         return self._writes.at_once()
+
+    def secure(self) -> bool:
+        """Have what was committed outlast a power cut; False while the file refuses."""
+        return self._writes.failure is None and force_commits_to_disk(self._path)
 
     def flush(self) -> None:
         """Commit everything that waits in memory; a failure propagates."""

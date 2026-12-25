@@ -922,15 +922,17 @@ class Terrarium:
         receiver: CreatureRef,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> "DisconnectionResult":
         """Drop a sender → receiver link.  May split a graph.
 
         When ``channel`` is None, every sender→receiver edge is
-        unwired.  Body lives in
+        unwired.  Others who listen go on hearing the sender; those on
+        other machines listen to ``heard_elsewhere``.  Body lives in
         ``terrarium.channel_lifecycle.disconnect_creatures``.
         """
         result = await _lifecycle.disconnect_creatures(
-            self, sender, receiver, channel=channel
+            self, sender, receiver, channel=channel, heard_elsewhere=heard_elsewhere
         )
         graph_ids = (
             graph.graph_id

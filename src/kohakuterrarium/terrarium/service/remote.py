@@ -27,7 +27,7 @@ engine over the wire is a destructive operation that belongs in
 explicit admin tooling, not the standard service surface.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -1050,6 +1050,7 @@ class RemoteTerrariumService(
         receiver_id: str,
         *,
         channel: str | None = None,
+        heard_elsewhere: Collection[str] = (),
     ) -> DisconnectionResult:
         body = _maybe_raise(
             await self._req(
@@ -1058,6 +1059,7 @@ class RemoteTerrariumService(
                     "sender_id": sender_id,
                     "receiver_id": receiver_id,
                     "channel": channel,
+                    "heard_elsewhere": sorted(heard_elsewhere),
                 },
             )
         )
