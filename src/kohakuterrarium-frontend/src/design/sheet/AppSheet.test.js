@@ -20,11 +20,10 @@ function open(props = {}) {
 }
 
 async function pull(by, { ms = 1000, end = "pointerup", on = "[data-test='sheet-handle']" } = {}) {
-  const at = w.find(on)
   const fire = (type, clientY, timeStamp) => {
     const event = new MouseEvent(type, { clientY, bubbles: true })
     Object.defineProperties(event, { pointerId: { value: 1 }, timeStamp: { value: timeStamp } })
-    at.element.dispatchEvent(event)
+    w.find(on).element.dispatchEvent(event)
   }
   fire("pointerdown", 100, 0)
   fire("pointermove", 100 + by, ms)
