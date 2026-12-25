@@ -24,7 +24,7 @@ tags:
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
 | 在這個 KT 允不允許有目標的驅力 | 設定 → **行為** → **進階** → **驅力** → `goal` | | `kt config drive set registration:goal off` |
-| 拿掉一隻生物的 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
+| 拿掉一隻生物的 `/goal` | 在它的聊天輸入 `/plugin disable goal` | 相同 | 生物設定的 `plugins:` |
 | 開始一個驅力 | 在聊天裡輸入 `/goal <objective>`，或 **驅力** → **新增驅力** | `/goal <objective>`，或在工作頁（`alt+3`）按 `n` | |
 | 暫停、修改或結束 | **驅力** | 工作 | `kt drive` |
 | 讓停住的驅力繼續，或算它完成 | 聊天結尾、**等你決定** 和它自己頁面上的卡片 | 工作 → **需要你** | |
@@ -38,7 +38,7 @@ tags:
 | 開關 | 管什麼 | 在哪裡切換 |
 |---|---|---|
 | `goal` **註冊項** | 這個 KT 能不能執行有目標的驅力。 | [驅力設定](../reference/configuration.md#drive-設定-drive-settingsyaml)；在 Python 裡是不含它的 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 這隻生物有沒有 `/goal` 指令。 | 外掛面板（`/plugin`、工作階段的設定），或在生物的 `plugins:` 裡寫 `enabled: false`。不在 `Terrarium` 裡、單獨執行的 `Agent` 沒有它。 |
+| `GoalPlugin` | 這隻生物有沒有 `/goal` 指令。 | 在聊天輸入 `/plugin disable goal`，或在生物的 `plugins:` 裡寫 `enabled: false`。不在 `Terrarium` 裡、單獨執行的 `Agent` 沒有它。 |
 
 - **關掉註冊項**：不能再建立這種驅力，`drive_create(kind="goal")` 和 `/goal set` 會說明原因。已經有的還看得到。
 - **關掉外掛**：`/goal` 從指令清單裡消失。先前建立的驅力會繼續，可以在**驅力**頁或用工具管理。

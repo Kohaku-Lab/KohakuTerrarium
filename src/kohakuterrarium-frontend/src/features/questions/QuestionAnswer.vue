@@ -15,7 +15,7 @@
     <button v-if="spec.folder" type="button" class="kt-question-option kt-v2-line" data-test="question-folder" @click="choosing = true">
       <span class="i-carbon-folder shrink-0 mt-0.5 text-warm-500" /><span class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("question.pickFolder") }}</span>
     </button>
-    <FolderChoice v-if="spec.folder" v-model="choosing" :node="machine || '_host'" @pick="pick" />
+    <FolderChoice v-if="spec.folder" v-model="choosing" :node="machine || '_host'" :title="t('touch.new.pickFolder')" @pick="pick" />
     <div v-if="spec.takes_yes || spec.options?.length" class="flex flex-wrap gap-2">
       <el-button v-if="spec.takes_yes" type="primary" data-test="question-yes" @click="guard(() => send('yes'))">{{ remarks.length ? t("question.yesWith", { n: remarks.length }) : t("question.yes") }}</el-button>
       <el-button class="!ml-0" data-test="question-no" @click="guard(() => send('no'))">{{ t("question.no") }}</el-button>

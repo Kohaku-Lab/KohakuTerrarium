@@ -6,6 +6,7 @@ export default {
     "connect.providers": "KT can show you each step and tests the model at the end.",
     "connect.another": "Connect another model",
     "behaviour.ask": "Ask before changes",
+    "behaviour.ask.more": "What it asks about, and how",
     "behaviour.ask.hint":
       "A creature waits for your yes before it runs a command or changes a file.",
     "connect.have.codex": "A ChatGPT subscription",
@@ -58,6 +59,7 @@ export default {
     "connect.providers": "KT 可以一步一步帶你做，最後會測試模型。",
     "connect.another": "連接其他模型",
     "behaviour.ask": "更動前先詢問",
+    "behaviour.ask.more": "會問哪些事、怎麼問",
     "behaviour.ask.hint": "生物執行指令或更改檔案前，會等你同意。",
     "connect.have.codex": "ChatGPT 訂閱",
     "connect.have.claude": "Claude 訂閱",
@@ -100,6 +102,7 @@ export default {
     "connect.providers": "KT 可以一步一步带你做，最后会测试模型。",
     "connect.another": "连接其他模型",
     "behaviour.ask": "更改前先询问",
+    "behaviour.ask.more": "会问哪些事、怎么问",
     "behaviour.ask.hint": "生物执行命令或更改文件前，会等你同意。",
     "connect.have.codex": "ChatGPT 订阅",
     "connect.have.claude": "Claude 订阅",
@@ -141,6 +144,7 @@ export default {
     "connect.providers": "KT が手順を順番に案内し、最後にモデルを試します。",
     "connect.another": "別のモデルを接続",
     "behaviour.ask": "変更の前に確認する",
+    "behaviour.ask.more": "何について、どう尋ねるか",
     "behaviour.ask.hint":
       "クリーチャーはコマンドの実行やファイルの変更の前に、あなたの許可を待ちます。",
     "connect.have.codex": "ChatGPT のサブスクリプション",
@@ -194,6 +198,7 @@ export default {
     "connect.providers": "KT가 단계별로 안내하고 마지막에 모델을 시험합니다.",
     "connect.another": "다른 모델 연결",
     "behaviour.ask": "변경 전에 묻기",
+    "behaviour.ask.more": "무엇을 어떻게 물을지",
     "behaviour.ask.hint": "크리처는 명령을 실행하거나 파일을 바꾸기 전에 허락을 기다립니다.",
     "connect.have.codex": "ChatGPT 구독",
     "connect.have.claude": "Claude 구독",
@@ -244,6 +249,7 @@ export default {
     "connect.providers": "KT zeigt dir jeden Schritt und prüft am Ende das Modell.",
     "connect.another": "Weiteres Modell verbinden",
     "behaviour.ask": "Vor Änderungen fragen",
+    "behaviour.ask.more": "Wonach sie fragt und wie",
     "behaviour.ask.hint":
       "Eine Kreatur wartet auf dein Ja, bevor sie einen Befehl ausführt oder eine Datei ändert.",
     "connect.have.codex": "Ein ChatGPT-Abo",
