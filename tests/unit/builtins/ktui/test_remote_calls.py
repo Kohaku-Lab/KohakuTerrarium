@@ -102,12 +102,14 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
     await engine.remove_creature("c", subtree=True)
     await engine.set_spawn_budget("c", first="unlimited", ratio=0.25)
     await engine.update_channel("s1", "a b", closed=True)
+    await engine.update_channel("s1", "a b", attention={"mode": "named"})
     active, topology = "/api/sessions/active/s1", "/api/sessions/topology/s1"
     assert session.calls[::2] == [
         (f"{active}/creatures/c", None),
         (f"{active}/creatures/c?subtree=true", None),
         (f"{active}/creatures/c/spawn", {"first": "unlimited", "ratio": 0.25}),
         (f"{topology}/channels/a%20b", {"closed": True}),
+        (f"{topology}/channels/a%20b", {"attention": {"mode": "named"}}),
     ]
     assert set(session.calls[1::2]) == {"read again"}
 

@@ -4,6 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.core.config.attention import changed_block, without_time
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 
@@ -52,7 +53,11 @@ class Engine:
         self.graph.channels[name] = ChannelInfo(name, description)
 
     async def update_channel(self, graph_id, name, **changes):
-        self.graph.channels[name] = replace(self.graph.channels[name], **changes)
+        known = self.graph.channels[name]
+        if "attention" in changes:
+            said = changed_block(known.attention, changes["attention"], 1.0)
+            changes["attention"] = without_time(said) or None
+        self.graph.channels[name] = replace(known, **changes)
 
     async def remove_channel(self, graph_id, name):
         del self.graph.channels[name]
@@ -78,4 +83,5 @@ def shell(*entries, channels=("review", "tasks"), **graph):
         app=SimpleNamespace(notify=lambda text, level: said.append(text)),
         sync_creatures=lambda: None,
         splits=SimpleNamespace(moved={}),
+        kept=SimpleNamespace(now=lambda name: None),
     )

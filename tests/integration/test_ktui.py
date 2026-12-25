@@ -103,6 +103,7 @@ from tests.helpers.stickers import TIRED, packed
 KEPT_IN_SERVER = {
     kept.ASKING: {"ask": False},
     kept.SPAWNING: {"first": 5},
+    kept.ATTENTION: {"mode": "named", "messages": 4},
     kept.SUMMARIES: {"every_n_turns": 9},
     kept.PICTURES: {"count": 12},
     kept.PROCESS: {"process": "separate"},

@@ -177,7 +177,13 @@ _OF_A_GRAPH = [
     (
         "update_channel",
         dict(graph_id="g", name="ch", closed=True),
-        {"graph_id": "g", "name": "ch", "description": None, "closed": True},
+        {
+            "graph_id": "g",
+            "name": "ch",
+            "description": None,
+            "closed": True,
+            "attention": None,
+        },
         {"channel": {"name": "ch", "creator": "a", "closed": True}},
         ChannelInfo("ch", creator="a", closed=True),
     ),

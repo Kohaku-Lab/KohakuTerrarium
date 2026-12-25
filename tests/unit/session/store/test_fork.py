@@ -1,12 +1,13 @@
 """Unit tests for :mod:`kohakuterrarium.session.store.fork`."""
 
+import time
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.modules.plugin.base import PluginContext
-from kohakuterrarium.session import run_state
+from kohakuterrarium.session import run_state, unread_mail
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     replay_conversation,
@@ -727,6 +728,42 @@ def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(tmp_path):
             assert len(child.list_turn_rollups("bob")) == 1
             told = [row["content"] for row in child.get_channel_messages("team")]
             assert told == ["early"]
+        finally:
+            child.close()
+    finally:
+        source.close()
+
+
+def test_what_waited_to_be_read_later_at_the_cut_waits_in_the_fork(tmp_path):
+    """Fault: a message that came before the cut and was read after it was in the channel
+    of the fork, and its creature never got it."""
+    source = _store(tmp_path)
+
+    def said(number):
+        row = {"content": f"m{number}", "message_id": f"msg_{number}", "sender": "bob"}
+        row["ts"] = 1.0 if number < 3 else time.time() + 60
+        source.save_channel_message("team", row)
+        about = {"id": f"p{number}", "text": f"m{number}", "sender": "bob"}
+        about |= {"later": True, "channel": "team", "message_id": f"msg_{number}"}
+        waiting.append(about)
+        unread_mail.keep(source, "alice", waiting)
+
+    waiting = []
+    try:
+        source.meta["agents"] = ["alice"]
+        said(1)
+        said(2)
+        cut = source.append_event("alice", "text", {"content": "a"}, turn_index=1)[1]
+        # After the cut the first is read, and a third comes.
+        read = {"content": "m1", "from": "bob", "later": True, "pending_id": "p1"}
+        read |= {"channel": "team", "message_id": "msg_1"}
+        source.append_event("alice", "inbound_message", read, turn_index=2)
+        del waiting[0]
+        said(3)
+        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
+        try:
+            left = unread_mail.left_unread(child, "alice")
+            assert sorted(one["id"] for one in left) == ["p1", "p2"]
         finally:
             child.close()
     finally:

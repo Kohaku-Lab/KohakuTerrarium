@@ -1,0 +1,76 @@
+"""Whom a message is for, with listeners on this machine and on others."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.terrarium.attention.hearers import Listener
+from kohakuterrarium.terrarium.attention.stamp import misnamed, stamp
+
+ANN, BOB = Listener("ann", "ann", active=True), Listener("bob", "bob", ("ben",))
+ROOT = Listener("root", "root", follows=True)
+UNKNOWN = Listener("?w2", "")
+NOBODY, ALL = [], "*"
+
+
+def _engine(*listeners):
+    """An engine whose listeners all are on other machines."""
+    link = SimpleNamespace(
+        beside=lambda graph_id, channel: (),
+        listeners_elsewhere=lambda graph_id, channel: list(listeners),
+        listeners_changed=lambda: None,
+    )
+    graph = SimpleNamespace(listen_edges={}, creature_ids=set(), channels={})
+    return SimpleNamespace(
+        _broadcast_adapter=link,
+        _creatures={},
+        _topology=SimpleNamespace(graphs={"g": graph}),
+    )
+
+
+@pytest.mark.parametrize(
+    ("listeners", "sender", "text", "named", "now"),
+    [
+        # The user: those at work in the channel, or everybody.
+        ([ANN, BOB], None, "hello", NOBODY, ["ann"]),
+        ([BOB, ROOT], None, "hello", NOBODY, ALL),
+        # A creature: only the one other listener, not counting who follows the team.
+        ([ANN, BOB], "cem", "done", NOBODY, NOBODY),
+        ([ANN, BOB], "ann", "done", NOBODY, ALL),
+        ([ANN, BOB, ROOT], "ann", "done", NOBODY, ["bob"]),
+        ([ROOT], "ann", "done", NOBODY, ALL),
+        # Names, also former ones, and the word for all.
+        ([ANN, BOB], "cem", "@ben look", ["bob"], NOBODY),
+        ([ANN, BOB], None, "@bob look", ["bob"], NOBODY),
+        ([ANN, BOB], "cem", "@all look", ALL, NOBODY),
+        # A name nobody has changes nothing.
+        ([ANN, BOB], None, "@dora look", NOBODY, ["ann"]),
+        # A machine that did not say who listens there counts as one listener.
+        ([UNKNOWN], "ann", "done", NOBODY, ALL),
+        ([UNKNOWN, BOB], "ann", "done", NOBODY, NOBODY),
+    ],
+)
+def test_who_reads_a_message_at_once(listeners, sender, text, named, now):
+    message = ChannelMessage(sender=sender or "human", content=text, sender_id=sender)
+    stamp(_engine(*listeners), "g", "shop", message)
+    assert message.attention == {"named": named, "now": now}
+
+
+def test_a_name_only_the_other_machine_knows_is_found_there():
+    """Fault: ``@dora`` was lost when this machine did not know yet who listens there."""
+    message = ChannelMessage(sender="ann", content="@dora look", sender_id="ann")
+    stamp(_engine(UNKNOWN, BOB), "g", "shop", message)
+    assert message.attention["open"]
+    stamp(_engine(Listener("dora", "dora"), BOB), "g", "shop", message)
+    assert message.attention == {"named": ["dora"], "now": []}
+    # What is settled is not looked at again.
+    stamp(_engine(BOB), "g", "shop", message)
+    assert message.attention["named"] == ["dora"]
+
+
+def test_who_writes_a_name_that_reaches_nobody_is_told():
+    assert misnamed(_engine(ANN, BOB), "g", "shop", "@ann and @all") == ""
+    told = misnamed(_engine(ANN, BOB), "g", "shop", "@dora look")
+    assert "@dora" in told and "ann, bob" in told
+    assert misnamed(_engine(UNKNOWN), "g", "shop", "@dora look") == ""

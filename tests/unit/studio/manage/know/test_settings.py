@@ -93,6 +93,7 @@ IDS = [entry.id for entry in ENTRIES]
 # What changes a setting, and the entry that tells of it; None is no setting but a step
 # of one. A new route has to be named here, and a new setting gets an entry.
 ROUTES = {
+    "/api/settings/attention": "attention",
     "/api/settings/backends": "own-providers",
     "/api/settings/codex-login": "subscriptions",
     "/api/settings/codex-login-stream": "subscriptions",
