@@ -55,7 +55,10 @@ The page says which browser there is and gets what is missing:
   Linux the page also names the one command an administrator runs when libraries of
   the system are missing.
 - An installed **Google Chrome** or **Microsoft Edge** is used when there is no
-  Chromium. Only what drives it is fetched then, about 40 MB.
+  Chromium. Only what drives it is fetched then, about 40 MB. On a Mac take Chromium:
+  macOS holds the hidden Chrome or Edge of a creature and your own for one app, so while a
+  creature uses it a click on your icon opens nothing, and links from other programs can
+  open unseen in the creature's browser. A browser you opened before that goes on as usual.
 - **Browser that is used** chooses between several. Logins belong to one browser: in
   another one you sign in again, and the old ones stay until you empty them. The page
   says so, also when a browser was uninstalled and another takes its place.

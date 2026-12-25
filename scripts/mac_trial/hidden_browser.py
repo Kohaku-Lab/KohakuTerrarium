@@ -1,24 +1,32 @@
 """What a user sees of a creature's browser: KT's own Chromium, Chrome and Edge.
 
 The user writes in TextEdit meanwhile, then opens their own Chrome or Edge, follows a link
-from another program and quits it. Each browser is tried as it is started today, and Chrome
-and Edge also as an app of another name (``own_app.py``).
+from another program and quits it. While a hidden Chrome or Edge runs, macOS opens no second
+one: that is checked too, so a change of it is noticed.
+
+With ``--here`` it runs on a Mac of a person, in the desktop of whoever starts it, and ends
+only programs it opened. Without the permissions of macOS nobody writes meanwhile, and the
+Dock and pictures of the monitor are left out.
 """
 
 import argparse
 import asyncio
 import contextlib
 import http.server
+import importlib
+import json
+import os
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+from unittest import mock
 
-import own_app
-import person
 import psutil
 from local_server import LocalServer
 from questions import answer_all
@@ -26,12 +34,13 @@ from report import Report, only_on_a_runner, photograph
 from watching import Watch, apps, front, in_dock, told_of_apps
 
 from kohakuterrarium.browser.driver.playwright import PlaywrightDriver
+from kohakuterrarium.browser.kept import window as kept_window
 from kohakuterrarium.browser.kept.browser import KeptBrowser
 from kohakuterrarium.browser.kept.driver import KeptDriver
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.program.here import CHROMIUM, PROGRAM
 from kohakuterrarium.browser.session.assembly import BrowserSession
-from kohakuterrarium.computer.macos.hand.system import processes, windows
+from kohakuterrarium.computer.macos.hand.system import processes, rights, windows
 from kohakuterrarium.computer.macos.hand.system.access import Element
 
 INSTALLED = {
@@ -41,11 +50,6 @@ INSTALLED = {
 PROFILES = {
     "chrome": "Library/Application Support/Google/Chrome",
     "msedge": "Library/Application Support/Microsoft Edge",
-}
-WAYS = {
-    "linked": own_app.linked,
-    "linked and signed": own_app.linked_signed,
-    "whole copy": own_app.whole,
 }
 TEXTEDIT = Path("/System/Applications/TextEdit.app")
 TYPED = "abcdefghijklmnopqrstuvwxyz"
@@ -127,16 +131,22 @@ class User:
         return ""
 
     @staticmethod
-    def windows_of(app: Path) -> list[tuple]:
-        """The windows for work of the app as the user started it."""
+    def theirs(app: Path) -> set[int]:
+        """The app as this user started it, and neither the creature nor another account."""
         ours = {one.pid for one in psutil.Process().children(recursive=True)}
+        return {
+            process
+            for process in processes.running_from(str(app)) - ours
+            if _account(process) == os.getuid()
+        }
+
+    def windows_of(self, app: Path) -> list[tuple]:
+        """Its windows for work."""
+        theirs = self.theirs(app)
         return [
             (w.process, w.title, w.box)
             for w in windows.on_screen()
-            if w.layer == 0
-            and w.process not in ours
-            and w.box[2] > 300
-            and processes.path(w.process).startswith(f"{app}/")
+            if w.layer == 0 and w.process in theirs and w.box[2] > 300
         ]
 
     @staticmethod
@@ -144,20 +154,22 @@ class User:
         """What a click on its icon does, or on a link in another program."""
         subprocess.run(["/usr/bin/open", "-a", str(app), *address], timeout=60)
 
-    @staticmethod
-    def quits(app: Path) -> list[bool]:
+    def quits(self, app: Path) -> list[bool]:
         """What Quit in the Dock does to each of theirs."""
-        ours = {one.pid for one in psutil.Process().children(recursive=True)}
-        theirs = processes.running_from(str(app)) - ours
-        return [processes.ask_to_quit(process) for process in theirs]
+        return [processes.ask_to_quit(process) for process in self.theirs(app)]
 
-    @staticmethod
-    def end(app: Path) -> None:
+    def end(self, app: Path) -> None:
         """Whatever became of it, nothing of the user's browser is left."""
-        ours = {one.pid for one in psutil.Process().children(recursive=True)}
-        for process in processes.running_from(str(app)) - ours:
+        for process in self.theirs(app):
             with contextlib.suppress(psutil.Error):
                 psutil.Process(process).kill()
+
+
+def _account(process: int) -> int:
+    try:
+        return psutil.Process(process).uids().real
+    except psutil.Error:
+        return -1
 
 
 async def until(holds: Callable[[], object], seconds: float) -> tuple[object, float]:
@@ -229,14 +241,17 @@ class Trial:
         self.work = Path(tempfile.mkdtemp(prefix="hidden-browser-")).resolve()
         self.site, self.user = Site(), User(self.work)
         (self.out / "apps-at-the-start.txt").write_text(told_of_apps())
+        # what this Mac allows: input and the Dock, and pictures of the monitor
+        self.reaches, self.sees = rights.may_reach(), rights.may_see()
+        self.report.facts["allowed"] = {"reach": self.reaches, "see": self.sees}
         self.report.facts["dock"] = in_dock()
 
     async def check(self, name: str, does) -> object:
         return await self.report.check(name, does, self.picture, 240.0)
 
     async def picture(self, name: str) -> None:
-        target = self.out / f"{name}.png"
-        await asyncio.to_thread(photograph, target)
+        if self.sees:
+            await asyncio.to_thread(photograph, self.out / f"{name}.png")
 
     async def watched(self, does) -> dict:
         """Do it while the user writes, and say what the user saw of it."""
@@ -245,6 +260,9 @@ class Trial:
             over = threading.Event()
 
             def writes() -> None:
+                if not self.reaches:
+                    return
+                person = importlib.import_module("person")
                 for letter in TYPED * 20:
                     if over.is_set():
                         return
@@ -260,6 +278,8 @@ class Trial:
                 over.set()
                 await writing
                 await asyncio.sleep(1)
+        if not self.reaches:
+            return {"it": said, "saw": watch.found}
         written = await asyncio.to_thread(self.user.written)
         arrived = written.replace(" ", "").lower() == self.sent
         letters = f"{len(self.sent)} of {len(self.sent)}" if arrived else written
@@ -267,12 +287,16 @@ class Trial:
 
     # ── one browser ──────────────────────────────────────────────────
 
-    async def browser(self, name: str, way: str, path: Path) -> None:
-        creature, app = Creature(self.work / name, One(name, path)), INSTALLED.get(name)
-        called = f"{name}, {way}"
+    async def browser(self, name: str, path: Path) -> None:
+        creature, clashes = (
+            Creature(self.work / name, One(name, path)),
+            name in INSTALLED,
+        )
+        beside = (INSTALLED[one] for one in INSTALLED if INSTALLED[one].is_dir())
+        app, called = INSTALLED[name] if clashes else next(beside, None), name
 
         async def hidden() -> dict:
-            await asyncio.to_thread(photograph, self.out / "before.png")
+            await self.picture("before")
             found = await self.watched(lambda: creature.works(self.site))
             signs_in = f"{self.site.address}/signs-in"
             await creature.session.navigate(signs_in)
@@ -283,13 +307,14 @@ class Trial:
         async def opens_their_own() -> dict:
             """Their icon is clicked while the creature's browser runs."""
             await asyncio.to_thread(self.user.opens, app)
-            shown, took = await until(lambda: self.user.windows_of(app), WINDOW_S)
+            wait = LINK_S if clashes else WINDOW_S
+            shown, took = await until(lambda: self.user.windows_of(app), wait)
             found = {"their windows": shown, "after s": took, "front": front()}
-            assert shown, found
+            assert bool(shown) is not clashes, found
             return found
 
         async def follows_link() -> dict:
-            return await self.link(app)
+            return await self.link(app, hidden=clashes)
 
         async def both() -> dict:
             """The creature works while the user's own browser is open."""
@@ -334,7 +359,8 @@ class Trial:
                 await asyncio.to_thread(self.user.end, app)
             self.report.facts.setdefault("asked", []).extend(answer_all())
 
-    async def link(self, app: Path) -> dict:
+    async def link(self, app: Path, hidden: bool = False) -> dict:
+        """Whether it opens in theirs, or ``hidden`` from them in the creature's."""
         path = f"/from-mail-{len(self.site.asked)}"
         await asyncio.to_thread(self.user.opens, app, self.site.address + path)
 
@@ -344,7 +370,8 @@ class Trial:
         browsers, took = await until(came, LINK_S)
         shown = self.user.windows_of(app)
         found = {"came from": browsers, "after s": took, "their windows": shown}
-        assert browsers and shown and "Headless" not in browsers[0], found
+        assert browsers and ("Headless" in browsers[0]) is hidden, found
+        assert bool(shown) is not hidden, found
         return found
 
     @staticmethod
@@ -404,7 +431,11 @@ class Trial:
             ]
 
         async def closes() -> dict:
-            window = await kept.sign_in(f"{self.site.address}/signs-in")
+            port = _free_port()
+            address = f"{self.site.address}/signs-in"
+            words = (*kept_window._ARGS, f"--remote-debugging-port={port}")
+            with mock.patch.object(kept_window, "_ARGS", words):
+                window = await kept.sign_in(address)
             process = window.pid
             await asyncio.sleep(5)
             open_ones = lies_there(process)
@@ -412,7 +443,7 @@ class Trial:
                 button.press()
                 for one in Element.of(process).children("AXWindows")
                 if (button := one.child("AXCloseButton")) is not None
-            ]
+            ] or await asyncio.to_thread(_close_tabs, port)
             found = {"pressed": pressed, "windows": open_ones, "after closing": []}
             for _ in range(4):
                 await asyncio.sleep(1.5)
@@ -430,32 +461,23 @@ class Trial:
     async def run(self) -> int:
         await asyncio.to_thread(self.user.begin)
         there: dict[str, Path] = {}
-        for name in (CHROMIUM, *INSTALLED):
-            if path := PROGRAM.path_of(name):
-                there[name] = path
+        if path := PROGRAM.path_of(CHROMIUM):
+            there[CHROMIUM] = path
+        for name, app in INSTALLED.items():
+            program = app / "Contents" / "MacOS" / app.stem
+            if program.is_file():
+                there[name] = program
         self.report.facts["programs"] = {
             name: (str(path), await asyncio.to_thread(_version, path))
             for name, path in there.items()
         }
         self.report.write()
         for name, path in there.items():
-            await self.browser(name, "as it is", path)
-        for name in there.keys() & INSTALLED.keys():
-            for way, make in WAYS.items():
-                folder = self.work / f"app-{name}-{way.replace(' ', '-')}"
-
-                async def makes(make=make, name=name, folder=folder) -> str:
-                    began = time.monotonic()
-                    made = await asyncio.to_thread(make, INSTALLED[name], folder)
-                    self.made = made
-                    return f"{made} in {time.monotonic() - began:.1f} s"
-
-                if await self.check(f"{name}, {way}: made", makes):
-                    await self.browser(name, way, self.made)
-                await asyncio.to_thread(_discard, folder)
+            await self.browser(name, path)
         for name, path in there.items():
             await self.beside_a_window(name, path)
             await self.signs_in(name, path)
+        await asyncio.to_thread(self.user.end, TEXTEDIT)
         return self.report.failed
 
 
@@ -465,15 +487,35 @@ def _version(program: Path) -> str:
     return done.stdout.strip()
 
 
-def _discard(folder: Path) -> None:
-    subprocess.run(["/bin/rm", "-rf", str(folder)], timeout=120)
+def _free_port() -> int:
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        return server.getsockname()[1]
+
+
+def _close_tabs(port: int) -> list[str]:
+    """Close every tab, as nothing may press the red button of the window here."""
+    address = f"http://127.0.0.1:{port}/json"
+    with urllib.request.urlopen(f"{address}/list", timeout=10) as answer:
+        tabs = [one["id"] for one in json.load(answer) if one["type"] == "page"]
+    for tab in tabs:
+        urllib.request.urlopen(f"{address}/close/{tab}", timeout=10).close()
+    return tabs
 
 
 def main() -> None:
     words = argparse.ArgumentParser(description=__doc__)
     words.add_argument("--out", type=Path, required=True)
+    words.add_argument("--here", action="store_true", help="on a Mac of a person")
+    words.add_argument("--apps", type=Path, help="where Chrome is, if not all users'")
     said = words.parse_args()
-    only_on_a_runner()
+    if not said.here:
+        only_on_a_runner()
+    elif running := [
+        name for name in (TEXTEDIT, *INSTALLED.values()) if User.theirs(name)
+    ]:
+        sys.exit(f"Quit these first, as the trial ends them: {running}")
+    if said.apps:
+        INSTALLED["chrome"] = said.apps / INSTALLED["chrome"].name
     sys.exit(asyncio.run(Trial(said.out.resolve()).run()))
 
 
