@@ -9,6 +9,8 @@ import { ref } from "vue"
 const ROUTE_KEY = "kt.studio.route"
 const WORKSPACE_KEY = "kt.studio.workspace"
 export const PROJECT_REF = "@"
+/** The project of the server, which is another one for an account with a project of its own. */
+export const SERVER_PROJECT_REF = "@/"
 const VIEWS = ["overview", "creature", "module", "new"]
 const OVERVIEW = Object.freeze({ view: "overview" })
 

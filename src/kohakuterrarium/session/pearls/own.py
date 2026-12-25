@@ -11,7 +11,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.session.pearls.book import KeptVersion
 from kohakuterrarium.session.pearls.read import find_version, version_content
 from kohakuterrarium.session.pearls.record import PICTURES, new_version
-from kohakuterrarium.session.pearls.texts import keep_text
+from kohakuterrarium.session.pearls.texts import write_text
 
 
 @dataclass(frozen=True)
@@ -49,9 +49,7 @@ def changed_version(
         return None
     raw, artifact = newest.content, newest.artifact
     if newest.kind not in PICTURES:
-        raw, artifact = text.encode("utf-8"), keep_text(store, newest.kind, text)
-        if not artifact:
-            raise OSError("The new version could not be written to the session.")
+        raw, artifact = text.encode("utf-8"), write_text(store, newest.kind, text)
     page = {}
     if newest.kind == "page":
         page = {

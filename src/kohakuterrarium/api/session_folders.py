@@ -7,6 +7,7 @@ accounts there is one folder and one lookup.
 
 import os
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends
 from kohakuvault.errors import KohakuVaultError
@@ -87,6 +88,11 @@ class SessionFolders:
         """
         read = get_session_index_default if ready else open_session_index
         return as_one_index(*((read(path), owner) for path, owner in self.listed()))
+
+    def placed(self) -> list[tuple[SessionIndex, dict[str, Any]]]:
+        """Every file of the caller's list with the index it is from (requires blocking)."""
+        parts = ((open_session_index(path), owner) for path, owner in self.listed())
+        return JoinedIndex(*parts).placed(every_file=True)
 
     def attempts(self) -> list[tuple[Path, bool]]:
         """``(folder, partial)`` lookups in order: exact names go before partial ones."""

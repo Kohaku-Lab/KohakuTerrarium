@@ -15,15 +15,20 @@ from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.auth.dependencies import get_current_user
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.file_answer import file_answer
+from kohakuterrarium.api.receiver import GiveRequest, receiver_of
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.saved import delete_named
 from kohakuterrarium.api.routes.sessions_v2.creatures.pearls import OwnVersion
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import NotFoundError, SessionLockedError
+from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -41,6 +46,7 @@ change_pearl_of = deferred(
 collect_pearls = deferred(
     "kohakuterrarium.studio.persistence.session_index.pearls.collect:collect_pearls"
 )
+give_pearl = deferred("kohakuterrarium.studio.sessions.pearls.giving:give_pearl")
 pearl_file_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_file_of")
 pearl_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_of")
 pearl_text_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_text_of")
@@ -291,6 +297,30 @@ async def send_pearl_message(
     return await _change(service, folders, pearl, "message", **what)
 
 
+@router.post(_PEARL + "/give", status_code=201)
+async def give_pearl_copy(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    body: GiveRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+) -> dict[str, str]:
+    """Copy the newest version, with what a page keeps, to the pearls of the person ``to``.
+
+    The copy is theirs alone, without the conversation and the earlier versions. ``to``
+    in the answer is how they write their name; 404 when nobody has it.
+    """
+    path, _ = await _find(folders, session_name)
+    receiver = await receiver_of(request, body.to)
+    pearl = path, creature, pearl_id
+    await give_pearl(service, *pearl, receiver.folder, user.username)
+    await receiver.look()
+    return {"to": receiver.user.username}
+
+
 @router.delete(_PEARL)
 async def delete_pearl(
     session_name: str,
@@ -302,9 +332,13 @@ async def delete_pearl(
     """Delete a pearl with every version, by the names its row in the list has.
 
     With ``node_waits``, the machines in ``node`` delete it from their copies of the
-    session once they are back.
+    session once they are back. Of a pearl that somebody gave its whole file goes.
     """
     path, folder = await _find(folders, session_name)
+    meta = await asyncio.to_thread(read_session_meta, path, keys=(GIVEN_KEY,))
+    if is_only_a_pearl(meta):
+        await delete_named(session_name, [session_name], folder, service, True)
+        return {"node": "", "node_waits": False}
     with _told_apart():
         waiting = await delete_pearl_of(service, path, folder, creature, pearl_id)
     return {"node": ", ".join(waiting), "node_waits": bool(waiting)}

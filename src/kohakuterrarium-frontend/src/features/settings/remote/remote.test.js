@@ -481,10 +481,10 @@ describe("who sees it", () => {
   })
 
   it.each([
-    ["at the computer", HERE, false, false],
-    ["at the computer of a host with an admin token", HERE, true, true],
-    ["on a paired device, to leave", PHONE, false, true],
-  ])("an ordinary account %s", async (_, self, token, visible) => {
+    ["at the computer", HERE, false],
+    ["at the computer of a host with an admin token", HERE, true],
+    ["on a paired device, to leave", PHONE, false],
+  ])("an ordinary account %s, for its own phone", async (_, self, token) => {
     const auth = useAuthStore()
     auth.capabilitiesByHost = {
       _same_origin: { multi_user: { enabled: true }, admin_token: { enabled: token } },
@@ -492,7 +492,7 @@ describe("who sees it", () => {
     auth.sameOriginUser = { id: 2, username: "tom", role: "user" }
     server.self = { ...self, can_manage: false }
     await show(DeviceRequest)
-    expect(listed()).toBe(visible)
+    expect(listed()).toBe(true)
   })
 
   it("an account that may not manage this KT only leaves", async () => {

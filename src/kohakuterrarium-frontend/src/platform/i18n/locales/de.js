@@ -1312,7 +1312,6 @@ export default {
   "auth.account.newPassword": "Neues Passwort",
   "auth.account.confirmPassword": "Neues Passwort bestätigen",
   "auth.account.passwordMismatch": "Die neuen Passwörter stimmen nicht überein.",
-  "auth.account.passwordChanged": "Passwort geändert.",
   "auth.account.passwordWrong": "Das aktuelle Passwort ist falsch.",
   "auth.account.passwordFailed": "Das Passwort konnte nicht geändert werden: {error}",
   "auth.account.tokens": "API-Tokens",
