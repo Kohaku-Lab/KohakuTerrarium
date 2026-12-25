@@ -248,7 +248,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Compose 會重建每個服務。主機重啟時 worker 斷線，之後自己接回來。
+Compose 一次重建一個服務。有設好 readiness 健康檢查的話，主機完全啟動後 worker 才重新連上。
 
 <a id="鎖定-apiauth-設定"></a>
 
