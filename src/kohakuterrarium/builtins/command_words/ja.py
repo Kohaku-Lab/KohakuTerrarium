@@ -626,6 +626,9 @@ WORDS = {
     "The model of {service} is thinking and has not begun to answer": (
         "{service} のモデルは考え中で、まだ答え始めていません"
     ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "{service} のサービスが答えなかったため、もう一度尋ねています（{of} 回中 {n} 回目）"
+    ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} のサービスが応答しません。",
     "The service of {service} does not answer {who}.": "{service} のサービスが {who} に応答しません。",

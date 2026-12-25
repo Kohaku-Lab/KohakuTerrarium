@@ -28,7 +28,7 @@ external/
     ├── tools.py    tools / execute_tool / subagents / run_subagent
     ├── policy.py   pre_tool_hook / request_approval (about a call: permgate's card)
     ├── waiting.py  the harness's open request at the creature's SilenceDesk
-    └── prompt.py   system_prompt
+    └── prompt.py   system_prompt / begins_anew
 ```
 
 ## Rules

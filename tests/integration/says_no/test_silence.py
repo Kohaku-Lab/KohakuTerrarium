@@ -15,7 +15,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
-from kohakuterrarium.llm.stream.signs import Sign, tell_sign
+from kohakuterrarium.llm.stream.signs import Sign, tell_again, tell_sign
 from kohakuterrarium.studio.node.attach.event_stream import session_info_frame
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.clock import FakeClock
@@ -41,6 +41,11 @@ class _Service:
     def __init__(self) -> None:
         self.asked: list[asyncio.StreamWriter] = []
         self.url = ""
+
+    async def refuse(self, nth: int) -> None:
+        """The service is too busy for this request."""
+        self.asked[nth].write(b"HTTP/1.1 503 Busy\r\ncontent-length: 0\r\n\r\n")
+        self.asked[nth].close()
 
     async def _take(self, reader, writer) -> None:
         head = (await reader.readuntil(b"\r\n\r\n")).decode().lower()
@@ -121,6 +126,22 @@ async def test_a_silent_service_is_told_until_it_answers(tmp_path):
                 await clock.advance(seconds, settled)
                 await wait_until(lambda: told() == says, timeout=20, what=str(says))
 
+            # A busy service is asked again within the request, which is told at once.
+            turn = asyncio.create_task(creature.agent.run("look around"))
+            await is_asked(1)
+            await service.refuse(0)
+            await wait_until(lambda: len(service.asked) == 2, timeout=20)
+            await wait(0, [("again", "")])
+            [again] = session_info_frame(creature)["silence"]
+            assert (again["try"], again["of"], again["service"]) == (1, 3, "relay")
+            service.asked.pop(0)
+            await service.begin(0)
+            service.asked[0].write(PING)
+            await wait(0, [])
+            creature.agent.interrupt()
+            await turn
+            service.asked.pop(0)
+
             turn = asyncio.create_task(creature.agent.run("look around"))
             await is_asked(1)
             await wait(19, [])
@@ -156,10 +177,13 @@ async def test_a_silent_service_is_told_until_it_answers(tmp_path):
 
 async def test_a_creature_that_another_program_runs_is_told_the_same(tmp_path, kt_home):
     """Its program asks the model itself; a call of it is no silence."""
-    install_harness_package(kt_home)
+    install_harness_package(kt_home, display_name="Fake Harness")
 
     async def thinks(creature, inputs) -> None:
         tell_sign(Sign.THINKS)
+
+    async def asks_again(creature, inputs) -> None:
+        tell_again(1, 2)
 
     async def starts(creature, inputs) -> None:
         call = {"id": "1", "name": "bash", "args": {}}
@@ -170,7 +194,8 @@ async def test_a_creature_that_another_program_runs_is_told_the_same(tmp_path, k
         await creature.host.emit_activity("tool_done", call)
 
     pause = ("wait",)
-    steps = [pause, thinks, pause, starts, pause, ends, pause, ("text", "x"), pause]
+    steps = [pause, thinks, pause, starts, pause, ends, pause, asks_again, pause]
+    steps += [("text", "x"), pause]
     config = AgentConfig(name="ext", agent_path=tmp_path, llm_profile="fakeh/h-1")
     async with Terrarium() as engine:
         creature = await engine.add_creature(config, pwd=str(tmp_path))
@@ -191,11 +216,11 @@ async def test_a_creature_that_another_program_runs_is_told_the_same(tmp_path, k
             await wait_until(agent.is_parked, timeout=20)
             await asyncio.sleep(0)
             await clock.advance(21, settled)
-            expected = [("fakeh", how)] if how else []
+            expected = [("Fake Harness", how)] if how else []
             await wait_until(lambda: told() == expected, timeout=20, what=str(how))
             agent.release()
 
         turn = asyncio.create_task(agent.run("look around"))
-        for how in ("silent", "thinks", None, "silent", None):
+        for how in ("silent", "thinks", None, "silent", "again", None):
             await says(how)
         assert (await turn).text == "x"

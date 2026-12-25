@@ -33,7 +33,7 @@ package, with the family prefix dropped from file names.
 | `media/`                 | `preparation` (cached image compression), `reference` (local image references), `artifacts` (session/Studio artifact resolution) |
 | `tools/`                 | `build` (`build_tool_schemas`), `schemas` (builtin tool parameter schemas)                                                |
 | `presets/`               | `shipped/` (the models KT ships, pure data), `catalog` (with those of packages), `names` (what a saved name means now), `prices` (what tokens of a model cost, from the makers' price pages), `aliases`, `groups`, `packages`, `store`                                         |
-| `profiles/`              | `resolve` (profile resolution + management), `types` (`LLMBackend`/`LLMPreset`/`LLMProfile`), `variations`, `efforts` (thinking levels and the nearest one), `backends`, `backend_registry`, `api_keys`, `outage` (the setting per provider for a silent service) |
+| `profiles/`              | `resolve` (profile resolution + management), `types` (`LLMBackend`/`LLMPreset`/`LLMProfile`), `variations`, `efforts` (thinking levels and the nearest one), `backends`, `backend_registry`, `api_keys`, `outage` (the setting per provider for a silent service), `service_name` (what every sentence calls the service of a model) |
 
 ## Codex image limits
 

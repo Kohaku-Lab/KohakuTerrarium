@@ -68,7 +68,12 @@ from kohakuterrarium.llm.openai.thinking import (
 from kohakuterrarium.llm.openai.tool_calls import ToolCallAccumulator
 from kohakuterrarium.llm.served import Served
 from kohakuterrarium.llm.stream.replay import ReplayFilter
-from kohakuterrarium.llm.stream.signs import Sign, sign_hooks, tell_sign
+from kohakuterrarium.llm.stream.signs import (
+    Sign,
+    sign_hooks,
+    tell_again,
+    tell_sign,
+)
 from kohakuterrarium.llm.stream.tool_progress import ToolCallProgress
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
 from kohakuterrarium.llm.openai.ws import stream_ws_turn
@@ -586,6 +591,8 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
                             await recovery.status(
                                 "waiting" if delay else "reconnecting"
                             )
+                        else:
+                            tell_again(attempt, self._retry_policy.max_retries)
                         await asyncio.sleep(delay)
                         continue
                     raise

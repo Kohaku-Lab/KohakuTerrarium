@@ -692,6 +692,9 @@ WORDS = {
     "The model of {service} is thinking and has not begun to answer": (
         "Das Modell von {service} denkt nach und hat noch nicht zu antworten begonnen"
     ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "Der Dienst von {service} hat nicht geantwortet und wird noch einmal gefragt, Versuch {n} von {of}"
+    ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "Der Dienst von {service} antwortet nicht.",
     "The service of {service} does not answer {who}.": "Der Dienst von {service} antwortet {who} nicht.",

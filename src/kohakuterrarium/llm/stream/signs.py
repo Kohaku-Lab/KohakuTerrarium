@@ -1,8 +1,9 @@
 """Signs a model service gives before the first word of its answer.
 
 The controller observes them to say what a request waits for. A provider tells
-that its request is out, that the service works and that the model thinks; the
-hooks of :func:`sign_hooks` tell the first two for a client of httpx.
+that its request is out, that the service works, that the model thinks and that a
+service which did not answer is asked again; the hooks of :func:`sign_hooks` tell
+the first two for a client of httpx.
 """
 
 import asyncio
@@ -10,6 +11,7 @@ import sys
 from collections.abc import AsyncIterator, Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
@@ -27,11 +29,19 @@ class Sign(Enum):
     THINKS = "thinks"
 
 
+@dataclass(frozen=True)
+class Again:
+    """The service did not answer: try ``attempt`` of ``of`` follows by itself."""
+
+    attempt: int
+    of: int
+
+
 _observer: ContextVar[tuple | None] = ContextVar("service_sign_observer", default=None)
 
 
 @contextmanager
-def observe_signs(callback: Callable[[Sign], None]):
+def observe_signs(callback: Callable[[Sign | Again], None]):
     """Hear the signs of a request that runs in the calling task."""
     token = _observer.set((asyncio.current_task(), callback))
     try:
@@ -40,14 +50,14 @@ def observe_signs(callback: Callable[[Sign], None]):
         _observer.reset(token)
 
 
-def _observed() -> Callable[[Sign], None] | None:
+def _observed() -> Callable[[Sign | Again], None] | None:
     observer = _observer.get()
     if observer is None or observer[0] is not asyncio.current_task():
         return None
     return observer[1]
 
 
-def tell_sign(sign: Sign) -> None:
+def tell_sign(sign: Sign | Again) -> None:
     """Tell ``sign`` to who observes this request; without one nothing happens."""
     callback = _observed()
     if callback is None:
@@ -56,6 +66,11 @@ def tell_sign(sign: Sign) -> None:
         callback(sign)
     except Exception:
         logger.warning("Observer of a model service failed", exc_info=True)
+
+
+def tell_again(attempt: int, of: int) -> None:
+    """Tell that the request goes out again by itself, for the ``attempt``-th time of ``of``."""
+    tell_sign(Again(attempt, of))
 
 
 async def _trace(event: str, info: dict[str, Any]) -> None:
@@ -71,7 +86,7 @@ async def _goes_out(request: Any) -> None:
 
 
 async def _comes_in(response: Any) -> None:
-    if _observed() is None:
+    if _observed() is None or response.status_code >= 400:
         return
     library = sys.modules[type(response).__module__.partition(".")[0]]
     source = response.stream
@@ -98,4 +113,4 @@ def sign_hooks(**more: list[Any]) -> dict[str, list[Any]]:
     }
 
 
-__all__ = ["Sign", "observe_signs", "sign_hooks", "tell_sign"]
+__all__ = ["Again", "Sign", "observe_signs", "sign_hooks", "tell_again", "tell_sign"]

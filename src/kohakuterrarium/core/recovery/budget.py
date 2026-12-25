@@ -10,8 +10,7 @@ from kohakuterrarium.core.conversation.file_note import (
     file_note_text,
 )
 from kohakuterrarium.core.conversation.slips import AT_END, SLIPS_KEY, slips_after_drop
-from kohakuterrarium.llm.profiles.companies import info
-from kohakuterrarium.llm.profiles.types import model_identity_for
+from kohakuterrarium.llm.profiles.service_name import service_name
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round, said_words
 from kohakuterrarium.llm.recovery.recordings import names_recording
@@ -103,12 +102,10 @@ def repair_controller(agent: Any, repair: ContextRepair) -> int:
 def picture_note(llm: Any, count: int, reason: str) -> dict[str, Any]:
     """The note that ``llm`` goes on without ``count`` pictures, or sounds and videos,
     that its service refused."""
-    identity = model_identity_for(llm)
-    service = info(identity.provider or identity.provider_name or "").name
     return {
         "kind": PICTURE_LEFT_OUT,
         "count": count,
-        "service": service or type(llm).__name__,
+        "service": service_name(llm),
         "said": said_words(reason),
         **({"recording": True} if names_recording(reason) else {}),
     }

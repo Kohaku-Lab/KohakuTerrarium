@@ -606,6 +606,9 @@ WORDS = {
     "The model of {service} is thinking and has not begun to answer": (
         "{service} 的模型正在思考，還沒有開始回答"
     ),
+    "The service of {service} did not answer and is asked again, try {n} of {of}": (
+        "{service} 的服務沒有回答，正在再問一次（第 {n} 次，最多 {of} 次）"
+    ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 的服務沒有回應。",
     "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",

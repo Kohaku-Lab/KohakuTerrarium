@@ -9,5 +9,5 @@ export function silenceOf(chat, tab, job = "") {
 export function silenceText(one, t, now = Date.now()) {
   if (!one) return ""
   const time = elapsedLabel(Date.parse(one.waits_since), now) || "0s"
-  return `${t(`silence.${one.how}`, { service: one.service })} · ${time}`
+  return `${t(`silence.${one.how}`, one)} · ${time}`
 }

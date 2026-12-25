@@ -80,7 +80,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._turn_started = False
         self._default_target: str = ""
         # Whether the wait for the first word of this request was told.
-        self._told_silence = False
+        self._told_silence = self._told_again = False
         self._interactive_screens: dict[str, Any] = {}
         self._init_kt_ui()
 
@@ -673,11 +673,13 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._tui.update_running(job_id or name, name, remove=True)
 
     def _say_silence(self, one: dict | None, t: str) -> None:
-        """Say once for a request that its service has not begun to answer."""
-        if one and not self._told_silence:
+        """Say once for a request that its service has not begun to answer, and once
+        that it is asked again."""
+        again = one is not None and one["how"] == "again"
+        if one and (not self._told_silence or (again and not self._told_again)):
             line = silence_line(one)
             self._tui.add_system_notice(line, command=say("Service"), target=t)
-        self._told_silence = one is not None
+        self._told_silence, self._told_again = one is not None, again
 
     def _handle_job_cancelled(self, t: str, metadata: dict) -> None:
         """Remove the cancelled job from the running panel and mark its widget."""

@@ -11,6 +11,7 @@ _SAID = {
     "silent": "The service of {service} has the request and has not begun to answer",
     "works": "The service of {service} is at work and has not begun to answer",
     "thinks": "The model of {service} is thinking and has not begun to answer",
+    "again": "The service of {service} did not answer and is asked again, try {n} of {of}",
 }
 
 
@@ -37,7 +38,8 @@ def silence_line(
     time = (
         f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
     )
-    said = say(_SAID[one["how"]], service=one["service"])
+    values = {"service": one["service"], "n": one.get("try"), "of": one.get("of")}
+    said = say(_SAID[one["how"]], **values)
     return f"{time} · {said}" if time_first else f"{said} · {time}"
 
 

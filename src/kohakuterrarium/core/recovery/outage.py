@@ -16,6 +16,7 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.llm.profiles.outage import outage_policy
+from kohakuterrarium.llm.profiles.service_name import service_name
 from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.recovery.outage import LONGEST_WAIT_S, Turns, passing_fault
 from kohakuterrarium.session.history.inbound import SERVICE_BACK
@@ -57,13 +58,6 @@ class _Wait:
     of: int
     changed: asyncio.Event = field(default_factory=asyncio.Event)
     woken: Woken = Woken.TIME
-
-
-def service_name(llm: Any) -> str:
-    """What the user calls the service behind a model."""
-    identity = model_identity_for(llm)
-    named = identity.provider or identity.provider_name or identity.model
-    return named or getattr(llm, "creature_name", "") or type(llm).__name__
 
 
 def go_on_event(
@@ -136,7 +130,7 @@ class Tries:
         # A time told by the service counts; a shorter one only until it proved wrong.
         if fault.until is not None and (attempt == 1 or fault.until > at):
             at = fault.until
-        at = _turns.take(service, at, now)
+        at = _turns.take(provider or service, at, now)
         self._wait = _Wait(self._who, service, at, attempt, policy.tries)
         logger.info(
             "The model's service does not answer; waiting",
@@ -271,5 +265,4 @@ __all__ = [
     "Woken",
     "go_on_event",
     "service_back_event",
-    "service_name",
 ]

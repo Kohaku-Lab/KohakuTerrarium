@@ -137,6 +137,11 @@ Always true for an external creature: KT compaction is off (`/compact` answers
   sections are never included. It returns the same text for as long as the harness's
   conversation goes on, so the harness's prompt cache stays valid; pass it on as it is
   when a conversation is opened or resumed.
+- **`begins_anew()`**: call it when the harness lost its conversation while the creature runs
+  and a new one begins, before you take `system_prompt()` for that. The chat says that the
+  creature does not know what was said before, and the prompt and the notes in its memory are
+  given again. A conversation that is lost while a session is resumed is told by
+  `restore_harness` raising.
 - **`tools()`** returns `ExternalTool(name, description, parameters)` for the
   creature's visible, turned-on tools (tool switches and plugin visibility
   apply). **`execute_tool(name, args, call_id)`** runs the real KT tool through
@@ -175,7 +180,9 @@ Always true for an external creature: KT compaction is off (`/compact` answers
   and has not begun to answer, as it does for a model. The time counts from the start of the
   turn and from the end of the last tool call, until text or the next call. A thought says
   that the model thinks. Inside `run_turn`, `tell_sign(Sign.THINKS)` tells it without a text and
-  `tell_sign(Sign.WORKS)` is a sign of life (`kohakuterrarium.llm.stream.signs`). A harness
+  `tell_sign(Sign.WORKS)` is a sign of life (`kohakuterrarium.llm.stream.signs`).
+  `tell_again(attempt, of)` there says that the harness asks a service again that did not
+  answer; the chat shows it at once. A harness
   that does not declare `activity` gets no such line: KT would not know of its tool calls.
 - **`session_store`**: the creature's session store, or `None`.
 

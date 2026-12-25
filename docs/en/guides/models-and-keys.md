@@ -167,7 +167,8 @@ accounts have a switch for it: look at the privacy page of your provider.
   the request and has not begun to answer, with the time and **Stop** beside it. When the service
   shows that it works, or that the model thinks, it says that instead. This is no fault: a model on
   your own computer reads a long prompt for minutes, and long thinking is normal. Nothing is cut off or
-  asked again. The row of a sub-agent says the same of its request.
+  asked again. When the service fails and is asked again within the same request, by KT or by a program
+  such as Claude Code, the chat says so at once, with the number of the try. The row of a sub-agent says the same of its request.
 - **No credit or quota left.** Nothing is tried again, unless the provider says that it returns within 6
   hours. When it names a later time, such as that of a weekly limit, the error says so.
 - **Not sure what is wrong.** `kt doctor` checks the credentials, `kt doctor --ping` makes one real

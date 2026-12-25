@@ -898,7 +898,8 @@ same as a `service_outage` frame, with `null` when the wait is over.
 A request that a service has had for 20 seconds without beginning to answer is no such wait. The
 chat socket tells it as a `service_silence` frame, `"silence": [{"service", "waits_since", "how",
 "job"}]`, whenever that list changes, empty once all have an answer; `session_info` carries it too.
-`how` is `silent`, `works` (the service sends signs of life) or `thinks`; `job` is the job id of
+`how` is `silent`, `works` (the service sends signs of life), `thinks`, or at once `again`: the
+service did not answer and is asked again, with `try` and `of` as above. `job` is the job id of
 the sub-agent that asks, or an empty text for the creature itself.
 
 ## Gems
