@@ -1,6 +1,6 @@
 <template>
   <div class="h-full w-full flex flex-col overflow-hidden" data-test="raise">
-    <header class="kt-v2-line shrink-0 h-12 px-2 sm:px-3 flex items-center gap-1.5 border-b min-w-0">
+    <header class="kt-v2-line shrink-0 h-12 [@media(pointer:coarse)]:h-14 px-2 sm:px-3 flex items-center gap-1.5 border-b min-w-0">
       <button type="button" class="shrink-0 h-9 w-9 rounded-lg flex items-center justify-center text-warm-600 dark:text-warm-300 hover:bg-iolite/10" :title="t('raise.back')" :aria-label="t('raise.back')" data-test="creature-back" @click="$emit('back')"><span class="i-carbon-arrow-left" /></button>
       <slot name="face"><span :class="CREATURE_ICON" class="shrink-0 text-iolite dark:text-iolite-light" /></slot>
       <h1 class="min-w-0 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100" :class="narrow ? 'flex-1' : 'shrink-0 max-w-[50%]'">
@@ -20,7 +20,7 @@
       </div>
       <div class="flex-1 min-h-0 flex">
         <main v-show="!narrow || tab !== 'parts'" class="min-w-0 min-h-0 flex flex-col" :class="wide ? 'flex-[2_1_0]' : 'flex-1'">
-          <div v-if="!narrow" class="kt-pane shrink-0 h-12 px-3 flex items-center gap-2 min-w-0">
+          <div v-if="!narrow" class="kt-pane shrink-0 h-12 [@media(pointer:coarse)]:h-14 px-3 flex items-center gap-2 min-w-0">
             <Segments :options="sides" :model-value="side" :label="t('raise.what')" test-id="raise-side" class="shrink-0" @update:model-value="$emit('update:side', $event)">
               <template #after="{ option }"><SideMark :mark="marks[option.id]" /></template>
             </Segments>
@@ -32,7 +32,7 @@
           </div>
         </main>
         <aside v-show="!narrow || tab === 'parts'" class="relative min-h-0 min-w-0 flex flex-col" :class="[narrow ? 'flex-1' : 'kt-v2-panel kt-v2-line border-l', wide ? 'flex-[3_1_0]' : narrow ? '' : 'shrink-0']" :style="narrow || wide ? undefined : { width: `${width}px` }" data-test="raise-aside">
-          <div v-if="!narrow && !wide" class="absolute left-0 inset-y-0 w-1.5 -ml-[3px] z-10 cursor-col-resize hover:bg-iolite/30" :class="dragging ? 'bg-iolite/30' : ''" @pointerdown="startDrag" @dblclick="reset" />
+          <div v-if="!narrow && !wide" class="parts-grip absolute left-0 inset-y-0 w-1.5 -ml-[3px] z-10 cursor-col-resize hover:bg-iolite/30 focus-visible:bg-iolite-mark focus-visible:outline-none" :class="dragging ? 'bg-iolite/30' : ''" :aria-label="t('grip.width', { name: t('raise.parts') })" :aria-description="t('grip.hint')" data-test="raise-grip" v-bind="grip" />
           <slot name="parts" />
         </aside>
       </div>
@@ -76,7 +76,7 @@ const { t } = useI18n()
 const body = ref(null)
 const naming = ref(null)
 const narrow = useNarrow(body, NARROW)
-const { width, dragging, startDrag, reset } = useResizableWidth({ key: "kt.studio.partsWidth", min: 280, max: 520, initial: 360, edge: "left" })
+const { width, dragging, grip } = useResizableWidth({ key: "kt.studio.partsWidth", min: 280, max: 520, initial: 360, edge: "left" })
 
 const sides = computed(() => [
   { id: "build", label: t("raise.side.build") },
@@ -99,3 +99,14 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style scoped>
+/* A finger takes the grip from beside it, more on the side without buttons. */
+@media (pointer: coarse) {
+  .parts-grip::after {
+    content: "";
+    position: absolute;
+    inset: 0 -8px 0 -20px;
+  }
+}
+</style>

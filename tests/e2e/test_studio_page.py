@@ -9,7 +9,8 @@ Another one makes a creature with a tool of its own in the page, tries the tool 
 it answers, runs the creature, and takes both to a second computer as a package.
 
 A third says in a sentence what they want. The keeper names and builds the creature, and
-they take back one part of what it changed; the rest of the change stays.
+they take back one part of what it changed; the rest of the change stays. On a tablet
+they open it with a finger, for which every button is large enough.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -26,6 +27,27 @@ pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
 PHONE = {"viewport": {"width": 390, "height": 844}, "has_touch": True}
+TABLET = {
+    "viewport": {"width": 1180, "height": 820},
+    "has_touch": True,
+    "is_mobile": True,
+}
+# The buttons of Studio and its rail that a finger cannot hit 21 px from their middle.
+TOO_SMALL = """() => {
+    const own = "[data-test=studio-app] button, [data-test=studio-rail] button"
+    const small = []
+    for (const button of document.querySelectorAll(own)) {
+        if (button.closest(".kt-v2-transcript")) continue
+        const { x, y, width, height } = button.getBoundingClientRect()
+        const middle = [x + width / 2, y + height / 2]
+        const hits = (dx, dy) =>
+            button.contains(document.elementFromPoint(middle[0] + dx, middle[1] + dy))
+        if (!hits(0, 0) || middle[1] < 130 || middle[1] > innerHeight - 30) continue
+        if (![[-21, 0], [21, 0], [0, -21], [0, 21]].every((way) => hits(...way)))
+            small.push(button.dataset.test || button.title || button.innerText)
+    }
+    return small
+}"""
 TOOL = 'class Knock:\n    """Knocks."""\n'
 CONFIG = "name: helper\ndescription: Helps the crew.\nsystem_prompt: You help.\n"
 
@@ -341,4 +363,19 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
             timeout=SHOWN / 1000,
         )
         assert "keeps a list" in _read(config)
+
+        # On a tablet with the desktop layout a finger does the same.
+        tablet = browser.new_page(**TABLET, locale="en-US")
+        tablet.on("pageerror", lambda error: errors.append(str(error)))
+        tablet.add_init_script("localStorage.setItem('kt.density.override', 'desktop')")
+        tablet.goto(f"{server.url}/?open=studio")
+        tablet.locator("[data-test=studio-raise]").wait_for(timeout=SHOWN)
+        assert tablet.evaluate(TOO_SMALL) == []
+        tablet.locator("[data-test=studio-rail-creature-tea-friend]").tap()
+        does = tablet.locator("[data-test=raise-part-does]", has_text="read")
+        does.wait_for(timeout=SHOWN)
+        assert tablet.evaluate(TOO_SMALL) == []
+        does.tap()
+        tablet.locator("[data-test=raise-open-does]").wait_for(timeout=SHOWN)
+        assert tablet.evaluate(TOO_SMALL) == []
         assert not errors
