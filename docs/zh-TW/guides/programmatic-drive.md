@@ -31,7 +31,7 @@ from kohakuterrarium.terrarium.drive.config import (
 
 async def main():
     async with Terrarium(
-        session_dir="runs/",                       # 工作階段自動存檔，驅力也會存下來
+        session_dir="runs/",                       # 對話自動存檔，Drive 也會存下來
         drive_config=DriveRuntimeConfig(max_active_per_creature=2),
         drive_registrations=default_registrations(),  # generic 與 goal，和不寫時相同
     ) as engine:

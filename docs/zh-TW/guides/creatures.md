@@ -171,7 +171,7 @@ prompt_context_files:
 
 skill 和工具說明是兩回事。套件裡的 skill 預設不開，要在生物的 `skills:` 寫出來。提示詞裡只有一份簡短清單，不放整份 `SKILL.md`。
 
-skill 是一個放著 `SKILL.md` 的資料夾：兩行 `---` 之間寫 `name` 和 `description`，接著是內文。模型靠 `description` 決定要不要用，所以什麼時候該用要寫在那裡。skill 可以放在生物的 `prompts/skills/`、專案或使用者的 [skill 資料夾](configuration.md#怎麼選擇從哪些資料夾找-skill)，或套件裡（[例子](../tutorials/first-package.md#步驟-5技能)）。
+skill 是一個放著 `SKILL.md` 的資料夾：兩行 `---` 之間寫 `name` 和 `description`，接著是內文。模型靠 `description` 決定要不要用，所以什麼時候該用要寫在那裡。skill 可以放在生物的 `prompts/skills/`、專案或使用者的 [skill 資料夾](configuration.md#怎麼選擇從哪些資料夾找-skill)，或套件裡（[例子](../tutorials/first-package.md#步驟-5skill)）。
 
 載入 skill 時，KT 會附上它所在的資料夾。它帶的參考資料、腳本和素材都從那個資料夾算起，用工具打開時請寫完整路徑；工作資料夾不會改變。`/skill show <name>` 顯示同樣的內容。
 

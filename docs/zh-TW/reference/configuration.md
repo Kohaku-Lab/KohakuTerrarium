@@ -635,7 +635,7 @@ creatures/<name>/
   prompts/system.md     # 有參照就要存在
   tools/                # 自訂工具模組 (慣例)
   memory/               # context 檔 (慣例)
-  subagents/            # 自訂子代理 config (慣例)
+  subagents/            # 自訂 sub-agent config (慣例)
 ```
 
 這些子資料夾名稱只是慣例。Loader 透過 `ModuleLoader` 依每個 `module:` 路徑相對於 agent 資料夾解析（只有 base config 的資料夾才有該檔案時，則相對於那裡），並不會自動掃 `tools/` 或 `subagents/`，所以每個自訂模組都必須在 `config.yaml` 裡宣告。
@@ -1171,7 +1171,7 @@ child_models:
 ```yaml
 outage:
   openrouter:
-    enabled: true     # false：回合立刻以錯誤結束
+    enabled: true     # false：這一輪立刻以錯誤結束
     tries: 20         # 0 表示沒有上限
     first_wait: 30    # 秒；之後的等待是它的 2、4、10、20 倍
 ```

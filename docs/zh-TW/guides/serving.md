@@ -79,7 +79,7 @@ kt app --port 8002
 kt serve start                  # 在背景執行
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
 kt serve status                 # 是否在執行、位址、程序編號
-kt serve logs --follow          # 一直看新的日誌
+kt serve logs --follow          # 持續看新的 log
 kt serve logs --lines 200
 kt serve stop                   # 先收尾再結束，30 秒後強制結束
 kt serve stop --timeout 60       # 給它更多時間

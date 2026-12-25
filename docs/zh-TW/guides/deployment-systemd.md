@@ -80,7 +80,7 @@ sudo kt service install --host \
   --host-token "$(openssl rand -hex 24)"
 sudo systemctl enable --now kohakuterrarium-host.service
 
-# 2. 看安裝時產生的權杖（也在 /etc/kohakuterrarium/host.env）
+# 2. 看安裝時產生的 token（也在 /etc/kohakuterrarium/host.env）
 HOST_TOKEN=$(sudo grep KT_HOST_TOKEN /etc/kohakuterrarium/host.env | cut -d= -f2-)
 
 # 3. 安裝兩個 worker

@@ -118,7 +118,7 @@ class Diary(BasePlugin):
 
     def __init__(self, options=None):
         super().__init__()
-        self.notes = {}                 # 它記下的 id，按工作階段
+        self.notes = {}                 # 它記下的 id，按對話
 
     async def on_load(self, context: PluginContext) -> None:
         for session_id, info in (await context.sessions(self.notes)).items():

@@ -99,7 +99,7 @@ concepts/
 ├── python-native/       agent 就是 Python 物件；組合代數。
 ├── multi-agent/         生態瓶、特權節點、會變動的圖。
 ├── studio.md            引擎上面的管理層。
-├── laboratory.md        怎麼用好幾台機器。
+├── laboratory.md        怎麼用好幾台電腦。
 ├── impl-notes/          某些部分是怎麼寫出來的。
 ├── patterns.md          把各部分組合起來的常見用法。
 ├── boundaries.md        什麼時候不必照這套做法。

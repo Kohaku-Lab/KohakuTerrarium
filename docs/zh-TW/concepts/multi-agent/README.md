@@ -18,7 +18,7 @@ tags:
 ```
       主生物
        /   |   \
-    子代理  子代理  子代理
+    sub-agent  sub-agent  sub-agent
     (規劃)  (實作)  (審查)
 ```
 

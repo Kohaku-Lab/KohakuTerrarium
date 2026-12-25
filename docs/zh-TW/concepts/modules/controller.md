@@ -35,12 +35,12 @@ LLM 是無狀態的：你餵它訊息，它吐回更多訊息。agent 是有狀�
 ```
 loop:
     events = 從佇列收集（可堆疊事件做 batch，遇到不可堆疊事件就中斷）
-    context = 從 events 建立這一回合的輸入
+    context = 從 events 建立這一輪的輸入
     stream = LLM.chat(messages + context)
     for chunk in stream:
         輸出文字 chunk
         派發解析出的 tool / sub-agent / framework-command 區塊
-    等待 direct-mode 工具與子代理完成
+    等待 direct-mode 工具與 sub-agent 完成
     把它們的結果作為新事件餵回去
     繼續迴圈或結束
 ```

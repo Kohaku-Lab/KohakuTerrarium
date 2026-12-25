@@ -323,7 +323,7 @@ plugins:
   - name: repeat_guard
     options:
       repeat_failures: 5   # 0 表示關閉這項阻擋
-      repeat_refusals: 20  # 0 表示永不結束回合；`enabled: false` 移除外掛
+      repeat_refusals: 20  # 0 表示永不結束那一輪；`enabled: false` 移除外掛
 ```
 
 ## `persistent`

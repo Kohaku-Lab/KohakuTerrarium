@@ -133,7 +133,7 @@ KT 外面的 agent 只有自己有東西在聽時才聽得到你，所以 `kt-li
 
 ## 它交給你決定的事
 
-agent 用 `kt-link ask user` 問你或把做好的東西交給你點頭，用的是和生物一樣的[卡片](proposals.md)。卡片在對話的聊天或 agent 自己的頁面，也在**等你決定**；用 `kt attach` 時兩種都看得到，寫是哪個 agent 問的。管理 KT 的 agent 傳訊息給你時也顯示，要回覆就在 `/invite` 選它 → **寫訊息給它**。你的回答和其他訊息一樣送到它那裡。
+agent 用 `kt-link ask user` 問你或把做好的東西交給你點頭，用的是和生物一樣的[卡片](proposals.md)。卡片在對話的聊天或 agent 自己的頁面，也在**等你決定**；用 `kt attach` 時兩種都看得到，寫是哪個 agent 問的。管理 KT 的 agent 傳訊息給你時也顯示，要回覆就在 `/invite` 選它 → **傳訊息給它**。你的回答和其他訊息一樣送到它那裡。
 
 ```
 kt-link ask user "要哪個顏色？" --option "藍色: 和標誌一樣" --option "紅色"

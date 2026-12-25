@@ -40,9 +40,9 @@ services:
     image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     ports:
       - "8001:8001"   # Studio web UI + API
-      - "8100:8100"   # 選填，要讓其他機器的 worker 連進來才需要
+      - "8100:8100"   # 選填，要讓其他電腦的 worker 連進來才需要
     environment:
-      # 沒有設定時會自動產生一個，並寫進日誌
+      # 沒有設定時會自動產生一個，並寫進 log
       KT_HOST_TOKEN: "${KT_HOST_TOKEN:-}"
     volumes:
       - kt-data:/home/kt/.kohakuterrarium
@@ -203,7 +203,7 @@ services:
     image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     environment:
       KT_HOST_URL: wss://kt-host.example.com/lab
-      KT_HOST_TOKEN: "${KT_HOST_TOKEN}"  # 貼上主機的權杖
+      KT_HOST_TOKEN: "${KT_HOST_TOKEN}"  # 貼上主機的 token
       KT_CLIENT_NAME: home-gpu-1
     volumes:
       - kt-worker-home-data:/home/kt/.kohakuterrarium

@@ -19,7 +19,7 @@ tags:
 **先決條件：** 已經安裝 `kt`，能執行 `kt serve start`。
 
 這一頁只有指令。想知道每一層擋住什麼、為什麼這樣設計，看
-[登入與權杖](../guides/authentication.md)。
+[登入與 token](../guides/authentication.md)。
 
 ---
 
@@ -28,7 +28,7 @@ tags:
 | 你想要 | 對應級別 |
 |---|---|
 | 自己電腦上的桌面應用程式，什麼都不想設定 | **Level 0**（預設，什麼都不用做） |
-| 只有知道共用密碼的人能連進來 | **Level 1**：主機權杖 |
+| 只有知道共用密碼的人能連進來 | **Level 1**：主機 token |
 | 朋友可以聊天，只有我能改金鑰、裝套件 | **Level 2**：管理員密碼 |
 | 家裡每個人各自登入，看不到彼此的對話 | **Level 3**：多個使用者 |
 
@@ -54,12 +54,12 @@ curl http://你的區網IP:8001/api/auth/capabilities
 
 ---
 
-## Level 1：主機權杖（5 分鐘）
+## Level 1：主機 token（5 分鐘）
 
 之後每個 API 請求都要帶上 `Authorization: Bearer <token>`。
-從同一台電腦（`127.0.0.1`）來的預設不用，所以桌面應用程式不必輸入權杖。
+從同一台電腦（`127.0.0.1`）來的預設不用，所以桌面應用程式不必輸入 token。
 
-### 步驟 1：產生權杖
+### 步驟 1：產生 token
 
 ```bash
 kt admin set-host-token
@@ -88,7 +88,7 @@ curl http://你的區網IP:8001/api/sessions/active
 # → 401 Unauthorized
 ```
 
-帶上正確的權杖：
+帶上正確的 token：
 
 ```bash
 TOKEN=$(kt admin show-host-token)
@@ -96,10 +96,10 @@ curl -H "Authorization: Bearer $TOKEN" http://你的區網IP:8001/api/sessions/a
 # → 200 OK
 ```
 
-### 步驟 4：把權杖發給朋友
+### 步驟 4：把 token 發給朋友
 
 用安全的方式把 `$TOKEN` 交給他們，例如 Signal 或 1Password 的分享。
-拿到的人就能用網頁或 `curl` 連進來。網頁上把它叫做**伺服器權杖**。
+拿到的人就能用網頁或 `curl` 連進來。網頁上把它叫做**伺服器 token**。
 
 ### 關掉 loopback 旁路（生產環境在反向代理後面）
 
@@ -112,23 +112,23 @@ host_token = "..."          # 已經有了
 loopback_bypass = false     # 加上這一行
 ```
 
-重新啟動。之後連 `127.0.0.1` 都要權杖。
+重新啟動。之後連 `127.0.0.1` 都要 token。
 
-### 權杖洩漏後輪換
+### token 洩漏後輪換
 
 ```bash
 kt admin rotate-host-token   # 產生新的
-kt serve restart             # 已經連上的會斷線，要用新的權杖
+kt serve restart             # 已經連上的會斷線，要用新的 token
 ```
 
 ---
 
 ## Level 2：管理員密碼（再加 5 分鐘）
 
-有主機權杖的朋友現在能聊天，但也能打開設定，
+有主機 token 的朋友現在能聊天，但也能打開設定，
 改掉你的 OpenAI 金鑰。所以再加一個密碼，改設定時才會用到。
 
-### 步驟 1：產生管理員權杖
+### 步驟 1：產生管理員 token
 
 ```bash
 kt admin set-admin-token
@@ -138,7 +138,7 @@ kt admin set-admin-token
 
 重新啟動伺服器。
 
-### 步驟 2：現在哪些路由被關卡
+### 步驟 2：現在哪些 route 會被擋
 
 沒有帶 `X-Admin-Token: <admin_token>`，這些就不能用：
 
@@ -148,7 +148,7 @@ kt admin set-admin-token
 - `POST /api/registry/install`：安裝套件
 - `PUT /api/settings/config-files/{name}/content`：直接改設定檔
 
-其他的照常可以用（看、聊天、工作階段）：
+其他的照常可以用（看、聊天、對話）：
 
 - `/api/auth/capabilities`、`/me`、`/sessions/*`、聊天 WS
 
@@ -165,7 +165,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
   -d '{"provider":"openai","key":"sk-..."}'
 # → 401 {"detail": {"error": "admin_required", ...}}
 
-# 你帶管理員權杖 → 200
+# 你帶管理員 token → 200
 curl -X POST http://localhost:8001/api/settings/keys \
   -H "Authorization: Bearer $HOST" \
   -H "X-Admin-Token: $ADMIN" \
@@ -175,16 +175,16 @@ curl -X POST http://localhost:8001/api/settings/keys \
 
 <a id="步驟-4分享主機權杖保留管理員權杖"></a>
 
-### 步驟 4：主機權杖給朋友，管理員權杖自己留著
+### 步驟 4：主機 token 給朋友，管理員 token 自己留著
 
-把 `$HOST` 給朋友，**不要**給 `$ADMIN`。頁面問**伺服器權杖**時，
-貼上主機權杖就好；他們要儲存設定時，頁面會問管理員權杖，那只有你有。
+把 `$HOST` 給朋友，**不要**給 `$ADMIN`。頁面問**伺服器 token**時，
+貼上主機 token 就好；他們要儲存設定時，頁面會問管理員 token，那只有你有。
 
 ---
 
 ## Level 3：多使用者（再加 10 分鐘）
 
-每個人用自己的名稱和密碼登入，各有各的工作階段、
+每個人用自己的名稱和密碼登入，各有各的對話、
 分頁和偏好設定。金鑰、模型設定、MCP 伺服器和
 裝好的套件還是大家共用，由管理員設定一次就好。
 
@@ -228,7 +228,7 @@ kt admin invitations create --role user --expires-in-hours 168
 # 已建立邀請 1（角色 user，類型 trusted）。
 #   token:  9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
 #   有效到: 2026-05-29 12:00
-# 把權杖交給對方：可以用來註冊一個帳號。
+#   把 token 給對方：可以用來註冊一個帳號。
 ```
 
 把每一份邀請用安全的方式交給那個人。每份只能用一次，也可以設定期限。
@@ -243,7 +243,7 @@ kt admin invitations create --role user --expires-in-hours 168
 http://你的主機:8001/#invite=9f3a8b...
 ```
 
-打開後先輸入主機權杖（頁面上叫**伺服器權杖**），再選自己的使用者名稱與密碼；以後就用這組名稱
+打開後先輸入主機 token（頁面上叫**伺服器 token**），再選自己的使用者名稱與密碼；以後就用這組名稱
 與密碼登入。你也可以在頁面上建立邀請：按左下角設定旁邊的**管理**圖示，
 再選**邀請**，它會直接顯示完整的連結。
 
@@ -290,7 +290,7 @@ curl -X POST http://你的主機:8001/api/auth/login \
 
 <a id="把現有工作階段遷到你的使用者命名空間"></a>
 
-### 把原本的工作階段搬到你的帳號
+### 把原本的對話搬到你的帳號
 
 主機原本只有你一個人用，現在想把以前的對話留在新帳號裡：
 
@@ -299,11 +299,11 @@ kt admin migrate --from-shared-state --to-user operator --dry-run
 # （只列出會搬什麼，不動任何檔案）
 
 kt admin migrate --from-shared-state --to-user operator
-# 把網頁的偏好設定、專案與工作階段
+# 把網頁的偏好設定、專案和對話
 # 移到 users/<operator-id>/
 ```
 
-請先停止伺服器：開著的工作階段不會被搬走。
+請先停止伺服器：開著的對話不會被搬走。
 
 ---
 
@@ -328,7 +328,7 @@ kt admin users disable alice
 ```bash
 kt admin users delete alice --yes
 # 已刪除帳號 alice。
-# 它的工作階段和設定還在 /home/you/.kohakuterrarium/users/2。沒有人需要的話，可以刪掉這個資料夾。
+# 它的紀錄和設定還在 /home/you/.kohakuterrarium/users/2。沒有人要的話，可以刪掉這個資料夾。
 ```
 
 他的檔案**不會**一起刪掉。不想留的話，自己把那個資料夾刪除。
@@ -365,15 +365,15 @@ kt admin users reset-password alice
 # alice 的密碼已更新。
 ```
 
-帳號與工作階段都保留；這個人需要重新登入。
+帳號與對話都保留；這個人需要重新登入。
 
 ---
 
 <a id="部署專屬配方"></a>
 
-## 依部署方式放權杖
+## 依部署方式放 token
 
-四個級別的設定都一樣，不同的只是權杖放在哪裡。
+四個級別的設定都一樣，不同的只是 token 放在哪裡。
 
 <a id="docker-compose透過-secrets-檔案傳遞"></a>
 
@@ -415,14 +415,14 @@ docker compose up -d
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
 
-KT 必須讀得到這些檔案，否則權杖就當作沒有設定，日誌裡會說明。
+KT 必須讀得到這些檔案，否則 token 就當作沒有設定，log 裡會說明。
 
 完整的 Compose 範例在 [Docker 部署](../guides/deployment-docker.md)。
 
 ### systemd：透過 `LoadCredential=`
 
 先用 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 裝好服務，
-做法見 [systemd 部署](../guides/deployment-systemd.md)。下面的指令替它加上權杖。
+做法見 [systemd 部署](../guides/deployment-systemd.md)。下面的指令替它加上 token。
 
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
@@ -442,7 +442,7 @@ sudo systemctl restart kohakuterrarium-host
 sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
-這樣用 `LoadCredential=` 傳進去，權杖就不會出現在 `/proc/<pid>/environ`。
+這樣用 `LoadCredential=` 傳進去，token 就不會出現在 `/proc/<pid>/environ`。
 見 [systemd 部署](../guides/deployment-systemd.md)。
 
 ---
@@ -458,22 +458,22 @@ export KT_AUTH_HOST_TOKEN="..."           # 或 KT_AUTH_HOST_TOKEN_FILE=/path
 export KT_AUTH_ADMIN_TOKEN="..."          # 或 KT_AUTH_ADMIN_TOKEN_FILE=/path
 export KT_AUTH_MULTI_USER=required        # off | optional | required
 export KT_AUTH_REGISTRATION=invite_only   # open | invite_only | admin_only
-export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 始終要權杖
+export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 一律要 token
 ```
 
 <a id="前端傳送的請求格式"></a>
 
-### 前端怎麼送出這些權杖
+### 前端怎麼送出這些 token
 
 | 送出的樣子 | 是什麼 |
 |---|---|
-| `Authorization: Bearer <host_token>` | L1（主機權杖） |
+| `Authorization: Bearer <host_token>` | L1（主機 token） |
 | `Cookie: kt_session=<id>` | L4（登入的人，HTTP） |
-| `Authorization: Bearer <api_token>` | L4（個人的 API 權杖，給 CLI 或手機） |
+| `Authorization: Bearer <api_token>` | L4（個人的 API token，給 CLI 或手機） |
 | `X-Admin-Token: <admin_token>` | L3（管理員才能做的事） |
 | WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1（WebSocket） |
 | WS `?kt_ticket=<ticket>` | 每一層都可以：給位址不同的網頁開一個 WebSocket（只能用一次，30 秒內） |
-| WS `?token=<host_token>`（備用） | L1（WebSocket，會寫進日誌） |
+| WS `?token=<host_token>`（備用） | L1（WebSocket，會寫進 log） |
 
 <a id="探測啟用了哪些層無需認證"></a>
 
@@ -491,9 +491,9 @@ curl http://你的主機:8001/api/auth/capabilities
 
 | 現象 | 原因 | 修復 |
 |---|---|---|
-| 每個呼叫都是 `401 unauthorized` | 主機權杖不對，或沒有帶 | 執行 `kt admin show-host-token`，再比對一次 |
-| 儲存設定時 `401 admin_required` | 開了 Level 2，但沒有帶 `X-Admin-Token` | 帶上管理員權杖 |
-| 改了登入設定後，瀏覽器一直重新連線 | 瀏覽器存著舊的權杖 | 清掉網站資料，或重新貼上權杖 |
+| 每個呼叫都是 `401 unauthorized` | 主機 token 不對，或沒有帶 | 執行 `kt admin show-host-token`，再比對一次 |
+| 儲存設定時 `401 admin_required` | 開了 Level 2，但沒有帶 `X-Admin-Token` | 帶上管理員 token |
+| 改了登入設定後，瀏覽器一直重新連線 | 瀏覽器存著舊的 token | 清掉網站資料，或重新貼上 token |
 | `/me` 回 `multi_user_disabled` | 沒有開帳號，`/me` 就沒有意義 | 開啟帳號，或不要呼叫 `/me` |
 | 註冊時 `invitation_invalid` | 邀請已經用過或過期 | 再產生一份 |
 | `kt admin set-host-token` 說 “TOML shape ... cannot preserve” | 你的 `config.toml` 最上層直接寫了值，或有巢狀的表 | 把那些值移到某個 `[section]` 底下 |
@@ -503,9 +503,9 @@ curl http://你的主機:8001/api/auth/capabilities
 
 ## 接下來
 
-- 網頁支援上面每一級：伺服器要求時，它會請你登入或輸入管理員權杖；
-  每台主機的權杖存在主機清單裡。腳本可以用 `curl` 加 cookie，
-  或用 `Authorization: Bearer` 帶上 API 權杖。
+- 網頁支援上面每一級：伺服器要求時，它會請你登入或輸入管理員 token；
+  每台主機的 token 存在主機清單裡。腳本可以用 `curl` 加 cookie，
+  或用 `Authorization: Bearer` 帶上 API token。
 
 整個設計、擋得住什麼、擋不住什麼，見
-[登入與權杖](../guides/authentication.md)。
+[登入與 token](../guides/authentication.md)。

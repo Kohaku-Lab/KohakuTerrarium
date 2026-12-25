@@ -165,10 +165,10 @@ src/kohakuterrarium/
   cli/              CLI 指令（Studio 服務之上的介面）
   packages/         套件的安裝、manifest 與 @pkg 解析
   terrarium/        執行時引擎：生物、圖的拓樸、頻道、熱插拔
-  studio/           管理層：目錄、身分、工作階段、儲存、attach、編輯器
-  builtins/         內建工具、子代理、I/O 模組、TUI、使用者指令
-  builtin_skills/   內建工具與子代理的說明文件，需要時才載入
-  session/          工作階段儲存、格式轉換、歷史搜尋、embeddings
+  studio/           管理層：目錄、身分、對話、儲存、attach、編輯器
+  builtins/         內建工具、sub-agent、I/O 模組、TUI、使用者指令
+  builtin_skills/   內建工具與 sub-agent 的說明文件，需要時才載入
+  session/          對話儲存、格式轉換、歷史搜尋、embeddings
   serving/          網頁與桌面的啟動輔助
   api/              Studio 與 Terrarium 之上的 FastAPI HTTP 與 WebSocket 介面
   modules/          tools、inputs、outputs、triggers、sub-agents 的協定

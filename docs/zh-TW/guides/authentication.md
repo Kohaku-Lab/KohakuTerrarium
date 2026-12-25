@@ -56,7 +56,7 @@ host_token = ""                   # 空的 = 不使用
 admin_token = ""                  # 空的 = 不使用
 multi_user = "off"                # off | optional | required
 registration = "admin_only"       # open | invite_only | admin_only
-loopback_bypass = true            # 這台電腦不用主機權杖
+loopback_bypass = true            # 這台電腦不用主機 token
 session_expire_hours = 2160       # 90 天沒使用才需要重新登入
 session_idle_minutes = 0          # 0 = 不使用這項限制
 bcrypt_rounds = 12                # 密碼雜湊的強度

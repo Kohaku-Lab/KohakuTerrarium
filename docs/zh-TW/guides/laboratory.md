@@ -357,7 +357,7 @@ bravo_cfg = AgentConfig(name="bravo", system_prompt="You review.")
 alpha = await service.add_creature(alpha_cfg, on_node="worker-1")
 bravo = await service.add_creature(bravo_cfg, on_node="worker-2")
 
-# 跨機器連接：兩邊都會有這個頻道，一邊送、一邊收，
+# 跨電腦連接：兩邊都會有這個頻道，一邊送、一邊收，
 # 主機也會記下它們連在一起。
 result = await service.connect(alpha.creature_id, bravo.creature_id)
 print(result.channel, result.delta_kind)  # "alpha_to_bravo", "cross_node"
@@ -498,7 +498,7 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 # 在主機上
 curl http://localhost:8001/api/lab/status          # 連線中的 worker，以及離線的
 curl http://localhost:8001/api/runtime/graph \
-  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和它的機器
+  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和它在哪台電腦
 ```
 
 worker 連上卻看不到生物：看 worker 那邊終端機輸出。啟動錯誤多以 WARNING 寫在 worker 那邊、主機 log 沒有。
