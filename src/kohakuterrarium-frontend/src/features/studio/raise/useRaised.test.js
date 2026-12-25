@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 import { flushPromises, mount } from "@vue/test-utils"
 
+import { useAutosave } from "@/features/studio/design/useAutosave"
 import { creatureAPI, raiseAPI, validateAPI } from "@/features/studio/store/api"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
@@ -127,6 +128,70 @@ describe("what is typed before the page hears of the new name", () => {
       "Mine.",
       true,
     ])
+  })
+})
+
+describe("a save that is not answered", () => {
+  /** The page as it saves by itself; `answers` are what the server does with each save. */
+  async function saving(...answers) {
+    vi.useFakeTimers()
+    vi.spyOn(validateAPI, "creature").mockResolvedValue({ ok: true })
+    vi.spyOn(creatureAPI, "save").mockImplementation(async (name, { config, prompts }) => {
+      const answer = answers.shift() || {}
+      if (answer.written !== false) written(config.description)
+      if (answer.fails) throw answer.fails
+      return { name, path: "C:\\work\\creatures\\tea", config, prompts }
+    })
+    let raised
+    mount({
+      setup() {
+        raised = useRaised(() => "tea", { moved: () => {} })
+        useAutosave(raised)
+        return () => null
+      },
+    })
+    await raised.reload()
+    return { raised, creature: useStudioCreatureStore() }
+  }
+  afterEach(() => vi.useRealTimers())
+  const lost = new Error("Network Error")
+
+  it.each([
+    ["changed further", "Second.", "Second."],
+    ["changed back", "Brews.", "Brews."],
+    ["left as it is", "First.", "First."],
+  ])("and was written is no change of others, when the user has it %s", async (_, then, kept) => {
+    const { raised, creature } = await saving({ fails: lost })
+    creature.patch("description", "First.")
+    await vi.advanceTimersByTimeAsync(1000)
+    expect([creature.refusal?.message, disk.description]).toEqual(["Network Error", "First."])
+    creature.patch("description", then)
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(raised.differs.value).toBe(false)
+    expect([creature.config.description, disk.description]).toEqual([kept, kept])
+    expect([creature.dirty, creature.refusal]).toEqual([false, null])
+  })
+
+  it("still asks when others changed the same thing after it", async () => {
+    const { raised, creature } = await saving({ fails: lost })
+    creature.patch("description", "First.")
+    await vi.advanceTimersByTimeAsync(1000)
+    written("Theirs.")
+    creature.patch("description", "Second.")
+    await vi.advanceTimersByTimeAsync(9000)
+    expect([raised.differs.value, disk.description]).toEqual([true, "Theirs."])
+  })
+
+  it.each([
+    ["could not write", 500, "Mine."],
+    ["does not take", 400, "Brews."],
+  ])("is tried again by itself for what the server %s: %i", async (_, status, there) => {
+    const fails = Object.assign(new Error("config.yaml"), { status })
+    const { creature } = await saving({ fails, written: false })
+    creature.patch("description", "Mine.")
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(disk.description).toBe(there)
+    expect(!!creature.refusal).toBe(there !== "Mine.")
   })
 })
 

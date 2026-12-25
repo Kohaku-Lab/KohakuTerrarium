@@ -327,6 +327,13 @@ WORDS = {
         "화면 다시 그리기",
         "Bildschirm neu zeichnen",
     ),
+    "Back to the shell for a while": (
+        "先回到 shell",
+        "先回到 shell",
+        "いったんシェルに戻る",
+        "잠시 셸로 돌아가기",
+        "Vorübergehend zurück zur Shell",
+    ),
     "All keys": (
         "所有按鍵",
         "所有按键",

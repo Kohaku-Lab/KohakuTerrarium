@@ -113,14 +113,14 @@ async def test_the_browser_opens_unless_the_caller_shows_the_page(issuer, monkey
 
 async def test_with_one_port_taken_the_other_is_used_and_with_both_the_code(issuer):
     with occupied(browser.PORTS[0]):
-        person = _Person()
-        await person.sign_in()
-        assert f":{browser.PORTS[1]}/" in query_of(person.url)["redirect_uri"]
         with occupied(browser.PORTS[1]):
             person = _Person()
             await person.sign_in(way="browser")
-    assert person.url == ""
-    assert person.codes == [(f"{issuer.url}/codex/device", "ABCD-1234", 900)]
+        assert person.url == ""
+        assert person.codes == [(f"{issuer.url}/codex/device", "ABCD-1234", 900)]
+        person = _Person()
+        await person.sign_in()
+        assert f":{browser.PORTS[1]}/" in query_of(person.url)["redirect_uri"]
 
 
 @pytest.mark.parametrize(
