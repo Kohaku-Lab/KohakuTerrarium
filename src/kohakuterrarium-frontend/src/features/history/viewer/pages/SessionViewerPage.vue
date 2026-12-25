@@ -143,7 +143,7 @@ const openedWith = getRuntimeScope()
 async function readAgain() {
   const name = sessionName.value
   const called = displayName.value
-  if (props.live || away.value || openedWith !== getRuntimeScope() || detail.name !== name || detail.metaStatus !== "success") return
+  if (props.live || away.value || openedWith !== getRuntimeScope() || detail.name !== name || !["success", "error"].includes(detail.metaStatus)) return
   await detail.loadMeta()
   if (sessionName.value !== name) return
   if (gone.value) {

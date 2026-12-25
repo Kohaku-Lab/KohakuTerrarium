@@ -45,6 +45,21 @@ describe("toolArgPieces", () => {
     expect(text({ name: "grep", args: { path: "src", pattern: "low" } })).toBe("low path=src")
   })
 
+  it.each([
+    [
+      "group_add_node",
+      { config_path: "@a/creatures/general", task: "Write the texts", name: "writer" },
+      "writer · Write the texts config_path=@a/creatures/general",
+    ],
+    ["group_add_node", { config_path: "./tester" }, "config_path=./tester"],
+    ["group_send", { message: "Is it ready?", to: "writer" }, "writer · Is it ready?"],
+    ["group_channel", { channel: "shop", action: "create" }, "create shop"],
+    ["group_control_node", { creature_id: "writer", action: "pause" }, "pause writer"],
+  ])("says a call of %s as one reads it, live and saved", (name, args, said) => {
+    expect(text({ name, args })).toBe(said)
+    expect(text({ name, args: JSON.stringify(args) })).toBe(said)
+  })
+
   it("names only what a tool with its own card made", () => {
     const html = "<h1>x</h1>"
     expect(text({ name: "show_app", args: { title: "Plan", html } })).toBe("Plan")
