@@ -24,7 +24,7 @@
 
       <EarlyRows touch />
       <template v-if="open.length">
-        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="openCount(open)" />
+        <LabCap :title="t(items.length ? 'touch.lab.waiting' : 'question.list')" :count="waiting.count.value" />
         <WaitingRow v-for="item in open" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
@@ -104,7 +104,6 @@ import { GO } from "@/features/shell/touch/inList"
 import PromptSheet from "@/features/shell/waiting/PromptSheet.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { openCount } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useShellKind } from "@/platform/device/useShellKind"
 import EarlyRows from "@/features/shell/rail/EarlyRows.vue"

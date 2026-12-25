@@ -36,6 +36,8 @@ import { useSplitDrag } from "@/features/shell/tabs/strip/useSplitDrag"
 import { extensionTabMeta } from "@/ext/host/registry"
 import { GemIcon } from "@/features/gems/lazy"
 import { attentionForScope, subscribeAttention } from "@/features/attention/store/attention"
+import { asksOf } from "@/features/shell/waiting/asks"
+import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
@@ -111,6 +113,7 @@ function onPointerDown(event) {
   })
 }
 const prefs = useAttentionPrefs()
+const waiting = useWaiting()
 const drag = useSplitDrag()
 const tabStyle = computed(() => {
   const style = {}
@@ -133,7 +136,7 @@ const badge = computed(() => {
   attentionTick.value
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
-  if (summary.pending && prefs.state.inputRequiredBadge) return "!"
+  if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "!"
   if (summary.completed && prefs.state.completionBadge) return "●"
   return ""
 })

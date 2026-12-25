@@ -417,7 +417,7 @@ function onGlobalKeydown(e) {
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), sendBeside: composer.sendBeside }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), toEnd: jumpToLatest, sendBeside: composer.sendBeside }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions

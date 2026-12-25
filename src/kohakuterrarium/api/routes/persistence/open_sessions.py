@@ -608,7 +608,22 @@ async def open_session_rows(
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
                 row["questions"], row["stopped_drives"] = [], []
+    for row in rows:
+        row["to_decide"] = _to_decide(row)
     return rows
+
+
+def _to_decide(row: dict[str, Any]) -> int:
+    """How much waits for the user in a session: every surface shows this number."""
+    held = row.get("waiting") or ()
+    asks = {ask["creature"]: ask.get("count") or 1 for ask in row.get("asks") or ()}
+    beside = [
+        one
+        for one in row.get("questions") or ()
+        if not (one.get("wait") and one.get("creature") in held)
+    ]
+    stopped = row.get("stopped_drives") or ()
+    return sum(asks.get(name, 1) for name in held) + len(beside) + len(stopped)
 
 
 def shared_open_list(
