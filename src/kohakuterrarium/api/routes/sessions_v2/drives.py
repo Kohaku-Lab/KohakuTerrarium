@@ -21,7 +21,8 @@ from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_r
 from kohakuterrarium.studio.sessions.drives.kept import (
     kept_drives,
     parts_of,
-    reader_of,
+    read_drive,
+    read_running,
 )
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef
@@ -178,7 +179,11 @@ async def _live_rows(
     service: TerrariumService, graph_id: str, **asked: Any
 ) -> list[dict[str, Any]]:
     try:
-        return await _drives.list_records(service, graph_id=graph_id, **asked)
+        return await read_running(
+            service,
+            graph_id,
+            lambda source: _drives.list_records(source, graph_id=graph_id, **asked),
+        )
     except DriveError as exc:
         if "Drive runtime is not enabled" not in str(exc):
             raise
@@ -221,14 +226,18 @@ async def get_drive(
 ):
     """Return full Drive detail or an ACL-redacted row."""
     actor, is_privileged, _ = principal
-    async with reader_of(service, session_id, drive_id) as source:
-        record = await _drives.get_record(
+    record = await read_drive(
+        service,
+        session_id,
+        drive_id,
+        lambda source: _drives.get_record(
             source,
             drive_id,
             actor=actor,
             is_privileged=is_privileged,
             graph_id=session_id,
-        )
+        ),
+    )
     if record is None:
         raise HTTPException(404, f"drive {drive_id!r} not found")
     return record
@@ -243,14 +252,18 @@ async def list_deliveries(
 ):
     """Return ACL-gated retry, recovery, and dead-letter history."""
     actor, is_privileged, _ = principal
-    async with reader_of(service, session_id, drive_id) as source:
-        found = await _drives.list_deliveries_records(
+    found = await read_drive(
+        service,
+        session_id,
+        drive_id,
+        lambda source: _drives.list_deliveries_records(
             source,
             drive_id,
             actor=actor,
             is_privileged=is_privileged,
             graph_id=session_id,
-        )
+        ),
+    )
     return {"deliveries": found}
 
 
@@ -263,14 +276,18 @@ async def list_progress(
 ):
     """Return ACL-gated, append-only progress observations."""
     actor, is_privileged, _ = principal
-    async with reader_of(service, session_id, drive_id) as source:
-        found = await _drives.list_progress_records(
+    found = await read_drive(
+        service,
+        session_id,
+        drive_id,
+        lambda source: _drives.list_progress_records(
             source,
             drive_id,
             actor=actor,
             is_privileged=is_privileged,
             graph_id=session_id,
-        )
+        ),
+    )
     return {"progress": found}
 
 
@@ -283,14 +300,18 @@ async def list_audit(
 ):
     """Return the ACL-gated canonical mutation history."""
     actor, is_privileged, _ = principal
-    async with reader_of(service, session_id, drive_id) as source:
-        found = await _drives.list_audit_records(
+    found = await read_drive(
+        service,
+        session_id,
+        drive_id,
+        lambda source: _drives.list_audit_records(
             source,
             drive_id,
             actor=actor,
             is_privileged=is_privileged,
             graph_id=session_id,
-        )
+        ),
+    )
     return {"audit": found}
 
 

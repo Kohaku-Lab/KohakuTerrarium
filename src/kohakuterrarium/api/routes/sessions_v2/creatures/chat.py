@@ -12,7 +12,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from kohakuterrarium.api.answers.json_response import json_response
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
-    place_to_read,
+    read_creature,
     resolve_creature_id,
 )
 from kohakuterrarium.api.routing import Router
@@ -302,7 +302,7 @@ async def creature_history(
 
     Unbounded full-log reads (``paged=false`` or ``limit=0``) are rejected.
     ``shared_paths=true`` sends each branch path once, beside the events.
-    While the creature's machine is away, it is what this server keeps of it.
+    While the creature cannot answer, it is what its session file here has.
     Numeric ``since_event_id`` is rejected; use opaque before/after cursors.
     """
     try:
@@ -375,10 +375,13 @@ async def _paged_history(
         **options,
     }
     try:
-        cid, copy = await place_to_read(service, session_id, creature_id)
-        if copy is not None:
-            return await copy.page(**wanted)
-        return await service.chat_history_page(cid, **wanted)
+        return await read_creature(
+            service,
+            session_id,
+            creature_id,
+            lambda cid: service.chat_history_page(cid, **wanted),
+            lambda copy: copy.page(**wanted),
+        )
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except ValueError as exc:
@@ -406,11 +409,13 @@ async def creature_history_detail(
             )
         else:
             record = {"stream": stream, "ref": ref, "history_id": history_id}
-            cid, copy = await place_to_read(service, session_id, creature_id)
-            if copy is not None:
-                detail = await copy.detail(**record)
-            else:
-                detail = await service.chat_history_detail(cid, **record)
+            detail = await read_creature(
+                service,
+                session_id,
+                creature_id,
+                lambda cid: service.chat_history_detail(cid, **record),
+                lambda copy: copy.detail(**record),
+            )
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (NotFoundError, KeyError) as exc:
@@ -433,13 +438,16 @@ async def creature_event(
     calls this to load the full ``output``/``result`` of one event.
     """
     try:
-        cid, copy = await place_to_read(service, session_id, creature_id)
-        if copy is not None:
-            return await json_response(await copy.event(event_id))
-        event = await service.node_call(
-            "creatures.event",
-            {"creature_id": cid, "event_id": event_id},
-            creature=cid,
+        event = await read_creature(
+            service,
+            session_id,
+            creature_id,
+            lambda cid: service.node_call(
+                "creatures.event",
+                {"creature_id": cid, "event_id": event_id},
+                creature=cid,
+            ),
+            lambda copy: copy.event(event_id),
         )
     except KeyError as exc:
         raise HTTPException(404, error_text(exc)) from exc

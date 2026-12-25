@@ -28,7 +28,7 @@ class OfflineDriveSnapshot:
         self,
         connection: sqlite3.Connection,
         tempdir: tempfile.TemporaryDirectory[str],
-        writer_lock: FileLock,
+        writer_lock: FileLock | None = None,
     ) -> None:
         self.connection = connection
         self._tempdir = tempdir
@@ -41,7 +41,8 @@ class OfflineDriveSnapshot:
             try:
                 self._tempdir.cleanup()
             finally:
-                self._writer_lock.release()
+                if self._writer_lock is not None:
+                    self._writer_lock.release()
 
 
 def _with_journal(sidecar: Path, folder: Path) -> Path:
@@ -143,6 +144,13 @@ def open_offline_drive_snapshot(
         raise
 
 
+def open_running_drive_snapshot(
+    sidecar_path: str | Path, *, busy_timeout_ms: int
+) -> OfflineDriveSnapshot:
+    """The same of a sidecar that another process has open and may write to."""
+    return OfflineDriveSnapshot(*_backup_snapshot(Path(sidecar_path), busy_timeout_ms))
+
+
 def count_drives(session_path: str | Path, busy_timeout_ms: int = 1000) -> int:
     """How many Drives of any status a closed session has; 0 without a sidecar."""
     sidecar = Path(f"{session_path}.drives")
@@ -163,4 +171,5 @@ __all__ = [
     "DriveSidecarMissingError",
     "OfflineDriveSnapshot",
     "open_offline_drive_snapshot",
+    "open_running_drive_snapshot",
 ]

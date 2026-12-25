@@ -18,13 +18,14 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     machine_of,
     place_to_read,
+    read_creature,
     resolve_creature_id,
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
 from kohakuterrarium.session.machines.holder import HOST_NODE
-from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, kept_copies
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import kept_copies
 from kohakuterrarium.studio.persistence.artifacts.source import pearl_source
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import creature_graph_id, creatures_in
@@ -94,17 +95,16 @@ def _branch_view(raw: str | None) -> dict | None:
 
 
 async def _read(service: TerrariumService, session_id: str, creature_id: str, op, **kw):
-    """Read pearls where the creature lives, or here while its machine is away."""
-    place = await place_to_read(service, session_id, creature_id)
-    return await _read_at(service, *place, op, **kw)
-
-
-async def _read_at(
-    service: TerrariumService, cid: str, copy: KeptCopy | None, op: str, **kw
-) -> dict:
-    if copy is not None:
-        return await _answer(getattr(copy, op)(**kw))
-    return await _answer(getattr(service, op)(cid, **kw))
+    """Read pearls where the creature lives, or here while it cannot answer."""
+    return await _answer(
+        read_creature(
+            service,
+            session_id,
+            creature_id,
+            lambda cid: getattr(service, op)(cid, **kw),
+            lambda copy: getattr(copy, op)(**kw),
+        )
+    )
 
 
 async def _call(service: TerrariumService, session_id: str, creature_id: str, op, **kw):
@@ -219,7 +219,9 @@ async def read_pearl_content(
     if source is not None:
         answer = file_answer(source, request.headers)
     else:
-        found = await _read_at(service, cid, copy, "read_pearl_content", **named)
+        found = await _read(
+            service, session_id, creature_id, "read_pearl_content", **named
+        )
         media_type = found["media_type"]
         headers = untrusted_content_headers(media_type)
         answer = Response(found["content"], media_type=media_type, headers=headers)

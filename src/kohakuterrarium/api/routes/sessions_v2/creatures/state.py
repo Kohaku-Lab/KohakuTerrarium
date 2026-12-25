@@ -23,11 +23,12 @@ from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.errors import KTError, WorkspaceMoveError
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     machine_of,
-    place_to_read,
+    read_creature,
     resolve_creature_id,
 )
 from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.modules.plugin.base import PluginLockedError
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy
 from kohakuterrarium.studio.sessions.creature.times import drop_check, set_check
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
@@ -68,13 +69,16 @@ async def get_scratchpad(
     creature_id: str,
     service: TerrariumService = Depends(get_service),
 ):
-    """Its entries by name; while its machine is away, the notes this server has."""
-    cid, copy = await place_to_read(service, session_id, creature_id)
-    if copy is not None:
+    """Its entries by name; while it cannot answer, the notes its session file has."""
+
+    async def kept(copy: KeptCopy) -> dict[str, str]:
         notes = (await copy.memory())["notes"]
         return {n["name"]: n["text"] for n in notes if n["where"] == SESSION}
+
     try:
-        return await service.get_scratchpad(cid)
+        return await read_creature(
+            service, session_id, creature_id, service.get_scratchpad, kept
+        )
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
 

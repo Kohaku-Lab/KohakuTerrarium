@@ -8,14 +8,17 @@ their sessions this machine has mirrored files.
 import asyncio
 import time
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
 from kohakuterrarium.terrarium.multi_node.own.directory import KnownGraph, OwnDirectory
+from kohakuterrarium.terrarium.multi_node.own.held_up import unless_held_up
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -46,6 +49,34 @@ async def ask_live(service: Any, operation: str, name: str, **args: Any) -> Any:
     if node is None:
         raise SessionNotLiveError(f"Session is not running: {name}")
     return await service.node_call(operation, {"name": name, **args}, node=node)
+
+
+async def read_live(service: Any, operation: str, name: str, **args: Any) -> Any:
+    """:func:`ask_live` for what changes nothing.
+
+    While the node process is held up it raises :class:`SessionNotLiveError` too, also
+    for a session that runs: its file has all but the last moment.
+    """
+    ask = partial(ask_live, service, operation, name, **args)
+    directory = directory_of(service)
+    if directory is None:
+        return await ask()
+
+    async def from_file() -> None:
+        raise SessionNotLiveError(f"Session does not answer: {name}")
+
+    return await unless_held_up(directory, ask, from_file)
+
+
+def running_file(service: Any, name: str) -> Path | None:
+    """The file of the session ``name`` that the node process here runs, by its report."""
+    directory = directory_of(service)
+    if directory is None:
+        return None
+    if (path := directory.path(name)) is not None:
+        return path
+    paths = map(directory.path, directory.graphs)
+    return next((p for p in paths if p and normalize_session_stem(p) == name), None)
 
 
 class Elsewhere(NamedTuple):
@@ -103,8 +134,8 @@ _last_facts: WeakKeyDictionary[Any, _LastFacts] = WeakKeyDictionary()
 async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     """``sessions.live_facts`` of that node; nothing when there is none.
 
-    A node process that is busy, starts again or is stopped holds up no list: then it
-    is what it said last. It gets a little longer once for each change it reports.
+    A node process that is held up or stopped holds up no list: then it is what it said
+    last. It gets a little longer once for each change it reports.
     """
     node = files_node(service)
     if node is None:
@@ -118,10 +149,12 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     changed = not _same(last.waited_for, reported)
     if last.asking is None or last.asking.done():
         last.ask(service, node, reported)
-    elif known and not changed:
+    elif directory.is_held_up or (known and not changed):
         # It has not answered the last one who asked.
-        return last.facts
-    if not known:
+        return _with_reported(last.facts, directory)
+    if directory.is_held_up:
+        patience = KNOWN_SECONDS
+    elif not known:
         patience = NEW_SECONDS
     else:
         patience = CHANGED_SECONDS if changed else KNOWN_SECONDS
@@ -133,8 +166,14 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
             last.ask(service, node, reported)
         await asyncio.wait({last.asking}, timeout=max(0.0, until - time.monotonic()))
         last.waited_for = reported
-    missing = directory.graphs.keys() - last.facts.keys()
-    return {**last.facts, **{one: _reported(directory, one) for one in missing}}
+    return _with_reported(last.facts, directory)
+
+
+def _with_reported(
+    facts: dict[str, dict[str, Any]], directory: OwnDirectory
+) -> dict[str, dict[str, Any]]:
+    missing = directory.graphs.keys() - facts.keys()
+    return {**facts, **{one: _reported(directory, one) for one in missing}}
 
 
 def _reported(directory: OwnDirectory, graph_id: str) -> dict[str, Any]:
@@ -157,5 +196,7 @@ __all__ = [
     "ask_live",
     "files_node",
     "live_facts",
+    "read_live",
+    "running_file",
     "written_elsewhere",
 ]

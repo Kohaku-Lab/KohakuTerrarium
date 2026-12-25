@@ -606,6 +606,8 @@ class RemoteSession(FrameDispatch):
                 await held.read(ask, anew)
                 self.undrawn.discard(creature.creature_id)
                 creature.agent._branch_view = dict(held.branches)
+                if held.in_turn is not None:
+                    creature.agent.processing = held.in_turn
                 if held.answered or absence_of(creature) is not None:
                     held.answered = await self.answers_held(creature)
         except RemoteError as exc:

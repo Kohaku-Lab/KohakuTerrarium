@@ -327,6 +327,19 @@ def _keepers(client):
     return sorted((row["kept_by"] for row in rows), key=bool)
 
 
+@contextmanager
+def _held_up(keeper):
+    """The process of the creatures answers nothing until the end of the block."""
+    process = psutil.Process(keeper.status.pid)
+    process.suspend()
+    try:
+        _until(lambda: keeper.status.state == keeper_module.BUSY)
+        yield
+    finally:
+        process.resume()
+        _until(lambda: keeper.status.state == keeper_module.READY)
+
+
 def _state_of(client, gem):
     return client.get(f"/api/gems/{gem}").json().get("state")
 
@@ -760,6 +773,33 @@ class TestNodeProcessIntegration:
             assert client.post(f"{creature}/go-on").json() == {"going": False}
             (row,) = [r for r in get("/api/sessions/open") if r["runtime_id"] == sid]
             assert (row["cut_off"], row["to_decide"]) == ([], 0)
+            # While one step holds it up, all that is saved can be read.
+            made = client.post(
+                f"/api/sessions/{sid}/drives",
+                json={"kind": "goal", "title": "Tides", "spec": {"objective": "x"}},
+            )
+            assert made.status_code == 200, made.text
+            # What only the process knows is what it said last.
+            assert "settings" in get(f"{creature}/asking") and get("/api/gems")
+            with _held_up(keeper):
+                saved_words = {
+                    f"{creature}/history": "back again",
+                    f"/api/sessions/{sid}/history/{one['name']}": "back again",
+                    f"/api/sessions/{sid}/search?q=again&mode=fts": "back again",
+                    f"/api/sessions/{sid}/summary?only=subagents": "left",
+                    f"/api/sessions/{sid}/drives": "Tides",
+                    f"{creature}/memory": "notes",
+                    f"{creature}/asking": "settings",
+                    "/api/gems": "ruby",
+                }
+                began = time.monotonic()
+                for url, words in saved_words.items():
+                    answer = client.get(url)
+                    assert answer.status_code == 200, (url, answer.text)
+                    assert words in answer.text, (url, answer.text[:300])
+                # The chat opens at once, and not when the process may be there again.
+                with client.websocket_connect(chat):
+                    assert time.monotonic() - began < 10
             # What was asked for as the process ended is told in words, not as a failure.
             asked = {
                 "/api/sessions/active/creature": {

@@ -50,6 +50,7 @@ from kohakuterrarium.terrarium.drive.requests import DriveQuery, DriveTransition
 from kohakuterrarium.terrarium.drive.snapshot.saved import (
     OfflineDriveSnapshot,
     open_offline_drive_snapshot,
+    open_running_drive_snapshot,
 )
 from kohakuterrarium.terrarium.drive.store.migration import (
     _migrate_same_file_drives,
@@ -416,12 +417,14 @@ class SqliteDriveRepository(BaseDriveRepository):
         busy_timeout_ms: int = 5000,
         read_only: bool = False,
         offline_session_path=None,
+        beside_writer: bool = False,
     ) -> None:
         super().__init__(clock=clock, id_factory=id_factory)
         self._path = str(path)
         self._busy_timeout_ms = busy_timeout_ms
         self._read_only = read_only
         self._offline_session_path = offline_session_path
+        self._beside_writer = beside_writer
         self._snapshot: OfflineDriveSnapshot | None = None
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="drive")
         self._conn: sqlite3.Connection | None = None
@@ -520,13 +523,15 @@ class SqliteDriveRepository(BaseDriveRepository):
         hold.take()
 
     def _open_conn_readonly(self) -> None:
-        if self._offline_session_path is None:
+        busy = self._busy_timeout_ms
+        if self._beside_writer:
+            snapshot = open_running_drive_snapshot(self._path, busy_timeout_ms=busy)
+        elif self._offline_session_path is None:
             raise DriveConflictError("offline session path is required for saved reads")
-        snapshot = open_offline_drive_snapshot(
-            self._offline_session_path,
-            self._path,
-            busy_timeout_ms=self._busy_timeout_ms,
-        )
+        else:
+            snapshot = open_offline_drive_snapshot(
+                self._offline_session_path, self._path, busy_timeout_ms=busy
+            )
         conn = snapshot.connection
         try:
             self._validate_existing_schema(conn)
@@ -648,6 +653,16 @@ def open_drive_repository_readonly(sidecar_path, *, session_path):
         read_only=True,
         busy_timeout_ms=_READONLY_BUSY_TIMEOUT_MS,
         offline_session_path=session_path,
+    )
+
+
+def open_running_drive_repository(sidecar_path) -> SqliteDriveRepository:
+    """What a sidecar has now that another process has open; only for reads."""
+    return SqliteDriveRepository(
+        sidecar_path,
+        read_only=True,
+        busy_timeout_ms=_READONLY_BUSY_TIMEOUT_MS,
+        beside_writer=True,
     )
 
 

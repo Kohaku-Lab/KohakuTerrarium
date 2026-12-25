@@ -23,7 +23,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, read_live
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
@@ -83,7 +83,7 @@ async def _status_of(
     service: TerrariumService, name: str, path: Path
 ) -> dict[str, Any]:
     with suppress(SessionNotLiveError):
-        return await ask_live(service, "sessions.search_status", name)
+        return await read_live(service, "sessions.search_status", name)
     return await run_in_persistence_executor(_index_status, path)
 
 

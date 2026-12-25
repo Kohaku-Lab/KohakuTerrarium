@@ -41,7 +41,7 @@ from kohakuterrarium.studio.node.sessions.changing import recipe
 from kohakuterrarium.studio.persistence.resume import resume
 from kohakuterrarium.studio.sessions.live import after_start
 from kohakuterrarium.terrarium.multi_node.group import node as group_parts
-from kohakuterrarium.terrarium.service.node.registry import offer_later
+from kohakuterrarium.terrarium.service.node.registry import let_last, offer_later
 
 _MODULES: tuple[ModuleType, ...] = (
     chat,
@@ -310,6 +310,11 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 
 for _module, (_names, _streams) in LATER.items():
     offer_later(_module, operations=_names, streams=_streams)
+
+# The lists a page begins with, and what only the process knows of an open session.
+let_last(
+    "approvals.of_one", "audit.look", "gems.list", "rooms.states", "symbionts.list"
+)
 
 
 def load() -> tuple[str, ...]:
