@@ -23,6 +23,7 @@ from kohakuterrarium.core.conversation.continuation import (
 from kohakuterrarium.llm.media.reference import file_reference_path, session_media_path
 from kohakuterrarium.session.history.replay import select_live_event_ids
 from kohakuterrarium.session.resume.build import build_conversation
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.records.snapshot import (
     save_agent_snapshot,
     snapshot_tag,
@@ -120,9 +121,8 @@ def inspect_history_images(
             continue
         key = (event.get("turn_index"), event.get("branch_id"))
         if event.get("type") in {"tool_call", "subagent_call"} and _pair(event):
-            job_id = event.get("call_id") or event.get("job_id")
-            if job_id:
-                origins.setdefault(str(job_id), set()).add(key)
+            if job_id := job_of(event):
+                origins.setdefault(job_id, set()).add(key)
         if event.get("type") == "processing_start":
             ended.discard(key)
         if event.get("type") == "processing_end":

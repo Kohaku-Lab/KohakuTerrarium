@@ -418,6 +418,8 @@ class TestStudio:
         assert Path(theirs["root"]) == host.root / "users" / "2" / "project"
         shared = boss.post(self.OPEN, json={"path": "@"}).json()
         assert Path(shared["root"]) == host.root / "project"
+        hers = tess.post(self.OPEN, json={"path": "@"}).json()
+        assert Path(hers["root"]) == host.root / "users" / "4" / "project"
 
         made = ann.post("/api/studio/creatures", json={"name": "helper"})
         assert made.is_success, made.text
@@ -474,6 +476,7 @@ class TestStudio:
         app = _app()
         ann, tess = _as(app, ANN), _as(app, TESS)
         about = {"name": "crew", "on_update": "kept", "shared": True, "linked": False}
+        about["copy_shared"] = False
         for client, writable in ((ann, False), (tess, True)):
             opened = client.post(self.OPEN, json={"path": "@crew"}).json()
             assert opened["package"] == about | {"writable": writable}
@@ -515,6 +518,12 @@ class TestStudio:
         body = {"kind": "tools", "name": "knock"}
         second = ann.post("/api/registry/crew/copy", json=body).json()
         assert (first["name"], second["path"]) == ("knock", "modules/tools/knock-2.py")
+        # The copy is read and changed where the answer says, by its owner alone.
+        copy = f"/api/registry/{second['package']}/files/{second['path']}"
+        saved = ann.put(copy, json={"content": "# mine\n"})
+        assert saved.is_success, saved.text
+        assert ann.get(copy).json()["content"] == "# mine\n"
+        assert _as(_app(), BEN).get(copy).status_code == 404
         mine = host.root / "users" / "1" / "project" / "modules" / "tools"
         assert sorted(p.name for p in mine.iterdir()) == [
             "knock-2.md",

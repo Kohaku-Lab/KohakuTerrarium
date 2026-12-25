@@ -16,13 +16,17 @@ from kohakuterrarium.api.push.devices import PushDevice, PushDevices
 from kohakuterrarium.api.push.keys import PushKeys
 from kohakuterrarium.api.push.pages import OpenPages
 from kohakuterrarium.api.push.proofs import still_holds
-from kohakuterrarium.api.push.sender import PushSender, Sent
-from kohakuterrarium.api.push.told import Told
-from kohakuterrarium.api.push.watch import AccountWatch
 from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Needed from the first device on.
+PushSender = deferred("kohakuterrarium.api.push.sender:PushSender")
+Sent = deferred("kohakuterrarium.api.push.sender:Sent")
+Told = deferred("kohakuterrarium.api.push.told:Told")
+AccountWatch = deferred("kohakuterrarium.api.push.watch:AccountWatch")
 
 
 class Push:
@@ -37,7 +41,7 @@ class Push:
         self.keys = PushKeys(folder / "key.json")
         self.devices = PushDevices(folder / "devices.json", clock)
         self.pages = OpenPages(self._wake)
-        self._sender = PushSender(self.keys)
+        self._sender: PushSender | None = None
         self._watches: dict[int | None, AccountWatch] = {}
         self._runs = False
 
@@ -104,7 +108,7 @@ class Push:
         account = await run_in_io_executor(_account, user)
         return [] if user and account is None else await keeper.ask(account, "list")
 
-    async def send(self, device: PushDevice, text: bytes, **how: Any) -> Sent:
+    async def send(self, device: PushDevice, text: bytes, **how: Any) -> "Sent":
         """Send to a device that is still switched on and would still get in."""
         known = await run_in_io_executor(self.devices.get, device.id)
         if known is None or known.user != device.user:
@@ -112,6 +116,8 @@ class Push:
         if not await run_in_io_executor(still_holds, self._state, known):
             await run_in_io_executor(self.devices.remove, known.id)
             return Sent(gone=True)
+        if self._sender is None:
+            self._sender = PushSender(self.keys)
         sent = await self._sender.send(known, text, **how)
         if sent.gone:
             await run_in_io_executor(self.devices.remove, known.id)

@@ -15,12 +15,14 @@ vi.mock("@/features/accounts/store/authApi", () => {
     tokenStatus: vi.fn(),
     rotateHostToken: vi.fn(),
     rotateAdminToken: vi.fn(),
+    setContact: vi.fn(),
   }
   return { authApi, default: authApi }
 })
 
 import SecurityPane from "./SecurityPane.vue"
 import { authApi } from "@/features/accounts/store/authApi"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { _resetHostsStorageForTests } from "@/platform/hosts/hosts"
 
 let storage
@@ -50,6 +52,24 @@ beforeEach(() => {
 afterEach(() => {
   document.body.innerHTML = ""
   vi.restoreAllMocks()
+})
+
+it("keeps the line that says whom to ask", async () => {
+  const auth = useAuthStore()
+  auth.capabilitiesByHost = { _same_origin: { contact: "Ann" } }
+  authApi.setContact.mockResolvedValue({ contact: "Ann, room 4" })
+  vi.spyOn(auth, "check").mockImplementation(async () => {
+    auth.capabilitiesByHost = { _same_origin: { contact: "Ann, room 4" } }
+  })
+  const wrapper = await mountPane()
+  const [field, save] = ["text", "save"].map((part) => wrapper.get(`[data-test=contact-${part}]`))
+  expect(field.element.value).toBe("Ann")
+  expect(save.element.disabled).toBe(true)
+  await field.setValue("Ann,  room 4")
+  await wrapper.get("[data-test=contact]").trigger("submit")
+  await flushPromises()
+  expect(authApi.setContact).toHaveBeenCalledWith("Ann,  room 4")
+  expect(field.element.value).toBe("Ann, room 4")
 })
 
 async function mountPane() {

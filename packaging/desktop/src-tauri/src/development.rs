@@ -104,7 +104,7 @@ pub fn watch_owner(app: tauri::AppHandle) -> Result<(), String> {
             std::thread::sleep(std::time::Duration::from_secs(1));
             if owner_start(&mut system, pid) != Some(started) {
                 app.state::<Backend>().stop();
-                app.exit(1);
+                crate::leave::exit(&app, 1);
                 break;
             }
         }

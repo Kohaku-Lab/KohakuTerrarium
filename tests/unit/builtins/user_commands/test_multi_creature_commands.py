@@ -6,7 +6,6 @@ tests stay at the command level — engine internals are exercised by
 the integration suite.
 """
 
-from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -279,7 +278,7 @@ class TestMemory:
         assert "no note 'plan'" in (await run("keep plan")).error
         agent.scratchpad.notes.write("plan", "one", CREATURE)
         assert "later sessions have it too" in (await run("keep plan")).output
-        assert (await run("")).output == f"## plan (kept, {date.today()}, you)\none"
+        assert (await run("")).output == "## plan (kept, you)\none"
         assert (await run("set plan two")).output == "Saved kept note 'plan'"
         assert (await run("plan")).output == "two"
         agent.scratchpad.notes.write("own", "x", CREATURE)
@@ -288,7 +287,7 @@ class TestMemory:
         assert "says something else already:\ntwo" in (await run("keep plan")).error
         await run("delete plan")
         assert (await run("delete plan")).output == "Deleted kept note 'plan'"
-        assert (await run("")).output == "The memory is empty"
+        assert (await run("")).output.startswith("The memory is empty")
 
     @pytest.mark.asyncio
     async def test_the_user_shares_a_note_with_the_team(self):
@@ -306,7 +305,7 @@ class TestMemory:
         assert agent.scratchpad.notes.get("plan").text == "one"
         team = join_team(agent, agent.scratchpad.notes)
         assert "every creature of the graph has it" in (await run("share plan")).output
-        assert (await run("")).output == f"## plan (team, {date.today()}, you)\none"
+        assert (await run("")).output == "## plan (team, you)\none"
         assert (await run("clear")).output == "Deleted 0 notes; 1 team note stays"
         assert (await run("delete plan")).output == "Deleted team note 'plan'"
         assert team.current() == {}

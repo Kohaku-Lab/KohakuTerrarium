@@ -1,6 +1,7 @@
 import { useAuditStore } from "@/features/settings/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { bringsOwnPhone } from "@/features/settings/remote/ownPhone"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { registerBuiltinSections } from "@/features/settings/store/settingsSectionRegistry"
@@ -53,6 +54,7 @@ const BUILTIN_SECTIONS = [
     order: 10,
     visible: () => {
       const remote = useRemoteAccessStore()
+      if (bringsOwnPhone()) return true
       return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
     },
   },

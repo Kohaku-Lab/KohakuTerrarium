@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "크리처 폴더, 테라리움 폴더 또는 @패키지/creatures/이름. 생략하면 목록에서 고릅니다",
         "Ordner einer Kreatur oder eines Terrariums, oder @paket/creatures/name; ohne Angabe wählst du aus einer Liste",
     ),
+    "How much goes into the log, which is shown in the terminal then": (
+        "日誌要記多少，指定後日誌也會顯示在終端機裡",
+        "日志要记多少，指定后日志也会显示在终端里",
+        "ログにどこまで書くか。指定するとログがターミナルにも出ます",
+        "로그에 얼마나 남길지. 지정하면 로그가 터미널에도 나옵니다",
+        "Wie viel ins Protokoll kommt; es steht dann auch im Terminal",
+    ),
     "How much goes into the log": (
         "日誌記多細",
         "日志记多细",

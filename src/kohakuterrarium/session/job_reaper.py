@@ -12,16 +12,13 @@ import time
 from typing import Any
 
 from kohakuterrarium.session.store.events.carried import is_carried
+from kohakuterrarium.session.store.events.digest import job_of
 
 REAPED_PREFIX = "jobs:reaped:"
 ARGS_LIMIT = 120
 
 _STARTS = {"tool_call": "tool", "subagent_call": "subagent"}
 _ENDS = ("tool_result", "subagent_result", "background_result")
-
-
-def _job_id(event: dict) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")
 
 
 def _torn_down(event: dict, shutdown_at: float | None) -> bool:
@@ -48,7 +45,7 @@ def unfinished_jobs(
         if not isinstance(event, dict):
             continue
         etype = event.get("type")
-        job_id = _job_id(event)
+        job_id = job_of(event)
         if not job_id:
             continue
         if is_carried(event) and etype in _STARTS:

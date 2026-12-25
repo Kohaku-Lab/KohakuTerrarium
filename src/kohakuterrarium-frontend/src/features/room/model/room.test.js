@@ -1,8 +1,10 @@
 import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { ref } from "vue"
 
 import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { roomsAPI } from "@/features/room/store/roomsApi"
 import { mountInRoom, row } from "@/features/room/testing/roomHost"
 import { terrariumAPI } from "@/platform/api/api"
 
@@ -190,12 +192,49 @@ describe("messages", () => {
   })
 })
 
+describe("what the server knows of the channel", () => {
+  const news = { last: null, new: 1, first_new: "m2", decisions: 1, decided_last: "m2" }
+
+  it("is read once its end is seen, and tells what was decided", async () => {
+    const read = vi.spyOn(roomsAPI, "read").mockResolvedValue({})
+    vi.spyOn(roomsAPI, "list").mockResolvedValue({ g1: { tasks: news } })
+    vi.spyOn(roomsAPI, "decisions").mockResolvedValue([{ message_id: "m2" }])
+    const all = [row("m1", "human", "Who?"), row("m2", "ann", "I")]
+    const { room, viewport, chat } = mountInRoom(null, {
+      rows: all,
+      chat: { landing: null, historyPageByTab: {} },
+    })
+    viewport.isNearBottom = ref(false)
+    chat.historyPageByTab = { "ch:tasks": { initialized: true } }
+    await flushPromises()
+    expect(room.firstUnread.value).toBe("m2")
+    expect(all.map(room.isDecided)).toEqual([false, true])
+    expect(read).not.toHaveBeenCalled()
+    viewport.isNearBottom.value = true
+    await flushPromises()
+    expect(read.mock.calls).toEqual([["g1", "tasks", "m2"]])
+  })
+})
+
 describe("under the last message", () => {
   it("stands who is at work, members only", () => {
     const { room, chat } = mountInRoom()
     expect(room.workingLine.value).toBe("")
     chat.processingByTab = { ann: true, bob: true, cy: true }
     expect(room.workingLine.value).toBe("Working: ann, bob")
+  })
+
+  it("stands who was asked there and answered elsewhere, not who only read along", () => {
+    const { room } = mountInRoom()
+    const both = { answeredBy: ["ann", "bob"] }
+    const called = row("m1", "human", "@ann which one?", both)
+    const toAll = row("m2", "human", "hello", both)
+    const between = row("m3", "cy", "done", both)
+    expect([called, toAll, between].map((one) => room.answeredApart(one))).toEqual([
+      ["ann"],
+      ["ann", "bob"],
+      [],
+    ])
   })
 
   it("stands that nobody hears the user, until someone listens", () => {

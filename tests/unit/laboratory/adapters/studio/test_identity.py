@@ -283,6 +283,7 @@ class TestGetCodexToken:
         monkeypatch.setattr(mod.CodexTokens, "load", classmethod(_fake_load))
         adapter = StudioIdentityAdapter(_FakeNode())
         out = await adapter._dispatch(_msg("get_codex_token"))
+        assert out["tokens"].pop("expires_in") > 0
         assert out == {
             "tokens": {
                 "access_token": "at-1",

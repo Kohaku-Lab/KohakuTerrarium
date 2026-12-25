@@ -49,7 +49,8 @@ kt web --log-level DEBUG
 
 - 默认只有这台电脑能用（`127.0.0.1`），端口是 `8001`，被占用时用下一个空着的。
 - `--dev` 是开发前端时用的，不需要先构建页面；另外运行 `npm run dev --prefix src/kohakuterrarium-frontend`，改了就会更新。[从其他装置使用](use-from-outside.md)时看到的是上一次构建的页面，所以开放之前先构建一次。
-- 按 Ctrl+C 结束。
+- 在终端里会说出网页在哪里、谁连得到、日志在哪里；加上 `--log-level` 则改为直接显示日志。
+- 按 Ctrl+C 结束，结束前会先保存会话。
 
 从原始码运行时，要先构建网页，`kt web` 才能启动：
 

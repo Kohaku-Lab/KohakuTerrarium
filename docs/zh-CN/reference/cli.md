@@ -767,7 +767,7 @@ kt web [flags]
 | `--host` | str | `127.0.0.1` | 在哪个地址上等连接。 |
 | `--port` | int | `8001` | 绑定 port。被占用会自动递增。 |
 | `--dev` | flag | （无） | 不需要先 build 前端（另外执行 `vite dev`）。 |
-| `--log-level` | 同 `kt run` | | |
+| `--log-level` | 同 `kt run` | `INFO`，写进日志文件 | 指定后，日志也会显示在终端里。 |
 
 ### `kt app`
 
