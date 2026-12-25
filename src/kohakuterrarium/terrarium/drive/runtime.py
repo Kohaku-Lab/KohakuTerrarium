@@ -58,6 +58,7 @@ from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySna
 from kohakuterrarium.terrarium.drive.split_intent import recover_split_intents
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.spawn.given import GivenAway, GivenWork
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -125,14 +126,22 @@ _SETTLE_POLL_S = 0.05
 _SETTLE_POLLS = 100
 
 
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class _EngineDriveSink:
     """Deliver Drive events through engine-owned creatures and track settlement."""
 
-    def __init__(self, engine: Any) -> None:
+    def __init__(
+        self, engine: Any, clock: Callable[[], datetime] | None = None
+    ) -> None:
         self._engine = engine
         # Deliveries on their way into a queue, and those called back meanwhile.
         self._giving: set[str] = set()
         self._called_back: set[str] = set()
+        # What each creature with a drive waits for before that goes on.
+        self.given = GivenAway(engine, clock or _utc_now)
         # Creatures the user just stopped, until their drives are paused.
         self.stopping: set[str] = set()
 
@@ -212,6 +221,10 @@ class _EngineDriveSink:
         probe = getattr(creature.agent, "holds_event_type", None)
         return bool(probe("drive_")) if callable(probe) else False
 
+    async def work_given(self, creature_id: str) -> GivenWork:
+        """What the creature waits for itself; its own turn counts."""
+        return await self.given.look(creature_id)
+
     def has_queued_foreign_work(self, creature_id: str) -> bool:
         creature = self._engine._creatures.get(creature_id)
         if creature is None:
@@ -257,8 +270,8 @@ class DriveRuntime:
         self._engine = engine
         self._config = config
         self._snapshot = EnabledRegistrySnapshot.build(registrations)
-        self._sink = _EngineDriveSink(engine)
-        self._clock = clock or (lambda: datetime.now(timezone.utc))
+        self._clock = clock or _utc_now
+        self._sink = _EngineDriveSink(engine, self._clock)
         self._id_factory = id_factory or (lambda: uuid.uuid4().hex)
         self._started = False
         # Reconcile tasks are grouped by graph so repository shutdown can await
@@ -491,6 +504,7 @@ class DriveRuntime:
                 )
 
     async def on_creature_stopped(self, creature_id: str) -> None:
+        self.on_rest()
         manager = self._manager_for_creature(creature_id)
         if manager is None:
             return
@@ -548,6 +562,12 @@ class DriveRuntime:
         if manager is not None:
             manager.rouse(creature_id)
 
+    def on_rest(self) -> None:
+        """Look again at the drives that wait: a creature came to rest or is gone."""
+        waiting = self._sink.given.take_waiting()
+        for manager in {*map(self._manager_for_creature, waiting)} - {None}:
+            manager.dispatcher.notify()
+
     def next_turn_at(self, creature_id: str) -> float | None:
         """When a drive gives the creature its next turn, in seconds since 1970.
 
@@ -564,6 +584,7 @@ class DriveRuntime:
         graph_id: str | None = None,
         graph_member_ids: frozenset[str] = frozenset(),
     ) -> tuple[str, ...]:
+        self.on_rest()
         manager = (
             self._registry.peek(graph_id)
             if graph_id is not None

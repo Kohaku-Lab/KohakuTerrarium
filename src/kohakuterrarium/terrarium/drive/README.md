@@ -47,6 +47,7 @@ dispatcher rests, and reads nothing from the storage. The rest ends:
 | new work, a settled turn, a creature that started, changed registrations | at once |
 | any other write to the storage by this process, whoever makes it | 5 seconds after it |
 | a time: `not_before`, a retry, a cooldown, a lease, `next_check_at` of a refusal | when the clock shows it |
+| work that the creature of a drive gave away and waits for | when a creature of this process comes to rest, else 20 seconds |
 | a creature that takes nothing now (paused, stopped, restoring) | once it takes deliveries again |
 | a registration that refuses without `next_check_at` and is not marked `drive_only` | 5 seconds, as only it knows what it reads |
 | a storage of the embedder without `watch_changes` | 5 seconds |
