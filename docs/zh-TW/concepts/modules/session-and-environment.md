@@ -48,7 +48,7 @@ Session（每個生物一個）
 ├── scratchpad       （記憶：有名字的筆記，私有）
 ├── channels         （私有 ChannelRegistry；可別名到共用 registry）
 ├── tui              （TUI 參照，適用時）
-├── extras           （dict，由使用者定義）
+├── extra            （dict，由使用者定義）
 └── key              （session 識別鍵）
 ```
 

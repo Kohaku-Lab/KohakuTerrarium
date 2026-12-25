@@ -1361,7 +1361,7 @@ presets:
     max_context: int           # default 256000
     max_output: int            # default 65536
     temperature: float         # optional
-    reasoning_effort: str      # none | minimal | low | medium | high | xhigh
+    reasoning_effort: str      # none | minimal | low | medium | high | xhigh | max
     service_tier: str          # priority | flex
     extra_body: dict
     retry_policy: dict         # optional; see OpenAI-compatible retries

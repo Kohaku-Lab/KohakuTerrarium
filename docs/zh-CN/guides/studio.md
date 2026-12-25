@@ -14,7 +14,7 @@ tags:
 
 `Studio` 是架在 `Terrarium` 运行引擎之上的管理层。它包住一个引擎，把命令行和 HTTP 路由也在用的操作分成几组：目录、身份、对话、持久化、连接策略和编辑器。
 
-相关概念：[Studio](../concepts/studio.md)、[Terrarium](../concepts/multi-agent/terrarium.md)。方法的准确名字见 [Python API](../reference/python.md)。
+相关概念：[Studio](../concepts/studio.md)、[生态瓶](../concepts/multi-agent/terrarium.md)。方法的准确名字见 [Python API](../reference/python.md)。
 
 ## 快速开始
 
@@ -75,7 +75,9 @@ finally:
 
 只想简单嵌入时，`with_creature()` 最方便。它返回一个 `Studio`，刚创建的对话从 `studio.sessions.list()` 里取。
 
-### Terrarium 配方
+<a id="terrarium-配方"></a>
+
+### 生态瓶配方
 
 ```python
 studio = await Studio.from_recipe("@kt-biome/terrariums/swe_team")
@@ -419,7 +421,9 @@ HTTP 层（`api/`）在一个适配器里做转换：`NotFoundError` → 404，`
 
 两个 Studio 实例互不相干：对话登记表挂在实例上（跟着它的引擎），所以一个进程里嵌几个 Studio（或在多用户服务器里每个请求一个）不会串数据。
 
-## Studio 与 Terrarium 怎么选
+<a id="studio-与-terrarium-怎么选"></a>
+
+## Studio 与生态瓶怎么选
 
 只需要运行时本身的能力，用 `Terrarium`：
 

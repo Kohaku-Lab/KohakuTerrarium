@@ -37,11 +37,7 @@ hook 抛了异常，或者返回的类型和表里写的不一样，都算失败
 | `contribute_commands` | `def contribute_commands() -> dict[str, BaseCommand]` | 加载之后，装配控制器时。 | 控制器命令名的映射。 |
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | 装配终止条件时。 | 检查函数，或 `None`。 |
 
-`context.working_dir`、`context.model` 和 `context.session_id` 读到的都是当前值，切换之后也一样。
-通过 `PluginContext`，插件可以访问宿主 Agent、session store、记忆（`context.scratchpad`）、registry、控制器、子代理管理器，还有 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。
-`inject_event(...)` 返回前就已经把事件排进队列：有轮次在跑，它会在下一个 round 边界取走事件；Agent 空闲，就开一轮。
-`inject_message_before_llm(...)` 只在下一次请求里，把一条消息放到最新那条旁边；角色请用 `user`，因为多数供应商把 `system` 当成系统提示词的一部分，缓存就认不出它了。
-插件还可以用 `applies_to = {agent_names, model_patterns}` 声明静态过滤条件。
+`context.working_dir`、`context.model` 和 `context.session_id` 读到的都是当前值，切换之后也一样。通过 `PluginContext`，插件可以访问宿主 Agent、session store、记忆（`context.scratchpad`）、registry、控制器、子代理管理器，还有 `switch_model(...)`、`inject_event(...)`、`inject_message_before_llm(...)` 等辅助方法。`inject_event(...)` 返回前就已经把事件排进队列：有轮次在跑，它会在下一个 round 边界取走事件；Agent 空闲，就开一轮。`inject_message_before_llm(...)` 只在下一次请求里，把一条消息放到最新那条旁边；角色请用 `user`，因为多数供应商把 `system` 当成系统提示词的一部分，缓存就认不出它了。插件还可以用 `applies_to = {agent_names, model_patterns}` 声明静态过滤条件。
 
 `add_slip(text, key=None, in_summary=False, meta=None)` 让模型在下一次请求时读到一段文字（纸条，slip），用户在对话里看不到它。它返回一个 id，交给 `withdraw_slip(id)` 可以撤回，前提是纸条还没放进去。它不会开启新的一轮。还在等待的纸条，遇到同一个 `key` 的新纸条会被替换；离开某个分支后，那个分支的纸条会丢掉。纸条随对话一起记录，下一次压缩时移出上下文；设 `in_summary=True`，摘要可以用到它。纸条的文字里要写明它是哪来的。
 
@@ -141,10 +137,7 @@ class Diary(BasePlugin):
 | `hidden` | 用户是否在列表里把它收起来了。收起来的时候别主动提它；用户可能再把它放出来，所以记下的东西要留着。 |
 | `given_by` | 把这个对话的副本送给用户的人的名字，否则为空。那个人写的消息，在聊天记录里带有 `written_by`。 |
 
-`unknown` 不等于删除。下面这些情况 KT 都这么回答：对话是在文件管理器里删的，或者是 KT 3.0 之前删的；对话放在 KT 不列出的文件夹里；以及 worker 连不上主机期间问到的任何对话。
-和别的对话合并过或拆分过的对话，只要还有带着它内容的对话在，就是 `saved`。
-分支是独立的对话：分支还是 `saved` 的时候，原对话可能已经是 `deleted`。
-在 worker 上由主机回答，因为列表在主机那边。从别的电脑拿来、又不是通过 KT 送的记录文件，看不出是谁写的。
+`unknown` 不等于删除。下面这些情况 KT 都这么回答：对话是在文件管理器里删的，或者是 KT 3.0 之前删的；对话放在 KT 不列出的文件夹里；以及 worker 连不上主机期间问到的任何对话。和别的对话合并过或拆分过的对话，只要还有带着它内容的对话在，就是 `saved`。分支是独立的对话：分支还是 `saved` 的时候，原对话可能已经是 `deleted`。在 worker 上由主机回答，因为列表在主机那边。从别的电脑拿来、又不是通过 KT 送的记录文件，看不出是谁写的。
 
 同一个项目的所有子文件夹和 Git worktree，`project_key` 都一样，可以直接拿它当文件夹名。
 
@@ -220,9 +213,7 @@ class Diary(BasePlugin):
 
 父级的插件不会自动成为子代理的插件。插件设 `inherit_fork_policy = True`（默认 `False`），就能给每个子代理加一道工具执行前的授权检查。`fork_tool_policy() -> Callable[..., Any]` 返回某一次子代理运行用的检查函数；默认实现返回 `self.pre_tool_execute`。有状态的策略应该覆盖这个工厂方法，给子代理分配它私有的状态，而不是改父级的状态。
 
-子代理每次调用工具，运行时都在子代理自己做完参数转换之后，按父级当前启用且适用的插件来检查。检查函数收到 `args`、`tool_name`、`subagent`（子代理的名字）和执行用的关键字参数，可以是同步或异步的。
-返回 `None` 或原样返回参数表示放行；抛 `PluginBlockError` 表示拒绝。改动参数、改写返回值、抛出意料之外的异常，都会拦下这次调用。继承来的检查只管授权，不做转换。
-异步批准还在等的时候，如果适用的父级策略换了，或它们的选项变了，这次调用会被拦下并提示重试，不会按过时的批准执行。父级的预算统计、上下文 hook 和生命周期 hook 不继承。
+子代理每次调用工具，运行时都在子代理自己做完参数转换之后，按父级当前启用且适用的插件来检查。检查函数收到 `args`、`tool_name`、`subagent`（子代理的名字）和执行用的关键字参数，可以是同步或异步的。返回 `None` 或原样返回参数表示放行；抛 `PluginBlockError` 表示拒绝。改动参数、改写返回值、抛出意料之外的异常，都会拦下这次调用。继承来的检查只管授权，不做转换。异步批准还在等的时候，如果适用的父级策略换了，或它们的选项变了，这次调用会被拦下并提示重试，不会按过时的批准执行。父级的预算统计、上下文 hook 和生命周期 hook 不继承。
 
 做检查的插件要设 `guards_calls = True`，`sandbox` 和 `permgate` 都设了。它抛出 `PluginBlockError` 以外的异常时，这次调用怎么处理，看它的 `refuses_unchecked`：
 

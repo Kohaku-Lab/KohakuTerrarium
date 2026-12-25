@@ -202,7 +202,7 @@ kt attach --forget [--url URL]
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 本次运行用的布局。 |
 | `--forget` | flag | 关 | 忘掉为 `--url` 那个服务器保存的登录；不给 `--url` 时，忘掉唯一保存过登录的那个。 |
 
-服务器要你认证身份时，直接在终端里回答：先是 host Token，再是账号和密码。登录信息按服务器地址和 API 密钥一起存在这台电脑上，直到你让它忘掉，或服务器不再认它。设置了 `KT_HOST_TOKEN` 就不会再问 Token。和服务器的连接断掉时会怎样，见[别处的服务器](../guides/terminal-commands.md#别处的服务器)。
+服务器要你认证身份时，直接在终端里回答：先是主机 Token，再是账号和密码。登录信息按服务器地址和 API 密钥一起存在这台电脑上，直到你让它忘掉，或服务器不再认它。设置了 `KT_HOST_TOKEN` 就不会再问 Token。和服务器的连接断掉时会怎样，见[别处的服务器](../guides/terminal-commands.md#别处的服务器)。
 
 ### `kt setup`
 
@@ -739,7 +739,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ## Gems：`kt gems`
 
-[Gems](../guides/gems.md) 是一只照看你整个 KT、会自己醒来的生物。Gems 住在 KT 服务器里：每条命令都发给运行中的服务器，没有的话就在后台启动一个。旧名称 `kt gem` 仍然可用。
+[Gems](../guides/gems.md) 是一只照看你整个 KT、会自己醒来的生物。Gems 住在 KT 服务器里：每条命令都发给运行中的服务器，没有的话就在后台启动一个。旧名 `kt gem` 仍然可用。
 
 ```
 kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
@@ -904,7 +904,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 
 ### `kt host`
 
-在前台运行 lab host：即 `kt serve start --mode lab-host --foreground`，默认值让其他机器能连得上。
+在前台运行主机：即 `kt serve start --mode lab-host --foreground`，默认值让其他机器能连得上。
 
 ```
 kt host [flags]
@@ -916,13 +916,13 @@ kt host [flags]
 | `--port` | int | `8001` | HTTP 端口。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 连接的地址。 |
 | `--lab-token` | str | `KT_HOST_TOKEN`、`<config dir>/host-token` | worker 必须出示的共享 Token。 |
-| `--home-dir` | path | `~/.kohakuterrarium` | 这个 host 的配置文件夹。 |
+| `--home-dir` | path | `~/.kohakuterrarium` | 这台主机的配置文件夹。 |
 | `--dev` | flag | （无） | 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |
 
 ### `kt lab-client`（别名：`kt client`）
 
-把这台机器作为 worker 连到某个 lab host，在前台运行。
+把这台机器作为 worker 连到一台主机，在前台运行。
 
 ```
 kt lab-client --host <ws-url> --token <token> [flags]
@@ -932,13 +932,13 @@ kt lab-client --host <ws-url> --token <token> [flags]
 |---|---|---|---|
 | `--host` | URL | （无） | host 的 `--lab-bind` 地址，例如 `ws://192.168.1.10:8100`。 |
 | `--token` | str | （无） | host 的 `--lab-token`。 |
-| `--name` | str | 这台电脑的名称 | 这个 worker 的名称，在 host 上不能重复。 |
+| `--name` | str | 这台电脑的名称 | 这个 worker 的名称，在主机上不能重复。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 这个 worker 的配置文件夹：密钥、OAuth Token、模型配置、对话记录。 |
 | `--session-dir` | path | `<home-dir>/sessions` | 记录文件放哪里。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳间隔。 |
 | `--log-level` | 同 `kt run` | | |
 
-host、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 读取，或写在配置文件夹的 `client.yaml` 里：见[不靠命令行参数给服务器做设置](#不用旗标的服务器设置)。
+主机地址、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 读取，或写在配置文件夹的 `client.yaml` 里：见[不靠命令行参数给服务器做设置](#不用旗标的服务器设置)。
 
 ### `kt service`
 
@@ -948,12 +948,12 @@ host、Token 和名称也可以从 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
-必须指定一种角色：`--host`（lab host）、`--client`（worker）或 `--all`（两者放在一个服务里）。`--name` 用来选 `--client` 的哪个 worker：不给时是 `worker-1`；对登录时启动的 worker 执行 `status` 和 `edit` 时，不给则指全部。`install` 另外接受：
+必须指定一种角色：`--host`（主机）、`--client`（worker）或 `--all`（两者放在一个服务里）。`--name` 用来选 `--client` 的哪个 worker：不给时是 `worker-1`；对登录时启动的 worker 执行 `status` 和 `edit` 时，不给则指全部。`install` 另外接受：
 
 | 选项 | 默认 | 说明 |
 |---|---|---|
 | `--home-dir` | `/var/lib/kohakuterrarium…`；登录时启动的 worker：`~/.kohakuterrarium` | 配置文件夹。用于 `--client` 时，是各 worker 文件夹的上级目录。 |
-| `--host-url` | （无） | `--client`：lab host 的 WebSocket URL。 |
+| `--host-url` | （无） | `--client`：主机的 WebSocket URL。 |
 | `--host-token` | `--host` 时自动生成 | 共享 Token。 |
 | `--http-host`、`--http-port` | `0.0.0.0`、`8001` | `--host`：HTTP 地址。 |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`、`--all`：worker 连接的地址。 |
@@ -971,13 +971,13 @@ kt service {install | uninstall | status | edit} {--host | --client | --all} [fl
 
 | 命令 | 说明 |
 |---|---|
-| `kt admin set-host-token` | 生成并保存一个 host Token。 |
+| `kt admin set-host-token` | 生成并保存一个主机 Token。 |
 | `kt admin rotate-host-token` | 换一个新的；现有客户端会失去访问权。 |
 | `kt admin show-host-token` | 打印它。 |
-| `kt admin show-host-qr [--url URL]` | 让手机和这个 host 配对的二维码。看得到屏幕的人都能连上。`--url` 是手机应该使用的地址（默认：这台机器的局域网地址，端口 `8001` 或 `KT_SERVE_PORT` 的值）。 |
+| `kt admin show-host-qr [--url URL]` | 让手机和这台主机配对的二维码。看得到屏幕的人都能连上。`--url` 是手机应该使用的地址（默认：这台机器的局域网地址，端口 `8001` 或 `KT_SERVE_PORT` 的值）。 |
 | `kt admin set-admin-token` | 生成并保存一个管理员 Token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 默认角色是 `user`。账号是受信任的：什么功能都能用，实际上能读到 host 上的一切。带 `--limited` 时，它只有自己的工作目录和每个 `--folder`，不能执行命令。`'<machine>: <path>'` 指某台已连接机器上的文件夹。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 默认角色是 `user`。账号是受信任的：什么功能都能用，实际上能读到主机上的一切。带 `--limited` 时，它只有自己的工作目录和每个 `--folder`，不能执行命令。`'<machine>: <path>'` 指某台已连接机器上的文件夹。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
 | `kt admin users trust <username>` | 让这个账号什么功能都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 把它限制在自己的工作目录和每个 `--folder` 内，不能执行命令。它正在运行的生物会停掉。 |
@@ -1122,7 +1122,7 @@ kt mcp logout <name> [--agent <path>]
 | `~/.kohakuterrarium/run/web.{pid,json,log}` | 网页守护进程的状态。 |
 | `~/.kohakuterrarium/logs/` | 日志文件，每个进程一个；[`logs.json`](configuration.md#日志文件-logsjson) 决定保留多久。 |
 | `~/.kohakuterrarium/config.toml`、`auth.db` | 服务器的 Token 和账号；见[登录与 Token](../guides/authentication.md)。 |
-| `~/.kohakuterrarium/host-token` | worker 向 lab host 出示的 Token。 |
+| `~/.kohakuterrarium/host-token` | worker 向主机出示的 Token。 |
 | `~/.kohakuterrarium/host.yaml`、`client.yaml` | [不靠命令行参数给服务器做设置](#不用旗标的服务器设置)。 |
 | `~/.kohakuterrarium/drive-settings.yaml`、`spawn.json`、`node.json` | [Drive](configuration.md#drive-设置-drive-settingsyaml)、[帮手数量上限](configuration.md#生成上限)、[节点进程](configuration.md#节点进程-nodejson)。 |
 | `~/.kohakuterrarium/ktui.json` | ktui 的布局、主题和语言。 |
@@ -1146,7 +1146,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_CONFIG_DIR` | 设置、密钥、对话记录、包和网页守护进程状态文件放在哪里（默认 `~/.kohakuterrarium`）。 |
 | `KT_SESSION_DIR` | 命令行、Studio 和网页 API 使用的记录文件夹（默认 `<KT_CONFIG_DIR>/sessions`）。生成的产物跟着记录文件，放在旁边的 `*.artifacts/` 目录里。 |
 | `KT_SERVER_URL` | 没给 `--url` 时，`kt ui` 和 `kt attach` 找的 KT 服务器。 |
-| `KT_HOST_TOKEN` | 服务器要求时，`kt ui`、`kt attach`、`kt link`、`kt gems` 发给它的 host Token；对 lab host 和它的 worker 来说，是共享 Token。 |
+| `KT_HOST_TOKEN` | 服务器要求时，`kt ui`、`kt attach`、`kt link`、`kt gems` 发给它的主机 Token；对主机和它的 worker 来说，是共享 Token。 |
 | `KT_LOG_STDERR` | 设为 `1`，任何 KT 程序的日志都同时写到 stderr。 |
 | `KT_KTUI_RENDERER` | ktui 的布局：`inline`、`hybrid` 或 `fullscreen`。命令行选项优先于它，它优先于记住的布局。 |
 | `KT_SESSION_SUMMARY_SOURCE` | 对话的一行摘要从哪里来：`llm`、`compaction`、`heuristic` 或 `off`。优先于设置里的选择。 |

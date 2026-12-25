@@ -7,13 +7,13 @@ tags:
 ---
 # 框架内部机制
 
-这是运行时在实现层面的地图，分成三层：生物运行时、Terrarium 引擎、Studio/API 管理层。默认你一边看这篇，一边开着 `src/kohakuterrarium/`。`../concepts/` 下的概念文档讲**为什么**这么设计，这篇讲东西**在哪里**。
+这是运行时在实现层面的地图，分成三层：生物运行时、生态瓶引擎、Studio/API 管理层。默认你一边看这篇，一边开着 `src/kohakuterrarium/`。`../concepts/` 下的概念文档讲**为什么**这么设计，这篇讲东西**在哪里**。
 
 下面的流程分三组：
 
 1. **Agent 运行时**：生命周期、控制器循环、工具流水线、子代理、触发器、提示词组装、插件、等待模型服务。
 2. **持久化与记忆**：对话记录的持久化、上下文压缩。
-3. **Terrarium、Studio 与适配层**：图运行时、频道、environment 和 session 的区别、Studio 管理门面、API/CLI 适配层、组合代数、包系统、MCP、机器与进程、服务器、保留登录的浏览器。
+3. **生态瓶、Studio 与适配层**：图运行时、频道、environment 和 session 的区别、Studio 管理门面、API/CLI 适配层、组合代数、包系统、MCP、机器与进程、服务器、保留登录的浏览器。
 
 最后一节[跨流程不变量](#跨流程不变量)收集了整个系统都要遵守的规则。
 
@@ -25,13 +25,13 @@ tags:
 
 ### 1.1 Agent 生命周期（独立生物）
 
-CLI 入口是 `cli/run/run.py:run_agent_cli()`。它先校验配置路径，选一种 I/O 模式（`cli` / TUI），之后的事全交给 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)`（配方则用 `engine.apply_recipe(…)`），再把引擎交给 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。如果你把 KT 嵌进自己的程序，直接用 `await Agent.build(…)` 构造 Agent。
+CLI 入口是 `cli/run/run.py:run_agent_cli()`。它先校验配置路径，选一种 I/O 模式（`cli` / TUI），之后的事全交给生态瓶引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)`（配方则用 `engine.apply_recipe(…)`），再把引擎交给 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。如果你把 KT 嵌进自己的程序，直接用 `await Agent.build(…)` 构造 Agent。
 
 `Agent.__init__`（`src/kohakuterrarium/core/agent/assembly.py`）按固定顺序做 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_plugins`、`_init_subagents`、`_init_output`、`_init_skills`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。这个类由一组 mixin 拼成，一个关注点一个 mixin，各管什么见 `core/agent/README.md`。
 
 registry 初始化分三步：接上生物声明的工具；去掉当前供应商不支持的 provider-native 工具；再自动注入这个供应商声明的 provider-native 工具，生物明确退出的除外。
 
-`await agent.start()`（`core/agent/startup.py`）依次做这些事：启动输入和输出模块，有 TUI callback 就接上，启动 trigger manager，接好完成回调，在一旁开始连接 MCP server（`core/agent/mcp_start.py`），初始化 `CompactManager`，加载插件，发布 session info，最后启动终止条件检查器。
+`await agent.start()`（`core/agent/startup.py`）依次做这些事：启动输入和输出模块，有 TUI callback 就接上，启动 trigger manager，接好完成回调，在一旁开始连接 MCP 服务器（`core/agent/mcp_start.py`），初始化 `CompactManager`，加载插件，发布 session info，最后启动终止条件检查器。
 
 `await agent.run_forever()`（`core/agent/turn/drive.py`）是自主运行的主循环：如果是继续之前的对话，先重放记录里的事件；然后恢复触发器，发出启动事件（startup trigger），进入循环：`event = await input.get_input()` → `_process_event(event)`。（`agent.run(content)` 不是这个循环，它是带类型的单轮驱动，返回 `TurnResult`；`run_stream` 是它的流式版本。）`stop()` 按相反顺序把一切拆掉。Agent 持有：`llm`、`registry`、`executor`、`session`、`environment`、`subagent_manager`、`output_router`、`controller`、`input`、`trigger_manager`、`compact_manager`、`plugins`。
 
@@ -175,7 +175,9 @@ LLM 之后是一条改写链：插件可以改写最终的 assistant 文本，�
 
 ## 3. 多生物与服务
 
-### 3.1 Terrarium 引擎
+<a id="31-terrarium-引擎"></a>
+
+### 3.1 生态瓶引擎
 
 `terrarium/engine/engine.py:Terrarium` 是运行时引擎，一个进程一个，承载所有生物。引擎持有：
 
@@ -225,7 +227,7 @@ HTTP 路由这一侧走 `api/deps.py:get_service()`，以及 Studio 的路由和
 
 ### 3.4 Studio 和适配层
 
-`studio/` 是 Terrarium 引擎之上的管理门面。目录、身份和设置、活动对话、已保存记录的持久化、连接（attach）策略、编辑器流程都归它管。`api/` 路由和 CLI 命令应当把这些策略交给 Studio 的各个命名空间，而不是各写一份。
+`studio/` 是生态瓶引擎之上的管理门面。目录、身份和设置、活动对话、已保存记录的持久化、连接（attach）策略、编辑器流程都归它管。`api/` 路由和 CLI 命令应当把这些策略交给 Studio 的各个命名空间，而不是各写一份。
 
 `api/deps.py:get_service()` 给路由处理函数返回发起请求的账号的 `TerrariumService`；需要这台电脑上的运行时图时，用它的引擎。对话的聊天和控制路由使用 Studio 的 session 模块，语义就是引擎支撑的 `Creature.chat()`。
 
@@ -276,7 +278,7 @@ HTTP 路由这一侧走 `api/deps.py:get_service()`，以及 Studio 的路由和
 
 `HostNode`（`machines/node/host.py`）是一个账号的引擎（服务器没开账号时就是整台服务器的引擎），同时负责服务它的 worker。默认这个引擎跑在网页服务器旁边的独立进程里（`machines/node/apart/`），进程死了由网页服务器重新拉起；两者之间的通信线路，和 host 与另一台电脑上的 worker 之间的是同一种。
 
-要对某只生物做任何事，都找 `TerrariumService`（`terrarium/service/`），由它查出生物在哪台机器上。在那台机器上执行的是 `studio/node/` 里的一个操作，用 `@node_op` 按名字注册。worker 记录自己的对话，host 为每一份保存副本（`session/sync/`、`session/mirror/`），所以 worker 离线时照样能读、能继续。
+要对某只生物做任何事，都找 `TerrariumService`（`terrarium/service/`），由它查出生物在哪台机器上。在那台机器上执行的是 `studio/node/` 里的一个操作，用 `@node_op` 按名字注册。worker 记录自己的对话，主机为每一份保存副本（`session/sync/`、`session/mirror/`），所以 worker 离线时照样能读、能继续。
 
 见 [concepts/laboratory.md](../concepts/laboratory.md)。
 

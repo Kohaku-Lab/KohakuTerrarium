@@ -11,6 +11,10 @@ on:
         type: choice
         options: [all, programs, app, tutorials, browser]
         default: all
+      mac:
+        description: "Label of a Mac of our own for the part app; empty: GitHub's Macs"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -135,7 +139,7 @@ jobs:
 
   app:
     if: inputs.part == 'all' || inputs.part == 'app'
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 150
     env:
       COPYFILE_DISABLE: "1"
@@ -158,6 +162,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: packaging/desktop/src-tauri
+          # A release reads this cache: it holds only what GitHub's machines built.
+          save-if: ${{ !inputs.mac }}
 
       - name: Prepare
         run: |

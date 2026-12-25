@@ -37,7 +37,7 @@ tags:
 模型的输出流被一块一块喂给解析器状态机。解析器按当前配置的 `tool_format`，跟踪三种嵌套的块：
 
 - **工具调用**：比如方括号格式是 `[/bash]@@command=ls\n[bash/]`，XML 格式是 `<bash command="ls"></bash>`，默认的 native 格式则是模型供应商自己的 function calling 结构。
-- **子代理分派**：同一套格式，只是用 agent 标签。
+- **子代理分派**：同一套格式，只是用 Agent 标签。
 - **框架命令**：`info`、`jobs`、`wait`（以及解析器 `DEFAULT_COMMANDS` 集合里的 `read_job`）。它们和工具调用用同样的方括号 / XML 外壳。格式怎么配置，见[工具模块](../modules/tool.md)里讲格式的部分和[插件模块](../modules/plugin.md)。
 
 一个块闭合时，解析器从它的输出生成器发出一个事件，控制器据此行动：
@@ -67,7 +67,9 @@ tags:
 
 <a id="另请参阅"></a>
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [组合一个 Agent](../foundations/composing-an-agent.md)：整个轮次的全景，本页放大的就是其中一段。
 - [工具](../modules/tool.md)：执行模式（direct / background / stateful）。

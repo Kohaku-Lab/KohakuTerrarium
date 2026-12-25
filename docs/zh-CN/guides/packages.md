@@ -313,7 +313,7 @@ class MyProvider(BaseLLMProvider):
 
   `kind` 可以是 `sign_in`（附上要在终端里运行的 `command`）、`program`（程序没装、版本太旧或启动不了）、`credit`、`limit`、`model`，或者 `kohakuterrarium.utils.refusal.OF_A_MODEL` 里的其他种类。`said` 放服务的原话，`note` 放包自己的说明。没带这个属性的错误，按它的 `status_code` 和文字来判断。限额什么时候恢复，从 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 里读。
 - 属性 `error_class`（取值是 `kohakuterrarium.llm.recovery.errors.ErrorClass` 之一）决定 KT 出错后怎么办，不管错误文字写了什么：是 `SERVER` 或 `RATE_LIMIT` 时，生物会[等服务恢复](models-and-keys.md#模型没有回答时)再重新请求。不要在供应商代码里自己长时间等待，那样谁也看不到。
-- 列出已安装的后端类型时只读清单。请求模型目录时才加载供应商类，带着配置好的 `LLMBackend` 调用这个可选的异步钩子，不需要聊天实例。返回稳定的推理 ID，以及已知的 `max_context`、`max_output`、模态和推理档位。返回空列表表示查询成功、但一个模型也没有。目录读不到就抛异常。没实现这个钩子的包可以用静态预设。
+- 列出已安装的后端类型时只读清单。请求模型目录时才加载供应商类，带着配置好的 `LLMBackend` 调用这个可选的异步 hook，不需要聊天实例。返回稳定的推理 ID，以及已知的 `max_context`、`max_output`、模态和推理档位。返回空列表表示查询成功、但一个模型也没有。目录读不到就抛异常。没实现这个 hook 的包可以用静态预设。
 - `DiscoveredModel` 还可以带 `preset=`，一个建议预设字段的 dict：`variation_groups`、`reasoning_effort`、`service_tier`、`max_context`、`max_output`、`context_window`、`temperature`、`extra_body`、`provider_native_tools`。用户从目录保存模型时，这些字段优先于 KT 推断出来的值（推断依据是同一后端里最接近的同系列预设，或上报的推理档位）。它们和用户预设一样要过检查；不合法的建议会被丢掉并记一条警告日志，改用推断出的草稿。其他键会被忽略。
 
   ```python

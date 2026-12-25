@@ -43,7 +43,7 @@ Session (one per creature)
 ├── scratchpad       (the memory: named notes, private)
 ├── channels         (private ChannelRegistry; may be aliased to shared)
 ├── tui              (TUI reference, when applicable)
-├── extras           (dict, user-defined)
+├── extra            (dict, user-defined)
 └── key              (session identifier)
 ```
 
@@ -79,9 +79,11 @@ Session (one per creature)
 
 <a id="另请参考"></a>
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [频道](channel.md)：想共享时用的基本构件。
-- [Drive](../multi-agent/drive.md)：持久承诺这种运行时资源，和对话记录并存，存在自己的附属文件里。
+- [Drive](../multi-agent/drive.md)：长期任务这种运行时资源，和对话记录并存，存在自己的附属文件里。
 - [多只生物 / 生态瓶](../multi-agent/terrarium.md)：Environment 真正起作用的地方。
 - [对话记录的持久化](../impl-notes/session-persistence.md)：这些状态实际怎么落到磁盘上。

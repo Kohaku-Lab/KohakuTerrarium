@@ -45,7 +45,7 @@ terrarium:
 
 ## 1b. 用输出转发搭确定性的流水线
 
-**结构。** 一只生物在配置里声明 `output_wiring:`，写上一个或多个目标生物。每到一轮结束，框架往每个目标的事件队列发一个 `creature_output` `TriggerEvent`，带上这只生物最后一回合的 assistant 文字（`with_content: false` 时只发一个生命周期通知）。
+**结构。** 一只生物在配置里声明 `output_wiring:`，写上一个或多个目标生物。每到一轮结束，框架往每个目标的事件队列发一个 `creature_output` `TriggerEvent`，带上这只生物最后一轮的 assistant 文字（`with_content: false` 时只发一个生命周期通知）。
 
 **为什么行得通。** 转发是框架层做的：发送方不用调工具，接收方不用订阅触发器，中间也没有频道。目标生物走的就是处理用户输入、定时器和频道消息的那条 `agent._process_event` 路径。
 

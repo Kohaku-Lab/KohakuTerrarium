@@ -14,7 +14,7 @@ tags:
 
 ## 它是什么
 
-[团队](../glossary.md#graph--图)里的每只生物都有[组工具](../glossary.md#group-tools--组工具)，并带着团队里自己下面的那一支：它创建的帮手，和帮手再创建的。**特权生物**（privileged node）带的是整个团队。团队里任何生物和频道它都能改，不管是谁建的，唯一的例外是另一只特权生物：只有用户能移除、停止、暂停或强制结束特权生物。
+[团队](../glossary.md#graph--图)里的每只生物都有[团队工具](../glossary.md#group-tools--组工具)，并带着团队里自己下面的那一支：它创建的帮手，和帮手再创建的。**特权生物**（privileged node）带的是整个团队。团队里任何生物和频道它都能改，不管是谁建的，唯一的例外是另一只特权生物：只有用户能移除、停止、暂停或强制结束特权生物。
 
 结构上它就是一只普通生物：同样的配置、模块和生命周期。差别只是一个运行时标记 `creature.is_privileged`。
 
@@ -24,7 +24,9 @@ tags:
 
 <a id="为什么它存在"></a>
 
-## 为什么要有它
+<a id="为什么要有它"></a>
+
+## 为什么需要它
 
 两个需求指向同一个答案：
 
@@ -94,7 +96,7 @@ terrarium:
       base_config: "@kt-biome/creatures/swe"
 ```
 
-配方加载器建出这个节点，标为特权，打开（或复用）一条 `report_to_root` 频道，让其他每只生物都能往上面发言，让这个节点收听团队里其他所有频道。和所有特权生物一样，它不用事先连好就能在所有频道上发言。它还会被挂成面向用户的界面（TUI / CLI / 网页标签页）。对组工具来说，它和别的特权生物没有区别。
+配方加载器建出这个节点，标为特权，打开（或复用）一条 `report_to_root` 频道，让其他每只生物都能往上面发言，让这个节点收听团队里其他所有频道。和所有特权生物一样，它不用事先连好就能在所有频道上发言。它还会被挂成面向用户的界面（TUI / CLI / 网页标签页）。对团队工具来说，它和别的特权生物没有区别。
 
 <a id="2-在配方成员上内联-privileged-true"></a>
 
@@ -133,8 +135,8 @@ async with Terrarium() as engine:
 ## 我们怎么实现它
 
 - **特权标记：** `Creature.is_privileged`，生物句柄的运行时属性，不属于底层 Agent 配置。
-- **规则：** 每个组工具都问 `terrarium/tools/permission.py`；谁在谁下面来自 `terrarium/graph/ownership.py`，帮手上限来自 `terrarium/spawn/budget.py`。
-- **工具注册：** `terrarium/tools/group.py:sync_group_tools` 给每只生物装上组工具，上限为 0 的拿掉 `group_add_node`。
+- **规则：** 每个团队工具都问 `terrarium/tools/permission.py`；谁在谁下面来自 `terrarium/graph/ownership.py`，帮手上限来自 `terrarium/spawn/budget.py`。
+- **工具注册：** `terrarium/tools/group.py:sync_group_tools` 给每只生物装上团队工具，上限为 0 的拿掉 `group_add_node`。
 - **配方 `root:`：** 配方加载器在节点建好后调用 `assign_root_to`。`terrarium/root.py:assign_root_to` 保证 `report_to_root` 频道存在，让团队里其他每只生物都能往上面发言，让特权生物收听所有已有的频道，并把它标为特权。
 - **拓扑刷新：** 运行时提示词的订阅者监听 `TOPOLOGY_CHANGED` 事件，给每只受影响的生物重新生成“团队感知”那一块：它的频道和转发、它带着谁的队伍、那支队伍还能长多大。成员由 `group_status` 列出。
 
@@ -150,13 +152,17 @@ async with Terrarium() as engine:
 
 <a id="不要被它框住"></a>
 
-## 别被它框住
+<a id="别被它框住"></a>
+
+## 不要被它框住
 
 完全没有特权生物的团队也很正常：比如无界面的流水线、cron 驱动的协作、批处理任务。里面的成员照样能长出并管理自己的队伍。
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [生态瓶](terrarium.md)：团队和特权生物所在的引擎。
-- [动态图](dynamic-graph.md)：组工具怎么改拓扑、引擎怎么反应。
+- [动态图](dynamic-graph.md)：团队工具怎么改拓扑、引擎怎么反应。
 - [多只生物](README.md)：特权生物在整个模型里的位置。
 - [内置功能里的 group_* 工具](../../reference/builtins.md)：每个工具的参数。

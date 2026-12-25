@@ -63,7 +63,7 @@ Python 门面是 `kohakuterrarium.Studio`。HTTP API、网页界面、`kt` 命�
 
 当用户或 UI 在管理一个团队时，Studio 把它叫作**对话**（session）。对话句柄带着：
 
-- `session_id`：就是 graph id；`name`：列表里显示的名字；
+- `session_id`：就是团队 id；`name`：列表里显示的名字；
 - `has_root`：有没有哪只生物是团队的 root；
 - 给 UI 标签页和单只生物操作用的生物摘要；
 - Studio 关心的元数据，比如配置路径、工作目录和创建时间。
@@ -88,11 +88,11 @@ web / CLI / TUI adapter
   -> creature injection
 ```
 
-这个方向带来几个结果：
+这样分工带来几个结果：
 
 - 用代码调用时可以完全绕过 Studio，直接传对象（见[从 Python 使用 Drive](../guides/programmatic-drive.md)）。把一个现成的引擎传给 `Studio(engine=...)`，绝不会用设置文件覆盖这个引擎显式给定的配置。
 - 保存设置和把设置应用到运行中的引擎是**两个**带类型的操作，所以 UI 能如实报告 `applied_live` / `restart_required` / `rejected`，而不是假装存下的文件已经在生效。
-- HTTP 路由和网页的设置面板走同一个 Studio 门面；它们不是另一个设置所有者。
+- HTTP 路由和网页的设置面板走同一个 Studio 门面；它们自己不另管一份设置。
 
 <a id="挂载策略"></a>
 
@@ -127,13 +127,13 @@ async with Studio() as studio:
     print(session.session_id)
 ```
 
-也可以运行网页界面，它在同一套 Studio / Terrarium 概念之上挂载 FastAPI 路由和 WebSocket 端点：
+也可以运行网页界面，它在同一套 Studio / 生态瓶概念之上挂载 FastAPI 路由和 WebSocket 端点：
 
 ```bash
 kt web
 ```
 
-两条路是同一个道理：Studio 管理对话，Terrarium 运行生物。
+两条路是同一个道理：Studio 管理对话，生态瓶运行生物。
 
 ## 该用哪一层
 
@@ -143,7 +143,9 @@ kt web
 
 <a id="另请参阅"></a>
 
-## 另见
+<a id="另见"></a>
+
+## 延伸阅读
 
 - [生态瓶](multi-agent/terrarium.md)：Studio 包着的运行时引擎。
 - [从 Python 使用](../guides/programmatic-usage.md)：怎么嵌入 `Studio` 和 `Terrarium`。

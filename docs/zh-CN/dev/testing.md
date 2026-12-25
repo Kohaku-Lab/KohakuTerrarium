@@ -248,10 +248,10 @@ er.assert_before("tool_complete", "channel_message")
 完整的用户 journey 放在 `tests/e2e/`：一个 journey 一个大函数。例如：
 
 - `tests/e2e/machines/test_journey.py`：`{programmatic, HTTP+WS} × multi-node`，驱动两个真的 lab worker（用 `RealLabWorker` 跑在同一进程里）走遍网页界面的全部接口：创建生物、聊天、跨节点连接、热插拔、关闭、列出已保存的记录、继续、集群继续。
-- `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接调用 Studio 和 Terrarium API 的程序化 journey。
+- `tests/e2e/python/test_studio.py`、`tests/e2e/python/test_terrarium.py`：直接调用 Studio 和生态瓶 API 的程序化 journey。
 - `tests/e2e/page/test_page.py`：真实服务器上、Chromium 里的真实页面。
 - `tests/e2e/command/test_kt_command.py`：`kt` 命令，从市场一直到拿到回答。
-- `tests/e2e/machines/test_host_killed.py`：真的 host 和 worker 进程，中途杀掉 host。
+- `tests/e2e/machines/test_host_killed.py`：真的主机和 worker 进程，中途杀掉主机。
 - `tests/e2e/server/test_creature.py`：网页界面针对单只生物的 HTTP+WS 接口。
 
 <a id="测试多节点代码"></a>
@@ -264,7 +264,7 @@ er.assert_before("tool_complete", "channel_message")
 
 ### 单元测试：`_FakeNode` / `_RecordingNode`
 
-测 worker 侧的适配器或 `IdentityCache` 时，用一个实现了 `LabSender` / `LabRegistrar` 的小假对象。例子：`tests/unit/machines/test_worker_session_snapshot.py` 用 `_RecordingNode` 顶替通向 host 的线路，去驱动真实引擎的 attacher。
+测 worker 侧的适配器或 `IdentityCache` 时，用一个实现了 `LabSender` / `LabRegistrar` 的小假对象。例子：`tests/unit/machines/test_worker_session_snapshot.py` 用 `_RecordingNode` 顶替通向主机的线路，去驱动真实引擎的 attacher。
 
 <a id="集成inproctransport"></a>
 

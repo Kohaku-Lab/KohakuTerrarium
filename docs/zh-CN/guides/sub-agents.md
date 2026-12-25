@@ -212,7 +212,7 @@ You review the change you are given. Name file and line of every finding.
 - 用不了的文件会被跳过，原因会告诉生物和你。
 - 这种文件本身不运行任何代码，[生物的规则](#父代理的策略)对它和对其他子代理一样生效。
 
-配置里写 `project_subagents: false` 就不加载它们。[kt-biome](https://github.com/Kohaku-Lab/kt-biome) 的插件 `project_agents` 还会读项目为 Claude Code（`.claude/agents`）和 Codex（`.codex/agents`）准备的 agent；kt-biome 的生物 `general` 默认开着它。
+配置里写 `project_subagents: false` 就不加载它们。[kt-biome](https://github.com/Kohaku-Lab/kt-biome) 的插件 `project_agents` 还会读项目为 Claude Code（`.claude/agents`）和 Codex（`.codex/agents`）准备的 Agent；kt-biome 的生物 `general` 默认开着它。
 
 <a id="父代理的策略"></a>
 
@@ -235,7 +235,7 @@ You review the change you are given. Name file and line of every finding.
 
 budget 插件每次运行单独实例化。它记的模型和工具用量，与旧版可选的生物迭代额度池是两套。运行时，`budget_allocation` 分给子代理一份独立的旧版额度；没设的话，`budget_inherit: true` 可以复用生物的迭代额度池。共用额度池可能让子代理在达到自己的限制之前就停下。
 
-自定义 agent 需要较长上下文时，要显式开启压缩：
+自定义 Agent 需要较长上下文时，要显式开启压缩：
 
 ```yaml
 subagents:
