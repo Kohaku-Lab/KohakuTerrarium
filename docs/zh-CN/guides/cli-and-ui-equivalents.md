@@ -38,6 +38,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config node show/set` | 设置 → **行为** → **高级** → 生物在哪里运行 | ✅ |
 | `kt config logs show/set` | 设置 → **文件** → 日志 | ✅ |
 | `kt config compaction show/set` | 设置 → **模型** → 压缩用的模型、闲置时压缩 | ✅ |
+| `kt config pictures show/list/set/add/delete` | 设置 → **模型** → 图片用的模型 | ✅ |
 | `kt config moved` | **资源库** → **已安装**会标出文件夹不在了的链接包 | 只有命令行 |
 | `kt config show / path` | 设置 → **文件** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 文件 → 行 **编辑** | ✅ |

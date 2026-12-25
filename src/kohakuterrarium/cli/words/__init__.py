@@ -17,6 +17,7 @@ from kohakuterrarium.cli.words import (
     models,
     outlets,
     packages,
+    pictures,
     reasons,
     run,
     session,
@@ -71,6 +72,7 @@ WORDS: Table = (
     | newer_words.WORDS
     | outlets.WORDS
     | packages.WORDS
+    | pictures.WORDS
     | reasons.WORDS
     | run.WORDS
     | serve.WORDS
@@ -89,6 +91,7 @@ _REASONS: Table = (
     | errors.WORDS
     | mcp_serve.WORDS
     | packages.WORDS
+    | pictures.WORDS
     | reasons.WORDS
     | run.WORDS
     | session.WORDS

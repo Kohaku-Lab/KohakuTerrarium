@@ -205,6 +205,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `POST {creature}/model` | 切换模型：`{model}`。 |
+| `GET \| PUT {creature}/pictures` | [画图的模型](#get-apisettingspictures)：`{model, last_pictures}`；`null` 表示按配置文件或“设置”，没写的不变。返回 `{has}`；有这个工具的生物另有 `model`、`name`、`works`、`whose`（`here`、`creature`、`settings`、`nobody`）、`last_pictures`、`last_whose` 和 `references`。 |
 | `GET \| PUT {creature}/working-dir` | 工作文件夹：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由供应商运行的工具的选项：`{tool, values}`。 |
@@ -1094,6 +1095,24 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`{"tokens": 150000}`；`0` 表示关闭。
 - Response：与 `GET` 相同。
 - 不是 0 以上的整数时返回 400。
+
+#### `GET /api/settings/pictures`
+
+`{"model", "last_pictures", "usual", "models", "providers"}`。`model` 是默认的画图模型，写成 `provider/model`；空字符串表示由 `usual` 来画。`last_pictures` 是 `-1` 时由生物决定。`models` 列出每个模型的 `available`、`format` 和它做得到什么。
+
+#### `PUT /api/settings/pictures`
+
+- Body：`{"model", "last_pictures"}`；没写的不变，`null` 表示取消。
+- Response：与 `GET` 相同。供应商不存在或张数超过 16 时返回 400。
+
+#### `POST /api/settings/pictures/models`
+
+- Body：`{"provider", "model", "format"}`；`format` 是 `openai`、`gemini`，或留空，用那个供应商平常的方式。
+- Response：这个模型在 `models` 里的那一行。
+
+#### `DELETE /api/settings/pictures/models`
+
+移除你添加的模型：`?provider=&model=`。
 
 #### `GET /api/settings/models`
 

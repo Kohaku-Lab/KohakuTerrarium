@@ -27,6 +27,11 @@ _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
 _moved_cli = deferred("kohakuterrarium.cli.identity.moved:moved_cli")
 _compaction_set_cli = deferred("kohakuterrarium.cli.identity.compaction:set_cli")
 _compaction_show_cli = deferred("kohakuterrarium.cli.identity.compaction:show_cli")
+_pictures_add_cli = deferred("kohakuterrarium.cli.identity.pictures:add_cli")
+_pictures_delete_cli = deferred("kohakuterrarium.cli.identity.pictures:delete_cli")
+_pictures_list_cli = deferred("kohakuterrarium.cli.identity.pictures:list_cli")
+_pictures_set_cli = deferred("kohakuterrarium.cli.identity.pictures:set_cli")
+_pictures_show_cli = deferred("kohakuterrarium.cli.identity.pictures:show_cli")
 _drive_apply_cli = deferred("kohakuterrarium.cli.identity.drive:apply_cli")
 _drive_regs_cli = deferred("kohakuterrarium.cli.identity.drive:registrations_cli")
 _drive_set_cli = deferred("kohakuterrarium.cli.identity.drive:set_cli")
@@ -143,6 +148,22 @@ def _dispatch_drive(args):
     return _usage("kt config drive {show|registrations|set|apply}")
 
 
+def _dispatch_pictures(args):
+    """Dispatch the commands for the model that draws."""
+    match getattr(args, "config_pictures_command", None) or "show":
+        case "show":
+            return _pictures_show_cli()
+        case "list":
+            return _pictures_list_cli(args.all)
+        case "set":
+            return _pictures_set_cli(args.field, args.value)
+        case "add":
+            return _pictures_add_cli(args.provider, args.model, args.format)
+        case "delete":
+            return _pictures_delete_cli(args.provider, args.model)
+    return _usage("kt config pictures")
+
+
 def config_cli(args):
     """Dispatch the top-level configuration command."""
     command = getattr(args, "config_command", None)
@@ -179,6 +200,8 @@ def config_cli(args):
             return _compaction_set_cli(args.field, args.value)
         case "compaction":
             return _compaction_show_cli()
+        case "pictures":
+            return _dispatch_pictures(args)
         case "node" if getattr(args, "config_node_command", None) == "set":
             return _node_set_cli(args.field, args.value)
         case "node":
