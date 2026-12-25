@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.session.store.events.discovery import is_beside
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -242,6 +243,8 @@ def _subagent_usage_map(
 def _attached_usage_map(store: "SessionStore") -> dict[str, dict[str, int]]:
     """Return ``{<host>:attached:<role>:<seq>: usage}`` for every attached agent.
 
+    One beside a creature is left out: the log of the creature has what it used.
+
     Discovery includes hot-plugged and plugin-spawned creatures absent from
     ``meta["agents"]``. The event cache is flushed first so buffered namespace
     events are visible.
@@ -258,7 +261,7 @@ def _attached_usage_map(store: "SessionStore") -> dict[str, dict[str, int]]:
         attached = []
     for entry in attached:
         namespace = entry.get("namespace")
-        if not isinstance(namespace, str) or not namespace:
+        if not isinstance(namespace, str) or not namespace or is_beside(namespace):
             continue
         results[namespace] = _own_usage_for_namespace(store, namespace)
     return results

@@ -429,12 +429,12 @@ WORDS = {
         "위, 아래 항목. 목록 옆에 표시됩니다",
         "der Eintrag darüber, darunter; er steht neben der Liste",
     ),
-    "another creature's records": (
-        "另一隻生物的紀錄",
-        "另一只生物的记录",
-        "別のクリーチャーの記録",
-        "다른 크리처의 기록",
-        "die Aufzeichnungen einer anderen Kreatur",
+    "the records of another creature, or of an agent that a plugin ran beside one": (
+        "另一隻生物的紀錄，或外掛在旁邊跑的代理的紀錄",
+        "另一只生物的记录，或插件在旁边运行的代理的记录",
+        "別のクリーチャー、またはプラグインが横で動かしたエージェントの記録",
+        "다른 크리처의 기록, 또는 플러그인이 곁에서 실행한 에이전트의 기록",
+        "die Aufzeichnungen einer anderen Kreatur oder eines Agents, den ein Plugin daneben laufen ließ",
     ),
     "find in what is listed": (
         "在列出的內容裡尋找",

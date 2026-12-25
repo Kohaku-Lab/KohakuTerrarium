@@ -62,6 +62,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `await drives()` | `list[DriveInfo]`：生物正在做的目標與其他 Drive，由舊到新，已結束的也在內。各有 `drive_id`、`kind`（目標為 `goal`）、`title`、`status`、`objective`（目標要達成什麼）、`stopped`（進行中或受阻的為什麼沒有下一輪，否則為空）、`created`、`changed`。 |
 | `data_dir()` | 外掛放檔案的資料夾，比工作階段活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
+| `await build_agent(config, role="child", ...)` | 外掛在生物旁邊跑的 `Agent`，還沒啟動。參數與 `Agent.build` 相同。工作階段會留下[它的紀錄](#生物旁邊的代理)。 |
 | `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進工作階段總量，不算作生物的上下文。`llm` 是所問的模型：給了它，這些 Token 才有費用。 |
 
 `ConversationRecord` 的欄位：
@@ -80,6 +81,29 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `pearls` | 一次工具呼叫做出或修改的珍珠，各是一個 `PearlRef`：`pearl_id`、`number`（版本，和頁面上顯示的一樣）、`kind`、`title`。使用者刪掉的不在內。KT 3.0 之前記錄的呼叫只有當時顯示的圖片。 |
 
 其他生物的訊息就是這隻生物讀到的原文。KT 3.0 之前記錄的工作階段只有縮短過的內容。
+
+### 生物旁邊的代理
+
+要分好幾步做的事，用 `build_agent()` 做一個外掛自己的代理：
+
+```python
+agent = await context.build_agent(
+    AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
+    role="watcher",
+    llm=llm,
+    tools=[look_up],
+    io="headless",
+)
+async with agent:
+    result = await agent.run("What matters in this?")
+```
+
+- 從第一輪起，它看到、想到、呼叫和回答的一切都記在生物的工作階段裡。使用者在頁面的 Debug > 軌跡，或已儲存工作階段的軌跡分頁裡讀；在終端機則是 Debug 頁按 `w`。生物什麼都不會察覺，`conversation()` 裡也沒有。
+- 每做一個代理就有一份自己的紀錄，同一個 `role` 依序編號。屬於同一件事的工作請留用同一個代理。
+- 它和它的子代理用掉的，以外掛的名字算進工作階段。不要再用 `record_usage()` 回報一次。
+- 恢復工作階段時不會再啟動它：請做一個新的。分叉會帶走到那裡為止的紀錄。送給別人或下載的工作階段裡沒有這些紀錄，搜尋也找不到。
+- 只有內容屬於這個工作階段的工作才放在這裡。其他的請用不留紀錄的 `Agent.build()`，並自己回報 Token。
+- 工作階段沒有儲存時什麼都不記。不在執行中的生物裡呼叫會拋出 `RuntimeError`。
 
 ### 外掛記著的工作階段
 
@@ -118,7 +142,7 @@ class Diary(BasePlugin):
 
 生物[分化成兩隻](../guides/become-two.md)時，新的那隻一開始就有外掛用 `set_state` 存在工作階段裡的資料副本。只屬於原本那隻的 key（例如它花了多少），寫在類別屬性 `not_for_buds = frozenset({"spent"})` 裡。
 
-`examples/plugins/turn_journal.py` 用到 `memory()`、`sessions()`、`drives()` 以外的全部。
+`examples/plugins/turn_journal.py` 用到 `build_agent()`、`memory()`、`sessions()`、`drives()` 以外的全部。
 
 ---
 

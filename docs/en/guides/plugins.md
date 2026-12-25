@@ -438,7 +438,7 @@ reports the tokens with `context.record_usage("journal", usage, llm)` and writes
 
 ## Example: seamless memory (agent inside plugin)
 
-A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
+A `pre_llm_call` plugin that retrieves relevant past events and adds them behind the newest message, with `self.ctx.add_slip(text)` for what the model should keep or by appending a `user` message for this request only. At the beginning of the messages they would make the provider's cache of the whole conversation useless. You can call a small nested agent to decide what's relevant: make it with [`self.ctx.build_agent()`](../reference/plugin-hooks.md#an-agent-beside-the-creature), and the session keeps what it did. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).
 
 ## Built-in runtime plugins
 

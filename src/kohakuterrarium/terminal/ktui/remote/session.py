@@ -316,6 +316,10 @@ class RemoteSession(FrameDispatch):
         path = f"/api/sessions/{self.session_id}/export?{query}"
         return (await self.request("GET", path, timeout=120)).text
 
+    async def viewed(self, view: str, **params: Any) -> dict[str, Any]:
+        """A view of the record of this session, as the server's viewer reads it."""
+        return await self.get(f"/api/sessions/{self.session_id}/{view}", **params)
+
     async def opened(self) -> dict[str, Any]:
         """What the server's list of open sessions says of this one."""
         rows = await self.get("/api/sessions/open") or []

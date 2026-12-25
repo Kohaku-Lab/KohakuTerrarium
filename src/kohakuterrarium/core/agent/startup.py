@@ -26,7 +26,7 @@ from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.client_slot import prepare_in_background
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.plugin.base import PluginContext
-from kohakuterrarium.plugins_context import spawn_child_agent
+from kohakuterrarium.plugins_context import build_agent, spawn_child_agent
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
 from kohakuterrarium.utils.wording.config_values import told_with
@@ -43,6 +43,7 @@ class AgentStartupMixin:
     _mcp_start: McpStart | None = None
     _idle_compacting: asyncio.Task[None] | None = None
     spawn_for_plugin = staticmethod(spawn_child_agent)
+    build_for_plugin = staticmethod(build_agent)
 
     async def start(self) -> None:
         """Start all agent modules."""

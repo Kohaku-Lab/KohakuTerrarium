@@ -104,6 +104,7 @@ The types are exported from `kohakuterrarium.modules.plugin`.
 | `await drives()` | `list[DriveInfo]`: the goals and other Drives the creature works on, oldest first, ended ones too. Each has `drive_id`, `kind` (`goal` for a goal), `title`, `status`, `objective` (what a goal asks for), `stopped` (why an active or blocked one has no next turn, else empty), `created` and `changed`. |
 | `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
 | `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
+| `await build_agent(config, role="child", ...)` | An `Agent` that the plugin runs beside the creature, not started yet. It takes what `Agent.build` takes. The session keeps [a record of it](#an-agent-beside-the-creature). |
 | `record_usage(role, usage, llm=None)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. `llm` is the model that was asked: with it the tokens get their cost. |
 
 A `ConversationRecord` has these fields:
@@ -123,6 +124,37 @@ A `ConversationRecord` has these fields:
 
 A message of another creature is the exact text this creature read. Sessions
 recorded before KT 3.0 have only a shortened one.
+
+### An agent beside the creature
+
+`build_agent()` makes an agent of the plugin's own, for work that takes several steps:
+
+```python
+agent = await context.build_agent(
+    AgentConfig(name="watcher", system_prompt=PROMPT, tool_format="native"),
+    role="watcher",
+    llm=llm,
+    tools=[look_up],
+    io="headless",
+)
+async with agent:
+    result = await agent.run("What matters in this?")
+```
+
+- What it is shown, thinks, calls and answers is recorded in the session of the creature, from its
+  first turn on. The user reads it on the page under Debug > Trace or in the Trace tab of a saved
+  session, and in the terminal with `w` on the Debug page. The creature notices nothing, and
+  `conversation()` does not have it.
+- Each agent you build gets a record of its own, numbered on for the same `role`. Keep one agent
+  for work that belongs together.
+- What it and its sub-agents use counts in the session under the name of the plugin. Do not
+  report it with `record_usage()` as well.
+- A resumed session does not start it again: build a new one. A fork takes along the records up to
+  its place. A session that is given to somebody or downloaded does not have them, and search does
+  not find them.
+- Only work whose words belong into this session goes here. For anything else use `Agent.build()`,
+  which records nothing, and report the tokens yourself.
+- Without a saved session nothing is recorded. Outside a running creature it raises `RuntimeError`.
 
 ### Sessions that a plugin remembers
 
@@ -177,8 +209,8 @@ When a creature [becomes two](../guides/become-two.md), the second one begins wi
 the plugin keeps in the session with `set_state`. Name the keys that are true of the first one alone, such as
 a count of what it spent, in the class attribute `not_for_buds = frozenset({"spent"})`.
 
-`examples/plugins/turn_journal.py` uses all of them but `memory()`,
-`sessions()` and `drives()`.
+`examples/plugins/turn_journal.py` uses all of them but `build_agent()`,
+`memory()`, `sessions()` and `drives()`.
 
 ---
 

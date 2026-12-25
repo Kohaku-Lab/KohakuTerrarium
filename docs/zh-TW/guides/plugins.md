@@ -354,7 +354,7 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：seamless memory（在外掛裡用 agent）
 
-做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：外掛就是普通 Python，所以裡面用 agent 完全合法。可參考 [Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
+做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們加在最新訊息後面：要讓模型留著的用 `self.ctx.add_slip(text)`，只給這次請求的就附加一則 `user` 訊息。放在 messages 開頭會讓供應商對整個對話的快取失效。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁邊的代理) 做出來，工作階段就會留下它做了什麼。可參考 [Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
 ## 內建執行期外掛
 

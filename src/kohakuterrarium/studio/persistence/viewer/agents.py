@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.events.discovery import is_beside
 
 
 def viewer_agent_names(
@@ -17,7 +18,8 @@ def viewer_agent_names(
     """Select and order agent namespaces for unfiltered viewer discovery.
 
     A requested agent must belong to the session. Without one, all main and
-    attached namespaces are included, with ``viewer_default_agent`` first.
+    attached namespaces are included, with ``viewer_default_agent`` first, but for
+    those of agents beside a creature: they are found in the session tree.
     ``load_meta`` already includes event-discovered creatures in ``agents``.
     """
     main_agents = list(meta.get("agents") or [])
@@ -31,7 +33,7 @@ def viewer_agent_names(
         default = meta.get("viewer_default_agent")
         if isinstance(default, str) and default in known_agents:
             return [default] + [a for a in known_agents if a != default]
-        return known_agents
+        return [name for name in known_agents if not is_beside(str(name))]
     if requested not in known_agents:
         raise NotFoundError(f"Agent not found in session: {requested}")
     return [requested]

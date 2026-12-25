@@ -40,7 +40,7 @@ creature in it, `kt resume` goes on with a session.
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), what is asked before a creature is added, its machine included (`adding`), how far a creature's team may grow (`growth`), letting a creature become two and taking the second one back (`budding`) |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
-| `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
+| `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it; `beside` finds and reads the agents that plugins ran beside a creature |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) and its timed checks (`times`), described by `builtins/module_words/` |
 | `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own, given to it by `words_of_the_engine.py`; `older/` those of `cli_rich` and `tui`); a sentence also in `command_words` is taken from there |
 | `settings/forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
@@ -177,7 +177,8 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
   (plugin timings, pieces of a streamed reply, turn starts) are one row with their number. On the
   newest record the list follows what comes; anywhere else it stays. The newest 1000 events are
   read, once a second while they are shown; a session in a server reads them when the page opens
-  or `w` changes the creature.
+  or `w` changes the creature. `w` also chooses an agent that a plugin ran beside one; what that
+  one did since is read every five seconds.
 - **Settings** (alt+5, `/config`): every setting with its current value on the left, in three
   groups: this session (model, plugins, tools, folder, triggers), your KT (default model, asking
   before changes, spawned creatures, API keys, providers, your models, MCP servers, look), read only (environment, cost, packages).
@@ -345,7 +346,7 @@ The engine launcher is `terminal/launch/ktui.py`; `kt attach` is `terminal/launc
 | `↑ ↓` | the entry above, below; it is shown beside the list |
 | **On the Debug page** | |
 | `←→` | logs, events, the system prompt, tool calls |
-| `w` | another creature's records |
+| `w` | the records of another creature, or of an agent that a plugin ran beside one |
 | `/` | find in what is listed |
 | `↑ ↓` | the record above, below; on the newest one, new records are followed |
 | **On the Settings page** | |
