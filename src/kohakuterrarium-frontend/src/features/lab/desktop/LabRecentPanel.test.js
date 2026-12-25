@@ -262,7 +262,7 @@ describe("LabRecentPanel", () => {
     await flushPromises()
     await w.find("[data-test='lab-recent-resume']").trigger("click")
     await flushPromises()
-    expect(toast.error).toHaveBeenCalledWith("sessions.resumeFailed")
+    expect(toast.error.mock.lastCall[0].message).toBe("sessions.resumeFailed")
     api.list.mockRejectedValue(new Error("offline"))
     key.value = "changed"
     await flushPromises()

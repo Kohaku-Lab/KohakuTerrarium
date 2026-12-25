@@ -244,7 +244,7 @@ describe("RailProjects: a project's sessions", () => {
     createSession.mockRejectedValueOnce(new Error("nope"))
     await old.trigger("click")
     await flushPromises()
-    expect(messages.error).toHaveBeenCalledWith("sessions.resumeFailed")
+    expect(messages.error.mock.lastCall[0].message).toBe("sessions.resumeFailed")
 
     expect(projectRow(w, "busy").find('[data-test="project-show-all"]').exists()).toBe(false)
     expect(JSON.parse(localStorage.getItem("kt.rail.projects.expanded"))).toEqual(["busy"])

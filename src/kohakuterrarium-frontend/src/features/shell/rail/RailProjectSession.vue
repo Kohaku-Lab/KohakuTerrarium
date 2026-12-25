@@ -22,7 +22,6 @@
 
 <script setup>
 import { computed, ref } from "vue"
-import { ElMessage } from "element-plus"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import InlineName from "@/design/InlineName.vue"
@@ -32,6 +31,7 @@ import { sessionMenuItems } from "@/features/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -74,7 +74,7 @@ async function open() {
       if (id) void conversations.fetchAll({ force: true })
     }
   } catch (err) {
-    ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
+    tellNotResumed(t, err)
   } finally {
     busy.value = false
   }

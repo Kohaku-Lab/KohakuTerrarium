@@ -56,6 +56,7 @@ import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { asksOf } from "@/features/shell/waiting/asks"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { someoneWorks } from "@/features/graph/model/working"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -184,8 +185,7 @@ async function openSurface(surface) {
       await conversations.openSurface(props.instance, surface)
     }
   } catch (err) {
-    const message = err?.response?.data?.detail || err?.message || String(err)
-    ElMessage.error(t("sessions.resumeFailed", { message }))
+    tellNotResumed(t, err)
   }
 }
 

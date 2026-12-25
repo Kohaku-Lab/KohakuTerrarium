@@ -344,6 +344,9 @@ kt resume ~/backup/run.kohakutr
 A session that a [worker](laboratory.md) has goes on on that worker, through the KT that runs on
 this computer; the list names its machine. `--here` goes on with it on this computer.
 
+A session that a KT on this computer runs already is shown from there, as `kt attach` does.
+With `--task`, or without a terminal, it says instead where the session is open.
+
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
 Flags the same as `kt run`: `--mode` (`cli`, `plain`, `tui`, `ktui`), `--llm`, `--log-level`, `--log-stderr`. `--pwd <dir>` works in another folder; when the old one is gone and there is no `--pwd`, `kt resume` asks for one. `--missing-images` says what happens with [pictures that are gone](#troubleshooting).

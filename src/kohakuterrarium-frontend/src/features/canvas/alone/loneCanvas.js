@@ -18,6 +18,7 @@ import { widgetTheme } from "@/features/chat/widgets/widgetTheme"
 import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import { provideCanvas } from "@/features/session/model/canvas/canvasKey"
 import { provideFileMedia } from "@/features/session/model/files/workspaceMedia"
+import { tellNotResumed } from "@/features/shell/resume/notResumed"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
@@ -133,7 +134,7 @@ export function provideLoneCanvas(tab) {
       const { creature, session: row } = found.value
       await openPearl({ pearl_id: pearlId, creature }, row)
     } catch (error) {
-      ElMessage.error(t("sessions.resumeFailed", { message: reasonOf(error) }))
+      tellNotResumed(t, error)
     } finally {
       opening.value = false
     }
