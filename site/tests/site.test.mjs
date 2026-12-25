@@ -207,7 +207,7 @@ test('the examples can be read and started without a script, and the front page 
       assert.deepEqual([...part.matchAll(/<dt>([^<]+)/g)].map((match) => match[1]).sort(), (solo ? rows : who).map(({ id }) => id).sort(), key)
       if (src.includes('/examples/terrariums/')) {
         const file = await fs.readFile(new URL(`../../examples/terrariums/${key}/terrarium.yaml`, import.meta.url), 'utf8')
-        const shown = pick(part, /<div class="recipe">.*?<code>(.*?)<\/code>/s).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
+        const shown = pick(part, /<details class="recipe">.*?<code>(.*?)<\/code>/s).replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&')
         assert.ok(shown.startsWith('terrarium:') && file.endsWith(`\n${shown}\n`), key)
       } else assert.doesNotMatch(part, /base_config|output_wiring|\.yaml/)
     }
@@ -215,6 +215,7 @@ test('the examples can be read and started without a script, and the front page 
     assert.ok(linked.length > 5 && linked.every((key) => key in teams), linked.join())
     assert.equal(page.split('<details class="said">').length - 1, 6)
     assert.ok(page.includes(`href="/${code}/examples/session"`))
+    assert.deepEqual([...pick(page, /<nav class="contents"[^>]*>(.*?)<\/nav>/s).matchAll(/href="#([^"]+)"/g)].map((match) => match[1]), Object.keys(teams))
   }
 })
 
@@ -232,8 +233,8 @@ test('the session page has the seven moments, with screens in both themes', asyn
   for (const code of LANGUAGES) {
     const page = await read(`${code}/examples/session.html`)
     assert.equal(page.split('<article data-states=').length - 1, 7)
-    for (const name of ['graph', 'graph-phone', 'workspace', 'workspace-phone', 'chat', 'chat-phone', 'canvas', 'canvas-phone', 'gate']) for (const theme of ['light', 'dark']) {
-      const address = pick(page, new RegExp(`class="when-${theme}" src="/([^"]*${name}-${theme}[^"]*)"`))
+    for (const name of ['graph', 'graph-phone', 'code', 'files', 'gate', 'gate-tablet', 'gate-phone', 'chat', 'canvas']) for (const theme of ['light', 'dark']) {
+      const address = pick(page, new RegExp(`class="when-${theme}" src="/([^"]*/${name}-${theme}[^"]*)"`))
       assert.ok(files.has(address), `${code} ${name} ${theme}`)
     }
   }

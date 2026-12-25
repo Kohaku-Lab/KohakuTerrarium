@@ -1,119 +1,32 @@
-/* What one sees of creatures at work: seven texts, and the picture of the chosen one. */
+/* What one sees of creatures at work: the words lead, a cut-out stands below its own. */
 .views {
-  margin-top: 28px;
+  columns: 3 20rem;
+  column-gap: clamp(28px, 3.4vw, 48px);
+  margin-top: 24px;
 }
 
-.views .said {
-  position: relative;
-  padding: 14px 18px;
-  border-radius: var(--kg-radius-card);
+.views article {
+  padding: 16px 0 26px;
+  border-top: 1px solid var(--kg-line);
+  break-inside: avoid;
 }
 
-.views label {
-  cursor: pointer;
-}
-
-/* The whole text chooses its picture; the links in it stay links. */
-.views label::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-
-.views input {
-  position: absolute;
-  opacity: 0;
-}
-
-.views h3 {
-  font-size: var(--kg-fs-title);
-}
-
-.views .said p {
+.views p {
   margin-top: 4px;
   color: var(--kg-text-2);
 }
 
 .views .to a {
-  position: relative;
-  z-index: 1;
   display: inline-block;
   margin-inline-end: 14px;
 }
 
-.views .said:hover {
-  background: var(--kg-press);
+.views .spot {
+  margin-top: 14px;
 }
 
-.views :has(> :checked) {
-  color: var(--kg-text);
-}
-
-.views article:has(:checked) .said {
-  background: var(--kg-card);
-}
-
-.views article:has(:focus-visible) .said {
-  outline: 2px solid var(--kg-mark-iolite);
-  outline-offset: 2px;
-}
-
-.views article:not(:has(:checked)) figure {
-  display: none;
-}
-
-@media (min-width: 1000px) {
-  .views {
-    display: grid;
-    grid-template-columns: minmax(19rem, 1fr) minmax(0, 2.4fr);
-    grid-template-rows: repeat(6, auto) 1fr;
-    gap: 4px clamp(20px, 2.5vw, 40px);
-  }
-
-  .views article {
-    display: contents;
-  }
-
-  .views .said {
-    grid-column: 1;
-  }
-
-  .views figure {
-    position: sticky;
-    top: calc(var(--top) + 16px);
-    grid-row: 1 / -1;
-    grid-column: 2;
-    align-self: start;
-  }
-}
-
-@media (max-width: 999px) {
-  .views .said {
-    padding-inline-end: 48px;
-  }
-
-  /* Closed texts point down: a picture is below them. */
-  .views label::before {
-    position: absolute;
-    top: 22px;
-    inset-inline-end: 22px;
-    width: 9px;
-    height: 9px;
-    border: solid var(--kg-muted);
-    border-width: 0 2px 2px 0;
-    content: "";
-    transform: rotate(45deg);
-  }
-
-  .views article:has(:checked) label::before {
-    visibility: hidden;
-  }
-
-  .views article + article {
-    margin-top: 4px;
-  }
-
-  .views figure {
-    margin-block: 12px 20px;
+@media (pointer: coarse) {
+  .views .to a {
+    padding-block: 10px;
   }
 }

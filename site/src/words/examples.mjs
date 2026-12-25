@@ -13,6 +13,7 @@ export default {
   'ex.said': ['Read what is said', '看文字版', '看文字版'],
   'asks': ['asks you', '問你', '问你'],
   'here': ['this computer', '這台電腦', '这台电脑'],
+  'ex.list': ['On this page', '這一頁有什麼', '这一页有什么'],
   'ex.recipe': ['The whole recipe', '整份配方', '整份配方'],
   'ex.save': [
     'It is in the KT repository. If you have not downloaded that, make a folder, save the text above in it as `terrarium.yaml`, and start `kt-ui` with the path of the folder.',

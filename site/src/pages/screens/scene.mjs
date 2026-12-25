@@ -7,6 +7,9 @@ export const SIZES = { computer: [1360, 850], tablet: [1180, 820], phone: [390, 
 
 const LARGE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5l-4.5 4.5M6.5 13.5h-4v-4M2.5 13.5l4.5-4.5"/></svg>'
 
+/** The switch between devices, when a moment has more than one. */
+export const chooser = (kinds, t) => (kinds.length > 1 ? `<div class="choose" role="group" aria-label="${plain(t('screens.which'))}">${kinds.map((kind) => `<button type="button" value="${kind}" aria-pressed="false">${t(`screens.${kind}`)}</button>`).join('')}</div>` : '')
+
 /**
  * Builds scenes out of the pictures in `src/assets/<folder>`: `name` on a
  * computer, `name-tablet`, `name-phone`, each light and dark.
@@ -30,9 +33,8 @@ export function scenesOf({ folder, asset, code, t }) {
       return `<div data-kind="${kind}" data-at="${on[kind].at ?? 0.5}">${shot(name, kind, size(kind), on[kind].alt)}${over}</div>`
     })
     const says = kinds.map((kind) => (on[kind].says ? `<figcaption data-kind="${kind}">${on[kind].says}</figcaption>` : ''))
-    const choices = kinds.length > 1 ? `<div class="choose" role="group" aria-label="${plain(t('screens.which'))}">${kinds.map((kind) => `<button type="button" value="${kind}" aria-pressed="false">${t(`screens.${kind}`)}</button>`).join('')}</div>` : ''
     return `<figure class="scene" data-kinds="${kinds.join(' ')}"${first && ` data-first="${first}"`} style="--w:${width};--h:${height}">
-<div class="bar" hidden>${choices}<button type="button" class="large" aria-label="${plain(t('screens.large'))}" title="${plain(t('screens.large'))}" data-close="${plain(t('screens.close'))}">${LARGE}</button></div>
+<div class="bar" hidden>${chooser(kinds, t)}<button type="button" class="large" aria-label="${plain(t('screens.large'))}" title="${plain(t('screens.large'))}" data-close="${plain(t('screens.close'))}">${LARGE}</button></div>
 <div class="frame">${views.join('')}</div>${says.join('')}</figure>`
   }
 }

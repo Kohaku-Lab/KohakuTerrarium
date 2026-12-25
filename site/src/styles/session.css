@@ -160,7 +160,7 @@ path.birth {
 
 .follow > header,
 .walk {
-  max-width: 82rem;
+  max-width: 83rem;
   margin: 0 auto;
 }
 
@@ -171,8 +171,8 @@ path.birth {
 .moments article {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  padding-top: clamp(48px, 6vw, 96px);
+  gap: 18px 36px;
+  padding-top: clamp(40px, 4.5vw, 68px);
 }
 
 .moments time {
@@ -180,19 +180,25 @@ path.birth {
   font: 500 var(--kg-fs-emphasis) var(--kg-font-mono);
 }
 
-.moments h3 {
-  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2.1rem);
-}
-
 .moments header p {
   max-width: 46em;
   margin-top: 6px;
   color: var(--kg-text-2);
+  font-size: var(--kg-fs-title);
 }
 
-.moments figcaption {
-  margin-top: 8px;
-  color: var(--kg-muted);
+/* What happens is said first; the place where it happens stands beside it, or below. */
+.told {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-content: start;
+}
+
+.moments .tty {
+  width: 414px;
+  max-width: 100%;
+  padding: 8px 10px;
 }
 
 .moments > .small {
@@ -272,20 +278,14 @@ path.birth {
   display: none;
 }
 
-.review {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-.review blockquote {
+.told blockquote {
   max-width: 54rem;
   padding: 14px 18px;
   border-radius: var(--kg-radius-card);
   background: var(--kg-card);
 }
 
-.review blockquote p {
+.told blockquote p {
   margin-top: 4px;
   white-space: pre-line;
 }
@@ -306,7 +306,7 @@ path.birth {
     flex-direction: column;
     align-items: flex-start;
     align-self: start;
-    margin: clamp(48px, 6vw, 96px) 0 0;
+    margin: clamp(40px, 4.5vw, 68px) 0 0;
     padding: 0;
     border: 0;
     background: none;
@@ -319,7 +319,7 @@ path.birth {
 
   .now ul {
     display: grid;
-    gap: 40px;
+    gap: 28px;
   }
 
   .now li {
@@ -327,7 +327,7 @@ path.birth {
   }
 
   .now .figure {
-    --size: 100px !important;
+    --size: 84px !important;
   }
 
   .now .stand {
@@ -337,5 +337,11 @@ path.birth {
 
   .now small span {
     display: inline;
+  }
+}
+
+@media (min-width: 1240px) {
+  .moments .beside {
+    grid-template-columns: minmax(0, 1fr) 486px;
   }
 }

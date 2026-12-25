@@ -1,6 +1,59 @@
 /* One example after the other, each with a large stage. */
 .examples > .opening {
-  padding-bottom: clamp(36px, 5vw, 64px);
+  padding-bottom: 24px;
+}
+
+.listed {
+  max-width: 88rem;
+  margin: 0 auto;
+  padding-inline: var(--gap);
+}
+
+.example {
+  padding-block: 0 var(--row);
+  scroll-margin-top: 24px;
+}
+
+/* The table of contents: above the examples, or beside them where there is room. */
+.contents {
+  columns: 2 14rem;
+  column-gap: 32px;
+  margin-bottom: clamp(36px, 5vw, 56px);
+}
+
+.contents a {
+  display: block;
+  padding: 7px 0 7px 14px;
+  border-inline-start: 2px solid var(--kg-line-strong);
+  color: var(--kg-text-2);
+  text-decoration: none;
+  break-inside: avoid;
+}
+
+.contents a:hover {
+  color: var(--kg-text);
+}
+
+@media (min-width: 1240px) {
+  .listed {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    gap: 0 clamp(32px, 4vw, 64px);
+  }
+
+  .contents {
+    position: sticky;
+    top: calc(var(--top) + 24px);
+    columns: auto;
+    align-self: start;
+    margin: 0;
+  }
+
+  .contents [aria-current] {
+    border-color: var(--kg-mark-amber);
+    color: var(--kg-text);
+    font-weight: 600;
+  }
 }
 
 .example .show {
@@ -59,11 +112,11 @@
   margin-top: 12px;
 }
 
-.said {
+:is(.said, .recipe) {
   margin-top: 10px;
 }
 
-.said summary {
+:is(.said, .recipe) summary {
   width: fit-content;
   padding-block: 4px;
   cursor: pointer;
@@ -82,6 +135,11 @@
 
 .recipe {
   grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.recipe summary {
+  margin-bottom: 8px;
 }
 
 .recipe .line {
@@ -148,7 +206,7 @@
 
 @media (pointer: coarse) {
   .run .links a,
-  .said summary {
+  :is(.said, .recipe) summary {
     display: inline-block;
     padding-block: 11px;
   }

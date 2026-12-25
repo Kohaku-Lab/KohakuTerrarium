@@ -4,7 +4,7 @@ import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { CAST } from '../figures/cast.mjs'
 import { figure, looksOf } from '../figures/pictures.mjs'
 import { command, data, escape, foot } from './bits.mjs'
-import { scenesOf } from './screens/scene.mjs'
+import { spotsOf } from './screens/spot.mjs'
 import { terminal } from './terminal.mjs'
 
 const TEAM = ['root', 'swe', 'reviewer']
@@ -20,33 +20,37 @@ const MOMENTS = [
   ['', 'idle idle idle'],
   ['', 'idle idle idle'],
 ]
-/** The page with one session, in one language: the timeline, then seven recorded moments on every screen. */
+/** The page with one session, in one language: the timeline, then seven recorded moments: what happens in words, and the place in KT where it does. */
 export function session({ code, asset }) {
   const t = wordsFor(code)
   const gap = code === 'en' ? ' ' : ''
-  const scene = scenesOf({ folder: 'session', asset, code, t })
-  /** One moment in the browser of a computer and of a tablet, with the middle of what matters on each, and of a phone. */
-  const each = (name, [at, middle], computer = {}, tablet = {}, phone = tablet) => scene(name, { computer: { alt: `alt.${name}`, at, ...computer }, tablet: { alt: `alt.${name}`, at: middle, ...tablet }, phone: { alt: `alt.${name}-phone`, ...phone } })
-  const screen = (name) => {
-    const label = plain(t(`alt.tty.${name}`))
-    return terminal(screens[`${name}.${code}`], label, 'wide') + terminal(screens[`${name}-n.${code}`], label, 'slim')
+  const { cut, spot, devices } = spotsOf({ asset, code, t })
+  /** Some lines of a recorded terminal. */
+  const lines = (name, from, to) => {
+    const { cols, cells } = screens[`${name}.${code}`]
+    return terminal({ cols, cells: cells.slice(from, to) }, plain(t(`alt.tty.${name.split('-')[0]}`)))
   }
+  const beside = (figure) => [' class="beside"', figure]
   const review = recordings.swe_team[code].find(([, kind, , channel]) => kind === 'send' && channel === 'feedback')
+  /** Of each moment: what stands below its text, the class of what holds both, and the place where it happens. */
   const parts = [
-    `${command('kt-ui --daemon @kt-biome/terrariums/swe_team', t)}${screen('ask')}`,
-    each('graph', [0.3, 0.55], { size: [1360, 700], says: t('ses.2.c') }, { says: t('ses.2.c') }),
-    `<div class="review"><blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote>${each('workspace', [0.38, 0.45], { says: t('ses.3.c') }, { alt: 'alt.workspace-tablet', says: t('ses.3.d') }, { says: t('ses.3.d') })}</div>`,
-    scene('gate', {
-      computer: { alt: 'alt.gate', at: 0.17, says: t('ses.4.c') },
-      tablet: { alt: 'alt.gate-tablet', at: 0.45, says: t('ses.4.d') },
-      phone: { alt: 'alt.gate-phone', says: t('ses.4.a') },
-      terminal: { html: terminal(screens[`gate.${code}`], plain(t('ses.4.b'))), says: t('ses.4.b') },
-    }, { first: 'phone' }),
-    each('chat', [0.4, 0.45]),
-    `${command('kt-ui resume --last', t)}${screen('back')}`,
-    each('canvas', [0.75, 0.45]),
+    [command('kt-ui --daemon @kt-biome/terrariums/swe_team', t), ...beside(`<figure class="spot">${lines('ask-n', 3, code === 'zh-TW' ? 6 : 7)}</figure>`)],
+    ['', '', spot([['graph', 'alt.graph']], { says: t('ses.2.c'), on: 'roomy' }) + spot([['graph-phone', 'alt.graph-phone']], { says: t('ses.2.c'), on: 'tight' })],
+    [`<blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote>`, ...beside(spot([['code', 'alt.code']], { says: t('ses.3.c'), on: 'wide' }) + spot([['files', 'alt.files']], { says: t('ses.3.d'), on: 'narrow' }))],
+    ['', '', devices({
+      computer: { html: cut('gate', 'alt.gate'), says: t('ses.4.c') },
+      tablet: { html: cut('gate-tablet', 'alt.gate-phone'), says: t('ses.4.d') },
+      phone: { html: cut('gate-phone', 'alt.gate-phone'), says: t('ses.4.a') },
+      terminal: { html: lines('gate', 21, 26), says: t('ses.4.b') },
+    }, 'phone')],
+    ['', ...beside(spot([['chat', 'alt.chat']]))],
+    [command('kt-ui resume --last', t), ...beside(`<figure class="spot">${lines('back-n', 21, 26)}</figure>`)],
+    ['', ...beside(spot([['canvas', 'alt.canvas']]))],
   ]
-  const moments = MOMENTS.map(([time, states], i) => `<article data-states="${states}"><header><time>${time || t('ses.later')}</time><h3>${t(`ses.${i + 1}`)}</h3><p>${t(`ses.${i + 1}.p`)}</p></header>${parts[i]}</article>`)
+  const moments = MOMENTS.map(([time, states], i) => {
+    const [more, holds, place] = parts[i]
+    return `<article data-states="${states}"${holds}><div class="told"><header><time>${time || t('ses.later')}</time><h3>${t(`ses.${i + 1}`)}</h3><p>${t(`ses.${i + 1}.p`)}</p></header>${more}</div>${place}</article>`
+  })
 
   const html = `<div class="site session">
 <header class="opening"><p class="up"><a href="/${code}/examples">${t('menu.examples')}</a></p><h1>${t('ses.title')}</h1><p class="lead">${t('ses.lead')}${gap}<span id="scrub" hidden>${t('ses.scrub')}</span></p><button type="button" class="button" id="play" hidden></button></header>

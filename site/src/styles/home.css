@@ -650,10 +650,6 @@
   display: none;
 }
 
-.sheets h3 {
-  font-size: var(--kg-fs-h1);
-}
-
 .sheets li > p {
   color: var(--kg-text-2);
 }
@@ -840,10 +836,6 @@
 
 .why h2 {
   grid-column: 1 / -1;
-}
-
-.why h3 {
-  font-size: var(--kg-fs-title);
 }
 
 .why li {

@@ -24,8 +24,9 @@ the same pages without their dates and says so.
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
 | `src/data/measured.json` | the numbers of the table on the page about what is new, and their day |
-| `src/data/terminal.json`, `src/assets/session/` | recorded screens: terminal cells, and pictures of a computer and a phone |
-| `src/assets/views/` | recorded screens of the front page: `NAME-THEME-LANGUAGE`, with `-phone` or `-tablet` after the name for these devices |
+| `src/data/terminal.json` | recorded terminal screens, cell by cell |
+| `src/assets/spots/`, `src/data/spots.json` | places cut out of recorded screens, `NAME-THEME-LANGUAGE` at twice their size, and the size each is shown in |
+| `src/assets/views/`, `src/assets/session/` | whole recorded screens for the page about what is new, with `-phone` or `-tablet` after the name for these devices |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
 | `src/graph/` | the graph: creatures, channels and wires, the terrariums around them and the water in them |
 | `src/figures/` | who wears which look (`cast.mjs`), the figures and small animals that move, and the gems of the family tree |
@@ -60,11 +61,11 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 ## Pages
 
 - `/{lang}` is the front page: the two ways to install, the living graph, the examples in
-  short, seven recorded screens of creatures at work, the first piece of code for a developer, the family tree and a creature that writes
+  short, seven things one sees of creatures at work, the first piece of code for a developer, the family tree and a creature that writes
   a creature.
-- `/{lang}/examples` has the six examples: a large picture of each, who is in it, how to start it.
+- `/{lang}/examples` has the eight examples, with a table of contents: a large picture of each, who is in it, how to start it.
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
-  recorded moments on terminal, browser and phone.
+  recorded moments, each told in words beside the place in KT where it happens.
 - `/{lang}/build` is KT as a foundation: what stands on which layer, the body of a creature,
   code for eleven jobs, and the places that take one's own code.
 - `/{lang}/download` has every file.
@@ -84,9 +85,20 @@ the list of files, and a phone gets its own part. The switch above it is plain r
 
 ## Creatures at work, on the front page
 
-`src/pages/home/views.mjs` shows seven recorded screens: the chat, a proposal, Studio, a live browser, two machines,
-a phone that asks to connect, and a Gems. Every text can be read; radio buttons choose whose
-picture shows, so it works without a script.
+`src/pages/home/views.mjs` says seven things in words. Three have a cut-out: a proposal, a creature in
+Studio, and the number that computer and phone both show.
+
+## Words first, and the place where it happens
+
+On the front page and the session page the words lead. `src/pages/screens/spot.mjs` shows beside or below
+them only the part of KT where the thing happens, never a whole window: one pixel of KT is one pixel here,
+so its letters are read. A graph is shown whole, because it is the thing itself. The question that shows
+on every device has the switch between devices.
+
+## Headings
+
+`src/styles/site.css` holds the three sizes of all pages: `--site-h1`, `--site-h2`, `--site-h3`. Only
+the headline of the front page is larger.
 
 ## What is new
 
@@ -97,7 +109,7 @@ The numbers of the table were measured on one computer, which the line below it 
 
 ## A moment on each device
 
-`src/pages/screens/scene.mjs` shows one recorded moment on a computer, a tablet, a phone or in the
+On the page about what is new, `src/pages/screens/scene.mjs` shows one recorded moment on a computer, a tablet, a phone or in the
 terminal, whichever it was recorded on, with a switch when there is more than one. A visitor sees
 their own device first. A choice holds for all scenes and pages and is kept in the browser. A moment
 without the chosen device shows the visitor's own or the nearest to it

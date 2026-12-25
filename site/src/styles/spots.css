@@ -1,0 +1,88 @@
+/* A place in KT, cut out of its screen: as large as it is there, so that its letters are read. */
+.spot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-content: start;
+  margin: 0;
+}
+
+.cut {
+  box-sizing: border-box;
+  overflow: hidden;
+  width: calc(var(--w) * 1px + 2px);
+  max-width: 100%;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: var(--kg-radius-control);
+  background: var(--kg-canvas);
+}
+
+.cut img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cut .when-dark,
+:root[data-theme="dark"] .cut .when-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .cut .when-dark {
+  display: block;
+}
+
+.spot figcaption {
+  max-width: 34em;
+  color: var(--kg-muted);
+}
+
+/* The same moment on several devices: each cut-out keeps its own size. */
+.cuts > .frame,
+.cuts > .frame > [data-kind] {
+  overflow: visible;
+  height: auto;
+  aspect-ratio: auto;
+}
+
+.cuts.scene > .bar:not([hidden]) {
+  justify-content: flex-start;
+}
+
+.cuts.scene[data-show] figcaption {
+  margin-top: 10px;
+  color: var(--kg-muted);
+  text-align: start;
+}
+
+/* A tablet's question is too wide for a phone, which shows its own. */
+@media (max-width: 899px) {
+  .cuts button[value="tablet"] {
+    display: none;
+  }
+}
+
+@media (min-width: 720px) {
+  .spot[data-on="narrow"] {
+    display: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .spot[data-on="wide"] {
+    display: none;
+  }
+}
+
+/* A picture that needs a page of a large screen, and the one that stands for it on all others. */
+@media (min-width: 1360px) {
+  .spot[data-on="tight"] {
+    display: none;
+  }
+}
+
+@media (max-width: 1359px) {
+  .spot[data-on="roomy"] {
+    display: none;
+  }
+}

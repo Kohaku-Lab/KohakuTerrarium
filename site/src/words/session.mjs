@@ -90,44 +90,7 @@ export default {
   'ses.back': ['[See the other examples](/examples)', '[看其他範例](/examples)', '[看其他示例](/examples)'],
   'ses.get': ['[Install it](/download)', '[把它裝起來](/download)', '[把它装起来](/download)'],
   'alt.graph': ['The session as a graph in the web page: three creatures, five channels and three wires', '網頁裡的關係圖：三隻生物、五個頻道、三條接線', '网页里的关系图：三只生物、五个频道、三条接线'],
-  'alt.chat': [
-    'The same session as a conversation in the web page, ending with the report of root',
-    '同一個工作階段在網頁裡的對話，最後是 root 的回報',
-    '同一个会话在网页里的对话，最后是 root 的汇报',
-  ],
-  'alt.gate': [
-    'The web page at the same moment: a question mark beside swe, and below it the command it wants to run',
-    '同一時刻的網頁：swe 旁邊有問號，下面是它要執行的指令',
-    '同一时刻的网页：swe 旁边有问号，下面是它要运行的命令',
-  ],
-  'alt.gate-tablet': [
-    'Tablet screen: swe wants to run the tests, with Deny, Allow once and Allow everything, never ask again',
-    '平板畫面：swe 要執行測試，可以拒絕、允許一次，或全部允許、之後不再問',
-    '平板画面：swe 要运行测试，可以拒绝、允许一次，或全部允许、以后不再问',
-  ],
-  'alt.gate-phone': [
-    'Phone screen: swe wants to run the tests, with Deny, Allow once and Allow everything, never ask again',
-    '手機畫面：swe 要執行測試，可以拒絕、允許一次，或全部允許、之後不再問',
-    '手机画面：swe 要运行测试，可以拒绝、允许一次，或全部允许、以后不再问',
-  ],
-  'alt.workspace': [
-    'The Workspace in the web page: the line swe changed in orders/export.py, and under it the line as it was',
-    '網頁裡的工作區：swe 在 orders/export.py 改的那一行，下面是原本的內容',
-    '网页里的工作区：swe 在 orders/export.py 改的那一行，下面是原来的内容',
-  ],
   'alt.graph-phone': ['The same graph on a phone: a column for each creature, a line for each channel', '手機上的同一張關係圖：每隻生物一欄，每個頻道一條線', '手机上的同一张关系图：每只生物一列，每个频道一条线'],
-  'alt.workspace-tablet': [
-    'Tablet screen: the file swe wrote, with undo, then the remark of reviewer',
-    '平板畫面：swe 寫的檔案，可以復原，接著是 reviewer 的意見',
-    '平板画面：swe 写的文件，可以撤销，接着是 reviewer 的意见',
-  ],
-  'alt.workspace-phone': [
-    'Phone screen: the file swe wrote, with undo, then the remark of reviewer',
-    '手機畫面：swe 寫的檔案，可以復原，接著是 reviewer 的意見',
-    '手机画面：swe 写的文件，可以撤销，接着是 reviewer 的意见',
-  ],
-  'alt.chat-phone': ['The end of the same conversation on a phone', '手機上同一段對話的結尾', '手机上同一段对话的结尾'],
-  'alt.canvas-phone': ['The page on a phone', '手機上的同一個網頁', '手机上的同一个网页'],
   'alt.canvas': [
     'A page on the canvas beside the chat: a customer name, and the row the export made before and makes now',
     '對話旁邊的畫布上有一個網頁：輸入客戶名稱，看修改前後匯出的那一列',
@@ -135,4 +98,34 @@ export default {
   ],
   'alt.tty.ask': ['The terminal, with the question just sent', '終端機，剛把問題送出', '终端，刚把问题送出'],
   'alt.tty.back': ['The terminal, with the session resumed', '終端機，工作階段已經接回來', '终端，会话已经接回来'],
+  'alt.gate': [
+    'The creatures of the session on a computer: a question mark beside swe, and below it the command it wants to run',
+    '電腦上這個工作階段的生物：swe 旁邊有問號，下面是它要執行的指令',
+    '电脑上这个会话的生物：swe 旁边有问号，下面是它要运行的命令',
+  ],
+  'alt.gate-phone': [
+    'The question: swe wants to run python -m pytest -q tests. Deny, Allow once, or Allow everything, never ask again',
+    '問題：swe 想執行 python -m pytest -q tests。可以拒絕、允許一次，或全部允許、之後不再問',
+    '问题：swe 想运行 python -m pytest -q tests。可以拒绝、允许一次，或全部允许、以后不再问',
+  ],
+  'alt.tty.gate': [
+    'The terminal asks: allow swe to run a command? Enter or F2 to answer',
+    '終端機在問：允許 swe 執行指令嗎？按 enter 或 F2 回答',
+    '终端在问：允许 swe 执行命令吗？按 enter 或 F2 回答',
+  ],
+  'alt.code': [
+    'The line swe changed in export.py, and under it the line as it was, with a button to undo',
+    'swe 在 export.py 改的那一行，下面是原本的內容，旁邊可以復原',
+    'swe 在 export.py 改的那一行，下面是原来的内容，旁边可以撤销',
+  ],
+  'alt.files': [
+    'The file swe wrote, with undo, then the remark of reviewer and what swe answers',
+    'swe 寫的檔案，可以復原，接著是 reviewer 的意見和 swe 的回答',
+    'swe 写的文件，可以撤销，接着是 reviewer 的意见和 swe 的回答',
+  ],
+  'alt.chat': [
+    'The end of the chat: reviewer approves, and root reports that the export is fixed and all three tests pass',
+    '對話的結尾：reviewer 說通過，root 回報匯出已修好，三個測試全部通過',
+    '对话的结尾：reviewer 说通过，root 汇报导出已修好，三个测试全部通过',
+  ],
 }

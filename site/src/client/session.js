@@ -4,6 +4,7 @@ import '../styles/site.css'
 import '../styles/tty.css'
 import '../styles/session.css'
 import { screens } from './screens/screens.js'
+import '../styles/spots.css'
 import { follow } from './session/follow.js'
 import { timeline } from './session/timeline.js'
 

@@ -86,7 +86,6 @@ export default {
   'shelf.qq.p': ['Reads along and decides for itself when to speak.', '跟著看，自己決定什麼時候說話。', '跟着看，自己决定什么时候说话。'],
   'shelf.all': ['See all eight at work, and how to start them', '看八種怎麼工作、怎麼跑起來', '看八种怎么工作、怎么跑起来'],
   'see.h': ['You see it work, and you decide', '看得到，也由你決定', '看得到，也由你决定'],
-  'see.p': ['Seven moments from one small plant shop.', '一家小植物店的七個時刻。', '一家小植物店的七个时刻。'],
   'see.talk': ['Hand over the work in a chat', '在聊天裡交代事情', '在聊天里交代事情'],
   'see.talk.p': [
     'You write to one creature. It reads and changes the files, and asks the others in its team when it needs them. You see who is there and who is at work; what it changed, you undo with one press.',
@@ -138,55 +137,35 @@ export default {
   'see.to.laboratory': ['Several computers', '多台電腦', '多台电脑'],
   'see.to.use-from-outside': ['Use from outside', '在外面使用', '在外面使用'],
   'see.to.gems': ['Gems', 'Gems', 'Gems'],
-  'see.alt.talk': [
-    'A team of three in the chat. root was asked to change the care card of the fern: it wrote the card and sent researcher a question, and researcher is at work. Below are the figure of root and the box for the next message.',
-    '聊天裡有三隻生物。root 照著要求改了蕨類的照顧卡，也把問題交給 researcher，researcher 正在工作。下面是 root 的樣子和輸入訊息的地方。',
-    '聊天里有三只生物。root 照着要求改了蕨类的养护卡，也把问题交给 researcher，researcher 正在工作。下面是 root 的样子和输入消息的地方。',
+  'see.alt.ask-line': [
+    'A changed line of the program is marked: shipping is 0 if the goods cost more than FREE_FROM.',
+    '改過的程式標了一行：商品超過 FREE_FROM 時，運費是 0。',
+    '改过的代码标了一行：商品超过 FREE_FROM 时，运费是 0。',
+  ],
+  'see.alt.ask-answer': [
+    'Below it the remark on that line: Exactly 100 is free too. Then the buttons Yes, and No, or not now.',
+    '下面是寫給那一行的意見：剛好 100 也免運。再下面是「是」和「不要，或先不要」兩個按鈕。',
+    '下面是写给那一行的意见：刚好 100 也免运。再下面是“是”和“不要，或先不要”两个按钮。',
   ],
   'see.alt.studio': [
-    'Studio: the user asked the keeper for a creature that says which plants need water, and then to leave the cacti out in winter. In the middle the creature water-watch, with what wakes it and where its result goes; the sentence the keeper just added is marked.',
-    'Studio：使用者請飼育員做一隻會說明天該澆哪些植物的生物，又說冬天不用管仙人掌。中間是生物 water-watch，還有什麼叫醒它、做完交給誰，飼育員剛加的那句話標了出來。',
-    'Studio：用户请饲育员做一只会说明天该浇哪些植物的生物，又说冬天不用管仙人掌。中间是生物 water-watch，还有什么叫醒它、做完交给谁，饲育员刚加的那句话标了出来。',
-  ],
-  'see.alt.studio-phone': [
-    'The same creature on a phone, with the tabs Design, Keeper and Try below.',
-    '手機上的同一隻生物，下方有設計、飼育員和試用三個分頁。',
-    '手机上的同一只生物，下方有设计、饲育员和试用三个标签页。',
-  ],
-  'see.alt.ask': [
-    'swe asks whether to push free shipping. Beside it the changed lines, one of them marked, with the remark: Exactly 100 is free too.',
-    'swe 問免運費可不可以推上去。旁邊是改過的程式，標了一行，寫著：剛好 100 也免運。',
-    'swe 问免运费可不可以推上去。旁边是改过的代码，标了一行，写着：刚好 100 也免运。',
-  ],
-  'see.alt.screen': [
-    'tester orders plants in a test shop. Its browser is open beside the chat, with a button to take over.',
-    'tester 在測試商店訂植物。它的瀏覽器開在聊天旁邊，有接手的按鈕。',
-    'tester 在测试商店订植物。它的浏览器开在聊天旁边，有接手的按钮。',
-  ],
-  'see.alt.machines': [
-    'The graph of a team: root and critic on this computer, trainer on gpu-box, joined by two channels.',
-    '一隊生物的關係圖：root 和 critic 在這台電腦，trainer 在 gpu-box，中間有兩條頻道。',
-    '一队生物的关系图：root 和 critic 在这台电脑，trainer 在 gpu-box，中间有两条频道。',
-  ],
-  'see.alt.machines-phone': [
-    'The same team on a phone: a column for each creature, a line for each channel.',
-    '同一隊在手機上：每隻生物一欄，每個頻道一條線。',
-    '同一队在手机上：每只生物一栏，每个频道一条线。',
+    'The creature water-watch in Studio. Two things wake it: a message from you, and every day.',
+    'Studio 裡的生物 water-watch。叫醒它的有兩樣：你寫的訊息，和每天一次。',
+    'Studio 里的生物 water-watch。叫醒它的有两样：你写的消息，和每天一次。',
   ],
   'see.alt.outside': [
-    'The computer asks whether to allow an Android phone. Both show the same number.',
-    '電腦問要不要允許一支 Android 手機，兩邊是同一個號碼。',
-    '电脑问要不要允许一台 Android 手机，两边是同一个号码。',
+    'The computer asks whether to allow an Android phone, and shows a number of four digits.',
+    '電腦問要不要允許一支 Android 手機，上面有四位數的號碼。',
+    '电脑问要不要允许一台 Android 手机，上面有四位数的号码。',
   ],
-  'see.alt.gems': [
-    'The diary of Ruby: it started the tests of the shop and reports that one fails. Beside it, its list.',
-    'Ruby 的日記：它開始跑商店的測試，回報有一個失敗。旁邊是它的清單。',
-    'Ruby 的日记：它开始跑商店的测试，报告有一个失败。旁边是它的清单。',
+  'see.alt.outside-phone': [
+    'The phone shows the same number while it waits for the computer.',
+    '手機在等電腦允許，顯示同一個號碼。',
+    '手机在等电脑允许，显示同一个号码。',
   ],
   'see.note': [
-    'Recorded on 25 December 2026 from the development version, all of it on one computer. What the creatures say was scripted; the screens, the browser, the pairing and the times are real.',
-    '2026 年 12 月 25 日以開發版錄下，全部在同一台電腦上。生物說的話是預先寫好的；畫面、瀏覽器、配對和時間都是真的。',
-    '2026 年 12 月 25 日用开发版录下，全部在同一台电脑上。生物说的话是预先写好的；画面、浏览器、配对和时间都是真的。',
+    'The pictures are parts of the screen, recorded on 25 December 2026 from the development version. What the creatures say was scripted.',
+    '圖是畫面的一部分，2026 年 12 月 25 日以開發版錄下。生物說的話是預先寫好的。',
+    '图是画面的一部分，2026 年 12 月 25 日用开发版录下。生物说的话是预先写好的。',
   ],
   'dev.h': ['Put one in your own program', '放一隻進你的程式', '放一只进你的程序'],
   'dev.p': [

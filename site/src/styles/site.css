@@ -1,6 +1,14 @@
 /* What the pages of the site share. */
+
+/* The headings of every page but the one of the front page: a page, a part of it, a thing in that part. */
+:root {
+  --site-h1: clamp(1.75rem, 1.45rem + 0.9vw, 2.25rem);
+  --site-h2: clamp(1.35rem, 1.2rem + 0.5vw, 1.625rem);
+  --site-h3: var(--kg-fs-title);
+}
+
 .site {
-  --row: clamp(64px, 9vw, 128px);
+  --row: clamp(52px, 6.5vw, 96px);
   overflow: clip;
 }
 
@@ -18,14 +26,19 @@
 }
 
 .site h2 {
-  font-size: clamp(1.7rem, 1.1rem + 2.3vw, 2.9rem);
+  font-size: var(--site-h2);
   font-weight: 700;
-  letter-spacing: -0.02em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
 }
 
 :lang(zh) .site h2 {
   letter-spacing: 0;
-  line-height: 1.3;
+  line-height: 1.4;
+}
+
+.site h3 {
+  font-size: var(--site-h3);
 }
 
 /* The top of a page that begins with words. */
@@ -34,15 +47,15 @@
 }
 
 .opening h1 {
-  font-size: clamp(2.2rem, 1rem + 4.2vw, 4.6rem);
-  font-weight: 750;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-size: var(--site-h1);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 :lang(zh) .opening h1 {
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: 1.35;
+  letter-spacing: 0;
 }
 
 .up {

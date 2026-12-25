@@ -53,7 +53,7 @@ export function screens(scenes = [...document.querySelectorAll('.scene')]) {
       show()
       scrollBy({ top: scene.getBoundingClientRect().top - top, behavior: 'instant' })
     })
-    scene.querySelector('.large').addEventListener('click', ({ currentTarget }) => openLarge(scene.querySelector(`.frame > [data-kind="${scene.dataset.show}"]`), currentTarget.dataset.close))
+    scene.querySelector('.large')?.addEventListener('click', ({ currentTarget }) => openLarge(scene.querySelector(`.frame > [data-kind="${scene.dataset.show}"]`), currentTarget.dataset.close))
     for (const view of scene.querySelectorAll('.frame > [data-at]')) sized.observe(view)
   }
   phone.addEventListener('change', show)

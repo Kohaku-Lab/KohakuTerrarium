@@ -13,7 +13,7 @@ const NEEDS = ['another_machine', 'web_tester', 'qq']
 const RECIPES = ['living_graph', 'another_machine', 'hand_in']
 const recipeOf = (key) => readFileSync(new URL(`../../../examples/terrariums/${key}/terrarium.yaml`, import.meta.url), 'utf8').replace(/^(#.*\n|\n)+/, '').trimEnd()
 
-const recipe = (key, t) => `<div class="recipe"><h3>${t('ex.recipe')}</h3>${command(config(recipeOf(key)), t)}<p class="small">${t('ex.save')}</p></div>`
+const recipe = (key, t) => `<details class="recipe"><summary>${t('ex.recipe')}</summary>${command(config(recipeOf(key)), t)}<p class="small">${t('ex.save')}</p></details>`
 
 /** The creatures of a team, the lead first, or what a single creature is connected to. */
 function cast(key, { solo, who, rows }, t) {
@@ -47,7 +47,8 @@ export function examples({ code, asset }) {
     looks: looksOf(asset, Object.values(teams).flatMap(({ who }) => who.map(({ id }) => CAST[id]))),
   }
   const html = `<div class="site examples"><header class="opening"><h1>${t('ex.h')}</h1><p class="lead">${t('ex.p')}</p><p class="small">${t('ex.pack')}</p></header>
-${Object.entries(teams).map((entry) => example(entry, tapes[entry[0]], t, code)).join('\n')}
+<div class="listed"><nav class="contents" id="contents" aria-label="${plain(t('ex.list'))}">${Object.keys(teams).map((key) => `<a href="#${key}">${t(`shelf.${key}`)}</a>`).join('')}</nav>
+<div>${Object.entries(teams).map((entry) => example(entry, tapes[entry[0]], t, code)).join('\n')}</div></div>
 <section class="last"><p class="lead">${t('ex.next')}</p><p class="small">${t('shelf.note')}</p></section>${foot(t, code, '/examples')}${data(known)}</div>`
   return { route: '/examples', title: plain(t('ex.title')), description: plain(t('ex.p')), html, script: './client/examples.js' }
 }

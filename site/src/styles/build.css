@@ -39,15 +39,14 @@
   margin-bottom: 8px;
 }
 .ground h1 {
-  font-size: clamp(2.2rem, 1rem + 3.6vw, 4.1rem);
-  font-weight: 750;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-size: var(--site-h1);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 :lang(zh) .ground h1 {
-  font-size: clamp(2.2rem, 1rem + 4.2vw, 4.6rem);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.35;
+  letter-spacing: 0;
 }
 .ground h1 span {
   display: block;
@@ -174,7 +173,7 @@
   pointer-events: auto;
 }
 .build .layer h2 {
-  font-size: 21px;
+  font-size: var(--site-h3);
   letter-spacing: 0;
   line-height: 1.5;
   transition: color 0.25s;
@@ -278,9 +277,6 @@
   min-height: 158px;
   margin: 0 auto;
   padding: 24px var(--gap) 0;
-}
-.say h3 {
-  font-size: 21px;
 }
 .say p {
   max-width: 44em;
@@ -411,9 +407,6 @@
   flex-direction: column;
   justify-content: center;
   min-height: 400px;
-}
-.part h3 {
-  font-size: 26px;
 }
 .part h3 span {
   margin-inline-start: 8px;
@@ -546,9 +539,6 @@ button ~ .kind {
   gap: 12px 32px;
   min-height: 124px;
   margin-bottom: 12px;
-}
-.job-head h3 {
-  font-size: 24px;
 }
 .job-head p {
   max-width: 32em;

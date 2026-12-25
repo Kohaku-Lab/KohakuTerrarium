@@ -1,26 +1,23 @@
-import { plain } from '../../words/index.mjs'
-import { scenesOf } from '../screens/scene.mjs'
+import { spotsOf } from '../screens/spot.mjs'
 
-/** What one sees of creatures at work: the pages of the docs about it, and the middle of what matters on a computer and on a tablet. */
+/** What one sees of creatures at work: the pages of the docs about it, and the cut-outs of those that a picture says better. */
 const VIEWS = {
-  talk: { pages: ['guides/getting-started'], at: 0.485, tablet: 0.45 },
-  ask: { pages: ['guides/proposals'], at: 0.75, tablet: 0.45 },
-  studio: { pages: ['guides/raising-creatures', 'tutorials/first-package-in-studio'], at: 0.43, tablet: 0.32, phone: 'see.alt.studio-phone' },
-  screen: { pages: ['guides/browser', 'guides/computer-use'], at: 0.75, tablet: 0.45 },
-  machines: { pages: ['guides/laboratory'], at: 0.3, tablet: 0.57, phone: 'see.alt.machines-phone' },
-  outside: { pages: ['guides/use-from-outside'], at: 0.5, tablet: 0.5, beside: 'phone' },
-  gems: { pages: ['guides/gems'], at: 0.36, tablet: 0.45 },
+  talk: { pages: ['guides/getting-started'] },
+  ask: { pages: ['guides/proposals'], cuts: ['ask-line', 'ask-answer'] },
+  studio: { pages: ['guides/raising-creatures', 'tutorials/first-package-in-studio'], cuts: ['studio'] },
+  screen: { pages: ['guides/browser', 'guides/computer-use'] },
+  machines: { pages: ['guides/laboratory'] },
+  outside: { pages: ['guides/use-from-outside'], cuts: ['outside', 'outside-phone'] },
+  gems: { pages: ['guides/gems'] },
 }
 
-/** The recorded moments: every text can be read, and the chosen one shows its picture. */
+/** Seven things in words, three of them with the place in KT where they happen. */
 export function views(t, code, asset) {
-  const scene = scenesOf({ folder: 'views', asset, code, t })
-  const items = Object.entries(VIEWS).map(([name, { pages, at, tablet, beside, phone }], i) => {
-    const alt = `see.alt.${name}`
+  const { spot } = spotsOf({ asset, code, t })
+  const items = Object.entries(VIEWS).map(([name, { pages, cuts }]) => {
     const links = pages.map((page) => `<a href="/${code}/docs/${page}">${t(`see.to.${page.split('/')[1]}`)}</a>`).join(' ')
-    return `<article data-view="${name}"><div class="said"><h3><label><input type="radio" name="view" value="${name}"${i ? '' : ' checked'}>${t(`see.${name}`)}</label></h3><p>${t(`see.${name}.p`)}</p><p class="to">${links}</p></div>
-${scene(name, { computer: { alt, at }, ...(tablet && { tablet: { alt, at: tablet }, phone: { alt: phone ?? alt } }) }, { beside })}</article>`
+    return `<article><h3>${t(`see.${name}`)}</h3><p>${t(`see.${name}.p`)}</p><p class="to">${links}</p>${cuts ? spot(cuts.map((cut) => [cut, `see.alt.${cut}`])) : ''}</article>`
   })
-  return `<section class="see" id="see" aria-labelledby="see-h"><h2 id="see-h">${t('see.h')}</h2><p class="lead">${t('see.p')}</p>
-<div class="views" role="radiogroup" aria-label="${plain(t('see.h'))}">${items.join('\n')}</div><p class="small">${t('see.note')}</p></section>`
+  return `<section class="see" id="see" aria-labelledby="see-h"><h2 id="see-h">${t('see.h')}</h2>
+<div class="views">${items.join('\n')}</div><p class="small">${t('see.note')}</p></section>`
 }
