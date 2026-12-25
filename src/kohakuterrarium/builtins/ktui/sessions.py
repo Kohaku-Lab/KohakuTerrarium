@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui import saved_there
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.format import age, one_line, reason_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry, said_in
@@ -278,8 +279,7 @@ class Sessions:
             said = say("not started: {why}", why=reason_line(why))
             shell.app.notify(said, "error", ttl=REASON_SECONDS)
             return
-        shell.next_attach = (session, "", "")
-        shell.exit()
+        shell.leave_for(Next(session))
 
     async def rename(self, title: str) -> None:
         shell = self.shell

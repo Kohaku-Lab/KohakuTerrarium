@@ -1,12 +1,10 @@
 /**
- * Marketplace HTTP wrappers — thin axios pass-throughs to
+ * Marketplace HTTP wrappers — thin pass-throughs to
  * /api/catalog/marketplace/*.
  *
- * Lives separately from platform/api/api.js because that file is already
- * 1132 lines + the per-host axios interceptor wiring (active-host
- * router) means we get the right baseURL automatically without any
- * extra ceremony here.  Re-uses the same axios instance via the
- * default export.
+ * Lives separately from platform/api/api.js because that file is large
+ * enough; its interceptor (active-host router) finds the right host for
+ * the shared client, which this uses via the default export.
  */
 
 import api from "@/platform/api/api"

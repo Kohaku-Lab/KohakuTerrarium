@@ -29,12 +29,12 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
     ToolVisibility,
 )
-from kohakuterrarium.modules.sandbox.services import FolderLimits, ProgramPolicy
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy
 
 if TYPE_CHECKING:
     from kohakuterrarium.computer.session import ComputerSession

@@ -125,6 +125,11 @@ def _told_facts(cfg_path: Path, cfg: Any) -> dict:
                 "interval": (t.options or {}).get("interval"),
                 "channel": (t.options or {}).get("channel"),
                 "prompt": t.prompt or "",
+                **{
+                    key: value
+                    for key in ("daily_at", "hourly_at", "every_minutes")
+                    if (value := (t.options or {}).get(key)) is not None
+                },
             }
             for t in cfg.triggers
         ],

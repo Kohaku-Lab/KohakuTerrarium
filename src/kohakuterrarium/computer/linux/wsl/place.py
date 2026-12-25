@@ -28,7 +28,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.modules.sandbox.services import FolderLimits
+from kohakuterrarium.utils.policies import FolderLimits
 
 DESK_SCRIPT = ("sh", "/opt/kt-system/desk.sh")
 SYSTEM_MB = 2900

@@ -95,7 +95,7 @@ def resolve_session(
     rows = listed(by_last_use(matches), sessions, 10)
     if len(rows) < 2:
         return rows[0].path
-    print(say("Several sessions fit '{query}':", query=query))
+    print(say("Several sessions match '{query}':", query=query))
     return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
 

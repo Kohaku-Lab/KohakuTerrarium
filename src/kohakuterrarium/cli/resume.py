@@ -144,7 +144,7 @@ def resume_cli(
     path = resolve_session(query, last=last, elsewhere=True)
     if path is None:
         if query:
-            none = "No session fits '{query}'. All of them: {command}"
+            none = "No session matches '{query}'. All of them: {command}"
             left = "No session chosen for: {query}"
             text = none if none_fits(query) else left
             print(say(text, query=query, command="kt resume"), file=sys.stderr)
@@ -308,6 +308,8 @@ async def _run(
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
+        for creature in engine.list_creatures():
+            creature.resume()
         await _run_classes.apply_run_classes(
             engine, graph_id, **last_run, nudge=False, send_inputs=False
         )

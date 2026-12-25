@@ -16,7 +16,7 @@ from kohakuterrarium.cli.missing_pictures import NotRepaired, ask_about
 from kohakuterrarium.cli.session_file import called, session_dir
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.session.files import normalize_session_stem
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     request_session,

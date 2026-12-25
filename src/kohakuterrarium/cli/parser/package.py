@@ -37,7 +37,7 @@ def add_install(subparsers: Any) -> None:
         action="store_true",
         help="Use the folder where it is instead of a copy",
     )
-    parser.add_argument("--name", default=None, help="Call the package so")
+    parser.add_argument("--name", default=None, help="Use this name for the package")
     parser.add_argument(
         "--no-deps",
         action="store_true",

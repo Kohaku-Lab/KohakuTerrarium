@@ -14,7 +14,7 @@ from tests.helpers.model_manners import Manner
 _CHATS = ("/completions", "/messages", "/responses")
 
 
-def _chunks(path: str, model: Any, reply: str) -> list[dict[str, Any]]:
+def short_answer(path: str, model: Any, reply: str) -> list[dict[str, Any]]:
     """What one short answer looks like on the wire of the API behind ``path``."""
     if path.endswith("/messages"):
         usage = {"input_tokens": 1, "output_tokens": 1}
@@ -84,6 +84,7 @@ class Answer:
     """
 
     text: str = ""
+    reasoning: str = ""
     call: tuple[str, dict[str, Any]] | None = None
     raw_calls: tuple[tuple[str, str, str], ...] = ()
     cut: bool = False
@@ -93,7 +94,9 @@ class Answer:
     headers: dict[str, str] = field(default_factory=dict)
 
     def lines(self, model: Any) -> list[dict[str, Any]]:
-        rows = _chunks("/completions", model, self.text)
+        rows = short_answer("/completions", model, self.text)
+        if self.reasoning:
+            rows[0]["choices"][0]["delta"]["reasoning"] = self.reasoning
         calls = self.raw_calls
         if self.call is not None:
             name, args = self.call
@@ -245,7 +248,7 @@ class _Handler(BaseHTTPRequestHandler):
             rows = (
                 planned.lines(model)
                 if planned is not None
-                else _chunks(self.path, model, fake.reply)
+                else short_answer(self.path, model, fake.reply)
             )
             if fake.manner is not None:
                 rows = fake.manner.shape(rows)

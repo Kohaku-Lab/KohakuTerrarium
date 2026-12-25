@@ -346,7 +346,7 @@ def _resolve(context: UserCommandContext) -> _Resolved:
         service = LocalTerrariumService(extra["engine"])
     if service is None:
         raise _GoalUnavailable(
-            say("/goal needs a running terrarium; none is available in this context")
+            say("/goal needs a running terrarium; there is none here")
         )
     creature_id = extra.get("creature_id") or ""
     if not creature_id:
@@ -361,12 +361,12 @@ def _principal(say: Say, raw: Any) -> ActorRef:
     if isinstance(raw, ActorRef):
         if raw.kind != "user":
             # Goal commands act only as the authenticated human owner.
-            raise _GoalUnavailable(say("/goal principal must be a user actor"))
+            raise _GoalUnavailable(say("only the user can use /goal"))
         return raw
     if isinstance(raw, str) and raw:
         actor = ActorRef.parse(raw)
         if actor.kind != "user":
-            raise _GoalUnavailable(say("/goal principal must be a user actor"))
+            raise _GoalUnavailable(say("only the user can use /goal"))
         return actor
     return ActorRef("user", "local")
 

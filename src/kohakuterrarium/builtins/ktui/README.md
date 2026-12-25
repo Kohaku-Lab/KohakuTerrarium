@@ -45,7 +45,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join; a session that runs in ktui itself goes on in the KT server for it |
-| `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures |
+| `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures; `elsewhere`: what waits in the other sessions of that server, and going on there |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions, those of other machines included (`/resume`, the launcher), `/rename`, `/export` |
 | `said_search.py` | `SaidSearch`: what was said in the listed sessions, looked for while the user types; `/resume` and the launcher |
@@ -58,7 +58,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view_commands.py` | `CommandCells`: the cells of `!` commands; inline, one that still runs is closed when something follows it |
 | `plain.py` | `Plain`: terminal output without escape sequences |
 | `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
-| `shell_extras.py` | `Attention` (terminal title, notification and bell while the window is away) |
+| `shell_extras.py` | `Attention` (the terminal title with what waits, the bell of a question, a notification while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
@@ -305,7 +305,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `l` | the creature listens to the channel, or no longer |
 | `m` | the creature's model |
 | `t` | stop the creature, or start it again |
-| `x` | remove the creature or the channel whose name it is on |
+| `x` | remove the creature or the channel whose name is selected |
 | `e` | change the channel, or how many the creature may spawn |
 | `a` | add a creature |
 | `n` | a new channel |
@@ -325,7 +325,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `←→` | logs, events, the system prompt, tool calls |
 | `w` | another creature's records |
 | `/` | find in what is listed |
-| `↑ ↓` | the record above, below; on the newest one it follows what comes |
+| `↑ ↓` | the record above, below; on the newest one, new records are followed |
 | **On the Settings page** | |
 | `space` | switch on, off |
 | `w` | another creature's settings |

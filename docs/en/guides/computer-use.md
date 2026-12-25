@@ -22,7 +22,7 @@ and the window you are in are not used.
 |---|---|---|---|
 | Choose where creatures work | Settings → **Computer and browser** | | |
 | Internet and project folder of new desktops | Settings → **Computer and browser** → **New desktops** | | |
-| Give one creature its own place | **Studio** → the creature | | `computer` under `plugins:` in its config |
+| Give one creature its own place | **Studio** → the creature → **Habits** | | `computer` under `plugins:` in its config |
 | Watch the screen, work at it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 | See the desktops that are kept | Settings → **Computer and browser** | `/computer list` | |
 | Delete a desktop | Settings → **Computer and browser** | `/computer delete <id>` | |
@@ -230,11 +230,12 @@ Know this before you open it:
 
 Fields for text get what the creature types as text. Programs that do not say they have
 one, such as games and Blender, get the keys of the keyboard, and an input method makes way
-meanwhile. With Chinese, Japanese or Korean as the only keyboards of your Windows, such
-programs can get capitals and signs wrong; add an English keyboard in the language settings
-of Windows to avoid it. Characters without a key, such as Chinese, always go as text, which
-some of these programs ignore. When the window does not change, the creature is told so, and
-can paste from the clipboard instead.
+meanwhile. With Chinese, Japanese or Korean as the only keyboards of your Windows the input
+method cannot make way: the creature is then told to paste instead, or, with the input
+method on plain letters, that capitals and signs may be wrong. Add an English keyboard in
+the language settings of Windows to avoid it. Characters without a key, such as Chinese,
+always go as text, which some of these programs ignore. When the window does not change, the
+creature is told so, and can paste from the clipboard instead.
 
 What is opened there stays open when the session or KohakuTerrarium ends, and `/computer
 reset` leaves the seat as it is. On its row in the settings:

@@ -65,14 +65,15 @@ commands without hunting for the settings page.
 ## Tray and attention
 
 The installed app puts an icon in the system tray (menu bar on macOS). The icon
-shows a red dot while something is waiting for your input, an amber dot when a turn
-failed and a blue dot when work has finished; its tooltip says how many, and the
+shows a red dot while a creature stands still for you, an amber dot when a turn
+failed and a blue dot when a question is left open or work has finished; its tooltip says how
+many, and the
 taskbar entry (Windows) or Dock icon (macOS) carries the same indicator plus a
 progress bar: moving while agents work, yellow when one waits for you, red after a
-failure. Clicking the icon brings the window back and opens the tab that needs you
-first.
+failure. Clicking the icon brings the window back and opens what waits for you: the
+question when it is the only one, else the list of them.
 
-The tray menu lists the sessions waiting for you, then your other sessions (choose one
+The tray menu lists what waits for you, by session, then your other sessions (choose one
 to open its tab), **New session**, **Open folder as session...** (the system folder
 dialog), the backend's state and memory, **Restart backend** and **Export
 diagnostics...**.

@@ -68,7 +68,6 @@ import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useShellKind } from "@/platform/device/useShellKind"
-import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -105,18 +104,17 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
 import { nextToolDraft } from "@/features/chat/tools/toolDraft"
-import { doubtServer, linkChecks, serverSilent } from "@/platform/ws/serverSilent"
+import { comeBack } from "@/platform/ws/comeBack"
+import { doubtServer, serverSilent } from "@/platform/ws/serverSilent"
 import { watchSocket } from "@/platform/ws/socketWatch"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
-const RECONNECT_MS = 500
+const COME_BACK = { least: 500, most: 10000 }
 // Why a connection is over while the server speaks on others.
 const SERVER_ANSWERS = "server answers"
 // Why the server ends a chat connection whose session got or lost a part on another machine.
 const TEAM_CHANGED = "team changed"
-// A connection that stayed open this long, or brought a frame, works.
-const STEADY_MS = 5000
 // How often a held follow-up re-reads history to see whether its turn is still coming.
 const HELD_FOLLOW_UP_CHECK_MS = 2000
 const COMMAND_INVENTORY_TTL_MS = 30_000
@@ -260,9 +258,11 @@ function _attentionEdgeSummary(data, streamedText) {
   const legacyWidget = data.type === "widget" && legacyKindOf(data.payload?.renderer)
   if (ATTENTION_INTERACTIVE_TYPES.includes(data.type) || legacyWidget) {
     const payload = legacyWidget ? data.payload?.spec || {} : data.payload || {}
-    // The first line of a question asks; what is below it stands on the page.
-    const [question] = String(payload.prompt || "").split("\n")
-    return _truncateAttentionSummary(question || payload.body || payload.text || payload.title)
+    if (payload.question_id)
+      return _truncateAttentionSummary([payload.title, payload.text].filter(Boolean).join("\n"))
+    return _truncateAttentionSummary(
+      payload.prompt || payload.body || payload.text || payload.title,
+    )
   }
   if (data.type === "processing_end") return _truncateAttentionSummary(streamedText)
   return ""
@@ -2494,6 +2494,8 @@ const _chatStoreOptions = {
      * @type {Object<string, boolean>}
      */
     processingByTab: {},
+    /** @type {Object<string, boolean>} Whether the last turn of each creature was stopped before its end */
+    stoppedByTab: {},
     modelRecoveryByTab: {},
     // Tab -> the wait for a model's service that does not answer, `{service, at, try, of, who}`.
     outageByTab: {},
@@ -2617,10 +2619,10 @@ const _chatStoreOptions = {
     _instanceType: null,
     /** @type {WebSocket | null} Single WS for the instance */
     _ws: null,
-    /** @type {number | null} Pending reconnect timer id */
-    _reconnectTimer: null,
-    /** @type {number} Current reconnect delay (exponential backoff) */
-    _reconnectDelay: RECONNECT_MS,
+    /** @type {ReturnType<typeof comeBack> | null} When the lost socket is opened again. */
+    _comesBack: null,
+    /** @type {(() => void) | null} Opens the socket that was lost last once more. */
+    _openAgain: null,
     /** @type {(() => void) | null} Ends the wait for the session's machine. */
     _machineWatchStop: null,
     /** @type {boolean} No connection was open yet since the session was opened here. */
@@ -3587,7 +3589,7 @@ const _chatStoreOptions = {
         if (data.type === "pong") return
         this._noteAnswer(data)
         if (data.type !== "error") {
-          this._reconnectDelay = RECONNECT_MS
+          this._comesBack?.good()
           this._machineLeftTold = false
           this._chatHeard = true
         }
@@ -3633,12 +3635,8 @@ const _chatStoreOptions = {
           closeAllLiveWidgets(this)
           return
         }
-        // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
-        if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
-        const atOnce = [TEAM_CHANGED, SERVER_ANSWERS].includes(event?.reason)
-        const delay = atOnce ? 0 : this._reconnectDelay
-        this._reconnectDelay = Math.min(this._reconnectDelay * 2, 10000)
-        const again = () => {
+        this._comesBack ??= markRaw(comeBack(() => this._openAgain?.(), COME_BACK))
+        this._openAgain = () => {
           this._cancelReconnect()
           if (generation !== this._instanceGeneration || ws !== this._ws) return
           if (this._instanceHostId !== useHostsStore().activeHostId) {
@@ -3649,23 +3647,18 @@ const _chatStoreOptions = {
           }
           reconnect()
         }
-        this._reconnectTimer = setTimeout(again, delay)
+        this._comesBack.ended(openedAt)
+        this._comesBack.later({ soon: [TEAM_CHANGED, SERVER_ANSWERS].includes(event?.reason) })
         if (this.awayMachine) this._restWhileAway()
-        const stopChecks = watch(linkChecks, again)
-        const stopMachine = markRaw(
+        this._machineWatchStop = markRaw(
           watch(
-            () => [this.machineMissing, this.awayMachine, this.ownNodeReady, useAuthStore().gate],
-            ([missing, away, ready, gate]) => {
-              if (gate) return
-              if (!missing && ready) again()
+            () => [this.machineMissing, this.awayMachine, this.ownNodeReady],
+            ([missing, away, ready]) => {
+              if (!missing && ready) this._comesBack?.now()
               else if (away) this._restWhileAway()
             },
           ),
         )
-        this._machineWatchStop = markRaw(() => {
-          stopChecks()
-          stopMachine()
-        })
       }
       ws.onerror = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
@@ -3676,8 +3669,7 @@ const _chatStoreOptions = {
 
     /** Drop a scheduled reconnect and the wait for the machine. */
     _cancelReconnect() {
-      clearTimeout(this._reconnectTimer)
-      this._reconnectTimer = null
+      this._comesBack?.stop()
       this._machineWatchStop?.()
       this._machineWatchStop = null
     },
@@ -4070,6 +4062,7 @@ const _chatStoreOptions = {
       } else if (data.type === "processing_start") {
         if (source) {
           this.processingByTab[source] = true
+          delete this.stoppedByTab[source]
           delete this._queuedFollowUpByTab[source]
         }
         // Update the streaming-branch target whenever the backend
@@ -4686,6 +4679,7 @@ const _chatStoreOptions = {
       }
 
       if (at === "interrupt") {
+        if (source) this.stoppedByTab[source] = true
         // The agent's controller was cancelled mid-turn (user clicked
         // interrupt, or the backend's flush-after-interrupt promoted
         // buffered events into fresh turns). The FE's queue MUST clear
@@ -7414,7 +7408,8 @@ const _chatStoreOptions = {
       closeAllLiveWidgets(this)
       this._clearOwnWidgetStates()
       this._clearInlineUiTimers()
-      this._reconnectDelay = RECONNECT_MS
+      this._comesBack = null
+      this._openAgain = null
       this._autoReconnect = true
       this.wsStatus = "closed"
       if (this._ws) {

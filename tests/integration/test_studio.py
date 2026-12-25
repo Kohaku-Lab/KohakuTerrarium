@@ -70,7 +70,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.session.search.embedding import BaseEmbedder
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
-from kohakuterrarium.session.unanswered import cut_short
+from kohakuterrarium.session.machines.unanswered import cut_short
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
     inspect_resume_images,

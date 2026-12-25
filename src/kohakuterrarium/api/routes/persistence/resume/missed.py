@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterator, Mapping
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.studio.persistence.one_resume import GaveWayError
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -45,6 +46,19 @@ def unwanted_keys(error: BaseException) -> frozenset[str]:
     return cause.keys if isinstance(cause, GaveWayError) else frozenset()
 
 
+def gave_way(error: BaseException) -> bool:
+    """Whether a resume ended because the user stopped or ended a session of it.
+
+    One that is being deleted may stay, for the deletion can fail.
+    """
+    seen: BaseException | None = error
+    while seen is not None and not isinstance(
+        seen, (GaveWayError, EndedMeanwhileError)
+    ):
+        seen = seen.__cause__
+    return seen is not None and seen.how != "deleted"
+
+
 def still_saved(
     service: Any, missed: Mapping[Place, Exception]
 ) -> dict[Place, Exception]:
@@ -75,6 +89,7 @@ def keep_in_team(
 
 
 __all__ = [
+    "gave_way",
     "unwanted_keys",
     "failed_member",
     "keep_in_team",

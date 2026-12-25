@@ -84,6 +84,10 @@ this reflects KT's selection even while the harness is considering a switch. If
 it rejects the switch, the next read reflects the restored selection.
 This describes the host controller, not a separate sub-agent or compaction call.
 
+`context.room` is the context of the same model. `room.small` is true below 100,000 tokens,
+`room.tokens` is the size (0 when unknown), and `room.of(limit)` is the part of a limit of
+yours that is in proportion to it. A plugin that adds much to the prompt should follow it.
+
 ---
 
 ## What a plugin can ask of its creature

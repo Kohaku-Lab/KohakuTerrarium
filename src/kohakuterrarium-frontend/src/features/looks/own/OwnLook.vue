@@ -20,6 +20,28 @@
         <ul class="m-0 p-0 list-none">
           <PartRow v-for="part in PARTS" :key="part" :part="part" :one="maker.parts.value[part]" :needed="NEEDED.includes(part)" :reading="maker.reading.value === part" :busy="busy" @take="maker.take(part, $event)" @drop="maker.drop(part)" />
         </ul>
+        <section class="flex flex-col gap-2" data-test="look-acts">
+          <div class="flex items-start gap-3">
+            <div class="flex-1 min-w-0">
+              <h3 class="m-0 kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("gems.look.acts") }}</h3>
+              <p class="m-0 kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.look.acts.about") }}</p>
+            </div>
+            <KButton class="kt-tap-around" :disabled="busy" data-test="look-add-acts" @click="more.click()">{{ t(maker.reading.value === "act" ? "gems.look.reading" : "gems.look.acts.add") }}</KButton>
+            <input ref="more" type="file" multiple class="hidden" accept=".png,.apng,.webp,.gif,image/png,image/webp,image/gif" data-test="look-act-files" @change="actsChosen" />
+          </div>
+          <ul v-if="maker.acts.value.length" class="m-0 p-0 list-none">
+            <li v-for="[part, one] in maker.acts.value" :key="part" class="flex items-center gap-2 py-1" :data-test="`look-${part}`">
+              <img v-if="maker.look.value?.files[part] && maker.look.value.loops[part]?.ms.length === 1" :src="maker.look.value.files[part]" alt="" class="w-9 h-9 object-contain shrink-0" />
+              <span v-else class="w-9 h-9 shrink-0 flex items-center justify-center text-warm-600 dark:text-warm-400" :class="one.fault ? 'i-carbon-warning-alt text-coral scale-50' : 'i-carbon-image scale-50'" />
+              <span class="flex-1 min-w-0">
+                <span class="block truncate kt-text-body text-warm-800 dark:text-warm-100">{{ one.title || one.file }}</span>
+                <span v-if="one.fault" class="block kt-text-caption text-coral-shadow dark:text-coral-light break-words" role="alert">{{ faultText(t, one.fault) }}</span>
+                <span v-for="note in one.notes" :key="note" class="block kt-text-caption text-amber-shadow dark:text-amber-light">{{ t(`gems.look.note.${note}`) }}</span>
+              </span>
+              <KButton variant="ghost" icon="i-carbon-close" class="kt-tap-around" :disabled="busy" :aria-label="t('gems.look.takeOut', { part: one.title || one.file })" :title="t('gems.look.takeOut', { part: one.title || one.file })" @click="maker.drop(part)" />
+            </li>
+          </ul>
+        </section>
         <div class="flex flex-col gap-1.5 kt-text-caption text-warm-600 dark:text-warm-400" data-test="look-format">
           <p class="m-0">{{ t("gems.look.format") }}</p>
           <p class="m-0">{{ t("gems.look.canvas") }}</p>
@@ -66,6 +88,7 @@ const MEGA = 1024 * 1024
 
 const maker = useMaker()
 const zip = ref(null)
+const more = ref(null)
 const limits = computed(() => madeLimits() || {})
 const busy = computed(() => !!maker.reading.value || maker.keeping.value)
 const unused = computed(() => maker.draft.value?.unused || [])
@@ -80,6 +103,12 @@ function zipChosen(event) {
   const [file] = event.target.files
   event.target.value = ""
   if (file) maker.takeZip(file)
+}
+
+function actsChosen(event) {
+  const files = [...event.target.files]
+  event.target.value = ""
+  maker.takeActs(files)
 }
 
 async function keep() {

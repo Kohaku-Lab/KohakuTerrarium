@@ -32,7 +32,7 @@ from kohakuterrarium.studio.identity.drive_settings import settings as drive_set
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dirs
 from kohakuterrarium.utils.file.path import env_fs_path_text
 
 # The node of a server without accounts, and the service its requests get.
@@ -54,8 +54,7 @@ def _session_dir() -> str:
 
 def all_session_dirs() -> list[Path]:
     """The session folder of the server itself and that of every account."""
-    accounts = sorted((config_dir() / "users").glob("*/sessions"))
-    return [Path(_session_dir()), *accounts]
+    return saved_sessions_dirs()
 
 
 def shared_node() -> HostNode:

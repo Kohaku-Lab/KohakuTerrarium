@@ -28,10 +28,11 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `sync.py`           | Session event mirroring across the Laboratory layer                                                                          |
 | `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
 | `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, and the Drives; `shelves.py` names both) and `run_sync/` (conversations of sub-agents, last in line) |
-| `parts.py`          | What a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
+| `machines/`         | A session that several machines went on with: `holder` (which one has it now), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
+| `open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
 

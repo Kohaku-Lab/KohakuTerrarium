@@ -287,7 +287,8 @@ async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
     its machine is back (empty when all of it stopped)."""
     try:
         async with client_of(url) as http:
-            response = await http.delete(f"/api/sessions/active/{session_id}")
+            path = f"/api/sessions/active/{session_id}"
+            response = await http.delete(path, timeout=120)
             response.raise_for_status()
             waiting = response.json().get("waiting") or []
     except (httpx.HTTPError, ValueError) as exc:
@@ -343,7 +344,7 @@ _CALLED = ("title", "summary", "preview")
 
 async def _with_names(url: str) -> list[dict]:
     """The running sessions, each with the name of its file as ``saved_name``, what it is
-    called as ``shown``, how many of its questions wait for the user as ``to_decide`` and
+    called as ``shown``, how much waits for the user in it as ``to_decide`` and
     whether KT keeps it for itself (``kept``)."""
     running, opened = await asyncio.gather(
         running_sessions(url), _rows(url, "/api/sessions/open")
@@ -355,7 +356,7 @@ async def _with_names(url: str) -> list[dict]:
             "url": url,
             "saved_name": row.get("saved_name") or "",
             "shown": next(filter(None, map(row.get, _CALLED)), ""),
-            "to_decide": len(row.get("questions") or ()),
+            "to_decide": row.get("to_decide") or 0,
             "kept": bool(row.get("kept_by")),
         }
         for one in running

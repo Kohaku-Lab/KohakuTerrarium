@@ -6,7 +6,7 @@ from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.terrarium.creature.naming import record_key
 
 if TYPE_CHECKING:
-    from kohakuterrarium.terrarium.engine import Terrarium
+    from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 ANSWERED_BY = "answered_by"
 

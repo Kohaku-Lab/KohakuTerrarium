@@ -141,6 +141,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
       // It comes before every event of its socket.
       take(event.snapshot, Infinity)
       loading.value = false
+      error.value = ""
       return
     }
     if (event.type === "creature_turn") return tookTurn(event)

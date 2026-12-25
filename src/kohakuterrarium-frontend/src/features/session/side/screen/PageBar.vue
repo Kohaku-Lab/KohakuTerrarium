@@ -1,6 +1,6 @@
 <template>
   <div class="shrink-0 border-b kt-v2-line kt-text-caption text-warm-600 dark:text-warm-300" data-test="screen-page">
-    <div class="flex items-center gap-1 px-2 pt-1 overflow-x-auto scrollbar-none" role="tablist">
+    <div class="flex items-center gap-1 px-2 pt-1 overflow-x-auto scrollbar-none" :aria-label="t('side.screen.title')" role="tablist">
       <div v-for="tab in tabs" :key="tab.id" class="group flex items-center min-w-0 max-w-48 shrink-0 h-7 rounded-md" :class="tab.id === front ? 'bg-warm-200/70 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'hover:text-warm-800 dark:hover:text-warm-200'">
         <button type="button" role="tab" class="min-w-0 h-full truncate pl-2.5 pr-1.5" :aria-selected="tab.id === front" :title="tab.title || tab.url" :disabled="!usable" data-test="page-tab" @click="tab.id !== front && step({ do: 'tab', id: tab.id })">{{ nameOf(tab) }}</button>
         <button v-if="tabs.length > 1" type="button" class="shrink-0 w-6 h-full flex items-center justify-center text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :aria-label="t('side.screen.page.closeTab', { name: nameOf(tab) })" :disabled="!usable" data-test="page-close" @click="step({ do: 'close_tab', id: tab.id })"><span class="i-carbon-close" /></button>

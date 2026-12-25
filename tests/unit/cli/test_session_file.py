@@ -72,7 +72,7 @@ def test_several_matches_are_asked_about(saved, monkeypatch, capsys):
     _answers(monkeypatch, "2", "7")
     assert resolve_session("cat") == saved[0], "the newest is listed first"
     said = capsys.readouterr().out
-    assert "Several sessions fit 'cat'" in said
+    assert "Several sessions match 'cat'" in said
     assert "2. cat_one  1970-01-01" in said and "tabby" in said
     assert resolve_session("cat") is None
 

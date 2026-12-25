@@ -7,6 +7,8 @@
 import { habitText } from "@/features/studio/creature/habits"
 import { listText } from "@/platform/i18n/listText"
 
+import { timeOf } from "./schedule"
+
 export const PARTS = Object.freeze([
   { id: "who", icon: "i-carbon-user-avatar" },
   { id: "thinks", icon: "i-carbon-idea" },
@@ -56,6 +58,13 @@ export function everyText(seconds, t) {
   ].find(([, one]) => s >= one && s % one === 0) || ["second", 1]
   const n = s / size
   return n === 1 ? t(`raise.every.${unit}`) : t(`raise.every.${unit}s`, { n })
+}
+
+function scheduleText(trigger, t) {
+  const { key, value } = timeOf(trigger)
+  if (key === "every_minutes") return everyText(value * 60, t)
+  if (key === "hourly_at") return t("raise.at.hourly", { n: value })
+  return t("raise.at.daily", { time: value })
 }
 
 function names(list, t) {
@@ -117,9 +126,11 @@ function waking(trigger, t) {
   const kind =
     trigger.type === "timer"
       ? everyText(trigger.interval ?? 60, t)
-      : trigger.type === "channel"
-        ? t("raise.wakes.channel", { name: trigger.channel })
-        : trigger.name || trigger.type
+      : trigger.type === "schedule"
+        ? scheduleText(trigger, t)
+        : trigger.type === "channel"
+          ? t("raise.wakes.channel", { name: trigger.channel })
+          : trigger.name || trigger.type
   return { label: kind, text: trigger.prompt }
 }
 

@@ -15,6 +15,7 @@ from contextlib import contextmanager
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.asked.managers import Managers
 from kohakuterrarium.builtins.ktui.notices import LINK, UNTIL_REPLACED, tell_about
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
@@ -60,11 +61,11 @@ async def attach_ktui(
     A creature that went on in another session leads there. ``invites``: begins with the
     list of agents outside KT.
     """
-    following: tuple[str, str | None, str] | None = (session_id, creature, "")
+    following: Next | None = Next(session_id, creature or "")
     jumped = False
     while following:
         code, left, following = await _attach_once(
-            url, *following, renderer, jumped, invites and not jumped
+            url, following, renderer, jumped, invites and not jumped
         )
         jumped = True
     if code == 0:
@@ -74,15 +75,14 @@ async def attach_ktui(
 
 async def _attach_once(
     url: str,
-    session_id: str,
-    creature: str | None,
-    draft: str,
+    here: Next,
     renderer: str | None,
     jumped: bool,
     invites: bool,
-) -> tuple[int, str, tuple[str, str, str] | None]:
-    """One session: the exit code, what is said on leaving it, and where to go on
-    (session, creature, draft). ``jumped``: from another session, shown before."""
+) -> tuple[int, str, Next | None]:
+    """One session: the exit code, what is said on leaving it, and where to go on.
+    ``jumped``: from another session, shown before."""
+    session_id, creature = here.session_id, here.creature
     config = KtuiConfig.load()
     config.speak()
     renderer = renderer or RENDERER.read()
@@ -130,7 +130,10 @@ async def _attach_once(
     shell = KtuiShell(
         session.engine, focus.creature_id, config, full_screen=full_screen
     )
-    shell.draft = draft
+    shell.draft = here.draft
+    drive_id = here.question.removeprefix("drive:")
+    if drive_id == here.question:
+        shell.interactions.wanted = here.question
     shell.follows_another = jumped
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
@@ -142,6 +145,8 @@ async def _attach_once(
     asked = asyncio.create_task(Managers(shell, session).follow())
     if invites:
         shell.spawn(_open_guests(shell))
+    if drive_id != here.question:
+        shell.spawn(shell.elsewhere.show_drive(drive_id))
     try:
         await shell.run()
     finally:

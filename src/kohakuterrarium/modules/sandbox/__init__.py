@@ -16,8 +16,8 @@ from kohakuterrarium.modules.sandbox.profile import (
     SandboxProfile,
     profile_intersection,
 )
-from kohakuterrarium.modules.sandbox.services import NetworkPolicy, WritePolicy
 from kohakuterrarium.modules.sandbox.violations import ProfileViolation
+from kohakuterrarium.utils.policies import NetworkPolicy, WritePolicy
 
 __all__ = [
     "DEFAULT_DENY_PATHS",

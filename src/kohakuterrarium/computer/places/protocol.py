@@ -12,8 +12,8 @@ from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
-from kohakuterrarium.modules.plugin.base import PluginBlockError
-from kohakuterrarium.modules.sandbox.services import FolderLimits, ProgramPolicy
+from kohakuterrarium.errors import PluginBlockError
+from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy
 
 Region = tuple[int, int, int, int]
 Report = Callable[[str], None]

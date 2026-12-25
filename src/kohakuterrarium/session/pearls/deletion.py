@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakuterrarium.core.slips.saved import leave_slip
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.session.machines import HIDDEN_PEARLS
+from kohakuterrarium.session.machines.holder import HIDDEN_PEARLS
 from kohakuterrarium.session.pearls.written import write_out
 from kohakuterrarium.session.pearls.read import (
     every_pearl,
