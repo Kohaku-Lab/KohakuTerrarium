@@ -1,6 +1,7 @@
 """A lock file that one holder has at a time."""
 
 import os
+import threading
 
 import pytest
 
@@ -23,6 +24,20 @@ def test_one_holder_at_a_time_who_can_be_named(tmp_path):
         assert not first.held and path.exists()
         with second:
             assert second.held
+
+
+def test_a_look_at_it_does_not_keep_it_from_who_takes_it(tmp_path):
+    """Fault: the list of sessions looked, and a resume was told that it is open."""
+    fcntl = pytest.importorskip("fcntl", reason="a look there shares nothing")
+    path = tmp_path / "x.lock"
+    path.touch()
+    with open(path, "rb") as looks:
+        fcntl.flock(looks.fileno(), fcntl.LOCK_SH)
+        over = threading.Timer(0.02, fcntl.flock, (looks.fileno(), fcntl.LOCK_UN))
+        over.start()
+        with FileLock(path):
+            over.join()
+            assert FileLock(path).is_taken()
 
 
 def test_a_lock_that_keeps_its_file_open_is_free_between_uses(tmp_path):

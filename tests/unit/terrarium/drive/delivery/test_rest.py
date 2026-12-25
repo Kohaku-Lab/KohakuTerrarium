@@ -59,6 +59,10 @@ class _Running:
 
         self.h.repo._new_transaction = counted
 
+    def next_turn(self) -> datetime | None:
+        """When the worker is known to get its next turn."""
+        return self.h.manager.dispatcher.rest.expected("worker")
+
     async def __aenter__(self):
         if not self.real_time:
             loop = asyncio.get_running_loop()
@@ -205,6 +209,7 @@ async def test_a_failed_turn_is_tried_again_when_its_wait_is_over():
         await run.create()
         assert await run.delivered(1)
         assert await run.quiet()
+        assert run.next_turn() > run.h.clock()
         run.h.clock.advance(3600)
         assert await run.delivered(2)
 
@@ -219,10 +224,12 @@ async def test_a_goal_continues_after_its_cooldown_and_a_spent_one_costs_nothing
         await run.create(kind="goal", spec=spec)
         assert await run.delivered(1)
         assert await run.quiet()
+        assert run.next_turn() == run.h.clock() + timedelta(seconds=60)
         run.h.clock.advance(61)
         assert await run.delivered(2)
         run.h.clock.advance(61)
         assert await run.quiet()
+        assert run.next_turn() is None
         assert await run.delivered(2)
 
 

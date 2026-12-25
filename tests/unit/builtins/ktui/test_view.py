@@ -352,10 +352,18 @@ def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
         {"type": "compact_complete", "round": 1, "summary": "THE-SUMMARY"},
         {"type": "text_chunk", "content": "is whole."},
         {"type": "processing_end"},
-        {"type": "compact_complete", "round": 2, "summary": "SECOND"},
+        {
+            "type": "compact_complete",
+            "round": 2,
+            "because": "idle",
+            "summary": "### Current Goal\nMend the lamp.",
+        },
     ]
     replay(lines.view, events, dividers=False)
     shown = lines.screen()
+    # Folded, it says why it happened and shows words of the summary, not its headings.
+    assert "round 2 · while you were away" in shown
+    assert "Mend the lamp." in shown and "Current Goal" not in shown
     places = ["The answer is whole.", "compacted · round 1", "compacted · round 2"]
     assert [shown.count(place) for place in places] == [1, 1, 1]
     assert sorted(places, key=shown.index) == places

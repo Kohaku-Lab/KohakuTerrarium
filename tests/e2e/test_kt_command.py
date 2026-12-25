@@ -7,7 +7,10 @@ and the package's git repository are local; the only seam is the model
 """
 
 import json
+import signal
 import sqlite3
+import subprocess
+import sys
 from contextlib import closing
 from functools import partial
 
@@ -107,6 +110,33 @@ def saved(installed, said, kt):
     said("run", HELPER, "--task", "What is new?")
     [saved] = (kt.home / "sessions").glob("*.kohakutr")
     return saved
+
+
+def _lines_to(kt: Kt, *args: str) -> subprocess.Popen:
+    """A command whose standard input stays open, as that of a pipe."""
+    return subprocess.Popen(
+        [sys.executable, "-m", kt.command, *args],
+        env=kt.env,
+        cwd=kt.work,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        encoding="utf-8",
+        # A console of its own, without a window.
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def _interrupt(process: subprocess.Popen) -> None:
+    """Ctrl+C; on Windows Ctrl+Break in its console, which no process inherits as off."""
+    if sys.platform != "win32":
+        process.send_signal(signal.SIGINT)
+        return
+    press = (
+        "import ctypes, sys; k = ctypes.windll.kernel32; k.FreeConsole(); "
+        "assert k.AttachConsole(int(sys.argv[1])); k.GenerateConsoleCtrlEvent(1, 0)"
+    )
+    subprocess.run([sys.executable, "-c", press, str(process.pid)], timeout=30)
 
 
 def _answer(server: Server, session: str, text: str) -> None:
@@ -266,6 +296,13 @@ def test_a_server_in_a_terminal_is_found_by_the_same_commands(saved, said, kt):
             _answer(server, there, "The small one")
             assert booking.process.wait(60) == 0, booking.said()
             assert "The small room is booked." in booking.said()
+        # Ctrl+C ends it, also while who gives the lines is silent.
+        with _lines_to(kt, "resume", saved.stem) as asking:
+            asking.stdin.write("Which day?\n")
+            asking.stdin.flush()
+            assert asking.stdout.readline() == "Friday, as I said.\n"
+            _interrupt(asking)
+            assert asking.wait(20) == 130
         [talks] = server.get(f"/api/sessions/active/{there}/creatures")
         assert talks["running"]
         with kt.serve() as beside:

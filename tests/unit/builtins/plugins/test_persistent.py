@@ -74,6 +74,7 @@ class _Agent:
         self.subagent_manager = _Jobs()
         self.session_store = SimpleNamespace(state={})
         self.injected: list[TriggerEvent] = []
+        self.idle_compaction = SimpleNamespace(wakes={})
         self.refreshed = 0
         self.arrived = asyncio.Event()
 
@@ -319,10 +320,14 @@ async def test_an_agent_that_does_not_run_is_woken_when_it_does(at_work):
     agent, clock, plugin = at_work
     agent._running = False
     plugin.schedule_wake(600, "check build")
+    # Whoever asks what the agent waits for hears of it while it is planned.
+    wakes_at = agent.idle_compaction.wakes["persistent"]
+    assert wakes_at() == T0 + 600
     clock.now += 4200
     plugin._changed.set()
     await _quiet(agent)
     await plugin.on_agent_stop()
+    assert wakes_at() is None
     agent._running = True
     await _quiet(agent)
     await plugin.on_agent_start()

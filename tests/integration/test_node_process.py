@@ -1029,8 +1029,8 @@ class TestNodeProcessIntegration:
             _until(back.has_creatures)
             login = {"username": "ben", "password": "secret"}
             assert ben.post("/api/auth/login", json=login).status_code == 200
-            rows = _until(lambda: ben.get("/api/sessions/active").json())
-            assert timed_sid in [row["session_id"] for row in rows]
+            active = lambda: ben.get("/api/sessions/active").json()
+            _until(lambda: timed_sid in [row["session_id"] for row in active()])
             ben.close()
         _reset_migration_state_for_tests()
 

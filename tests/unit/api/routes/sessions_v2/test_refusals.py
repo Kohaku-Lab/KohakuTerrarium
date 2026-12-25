@@ -35,7 +35,6 @@ BODY = {
     "based_on": 1,
     "errors": [],
     "changes": [],
-    "answers": [],
     "sender": "alice",
     "receiver": "alice",
     "config_path": "x",
@@ -57,6 +56,7 @@ BODY_OF = {
     "POST shell-lines": {"id": "line-one", "line": "x"},
     "POST memory/take-over": {"folder": "x"},
     "POST active/look": {"look": "coral"},
+    "POST input/answers": {"answers": [{"event_id": "e", "action_id": "ok"}]},
     "POST undo": {"changes": [{"id": "c", "path": "x", "hunks": []}]},
 }
 MUTATIONS = {
@@ -71,7 +71,6 @@ OF_THEIR_OWN = {
     "PUT memory",
     "GET input",
     "POST input",
-    "POST input/answers",
     "DELETE input/{event_id}",
     "DELETE input/answers/{event_id}",
     "GET undone",

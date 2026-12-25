@@ -31,7 +31,7 @@ class Target:
         self.got.append(message)
         return Delivery.ARRIVED
 
-    def give_up(self, target, message):
+    async def give_up(self, target, message):
         self.given_up.append((target, message))
         return self.sender_there
 
@@ -154,7 +154,7 @@ async def test_a_message_on_its_way_is_not_taken_back():
         await arrived.wait()
         return Delivery.ARRIVED
 
-    held = HeldMessages(deliver, lambda *_: True)
+    held = HeldMessages(deliver, Target().give_up)
     first, second = held.put("t", 1), held.put("t", 2)
     await trying.wait()
     assert not held.withdraw("t", 1)
