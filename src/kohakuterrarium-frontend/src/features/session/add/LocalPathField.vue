@@ -43,6 +43,8 @@ const props = defineProps({
 const emit = defineEmits(["update:modelValue", "picked"])
 
 const inputEl = ref(null)
+/** The path as it was last typed or picked here. */
+let own = props.modelValue
 
 /** Scrolls a field nobody writes in to the end of its path. */
 function showEnd() {
@@ -50,6 +52,16 @@ function showEnd() {
   if (field && document.activeElement !== field) field.scrollLeft = field.scrollWidth
 }
 onMounted(showEnd)
+
+/** A path that comes from elsewhere while the field is in use is selected: what is typed or pasted next replaces it. */
+watch(
+  () => props.modelValue,
+  (path) => {
+    if (path !== own && document.activeElement === inputEl.value) inputEl.value.select()
+    own = path
+  },
+  { flush: "post" },
+)
 watch([() => props.modelValue, () => props.projects?.length], showEnd, { flush: "post" })
 
 const pickerOpen = ref(false)
@@ -113,7 +125,8 @@ function toggleProjects() {
 }
 
 function onInput(event) {
-  emit("update:modelValue", event.target.value)
+  own = event.target.value
+  emit("update:modelValue", own)
   showAll.value = false
   openProjects()
 }
@@ -145,6 +158,7 @@ function openBrowser() {
 
 function onPick(path) {
   closeProjects()
+  own = path
   emit("update:modelValue", path)
   emit("picked", path)
 }
