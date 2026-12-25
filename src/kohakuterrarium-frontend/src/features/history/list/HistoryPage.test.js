@@ -245,7 +245,9 @@ describe("HistoryPage: sessions kept on top or put away", () => {
     const raised = { creature: "tea", folder: "/w/creatures/tea", part: "compared", now: false }
     const rows = [{ name: "own" }, { name: "try", studio: raised }]
     api.list.mockImplementation(async ({ studio }) =>
-      studio ? { sessions: rows, total: 2, hidden: 0 } : { sessions: [rows[0]], total: 1, hidden: 1 },
+      studio
+        ? { sessions: rows, total: 2, hidden: 0 }
+        : { sessions: [rows[0]], total: 1, hidden: 1 },
     )
     const w = mountPage()
     await flushPromises()
