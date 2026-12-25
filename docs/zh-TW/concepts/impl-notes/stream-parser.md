@@ -63,7 +63,7 @@ LLM 輸出的串流會逐塊送入 parser 狀態機。Parser 會依照目前設�
 
 - **每個已關閉區塊只派送一次。** 部分區塊絕不執行。
 - **同一輪中的多個工具會並行執行。** 對它們的 tasks 做 `gather`，
-  而不是依序執行。
+  而不是依序執行。不能安全並行的工具（`bash`、`edit`、`write`）照它們在回答裡的順序執行。
 - **LLM 串流不會被工具執行阻塞。** LLM 持續輸出；工具在旁並行執行。
 - **背景工具不會讓輪次維持開啟。** 被標記為 background 的工具，
   會先以 job id 作為占位結果返回；控制器繼續前進；真正結果會在之後
@@ -71,8 +71,7 @@ LLM 輸出的串流會逐塊送入 parser 狀態機。Parser 會依照目前設�
 
 ## 程式碼中的位置
 
-- `src/kohakuterrarium/parsing/`：parser 狀態機；每種 tool-format
-  變體（bracket、XML、native）各有一個模組。
+- `src/kohakuterrarium/parsing/`：parser 狀態機和工具呼叫格式。
 - `src/kohakuterrarium/core/controller/controller.py`：消費 parser 事件。
 - `src/kohakuterrarium/core/jobs/executor.py`：把工具執行包成 tasks。
 - `src/kohakuterrarium/core/agent/tools/dispatch.py`：submit-from-event 路徑，

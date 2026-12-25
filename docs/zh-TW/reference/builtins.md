@@ -28,7 +28,7 @@ KohakuTerrarium 隨附的所有內建工具、sub-agent、輸入、輸出、使�
   沒有背景可轉，這種指令在 60 秒後結束。
 - `run_in_background=true` 用來啟動伺服器或耗時的指令：約三秒後輪次繼續，並得到它目前的輸出、
   輸出檔案與工作 id。`python` 也一樣。
-- 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 按寫下的順序執行；等待不算進
+- 同一次回答裡的 `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 和 `browser_*` 按寫下的順序執行；等待不算進
   `timeout`，期間網頁與終端介面會顯示在等哪個工作。在背景執行的不會擋住其他呼叫。
 
 **`python`**：執行 Python 子程序。在生物的工作資料夾執行。直接執行。

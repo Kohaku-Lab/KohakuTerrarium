@@ -203,7 +203,7 @@ Model Context Protocol，一個把工具提供給 LLM 的外部協定。KohakuTe
 
 ## Compaction / 壓縮
 
-當 context 快滿時，把舊的對話輪次摘要掉的背景流程。非阻塞：控制器在 summariser 工作時繼續執行，切換動作在輪次之間原子地完成。完整說明：[非阻塞壓縮](impl-notes/non-blocking-compaction.md)。
+當 context 快滿時，把舊的對話輪次摘要掉的背景流程。非阻塞：控制器在 summariser 工作時繼續執行，換上新摘要是一次完成的，不用等這一輪結束。完整說明：[非阻塞壓縮](impl-notes/non-blocking-compaction.md)。
 
 ## Laboratory (Lab)
 

@@ -245,7 +245,7 @@ store 自己的執行緒上複製：
   `CREATURE_STARTED`、`CREATURE_STOPPED`、`OUTPUT_WIRE_ADDED`、
   `OUTPUT_WIRE_REMOVED`、`PARENT_LINK_CHANGED`。
 - `src/kohakuterrarium/terrarium/resume/resume.py`：`resume_into_engine`、
-  recipe 驅動的拓樸重建。
+  照存下的清單把團隊建回來。
 - `src/kohakuterrarium/terrarium/events.py`：`EngineEvent` 分類、
   `EventFilter`。
 - `src/kohakuterrarium/session/store/`：協調器使用的

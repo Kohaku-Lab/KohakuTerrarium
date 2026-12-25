@@ -390,8 +390,7 @@ Studio 的讀取 API（歷史、viewer、search、fork）都從鏡像讀，
 多節點模式下，path 在主機上、引擎在 worker 上。主機橋接這個
 落差：
 
-1. 使用者在「已儲存」分頁挑一段對話並按下 **Resume on
-   worker-1**。前端送出
+1. 使用者在「歷史」頁的**在哪台電腦上接著做**選 worker-1，繼續一段存下的對話。前端送出
    `POST /api/sessions/{sid}/resume {"on_node": "worker-1"}`。
 2. Route 打開鏡像檔案、checkpoint 任何在記憶體裡的寫入
    （`mirror.checkpoint(sid)` flush SQLite WAL）、讀出原始 bytes，
@@ -516,7 +515,7 @@ LLM 憑證是 per-process，不是 per-cluster。預設是
 編輯哪一個節點的憑證儲存。在選定 worker 的情況下儲存一把 key
 會透過 Lab APP 把寫入動作送到該 worker 的 `StudioIdentityAdapter`，
 adapter 會把它持久化到 worker 本地的檔案。Codex 登入也一樣：
-在選定 worker 的情況下點 **Codex login** 會*在該 worker 上*跑
+在選定 worker 的情況下按 Codex 的**登入**會*在該 worker 上*跑
 OAuth 流程，所以瀏覽器是在 worker 的電腦上開啟、產生的 token
 住在 worker 的磁碟上。
 
