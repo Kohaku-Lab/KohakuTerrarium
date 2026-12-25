@@ -42,7 +42,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "ktui: the launcher, or start / resume / attach": (
         "終端機介面 ktui：開啟啟動畫面，或直接開始、繼續、連上工作階段",
-        "终端界面 ktui：打开启动画面，或直接开始、继续、连上聊天",
+        "终端界面 ktui：打开启动画面，或直接开始、继续、连上对话",
         "ターミナル画面 ktui：開始画面を開く、またはセッションを開始・再開・接続",
         "터미널 화면 ktui: 시작 화면을 열거나 세션 시작·재개·연결",
         "Terminaloberfläche ktui: Startseite, oder Sitzung beginnen, fortsetzen, verbinden",
@@ -105,7 +105,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Resume a session (by title, name or path, or list recent)": (
         "繼續一個工作階段（用標題、名稱或路徑；不寫就列出最近的）",
-        "继续一个聊天（用标题、名称或路径；不写就列出最近的）",
+        "继续一个对话（用标题、名称或路径；不写就列出最近的）",
         "セッションを再開（タイトル、名前、パスで指定。省略すると最近の一覧）",
         "세션 재개(제목, 이름, 경로로 지정, 생략하면 최근 목록)",
         "Eine Sitzung fortsetzen (Titel, Name oder Pfad; ohne: Liste der letzten)",
@@ -126,7 +126,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Open a session running in a KT server (kt serve / kt web) in ktui": (
         "用 ktui 開啟 KT 伺服器（kt serve / kt web）裡正在執行的工作階段",
-        "用 ktui 打开 KT 服务器（kt serve / kt web）里正在运行的聊天",
+        "用 ktui 打开 KT 服务器（kt serve / kt web）里正在运行的对话",
         "KT サーバー（kt serve / kt web）で動いているセッションを ktui で開く",
         "KT 서버(kt serve / kt web)에서 실행 중인 세션을 ktui로 열기",
         "Eine Sitzung, die in einem KT-Server läuft (kt serve / kt web), in ktui öffnen",
@@ -175,21 +175,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Search a session's history and maintain its index": (
         "搜尋工作階段的聊天記錄，並維護它的索引",
-        "搜索某个聊天的记录，并维护它的索引",
+        "搜索某个对话的记录，并维护它的索引",
         "セッションの履歴を検索し、索引を管理",
         "세션 기록 검색 및 색인 관리",
         "Den Verlauf einer Sitzung durchsuchen und seinen Index pflegen",
     ),
     "Search a session's history": (
         "搜尋工作階段的聊天記錄",
-        "搜索某个聊天的记录",
+        "搜索某个对话的记录",
         "セッションの履歴を検索",
         "세션 기록 검색",
         "Den Verlauf einer Sitzung durchsuchen",
     ),
     "Index a session with embeddings (offline)": (
         "用向量索引為工作階段建立索引（離線）",
-        "用向量索引为聊天记录建立索引（离线）",
+        "用向量索引为对话记录建立索引（离线）",
         "セッションを埋め込みで索引化（オフライン）",
         "임베딩으로 세션 색인 만들기(오프라인)",
         "Eine Sitzung mit Embeddings indizieren (offline)",
@@ -252,7 +252,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Inspect + administer Drive records in a saved session": (
         "查看並管理已儲存工作階段裡的驅力",
-        "查看和管理已保存聊天里的 Drive",
+        "查看和管理已保存对话里的 Drive",
         "保存済みセッションのドライブを確認・管理",
         "저장된 세션의 드라이브 확인 및 관리",
         "Drives einer gespeicherten Sitzung ansehen und verwalten",
@@ -315,7 +315,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Remove KohakuTerrarium from this computer; sessions and settings stay": (
         "從這台電腦移除 KohakuTerrarium，工作階段和設定會留下",
-        "从这台电脑卸载 KohakuTerrarium，聊天记录和设置会保留",
+        "从这台电脑卸载 KohakuTerrarium，对话记录和设置会保留",
         "このコンピューターから KohakuTerrarium を削除（セッションと設定は残る）",
         "이 컴퓨터에서 KohakuTerrarium 제거(세션과 설정은 남음)",
         "KohakuTerrarium von diesem Computer entfernen; Sitzungen und Einstellungen bleiben",

@@ -13,7 +13,7 @@ export default {
   "zh-CN": {
     "pearl.delete.inChat": "图片本身会留在显示它的那条消息里。",
     "pearl.delete.done": "已删除“{name}”",
-    "pearl.delete.sessions": "从 {n} 个聊天里删除。",
+    "pearl.delete.sessions": "从 {n} 个对话里删除。",
   },
   ja: {
     "pearl.delete.inChat": "画像そのものは、表示しているメッセージに残ります。",

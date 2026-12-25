@@ -173,21 +173,21 @@ WORDS = {
     ),
     "A session finished: {text}": (
         "工作階段做完了：{text}",
-        "聊天做完了：{text}",
+        "对话做完了：{text}",
         "セッションの完了：{text}",
         "세션이 끝남: {text}",
         "Eine Sitzung ist fertig: {text}",
     ),
     "A session failed: {text}": (
         "工作階段失敗了：{text}",
-        "聊天失败了：{text}",
+        "对话失败了：{text}",
         "セッションの失敗：{text}",
         "세션 실패: {text}",
         "Eine Sitzung ist fehlgeschlagen: {text}",
     ),
     "A session has a question: {text}": (
         "工作階段有問題要問：{text}",
-        "聊天里有问题要问：{text}",
+        "对话里有问题要问：{text}",
         "セッションからの質問：{text}",
         "세션의 질문: {text}",
         "Eine Sitzung hat eine Frage: {text}",
@@ -292,7 +292,7 @@ WORDS = {
     ),
     "its conversation is too long for its model": (
         "對話對它的模型來說太長了",
-        "对话对它的模型来说太长了",
+        "上下文对它的模型来说太长了",
         "会話がモデルには長すぎます",
         "대화가 너무 길어 모델이 처리할 수 없습니다",
         "sein Gespräch ist zu lang für sein Modell",

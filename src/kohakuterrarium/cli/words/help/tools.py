@@ -108,7 +108,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "agents that manage the whole KT, not one session": (
         "管理整個 KT 的 agent，不是某個工作階段裡的",
-        "管理整个 KT 的 Agent，不属于某个聊天",
+        "管理整个 KT 的 Agent，不属于某个对话",
         "セッション 1 つではなく KT 全体を管理するエージェント",
         "세션 하나가 아니라 KT 전체를 관리하는 에이전트",
         "Agenten, die das ganze KT verwalten, nicht eine Sitzung",
@@ -164,21 +164,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Build a session's search index again and compact the file": (
         "重建工作階段的搜尋索引，並縮小檔案",
-        "重建某个聊天的搜索索引，并缩小文件",
+        "重建某个对话的搜索索引，并缩小文件",
         "セッションの検索索引を作り直し、ファイルを小さくする",
         "세션의 검색 색인을 다시 만들고 파일을 줄이기",
         "Den Suchindex einer Sitzung neu aufbauen und die Datei verkleinern",
     ),
     "Session name/prefix or path": (
         "工作階段的名稱、名稱開頭或路徑",
-        "聊天的名称、名称开头或路径",
+        "对话的名称、名称开头或路径",
         "セッションの名前、その先頭、またはパス",
         "세션의 이름, 이름의 앞부분 또는 경로",
         "Name der Sitzung, sein Anfang oder ein Pfad",
     ),
     "Session path or name/prefix": (
         "工作階段的路徑、名稱或名稱開頭",
-        "聊天的路径、名称或名称开头",
+        "对话的路径、名称或名称开头",
         "セッションのパス、名前、またはその先頭",
         "세션의 경로, 이름 또는 이름의 앞부분",
         "Pfad der Sitzung, ihr Name oder sein Anfang",
@@ -486,7 +486,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Session name/prefix or .kohakutr path to operate on": (
         "工作階段的名稱、名稱開頭，或 .kohakutr 檔案的路徑",
-        "聊天的名称、名称开头，或 .kohakutr 文件的路径",
+        "对话的名称、名称开头，或 .kohakutr 文件的路径",
         "セッションの名前、その先頭、または .kohakutr ファイルのパス",
         "세션의 이름, 이름의 앞부분 또는 .kohakutr 파일의 경로",
         "Name der Sitzung, sein Anfang oder Pfad einer .kohakutr-Datei",
@@ -500,7 +500,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "List Drive records in the session": (
         "列出工作階段裡的驅力",
-        "列出聊天里的 Drive",
+        "列出对话里的 Drive",
         "セッションのドライブの一覧",
         "세션의 드라이브 목록",
         "Die Drives der Sitzung auflisten",
@@ -612,7 +612,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "How long conversations are summarized": (
         "長對話怎麼做摘要",
-        "长对话怎么做摘要",
+        "很长的上下文怎么做摘要",
         "長い会話の要約のしかた",
         "긴 대화를 요약하는 방식",
         "Wie lange Gespräche zusammengefasst werden",
@@ -626,7 +626,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Set the model, or from where on idle conversations are summarized": (
         "設定模型，或閒置的對話從多大起做摘要",
-        "设置模型，或闲置的对话从多大起做摘要",
+        "设置模型，或闲置对话的上下文从多大起做摘要",
         "モデル、または待機中の会話をどの大きさから要約するかを設定",
         "모델, 또는 대기 중인 대화를 어느 크기부터 요약할지 설정",
         "Das Modell setzen, oder ab wann ruhende Gespräche zusammengefasst werden",
@@ -970,7 +970,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Also remove sessions, settings, keys and packages (all of %(folder)s).": (
         "連工作階段、設定、金鑰和套件也一起刪（整個 %(folder)s）。",
-        "连聊天记录、设置、密钥和包也一起删（整个 %(folder)s）。",
+        "连对话记录、设置、密钥和包也一起删（整个 %(folder)s）。",
         "セッション、設定、キー、パッケージも削除します（%(folder)s のすべて）。",
         "세션, 설정, 키, 패키지도 지웁니다(%(folder)s 전체).",
         "Auch Sitzungen, Einstellungen, Schlüssel und Pakete entfernen (alles in %(folder)s).",

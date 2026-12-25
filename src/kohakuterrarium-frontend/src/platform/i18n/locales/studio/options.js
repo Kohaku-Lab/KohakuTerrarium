@@ -180,7 +180,7 @@ export default {
     "more.title": "更多设置",
     "more.usual": "都是默认值",
     "more.one": "{what}：{value}",
-    "more.compact": "对话太长的时候",
+    "more.compact": "上下文太长的时候",
     "more.history": "找以前说过的话",
     "more.engine": "它怎么运作",
     "more.model.label": "由哪个模型写摘要",

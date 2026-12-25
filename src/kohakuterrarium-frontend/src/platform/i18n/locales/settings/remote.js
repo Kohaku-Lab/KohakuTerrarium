@@ -329,10 +329,10 @@ export default {
     "remote.public.refused": "已拒绝：经由 {name} 的请求",
     "remote.public.unnamed": "隧道",
     "remote.public.refusedHint":
-      "KT 没有设置登录，知道网址的人都能在这台电脑上执行命令。如果你自己的隧道或代理已经会检查谁能进来，就可以放行。",
+      "KT 没有设置登录，知道网址的人都能在这台电脑上执行命令。如果你自己的隧道或反向代理已经会检查谁能进来，就可以放行。",
     "remote.public.allow": "我已自行保护",
     "remote.public.allowed": "来自互联网的请求会放行",
-    "remote.public.allowedHint": "KT 没有设置登录，谁能进来只由你自己的隧道或代理决定。",
+    "remote.public.allowedHint": "KT 没有设置登录，谁能进来只由你自己的隧道或反向代理决定。",
     "remote.public.refuse": "改回拒绝",
     "remote.way.home": "家庭网络",
     "remote.way.home.hint": "给同一个网络上的设备使用。连接没有加密，请只在信任的网络上使用。",
@@ -436,7 +436,7 @@ export default {
     "remote.pages.linkHere": "或在这台电脑的浏览器打开这个链接；其他设备连不到这个 KT：",
     "remote.pages.refused": "已拒绝：{name}（{n} 个请求）",
     "remote.pages.refusedHint":
-      "如果这是你自己的网站，用配对码允许它。如果请求是经由你自己的代理进来的，而且代理会检查谁能进来，就可以全部放行。",
+      "如果这是你自己的网站，用配对码允许它。如果请求是经由你自己的反向代理进来的，而且代理会检查谁能进来，就可以全部放行。",
     "remote.pages.nameless": "没有网址的网页",
     "remote.ask.comparePage": "那个网页上必须显示相同的数字：",
     "remote.ask.meansPage":

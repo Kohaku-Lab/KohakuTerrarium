@@ -235,7 +235,7 @@ export default {
     "raise.habit.permgate.named": "用 {names} 前先问你。",
     "raise.habit.sandbox": "只碰你允许的文件、网络和命令。",
     "raise.habit.budget": "用完你给的模型调用次数、时间或工具调用次数就停。",
-    "raise.habit.compact.auto": "对话太长时，一边干活一边压缩。",
+    "raise.habit.compact.auto": "上下文太长时，一边干活一边压缩。",
     "raise.habit.goal": "你用 /goal 给它目标，它会一直记着。",
     "raise.habit.persistent": "输入 /persistent on 之后，会自己做到完成为止。",
     "raise.habit.repeat_guard": "同一件事一直失败时，不会一直重试。",

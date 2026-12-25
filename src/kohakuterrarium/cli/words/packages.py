@@ -5,7 +5,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Install it from {site} over this one: sessions, settings and packages stay.": (
         "KohakuTerrarium {version} 需要和這裡不同版本的 Python。請從 {site} "
         "直接安裝在現有的上面；工作階段、設定和套件都會保留。",
-        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} 下载并直接覆盖安装；聊天记录、设置和包都会保留。",
+        "KohakuTerrarium {version} 需要和这里不同版本的 Python。请从 {site} 下载并直接覆盖安装；对话记录、设置和包都会保留。",
         "KohakuTerrarium {version} には、ここに入っているものとは別の Python が必要です。"
         "{site} から上書きで入れ直してください。セッション、設定、パッケージは残ります。",
         "KohakuTerrarium {version}에는 여기에 설치된 것과 다른 Python이 필요합니다. "

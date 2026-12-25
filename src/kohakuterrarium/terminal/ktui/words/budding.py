@@ -45,14 +45,14 @@ WORDS = {
     ),
     "{name} runs outside KT: its conversation is not here, so it cannot become two.": (
         "{name} 在 KT 外面執行：它的對話不在這裡，所以不能分化。",
-        "{name} 在 KT 外部运行：它的对话不在这里，所以不能分化。",
+        "{name} 在 KT 外部运行：它的聊天记录不在这里，所以不能分化。",
         "{name} は KT の外で動いています。会話がここにないので、2 つに分けられません。",
         "{name}은(는) KT 밖에서 실행됩니다. 대화가 여기에 없어서 둘로 나눌 수 없습니다.",
         "{name} läuft außerhalb von KT: Das Gespräch liegt nicht hier, deshalb geht es nicht.",
     ),
     "{name} is run by another program, which keeps the conversation itself: it cannot become two.": (
         "{name} 由另一個程式執行，對話存在那個程式裡：不能分化。",
-        "{name} 由另一个程序运行，对话存在那个程序里：不能分化。",
+        "{name} 由另一个程序运行，聊天记录存在那个程序里：不能分化。",
         "{name} は別のプログラムが動かしていて、会話もその中にあるので、2 つに分けられません。",
         "{name}은(는) 다른 프로그램이 실행하며 대화도 그 안에 있어서 둘로 나눌 수 없습니다.",
         "{name} wird von einem anderen Programm ausgeführt, das das Gespräch selbst aufbewahrt: Es geht nicht.",

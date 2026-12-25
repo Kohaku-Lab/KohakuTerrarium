@@ -337,7 +337,7 @@ export default {
     "library.uninstall.of": "卸载 {name}",
     "library.uninstall.ask": "要卸载 {name} 吗？",
     "library.uninstall.needed": "这些包需要它：{names}",
-    "library.uninstall.running": "它的这些生物正在运行，会一直运行到聊天结束：{names}",
+    "library.uninstall.running": "它的这些生物正在运行，会一直运行到对话结束：{names}",
     "library.uninstall.done": "已卸载 {name}",
     "library.update": "更新",
     "library.lacks.get": "安装它们",

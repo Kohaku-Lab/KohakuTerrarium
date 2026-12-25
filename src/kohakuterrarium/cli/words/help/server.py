@@ -10,7 +10,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Stop it; its sessions are saved": (
         "停止它；工作階段會先儲存",
-        "停止它；聊天会先保存",
+        "停止它；对话会先保存",
         "停止する。セッションは保存されます",
         "중지. 세션은 저장됩니다",
         "Beenden; seine Sitzungen werden gespeichert",
@@ -73,7 +73,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The folder for keys, logins, settings and sessions (KT_CONFIG_DIR; default ~/.kohakuterrarium)": (
         "放金鑰、登入、設定和工作階段的資料夾（KT_CONFIG_DIR；預設 ~/.kohakuterrarium）",
-        "放密钥、登录、设置和聊天记录的文件夹（KT_CONFIG_DIR；默认 ~/.kohakuterrarium）",
+        "放密钥、登录、设置和对话记录的文件夹（KT_CONFIG_DIR；默认 ~/.kohakuterrarium）",
         "キー、ログイン、設定、セッションのフォルダー（KT_CONFIG_DIR、既定 ~/.kohakuterrarium）",
         "키, 로그인, 설정, 세션 폴더(KT_CONFIG_DIR, 기본값 ~/.kohakuterrarium)",
         "Der Ordner für Schlüssel, Anmeldungen, Einstellungen und Sitzungen (KT_CONFIG_DIR; Standard ~/.kohakuterrarium)",
@@ -94,7 +94,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Do not restore the sessions that were running when the server last stopped": (
         "不恢復上次停止時正在執行的工作階段",
-        "不恢复上次停止时正在运行的聊天",
+        "不恢复上次停止时正在运行的对话",
         "前回の停止時に動いていたセッションを復元しない",
         "지난번 중지 때 실행 중이던 세션을 복원하지 않음",
         "Die Sitzungen nicht wiederherstellen, die beim letzten Beenden liefen",
@@ -108,7 +108,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Seconds it may take to save its sessions before it is ended (default 30)": (
         "最多給它幾秒儲存工作階段，之後直接結束（預設 30）",
-        "最多给它几秒保存聊天，超时就直接结束（默认 30）",
+        "最多给它几秒保存对话，超时就直接结束（默认 30）",
         "セッションの保存を待つ秒数。過ぎると終了させます（既定 30）",
         "세션 저장을 기다리는 시간(초). 지나면 바로 종료(기본값 30)",
         "Sekunden zum Speichern der Sitzungen, danach wird er beendet (Standard 30)",

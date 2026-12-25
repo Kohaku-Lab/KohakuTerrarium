@@ -75,7 +75,7 @@ export default {
   "zh-CN": {
     "driveSettings.machine": "机器",
     "driveSettings.intro":
-      "Drive 是生物会自己一直做下去的任务，不会回答一次就结束。进行中的 Drive 在各个聊天的 Drive 面板里。",
+      "Drive 是生物会自己一直做下去的任务，不会回答一次就结束。进行中的 Drive 在各个对话的 Drive 面板里。",
     "driveSettings.notLoaded": "无法加载这些设置",
     "driveSettings.again": "再试一次",
     "driveSettings.broken": "配置文件无法读取",
@@ -89,7 +89,7 @@ export default {
     "driveSettings.retry": "失败之后",
     "driveSettings.sizes": "大小上限（字节）",
     "driveSettings.field.max_active_per_creature": "每只生物进行中的 Drive",
-    "driveSettings.field.max_pending_per_graph": "每个聊天等待中的 Drive",
+    "driveSettings.field.max_pending_per_graph": "每个对话等待中的 Drive",
     "driveSettings.field.max_consecutive_drive_turns": "Drive 最多连续进行几轮",
     "driveSettings.field.dispatcher_concurrency": "同一时间开始几个",
     "driveSettings.field.max_attempts": "尝试次数",

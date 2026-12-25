@@ -142,7 +142,7 @@ export default {
     "joining.place.home.none": "KT 会自动查找地址。这台电脑现在没有连上任何网络。",
     "joining.place.home.warn": "没有加密，同一个网络里的人可能看得到内容。",
     "joining.place.here": "只有这台电脑",
-    "joining.place.here.hint": "给这台电脑上的另一个 KT，或你自己的代理和隧道用。",
+    "joining.place.here.hint": "给这台电脑上的另一个 KT，或你自己的反向代理和隧道用。",
     "joining.more": "更多",
     "joining.port": "端口",
     "joining.port.hint": "已经有别的程序在用时，换一个。",

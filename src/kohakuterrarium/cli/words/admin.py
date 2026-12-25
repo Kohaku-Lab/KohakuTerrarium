@@ -164,7 +164,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "On a running server its creatures stop at the account's next request; their sessions stay saved.": (
         "如果伺服器正在執行，這個帳號下次操作時，它的生物就會停下；工作階段都還在。",
-        "如果服务器正在运行，这个账号下次操作时，它的生物就会停下；聊天记录都还在。",
+        "如果服务器正在运行，这个账号下次操作时，它的生物就会停下；对话记录都还在。",
         "動いているサーバーでは、このアカウントの次の操作でそのクリーチャーが止まります。セッションは保存されたままです。",
         "서버가 실행 중이면 이 계정의 다음 요청 때 크리처가 멈춥니다. 세션은 저장된 채로 남습니다.",
         "Auf einem laufenden Server halten seine Kreaturen bei der nächsten Anfrage des Kontos an; ihre Sitzungen bleiben gespeichert.",
@@ -220,7 +220,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Its sessions and settings are still in {folder}. Delete that folder if nobody needs them.": (
         "它的工作階段和設定還在 {folder}。沒有人需要的話，可以刪掉這個資料夾。",
-        "它的聊天记录和设置还在 {folder}。没有人需要的话，可以删掉这个文件夹。",
+        "它的对话记录和设置还在 {folder}。没有人需要的话，可以删掉这个文件夹。",
         "セッションと設定はまだ {folder} にあります。不要ならこのフォルダーを削除してください。",
         "세션과 설정은 아직 {folder}에 있습니다. 필요 없으면 이 폴더를 삭제하세요.",
         "Seine Sitzungen und Einstellungen liegen noch in {folder}. Lösche den Ordner, wenn niemand sie braucht.",

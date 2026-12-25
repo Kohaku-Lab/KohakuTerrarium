@@ -218,7 +218,7 @@ export default {
     "gems.chat.invite": "添加到服务器或群",
     "gems.chat.disconnect": "断开连接",
     "gems.chat.forget": "移除 {place}",
-    "gems.chat.mine": "只给我：整段对话都出现在这里",
+    "gems.chat.mine": "只给我：整段聊天都出现在这里",
     "gems.chat.group": "群组：只出现它在那里说的话",
     "gems.chat.everybody": "听这里每个人说话",
     "gems.chat.heard": "它会听的人：",

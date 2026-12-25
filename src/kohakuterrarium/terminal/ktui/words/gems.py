@@ -122,7 +122,7 @@ WORDS = {
     ),
     "Sessions it started": (
         "它開的工作階段",
-        "它开的聊天",
+        "它开的对话",
         "開始したセッション",
         "시작한 세션",
         "Sitzungen, die es begonnen hat",
@@ -164,14 +164,14 @@ WORDS = {
     ),
     "in its own session": (
         "在它自己的工作階段",
-        "在它自己的聊天里",
+        "在它自己的对话里",
         "専用のセッションで",
         "자신의 세션에서",
         "in seiner eigenen Sitzung",
     ),
     "its sessions": (
         "它的工作階段",
-        "它的聊天",
+        "它的对话",
         "セッション",
         "그 세션들",
         "seine Sitzungen",
@@ -227,7 +227,7 @@ WORDS = {
     ),
     "nothing in particular; it sees all sessions and projects": (
         "沒有特別指定，所有工作階段和專案它都看得到",
-        "没有特别指定，所有聊天和项目它都看得到",
+        "没有特别指定，所有对话和项目它都看得到",
         "特になし。すべてのセッションとプロジェクトが見えます",
         "특별히 없음; 모든 세션과 프로젝트를 봅니다",
         "nichts Bestimmtes; es sieht alle Sitzungen und Projekte",
@@ -458,7 +458,7 @@ WORDS = {
     ),
     "Its diary and list go. Every session stays.": (
         "它的日記和清單會刪掉，工作階段都會留著。",
-        "它的日记和清单会删掉，聊天都会留着。",
+        "它的日记和清单会删掉，对话都会留着。",
         "日記とリストは消えます。セッションはすべて残ります。",
         "일기와 목록은 지워집니다. 세션은 모두 남습니다.",
         "Tagebuch und Liste werden gelöscht. Alle Sitzungen bleiben.",
@@ -528,7 +528,7 @@ WORDS = {
     ),
     "Only for me: the whole conversation appears here": (
         "只給我：整段對話都出現在這裡",
-        "只给我：整段对话都出现在这里",
+        "只给我：整段聊天都出现在这里",
         "自分だけ：会話のすべてがここに出ます",
         "나만: 대화 전체가 여기에 나타납니다",
         "Nur für mich: Das ganze Gespräch erscheint hier",
@@ -710,7 +710,7 @@ WORDS = {
     ),
     "Length of its conversation": (
         "對話留多長",
-        "对话留多长",
+        "聊天记录留多长",
         "会話の長さ",
         "대화 길이",
         "Länge seines Gesprächs",
@@ -822,7 +822,7 @@ WORDS = {
     ),
     "Last {days} days, with the sessions it started: {tokens} tokens, {cost}": (
         "最近 {days} 天，包含它開的工作階段：{tokens} 個 Token，{cost}",
-        "最近 {days} 天，包括它开的聊天：{tokens} Token，{cost}",
+        "最近 {days} 天，包括它开的对话：{tokens} Token，{cost}",
         "過去 {days} 日間（始めたセッションを含む）：{tokens} トークン、{cost}",
         "최근 {days}일(시작한 세션 포함): 토큰 {tokens}개, {cost}",
         "Letzte {days} Tage, mit den Sitzungen, die es begann: {tokens} Tokens, {cost}",

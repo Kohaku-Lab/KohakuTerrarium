@@ -454,7 +454,7 @@ export default {
     "design.subagent.task": "一件事",
     "design.subagent.taskAbout": "用生物自己的话",
     "design.subagent.result": "结论",
-    "design.subagent.resultAbout": "过程不占对话",
+    "design.subagent.resultAbout": "过程不占上下文",
     "design.subagent.tools": "能用的工具",
     "design.subagent.noTools": "没有",
     "design.subagent.inCode": "看下面的代码。",

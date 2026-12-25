@@ -188,7 +188,7 @@ _WORDS = {
     ),
     TITLES["context"]: (
         "對話對 {model} 來說太長了",
-        "对话对 {model} 来说太长了",
+        "上下文对 {model} 来说太长了",
         "会話が {model} には長すぎます",
         "대화가 너무 길어 {model}이(가) 처리할 수 없습니다",
         "Das Gespräch ist zu lang für {model}",
@@ -202,7 +202,7 @@ _WORDS = {
     ),
     TITLES["picture"]: (
         "{service} 無法使用對話裡的某張圖片",
-        "{service} 无法使用对话里的某张图片",
+        "{service} 无法使用上下文里的某张图片",
         "{service} が会話の中の画像を使えません",
         "{service}에서 대화에 있는 이미지를 쓸 수 없습니다",
         "{service} kann ein Bild in diesem Gespräch nicht verwenden",

@@ -320,7 +320,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "persistent": (
         "隨工作階段保存",
-        "随聊天保存",
+        "随对话保存",
         "セッションと一緒に保存",
         "세션과 함께 저장",
         "mit der Sitzung gespeichert",

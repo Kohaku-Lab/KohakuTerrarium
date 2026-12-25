@@ -17,7 +17,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "no proxy": (
         "不經過代理",
-        "不经过代理",
+        "不经过网络代理",
         "プロキシなし",
         "프록시 없음",
         "kein Proxy",
@@ -31,7 +31,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "through the proxy {proxy}": (
         "經過代理 {proxy}",
-        "经过代理 {proxy}",
+        "经过网络代理 {proxy}",
         "プロキシ {proxy} を経由",
         "프록시 {proxy} 경유",
         "über den Proxy {proxy}",

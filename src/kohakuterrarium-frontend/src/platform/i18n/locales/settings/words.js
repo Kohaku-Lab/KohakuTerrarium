@@ -68,7 +68,7 @@ export default {
     "settings.words.software": "更新 升级 版本 关于 诊断 坏了 问题 日志 软件 日志文件",
     "settings.words.setup": "教程 导览 演示 说明 新手 怎么用 练习",
     "settings.words.storage":
-      "文件 路径 文件夹 在哪 磁盘 空间 删除 图片 配置 日志 存储 聊天记录 文件在哪 我的文件 日志文件 备份",
+      "文件 路径 文件夹 在哪 磁盘 空间 删除 图片 配置 日志 存储 对话记录 文件在哪 我的文件 日志文件 备份",
     "settings.words.audit": "安全 权限 允许 检查 风险",
   },
   ja: {

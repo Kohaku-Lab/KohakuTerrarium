@@ -107,7 +107,7 @@ WORDS = {
     "Memory": ("記憶", "记忆", "メモリ", "메모리", "Gedächtnis"),
     "team": ("團隊", "团队", "チーム", "팀", "Team"),
     "kept": ("保留", "保留", "保存済み", "보관됨", "behalten"),
-    "Session": ("工作階段", "聊天", "セッション", "세션", "Sitzung"),
+    "Session": ("工作階段", "对话", "セッション", "세션", "Sitzung"),
     "Latest on the channels": (
         "頻道上的最新訊息",
         "频道上的最新消息",
@@ -189,7 +189,7 @@ WORDS = {
     ),
     "this session does not run in the server now": (
         "這個工作階段目前沒有在伺服器裡執行",
-        "这个聊天现在没有在服务器里运行",
+        "这个对话现在没有在服务器里运行",
         "このセッションは今サーバーで動いていません",
         "이 세션은 지금 서버에서 실행되고 있지 않습니다",
         "diese Sitzung läuft gerade nicht auf dem Server",
@@ -432,7 +432,7 @@ WORDS = {
     # creatures
     "{name} runs on {machine} in a session of its own: {why}": (
         "{name} 在 {machine} 上自己的工作階段裡執行：{why}",
-        "{name} 在 {machine} 上单独的聊天里运行：{why}",
+        "{name} 在 {machine} 上单独的对话里运行：{why}",
         "{name} は {machine} で別のセッションとして動いています：{why}",
         "{name}은(는) {machine}에서 별도의 세션으로 실행됩니다: {why}",
         "{name} läuft auf {machine} in einer eigenen Sitzung: {why}",
@@ -561,7 +561,7 @@ WORDS = {
     ),
     "Remove {name}? Its session stays saved. This cannot be undone.": (
         "移除 {name}？它的工作階段會保留。這個動作無法復原。",
-        "移除 {name}？它的聊天记录会保留。这个操作无法撤销。",
+        "移除 {name}？它的对话记录会保留。这个操作无法撤销。",
         "{name} を削除しますか？セッションは保存されたままです。元に戻せません。",
         "{name}을(를) 제거할까요? 세션은 저장된 채로 남습니다. 되돌릴 수 없습니다.",
         "{name} entfernen? Die Sitzung bleibt gespeichert, sonst ist es endgültig.",
@@ -686,7 +686,7 @@ WORDS = {
     ),
     "In the conversation": (
         "算在對話中",
-        "算在对话中",
+        "算作参与中",
         "会話に参加中",
         "대화 중으로 침",
         "Im Gespräch",

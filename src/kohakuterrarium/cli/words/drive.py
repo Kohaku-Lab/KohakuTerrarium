@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "There are {count} Drive graphs in this session; choose one with --graph: {names}": (
         "這個工作階段有 {count} 個關係圖；請用 --graph 選一個：{names}",
-        "这个聊天里有 {count} 个带 Drive 的团队；请用 --graph 选一个：{names}",
+        "这个对话里有 {count} 个带 Drive 的团队；请用 --graph 选一个：{names}",
         "このセッションにはグラフが {count} 個あります。--graph で選んでください：{names}",
         "이 세션에는 그래프가 {count}개 있습니다. --graph로 고르세요: {names}",
         "Diese Sitzung hat {count} Graphen; wähle einen mit --graph: {names}",
@@ -17,21 +17,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This session has no graph.": (
         "這個工作階段沒有關係圖。",
-        "这个聊天里没有团队。",
+        "这个对话里没有团队。",
         "このセッションにはグラフがありません。",
         "이 세션에는 그래프가 없습니다.",
         "Diese Sitzung hat keinen Graphen.",
     ),
     "There is no creature {name} in this session.": (
         "這個工作階段沒有生物 {name}。",
-        "这个聊天里没有生物 {name}。",
+        "这个对话里没有生物 {name}。",
         "このセッションにクリーチャー {name} はいません。",
         "이 세션에 크리처 {name}이(가) 없습니다.",
         "In dieser Sitzung gibt es keine Kreatur {name}.",
     ),
     "There is no Drive in this session.": (
         "這個工作階段沒有驅力。",
-        "这个聊天里没有 Drive。",
+        "这个对话里没有 Drive。",
         "このセッションにドライブはありません。",
         "이 세션에는 드라이브가 없습니다.",
         "In dieser Sitzung gibt es keinen Drive.",

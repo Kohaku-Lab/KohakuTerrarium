@@ -53,7 +53,7 @@ export default {
     "deleteProvider.use.subagent": "子代理 {name}（{model}）",
     "deleteProvider.use.child": "帮手生物：{name}（{model}）",
     "deleteProvider.use.compact": "压缩用的模型（{model}）",
-    "deleteProvider.use.summary": "聊天摘要（{model}）",
+    "deleteProvider.use.summary": "对话摘要（{model}）",
     "deleteProvider.use.gem": "Gems {name}（{model}）",
     "deleteProvider.use.plugin": "插件 {name}（{model}）",
     "deleteProvider.use.tool": "工具 {name}（{model}）",

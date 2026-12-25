@@ -16,7 +16,7 @@ export default {
     "configNotes.of": "{names}：{note}",
     "configNotes.more": "还有 {n} 项",
     "configNotes.less": "收起",
-    "configNotes.close": "在这个聊天里不再显示",
+    "configNotes.close": "在这个对话里不再显示",
   },
   ja: {
     "configNotes.of": "{names}：{note}",

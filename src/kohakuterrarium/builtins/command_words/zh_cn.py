@@ -2,8 +2,8 @@
 
 WORDS = {
     # The end of a session
-    "Session saved. To resume:": "聊天已保存。要接着聊：",
-    'Session "{title}" saved. To resume:': "聊天“{title}”已保存。要接着聊：",
+    "Session saved. To resume:": "对话已保存。要继续：",
+    'Session "{title}" saved. To resume:': "对话“{title}”已保存。要继续：",
     # Shared
     "{n} message": "{n} 条消息",
     "{n} messages": "{n} 条消息",
@@ -17,7 +17,7 @@ WORDS = {
     "no focused creature": "没有选中生物",
     "No creature selected": "没有选中生物",
     "unknown creature: {name}": "没有这只生物：{name}",
-    "There is no creature here, or no saved session.": "这里没有生物，或没有保存的聊天。",
+    "There is no creature here, or no saved session.": "这里没有生物，或没有保存的对话。",
     "Failed to parse arguments: {error}": "无法解析参数：{error}",
     "Working directory: {path}": "工作目录：{path}",
     "enabled": "已启用",
@@ -33,9 +33,9 @@ WORDS = {
     ),
     "List channels the focused creature participates in": "列出当前这只生物参与的频道",
     "Clear conversation context (history preserved in session)": (
-        "清除对话上下文（聊天记录仍保留）"
+        "清除上下文（聊天记录仍保留）"
     ),
-    "Compact conversation context now": "立即压缩对话上下文",
+    "Compact conversation context now": "立即压缩上下文",
     "Inspect + manage Drive records (list/show/create/pause/…)": (
         "查看和管理 Drive（list/show/create/pause/…）"
     ),
@@ -43,8 +43,8 @@ WORDS = {
     "List process environment variables (credential keys redacted). Optional substring filter: /env [<filter>]": (
         "列出环境变量（密钥之类的会隐去）。只看名称里有某些字的：/env [<filter>]"
     ),
-    "Exit the session": "退出聊天",
-    "Fork the current session into a new file": "把当前聊天分支到新文件",
+    "Exit the session": "退出对话",
+    "Fork the current session into a new file": "把当前对话分支到新文件",
     "Show available commands": "显示可用命令",
     "List running jobs for the focused creature": "列出当前这只生物正在运行的任务",
     "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
@@ -70,13 +70,13 @@ WORDS = {
         "按配方创建新生物（当前这只要有特权）"
     ),
     "Start a stopped creature": "启动已停止的生物",
-    "Show the status of the creature and its session": "显示生物和聊天的状态",
+    "Show the status of the creature and its session": "显示生物和对话的状态",
     "Stop the focused (or named) creature": "停止当前这只（或指定名称的）生物",
     "Show the creature's current effective system prompt (read-only).": (
         "显示生物当前生效的系统提示词（只读）。"
     ),
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
-        "查看或覆盖这个聊天的供应商原生工具选项（例如 /tool_options <tool> <option>=<value>）"
+        "查看或覆盖这个对话的供应商原生工具选项（例如 /tool_options <tool> <option>=<value>）"
     ),
     "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "列出唤醒生物的东西，或在固定时间告诉它一件事：every 30m <内容> | hourly 15 <内容> | daily 09:00 <内容> | remove <编号>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
@@ -120,7 +120,7 @@ WORDS = {
     ),
     "Regenerating last response...": "正在重新生成上一条回复…",
     "Index {index} out of range (conversation has {messages})": (
-        "编号 {index} 超出范围（对话有 {messages}）"
+        "编号 {index} 超出范围（聊天记录有 {messages}）"
     ),
     "Edited message {index} and re-running...": "已编辑消息 {index}，正在重新运行…",
     "No events to fork from.": "没有可以分支的内容。",
@@ -138,12 +138,12 @@ WORDS = {
     "{command} allows more and takes the question up again.": "{command} 会放宽上限，并接着回答这个问题。",
     "Context forks and /btw are disabled (fork_enabled: false)": "上下文分支和 /btw 已停用（fork_enabled: false）",
     "The fork sub-agent is unavailable": "没有 fork 这个子代理",
-    "Not a /btw conversation": "这不是 /btw 的对话",
-    "Side conversation not found for this creature": "这只生物没有这段旁支对话",
-    "Side conversation has no saved context": "这段旁支对话没有保存内容",
-    "Side conversation is still running; wait or stop it before following up": "旁支对话还在回答；先等它，或停止它，再接着问",
-    "Side conversation stopped": "旁支对话已停止",
-    "Side conversation is not running": "旁支对话没有在运行",
+    "Not a /btw conversation": "这不是 /btw 的提问",
+    "Side conversation not found for this creature": "找不到这只生物的这条顺便问",
+    "Side conversation has no saved context": "这条顺便问没有保存内容",
+    "Side conversation is still running; wait or stop it before following up": "顺便问还在回答；先等它，或停止它，再接着问",
+    "Side conversation stopped": "顺便问已停止",
+    "Side conversation is not running": "顺便问没有在运行",
     "A follow-up question is required": "请写下要接着问的问题",
     "{name}: no channels (single-creature setup?)": "{name}：没有频道（只有一只生物？）",
     "Channels for {name}:": "{name} 的频道：",
@@ -156,10 +156,10 @@ WORDS = {
     # /clear, /compact, /status
     "Clear {messages}?": "要清除 {messages}吗？",
     "Clear {messages} from conversation context?\nChat history will be preserved in the session log.": (
-        "要从对话上下文清除 {messages}吗？\n聊天记录仍会保留。"
+        "要从上下文清除 {messages}吗？\n聊天记录仍会保留。"
     ),
     "Conversation cleared ({messages} removed from context).": (
-        "对话已清除（从上下文移除 {messages}）。"
+        "上下文已清除（移除 {messages}）。"
     ),
     "Context cleared": "上下文已清除",
     "Compaction not configured.": "没有配置压缩。",
@@ -169,7 +169,7 @@ WORDS = {
         "无法压缩：这只生物没有控制器。"
     ),
     "Compaction unavailable": "无法压缩",
-    "Nothing to compact yet — the conversation is too short.": "还没有可压缩的内容，对话太短。",
+    "Nothing to compact yet — the conversation is too short.": "还没有可压缩的内容，上下文还太短。",
     "Nothing to compact": "没有可压缩的内容",
     "Compaction ignored because another compact job is running.": (
         "已有另一次压缩在进行，这次跳过。"
@@ -191,10 +191,10 @@ WORDS = {
     "No environment variables visible.": "没有可见的环境变量。",
     "Environment ({n} vars):": "环境变量（{n} 个）：",
     "There is no terminal to leave here. The session runs on the server and goes on when you close this page; stop it from the session list.": (
-        "这里不是终端，没什么可退出的。聊天在服务器上运行，关掉这个页面也会继续；要停止请到聊天列表。"
+        "这里不是终端，没什么可退出的。对话在服务器上运行，关掉这个页面也会继续；要停止请到对话列表。"
     ),
-    "Exiting session.": "正在退出聊天。",
-    "Are you sure you want to exit this session?": "确定要退出这个聊天吗？",
+    "Exiting session.": "正在退出对话。",
+    "Are you sure you want to exit this session?": "确定要退出这个对话吗？",
     "The working folder of this creature cannot be switched.": "这只生物不能切换工作目录。",
     "Working directory → {path}": "工作目录 → {path}",
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
@@ -278,8 +278,8 @@ WORDS = {
     "Deleted team note '{name}'": "已删除团队笔记“{name}”",
     "Saved kept note '{name}'": "已保存长期笔记“{name}”",
     "Deleted kept note '{name}'": "已删除长期笔记“{name}”",
-    "'{name}' is kept: later sessions have it too": "“{name}”会长期保留：以后的聊天也能用",
-    "'{name}' is only in this session now": "“{name}”现在只在这个聊天里",
+    "'{name}' is kept: later sessions have it too": "“{name}”会长期保留：以后的对话也能用",
+    "'{name}' is only in this session now": "“{name}”现在只在这个对话里",
     "'{name}' is a team note: every creature of the graph has it": (
         "“{name}”已成为团队笔记：团队里的每只生物都有"
     ),
@@ -585,7 +585,7 @@ WORDS = {
     "There is no desktop {name!r}.": "没有 {name!r} 这个桌面。",
     "{name} is deleted.": "已删除 {name}。",
     "size unknown": "大小未知",
-    "session {id}": "聊天 {id}",
+    "session {id}": "对话 {id}",
     "No model is connected": "还没有连接模型",
     "Model profile not found: {name}. Did you mean {names}?": (
         "没有叫“{name}”的模型。是不是 {names}？"
@@ -593,7 +593,7 @@ WORDS = {
     "Model profile not found: {name}": "没有叫“{name}”的模型。",
     "The service of the model cannot be reached": "连不上模型服务",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
-        "先用 {command} 连接模型，再把消息发一次。对话都还在。"
+        "先用 {command} 连接模型，再把消息发一次。聊天记录还在。"
     ),
     # While a service has a request and has not begun to answer
     "The service of {service} has the request and has not begun to answer": (
@@ -613,6 +613,6 @@ WORDS = {
     "The service of {service} does not answer {who}.": "{who} 等不到 {service} 的响应。",
     "Trying again at {time} ({nth} of {of}).": "{time} 再试一次（第 {nth} 次，共 {of} 次）。",
     "Trying again at {time} (try {nth}).": "{time} 再试一次（第 {nth} 次）。",
-    "The conversation could not be compacted; it is unchanged": "对话无法压缩，内容没有变动",
+    "The conversation could not be compacted; it is unchanged": "上下文没法压缩，内容没有变动",
     "The service answers again at {time}.": "服务会在 {time} 恢复。",
 }

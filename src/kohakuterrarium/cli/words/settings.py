@@ -619,7 +619,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The sign-in for {name} is removed from this computer. Sessions that are open keep it until they start again.": (
         "{name} 的登入資料已從這台電腦移除。開著的工作階段在重新啟動前仍會保留。",
-        "{name} 的登录信息已从这台电脑移除。开着的聊天在重新启动前仍会保留。",
+        "{name} 的登录信息已从这台电脑移除。开着的对话在重新启动前仍会保留。",
         "{name} のログイン情報をこのコンピューターから削除しました。開いているセッションでは、再起動するまで残ります。",
         "{name}의 로그인 정보를 이 컴퓨터에서 제거했습니다. 열려 있는 세션은 다시 시작할 때까지 유지합니다.",
         "Die Anmeldung für {name} ist von diesem Computer entfernt. Offene Sitzungen behalten sie, bis sie neu starten.",

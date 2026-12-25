@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "Session: {name}": (
         "工作階段：{name}",
-        "聊天：{name}",
+        "对话：{name}",
         "セッション：{name}",
         "세션: {name}",
         "Sitzung: {name}",
@@ -66,21 +66,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The search index of all creatures is built again, beside the session, and the file is made smaller.": (
         "所有生物的搜尋索引會重新建立，放在工作階段旁邊，並縮小檔案。",
-        "所有生物的搜索索引会重新建立，放在聊天记录旁边，并缩小文件。",
+        "所有生物的搜索索引会重新建立，放在记录文件旁边，并缩小文件。",
         "すべてのクリーチャーの検索索引をセッションの隣に作り直し、ファイルを小さくします。",
         "모든 크리처의 검색 색인을 세션 옆에 다시 만들고 파일을 줄입니다.",
         "Der Suchindex aller Kreaturen wird neben der Sitzung neu gebaut, und die Datei wird kleiner.",
     ),
     "This file is of an older format: it stays as it is, and the session goes on in a new file beside it.": (
         "這個檔案是舊格式：它會維持原樣，工作階段在旁邊的新檔案裡繼續。",
-        "这个文件是旧格式：它会保持原样，聊天在旁边的新文件里继续。",
+        "这个文件是旧格式：它会保持原样，对话在旁边的新文件里继续。",
         "このファイルは古い形式です。そのまま残り、セッションは隣の新しいファイルで続きます。",
         "이 파일은 옛 형식입니다. 그대로 남고, 세션은 옆의 새 파일에서 계속됩니다.",
         "Diese Datei hat ein älteres Format: Sie bleibt, wie sie ist, und die Sitzung geht in einer neuen Datei daneben weiter.",
     ),
     "The conversation does not change, and the file is backed up.": (
         "對話內容不會改變，檔案也會備份。",
-        "对话内容不会改变，文件也会备份。",
+        "聊天内容不会改变，文件也会备份。",
         "会話は変わらず、ファイルのバックアップも作ります。",
         "대화는 바뀌지 않으며 파일을 백업합니다.",
         "Das Gespräch ändert sich nicht, und die Datei wird gesichert.",
@@ -101,7 +101,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Cancelled. The session was not changed.": (
         "已取消。工作階段沒有改變。",
-        "已取消。聊天记录没有改动。",
+        "已取消。记录没有改动。",
         "取り消しました。セッションは変わっていません。",
         "취소했습니다. 세션은 바뀌지 않았습니다.",
         "Abgebrochen. Die Sitzung wurde nicht geändert.",
@@ -122,7 +122,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The session goes on in {path}. The older file {name} beside it was not changed; KT 2 can still open it.": (
         "工作階段在 {path} 繼續。旁邊的舊檔案 {name} 沒有改變，KT 2 仍能開啟。",
-        "聊天在 {path} 继续。旁边的旧文件 {name} 没有改动，KT 2 仍能打开它。",
+        "对话在 {path} 继续。旁边的旧文件 {name} 没有改动，KT 2 仍能打开它。",
         "セッションは {path} で続きます。隣の古いファイル {name} は変わっておらず、KT 2 でも開けます。",
         "세션은 {path}에서 계속됩니다. 옆의 옛 파일 {name}은(는) 바뀌지 않았고 KT 2에서도 열 수 있습니다.",
         "Die Sitzung geht in {path} weiter. Die ältere Datei {name} daneben wurde nicht geändert; KT 2 kann sie noch öffnen.",
@@ -143,7 +143,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Close the session wherever it is open, see that the embedding model can be reached, then try again. A backup that was made stays.": (
         "請先在開著它的地方關閉工作階段，確認嵌入模型連得上，再試一次。已做的備份會保留。",
-        "请先在开着它的地方关闭这个聊天，确认嵌入模型连得上，再试一次。已经做的备份会保留。",
+        "请先在开着它的地方关闭这个对话，确认嵌入模型连得上，再试一次。已经做的备份会保留。",
         "開いているセッションを閉じ、埋め込みモデルにつながることを確かめてから、もう一度試してください。作られたバックアップは残ります。",
         "열려 있는 세션을 닫고 임베딩 모델에 연결되는지 확인한 뒤 다시 시도하세요. 만든 백업은 남습니다.",
         "Schließe die Sitzung, wo sie offen ist, prüfe, ob das Embedding-Modell erreichbar ist, und versuche es noch einmal. Eine Sicherung bleibt.",

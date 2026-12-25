@@ -283,7 +283,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Delete the folder {folder} too, with its saved sessions? [y/N]: ": (
         "連同儲存的工作階段，把資料夾 {folder} 也刪掉嗎？[y/N]：",
-        "连同保存的聊天记录，把文件夹 {folder} 也删掉吗？[y/N]：",
+        "连同保存的对话记录，把文件夹 {folder} 也删掉吗？[y/N]：",
         "保存されたセッションごと、フォルダー {folder} も削除しますか？ [y/N]: ",
         "저장된 세션까지 폴더 {folder}도 삭제할까요? [y/N]: ",
         "Auch den Ordner {folder} mit seinen gespeicherten Sitzungen löschen? [y/N]: ",

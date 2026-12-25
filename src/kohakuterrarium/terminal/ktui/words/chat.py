@@ -124,7 +124,7 @@ WORDS = {
     "left": ("已離開", "已离开", "退出済み", "나간 크리처", "gegangen"),
     "this session keeps no record of {name}": (
         "這個工作階段沒有 {name} 的紀錄",
-        "这个聊天没有 {name} 的记录",
+        "这个对话没有 {name} 的记录",
         "このセッションには {name} の記録がありません",
         "이 세션에는 {name}의 기록이 없습니다",
         "diese Sitzung hat keine Aufzeichnung von {name}",
@@ -759,14 +759,14 @@ WORDS = {
     # a machine that is away
     "this session runs on {machine}": (
         "這個工作階段在 {machine} 上執行",
-        "这个聊天在 {machine} 上运行",
+        "这个对话在 {machine} 上运行",
         "このセッションは {machine} で動いています",
         "이 세션은 {machine}에서 실행됩니다",
         "diese Sitzung läuft auf {machine}",
     ),
     "the session is there again when it is back": (
         "它回來後，這個工作階段就會再出現",
-        "它回来后，这个聊天就会再出现",
+        "它回来后，这个对话就会再出现",
         "戻りしだい、このセッションも戻ります",
         "돌아오면 이 세션도 다시 나타납니다",
         "die Sitzung ist wieder da, sobald die Maschine zurück ist",
@@ -880,7 +880,7 @@ WORDS = {
     ),
     "the server does not list its sessions": (
         "伺服器沒有列出它的工作階段",
-        "服务器没有列出它的聊天",
+        "服务器没有列出它的对话",
         "サーバーからセッションの一覧を取得できません",
         "서버에서 세션 목록을 받지 못했습니다",
         "der Server zeigt seine Sitzungen nicht",
@@ -903,14 +903,14 @@ WORDS = {
     ),
     "{everyone} now lives in a session of its own · @{name} opens it": (
         "{everyone} 現在在自己的工作階段裡 · @{name} 開啟",
-        "{everyone} 现在单独成了一个聊天 · @{name} 打开",
+        "{everyone} 现在单独成了一个对话 · @{name} 打开",
         "{everyone} は別のセッションに移りました · @{name} で開く",
         "{everyone}은(는) 이제 별도의 세션에 있습니다 · @{name}(으)로 열기",
         "{everyone} lebt jetzt in einer eigenen Sitzung · @{name} öffnet sie",
     ),
     "{everyone} now live in a session of their own · @{name} opens it": (
         "{everyone} 現在在自己的工作階段裡 · @{name} 開啟",
-        "{everyone} 现在单独成了一个聊天 · @{name} 打开",
+        "{everyone} 现在单独成了一个对话 · @{name} 打开",
         "{everyone} は別のセッションに移りました · @{name} で開く",
         "{everyone}은(는) 이제 별도의 세션에 있습니다 · @{name}(으)로 열기",
         "{everyone} leben jetzt in einer eigenen Sitzung · @{name} öffnet sie",
@@ -991,7 +991,7 @@ WORDS = {
     ),
     "reading the conversation…": (
         "正在讀取對話…",
-        "正在读取对话…",
+        "正在读取聊天记录…",
         "会話を読み込んでいます…",
         "대화를 읽는 중…",
         "liest das Gespräch…",
@@ -1117,14 +1117,14 @@ WORDS = {
     ),
     "session {session_id} has no creatures": (
         "工作階段 {session_id} 沒有生物",
-        "聊天 {session_id} 没有生物",
+        "对话 {session_id} 没有生物",
         "セッション {session_id} にクリーチャーがいません",
         "세션 {session_id}에 크리처가 없습니다",
         "Sitzung {session_id} hat keine Kreaturen",
     ),
     "the session has no creatures left": (
         "工作階段裡已經沒有生物",
-        "聊天里已经没有生物",
+        "对话里已经没有生物",
         "セッションにクリーチャーが残っていません",
         "세션에 남은 크리처가 없습니다",
         "in der Sitzung ist keine Kreatur mehr",
@@ -1286,7 +1286,7 @@ WORDS = {
     ),
     "Always allow {tool} in this session": (
         "這個工作階段都允許 {tool}",
-        "这个聊天里一律允许 {tool}",
+        "这个对话里一律允许 {tool}",
         "このセッションでは {tool} を常に許可",
         "이 세션에서 {tool} 항상 허용",
         "{tool} in dieser Sitzung immer erlauben",
@@ -1338,7 +1338,7 @@ WORDS = {
     "later": ("稍後", "稍后", "あとで", "나중에", "später"),
     "Show all of it in the conversation": (
         "在對話裡顯示全部",
-        "在对话里显示全部",
+        "在聊天里显示全部",
         "会話にすべて表示",
         "대화에 전체 표시",
         "Alles im Gespräch zeigen",
@@ -1350,7 +1350,7 @@ WORDS = {
         "깨어남: {why}",
         "aufgewacht: {why}",
     ),
-    "session": ("工作階段", "聊天", "セッション", "세션", "Sitzung"),
+    "session": ("工作階段", "对话", "セッション", "세션", "Sitzung"),
     "Back to {name}": (
         "回到 {name}",
         "回到 {name}",
@@ -1360,7 +1360,7 @@ WORDS = {
     ),
     "the session you came from": (
         "你剛才所在的工作階段",
-        "你刚才所在的聊天",
+        "你刚才所在的对话",
         "さっきまでいたセッション",
         "방금 있던 세션",
         "die Sitzung, aus der du kommst",
@@ -1661,7 +1661,7 @@ WORDS = {
     ),
     "the conversation changed meanwhile": (
         "期間對話有變動",
-        "期间对话有变动",
+        "期间聊天记录有变动",
         "その間に会話が変わりました",
         "그사이 대화가 바뀜",
         "das Gespräch hat sich inzwischen geändert",

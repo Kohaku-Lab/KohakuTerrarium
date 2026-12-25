@@ -86,7 +86,7 @@ WORDS = {
     # the groups
     "This session": (
         "這個工作階段",
-        "这个聊天",
+        "这个对话",
         "このセッション",
         "이 세션",
         "Diese Sitzung",
@@ -240,7 +240,7 @@ WORDS = {
     "Cost": ("費用", "费用", "コスト", "비용", "Kosten"),
     "This session, by the price lists of the models' makers.": (
         "這個工作階段，依模型供應商的價目表計算。",
-        "这个聊天，按模型供应商的价目表计算。",
+        "这个对话，按模型供应商的价目表计算。",
         "このセッションの分。モデルの提供元の価格表に基づきます。",
         "이 세션의 비용. 모델 제조사의 가격표에 따릅니다.",
         "Diese Sitzung, nach den Preislisten der Modellhersteller.",
@@ -619,7 +619,7 @@ WORDS = {
     ),
     "the terminal title follows what the session does": (
         "終端機的標題會顯示工作階段在做什麼",
-        "终端的标题会显示聊天在做什么",
+        "终端的标题会显示对话在做什么",
         "ターミナルのタイトルがセッションの状態に合わせて変わります",
         "터미널 제목이 세션 상태를 따릅니다",
         "der Titel des Terminals zeigt, was die Sitzung tut",
@@ -670,14 +670,14 @@ WORDS = {
     ),
     "Session model": (
         "工作階段的模型",
-        "聊天的模型",
+        "对话的模型",
         "セッションのモデル",
         "세션 모델",
         "Modell der Sitzung",
     ),
     "for new sessions": (
         "給新的工作階段",
-        "给新聊天",
+        "给新对话",
         "新しいセッション用",
         "새 세션용",
         "für neue Sitzungen",
@@ -720,7 +720,7 @@ WORDS = {
     ),
     "creatures ask before they change something, in new sessions": (
         "在新的工作階段裡，生物改東西之前會先問",
-        "新聊天里，生物改东西之前会先问",
+        "新对话里，生物改东西之前会先问",
         "新しいセッションでは、クリーチャーが変更の前に確認します",
         "새 세션에서는 크리처가 바꾸기 전에 묻습니다",
         "in neuen Sitzungen fragen Kreaturen, bevor sie etwas ändern",
@@ -990,7 +990,7 @@ WORDS = {
     ),
     "Settings of this computer. The session runs in the KT of another one.": (
         "這台電腦的設定。這個工作階段在另一台電腦的 KT 裡執行。",
-        "这台电脑的设置。这个聊天在另一台电脑的 KT 里运行。",
+        "这台电脑的设置。这个对话在另一台电脑的 KT 里运行。",
         "このコンピューターの設定です。セッションは別のコンピューターの KT で動いています。",
         "이 컴퓨터의 설정입니다. 이 세션은 다른 컴퓨터의 KT에서 실행됩니다.",
         "Von diesem Computer. Die Sitzung läuft im KT eines anderen.",
@@ -998,7 +998,7 @@ WORDS = {
     "Pictures": ("圖片", "图片", "画像", "이미지", "Bilder"),
     "Session summaries": (
         "工作階段摘要",
-        "聊天摘要",
+        "对话摘要",
         "セッションの要約",
         "세션 요약",
         "Sitzungszusammenfassungen",
@@ -1101,7 +1101,7 @@ WORDS = {
     "never ask": ("都不問", "都不问", "確認しない", "묻지 않음", "fragen nie"),
     "provider/model; empty: the session's own": (
         "provider/model；留空就用工作階段自己的",
-        "provider/model；留空就用聊天自己的",
+        "provider/model；留空就用对话自己的",
         "provider/model；空欄ならセッションのモデル",
         "provider/model; 비우면 세션의 모델",
         "provider/model; leer: das der Sitzung",
@@ -1115,7 +1115,7 @@ WORDS = {
     ),
     "session summaries: {how}": (
         "工作階段摘要：{how}",
-        "聊天摘要：{how}",
+        "对话摘要：{how}",
         "セッションの要約：{how}",
         "세션 요약: {how}",
         "Sitzungszusammenfassungen: {how}",
@@ -1129,7 +1129,7 @@ WORDS = {
     ),
     "the newest ones of a conversation, with each request": (
         "對話中最新的幾張，每次請求都附上",
-        "对话中最新的几张，每次请求都附上",
+        "聊天记录里最新的几张，每次请求都附上",
         "会話の新しいものから、リクエストごとに",
         "대화의 최신 이미지, 요청마다 함께",
         "die neuesten eines Gesprächs, mit jeder Anfrage",

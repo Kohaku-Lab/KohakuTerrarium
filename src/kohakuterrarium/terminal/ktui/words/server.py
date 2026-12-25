@@ -50,14 +50,14 @@ ANSWERS: dict[str, tuple[str, ...]] = {
     ),
     "The conversation is being compacted. Try again once that is done.": (
         "對話正在壓縮。完成後再試一次。",
-        "对话正在压缩。完成后再试一次。",
+        "上下文正在压缩。完成后再试一次。",
         "会話を圧縮しています。終わってからもう一度試してください。",
         "대화를 압축하는 중입니다. 끝난 뒤 다시 시도하세요.",
         "Das Gespräch wird gerade verdichtet. Versuche es danach noch einmal.",
     ),
     "The conversation is being changed. Try again in a moment.": (
         "對話正在更改。稍後再試一次。",
-        "对话正在更改。稍后再试一次。",
+        "聊天记录正在修改。稍后再试一次。",
         "会話を変更しています。少し待ってからもう一度試してください。",
         "대화를 바꾸는 중입니다. 잠시 뒤 다시 시도하세요.",
         "Das Gespräch wird gerade geändert. Versuche es gleich noch einmal.",

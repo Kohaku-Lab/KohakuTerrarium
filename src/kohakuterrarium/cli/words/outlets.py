@@ -150,7 +150,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{version} opens your conversations as it left them. What was said and done since is there again once you return to {current}.": (
         "{version} 會照它當時留下的樣子打開你的對話。之後說過和做過的，回到 {current} 時就會再出現。",
-        "{version} 会按它当时留下的样子打开你的聊天。之后说过、做过的内容，回到 {current} 后会重新出现。",
+        "{version} 会按它当时留下的样子打开你的对话。之后说过、做过的内容，回到 {current} 后会重新出现。",
         "{version} では、会話はこのバージョンで最後に使ったときの状態で開きます。その後の内容は {current} に戻すとまた表示されます。",
         "{version}에서는 대화가 그 버전에서 마지막으로 쓴 상태로 열립니다. 그 뒤의 내용은 {current}(으)로 돌아오면 다시 나타납니다.",
         "{version} öffnet deine Gespräche so, wie es sie verlassen hat. Was seitdem gesagt und getan wurde, ist wieder da, sobald du zu {current} zurückkehrst.",
@@ -227,7 +227,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The KT server runs {running}, and this is {installed}. It changes over once its sessions have ended.": (
         "KT 伺服器執行的是 {running}，這裡是 {installed}。等它的工作階段都結束後就會換過來。",
-        "KT 服务器运行的是 {running}，这里是 {installed}。等它的聊天都结束后就会换过来。",
+        "KT 服务器运行的是 {running}，这里是 {installed}。等它的对话都结束后就会换过来。",
         "KT サーバーは {running}、ここは {installed} です。サーバーのセッションがすべて終わると切り替わります。",
         "KT 서버는 {running}, 여기는 {installed}입니다. 서버의 세션이 끝나면 바뀝니다.",
         "Der KT-Server läuft mit {running}, hier ist {installed}. Er wechselt, sobald seine Sitzungen beendet sind.",
@@ -283,7 +283,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "There is no creature {name} in this session.": (
         "這個工作階段沒有生物 {name}。",
-        "这个聊天里没有生物 {name}。",
+        "这个对话里没有生物 {name}。",
         "このセッションにクリーチャー {name} はいません。",
         "이 세션에 크리처 {name}이(가) 없습니다.",
         "In dieser Sitzung gibt es keine Kreatur {name}.",

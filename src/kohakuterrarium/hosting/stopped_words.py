@@ -36,14 +36,14 @@ WORDS = {
     ),
     STANDS: (
         "執行生物的程序一再結束，現在停下來等你。工作階段都已保存。",
-        "运行生物的进程总是退出，现在停下来等你处理。聊天都已保存。",
+        "运行生物的进程总是退出，现在停下来等你处理。对话都已保存。",
         "クリーチャーを動かすプロセスが何度も終了したため、いまは待機しています。セッションは保存されています。",
         "크리처를 실행하는 프로세스가 계속 종료되어 지금은 대기 중입니다. 세션은 저장되어 있습니다.",
         "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und wartet jetzt. Deine Sitzungen sind gespeichert.",
     ),
     STANDS_UNTIL: (
         "執行生物的程序一再結束，所以先停下，{time} 會再試一次。工作階段都已保存。",
-        "运行生物的进程总是退出，所以先停下，{time} 再试一次。聊天都已保存。",
+        "运行生物的进程总是退出，所以先停下，{time} 再试一次。对话都已保存。",
         "クリーチャーを動かすプロセスが何度も終了したため、停止しています。{time} にもう一度試します。セッションは保存されています。",
         "크리처를 실행하는 프로세스가 계속 종료되어 멈춰 있습니다. {time}에 다시 시도합니다. 세션은 저장되어 있습니다.",
         "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und ist jetzt angehalten. Neuer Versuch um {time}. Deine Sitzungen sind gespeichert.",

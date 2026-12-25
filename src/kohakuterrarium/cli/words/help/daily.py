@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "What your sessions used and cost in the last days": (
         "最近幾天各個工作階段用了多少、花了多少",
-        "最近几天各个聊天用了多少、花了多少",
+        "最近几天各个对话用了多少、花了多少",
         "ここ数日のセッションの使用量と費用",
         "최근 며칠 동안 세션이 쓴 양과 비용",
         "Was deine Sitzungen in den letzten Tagen verbraucht und gekostet haben",

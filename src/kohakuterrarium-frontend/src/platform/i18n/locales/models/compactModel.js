@@ -36,14 +36,14 @@ export default {
     "modelChoice.another": "另选模型",
     "compactModel.title": "压缩用的模型",
     "compactModel.hint":
-      "对话变长时由它撰写摘要，例如选一个比较便宜的模型；我们试过 openrouter/deepseek-v4.1-flash-1214，效果不错。它失败时，改用生物自己的模型。",
+      "上下文变长时由它撰写摘要，例如选一个比较便宜的模型；我们试过 openrouter/deepseek-v4.1-flash-1214，效果不错。它失败时，改用生物自己的模型。",
     "compactModel.own": "生物自己的模型",
     "compactModel.asInSettings": "按照设置",
     "compactModel.saved": "之后的压缩会使用 {model}",
     "compactModel.savedOwn": "之后的压缩会使用生物自己的模型",
     "compactIdle.title": "闲置时压缩",
     "compactIdle.hint":
-      "长对话一段时间没人说话时，在供应商的缓存到期前做一次摘要，回来继续时比较省。只在真的比较省时才做。适用于供应商说明了缓存保留多久的模型：Anthropic 或 OpenRouter 的 Claude、使用 API 密钥的 GPT-5.6 及之后的模型。和每次压缩一样，可能会少掉一些细节。",
+      "上下文很长、又一段时间没人说话时，在供应商的缓存到期前做一次摘要，回来继续时比较省。只在真的比较省时才做。适用于供应商说明了缓存保留多久的模型：Anthropic 或 OpenRouter 的 Claude、使用 API 密钥的 GPT-5.6 及之后的模型。和每次压缩一样，可能会少掉一些细节。",
     "compactIdle.from": "起始 token 数",
     "compactIdle.creatureHint":
       "从这个 Token 数起，在供应商的缓存到期前压缩。0 = 从不，留空 = 按照设置。",

@@ -50,14 +50,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     ELSEWHERE: (
         "這個工作階段來自別處。只有它的檔案提到的東西，KT 都沒有使用：",
-        "这个聊天来自别处。只有它的文件提到的东西，KT 都没有使用：",
+        "这个对话来自别处。只有它的文件提到的东西，KT 都没有使用：",
         "このセッションはほかの場所から来たものです。そのファイルだけが挙げているものを KT は使っていません：",
         "이 세션은 다른 곳에서 왔습니다. 그 파일에만 적힌 것은 KT가 쓰지 않았습니다:",
         "Diese Sitzung kommt von woanders. KT hat weggelassen, was nur ihre Datei nennt:",
     ),
     ALL: (
         "從現在起，在這個工作階段裡全部使用嗎？",
-        "从现在起，在这个聊天里全部使用吗？",
+        "从现在起，在这个对话里全部使用吗？",
         "これからこのセッションですべて使いますか？",
         "이제부터 이 세션에서 모두 사용할까요?",
         "Ab jetzt alles davon in dieser Sitzung verwenden?",
@@ -71,7 +71,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     SOME: (
         "{command} 可以查看並使用這個外來工作階段略過的東西：{parts}",
-        "{command} 可以查看并使用这个外来聊天里略过的部分：{parts}",
+        "{command} 可以查看并使用这个外来对话里略过的部分：{parts}",
         "{command} で、ほかから来たこのセッションで使っていないものを確認して使えます：{parts}",
         "{command} 명령으로 다른 곳에서 온 이 세션에서 빠진 것을 보고 사용할 수 있습니다: {parts}",
         "{command} zeigt und verwendet, was in dieser Sitzung von woanders weggelassen ist: {parts}",

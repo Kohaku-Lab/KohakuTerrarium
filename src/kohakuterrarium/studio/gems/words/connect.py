@@ -102,7 +102,7 @@ WORDS = {
     ),
     "only for you: the whole conversation appears there": (
         "只給你：整段對話都出現在那裡",
-        "只给你：整段对话都出现在那里",
+        "只给你：整段聊天都出现在那里",
         "自分だけ：会話のすべてがそこに出ます",
         "나만: 대화 전체가 거기에 나타납니다",
         "nur für dich: Das ganze Gespräch erscheint dort",

@@ -47,7 +47,7 @@ those of Taiwan and of the mainland, not one text converted.
 | English | zh-TW | zh-CN |
 | --- | --- | --- |
 | creature, team | 生物、團隊 | 生物、团队 |
-| session | 工作階段 | 聊天（硬盘上的：聊天记录） |
+| session | 工作階段 | 对话（硬盘上的：记录） |
 | Pearl | 珍珠 | 珍珠 |
 | Drive | 驅力 | Drive |
 | Symbiont, outside agent | 共生者、外面的 agent | 共生者、外部 Agent |

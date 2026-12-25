@@ -284,7 +284,7 @@ WORDS = {
     ),
     "The model of the session summaries": (
         "工作階段摘要的模型",
-        "聊天摘要的模型",
+        "对话摘要的模型",
         "セッションの要約のモデル",
         "세션 요약의 모델",
         "Das Modell der Sitzungszusammenfassungen",

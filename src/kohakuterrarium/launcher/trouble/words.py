@@ -67,7 +67,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     NO_RELEASE: (
         "這裡安裝的 KohakuTerrarium 無法執行。請從 {site} 重新安裝；"
         "工作階段、設定和套件都會保留。",
-        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；聊天记录、设置和包都会保留。",
+        "这里安装的 KohakuTerrarium 无法运行。请从 {site} 重新安装；对话记录、设置和包都会保留。",
         "ここに入っている KohakuTerrarium は起動できません。{site} から"
         "入れ直してください。セッション、設定、パッケージは残ります。",
         "여기에 설치된 KohakuTerrarium을 실행할 수 없습니다. {site}에서 다시 "
@@ -96,7 +96,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     PROXY_SIGN_IN: (
         "無法下載 KohakuTerrarium：這個網路的代理需要帳號和密碼。請把它們寫進代理的位址，"
         "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然後再試一次。",
-        "无法下载 KohakuTerrarium：这个网络的代理需要用户名和密码。请把它们写进代理的地址，"
+        "无法下载 KohakuTerrarium：这里的网络代理需要用户名和密码。请把它们写进网络代理的地址，"
         "HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，然后再试一次。",
         "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシは名前と"
         "パスワードを求めています。アドレスに入れて "
@@ -111,7 +111,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     PROXY_REFUSED: (
         "無法下載 KohakuTerrarium：這個網路的代理不放行。請檢查 HTTPS_PROXY，"
         "或請管理網路的人放行 github.com。",
-        "无法下载 KohakuTerrarium：这个网络的代理不放行。请检查 HTTPS_PROXY，"
+        "无法下载 KohakuTerrarium：这里的网络代理不放行。请检查 HTTPS_PROXY，"
         "或请管理网络的人放行 github.com。",
         "KohakuTerrarium をダウンロードできませんでした。このネットワークのプロキシが通して"
         "くれません。HTTPS_PROXY を確かめるか、ネットワークの管理者に github.com の許可を"

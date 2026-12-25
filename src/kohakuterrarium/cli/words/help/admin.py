@@ -129,7 +129,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Delete an account; its folder with the sessions stays": (
         "刪除帳號；它放工作階段的資料夾會留著",
-        "删除账号；它存聊天记录的文件夹会留着",
+        "删除账号；它存对话记录的文件夹会留着",
         "アカウントを削除。セッションのフォルダーは残ります",
         "계정 삭제. 세션이 든 폴더는 남습니다",
         "Ein Konto löschen; sein Ordner mit den Sitzungen bleibt",
@@ -185,7 +185,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Move the settings of the page, the projects and the sessions": (
         "搬移頁面的設定、專案和工作階段",
-        "搬移页面的设置、项目和聊天记录",
+        "搬移页面的设置、项目和对话记录",
         "ページの設定、プロジェクト、セッションを移す",
         "페이지 설정, 프로젝트, 세션 옮기기",
         "Die Einstellungen der Seite, die Projekte und die Sitzungen verschieben",

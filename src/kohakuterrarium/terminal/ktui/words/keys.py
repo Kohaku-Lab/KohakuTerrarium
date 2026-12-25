@@ -641,7 +641,7 @@ WORDS = {
     ),
     "find in the conversation": (
         "在對話裡尋找",
-        "在对话里查找",
+        "在聊天记录里查找",
         "会話の中を検索",
         "대화에서 찾기",
         "im Gespräch suchen",
@@ -655,7 +655,7 @@ WORDS = {
     ),
     "top, bottom of the conversation": (
         "對話的開頭、結尾",
-        "对话的开头、结尾",
+        "聊天记录的开头、结尾",
         "会話の先頭、末尾",
         "대화의 처음, 끝",
         "Anfang, Ende des Gesprächs",

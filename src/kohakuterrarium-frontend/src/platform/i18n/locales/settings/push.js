@@ -88,7 +88,7 @@ export default {
     "settings.push.told": "Gems 有结果时",
     "settings.push.toldHint": "安静时间不会通知；而且只有设置成用通知告诉你的 Gems 才会发。",
     "settings.push.given": "有人给你发副本时",
-    "settings.push.givenHint": "这台服务器上的另一个人给你发了一份聊天或珍珠。",
+    "settings.push.givenHint": "这台服务器上的另一个人给你发了一份对话或珍珠。",
     "settings.push.try": "试试看",
     "settings.push.tryHint": "现在就发一条通知到这台设备。",
     "settings.push.tryNow": "发送",

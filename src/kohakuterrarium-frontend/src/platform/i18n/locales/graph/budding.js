@@ -131,10 +131,10 @@ export default {
     "budding.word": "对 {name} 说",
     "budding.optional": "可以不填",
     "budding.wires": "它收听 {name} 收听的频道。输出转发仍归 {name}，免得同一个结果发两次。",
-    "budding.cannot.outside": "{name} 在 KT 外面运行：它的对话不在这里，所以不能分化。",
+    "budding.cannot.outside": "{name} 在 KT 外面运行：它的聊天记录不在这里，所以不能分化。",
     "budding.cannot.program":
-      "{name} 由另一个程序运行，对话存在那个程序里。KT 只能复制一半，所以不能分化。",
-    "budding.cannot.unsaved": "{name} 没有保存聊天记录，没有可以共享的过去。",
+      "{name} 由另一个程序运行，聊天记录存在那个程序里。KT 只能复制一半，所以不能分化。",
+    "budding.cannot.unsaved": "{name} 没有保存对话记录，没有可以共享的过去。",
     "budding.cannot.older":
       "{name} 那台机器上的 KohakuTerrarium 版本太旧，还不支持分化，请在那边更新。",
     "budding.made": "{name} 来了",

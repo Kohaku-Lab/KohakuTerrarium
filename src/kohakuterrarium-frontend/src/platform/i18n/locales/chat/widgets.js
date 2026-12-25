@@ -103,7 +103,7 @@ export default {
     "chat.widget.inCanvas": "已在画布中打开",
     "chat.widget.inSidePanel": "显示在侧边面板",
     "chat.widget.none": "这里还没有小组件。",
-    "chat.widget.gone": "这个小组件已不在对话中。",
+    "chat.widget.gone": "这个小组件已不在聊天记录里。",
     "chat.widget.inputRequested": "需要输入",
     "chat.widget.unsent": "没有发出：",
     "chat.widget.replyPlaceholder": "输入回复…",

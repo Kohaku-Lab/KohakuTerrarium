@@ -68,7 +68,7 @@ export default {
     "shell.stats.kindOf.Plugin": "外掛",
   },
   "zh-CN": {
-    "shell.stats.runningSessions": "运行中的聊天",
+    "shell.stats.runningSessions": "运行中的对话",
     "shell.stats.untouched": "30 天没用过",
     "shell.stats.notCounted": "以下机器没有响应，没算进这些数字：{machines}",
     "shell.stats.creatures": "生物",

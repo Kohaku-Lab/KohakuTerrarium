@@ -20,7 +20,7 @@ export default {
   },
   "zh-CN": {
     "phonePrograms.update":
-      "KT 就在这个应用里。要更新，直接用新版应用覆盖安装，聊天记录和设置都会保留。",
+      "KT 就在这个应用里。要更新，直接用新版应用覆盖安装，对话记录和设置都会保留。",
     "phonePrograms.title": "这个应用自带的程序",
     "phonePrograms.show": "许可条款",
     "phonePrograms.source":

@@ -125,10 +125,10 @@ export default {
     "connect.signIn": "登录：在那台电脑的终端运行这行命令。",
     "connect.look": "然后再找一次。",
     "connect.send": "KT 会先问有哪些模型，再发送一个简短的请求。有回答才会保存。",
-    "connect.models": "选一个模型开始。之后每个聊天都能换别的。",
+    "connect.models": "选一个模型开始。之后每个对话都能换别的。",
     "connect.problem": "还没成功：文字说明了原因，第一个按钮通常就能解决。目前什么都没有保存。",
     "connect.done": "模型有回答，已经连接好了。请在下面继续。",
-    "connect.done.program": "{program} 已经连接好了。在聊天里，点输入框下方的模型名称就能换模型。",
+    "connect.done.program": "{program} 已经连接好了。在对话里，点输入框下方的模型名称就能换模型。",
     "connect.codex.way": "这会使用你的 ChatGPT 订阅，不需要密钥。",
     "connect.codex.page":
       "打开页面，登录 ChatGPT 并同意。如果这里显示验证码，就在那个页面输入。之后 KT 会自己继续。",

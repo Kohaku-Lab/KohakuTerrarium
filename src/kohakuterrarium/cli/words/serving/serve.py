@@ -162,7 +162,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT saves the sessions and ends…": (
         "KT 正在儲存工作階段，然後結束…",
-        "KT 正在保存聊天记录，然后结束…",
+        "KT 正在保存对话记录，然后结束…",
         "KT はセッションを保存して終了します…",
         "KT가 세션을 저장하고 끝냅니다…",
         "KT speichert die Sitzungen und endet…",

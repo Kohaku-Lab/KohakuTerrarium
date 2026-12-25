@@ -77,12 +77,12 @@ export default {
     "chat.refusedTool.limit": "之后会恢复，你也可以在账号里提高上限。",
     "chat.refusedTool.wait": "过一会儿再试。",
     "chat.refusedTool.unreached":
-      "检查这台电脑的网络连接。如果这个网络要经过代理，把 HTTPS_PROXY 设成代理的地址，再重新启动 KT。",
+      "检查这台电脑的网络连接。如果这个网络要经过网络代理，把 HTTPS_PROXY 设成网络代理的地址，再重新启动 KT。",
     "chat.refusedTool.untrusted":
       "这个网络可能把证书换成了自己的。向管理网络的人要证书文件，加到系统的证书里，或把 SSL_CERT_FILE 设成它的路径，再重新启动 KT。",
-    "chat.refusedTool.proxy": "检查代理的地址，或请管理网络的人放行这个连接。",
+    "chat.refusedTool.proxy": "检查网络代理的地址，或请管理网络的人放行这个连接。",
     "chat.refusedTool.proxy_sign_in":
-      "把它们写进代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
+      "把它们写进网络代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
     "chat.refusedTool.not_allowed": "它改为显示自己的页面。请管理网络的人放行这个地址。",
     "chat.refusedTool.model": "换一个模型。",
     "chat.refusedTool.content": "换一个要求。",

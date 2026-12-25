@@ -45,7 +45,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Remove it, its list and its diary; sessions stay": (
         "移除它、它的清單和日記；工作階段會留著",
-        "移除它、它的清单和日记；聊天都会留着",
+        "移除它、它的清单和日记；对话都会留着",
         "Gems とそのリスト、日記を削除。セッションは残ります",
         "Gems와 목록, 일기를 제거. 세션은 남습니다",
         "Es mit Liste und Tagebuch entfernen; Sitzungen bleiben",

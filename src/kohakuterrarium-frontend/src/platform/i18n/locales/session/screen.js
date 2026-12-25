@@ -160,7 +160,7 @@ export default {
     "side.screen.again": "再试一次",
     "side.screen.none": "这只生物还没有电脑。先选择生物可以在哪里工作。",
     "side.screen.settings": "打开设置",
-    "side.screen.noCreature": "这个聊天里没有生物。",
+    "side.screen.noCreature": "这个对话里没有生物。",
     "side.screen.limited": "你的账号在这台服务器上受限，没有电脑。",
     "side.screen.doing": "{name}：{what}",
     "side.screen.before": "刚才：{what}",

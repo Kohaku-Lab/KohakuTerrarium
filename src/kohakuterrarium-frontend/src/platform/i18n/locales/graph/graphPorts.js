@@ -75,7 +75,7 @@ export default {
     "graph.join.listen": "{target} 会收听 #{source}",
     "graph.join.wire": "{target} 会收到 {source} 的回答",
     "graph.join.bridge": "新频道：{source} 发言，{target} 收听",
-    "graph.join.sessions": "{a} 和 {b} 会合并成一个聊天",
+    "graph.join.sessions": "{a} 和 {b} 会合并成一个对话",
     "graph.join.pick": "再点要连接到的端口",
     "graph.join.new.say": "新频道，{name} 在里面发言",
     "graph.join.new.give": "新生物，会收到 {name} 的回答",

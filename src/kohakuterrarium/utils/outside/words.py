@@ -36,14 +36,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     TITLES["proxy"]: (
         "代理 {service} 不讓 KT 通過",
-        "代理 {service} 不让 KT 通过",
+        "网络代理 {service} 不让 KT 通过",
         "プロキシ {service} が KT を通しません",
         "프록시 {service}에서 KT를 통과시키지 않습니다",
         "Der Proxy {service} lässt KT nicht durch",
     ),
     TITLES["proxy_sign_in"]: (
         "代理 {service} 需要帳號和密碼",
-        "代理 {service} 需要用户名和密码",
+        "网络代理 {service} 需要用户名和密码",
         "プロキシ {service} が名前とパスワードを求めています",
         "프록시 {service}에 이름과 비밀번호가 필요합니다",
         "Der Proxy {service} verlangt Name und Passwort",
@@ -57,7 +57,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     _CONNECTION: (
         "檢查這台電腦的網路連線。如果這個網路要經過代理，把 HTTPS_PROXY 設成代理的位址，再重新啟動 KT。",
-        "检查这台电脑的网络连接。如果这个网络要经过代理，把 HTTPS_PROXY 设成代理的地址，再重新启动 KT。",
+        "检查这台电脑的网络连接。如果这个网络要经过网络代理，把 HTTPS_PROXY 设成网络代理的地址，再重新启动 KT。",
         "このコンピューターの接続を確かめてください。プロキシが必要なネットワークなら、HTTPS_PROXY にそのアドレスを設定し、KT を起動し直してください。",
         "이 컴퓨터의 인터넷 연결을 확인하세요. 프록시가 필요한 네트워크라면 HTTPS_PROXY에 프록시 주소를 설정하고 KT를 다시 시작하세요.",
         "Prüfe die Verbindung dieses Computers. Braucht sein Netz einen Proxy, setze HTTPS_PROXY auf dessen Adresse und starte KT neu.",
@@ -71,14 +71,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     _PROXY: (
         "檢查代理的位址，或請管理網路的人放行這個連線。",
-        "检查代理的地址，或请管理网络的人放行这个连接。",
+        "检查网络代理的地址，或请管理网络的人放行这个连接。",
         "プロキシのアドレスを確かめるか、ネットワークの管理者に接続の許可を頼んでください。",
         "프록시 주소를 확인하거나 네트워크 관리자에게 연결을 허용해 달라고 하세요.",
         "Prüfe die Adresse des Proxys, oder bitte die Verwaltung des Netzes, die Verbindung zu erlauben.",
     ),
     _PROXY_SIGN_IN: (
         "把它們寫進代理的位址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新啟動 KT。",
-        "把它们写进代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
+        "把它们写进网络代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
         "プロキシのアドレスに入れて (HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT)、KT を起動し直してください。",
         "프록시 주소에 넣고(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT) KT를 다시 시작하세요.",
         "Schreibe sie in seine Adresse, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und starte KT neu.",

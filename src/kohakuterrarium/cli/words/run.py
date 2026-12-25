@@ -83,7 +83,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "There is a session in this file already. This run starts anew in it; to go on with it: {command}": (
         "這個檔案裡已經有工作階段。這次會在裡面重新開始；要接著原來的做：{command}",
-        "这个文件里已经有聊天记录了。这次会在里面重新开始；要接着原来的做：{command}",
+        "这个文件里已经有对话记录了。这次会在里面重新开始；要接着原来的做：{command}",
         "このファイルにはすでにセッションがあります。今回はその中で新しく始めます。続きから始めるには: {command}",
         "이 파일에는 이미 세션이 있습니다. 이번 실행은 그 안에서 새로 시작합니다. 이어서 하려면: {command}",
         "In dieser Datei ist schon eine Sitzung. Dieser Lauf beginnt darin neu; um sie fortzusetzen: {command}",
@@ -170,7 +170,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     # opening a saved session
     "Opening session": (
         "正在開啟工作階段",
-        "正在打开聊天",
+        "正在打开对话",
         "セッションを開いています",
         "세션을 여는 중",
         "Sitzung wird geöffnet",
@@ -205,21 +205,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Session converted to the present format in {seconds} s; {name} stays as it was.": (
         "工作階段已在 {seconds} 秒內轉換成目前的格式；{name} 保持原樣。",
-        "聊天记录已在 {seconds} 秒内转换成现在的格式；{name} 保持原样。",
+        "对话记录已在 {seconds} 秒内转换成现在的格式；{name} 保持原样。",
         "セッションを {seconds} 秒で現在の形式に変換しました。{name} は元のままです。",
         "세션을 {seconds}초 만에 지금 형식으로 변환했습니다. {name}은(는) 그대로 있습니다.",
         "Sitzung in {seconds} s ins heutige Format umgewandelt; {name} bleibt, wie sie war.",
     ),
     "No session matches '{query}'. All of them: {command}": (
         "找不到符合「{query}」的工作階段。全部列出來：{command}",
-        "找不到符合“{query}”的聊天。全部列出来：{command}",
+        "找不到符合“{query}”的对话。全部列出来：{command}",
         "「{query}」に合うセッションがありません。一覧: {command}",
         "'{query}'에 맞는 세션이 없습니다. 전체 목록: {command}",
         "Keine Sitzung passt zu „{query}“. Alle: {command}",
     ),
     "KT at {url} runs this session already, so it is shown from there.": (
         "{url} 的 KT 已經在執行這個工作階段，所以直接接到那裡。",
-        "{url} 的 KT 已经在运行这个聊天，所以直接接到那里。",
+        "{url} 的 KT 已经在运行这个对话，所以直接接到那里。",
         "このセッションは {url} の KT ですでに動いているので、そこから表示します。",
         "이 세션은 이미 {url}의 KT에서 실행 중이므로 거기에 연결해 보여 줍니다.",
         "KT bei {url} führt diese Sitzung schon aus, deshalb wird sie von dort gezeigt.",
@@ -285,21 +285,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     # a team in a terminal without an interface
     "Nothing starts this team by itself. Talk to it with: {command}": (
         "這個團隊不會自己開始。用它和團隊對話：{command}",
-        "这个团队不会自己开始。用它和团队对话：{command}",
+        "这个团队不会自己开始。用它和团队聊天：{command}",
         "このチームは自分では動き始めません。これで話しかけられます: {command}",
         "이 팀은 스스로 시작하지 않습니다. 대화하려면: {command}",
         "Dieses Team beginnt nicht von selbst. Damit mit ihm sprechen: {command}",
     ),
     "You are talking to {name} (/exit to leave). See the whole team with: {command}": (
         "你正在和 {name} 對話（/exit 離開）。用它看整個團隊：{command}",
-        "你正在和 {name} 对话（/exit 离开）。用它看整个团队：{command}",
+        "你正在和 {name} 聊天（/exit 离开）。用它看整个团队：{command}",
         "{name} と話しています（/exit で終了）。チーム全体はこれで見られます: {command}",
         "{name}과(와) 대화 중입니다(/exit로 나가기). 팀 전체를 보려면: {command}",
         "Du sprichst mit {name} (/exit zum Verlassen). Das ganze Team zeigt: {command}",
     ),
     "KT at {url} runs this session already, so the work is done there.": (
         "這個工作階段已經在 {url} 的 KT 執行，工作就交給它做。",
-        "{url} 的 KT 已经在运行这个聊天，事情就交给它做。",
+        "{url} 的 KT 已经在运行这个对话，事情就交给它做。",
         "このセッションは {url} の KT ですでに動いているので、作業はそちらで行われます。",
         "이 세션은 이미 {url}의 KT에서 실행 중이라 작업은 그쪽에서 합니다.",
         "Das KT unter {url} führt diese Sitzung schon aus; die Arbeit wird dort erledigt.",

@@ -194,7 +194,7 @@ export default {
     "audit.fix.invite_only": "改为仅限邀请",
     "audit.fix.ask": "改为先问",
     "audit.fix.library": "查看列表",
-    "audit.fix.session": "打开聊天",
+    "audit.fix.session": "打开对话",
     "audit.fix.forget": "再次询问",
     "audit.fix.accounts": "查看账号",
     "audit.fix.remove_device": "移除",
@@ -226,7 +226,7 @@ export default {
       "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用配对码允许它。",
     "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到响应",
     "audit.reach.public_allowed.meaning":
-      "你选了“我已自行保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
+      "你选了“我已自行保护”。你的隧道或反向代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
     "audit.reach.token_local.title": "这台电脑不需要服务器 Token",
     "audit.reach.token_local.meaning":
       "从这台电脑发出的请求不用 Token 就会得到响应，在这里浏览器里开着的网站发的请求也一样。别的电脑需要 Token。",
@@ -241,12 +241,12 @@ export default {
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
     "audit.lab.unencrypted.meaning":
       "途经网络上的其他人能读到传输的内容：实验室的 Token、对话和模型的登录信息。在 VPN 里则没有影响。",
-    "audit.approvals.off.title": "新聊天里，生物改东西前不会先问",
+    "audit.approvals.off.title": "新对话里，生物改东西前不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.creatures.free.title": "这些正在运行的生物不问就改东西",
     "audit.creatures.free.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.approvals.remembered.title": "你设为始终允许的工具",
-    "audit.approvals.remembered.meaning": "在这些聊天里，使用这个工具时不会再问你。",
+    "audit.approvals.remembered.meaning": "在这些对话里，使用这个工具时不会再问你。",
     "audit.packages.full_access.title": "安装的包能做 KohakuTerrarium 能做的所有事",
     "audit.packages.full_access.meaning":
       "它们的代码没有限制，也能用到你的密钥和文件。只留下你信任的。",

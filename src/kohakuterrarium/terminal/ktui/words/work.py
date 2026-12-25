@@ -13,7 +13,7 @@ WORDS = {
     ),
     "memory, kept for later sessions": (
         "記憶，留給以後的工作階段",
-        "记忆，留给以后的聊天",
+        "记忆，留给以后的对话",
         "メモリ、今後のセッションにも残す",
         "메모리, 이후 세션에도 남김",
         "Gedächtnis, für spätere Sitzungen behalten",
@@ -203,7 +203,7 @@ WORDS = {
     ),
     "this session has no drive runtime": (
         "這個工作階段沒有驅力",
-        "这个聊天没有开启 Drive",
+        "这个对话没有开启 Drive",
         "このセッションにはドライブがありません",
         "이 세션에는 드라이브가 없습니다",
         "diese Sitzung hat keine Drives",
@@ -423,14 +423,14 @@ WORDS = {
     ),
     "keep it for later sessions": (
         "留給以後的工作階段",
-        "留给以后的聊天",
+        "留给以后的对话",
         "今後のセッションにも残す",
         "이후 세션에도 남기기",
         "für spätere Sitzungen behalten",
     ),
     "have it in this session only": (
         "只留在這個工作階段",
-        "只留在这个聊天",
+        "只留在这个对话",
         "このセッションだけに置く",
         "이 세션에만 두기",
         "nur in dieser Sitzung haben",
@@ -493,14 +493,14 @@ WORDS = {
     ),
     "note kept for later sessions": (
         "已把筆記留給以後的工作階段",
-        "已把笔记留给以后的聊天",
+        "已把笔记留给以后的对话",
         "ノートを今後のセッションにも残します",
         "노트를 이후 세션에도 남겼습니다",
         "Notiz für spätere Sitzungen behalten",
     ),
     "note is now in this session only": (
         "筆記現在只在這個工作階段",
-        "笔记现在只在这个聊天",
+        "笔记现在只在这个对话",
         "ノートはこのセッションだけのものになりました",
         "노트가 이제 이 세션에만 있습니다",
         "Notiz ist jetzt nur in dieser Sitzung",

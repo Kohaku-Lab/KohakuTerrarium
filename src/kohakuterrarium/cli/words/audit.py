@@ -94,7 +94,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "“I protect it myself” is chosen. Whoever your tunnel or proxy lets through, and a website open in a browser on this computer, can run commands here.": (
         "你選了「我已自行保護」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
-        "你选了“我已自行保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
+        "你选了“我已自行保护”。你的隧道或反向代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
         "「自分で保護している」が選ばれています。トンネルやプロキシが通した人と、このコンピューターのブラウザーで開いているサイトは、ここでコマンドを実行できます。",
         "‘내가 직접 보호함’이 선택되어 있습니다. 터널이나 프록시가 들여보낸 사람과 이 컴퓨터의 브라우저에 열린 웹사이트는 여기에서 명령을 실행할 수 있습니다.",
         "„Ich schütze es selbst“ ist gewählt. Jeder, den dein Tunnel oder Proxy durchlässt, und jede Website, die in einem Browser auf diesem Computer offen ist, kann hier Befehle ausführen.",
@@ -171,7 +171,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "New sessions do not ask before creatures change something": (
         "新的工作階段裡，生物改東西之前不會先問",
-        "新聊天里，生物改东西前不会先问",
+        "新对话里，生物改东西前不会先问",
         "新しいセッションでは、クリーチャーが変更の前に確認しません",
         "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
         "Neue Sitzungen fragen nicht, bevor Kreaturen etwas ändern",
@@ -206,7 +206,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "In these sessions the tool is no longer asked about.": (
         "在這些工作階段裡，使用這個工具時不會再問你。",
-        "在这些聊天里，使用这个工具时不会再问你。",
+        "在这些对话里，使用这个工具时不会再问你。",
         "これらのセッションでは、このツールについて確認しなくなっています。",
         "이 세션들에서는 이 도구에 대해 더 이상 묻지 않습니다.",
         "In diesen Sitzungen wird zu dem Werkzeug nicht mehr gefragt.",

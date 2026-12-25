@@ -250,7 +250,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Your own tunnel or proxy decides who gets in. Undo: {command}": (
         "誰能進來由你自己的通道或代理伺服器決定。取消：{command}",
-        "谁能进来由你自己的隧道或代理服务器决定。取消：{command}",
+        "谁能进来由你自己的隧道或反向代理决定。取消：{command}",
         "誰が入れるかは自分のトンネルやプロキシが決めます。取り消すには: {command}",
         "누가 들어올지는 내 터널이나 프록시가 정합니다. 취소하려면: {command}",
         "Wer hineinkommt, entscheidet dein eigener Tunnel oder Proxy. Zurücknehmen: {command}",
