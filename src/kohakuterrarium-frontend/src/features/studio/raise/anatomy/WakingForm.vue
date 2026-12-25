@@ -23,10 +23,10 @@
 import { computed } from "vue"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
-import KInput from "@/features/studio/common/KInput.vue"
-import KSelect from "@/features/studio/common/KSelect.vue"
-import { FIRST } from "@/features/studio/raise/anatomy/schedule"
-import WakingTime from "@/features/studio/raise/anatomy/WakingTime.vue"
+import KInput from "@/design/form/KInput.vue"
+import KSelect from "@/design/form/KSelect.vue"
+import { FIRST } from "@/features/triggers/schedule"
+import WakingTime from "@/features/triggers/WakingTime.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The times at which a creature wakes by itself: the timers and schedules of `triggers:`, and what else stands there. */

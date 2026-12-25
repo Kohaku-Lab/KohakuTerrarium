@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { byGeneration, countTeams, fromOption, optionsFor } from "./spawn"
+import { byGeneration, countTeams, fromOption } from "./spawn"
 
 describe("spawn limits", () => {
   it("lists the generations as the server counts them", () => {
@@ -11,9 +11,7 @@ describe("spawn limits", () => {
     expect(byGeneration("unlimited", 0.5)).toEqual([])
   })
 
-  it("offers the current number in its place", () => {
-    expect(optionsFor([0, 4, 8], 5)).toEqual(["0", "4", "5", "8"])
-    expect(optionsFor([0, 4], null)).toEqual(["0", "4"])
+  it("reads a chosen number", () => {
     expect(fromOption("0.25")).toBe(0.25)
   })
 
