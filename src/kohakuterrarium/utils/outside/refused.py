@@ -2,9 +2,11 @@
 
 from typing import Any
 
-from kohakuterrarium.launcher.outside.proxies import known_proxy
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.launcher.outside.told import Way, why
 from kohakuterrarium.utils.refusal import Refusal
+
+known_proxy = deferred("kohakuterrarium.launcher.outside.proxies:known_proxy")
 
 
 def refusal_by(way: Way, service: str = "", **names: Any) -> Refusal:

@@ -89,8 +89,9 @@ git config --global url."https://git.example/mirror/".insteadOf https://github.c
 KT works with its folder on NFS or on an SMB share. There it writes its databases without a write-ahead log,
 and keeps the index and the search data of your sessions on this computer, because these can be made again.
 
-An SMB share on Linux has to be mounted with the option `nobrl`. Without it files cannot be locked, and KT says so
-instead of starting. Where you cannot change the mount, put the folder on this computer:
+An SMB share on Linux has to be mounted with the option `nobrl`. Without it the share cannot
+lock files, the databases of KT do not work, and the error says so. Where you cannot change the mount, put the
+folder on this computer:
 
 ```sh
 export KT_CONFIG_DIR=/var/tmp/$USER/kohakuterrarium

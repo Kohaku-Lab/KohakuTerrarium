@@ -93,11 +93,6 @@ def usable(address: str) -> str:
     return f"socks5h://{rest}" if kind.lower() in _SOCKS else address
 
 
-def shown(proxy: str) -> str:
-    """Host and port of ``proxy``, without the sign-in."""
-    return proxy.rpartition("://")[2].rpartition("@")[2].strip("/")
-
-
 def is_here(host: str) -> bool:
     """Whether ``host`` is this computer, which no proxy leads to."""
     if host == "localhost" or host.endswith(".localhost"):
@@ -144,7 +139,6 @@ __all__ = [
     "is_here",
     "known_proxy",
     "proxy_for",
-    "shown",
     "spared",
     "usable",
 ]

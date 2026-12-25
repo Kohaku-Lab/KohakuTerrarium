@@ -6,7 +6,9 @@ import socket
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from kohakuterrarium.launcher.outside.proxies import proxy_for
+from kohakuterrarium.utils.deferred import deferred
+
+proxy_for = deferred("kohakuterrarium.launcher.outside.proxies:proxy_for")
 
 
 class NotOnInternetError(Exception):

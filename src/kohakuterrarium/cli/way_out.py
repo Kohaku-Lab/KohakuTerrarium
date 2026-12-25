@@ -3,8 +3,8 @@
 import asyncio
 
 from kohakuterrarium.cli.words import reason, say
-from kohakuterrarium.launcher.outside.proxies import SOMEWHERE, proxy_for, shown
-from kohakuterrarium.launcher.outside.told import way_of
+from kohakuterrarium.launcher.outside.proxies import SOMEWHERE, proxy_for
+from kohakuterrarium.launcher.outside.told import shown, way_of
 from kohakuterrarium.launcher.outside.trust import named_file
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.refused import unreached

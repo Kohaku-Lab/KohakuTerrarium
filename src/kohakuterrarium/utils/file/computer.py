@@ -3,6 +3,8 @@
 import errno
 import os
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from kohakuterrarium.errors import ComputerRefusedError, KTError
@@ -35,9 +37,10 @@ _SENTENCES = {
         "connected."
     ),
     NO_LOCKS: (
-        "The network share of {path} cannot lock files, which KT needs for its "
-        "databases. Have it mounted with the option nobrl (SMB), or set KT_CONFIG_DIR "
-        "to a folder of this computer."
+        "The network share of {path} cannot lock files, so the databases of KT do not "
+        "work there. Choose another folder: KT_CONFIG_DIR or --home-dir for all of KT, "
+        "KT_SESSION_DIR for the sessions. Or have the share mounted with the option "
+        "nobrl (SMB)."
     ),
 }
 _NOTHING_SAVED = "The disk is full, so nothing can be saved. Free some space."
@@ -69,6 +72,7 @@ _DATABASE = {
     "disk i/o error": BROKEN,
     "locking protocol": BROKEN,
 }
+_LOCKED_SAID = re.compile(r"database is locked|locking protocol", re.IGNORECASE)
 # A full disk in the text of an error that crossed a process; the first is ``_SENTENCES``.
 _FULL_SAID = re.compile(
     r"the disk is full, so |database or disk is full|"
@@ -99,17 +103,36 @@ def computer_refusal(
         return file_gone(path)
     if not code or not path:
         return None
-    if code == HELD and not isinstance(error, OSError):
-        folder = Path(path).parent
-        if on_share(folder) and not can_lock(folder):
-            code, path = NO_LOCKS, folder
+    if code in (HELD, BROKEN) and not isinstance(error, OSError):
+        return without_locks(error, Path(path).parent) or _refused(code, path)
     return _refused(code, path)
 
 
-def check_locks(folder: Path) -> None:
-    """Raise when ``folder`` is on a network share that cannot lock databases."""
+def without_locks(error: BaseException, folder: Path) -> ComputerRefusedError | None:
+    """The refusal when a database in ``folder`` failed because its share locks nothing."""
+    if isinstance(error, ComputerRefusedError):
+        return error if error.code == NO_LOCKS else None
+    if not _LOCKED_SAID.search(str(error)):
+        return None
+    return cannot_lock(folder)
+
+
+def cannot_lock(folder: Path) -> ComputerRefusedError | None:
+    """What to say of ``folder`` when it is on a share that cannot lock files."""
     if on_share(folder) and not can_lock(folder):
-        raise _refused(NO_LOCKS, folder)
+        return _refused(NO_LOCKS, folder)
+    return None
+
+
+@contextmanager
+def opening_database(path: str | Path) -> Iterator[None]:
+    """Say of a database at ``path`` that fails in here when its share cannot lock files."""
+    try:
+        yield
+    except Exception as error:
+        if (refusal := without_locks(error, Path(path).parent)) is None:
+            raise
+        raise refusal from error
 
 
 def disk_full(error: BaseException | None) -> ComputerRefusedError | None:
@@ -175,11 +198,13 @@ __all__ = [
     "FULL",
     "HELD",
     "READ_ONLY",
-    "check_locks",
+    "cannot_lock",
     "computer_refusal",
     "disk_full",
     "file_gone",
     "is_cut_off",
     "make_folder_in",
+    "opening_database",
     "why_unreadable",
+    "without_locks",
 ]

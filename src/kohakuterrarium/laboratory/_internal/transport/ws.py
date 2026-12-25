@@ -17,6 +17,7 @@ from websockets.exceptions import (
     InvalidURI,
 )
 
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
     ConnectionClosed,
@@ -25,7 +26,8 @@ from kohakuterrarium.laboratory._internal.transport.base import (
 )
 from kohakuterrarium.utils.clock import awake
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.outside.sockets import to_socket
+
+to_socket = deferred("kohakuterrarium.utils.outside.sockets:to_socket")
 
 _log = get_logger(__name__)
 

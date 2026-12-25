@@ -18,6 +18,7 @@ from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, ready_share
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
+from kohakuterrarium.utils.file.computer import opening_database
 from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.logging import get_logger
 
@@ -80,11 +81,12 @@ def open_store_tables(
             table = open_read_table_or_absent(
                 Path(path), name, snapshot=snapshot, **policy[name].kvault_options()
             )
-        else:
+            setattr(store, name, table)
+            continue
+        with opening_database(path):
             table = new_table(path, name, policy)
-        setattr(store, name, table)
-        if not read_only:
             # The first read; one that fails must leave the table to its store.
+            setattr(store, name, table)
             table.enable_auto_pack()
     if not read_only:
         for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):

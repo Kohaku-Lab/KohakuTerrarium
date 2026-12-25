@@ -12,9 +12,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import MCPConfigError
-from kohakuterrarium.launcher.outside.programs import program_environment
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.mcp.entry.server import MCPServerConfig
 from kohakuterrarium.utils.logging import get_logger
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
 
 logger = get_logger(__name__)
 

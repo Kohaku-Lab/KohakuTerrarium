@@ -76,7 +76,7 @@ git config --global url."https://git.example/mirror/".insteadOf https://github.c
 
 KT 的文件夹可以放在 NFS 或 SMB 共享上。在那里它写数据库时不用预写日志（WAL），会话的索引与搜索数据则放在这台电脑上，因为它们可以重新生成。
 
-Linux 上的 SMB 共享必须用 `nobrl` 选项挂载。没有它就无法锁定文件，KT 会说明这一点而不启动。不能改挂载方式时，把文件夹放在这台电脑上：
+Linux 上的 SMB 共享必须用 `nobrl` 选项挂载。没有它，共享就无法锁定文件，KT 的数据库不能用，错误信息会说明这一点。不能改挂载方式时，把文件夹放在这台电脑上：
 
 ```sh
 export KT_CONFIG_DIR=/var/tmp/$USER/kohakuterrarium

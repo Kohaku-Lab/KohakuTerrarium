@@ -8,8 +8,12 @@ import json
 import os
 import sys
 
-from kohakuterrarium.launcher.outside.programs import program_environment
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.owned_child import run_owned
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
 
 OWNER = "kohakuterrarium.serving.tunnel.owner"
 # First argument for a program whose own children, such as a browser, stay.

@@ -8,11 +8,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote
 
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.launcher.outside.told import causes
 from kohakuterrarium.utils.fetching.errors import UnreachableError
 from kohakuterrarium.utils.fetching.files import continue_file, unpack
 from kohakuterrarium.utils.fetching.once import Report
-from kohakuterrarium.utils.outside.running import pip_is_set, run_pip
+
+pip_is_set = deferred("kohakuterrarium.utils.outside.running:pip_is_set")
+run_pip = deferred("kohakuterrarium.utils.outside.running:run_pip")
 
 FILES = "https://files.pythonhosted.org/packages/"
 _MB = 1_000_000

@@ -40,7 +40,7 @@ from kohakuterrarium.studio.persistence.moved import note_home
 from kohakuterrarium.terrarium.config import is_recipe
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
-from kohakuterrarium.utils.file.computer import check_locks
+from kohakuterrarium.utils.file.computer import cannot_lock
 from kohakuterrarium.utils.file.share import on_share
 from kohakuterrarium.utils.install.health import faults
 from kohakuterrarium.utils.install.words import say as say_install
@@ -180,7 +180,8 @@ def doctor_cli(
         probe = d / ".kt-doctor-probe"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink()
-        check_locks(d)
+        if refusal := cannot_lock(d):
+            raise refusal
         return say("{path}, on a network share", path=d) if on_share(d) else d
 
     run(say("config dir writable"), _config_dir)

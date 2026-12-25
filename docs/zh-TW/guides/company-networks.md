@@ -76,7 +76,7 @@ git config --global url."https://git.example/mirror/".insteadOf https://github.c
 
 KT 的資料夾可以放在 NFS 或 SMB 共用資料夾上。在那裡它寫資料庫時不用預寫日誌（WAL），工作階段的索引與搜尋資料則放在這台電腦上，因為它們可以重新產生。
 
-Linux 上的 SMB 共用資料夾必須用 `nobrl` 選項掛載。沒有它就無法鎖定檔案，KT 會說明這一點而不啟動。不能改掛載方式時，把資料夾放在這台電腦上：
+Linux 上的 SMB 共用資料夾必須用 `nobrl` 選項掛載。沒有它，共用資料夾就無法鎖定檔案，KT 的資料庫不能用，錯誤訊息會說明這一點。不能改掛載方式時，把資料夾放在這台電腦上：
 
 ```sh
 export KT_CONFIG_DIR=/var/tmp/$USER/kohakuterrarium

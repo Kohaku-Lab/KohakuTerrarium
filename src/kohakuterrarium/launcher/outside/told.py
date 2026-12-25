@@ -5,8 +5,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from kohakuterrarium.launcher.outside.proxies import shown
-
 UNREACHED = "unreached"
 UNTRUSTED = "untrusted"
 PROXY = "proxy"
@@ -45,6 +43,11 @@ _CERTIFICATE = (
 _LATER = ("readtimeout", "readerror", "writeerror", "remoteprotocolerror")
 _REASON_LIMIT = 300
 _OBJECT = re.compile(r"<[\w.]+ object at 0x\w+>:? *")
+
+
+def shown(proxy: str) -> str:
+    """Host and port of ``proxy``, without the sign-in."""
+    return proxy.rpartition("://")[2].rpartition("@")[2].strip("/")
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,11 @@
 """KT with its folder on a network share, which this computer only pretends to have."""
 
 import pytest
+from kohakuvault.errors import DatabaseBusy
 
 from kohakuterrarium.errors import ComputerRefusedError
 from kohakuterrarium.session.search.index_files import index_file
+from kohakuterrarium.session.store.lifecycle import tables
 from kohakuterrarium.session.vault.read import has_wal
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
@@ -16,7 +18,8 @@ from kohakuterrarium.utils.file import computer, share
 
 async def test_a_session_moves_to_a_share_and_goes_on_there(tmp_path, monkeypatch):
     """Faults: the write-ahead log on a share, where it waits for half a minute at a
-    time; a file that keeps it from before; the index of the sessions on the share."""
+    time; a file that keeps it from before; the index of the sessions on the share; a
+    refusal where the files work; "database is locked" where they do not."""
     creature, home = tmp_path / "creature", tmp_path / "home"
     creature.mkdir()
     (creature / "config.yaml").write_text("name: a\nsystem_prompt: hello\n", "utf-8")
@@ -52,7 +55,15 @@ async def test_a_session_moves_to_a_share_and_goes_on_there(tmp_path, monkeypatc
         close_session_index()
         await engine.shutdown()
 
+    # A share that cannot lock files is told by the database that fails there.
     monkeypatch.setattr(computer, "can_lock", lambda folder: False)
+    engine = await Terrarium.resume(str(file), llm=ScriptedLLM(["three"]))
+    await engine.shutdown()
+
+    def locked(*_, **__):
+        raise DatabaseBusy("SQLite error: database is locked")
+
+    monkeypatch.setattr(tables, "KVault", locked)
     with pytest.raises(ComputerRefusedError) as refused:
-        await Terrarium.resume(str(file), llm=ScriptedLLM(["three"]))
-    assert refused.value.code == "no_locks"
+        await Terrarium.resume(str(file), llm=ScriptedLLM(["four"]))
+    assert refused.value.code == "no_locks" and str(home) in str(refused.value)

@@ -35,16 +35,20 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.launcher.outside.programs import program_environment
-from kohakuterrarium.launcher.outside.proxies import known_proxy
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.launcher.outside.told import PROXY, UNREACHED, UNTRUSTED, why
-from kohakuterrarium.launcher.outside.trust import named_file
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.outside.dulwich_way import lead_dulwich
 from kohakuterrarium.utils.outside.refused import refusal_by
-from kohakuterrarium.utils.outside.running import run_outside
 from kohakuterrarium.utils.refusal import Refusal
 from kohakuterrarium.utils.secrets import hide_logins
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
+known_proxy = deferred("kohakuterrarium.launcher.outside.proxies:known_proxy")
+named_file = deferred("kohakuterrarium.launcher.outside.trust:named_file")
+lead_dulwich = deferred("kohakuterrarium.utils.outside.dulwich_way:lead_dulwich")
+run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
 
 logger = get_logger(__name__)
 

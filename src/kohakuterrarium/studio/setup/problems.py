@@ -16,11 +16,12 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
-from kohakuterrarium.launcher.outside.proxies import SOMEWHERE, known_proxy, shown
+from kohakuterrarium.launcher.outside.proxies import SOMEWHERE, known_proxy
 from kohakuterrarium.launcher.outside.told import (
     PROXY,
     PROXY_SIGN_IN,
     UNTRUSTED,
+    shown,
     way_of,
 )
 from kohakuterrarium.llm.discovery import NothingAnswers

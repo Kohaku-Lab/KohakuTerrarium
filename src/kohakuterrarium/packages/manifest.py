@@ -22,7 +22,6 @@ from kohakuterrarium.core.config.check.wording import A_MAPPING, parsed, wrong_k
 from kohakuterrarium.errors import ConfigError, PackageError
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
-from kohakuterrarium.launcher.outside.programs import program_environment
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
@@ -31,8 +30,14 @@ from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.near_words import close_to
 from kohakuterrarium.utils.outside.refused import unreached
-from kohakuterrarium.utils.outside.running import pip_is_set, pip_setting, run_outside
 from kohakuterrarium.utils.secrets import hide_logins
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
+pip_is_set = deferred("kohakuterrarium.utils.outside.running:pip_is_set")
+pip_setting = deferred("kohakuterrarium.utils.outside.running:pip_setting")
+run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
