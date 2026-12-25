@@ -1028,7 +1028,7 @@ export default {
   "settings.desktop.material.mica": "云母",
   "settings.desktop.material.acrylic": "亚克力",
   "settings.desktop.explorerTitle": "从资源管理器打开文件夹",
-  "settings.desktop.explorerHint": "在文件夹的右键菜单中添加“使用 KohakuTerrarium 打开”。",
+  "settings.desktop.explorerHint": "在文件夹的右键菜单中添加“Open with KohakuTerrarium”。",
   "desktop.chip.awake": "生物正在工作，电脑不会进入睡眠",
   "settings.desktop.sectionBackend": "后端",
   "settings.desktop.backendTitle": "后端进程",

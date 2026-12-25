@@ -747,7 +747,7 @@ WORDS = {
     ),
     "when a money limit ended the turn: go on with more": (
         "因為金額上限停下這一輪時：加預算繼續",
-        "金额上限让这一轮结束时：加额继续",
+        "花费上限让这一轮结束时：加额继续",
         "金額の上限でターンが終わったとき：上限を増やして続行",
         "금액 한도로 턴이 끝났을 때: 한도를 늘려 계속",
         "wenn eine Geldgrenze die Runde beendet hat: mit mehr weitermachen",
