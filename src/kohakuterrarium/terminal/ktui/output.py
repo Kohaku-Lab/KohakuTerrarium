@@ -335,6 +335,8 @@ class KtuiOutput(BaseOutputModule):
             self.show_open()
             return True
         view.versions = recorded.versions
+        if view.more != MORE_BESIDE:
+            view.more = recorded.more
         for method, args in new:
             view.render(method, *args)
         view.usage = recorded.usage

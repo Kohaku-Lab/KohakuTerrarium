@@ -58,7 +58,12 @@ class Recorded:
         self.usage = usage
         self.versions: dict[int, tuple[int, int]] = {}
         self.unread = 0
+        # Whether a limit is what the creature last stopped at.
+        self.more = False
         self.calls: list[Call] = []
+
+    def went_on(self) -> None:
+        self.more = False
 
     def render(self, method: str, *args: Any) -> None:
         if method != "older":

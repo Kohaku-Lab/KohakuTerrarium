@@ -27,12 +27,14 @@ def _shell():
 
 class _View:
     tell_wait = CreatureView.tell_wait
+    went_on = CreatureView.went_on
 
     def __init__(self):
         names = ("bash_6ebd80", "read_fbce44", "keep_1")
         self.jobs = {name: Job(name, name, "tool") for name in names}
         self.rendered = []
         self.unread = 0
+        self.more = False
         self.usage = Usage()
 
     def end_job(self, job_id, status, output=""):
@@ -141,9 +143,13 @@ async def test_a_lost_connection_counts_no_money_twice(shown, anew):
         {"type": "user_input", "content": "hello", "turn_index": 1, "event_id": 1},
         {"type": "token_usage", "prompt_tokens": 1000, "cost_usd": 0.5, "event_id": 2},
         {"type": "token_usage", "prompt_tokens": 10, "cost_usd": 0.1, "event_id": 3},
+        {"type": "text_chunk", "content": "Half the wall", "event_id": 4},
+        {"type": "processing_error", "stop_parts": {"more": "1.00"}, "event_id": 5},
     ]
     for _ in range(2):
         assert await output.on_rejoin(events) is anew
+        # It was stopped at a limit meanwhile, which can be raised.
+        assert view.more is True
         assert view.usage.tokens_in == 1010
         assert view.usage.whole_cost()["cost_usd"] == pytest.approx(0.85)
 
