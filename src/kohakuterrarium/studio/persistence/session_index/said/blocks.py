@@ -9,6 +9,7 @@ from operator import lt
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.channel import plain_text
 from kohakuterrarium.session.history.speaker import said_in
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.search.blocks import event_blocks
@@ -19,7 +20,10 @@ BLOCK_CHARS = 6_000
 
 @dataclass
 class SaidBlock:
-    """Words of ``agent``'s conversation; ``turns`` has where in them each turn begins."""
+    """Words of ``agent``'s conversation; ``turns`` has where in them each turn begins.
+
+    Those of a channel are of ``ch:<channel>`` and have no turns.
+    """
 
     agent: str
     text: str = ""
@@ -28,7 +32,7 @@ class SaidBlock:
 
 @dataclass(frozen=True)
 class SaidSince:
-    """What was said after the event ``after`` names for each agent, and the last ones now."""
+    """What was said after the row ``after`` names for each agent, and the last ones now."""
 
     blocks: list[SaidBlock]
     after: dict[str, str]
@@ -49,8 +53,8 @@ class _Reach:
         """Whether the time is over; never before one event is read."""
         return self._read and time.monotonic() >= self._until
 
-    def events(self, rows: Iterable[tuple[str, Any]], agent: str) -> Iterator[Any]:
-        """The events of ``rows`` while there is time."""
+    def rows(self, rows: Iterable[tuple[str, Any]], agent: str) -> Iterator[Any]:
+        """The values of ``rows`` while there is time."""
         for key, event in rows:
             if self.over:
                 return
@@ -74,8 +78,20 @@ def read_said(
                 break
             is_new = partial(lt, reach.after.get(agent, ""))
             rows = reader.items("events", prefix=f"{agent}:e", wanted=is_new)
-            blocks += _blocks(agent, reach.events(rows, agent))
+            blocks += _blocks(agent, reach.rows(rows, agent))
+        for channel in reader.channel_names():
+            if reach.over:
+                break
+            agent = f"ch:{channel}"
+            is_new = partial(_is_after, reach.after.get(agent, ""), len(channel) + 2)
+            rows = reader.items("channels", prefix=f"{channel}:m", wanted=is_new)
+            blocks += _blocks(agent, reach.rows(rows, agent))
     return SaidSince(blocks, reach.after, whole=not reach.over)
+
+
+def _is_after(last: str, at: int, key: str) -> bool:
+    """Whether ``key`` is a message of the channel whose numbers stand ``at``, after ``last``."""
+    return key[at:].isdigit() and key > last
 
 
 def _blocks(agent: str, events: Iterable[Any]) -> Iterator[SaidBlock]:
@@ -98,7 +114,9 @@ def _blocks(agent: str, events: Iterable[Any]) -> Iterator[SaidBlock]:
 
 
 def _words_of(event: dict[str, Any]) -> str:
-    """What the user or the creature says in ``event``; "" for anything else."""
+    """What somebody says in ``event`` or in a message; "" for anything else."""
+    if "sender" in event and "type" not in event:
+        return plain_text(event.get("content"))
     blocks = event_blocks(event)
     match blocks[0].block_type if blocks else "":
         case "user":

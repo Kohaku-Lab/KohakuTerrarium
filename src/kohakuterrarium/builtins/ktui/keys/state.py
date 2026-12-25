@@ -30,6 +30,8 @@ class KeyState:
     answering: bool = False
     # the creature whose conversation is shown works; empty: none does (or a channel is shown)
     working: str = ""
+    # the channel that is shown, while one of its members works
+    team: str = ""
     # the ``!`` command there that runs last, after what the creature does
     command: str = ""
     # the service of a model does not answer that creature or one of its sub-agents
@@ -51,7 +53,7 @@ class KeyState:
     @property
     def stops(self) -> str:
         """What esc twice and ctrl+c stop."""
-        return self.command or self.working
+        return self.command or self.working or self.team
 
     @property
     def typing(self) -> bool:

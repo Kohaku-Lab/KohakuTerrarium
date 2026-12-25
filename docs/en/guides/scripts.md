@@ -359,6 +359,7 @@ written, or the tools as they run, use [Python](programmatic-usage.md).
 
 `label_feedback.py` asks once for each line of a table and goes by the exit code:
 
+<!-- kt-docs: not run: it needs feedback.csv and the command kt -->
 ```python
 """Put a label on every line of feedback.csv, which has a column `text`."""
 
@@ -376,7 +377,7 @@ TASK = (
 
 
 def ask(text: str, tries: int = 2) -> dict | None:
-    """What `kt run --json` reports; None when no answer came in time."""
+    """The report of `kt run`; None when no answer came in time."""
     command = [KT, "run", ".kt/writer", "--no-session", "--json"]
     command += ["--task-timeout", "60", "--task", TASK, "--task-file", "-"]
     for _ in range(tries):

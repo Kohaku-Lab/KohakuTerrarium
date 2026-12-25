@@ -65,8 +65,8 @@ WORDS = {
         "Mit ihm reden: {command}",
     ),
     "In Discord, Telegram or QQ too: {command}": (
-        "也可以在 Discord、Telegram 或 QQ：{command}",
-        "也可以在 Discord、Telegram 或 QQ：{command}",
+        "也可以在 Discord、Telegram 或 QQ 使用：{command}",
+        "也可以在 Discord、Telegram 或 QQ 使用：{command}",
         "Discord、Telegram、QQ でも: {command}",
         "Discord, Telegram, QQ에서도: {command}",
         "Auch in Discord, Telegram oder QQ: {command}",

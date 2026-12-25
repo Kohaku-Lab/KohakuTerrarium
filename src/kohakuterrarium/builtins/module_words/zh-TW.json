@@ -81,7 +81,7 @@
   "settings.moduleInfo.plugin.sandbox.gap.mcp_free.doc": "它們是獨立的程式。讀寫哪些檔案、連到哪些主機，以及工具參數裡的路徑，都不會檢查。",
   "settings.moduleInfo.plugin.sandbox.gap.computer.label": "螢幕",
   "settings.moduleInfo.plugin.sandbox.gap.computer.doc": "在程式裡點擊和按鍵做了什麼，以及只允許部分主機時，程式實際連到哪裡。",
-  "settings.moduleInfo.plugin.sandbox.gap.harness.label": "外部代理的指令",
+  "settings.moduleInfo.plugin.sandbox.gap.harness.label": "外面的 agent 的指令",
   "settings.moduleInfo.plugin.sandbox.gap.harness.doc": "由它自己的程式執行。開始前會檢查，之後就擋不住：它可以讀取、修改、刪除任何地方的檔案，也能上網。",
   "settings.moduleInfo.plugin.sandbox.gap.provider.label": "模型供應商的工具",
   "settings.moduleInfo.plugin.sandbox.gap.provider.doc": "它們在供應商的電腦上執行。",

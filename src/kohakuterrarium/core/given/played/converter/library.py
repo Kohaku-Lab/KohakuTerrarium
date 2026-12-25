@@ -5,9 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
-
-from PIL import Image
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.given.played.converter.protocol import (
     COPY_PRESET,
@@ -26,6 +24,9 @@ from kohakuterrarium.core.given.played.recording import (
 )
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 logger = get_logger(__name__)
 
@@ -105,7 +106,7 @@ def _picture_at(container: Any, wanted: float) -> Any:
     return found
 
 
-def _upright(frame: Any, side: int) -> Image.Image:
+def _upright(frame: Any, side: int) -> "Image.Image":
     """A frame as a picture no larger than ``side``, turned as the camera was held."""
     picture = frame.to_image()
     picture.thumbnail((side, side))
@@ -188,7 +189,7 @@ class LibraryConverter:
 
     def pictures(
         self, path: Path, times: list[float], side: int
-    ) -> list[tuple[float, Image.Image]]:
+    ) -> "list[tuple[float, Image.Image]]":
         with self._opened(path) as container:
             if _picture_of(container) is None:
                 return []

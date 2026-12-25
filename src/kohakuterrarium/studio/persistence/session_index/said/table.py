@@ -14,7 +14,7 @@ from kohakuterrarium.studio.persistence.session_index.said.blocks import (
 )
 
 # Bump when the text of ``read_said`` changes.
-SAID_VERSION = 1
+SAID_VERSION = 2
 _EVERY = 1_000_000
 
 

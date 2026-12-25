@@ -62,6 +62,8 @@ export default {
     "chat.compactSkip.cancelled": "cancelled",
     "chat.compactSkip.error": "an error occurred",
     "chat.row.compacted": "Context Compacted (round {round})",
+    "chat.row.youWrote": "What you wrote",
+    "chat.row.youWroteNote": "Word for word, the oldest first.",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} message${count === 1 ? "" : "s"} summarized`,
     "chat.fileNote.goesOnHere":
@@ -218,6 +220,8 @@ export default {
     "chat.compactSkip.cancelled": "已取消",
     "chat.compactSkip.error": "發生錯誤",
     "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
+    "chat.row.youWrote": "你說過的話",
+    "chat.row.youWroteNote": "逐字保留，最早的在前面。",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
     "chat.fileNote.goesOnHere":
       "這個工作階段原本在 {machine} 上，現在在這裡繼續。{machine} 上若還有新的進展，重新連上後會以分支加入。想在 {machine} 上繼續，請從 KT 的應用程式或網頁開啟。",
@@ -245,11 +249,11 @@ export default {
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOut":
-      "{service} 拒絕了 {count} 段錄音或影片，所以生物略過繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutBy":
-      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以子代理 {agent} 略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
-      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過它們，繼續做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只給 {model} {room} Token 的上下文。放不下的 KT 會省略，所以這隻生物一次知道得比較少。這樣可以給它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -365,6 +369,8 @@ export default {
     "chat.compactSkip.cancelled": "已取消",
     "chat.compactSkip.error": "发生错误",
     "chat.row.compacted": "上下文已压缩（第 {round} 次）",
+    "chat.row.youWrote": "你说过的话",
+    "chat.row.youWroteNote": "逐字保留，最早的在前面。",
     "chat.row.messagesCompacted": "已总结 {count} 条消息",
     "chat.fileNote.goesOnHere":
       "这个会话原本在 {machine} 上，现在在这里继续。{machine} 上如果还有新的进展，重新连上后会以分支加入。想在 {machine} 上继续，请从 KT 的应用或网页打开。",
@@ -391,11 +397,11 @@ export default {
     "chat.fileNote.pictureLeftOutSide":
       "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOut":
-      "{service} 拒绝了 {count} 段录音或视频，所以生物跳过继续做下去。",
+      "{service} 拒绝了 {count} 段录音或视频，所以生物跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutBy":
-      "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过继续做下去。",
+      "{service} 拒绝了 {count} 段录音或视频，所以子代理 {agent} 跳过它们，继续做下去。",
     "chat.fileNote.recordingLeftOutSide":
-      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过继续做下去。",
+      "{service} 拒绝了 {count} 段录音或视频，所以“顺便问一下”跳过它们，继续做下去。",
     "chat.fileNote.littleRoom":
       "{program} 只给 {model} {room} Token 的上下文。放不下的 KT 会省略，所以这只生物一次知道得比较少。这样可以给它更多：{setting}",
     "chat.fileNote.lessRoom":
@@ -514,6 +520,8 @@ export default {
     "chat.compactSkip.cancelled": "キャンセルされました",
     "chat.compactSkip.error": "エラーが発生しました",
     "chat.row.compacted": "コンテキストを圧縮しました（{round} 回目）",
+    "chat.row.youWrote": "あなたの発言",
+    "chat.row.youWroteNote": "原文のまま、古い順です。",
     "chat.row.messagesCompacted": "{count} 件のメッセージを要約",
     "chat.fileNote.goesOnHere":
       "このセッションは {machine} で動いていましたが、これからはここで続きます。{machine} でその後に進んだ分は、再接続されたときに分岐として加わります。{machine} で続けるには、KT のアプリかページで開いてください。",
@@ -669,6 +677,8 @@ export default {
     "chat.compactSkip.cancelled": "취소됨",
     "chat.compactSkip.error": "오류 발생",
     "chat.row.compacted": "컨텍스트 압축됨({round}회차)",
+    "chat.row.youWrote": "내가 쓴 말",
+    "chat.row.youWroteNote": "쓴 그대로, 오래된 것부터입니다.",
     "chat.row.messagesCompacted": "메시지 {count}개 요약됨",
     "chat.fileNote.goesOnHere":
       "이 세션은 {machine}에 있었고 이제 여기서 이어집니다. {machine}에서 더 진행된 내용은 다시 연결되면 분기로 들어옵니다. {machine}에서 이어 가려면 KT 앱이나 페이지에서 여세요.",
@@ -828,6 +838,8 @@ export default {
     "chat.compactSkip.cancelled": "abgebrochen",
     "chat.compactSkip.error": "ein Fehler ist aufgetreten",
     "chat.row.compacted": "Kontext verdichtet (Nr. {round})",
+    "chat.row.youWrote": "Was du geschrieben hast",
+    "chat.row.youWroteNote": "Wortwörtlich, das Älteste zuerst.",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
     "chat.fileNote.goesOnHere":

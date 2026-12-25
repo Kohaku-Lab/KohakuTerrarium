@@ -10,7 +10,7 @@ from typing import Any
 
 from PIL import Image
 
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.sound.takes import SoundError, Takes

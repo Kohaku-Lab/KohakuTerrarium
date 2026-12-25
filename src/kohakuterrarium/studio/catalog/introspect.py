@@ -24,6 +24,7 @@ from kohakuterrarium.packages.resolve import (
 )
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.editors.codegen.module_class import tool_functions
+from kohakuterrarium.utils.language import with_words
 
 # Framework plumbing is not part of the user-editable constructor surface.
 _HIDDEN_PARAMS = {"config", "self"}
@@ -131,7 +132,10 @@ def plugin_schema(name: str, module: str | None = None) -> dict | None:
         return None
     plugin = load_plugin(name)
     schema = type(plugin).option_schema() if plugin is not None else None
-    return {"params": [], "warnings": [], "schema": schema} if schema else None
+    if not schema:
+        return None
+    schema = with_words(schema, plugin.option_words)
+    return {"params": [], "warnings": [], "schema": schema}
 
 
 def custom_schema(

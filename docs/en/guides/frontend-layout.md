@@ -117,6 +117,9 @@ session, and any other one for reading, with **Resume** below it. The three dots
 Order, project and the machine to resume on are behind the button beside the search line; pulling the
 list down reads it again.
 
+A tablet shows two columns: the lists with the bar of pages on the left, the open page on the right.
+There the bar has **Studio** too, with its creatures on the left and the open one on the right.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |

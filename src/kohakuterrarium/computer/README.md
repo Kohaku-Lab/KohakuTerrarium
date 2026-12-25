@@ -184,7 +184,7 @@ picture is put together from the windows of the desk alone.
   needs Shift, and between keys and characters without one, it waits until the program
   took what came before. A program that reads the keyboard itself (raw input), such as
   Blender, gets no keys here.
-- **Without an effect.** `shared/effect.py` compares the window before and after `type`
+- **Without an effect.** `screen/effect.py` compares the window before and after `type`
   and `key`, here, on a Linux desktop and on a phone; when nothing changed so far the
   creature gets a sentence, and the list goes on. A caret alone is an effect only of a key
   that moves it. A phone is compared at half its size in a picture stream of its own

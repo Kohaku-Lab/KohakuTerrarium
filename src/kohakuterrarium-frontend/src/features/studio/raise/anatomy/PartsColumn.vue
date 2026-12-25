@@ -8,7 +8,7 @@
           <span class="flex-1 min-w-0">{{ part.title }}</span>
           <span v-if="unsaved.has(part.id)" class="w-1.5 h-1.5 rounded-full bg-iolite-mark" :title="t('studio.frame.unsaved')" :data-test="`raise-unsaved-${part.id}`" />
           <span v-else-if="changes.has(part.id)" class="text-iolite dark:text-iolite-light">{{ t("raise.changed") }}</span>
-          <span class="i-carbon-chevron-right shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-hidden="true" />
+          <span class="i-carbon-chevron-right shrink-0 hover-only-action" aria-hidden="true" />
         </span>
         <PartWords :part="part" />
       </button>
