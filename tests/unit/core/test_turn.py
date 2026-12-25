@@ -451,6 +451,18 @@ class TestFollowUpCapture:
         assert capture.turns == 2
         assert result.duration_s == 1.5
 
+    async def test_what_joined_a_turn_is_answered_as_if_it_had_begun_one(self):
+        # The fault: the answer of a task held what was said before it, or not, by
+        # whether the message of a helper came before the end of the turn.
+        driven = TurnCapture()
+        await driven.write_stream("I asked the helper.")
+        driven.on_activity("trigger_fired", "from the helper")
+        await driven.write_stream("Seven jars.")
+        await driven.on_processing_end()
+        first = driven.build_result("ok")
+        assert first.text.startswith("I asked the helper.")
+        assert FollowUpCapture(driven).fold_into(first, None).text == "Seven jars."
+
     async def test_nothing_is_recorded_before_the_driven_turn_has_ended(self):
         driven = TurnCapture()
         capture = FollowUpCapture(driven)

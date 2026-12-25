@@ -108,7 +108,7 @@ def note_step(
     else:
         before = [] if previous is None else [previous]
         since = state.get(SINCE_KEY)
-    at = time.time()
+    at = ts = time.time()
     if since is None:
         since = at if before or not _is_whole_team(store, now) else 0.0
     if state.get(SINCE_KEY) != since:
@@ -121,7 +121,9 @@ def note_step(
         return
     while (key := f"{STEP_PREFIX}{at:017.6f}:{graph_id}") in state:
         at += 0.000001
-    state[key] = {"ts": at, "graph": graph_id, "before": told}
+    # The clock of Windows may stand still between an event and this: its id tells.
+    event = getattr(store, "global_max_event_id", 0)
+    state[key] = {"ts": ts, "event": event, "graph": graph_id, "before": told}
 
 
 def _is_whole_team(store: Any, now: Graph | None) -> bool:
