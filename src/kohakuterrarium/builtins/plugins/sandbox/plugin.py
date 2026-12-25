@@ -51,6 +51,7 @@ from kohakuterrarium.utils.policies import FolderLimits
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.file.path import coerce_fs_path, real_path
+from kohakuterrarium.utils.file.walk import without_braces
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import SANDBOX_UNLOCK
@@ -547,7 +548,10 @@ class SandboxPlugin(BasePlugin):
         )
         base = resolve_tool_path(folder, context)
         self._check_path("glob", base, "read", cwd)
-        pattern = pattern.replace("\\", "/")
+        for one in without_braces(pattern.replace("\\", "/")):
+            self._check_glob_pattern(one, base, cwd)
+
+    def _check_glob_pattern(self, pattern: str, base: Path, cwd: Path) -> None:
         if pattern.startswith("/") or PureWindowsPath(pattern).drive:
             self._violate("fs_read", pattern, "glob: pattern must be relative to path")
             return

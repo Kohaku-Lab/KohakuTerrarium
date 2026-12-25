@@ -77,11 +77,11 @@ export default {
     "accountLogins.hint": "見覚えのないものや、もう手元にないデバイスはここで終了できます。",
     "accountLogins.here": "いまここ",
     "accountLogins.end": "終了",
-    "accountLogins.endNamed": "終了: {name}",
+    "accountLogins.endNamed": "終了：{name}",
     "accountLogins.ended": "このログインを終了しました。",
     "accountLogins.unknown": "不明なデバイス",
     "accountLogins.program": "{name}（別のアドレスの KT またはアプリ）",
-    "accountLogins.used": "最終使用: {time}",
+    "accountLogins.used": "最終使用：{time}",
     "accountLogins.password":
       "パスワードを変えると、ほかのブラウザーのログインはすべて終了します。API トークンとアプリは、自分で終了するまで残ります。",
     "accountLogins.passwordDone": ({ n }) =>
@@ -95,7 +95,7 @@ export default {
     "contact.title": "だれに聞けばよいか",
     "contact.hint":
       "名前や連絡先などを自分の言葉で 1 行書きます。ログイン画面と、管理者が必要だと KT が伝える場所に出ます。ページを開いた人はだれでも読めます。",
-    "contact.placeholder": "例: Ann、ann@example.com",
+    "contact.placeholder": "例：Ann、ann@example.com",
     "contact.saved": "保存しました。",
   },
   ko: {

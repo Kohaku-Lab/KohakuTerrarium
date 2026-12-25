@@ -7,15 +7,15 @@ import importlib.util
 import shutil
 import sys
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
-
-from packaging.version import Version
 
 from kohakuterrarium.core.given.played.converter.library import LibraryConverter
 from kohakuterrarium.core.given.played.converter.program import ProgramConverter
 from kohakuterrarium.core.given.played.converter.protocol import Converter
 from kohakuterrarium.core.given.played.converter.wheels import PYAV, VERSION
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.once import Report, SetUp
 from kohakuterrarium.utils.fetching.wheels import PYTHON, Wheel, fetched, system
@@ -28,8 +28,9 @@ SAID = "downloading what opens sounds and videos"
 # In a version that was deleted while this or another process had it loaded.
 _GONE = "deleted"
 _MB = 1_000_000
+_version = deferred("packaging.version:Version")
 # As the extra "media" asks for.
-_OLDEST = Version("14.2.0")
+_OLDEST = "14.2.0"
 
 
 def _python() -> str:
@@ -229,8 +230,14 @@ def _installed() -> bool:
         return False
     if Path(found.origin).parents[1].name.startswith("av-"):
         return False
+    return _new_enough(found.origin)
+
+
+@lru_cache(maxsize=4)
+def _new_enough(origin: str) -> bool:
+    """Whether the PyAV at ``origin`` can what KT asks of it; read once."""
     try:
-        return Version(importlib.metadata.version("av")) >= _OLDEST
+        return _version(importlib.metadata.version("av")) >= _version(_OLDEST)
     except importlib.metadata.PackageNotFoundError:
         return True
 

@@ -14,6 +14,7 @@ from PIL import Image
 from kohakuterrarium.computer.android.hand.control import Control
 from kohakuterrarium.computer.android.hand.fingers import LONG_MS, TAP_MS, Fingers
 from kohakuterrarium.computer.android.hand.keys import split
+from kohakuterrarium.computer.android.hand.sound import PhoneRecording
 from kohakuterrarium.computer.android.live.call import CallError
 from kohakuterrarium.computer.android.live.effect import PhoneEffect
 from kohakuterrarium.computer.android.live.view import PhoneView
@@ -24,7 +25,7 @@ from kohakuterrarium.computer.errors import (
     StepUnsureError,
 )
 from kohakuterrarium.computer.places.protocol import Region, Window, Words
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
@@ -298,6 +299,10 @@ class PhoneScreen:
             case other:
                 raise ScreenError(f"this screen has no step {other!r}")
         return None
+
+    async def listen(self, seconds: float) -> PhoneRecording:
+        await self._standing()
+        return await PhoneRecording.begin(self._phone, seconds)
 
     async def let_go(self) -> None:
         # what a lost connection held is let go by the phone itself

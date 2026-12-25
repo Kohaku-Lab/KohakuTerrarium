@@ -656,7 +656,8 @@ async def _say_what_waits(
 ) -> None:
     """Judge the ``stop_reason`` of the rows that do not run as the saved list does.
 
-    One that did not come back gets ``return_failed`` too.
+    One that did not come back gets ``return_failed`` too. One whose machine is away
+    (``is_away``), also one that its user stopped, has nothing for the user to decide.
     """
     waiting = [row for row in rows if not row["is_live"]]
     judged = [
@@ -671,9 +672,15 @@ async def _say_what_waits(
     judge_worker_rows(judged, service, getattr(service, "mirror", None))
     if app is not None:
         await run_in_persistence_executor(say_coming, app, folders, judged)
+    listed = record_of(service).listed
     for row, found in zip(waiting, judged):
         row["stop_reason"] = found["stop_reason"]
         row["return_failed"] = found.get("return_failed")
+        node = normalize_node(row["node_id"])
+        row["is_away"] = bool(node) and node not in listed
+        if row["is_away"]:
+            # Nothing there can be answered or decided until its machine is back.
+            row["questions"], row["stopped_drives"] = [], []
 
 
 def _leave_out_absent(service: TerrariumService, rows: list[dict]) -> None:

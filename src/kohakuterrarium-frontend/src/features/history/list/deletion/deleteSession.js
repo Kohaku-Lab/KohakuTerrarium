@@ -33,10 +33,10 @@ const tellFailed = (t, err) =>
 
 /**
  * Resolves to whether the session kept as `name` was deleted, closes its tabs and takes it off the lists; says itself how it went.
- * `label` is what the row that was pressed calls it.
+ * `label` is what the row that was pressed calls it, `live` whether it runs.
  */
-export async function deleteSession(t, name, label = name) {
-  const chosen = await ask(t, [{ name, label }])
+export async function deleteSession(t, { name, label = name, live = false }) {
+  const chosen = await ask(t, [{ name, label, live }])
   if (!chosen) return false
   try {
     const done = await sessionAPI.delete(name, chosen)
@@ -55,7 +55,7 @@ export async function deleteSession(t, name, label = name) {
  */
 export async function deleteSessions(t, sessions, onStep = () => {}) {
   if (sessions.length === 1) {
-    return (await deleteSession(t, sessions[0].name, sessions[0].label)) ? [] : null
+    return (await deleteSession(t, sessions[0])) ? [] : null
   }
   const chosen = await ask(t, sessions)
   if (!chosen) return null

@@ -101,6 +101,8 @@ MODULES = {
     for text in TEXTS.values()
     for target in re.findall(r"\bdeferred_module\(\s*\"([^\"]+)\"", text)
 }
+# Of an extra: KohakuTerrarium runs without them.
+OPTIONAL = {"av"}
 LAZY_PACKAGES = [
     ".".join(("kohakuterrarium", *path.parent.relative_to(SOURCE).parts))
     for path, text in TEXTS.items()
@@ -113,7 +115,7 @@ def test_every_deferred_function_of_the_source_exists():
     for target in TARGETS:
         assert callable(load(target)), target
     assert "httpx" in MODULES
-    for target in MODULES:
+    for target in MODULES - OPTIONAL:
         assert importlib.import_module(target), target
 
 

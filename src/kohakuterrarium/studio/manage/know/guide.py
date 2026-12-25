@@ -9,8 +9,7 @@ from pathlib import Path
 
 import kohakuterrarium
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.studio.identity.ui_prefs import load_prefs
-from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.studio.identity.ui_prefs import language_of
 from kohakuterrarium.utils.page_links import page_address
 
 ENGLISH = "en"
@@ -37,6 +36,7 @@ _HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 _FIELD = re.compile(r"^(title|summary):[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 _TAGS = re.compile(r"^tags:[ \t]*\n((?:[ \t]*-[^\n]*\n?)+)", re.MULTILINE)
 _TERM = re.compile(r"[a-z0-9][a-z0-9_.+-]*|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
+_LOG_IN = re.compile(r"\blog(?:s|ged|ging)?\s+(in|out)\b")
 # Words of a question that say nothing about its subject.
 _ASKING = frozenset(
     "an and any are at be can did do doe for from have how in is it kt long many me much my "
@@ -82,7 +82,7 @@ def docs_root() -> Path | None:
 
 def language_of_user(user_id: int | None) -> str:
     """The language the user reads KT in, as far as the documentation has it."""
-    chosen = load_prefs(user_id).get("kt-locale") or system_language()
+    chosen = language_of(user_id)
     return chosen if chosen in WHERE else ENGLISH
 
 
@@ -360,9 +360,12 @@ def _rarity(terms: Iterable[str], places: Collection[Container[str]]) -> dict:
 
 
 def _terms(text: str) -> list[str]:
-    """Words, with a plural counted as its singular, and pairs of CJK characters."""
+    """Words, with a plural counted as its singular, and pairs of CJK characters.
+
+    To log in is a login and has nothing to do with a log.
+    """
     terms = []
-    for word in _TERM.findall(text.lower()):
+    for word in _TERM.findall(_LOG_IN.sub(r"log\1", text.lower())):
         if word[0] > "\u3000":
             pairs = [word[i : i + 2] for i in range(len(word) - 1)]
             terms += pairs or [word]

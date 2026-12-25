@@ -20,7 +20,7 @@ clears the others.
    it through, or with its creature.
 2. **The engine tells of it.** `Creature._turn_changed` compares the ids of all that is open, and each
    change is a `CREATURE_TURN` event. `SessionNews` (`studio/node/sessions/news.py`) hears it from the
-   server's own process, the node process and every worker.
+   server's own process, the node process and every worker, and hears of a machine that goes or comes back.
 3. **The server has one list of it.** `GET /api/sessions/open` gives `waiting`, `asks`, `questions` and
    `stopped_drives` for each session, and `to_decide`, their number. What agents outside KT ask in no session is in
    `GET /api/symbionts`. A question has the same id everywhere.
@@ -57,6 +57,8 @@ questions of the chats that this page follows in the place of their rows. An ans
   and every 32 seconds without. A phone puts a hidden page to sleep; web push stands in for it.
 - **A machine that is away** cannot be answered. What its creatures ask is left out everywhere and comes back with it. A
   notification that was sent stays meanwhile.
+- **A stopped session** keeps its open question, and the answer brings the session back. A creature that is removed takes
+  its question with it.
 - **After a restart of KT** an open question of `ask` is there again from the session. A permission belongs to the
   call that was cut off, and goes with it.
 - **"Never ask again"** given in one process is taken up by the node process within a second

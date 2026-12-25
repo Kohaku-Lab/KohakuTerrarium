@@ -41,7 +41,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path} 所在的网络共享文件夹无法锁定文件，所以 KT 的数据库在那里不能用。请选别的文件夹：整个 KT 用 KT_CONFIG_DIR 或 --home-dir，只有会话用 KT_SESSION_DIR。也可以用 nobrl 选项挂载那个共享文件夹（SMB）。",
         "{path} のあるネットワーク共有はファイルをロックできないため、KT のデータベースはそこでは動きません。別のフォルダーを選んでください。KT 全体は KT_CONFIG_DIR か --home-dir、セッションだけなら KT_SESSION_DIR です。または共有を nobrl オプション付きでマウントしてください（SMB）。",
         "{path}이(가) 있는 네트워크 공유는 파일을 잠글 수 없어서 KT의 데이터베이스가 그곳에서 작동하지 않습니다. 다른 폴더를 고르세요. KT 전체는 KT_CONFIG_DIR 또는 --home-dir, 세션만이면 KT_SESSION_DIR입니다. 또는 공유를 nobrl 옵션으로 마운트하세요(SMB).",
-        "Die Netzwerkfreigabe von {path} kann keine Dateien sperren, deshalb funktionieren die Datenbanken von KT dort nicht. Einen anderen Ordner wählen: KT_CONFIG_DIR oder --home-dir für ganz KT, KT_SESSION_DIR für die Sitzungen. Oder die Freigabe mit der Option nobrl einbinden (SMB).",
+        "Die Netzwerkfreigabe von {path} kann keine Dateien sperren, deshalb funktionieren die Datenbanken von KT dort nicht. Wähle einen anderen Ordner: KT_CONFIG_DIR oder --home-dir für ganz KT, KT_SESSION_DIR für die Sitzungen. Oder binde die Freigabe mit der Option nobrl ein (SMB).",
     ),
     "{path} is on a disk that can only be read.": (
         "{path} 所在的磁碟只能讀取。",

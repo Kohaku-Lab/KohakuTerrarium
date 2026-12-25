@@ -4,8 +4,10 @@ from collections.abc import Collection
 from pathlib import Path
 
 from kohakuterrarium.core.given.played.converter.here import converts
-from kohakuterrarium.core.given.played.facts import converter_for
+from kohakuterrarium.core.given.played.facts import converter_for, sound_of
 from kohakuterrarium.core.given.played.heads.mp4 import CONTAINER as MP4
+from kohakuterrarium.core.given.played.pcm.spectrogram import spectrogram
+from kohakuterrarium.core.given.played.pcm.wav import PlainWav
 from kohakuterrarium.core.given.played.recording import (
     Loudness,
     NotPlayable,
@@ -26,9 +28,17 @@ _NAMES = {"ogg": "ogg", "flac": "flac", "aac": "aac", "aiff": "aiff", MP4: "m4a"
 def loudness_of(path: Path, start: float, seconds: float) -> Loudness | None:
     """How loud a part of it is; None where that cannot be measured."""
     try:
-        return converter_for(path).loudness(path, start, seconds)
+        return sound_of(path).loudness(path, start, seconds)
     except (NotPlayable, ValueError):
         return None
+
+
+def picture_of(path: Path, start: float, seconds: float) -> tuple[bytes, str]:
+    """A part of it as a spectrogram, a JPEG, and what is to be seen on that."""
+    made = spectrogram(sound_of(path).samples(path, start, seconds), start, seconds)
+    if made is None:
+        raise NotPlayable(f"{path.name}: no sound in this part")
+    return made
 
 
 def playable_sound(
@@ -41,11 +51,14 @@ def playable_sound(
     """A part of its sound and the name of its format.
 
     A small whole one stays as it is: ``mp3``, ``wav``, and without a converter also one
-    of ``formats``. Everything else becomes ``mp3``.
+    of ``formats``. A plain ``wav`` is cut and made smaller without one too. Everything
+    else becomes ``mp3``.
     """
     if (start, seconds) == (0, about.seconds):
         if kind := _as_it_is(about, formats):
             return path.read_bytes(), kind
+    if isinstance(sound := sound_of(path), PlainWav):
+        return sound.smaller(path, start, seconds, SOUND_BYTES), "wav"
     fits = SOUND_BYTES * 8 / max(seconds, 1)
     bits = next((rate for rate in _BIT_RATES if rate <= fits), _BIT_RATES[-1])
     rate = 44_100 if bits >= _FULL_FROM else 24_000
@@ -64,4 +77,10 @@ def _as_it_is(about: Recording, formats: Collection[str]) -> str:
     return name if name in formats and about.size <= SOUND_BYTES else ""
 
 
-__all__ = ["SOUND_BYTES", "SOUND_SECONDS", "loudness_of", "playable_sound"]
+__all__ = [
+    "SOUND_BYTES",
+    "SOUND_SECONDS",
+    "loudness_of",
+    "picture_of",
+    "playable_sound",
+]

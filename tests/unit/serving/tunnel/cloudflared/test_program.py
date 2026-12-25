@@ -51,7 +51,7 @@ class _Site:
 @pytest.fixture
 def site(monkeypatch):
     site = _Site(BYTES, [])
-    monkeypatch.setattr(downloader.urllib.request, "urlopen", site.urlopen)
+    monkeypatch.setattr(downloader, "opened", site.urlopen)
     monkeypatch.setenv("PATH", "")
     return site
 
@@ -132,7 +132,7 @@ def test_no_connection_is_told_apart_from_a_wrong_file(site, folder, monkeypatch
     def down(request, timeout):
         raise OSError("no route")
 
-    monkeypatch.setattr(downloader.urllib.request, "urlopen", down)
+    monkeypatch.setattr(downloader, "opened", down)
     with pytest.raises(ProgramError) as failed:
         CloudflaredProgram(folder, PLAIN).download(lambda done, total: None)
     assert failed.value.reason == "download_failed"
