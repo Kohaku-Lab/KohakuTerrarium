@@ -42,6 +42,7 @@ RUNTIME = {
     "live.logins",
     "live.playwright",
     "live.view",
+    "masked",
     "options",
     "network.policy",
     "driver.processes",
