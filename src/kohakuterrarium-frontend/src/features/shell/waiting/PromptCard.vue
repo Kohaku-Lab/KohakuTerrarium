@@ -14,6 +14,7 @@
           <p v-else class="m-0 kt-text-body leading-5 text-coral-shadow dark:text-coral-light" data-test="prompt-card-cut">{{ t("interaction.cut") }}</p>
         </template>
       </div>
+      <p v-if="item.awayAt" class="shrink-0 m-0 px-3 pt-2 kt-text-caption text-warm-600 dark:text-warm-400" data-test="prompt-later">{{ t("interaction.getsLater", { machine: item.awayAt }) }}</p>
       <div class="shrink-0 flex gap-2.5 px-3 pt-2.5" :class="ready ? '' : 'opacity-60'">
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
@@ -25,7 +26,7 @@
         <span class="i-carbon-chevron-right shrink-0" />
       </button>
     </template>
-    <div v-else-if="item.message" class="kt-prompt-other min-h-0 overflow-y-auto overscroll-contain px-3 pb-3"><UIEventBlock :message="item.message" @reply="onReply" /></div>
+    <div v-else-if="item.message" class="kt-prompt-other min-h-0 overflow-y-auto overscroll-contain px-3 pb-3"><UIEventBlock :message="item.message" :away-at="item.awayAt" @reply="onReply" /></div>
   </section>
 </template>
 

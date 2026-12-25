@@ -101,8 +101,9 @@ def main() -> int:
     run_state.SERVER_KEY = order.server_key
     speaks_from("server")
     set_process_name(order.process_name)
-    configure_utf8_stdio(log=True)
+    # Before the first line of the log, which begins a file of its own otherwise.
     enable_file_logging(order.log_name)
+    configure_utf8_stdio(log=True)
     set_level(order.log_level)
     if LOG_STDERR.read(False):
         enable_stderr_logging(order.log_level)

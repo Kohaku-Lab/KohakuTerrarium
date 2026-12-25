@@ -114,6 +114,21 @@ def add_config_subparser(subparsers):
     s_set.add_argument("field", choices=["first", "ratio"])
     s_set.add_argument("value", help="a number, 'unlimited' (first) or 'default'")
 
+    compaction_parser = sub.add_parser(
+        "compaction", help="How long conversations are summarized"
+    )
+    compaction_sub = compaction_parser.add_subparsers(dest="config_compaction_command")
+    compaction_sub.add_parser("show", help="Show the settings")
+    c_set = compaction_sub.add_parser(
+        "set", help="Set the model, or from where on idle conversations are summarized"
+    )
+    c_set.add_argument("field", choices=["model", "when_idle"])
+    c_set.add_argument(
+        "value",
+        help="model: provider/name or 'default' (each creature's own); when_idle: a "
+        "number of tokens, 'on' or 'off'",
+    )
+
     node_parser = sub.add_parser("node", help="Where the creatures of a server run")
     node_sub = node_parser.add_subparsers(dest="config_node_command")
     node_sub.add_parser("show", help="Show the setting")

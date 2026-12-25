@@ -674,6 +674,9 @@ class TestNodeProcessIntegration:
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
             assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            names = [one.name for one in keeper.log_paths[0].parent.iterdir()]
+            for pid in (first_pid, keeper.status.pid):
+                assert sum(f"_pid{pid}_" in name for name in names) == 1
             ended = [
                 i for i, one in enumerate(frames) if "process ended" in one["text"]
             ]

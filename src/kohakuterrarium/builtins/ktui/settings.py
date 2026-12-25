@@ -38,6 +38,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.frame.look import CHOICES, paint
 from kohakuterrarium.builtins.ktui.kept import (
     ASKING,
+    IDLE,
     LOGS,
     MEDIA,
     PICTURES,
@@ -202,7 +203,7 @@ class Settings:
             default, compact = get_default_model(), get_compact_model()
         except Exception:
             default = compact = ""
-        return [
+        items = [
             {
                 "label": say("Session model"),
                 "detail": self.shell.models.called(entry.view.usage.model) or "?",
@@ -222,6 +223,10 @@ class Settings:
                 "group": "models",
             },
         ]
+        if told := self.shell.kept.now(IDLE):
+            idle = _item(say("Compact while idle"), _idle(told["tokens"]), "idle:")
+            items.append({**idle, "group": "models"})
+        return items
 
     def _behaviour_items(self) -> list[dict]:
         kept, items = self.shell.kept, []
@@ -292,19 +297,22 @@ class Settings:
         items.append({**add, "tone": "info"})
         return [{**item, "group": "providers"} for item in items]
 
-    async def open(self, group: str | None = None) -> None:
-        """``/config``: every setting in one list, opened on ``group``. After a display setting
-        or a switch changed the list is back, on that setting."""
-        shell, changed = self.shell, ""
+    async def open(self, group: str | None = None, at: str = "") -> None:
+        """``/config``: every setting in one list, opened on ``group`` or on the setting
+        ``at``. After a display setting or a switch changed the list is back, on that setting.
+        """
+        shell = self.shell
         await shell.kept.load()
         while True:
             items = {item["value"]: item for item in self.items()}
             spec = Picker(
-                items=[_shown(item, changed) for item in items.values()],
+                items=[shown_item(item, at) for item in items.values()],
                 title=say("Settings"),
                 placeholder=say("type to filter settings"),
                 sidebar=True,
-                section=say(GROUP_NAMES.get(group, group)) if group else None,
+                section=(
+                    say(GROUP_NAMES.get(group, group)) if group and not at else None
+                ),
                 max_visible=10,
             )
             value = str(await shell.panel(spec) or "")
@@ -317,7 +325,7 @@ class Settings:
                 await self.apply(name, option)
                 if name == "renderer":
                     return
-            changed, group = value, None
+            at, group = value, None
         if value:
             await self.act(value)
 
@@ -360,6 +368,8 @@ class Settings:
                 await self.set_pictures()
             case "logs":
                 await self.set_logs()
+            case "idle":
+                await self.set_idle()
             case "converter":
                 await shell.converter.settle()
             case "setup":
@@ -465,6 +475,25 @@ class Settings:
         now = await self._ask(say("Log files"), [field], LOGS, numbers)
         if now:
             said = say("log files: {kept}", kept=_kept(now["keep_days"]))
+            self.shell.app.notify(said, "success")
+
+    async def set_idle(self) -> None:
+        """Whether idle conversations are compacted before the cache of their model runs
+        out, and from how many tokens on."""
+        told = self.shell.kept.now(IDLE)
+        field = {
+            "name": "tokens",
+            "label": say("From tokens"),
+            "value": str(told["tokens"] or told["default"]),
+            "hint": say(
+                "0 turns it off · only where that is cheaper and the provider says how "
+                "long its cache lasts"
+            ),
+        }
+        numbers = {"tokens": {"type": "int", "min": 0}}
+        now = await self._ask(say("Compact while idle"), [field], IDLE, numbers)
+        if now:
+            said = say("compact while idle: {idle}", idle=_idle(now["tokens"]))
             self.shell.app.notify(said, "success")
 
     async def _ask(
@@ -718,12 +747,12 @@ def _summaries(told: dict) -> str:
     return " · ".join(filter(None, (writer, model, again)))
 
 
-def _shown(item: dict, changed: str) -> dict:
+def shown_item(item: dict, at: str = "") -> dict:
     """The item as the picker shows it: its group by name, and its value where it has
-    options, with what there is to know about a switch. ``changed``: the one it opens on.
+    options, with what there is to know about a switch. ``at``: the one the list opens on.
     """
     shown = {**item, "group": say(GROUP_NAMES.get(item["group"], item["group"]))}
-    shown["current"] = item["value"] == changed
+    shown["current"] = item["value"] == at
     if options := shown.pop("choices", None):
         [[name, offered]] = options
         value = option_name(name, shown.pop("chosen")[name])
@@ -733,6 +762,11 @@ def _shown(item: dict, changed: str) -> dict:
         state = say("on") if shown.pop("on") else say("off")
         shown["detail"] = " · ".join(filter(None, (state, item["detail"])))
     return shown
+
+
+def _idle(tokens: int) -> str:
+    """From where on idle conversations are compacted, in words."""
+    return say("from {tokens} tokens on", tokens=f"{tokens:,}") if tokens else say(OFF)
 
 
 def _kept(days: int) -> str:

@@ -48,6 +48,8 @@ kt web --log-level DEBUG
 ```
 
 - 默认只有这台电脑能用（`127.0.0.1`），端口是 `8001`，被占用时用下一个空着的。
+- 这台电脑上已经有你的 KT 在运行时，`kt web` 会说出它在哪里并打开它的页面，不会再开第二个。
+  想在旁边再开一个，用 `kt web --port 8002`；加上 `--host` 或 `--dev` 也会另开一个。没有终端时（例如当成服务），一定会启动服务器。
 - `--dev` 是开发前端时用的，不需要先构建页面；另外运行 `npm run dev --prefix src/kohakuterrarium-frontend`，改了就会更新。[从其他装置使用](use-from-outside.md)时看到的是上一次构建的页面，所以开放之前先构建一次。
 - 在终端里会说出网页在哪里、谁连得到、日志在哪里；加上 `--log-level` 则改为直接显示日志。
 - 按 Ctrl+C 结束，结束前会先保存会话。
@@ -149,7 +151,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 包的代码一直不把循环交回来时，KT 会结束它，让其他会话继续：一直在运行的，60 秒后；停在同一个调用里的（例如 `time.sleep`），10 分钟后。那次调用会失败，错误里写着是哪一行；生物会继续工作。永远不返回的系统调用无法结束，只能在这里指出来。`KT_LOOP_END_SECONDS` 设置那 60 秒（等待中的调用是它的十倍），`0` 则什么都不结束。`kt run` 与 `kt resume` 也一样。
 
-`KT_LOOP_STALL_MS` 设置超过多久才算（`0` 是关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两笔之间至少隔多久。这项检查大约用掉一个 CPU 核心的 0.1%。
+`KT_LOOP_STALL_MS` 设置超过多久才算（`0` 是关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两条之间至少隔多久。这项检查大约用掉一个 CPU 核心的 0.1%。
 
 ## 让生物在自己的进程里运行
 

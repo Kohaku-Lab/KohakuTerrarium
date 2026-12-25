@@ -861,7 +861,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "Takes the place of the prompt it is built on",
 
   "studio.creature.modules.title": "What it uses",
-  "studio.creature.modules.empty": "Nothing yet. Click something on the left to add it.",
+  "studio.creature.modules.empty": "Nothing yet. What you click under “{add}” comes here.",
   "studio.creature.modules.remove": "Remove",
   "studio.creature.modules.convertOverride": "Set it for this creature",
   "studio.creature.modules.inheritedFrom": "Comes from the creature it is built on",
@@ -1188,7 +1188,7 @@ export default {
   // Stats tab
   "shell.stats.title": "Stats",
   "shell.stats.subtitle":
-    "Process-wide state at a glance. Live numbers refresh while this tab is open.",
+    "The state of KT at a glance, its machines included. Live numbers refresh while this tab is open.",
   "shell.stats.refresh": "Refresh",
   "shell.stats.storage": "Storage",
   "shell.stats.savedSessions": "Saved sessions",

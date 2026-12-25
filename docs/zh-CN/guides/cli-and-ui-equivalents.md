@@ -36,10 +36,11 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config spawn show/set` | 设置 → **行为** → 生物能生成多少生物 | ✅ |
 | `kt config node show/set` | 设置 → **行为** → **高级** → 生物在哪里运行 | ✅ |
 | `kt config logs show/set` | 设置 → **文件** → 日志 | ✅ |
+| `kt config compaction show/set` | 设置 → **模型** → 压缩用的模型、闲置时压缩 | ✅ |
 | `kt config moved` | **资源库** → **已安装**会标出文件夹不在了的链接包 | 只有命令行 |
 | `kt config show / path` | 设置 → **文件** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 文件 → 行 **编辑** | ✅ |
-| `kt setup` | 设置 → **认识 KT** | ✅ |
+| `kt setup` | 设置 → **供应商** → **连接模型**；课程在设置 → **认识 KT** | ✅ |
 | `kt config drive` | 设置 → 行为 → **高级** → **驱力** | ✅ |
 
 ## 会话（Sessions）
@@ -48,7 +49,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 |---|---|---|
 | `kt resume`（列表） | **历史** | ✅ |
 | `kt resume <session>` | 历史 → 行 → **继续** | ✅ |
-| `kt search <session> <query> --mode --agent -k` | 会话检视 → **搜索** 标签 | ✅ |
+| `kt search <session> <query> --mode --agent -k` | 会话 → **查看** → **搜索** 标签 | ✅ |
 | `kt embedding <session> --provider --model --dimensions` | 历史 → 行的菜单 → **建立向量索引**（或搜索标签里的提示） | ✅ |
 | `kt history search/index` | 和 `kt search`、`kt embedding` 相同 | ✅ |
 | `kt history rebuild` | 没有：会话必须在各处都关闭 | 🔧 |
