@@ -206,7 +206,9 @@ user is back: the next turn the user opens on the assignee (a new
 message, an edit or a regenerate) moves the Drive back to `active` and
 delivers it again with reason `resume`, behind that turn. An explicit
 resume or wake also ends it. A pause with any
-other reason, such as an explicit pause, is left alone.
+other reason, such as an explicit pause, is left alone. A stop also pauses
+the other Drives of that creature that would give it a further turn by
+themselves, whatever started the interrupted turn.
 
 ### Recovery is honest about uncertainty
 

@@ -92,6 +92,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "{path}의 이름이 이 디스크에는 너무 깁니다. 더 짧은 이름을 쓰세요.",
         "Der Name von {path} ist für diesen Datenträger zu lang. Wähle einen kürzeren.",
     ),
+    "The name of {path} has a line break or another invisible character, which Windows does not take. Leave it out.": (
+        "{path} 的名稱裡有換行或其他看不見的字元，Windows 不接受。請拿掉它。",
+        "{path} 的名称里有换行或其他看不见的字符，Windows 不接受。请去掉它。",
+        "{path} の名前に改行などの見えない文字があり、Windows では使えません。取り除いてください。",
+        "{path}의 이름에 줄바꿈이나 보이지 않는 다른 문자가 있어 Windows에서 쓸 수 없습니다. 빼 주세요.",
+        "Im Namen von {path} steht ein Zeilenumbruch oder ein anderes unsichtbares Zeichen, das Windows nicht annimmt. Lass es weg.",
+    ),
+    "Windows keeps the name of {path} for a device, so no file can be called that. Choose another name.": (
+        "{path} 這個名稱是 Windows 留給裝置用的，檔案不能這樣取名。請換一個名稱。",
+        "{path} 这个名称是 Windows 留给设备用的，文件不能这样取名。请换一个名称。",
+        "{path} の名前は Windows がデバイス用に確保しているため、ファイルには使えません。別の名前にしてください。",
+        "{path}의 이름은 Windows가 장치용으로 쓰는 이름이라 파일 이름으로 쓸 수 없습니다. 다른 이름을 고르세요.",
+        "Den Namen von {path} hält Windows für ein Gerät frei, so kann keine Datei heißen. Wähle einen anderen Namen.",
+    ),
     'Windows does not take the name of {path}. Leave out these characters: < > : " | ? *': (
         'Windows 不接受 {path} 這個名稱。請不要用這些字元：< > : " | ? *',
         'Windows 不接受 {path} 这个名称。请不要用这些字符：< > : " | ? *',

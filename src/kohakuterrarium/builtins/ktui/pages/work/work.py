@@ -199,7 +199,7 @@ class WorkPage:
     # -- keys -----------------------------------------------------------
 
     def can(self) -> frozenset[str]:
-        """What the keys do with the entry the list is on: ``read`` ``answer`` ``menu``
+        """What the keys do with the entry the list is on: ``read`` ``answer`` ``go_on`` ``menu``
         ``stop`` ``stop_holder`` ``background`` ``chat`` ``pause`` ``resume`` ``edit``
         ``new_goal`` ``scroll``.
         """
@@ -211,7 +211,8 @@ class WorkPage:
         if reading and kind == "ask":
             can |= {"answer"} if self.shell.interactions.find(rest) else set()
         elif reading and kind == "far":
-            can |= {"answer"} if self.shell.elsewhere.find(rest) else set()
+            there = self.shell.elsewhere.find(rest)
+            can |= {"go_on" if there.cut_off else "answer"} if there else set()
         elif reading and kind in ("drive", *NOTE_KINDS):
             can.add("menu")
         if kind in NOTE_KINDS:
@@ -302,7 +303,7 @@ class WorkPage:
         kind, _, rest = self.at.partition(":")
         if "read" in can:
             self._inside()
-        elif "answer" in can and kind == "far":
+        elif kind == "far" and can & {"answer", "go_on"}:
             self._start(shell.elsewhere.go(shell.elsewhere.find(rest)))
         elif "answer" in can:
             shell.interactions.open(shell.interactions.find(rest))

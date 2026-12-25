@@ -616,6 +616,11 @@ output, and lists of creatures show that creature as waiting. Where nobody can
 answer, the call waits until `timeout_s` passes. A spawner without permgate passes
 nothing on. Creatures started by a user are not affected.
 
+Switched on or off by the user in one creature, it keeps that as the user's choice for this
+creature and those it spawns: on, it asks also where the whole KT never asks, until that is said
+anew; off, it lets through what it asks about now. See
+[One creature](../guides/asking-before-changes.md#one-creature).
+
 The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies
 through the input loop. Headless deployments without a user surface

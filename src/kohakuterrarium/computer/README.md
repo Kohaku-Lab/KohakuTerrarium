@@ -181,6 +181,12 @@ picture is put together from the windows of the desk alone.
   a window that listens, with Ctrl, Shift and Alt set only for its thread; scrolls pages
   through UI Automation; and draws menus the driver gives no picture of. The pointer, the
   front and the keyboard of the user are not used.
+- **A borrowed pointer.** Programs written with Tk hear no posted click; the driver makes
+  one with the pointer there. `hand/own/pointer.py` puts it back where the user had it,
+  unless they moved it on, and what Windows tells meanwhile does not count as the user.
+- **Giving the front back.** A window that Windows only takes the front from by minimising
+  it is shown again at once. Until then the desk has it as it lay before, and the next
+  step waits for it.
 - **Keys and text** go through `hand/own/keyboard.py` first, as the driver calls keys sent
   that never arrived. A character that has a key is posted as that key, as MuseScore and
   games take nothing else; an input method leaves posted keys alone. Before a key that
@@ -198,14 +204,14 @@ picture is put together from the windows of the desk alone.
   sent back only after 0.4 seconds, as minimising one that still opens can end the
   program; it comes to the front only when the user has pressed nothing for a while.
 - **Without an effect.** `screen/effect.py` compares the window before and after `type`
-  and `key`, here, on a Linux desktop and on a phone; when nothing changed so far the
-  creature gets a sentence, and the list goes on. A caret alone is an effect only of a key
-  that moves it. A phone is compared at half its size in a picture stream of its own
-  (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux
-  `linux/hand/method.py` switches fcitx or ibus
-  to plain letters while keys are pressed. A phone is asked before `type` whether a text
-  field listens; one that was just tapped gets 0.6 seconds for it. Without a field the
-  creature is told whether the app showed anything of the keys, as a game does.
+  and `key`, here, on a Linux desktop and on a phone; when nothing changed within 1.5
+  seconds the creature gets a sentence, and the list goes on. A caret alone is an effect
+  only of a key that moves it. A phone is compared at half its size in a picture stream of
+  its own (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux
+  `linux/hand/method.py` switches fcitx or ibus to plain letters while keys are pressed. A
+  phone is asked before `type` whether a text field listens; one that was just tapped gets
+  the same time for it. Without a field the creature is told whether the app showed
+  anything of the keys, as a game does.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
@@ -341,8 +347,14 @@ connection of Remote Desktop from this computer to itself. It belongs to the use
 desk, and outlives sessions and KohakuTerrarium.
 
 - **The holder** (`windows/seat/holder/holder.ps1`) owns that connection in a window beyond
-  every monitor. Windows asks for the password in its own dialog; the script only names the
-  user. It is a process of its own, as each new connection costs a password, and is found
+  every monitor. First Windows tries by itself: it keeps the password of the user's own
+  sign-in for this, if seats were allowed by then. When that is refused, or the seat still
+  shows its lock screen after 20 seconds, the window comes to the front and Windows asks
+  for the password in its own dialog, once; the script only names the user. The question
+  gets the keyboard, as only a press of the user on "Open the seat" leads to it; where
+  Windows refuses that, the page says to click into the field first. A standard user
+  outside the group Remote Desktop Users never gets back into a seat that is signed in. The
+  holder is a process of its own, as each new connection may cost a password, and is found
   again by its number and start time. `sound.txt` tells it whether the seat is heard, and
   `holder.log` holds what it says. It ends when the connection does.
 - **The hand** (`windows/seat/hand/`) is started by the Explorer of the seat, which
@@ -361,7 +373,8 @@ desk, and outlives sessions and KohakuTerrarium.
   it gets characters. Any other program gets keys by their place, as Blender and MuseScore
   read nothing else. `hand/letters.py` gives the window the keyboard of a language without
   an input method meanwhile, if the user has one. If not, and the input method composes,
-  characters are sent, which Blender's console ignores. What changed nothing on the screen
+  it is closed meanwhile and characters are sent, which Blender's console ignores; an open
+  Japanese one would compose characters as well. What changed nothing on the screen
   is told, for `type` and for `key`.
 - **Not reached** are the questions of Windows for an administrator, which show on a desktop
   no program may touch.
@@ -369,11 +382,11 @@ desk, and outlives sessions and KohakuTerrarium.
 ### Repairing the seat
 
 - **Its files** lie in `computer/seat/` of the KT folder: `holder.json` (number and start time
-  of the holder), `holder.log` (`connected`, `signed in`, `ended <reason>` with the words of
-  Windows), `sound.txt`, `start.json` (what the hand is started with) and `fault.txt` (the
+  of the holder), `holder.log` (`asks`, `connected`, `signed in`, `locked`, `ended <reason>`
+  with the words of Windows), `sound.txt`, `start.json` (what the hand is started with) and `fault.txt` (the
   error of a hand that did not start; its last line is in the message of the creature).
 - **Ending the holder** leaves the programs of the seat running, but Windows draws nothing
-  for them until the user has typed the password again. Ending the hand costs nothing: the
+  for them until a new one is connected. Ending the hand costs nothing: the
   next use starts one. Changing any `.py` below `computer/` has the hand started anew.
 - **Without a seat**: `tests/unit/computer/windows/seat/`, and `holder.ps1 -Check` with the
   other parameters, which builds the window of the holder and connects nothing.
@@ -383,5 +396,5 @@ desk, and outlives sessions and KohakuTerrarium.
   program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
   processor of the computer busy. How many of them reach the panel is not measured.
 - **Not tried on a real seat**: the question for an administrator, the sound switch of the
-  holder, signing out, switching seats off, a lock, sleep, monitors that come and go, and
+  holder, switching seats off, a lock, sleep, monitors that come and go, and
   more than a few minutes of work with this hand.

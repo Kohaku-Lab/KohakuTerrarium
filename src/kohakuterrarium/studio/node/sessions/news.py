@@ -51,7 +51,8 @@ def _turn_of(creature: CreatureInfo) -> tuple[Any, ...]:
     open_ones = [question["id"] for question in turn.get("questions") or ()]
     times = turn.get("started_at"), turn.get("ended_at")
     stopped = [(drive["drive_id"], drive["at"]) for drive in creature.stopped_drives]
-    return turn.get("state"), *times, asked, open_ones, stopped
+    restart = (turn.get("restart") or {}).get("id")
+    return turn.get("state"), *times, asked, open_ones, stopped, restart
 
 
 def _turns(directory: OwnDirectory) -> dict[str, tuple[Any, ...]]:

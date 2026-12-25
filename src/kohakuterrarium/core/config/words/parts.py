@@ -314,19 +314,19 @@ WORDS: dict[str, tuple[str, ...]] = {
         "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
         "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
     ),
-    "What a sub-agent's model costs is not counted for the money limit: KT does not know its price.": (
-        "子代理的模型花的錢不算進金額上限：KT 不知道它的價格。",
-        "子代理的模型花的钱不算进金额上限：KT 不知道它的价格。",
-        "サブエージェントのモデルの費用は金額の上限に数えません：KT は価格を知りません。",
-        "하위 에이전트 모델의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다.",
-        "Was das Modell eines Subagenten kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht.",
+    "What the model of a sub-agent or a compaction costs is not counted for the money limit: KT does not know its price.": (
+        "子代理或壓縮的模型花的錢不算進金額上限：KT 不知道它的價格。",
+        "子代理或压缩的模型花的钱不算进金额上限：KT 不知道它的价格。",
+        "サブエージェントか圧縮のモデルの費用は金額の上限に数えません：KT は価格を知りません。",
+        "하위 에이전트나 압축 모델의 비용은 금액 한도에 포함되지 않습니다: KT가 가격을 모릅니다.",
+        "Was das Modell eines Subagenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: KT kennt den Preis nicht.",
     ),
-    "What a sub-agent's model costs is not counted for the money limit: a subscription pays for it.": (
-        "子代理的模型花的錢不算進金額上限：由訂閱支付。",
-        "子代理的模型花的钱不算进金额上限：由订阅支付。",
-        "サブエージェントのモデルの費用は金額の上限に数えません：サブスクリプションに含まれます。",
-        "하위 에이전트 모델의 비용은 금액 한도에 포함되지 않습니다: 구독으로 지불됩니다.",
-        "Was das Modell eines Subagenten kostet, zählt nicht für die Geldgrenze: Ein Abo bezahlt es.",
+    "What the model of a sub-agent or a compaction costs is not counted for the money limit: a subscription pays for it.": (
+        "子代理或壓縮的模型花的錢不算進金額上限：由訂閱支付。",
+        "子代理或压缩的模型花的钱不算进金额上限：由订阅支付。",
+        "サブエージェントか圧縮のモデルの費用は金額の上限に数えません：サブスクリプションに含まれます。",
+        "하위 에이전트나 압축 모델의 비용은 금액 한도에 포함되지 않습니다: 구독으로 지불됩니다.",
+        "Was das Modell eines Subagenten oder einer Verdichtung kostet, zählt nicht für die Geldgrenze: Ein Abo bezahlt es.",
     ),
     "What {name} costs is not counted for the money limit: KT does not know its price.": (
         "{name} 花的錢不算進金額上限：KT 不知道它的價格。",

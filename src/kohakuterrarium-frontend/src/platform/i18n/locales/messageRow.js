@@ -113,6 +113,12 @@ export default {
       "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts.",
     "chat.fileNote.callsAsText":
       "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them.",
+    "chat.fileNote.notInBranchWere":
+      "Not in this branch: {names}. They were in the team at that moment, but the first session does not know how they were set up.",
+    "chat.fileNote.notInBranchMaybe":
+      "Not in this branch: {names}. They left the team, and the first session does not know when.",
+    "chat.fileNote.notInBranchMachines":
+      "Not in this branch: what the team had on {machines}. The files of that are gone.",
     "chat.fileNote.folderGone":
       "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
@@ -167,11 +173,11 @@ export default {
     "chat.fileNote.notCountedPrice":
       "KT does not know the price of {model}, so what it costs is not counted for the money limit.",
     "chat.fileNote.notCountedPriceBy":
-      "A sub-agent used a model whose price KT does not know. What that costs is not counted for the money limit.",
+      "A sub-agent or a compaction used a model whose price KT does not know. What that costs is not counted for the money limit.",
     "chat.fileNote.notCountedSubscription":
       "Your subscription pays for {model}, so nothing of it is counted for the money limit.",
     "chat.fileNote.notCountedSubscriptionBy":
-      "A sub-agent used a model that your subscription pays for. Nothing of that is counted for the money limit.",
+      "A sub-agent or a compaction used a model that your subscription pays for. Nothing of that is counted for the money limit.",
     "chat.stopped.max_turns": "The creature has ended: it reached the limit of its turns ({count})",
     "chat.stopped.max_tokens": "The creature has ended: it reached its limit of {limit} tokens",
     "chat.stopped.max_duration":
@@ -287,6 +293,12 @@ export default {
       "這則訊息大約有 {size} Token，對 {model} 的 {room} Token 上下文來說一次太多了。生物會拿到開頭、結尾，以及存有全文的檔案位置，可以分段讀。",
     "chat.fileNote.callsAsText":
       "{model} 在它執行的地方不接受工具呼叫，所以 KT 讓它用文字寫出呼叫。效果比不上能直接呼叫工具的模型。",
+    "chat.fileNote.notInBranchWere":
+      "這個分支裡沒有 {names}。那時牠們在團隊裡，但原本的工作階段沒有記下牠們的設定。",
+    "chat.fileNote.notInBranchMaybe":
+      "這個分支裡沒有 {names}。牠們已離開團隊，但原本的工作階段沒有記下是什麼時候。",
+    "chat.fileNote.notInBranchMachines":
+      "這個分支裡沒有團隊在 {machines} 上的部分，那些檔案已經不在了。",
     "chat.fileNote.folderGone":
       "工作資料夾 {folder} 不在了。在它回來或換一個之前，這隻生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
@@ -333,10 +345,11 @@ export default {
     "chat.stopped.goOn": "再加 ${more} 繼續",
     "chat.row.moreAllowed": "你提高了上限，生物會接著做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的價格，所以它花的錢不算進金額上限。",
-    "chat.fileNote.notCountedPriceBy": "有子代理用了 KT 不知道價格的模型。那些花費不算進金額上限。",
+    "chat.fileNote.notCountedPriceBy":
+      "有子代理或壓縮用了 KT 不知道價格的模型。那些花費不算進金額上限。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的訂閱支付，所以完全不算進金額上限。",
     "chat.fileNote.notCountedSubscriptionBy":
-      "有子代理用了由你的訂閱支付的模型。那些完全不算進金額上限。",
+      "有子代理或壓縮用了由你的訂閱支付的模型。那些完全不算進金額上限。",
     "chat.stopped.max_turns": "生物已結束：已達 {count} 輪的上限",
     "chat.stopped.max_tokens": "生物已結束：已達 {limit} 個 Token 的上限",
     "chat.stopped.max_duration": "生物已結束：已達工作時間上限 {seconds} 秒",
@@ -450,6 +463,12 @@ export default {
       "这条消息大约有 {size} Token，对 {model} 的 {room} Token 上下文来说一次太多了。生物会拿到开头、结尾，以及存有全文的文件位置，可以分段读。",
     "chat.fileNote.callsAsText":
       "{model} 在它运行的地方不接受工具调用，所以 KT 让它用文字写出调用。效果比不上能直接调用工具的模型。",
+    "chat.fileNote.notInBranchWere":
+      "这个分支里没有 {names}。那时它们在团队里，但原来的会话没有记下它们的设置。",
+    "chat.fileNote.notInBranchMaybe":
+      "这个分支里没有 {names}。它们已离开团队，但原来的会话没有记下是什么时候。",
+    "chat.fileNote.notInBranchMachines":
+      "这个分支里没有团队在 {machines} 上的部分，那些文件已经不在了。",
     "chat.fileNote.folderGone":
       "工作文件夹 {folder} 不在了。在它回来或换一个之前，这只生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这只生物现在没有 MCP 服务器“{server}”可用。",
@@ -495,10 +514,11 @@ export default {
     "chat.stopped.goOn": "再加 ${more} 继续",
     "chat.row.moreAllowed": "你提高了上限，生物会接着做下去。",
     "chat.fileNote.notCountedPrice": "KT 不知道 {model} 的价格，所以它花的钱不算进金额上限。",
-    "chat.fileNote.notCountedPriceBy": "有子代理用了 KT 不知道价格的模型。那些花费不算进金额上限。",
+    "chat.fileNote.notCountedPriceBy":
+      "有子代理或压缩用了 KT 不知道价格的模型。那些花费不算进金额上限。",
     "chat.fileNote.notCountedSubscription": "{model} 由你的订阅支付，所以完全不算进金额上限。",
     "chat.fileNote.notCountedSubscriptionBy":
-      "有子代理用了由你的订阅支付的模型。那些完全不算进金额上限。",
+      "有子代理或压缩用了由你的订阅支付的模型。那些完全不算进金额上限。",
     "chat.stopped.max_turns": "生物已结束：已达 {count} 轮的上限",
     "chat.stopped.max_tokens": "生物已结束：已达 {limit} 个 Token 的上限",
     "chat.stopped.max_duration": "生物已结束：已达工作时间上限 {seconds} 秒",
@@ -618,6 +638,12 @@ export default {
       "このメッセージは約 {size} トークンあり、{model} の {room} トークンのコンテキストには一度に多すぎます。クリーチャーには冒頭と末尾、そして全文を収めたファイルの場所が渡され、分けて読めます。",
     "chat.fileNote.callsAsText":
       "{model} は今の実行環境ではツール呼び出しを受け付けないため、KT は呼び出しをテキストで書かせます。ツールに対応したモデルほどうまくは動きません。",
+    "chat.fileNote.notInBranchWere":
+      "この分岐に {names} はいません。その時点ではチームにいましたが、元のセッションに設定が残っていません。",
+    "chat.fileNote.notInBranchMaybe":
+      "この分岐に {names} はいません。チームを離れていますが、いつ離れたかは元のセッションに残っていません。",
+    "chat.fileNote.notInBranchMachines":
+      "この分岐には、チームが {machines} に持っていた部分がありません。そのファイルはもうありません。",
     "chat.fileNote.folderGone":
       "作業フォルダー {folder} がありません。フォルダーが元に戻るか、別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
@@ -670,11 +696,11 @@ export default {
     "chat.fileNote.notCountedPrice":
       "KT は {model} の価格を知らないため、その費用は金額の上限に数えません。",
     "chat.fileNote.notCountedPriceBy":
-      "サブエージェントが、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
+      "サブエージェントか圧縮が、KT が価格を知らないモデルを使いました。その費用は金額の上限に数えません。",
     "chat.fileNote.notCountedSubscription":
       "{model} の費用はサブスクリプションに含まれるため、金額の上限にはまったく数えません。",
     "chat.fileNote.notCountedSubscriptionBy":
-      "サブエージェントが、サブスクリプションに含まれるモデルを使いました。その分は金額の上限に数えません。",
+      "サブエージェントか圧縮が、サブスクリプションに含まれるモデルを使いました。その分は金額の上限に数えません。",
     "chat.stopped.max_turns": "クリーチャーは終了しました：{count} ターンの上限に達しました",
     "chat.stopped.max_tokens": "クリーチャーは終了しました：{limit} トークンの上限に達しました",
     "chat.stopped.max_duration":
@@ -795,6 +821,12 @@ export default {
       "이 메시지는 약 {size} 토큰으로, {model}의 컨텍스트 {room} 토큰에는 한 번에 너무 많습니다. 크리처는 앞부분과 끝부분, 그리고 전체가 담긴 파일의 위치를 받아 나누어 읽을 수 있습니다.",
     "chat.fileNote.callsAsText":
       "{model}은(는) 지금 실행되는 곳에서 도구 호출을 지원하지 않아, KT가 호출을 텍스트로 쓰게 합니다. 도구 호출을 지원하는 모델만큼 잘 작동하지는 않습니다.",
+    "chat.fileNote.notInBranchWere":
+      "이 분기에 없음: {names}. 그때는 팀에 있었지만 원래 세션에 설정이 남아 있지 않습니다.",
+    "chat.fileNote.notInBranchMaybe":
+      "이 분기에 없음: {names}. 팀을 떠났지만 언제 떠났는지 원래 세션에 남아 있지 않습니다.",
+    "chat.fileNote.notInBranchMachines":
+      "이 분기에는 팀이 {machines}에 두었던 부분이 없습니다. 그 파일은 이제 없습니다.",
     "chat.fileNote.folderGone":
       "작업 폴더 {folder}이(가) 없습니다. 폴더가 다시 생기거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
@@ -847,11 +879,11 @@ export default {
     "chat.fileNote.notCountedPrice":
       "KT는 {model}의 가격을 몰라서, 그 비용은 금액 한도에 포함되지 않습니다.",
     "chat.fileNote.notCountedPriceBy":
-      "하위 에이전트가 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
+      "하위 에이전트나 압축이 KT가 가격을 모르는 모델을 사용했습니다. 그 비용은 금액 한도에 포함되지 않습니다.",
     "chat.fileNote.notCountedSubscription":
       "{model}은(는) 구독으로 지불되므로 금액 한도에 전혀 포함되지 않습니다.",
     "chat.fileNote.notCountedSubscriptionBy":
-      "하위 에이전트가 구독으로 지불되는 모델을 사용했습니다. 그 사용량은 금액 한도에 포함되지 않습니다.",
+      "하위 에이전트나 압축이 구독으로 지불되는 모델을 사용했습니다. 그 사용량은 금액 한도에 포함되지 않습니다.",
     "chat.stopped.max_turns": "크리처가 종료되었습니다: 턴 한도({count})에 도달했습니다",
     "chat.stopped.max_tokens": "크리처가 종료되었습니다: 토큰 한도({limit})에 도달했습니다",
     "chat.stopped.max_duration":
@@ -977,6 +1009,12 @@ export default {
       "Diese Nachricht hat etwa {size} Tokens, zu viel auf einmal für die {room} Tokens Kontext von {model}. Die Kreatur bekommt ihren Anfang, ihr Ende und den Ort einer Datei mit dem ganzen Text, die sie in Teilen lesen kann.",
     "chat.fileNote.callsAsText":
       "{model} nimmt dort, wo es läuft, keine Werkzeugaufrufe an. KT lässt das Modell sie deshalb als Text schreiben. Das klappt schlechter als mit einem Modell, das sie annimmt.",
+    "chat.fileNote.notInBranchWere":
+      "Nicht in diesem Zweig: {names}. Sie waren damals im Team, aber die erste Sitzung weiß nicht, wie sie eingerichtet waren.",
+    "chat.fileNote.notInBranchMaybe":
+      "Nicht in diesem Zweig: {names}. Sie haben das Team verlassen, und die erste Sitzung weiß nicht, wann.",
+    "chat.fileNote.notInBranchMachines":
+      "Nicht in diesem Zweig: was das Team auf {machines} hatte. Die Dateien davon sind weg.",
     "chat.fileNote.folderGone":
       "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
@@ -1032,11 +1070,11 @@ export default {
     "chat.fileNote.notCountedPrice":
       "KT kennt den Preis von {model} nicht. Was es kostet, zählt deshalb nicht für die Geldgrenze.",
     "chat.fileNote.notCountedPriceBy":
-      "Ein Subagent hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
+      "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, dessen Preis KT nicht kennt. Diese Kosten zählen nicht für die Geldgrenze.",
     "chat.fileNote.notCountedSubscription":
       "{model} bezahlt dein Abo, deshalb zählt nichts davon für die Geldgrenze.",
     "chat.fileNote.notCountedSubscriptionBy":
-      "Ein Subagent hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
+      "Ein Subagent oder eine Verdichtung hat ein Modell benutzt, das dein Abo bezahlt. Nichts davon zählt für die Geldgrenze.",
     "chat.stopped.max_turns": "Die Kreatur ist beendet: Rundengrenze ({count}) erreicht",
     "chat.stopped.max_tokens": "Die Kreatur ist beendet: Grenze von {limit} Tokens erreicht",
     "chat.stopped.max_duration":

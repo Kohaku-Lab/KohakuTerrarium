@@ -822,7 +822,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             inside.append(Text(error, tone=tone))
         if body is not None:
             inside.append(body)
-        elif output.strip() and output.strip() != error.strip():
+        elif output.strip() and not error.strip().endswith(output.strip()):
             inside.append(output_box(output))
         how = {"status": status, "summary": summary, "trailer": duration(took)}
         if cell is None:

@@ -87,7 +87,12 @@ describe("an error in the chat", () => {
     const goOn = vi.spyOn(terrariumAPI, "goOn").mockResolvedValue({})
     const processing = ref(false)
     const creature = ref({ creature_id: "ann-1" })
-    const way = useMoreAllowed({ messages: ref(messages), processing, sessionId: () => "s", creature })
+    const way = useMoreAllowed({
+      messages: ref(messages),
+      processing,
+      sessionId: () => "s",
+      creature,
+    })
     const global = { provide: { [AFTER_LIMIT]: way } }
     const rows = messages.map((message) =>
       mount(ChatMessage, { props: { message, messageIdx: 0, tabId: "main" }, global }),

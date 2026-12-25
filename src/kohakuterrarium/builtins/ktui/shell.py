@@ -28,6 +28,7 @@ from kohakuterrarium.builtins.ktui.around.kt import Kt
 from kohakuterrarium.builtins.ktui.around.looks import Pictures
 from kohakuterrarium.builtins.ktui.around.made import Made
 from kohakuterrarium.builtins.ktui.around.pearls import Pearls
+from kohakuterrarium.builtins.ktui.asks import Asks
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 import kohakuterrarium.builtins.ktui.frame.data as data
@@ -145,6 +146,7 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.asks = Asks(self)
         self.gone = Gone(self)
         self.converter = ConverterOffer(self)
         self.settings = Settings(self)

@@ -159,6 +159,9 @@ WORDS = {
     "Forked at event {event} → {path}\nResume with: kt resume {path}": (
         "Bei Ereignis {event} abgezweigt → {path}\nFortsetzen mit: kt resume {path}"
     ),
+    "Not in the fork: {names}. It says why.": (
+        "Nicht in der Abzweigung: {names}. Warum, steht in ihr."
+    ),
     # /btw, /channels, /jobs
     "Use --continue, --open, or --stop with a side conversation job ID": (
         "Nach --continue, --open oder --stop gehört die Aufgaben-ID eines Nebengesprächs"
@@ -587,6 +590,9 @@ WORDS = {
     "note: {text}": "Hinweis: {text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual: jetzt eine Runde; die nächste weckt /goal resume"
+    ),
+    "goes on by itself until it is reached; /goal pause holds it": (
+        "macht von selbst weiter, bis es erreicht ist; /goal pause hält es an"
     ),
     "(+{n} more)": "(und {n} weitere)",
     "{n} other live drive stays assigned here: {drives}; pause or cancel it with /goal pause|cancel <id>": "{n} weiterer offener Drive bleibt hier: {drives}; pausieren oder abbrechen mit /goal pause|cancel <id>",

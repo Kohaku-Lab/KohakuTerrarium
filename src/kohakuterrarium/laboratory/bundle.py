@@ -50,18 +50,21 @@ def read_folder(root: Path) -> dict[str, bytes]:
     for entry in root.rglob("*"):
         if any(part in _SKIP_NAMES for part in entry.relative_to(root).parts):
             continue
-        if not entry.is_file():
-            continue
-        size = entry.stat().st_size
-        if size > MAX_BUNDLE_FILE_BYTES:
-            raise DeployError(
-                f"file {entry.relative_to(root)} exceeds {MAX_BUNDLE_FILE_BYTES} bytes; "
-                "chunked upload not yet supported"
-            )
-        files[entry.relative_to(root).as_posix()] = entry.read_bytes()
+        if entry.is_file():
+            files[entry.relative_to(root).as_posix()] = read_file(entry)
     if not files:
         raise DeployError(f"no files found under {root}")
     return files
+
+
+def read_file(path: Path) -> bytes:
+    """The content of ``path``, which must be small enough for one request."""
+    if path.stat().st_size > MAX_BUNDLE_FILE_BYTES:
+        most = MAX_BUNDLE_FILE_BYTES // 1024
+        raise DeployError(
+            f"{path} is larger than {most} KB and cannot be sent to another machine."
+        )
+    return path.read_bytes()
 
 
 def wire_files(files: Mapping[str, bytes]) -> WireFiles:
@@ -168,6 +171,7 @@ __all__ = [
     "in_requests",
     "name_of_files",
     "push_bundle",
+    "read_file",
     "read_folder",
     "wire_files",
 ]

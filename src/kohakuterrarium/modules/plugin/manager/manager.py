@@ -216,13 +216,19 @@ class PluginManager(
             plugin = self.get_plugin(name)
             if isinstance(plugin, BasePlugin):
                 self.guards.look_at(plugin)
-                if by_hand:
-                    self.ask(plugin, "turned_on_by_hand")
+            self._told_by_hand(name, "turned_on_by_hand", by_hand)
             self._notify_selection_change()
             return True
+        self._told_by_hand(name, "turned_on_by_hand", by_hand)
         return any(getattr(p, "name", "") == name for p in self._plugins)
 
-    def disable(self, name: str) -> bool:
+    def _told_by_hand(self, name: str, hook: str, by_hand: bool) -> None:
+        plugin = self.get_plugin(name)
+        if by_hand and isinstance(plugin, BasePlugin):
+            self.ask(plugin, hook)
+
+    def disable(self, name: str, *, by_hand: bool = True) -> bool:
+        """Disable a plugin; ``by_hand`` as in :meth:`enable`."""
         for p in self._plugins:
             if getattr(p, "name", "") == name:
                 if self.ask(p, "refuses_disable"):
@@ -237,6 +243,7 @@ class PluginManager(
                     raise
                 logger.info("Plugin disabled", plugin_name=name)
                 self.guards.forget(name)
+                self._told_by_hand(name, "turned_off_by_hand", by_hand)
                 if changed:
                     self.ask(p, "on_disable")
                     self._notify_selection_change()

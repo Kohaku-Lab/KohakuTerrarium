@@ -410,7 +410,7 @@ info = await service.add_creature(cfg, on_node="worker-gpu-1")
 
 ## 多節點生態瓶
 
-一個*生態瓶*可以有分散在好幾台 worker 上的生物，用頻道連在一起。配方檔案裡（目前）不能寫每隻生物在哪一台；頁面的**執行位置**（或 `apply_recipe(..., on_node="worker-1")`）會把整份配方放到一台 worker 上，工作階段也存在那裡。同一份配方可以在好幾台 worker 上執行：一個生物 id 同一時間只在一台上使用，第二個團隊會得到帶編號的 id（`coder_2`）。要讓一個生態瓶跨越好幾台，請在程式裡一隻一隻建立：
+一個*生態瓶*可以有分散在好幾台 worker 上的生物，用頻道連在一起。配方檔案裡（目前）不能寫每隻生物在哪一台；頁面的**執行位置**（或 `apply_recipe(..., on_node="worker-1")`）會把整份配方放到一台 worker 上，工作階段也存在那裡。它的生物和寫到的檔案會一起過去，放在配方資料夾旁邊的也會（`base_config: ../moss`）；超過 512 KB 的檔案送不過去，錯誤會說是哪一個。同一份配方可以在好幾台 worker 上執行：一個生物 id 同一時間只在一台上使用，第二個團隊會得到帶編號的 id（`coder_2`）。要讓一個生態瓶跨越好幾台，請在程式裡一隻一隻建立：
 
 <!-- kt-docs: not run: needs a connected worker -->
 ```python
@@ -489,8 +489,8 @@ POST /api/sessions/{primary_sid}/resume
 
 生物改動之前要不要詢問（包括**全部允許，之後不再問**），以及可以生成多少生物，是整個 KT 的設定。它們在主機上，
 有變化時每個 worker 一兩秒內會跟上；離線時沿用最後聽到的。worker 那台電腦自己的同名設定，只對單獨在那裡執行的
-KohakuTerrarium 有效。在 worker 上的生物的問題裡選**全部允許**，對所有機器有效；在那樣的生物上打開 `permgate`，
-所有生物都會再詢問。主機或 worker 的 KohakuTerrarium 較舊時，worker 使用自己電腦上的設定。
+KohakuTerrarium 有效。在 worker 上的生物的問題裡選**全部允許**，對所有機器有效；
+你[為一隻生物選的](asking-before-changes.md#單一生物)只對那一隻有效，不論它在哪台機器上執行。主機或 worker 的 KohakuTerrarium 較舊時，worker 使用自己電腦上的設定。
 
 ## worker 離線時
 

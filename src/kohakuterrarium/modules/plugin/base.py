@@ -616,8 +616,18 @@ class BasePlugin(UIOwnerMixin):
         return self.get_options()
 
     def turned_on_by_hand(self) -> None:
-        """A user switched this plugin on in a running creature; ``on_load`` follows."""
+        """A user switched this plugin on in a running creature, also when it was on;
+        ``on_load`` follows when it was not loaded."""
         return None
+
+    def turned_off_by_hand(self) -> None:
+        """A user switched this plugin off in a running creature, also when it was off."""
+        return None
+
+    def is_kept_on_by_hand(self) -> bool:
+        """Whether a creature that this one spawns has this plugin on by the user's hand
+        too."""
+        return False
 
     def standing(self) -> str:
         """What a page says beside this plugin of its state now: a key that it has

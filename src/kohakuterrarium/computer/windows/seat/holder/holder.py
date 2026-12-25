@@ -2,6 +2,7 @@
 
 import asyncio
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
@@ -20,6 +21,11 @@ ASK_EVERY_S = 0.3
 ANSWER_S = 600.0
 _HIDDEN, _APART, _GROUP = 0x08000000, 0x01000000, 0x200
 NOT_OPENED = "the question for the password was closed, or the password was wrong"
+LOCKED = (
+    "Windows does not let this account back into its seat, which is still signed in: the "
+    "account may not sign in with Remote Desktop. An administrator can add it to the group "
+    "Remote Desktop Users; or sign the seat out, which ends its programs, and open it anew"
+)
 NO_ANSWER = "nobody answered the question for the password"
 HELD_ELSEWHERE = "another program shows the second seat now; close it there first"
 
@@ -27,7 +33,7 @@ HELD_ELSEWHERE = "another program shows the second seat now; close it there firs
 class Holder:
     """The program that shows the seat to nobody.
 
-    It outlives KohakuTerrarium, as each new connection costs the user a password.
+    It outlives KohakuTerrarium, as each new connection may cost the user a password.
     What it is told and what it says lie in ``folder``.
     """
 
@@ -52,8 +58,11 @@ class Holder:
     def mute(self, on: bool) -> None:
         write_atomic(self._wish, b"muted" if on else b"heard")
 
-    async def connect(self) -> int:
-        """Let Windows ask for the password, and return the session of the seat."""
+    async def connect(self, needs_click: Callable[[], None]) -> int:
+        """Have Windows sign the seat in, which may ask for the password; its session.
+
+        ``needs_click`` is called when Windows keeps the keyboard from its question.
+        """
         if seat := sessions.connected_seat():
             return seat
         self.end()
@@ -63,20 +72,30 @@ class Holder:
         began = sessions.began(process.pid)
         write_json(self._known, {"process": process.pid, "began": began})
         try:
-            return await asyncio.wait_for(self._connected(process), ANSWER_S)
+            return await asyncio.wait_for(
+                self._connected(process, needs_click), ANSWER_S
+            )
         except asyncio.TimeoutError:
             raise PlaceUnavailableError(NO_ANSWER) from None
         finally:
             if sessions.connected_seat() is None:
                 process.kill()
 
-    async def _connected(self, process: subprocess.Popen) -> int:
+    async def _connected(
+        self, process: subprocess.Popen, needs_click: Callable[[], None]
+    ) -> int:
+        told = False
         while True:
             said = self._said.read_text("utf-8")
+            if "without the keyboard" in said and not told:
+                told = True
+                needs_click()
             seat = sessions.connected_seat()
             if seat and "signed in" in said:
                 return seat
             if process.poll() is not None:
+                if "locked" in self._said.read_text("utf-8"):
+                    raise PlaceUnavailableError(LOCKED)
                 raise PlaceUnavailableError(HELD_ELSEWHERE if seat else NOT_OPENED)
             await asyncio.sleep(ASK_EVERY_S)
 

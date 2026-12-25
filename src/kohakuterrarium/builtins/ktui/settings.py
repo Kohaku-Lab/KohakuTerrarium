@@ -408,6 +408,8 @@ class Settings:
         if name == "asking":
             ask = not kept.now(ASKING)["ask"]
             await kept.save(ASKING, {"ask": ask})
+            self.shell.asks.forget()
+            await self.shell.asks.load(self.shell.focused)
             said = (
                 say("creatures ask before they change something, in new sessions")
                 if ask

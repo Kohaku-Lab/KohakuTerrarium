@@ -618,7 +618,7 @@ class SubAgent:
 
     async def whole_cost(self) -> dict[str, float]:
         """What this run has cost so far, in the shape of ``llm.cost``."""
-        return cost_fields(self._spent)
+        return cost_fields(self._spent) or no_cost()
 
     def _count(self, used: dict[str, Any]) -> None:
         """Add what a request used, with its price, to what this run spent."""
