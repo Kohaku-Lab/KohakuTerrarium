@@ -12,6 +12,7 @@ from kohakuterrarium.llm.profiles.api_keys import list_api_keys
 from kohakuterrarium.modules.chat_app.abilities import STREAM
 from kohakuterrarium.modules.chat_app.base import NotNow
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.gems import ops, view
 from kohakuterrarium.studio.gems.places import places as places_module
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.testing.chat_app import FakeChatApp
@@ -25,6 +26,8 @@ PIXEL = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAA"
     "AABJRU5ErkJggg=="
 )
+
+YES = {"text": "yes"}
 
 
 class Talk:
@@ -224,6 +227,26 @@ async def test_results_ring_at_their_time_and_are_seen(talk, ruby, life):  # noq
     await life.pass_time(10 * HOUR)
     await talk.shown("Ruby: at night")
     assert talk.chat.texts("dm").count("Ruby: at night") == 1
+
+
+async def test_a_question_that_is_over_is_not_sent_in_the_morning(
+    talk,
+    ruby,  # noqa: F811
+    life,  # noqa: F811
+):
+    await life.pass_time(13 * HOUR)
+    asks = [call("ask", title=title) for title in ("Water it?", "Feed it?")]
+    talk.minds.gem = ["\n".join(asks), "I asked.", "I water it."]
+    ruby.wake_now()
+    await life.settled()
+    water, feed = view.questions(ruby)
+    assert view.row(ruby)["unopened_results"] == 2
+    await ops.user_answers(ruby, question=water["id"], action="submit", values=YES)
+    await life.settled()
+    assert view.row(ruby)["unopened_results"] == 1
+    await life.pass_time(10 * HOUR)
+    await talk.shown("Ruby: Feed it?")
+    assert "Ruby: Water it?" not in talk.chat.texts("dm")
 
 
 async def test_a_command_of_kt_is_done_once(talk, ruby):  # noqa: F811

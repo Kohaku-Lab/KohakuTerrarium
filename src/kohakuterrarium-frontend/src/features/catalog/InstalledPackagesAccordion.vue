@@ -45,7 +45,7 @@
 
           <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'tight:w-full tight:pl-7'" @click.stop>
             <el-switch :aria-label="t('library.ui.allow', { name: pkg.name })" v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
-            <button v-if="pkg.editable && !pkg.missing && !compact && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
+            <button v-if="pkg.editable && !pkg.missing && hasStudio && !elsewhere" type="button" class="btn-ghost !kt-text-body" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box kt-text-body mr-1" />
               {{ t("library.openStudio") }}
             </button>
@@ -129,8 +129,7 @@ const props = defineProps({
 defineEmits(["update", "uninstall", "edit-files", "open-studio", "run"])
 
 const auth = useAuthStore()
-// The compact shell has no Studio.
-const { compact } = useShellKind()
+const { hasStudio } = useShellKind()
 const { t, describe } = useI18n()
 
 // Empty array — accordion starts fully collapsed.  Multi-open mode is

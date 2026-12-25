@@ -1,11 +1,13 @@
 """What KT asks of a converter; each call blocks."""
 
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Protocol
-
-from PIL import Image
+from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.core.given.played.recording import Loudness, Recording
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 # Kinds of files that are opened. Playlists are not among them: they name other files.
 FORMATS = (
@@ -23,6 +25,12 @@ class Converter(Protocol):
     def about(self, path: Path) -> Recording:
         """What the file is."""
 
+    def samples(
+        self, path: Path, start: float, seconds: float
+    ) -> Iterator[tuple[int, Any]]:
+        """The sound of a part in pieces: the samples a second, and an array of numbers
+        from -1 to 1 with a row per channel."""
+
     def loudness(self, path: Path, start: float, seconds: float) -> Loudness | None:
         """How loud a part of it is, by EBU R 128."""
 
@@ -33,7 +41,7 @@ class Converter(Protocol):
 
     def pictures(
         self, path: Path, times: list[float], side: int
-    ) -> list[tuple[float, Image.Image]]:
+    ) -> "list[tuple[float, Image.Image]]":
         """The pictures at ``times``, no larger than ``side`` and upright."""
 
     def mp4(self, path: Path, start: float, seconds: float, bits: int) -> bytes:

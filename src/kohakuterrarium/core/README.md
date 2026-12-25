@@ -17,7 +17,7 @@ concerns stay at the top level.
 | `config/`             | `load` (`load_agent_config` / `build_agent_config`), `types` (`AgentConfig`, …), `merge`, `serde`, `resolve` |
 | `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `ending` (how a call ended, for everybody who hears of it), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
 | `tools/`              | `settle` (arguments as the tool takes them), `dispatch` (pre-dispatch policy), `results` (what the model and the plugins hear of ended calls), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context`; see `tools/README.md` |
-| `given/`              | `part` (what a model gets of a file), `files` (pictures and files kept with the session), `reader` (`GivenFiles`: puts them into a request), `unseen` (pictures for a model that sees none) |
+| `given/`              | `part` (what a model gets of a file), `long_text` (what it gets of a message too long for it), `files` (pictures and files kept with the session), `reader` (`GivenFiles`: puts them into a request), `unseen` (pictures for a model that sees none), `own` (calls of a fork on its own copies), `carried` (what a waiting message has beside its words) |
 | `known_files/`        | `record` (`KnownFiles`: files a conversation named, also after compaction), `reading` (paths in text), `handover` (the line about files below a task or message) |
 | `ways.py`             | By which way a message came, told to the creature when it changes                                        |
 | `events.py`           | `TriggerEvent`, `EventType`, constructors (`create_tool_complete_event`, …)                              |

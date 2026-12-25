@@ -328,6 +328,8 @@ class GemPlaces:
         for result in self._gem.folder.results:
             if result["id"] not in waiting:
                 continue
+            if self._gem.desk.is_over(result):
+                continue
             if result["ring_at"] > now:
                 later.append(result)
                 continue

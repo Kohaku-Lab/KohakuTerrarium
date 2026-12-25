@@ -195,8 +195,8 @@ def test_a_word_nobody_translated_stays_and_a_number_chooses_its_sentence():
 @pytest.mark.parametrize(
     ("answer", "shown"),
     [
-        (Answer("option", "gern", options=("Ton", "Kork")), "Ton, Kork · gern"),
-        (Answer("yes", "bald", pressed=True), "ja · bald"),
+        (Answer("option", "gern", options=("Ton", "Kork")), "Ton, Kork\ngern"),
+        (Answer("yes", "bald", pressed=True), "ja\nbald"),
         (Answer("no"), "nicht jetzt"),
         (Answer("text", "yesterday"), "yesterday"),
     ],

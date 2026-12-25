@@ -59,6 +59,7 @@ _NOTES = {
     "keys": "e.g. ctrl+s, or a row of them: ctrl+a delete 7 shift+g",
     "text": "To type, to open, or to click on instead of x and y",
     "arguments": "For the program an open step starts",
+    "seconds": "How long listen records what plays, beside the steps after it",
 }
 
 
@@ -96,7 +97,8 @@ class ComputerDoTool(ComputerTool):
         )
 
     def properties(self) -> dict[str, Any]:
-        there = self._kinds() if self._kinds is not None else KINDS
+        there = self._kinds() if self._kinds is not None else frozenset(KINDS)
+        fields = {name for kind in there for name in KINDS[kind].fields}
         return {
             "steps": {
                 "type": "array",
@@ -109,7 +111,7 @@ class ComputerDoTool(ComputerTool):
                             "type": "string",
                             "enum": [kind for kind in KINDS if kind in there],
                         },
-                        **{name: _field(name) for name in FIELDS},
+                        **{name: _field(name) for name in FIELDS if name in fields},
                     },
                     "required": ["do"],
                 },
@@ -165,6 +167,7 @@ class ComputerDoTool(ComputerTool):
             done.look,
             reader,
             extra=report.pictures,
+            sounds=report.sounds,
         )
 
 

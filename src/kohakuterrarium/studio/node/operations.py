@@ -83,6 +83,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.manage.afar.there": (
         (
             "manage.answer",
+            "manage.changed",
             "manage.graphs",
             "manage.heard",
             "manage.letter",
@@ -131,12 +132,17 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.raising.ops": (
         (
             "raising.before",
+            "raising.compare",
+            "raising.end_comparison",
             "raising.forget",
+            "raising.generations",
+            "raising.go_back",
             "raising.look",
             "raising.marks",
             "raising.open",
             "raising.rename",
             "raising.restore",
+            "raising.say_to_both",
             "raising.start_over",
             "raising.work_in",
         ),
@@ -234,6 +240,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "rooms.find",
             "rooms.read",
             "rooms.states",
+            "rooms.stop",
         ),
         (),
     ),

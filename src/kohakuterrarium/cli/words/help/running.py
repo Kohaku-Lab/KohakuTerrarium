@@ -93,7 +93,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Wo du mit ihr sprichst. ktui: wie zuletzt; cli: im laufenden Terminal; tui: Vollbild; plain: Standardein- und -ausgabe; none: ohne Oberfläche, nur ihre eigenen Module. Ohne Angabe entscheidet die Konfiguration der Kreatur. Ohne Terminal sind die Zeilen der Standardeingabe die Eingabe, und ihr Ende beendet den Lauf.",
     ),
     "Run the creature on this input and exit once its background jobs have reported back. The reply is printed to stdout, logs and notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed out, 130 interrupted. When the model's service does not answer the run fails; to have it wait instead: kt config provider outage NAME on.": (
-        "把這段話交給生物，等它和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束代碼：0 完成、1 失敗、124 逾時、130 被中斷。模型的服務沒有回應時會失敗；要改成等待：kt config provider outage NAME on。",
+        "把這段話交給生物，等它和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束碼：0 完成、1 失敗、124 逾時、130 被中斷。模型的服務沒有回應時會失敗；要改成等待：kt config provider outage NAME on。",
         "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出码：0 完成、1 失败、124 超时、130 被中断。模型的服务没有回应时会失败；要改成等待：kt config provider outage NAME on。",
         "この入力をクリーチャーに渡し、バックグラウンドのジョブまで終わったら終了します。回答は標準出力、ログと注記は標準エラーに出ます。終了コード：0 完了、1 失敗、124 時間切れ、130 中断。モデルのサービスが応答しないと失敗します。待たせるには：kt config provider outage NAME on",
         "이 입력을 크리처에게 주고 백그라운드 작업까지 끝나면 종료합니다. 답은 표준 출력, 로그와 안내는 표준 오류로 나옵니다. 종료 코드: 0 완료, 1 실패, 124 시간 초과, 130 중단. 모델 서비스가 응답하지 않으면 실패합니다. 기다리게 하려면: kt config provider outage NAME on",
@@ -107,8 +107,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Wie --task, aber aus einer Datei gelesen (`-` = Standardeingabe). Zusammen mit --task folgt der Text auf dessen Worte.",
     ),
     "Print the answer of the task as JSON: with its exit code, error, session, model, questions, tools, tokens and seconds.": (
-        "把任務的回答印成 JSON，附上結束代碼、錯誤、工作階段、模型、問題、工具、token 和秒數。",
-        "把任务的回答打印成 JSON，附上退出代码、错误、会话、模型、问题、工具、token 和秒数。",
+        "把任務的回答印成 JSON，附上結束碼、錯誤、工作階段、模型、問題、工具、token 和秒數。",
+        "把任务的回答打印成 JSON，附上退出码、错误、会话、模型、问题、工具、token 和秒数。",
         "タスクの答えを JSON で出力します。終了コード、エラー、セッション、モデル、質問、ツール、トークン、秒数も含みます。",
         "작업의 답을 JSON으로 출력합니다. 종료 코드, 오류, 세션, 모델, 질문, 도구, 토큰, 초도 담깁니다.",
         "Die Antwort der Aufgabe als JSON ausgeben: mit Exit-Code, Fehler, Sitzung, Modell, Fragen, Werkzeugen, Tokens und Sekunden.",

@@ -1,11 +1,13 @@
 <template>
-  <div v-if="notes.length" class="kt-v2 kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-1.5 flex items-start gap-2.5 kt-text-caption leading-5 text-warm-600 dark:text-warm-400" role="status" data-test="config-notes">
+  <div v-if="notes.length" class="kt-v2 kt-v2-line kt-v2-panel shrink-0 border-b px-4 py-1.5 [@media(pointer:coarse)]:!py-3 flex items-start gap-2.5 kt-text-caption leading-5 text-warm-600 dark:text-warm-400" role="status" data-test="config-notes">
     <span class="i-carbon-information shrink-0 mt-[3px]" />
     <ul v-if="open" class="m-0 p-0 min-w-0 flex-1 list-none space-y-1 max-h-[30vh] overflow-y-auto">
       <li v-for="(line, index) in lines" :key="index" class="break-words" data-test="config-note">{{ line }}</li>
     </ul>
     <button v-else type="button" class="min-w-0 flex-1 truncate border-none bg-transparent p-0 [@media(pointer:coarse)]:py-3 [@media(pointer:coarse)]:-my-3 text-left text-inherit" :title="notes[0].said" data-test="config-note" @click="open = true">{{ sentence(notes[0], withoutFolder(notes[0].said)) }}</button>
     <button v-if="behind.length" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline disabled:opacity-60" :disabled="newer.updating" data-test="config-notes-update" @click="newer.update(tr, single)">{{ single ? tr("library.newer.update", { name: single }) : tr("library.updateAll") }}</button>
+    <!-- What else can be done about them: `said` is all of them in full. -->
+    <slot :said="lines.join('\n')" />
     <button v-if="open || notes.length > 1" type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 text-iolite dark:text-iolite-light hover:underline" :aria-expanded="open" data-test="config-notes-more" @click="open = !open">{{ open ? t("configNotes.less") : t("configNotes.more", { n: notes.length - 1 }) }}</button>
     <button type="button" class="kt-tap-around shrink-0 border-none bg-transparent p-0 mt-0.5 text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" :title="t('configNotes.close')" :aria-label="t('configNotes.close')" data-test="config-notes-close" @click="close"><span class="i-carbon-close block kt-text-emphasis" /></button>
   </div>

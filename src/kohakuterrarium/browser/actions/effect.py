@@ -10,7 +10,7 @@ from PIL import Image
 
 from kohakuterrarium.browser.errors import DialogOpenedError
 from kohakuterrarium.browser.protocol import PageDriver
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.errors import KTError
 
 # How long one question about it may take.

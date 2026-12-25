@@ -8,7 +8,7 @@ from PIL import Image
 
 from kohakuterrarium.computer.android.live.call import CallError
 from kohakuterrarium.computer.android.live.view import PhoneView
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

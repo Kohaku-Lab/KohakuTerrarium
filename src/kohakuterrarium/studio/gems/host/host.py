@@ -138,6 +138,10 @@ class GemHost:
     def living(self) -> list[LivingGem]:
         return list(self._living.values())
 
+    def asks(self) -> list[str]:
+        """None: a Gems asks in its session."""
+        return []
+
     def elsewhere(self) -> list[Gem]:
         """Gems that another process lets live."""
         return list(self._elsewhere.values())

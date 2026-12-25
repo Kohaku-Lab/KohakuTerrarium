@@ -21,21 +21,19 @@ def plain(text: Any, limit: int) -> str:
 def field(key: str, spec: dict, value: Any, words: ModuleWords) -> dict:
     """The form field of one option: a choice for a switch or a list of values, else text."""
     kind = str(spec.get("type", "string"))
-    doc = words.option(key, "doc") or spec.get("doc") or spec.get("description")
-    label = words.option(key, "label") or str(spec.get("label") or key)
+    label = words.option(key, "label", spec) or key
     made = {
         "name": key,
         "label": label,
         "value": shown(spec, value),
-        "hint": plain(doc, 160),
+        "hint": plain(words.option(key, "doc", spec), 160),
     }
     if kind in ("enum", "bool"):
         if kind == "bool":
             values = [{"label": say(v), "value": v} for v in ("on", "off")]
         else:
-            named = spec.get("labels") or {}
             values = [
-                {"label": words.value(key, v) or str(named.get(v) or v), "value": v}
+                {"label": words.value(key, v, spec) or v, "value": v}
                 for v in map(str, spec.get("values") or [])
             ]
         blank = [] if made["value"] else [""]
