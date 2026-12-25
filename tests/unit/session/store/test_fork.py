@@ -16,7 +16,6 @@ from kohakuterrarium.session.output.text_buffer import cut_off_texts
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import (
     _build_lineage,
-    _call_id_for,
     new_child_id,
     _collect_copy_range,
     _copy_table,
@@ -43,17 +42,6 @@ class TestDecodeKey:
 
     def test_str(self):
         assert _decode_key("x") == "x"
-
-
-class TestCallIdFor:
-    def test_prefers_call_id(self):
-        assert _call_id_for({"call_id": "c1", "job_id": "j1"}) == "c1"
-
-    def test_falls_back_to_job_id(self):
-        assert _call_id_for({"job_id": "j1"}) == "j1"
-
-    def test_empty_when_neither(self):
-        assert _call_id_for({}) == ""
 
 
 class TestChildSessionId:

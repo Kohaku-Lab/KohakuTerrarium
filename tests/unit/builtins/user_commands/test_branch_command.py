@@ -41,20 +41,18 @@ def _contents(agent):
 async def test_branch_switch_reads_and_replays_off_the_loop(agent, monkeypatch):
     witness = LoopWitness(asyncio.get_running_loop())
     get_events = agent.session_store.get_events
-    reload = continuation.reload_conversation_under_branch_view
+    prepare = continuation.prepare_branch_view
 
     def observed_get_events(*args, **kwargs):
         witness.observe()
         return get_events(*args, **kwargs)
 
-    def observed_reload(*args, **kwargs):
+    def observed_prepare(*args, **kwargs):
         witness.observe()
-        return reload(*args, **kwargs)
+        return prepare(*args, **kwargs)
 
     monkeypatch.setattr(agent.session_store, "get_events", observed_get_events)
-    monkeypatch.setattr(
-        continuation, "reload_conversation_under_branch_view", observed_reload
-    )
+    monkeypatch.setattr(continuation, "prepare_branch_view", observed_prepare)
     context = UserCommandContext(agent=agent)
 
     listing = await BranchCommand().execute("", context)

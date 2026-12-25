@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.slips import SLIPS_KEY
 from kohakuterrarium.llm.message import Message, content_parts_to_dicts
+from kohakuterrarium.session.store.events.digest import job_of
 
 JOB_TOLD = "job_told"
 
@@ -48,11 +49,6 @@ def told_message(event: dict[str, Any], include_metadata: bool) -> dict[str, Any
             if key in metadata:
                 metadata[key] = event.get(key)
     return message
-
-
-def job_of(event: dict[str, Any]) -> str:
-    """The job a recorded event is about; empty for one that is about none."""
-    return str(event.get("call_id") or event.get("job_id") or "")
 
 
 def ended_jobs(events: Iterable[dict[str, Any]]) -> set[str]:
@@ -162,7 +158,6 @@ __all__ = [
     "JOB_TOLD",
     "ended_jobs",
     "in_call_order",
-    "job_of",
     "place_ahead",
     "running_words",
     "told_message",

@@ -140,6 +140,7 @@ from tests.helpers.two_job_protocol import (
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
 from tests.helpers.memory_journey import exercise_memory
+from tests.helpers.shown_branch import show_branch
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
@@ -2425,7 +2426,7 @@ class TestCoreIntegration:
                 await _drain_chat(creature, f"turn {word}")
             sent = agent.controller.llm.call_log[-1]
             assert sent[1]["content"] == "PINNED-PERSONA"
-            agent._reload_conversation_under_branch_view({1: 1})
+            show_branch(agent, {1: 1})
             conversation = agent.controller.conversation
             before_drop = conversation.snapshot_messages()
             assert any(msg.get("metadata", {}).get("turn_index") for msg in before_drop)

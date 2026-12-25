@@ -11,7 +11,7 @@ from typing import Any
 from kohakuterrarium.core.agent.history.message_history import (
     apply_prepared_branch_view,
     indexed_live_path,
-    reload_conversation_under_branch_view,
+    prepare_branch_view,
 )
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
 from kohakuterrarium.core.jobs.job import running_jobs
@@ -295,8 +295,8 @@ async def select_branch(
             view = current
         else:
             view = recorded_branch_path(events, turn_index, branch_id)
-        prepared = reload_conversation_under_branch_view(
-            agent, resolve_live_path(events, view), events=events, apply=False
+        prepared = prepare_branch_view(
+            agent, resolve_live_path(events, view), events=events
         )
         return prepared, build_branch_conversation(
             agent.controller.conversation, prepared["messages"]
