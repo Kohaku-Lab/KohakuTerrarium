@@ -33,9 +33,9 @@ async def rows_of(url: str) -> list[Row] | None:
     try:
         async with client_of(url) as http:
             patience = httpx.Timeout(30, connect=CONNECT_SECONDS)
-            response = await http.get(
-                "/api/sessions", params={"limit": MOST}, timeout=patience
-            )
+            # what runs on a worker is in the list once its copy was looked at
+            asked = {"limit": MOST, "refresh": "true"}
+            response = await http.get("/api/sessions", params=asked, timeout=patience)
             listed = response.raise_for_status().json()["sessions"]
     except (httpx.HTTPError, ValueError, KeyError):
         return None
