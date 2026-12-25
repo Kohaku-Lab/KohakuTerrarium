@@ -115,13 +115,14 @@ async def _a_gems(terminal: Terminal, http: httpx.AsyncClient) -> None:
     await terminal.shows("End the rest")
     [gem] = (await http.get("/api/gems")).json()
     assert gem["rest_until"]
-    # its length is one of three, beside the one that was set elsewhere
+    # its length is one of those offered, beside the one that was set elsewhere
     await terminal.line("Settings")
     await terminal.shows("Settings of Ruby")
     await terminal.line("Length of its")
     await terminal.shows("every wake reads it again")
-    assert re.findall(r"Up to (\d+)K", terminal.screen) == ["150", "200", "400", "600"]
-    assert "As long as the model can hold" not in terminal.screen
+    offered = re.findall(r"Up to (\d+)K|(As long as) the model", terminal.screen)
+    sizes = ["150", "200", "400", "600", "As long as"]
+    assert [size or whole for size, whole in offered] == sizes
     await terminal.line("600K")
     await terminal.shows("Settings of Ruby", "Up to 600K tokens")
     gem = (await http.get(f"/api/gems/{gem['id']}")).json()

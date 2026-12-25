@@ -44,7 +44,8 @@ IDEAS = {
     "branch": "On a branch of its own",
     "in_place": "Directly in the project",
 }
-LENGTHS = (200_000, 400_000, 600_000)
+# 0 is as long as the model can hold
+LENGTHS = (200_000, 400_000, 600_000, 0)
 _CLOCK = re.compile(r"(\d{1,2}):?(\d{2})?")
 OTHER = "other"
 Values = dict[str, Any]
@@ -378,7 +379,7 @@ def _slots(desk: Desk, values: Values) -> list[str]:
 
 
 def _lengths(now: int) -> list[int]:
-    """What can be chosen, and the one set now; 0, as long as the model can hold, last."""
+    """What can be chosen, and the one set now, the shortest first."""
     return sorted({*LENGTHS, now}, key=lambda size: size or math.inf)
 
 
