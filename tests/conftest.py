@@ -462,7 +462,8 @@ def _default_isolated_config_dir(request, tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(home))
     # A KT was used with it before, so that the sessions a test puts there are its own.
     earlier = home / "logs" / "earlier.log"
-    earlier.parent.mkdir(parents=True)
+    # the thread that writes the log may be making it too
+    earlier.parent.mkdir(parents=True, exist_ok=True)
     earlier.touch()
     os.utime(earlier, (0, 0))
     monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
