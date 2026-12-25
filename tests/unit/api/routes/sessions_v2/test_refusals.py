@@ -56,6 +56,7 @@ BODY_OF = {
     "POST shell-lines": {"id": "line-one", "line": "x"},
     "POST memory/take-over": {"folder": "x"},
     "POST active/look": {"look": "coral"},
+    "POST input/answers": {"answers": [{"event_id": "e", "action_id": "ok"}]},
     "POST undo": {"changes": [{"id": "c", "path": "x", "hunks": []}]},
 }
 MUTATIONS = {

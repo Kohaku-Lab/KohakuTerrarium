@@ -78,7 +78,7 @@ terrarium:
 kt ui terrariums/writer-team.yaml
 ```
 
-ktui 里每只生物、每个频道都是一个对话，用 `alt+↑` 与 `alt+↓` 切换。在生物的对话里输入 `/channels`，会列出它收听哪些频道、能送到哪些频道，正好拿来检查接得对不对。
+ktui 里每只生物、每个频道都是一个对话，用 `alt+↑` 与 `alt+↓` 切换（在 Mac 上要先[让终端送出 Option 键](../guides/ktui.md)，或改用 `ctrl+k`）。在生物的对话里输入 `/channels`，会列出它收听哪些频道、能送到哪些频道，正好拿来检查接得对不对。
 
 ## 第 4 步：给团队一个任务
 

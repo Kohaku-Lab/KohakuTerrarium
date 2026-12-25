@@ -2,7 +2,7 @@
 export default {
   en: {
     "settings.words.appearance":
-      "theme dark light language zoom font text too small size colour color layout phone picture pet overlay",
+      "theme dark light language zoom font text too small size colour color layout phone picture desk pet figure character face avatar hide off overlay",
     "settings.words.notifications": "sound badge alert attention quiet silent mute noise loud",
     "settings.words.desktop": "tray startup shortcut terminal keychain",
     "settings.words.startup": "autostart boot login restart computer background server",
@@ -28,7 +28,7 @@ export default {
   },
   "zh-TW": {
     "settings.words.appearance":
-      "深色 淺色 暗色 主題 語言 字體 字型 字太小 字太大 縮放 顏色 版面 圖片 桌寵 寵物",
+      "深色 淺色 暗色 主題 語言 字體 字型 字太小 字太大 縮放 顏色 版面 圖片 桌寵 寵物 人物 臉 關掉 關閉 隱藏",
     "settings.words.notifications": "聲音 提醒 提示 安靜 靜音 太吵 吵 打擾",
     "settings.words.desktop": "系統匣 開機 快速鍵 終端機 視窗",
     "settings.words.startup": "開機 登入 自動啟動 重新開機 背景 伺服器",
@@ -50,7 +50,7 @@ export default {
   },
   "zh-CN": {
     "settings.words.appearance":
-      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物",
+      "深色 浅色 暗色 主题 语言 字体 字太小 字太大 缩放 颜色 布局 图片 桌宠 宠物 人物 脸 关掉 关闭 隐藏",
     "settings.words.notifications": "声音 提醒 提示 安静 静音 太吵 吵 打扰",
     "settings.words.desktop": "托盘 开机 快捷键 终端 窗口",
     "settings.words.startup": "开机 登录 自启动 自动启动 重启 后台 服务器",
@@ -73,7 +73,7 @@ export default {
   },
   ja: {
     "settings.words.appearance":
-      "テーマ ダーク ライト 言語 文字 フォント 小さい 拡大 色 レイアウト 画像 ペット",
+      "テーマ ダーク ライト 言語 文字 フォント 小さい 拡大 色 レイアウト 画像 ペット キャラクター 顔 オフ 消す 隠す",
     "settings.words.notifications": "音 通知 静か うるさい 消音",
     "settings.words.desktop": "トレイ 起動 ショートカット ターミナル",
     "settings.words.startup": "自動起動 ログイン 再起動 バックグラウンド サーバー",
@@ -95,7 +95,8 @@ export default {
     "settings.words.audit": "安全 権限 許可 リスク",
   },
   ko: {
-    "settings.words.appearance": "테마 어두운 밝은 언어 글자 글꼴 작은 확대 색 레이아웃 그림 펫",
+    "settings.words.appearance":
+      "테마 어두운 밝은 언어 글자 글꼴 작은 확대 색 레이아웃 그림 펫 캐릭터 얼굴 끄기 숨기기",
     "settings.words.notifications": "소리 알림 조용히 시끄러운 음소거",
     "settings.words.desktop": "트레이 시작 단축키 터미널",
     "settings.words.startup": "자동 시작 로그인 부팅 재시작 백그라운드 서버",
@@ -117,7 +118,7 @@ export default {
   },
   de: {
     "settings.words.appearance":
-      "design dunkel hell sprache schrift klein zoom farbe ansicht bild haustier",
+      "design dunkel hell sprache schrift klein zoom farbe ansicht bild haustier figur gesicht aus ausblenden",
     "settings.words.notifications": "ton benachrichtigung leise ruhig laut stumm",
     "settings.words.desktop": "infobereich autostart tastenkürzel terminal",
     "settings.words.startup": "autostart anmelden anmeldung neustart hintergrund server",

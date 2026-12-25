@@ -12,7 +12,7 @@
       <div class="sticker-faces kt-tap shrink-0 flex gap-1 overflow-x-auto" role="radiogroup" :aria-label="t('stickers.character')">
         <button type="button" role="radio" class="sticker-face" :class="{ 'is-chosen': !who }" :aria-checked="!who" @click="who = ''">{{ t("stickers.all") }}</button>
         <button v-for="one in figures" :key="one.id" type="button" role="radio" class="sticker-face" :class="{ 'is-chosen': who === one.id }" :aria-checked="who === one.id" :aria-label="one.name" :title="one.name" :data-test="`sticker-who-${one.id}`" @click="who = who === one.id ? '' : one.id">
-          <LookFace :id="one.look ? one.id : ''" :size="touch ? 32 : 26"><StickerPicture class="sticker-face__own" :sticker="one.first" /></LookFace>
+          <LookFace chosen :id="one.look ? one.id : ''" :size="touch ? 32 : 26"><StickerPicture class="sticker-face__own" :sticker="one.first" /></LookFace>
         </button>
       </div>
       <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain" data-test="sticker-list">

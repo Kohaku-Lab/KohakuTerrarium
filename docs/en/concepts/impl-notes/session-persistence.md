@@ -145,8 +145,10 @@ little later, so a power cut may take the last seconds. What a user typed is the
 exception: a message, its edit or withdrawal, and a message in a room are shown as
 sent only once the drive has them, together with everything recorded before them.
 That costs about a millisecond for each on an SSD and one turn of the disk on a hard
-drive. The host does the same with what waits for a machine that is away. On macOS a
-drive may still hold it in its own cache.
+drive. The host does the same with what waits for a machine that is away. A message
+from another creature waits in the session file of its receiver until a turn reads
+it, and its sender is told that it was delivered after that. On macOS a drive may
+still hold it in its own cache.
 
 ### Session formats
 

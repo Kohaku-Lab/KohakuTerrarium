@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.tool_args import (
     format_args_detail,

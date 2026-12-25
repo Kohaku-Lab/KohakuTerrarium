@@ -2188,24 +2188,27 @@ class TestTerrariumIntegration:
         for cid in ("scout", "writer", "root"):
             assert engine.get_creature(cid).is_running is True
 
-        # A broadcast on ``findings``: all three creatures listen
-        # (scout + writer by recipe wiring, root by assign_root), so
-        # all three hold a subscription and all three queues receive
-        # the send — the per-creature ChannelTrigger, not the channel
-        # layer, is what filters a creature's own sends.
+        # A broadcast on ``findings`` is read by every listener but its sender
+        # (scout + writer by recipe wiring, root by assign_root).
+        creatures = {cid: engine.get_creature(cid) for cid in graph.creature_ids}
+
+        def readers(text: str) -> set[str]:
+            return {
+                cid for cid, c in creatures.items() if text in str(c.agent.llm.call_log)
+            }
+
+        async def read_by(text: str) -> set[str]:
+            await wait_until(
+                lambda: len(readers(text)) == 2
+                and not any(c.agent.is_processing for c in creatures.values())
+            )
+            return readers(text)
+
         env = engine._environments[gid]
         findings = env.shared_channels.get("findings")
-        assert set(findings._subscribers) == {
-            "scout_findings",
-            "writer_findings",
-            "root_findings",
-        }
         await findings.send(ChannelMessage(sender="scout", content="found it"))
         assert findings.history[-1].content == "found it"
-        for sub_id in ("scout_findings", "writer_findings", "root_findings"):
-            queued = findings._subscribers[sub_id]
-            assert queued.qsize() == 1
-            assert queued.get_nowait().content == "found it"
+        assert await read_by("found it") == {"writer", "root"}
 
         # The privileged ``root`` has no send edge and sends on each channel at
         # once; only those the recipe wired as listeners get it.
@@ -2223,9 +2226,7 @@ class TestTerrariumIntegration:
         )
         assert first.error is None, first.error
         assert root.send_channels == [] and graph.send_edges["root"] == set()
-        for sub_id in ("scout_findings", "writer_findings", "root_findings"):
-            queued = findings._subscribers[sub_id]
-            assert queued.get_nowait().content == "look here"
+        assert await read_by("look here") == {"scout", "writer"}
         await engine._runtime_prompt.refresh_creature(root)
         prompt = root.agent.get_system_prompt()
         assert "You may send on every channel of the group" in prompt

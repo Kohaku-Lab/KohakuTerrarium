@@ -3,6 +3,7 @@
 import { clockTime } from "@/platform/time/clockTime"
 import { dateText } from "@/platform/time/dateText"
 import { WEEKDAYS, daysText } from "@/platform/time/dayNames"
+import "@/platform/i18n/gemsTexts"
 
 const DAY_MS = 86400000
 

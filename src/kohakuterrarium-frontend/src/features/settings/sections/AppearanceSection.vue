@@ -16,6 +16,9 @@
         <SettingsRow data-test="settings-looks" :title="t('looks.shown')" :hint="t('looks.hint')" inline>
           <el-switch v-model="looksShown" />
         </SettingsRow>
+        <SettingsRow v-if="looksShown" data-test="settings-looks-faces" :title="t('looks.faces')" :hint="t('looks.facesHint')" inline>
+          <el-switch v-model="facesShown" />
+        </SettingsRow>
         <SettingsRow v-if="looksShown" data-test="settings-looks-size" :title="t('looks.size')" :hint="t('looks.sizeHint')">
           <Segments v-model="chatSize" :options="sizeOptions" :label="t('looks.size')" />
         </SettingsRow>
@@ -60,7 +63,7 @@ import { computed } from "vue"
 
 import Segments from "@/design/choice/Segments.vue"
 import TextSizeSteps from "@/design/textSize/TextSizeSteps.vue"
-import { CHAT_SIZES, chatSize, looksShown } from "@/features/looks/store/shown"
+import { CHAT_SIZES, chatSize, facesShown, looksShown } from "@/features/looks/store/shown"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"

@@ -164,7 +164,7 @@ class TestGroupStatusBehaviour:
             )
             assert "child of you, cannot spawn" in seen
             assert "- team (closed, made by lead): (none) → (none)" in seen
-            assert "- shared: root → " in seen
+            assert ": root → boss, stranger" in seen
             assert "hello all" not in seen
             assert "hello all" in await status("stranger")
         finally:
