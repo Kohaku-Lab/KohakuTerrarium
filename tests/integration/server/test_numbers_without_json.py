@@ -10,7 +10,8 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import install_llm_seam
 
-SHOWN = {"loss": None, "best": [None, None, 0.5]}
+# With a key that is no text the row is stored as a pickle, which keeps NaN.
+SHOWN = {"best": [None, None, 0.5], "epochs": {"1": None}}
 MEASURE = """
 import math
 
@@ -22,7 +23,7 @@ class Measure(BaseTool):
     description = "Measure."
 
     async def _execute(self, args, **kwargs):
-        measured = {"loss": math.nan, "best": [math.inf, -math.inf, 0.5]}
+        measured = {"best": [math.inf, -math.inf, 0.5], "epochs": {1: math.nan}}
         return ToolResult(output="no", metadata={"session_metadata": measured})
 """
 CONFIG = """
