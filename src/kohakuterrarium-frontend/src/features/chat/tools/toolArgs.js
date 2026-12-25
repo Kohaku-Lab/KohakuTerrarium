@@ -139,7 +139,8 @@ export function toolArgPieces(shown, { carded = false } = {}) {
       const shown = long ? `${value.slice(0, MAX_VALUE)}...` : value
       const file =
         PATH_KEYS.has(key) && typeof value === "string" ? fileTarget(call, args, value) : null
-      const named = key === lead ? "" : `${key}=`
+      // The steps of a sub-agent have one line instead of arguments.
+      const named = key === lead || key === "info" ? "" : `${key}=`
       if (!file) return [{ text: `${named}${shown} `, file: null }]
       return [
         ...(named ? [{ text: named, file: null }] : []),

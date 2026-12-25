@@ -7,7 +7,7 @@ import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { firedName } from "@/features/chat/store/inbound/triggerName"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
-import { skippedReason } from "@/features/chat/message/compaction"
+import { skippedReason, summaryToRead } from "@/features/chat/message/compaction"
 import { otherBranch } from "@/features/chat/message/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
@@ -364,7 +364,7 @@ export default defineComponent({
           ),
           hasSummary && compactExpanded.value
             ? h("div", { id: compactContentId, class: "kt-conversation-compact__summary" }, [
-                renderedText(props.renderText, message.summary),
+                renderedText(props.renderText, summaryToRead(t, message.summary)),
               ])
             : null,
         ])
