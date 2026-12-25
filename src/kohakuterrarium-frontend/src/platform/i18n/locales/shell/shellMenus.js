@@ -193,7 +193,8 @@ export default {
     "budget.uncounted.price": "KT が価格を知らないモデルは数えていません。",
     "budget.uncounted.subscription": "サブスクリプションに含まれるモデルは数えていません。",
     "budget.budOf": "{name} から分かれ、ゼロから数え始めました。{name} の費用はここに数えません。",
-    "budget.buds": "分かれたクリーチャーは数えていません。それぞれ自分の上限があります（{names}）。",
+    "budget.buds":
+      "分かれたクリーチャーは数えていません。それぞれ自分の上限があります（{names}）。",
     "budget.wholeTurns": "上限の確認はターンの合間だけです。長いターンでは超えることがあります。",
     "budget.blocked": "上限に達したため、ツールは停止中です。",
     "editor.tab.unsaved": "未保存",
@@ -244,7 +245,8 @@ export default {
     "budget.ownAndTeam": "자신 ${own}, 생성한 크리처 ${team}({who})",
     "budget.uncounted.price": "KT가 가격을 모르는 모델은 포함되지 않았습니다.",
     "budget.uncounted.subscription": "구독으로 지불되는 모델은 포함되지 않았습니다.",
-    "budget.budOf": "{name}에서 나뉘어 0부터 세기 시작했습니다. {name}의 비용은 여기에 포함되지 않습니다.",
+    "budget.budOf":
+      "{name}에서 나뉘어 0부터 세기 시작했습니다. {name}의 비용은 여기에 포함되지 않습니다.",
     "budget.buds": "나뉜 크리처는 포함되지 않았습니다. 각각 자기 한도가 있습니다({names}).",
     "budget.wholeTurns": "한도는 턴 사이에만 확인합니다. 긴 턴은 한도를 넘을 수 있습니다.",
     "budget.blocked": "한도에 도달해 도구가 차단되었습니다.",
