@@ -63,6 +63,8 @@
                 <button v-if="row.action === 'stop'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" :aria-label="`${t('status.stop')}: ${row.name}`" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
                 <button v-else-if="row.action === 'start'" class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" :aria-label="`${t('status.start')}: ${row.name}`" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
                 <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" :aria-label="`${t('status.openChat')}: ${row.name}`" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
+                <button v-if="creatureOf(row)?.bud_of && ctx.canBecomeTwo(creatureOf(row))" :class="QUIET" :title="it('budding.giveBack', { of: creatureOf(row).bud_of.name })" :aria-label="`${it('budding.giveBack', { of: creatureOf(row).bud_of.name })}: ${row.name}`" :data-test="`status-give-back-${row.name}`" @click="giveBack(ctx.sessionId.value, creatureOf(row))"><span class="i-carbon-reply block" /></button>
+                <button v-if="ctx.canBecomeTwo(creatureOf(row))" :class="QUIET" :title="it('budding.menu')" :aria-label="`${it('budding.menu')}: ${row.name}`" :data-test="`status-bud-${row.name}`" @click="ctx.becomeTwo(creatureOf(row))"><span class="i-carbon-sprout block" /></button>
                 <button v-if="rows.length > 1 && !row.absence.notBack" class="px-1.5 py-1 rounded text-warm-400 hover:text-coral" :title="it('graph.action.removeCreature')" :aria-label="it('graph.confirm.removeCreature', { name: row.name })" :data-test="`status-remove-${row.name}`" @click="removing = removing === row.id ? '' : row.id"><span class="i-carbon-trash-can block" /></button>
               </div>
             </td>
@@ -87,6 +89,7 @@ import SiteChip from "@/features/cluster/SiteChip.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
+import { useGiveBack } from "@/features/budding/useGiveBack"
 import CreatureMark from "@/design/marks/CreatureMark.vue"
 import GuestMark from "@/design/marks/GuestMark.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -105,12 +108,13 @@ import { useWhileShown } from "@/platform/time/useWhileShown"
 
 /**
  * Every creature of the session: status, model (switchable), tokens,
- * current job, start/stop, removal and a jump to its chat. On phones each creature
+ * current job, start/stop, becoming two, removal and a jump to its chat. On phones each creature
  * is a row that opens its agent sheet. Those that left follow, folded.
  */
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
+const giveBack = useGiveBack()
 const nameOfModel = useModelNames()
 const sayWhatWaits = useWaitingToast()
 const { absentLine } = useMachineTexts()
@@ -120,6 +124,8 @@ const stateText = (row, state) => {
 }
 const { isCompact } = useDensity()
 const chat = ctx.chat
+const QUIET = "px-1.5 py-1 rounded text-warm-400 hover:text-iolite"
+const creatureOf = (row) => ctx.instance.value?.creatures?.find((one) => one.name === row.name)
 
 const busy = reactive({})
 const error = ref("")

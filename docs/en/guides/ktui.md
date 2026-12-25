@@ -172,6 +172,7 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `s`, `l` | The creature sends to the channel or listens to it, or no longer. |
 | `n`, `a` | A new channel, on which everyone sends and listens at first; a new creature. |
 | `m`, `b`, `t` | The creature's model; whether it asks before changes; stop it or start it again. |
+| `d`, `g` | The creature [becomes two](become-two.md); one that came out of another gives back what it learned and leaves. |
 | `e` | Change the channel, or how many creatures this one may spawn. |
 | `x` | Remove the creature or the channel. |
 | `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |

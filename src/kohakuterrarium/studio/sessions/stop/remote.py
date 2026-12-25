@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.multi_node.away.stopped_sessions import (
 )
 from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import creatures_in
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -134,10 +135,9 @@ async def _remote_creature_ids(
 ) -> list[str]:
     """Resolve every creature in the remote member graphs before teardown."""
     by_session: dict[str, list[str]] = {session_id: [] for session_id in session_ids}
-    list_creatures = getattr(service, "list_creatures", None)
-    if callable(list_creatures):
+    if callable(getattr(service, "list_creatures", None)):
         try:
-            roster = await list_creatures()
+            roster = await creatures_in(service, session_ids)
         except Exception as exc:  # noqa: BLE001 - metadata remains a safe fallback
             logger.warning(
                 "Failed to enumerate remote session creatures",
@@ -145,15 +145,8 @@ async def _remote_creature_ids(
                 exc_info=True,
             )
             roster = ()
-        for info in roster or ():
-            graph_id = getattr(info, "graph_id", None) or (
-                info.get("graph_id") if isinstance(info, dict) else None
-            )
-            creature_id = getattr(info, "creature_id", None) or (
-                info.get("creature_id") if isinstance(info, dict) else None
-            )
-            if graph_id in by_session and creature_id:
-                by_session[graph_id].append(str(creature_id))
+        for info in roster:
+            by_session[info.graph_id].append(info.creature_id)
 
     resolved: list[str] = []
     seen: set[str] = set()
@@ -246,9 +239,9 @@ async def stop_session(
         waits_for=sorted(set(absent.values())),
     )
     waiting = stop_absent(service, absent, meta, end_conversation=end_conversation)
-    if not set(absent.values()).isdisjoint(service.connected_nodes()):
+    if back := set(absent.values()) & set(service.connected_nodes()):
         # A machine that is just back is told once its creatures are listed.
-        await service.list_creatures()
+        await service.list_creatures(nodes=back)
     return waiting
 
 

@@ -263,7 +263,7 @@ def search_cli(
             mode = "fts"
         if mode != "fts" and (embedder := _search_embedder(store)) is not None:
             history.attach_embedder(embedder)
-        names = store.load_meta().get("agents", [])
+        names = store.with_originals(store.load_meta().get("agents", []))
         for name in names:
             history.update(name)
 

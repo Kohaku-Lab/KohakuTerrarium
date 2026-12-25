@@ -6,7 +6,7 @@ is implemented by the sibling ``creature_*.py`` modules.
 """
 
 import asyncio
-from contextlib import suppress
+from contextlib import AbstractAsyncContextManager, suppress
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -599,6 +599,13 @@ async def _rename_session_now(
     return get_session(service, part)
 
 
+def once_back(
+    service: "TerrariumService", creature_id: str
+) -> AbstractAsyncContextManager[None]:
+    """Wait while a machine is just getting the session of a creature."""
+    return one_resume(*_being_resumed(service, _missed_graph(service, creature_id)))
+
+
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
@@ -611,9 +618,7 @@ async def rename_creature(
     """
 
     async def rename() -> dict:
-        async with one_resume(
-            *_being_resumed(service, _missed_graph(service, creature_id))
-        ):
+        async with once_back(service, creature_id):
             return await _rename_creature_now(service, creature_id, name)
 
     soon = {"creature_id": creature_id, "name": (name or "").strip()}
@@ -640,16 +645,14 @@ async def set_look(
 ) -> dict[str, str]:
     """Show a creature of any machine with another look, from now on."""
     asked = {"creature_id": creature_id, "look": look}
-    async with one_resume(
-        *_being_resumed(service, _missed_graph(service, creature_id))
-    ):
+    async with once_back(service, creature_id):
         if is_creature_here(service, creature_id):
             return await ask_here(service, "sessions.set_look", **asked)
         given = await service.node_call(
             "sessions.set_look", asked, creature=creature_id
         )
         # The host gives nobody else in the team this look.
-        await service.list_creatures()
+        await service.list_creatures(nodes={service.home_of(creature_id)})
         return given
 
 

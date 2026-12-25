@@ -228,6 +228,8 @@ async with Terrarium() as engine:
 
 生物自己也能做同樣的事，用的是群組工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。一般生物改變自己的團隊，特權生物改變整張圖。團隊能長多大有上限，見[特權生物](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 
+新成員需要知道團隊裡某隻生物已經知道的事時，就讓那隻生物[分化成兩隻](become-two.md)。
+
 這樣可以臨時加一隻專門做某件事的生物，不必重新啟動。它馬上就能聽到頻道裡的話，提示詞裡也寫著自己在團隊裡的位置。
 
 <a id="觀察模式-debug-用"></a>

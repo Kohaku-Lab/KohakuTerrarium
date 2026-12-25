@@ -380,6 +380,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "다른 곳에서 온 이 세션에서 빠진 것을 확인하고 사용",
         "was in dieser Sitzung von woanders weggelassen ist, und es verwenden",
     ),
+    "From here on this is a bud of {of}. What is above was said with {of}.": (
+        "從這裡開始是分化自 {of} 的生物。上面的對話是和 {of} 說的。",
+        "从这里开始是分化自 {of} 的生物。上面的对话是和 {of} 说的。",
+        "ここからは {of} から分かれたクリーチャーです。上の会話は {of} とのものです。",
+        "여기부터는 {of}에서 나뉜 크리처입니다. 위의 대화는 {of}와 나눈 것입니다.",
+        "Ab hier ist das eine Kreatur, die von {of} stammt. Was darüber steht, wurde mit {of} gesprochen.",
+    ),
+    "It works in {folder}, on the branch {branch}.": (
+        "它在 {folder} 工作，分支 {branch}。",
+        "它在 {folder} 工作，分支 {branch}。",
+        "{folder} で作業しています（ブランチ {branch}）。",
+        "{folder}에서 작업합니다(브랜치 {branch}).",
+        "Sie arbeitet in {folder}, auf dem Branch {branch}.",
+    ),
     "This turn was cut off before it was done.": (
         "這一輪還沒做完就中斷了。",
         "这一轮还没做完就中断了。",

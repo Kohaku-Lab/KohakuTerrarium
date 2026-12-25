@@ -22,7 +22,7 @@ from kohakuterrarium.session.machines.holder import HOST_NODE, TEAM_KEY, is_of_w
 from kohakuterrarium.session.machines.parts import is_part
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.opening import once_open
-from kohakuterrarium.session.sync import SESSION_ENDED
+from kohakuterrarium.session.mirror.writer import SESSION_ENDED
 from kohakuterrarium.studio.manage.afar.brought import brought_to
 from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
@@ -477,7 +477,7 @@ class ManagedAfar:
         service = self._service
         if machine != HOST_NODE:
             await self._must_take(machine)
-        await ask_workers(service)
+        await ask_workers(service, [file])
         running = await where_running(service, file)
         if running is not None:
             if running[1] == machine:

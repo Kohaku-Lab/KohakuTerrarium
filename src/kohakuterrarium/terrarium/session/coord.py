@@ -564,7 +564,7 @@ def apply_merge(
                 _join_owners(kept, old_stores)
                 _join_guests(kept, old_stores)
                 _join_starters(kept, old_stores)
-                _join_parts(kept, old_stores)
+                _join_parts(kept, old_stores, changed)
             except Exception:
                 logger.warning("merge: meta write failed", exc_info=True)
             kept_owned = keep_gid in owned_source_gids
@@ -806,7 +806,7 @@ def _merge_into_existing_store(
     _join_owners(destination, sources)
     _join_guests(destination, sources)
     _join_starters(destination, [destination, *sources])
-    _join_parts(destination, sources)
+    _join_parts(destination, [destination, *sources], renames)
     destination.flush()
 
 

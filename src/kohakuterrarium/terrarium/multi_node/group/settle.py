@@ -109,7 +109,7 @@ async def change_and_settle(
         return await change()
     done = await change()
     members = {c["creature_id"] for part in old for c in part["creatures"]}
-    listed = await service.list_creatures()
+    listed = await service.list_creatures(nodes={part["machine"] for part in old})
     changed = {one.graph_id for one in listed if one.creature_id in members}
     for failure in (await settle(service, old, changed)).failures:
         logger.warning("a channel between machines is not heard", reason=failure)

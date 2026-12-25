@@ -215,8 +215,13 @@ async def whole_cost(agent: Any) -> dict[str, float]:
                 error=str(exc),
             )
             events = []
+        # What was there before a fork or a bud was spent by another one.
         since = ledger.forked_at
-        children.take_saved(e for e in events if (e.get("ts") or 0) >= since)
+        children.take_saved(
+            e
+            for e in events
+            if (e.get("ts") or 0) >= since and not e.get("inherited_from")
+        )
     total = children.total()
     add_cost(total, ledger.own_cost())
     return total

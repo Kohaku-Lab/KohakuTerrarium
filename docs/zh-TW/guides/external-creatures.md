@@ -97,7 +97,7 @@ class MyHarnessCreature(ExternalCreature):
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 顯示 harness 的壓縮 | 不顯示 |
 | `history_edit` | 子類別覆寫 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新產生 / 編輯 / 回退 / 從其他分支繼續都回答「此生物不支援」；`/branch` 切換還需要覆寫 `select_branch` |
 
-外部生物一律如此：KT 壓縮關閉（`/compact` 回答 "Compaction not configured."），LLM 層級外掛鉤子（`pre_llm_call`、`post_llm_call`）從不觸發，因為不會發生 KT 模型呼叫。
+外部生物一律如此：KT 壓縮關閉（`/compact` 回答 "Compaction not configured."），LLM 層級外掛鉤子（`pre_llm_call`、`post_llm_call`）從不觸發，因為不會發生 KT 模型呼叫。它也不能[分化成兩隻](become-two.md)，因為 KT 只有它對話的一部分。
 
 ## Host 服務
 

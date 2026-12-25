@@ -219,6 +219,21 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                     "Everything that could still be read is here."
                 )
             ]
+        case "began_as_bud":
+            said = [
+                say(
+                    "From here on this is a bud of {of}. What is above was said with {of}.",
+                    of=note["of"],
+                )
+            ]
+            if note.get("folder"):
+                said.append(
+                    say(
+                        "It works in {folder}, on the branch {branch}.",
+                        folder=note["folder"],
+                        branch=note["branch"],
+                    )
+                )
         case "cut_off":
             said = [say("This turn was cut off before it was done.")]
         case "new_conversation" if note.get("elsewhere"):

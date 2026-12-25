@@ -122,6 +122,7 @@ const LAYER_LINES = {
   channels: { color: EDGE_COLOR.channel },
   wires: { color: EDGE_COLOR.wire },
   lineage: { color: EDGE_COLOR.lineage, dash: "2 4" },
+  buds: { color: EDGE_COLOR.lineage, dash: "2 4" },
   privilegedListen: { color: EDGE_COLOR.control },
   privilegedSend: { color: EDGE_COLOR.control },
   direct: { color: EDGE_COLOR.direct, dash: "6 2 2 2" },

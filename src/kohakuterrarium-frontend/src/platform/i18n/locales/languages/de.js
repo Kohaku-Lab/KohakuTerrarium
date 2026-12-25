@@ -1119,6 +1119,10 @@ export default {
   "software.action.update": "Auf {version} aktualisieren",
   "software.action.install": "{version} installieren",
   "software.action.rollback": "Zurück auf {version}",
+  "software.rollback.older":
+    "{version} öffnet deine Gespräche so, wie es sie verlassen hat. Was seitdem gesagt und getan wurde, ist wieder da, sobald du zu {current} zurückkehrst.",
+  "software.rollback.unlimited": ({ version, count }) =>
+    `${version} kennt keine Begrenzung auf Ordner: ${count === 1 ? "1 Konto könnte" : `${count} Konten könnten`} dann alle Ordner benutzen und Befehle ausführen.`,
   "software.updates.title": "Updates",
   "software.mode.title": "Automatische Updates",
   "software.mode.manual": "Nicht von selbst suchen",
