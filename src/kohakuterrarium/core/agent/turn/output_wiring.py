@@ -154,7 +154,9 @@ class AgentOutputWiringMixin:
                     **({"ends": True} if ends else {}),
                 )
             if not by_hand:
-                await resolver.tell_creator(**turn, problem=note)
+                worked = getattr(self, "_turn_worked", False)
+                await resolver.tell_creator(**turn, problem=note, worked=worked)
+            await resolver.rests(me)
         except Exception as exc:
             logger.warning(
                 "Output wiring resolver raised - dropping emission",

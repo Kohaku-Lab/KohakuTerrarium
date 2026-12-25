@@ -652,7 +652,7 @@ class Terrarium:
                 store = self._session_stores.get(old_gid)
                 if store is not None and not getattr(store, "_closed", False):
                     store.submit(store.forget_guest, cid)
-            _wiring.install_output_wiring_resolver(self)
+            resolver = _wiring.install_output_wiring_resolver(self)
             # Drop the environment + the graph's Drive manager if the graph went
             # away entirely (a split re-homes the manager instead).
             if old_gid not in self._topology.graphs:
@@ -680,6 +680,7 @@ class Terrarium:
             _lifecycle.apply_split_bookkeeping(self, delta)
             for child in map(self._creatures.get, orphans):
                 self._emit_parent_link(child, "handed_over")
+        await resolver.rests(cid)
         if c.is_running:
             # Input woke it while its session was being copied.
             await c.stop(requested=False)
@@ -1279,6 +1280,7 @@ class Terrarium:
         """Stop a running creature without removing it from the graph."""
         c = self._creature(creature)
         await c.stop()
+        await _wiring.install_output_wiring_resolver(self).rests(c.creature_id)
         if self._drive_runtime is not None:
             await self._drive_runtime.on_creature_stopped(c.creature_id)
 

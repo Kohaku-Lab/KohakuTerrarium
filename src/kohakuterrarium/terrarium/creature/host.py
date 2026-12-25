@@ -61,6 +61,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
+from kohakuterrarium.terrarium.spawn.duty import Duty
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -147,10 +148,8 @@ class Creature:
     # The creature that spawned this one, or took it over when its creator was
     # removed; None for creatures the user or a recipe added.
     parent_creature_id: str | None = None
-    # Whether its creator still waits for its first answer; None before a task of it.
-    owes_answer: bool | None = None
-    # Its creator was told that its turns fail, and none has ended well since.
-    failure_told: bool = False
+    # What it owes that one.
+    duty: Duty = field(default_factory=Duty, repr=False)
     # How many creators were above it when it was made, a privileged one counting
     # as none, and its spawn limits; read both through ``spawn/budget.py``.
     generation: int = 1

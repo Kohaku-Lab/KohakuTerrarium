@@ -138,13 +138,21 @@ async def _create(gctx: GroupContext, channel: str, args: dict[str, Any]) -> Too
             creator=gctx.caller.creature_id,
             closed=_closed_argument(args),
         )
+        for direction in _DIRECTIONS["both"]:
+            await gctx.changes.wire(
+                gctx.caller.graph_id,
+                gctx.caller.creature_id,
+                channel,
+                direction,
+                caller_id=gctx.caller.creature_id,
+            )
     except Exception as exc:
         return err(f"add_channel failed: {exc}")
     return ok(
         {
             **done,
-            "note": "Nobody listens on it yet. Action `wire` puts you or "
-            "`creature_ids` on it; `channels` of group_add_node puts a new creature on it.",
+            "note": "Only you are on it. Action `wire` puts `creature_ids` on it; "
+            "`channels` of group_add_node puts a new creature on it.",
         }
     )
 
