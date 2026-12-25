@@ -55,7 +55,11 @@ from kohakuterrarium.launcher.tree_ops import (
     write_active_pointer,
 )
 from kohakuterrarium.launcher.trouble import words
-from kohakuterrarium.launcher.trouble.kinds import OF_THE_COMPUTER, trouble_of
+from kohakuterrarium.launcher.trouble.kinds import (
+    OF_THE_COMPUTER,
+    OF_THE_LIST,
+    trouble_of,
+)
 from kohakuterrarium.launcher.versions import is_newer, version_key
 
 
@@ -343,7 +347,8 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
     """Install the initial release while the caller holds the update lock."""
     cfg = _settings.load()
     sweep_stale_partials()
-    if bundled_release_dir() is not None:
+    broken = bundled_release_dir() is not None
+    if broken:
         result = _install_from_bundled(progress)
         if result.ok:
             cfg.runtime.active_version = result.version
@@ -359,6 +364,9 @@ def _first_install_locked(progress: ProgressCallback) -> UpdateResult:
             result.error,
         )
     result = _install_from_feed(cfg, progress, is_update=False)
+    if broken and result.trouble in OF_THE_LIST:
+        # an app without a release of its own to start: installing it again helps
+        result.trouble = words.NO_RELEASE
     if result.ok:
         cfg.runtime.active_version = result.version
         cfg.runtime.active_build_id = result.build_id
