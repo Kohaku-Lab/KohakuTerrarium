@@ -272,7 +272,7 @@ def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):
             return told["asks"], told["whose"]
 
         assert on_the_desk() == (False, "settings")
-        server.put(f"{far.at}/asking", {"choice": "ask"})
+        far.put(f"{far.at}/asking", {"choice": "ask"})
         assert on_the_desk() == (True, "here")
         for one in both:
             one.asks_to_tidy("mast")
@@ -285,3 +285,13 @@ def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):
         wait_until_sync(
             lambda: on_the_desk() == (False, "settings"), what="the desk to know"
         )
+
+        # Asking again by the settings, the one on the desk alone is let go ahead.
+        server.post("/api/setup/approvals", {"choice": "ask"})
+        for choice_of_one, holds in (("settings", True), ("free", False)):
+            far.put(f"{far.at}/asking", {"choice": choice_of_one})
+            assert on_the_desk()[0] is holds
+        for one in both:
+            one.asks_to_tidy("sail")
+        wait_until_sync(lambda: far.has_tidied("sail"), what="the desk to go ahead")
+        wait_until_sync(lambda: open_questions() == [0, 1], what="the host to ask")
