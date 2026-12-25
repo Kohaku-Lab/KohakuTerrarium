@@ -133,8 +133,8 @@ depends on the number of commits and the size of a page. Session files have
 pages of 1 KB, and what comes close together shares one commit:
 
 - A message from the user or another creature, an answer to a question, a
-  version of a pearl, a tool result, the end of a turn and the stop of a creature
-  are on disk when they are recorded, together with everything recorded before them.
+  version of a pearl, the result of a tool or a sub-agent, the end of a turn and the
+  stop of a creature are on disk when they are recorded, together with everything recorded before them.
 - Any other event follows within 0.1 seconds.
 - Text that is still streaming is kept every 0.8 seconds or 512 characters. A
   long text is kept in pieces, so only its end is written again.

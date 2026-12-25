@@ -516,7 +516,7 @@ WORDS = {
     ),
     "◯ interrupted": ("◯ 已中斷", "◯ 已中断", "◯ 中断", "◯ 중단됨", "◯ unterbrochen"),
     "⟳ drive turn": (
-        "⟳ Drive 的一輪",
+        "⟳ Drive 觸發",
         "⟳ Drive 的一轮",
         "⟳ ドライブのターン",
         "⟳ 드라이브 턴",

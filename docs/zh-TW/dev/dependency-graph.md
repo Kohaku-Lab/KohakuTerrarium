@@ -26,14 +26,14 @@ tags:
 | cli | `cli` | 指令 kt。 |
 | programs | `serving` | 實際執行的伺服器與視窗。 |
 | faces | `terminal`, `api` | 人或瀏覽器看到的部分。 |
-| machines | `machines`, `mcp_server` | 在另一台機器上、以及為外部程式回答的部分。 |
+| machines | `machines`, `mcp_server` | 在另一台電腦上、以及為外部程式回答的部分。 |
 | studio | `studio`, `package_check`, `compose`, `validate`, `testing` | 管理整個 KT，以及 engine 之上的 Python 介面。 |
 | terrarium | `terrarium` | graph 中的生物。 |
-| hosting | `hosting`, `packaging` | 作為 KT 住處的這台電腦：程序、安裝、通道。 |
+| hosting | `hosting`, `packaging` | 作為 KT 住處的這台電腦：process、安裝、通道。 |
 | assembly | `bootstrap`, `external`, `core/agent`, `session/resume`, `plugins_context` | 由各部分組成的生物。 |
-| builtins | `builtins`, `stickers`, `mcp` | 隨 KT 附帶的工具、子代理、外掛與指令。 |
-| runtime | `modules`, `prompt`, `skills`, `commands`, `core`, `session` | 生物運行所依賴的部分；這些套件可以互相匯入。 |
-| wire | `laboratory` | 機器之間的連線。 |
+| builtins | `builtins`, `stickers`, `mcp` | 隨 KT 附帶的工具、sub-agent、外掛與指令。 |
+| runtime | `modules`, `prompt`, `skills`, `commands`, `core`, `session` | 生物執行所依賴的部分；這些套件可以互相匯入。 |
+| wire | `laboratory` | 電腦之間的連線。 |
 | llm | `llm` | 模型與它們的提供者。 |
 | pieces | `looks`, `skill_docs`, `parsing`, `screen`, `builtin_skills`, `packages`, `browser`, `computer` | 各是一種能力，可單獨使用。 |
 | utils | `utils` | 沒有自己主題的工具。 |
@@ -50,7 +50,7 @@ tags:
 這些規則服務三個目標：
 
 1. **沒有循環。** 循環會導致初始化順序脆弱、部分匯入錯誤，以及在啟動時容易出問題的匯入期副作用。
-2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 Agent 執行期的情況下單元測試控制器。如果 `modules/` 只放協定，你就能很容易替換實作。
+2. **可測試性。** 如果 `core/` 永遠不匯入 `terrarium/`，你就能在不啟動多 agent 執行期的情況下單元測試控制器。如果 `modules/` 只放協定，你就能很容易替換實作。
 3. **清楚的變更影響面。** 修改 `utils/` 時，所有東西都會重建。修改 `cli/` 時，其他部分都不會。分層讓你能預期變更的爆炸半徑。
 
 `core/__init__.py` 使用模組層級的 `__getattr__` 做延遲的公開匯出。函式內匯入要在 dep-graph allowlist 說明理由，而不是用來繞過循環。若模組只在某條路徑上需要較重的功能，請在檔案頂端用 `deferred("package.module:name")`（`utils/deferred.py`）寫出該函式：它在第一次呼叫時才匯入，而依賴圖與循環檢查仍會看到這條邊。

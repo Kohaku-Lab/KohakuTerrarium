@@ -1,12 +1,16 @@
 """Unit tests for :mod:`kohakuterrarium.utils.file.parsed`."""
 
 import json
+import math
 import os
 import time
+from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.utils.file import atomic
 from kohakuterrarium.utils.file.parsed import ParsedFile
+from kohakuterrarium.utils.timing.found_at import reading
 
 
 class _Counted:
@@ -69,3 +73,40 @@ class TestParsedFile:
                 file.read(path)
         _write(path, {})
         assert file.read(path) == {}
+
+    def test_while_a_file_is_held_it_shows_what_was_read_or_written_last(
+        self, tmp_path, monkeypatch
+    ):
+        path, other = tmp_path / "a.json", tmp_path / "b.json"
+        file = ParsedFile(json.loads)
+        _write(path, "read")
+        _write(other, "never read")
+        file.read(path)
+
+        def refuse(self, *_args, **_kwargs):
+            raise PermissionError(13, "another program has it", str(self))
+
+        def shown():
+            with monkeypatch.context() as held:
+                held.setattr(atomic, "PATIENCE_SECONDS", 0)
+                held.setattr(Path, "open", refuse)
+                with reading() as this:
+                    value = file.read_to_show(path)
+                with pytest.raises(PermissionError):
+                    file.read(path)
+                with pytest.raises(PermissionError):
+                    file.read_to_show(other)
+            return value, this.again_at < math.inf
+
+        _write(path, "by another program")
+        assert shown() == ("read", True)
+        _write(path, "written by this one")
+        file.wrote(path, path.read_text("utf-8"))
+        assert shown() == ("written by this one", True)
+        with reading() as this:
+            assert file.read_to_show(path) == "written by this one"
+        assert this.again_at == math.inf
+
+        path.unlink()
+        with pytest.raises(FileNotFoundError):
+            file.read_to_show(path)

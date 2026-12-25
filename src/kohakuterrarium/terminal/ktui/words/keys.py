@@ -568,14 +568,14 @@ WORDS = {
         "das Bild aus der Zwischenablage anhängen (eine Datei: /attach)",
     ),
     "from the input: sub-agents, jobs, approvals (inline)": (
-        "在輸入框：sub-agent、job、同意（非全螢幕）",
+        "在輸入框：sub-agent、工作、同意（非全螢幕）",
         "在输入框：子代理、任务、确认（不是全屏时）",
         "入力欄から：サブエージェント、ジョブ、承認（全画面でないとき）",
         "입력란에서: 하위 에이전트, 작업, 승인(전체 화면이 아닐 때)",
         "aus der Eingabe: Sub-Agenten, Aufgaben, Freigaben (nicht im Vollbild)",
     ),
     "creatures, sub-agents, jobs and approvals": (
-        "生物、sub-agent、job 和等你同意的",
+        "生物、sub-agent、工作和等你同意的",
         "生物、子代理、任务和确认",
         "クリーチャー、サブエージェント、ジョブ、承認",
         "크리처, 하위 에이전트, 작업, 승인",
@@ -747,7 +747,7 @@ WORDS = {
     ),
     "when a money limit ended the turn: go on with more": (
         "因為金額上限停下這一輪時：加預算繼續",
-        "金额上限让这一轮结束时：加额继续",
+        "花费上限让这一轮结束时：加额继续",
         "金額の上限でターンが終わったとき：上限を増やして続行",
         "금액 한도로 턴이 끝났을 때: 한도를 늘려 계속",
         "wenn eine Geldgrenze die Runde beendet hat: mit mehr weitermachen",

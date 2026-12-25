@@ -1,6 +1,6 @@
 ---
 title: 控制器 (Controller)
-summary: 从 LLM 串流、解析工具调用并派发回馈的推理循环。
+summary: 推理循环：流式接收 LLM 输出，解析工具调用，再把结果派发回去。
 tags:
   - concepts
   - module
@@ -11,111 +11,70 @@ tags:
 
 ## 它是什么
 
-**控制器 (controller)** 是生物的推理循环。它从队列取出事件，要求
-LLM 响应，派发返回的工具与子代理调用，收集结果，然后决定是否继续
-循环。
+**控制器（controller）**是生物的推理循环。它从队列里取事件，让 LLM 回应，派发返回的工具和子代理调用，收集结果，再决定要不要继续循环。
 
-它*不是*“大脑”。大脑是 LLM。控制器是那层很薄的代码，负责让
-LLM 真的能在时间中持续工作。
+它*不是*“大脑”。大脑是 LLM。控制器是让 LLM 能持续干活的那层薄代码。
 
-## 为什么它存在
+## 为什么要有它
 
-LLM 是无状态的：你喂它消息，它吐回更多消息。Agent 是有状态的：它
-有正在执行的工具、被派生出的子代理、持续进来的事件、逐步累积的回
-合。总得有某个东西把两者桥接起来。
+LLM 是无状态的：喂消息进去，吐更多消息出来。Agent 是有状态的：有正在跑的工具、创建出来的子代理、不断到来的事件、越积越多的轮次。两者之间得有个东西接起来。
 
-没有控制器的话，一只生物不是会坍缩成单次 LLM round-trip（聊天机器
-人），就是每种 Agent 设计都得自己写一套胶水。控制器就是那个把
-“LLM + 循环 + 工具”变成可重用底层，而不是一次性拼装胶水的关键零件。
+没有控制器，一只生物要么退化成一次 LLM 往返（聊天机器人），要么每设计一个 Agent 都得专门写一套胶水代码。正是控制器把“LLM + 循环 + 工具”变成可复用的底层，而不是胶水。
 
 ## 我们怎么定义它
 
-把控制器的契约简化后，大致是：
+控制器的约定，简化后是这样：
 
 ```
 loop:
-  events = 从队列收集（可堆叠事件做 batch，遇到不可堆叠事件就中断）
-  context = 从 events 建立这一回合的输入
-  stream = LLM.chat(messages + context)
-  for chunk in stream:
-  输出文字 chunk
-  派发解析出的 tool / sub-agent / framework-command 区块
-  等待 direct-mode 工具与子代理完成
-  把它们的结果作为新事件喂回去
-  继续回圈或结束
+    events = collect from queue (batch stackable, break on non-stackable)
+    context = build turn input from events
+    stream = LLM.chat(messages + context)
+    for chunk in stream:
+        output text chunks
+        dispatch parsed tool / sub-agent / framework-command blocks
+    wait for direct-mode tools and sub-agents
+    feed their results back as new events
+    loop or break
 ```
 
-有三个设计选择值得点名：
+有几个设计选择值得单独说：
 
-- **单一事件锁**。 每只生物同一时间只会跑一个 LLM 轮次。触发器可
-  以自由触发，但它们只会排进队列，不会中断当前这一轮。
-- **可堆叠 batching**。 一阵相似事件突发时（例如同一个 tick 有两个
-  工具完成），会合并成同一轮。
-- **工作中收到的消息**。 一轮进行中送达的一切（用户消息、直接消息或频道消息、
-  触发器、完成的后台任务），都会在执行中的工具返回后，按到达顺序并入那一轮。
-  已完成的后台任务的结果排在最前，自成一条消息，与用户和其他人写的内容分开。
-  对于用户消息，模型还会读到一句简短的附注，说明手上的任务依然有效。模型一次读到
-  用户的多条消息时（不论在一轮中还是轮次开始时），它们会编号，并注明是分别发送的、
-  每条都要处理。“立即发送”之后，模型会读到哪项请求被打断。聊天、历史与导出只显示
-  用户输入的内容。以 `agent.run(...)` 等待的输入有自己的轮次，只有
-  同一个发送者后来的事件会排在它后面。
-- **无论模型写了什么，历史始终有效**。 没有 id 或重复使用旧 id 的调用会得到新的
-  id，不能用的名称会被清理；参数不是 JSON 对象的调用不会执行，而是返回错误。空的
-  回答不会再发给模型。轮次被停止时，已经说出的内容会留在对话里。
-  旧版本保存的会话里若有这样的调用，发送时也同样修正，文件保持原样。
-- **工具在串流中途派发**。 控制器不会等 LLM 整段说完才触发工具。
-  见 [串流剖析器](../impl-notes/stream-parser.md)。
-- **可以插手的地方**。 工具调用可以在 executor 看到之前改写，回答可以在 LLM
-  说完之后改写，控制器命令也可以增加。
+- **一把事件锁。** 每只生物同一时间只跑一个 LLM 轮次。触发器随时可以触发，但只是入队，不打断。
+- **可合并事件攒批处理。** 扎堆到来的同类事件（比如两个工具在同一个 tick 完成）并成一轮。
+- **干活时收到的消息。** 一轮进行中到达的任何东西（用户消息、直接消息或频道消息、触发器、跑完的后台任务），都在运行中的工具返回后，按到达顺序并进这一轮。已完成的后台任务结果排最前面，单独成一条消息，和用户、别人写的内容分开。收到用户消息时，模型还会读到一条简短附注，说手上的任务仍然有效。模型一次读到用户的多条消息时（不管是在一轮中途还是一轮开头），这些消息会编号，并注明是分开发的、每条都算数。“立即发送”之后，模型会读到是哪个请求被打断了。聊天、历史和导出里只显示用户实际打的字。被 `await` 的 `agent.run(...)` 单独占一轮，只有同一个发送方后来的事件排在它后面。
+- **不管模型写出什么，历史都保持有效。** 没带 id、或 id 用过了的调用会换一个新 id，不能用的名字会被清理；参数不是 JSON 对象的调用不会丢掉参数硬跑，而是回一个错误。空回答不会再发给模型。停止之前回答里已经说出的内容留在对话里。旧版本存下的对话里有这类调用的，发送时用同样的办法修成有效的；文件本身不改。
+- **流式中途就派发工具。** 控制器不等 LLM 说完才启动工具。见[流式解析器](../impl-notes/stream-parser.md)。
+- **可插拔的接缝。** 工具调用在执行器看到之前可以改写，assistant 文字在 LLM 说完之后可以改写，控制器命令的命名空间本身也能扩展。
 
 ## 我们怎么实现它
 
-主要类别是 `Controller`（`core/controller/controller.py`）。它持有事件用的
-`asyncio.Queue`、LLM 输出串流的 parser 状态机，以及对生物
-`Registry`（工具）、`SubAgentManager`、`Executor` 与
-`OutputRouter` 的参照。
+主类是 `Controller`（`core/controller/controller.py`）。它持有一个放事件的 `asyncio.Queue`、一个解析 LLM 输出流的状态机，以及对生物的 `Registry`（工具）、`SubAgentManager`、`Executor` 和 `OutputRouter` 的引用。
 
-控制器也有自己的命令表。内置的 `info`、`jobs`、`read_job`、`wait` 一直都在；包与插件
-可以再加，有程序性技能的生物会自动得到 `skill` 命令。
+控制器还有一个命令注册表。内置命令（`info`、`jobs`、`read_job`、`wait`）始终在；包和插件可以添加更多，带流程型技能的生物会自动接上一个 `skill` 控制器命令。
 
-关键不变条件：
+关键的不变条件：
 
-- `_processing_lock` 会在整个“collect → stream → dispatch → await
-  → loop”流程中持有。
-- 不可堆叠事件（错误、优先信号）会中断当前 batch，自己拿到独立轮次。
-- 控制器绝不直接调用工具；它会把工作交给 `Executor`，由后者产生
-  `asyncio.Task`。
-- Provider-native 工具会向 LLM 声明，但不交给 executor 执行。
-- `post_llm_call` 插件改写最后的回答时，画面上的文字会跟着更新，并发出一条可供审计的
-  活动事件。
+- `_processing_lock` 在整个“收集 → 流式接收 → 派发 → 等待 → 循环”过程中一直持有。
+- 不可合并的事件（错误、优先信号）会打断当前批次，单独占一轮。
+- 控制器从不直接调用工具，而是交给 `Executor`，由它建 `asyncio.Task`。
+- 供应商原生工具会声明给 LLM，但执行器不执行它们。
+- 如果 `post_llm_call` 插件改写了最终的 assistant 消息，界面上看到的文字跟着更新，并发一个审计性质的活动事件。
 
-## 因此你可以做什么
+## 于是你能做什么
 
-- **在会话中途切换 LLM**。 `/model` 用户命令或 `switch_model`
-  API 会原地切换 LLM provider。控制器不在乎自己正在和哪个供应商
-  对话。
-- **动态系统提示词**。 `update_system_prompt(...)` 追加或替换提示词，从下一次
-  请求起生效。对话进行中时，模型在最新一条消息旁边读到追加的文字，提示词本身在下一次压缩后
-  才包含它，供应商的提示词缓存因此保持有效。替换则立刻重建提示词：旧的文字不再存在，
-  缓存也随之失效（见
-  [提示词组合](../impl-notes/prompt-aggregation.md)）。
-- **重生某一轮**。 `regenerate_last_response()` 会告诉控制器用当前
-  状态重新执行上一个 LLM 调用。那一轮中在这个回答之前的内容会保留，对话与日志的新分支
-  都有：先前的回答及其工具、中途加入的消息，以及后台任务送达的结果。
-- **从任何地方注入事件**。 因为一切都经过事件队列，插件、工具，
-  或外部 Python 程序都可以调用 `agent.inject_event(...)`，控制器会
-  按顺序处理它。
+- **对话中途换 LLM。** 用户命令 `/model` 或 `switch_model` API 原地换掉 LLM provider。控制器不在乎对面是哪家供应商。
+- **动态系统提示词。** `update_system_prompt(...)` 追加或替换提示词，从下一次请求起生效。对话进行中时，模型在最新一条消息旁边读到追加的文字，提示词本身要到下次压缩之后才包含它，供应商的提示词缓存因此仍然有效。替换则立刻重建提示词：旧文字没了，缓存也没了（见[提示词聚合](../impl-notes/prompt-aggregation.md)）。
+- **重新生成某一轮。** `regenerate_last_response()` 让控制器按当前状态重跑最后一次 LLM 调用。这一轮里那条回答之前的内容都保留，对话里和日志的新分支上都在：更早的回答和它们的工具、中途并进来的消息、后台任务送来的结果。
+- **从任何地方注入事件。** 一切都走事件队列，所以插件、工具或外部 Python 代码都能调 `agent.inject_event(...)`，控制器按顺序处理。
 
 ## 不要被它框住
 
-没有控制器的生物是说不通的：没有循环就没有 Agent。但循环的*形状*
-是可以谈的。plugin hook（`pre_llm_call`、`post_llm_call`、
-`pre_tool_execute`、…）让你能从外部重写循环中的每一步，而不必碰
-`Controller` 类别本身。见 [插件](plugin.md)。
+没有控制器的生物讲不通：没有循环就没有 Agent。但循环的*形状*可以商量。插件 hook（`pre_llm_call`、`post_llm_call`、`pre_tool_execute`……）让你从外面改写循环的每一步，不用碰控制器类。见[插件](plugin.md)。
 
-## 另见
+## 延伸阅读
 
-- [组成一个 Agent](../foundations/composing-an-agent.md)：控制器位在什么位置。
-- [串流剖析器](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停下前就开始。
-- [提示词聚合](../impl-notes/prompt-aggregation.md)：控制器实际在驱动的是哪一份提示词。
-- [reference/python.md 的 Agent、控制器参考](../../reference/python.md)：签名。
+- [组合一个 Agent](../foundations/composing-an-agent.md)：控制器在整体里的位置。
+- [流式解析器](../impl-notes/stream-parser.md)：为什么工具在 LLM 说完之前就启动。
+- [提示词聚合](../impl-notes/prompt-aggregation.md)：控制器驱动的是一份什么样的提示词。
+- [Python API](../../reference/python.md) 里的 Agent 和 Controller：函数签名。

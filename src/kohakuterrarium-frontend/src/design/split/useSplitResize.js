@@ -31,6 +31,7 @@
  */
 import { computed, ref } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { sideGrip } from "@/design/split/gripKeys"
 
 export function useSplitResize({ getNode, onChange, onCommit }) {
@@ -65,42 +66,23 @@ export function useSplitResize({ getNode, onChange, onCommit }) {
   function onPointerDown(e) {
     if (!containerEl.value) return
     dragging.value = true
-    try {
-      e.target.setPointerCapture?.(e.pointerId)
-    } catch {
-      /* swallow — capture is best-effort; some pointer types don't support it */
-    }
-
-    const onMove = (ev) => {
-      if (!dragging.value || !containerEl.value) return
-      const rect = containerEl.value.getBoundingClientRect()
-      const dir = direction.value
-      const span = dir === "horizontal" ? rect.width : rect.height
-      if (!span) return
-      const offset = dir === "horizontal" ? ev.clientX - rect.left : ev.clientY - rect.top
-      const pct = (offset / span) * 100
-      // Clamp so a child never gets less than 10% of the parent
-      // and the resize handle stays reachable even when the user yanks the cursor offscreen.
-      const clamped = Math.max(10, Math.min(90, pct))
-      onChange?.(clamped)
-    }
-
-    const onUp = (ev) => {
-      dragging.value = false
-      try {
-        ev.target?.releasePointerCapture?.(ev.pointerId)
-      } catch {
-        /* swallow */
-      }
-      ev.target?.removeEventListener?.("pointermove", onMove)
-      ev.target?.removeEventListener?.("pointerup", onUp)
-      ev.target?.removeEventListener?.("pointercancel", onUp)
-      onCommit?.()
-    }
-
-    e.target.addEventListener("pointermove", onMove)
-    e.target.addEventListener("pointerup", onUp)
-    e.target.addEventListener("pointercancel", onUp)
+    holdPointer(e, {
+      move(ev) {
+        if (!containerEl.value) return
+        const rect = containerEl.value.getBoundingClientRect()
+        const across = direction.value === "horizontal"
+        const span = across ? rect.width : rect.height
+        if (!span) return
+        const offset = across ? ev.clientX - rect.left : ev.clientY - rect.top
+        // Clamp so a child never gets less than 10% of the parent
+        // and the resize handle stays reachable even when the user yanks the cursor offscreen.
+        onChange?.(Math.max(10, Math.min(90, (offset / span) * 100)))
+      },
+      end() {
+        dragging.value = false
+        onCommit?.()
+      },
+    })
   }
 
   const grip = computed(() =>

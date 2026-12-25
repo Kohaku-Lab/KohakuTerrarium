@@ -4,7 +4,7 @@
  * or scrolling of its own. `move` gets each move, `end` the event that ended it
  * (`pointerup` or `pointercancel`). Returns a function that lets go at once.
  */
-export function holdPointer(down, { move, end = () => {} }) {
+export function holdPointer(down, { move = () => {}, end = () => {} } = {}) {
   const { pointerId, currentTarget: grip } = down
   const held = new AbortController()
   const release = () => {

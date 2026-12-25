@@ -14,7 +14,7 @@ tree, store design, WebSocket protocols, and how to add a view.
 ## Dev loop
 
 Source lives in `src/kohakuterrarium-frontend/`. Built output lands in
-`src/kohakuterrarium/web_dist/` (configured in `vite.config.js:48`),
+`src/kohakuterrarium/web_dist/` (configured in `vite.config.js`),
 where the FastAPI app in `api/app.py` and `serving/web.py` pick it up
 as static files.
 
@@ -42,7 +42,7 @@ built bundle as part of the installed package.
 - **Vue 3.5+** with `<script setup>` composition API
 - **Pinia 3** for state management (options API stores for chat,
   composition API for canvas/palette)
-- **Vite** (rolldown-vite) with UnoCSS, unplugin-auto-import,
+- **Vite** with UnoCSS, unplugin-auto-import,
   unplugin-vue-components
 - **Element Plus 2.11** for dialogs, dropdowns, selects, tooltips
 - **Monaco Editor** for code editing

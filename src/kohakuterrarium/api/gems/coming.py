@@ -44,7 +44,8 @@ def _comes(state: "GemState", looked: bool) -> bool:
     """Whether its session is being opened, or will be once the Gems are looked for."""
     if not state.session_path or state.last_wake is None:
         return False
-    return state.loads if run_state.is_this_boot(state.boot_id) else not looked
+    # Until then its own word is of the time before.
+    return not looked or (run_state.is_this_boot(state.boot_id) and state.loads)
 
 
 __all__ = ["say_gems_coming"]

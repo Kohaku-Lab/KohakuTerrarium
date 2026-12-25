@@ -1084,7 +1084,7 @@ WORDS = {
         "bevor sie einen Befehl ausführen oder etwas ändern",
     ),
     "below each: {limits}": (
-        "每個底下：{limits}",
+        "每隻最多再開：{limits}",
         "每个下面：{limits}",
         "それぞれの配下：{limits}",
         "각각 아래에: {limits}",

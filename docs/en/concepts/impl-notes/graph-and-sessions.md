@@ -298,7 +298,7 @@ records, and its creatures get their configs once it is allowed
   `CREATURE_STARTED`, `CREATURE_STOPPED`, `OUTPUT_WIRE_ADDED`,
   `OUTPUT_WIRE_REMOVED`, `PARENT_LINK_CHANGED`.
 - `src/kohakuterrarium/terrarium/resume/resume.py`: `resume_into_engine`,
-  recipe-driven topology reconstruction.
+  which rebuilds the team from its saved manifest.
 - `src/kohakuterrarium/terrarium/events.py`: `EngineEvent` taxonomy,
   `EventFilter`.
 - `src/kohakuterrarium/session/store/`: `SessionStore` API used

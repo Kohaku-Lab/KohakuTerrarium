@@ -27,6 +27,7 @@ from kohakuterrarium.llm.media.stored import is_incoming
 from kohakuterrarium.session.store.records.conversation.forked import carry_checkpoints
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.guests import GUESTS
+from kohakuterrarium.session.store.records.harness import mark_copied
 from kohakuterrarium.session.store.records.questions import (
     OPEN_QUESTIONS,
     STOPPED_DRIVES,
@@ -514,6 +515,7 @@ def _fill_child(
         and not k.endswith(GRANTED)
     ]
     _copy_table(source.state, dest.state, keys=state_keys)
+    mark_copied(dest.state, state_keys)
     write_rows(dest.state, list(then.rows.items()), what="step of a team")
     for agent in saved_agents(source):
         if agent in later:

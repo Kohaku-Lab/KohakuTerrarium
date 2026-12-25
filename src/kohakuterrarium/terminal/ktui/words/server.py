@@ -63,7 +63,7 @@ ANSWERS: dict[str, tuple[str, ...]] = {
         "Das Gespräch wird gerade geändert. Versuche es gleich noch einmal.",
     ),
     "A tool or a job in the background is still running. Stop it, or wait for it.": (
-        "背景還有工具或 job 在跑。停掉它，或等它跑完。",
+        "背景還有工具或工作在跑。停掉它，或等它跑完。",
         "还有工具或后台任务在运行。先停止它，或等它完成。",
         "ツールかバックグラウンドの処理がまだ動いています。停止するか、終わるまで待ってください。",
         "도구나 백그라운드 작업이 아직 실행 중입니다. 멈추거나 끝날 때까지 기다리세요.",

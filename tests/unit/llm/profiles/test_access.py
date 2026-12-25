@@ -123,10 +123,17 @@ def test_history_is_edited_unless_a_harness_owns_it(creatures):
 @pytest.mark.parametrize(
     "raw, capabilities",
     [
-        (None, {"history_edit": True}),
-        ({}, {"history_edit": True}),
-        ("nonsense", {"history_edit": True}),
-        ({"history_edit": 0, "other": 1}, {"history_edit": False, "other": True}),
+        (None, {"history_edit": True, "become_two": True}),
+        ({}, {"history_edit": True, "become_two": True}),
+        ("nonsense", {"history_edit": True, "become_two": True}),
+        (
+            {"history_edit": 0, "other": 1},
+            {"history_edit": False, "other": True, "become_two": False},
+        ),
+        (
+            {"history_edit": True, "become_two": False},
+            {"history_edit": True, "become_two": False},
+        ),
     ],
     ids=str,
 )

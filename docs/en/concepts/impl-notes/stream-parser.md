@@ -65,7 +65,8 @@ and feeds them back to the LLM for the next turn.
 - **Exactly one dispatch per closed block.** Partial blocks never
   run.
 - **Multiple tools in one turn run in parallel.** `gather` over their
-  tasks, not a sequence.
+  tasks, not a sequence. Calls of tools that are not concurrency-safe (`bash`,
+  `edit`, `write`) keep the order they have in the answer.
 - **LLM streaming is not blocked on tool execution.** The LLM keeps
   talking; the tools run beside it.
 - **Background tools do not hold the turn open.** A tool marked
@@ -74,8 +75,8 @@ and feeds them back to the LLM for the next turn.
 
 ## Where it lives in the code
 
-- `src/kohakuterrarium/parsing/`: the parser state machine, one
-  module per tool-format variant (bracket, XML, native).
+- `src/kohakuterrarium/parsing/`: the parser state machine and the
+  tool-call formats.
 - `src/kohakuterrarium/core/controller/controller.py`: consumes parser events.
 - `src/kohakuterrarium/core/jobs/executor.py`: wraps tool runs as tasks.
 - `src/kohakuterrarium/core/agent/tools/dispatch.py`: submit-from-event path

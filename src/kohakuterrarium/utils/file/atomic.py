@@ -11,6 +11,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, TypeVar
 
+from kohakuterrarium.utils.timing.found_at import refused
+
 T = TypeVar("T")
 
 # How long another program, an antivirus or one that syncs, may hold a file.
@@ -156,10 +158,32 @@ def _replace_keeping_access(source: str, target: Path) -> None:
 def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
     """Open ``path`` for its bytes, or its text in ``encoding`` (requires blocking).
 
-    Windows refuses for a moment after the file was renamed to ``path``.
+    Windows refuses for a moment after the file was renamed to ``path``. One that stays
+    refused is told with :func:`refused`.
     """
     mode = "r" if encoding else "rb"
-    return patiently(lambda: path.open(mode, encoding=encoding))
+    return _unless_refused(path, lambda: path.open(mode, encoding=encoding))
+
+
+def read_all(path: Path, *, encoding: str | None = None) -> Any:
+    """The bytes of ``path``, or its text in ``encoding``, as :func:`open_to_read` opens
+    it; also a file whose bytes another program has locked is waited for."""
+
+    def read() -> Any:
+        with path.open("r" if encoding else "rb", encoding=encoding) as file:
+            return file.read()
+
+    return _unless_refused(path, read)
+
+
+def _unless_refused(path: Path, act: Callable[[], T]) -> T:
+    try:
+        return patiently(act)
+    except FileNotFoundError:
+        raise
+    except OSError:
+        refused(path)
+        raise
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -171,8 +195,7 @@ def write_json(path: Path, value: Any) -> None:
 def read_json(path: Path) -> Any:
     """The JSON of ``path``; ``None`` when it is missing or cannot be read."""
     try:
-        with open_to_read(path, encoding="utf-8") as file:
-            return json.load(file)
+        return json.loads(read_all(path, encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -180,11 +203,10 @@ def read_json(path: Path) -> Any:
 def read_json_to_change(path: Path) -> Any:
     """The JSON of ``path`` for who writes it back; ``None`` when it is missing or broken.
 
-    Raises ``OSError`` when it cannot be opened, so that it is not written over then.
+    Raises ``OSError`` when it cannot be read, so that it is not written over then.
     """
     try:
-        with open_to_read(path, encoding="utf-8") as file:
-            return json.load(file)
+        return json.loads(read_all(path, encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         return None
 
@@ -193,6 +215,7 @@ __all__ = [
     "move_to",
     "open_to_read",
     "patiently",
+    "read_all",
     "read_json",
     "read_json_to_change",
     "remove_file",
