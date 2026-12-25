@@ -1,9 +1,9 @@
 <template>
   <div class="flex items-center gap-2 w-full min-w-0">
-    <button class="h-8 px-2 rounded-lg inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('studio.frame.back')" data-test="module-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
+    <button class="h-8 px-2 rounded-lg inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('studio.frame.back')" data-test="module-back" @click="$emit('back')"><span class="i-carbon-arrow-left" />{{ t("studioApp.nav.overview") }}</button>
     <span class="text-warm-400">/</span>
     <span :class="[meta.icon, meta.accent]" class="shrink-0" />
-    <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name">{{ name }}</h1>
+    <h1 class="kt-text-body font-semibold text-warm-800 dark:text-warm-100 truncate" :title="path || name">{{ name }}</h1>
     <span class="kt-text-caption text-warm-500 shrink-0 max-lg:hidden">{{ t(`studioApp.kind.${kind}.noun`) }}</span>
     <span v-if="dirty" class="flex items-center gap-1 kt-text-caption text-iolite dark:text-iolite-light shrink-0" :title="t('studio.frame.unsaved')">
       <span class="w-1.5 h-1.5 rounded-full bg-iolite-mark" />
@@ -16,13 +16,14 @@
       <span :class="check.ok ? 'i-carbon-checkmark-filled' : 'i-carbon-warning-filled'" class="shrink-0" />
       <span class="truncate max-w-72">{{ checkText }}</span>
     </span>
-    <KButton size="sm" variant="secondary" :icon="checking ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-task-approved'" :disabled="checking || saving" :title="dirty ? t('studioApp.check.saveFirst') : t('studioApp.check.hint')" data-test="module-check" @click="$emit('check')">
+    <!-- A tool is tried instead. -->
+    <KButton v-if="kind !== 'tools'" size="sm" variant="secondary" :icon="checking ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-task-approved'" :disabled="checking || saving" :title="dirty ? t('studioApp.check.saveFirst') : t('studioApp.check.hint')" data-test="module-check" @click="$emit('check')">
       {{ t("studioApp.check.label") }}
     </KButton>
     <KButton size="sm" variant="secondary" :disabled="!dirty || saving" @click="$emit('discard')">
       {{ t("studio.frame.discard") }}
     </KButton>
-    <KButton size="sm" variant="primary" :icon="saving ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-save'" :disabled="!dirty || saving" @click="$emit('save')">
+    <KButton size="sm" variant="primary" :icon="saving ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-save'" :disabled="!dirty || saving" title="Ctrl/Cmd-S" @click="$emit('save')">
       {{ saving ? t("studio.frame.saving") : t("studio.frame.save") }}
     </KButton>
   </div>
@@ -41,6 +42,7 @@ const { t } = useI18n()
 const props = defineProps({
   kind: { type: String, required: true },
   name: { type: String, default: "" },
+  path: { type: String, default: "" },
   dirty: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
   checking: { type: Boolean, default: false },

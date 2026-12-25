@@ -2,6 +2,8 @@
 
 import contextlib
 import json
+import re
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
@@ -9,20 +11,29 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.tools.arguments import bool_arg
-from kohakuterrarium.builtins.tools.ask.shown import Shelf, shown_items
+from kohakuterrarium.builtins.tools.ask.shown import (
+    Shelf,
+    is_diff,
+    path_of,
+    shown_items,
+)
+from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
 from kohakuterrarium.modules.output.questions.desk import OpenQuestion
 from kohakuterrarium.modules.output.questions.model import (
     MAX_TITLE,
     as_text,
+    is_proposal,
     new_question_id,
     split_version_id,
     takes_yes,
     version_id,
 )
+from kohakuterrarium.parsing import ToolCallEvent
 
 _TEXTS = ("text", "yes", "undo", "until")
+_SAID = ("title", "text", "yes")
 
 
 async def question_event(
@@ -35,6 +46,8 @@ async def question_event(
     question_id, number = new_question_id(), 1
     if former is not None:
         question_id, number = former.question_id, split_version_id(former.id)[1] + 1
+        if not (args.get("yes") or args.get("then")):
+            args = args | {"yes": former.spec.get("yes")}
     spec = await _spec(args, shelf, question_id, number)
     spec["title"] = title_of(args) or (former.spec["title"] if former else "")
     spec["prompt"] = as_text(spec)
@@ -43,6 +56,35 @@ async def question_event(
         interactive=True,
         id=version_id(question_id, number),
         payload=spec,
+    )
+
+
+_GIT_WORDS = re.compile(
+    r"\b(?:un)?(?:commit|merg|push)\w*"
+    r"|提交|合併|合并|推送|コミット|マージ|プッシュ|커밋|병합|푸시",
+    re.IGNORECASE,
+)
+
+
+def left_out(args: dict[str, Any]) -> str:
+    """What the asker may have forgotten in the work it hands in, "" for nothing.
+
+    It shows a diff or speaks of a commit, a merge or a push, and lists no command.
+    """
+    show, options = _entries(args.get("show")), _entries(args.get("options"))
+    handed_in = args.get("yes") and not options
+    if not handed_in or _entries(args.get("then")):
+        return ""
+    if args.get("then") is None and any(map(is_diff, show)):
+        # That is refused with a reason of its own.
+        return ""
+    says = any(_GIT_WORDS.search(str(args.get(name) or "")) for name in _SAID)
+    if not says and not any(map(is_diff, show)):
+        return ""
+    return (
+        "Not shown yet: a yes to this runs nothing, since `then` lists no command. "
+        "Ask again with the commands that commit and merge the work, or as it is if "
+        "the user does that."
     )
 
 
@@ -69,7 +111,16 @@ async def _spec(
             name: text for name in _TEXTS if (text := str(args.get(name) or "").strip())
         },
     }
-    if show := await shown_items(_entries(args.get("show")), shelf, question_id):
+    shown = _entries(args.get("show"))
+    handed_in = is_proposal({"show": shown, "options": options})
+    if handed_in and not (then or spec.get("yes")):
+        raise ValueError("`yes` is missing: what happens after the user's yes")
+    if args.get("then") is None and any(map(is_diff, shown)):
+        raise ValueError(
+            "`then` is missing: the commands that bring this change in after a yes, "
+            "commit and merge; none runs before it"
+        )
+    if show := await shown_items(shown, shelf, question_id):
         spec["show"] = show
     if options:
         spec["options"] = options
@@ -103,24 +154,74 @@ async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, A
         if show := await shown_items(_entries(one.get("show")), shelf, question_id):
             option["show"] = show
         found.append(option)
+    if len(found) == 1:
+        raise ValueError("one option is no choice: leave `options` out, a yes is there")
     return found
 
 
 def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
-    entries = [str(one) for one in _entries(raw)]
+    entries = _entries(raw)
     if len(entries) > MAX_CALLS:
         raise ValueError(f"`then` takes up to {MAX_CALLS} calls")
     registry = getattr(shelf.agent, "registry", None)
 
     def current_call(name: str, args: dict[str, Any]) -> tuple[str, dict] | None:
-        known = registry is not None and registry.get_tool(name) is not None
-        return registry.current_call(name, args) if known else None
+        if registry is None or registry.get_tool(name) is None:
+            return None
+        # As the call itself will arrive, which is compared with this one.
+        call = settled_call(
+            ToolCallEvent(name, args), registry, shelf.context.working_dir
+        )
+        if call.fault:
+            raise ValueError(f"`then`: {call.fault}")
+        return call.name, call.args
 
     cwd = str(getattr(shelf.context, "working_dir", "") or "")
     return [
-        read_call(one, cwd, current_call, lambda args: describe_args(shown_args(args)))
+        read_call(
+            _written(one, current_call),
+            cwd,
+            current_call,
+            lambda args: describe_args(shown_args(args)),
+        )
         for one in entries
     ]
+
+
+def _written(entry: Any, is_call: Callable[[str, dict[str, Any]], Any]) -> str:
+    """An entry of ``then`` as text, also when it is given as an object.
+
+    Raises ``ValueError`` for an object that is no whole call of a tool there is.
+    """
+    if isinstance(entry, str):
+        return entry
+    rest = dict(entry) if isinstance(entry, dict) else {}
+    if rest.keys() == {"command"} and isinstance(rest["command"], str):
+        return rest["command"]
+    tool = rest.pop("tool", None) or rest.pop("name", None)
+    if inner := rest.keys() & {"args", "arguments"}:
+        args = rest.pop(inner.pop())
+        # What stands beside the arguments would be lost.
+        args = None if rest else args
+    else:
+        args = rest
+    if isinstance(args, str):
+        with contextlib.suppress(ValueError):
+            args = json.loads(args)
+    if isinstance(tool, str) and isinstance(args, dict) and is_call(tool, args):
+        return f"{tool} {json.dumps(args)}"
+    raise ValueError(
+        f"an entry of `then` cannot be read: {json.dumps(entry, default=str)}. Give a "
+        'command, "git merge x", or a tool you have and its arguments, '
+        '{"tool": "write", "args": {"path": "a.txt", "content": "..."}}'
+    )
+
+
+def files_of(args: dict[str, Any], context: Any) -> list[str]:
+    """The files, and the folder of a diff, that the asker wants to show."""
+    options = [one for one in _entries(args.get("options")) if isinstance(one, dict)]
+    shown = (one for given in (args, *options) for one in _entries(given.get("show")))
+    return [path for one in shown if (path := path_of(one, context))]
 
 
 def _entries(raw: Any) -> list[Any]:
@@ -135,4 +236,4 @@ def _line(raw: Any) -> str:
     return " ".join(str(raw or "").split())[:MAX_TITLE]
 
 
-__all__ = ["question_event", "title_of"]
+__all__ = ["files_of", "left_out", "question_event", "title_of"]

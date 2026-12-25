@@ -32,7 +32,7 @@ class _Engine:
         self.open_ = [{"guest_id": "i1", "privileged": True, "expires_at": time.time()}]
         self.manageable = True
 
-    async def guests(self):
+    async def guests(self, everywhere=False):
         if self.error:
             raise self.error
         return {
@@ -56,8 +56,11 @@ class _Engine:
     async def remove_manager(self, guest_id):
         self.calls.append(("remove from KT", guest_id))
 
-    async def remove_guest(self, guest_id):
+    async def remove_guest(self, guest_id, session_id=""):
         self.calls.append(("remove", guest_id))
+
+    async def outside_record(self, symbiont_id):
+        return []
 
     async def refresh_creatures(self):
         self.calls.append("read again")
@@ -69,6 +72,7 @@ class _Shell:
     def __init__(self, *answers, engine=None):
         self.engine = engine or _Engine()
         self.answers = list(answers)
+        self.entries = {}
         self.asked, self.said, self.copied = [], [], []
         self.app = self
         self.guests = mod.Guests(self)
@@ -102,20 +106,23 @@ async def _until(check):
     raise AssertionError("never happened")
 
 
-async def test_a_session_without_a_server_says_what_is_needed():
+async def test_a_session_that_is_not_saved_is_not_offered_to_the_server():
     shell = _Shell("close", engine=SimpleNamespace())
+    shell.focused = SimpleNamespace(agent=None)
     await shell.guests.open()
     (card,) = shell.asked
     assert "kt ui --daemon" in card.body
+    assert [action["id"] for action in card.actions] == ["close"]
 
 
 async def test_the_list_has_both_kinds_and_who_was_invited():
     shell = _Shell(None)
     await shell.guests.open()
     rows = {i["value"]: (i["label"], i["detail"]) for i in shell.asked[0].items}
-    assert list(rows)[:2] == ["invite:normal", "invite:privileged"]
+    assert list(rows)[:3] == ["guest:g1", "guest:g2", "invitation:i1"]
+    assert list(rows)[3:5] == ["invite:normal", "invite:privileged"]
     assert rows["guest:g1"][0] == "◇ claude"
-    assert "normal · waits for messages" in rows["guest:g1"][1]
+    assert "in this session · normal · waits for messages" in rows["guest:g1"][1]
     assert "away" in rows["guest:g2"][1]
     assert "privileged · until" in rows["invitation:i1"][1]
     assert shell.engine.calls == []
@@ -143,11 +150,11 @@ async def test_a_server_nobody_can_manage_offers_only_the_session():
     shell.engine.manageable = False
     await shell.guests.open()
     values = [i["value"] for i in shell.asked[0].items]
-    assert values[:3] == ["invite:normal", "invite:privileged", "guest:g1"]
+    assert values[-2:] == ["invite:normal", "invite:privileged"]
 
 
 async def test_one_that_manages_kt_is_taken_out_of_kt():
-    shell = _Shell("guest:m1")
+    shell = _Shell("guest:m1", "remove")
     row = {"guest_id": "m1", "name": "claude", "here": False, "whole_kt": True}
     shell.engine.guests_.append(row)
     await shell.guests.open()
@@ -180,14 +187,6 @@ async def test_the_card_closes_when_the_agent_has_joined():
     assert shell.said == []
 
 
-async def test_one_is_taken_out_at_once():
-    shell = _Shell("guest:g1")
-    await shell.guests.open()
-    assert len(shell.asked) == 1
-    assert ("remove", "g1") in shell.engine.calls
-    assert shell.said == [("removed claude", "success")]
-
-
 async def test_an_unused_invitation_is_taken_back():
     shell = _Shell("invitation:i1")
     await shell.guests.open()
@@ -203,8 +202,10 @@ async def test_what_the_server_refuses_is_said():
     assert shell.asked == []
 
 
-def test_when_it_was_seen():
-    now = time.time()
-    assert mod.presence({"last_seen": now, "waiting": True}) == "waits for messages"
-    assert mod.presence({"last_seen": now, "waiting": False}) == "seen just now"
-    assert mod.presence({"last_seen": now - 190, "waiting": False}) == "seen 3m ago"
+def test_since_when_it_does_not_listen():
+    since = time.mktime((2026, 1, 5, 9, 7, 0, 0, 0, -1))
+    deaf = {"last_seen": 0, "waiting": False, "deaf_since": since}
+    assert mod.presence({**deaf, "waiting": True}) == "waits for messages"
+    assert mod.presence(deaf) == "not listening since 2026-01-05 09:07"
+    assert mod.presence({**deaf, "works": True}) == "busy since 2026-01-05 09:07"
+    assert mod.presence({**deaf, "deaf_since": time.time()}).count("-") == 0

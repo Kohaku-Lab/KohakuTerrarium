@@ -40,6 +40,8 @@ logger = get_logger(__name__)
 
 ABOUT = ("name", "creature", "model", "look", "purpose", "looks_after")
 NAME_CHARS = 60
+# All of them wake when a server starts; each session that loads takes the loop.
+LOAD_AT_ONCE = 2
 
 
 def _in_git(folder: str) -> bool:
@@ -67,10 +69,12 @@ class GemHost:
         self._elsewhere: dict[str, Gem] = {}
         self._broken: set[Path] = set()
         self._lock = asyncio.Lock()
+        self._loading = asyncio.Semaphore(LOAD_AT_ONCE)
 
     async def start(self) -> None:
         letters.register(self.engine, self)
         self.engine.looks_taken = self._looks
+        self.engine.look_chosen = self._look_chosen
         await self.tend()
 
     async def tend(self) -> None:
@@ -84,6 +88,7 @@ class GemHost:
         """End every life in this process; another one may go on with them."""
         letters.unregister(self.engine, self)
         self.engine.looks_taken = tuple
+        self.engine.look_chosen = lambda _id, _look: None
         async with self._lock:
             living, self._living = list(self._living.values()), {}
             for gem in living:
@@ -110,7 +115,9 @@ class GemHost:
         if gem.id in self._living:
             gem.id = self._free_id(gem.id)
         try:
-            living = LivingGem(self.service, folder, gem, self._reach, self._clock)
+            living = LivingGem(
+                self.service, folder, gem, self._reach, self._clock, self._loading
+            )
         except OSError:
             folder.lock.release()
             return self._not_read(path)
@@ -183,6 +190,9 @@ class GemHost:
 
     async def remove(self, gem_id: str) -> None:
         """Remove a Gem with its list and diary; every session stays."""
+        if gem_id in self._elsewhere:
+            # The process that let it live may have ended since.
+            await self.tend()
         living = self.get(gem_id)
         async with self._lock:
             await living.stop()
@@ -217,10 +227,8 @@ class GemHost:
             raise ConflictError(TAKEN_BY_OTHERS.format(name=name))
         if about.get("creature") and self._reach.refuses(about["creature"]):
             raise InvalidRequestError(f"{about['creature']!r} cannot be used")
-        if about.get("look") and not self._has_look(about["look"]):
-            made = [f"{one['id']} ({one['name']})" for one in self._made.all()]
-            known = ", ".join([*own_looks(), *made])
-            raise InvalidRequestError(f"There is no look {about['look']!r}: {known}")
+        if about.get("look"):
+            self._made.check(about["look"])
         settings = GemSettings.from_dict(gem.settings.to_dict())
         settings.change(values.get("settings") or {})
         for key, value in about.items():
@@ -229,6 +237,12 @@ class GemHost:
 
     def _has_look(self, look: str) -> bool:
         return look in own_looks() or self._made.has(look)
+
+    def _look_chosen(self, creature_id: str, look: str) -> None:
+        """Keep the look the user chose for the creature of a Gems as that of the Gems."""
+        for living in self.living():
+            if living.gem.state.creature_id == creature_id:
+                self.change(living.gem.id, {"look": look})
 
     def _looks(self) -> list[str]:
         return [living.gem.look for living in self._living.values()]

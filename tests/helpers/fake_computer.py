@@ -47,6 +47,8 @@ class FakeDesktop:
     # why no words can be read, if they cannot
     wordless: str = ""
     files: set[str] = field(default_factory=set)
+    # what those hold that have something in them
+    logs: dict[str, str] = field(default_factory=dict)
     steps: list[dict[str, Any]] = field(default_factory=list)
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
     let_go: int = 0
@@ -56,6 +58,7 @@ class FakeDesktop:
     user_in: str = ""
     # set while the connection is made again; steps wait for its end
     away: asyncio.Event = field(default_factory=asyncio.Event)
+    slow: bool = False
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -73,6 +76,10 @@ class FakeScreen:
     @property
     def away(self) -> bool:
         return self.desktop.away.is_set()
+
+    @property
+    def slow(self) -> bool:
+        return self.desktop.slow
 
     def __init__(self, desktop: FakeDesktop) -> None:
         self.desktop = desktop
@@ -131,8 +138,9 @@ class FakeScreen:
             and top <= line.center[1] < top + height
         ]
 
-    async def exists(self, path: str) -> bool:
-        return path in self._alive().files
+    async def exists(self, path: str, text: str = "") -> bool:
+        desktop = self._alive()
+        return path in desktop.files and text in desktop.logs.get(path, "")
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         desktop = self._alive()
@@ -145,7 +153,7 @@ class FakeScreen:
             answer = await answer
         if step["do"] == "run":
             return answer or {"exit": 0, "text": "", "cut": False}
-        return answer if step["do"] == "type" else None
+        return answer if step["do"] in ("type", "key") else None
 
     async def let_go(self) -> None:
         self.desktop.let_go += 1
@@ -184,7 +192,11 @@ class FakeSharedScreen(FakeScreen):
 
 class FakePlace:
     def __init__(
-        self, id: str = "fake.desk", shared: bool = False, with_user: bool = False
+        self,
+        id: str = "fake.desk",
+        shared: bool = False,
+        with_user: bool = False,
+        walled: bool = True,
     ) -> None:
         self.id = id
         self.features = Features(
@@ -192,10 +204,13 @@ class FakePlace:
             shared=shared,
             about="a desktop made of values",
             with_user=with_user,
+            walled=walled,
         )
         self.status = PlaceState(READY)
         self.desktops: dict[str, FakeDesktop] = {}
         self.asked: dict[str, Desk] = {}
+        # every desk as it was at the moment it was opened
+        self.opened: list[Desk] = []
         self.running: set[str] = set()
         self.screens: list[FakeScreen] = []
 
@@ -207,6 +222,7 @@ class FakePlace:
 
     async def open(self, desk: Desk) -> FakeScreen:
         name = self.desk_id(desk)
+        self.opened.append(desk)
         self.asked.setdefault(name, desk)
         desktop = self.desktops.setdefault(name, FakeDesktop())
         if desktop.lost:

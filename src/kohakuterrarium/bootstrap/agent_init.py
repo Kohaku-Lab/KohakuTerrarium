@@ -4,6 +4,7 @@ Agent subsystem initialization delegated to focused bootstrap factories.
 
 import importlib
 from dataclasses import fields
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -11,22 +12,27 @@ from kohakuterrarium.bootstrap.io import create_input, create_output
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider, create_llm_provider
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.room import room_of
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.bootstrap.subagents import init_subagents
 from kohakuterrarium.bootstrap.tools import init_tools
 from kohakuterrarium.bootstrap.triggers import init_triggers
+from kohakuterrarium.bootstrap.unknown import no_package_skill
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.agent.missing_folder import tell_missing_folder
+from kohakuterrarium.core.agent.prompt.fit import PromptFit, fitted_sections
+from kohakuterrarium.core.agent.tools.told import record_told
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.check.wording import A_NAME, is_name, wrong_kind
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.known_files.record import KnownFiles
-from kohakuterrarium.core.loader import ModuleLoader
+from kohakuterrarium.core.loader import ModuleLoader, make_instance
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session, get_session
 from kohakuterrarium.core.termination import TerminationChecker, termination_config
@@ -220,7 +226,7 @@ class AgentInitMixin:
 
     def _init_executor(self) -> None:
         """Initialize background executor."""
-        self.executor = Executor(queue_completion_events=False)
+        self.executor = Executor()
         self.executor.background_mover = self._background_mover
 
         for tool_name in self.registry.list_tools():
@@ -306,6 +312,7 @@ class AgentInitMixin:
             job_store=self.executor.job_store,  # Shared jobs let parent commands await children.
             tool_format=parent_tool_format,
             default_plugin_specs=default_plugin_specs,
+            init_plugins=init_plugins,
         )
         # Reuse the parent executor's working directory and safety guards.
         self.subagent_manager._parent_executor = self.executor
@@ -376,15 +383,17 @@ class AgentInitMixin:
         self.controller.before_llm_request = getattr(self, "before_model_request", None)
         self.controller.before_send = getattr(self, "open_system_prompt", None)
         self.controller.request_tools = getattr(self, "request_tools", None)
+        self.controller.record_told = partial(record_told, self)
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
 
     def _build_prompt_sections(self) -> list[Section]:
         """The parts of the system prompt for the current registry and runtime context."""
+        self._prompt_room = room_of(self.llm)
         with under(limits_of(self)):
-            return self._compose_prompt()
+            return fitted_sections(self, self._prompt_room, self._compose_prompt)
 
-    def _compose_prompt(self) -> list[Section]:
+    def _compose_prompt(self, fit: PromptFit) -> list[Section]:
         # The aggregator adds tools and framework hints; system.md remains agent-specific.
         base_prompt = self.config.system_prompt
         pending_subagents_prompt = ""
@@ -446,16 +455,15 @@ class AgentInitMixin:
             self.registry,
             include_tools=self.config.include_tools_in_prompt,
             include_hints=self.config.include_hints_in_prompt,
-            tool_doc_mode=self.config.tool_doc_mode,
+            tool_doc_mode=fit.doc_mode,
             background_jobs=self.config.background_jobs,
             tool_format=tool_format_name,
             known_outputs=known_outputs,
             extra_context=prompt_extra_context,
             framework_hint_overrides=hint_overrides or None,
             skill_registry=getattr(self, "skills", None),
-            skill_index_budget_bytes=getattr(
-                self.config, "skill_index_budget_bytes", 4096
-            ),
+            skill_index_budget_bytes=fit.skill_bytes,
+            presentation=fit.presentation,
             runtime_plugins=getattr(self, "plugins", None),
             plugin_context=plugin_context,
             visibility=visibility,
@@ -473,6 +481,13 @@ class AgentInitMixin:
             model=getattr(self.llm, "model", ""),
             _host_agent=self,
         )
+
+    def _ensure_info_tool(self) -> None:
+        """Have what brings back a tool that its context has no room to describe."""
+        if self.registry.get_tool("info") is None:
+            tool = get_builtin_tool("info")
+            self.registry.register_tool(tool)
+            self.executor.register_tool(tool)
 
     def _ensure_skill_tool_registered(self) -> None:
         """Expose procedural skills through the normal tool registry."""
@@ -574,6 +589,7 @@ class AgentInitMixin:
             executor=self.executor,
             registry=self.registry,
         )
+        controller.make_file_reader = partial(get_builtin_tool, "read")
         if hasattr(self, "output_router"):
             controller.output_router = self.output_router
         if getattr(self, "plugins", None):
@@ -618,10 +634,14 @@ class AgentInitMixin:
                 error=str(exc),
                 exc_info=True,
             )
-            discovered = []
+            discovered = declared = []
 
         for skill in discovered:
             self.skills.add(skill)
+        known = {skill.name for skill in discovered}
+        for name in declared:
+            if name != "*" and name not in known:
+                config_problem(False, no_package_skill(name, known), skill_name=name)
 
         # Session metadata exposes skills to plugins and Studio without an agent handle.
         session = getattr(self, "session", None)
@@ -719,7 +739,7 @@ class AgentInitMixin:
                 if limits_of(self) is not None and runs_code(command):
                     logger.info("Command left out: it runs code", command=name)
                     continue
-                cmd = command()
+                cmd = make_instance(command, {})
             except Exception as exc:
                 logger.warning(
                     "Failed to load package user command",

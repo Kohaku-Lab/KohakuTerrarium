@@ -3,6 +3,7 @@
 Agent compaction helpers for overflow recovery and dedicated LLM selection.
 """
 
+from collections.abc import Set
 from dataclasses import dataclass
 from typing import Any
 from weakref import ReferenceType, ref
@@ -17,11 +18,12 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.core.compact.manager import CompactManager
-from kohakuterrarium.core.compact.window import rescue_overflow
+from kohakuterrarium.core.conversation.elide import elide_after_compact
 from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
 )
+from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.session.store.records.snapshot import (
     load_branch_snapshot,
@@ -178,6 +180,19 @@ class AgentCompactMixin:
             manager.config.at_most = tokens
             self._publish_session_info()
 
+    def shorten_old_results(self, keep: Set[str] = frozenset()) -> int:
+        """Keep only the first lines of the tool results its model has answered.
+
+        For a conversation that goes on after such a pause that no provider has it in
+        its cache any more. Results of the tools in ``keep`` stay whole. An agent that
+        does not compact its conversation itself is left alone. Returns how many it
+        shortened.
+        """
+        if self.compact_manager is None:
+            return 0
+        keep_known_files(self)
+        return elide_after_compact(self.controller, keep)
+
     def _wire_overflow_rescue(self) -> None:
         """Point the active provider's overflow hook at the compact manager.
 
@@ -187,20 +202,12 @@ class AgentCompactMixin:
         if getattr(self, "compact_manager", None) is None:
             return
         try:
-            self.llm._overflow_rescue = self._compact_overflow_rescue
+            self.llm._overflow_rescue = self.compact_manager.rescue_overflow
         except (AttributeError, TypeError):
             logger.debug(
                 "Provider does not accept the overflow-rescue hook; skipping",
                 provider=type(self.llm).__name__,
             )
-
-    async def _compact_overflow_rescue(self) -> list[dict[str, Any]] | None:
-        """Compact (starting a round if none is running) and retry with the
-        spliced conversation instead of dropping tool data."""
-        manager = getattr(self, "compact_manager", None)
-        if manager is None:
-            return None
-        return await rescue_overflow(manager, getattr(self, "controller", None))
 
     def _build_own_llm(self) -> Any:
         """A separate instance of the live model, for work beside the creature's turns.

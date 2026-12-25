@@ -1,12 +1,10 @@
 /**
- * Marketplace HTTP wrappers — thin axios pass-throughs to
+ * Marketplace HTTP wrappers — thin pass-throughs to
  * /api/catalog/marketplace/*.
  *
- * Lives separately from platform/api/api.js because that file is already
- * 1132 lines + the per-host axios interceptor wiring (active-host
- * router) means we get the right baseURL automatically without any
- * extra ceremony here.  Re-uses the same axios instance via the
- * default export.
+ * Lives separately from platform/api/api.js because that file is large
+ * enough; its interceptor (active-host router) finds the right host for
+ * the shared client, which this uses via the default export.
  */
 
 import api from "@/platform/api/api"
@@ -69,7 +67,7 @@ export const marketplaceAPI = {
   },
 
   /**
-   * Install by spec (@name / @name@version / @source/name / git URL / local path).
+   * Install by spec (@name / @name@version / @source/name / git URL / zip / local path).
    *
    * Routes through ``install_package_spec`` on the backend, which
    * dispatches by spec shape: ``@``-form goes through the marketplace
@@ -87,6 +85,16 @@ export const marketplaceAPI = {
     const body = { spec, name, editable }
     if (onNode !== "_host") body.on_node = onNode
     const { data } = await api.post(`${PREFIX}/install`, body, { timeout: 0 })
+    return data
+  },
+
+  /** Install the package in a zip file of this device on the machine `onNode`, this one without. */
+  async installFile(file, { onNode = "_host" } = {}) {
+    const { data } = await api.post(`${PREFIX}/install-file`, file, {
+      params: { filename: file.name, ...(onNode !== "_host" && { on_node: onNode }) },
+      headers: { "Content-Type": "application/zip" },
+      timeout: 0,
+    })
     return data
   },
 }

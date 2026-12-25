@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
-from kohakuterrarium.core.jobs.job import USER_STOPPED
+from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked, dispatch_tool_hooks
 from kohakuterrarium.core.tools.gate import (
@@ -21,9 +21,10 @@ from kohakuterrarium.core.tools.gate import (
     visible_tool_names,
 )
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalTool, ExternalToolResult
-from kohakuterrarium.llm.message import ImagePart, normalize_content_parts
+from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.parsing import ToolCallEvent
@@ -32,13 +33,23 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _result_parts(output: Any) -> tuple[str, tuple[ImagePart, ...]]:
-    """Text and image parts of a tool or sub-agent output."""
-    normalized = normalize_content_parts(output)
+def _host_result(ending: Ending, call_id: str) -> ExternalToolResult:
+    """How a call ended, as the harness takes it."""
+    told = ending.told()
     images: tuple[ImagePart, ...] = ()
-    if isinstance(normalized, list):
-        images = tuple(p for p in normalized if isinstance(p, ImagePart))
-    return render_content_text(output), images
+    if isinstance(told, list):
+        images = tuple(part for part in told if isinstance(part, ImagePart))
+    return ExternalToolResult(
+        text=render_content_text(told),
+        images=images,
+        is_error=not ending.ok,
+        job_id=ending.job_id,
+        metadata={
+            **({"call_id": call_id} if call_id else {}),
+            "exit_code": ending.exit_code,
+            "interrupted": ending.state == "interrupted",
+        },
+    )
 
 
 def _without_background(parameters: dict[str, Any]) -> dict[str, Any]:
@@ -126,13 +137,12 @@ class HostToolsMixin:
             "kind": kind,
             "name": name,
             "background": False,
-            "interruptible": False,
             "settlement_owner": "external",
             "started_at": time.monotonic(),
         }
         self._turn_text.part()
 
-    async def _settle(self, job_id: str, task: asyncio.Task) -> Any:
+    async def _settle(self, job_id: str, task: asyncio.Task) -> Ending:
         """Await a job without letting its cancellation cancel the caller."""
         try:
             await asyncio.wait({task})
@@ -152,10 +162,11 @@ class HostToolsMixin:
         ):
             result = asyncio.CancelledError()
         self._interrupted.discard(job_id)
-        self.creature._emit_direct_completion_activity(job_id, result)
+        ending = ending_of(job_id, result)
+        self.creature._tell_ended(ending)
         self.creature._clear_direct_job_tracking(job_id)
         self._jobs.pop(job_id, None)
-        return result
+        return ending
 
     async def execute_tool(
         self, name: str, args: dict[str, Any], call_id: str = ""
@@ -176,6 +187,9 @@ class HostToolsMixin:
             )
             return ExternalToolResult(text=message, is_error=True)
         event = ToolCallEvent(name=name, args=dict(args or {}))
+        event = settled_call(event, creature.registry, creature.executor.working_folder)
+        if event.fault:
+            return ExternalToolResult(text=event.fault, is_error=True)
         try:
             event = await dispatch_tool_hooks(
                 creature.plugins,
@@ -197,35 +211,7 @@ class HostToolsMixin:
         task = creature.executor.get_task(job_id)
         self._track(job_id, "tool", event.name, task)
         creature._notify_tool_start(event, job_id, True)
-        result = await self._settle(job_id, task)
-        return self._tool_result(job_id, result, call_id)
-
-    def _tool_result(
-        self, job_id: str, result: Any, call_id: str
-    ) -> ExternalToolResult:
-        meta = {"call_id": call_id} if call_id else {}
-        if isinstance(result, asyncio.CancelledError):
-            return ExternalToolResult(
-                text=USER_STOPPED,
-                is_error=True,
-                job_id=job_id,
-                metadata={**meta, "interrupted": True},
-            )
-        if isinstance(result, BaseException):
-            return ExternalToolResult(text=str(result), is_error=True, job_id=job_id)
-        text, images = _result_parts(getattr(result, "output", "") or "")
-        error = getattr(result, "error", None)
-        if error and not text:
-            text = str(error)
-        exit_code = getattr(result, "exit_code", 0)
-        failed = bool(error) or (exit_code not in (0, None))
-        return ExternalToolResult(
-            text=text,
-            images=images,
-            is_error=failed,
-            job_id=job_id,
-            metadata={**meta, "exit_code": exit_code},
-        )
+        return _host_result(await self._settle(job_id, task), call_id)
 
     async def run_subagent(
         self, name: str, task: str, call_id: str = ""
@@ -263,7 +249,7 @@ class HostToolsMixin:
         except Exception as exc:
             logger.warning("External sub-agent spawn failed", error=str(exc))
             return ExternalToolResult(text=str(exc), is_error=True)
-        job_task = manager._tasks[job_id]
+        job_task = manager.get_task(job_id)
         self._track(job_id, "subagent", name, job_task)
         subagent = manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
@@ -281,25 +267,7 @@ class HostToolsMixin:
                 "model": getattr(provider, "model", "") or "",
             },
         )
-        result = await self._settle(job_id, job_task)
-        meta = {"call_id": call_id} if call_id else {}
-        if isinstance(result, BaseException):
-            interrupted = isinstance(result, asyncio.CancelledError)
-            return ExternalToolResult(
-                text=(USER_STOPPED if interrupted else str(result)),
-                is_error=True,
-                job_id=job_id,
-                metadata={**meta, "interrupted": interrupted},
-            )
-        text, images = _result_parts(getattr(result, "output", "") or "")
-        error = getattr(result, "error", None)
-        return ExternalToolResult(
-            text=text or str(error or ""),
-            images=images,
-            is_error=bool(error) or not getattr(result, "success", True),
-            job_id=job_id,
-            metadata=meta,
-        )
+        return _host_result(await self._settle(job_id, job_task), call_id)
 
     def _cancel_jobs(self) -> None:
         """Cancel every KT tool / sub-agent job the harness is awaiting."""
@@ -309,7 +277,6 @@ class HostToolsMixin:
                 continue
             self._interrupted.add(job_id)
             if kind == "subagent":
-                job = manager._jobs.get(job_id)
-                if job is not None and hasattr(job, "subagent"):
-                    job.subagent.cancel()
-            request_cancellation(task)
+                manager.request_cancel(job_id)
+            else:
+                request_cancellation(task)

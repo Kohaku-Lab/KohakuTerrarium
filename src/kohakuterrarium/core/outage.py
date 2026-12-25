@@ -66,9 +66,18 @@ def service_name(llm: Any) -> str:
     return named or type(llm).__name__
 
 
-def go_on_event(trigger_id: str, text: str, detail: str) -> TriggerEvent:
-    """What the model reads to go on with a turn; clients show it as a notice."""
-    notice = {"trigger_id": trigger_id, "event_type": EventType.TIMER, "content": text}
+def go_on_event(
+    trigger_id: str, text: str, detail: str, *, shown: str = ""
+) -> TriggerEvent:
+    """What the model reads to go on with a turn; clients show it as a notice.
+
+    ``shown`` is what they show when it is not ``text``.
+    """
+    notice = {
+        "trigger_id": trigger_id,
+        "event_type": EventType.TIMER,
+        "content": shown or text,
+    }
     return TriggerEvent(
         type=EventType.TIMER,
         content=text,
@@ -238,7 +247,8 @@ class OutageDesk:
         self._tell()
         try:
             with waiting_for_service():
-                await self.clock.wait_until(wait.at, wait.changed)
+                # A clock that is set meanwhile does not change how long it takes.
+                await self.clock.wait(wait.at - self.clock.now(), wait.changed)
             return wait.woken
         finally:
             waited = self.waited_s

@@ -197,7 +197,7 @@ class LegacyWidgetsMixin:
                 return await asyncio.wait_for(future, timeout=effective_timeout)
         except asyncio.TimeoutError:
             if split_version_id(event.id):
-                self._schedule(self._stop_waiting(event.id))
+                self._schedule(self.stop_waiting(event.id))
             else:
                 self.close_legacy(event.id, "timeout")
             return UIReply(
@@ -247,7 +247,7 @@ class LegacyWidgetsMixin:
         if reply.action_id == ACTION_TIMEOUT and asked:
             # Whoever ends the wait does not end the question.
             future.set_result(reply)
-            self._schedule(self._stop_waiting(reply.event_id))
+            self._schedule(self.stop_waiting(reply.event_id))
             return (True, "accepted")
         question = self.questions.find(reply.event_id) if asked else None
         future.set_result(reply)
@@ -257,13 +257,14 @@ class LegacyWidgetsMixin:
             action_id=reply.action_id,
             values=reply.values,
             by=reply.user,
+            input_id=reply.input_id,
         )
         self.closed_interactions[reply.event_id] = reply
         if question is not None:
             self.questions.note_answer(question, reply)
         return (True, "accepted")
 
-    async def _stop_waiting(self, widget_id: str) -> None:
+    async def stop_waiting(self, widget_id: str) -> None:
         """Tell renderers that the creature goes on without the answer."""
         await self._router.emit_widget(
             OutputEvent(
@@ -327,6 +328,7 @@ class LegacyWidgetsMixin:
         action_id: str | None = None,
         values: dict[str, Any] | None = None,
         by: str | None = None,
+        input_id: str = "",
     ) -> None:
         """Tell every output, once and synchronously, that an interaction is over.
 
@@ -337,8 +339,9 @@ class LegacyWidgetsMixin:
 
         Outputs with ``on_widget_close`` get a ``widget_close`` event; the
         others get ``on_supersede(event_id)``. The ``widget_close`` payload
-        carries the chosen action, the values given with it and, as ``by``,
-        who answered in the user's place.
+        carries the chosen action, the values given with it, as ``by`` who
+        answered in the user's place and as ``input_id`` the message that was
+        taken for the answer.
         """
         if event_id in self.closed_interactions:
             return
@@ -357,6 +360,8 @@ class LegacyWidgetsMixin:
             payload["values"] = dict(values)
         if by:
             payload["by"] = by
+        if input_id:
+            payload["input_id"] = input_id
         widget = OutputEvent(
             type="widget_close", id=event_id, update_target=event_id, payload=payload
         )
@@ -384,7 +389,7 @@ class LegacyWidgetsMixin:
                 action_id=msg.name,
                 values=dict(msg.data or {}),
                 user=msg.user,
-                timestamp=msg.ts or time.time(),
+                timestamp=msg.ts,
             )
         )
         return status

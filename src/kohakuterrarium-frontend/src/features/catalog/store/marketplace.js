@@ -80,11 +80,12 @@ export const useMarketplaceStore = defineStore("marketplace", {
       }
     },
 
-    search({ query = "", tag = null }) {
+    /** The packages with `query` in their name or in what `describe` says of them. */
+    search({ query = "", tag = null, describe = (p) => p.description }) {
       const q = (query || "").trim().toLowerCase()
       const tagN = (tag || "").trim().toLowerCase()
       return this.packages.filter((p) => {
-        if (q && !p.name.toLowerCase().includes(q) && !p.description.toLowerCase().includes(q))
+        if (q && !p.name.toLowerCase().includes(q) && !describe(p).toLowerCase().includes(q))
           return false
         if (tagN && !(p.tags || []).map((t) => t.toLowerCase()).includes(tagN)) return false
         return true
@@ -94,12 +95,11 @@ export const useMarketplaceStore = defineStore("marketplace", {
     /**
      * Install ``@<name>`` via the backend route.  Blocks until done
      * — callers showing a progress UI should switch to the WebSocket
-     * surface once that wiring lands.  Returns the resolved package
-     * name on success; throws otherwise (caller handles toast).
+     * surface once that wiring lands.  Returns the answer, with the
+     * package's name and notes; throws otherwise (caller handles toast).
      */
     async install(spec, { onNode } = {}) {
-      const data = await marketplaceAPI.install({ spec, onNode })
-      return data.name
+      return await marketplaceAPI.install({ spec, onNode })
     },
 
     async addSource({ url, alias = null }) {

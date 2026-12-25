@@ -13,11 +13,12 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from kohakutui.ui import Card, Picker, Prompt
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins.ktui import asked
-from kohakuterrarium.builtins.ktui.asked import (
+from kohakuterrarium.builtins.ktui.asked import card as asked
+from kohakuterrarium.builtins.ktui.asked.card import (
     LATER,
     REPORTS_DRAFT,
     SHOW_ALL,
+    Former,
     brief,
     is_asked,
     said,
@@ -26,6 +27,7 @@ from kohakuterrarium.builtins.ktui.change import Line, change_lines
 from kohakuterrarium.builtins.ktui.format import headed, one_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -42,8 +44,6 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-ALLOW = "Allow tool: {tool}?"
-ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
 # what the answers of a tool approval say, by the id of the option
 ANSWERS = {
     "allow_once": "Allow once",
@@ -52,7 +52,11 @@ ANSWERS = {
     "never_ask": "Allow everything, never ask again",
 }
 # what an answer for the session holds for when it is more than one tool
-FAMILIES = {"browser_*": "all browser tools", "computer_*": "all computer tools"}
+FAMILIES = {
+    "browser_*": "all browser tools",
+    "computer_*": "all computer tools",
+    "group_add_node": "adding creatures",
+}
 
 
 @dataclass
@@ -73,6 +77,10 @@ class Pending:
     typed: str | None = None
     # whether its dialog takes words now and not one of the answers it offers
     in_words: bool = False
+    # what the user said to lines of its files, ``{place, text}``; it goes with the answer
+    remarks: list[dict[str, str]] = field(default_factory=list)
+    # the version before this one, if this ktui saw it
+    former: Former | None = None
 
     @property
     def spec(self) -> dict | None:
@@ -96,8 +104,7 @@ class Pending:
         if self.spec is not None:
             return str(payload.get("title") or "")
         if self._is_approval:
-            by = payload.get("subagent") or ""
-            return say(ALLOW_SUB if by else ALLOW, tool=payload["tool"], name=by)
+            return approval_question(payload, say)
         text = payload.get("prompt") or payload.get("title") or ""
         return str(text).strip() or self.event.type
 
@@ -220,7 +227,7 @@ class Pending:
         job = self.view.job(str((self.event.payload or {}).get("job_id") or ""))
         if job is not None and job.ended is None:
             job.now(asks=asks)
-            self.view.render("tool_asks", job.job_id, asks)
+            self.view.tell_wait(job)
 
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
@@ -229,18 +236,18 @@ class Pending:
         left = self.event.timeout_s - (time.monotonic() - self.created)
         return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
-    def head(self, place: str = "") -> str:
+    def head(self, who: str = "", place: str = "") -> str:
         """The title of its dialog: what is asked, who asks and which one of how many it is."""
-        titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
+        titled = self.title + (f"  ({who})" if who else "")
         return f"{titled} · {place}" if place else titled
 
-    def dialog(self, clipped: bool, place: str = "") -> Card | Picker | Prompt:
+    def dialog(self, clipped: bool, head: str = "") -> Card | Picker | Prompt:
         """The dialog that answers it; ``clipped``: its notice does not show all of it,
-        ``place`` as for :meth:`head`."""
+        ``head`` is what :meth:`head` returned."""
         payload = self.event.payload or {}
-        titled = self.head(place)
+        titled = head or self.head()
         if self.spec is not None and not self.in_words:
-            return asked.dialog(self.spec, titled, clipped)
+            return asked.dialog(self.spec, titled, clipped, len(self.remarks))
         if self.spec is not None:
             return asked.words_dialog(titled, self.spec, self.typed)
         match self.event.type:

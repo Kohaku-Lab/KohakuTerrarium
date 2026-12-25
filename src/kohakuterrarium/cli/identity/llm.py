@@ -16,8 +16,10 @@ from kohakuterrarium.cli.config.prompts import (
 from kohakuterrarium.cli.config.prompts import (
     prompt_variation_groups as _prompt_variation_groups,
 )
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.identity.backend import print_look
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.cli.words.layout import cells
+from kohakuterrarium.llm.presets.catalog import successor_of
 from kohakuterrarium.llm.profiles.backend_registry import model_fields
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
@@ -49,14 +51,17 @@ _ASKED = (
 
 
 def list_cli(include_builtins: bool = False) -> int:
-    """List the user's presets and the built-in ones they can use, or every one."""
+    """List the user's presets and the first ones they can use, or every one."""
     entries = sorted(
         (
             entry
             for entry in list_all_models()
-            if include_builtins or entry["source"] == "user" or entry["available"]
+            if include_builtins
+            or entry["source"] == "user"
+            or entry["is_default"]
+            or (entry["available"] and entry["front"])
         ),
-        key=lambda entry: (entry["source"] != "user", entry["provider"], entry["name"]),
+        key=lambda entry: (entry["source"] != "user", entry["provider"]),
     )
     print(say("Models are kept in {path}", path=config_paths()["llm_profiles"]))
     print()
@@ -68,7 +73,7 @@ def list_cli(include_builtins: bool = False) -> int:
     print()
     if not include_builtins:
         command = "kt model list --all"
-        print(say("Those of every provider KT knows: {command}", command=command))
+        print(say("Every model of every provider: {command}", command=command))
     return 0
 
 
@@ -91,6 +96,8 @@ def _print_models(entries: list[dict[str, Any]]) -> None:
             line += f"  @{variations}"
         if entry["is_default"]:
             line += f"  * {say('default')}"
+        if entry["successor"]:
+            line += f"  ({say('newer: {model}', model=entry['successor'])})"
         if entry.get("provider_missing"):
             line += f"  ({say('its provider is gone')})"
         print(line.rstrip())
@@ -104,12 +111,14 @@ def show_cli(name: str) -> int:
     try:
         profile = get_profile_for_identifier(name)
     except ValueError as e:
-        print(str(e))
+        print(reason(e))
         return 1
     if not profile:
-        print(str(unresolved_model(name)))
+        print(reason(unresolved_model(name)))
         return 1
     print(_format_profile(profile))
+    if newer := successor_of(profile.provider, profile.name):
+        print(say("newer: {model}", model=newer))
     return 0
 
 
@@ -124,7 +133,7 @@ def add_or_update_cli(name: str | None = None) -> int:
             existing = None
     profile_name = arg_name or _prompt("Name")
     if not profile_name:
-        print("A name is required.")
+        print(say("A name is required."))
         return 1
 
     providers = sorted(load_backends().keys())
@@ -134,7 +143,7 @@ def add_or_update_cli(name: str | None = None) -> int:
     provider_name = _prompt_choice("Provider", providers, default_prov)
     model = _prompt("API model name", existing.model if existing else "")
     if not model:
-        print("Model is required.")
+        print(say("A model is required."))
         return 1
 
     existing_preset = (
@@ -163,10 +172,11 @@ def add_or_update_cli(name: str | None = None) -> int:
         ),
     )
     identifier = f"{profile.provider}/{profile.name}"
-    print(f"Saved model: {identifier}")
-    if _confirm("Set as default model?", default=False):
+    print(say("Saved model: {name}", name=identifier))
+    print_look(provider_name, model)
+    if _confirm(say("Make it the default model?"), default=False):
         set_default(identifier)
-        print(f"Default model set to: {identifier}")
+        print(say("Default model: {name}", name=identifier))
     return 0
 
 
@@ -175,20 +185,19 @@ def delete_cli(name: str) -> int:
     try:
         profile = get_profile_for_identifier(name)
     except ValueError as e:
-        print(str(e))
+        print(reason(e))
         return 1
     if not profile:
-        print(f"Model not found: {name}")
+        print(reason(unresolved_model(name)))
         return 1
-    if not _confirm(
-        f"Delete model '{profile.provider}/{profile.name}'?", default=False
-    ):
-        print("Cancelled.")
+    identifier = f"{profile.provider}/{profile.name}"
+    if not _confirm(say("Delete the model {name}?", name=identifier), default=False):
+        print(say("Cancelled."))
         return 0
     if remove_profile(profile.name, profile.provider):
-        print(f"Deleted model: {profile.provider}/{profile.name}")
+        print(say("Deleted model: {name}", name=identifier))
         return 0
-    print(f"Model not found: {name}")
+    print(reason(unresolved_model(name)))
     return 1
 
 
@@ -199,7 +208,7 @@ def default_cli(name: str | None) -> int:
         return 0
     identifier, error = resolve_and_set_default(name)
     if error:
-        print(error)
+        print(reason(error))
         return 1
-    print(f"Default model set to: {identifier}")
+    print(say("Default model: {name}", name=identifier))
     return 0

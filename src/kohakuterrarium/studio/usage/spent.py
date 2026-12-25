@@ -1,6 +1,6 @@
 """What all sessions of an account used in the last days."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -8,8 +8,7 @@ from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.session.repair.damage import shows_damage
-from kohakuterrarium.studio.persistence.session_index import get_session_index_default
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.usage.recorded import Used, recorded_in
 from kohakuterrarium.utils.logging import get_logger
 
@@ -18,7 +17,7 @@ logger = get_logger(__name__)
 
 @dataclass
 class Sum:
-    """Tokens and their cost added up."""
+    """Tokens, pictures and videos added up, with their cost."""
 
     tokens_in: int = 0
     tokens_out: int = 0
@@ -41,6 +40,12 @@ class Sum:
     def tokens(self) -> int:
         return self.tokens_in + self.tokens_out
 
+    @property
+    def size(self) -> tuple[float, ...]:
+        """What sums are ordered by: money, then tokens, then pictures and videos."""
+        made = self.cost["pictures"] + self.cost["videos"]
+        return self.cost["cost_usd"], self.tokens, made
+
 
 @dataclass(frozen=True)
 class Session:
@@ -48,6 +53,8 @@ class Session:
 
     name: str
     title: str
+    started_by: str = ""
+    summary: str = ""
 
 
 @dataclass
@@ -66,7 +73,7 @@ class Spent:
         sums: dict[Any, Sum] = {}
         for session, used in self.rows:
             sums.setdefault(key(session, used), Sum()).add(used)
-        return sorted(sums.items(), key=lambda one: -one[1].tokens)
+        return sorted(sums.items(), key=lambda one: one[1].size, reverse=True)
 
     def total(self, since: datetime | None = None) -> Sum:
         """The sum of all, or of what was used from ``since`` on."""
@@ -84,26 +91,35 @@ def start_of_day(now: datetime, days_ago: int = 0) -> datetime:
     return datetime(day.year, day.month, day.day).astimezone()
 
 
-def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
-    """What the sessions of these folders used today and on the days before it."""
+def spent(
+    session_dirs: Iterable[Path],
+    now: datetime,
+    days: int = 7,
+    owners: Mapping[Path, str] | None = None,
+) -> Spent:
+    """What the sessions of these folders used today and on the days before it.
+
+    Of a folder in ``owners`` only the sessions of that owner count.
+    """
     out = Spent(since=start_of_day(now, days - 1))
     start = out.since.timestamp()
     rows = []
     for folder in session_dirs:
-        index = get_session_index_default(folder)
-        reconcile_guarded(folder, index, full_rescan=False)
+        index = current_index(folder)
+        owner = (owners or {}).get(folder)
         rows += [
-            (index.path_of(row["filename"]), row)
+            (index.path_of(row["filename"]), row, index)
             for row in index.matching(every_file=True)
+            if owner is None or owner in (row.get("owners") or ())
         ]
     # The latest session comes first and keeps what others are copies of.
     rows.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
     marks: set[tuple[Any, ...]] = set()
-    for path, row in rows:
+    for path, row, index in rows:
         if not path.is_file() or row.get("file_mtime", 0) < start:
             continue
         try:
-            found = recorded_in(path)
+            found = recorded_in(path, index)
         except Exception as exc:  # noqa: BLE001 - the other sessions still count
             if row.get("damage") or shows_damage(exc):
                 continue
@@ -112,8 +128,11 @@ def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
             )
             out.unread += 1
             continue
-        session = Session(row["name"], row.get("title") or row.get("preview") or "")
-        out.rows += [(session, used) for used in _new(found, start, marks)]
+        title = row.get("title") or row.get("preview") or ""
+        session = Session(
+            row["name"], title, found.started_by, row.get("summary") or ""
+        )
+        out.rows += [(session, used) for used in _new(found.rows, start, marks)]
     return out
 
 
@@ -124,4 +143,41 @@ def _new(found: Iterable[Used], start: float, marks: set) -> Iterable[Used]:
     return fresh
 
 
-__all__ = ["Session", "Spent", "Sum", "spent", "start_of_day"]
+def used_since(
+    folders: Iterable[tuple[Path, str | None]],
+    since: datetime,
+    now: datetime,
+    most_days: int,
+) -> dict[str, Any]:
+    """Tokens and cost from ``since`` on, in total and by session.
+
+    ``folders`` are session folders with the owner whose sessions count, None for all.
+    It goes back ``most_days`` days at most.
+    """
+    folders = list(folders)
+    since = max(since, start_of_day(now, most_days - 1))
+    days = (now.date() - since.astimezone(now.tzinfo).date()).days + 1
+    owners = {folder: owner for folder, owner in folders if owner is not None}
+    found = spent([folder for folder, _ in folders], now, max(1, days), owners)
+    start = since.timestamp()
+    found.rows = [(session, used) for session, used in found.rows if used.at >= start]
+    total = found.total()
+    return {
+        "since": since.isoformat(),
+        "tokens": total.tokens,
+        **total.cost,
+        "sessions": [
+            {
+                "name": session.name,
+                "title": session.title,
+                "summary": session.summary,
+                "tokens": one.tokens,
+                **one.cost,
+            }
+            for session, one in found.by(lambda session, _: session)
+        ],
+        "unread": found.unread,
+    }
+
+
+__all__ = ["Session", "Spent", "Sum", "spent", "start_of_day", "used_since"]

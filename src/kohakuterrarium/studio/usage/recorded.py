@@ -1,15 +1,16 @@
 """The recorded token use of one session file, each token once."""
 
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
+from kohakuterrarium import __version__
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
-from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields
+from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields, made_media
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.studio.persistence.session_index import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.costs import with_models
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     list_agent_namespaces,
@@ -17,12 +18,13 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
 )
 
 _CHILD = frozenset({"subagent_token_usage", "subagent_result"})
-_KEPT_FILES = 256
+# The shape in which the index keeps what a file used.
+_LAYOUT = 3
 
 
 @dataclass(frozen=True, slots=True)
 class Used:
-    """Tokens one creature used at one moment, with their cost as in ``llm.cost``.
+    """What one creature used at one moment, with its cost as in ``llm.cost``.
 
     ``mark`` is the same for the copies of an event in other session files.
     """
@@ -35,6 +37,10 @@ class Used:
     cached: int
     cost: tuple[float, ...]
     mark: tuple[Any, ...]
+    # The sub-agent or helper that used them, "compaction", or empty for the answers.
+    what: str = ""
+    # Of its pictures or its video, as in ``llm.media.made``.
+    size: str = ""
 
     @property
     def costs(self) -> dict[str, float]:
@@ -44,6 +50,12 @@ class Used:
 def _number(event: dict[str, Any], *names: str) -> int:
     value = next((event[name] for name in names if event.get(name)), 0)
     return int(value) if isinstance(value, (int, float)) else 0
+
+
+def _what(kind: Any, event: dict[str, Any]) -> str:
+    if kind in _CHILD:
+        return str(event.get("name") or "?")
+    return "compaction" if kind in COMPACTION_ENDS else ""
 
 
 def _used(event: dict[str, Any], creature: str) -> Used:
@@ -62,6 +74,8 @@ def _used(event: dict[str, Any], creature: str) -> Used:
         cached=_number(event, "cached_tokens", "tokens_cached"),
         cost=tuple(cost.get(name, 0) for name in COST_FIELDS),
         mark=(at, kind, job, tokens_in, tokens_out),
+        what=_what(kind, event),
+        size=str(event.get("size") or ""),
     )
 
 
@@ -72,7 +86,7 @@ def _total(event: dict[str, Any]) -> int:
 
 
 def counting(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The events whose tokens count, as the Cost page counts them.
+    """The events that count, as the Cost page counts them.
 
     The total of a turn stands for its calls, and the largest report of a
     sub-agent for the others of the same job.
@@ -98,7 +112,8 @@ def counting(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 jobs[job] = event
     for rows in ({**calls, **turns}).values():
         out += rows
-    return [event for event in [*out, *jobs.values()] if _total(event)]
+    found = [*out, *jobs.values()]
+    return [event for event in found if _total(event) or made_media(event)]
 
 
 def recorded(store: SessionStore) -> list[Used]:
@@ -111,8 +126,21 @@ def recorded(store: SessionStore) -> list[Used]:
     return rows
 
 
-_kept: dict[str, tuple[tuple[int, ...], list[Used]]] = {}
-_lock = Lock()
+@dataclass(frozen=True)
+class Recorded:
+    """What a session file used, and the id of the Gems or agent that started it."""
+
+    rows: list[Used]
+    started_by: str = ""
+
+
+def _unpacked(kept: dict[str, Any]) -> Recorded:
+    """What :func:`recorded_in` left in the index."""
+    rows = [
+        Used(**{**row, "cost": tuple(row["cost"]), "mark": tuple(row["mark"])})
+        for row in kept["rows"]
+    ]
+    return Recorded(rows, kept["started_by"])
 
 
 def _state_of(path: Path) -> tuple[int, ...]:
@@ -128,24 +156,23 @@ def _state_of(path: Path) -> tuple[int, ...]:
     return tuple(state)
 
 
-def recorded_in(path: Path) -> list[Used]:
-    """:func:`recorded` of a session file, read again only when it has changed."""
-    key, state = str(path), _state_of(path)
-    with _lock:
-        kept = _kept.get(key)
-    if kept is not None and kept[0] == state:
-        return kept[1]
-    store = SessionStore.open_readonly(path)
+def recorded_in(path: Path, index: SessionIndex) -> Recorded:
+    """:func:`recorded` of a session file, read again only when it has changed.
+
+    ``index`` keeps it, for this KT, whose prices are in it.
+    """
+    state = [__version__, _LAYOUT, *_state_of(path)]
+    kept = index.known_use(path.name)
+    if kept is not None and kept.get("state") == state:
+        return _unpacked(kept)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
-        rows = recorded(store)
+        manager = store.meta.get("started_by") or {}
+        found = Recorded(recorded(store), str(manager.get("id") or ""))
     finally:
         store.close(update_status=False)
-    with _lock:
-        _kept.pop(key, None)
-        _kept[key] = (state, rows)
-        while len(_kept) > _KEPT_FILES:
-            del _kept[next(iter(_kept))]
-    return rows
+    index.keep_use(path.name, {"state": state, **asdict(found)})
+    return found
 
 
-__all__ = ["Used", "counting", "recorded", "recorded_in"]
+__all__ = ["Recorded", "Used", "counting", "recorded", "recorded_in"]

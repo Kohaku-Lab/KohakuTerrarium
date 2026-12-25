@@ -2,7 +2,7 @@
 
 import inspect
 from abc import abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -10,14 +10,15 @@ from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.llm.message import ContentPart, TextPart
+from kohakuterrarium.llm.room import Room, current_room
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.tool.identity import own_schema, takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
+from kohakuterrarium.modules.tool.mistakes import mistake_metadata, tool_fault_text
 from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import fault_text
 
 logger = get_logger(__name__)
 
@@ -34,6 +35,30 @@ class DefaultTimeout(float):
     """A time limit nobody asked for; an asked-for limit is an ordinary number."""
 
 
+class DefaultMaxOutput(int):
+    """An output limit nobody asked for, in bytes; it also holds for tokens.
+
+    An asked-for limit is an ordinary number.
+    """
+
+    def fitted(self, room: Room | None = None) -> "DefaultMaxOutput":
+        """This limit for ``room``, else for that of the model that runs the tool now."""
+        room = room or current_room()
+        limit = room.of(self)
+        if room.round is not None:
+            share = room.round.share * int(DEFAULT_MAX_OUTPUT) // OUTPUT_TOKENS
+            limit = min(limit, share)
+        return DefaultMaxOutput(limit)
+
+
+# The tokens that :data:`DEFAULT_MAX_OUTPUT` holds for.
+OUTPUT_TOKENS = 25_000
+DEFAULT_MAX_OUTPUT = DefaultMaxOutput(96 * 1024)
+# Of a text file, so many lines at once, each up to so many characters.
+MAX_DEFAULT_LINES = 2000
+MAX_LINE_CHARS = 2000
+
+
 @dataclass
 class ToolConfig:
     """Configure execution limits, environment, and background notification."""
@@ -42,7 +67,7 @@ class ToolConfig:
     # Seconds after which a call without a time limit of its own moves to the
     # background; 0 keeps it in its turn, where the default limit ends it.
     background_after: float = 60.0
-    max_output: int = 256 * 1024
+    max_output: int = DEFAULT_MAX_OUTPUT
     working_dir: str | None = None
     env: dict[str, str] = field(default_factory=dict)
     notify_controller_on_background_complete: bool = True
@@ -312,9 +337,12 @@ class BaseTool(UIOwnerMixin):
     # are not safe either. Calls in the background hold back nobody.
     is_concurrency_safe: bool = True
 
-    # A call only reads, talks to the user or the group, or keeps the agent's own
-    # notes; approvals may let it run without asking.
+    # A call only reads, talks to the user or the group, says who hears whom there, or
+    # keeps the agent's own notes; approvals may let it run without asking.
     changes_nothing: bool = False
+
+    # A call is itself a question that the user answers: approvals ask nothing before it.
+    asks_the_user: ClassVar[bool] = False
 
     # Clients show what :meth:`draft` finds in a call the model still writes.
     shows_draft: ClassVar[bool] = False
@@ -324,6 +352,10 @@ class BaseTool(UIOwnerMixin):
 
     # A call that takes long goes on in the background instead of being ended.
     moves_to_background: bool = False
+
+    # The result is what a command printed: without a configured limit, the beginning
+    # and the end of a long one, together this many bytes.
+    printed_limit: ClassVar[int] = 0
 
     # How inline media in results is transported and shown; a result may
     # override it through ``ToolResult.metadata["media_policy"]``.
@@ -343,6 +375,18 @@ class BaseTool(UIOwnerMixin):
     # The tool picks hosts at run time: network=deny refuses the call, an allowlist
     # cannot; check each host with runtime_services["network_policy"].check().
     network_access: bool = False
+
+    def touches(
+        self, args: dict[str, Any], context: "ToolContext | None" = None
+    ) -> Iterable[tuple[str, Any]]:
+        """What a call reaches that the declared arguments do not say, for the sandbox.
+
+        Pairs of a kind and what it is about: ``("read", path)``, ``("write", path)``,
+        ``("url", address)``, ``("command", argv)`` for a program that the tool starts
+        on this computer by itself, and ``("program", argv)`` for one in a container or
+        on another computer. ``args`` are as the model wrote them, maybe wrong.
+        """
+        return ()
 
     # False for work that has nothing to do with the working directory, as on a screen;
     # an approval then does not name the directory.
@@ -383,6 +427,14 @@ class BaseTool(UIOwnerMixin):
             or not isinstance(self.config.timeout, DefaultTimeout)
             or self.config.background_after <= 0
         )
+
+    @property
+    def output_limit(self) -> int:
+        """Bytes of text that a result may hold; 0 for any number."""
+        limit = self.config.max_output
+        if isinstance(limit, DefaultMaxOutput):
+            return DefaultMaxOutput(self.printed_limit or limit).fitted()
+        return limit
 
     def only_reads(self, args: dict[str, Any]) -> bool:
         """Whether this call changes nothing, for a tool whose other calls do.
@@ -457,7 +509,8 @@ class BaseTool(UIOwnerMixin):
                 result = await result
             return _as_result(type(self).__name__, result)
         except (Exception, SystemExit) as e:
-            return ToolResult(error=fault_text(e), metadata=refusal_metadata(e))
+            about = {**refusal_metadata(e), **mistake_metadata(e)}
+            return ToolResult(error=tool_fault_text(e), metadata=about)
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:

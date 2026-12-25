@@ -1,6 +1,6 @@
 ---
-title: systemd 部署
-summary: 通过自带的 `kt service install` 命令将 KohakuTerrarium 安装为 systemd 服务。
+title: 用 systemd 部署
+summary: 用 `kt service install` 把 KohakuTerrarium 装成 Linux 的系统服务，开机就运行。
 tags:
   - guides
   - deployment
@@ -10,12 +10,14 @@ tags:
 
 # systemd 部署
 
-对于不需要 Docker 的 Linux 主机，KohakuTerrarium 自带可立即使用的 systemd unit。`kt service` 子命令会根据打包的模板渲染 unit 文件、安装到 `/etc/systemd/system/`、可选地启用，并 reload systemd。
+不想用 Docker 的 Linux 主机，可以把 KohakuTerrarium 装成 systemd 服务。`kt service` 会写好 unit 文件、放进 `/etc/systemd/system/`、重新加载 systemd，需要时也设成开机启动。
 
-## 前置条件
+<a id="前置条件"></a>
+
+## 需要什么
 
 - Linux（systemd ≥ 240 的任意发行版，Ubuntu 20.04+、Debian 11+、Fedora 36+、RHEL 9+ 均可）。
-- Python（只有 Python 3.12 以上经过测试），并已安装 `kohakuterrarium` 与 `kt` / `kt-aio` 命令脚本（在 `PATH` 中）：
+- Python（只有 Python 3.12 以上经过测试），装好 `kohakuterrarium`，而且 `PATH` 里找得到 `kt` 和 `kt-aio`：
 
   ```bash
   sudo pip install --break-system-packages kohakuterrarium
@@ -26,19 +28,23 @@ tags:
   sudo ln -s /opt/kohakuterrarium/bin/kt-aio /usr/local/bin/kt-aio
   ```
 
-- root 权限（install / uninstall 会写入 `/etc/systemd/system/` 与 `/etc/kohakuterrarium/`）。
+- root 权限，因为要写入 `/etc/systemd/system/` 和 `/etc/kohakuterrarium/`。
 
-只想用自己的用户运行 worker 时，这些都不需要：不加 `sudo` 的 `kt service install --client` 会装一个[登录时启动](laboratory.md#登录时启动工作节点)的 worker。
+只想用自己的用户运行 worker 时，这些都不需要：不加 `sudo` 运行 `kt service install --client`，就会装一个[登录时启动](laboratory.md#登录时启动工作节点)的 worker。
 
-KohakuTerrarium 也可以装在你自己的 home 里，例如用一行命令安装之后。`sudo` 在那里找不到它，请给完整路径：`sudo ~/.local/bin/kt service install …`。其他用户读不到你的 home，所以这样的服务以你的身份运行，而不是用它自己的用户。
+KohakuTerrarium 也可以装在你自己的家目录里，例如用一行命令安装时就是这样。这时 `sudo` 找不到它，请写完整路径：`sudo ~/.local/bin/kt service install …`。别的用户读不到你的家目录，所以这样装的服务会用你的身分运行，没有自己的用户。
 
-## 三种部署模式
+<a id="三种部署模式"></a>
 
-同 Docker 指南：AIO、host + worker、分布式。任选其一。
+## 三种方式
 
-### 模式 1：AIO
+和 Docker 的三种一样，选一种就好。
 
-一个跑 `kt-aio` 的服务，等价于 AIO Docker 镜像：
+<a id="模式-1aio"></a>
+
+### 方式 1：AIO
+
+一个服务，运行 `kt-aio`，和 AIO 镜像相同：
 
 ```bash
 sudo kt service install --all \
@@ -48,34 +54,36 @@ sudo systemctl enable --now kohakuterrarium-all.service
 sudo systemctl status kohakuterrarium-all.service
 ```
 
-安装器会写入：
+会写入两个文件：
 
-- `/etc/systemd/system/kohakuterrarium-all.service`：unit 文件
+- `/etc/systemd/system/kohakuterrarium-all.service`：服务的 unit 文件
 - `/etc/kohakuterrarium/all.env`：`KT_HOST_TOKEN`
 
-后者归 root、权限 `0600`：token 只在这里，既不在 unit 里，也不在进程参数里。AIO 服务还会把它的 token 写到自己的日志和文件夹里的 `host-token`。
+第二个文件属于 root，权限是 `0600`。令牌只写在这里，unit 文件和进程的参数里都没有。AIO 服务还会把令牌写进自己的日志，以及自己文件夹里的 `host-token`。
 
-确认健康端点：
+看看它是否正常：
 
 ```bash
 curl http://localhost:8001/healthz
 ```
 
-### 模式 2：host + 同机 N 个 worker
+<a id="模式-2host--同机-n-个-worker"></a>
 
-先安装一次 host unit，然后为每个 worker 安装一个 client 实例。client unit 是 instance template (`@.service`)：一份模板，多个实例。
+### 方式 2：主机加上同一台电脑的几个 worker
+
+先装主机的服务，再为每个 worker 装一个。worker 的 unit 是模板（`@.service`），一份模板可以开好几个。
 
 ```bash
-# 1. 安装 host unit
+# 1. 安装主机
 sudo kt service install --host \
   --home-dir /var/lib/kohakuterrarium/host \
   --host-token "$(openssl rand -hex 24)"
 sudo systemctl enable --now kohakuterrarium-host.service
 
-# 2. 读取安装器使用的 token（也在 /etc/kohakuterrarium/host.env 中）
+# 2. 看安装时生成的令牌（也在 /etc/kohakuterrarium/host.env）
 HOST_TOKEN=$(sudo grep KT_HOST_TOKEN /etc/kohakuterrarium/host.env | cut -d= -f2-)
 
-# 3. 安装两个 worker 实例
+# 3. 安装两个 worker
 sudo kt service install --client \
   --home-dir /var/lib/kohakuterrarium/workers \
   --host-url ws://127.0.0.1:8100 \
@@ -91,24 +99,28 @@ sudo kt service install --client \
 sudo systemctl enable --now kohakuterrarium-client@worker-b.service
 ```
 
-安装器会写入：
+会写入这些文件：
 
 - `/etc/systemd/system/kohakuterrarium-host.service`
 - `/etc/systemd/system/kohakuterrarium-client@.service`（模板）
 - `/etc/kohakuterrarium/host.env`
-- `/etc/kohakuterrarium/client.env`：共享（URL + token）
+- `/etc/kohakuterrarium/client.env`：所有 worker 共用的主机地址和令牌
 
-`client.env` 承载 `KT_HOST_URL` + `KT_HOST_TOKEN`。对 `--client` 来说，`--home-dir` 是上层目录：每个 worker 的 home 是其下以 worker 名称命名的目录。要为单个 worker 覆写变量，请自行创建 `/etc/kohakuterrarium/client.<name>.env`；unit 会在它存在时读取。
+`client.env` 里是 `KT_HOST_URL` 和 `KT_HOST_TOKEN`。用 `--client` 时，`--home-dir` 是上一层的文件夹：每个 worker 的数据放在它下面、以 worker 命名的文件夹里。只想改某一个 worker 的变量，就自己创建 `/etc/kohakuterrarium/client.<name>.env`，有这个文件时服务会读它。
 
-### 模式 3：分布式（host 在边缘 VPS，worker 在别处）
+<a id="模式-3分布式host-在边缘-vpsworker-在别处"></a>
 
-命令与模式 2 相同，只是部署在不同机器上。host VPS 上仅安装 `--host` unit；每个 worker 机器上仅安装 `--client` 实例，并把 `--host-url wss://your-host/lab` 与共享 token 传进去。
+### 方式 3：主机在云端，worker 在别的地方
 
-用 nginx 在 host 的 `8001`（与 `8100` 如果直接对外）前面做反向代理，详见[反向代理指南](deployment-reverse-proxy.md)。
+命令和方式 2 一样，只是在不同的机器上运行：云端主机只装 `--host`，放 worker 的机器只装 `--client`，并给它 `--host-url wss://your-host/lab` 和同一个令牌。
 
-## 加固：模板自带的设置
+主机的 `8001` 前面放 nginx，`8100` 要让互联网连到时也一样，见[反向代理](deployment-reverse-proxy.md)。
 
-随模板出货的 unit 已应用 systemd 最佳实践：
+<a id="加固模板自带的设置"></a>
+
+## 安全设置
+
+装好的 unit 已经照 systemd 的建议限制了服务能做的事：
 
 ```ini
 [Service]
@@ -128,13 +140,15 @@ NoNewPrivileges=yes
 SystemCallArchitectures=native
 ```
 
-`DynamicUser=yes` 会在启动时分配临时 UID；`StateDirectory` 即是该 user 的可写 home（`/var/lib/kohakuterrarium-host`）。用 `--home-dir` 指定的目录在 `/var/lib` 下时也是如此；在别处的目录会在每次启动时交给该 UID，并同样可写。与 `ProtectSystem=strict` 配合，该服务在其状态目录之外没有任何写权限，即便被攻破，也无法篡改系统其余部分。
+`DynamicUser=yes` 表示每次启动时给服务一个暂时的用户，`StateDirectory` 是它唯一能写的文件夹（`/var/lib/kohakuterrarium-host`）。用 `--home-dir` 指定的文件夹在 `/var/lib` 下面时也是这样；在别处的话，每次启动时会交给这个用户，同样可以写。再加上 `ProtectSystem=strict`，服务在这个文件夹以外什么都不能写，就算被人攻破也改不了系统的其他部分。
 
-如需调整（例如为共享数据集目录加 `ReadWritePaths=`），请用 `sudo systemctl edit kohakuterrarium-host.service`；不要修改安装器写出的文件，否则下次 `kt service install --host` 会覆盖你的修改。
+要改设置，例如用 `ReadWritePaths=` 加一个共用的文件夹，请用 `sudo systemctl edit kohakuterrarium-host.service`。不要直接改装好的文件，下次运行 `kt service install --host` 会盖掉。
 
-## 自定义渲染
+<a id="自定义渲染"></a>
 
-用 `--no-install` 时，安装器只把 unit 与其 env 文件写到当前目录：
+## 只看文件，不安装
+
+加上 `--no-install`，文件只会写到目前的文件夹：
 
 ```bash
 kt service install --host --no-install \
@@ -143,24 +157,28 @@ kt service install --host --no-install \
 cat ./kohakuterrarium-host.service
 ```
 
-用它审计安装器会写什么，再把文件提交到你自己的配置管理 repo 里，通过 Ansible / Chef / Salt 分发，避免在每台机器跑安装器。
+可以先看看会写什么，或把文件放进你自己的设置库，用 Ansible、Chef、Salt 发到每台机器。
 
-## 更换设置
+<a id="更换设置"></a>
 
-用另一个 token 或地址再次运行 `kt service install` 会写入新的设置。运行中的服务在你重启它之前仍用旧的；安装器会打印重启的命令。同一台电脑的所有 worker 共用 `client.env`：
+## 换令牌或地址
+
+用新的令牌或地址再运行一次 `kt service install`。运行中的服务要重新启动才会用新的，命令会印在画面上。同一台电脑的所有 worker 共用 `client.env`：
 
 ```bash
 sudo systemctl restart 'kohakuterrarium-client@*.service'
 ```
 
-## 状态 + 日志
+<a id="状态--日志"></a>
+
+## 状态和日志
 
 ```bash
 sudo systemctl status kohakuterrarium-host.service
 sudo journalctl -u kohakuterrarium-host.service -f --output cat
 ```
 
-`--output cat` 会去掉 systemd 的逐行元数据，让 KohakuTerrarium 的日志原样输出。[token 屏蔽过滤器](../reference/cli.md)会在内容进 journal 前将 `?token=...` query 串与 JSON `"token"` key 替换为遮罩，因此 `journalctl` 可以直接分享给协助排查的人。
+`--output cat` 只显示 KohakuTerrarium 自己写的内容，不加上 systemd 的字段。写进日志之前，[令牌会先遮住](../reference/cli.md)：`?token=...` 和 JSON 里的 `"token"` 都看不到内容，所以可以放心把 `journalctl` 的输出交给帮你找问题的人。
 
 ## 卸载
 
@@ -170,52 +188,50 @@ sudo kt service uninstall --client --name worker-a
 sudo kt service uninstall --host
 ```
 
-每条命令都会停止服务，移除它的 unit 和 `/etc/kohakuterrarium/` 里的文件，并询问是否连同会话历史一起移除它的文件夹。worker 共用的 `@.service` 模板与 `client.env` 会随最后一个 worker 一起移除。
+这些命令会停止服务，移除它的 unit 和 `/etc/kohakuterrarium/` 里的文件，并问你要不要连同对话一起移除它的文件夹。worker 共用的 `@.service` 模板和 `client.env`，在移除最后一个 worker 时一起移除。
 
 ## 故障排查
 
-- **`sudo: kt: command not found`** → `kt` 不在 root 的 `PATH` 上。给出完整路径（`which kt`），或按上文创建 `/usr/local/bin/` 软链接。
-- **unit 以 `status=203/EXEC` 失败** → 服务读不到 `kt` 或它的 Python，例如其中之一在 `/root` 下。请把两者装在所有用户都能读的地方。
-- **`/healthz` 200 但 `/readyz` 503 超过 30s** → Lab 传输没绑定。`journalctl -u kohakuterrarium-host -e` 看是否出现 `address already in use`，端口 `8100` 可能被占用。
-- **worker 实例连不上** → 查它的设置：`sudo cat /etc/kohakuterrarium/client.env`，以及你自己创建过的 `client.<name>.env`。token 与 URL 必须与 host 一致；改动后请重启 worker。
+- **`sudo: kt: command not found`** → root 的 `PATH` 里没有 `kt`。写完整路径（用 `which kt` 查），或照上面创建 `/usr/local/bin/` 的链接。
+- **服务以 `status=203/EXEC` 失败** → 服务读不到 `kt` 或它的 Python，例如装在 `/root` 下面。请装在所有用户都读得到的地方。
+- **`/healthz` 回 200，`/readyz` 超过 30 秒还是 503** → worker 要连的端口没有打开。用 `journalctl -u kohakuterrarium-host -e` 看有没有 `address already in use`，`8100` 可能被别的程序用了。
+- **worker 连不上** → 看它的设置：`sudo cat /etc/kohakuterrarium/client.env`，以及你自己创建的 `client.<name>.env`。地址和令牌要和主机的一样，改完请重新启动 worker。
 
-## 锁定 API：通过 systemd credentials 启用 `[auth]`
+<a id="锁定-api通过-systemd-credentials-启用-auth"></a>
 
-通过 `packaging/systemd/` 提供的 auth-secrets drop-in，任何 host
-unit 都可以变成加锁主机：
+## 限制谁能使用：用 systemd 提供密码档
+
+`packaging/systemd/` 里有一份附加设置，加上之后，主机就要求令牌和登录：
 
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
-sudo cp packaging/systemd/auth-secrets.example.conf \
-    /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf
+sudo curl -fsSL -o /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf \
+    https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/packaging/systemd/auth-secrets.example.conf
 
-# 提供 credential 文件（root 所有，权限 0400）。
+# 放进密码文件（属于 root，权限 0400）。
 sudo mkdir -p /etc/kohakuterrarium/credentials
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/host_token
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/admin_token
 
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
 ```
 
-接着打开网页：它会要求主机令牌，然后让你创建第一个管理员。也可以用命令，文件夹是 `--home-dir` 指定的那个：
+接着打开网页：它会要求主机令牌，然后让你创建第一个管理员。也可以用命令，文件夹就是 `--home-dir` 指定的那个：
 
 ```bash
 sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
-drop-in 使用 systemd 的 ``LoadCredential=`` 指令：密钥读入 unit
-运行时凭据目录（``%d/...``）并通过 ``KT_AUTH_*_FILE`` 环境变量暴露。
-它们永远不会出现在 ``/proc/<pid>/environ`` 中。
+这份设置用 systemd 的 `LoadCredential=` 把密码档交给服务，KT 再从 `KT_AUTH_*_FILE` 知道文件在哪里。密码不会出现在 `/proc/<pid>/environ` 里。
 
-完整的四层模型以及每个 ``kt admin`` 动词参见
-[身份验证](authentication.md)。
+四层各是什么、`kt admin` 的所有命令，见[登录与令牌](authentication.md)。
 
 ## 另请参阅
 
-- [身份验证](authentication.md)：四层认证模型 + ``kt admin`` 运营者命令。
-- [Docker 部署](deployment-docker.md)：三种模式的容器化版本。
-- [反向代理部署](deployment-reverse-proxy.md)：在 `8001` / `8100` 前做 TLS 终止。
-- [Laboratory](laboratory.md)：unit 运行起来后，lab-host / lab-client 角色实际做什么。
+- [登录与令牌](authentication.md)：四层保护和 `kt admin` 命令。
+- [用 Docker 部署](deployment-docker.md)：同样三种方式，用容器。
+- [反向代理与 TLS](deployment-reverse-proxy.md)：在 `8001`、`8100` 前面加上加密。
+- [使用多台机器](laboratory.md)：主机和 worker 怎么用。

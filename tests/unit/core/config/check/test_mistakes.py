@@ -211,13 +211,14 @@ def test_what_has_no_effect_is_noted_and_loads(tmp_path, text, key, meant):
 
 def test_a_creature_that_runs_all_the_same_names_what_it_cannot_use(tmp_path):
     text = """trigers: [timer]
+look: blue
 tools: [reed]
 plugins: [gone, {name: lost, type: custom, module: lost.py, class: Lost}]
 subagents: [{name: explore, temperature: 1}, nobody]
 """
     config = load_agent_config(_creature(tmp_path, text))
     notes = Agent(config, llm=ScriptedLLM(["ok"]), strict=False).config_notes
-    for name in ("trigers", "reed", "gone", "lost", "explore", "nobody"):
+    for name in ("trigers", "blue", "reed", "gone", "lost", "explore", "nobody"):
         [note] = [one for one in notes if f"{name}'" in one or f"`{name}`" in one]
         _said_everywhere(note, name)
 
@@ -251,6 +252,14 @@ def test_known_and_unlike_keys_get_no_note(tmp_path):
         ("terrarium: {root: lead}", ["root"]),
         ("terrarium: {max_creatures: many}", ["max_creatures"]),
         ("terrarium: {creatures: [", ["line 1"]),
+        ("terrarium: {creatures: [{name: a, parent: [b]}]}", ["'a'", "parent"]),
+        ("terrarium: {creatures: [{name: a, generation: 0}]}", ["'a'", "generation"]),
+        (
+            "terrarium: {creatures: [{name: a, parent: b}, {name: b, parent: a}]}",
+            ["parent", "a -> b -> a"],
+        ),
+        ("terrarium: {channels: {t: {creator: [a]}}}", ["channels.t.creator"]),
+        ("terrarium: {channels: {t: {closed: perhaps}}}", ["channels.t.closed"]),
     ],
 )
 def test_a_mistake_in_a_recipe_is_named_with_its_file(tmp_path, text, names):
@@ -299,6 +308,8 @@ def _recipe(folder, first, second="", more=""):
         ("output_wiring: [bem]", ["ann", "bem"]),
         ("output_wiring: [{to: nobody}]", ["ann", "nobody"]),
         ("output_wiring: [root]", ["ann", "root"]),
+        ("parent: bem", ["`creatures.ann.parent`", "bem"]),
+        ("parent: nobody", ["`creatures.ann.parent`", "nobody"]),
     ],
 )
 async def test_what_a_recipe_connects_to_nothing_is_noted_and_runs(

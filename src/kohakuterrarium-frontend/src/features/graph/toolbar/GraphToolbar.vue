@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-toolbar border-b border-warm-200 dark:border-warm-700">
+  <div role="group" :aria-label="t('graph.tab.title')" class="kt-graph-toolbar border-b border-warm-200 dark:border-warm-700">
     <div class="flex flex-wrap items-center gap-2 px-2 py-1.5">
       <select v-if="!view.lockedSession" id="graph-scope" v-model="scope" class="kt-graph-select w-40" :title="t('graph.toolbar.scope')">
         <option value="">{{ t("graph.toolbar.allSessions", { n: view.model.sessions.length }) }}</option>
@@ -7,7 +7,7 @@
       </select>
 
       <div class="flex rounded-md border border-warm-200 dark:border-warm-700 overflow-hidden" role="radiogroup" :aria-label="t('graph.toolbar.view')">
-        <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" :aria-label="m.label" class="h-7 px-2 kt-text-body flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :title="`${m.label}: ${m.hint}`" @click="view.view = m.id">
+        <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" :aria-label="m.label" class="h-7 px-2 kt-text-body flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :title="`${m.label}: ${m.hint}`" @click="view.view = m.id">
           <span :class="m.icon" /><span v-if="!compact" class="whitespace-nowrap" :class="view.view === m.id ? '' : 'kt-graph-toolbar-roomy'">{{ m.label }}</span>
         </button>
       </div>
@@ -22,7 +22,7 @@
           <span v-if="layerDefs.length" class="text-warm-500 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
           <span :class="displayOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
         </button>
-        <div v-if="displayOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="displayOpen = false">
+        <div v-if="displayOpen" ref="displayMenuEl" role="menu" :aria-label="t('graph.toolbar.display')" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col">
           <button v-for="layer in layerDefs" :key="layer.id" role="menuitemcheckbox" :aria-checked="!!view.layers[layer.id]" :data-layer="layer.id" class="kt-graph-menu-row" @click="view.toggleLayer(layer.id)">
             <span class="shrink-0" :class="view.layers[layer.id] ? CHECKED : 'i-carbon-checkbox text-warm-400'" />
             <svg width="24" height="10" class="shrink-0" aria-hidden="true">
@@ -63,7 +63,7 @@
         <div class="relative">
           <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
           <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
-            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
           </div>
         </div>
       </div>
@@ -74,6 +74,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { EDGE_STYLES, GROUP_MODES, VIEW_LAYERS, useGraphViewStore } from "@/features/graph/store/view"
 import { SAMPLE_PRESETS } from "@/features/graph/model/data/sample"
@@ -151,6 +152,8 @@ const choices = computed(() => {
 
 const displayOpen = ref(false)
 const displayEl = ref(null)
+const displayMenuEl = ref(null)
+useLayer(displayMenuEl, { close: () => (displayOpen.value = false), menu: true })
 
 function closeOutside(event) {
   if (displayOpen.value && !displayEl.value?.contains(event.target)) displayOpen.value = false

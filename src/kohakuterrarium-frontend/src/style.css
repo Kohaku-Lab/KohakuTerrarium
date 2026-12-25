@@ -40,6 +40,31 @@
   --kt-shell-tab-active: var(--color-bg);
 }
 
+/* `system-ui` is the font of the computer's language; each page is drawn in the one of its own. */
+:root:lang(ja) {
+  --font-sans:
+    "Inter", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(ko) {
+  --font-sans:
+    "Inter", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", system-ui,
+    -apple-system, sans-serif;
+  /* Korean breaks between words. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+:root:lang(zh-CN) {
+  --font-sans:
+    "Inter", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui,
+    -apple-system, sans-serif;
+}
+:root:lang(zh-TW) {
+  --font-sans:
+    "Inter", "Microsoft JhengHei UI", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui,
+    -apple-system, sans-serif;
+}
+
 /*
  * Light-mode muted greys at readable contrast (the stones are too pale on stone surfaces).
  * Same specificity as the utilities and loaded after them, so hover, group and dark
@@ -125,13 +150,13 @@ html
   font-size: var(--kt-fs-body);
 }
 
-/* The default is 16px; "smaller" is the compact 14px scale. */
+/* Of the size of text set in the browser, 16px in most: "smaller" is the compact scale of 14px. */
 html[data-reading-size="smaller"] {
-  --kt-reading-root-size: 14px;
+  --kt-reading-root-size: 87.5%;
 }
 
 html:not([data-reading-size="smaller"]):not([data-reading-size="larger"]) {
-  --kt-reading-root-size: 16px;
+  --kt-reading-root-size: 100%;
 }
 
 /* On the graph a written size is a size of the drawing, which has a zoom of its own. */
@@ -141,7 +166,7 @@ html:not([data-reading-size="smaller"]):not([data-reading-size="larger"]) {
 }
 
 html[data-reading-size="larger"] {
-  --kt-reading-root-size: 18px;
+  --kt-reading-root-size: 112.5%;
 }
 
 html.dark {
@@ -201,7 +226,7 @@ button {
 html {
   text-align: left;
   font-family: var(--font-sans);
-  font-size: var(--kt-reading-root-size, 16px);
+  font-size: var(--kt-reading-root-size, 100%);
   line-height: 1.6;
   color: var(--color-text);
   background: var(--color-bg);
@@ -507,12 +532,18 @@ body {
 .el-button.el-button--small {
   --el-button-size: var(--el-component-size-small);
 }
-/* Its corners are those of the page's own buttons. */
+/* What one presses or fills in has the corners of the page's own buttons, and a label is round. */
 .el-button:not(.is-round, .is-circle) {
   border-radius: 0.5rem;
 }
+:is(.el-input, .el-textarea, .el-select, .el-input-number) {
+  --el-border-radius-base: 0.5rem;
+  --el-input-border-radius: 0.5rem;
+}
+.el-tag--plain {
+  --el-tag-border-radius: 9999px;
+}
 /* Parts that Element Plus writes in fixed pixels grow with the reading size too. */
-.el-segmented,
 .el-select .el-select__wrapper {
   font-size: var(--el-font-size-base);
 }
@@ -545,7 +576,7 @@ body {
     :is(.el-select__wrapper, .el-radio, .el-checkbox, input[type="range"]) {
     min-height: 44px;
   }
-  :is(.kt-tap, .el-dialog, .el-drawer) :is(.el-segmented__item, .el-radio-button__inner) {
+  :is(.kt-tap, .el-dialog, .el-drawer) :is(.kt-segment, .el-radio-button__inner) {
     min-height: 40px;
   }
   :is(.kt-tap, .el-dialog, .el-drawer) .el-switch {
@@ -618,6 +649,19 @@ body {
 /* The bar of a touch page already names the section. */
 .kt-touch-page .kt-section-title {
   display: none;
+}
+/* A plain button of Element Plus in Settings stands on the ground of the page's own. */
+[data-settings-layout]
+  .el-button:not(
+    .el-button--primary,
+    .el-button--danger,
+    .el-button--success,
+    .el-button--warning,
+    .is-link,
+    .is-text
+  ) {
+  --el-button-bg-color: var(--v2-panel);
+  --el-button-border-color: var(--v2-line-strong);
 }
 /* In Settings a button of one short word is still wider than high. */
 @media (pointer: coarse) {
@@ -853,9 +897,6 @@ html.dark
 html.dark .el-switch.is-checked .el-switch__core {
   background-color: var(--kg-solid-iolite);
 }
-.el-segmented {
-  --el-segmented-item-selected-bg-color: var(--kg-solid-iolite);
-}
 :is(.el-tabs__item, .el-select-dropdown__item):is(.is-active, .is-selected),
 .el-tabs__item:hover,
 :is(.el-checkbox__input, .el-radio__input).is-checked + :is(.el-checkbox__label, .el-radio__label) {
@@ -952,6 +993,17 @@ html:not(.dark) .el-tag--plain.el-tag--info {
 /* A box or circle that is not chosen still shows its outline. */
 .el-checkbox {
   --el-checkbox-input-border: 1px solid var(--kg-mark-off);
+}
+/* A button that is itself an icon shows the keyboard's focus as the icon cut out
+ * of a filled square: a ring around it would be masked away. */
+:is(button, a, [role="button"])[class*="i-carbon-"]:focus-visible {
+  color: var(--kg-ink-iolite);
+  mask-image: var(--un-icon), linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  outline: none;
+}
+input[type="search"]::-webkit-search-cancel-button {
+  filter: grayscale(1);
 }
 .el-dialog__title,
 .el-drawer__title {
@@ -1087,4 +1139,40 @@ button.i-carbon-renew:active:enabled {
 html.kt-tab-dragging,
 html.kt-tab-dragging * {
   cursor: grabbing !important;
+}
+
+/* The ground of a picture, seen through where the picture is transparent. */
+.kt-see-through {
+  background: repeating-conic-gradient(#b3aea6 0 25%, #c3beb6 0 50%) 0 0 / 16px 16px;
+}
+
+/* A whole panel or page that got the focus shows no ring; the control in it that gets it next does. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.el-dialog__headerbtn:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: -8px;
+}
+
+/* The way past the rail and the tabs, there while it has the focus. */
+.kt-skip {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--kg-mark-iolite);
+  border-radius: 0.5rem;
+  background: var(--v2-card, var(--kt-color-warm-50));
+  color: var(--kt-color-warm-800);
+}
+html.dark .kt-skip {
+  background: var(--kt-color-warm-900);
+  color: var(--kt-color-warm-100);
+}
+.kt-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
 }

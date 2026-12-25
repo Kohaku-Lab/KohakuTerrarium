@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys
+from kohakuterrarium.modules.chat_app.base import NotNow
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.gems.places import places as places_module
 from kohakuterrarium.studio.manage.caller import Reach
@@ -16,7 +17,6 @@ from kohakuterrarium.testing.clock import FakeClock
 
 from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import HOUR, call
-from tests.helpers.type_registry import written_types  # noqa: F401
 from tests.unit.studio.gems.host.conftest import life, ruby  # noqa: F401
 
 PIXEL = base64.b64decode(
@@ -411,10 +411,25 @@ async def test_talk_during_a_wake(talk, life):  # noqa: F811
     assert len(said) >= 2, "the user gets an answer although it was in a wake"
 
 
-def test_a_picture_is_shown_whatever_the_registry_says(
-    tmp_path, written_types  # noqa: F811
-):
-    path = tmp_path / "a.png"
-    path.write_bytes(PIXEL)
-    part = places_module._part(path)
-    assert part["image_url"]["url"].startswith("data:image/png;base64,")
+async def test_it_knows_what_becomes_of_its_words(talk, ruby, life):  # noqa: F811
+    """What cannot be sent now is told at once, once more when it wakes, and when it
+    has arrived; each of these one time."""
+    talk.chat.troubles = [NotNow("Only after ann wrote.")] * 9
+    sent = await ruby.desk.call("kt_send", {"to": "#work", "text": "The build broke."})
+    assert "waits in KT" in sent.text and "Only after ann wrote." in sent.text
+    waits = "waits in KT (1) and is sent as soon as that is possible"
+    for told in (True, False):
+        talk.minds.gem = ["Good."]
+        ruby.wake_now()
+        await life.settled()
+        assert (waits in talk.minds.read[-1]) is told
+    talk.chat.troubles = []
+    talk.write("#work", "ann", "news?", to_bot=True)
+    await talk.shown("Ruby: The build broke.", "#work")
+    await talk.hear("Told.")
+    await life.settled()
+    assert "could not be sent before now" in talk.minds.read[-1]
+    talk.write("#work", "ann", "thanks", to_bot=True)
+    await talk.hear("Fine.")
+    await life.settled()
+    assert "could not be sent" not in talk.minds.read[-1].rpartition("thanks")[0][-300:]

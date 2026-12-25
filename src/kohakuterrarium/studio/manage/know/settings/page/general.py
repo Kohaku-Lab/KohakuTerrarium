@@ -158,8 +158,7 @@ ENTRIES = (
         "appearance",
         "look",
         "Light or dark theme, and the language of the page. Each browser keeps its own; "
-        "this is the last choice. The layout for a computer or a phone is there too, "
-        "chosen by the user on each device.",
+        "this is the last choice.",
         _look,
         "settings",
         host=False,
@@ -170,7 +169,8 @@ ENTRIES = (
     setting(
         "appearance",
         "display",
-        "Zoom, reading size and layout of the page, in each browser its own.",
+        "How large the whole page and its text are, in each browser its own. The layout for a "
+        "computer or a phone is there too, chosen by the user on each device.",
         _display,
         "settings",
         host=False,
@@ -197,16 +197,18 @@ ENTRIES = (
         "pictures",
         "The small dragon girls that show in the chat and in the graph what a creature "
         "is doing, and how large the one in the chat is. A creature gets one at random; "
-        "for a Gems the user chooses one, or gives files they drew.",
+        "for a Gems the user chooses one, or gives files they drew. Windows of packages that "
+        "float over KT are beside them.",
         _pictures,
         "settings",
         host=False,
         words=("figure", "character", "avatar", "look", "desk pet"),
+        cards=("overlays",),
         write=page.PICTURES,
         own=True,
     ),
     setting(
-        "appearance",
+        "runtime",
         "open-file",
         "Whether a message tells the creature which file and marked lines are open "
         "beside the chat.",
@@ -221,12 +223,12 @@ ENTRIES = (
         "notifications",
         "notifications",
         "What tells you that a creature is done or needs you: badges, notifications of "
-        "the system, sounds.",
+        "the system, also on a phone while KT is closed, sounds.",
         _attention,
         "settings",
         host=False,
-        words=("sound", "alert", "badge", "ring"),
-        cards=("badges", "sound", "window-attention"),
+        words=("sound", "alert", "badge", "ring", "push", "phone"),
+        cards=("badges", "badge-kinds", "sound", "window-attention"),
         write=page.NOTIFICATIONS,
         own=True,
     ),

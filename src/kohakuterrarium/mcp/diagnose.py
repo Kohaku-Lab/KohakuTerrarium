@@ -13,6 +13,7 @@ import asyncio
 import os
 import ssl
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
@@ -41,7 +42,6 @@ _SSE_KINDS = {"sse", "http"}
 _AUTH_HINT = "check the headers/token"
 _PATH_HINT = "check the URL path (for example /mcp)"
 _SERVER_HINT = "server error: check the MCP server's logs"
-_SSE_HINT = "the server may speak streamable HTTP: try the streamable_http transport"
 
 
 def display_url(url: str) -> str:
@@ -113,6 +113,8 @@ class HandshakeObserver:
         self.failure: HTTPOutcome | None = None
         self.last: HTTPOutcome | None = None
         self._armed = True
+        # Raises for an address that the creature may not reach.
+        self.check: Callable[[str], None] = lambda url: None
 
     def disarm(self) -> None:
         """Stop treating errors as handshake failures (the connect finished)."""
@@ -168,7 +170,12 @@ class HandshakeObserver:
                     "request": [auth.check_request],
                     "response": [auth.on_response],
                 }
+        hooks = kwargs.setdefault("event_hooks", {})
+        hooks["request"] = [self._check_address, *hooks.get("request", ())]
         return ObservingClient(self, **kwargs)
+
+    async def _check_address(self, request: httpx.Request) -> None:
+        self.check(str(request.url))
 
 
 class ObservingClient(httpx.AsyncClient):
@@ -194,12 +201,10 @@ class ObservingClient(httpx.AsyncClient):
         return response
 
 
-def _status_hint(status: int, transport: str) -> str:
+def _status_hint(status: int) -> str:
     if status in (401, 403):
         return _AUTH_HINT
-    if transport in _SSE_KINDS and status in (400, 405, 406):
-        return _SSE_HINT
-    if status == 404:
+    if status in (404, 405, 406):
         return _PATH_HINT
     if status >= 500:
         return _SERVER_HINT
@@ -211,7 +216,7 @@ def _status_error(
 ) -> MCPConnectionError:
     shown = display_url(url or config.url)
     message = f"MCP server {config.name}: HTTP {_status_text(status)} from {shown}"
-    hint = _status_hint(status, config.transport)
+    hint = _status_hint(status)
     if hint:
         message = f"{message}; {hint}"
     err = MCPConnectionError(message, server=config.name, url=shown, status=status)
@@ -272,7 +277,9 @@ _PART_OF = {
 }
 
 
-def _stdio_error(config: Any, exc: BaseException) -> MCPConnectionError | None:
+def _stdio_error(
+    config: Any, exc: BaseException, wrote: str
+) -> MCPConnectionError | None:
     name = config.name
     if isinstance(exc, FileNotFoundError):
         owner = _PART_OF.get(str(config.command).lower().removesuffix(".cmd"))
@@ -287,9 +294,13 @@ def _stdio_error(config: Any, exc: BaseException) -> MCPConnectionError | None:
             server=name,
         )
     elif type(exc).__name__ == "McpError" and "closed" in str(exc).lower():
+        ended = f"MCP server {name}: the server process exited before the handshake finished"
         err = MCPConnectionError(
-            f"MCP server {name}: the server process exited before the handshake "
-            f"finished ({exc}); run {config.command} by hand to see its error",
+            (
+                f"{ended}. It wrote last:\n{wrote}"
+                if wrote
+                else f"{ended} ({exc}); run {config.command} by hand to see its error"
+            ),
             server=name,
         )
     else:
@@ -304,11 +315,13 @@ def explain_failure(
     observer: HandshakeObserver | None,
     *,
     timeout: float | None,
+    wrote: str = "",
 ) -> MCPError:
     """Turn a failed connect into one typed error naming its root cause.
 
     ``config`` is the :class:`MCPServerConfig`; ``observer`` holds what
-    the HTTP handshake saw. Header values never reach the message.
+    the HTTP handshake saw, ``wrote`` the last lines of a program. Header
+    values never reach the message.
     """
     if isinstance(exc, MCPError):
         return exc
@@ -332,7 +345,7 @@ def explain_failure(
             return translated
     for leaf in leaves:
         if config.transport == "stdio" or not config.url:
-            translated = _stdio_error(config, leaf)
+            translated = _stdio_error(config, leaf, wrote)
             if translated is not None:
                 return translated
         if type(leaf).__name__ == "McpError" and "terminated" in str(leaf).lower():
@@ -366,10 +379,20 @@ def _has_request(exc: BaseException) -> bool:
 
 
 def explain_timeout(
-    config: Any, observer: HandshakeObserver | None, timeout: float
+    config: Any,
+    observer: HandshakeObserver | None,
+    timeout: float,
+    *,
+    wrote: str | None = None,
 ) -> MCPTimeoutError:
-    """Build the connect-timeout error, with the last HTTP outcome when known."""
+    """Build the connect-timeout error, with the last HTTP outcome when known.
+
+    ``wrote`` is what a program wrote so far.
+    """
     message = f"MCP server {config.name}: timed out after {timeout:g}s"
+    if wrote is not None:
+        so_far = f"it wrote so far:\n{wrote}" if wrote else "it wrote nothing so far"
+        message += f"; {so_far}"
     status = None
     if observer is not None and config.url:
         last = observer.last

@@ -35,6 +35,10 @@ class KeyState:
     # conversations to switch between, approvals waiting, queued messages, active-row entries
     chats: int = 1
     waiting: int = 0
+    # drives of this session that stopped and need the user
+    stopped: int = 0
+    # what waits in other sessions of the server
+    elsewhere: int = 0
     queued: int = 0
     active: int = 0
     # what the keys of the shown page do where it is (its ``can``)
@@ -50,6 +54,11 @@ class KeyState:
         """The input box has the keys."""
         taken = self.dialog or self.form or self.covered or self.block
         return self.page == "chat" and not taken
+
+    @property
+    def empty(self) -> bool:
+        """The input box has the keys and nothing is written in it."""
+        return self.typing and not (self.draft or self.picking)
 
     @property
     def inside(self) -> bool:

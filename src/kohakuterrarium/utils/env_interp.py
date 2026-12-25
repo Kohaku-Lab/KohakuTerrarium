@@ -22,7 +22,7 @@ ENV_VAR_PATTERN = re.compile(r"\$\{([^}:]+)(?::([^}]*))?\}")
 
 
 # Settings that name a variable holding a key, and the address the key is sent to.
-_KEY_SETTINGS = frozenset({"api_key_env", "base_url"})
+KEY_SETTINGS = frozenset({"api_key_env", "base_url"})
 
 
 def without_env_vars(value: Any) -> Any:
@@ -37,10 +37,21 @@ def without_env_vars(value: Any) -> Any:
         return value
     if isinstance(value, dict):
         return {
-            k: without_env_vars(v) for k, v in value.items() if k not in _KEY_SETTINGS
+            k: without_env_vars(v) for k, v in value.items() if k not in KEY_SETTINGS
         }
     if isinstance(value, list):
         return [without_env_vars(v) for v in value]
+    return value
+
+
+def literally(value: Any) -> Any:
+    """``value`` written so that :func:`interpolate_env_vars` gives it back unchanged."""
+    if isinstance(value, str) and ENV_VAR_PATTERN.search(value):
+        return value.replace("${", "${KT_NO_VARIABLE:$}{")
+    if isinstance(value, dict):
+        return {k: literally(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [literally(v) for v in value]
     return value
 
 

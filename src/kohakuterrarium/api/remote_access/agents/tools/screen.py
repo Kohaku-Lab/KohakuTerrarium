@@ -8,7 +8,7 @@ from mcp.types import CallToolResult, ImageContent, TextContent, Tool
 
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.protocol import Desk
+from kohakuterrarium.computer.places.protocol import Desk, steps_of
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
@@ -43,7 +43,7 @@ class AgentScreen:
         known = known_places() if chosen else {}
         return tuple(place for place in chosen if place in known)
 
-    def session(self, place: str = "") -> "ComputerSession":
+    def session(self, place: str = "", programs: Any = None) -> "ComputerSession":
         places = self.places()
         if not places:
             raise PlaceUnavailableError(
@@ -57,6 +57,9 @@ class AgentScreen:
         if place not in self._sessions:
             self._sessions[place] = open_session(known_places()[place], self._desk())
         return self._sessions[place]
+
+    def _steps(self) -> frozenset[str]:
+        return steps_of(known_places(), self.places())
 
     def _desk(self) -> Desk:
         network = load_settings().network
@@ -77,7 +80,10 @@ class AgentScreen:
 
     def _own_tools(self) -> list[BaseTool]:
         if not self._tools:
-            self._tools = [look_tool(self.places), do_tool(self.places)]
+            self._tools = [
+                look_tool(self.places),
+                do_tool(self.places, kinds=self._steps),
+            ]
         return self._tools
 
     async def call(self, name: str, args: dict[str, Any]) -> CallToolResult | None:

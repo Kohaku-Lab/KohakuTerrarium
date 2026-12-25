@@ -1,14 +1,16 @@
 /**
  * The running sessions the lab shows, from the shared live graph feed:
- * sessions, which carried channel traffic lately, what each is about (its
- * digest) and the bench totals. The session a Gem lives in is left out. Holds the feed
- * while the calling component lives.
+ * sessions, which carried channel traffic lately, what each is about (`digests`: its summary
+ * and when it was last active, by session id) and how many creatures work. The session a Gem lives in
+ * is left out. `early` is the same without channels and wires, from the open conversations, for a
+ * page that lists them before the graph is there. Holds the feed while the calling component lives.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { useSessionDigests } from "@/features/lab/composables/useSessionDigests"
+import { plainLine } from "@/features/chat/message/plainText"
 import { activeSessionIds } from "@/features/lab/model/labActivity"
+import { buildGraphModel } from "@/features/graph/model/data/model"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -25,25 +27,42 @@ export function useLabBench() {
   const now = ref(Date.now())
   let ticker = null
 
-  const sessions = computed(() => {
-    // Who keeps a session stands in the list of conversations.
-    if (!conversations.runningKnown) return []
-    // One that waits for its machine is listed with that machine.
-    return buildSessions(live.model, called).filter(
+  // One that waits for its machine is listed with that machine.
+  const listed = (model) =>
+    buildSessions(model, called).filter(
       (s) => s.status !== "away" && !conversations.keptRuntimeIds.has(s.id),
     )
+  // Who keeps a session stands in the list of conversations.
+  const sessions = computed(() => (conversations.runningKnown ? listed(live.model) : []))
+  const early = computed(() => {
+    if (live.snapshot || !conversations.runningKnown) return sessions.value
+    const graphs = conversations.liveRows.map((row) => ({
+      graph_id: row.runtime_id,
+      name: row.title,
+      node_id: row.node_id,
+      session_name: row.saved_name,
+      creatures: row.creatures,
+    }))
+    return listed(buildGraphModel({ graphs }))
   })
   const active = computed(() => activeSessionIds(sessions.value, live.pulses, now.value))
-  const digests = useSessionDigests(sessions)
-  const totals = computed(() => ({
-    running: sessions.value.length,
-    creatures: sessions.value.reduce((n, s) => n + s.size, 0),
-    busy: sessions.value.reduce((n, s) => n + (s.counts.busy || 0), 0),
-    machines: new Set(sessions.value.flatMap((s) => s.hosts)).size,
-  }))
-  // Null until the feed's first snapshot, so that snapshot is not read as the running set changing.
+  const digests = computed(() =>
+    Object.fromEntries(
+      conversations.liveRows.map((row) => [
+        row.runtime_id,
+        { summary: plainLine(row.summary), lastActive: row.last_active },
+      ]),
+    ),
+  )
+  const busy = computed(() => sessions.value.reduce((n, s) => n + (s.counts.busy || 0), 0))
+  // Null until the first list of them, so that list is not read as the running set changing.
   const runningKey = computed(() =>
-    live.snapshot && conversations.runningKnown ? sessions.value.map((s) => s.id).join(",") : null,
+    conversations.runningKnown
+      ? conversations.ownLiveRows
+          .map((row) => row.runtime_id)
+          .sort()
+          .join()
+      : null,
   )
 
   onMounted(() => {
@@ -59,9 +78,10 @@ export function useLabBench() {
   return {
     live,
     sessions,
+    early,
     active,
     digests,
-    totals,
+    busy,
     runningKey,
     loading: computed(() => live.loading || !conversations.runningKnown),
   }

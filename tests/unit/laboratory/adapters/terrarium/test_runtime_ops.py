@@ -8,6 +8,7 @@ a fake `LabRegistrar`, and `creature.agent` stubbed per-op where the
 test-builder's `_FakeAgent` lacks the production agent surface.
 """
 
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -218,6 +219,9 @@ class TestControlOps:
             now = {"creature_id": "alice", "send_now": True}
             assert await adapter._dispatch(_msg("interrupt", now)) == {}
             assert state["send_now"] is True
+            one = {"creature_id": "alice", "send_now": "m1"}
+            assert await adapter._dispatch(_msg("interrupt", one)) == {}
+            assert state["send_now"] == "m1"
         finally:
             await adapter._engine.shutdown()
 
@@ -604,13 +608,11 @@ class TestStateOps:
         adapter = await _make_adapter()
         try:
             creature = adapter._engine.get_creature("alice")
-            from datetime import datetime
-
             info = SimpleNamespace(
                 trigger_id="t1",
                 trigger_type="timer",
                 running=True,
-                created_at=datetime(2026, 1, 1, 12, 0, 0),
+                created_at=datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc),
             )
             creature.agent = SimpleNamespace(
                 is_running=False,
@@ -620,12 +622,14 @@ class TestStateOps:
                 _msg("list_triggers", {"creature_id": "alice"})
             )
             # Each trigger is flattened into a serialisable dict.
+            [row] = out["triggers"]
+            at = datetime.fromisoformat(row.pop("created_at"))
+            assert at == datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
             assert out["triggers"] == [
                 {
                     "trigger_id": "t1",
                     "trigger_type": "timer",
                     "running": True,
-                    "created_at": "2026-01-01T12:00:00",
                 }
             ]
         finally:

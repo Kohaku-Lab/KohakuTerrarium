@@ -31,10 +31,17 @@ LEFT_OUT_SIDE = (
     "{service} refused {n} picture, so the side question goes on without it.",
     "{service} refused {n} pictures, so the side question goes on without them.",
 )
+SOUND_LEFT_OUT = "{service} refused the sound, so the work goes on without it."
 ALONE = (
     "{machine} went on by itself from {since} to {until}: {n} message.",
     "{machine} went on by itself from {since} to {until}: {n} messages.",
 )
+
+LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
+LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
+AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
+
+REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts."
 
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
@@ -58,9 +65,41 @@ def _answering(note: Mapping[str, Any]) -> Iterator[str]:
     yield say("{command} answers again here.", command=ANSWER_AGAIN)
 
 
+def _little_room(note: Mapping[str, Any]) -> str:
+    sizes = {"room": f"{note['room']:,}", "most": f"{note['most']:,}"}
+    named = {key: note[key] for key in ("program", "model", "setting")}
+    return say(LESS_ROOM if note["most"] else LITTLE_ROOM, **named, **sizes)
+
+
+def _without_key(note: dict) -> str:
+    """The line about a secret that is not here, with where to give it."""
+    if note.get("options"):
+        return say(
+            "This creature works without {key}, which is not on the computer it runs on: "
+            "give it again in the options of “{options}”.",
+            key=note["key"],
+            options=note["options"],
+        )
+    if note.get("file"):
+        return say(
+            "This creature works without {key}, which is not on the computer it runs on: "
+            "write it into {file}, then open the session again.",
+            key=note["key"],
+            file=note["file"],
+        )
+    return say(
+        "This creature works without {key}, which is not on the computer it runs on: "
+        "give it there with “{command}”, then open the session again.",
+        key=note["key"],
+        command=note["command"],
+    )
+
+
 def _left_out(note: Mapping[str, Any]) -> Iterator[str]:
     service, reason = note["service"], note.get("said")
-    if note.get("side"):
+    if note.get("sound"):
+        yield say(SOUND_LEFT_OUT, service=service)
+    elif note.get("side"):
         yield many(note["count"], *LEFT_OUT_SIDE, service=service)
     elif agent := note.get("subagent"):
         yield many(note["count"], *LEFT_OUT_BY, service=service, agent=agent)
@@ -130,7 +169,8 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(
                     "This session could not be saved: {error}. KT keeps trying by "
                     "itself. If the session or KT is closed before that works, the "
-                    "latest messages are lost.",
+                    "latest messages are kept in another folder if there is room, and "
+                    "are back when KT opens the session again.",
                     error=(note.get("said") or {}).get(system_language())
                     or note.get("error")
                     or "",
@@ -152,9 +192,22 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(line, server=note["server"]),
                 said_service_error(note["error"]),
             ]
+        case "little_room":
+            said = [_little_room(note)]
+        case "request_cut":
+            sizes = {key: f"{note[key]:,}" for key in ("size", "room")}
+            named = {key: note[key] for key in ("program", "model")}
+            said = [say(REQUEST_CUT, **named, **sizes)]
+        case "calls_as_text":
+            said = [say(AS_TEXT, model=note["model"])]
+        case "key_missing":
+            said = [_without_key(note)]
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
             said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]
+        case "call_unchecked":
+            line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
+            said = [say(line, plugin=note["plugin"], tool=note["tool"]), note["error"]]
         case _:
             parts = [
                 many(note[key], *words)

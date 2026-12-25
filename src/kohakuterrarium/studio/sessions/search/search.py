@@ -31,6 +31,7 @@ from kohakuterrarium.studio.sessions.search.build import (
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.limits import keeping_limits
 from kohakuterrarium.utils.logging import get_logger
 
 # What the index puts before the text of a call, a result or a channel message.
@@ -40,7 +41,8 @@ create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embe
 session_embedding = deferred(
     "kohakuterrarium.session.search.embedding:session_embedding"
 )
-HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
+history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
+record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
 live_history_for_store = deferred(
     "kohakuterrarium.session.search.async_search:live_history_for_store"
 )
@@ -124,12 +126,12 @@ def _search_session_sync(
                 store = live_store
                 store.flush_or_hold()
             else:
-                store = SessionStore.open_to_read(path)
+                store = SessionStore.open_readonly(path)
                 # Close owned SQLite handles promptly so Windows can delete stopped sessions;
                 # a live creature retains ownership of its shared SessionStore.
                 stack.callback(store.close, update_status=False)
 
-            history = HistoryIndex(str(path), store=store)
+            history = history_beside(path, store)
             stack.callback(history.close)
             names = store.load_meta().get("agents", [])
             reading = None if wait is None else _index_saved(history, names, wait)
@@ -149,6 +151,7 @@ def _search_session_sync(
 
             if embedder is not None:
                 history.attach_embedder(embedder)
+                history.remember_model(embed_config)
 
             meaning = None
             if embedder is not None and wait is not None:
@@ -169,6 +172,8 @@ def _search_session_sync(
                 effective_mode = "fts"
 
             results = history.search(query=q, mode=effective_mode, k=k, wanted=wanted)
+        if live_store is None:
+            record_tokens_in(path, names[0] if names else "", embedder)
     except Exception as e:
         # Callers receive a concise typed error while logs retain the traceback.
         logger.exception(
@@ -220,9 +225,9 @@ def _encode_saved(history: Any, seconds: float) -> tuple[int, int] | None:
 
 def _prepare_saved(path: Path, seconds: float) -> tuple[int, int] | None:
     with ExitStack() as stack:
-        store = SessionStore.open_to_read(path)
+        store = SessionStore.open_readonly(path)
         stack.callback(store.close, update_status=False)
-        history = HistoryIndex(str(path), store=store)
+        history = history_beside(path, store)
         stack.callback(history.close)
         names = store.load_meta().get("agents", [])
         return _index_saved(history, names, seconds)
@@ -281,8 +286,8 @@ async def prepare_search(
 ) -> dict[str, int]:
     """Bring the search index of a session on; ``{done, total}`` events, or empty.
 
-    That of a running session is completed in the background. That of a saved one
-    only comes on during the call, so that its file is free in between.
+    That of a running session is completed in the background. That of a saved one,
+    which is kept beside its file, only comes on during the call.
     """
     path = Path(path)
     if not path.exists():
@@ -369,7 +374,9 @@ async def search_session_history(
             history = await live_store.run(live_history_for_store, live_store)
             config = (
                 await live_store.run(
-                    session_embedding, live_store, getattr(live_agent, "config", None)
+                    keeping_limits(session_embedding),
+                    live_store,
+                    getattr(live_agent, "config", None),
                 )
                 if mode != "fts"
                 else None

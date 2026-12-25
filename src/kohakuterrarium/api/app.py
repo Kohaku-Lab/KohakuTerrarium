@@ -2,7 +2,7 @@
 
 import logging
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.account_mode import AccountMode
+from kohakuterrarium.api.asked import Asked, AskedMiddleware
 from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
@@ -47,6 +48,8 @@ from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
 from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.machines.routes import router as joining_router
+from kohakuterrarium.api.push.push import Push
+from kohakuterrarium.api.push.routes import router as push_router
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
@@ -127,10 +130,13 @@ from kohakuterrarium.api.routes.identity import ui_prefs as identity_ui_prefs
 from kohakuterrarium.api.routes.persistence import artifacts as persistence_artifacts
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
 from kohakuterrarium.api.routes.persistence import history as persistence_history
+from kohakuterrarium.api.routes.persistence import imported as persistence_imported
 from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
-from kohakuterrarium.api.routes.persistence import open_sessions as persistence_open
+from kohakuterrarium.api.routes.persistence.lists import (
+    open_sessions as persistence_open,
+)
 from kohakuterrarium.api.routes.persistence import pearls as persistence_pearls
 from kohakuterrarium.api.routes.persistence import projects as persistence_projects
 from kohakuterrarium.api.routes.persistence import (
@@ -138,11 +144,18 @@ from kohakuterrarium.api.routes.persistence import (
 )
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.persistence import saved as persistence_saved
+from kohakuterrarium.api.routes.persistence import (
+    session_marks as persistence_session_marks,
+)
+from kohakuterrarium.api.routes.persistence import several as persistence_several
+from kohakuterrarium.api.routes.persistence.lists import sidebar as persistence_sidebar
 from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
 from kohakuterrarium.api.routes.persistence import (
+    questions as persistence_questions,
     summary_edit as persistence_summary_edit,
     workspace_move as persistence_workspace_move,
 )
+from kohakuterrarium.api.routes.persistence import usage as persistence_usage
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence import saved_drives as persistence_drives
 from kohakuterrarium.api.routes import runtime_graph as runtime_graph_route
@@ -177,6 +190,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    shell_lines as sessions_creatures_shell_lines,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     state as sessions_creatures_state,
@@ -317,6 +333,7 @@ def create_app(
     app.state.gem_keeper = GemKeeper(app)
     app.state.symbiont_keeper = SymbiontKeeper(app)
     app.state.account_mode = AccountMode(app)
+    app.state.push = Push(app, config_path() / "push")
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -361,6 +378,8 @@ def create_app(
     # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
+    app.state.asked = Asked()
+    app.add_middleware(AskedMiddleware, asked=app.state.asked)
     app.add_middleware(CutRequestMiddleware)
 
     # Configure config discovery directories on the new catalog scan routers.
@@ -381,6 +400,8 @@ def create_app(
         remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
     )
 
+    app.include_router(push_router, prefix="/api/push", tags=["notifications"])
+
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
     app.include_router(link_router, prefix="/api/link", tags=["link"])
 
@@ -393,13 +414,22 @@ def create_app(
         persistence_open.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
+        persistence_session_marks.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
         persistence_saved.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_several.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_resume.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_fork.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_imported.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_history.router, prefix="/api/sessions", tags=["sessions"]
@@ -412,6 +442,9 @@ def create_app(
     )
     app.include_router(
         persistence_summary_edit.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_questions.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_workspace_move.router, prefix="/api/sessions", tags=["sessions"]
@@ -430,7 +463,11 @@ def create_app(
     app.include_router(
         persistence_projects.router, prefix="/api/projects", tags=["projects"]
     )
+    app.include_router(
+        persistence_sidebar.router, prefix="/api/sidebar", tags=["sessions"]
+    )
     app.include_router(persistence_pearls.router, prefix="/api/pearls", tags=["pearls"])
+    app.include_router(persistence_usage.router, prefix="/api/usage", tags=["usage"])
 
     # Registry and config prefixes mount the catalog routers directly so existing
     # frontend URLs and concern-specific URLs share one implementation.
@@ -683,6 +720,11 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         sessions_creatures_undo.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
+        sessions_creatures_shell_lines.router,
+        prefix="/api/sessions",
+        tags=["sessions"],
+    )
+    app.include_router(
         sessions_creatures_subagents.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
@@ -792,7 +834,8 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         """Return an existing file only when it resolves beneath ``static_dir``."""
         if not full_path or full_path.startswith("/"):
             return None
-        if ".." in full_path.split("/"):
+        # An absolute one may name a network folder, and looking there signs in to it.
+        if ".." in full_path.split("/") or PurePath(full_path).anchor:
             return None
         candidate = static_dir / full_path
         if not candidate.is_file():

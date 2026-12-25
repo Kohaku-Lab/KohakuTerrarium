@@ -180,7 +180,8 @@ Lifecycle:
   to force something or something did not end.
 - `agent.interrupt()`: cancel the active turn (non-blocking). With
   `send_now=True` the user's next message tells the model which requests that
-  cut off, so that it returns to them.
+  cut off, so that it returns to them. `send_now="<pending_id>"` sends that queued
+  message alone; the others stay queued.
 - `await agent.interrupt_and_wait(*, timeout=10.0, send_now=False)`: the same, and wait
   until the turn has ended.
 - `agent.pause()` / `agent.resume()`, read with `agent.paused`: a paused agent starts no
@@ -192,7 +193,7 @@ Turn drivers (see [Turn results & events](#turn-results--events)):
   `commands=True` reads text that starts with `/` as a slash command. A command
   that needs no turn gives an empty result.
 - `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
-- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True) -> TurnResult`:
+- `await agent.run_until_settled(content, *, timeout=None, idle_timeout=None, on_wait=None, wait_notice_every=None, enough=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`:
   the turn, and every later turn that its background work brings back.
   `await agent.wait_until_settled(...)` waits without sending anything, and
   `agent.settled` says whether nothing is left. `enough`, asked every few seconds while
@@ -298,7 +299,7 @@ def check_stock(item: str) -> str:
     """Look up how many units of an item are in stock."""
     return f"{item}: 3 in stock"
 
-agent = await kt.Agent.build(cfg, tools=[check_stock])
+agent = await kt.Agent.build("@kt-biome/creatures/general", tools=[check_stock])
 ```
 
 ---
@@ -355,14 +356,15 @@ Semantics worth knowing:
   `contextlib.aclosing`, so that the turn is interrupted at once.
 
 ```python
-async for ev in agent.run_stream("Refactor utils.py"):
-    match ev:
-        case kt.TextChunk(text=t):
-            print(t, end="", flush=True)
-        case kt.Activity(kind="tool_start", detail=d):
-            print(f"\n[tool] {d}")
-        case kt.TurnEnded(result=r):
-            print(f"\n[done: {r.status}]")
+async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as agent:
+    async for ev in agent.run_stream("Refactor utils.py"):
+        match ev:
+            case kt.TextChunk(text=t):
+                print(t, end="", flush=True)
+            case kt.Activity(kind="tool_start", detail=d):
+                print(f"\n[tool] {d}")
+            case kt.TurnEnded(result=r):
+                print(f"\n[done: {r.status}]")
 ```
 
 ---
@@ -530,8 +532,8 @@ The engine bus carries **structure** events only; per-creature content
 import kohakuterrarium as kt
 
 async with kt.Terrarium(session_dir="runs/") as engine:
-    alice = await engine.add_creature("@kt-biome/creatures/general")
-    bob = await engine.add_creature("@kt-biome/creatures/general")
+    alice = await engine.add_creature("@kt-biome/creatures/general", name="alice")
+    bob = await engine.add_creature("@kt-biome/creatures/general", name="bob")
 
     # Subscribe BEFORE mutating: events emitted between subscribe()
     # and the first await are buffered, so none are lost.
@@ -565,9 +567,10 @@ Turn drivers (delegate to the underlying `Agent`):
   channel messages) too:
 
   ```python
-  async with creature.attach() as stream:
-      async for ev in stream:
-          ...
+  async def listen(creature):
+      async with creature.attach() as stream:
+          async for ev in stream:
+              print(ev)
   ```
 
 - `creature.chat(message) -> AsyncIterator[str]`: text only (`async for piece in
@@ -616,11 +619,18 @@ bumps `last_active` or flips `status`. Context-manager friendly.
 - `reader.search(query, *, mode="fts", k=10, agent=None) -> list[SearchResult]`:
   `mode` is `"fts"` (words), `"semantic"` (vectors, when they were built),
   `"hybrid"` (both) or `"auto"`; a session without an index returns no hits.
-- `reader.index() -> int`: build the FTS index for `search` ad hoc.
+- `reader.index() -> int`: build the FTS index for `search` ad hoc, in a file
+  of its own in `.kt-search` beside the session.
 - `reader.close()`: or use `with SessionReader(...) as r:`.
 
 ```python
 import kohakuterrarium as kt
+
+async with kt.Terrarium() as engine:
+    creature = await engine.add_creature(
+        "@kt-biome/creatures/general", session="runs/student-42.kohakutr", io="headless"
+    )
+    await creature.run("Hello")
 
 with kt.SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
@@ -734,7 +744,8 @@ Sessions and reads:
   `async with BrowserSession(...) as session:` closes it on exit.
   Without `downloads_dir`, downloads are cancelled.
   `external_check(host, port) -> str | None` is asked for every
-  connection (a reason refuses it).
+  connection (a reason refuses it). `reach() -> Reach` says what may be opened
+  besides the web; without it everything is.
 - `await session.read_page(url, *, max_chars=1_000_000) -> PageRead`:
   load `url` in a temporary tab invisible to the session's other
   operations and return it as data. Same URL check, proxy and network
@@ -783,6 +794,7 @@ Typed errors (all `BrowserError(KTError)`): `BrowserUnavailableError`
 `BrowserStateLostError`, `NavigationBlockedError` (also a
 `PermissionError`), `NavigationError`, `PageNavigatingError`.
 
+<!-- kt-docs: not run: opens example.com -->
 ```python
 from kohakuterrarium import browser
 
@@ -897,6 +909,10 @@ on the first problem; `kt doctor` is the CLI wrapper.
 - `await validate.terrarium(path, *, llm_binding=None) -> TeamReport`: the same
   for the whole team of a recipe, wired as it would run. `TeamReport`: `name`,
   `config_path`, `creatures` (a `ValidationReport` each), `channels`, `warnings`.
+- `validate.package(path=".") -> Checked`: a package folder with all that it lists, its
+  creatures and its recipes; it need not be installed, and its code is imported. Raises a
+  `PackageError` with one line for each fault. `Checked`: `name`, `parts` (how many of each
+  kind), `faults`, `warnings` (each with `file`, `line`, `text`).
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`:
   makes one minimal LLM round-trip and returns the reply text.
 - `await validate.answers(selector, *, timeout=20.0) -> str`: sends one short request and
@@ -906,10 +922,10 @@ on the first problem; `kt doctor` is the CLI wrapper.
 ```python
 import kohakuterrarium as kt
 
-kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5.5@reasoning=high")
-report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5.5")
+kt.validate.config("@kt-biome/creatures/general")
+kt.validate.llm("openai/gpt-6.2-sol@reasoning=high")
+report = kt.validate.creature("@kt-biome/creatures/general")
+await kt.validate.ping("openai/gpt-6.2-sol")
 ```
 
 ---
@@ -948,7 +964,9 @@ recipes).
 import kohakuterrarium as kt
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["Hello!"]), io="headless")
+agent = await kt.Agent.build(
+    "@kt-biome/creatures/general", llm=ScriptedLLM(["Hello!"]), io="headless"
+)
 await agent.start()
 result = await agent.run("hi")
 assert result.text == "Hello!"

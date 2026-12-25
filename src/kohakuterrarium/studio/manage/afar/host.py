@@ -17,8 +17,8 @@ from kohakuterrarium.laboratory._internal.protocol import too_old
 from kohakuterrarium.laboratory.bundle import DeployError
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.session.files import lasting_path
-from kohakuterrarium.session.machines import HOST_NODE, TEAM_KEY, is_of_worker
-from kohakuterrarium.session.parts import is_part
+from kohakuterrarium.session.machines.holder import HOST_NODE, TEAM_KEY, is_of_worker
+from kohakuterrarium.session.machines.parts import is_part
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.opening import once_open
 from kohakuterrarium.session.sync import SESSION_ENDED
@@ -38,7 +38,7 @@ from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.studio.sessions.undone_start import undone_on_failure
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import lost
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.multi_node.sending import Message, sends
 from kohakuterrarium.terrarium.service.limited import typing_as
@@ -61,6 +61,8 @@ _TOLD = frozenset({"processing_end", "processing_error", "widget", SESSION_ENDED
 
 # Resumes the saved session of a file: on the machine that is named, or with its team.
 OpenSaved = Callable[[Any, Path, str | None], Awaitable[None]]
+# Installs on a machine the packages that a creature, or with True a team, lacks there.
+Bring = Callable[[Any, str, str, bool], Awaitable[list[str]]]
 
 
 @sends("kt_send")
@@ -75,9 +77,10 @@ async def _write(worker: Any, message: Message) -> Any:
 class ManagedAfar:
     """Does for the managers of this computer what reaches other machines."""
 
-    def __init__(self, service: Any, open_saved: OpenSaved) -> None:
+    def __init__(self, service: Any, open_saved: OpenSaved, bring: Bring) -> None:
         self._service = service
         self._open_saved = open_saved
+        self._bring = bring
         self._telling: set[asyncio.Task] = set()
 
     async def answer(self, what: str, args: Mapping[str, Any]) -> Any:
@@ -135,6 +138,22 @@ class ManagedAfar:
         parts = await self._read(wanted, exchanges, limit)
         names = {one.session_id: one.name for one in lifecycle.list_sessions(service)}
         return [self._team(team, places, parts, names) for team in teams]
+
+    async def coming(self, *, path: str) -> bool:
+        """Whether a session comes back by itself, now or at a later try."""
+        service, record = self._service, record_of(self._service)
+        due = {
+            graph
+            for node in service.connected_nodes()
+            for graph in record.returning(service, node)
+        }
+        due |= {
+            graph
+            for (_node, graph), why in record.returns.failed.items()
+            if why.again_at is not None
+        }
+        due |= {g for _n, g in record.returns.cut_off if is_being_resumed(service, g)}
+        return any(self._asked_for([path], {graph}) for graph in due)
 
     async def _read(
         self, wanted: Mapping[str, list[str]], exchanges: int, limit: int
@@ -275,10 +294,13 @@ class ManagedAfar:
         title: str,
         owner: str,
         mark: dict[str, Any],
-    ) -> str:
-        """Start a session on a worker, in which nothing waits for an approval; its id.
+        may_install: bool,
+    ) -> dict[str, Any]:
+        """Start a session on a worker, in which nothing waits for an approval.
 
-        ``folder`` is one of that machine. ``mark`` says which manager started it.
+        ``folder`` is one of that machine. ``mark`` says which manager started it. With
+        ``may_install`` the packages it lacks there are brought. Returns the ``session``
+        and what was ``installed``.
         """
         service = self._service
         open_to_it = await self.machines()
@@ -301,7 +323,10 @@ class ManagedAfar:
             "llm": model or None,
             "name": title,
         }
+        installed = []
         try:
+            if may_install:
+                installed = await self._bring(service, machine, config, is_team)
             if is_team:
                 session = await lifecycle.start_terrarium(
                     service, config_path=config, **how
@@ -319,7 +344,7 @@ class ManagedAfar:
             marked = {"graph_id": started, "mark": mark}
             await self._there(machine, "manage.ungate", ANSWER_SECONDS, **marked)
         await record_owner(service, session, owner)
-        return started
+        return {"session": started, "installed": installed}
 
     async def write(
         self,
@@ -488,6 +513,7 @@ _ANSWERS: dict[str, Callable[..., Awaitable[Any]]] = {
     "answer": ManagedAfar.reply,
     "change": ManagedAfar.change,
     "channel": ManagedAfar.channel,
+    "coming": ManagedAfar.coming,
     "machines": ManagedAfar.machines,
     "resume": ManagedAfar.resume,
     "say": ManagedAfar.say,

@@ -162,7 +162,7 @@ kt install ./my-creatures -e         # 本地可编辑安装
 
 ```bash
 kt login codex                       # Codex OAuth（ChatGPT 订阅）
-kt model default codex/gpt-6-sol
+kt model default codex/gpt-6.2-sol
 # API-key 类提供商用 `kt config key set <provider>`
 ```
 

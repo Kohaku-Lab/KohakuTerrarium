@@ -18,7 +18,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.records import write_json
 from tests.helpers import fake_tunnel_client
-from tests.helpers.fake_codex_issuer import free_port
+from tests.helpers.ports import free_port
 from tests.helpers.fake_tunnel_programs import launcher
 
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -26,7 +26,7 @@ BASE = "/api/remote-access"
 TUNNEL = "tunnel_" + "0123456789abcdef" * 2
 OTHER_TUNNEL = "tunnel_" + "fedcba9876543210" * 2
 # How the user finds the other program, said by each side.
-THE_PAGE, THE_COMMAND = "Use from outside", "kt mcp-serve stop"
+THE_PAGE, THE_COMMAND = "Phone and remote", "kt mcp-serve stop"
 
 
 @pytest.mark.xdist_group("mcp-subprocess")

@@ -87,11 +87,15 @@ class _FakeAgent:
         self._running = False
         self.stop_calls += 1
 
-    def interrupt(self, *, send_now: bool = False, by_user: bool = True) -> None:
+    def interrupt(self, *, send_now: bool | str = False, by_user: bool = True) -> None:
         self.is_processing = False
 
     async def interrupt_and_wait(
-        self, *, timeout: float = 10.0, send_now: bool = False, by_user: bool = True
+        self,
+        *,
+        timeout: float = 10.0,
+        send_now: bool | str = False,
+        by_user: bool = True,
     ) -> None:
         self.interrupt(send_now=send_now, by_user=by_user)
 

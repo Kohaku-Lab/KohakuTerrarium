@@ -1296,8 +1296,8 @@ class TestTerrariumIntegration:
             await asyncio.wait_for(turn, timeout=5)
             assert target.exists()
 
-        # A gate that lets reading pass decides per call: `group_channel` reads the
-        # room without a question and asks before it changes who speaks there.
+        # A gate that asks about commands and files lets a creature read the room and
+        # arrange who speaks there without a question.
         for change in (
             {"action": "create"},
             {"action": "wire", "creature_ids": [kid_id], "direction": "listen"},
@@ -1310,27 +1310,21 @@ class TestTerrariumIntegration:
         kid.plugin_options.set(
             "permgate", {"gated_tools": [], "allowlist": [], "skip_unchanging": True}
         )
-        for action, asks in (("read", False), ("wire", True)):
+        for action in ("read", "wire"):
             call = f"@@action={action}\n@@channel=room\n@@direction=send"
             kid.llm.script = [
                 ScriptEntry(f"[/group_channel]\n{call}\n[group_channel/]"),
                 ScriptEntry("done"),
             ]
             kid.llm.call_count = 0
-            turn = asyncio.create_task(
-                engine.get_creature(kid_id).inject_input(f"{action} the room")
+            await asyncio.wait_for(
+                engine.get_creature(kid_id).inject_input(f"{action} the room"),
+                timeout=5,
             )
-            if asks:
-                await asyncio.wait_for(asked_by(kid_id), timeout=5)
-                (question,) = kid.output_router.widgets.pending_replies
-                kid.output_router.submit_reply(
-                    UIReply(event_id=question, action_id="deny")
-                )
-            await asyncio.wait_for(turn, timeout=5)
             told = str(kid.controller.conversation.to_messages()[-2])
-            assert ("blocked" in told) is asks
-            assert ("Channel `room`" in told) is not asks
-        assert "room" not in engine.get_creature(kid_id).send_channels
+            assert "blocked" not in told
+            assert ("Channel `room`" in told) is (action == "read")
+        assert "room" in engine.get_creature(kid_id).send_channels
 
         await service.shutdown()
 
@@ -1747,7 +1741,7 @@ class TestTerrariumIntegration:
                 await member.run("compact what precedes this", timeout=5)
                 manager = member.agent.compact_manager
                 assert manager.trigger_compact()
-                await asyncio.wait_for(manager._compact_task, 10)
+                await asyncio.wait_for(manager.wait_for_current(), 10)
                 assert manager._compact_count == 1
             compacted_histories = {m.name: _dialogue(m) for m in (reader, writer)}
             assert not any(
@@ -2836,6 +2830,13 @@ class TestTerrariumIntegration:
                 for m in worker.agent.conversation_history
             )
             assert "acknowledged the drive" in joined
+            # The event says which drive it is and what it is about.
+            told = [
+                str(m.get("content"))
+                for m in worker.agent.conversation_history
+                if m.get("role") == "user"
+            ][-1]
+            assert drive_id in told and "deploywatch" in told
             await asyncio.sleep(0.05)
             assert any(ev.kind == EventKind.DRIVE_READY for ev in events)
             assert any(ev.kind == EventKind.DRIVE_CREATED for ev in events)

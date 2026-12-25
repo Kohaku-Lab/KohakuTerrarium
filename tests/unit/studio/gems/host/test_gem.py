@@ -1,8 +1,11 @@
 """``studio/gems/host/gem.py``, ``session.py`` and ``turn.py``: odd moments of a life."""
 
 import asyncio
+import os
 import shutil
 import sqlite3
+import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -18,6 +21,7 @@ from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.sessions.creature.chat import history
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
 from kohakuterrarium.studio.sessions.module_defaults import session_defaults
@@ -70,7 +74,7 @@ async def test_its_chat_says_why_it_woke(life, ruby):
     assert shown["why"] == logged[-1]["notice"]["why"] == asked
     prefer("zh-TW")
     try:
-        assert trigger_line(shown, "gem") == "⚡ 醒來：你叫醒它"
+        assert trigger_line(shown, "gem") == "⚡ 醒來：你叫醒了它"
     finally:
         prefer(None)
 
@@ -112,14 +116,37 @@ async def test_a_turn_without_end_is_stopped_and_tried_again(life, ruby):
     start = life.clock.now()
     await _hang(life, ruby)
     limit = ruby.gem.settings.longest_turn_hours * HOUR
+    # The lid of the laptop is closed for a night and a day.
+    life.clock.sleep(2 * limit)
+    ruby._changed.set()
+    await asyncio.sleep(0.1)
+    assert ruby.state() == "working" and life.wakes(start) == []
     life.clock._now += limit
     ruby._changed.set()
-    await wait_until(lambda: ruby.gem.state.last_end >= start + limit)
+    await wait_until(lambda: ruby.gem.state.last_end >= start + 3 * limit)
     life.minds.release()
     await life.pass_time(6 * 60)
     stopped, again = life.wakes(start)
     assert (stopped["outcome"], again["outcome"]) == ("failed", "done")
     assert "took too long" in stopped["error"]
+
+
+async def test_a_clock_that_was_ahead_neither_stops_nor_silences_it(life, ruby):
+    right = life.clock.now()
+    await _hang(life, ruby)
+    life.clock.set(right + 300 * DAY)
+    ruby._changed.set()
+    await asyncio.sleep(0.1)
+    assert ruby.state() == "working", "its turn took no time"
+    life.minds.release()
+    await life.settled()
+    await ruby.rest()
+    assert ruby.state() == "resting"
+    life.clock.set(right + HOUR)
+    await life.settled()
+    assert ruby.state() == "resting"
+    await life.pass_time(DAY)
+    assert [w for w in life.wakes(right + HOUR) if w["ended"] < right + 2 * DAY]
 
 
 async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
@@ -141,6 +168,61 @@ async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     await ruby.rest()
     await ruby.rest(end=True)
     assert ruby.state() == "waiting"
+
+
+async def _wait_for_a_sub_agent(life, ruby) -> None:
+    """Wake it into a turn whose sub-agent goes on after it."""
+    life.minds.others_hold = asyncio.Event()
+    life.minds.gem = [call("explore", "look around"), "It is all fine."]
+    ruby.wake_now()
+    agent = ruby.session.creature.agent
+    await wait_until(
+        lambda: agent.awaited_background and not agent._processing_lock.locked()
+    )
+
+
+@pytest.mark.parametrize("why", ["asked", "news", "daily time", "too long"])
+async def test_a_wake_waits_for_its_sub_agent_until_something_calls(life, ruby, why):
+    start = life.clock.now()
+    await _wait_for_a_sub_agent(life, ruby)
+    life.clock._now += 60
+    ruby._changed.set()
+    await asyncio.sleep(0.05)
+    assert life.wakes(start) == [], "it goes on"
+    match why:
+        case "asked":
+            ruby.wake_now()
+        case "news":
+            ruby.hear({"kind": "message", "wake": True, "title": "", "text": "x"} | WHO)
+        case "daily time":
+            life.clock._now += 12 * HOUR
+            ruby._changed.set()
+        case "too long":
+            ruby.gem.settings.longest_turn_hours = 0.01
+            ruby._changed.set()
+    await wait_until(lambda: life.wakes(start))
+    if why != "too long":
+        await wait_until(lambda: ruby.gem.state.open_wake is not None)
+    assert ruby.session.creature.agent.awaited_background, "nobody stopped it"
+    life.minds.others_hold.set()
+    await life.settled()
+    wakes = life.wakes(start)
+    assert [wake["outcome"] for wake in wakes] == ["done"] * (1 + (why != "too long"))
+
+
+async def test_a_rest_ends_a_wake_that_waits_for_its_sub_agent(life, ruby):
+    start = life.clock.now()
+    await _wait_for_a_sub_agent(life, ruby)
+    await asyncio.wait_for(ruby.rest(), 5)
+    assert len(life.wakes(start)) == 1 and ruby.state() == "resting"
+    life.minds.others_hold.set()
+    await life.settled()
+
+
+async def test_its_first_words_are_shown_also_when_it_found_nothing(life, ruby):
+    (first,) = life.wakes()
+    assert (first["said"], first["did"]) == ("Nothing to do.", [])
+    assert not first["nothing"]
 
 
 async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, ruby):
@@ -389,6 +471,40 @@ async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):
     assert wake["reasons"][-1] == "a creature wrote to you meanwhile"
 
 
+async def test_a_session_it_stops_itself_was_not_stopped_by_its_user(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    name = life.file_of(creature)
+    life.minds.gem = [
+        call("kt_work", what="a check", session=name),
+        call("kt_change", action="stop", at=name)
+        + "\n"
+        + call("kt_work", item="g1", note="checked"),
+        "Done.",
+    ]
+    ruby.wake_now()
+    await life.settled()
+    await life.pass_time(120)
+    assert not life.members(creature.graph_id)
+    assert ruby.folder.work.get("g1").state == "open"
+
+
+async def test_what_other_gems_write_is_read_together_at_the_next_wake(life, ruby):
+    start = life.clock.now()
+    await _hang(life, ruby)
+    await wait_until(lambda: life.minds.held)
+    for name in ("Opal", "Jade"):
+        assert letters.write(life.engine, "Ruby", name, f"I am {name}")
+    life.minds.release()
+    await life.settled()
+    letters.write(life.engine, "Ruby", "Opal", "one thing more")
+    await life.settled()
+    assert len(life.wakes(start)) == 1 and "I am" not in str(life.minds.read)
+    await life.pass_time(60)
+    assert len(life.wakes(start)) == 2
+    for text in ("I am Opal", "I am Jade", "one thing more"):
+        assert text in life.minds.read[-1]
+
+
 class _Gate(BasePlugin):
     """Holds a turn that is opening until ``open`` is set."""
 
@@ -576,6 +692,160 @@ async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):
     assert (tmp_path / "note.txt").exists()
     assert (wrote["did"], wrote["nothing"]) == ([], False)
     assert (looked["did"], looked["nothing"]) == ([], True)
+
+
+async def test_a_command_that_only_looked_did_nothing(life, tmp_path):
+    shop = tmp_path / "shop"
+    shop.mkdir()
+    git = f"git -C {shop.as_posix()} -c user.name=u -c user.email=u@x"
+    for command in ("init", "commit --allow-empty -m start"):
+        subprocess.run([*git.split(), *command.split()], check=True)
+    log = shop / ".git" / "logs" / "refs" / "heads"
+    for one in log.iterdir():
+        os.utime(one, (0, 0))
+    config = tmp_path / "jewel" / "config.yaml"
+    text = config.read_text(encoding="utf-8").replace(
+        "tools:\n", "tools:\n  - {name: bash, type: builtin}\n"
+    )
+    config.write_text(text, encoding="utf-8")
+    opal = await life.host.create({"name": "Opal", "creature": str(config.parent)})
+    await life.settled()
+    for command in (f"{git} log", f"{git} commit --allow-empty -m fix"):
+        life.minds.gem = [call("bash", command), "The shop is well."]
+        opal.wake_now()
+        await life.settled()
+    fixed, looked = opal.folder.diary.page(2)
+    assert (looked["did"], looked["nothing"]) == ([], True)
+    assert (fixed["did"], fixed["nothing"]) == ([], False)
+
+
+async def test_a_deed_in_a_turn_no_user_began_has_its_cost(life, ruby):
+    await life.pass_time(DAY)
+    life.minds.gem = [call("kt_work", what="tidy up"), "Noted."]
+    own = ruby.session.creature
+    send_direct(own, "please tidy up", sender="Friend", kind="kt_send")
+    await life.settled()
+    await life.pass_time(60)
+    (talk,) = life.talks()
+    assert (talk["calls"], talk["tokens"]["in"]) == (1, 2000)
+
+
+@pytest.mark.parametrize("pause", ["long", "short"])
+async def test_what_it_read_at_earlier_wakes_is_not_paid_for_again(life, ruby, pause):
+    await _reads(life, ruby, "I read it.")
+    await life.pass_time(2 * HOUR if pause == "long" else 60)
+    if pause == "short":
+        await ruby.session.creature.agent.run("how are you?")
+    ruby.wake_now()
+    await life.settled()
+    got = life.minds.given.split("I read it.")[0].split("[/read]")[-1]
+    assert ("line 77 of" in got) is (pause == "short")
+    assert ("search_history" in got) is (pause == "long")
+    told = "only the first lines are left" in life.minds.read[-1]
+    assert told is (pause == "long")
+    assert "line 0 of" in got
+
+
+async def _reads(life, ruby, says: str) -> str:
+    """Wake it to read a long file; what its model was given last."""
+    page = life.folder / "page.txt"
+    page.write_text("\n".join(f"line {n} of the page" for n in range(99)), "utf-8")
+    life.minds.gem = [call("read", path=page.as_posix()), says]
+    ruby.wake_now()
+    await life.settled()
+    return life.minds.given
+
+
+@pytest.mark.parametrize("between", ["nothing", "a restart"])
+async def test_what_was_shortened_stays_as_it_is_and_can_be_read_again(
+    life, ruby, between
+):
+    given = []
+    for number in range(3):
+        if between == "a restart" and number == 2:
+            await life.end()
+            await life.begin()
+        given.append(await _reads(life, life.ruby, f"I read it {number}."))
+        await life.pass_time(2 * HOUR)
+    before, after = (
+        text[text.index("You wake up") :].split("I read it 0.")[0] for text in given[1:]
+    )
+    assert before == after and "line 77 of" not in before
+
+    life.minds.gem = [call("search_history", query="line 77 of the page", tool="read")]
+    life.ruby.wake_now()
+    await life.settled()
+    assert "line 78 of the page" in life.minds.read[-1]
+    creature = life.ruby.session.creature
+    shown = await history(life.service, life.ruby.session.id, creature.creature_id)
+    assert str(shown["events"]).count("line 77 of the page") >= 3
+
+
+async def test_it_is_told_what_was_written_since_it_looked(life, ruby):
+    shop = life.folder / "shop"
+    shop.mkdir()
+    (shop / ".gitignore").write_text("*.log", "utf-8")
+
+    def write(name: str) -> None:
+        (shop / name).write_text(name, "utf-8")
+        os.utime(shop / name, (life.clock.now(), life.clock.now()))
+
+    async def wakes() -> str:
+        ruby.wake_now()
+        await life.settled()
+        read = life.minds.read[-1]
+        await life.pass_time(60)
+        return read
+
+    ruby.gem.looks_after = [str(shop), str(life.folder / "not there")]
+    write("old.py")
+    await life.pass_time(60)
+    await wakes()
+    assert f"- {shop}: none" in await wakes()
+
+    for name in ("mail.py", "noise.log", "stock.py"):
+        write(name)
+        await life.pass_time(1)
+    store = SessionStore(str(life.folder / "sessions" / "orders.kohakutr"))
+    store.init_meta("orders", "agent", "", str(shop), ["helper"])
+    at = datetime.fromtimestamp(life.clock.now(), timezone.utc)
+    store.meta["last_active"] = at.isoformat()
+    ruby.gem.settings.timezone = "Asia/Kathmandu"
+    clock = f"{at + timedelta(hours=5, minutes=45):%Y-%m-%d %H:%M}"
+    store.close(update_status=False)
+    life.minds.fails = 1
+    await wakes()
+    assert life.wakes()[-1]["outcome"] == "failed"
+    told = await wakes()
+    assert told.index("stock.py") < told.index("mail.py")
+    assert not any(name in told for name in ("noise.log", "old.py", "not there"))
+    # By the clock of its user, as the time of the wake itself.
+    assert "orders" in told.split("something new")[1]
+    assert f"{clock}: " in told.split("something new")[1]
+    life.minds.gem = [call("kt_look", at="recent")]
+    assert f"{clock}: " in await wakes()
+    told = await wakes()
+    assert "stock.py" not in told and "orders" not in told
+
+
+async def test_its_notes_and_the_words_of_its_user_stay_whole(life, ruby):
+    for number in range(30):
+        ruby.folder.work.add(f"entry {number} " + "x" * 80, now=0, by="gem")
+    long = "and then " * 60
+    life.minds.gem = [
+        call("kt_work"),
+        call("memory", long + "the note ends", action="write", name="shop"),
+        call("memory", action="read", name="shop"),
+        "I read my notes.",
+    ]
+    ruby.wake_now()
+    await life.settled()
+    await life.pass_time(2 * HOUR)
+    ruby.wake_now()
+    await life.settled()
+    earlier = life.minds.given.split("I read my notes.")[0]
+    assert "entry 29" in earlier.split("[/kt_work]")[1]
+    assert "the note ends" in earlier.split("[/memory]")[-1]
 
 
 async def test_a_letter_is_its_reason_and_never_nothing(life, ruby):

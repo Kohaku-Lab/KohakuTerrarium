@@ -16,6 +16,8 @@ import {
 import { reduceAttention } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
 
 import {
   approvalOf,
@@ -27,7 +29,8 @@ import {
   promptSummary,
   waitLine,
 } from "./approval"
-import { isOpenPrompt, openCount, waitingItems } from "./model"
+import { askedAt, isPatient, openCount, waitingItems } from "./model"
+import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
 import WaitingRow from "./WaitingRow.vue"
@@ -97,11 +100,40 @@ describe("what an answer for the session covers", () => {
   it.each([
     [{}, "bash"],
     [{ tool: "browser_act", always: "browser_*" }, "touch.ask.allBrowser"],
+    [{ tool: "group_add_node" }, "touch.ask.allAdding"],
     [{ tool: "mine_a", always: "mine_*" }, "mine_*"],
   ])("is said on that answer alone: %o", (extra, covers) => {
     const [once, always, deny] = words(extra)
     expect(always).toBe(`touch.ask.always ${covers}`)
     expect(`${once} ${deny}`).not.toContain(covers === "bash" ? "browser" : covers)
+  })
+})
+
+describe("what a call does, in words", () => {
+  const t = (key, params = {}) => [key.split(".").at(-1), params.what].filter(Boolean).join(" ")
+  const page = [arg("C:\\r\\menu.html", "path"), arg("<h1>", "content")]
+
+  it.each([
+    ["write", page, "write menu.html", "coder · write menu.html"],
+    ["multi_edit", page, "change menu.html", "coder · change menu.html"],
+    ["bash", [arg("ls -a")], "command", "coder · bash: ls -a"],
+    ["group_add_node", [arg("cook", "name")], "addCreature cook", "coder · addCreature cook"],
+    ["group_add_node", [arg("@b/x", "config_path")], "", "coder · group_add_node: @b/x"],
+    ["mcp_call", [arg("post", "tool")], "", "coder · mcp_call: post"],
+  ])("%s is asked about by what it does", (tool, args, does, line) => {
+    const message = ask("e", args, { tool })
+    const { prompt } = confirmWords(message.payload, t)
+    expect(prompt).toBe(does ? `allowThat ${does}` : "allowTool")
+    expect(waitLine({ who: "coder", message }, "Nightly", t)).toBe(line)
+  })
+
+  it("knows the file from the server's list, and takes no other text for one", () => {
+    const line = (text) =>
+      waitLine({ who: "a", message: null, asked: { tool: "write", text } }, "a", t)
+    expect(line("docs/menu.html")).toBe("write menu.html")
+    expect(line("Dear all")).toBe("write: Dear all")
+    const asked = { tool: "group_add_node", text: "@b/x", args: [arg("cook", "name")] }
+    expect(waitLine({ who: "a", message: null, asked }, "a", t)).toBe("addCreature cook")
   })
 })
 
@@ -111,7 +143,7 @@ describe("what is asked, in one line", () => {
 
   it("is the same from the question itself and from the server's list", () => {
     const loaded = { who: "coder", message: ask("e", [arg("\nrm -rf build\nls")]) }
-    expect(askOf(loaded)).toEqual(asked)
+    expect(askOf(loaded)).toMatchObject(asked)
     expect(askOf({ who: "coder", message: null, asked })).toEqual(asked)
     expect(askOf({ who: "coder", message: null })).toBeNull()
   })
@@ -179,6 +211,18 @@ describe("what waits", () => {
     ])
   })
 
+  it("has the newest first of those nobody stands still for", () => {
+    const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
+    const waits = { creature: "lead", tool: "", text: "held" }
+    const rows = [
+      { ...row("g1", ["lead"]), asks: [waits] },
+      { ...row("g2", []), questions: [asked("q_1-1", 100), asked("q_2-1", 300)] },
+      { ...row("g3", []), questions: [asked("q_3-1", 200)] },
+    ]
+    const items = waitingItems({ targets: [], rows, chatOf })
+    expect(items.map((i) => i.asked.text)).toEqual(["held", "q_2-1", "q_3-1", "q_1-1"])
+  })
+
   it("has the server's words for a question whose conversation is not loaded", () => {
     const targets = [{ scope: "s", tab: "coder" }]
     const rows = [{ ...row("g1", ["coder"]), asks: [{ creature: "coder", text: "Which?" }] }]
@@ -228,6 +272,16 @@ describe("what waits", () => {
     expect(openCount(items)).toBe(1 + 3 + 1)
   })
 
+  it("keeps a question that a creature stands still for since a restart, with its time", () => {
+    const asked = { creature: "coder", id: "q", text: "Which?", wait: true, asked_at: 60 }
+    const live = { ...row("g1", []), is_live: true, questions: [asked] }
+    const of = (one) => waitingItems({ targets: [], rows: [one], chatOf })
+    const [item] = of(live)
+    expect([isPatient(item), askedAt(item)]).toEqual([false, new Date(60_000)])
+    expect(isPatient(of({ ...live, is_live: false })[0])).toBe(true)
+    expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
+  })
+
   it("counts only questions that can still be answered", () => {
     expect(isOpenPrompt(ask("e", []))).toBe(true)
     for (const end of ["replied", "superseded", "timedOut"]) {
@@ -254,6 +308,10 @@ describe("the shared list", () => {
       mount(WaitingRow, { props: { item } }).find("[data-test='waiting-more']"),
     )
     expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
+    // A tab says so too, also of a session that this page has not opened yet.
+    const mark = (target) =>
+      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } }).text()
+    expect([mark("g9").endsWith("!"), mark("g1").endsWith("!")]).toEqual([true, false])
   })
   afterEach(() => {
     _resetWaitingForTests()
@@ -287,6 +345,42 @@ describe("the shared list", () => {
     expect(waiting.items.value).toEqual([])
     await vi.advanceTimersByTimeAsync(2000)
     expect(api.listOpen).toHaveBeenCalled()
+  })
+
+  it("leaves out of the sidebar what holds up the session on the screen, not what may wait", async () => {
+    const asks = [{ creature: "scout", id: "q", text: "Which?", wait: false, asked_at: 60 }]
+    useConversationsStore().rows = [
+      { runtime_id: "g1", is_live: true, waiting: ["coder"], questions: asks, _receivedAt: 5 },
+      { runtime_id: "g2", is_live: true, waiting: ["solo"], _receivedAt: 5 },
+    ]
+    const tabs = useTabsStore()
+    const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true)
+    window.dispatchEvent(new Event("focus"))
+    const beside = () => useWaiting().elsewhere.value.map((item) => item.who)
+    expect(beside()).toEqual(expect.arrayContaining(["coder", "scout", "solo"]))
+    tabs.openTab({ kind: "attach", id: "attach:g1", target: "g1" })
+    expect(beside().sort()).toEqual(["scout", "solo"])
+    expect(useWaiting().count.value).toBe(2)
+    focused.mockReturnValue(false)
+    window.dispatchEvent(new Event("blur"))
+    expect(useWaiting().count.value).toBe(3)
+    focused.mockReturnValue(true)
+    window.dispatchEvent(new Event("focus"))
+    tabs.openTab({ kind: "inspector", id: "inspect:g1", target: "g1" })
+    expect(beside()).toContain("coder")
+  })
+
+  it("counts a drive that stopped until it is decided about, and leads to the list for it", async () => {
+    const drive = { creature: "solo", drive_id: "d1", title: "Watch", at: "2026-12-24T10:00:00Z" }
+    const row = { runtime_id: "g1", is_live: true, waiting: [], asks: [], questions: [] }
+    useConversationsStore().rows = [{ ...row, stopped_drives: [drive], _receivedAt: Date.now() }]
+    const waiting = useWaiting()
+    expect([waiting.count.value, waiting.held.value]).toEqual([1, false])
+    waiting.openQuestion(`drive:d1@${drive.at}`, "g1")
+    await flushPromises()
+    expect(useTabsStore().activeTab.kind).toBe("waiting")
+    waiting.decided("d1")
+    expect(waiting.count.value).toBe(0)
   })
 
   it("says so when the answer could not be sent", () => {

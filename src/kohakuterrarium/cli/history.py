@@ -12,14 +12,23 @@ import sys
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.session.search.embedding import BaseEmbedder, create_embedder
-from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.beside import history_beside
+from kohakuterrarium.session.search.embedding import (
+    BaseEmbedder,
+    create_embedder,
+    session_embedding,
+)
 from kohakuterrarium.session.search.rebuild import (
     inspect_index,
     rebuild_history_index,
 )
 from kohakuterrarium.session.search.results import HistoryFilter
+from kohakuterrarium.session.search.spent import record_tokens_in
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    detect_format_version,
+)
 from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.counted import counted
@@ -109,9 +118,15 @@ def rebuild_index_cli(
         else:
             print("Existing vectors: none")
         print(
-            "Plan: build the Search index of all creatures again and compact the file."
+            "Plan: build the Search index of all creatures again, beside the "
+            "Session, and compact the file."
         )
-        print("Source history will remain unchanged; original database is backed up.")
+        if detect_format_version(path) < FORMAT_VERSION:
+            print(
+                "This file is of an older format: it stays as it is, and the "
+                "Session goes on in a new file beside it."
+            )
+        print("Source history will remain unchanged; the database is backed up.")
         if dry_run:
             if current.vectors_present and vectors == "auto":
                 print("Action required: choose --vectors rebuild or --vectors drop.")
@@ -151,7 +166,13 @@ def rebuild_index_cli(
         )
         if result.vector_policy == "drop":
             print("Old vector index explicitly disabled; re-embed later to restore it.")
-        print(f"Original database backup: {result.backup}")
+        if result.converted_from:
+            print(
+                f"The Session goes on in {result.path}. The older file "
+                f"{result.converted_from.name} beside it was not changed; "
+                "2.x can still open it."
+            )
+        print(f"Database backup: {result.backup}")
         print("Done. Search and Anchor metadata now use the current index format.")
         return 0
     except Exception as exc:
@@ -166,11 +187,8 @@ def rebuild_index_cli(
 
 def _search_embedder(store: SessionStore) -> BaseEmbedder | None:
     """The model a session's vectors were made with, or None when unavailable."""
-    config = store.state.get("embedding_config")
     try:
-        return create_embedder(
-            config if isinstance(config, dict) else {"provider": "auto"}
-        )
+        return create_embedder(session_embedding(store))
     except Exception as e:
         logger.warning(
             "Failed to create embedder for search", error=str(e), exc_info=True
@@ -196,10 +214,11 @@ def search_cli(
 
     # Read-only: searching does not change when the session was last active.
     store = SessionStore.open_readonly(path)
-    history = None
+    history = embedder = None
+    names: list[str] = []
     try:
         wanted = HistoryFilter.of(agent=agent, types=types, tool=tool)
-        history = HistoryIndex(str(path), store=store)
+        history = history_beside(path, store)
         if mode != "fts" and not history.has_vectors:
             if mode != "auto":
                 print(
@@ -211,7 +230,8 @@ def search_cli(
             mode = "fts"
         if mode != "fts" and (embedder := _search_embedder(store)) is not None:
             history.attach_embedder(embedder)
-        for name in store.load_meta().get("agents", []):
+        names = store.load_meta().get("agents", [])
+        for name in names:
             history.update(name)
 
         results = history.search(query, mode=mode, k=k, wanted=wanted)
@@ -251,6 +271,7 @@ def search_cli(
         if history is not None:
             history.close()
         store.close()
+        record_tokens_in(path, names[0] if names else "", embedder)
 
 
 def dispatch_history(args: argparse.Namespace) -> int:

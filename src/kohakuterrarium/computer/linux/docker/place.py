@@ -1,10 +1,12 @@
 """The place ``linux.docker``: one container for the desk of each creature."""
 
 import asyncio
+import contextlib
 import csv
 import io
 import json
 import os
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
@@ -15,6 +17,7 @@ from kohakuterrarium.computer.linux.docker.command import (
     docker,
 )
 from kohakuterrarium.computer.linux.docker.image import DesktopImage
+from kohakuterrarium.computer.linux.docker.limits import cover_folder, set_network
 from kohakuterrarium.computer.linux.names import desk_name, home_name, time_zone
 from kohakuterrarium.computer.linux.screen import OWN_LINUX, LinuxScreen
 from kohakuterrarium.computer.places.protocol import (
@@ -27,10 +30,13 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
+from kohakuterrarium.utils.policies import FolderLimits
 
 LABEL = "kohakuterrarium.desk"
 WORK_FOLDER = "/work"
 SHARED_MEMORY = "1g"
+# Against 1024 of any other container: a desk may use every processor and gives way.
+CPU_SHARES = "128"
 START_S = 60.0
 STOP_S = 30.0
 SIZE_S = 120.0
@@ -48,6 +54,8 @@ class DockerPlace:
         self.image = image or DesktopImage()
         self._prefix = prefix
         self._starting: dict[str, asyncio.Lock] = {}
+        # what the containers that were started here are held to
+        self._held: dict[str, FolderLimits] = {}
 
     async def state(self) -> PlaceState:
         try:
@@ -82,6 +90,7 @@ class DockerPlace:
 
     async def stop(self, desk: Desk) -> None:
         name = self.desk_id(desk)
+        self._held.pop(name, None)
         if await self._status(name) == "running":
             await docker("stop", "--time", "3", name, timeout=STOP_S)
 
@@ -118,24 +127,39 @@ class DockerPlace:
 
     async def _start(self, name: str, desk: Desk) -> None:
         status = await self._status(name)
-        if status == "running":
+        limits = replace(desk.limits, confined=False, rules="")
+        if status == "running" and self._held.get(name, FolderLimits()) == limits:
             return
+        if status == "running":
+            await docker("stop", "--time", "3", name, timeout=STOP_S)
         if not status:
             if not (image := await self.image.usable()):
                 raise PlaceUnavailableError("the desktop is not set up yet")
             await docker(*self._create(name, desk, image), timeout=START_S)
+        else:
+            with contextlib.suppress(DockerError):
+                await docker("update", "--cpu-shares", CPU_SHARES, name)
         await docker(
             *("cp", "-", f"{name}:/opt"),
             input=packed({f"kt/{n}": data for n, data in hand_files().items()}),
         )
+        # before it runs, so that nothing in it is online for a moment
+        await set_network(name, desk.online)
         await docker("start", name, timeout=START_S)
+        self._held[name] = limits
+        if desk.folder is not None:
+            try:
+                await cover_folder(name, WORK_FOLDER, limits)
+            except DockerError:
+                await self.stop(desk)
+                raise
 
     def _create(self, name: str, desk: Desk, image: str) -> list[str]:
         command = ["create", "--name", name, "--hostname", "desktop", "--init"]
         command += ["--label", f"{LABEL}={home_name()}"]
         command += ["--label", f"{LABEL}.session={desk.session}"]
         command += ["--label", f"{LABEL}.creature={desk.creature}"]
-        command += ["--shm-size", SHARED_MEMORY]
+        command += ["--shm-size", SHARED_MEMORY, "--cpu-shares", CPU_SHARES]
         command += ["--network", "bridge" if desk.network else "none"]
         if desk.folder is not None:
             command += ["--mount", _mount(str(desk.folder))]

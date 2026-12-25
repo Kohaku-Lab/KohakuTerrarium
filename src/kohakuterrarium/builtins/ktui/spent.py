@@ -1,6 +1,6 @@
 """Tokens and money of a conversation: what is counted, and how it is said."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -10,6 +10,9 @@ from kohakuterrarium.llm.cost import (
     add_cost,
     cost_fields,
     estimated_cost,
+    is_covered,
+    is_unpriced,
+    made_media,
     no_cost,
 )
 
@@ -37,12 +40,15 @@ class Usage:
     max_context: int = 0
     # What the conversation is kept to, where that is less than the model holds.
     context_limit: int = 0
+    # What the creature gets of files, see ``given_rules``.
+    given: dict[str, Any] = field(default_factory=dict)
     cost: dict[str, float] = field(default_factory=no_cost)
     # The last report of each sub-agent, by its job.
     children: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def take_sizes(self, info: Mapping[str, Any]) -> None:
-        """Take over the context sizes of a ``session_info``, if it has them."""
+        """Take over the context sizes and file rules of a ``session_info``, if it has them."""
+        self.given = info.get("given") or self.given
         if most := int(info.get("max_context", 0) or 0):
             self.max_context = most
             self.context_limit = int(info.get("context_limit", 0) or 0) or most
@@ -94,23 +100,36 @@ class Usage:
     def report(self, child: Mapping[str, Any]) -> None:
         """Keep the largest report of a sub-agent, whichever comes last."""
         job, used = str(child.get("job_id") or ""), _total(child)
-        if not job or used < max(1, _total(self.children.get(job, {}))):
+        empty = not used and not made_media(child)
+        if not job or empty or used < _total(self.children.get(job, {})):
             return
         model = str(child.get("llm_name") or child.get("model") or "")
         cost = cost_fields(child) or estimated_cost(model, child)
         self.children[job] = {**child, **cost}
 
     def child_cost(self) -> dict[str, float]:
-        total = no_cost()
-        for child in self.children.values():
-            add_cost(total, child)
-        return total
+        return cost_together(self.children.values())
 
     def whole_cost(self) -> dict[str, float]:
         """What the conversation and its sub-agents cost together."""
         total = self.child_cost()
         add_cost(total, self.cost)
         return total
+
+
+def cost_together(records: Iterable[Mapping[str, Any]]) -> dict[str, float]:
+    total = no_cost()
+    for record in records:
+        add_cost(total, record)
+    return total
+
+
+def made_words(cost: Mapping[str, float]) -> str:
+    """The pictures and videos of a cost, as in ``40 pictures · 1 video``, or nothing."""
+    pictures, videos = int(cost.get("pictures") or 0), int(cost.get("videos") or 0)
+    parts = [many(pictures, "{n} picture", "{n} pictures")] if pictures else []
+    parts += [many(videos, "{n} video", "{n} videos")] if videos else []
+    return " · ".join(parts)
 
 
 IN_AND_OUT = "in {prompt} · out {out}"
@@ -144,10 +163,13 @@ def _total(report: Mapping[str, Any]) -> int:
     return int(report.get("total_tokens") or both or 0)
 
 
+_UNPRICED_MEDIA = "price unknown for {n} pictures and videos"
+
+
 def _to_pay(cost: Mapping[str, float], digits: int) -> list[str]:
     paid = cost["cost_usd"] - cost["covered_usd"]
     # Adding fractions leaves less than a hundred-millionth of a dollar.
-    if paid > 1e-8 or not (cost["covered_tokens"] or cost["unpriced_tokens"]):
+    if paid > 1e-8 or not (is_covered(cost) or is_unpriced(cost)):
         return [f"${max(0, paid):.{digits}f}"]
     return []
 
@@ -155,8 +177,8 @@ def _to_pay(cost: Mapping[str, float], digits: int) -> list[str]:
 def money_in_short(cost: Mapping[str, float]) -> str:
     """``money`` for a narrow place: no API price, no count of tokens."""
     parts = _to_pay(cost, 2)
-    parts += [say("subscription")] if cost["covered_tokens"] else []
-    if cost["unpriced_tokens"]:
+    parts += [say("subscription")] if is_covered(cost) else []
+    if is_unpriced(cost):
         parts.append(say("unknown") if parts else say("price unknown"))
     return " · ".join(parts)
 
@@ -164,7 +186,7 @@ def money_in_short(cost: Mapping[str, float]) -> str:
 def money(cost: Mapping[str, float], digits: int = 4) -> str:
     """What is to pay, what a subscription pays, and what has no known price."""
     parts = _to_pay(cost, digits)
-    if cost["covered_tokens"]:
+    if is_covered(cost):
         by_api = cost["covered_usd"]
         known = f"{by_api:.{digits}f}"
         shown = say("${by_api} if paid by API", by_api=known) if by_api else ""
@@ -178,4 +200,7 @@ def money(cost: Mapping[str, float], digits: int = 4) -> str:
     if cost["unpriced_tokens"]:
         count = tokens(int(cost["unpriced_tokens"]))
         parts.append(say("price unknown for {count} tokens", count=count))
+    if media := int(cost["unpriced_media"]):
+        one, several = "price unknown for {n} picture or video", _UNPRICED_MEDIA
+        parts.append(many(media, one, several))
     return " · ".join(parts)

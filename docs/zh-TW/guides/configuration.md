@@ -1,95 +1,97 @@
 ---
-title: 撰寫設定
-summary: 生物設定的結構、繼承、提示詞鏈，以及日常撰寫會用到的重要欄位。
+title: 設定檔
+summary: 生物的設定檔怎麼寫：換模型、加工具、子代理、觸發器、外掛，以及從另一隻生物改起。
 tags:
   - guides
   - config
   - creature
 ---
 
-# 設定
+# 設定檔
 
-給想要微調一隻現成的生物、或接一隻新的生物，而不想把參考文件每個欄位都讀過的人。
+這一頁依你想做的事，說明生物的設定檔怎麼寫。
 
-生物設定用 YAML (也支援 JSON/TOML)。每個頂層 key 對映到 `AgentConfig` 的一個欄位；`controller`、`input`、`output` 這類子區塊是自己的 dataclass、有自己的欄位。這份指南以任務為導向，完整的欄位清單請看 [reference/configuration](../reference/configuration.md)。
+設定檔用 YAML 寫（JSON 和 TOML 也可以）。這裡只講常用的，每個欄位的說明在[設定檔參考](../reference/configuration.md)。
 
-觀念預備：[撰寫生物](creatures.md)、[組合一個 agent](../concepts/foundations/composing-an-agent.md)。
+先看過[做一隻生物](creatures.md)會更容易懂；想知道各部分怎麼合在一起，見[組合 agent](../concepts/foundations/composing-an-agent.md)。
 
-任何地方都能用環境變數插值：`${VAR}` 或 `${VAR:default}`。
+任何地方都可以用環境變數：`${VAR}` 或 `${VAR:default}`。
 
 ## 怎麼換 model？
 
-連接供應商、金鑰與預設模型見[模型與金鑰](models-and-keys.md)。在生物的設定裡：
+連接供應商、金鑰和預設模型，見[模型與金鑰](models-and-keys.md)。只給一隻生物換，寫在它的設定裡：
 
-寫上 `kt model list` 列出的模型（用 `kt config llm add` 新增）：
+寫 `kt model list` 列出的模型（用 `kt config llm add` 新增）：
 
 ```yaml
 controller:
-  llm: codex/gpt-6.1-sol
+  llm: codex/gpt-6.2-sol
   reasoning_effort: high
 ```
 
-你也可以釘住模型的某個 **variation**：內建模型有 `reasoning`、`speed`、`thinking` 這類 group (見 [reference/builtins：Variation groups](../reference/builtins.md#variation-groups))：
+也可以同時選模型的選項，例如推理強度（`reasoning`）、速度（`speed`）；有哪些見[內建功能參考](../reference/builtins.md#variation-groups)：
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7@reasoning=xhigh
-  # 或，明確形式
+  llm: anthropic/claude-opus-5.6@reasoning=xhigh
+  # 或者分開寫
   variation_selections:
     reasoning: xhigh
 ```
 
-`reasoning_effort: xhigh` 則對生物得到的任何模型都這樣設定，不論是預設模型還是之後選的模型。模型沒有這個檔位時，用最接近的較低檔位。在工作階段裡選的選項（例如 `/model anthropic/claude-opus-4.7@reasoning=low`）優先於兩者。
+`reasoning_effort: xhigh` 則不論用哪個模型都這樣設定。模型沒有這一級時，用最接近、比較低的那一級。在工作階段裡選的（例如 `/model anthropic/claude-opus-5.6@reasoning=low`）優先於兩者。
 
-請求裡每個 provider 放 effort 的位置不同；要手動設，見 [reference/configuration：Provider 專屬 `extra_body` 說明](../reference/configuration.md#provider-專屬-extra_body-說明)。
+每個供應商的寫法不同，要自己寫進請求裡，見[設定檔參考：供應商專屬的 `extra_body`](../reference/configuration.md#provider-專屬-extra_body-說明)。
 
-或是在命令列只為這次執行覆寫：
+或只在這一次執行時換：
 
 ```bash
-kt run path/to/creature --llm codex/gpt-6-sol
+kt run path/to/creature --llm codex/gpt-6.2-sol
 ```
 
-如果想全部寫在 config 裡、不要 profile 檔，就用 `model` + `api_key_env` + `base_url`：
+想全部寫在設定檔裡，用 `model`、`api_key_env` 和 `base_url`：
 
 ```yaml
 controller:
-  model: gpt-4o
+  model: gpt-6.2-sol
   api_key_env: OPENAI_API_KEY
   base_url: https://api.openai.com/v1
   temperature: 0.3
 ```
 
-### 瀏覽供應商的模型並加入
+<a id="瀏覽供應商的模型並加入"></a>
 
-先在 **設定 → 供應商** 設好金鑰或登入。相容 OpenAI 與 Anthropic 的 backend 從各自設定的端點讀取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 與 OpenCode Go 使用自家服務的目錄與憑證。MiniMax 是內建的 OpenAI 相容供應商。套件可以提供自己的目錄 hook。Qwen（阿里雲 Model Studio）要選擇發出金鑰的區域並儲存它的端點，預設是維吉尼亞；其他區域還需要 Model Studio 的 workspace ID。OpenCode Go 在登入前提供公開目錄，設好 Go 金鑰後提供工作區目錄。OpenRouter 在登入前使用公開目錄，有金鑰時使用依使用者篩選的目錄。
+### 看供應商有哪些模型，並加入
 
-**設定 → 模型** 最上面是預設模型與壓縮用的模型，接著列出每個可用供應商的模型；還沒有金鑰或登入的供應商排在下面，一個一行。**新增模型**（或供應商旁的 **+**）列出供應商提供的模型：按一下就加入並打開，KT 裡已經有的只會打開。打開清單、選擇供應商或按 **重新整理** 都只讀取所選的供應商；分頁的目錄一次讀一頁。端點拒絕列出模型時會顯示錯誤，仍可用 **自行填寫** 加入。已儲存的模型留在本機，目錄離線時仍可用完整的 `provider/name` 選用。
+先在 **設定 → 供應商** 設定金鑰或登入。之後 KT 向供應商讀取它有哪些模型：自己加的相容 OpenAI 或 Anthropic 的供應商，從你填的位址讀；Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 和 OpenCode Go 從各自的服務讀。Qwen（阿里雲 Model Studio）要選發出金鑰的區域，預設是維吉尼亞，其他區域還要填 Model Studio 的 workspace ID。OpenRouter 和 OpenCode Go 沒有金鑰也看得到公開的清單。
 
-打開一個模型，可以選它平常的推理、速度、快取、上下文長度與輸出。每個選擇立刻儲存，使用這個模型的地方都會套用。改過的內建模型保留原名並標示 **已修改**。KT 只保存你改過的部分，其餘照樣跟著新版 KT 更新；在它的 **…** 選單按 **恢復原樣** 會移除你的修改。**所有設定** 裡有其他欄位、可選擇的選項與 `extra_body`。
+**設定 → 模型** 最上面是預設模型和壓縮用的模型，接著是每個供應商的模型；還沒有金鑰或登入的排在下面。按 **新增模型**（或供應商旁邊的 **+**），點一個模型就會加入並打開。供應商不肯列出模型時會說明，仍然可以用 **自行填寫** 加入。加入的模型存在這裡，供應商連不上時也還在。
 
-預設模型帶著自己的推理、速度與上下文長度。在 **設定 → 模型 → 預設模型** 和模型一起選，或在工作階段的模型選單勾 **新的生物也用它**，也可以在終端機寫：`kt model default openai/gpt-5.6-sol@reasoning=high,context=200k`。這些選擇優先於模型平常的設定。
+打開一個模型，可以改它平常的推理、速度、快取、上下文長度和輸出，改了馬上儲存，用到它的地方都會跟著變。改過的內建模型標示 **已修改**；你沒改的部分，會繼續隨新版的 KT 更新。在 **…** 選單按 **恢復原樣** 就回到原來的設定。**所有設定** 裡有其他欄位、選項和 `extra_body`。
 
-位址在這台電腦或它的網路裡的供應商（例如 Ollama）不需要金鑰。別處的伺服器若不要求金鑰，在 **設定 → 供應商** 按 **設定金鑰 → 不需要金鑰**。
+預設模型可以有自己的推理、速度和上下文長度，優先於那個模型平常的設定。在 **設定 → 模型 → 預設模型** 選，或在工作階段的模型選單勾 **新的生物也用它**，或在終端機寫 `kt model default openai/gpt-6.2-sol@reasoning=high,context=200k`。
 
-在桌面版或網頁版聊天的切換器裡，有你自己的模型的供應商會先打開 **KT 裡的模型**。選 **供應商模型** 可以瀏覽端點。換到另一個支援的供應商時，切換器會保留你剛才的選擇。
+在這台電腦或家中網路裡的供應商（例如 Ollama）不需要金鑰。別處的伺服器不需要金鑰時，在 **設定 → 供應商** 按 **設定金鑰 → 不需要金鑰**。
 
-自訂的 OpenAI 相容端點（有自己 base URL 的轉送服務，不是官方 OpenAI 目錄）通常只列出模型 ID。對這類 OpenAI 與 Codex 端點，KT 會到 [models.dev](https://models.dev) 查模型原廠的條目：只看第一方供應商，所以 `kimi-k3` 那一列來自 Moonshot，不是閘道的副本。本機伺服器（`localhost`、loopback 或私有位址）會略過，因為它們的上限是自己的。
+在聊天裡換模型時，選供應商會先看到 **KT 裡的模型**：你加入的和 KT 推薦的，其他的在「顯示更多」裡。選 **供應商模型** 看供應商的完整清單；在 KT 裡搜尋不到時，也會自動去那裡找。
 
-- 上下文、最大輸出、模態、推理等級與速度以 models.dev 的值優先；它沒有的欄位保留端點的值。
-- KT 內建的模型優先於兩者：只有 KT 沒有這個模型或它的家族時，才套用 models.dev 的推理等級與上限。
-- 上下文與輸出是原廠的上限；在模型的頁面上可以用 `context=` 選更小的值。
-- 草稿沒有自己的速度分組時，fast 與 ultrafast（以 `service_tier` 設定，models.dev 標為實驗性）會成為一個速度分組。
-- 每台機器每天最多查一次，並帶上存下的 ETag；連不上時延後再試（10 分鐘，每次加倍，最長一天），手動重新整理在一小時後可以再查。請求不帶任何供應商憑證。連不上時，瀏覽最多等約 30 秒，然後只用端點的值。
+自己加的相容 OpenAI 的供應商（例如轉送服務）通常只說得出模型的名稱。這時 KT 會到 [models.dev](https://models.dev) 查那個模型原廠的資料，例如 `kimi-k3` 查的是 Moonshot 的。在這台電腦或家中網路裡的伺服器不查，因為它們的上限由自己決定。
 
-已儲存的模型以 `provider/name` 識別。目錄建議的名稱和你的模型相同時，切換會使用你的模型 ID 與設定。同一個模型 ID 可以有多個名稱，各有不同的上下文上限或 variation；在 **KT 裡的模型** 裡選你要的名稱。選擇新的模型時，**儲存並切換** 會把它加入你的模型。同名而想兩個都保留時，打開 **設定 → 模型 → 新增模型 → 自行填寫**，選同一個供應商，另取名稱並填入目錄裡的模型 ID，再儲存。
+- 上下文、最大輸出、能不能看圖、推理強度和速度，以 models.dev 為準；它沒有的，用供應商說的。
+- KT 內建的模型優先於兩者。
+- 上下文和輸出是原廠的上限；在模型的頁面可以用 `context=` 選小一點的。
+- 有 fast 或 ultrafast（models.dev 標為實驗性）的模型，會多出速度的選項。
+- 每台機器每天最多查一次；連不上時等一會兒再試，最長隔一天，手動重新整理在一小時後可以再查。請求裡沒有你的金鑰。連不上時最多等 30 秒，然後只用供應商說的。
 
-刪除自己加入的供應商時，可以連同它的模型一起刪除，也可以保留模型。保留的模型會有標記，使用時會說明它的供應商已不存在；重新加入同名供應商後就能繼續使用。使用這種模型的工作階段會保留所選的模型，不會自行換成別的模型。
+模型用 `provider/name` 分辨。同一個模型可以用不同的名稱加入好幾次，各有不同的上下文上限或選項。供應商清單裡的名稱和你已經有的相同時，會用你的那一個。想兩個都留著，在 **設定 → 模型 → 新增模型 → 自行填寫** 選同一個供應商，另外取一個名稱，填入模型 ID。
 
-在 `kt-ui` 裡，`/model` 兩者都列出：KT 裡這個供應商的模型，以及旁邊一組由供應商自己回報的所有模型（例如 `codex · all`）。在那裡選擇模型時，KT 沒有的會先加入，已有的會更新成供應商目前的上限（那一列寫著 `updates <name>`），然後切換生物。在伺服器上執行的工作階段，列出與儲存的都是伺服器的模型。
+刪除自己加的供應商時，可以一起刪除它的模型，也可以留著。留著的會有標記，用到時會說明供應商已經不在；加回同名的供應商就又能用。正在用它的工作階段不會自己換成別的模型。
 
-只想加入模型而不切換時，打開 `/config`，選**瀏覽供應商模型**，篩選目錄並確認模型。
+在 `kt-ui` 裡，`/model` 列出 KT 裡的模型，旁邊另有一組供應商自己的完整清單（例如 `codex · all`）。在那裡選了 KT 沒有的，會先加入；已經有的會更新成供應商現在的上限（那一列寫著 `updates <name>`），然後換過去。工作階段在伺服器上執行時，看到的是伺服器的模型。
 
-CLI 也有相同的流程。把 `MODEL_ID` 換成第一個指令列出的 ID。
+只想加入、不想換過去時，打開 `/config`，選 **瀏覽供應商模型**。
+
+用命令列也可以。把 `MODEL_ID` 換成第一個指令列出的 ID。
 
 ```sh
 kt config provider models deepseek
@@ -97,37 +99,39 @@ kt config provider models deepseek --save MODEL_ID
 kt config llm show deepseek/MODEL_ID
 ```
 
-### 透過 Codex OAuth 使用 GPT-6
+### 用 ChatGPT 登入使用 GPT 模型
 
-執行 `kt login codex` 後，可以選 `codex/gpt-6.2-sol`、`codex/gpt-6.2-astra`、`codex/gpt-6.1-sol`、`codex/gpt-6.1-terra`、`codex/gpt-6-sol`、`codex/gpt-6-luna` 或 `codex/gpt-6-astra`。更新的 Codex 模型來自 Codex 模型目錄：預設與可選的推理等級依照目錄（例如 GPT-6.3 Astra 預設 `low`，並提供 `persistent`）；先從目錄的模型清單儲存它，才能以 `codex/<model>` 選用。速度選項（fast/ultrafast）依照 [models.dev](https://models.dev)，那裡標為實驗性；預設是 normal。從目錄得到的模型，`context_window` 是目錄的 `max_context_window` 加上 128K 的 Codex 輸出保留量：872K + 128K = 1M。能不能使用某個模型仍取決於帳戶與開放進度；本機的 preset 不會給你存取權。見 [Codex 模型官方文件](https://learn.chatgpt.com/docs/models)。
-
-```yaml
-controller:
-  llm: codex/gpt-6.1-sol@reasoning=high,speed=fast
-```
-
-GPT-6 家族的 preset 以模型完整的 1M 視窗（輸入加輸出）作為 `max_context`，並記錄為 `context_window`。Codex 用戶端自己的 272K/500K 是它的運作上限，這裡不套用；`context=<size>`（例如 `context=872k` 或 `context=272000`）可為 KT 的壓縮門檻選更小的值。GPT-6 preset 提供 low 到 max 的推理等級。這些是訂閱的控制項，和直接使用 OpenAI API 的設定分開。
-
-`sol` 這類別名指向較早的模型；要用新的 preset，請寫明確的 provider/model。
-
-### 透過 Codex OAuth 使用 Daybreak Blue
-
-已開通 [Daybreak Blue](https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest) 的帳戶可以直接選用內建的 Codex OAuth preset：
+執行 `kt login codex` 之後，KT 用 `codex/gpt-6.2-sol`，免費帳號則用 `codex/gpt-6-luna`。`codex/gpt-6.3-astra` 最強，`codex/gpt-6.1-terra` 和 `codex/gpt-6-luna` 比較省額度。能用哪些看你的方案，見 [Codex 模型官方文件](https://learn.chatgpt.com/docs/models)。
 
 ```yaml
 controller:
-  llm: gpt-daybreak-blue-latest
+  llm: codex/gpt-6.2-sol@reasoning=high,speed=fast
 ```
 
-選用前先執行 `kt login codex`。Daybreak 的存取限於依 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的身分、工作區、模型與產品介面。Daybreak Blue 這個別名指向 `gpt-5.6-sol`，所以供應商的回應可能顯示那個模型名稱。
+這些模型的 `max_context` 是完整的 1M（輸入加輸出）。Codex 自己的程式用比較小的數字，那是它的選擇；想早一點壓縮，用 `context=<size>`（例如 `context=272000`）。
 
-## 怎麼繼承 OOTB 生物？
+帳號能用的其他模型，從模型清單加入後寫成 `codex/<model>`。推理強度依照 Codex 的清單，速度選項依照 [models.dev](https://models.dev)。
+
+### 用 ChatGPT 登入使用 Daybreak Blue
+
+帳號已經開通 [Daybreak Blue](https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest) 時，直接寫它的名稱；在清單裡它在「更多」下面：
+
+```yaml
+controller:
+  llm: codex/gpt-daybreak-blue-latest
+```
+
+只有通過 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的帳號能用。回答裡可能會出現它背後的模型名稱。
+
+<a id="怎麼繼承-ootb-生物"></a>
+
+## 怎麼從現成的生物改起？
 
 ```yaml
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: xhigh     # 模型沒有這個檔位時，用較低的檔位
+  reasoning_effort: xhigh     # 模型沒有這一級時，用低一點的
 tools:
   - name: my_tool
     type: custom
@@ -135,7 +139,7 @@ tools:
     class: MyTool
 ```
 
-純量會覆蓋；`controller`/`input`/`output` 是淺層合併；列表會延伸、並依 `name` 去重。如果要取代整個列表而不是延伸：
+單一的值用你寫的；`controller`、`input`、`output` 只換掉你寫到的欄位；清單加在一起，`name` 相同的用你寫的。想整個換掉清單：
 
 ```yaml
 no_inherit: [tools, subagents]
@@ -143,7 +147,7 @@ no_inherit: [tools, subagents]
 
 ## 怎麼加工具？
 
-內建工具的簡寫：
+內建工具只要寫名稱：
 
 ```yaml
 tools:
@@ -152,18 +156,18 @@ tools:
   - web_search
 ```
 
-帶選項的：
+要改它的選項：
 
 ```yaml
 tools:
   - name: web_search
     backend: duckduckgo
-    codex_model: gpt-5.6-luna
+    codex_model: gpt-6-luna
     deepseek_model: deepseek-v4-pro
     fallback: none
 ```
 
-`web_search` 預設使用不需金鑰的 DuckDuckGo。要用 Codex 訂閱的託管搜尋，先執行 `kt login codex`，再設定 `backend: codex`，或用 `/module set web_search backend codex`；這和生物的主模型無關。要用 DeepSeek，先執行 `kt config key set deepseek`，再選 `backend: deepseek_api` 使用不綁模型的 Search API。舊的 `backend: deepseek` 使用 Responses，預設模型是 `deepseek-v4-pro`；存下的 Flash 選項仍可讀取，但會回傳改用其他模型的提示，因為 Flash 不執行 Responses 搜尋。設定 `fallback: duckduckgo` 時，供應商暫時失敗會退回 DuckDuckGo；驗證與餘額錯誤不會。
+`web_search` 預設用 DuckDuckGo，不需要金鑰。要用 Codex 訂閱的搜尋，先執行 `kt login codex`，再設定 `backend: codex`，或用 `/module set web_search backend codex`；生物本身用什麼模型都可以。要用 DeepSeek，先執行 `kt config key set deepseek`，再設定 `backend: deepseek_api`。以前的 `backend: deepseek` 也還能用，預設模型是 `deepseek-v4-pro`；Flash 不能搜尋，選了它會提示你換一個。加上 `fallback: duckduckgo`，供應商暫時出錯時會改用 DuckDuckGo；金鑰不對或餘額不足時不會。
 
 ```yaml
 tools:
@@ -176,31 +180,31 @@ tools:
     fallback: none
 ```
 
-用 `/module set web_search backend deepseek_api` 與 `/module set web_fetch backend deepseek` 切換執行中的生物。網頁版與桌面版：
+執行中的生物，用 `/module set web_search backend deepseek_api` 和 `/module set web_fetch backend deepseek` 切換。在網頁和桌面應用程式：
 
-- 工作階段的**設定 → 工具與外掛**：編輯所選生物目前的設定。修改會自動儲存，套用到之後的呼叫，儲存與恢復後仍在。
-- 左下的**設定 → 工具與外掛**：設定新的 Studio 工作階段的預設值，包括生態瓶成員與在 laboratory worker 上建立的工作階段。生物明確寫出的選項與外掛開關優先。
+- 工作階段的 **設定 → 工具與外掛**：只改這隻生物。改了自動儲存，下一次呼叫就用新的，恢復後也還在。
+- 左下的 **設定 → 工具與外掛**：之後新開的工作階段都用這些，包括生態瓶裡和其他機器上的生物。生物的設定檔裡寫明的優先。
 
-全域預設值不會改變已存在、恢復或複製的工作階段。工作階段的修改只更新所選生物與寫出的欄位。預設值只設定已有的元件，不會加入工具或安裝外掛。全域目錄列出可設定的內建工具與找到的外掛；工作階段設定還包含已載入的可設定自訂工具。
+改預設值不影響已經有的工作階段。它只改已經有的工具和外掛的選項，不會加入新的。
 
-預設值存在 `~/.kohakuterrarium/module-defaults.json`（設定了 `KT_CONFIG_DIR` 時在該目錄下）。啟用管理權杖時，儲存全域設定需要它。ktui 的 `/settings` → **工具**列出生物的工具，在其中一個上按 `enter` 打開它的選項；`/module edit web_search` 則用你的編輯器打開。
+預設值存在 `~/.kohakuterrarium/module-defaults.json`（設定了 `KT_CONFIG_DIR` 時在那個資料夾）。有管理員權杖時，要有它才能改。在 ktui 裡，`/settings` → **工具** 列出生物的工具，在其中一個上按 `enter` 打開選項；`/module edit web_search` 則用你的編輯器打開。
 
-搜尋接受 `max_results`（1–50）、`need_content` 與選用的 `ori_question`（1–128 個字元）；選用的 `localization` 是 IP 位址，不是地區碼。擷取接受 `max_length`（1–100000），預設 backend 是 `auto`（一串擷取器）。設定 `fallback: auto` 時，DeepSeek 暫時失敗後會改用這一串；政策拒絕與找不到頁面不會觸發。
+DeepSeek 的搜尋可以設定 `max_results`（1–50）、`need_content`、`ori_question`（1–128 個字）和 `localization`（一個 IP 位址，不是地區代碼）。讀網頁可以設定 `max_length`（1–100000），預設的 `auto` 會依序試好幾種方法。設定 `fallback: auto` 時，DeepSeek 暫時失敗會改用這些方法；拒絕提供或找不到頁面時不會。
 
-直連請求總時限 30 秒，最多三次嘗試，並在程序內依端點限速；其他程序共用帳戶的遠端額度。搜尋與擷取依成功且有結果的請求計費，見 [DeepSeek 說明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
+每次最多等 30 秒，最多試三次。搜尋和讀網頁都是成功而且有結果才計費，見 [DeepSeek 說明](https://api-docs.deepseek.com/zh-cn/guides/search/)。
 
-Codex 搜尋的模型可以單獨選擇，例如：
+Codex 搜尋用的模型可以另外選，例如：
 
 ```yaml
 tools:
   - name: web_search
     backend: codex
-    codex_model: gpt-6.1-sol
+    codex_model: gpt-6.2-sol
 ```
 
-可選的還有 `gpt-6-sol`、`gpt-6-luna`、`gpt-6-astra` 與 5.x 的模型，預設是 `gpt-5.6-luna`。
+也可以用 `gpt-6.3-astra`、`gpt-6.1-terra` 和預設的 `gpt-6-luna`。寫了較早的模型時，會用接替它的新模型。
 
-自訂（本機模組）：
+自己寫的工具：
 
 ```yaml
 tools:
@@ -210,28 +214,29 @@ tools:
     class: MyTool
 ```
 
-套件（來自已安裝套件的 `kohaku.yaml`）：
+套件裡的工具（寫在套件的 `kohaku.yaml`）：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: kql
     type: package
 ```
 
-協定請看[自訂模組](custom-modules.md)。
+怎麼寫一個工具，見[自訂模組](custom-modules.md)。
 
-供應商自己的工具也可能自動出現。例如使用 Codex 的生物會自動加入 `image_gen`，除非你不要它：
+有些供應商自己帶著工具，例如用 Codex 的生物會有 `image_gen`。不想要的話：
 
 ```yaml
 disable_provider_tools:
   - image_gen
 ```
 
-想保留工具而改它的選項，就在 `tools:` 裡明確寫出它；明確的條目優先於自動加入的。
+想留著但改它的選項，就在 `tools:` 裡寫出它，以你寫的為準。
 
 ### 改東西前先詢問
 
-新安裝的 KohakuTerrarium 裡，有人看著的工作階段會在改動內容之前先詢問。它就是上面所說新工作階段預設值裡的 [`permgate`](../reference/builtin-plugins.md#permgate) 一項。怎麼切換、怎麼回答，以及哪些工具不需要回答，見[改東西前先詢問](asking-before-changes.md)。
+在新安裝的 KT 裡，有人看著的工作階段，生物改東西之前會先問你。這是外掛 [`permgate`](../reference/builtin-plugins.md#permgate) 做的。怎麼打開或關掉、怎麼回答、哪些工具不會問，見[改東西前先詢問](asking-before-changes.md)。
 
 ## 怎麼加子代理？
 
@@ -248,17 +253,17 @@ subagents:
       budget_inherit: true
 ```
 
-內建：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 這些舊條目會產生警告並被略過；這類工作請用自訂子代理或圖中的生物。
+內建的有：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 已經沒有了，寫了會警告並略過；這類工作請自己寫子代理，或在關係圖裡加一隻生物。
 
-即使沒有 `subagents:` 清單，也會自動加入 `fork`。它用父代理上下文的快照處理範圍明確的側邊任務；`explore` 與 `critic` 從新的上下文開始。名為 `fork` 的明確條目會覆寫隱含的 preset。要停用上下文 fork 並拒絕 `/btw` 側邊提問：
+`fork` 不用寫也會有。它帶著到目前為止的對話，去做一件範圍明確的事；`explore` 和 `critic` 則從頭開始，不知道之前的對話。自己寫了名為 `fork` 的，就用你的。不想要 `fork`，也不想要 `/btw`：
 
 ```yaml
 fork_enabled: false
 ```
 
-三個檢查型子代理使用 `read`、`glob`、`grep` 與 `tree`，每 12 次模型呼叫、每 40 次工具呼叫提醒一次收尾，沒有上限，不自動壓縮。`fork` 透過獨立的 provider 實例沿用父代理的模型；無法建立另一個實例的 provider 會被拒絕。服務型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 與 `tool_call_budget: [75, 100]`。限制與 `/btw` 的打開、繼續、停止指令見[子代理指南](sub-agents.md)。`/fork` 是另一回事：它複製工作階段。
+`explore`、`critic` 和 `fork` 只能看，用 `read`、`glob`、`grep` 和 `tree`。每 12 次模型呼叫或 40 次工具呼叫會提醒它收尾，但沒有上限，也不會自動壓縮。`fork` 用和生物一樣的模型。其他的會自動壓縮，上限是 `turn_budget: [40, 60]` 和 `tool_call_budget: [75, 100]`。怎麼改、`/btw` 怎麼用，見[子代理](sub-agents.md)。`/fork` 是另一回事：它複製整個工作階段。
 
-對於純 YAML 專家，使用不帶 `module`/`config` 的 `type: custom`，並把 `SubAgentConfig` 欄位直接寫在條目裡：
+只用設定檔、不寫程式也可以做一個子代理：寫 `type: custom`，不寫 `module` 和 `config`，把 `SubAgentConfig` 的欄位直接寫在這裡：
 
 ```yaml
 subagents:
@@ -275,9 +280,9 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-執行期外掛包、預算與壓縮的完整說明見[子代理指南](sub-agents.md)。
+外掛、額度和壓縮的完整說明，見[子代理](sub-agents.md)。
 
-如果你還在父生物上設定了 `max_iterations`，子代理可以共享這份舊式 turn 預算，也可以拿到一份獨立切片：
+生物設定了 `max_iterations` 時，子代理可以從同一份裡扣，也可以有自己的一份：
 
 ```yaml
 max_iterations: 30
@@ -285,11 +290,11 @@ subagents:
   - name: explore
     type: builtin
     options:
-      budget_inherit: true      # 預設：子代理消耗同一池預算
+      budget_inherit: true      # 預設：和生物用同一份
   - name: critic
     type: builtin
     options:
-      budget_allocation: 5      # 子代理獲得自己的 5-turn 預算
+      budget_allocation: 5      # 自己有 5 次
 ```
 
 ## 怎麼加觸發器？
@@ -299,6 +304,9 @@ triggers:
   - type: timer
     options: { interval: 300 }
     prompt: "Check for pending tasks."
+  - type: schedule
+    options: { daily_at: "09:00" }
+    prompt: "Say what is planned for today."
   - type: channel
     options: { channel: alerts }
   - type: context
@@ -306,7 +314,7 @@ triggers:
     prompt: "Context changed; re-plan if needed."
 ```
 
-內建：`timer`、`context`、`channel`、`custom`、`package`。觸發器觸發時 `prompt` 會塞進 `TriggerEvent.prompt_override`。需要時鐘對齊的 scheduler 時，請把 `SchedulerTrigger` 暴露成 setup 工具，見 [怎麼加工具？](#怎麼加工具) 以及 [reference/builtins](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具) 裡的 `add_schedule`。
+可以用的種類：`timer`、`schedule`、`context`、`channel`、`custom`、`package`。觸發時，`prompt` 的內容會送給生物。`schedule` 按鐘點觸發：`daily_at`、`hourly_at` 或 `every_minutes`。要讓生物自己訂時間，給它 `add_schedule` 工具，見[怎麼加工具？](#怎麼加工具)和[內建功能參考](../reference/builtins.md#可安裝的-trigger以-type-trigger-形式暴露為工具)。
 
 ## 怎麼設定壓縮？
 
@@ -316,12 +324,14 @@ compact:
   threshold: 0.8
   target: 0.5
   keep_recent_turns: 5
-  compact_model: openai/gpt-5.4-mini
+  compact_model: openai/gpt-6-luna
 ```
 
-壓縮在做什麼請看 [工作階段](sessions.md)。
+壓縮做了什麼，見[工作階段](sessions.md)。
 
-## 怎麼加自訂 input？
+<a id="怎麼加自訂-input"></a>
+
+## 怎麼加自己的輸入？
 
 ```yaml
 input:
@@ -333,18 +343,20 @@ input:
     channel_id: 123456
 ```
 
-內建型別：`cli`、`cli_nonblocking`、`tui`、`none`。音訊/ASR 輸入應設定為 custom 或 package 模組；協定請看 conversational 範例與[自訂模組](custom-modules.md)。
+內建的有 `cli`、`cli_nonblocking`、`tui`、`none`。語音輸入要自己寫，或用套件裡的；寫法見[自訂模組](custom-modules.md)和範例 conversational。
 
-## 怎麼加 named output sink？
+<a id="怎麼加-named-output-sink"></a>
 
-當工具或子代理想把東西導到特定頻道 (TTS、Discord、檔案) 時很實用：
+## 怎麼把輸出送到別的地方？
+
+讓工具或子代理把內容送到特定的地方，例如語音、Discord 或檔案：
 
 ```yaml
 output:
   type: stdout
   named_outputs:
     tts:
-      type: console_tts        # 逐字印出來，適合快速 demo
+      type: console_tts        # 一個字一個字印出來，方便試試看
       options: { char_delay: 0.02 }
     discord:
       type: custom
@@ -353,11 +365,13 @@ output:
       options: { webhook_url: "${DISCORD_WEBHOOK}" }
 ```
 
-內建輸出型別：`stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。沒有純 `tts` 型別：`console_tts` 與 `dummy_tts` 是出廠的 TTS-shaped 輸出；更完整的 TTS 後端以 custom/package 輸出的形式出貨。
+內建的有 `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`。`console_tts` 和 `dummy_tts` 不會真的發出聲音；要有聲音，請自己寫，或用套件裡的。
 
-## 怎麼用外掛擋工具？
+<a id="怎麼用外掛擋工具"></a>
 
-一個會擋掉危險指令的 lifecycle 外掛：
+## 怎麼用外掛擋下某些工具呼叫？
+
+例如擋下危險的指令：
 
 ```yaml
 plugins:
@@ -369,41 +383,47 @@ plugins:
       deny_patterns: ["rm -rf", "dd if="]
 ```
 
-外掛類別怎麼寫請看 [外掛](plugins.md)，參考實作在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
+外掛怎麼寫，見[外掛](plugins.md)；完整的例子在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
 
-## 怎麼註冊 MCP server？
+<a id="怎麼註冊-mcp-server"></a>
 
-每隻生物：
+## 怎麼加 MCP 伺服器？
+
+只給一隻生物：
 
 ```yaml
 mcp_servers:
-  - name: sqlite
+  - name: git
     transport: stdio
-    command: mcp-server-sqlite
-    args: ["/var/db/my.db"]
+    command: uvx
+    args: ["mcp-server-git"]
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
     headers: { Authorization: "Bearer ${DOCS_API_KEY}" }
 ```
 
-全域 (`~/.kohakuterrarium/mcp_servers.yaml`) 用同一份 schema。請看 [MCP](mcp.md)。
+給所有生物：寫在 `~/.kohakuterrarium/mcp_servers.yaml`，格式相同。見 [MCP](mcp.md)。
 
-## 怎麼換工具呼叫格式？
+<a id="怎麼換工具呼叫格式"></a>
+
+## 怎麼換工具呼叫的格式？
 
 ```yaml
 tool_format: bracket        # [/name]@@arg=value\n[name/]
 # 或
 tool_format: xml            # <name arg="value"></name>
 # 或
-tool_format: native         # provider 原生的 function calling
+tool_format: native         # 供應商自己的工具呼叫
 ```
 
-每種格式的具體樣子看 [生物指南：工具格式](creatures.md)；要做完全自訂的分隔符看 [reference/configuration.md：`tool_format`](../reference/configuration.md)。
+每種格式長什麼樣子，見[做一隻生物](creatures.md)；自己定義格式，見[設定檔參考：`tool_format`](../reference/configuration.md)。
 
-## 怎麼選擇生物會掃描哪些 skill 目錄？
+<a id="怎麼選擇生物會掃描哪些-skill-目錄"></a>
 
-在建立代理的主機上建立 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如，多數生物只用 KT 的 skill，但讓工作用的生物也使用為其他工具安裝的 skill：
+## 怎麼選擇從哪些資料夾找技能？
+
+寫在執行生物的那台電腦上的 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如大多數生物只用 KT 的技能，工作用的那一隻也用為其他程式安裝的：
 
 ```yaml
 skill_discovery:
@@ -412,27 +432,27 @@ skill_discovery:
   "@example/creatures/reviewer": {project: []}
 ```
 
-每個範圍取第一個明確寫出的清單：先看生物的套件參照，再看最近的、來自套件的 `base_config` 祖先，最後看 `default`。如果 `reviewer` 繼承自 `work`，它會掃描三個使用者目錄，不掃描任何專案目錄。Studio 的工作區目錄與開關使用 `default`，不看個別生物的條目。
+KT 先找這隻生物自己的那一項，再找它從哪隻套件裡的生物改來，最後用 `default`。使用者和專案分開找，各用第一個有寫的。例如 `reviewer` 從 `work` 改來，就會看使用者的三個資料夾，不看專案的。Studio 裡的清單一律用 `default`。
 
-| 來源 | 使用者（home） | 專案（工作目錄） |
+| 來源 | 使用者（home） | 專案（工作資料夾） |
 | --- | --- | --- |
 | `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-沒有符合的清單時，三個來源都會掃描。清單只選擇目錄，不決定優先順序：同名時表格裡較下面的列優先，專案的 skill 覆蓋使用者的。套件參照要寫得和 `child_models` 一樣精確，包括 `"@/creatures/work"` 這類本機專案參照。恢復時重建代理，它的 registry 使用目前的設定；恢復的 system 訊息仍可能列出先前找到的 skill，要新的索引請開新的工作階段。這不限制檔案系統的存取，也不影響 `prompts/skills` 或套件 skill 的 `skills:` 宣告。
+都沒有寫時，三個來源都會看。名稱相同時，表格裡下面的優先，專案的優先於使用者的。生物要寫完整的名稱，例如 `"@/creatures/work"`。改了之後要開新的工作階段，清單才會更新。這只決定從哪裡找技能，不影響生物讀得到哪些檔案，也不影響套件裡的技能。
 
-只檢查符合的條目是否寫了不存在的範圍或來源。檔案無法解析，或需要的條目不合規則時，代理會記錄警告並以空的 skill registry 繼續。Studio 目錄會顯示錯誤，不會列出未選目錄裡的 skill。
+檔案寫錯時，生物還是會啟動，但沒有技能，並在日誌裡寫一筆警告。Studio 會顯示錯誤。
 
 ## 提示詞裡放多少工具說明？
 
 ```yaml
-tool_doc_mode: standard   # 預設：需要時用 `info` 載入完整文件
+tool_doc_mode: standard   # 預設：需要時用 `info` 讀完整說明
 # 或
-tool_doc_mode: full       # 每個工具的用法直接放進 prompt
+tool_doc_mode: full       # 每個工具的用法都寫進提示詞
 ```
 
-程序性的 skill 是另一層。套件的 skill 預設停用，用名稱（或 `"*"` 代表所有套件 skill）打開：
+技能要另外打開。套件裡的技能預設不打開，寫名稱就會打開，`"*"` 是全部：
 
 ```yaml
 skills:
@@ -441,9 +461,11 @@ skills:
 skill_index_budget_bytes: 4096
 ```
 
-之後使用者可以在執行中用 `/skill ...` 管理找到的 skill；模型則用 `skill` 工具：`skill()` 瀏覽，`skill(query=...)` 搜尋名稱與說明，`skill(name=..., arguments=...)` 使用。
+執行中，你可以用 `/skill ...` 打開或關掉；生物用 `skill` 工具：`skill()` 列出，`skill(query=...)` 搜尋，`skill(name=..., arguments=...)` 使用。
 
-## 怎麼讓生物沒有使用者輸入也能持續運作？
+<a id="怎麼讓生物沒有使用者輸入也能持續運作"></a>
+
+## 怎麼讓生物不用等人說話，自己做事？
 
 ```yaml
 input:
@@ -454,9 +476,11 @@ triggers:
     prompt: "Check for anomalies."
 ```
 
-`none` input 加任何一種觸發器就是標準的 monitor agent 模式。
+輸入設為 `none`，再加上任何一種觸發器，就能做成定時檢查或監看的生物。
 
-## 怎麼設執行上限？
+<a id="怎麼設執行上限"></a>
+
+## 怎麼讓它到了某個時候就停？
 
 ```yaml
 termination:
@@ -466,33 +490,37 @@ termination:
   keywords: ["DONE", "ABORT"]
 ```
 
-任一條件符合就會停下代理。
+符合任何一項就會停止。
 
-如果你要的是「整棵代理樹一共只有 N 次 LLM 呼叫」，用共享的次數預算：
+想限制生物和子代理合起來呼叫模型幾次，用共用的額度：
 
 ```yaml
 max_iterations: 30
 ```
 
-這份預算由父 controller 使用；`budget_inherit: true` 的子代理預設也從同一份扣。
+生物和寫了 `budget_inherit: true` 的子代理（預設）都從這一份扣。
 
-## 怎麼接一條確定性的 pipeline 邊？
+<a id="怎麼接一條確定性的-pipeline-邊"></a>
 
-生物跑在生態瓶裡時，`output_wiring` 會把每一次回合結束變成一個 `creature_output` 事件，直接落到另一隻生物的佇列裡，完全繞過頻道：
+## 怎麼讓一隻的結果一定送到另一隻？
+
+在生態瓶裡，`output_wiring` 會在每一輪結束時，把這隻生物的輸出直接送給另一隻，不經過頻道，也不用靠模型記得傳：
 
 ```yaml
 output_wiring:
-  - runner                                   # 簡寫：把輸出送到 `runner`
+  - runner                                   # 只寫名稱：把輸出送給 `runner`
   - to: analyzer
-    prompt: "[From coder] {content}"         # 模板；{content} 等會被填上
+    prompt: "[From coder] {content}"         # {content} 會換成輸出的內容
   - { to: root, with_content: false }        # 只是 metadata ping
 ```
 
-生物不在生態瓶裡時，`output_wiring` 是 no-op。完整條目形狀見 [reference/configuration：輸出接線](../reference/configuration.md#輸出接線)，生態瓶側的視角見 [生態瓶指南：輸出接線](terrariums.md#輸出接線)。
+不在生態瓶裡時，它沒有作用。所有寫法見[設定檔參考：輸出接線](../reference/configuration.md#輸出接線)，怎麼用在團隊裡，見[生態瓶](terrariums.md#輸出接線)。
 
-## 怎麼讓多隻生物共用狀態 (不透過生態瓶)？
+<a id="怎麼讓多隻生物共用狀態-不透過生態瓶"></a>
 
-給它們一樣的 `session_key`：
+## 怎麼讓好幾隻生物共用記憶（不用生態瓶）？
+
+寫相同的 `session_key`：
 
 ```yaml
 name: writer
@@ -502,9 +530,11 @@ name: reviewer
 session_key: shared-workspace
 ```
 
-這兩隻生物現在共用同一份記憶與同一組頻道。當多隻生物跑在同一個程序、又不想搭生態瓶時很方便。
+在同一個程式裡用 `Agent.build` 建立的這兩隻，現在共用記憶和頻道。
 
-## 怎麼設定歷史搜尋與 embedding？
+<a id="怎麼設定歷史搜尋與-embedding"></a>
+
+## 怎麼設定歷史搜尋？
 
 ```yaml
 history:
@@ -513,28 +543,30 @@ history:
     model: "@retrieval"
 ```
 
-詳情看 [歷史搜尋](history-search.md)。
+見[歷史搜尋](history-search.md)。
 
-## 怎麼把生物釘在特定工作目錄？
+<a id="怎麼把生物釘在特定工作目錄"></a>
+
+## 怎麼選擇工作資料夾？
 
 ```bash
 cd /path/to/project
 kt run /path/to/creature
 ```
 
-執行 `kt run` 時所在的目錄就是工作目錄，會作為 `pwd` 傳進每個工具的 `ToolContext`。已儲存的工作階段用 `kt resume --pwd <path>` 變更。
+就是執行 `kt run` 時所在的資料夾，每個工具都從那裡算起。存下的工作階段要換，用 `kt resume --pwd <path>`。
 
 ## 疑難排解
 
-- **環境變數沒展開。** 用 `${VAR}` (有大括號)。`$VAR` 會被當字面字串。
-- **子 config「搞丟」了父層的某個工具。** 因為你寫了 `no_inherit: [tools]`。拿掉就會改成延伸。
-- **Config 載入成功但工具不見。** KT 不認識的工具會略過，並在記錄裡寫一筆警告。`kt doctor path/to/creature` 會指出是哪一個。
-- **供應商原生的工具沒出現。** 確認 backend 在 `provider_native_tools` 裡列出它，而且你沒有用 `disable_provider_tools` 關掉。
-- **換模型時不確定會換到哪一個。** 用完整的 `provider/name`（`/model codex/gpt-6-sol`、`/model openai/gpt-5.4`）。
-- **兩個設定互相打架。** CLI 覆寫 (`--llm`) > config > `llm_profiles.yaml` 的 `default_model`。
+- **環境變數沒有換成值。** 要寫 `${VAR}`，有大括號；`$VAR` 只是一般的文字。
+- **少了原來那隻生物的某個工具。** 你寫了 `no_inherit: [tools]`，拿掉它就會加在一起。
+- **設定讀得進來，但少了某個工具。** KT 不認識的工具會略過，並在日誌裡警告。`kt doctor path/to/creature` 會指出是哪一個。
+- **供應商自己的工具沒有出現。** 看看供應商的 `provider_native_tools` 有沒有列出它，以及你有沒有把它寫在 `disable_provider_tools`。
+- **不確定會換到哪個模型。** 寫完整的 `provider/name`（`/model codex/gpt-6.2-sol`、`/model openai/gpt-6.2-sol`）。
+- **好幾個地方都寫了模型。** 先用 `--llm`，再看生物的設定，最後是 `llm_profiles.yaml` 的 `default_model`。
 
 ## 延伸閱讀
 
-- [Reference / configuration](../reference/configuration.md)：每個欄位、型別、預設值。
-- [撰寫生物](creatures.md)：資料夾結構與解剖。
-- [外掛](plugins.md)、[自訂模組](custom-modules.md)、[MCP](mcp.md)、[歷史搜尋](history-search.md)：特定介面怎麼接。
+- [設定檔參考](../reference/configuration.md)：每個欄位、類型和預設值。
+- [做一隻生物](creatures.md)：資料夾裡有什麼。
+- [外掛](plugins.md)、[自訂模組](custom-modules.md)、[MCP](mcp.md)、[歷史搜尋](history-search.md)。

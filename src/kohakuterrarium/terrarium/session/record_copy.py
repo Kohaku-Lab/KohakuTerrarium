@@ -1,6 +1,5 @@
 """Copy what a session store keeps beside its events for graph split / merge."""
 
-import re
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import suppress
@@ -17,11 +16,6 @@ from kohakuterrarium.session.job_reaper import REAPED_PREFIX
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.events.counters import (
-    EXACT_EVENT_ID_KEY,
-    MAX_EVENT_ID_KEY,
-)
-from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.state import retarget_trigger
 from kohakuterrarium.session.store.records.artifacts import (
     DELETED_SUFFIX,
@@ -39,12 +33,12 @@ from kohakuterrarium.session.store.records.plugin_state import (
     plugin_state_agents,
     plugin_state_prefix,
 )
-from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.store.records.snapshot import (
     SavedConversations,
     is_records_key,
     saved_agents,
 )
+from kohakuterrarium.session.store.records.state_rows import is_of_one_file
 from kohakuterrarium.session.vault.io import (
     READ_CHUNK,
     key_text,
@@ -80,10 +74,6 @@ _RULED_TABLES = frozenset(
         "messages",
     }
 )
-# State that describes one file's own event log or its last close.
-_FILE_STATE_KEYS = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY})
-# Text already flushed into the event log before a copy.
-_FLUSHED = re.compile(r":open_text(:\d+)?$")
 # State keys that name their agent after one of these.
 _OWNER_PREFIXES = (RUN_PREFIX, REAPED_PREFIX, "attach_seq:")
 # Plugin state without a creature, which any creature's plugin falls back to.
@@ -243,10 +233,8 @@ def _state_rows(
         key: None if key.startswith(_UNOWNED_PREFIXES) else _owner(key, agents)
         for key in map(key_text, scan_keys(store.state))
         if not key.startswith(PLUGIN_STATE_PREFIX)
-        and not is_digest_key(key)
-        and key not in _FILE_STATE_KEYS
         and not is_records_key(key)
-        and not _FLUSHED.search(key)
+        and not is_of_one_file(key)
     }
     return {
         key: owner

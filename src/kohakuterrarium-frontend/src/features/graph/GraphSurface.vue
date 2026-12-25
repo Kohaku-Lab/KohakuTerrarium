@@ -18,7 +18,7 @@
       <span v-if="view.isSample" class="px-1.5 rounded bg-amber/15 text-amber-shadow dark:text-amber-light">{{ t("graph.summary.sample") }}</span>
       <span v-if="live.error" class="text-coral truncate">{{ live.error }}</span>
       <span class="flex-1" />
-      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden shrink-0">{{ t("graph.summary.keys") }}</span>
+      <span class="hidden xl:inline [@media(pointer:coarse)]:!hidden min-w-0 truncate">{{ t("graph.summary.keys") }}</span>
     </footer>
 
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
@@ -43,8 +43,10 @@ import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
-import { asksUser } from "@/features/graph/model/data/model"
+import { useLeaving } from "@/features/shell/rail/useOpenStudio"
+import { asksUser } from "@/features/session/model/creatureStatus"
 import { useGraphActions } from "@/features/graph/live/useGraphActions"
+import { askForLook } from "@/features/looks/choose/asked"
 import { useDensity } from "@/platform/device/useDensity"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/kinds/actions"
 import { graphNodeInfo } from "@/ext/kinds/graphSlots"
@@ -63,6 +65,7 @@ const { isCompact } = useDensity()
 const live = useGraphLiveStore()
 const view = useGraphViewStore(props.storeKey)
 const actions = useGraphActions(view)
+const { saveTeam, makeCreature } = useLeaving()
 provide("ktGraphSpawnBudget", actions.setSpawnBudget)
 
 const flowId = `kt-graph-${props.storeKey}`
@@ -149,7 +152,8 @@ function showFound() {
 }
 
 function askToStop(session, at) {
-  canvasEl.value?.showCard(at, { request: sessionStopRequest(view, actions, t, session) })
+  const request = sessionStopRequest(view, actions, t, session)
+  if (request) canvasEl.value?.showCard(at, { request })
 }
 
 function requestDelete(at = null) {
@@ -198,7 +202,8 @@ const shownSession = computed(() => {
 
 function openMenu({ target: clicked, ...anchor }) {
   const target = clicked.kind === "pane" ? { ...clicked, item: shownSession.value } : clicked
-  const own = menuItemsFor(target, view, t)
+  // Phones have no Studio.
+  const own = menuItemsFor(target, view, t).filter((item) => !(isCompact.value && item.id === "make-creature"))
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
   if (items.length) menu.value = { ...anchor, target, items, title: menuTitle(target) }
@@ -235,10 +240,16 @@ function onMenuPick(id) {
       return openTabFor(target)
     case "inspect":
       return actions.openInspector(target.kind === "group" ? item.key : target.kind === "pane" ? item.id : item.sessionId)
+    case "make-creature":
+      return makeCreature(item.sessionId, item.id)
+    case "save-team":
+      return saveTeam(target.kind === "group" ? item.key : item.id)
     case "interrupt":
     case "start":
     case "stop":
       return actions[id](item)
+    case "look":
+      return askForLook(item.sessionId, item)
     case "new-channel-from":
       quickAdd.value = { kind: "channel", context: { creatureId: item.id, handle: "send" } }
       return

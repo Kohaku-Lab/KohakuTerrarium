@@ -146,7 +146,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
     "notebook_edit": {
         "type": "object",
         "properties": {
-            "path": {"type": "string", "description": "Jupyter .ipynb file path"},
+            "path": {
+                "type": "string",
+                "description": "Jupyter .ipynb file path; inserts alone may name a new file",
+            },
             "cell_id": {
                 "type": "string",
                 "description": "Cell id for single replace/delete or insertion anchor",
@@ -294,6 +297,14 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "old": {
                 "type": "string",
                 "description": "Exact text to replace, found once (edit)",
+            },
+            "find": {
+                "type": "string",
+                "description": "Words to look for in all notes, or in name (read)",
+            },
+            "line": {
+                "type": "integer",
+                "description": "Where to begin in a long note (read)",
             },
             "where": {
                 "type": "string",
@@ -465,19 +476,27 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
     "ask": {
         "type": "object",
         "properties": {
-            "title": {"type": "string", "description": "The question in one line"},
+            "title": {
+                "type": "string",
+                "description": "What the user decides, as a question",
+            },
             "text": {
                 "type": "string",
-                "description": "What and why; what you are unsure of",
+                "description": (
+                    "For a reader who did not follow, in short paragraphs: what was "
+                    "wrong or wanted, what is new, how you checked, what is uncertain"
+                ),
             },
             "show": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "What they look at: pearl ids, files, links",
+                "description": (
+                    "Files, pearl ids, links, or `git diff main` for a branch"
+                ),
             },
             "options": {
                 "type": "array",
-                "description": "To pick one from",
+                "description": "Alternatives to pick from, not yes and no",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -497,7 +516,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "yes": {
                 "type": "string",
-                "description": "What a yes does, one sentence",
+                "description": "What a yes does, in plain words",
             },
             "then": {
                 "type": "array",
@@ -510,19 +529,17 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "ran": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Commands you ran that prove it",
+                "description": "Commands you ran that prove it, as you ran them",
             },
             "undo": {"type": "string", "description": "How to undo it, if you can"},
             "until": {"type": "string", "description": "When it is too late to answer"},
             "id": {
                 "type": "string",
-                "description": "Earlier one, this is a new version",
+                "description": "An earlier question: this is its next version",
             },
             "close": {
                 "type": "string",
-                "description": (
-                    "Ends id: their answer in the chat, or why it is settled"
-                ),
+                "description": ("Ends id: their answer in the chat, or why it is over"),
             },
         },
     },
@@ -539,10 +556,13 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Name the user sees; for code a file name",
             },
-            "content": {"type": "string", "description": "The whole text"},
+            "content": {
+                "type": "string",
+                "description": "The whole text; for an image SVG",
+            },
             "path": {
                 "type": "string",
-                "description": "Local file instead of content; images need it",
+                "description": "Local file instead of content",
             },
             "pearl": {"type": "string", "description": "edit, read: id from make"},
             "version": {
@@ -663,8 +683,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "query": {
                 "type": "string",
                 "description": (
-                    "Search terms matched case-insensitively against server, "
-                    "tool name, and description (all words required)."
+                    "Words to look for in server names, tool names and "
+                    "descriptions. The best matches come first."
                 ),
             },
             "offset": {
@@ -675,8 +695,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
     },
@@ -710,8 +730,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "limit": {
                 "type": "integer",
                 "minimum": 1,
-                "maximum": 50,
-                "description": "Maximum items to return (default 10, max 50).",
+                "maximum": 200,
+                "description": "Maximum items to return (default 50, max 200).",
             },
         },
         "required": ["server"],
@@ -770,7 +790,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "connect_timeout": {
                 "type": "number",
-                "description": "Seconds to wait for handshake (default 10).",
+                "description": (
+                    "Seconds to wait for its answer (default 20 with url, 180 with "
+                    "command: a first start may download the program)."
+                ),
             },
         },
         "required": ["name"],

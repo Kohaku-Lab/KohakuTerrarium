@@ -48,6 +48,10 @@ class JobState(Enum):
     CANCELLED = "cancelled"
 
 
+# What a job waits for that asked the user something, as for an approval.
+WAITS_FOR_USER = "user"
+
+
 @dataclass
 class JobStatus:
     """Track lifecycle, output statistics, and context for one job."""
@@ -66,8 +70,10 @@ class JobStatus:
     # where the job's command writes its output while it runs; a stopped one's stays readable
     # there until ``JobStore`` lets go of the job
     output_file: Path | None = None
-    # the job before this one that has to be done first
+    # the job before this one that has to be done first, or ``WAITS_FOR_USER``
     waiting_for: str = ""
+    # its call was answered without it: nobody gets its result any more
+    answered: bool = False
 
     @property
     def duration(self) -> float:
@@ -154,6 +160,8 @@ FINAL_STATE_LABELS = {
 AGENT_STOPPED = "Agent stopped while this job was still running."
 # The error of a job that the user stopped.
 USER_STOPPED = "User manually interrupted this job."
+# The error of a job that its creature stopped with ``stop_task``.
+CREATURE_STOPPED = "The creature stopped this job."
 
 
 def failed_final_state(
@@ -192,20 +200,6 @@ class JobResult:
     def get_text_output(self) -> str:
         """Render output to safe text for commands/logging."""
         return render_content_text(self.output)
-
-    def get_lines(self, start: int = 0, count: int | None = None) -> list[str]:
-        """Get rendered text lines with optional slicing."""
-        lines = self.get_text_output().split("\n")
-        if count is None:
-            return lines[start:]
-        return lines[start : start + count]
-
-    def truncated(self, max_chars: int = 1000) -> str:
-        """Get truncated rendered text output."""
-        text = self.get_text_output()
-        if len(text) <= max_chars:
-            return text
-        return text[:max_chars] + f"\n... ({len(text) - max_chars} more chars)"
 
 
 def generate_job_id(prefix: str = "job") -> str:
@@ -350,11 +344,11 @@ class JobStore:
         for job in self._statuses.values():
             _discard_output(job)
 
-    def format_context(self, include_completed: bool = False) -> str:
+    def format_context(self) -> str:
         """Format all jobs for controller context."""
         lines = []
 
-        running = self.get_running_jobs()
+        running = [job for job in self.get_running_jobs() if not job.answered]
         if running:
             lines.append(_RUNNING)
             for job in running:
@@ -366,12 +360,5 @@ class JobStore:
             lines.append(f"\n{_PENDING}")
             for job in pending:
                 lines.append(f"- {job.to_context_string()}")
-
-        if include_completed:
-            completed = self.get_completed_jobs()[-10:]
-            if completed:
-                lines.append("\n## Recent Completed Jobs")
-                for job in completed:
-                    lines.append(f"- {job.to_context_string()}")
 
         return "\n".join(lines) if lines else ""

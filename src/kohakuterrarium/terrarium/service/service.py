@@ -336,11 +336,12 @@ class TerrariumService(
     # === Per-creature control ===
 
     async def interrupt(
-        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
     ) -> None:
         """Interrupt the creature's current controller turn.
 
-        ``send_now`` makes way for a message of the user; the creature is told
+        ``send_now`` makes way for a message of the user, as its pending id for that
+        one alone while the others go on waiting; the creature is told
         which requests that cut off. Without it the turn is only stopped, and its
         conversation says that the user did it, unless not ``by_user``.
 
@@ -476,6 +477,8 @@ class TerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]: ...
 
     # Module catalog (plugin / native_tool / future MCP) — uses a
@@ -869,7 +872,7 @@ class LocalTerrariumService(
     # === Per-creature control ===
 
     async def interrupt(
-        self, creature_id: str, *, send_now: bool = False, by_user: bool = True
+        self, creature_id: str, *, send_now: bool | str = False, by_user: bool = True
     ) -> None:
         agent = self._engine.get_creature(creature_id).agent
         await agent.interrupt_and_wait(send_now=send_now, by_user=by_user)
@@ -1065,9 +1068,11 @@ class LocalTerrariumService(
         creature_id: str,
         plugin_name: str,
         enabled: bool,
+        *,
+        by_hand: bool = True,
     ) -> dict[str, Any]:
         result = await _agent_toggle_plugin(
-            self._agent(creature_id), plugin_name, enabled
+            self._agent(creature_id), plugin_name, enabled, by_hand=by_hand
         )
         return {"plugin": result["name"], "enabled": result["enabled"]}
 

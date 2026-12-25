@@ -30,7 +30,7 @@ _HEAD = """\
 
 KT is its page on a computer or a phone, and its terminal. Text there may hold Markdown,
 files and inline UI. The user opens the same page on a phone or another computer, at home
-and on the way, with Settings > Use from outside; kt_look(at="guide/use-from-outside") has
+and on the way, with Settings > Phone and remote; kt_look(at="guide/use-from-outside") has
 the steps. A chat app beside it brings your results and takes messages for you."""
 _NONE = "\nNo chat app is linked at present. The user links one in your settings."
 
@@ -88,6 +88,8 @@ def ways_page(door: ChatDoor) -> str:
         ]
         for action in app.actions:
             lines += _action_lines(action, to)
+        if held := door.held(place):
+            lines.append(f"- {held.count} of your messages wait: {held.problem.text}")
         if place.names:
             lines.append(f"- emoji by name in a text: {' '.join(place.names)}")
         parts.append("\n".join(lines))

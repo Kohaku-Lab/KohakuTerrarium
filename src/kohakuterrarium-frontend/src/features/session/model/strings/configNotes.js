@@ -19,7 +19,7 @@ export default {
     "configNotes.close": "在这个会话不再显示",
   },
   ja: {
-    "configNotes.of": "{names}: {note}",
+    "configNotes.of": "{names}：{note}",
     "configNotes.more": "ほか {n} 件",
     "configNotes.less": "折りたたむ",
     "configNotes.close": "このセッションでは今後表示しない",

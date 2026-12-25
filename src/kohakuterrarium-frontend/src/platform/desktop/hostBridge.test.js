@@ -258,6 +258,7 @@ describe("hostBridge", () => {
     expect(await setAttentionState({ waiting: 2.9, failed: -4, running: 1 })).toBe(true)
     expect(api.set_attention_state).toHaveBeenCalledWith({
       waiting: 2,
+      held: true,
       failed: 0,
       running: 1,
       finished: 0,

@@ -195,6 +195,8 @@ describe("history rows and projects", () => {
     expect(r.projectId).toBe("p1")
     expect(r.projectName).toBe("App")
     expect(r.pwdName).toBe("sub")
+    const one = historyRow({ name: "u", project: { id: "p2", name: "src", above: "shop" } })
+    expect(one.projectName).toBe("src (shop)")
     const loose = historyRow({ name: "t", pwd: "/tmp/x", project: null })
     expect(loose.projectId).toBe("")
     expect(loose.projectName).toBe("")

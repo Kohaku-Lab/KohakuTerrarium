@@ -119,7 +119,7 @@ def agent_triggers(agent: Any) -> list[dict[str, Any]]:
             "trigger_id": info.trigger_id,
             "trigger_type": info.trigger_type,
             "running": info.running,
-            "created_at": info.created_at.isoformat(),
+            "created_at": info.created_at.astimezone().isoformat(),
         }
         for info in tm.list()
     ]
@@ -388,6 +388,11 @@ def agent_live_job_ids(agent: Any) -> set[str]:
     return live
 
 
+def agent_background_job_ids(agent: Any) -> set[str]:
+    """The live jobs that the turn does not wait for."""
+    return agent_live_job_ids(agent) - set(getattr(agent, "_direct_job_meta", {}))
+
+
 def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
     creature = engine.get_creature(creature_id)
     agent = creature.agent
@@ -529,6 +534,14 @@ def saved_session_name(engine: Terrarium, graph_id: str) -> str:
     return Path(name).stem
 
 
+def _known_guests(engine: Terrarium, graph_id: str) -> list[str]:
+    """The agents outside KT that have a place in the graph, also those away."""
+    store = engine._session_stores.get(graph_id)
+    if store is None or getattr(store, "_closed", False):
+        return []
+    return list(store.guests_noted())
+
+
 def _graph_to_dict(
     engine: Terrarium,
     graph: GraphTopology,
@@ -545,6 +558,7 @@ def _graph_to_dict(
         "pwd": meta.get("pwd", ""),
         "has_root": bool(meta.get("has_root", False)),
         "session_name": saved_session_name(engine, graph.graph_id),
+        "known_guests": _known_guests(engine, graph.graph_id),
         "creatures": creatures,
         "channels": _channels_for_graph(engine, graph),
         "output_edges": _output_edges_for_graph(engine, graph, creatures),
@@ -690,6 +704,7 @@ def normalize_command_args(args: str | dict[str, Any] | None) -> str:
 __all__ = [
     "agent_env",
     "agent_execute_command",
+    "agent_background_job_ids",
     "agent_live_job_ids",
     "agent_get_module_options",
     "agent_get_native_tool_options",

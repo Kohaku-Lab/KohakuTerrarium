@@ -9,7 +9,7 @@ import { computed, inject, provide, reactive, ref, watch } from "vue"
 
 import { provideMentions } from "@/features/chat/markdown/mentions"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { isCreatureBusy } from "@/features/session/model/sessionModel"
+import { isCreatureBusy } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import {
   answerTo,
@@ -19,6 +19,7 @@ import {
   findRow,
   isMine,
   messageId,
+  reaches,
   saidAt,
 } from "@/features/room/model/rows"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
@@ -150,11 +151,11 @@ export function provideRoom({ ctx, tabKey, touch, lands = true }) {
       if (!message && !asked && !said) return
       const now = ++trip
       const rowOf = (all) => {
-        if (said) return saidAt(all, said)
+        if (said) return saidAt(all, said, viewport.hasOlderHistory.value)
         return message ? findRow(all, message) : answerTo(all, asked)
       }
       const row = await viewport
-        .openAt(() => rowOf(chat.messagesByTab[tab] || []))
+        .openAt(() => rowOf(chat.messagesByTab[tab] || []), said && reaches(said))
         .catch(() => null)
       if (trip !== now) return
       if (!row) notes.push({ title: t(message ? "room.gone" : "room.answerGone") })

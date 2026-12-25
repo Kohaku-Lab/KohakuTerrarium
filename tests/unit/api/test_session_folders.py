@@ -57,6 +57,8 @@ ROUTES: dict[tuple[str, str], dict] = {
         "path": "/history/alice/detail",
         "params": {"stream": "nope", "ref": "x", "history_id": "x"},
     },
+    ("GET", "/questions/since"): {},
+    ("POST", "/questions/{question}/decline"): {"path": "/questions/q1/decline"},
     ("GET", "/tree"): {},
     ("GET", "/summary"): {},
     ("GET", "/exchanges"): {},
@@ -66,6 +68,8 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/export"): {},
     ("GET", "/file"): {},
     ("GET", "/diff"): {"params": {"other": "mine-too"}},
+    ("GET", "/questions/since"): {},
+    ("POST", "/questions/{question}/decline"): {"path": "/questions/q/decline"},
     ("GET", "/drives"): {},
     ("GET", "/subagents"): {},
     ("GET", "/subagents/conversation"): {
@@ -113,6 +117,7 @@ INCOMPLETE = {
     "/history/{target}/detail",
     "/subagents/conversation",
     "/project",
+    "/questions/{question}/decline",
     *(rest for _, rest in ROUTES if rest.startswith(_PEARL)),
 }
 # Reads the caller's own running sessions and opens no file.
@@ -535,5 +540,6 @@ def test_only_these_modules_know_the_folder_of_the_whole_server():
         "deps.py",
         "lifespan.py",
         "managers/keeper.py",
+        "push/push.py",
         "session_folders.py",
     }

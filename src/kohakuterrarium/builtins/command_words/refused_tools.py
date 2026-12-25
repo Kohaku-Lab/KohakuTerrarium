@@ -16,8 +16,8 @@ _IDS = {known.name: known.id for known in PROVIDERS.values()}
 _ENTER = "Enter one with {command}."
 _AGAIN = "Enter it again with {command}."
 _SIGN_IN = "Sign in with {command}."
-_PAY = "Pay for it at {page}."
-_PAY_THERE = "Pay for it there."
+_PAY = "Add credit at {page}."
+_PAY_THERE = "Add credit there."
 _COMES_BACK = "It comes back later, or you raise it in your account."
 _WAIT = "Try again a little later."
 _CONNECTION = "Check the connection of this computer."
@@ -27,8 +27,10 @@ _LESS = "Give it less at once."
 _CHOOSE = "Another service can be chosen in the options of {tool}."
 _CHECK_URL = "Check the address."
 _OPEN = "Open the page yourself and paste here what matters."
-_MCP_COMMAND = (
-    "Check its command in the MCP settings. Run by hand, it shows what is wrong."
+_MCP_COMMAND = "Check its command in the MCP settings."
+_MCP_STARTING = (
+    "Its first start may still be downloading it. Try again in a moment, or give it "
+    "more seconds in the MCP settings."
 )
 _MCP_ADDRESS = "Check that it runs, and its address in the MCP settings."
 _MCP_SIGN_IN = "Give it a valid token in the MCP settings."
@@ -61,6 +63,7 @@ _HELP = {
 _MCP_HELP = {
     "program": _MCP_COMMAND,
     "ended": _MCP_COMMAND,
+    "starting": _MCP_STARTING,
     "no_server": _MCP_ADDRESS,
     "unreached": _MCP_ADDRESS,
     "away": _MCP_ADDRESS,
@@ -148,7 +151,7 @@ _WORDS = {
     TITLES["no_sign_in"]: (
         "還沒有登入 {service}",
         "还没有登录 {service}",
-        "{service} にサインインしていません",
+        "{service} にログインしていません",
         "{service}에 로그인되어 있지 않습니다",
         "Bei {service} ist niemand angemeldet",
     ),
@@ -183,7 +186,7 @@ _WORDS = {
     TITLES["denied"]: (
         "{service} 需要有效的登入，不讓 KT 進去",
         "{service} 需要有效的登录，不让 KT 进去",
-        "{service} は有効なサインインがないと KT を受け付けません",
+        "{service} は有効なログインがないと KT を受け付けません",
         "{service}에 들어가려면 올바른 로그인이 필요합니다",
         "{service} lässt KT ohne gültige Anmeldung nicht hinein",
     ),
@@ -200,6 +203,20 @@ _WORDS = {
         "{service} のプログラムはすぐに終了しました",
         "{service} 프로그램이 시작하자마자 끝났습니다",
         "Das Programm von {service} hat sich gleich wieder beendet",
+    ),
+    TITLES["starting"]: (
+        "{service} 還沒有回應",
+        "{service} 还没有回应",
+        "{service} はまだ応答していません",
+        "{service}이(가) 아직 응답하지 않았습니다",
+        "{service} hat noch nicht geantwortet",
+    ),
+    _MCP_STARTING: (
+        "第一次啟動時可能還在下載。過一會兒再試，或到 MCP 設定給它更多秒數。",
+        "第一次启动时可能还在下载。过一会儿再试，或到 MCP 设置给它更多秒数。",
+        "初回の起動ではまだダウンロード中かもしれません。少し待ってもう一度試すか、MCP 設定で秒数を増やしてください。",
+        "처음 시작할 때는 아직 내려받는 중일 수 있습니다. 잠시 뒤 다시 시도하거나 MCP 설정에서 시간을 늘리세요.",
+        "Beim ersten Start wird es vielleicht noch heruntergeladen. Versuche es gleich noch einmal, oder gib ihm in den MCP-Einstellungen mehr Sekunden.",
     ),
     TITLES["no_server"]: (
         "{service} 的網址上回應的不是 MCP 伺服器",
@@ -225,7 +242,7 @@ _WORDS = {
     _SIGN_IN: (
         "用 {command} 登入。",
         "用 {command} 登录。",
-        "{command} でサインインしてください。",
+        "{command} でログインしてください。",
         "{command}(으)로 로그인하세요.",
         "Melde dich mit {command} an.",
     ),
@@ -244,9 +261,9 @@ _WORDS = {
         "Lade es dort auf.",
     ),
     _COMES_BACK: (
-        "之後會恢復，你也可以在帳戶裡提高上限。",
-        "之后会恢复，你也可以在账户里提高上限。",
-        "あとで戻ります。アカウントで上限を上げることもできます。",
+        "之後會恢復，你也可以在帳號裡提高上限。",
+        "之后会恢复，你也可以在账号里提高上限。",
+        "時間がたつとまた使えます。アカウントで上限を上げることもできます。",
         "나중에 회복되며, 계정에서 한도를 올릴 수도 있습니다.",
         "Es kommt später wieder, oder du erhöhst es in deinem Konto.",
     ),
@@ -254,7 +271,7 @@ _WORDS = {
         "過一會兒再試。",
         "过一会儿再试。",
         "少し待ってからもう一度試してください。",
-        "잠시 뒤에 다시 해 보세요.",
+        "잠시 뒤 다시 시도하세요.",
         "Versuche es etwas später noch einmal.",
     ),
     _CONNECTION: (
@@ -275,7 +292,7 @@ _WORDS = {
         "換一個要求。",
         "换一个要求。",
         "別の内容を頼んでください。",
-        "다른 내용을 부탁하세요.",
+        "다른 내용으로 요청하세요.",
         "Bitte um etwas anderes.",
     ),
     _LESS: (
@@ -307,11 +324,11 @@ _WORDS = {
         "Öffne die Seite selbst und füge hier ein, was wichtig ist.",
     ),
     _MCP_COMMAND: (
-        "到 MCP 設定檢查它的命令。自己執行一次就會看到哪裡不對。",
-        "到 MCP 设置检查它的命令。自己运行一次就会看到哪里不对。",
-        "MCP の設定でコマンドを確かめてください。手で実行すると原因がわかります。",
-        "MCP 설정에서 명령을 확인하세요. 직접 실행해 보면 무엇이 문제인지 나옵니다.",
-        "Prüfe den Befehl in den MCP-Einstellungen. Von Hand ausgeführt zeigt er, was nicht stimmt.",
+        "到 MCP 設定檢查它的指令。",
+        "到 MCP 设置检查它的命令。",
+        "MCP の設定でコマンドを確かめてください。",
+        "MCP 설정에서 명령을 확인하세요.",
+        "Prüfe den Befehl in den MCP-Einstellungen.",
     ),
     _MCP_ADDRESS: (
         "確認它正在執行，並到 MCP 設定檢查它的網址。",
@@ -330,7 +347,7 @@ _WORDS = {
     _GIT: (
         "檢查網址。私人的要先在這台電腦上登入 Git，例如用 gh auth login。",
         "检查地址。私有的要先在这台电脑上登录 Git，例如用 gh auth login。",
-        "アドレスを確かめてください。非公開のものは、先にこのコンピューターで Git にサインインします。たとえば gh auth login です。",
+        "アドレスを確かめてください。非公開のものは、先にこのコンピューターで Git にログインします。たとえば gh auth login です。",
         "주소를 확인하세요. 비공개라면 먼저 이 컴퓨터에서 Git에 로그인하세요. 예: gh auth login",
         "Prüfe die Adresse. Für ein privates melde dich zuerst auf diesem Computer bei Git an, zum Beispiel mit gh auth login.",
     ),

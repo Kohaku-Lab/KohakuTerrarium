@@ -10,7 +10,7 @@
     <!-- Narrower than its columns need, the frame scrolls sideways. -->
     <div ref="body" class="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
       <Splitpanes class="h-full" :style="{ minWidth: `${needed}px` }" :dbl-click-splitter="false" @resized="onResize">
-        <Pane :size="leftPct" :min-size="hasLeft ? minLeftPct : 0" :max-size="40">
+        <Pane v-if="hasLeft" :size="leftPct" :min-size="minLeftPct" :max-size="40">
           <div class="kt-v2-panel kt-v2-edge h-full overflow-hidden flex flex-col border-r">
             <slot name="left" />
           </div>
@@ -22,7 +22,7 @@
           </div>
         </Pane>
 
-        <Pane :size="rightPct" :min-size="hasRight ? minRightPct : 0" :max-size="45">
+        <Pane v-if="hasRight" :size="rightPct" :min-size="minRightPct" :max-size="45">
           <div class="kt-v2-panel kt-v2-edge h-full overflow-hidden flex flex-col border-l">
             <slot name="right" />
           </div>
@@ -38,14 +38,14 @@
 
 <script setup>
 import { Pane, Splitpanes } from "splitpanes"
-import "splitpanes/dist/splitpanes.css"
+import "./splitpanes.css"
 import { computed, onBeforeUnmount, onMounted, ref, useSlots } from "vue"
 
 import { useStudioUiStore } from "@/features/studio/store/ui"
 
 import TabStrip from "./TabStrip.vue"
 
-/** An editor page: a head, a left pool, the main column, a right detail column and a status line; column widths persist per `frameId`. */
+/** An editor page: a head, the main column, and where given a left pool, a right column and a status line; column widths persist per `frameId`. */
 const props = defineProps({
   frameId: { type: String, required: true },
   /** Open views [{ id, label, icon?, dirty?, pinned? }]; the strip shows from two. */
@@ -108,10 +108,12 @@ function toPct(px) {
 }
 
 function onResize(event) {
-  if (!Array.isArray(event) || event.length !== 3) return
-  const [l, , r] = event
-  const w = containerWidth.value
-  widths.value = { left: Math.round((l.size / 100) * w), right: Math.round((r.size / 100) * w) }
+  if (!Array.isArray(event)) return
+  const px = (pane) => Math.round((pane.size / 100) * containerWidth.value)
+  widths.value = {
+    left: hasLeft.value ? px(event[0]) : widths.value.left,
+    right: hasRight.value ? px(event.at(-1)) : widths.value.right,
+  }
   ui.setColumns(props.frameId, widths.value)
 }
 </script>

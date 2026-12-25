@@ -118,6 +118,24 @@ with the key whose public half is in `tauri.conf.json`. The private half is the
 installers and no updater artifacts. The Python runtime updates separately through
 the launcher.
 
+### Where Windows installs to
+
+`setup.exe` installs into the user's `AppData\Local`, the `.msi` into Program Files. Both keep
+their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
+`setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
+(`installer.ps1`), and the `.msi` ignores a folder of `setup.exe` without an app in it
+(`msi-hooks.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+
+Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
+and `bootstrap/` with the libraries of packages in them. An update does neither.
+
+A program in use cannot be deleted on Windows, but moved. What an open KT holds goes to one folder
+`removed-…` inside the app's folder and the one of the releases, and a `RunOnce` entry deletes it at the
+next sign-in (`launcher/removal.ps1`; for the `.msi`, `KtRemovePrograms` in `msi-hooks.wxs`). A KT installed
+before that sign-in is not touched. `setup.exe` asks first, in `NSIS_HOOK_PREUNINSTALL`. The `.msi` leaves
+that to the dialog of Windows; its silent uninstall closes what is open, which only a property of the whole
+package could change, for updates too.
+
 ### A newer Python
 
 The installers, the terminal runtime and the release trees must have the same minor version of
@@ -127,8 +145,9 @@ Python; the builds stop when they differ. Change together:
 - `.github/workflows/release.yml`: `py` and `abi` of every release tree, and the `-cp3xx` names
   of the artifacts that later jobs download.
 
-The Windows installer removes the `python/` folder of an app that had another minor version. The
-launcher runs only releases for its own Python (`runs_here` in `launcher/tree_ops.py`).
+The Windows installer removes the `python/` and `bootstrap/` folders of an app that had another
+minor version. The launcher runs only releases for its own Python (`runs_here` in
+`launcher/tree_ops.py`).
 
 Not tried with another Python: macOS, arm64, the app that updates itself over the network, the
 Linux desktop packages, and the release workflow. Try them before such a release.
@@ -191,7 +210,7 @@ The Tauri bundler signs neither the interpreter nor its libraries, because they 
 | any other program | the same, hardened runtime, no entitlements |
 | the app with the shell | the same, hardened runtime, `macos/app.entitlements` |
 | the disk image | Developer ID, timestamp |
-| libraries in the release tree | Developer ID, timestamp; signed in the `build-release-tree` job, before the tree is packed |
+| libraries in the release tree | Developer ID, timestamp; signed in the `build-macos-release-tree` job, before the tree is packed |
 
 The backend has no program of its own: it is the interpreter running the launcher and then
 the release tree. The terminal runtime of the one-line installers is not signed; files

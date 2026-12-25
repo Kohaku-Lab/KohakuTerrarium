@@ -10,6 +10,7 @@ Root package for the KohakuTerrarium agent framework.
 - `__briefcase__.py`: Briefcase desktop-app bootstrap
 - `errors.py`: typed exception hierarchy (`KTError` base; imports nothing from the framework)
 - `validate.py`: pre-flight validation (`config` / `llm` / `creature` / `ping`; `kt doctor` wraps it)
+- `doors.py`: where every console command begins; needs only the standard library, and says what is missing when an install is not whole
 
 ## Runtime hierarchy
 
@@ -24,28 +25,69 @@ Root package for the KohakuTerrarium agent framework.
 
 ## Subpackages
 
-| Package           | Purpose                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `core/`           | Agent, Controller, Executor, events, config, session, registry, compact, runtime tools        |
-| `bootstrap/`      | Agent initialization factories (LLM, tools, IO, subagents, triggers, plugins)                 |
+Each has a README of its own.
+
+### One creature
+
+| Package | Purpose |
+| --- | --- |
+| `core/` | the agent: events, controller, turns, conversation, tools, jobs, compaction, waiting for a model service |
+| `bootstrap/` | builds the parts of an agent from its config |
+| `modules/` | what an extension implements: input, output, tool, trigger, sub-agent, user command, plugin, chat app |
 | `builtins/`       | Built-in tools, sub-agents, inputs, outputs, TUI, rich-CLI, user commands                     |
-| `builtin_skills/` | On-demand markdown documentation for tools and sub-agents                                     |
-| `modules/`        | Base classes and protocols (input, output, tool, trigger, subagent, user_command, plugin)     |
-| `terrarium/`      | `Terrarium` engine, `Creature` handle, graph topology, channels, output wiring, engine events |
-| `studio/`         | Management facade: catalog, identity, active sessions, persistence, attach, editors           |
-| `compose/`        | Agent composition algebra (`>>`, `&`, `\|`, `*`) for Python-side pipelines                   |
-| `mcp/`            | MCP client manager + meta-tools for external MCP servers                                      |
+| `builtin_skills/` | the texts about built-in tools and sub-agents that a model reads on demand |
+| `skills/` | skills of the user, the project and packages: finding, choosing, showing them to the model |
+| `llm/` | model services: providers, presets, profiles, prices, keys, retries |
+| `parsing/` | tool calls and commands in the text of a model that has no native tool calls |
+| `prompt/` | the system prompt, from sections that are there only when their subject is |
+| `commands/` | framework commands of creatures with a text format (`info`, `read`, `jobs`, `wait`) |
+| `mcp/` | MCP servers a creature uses, reached through meta-tools |
+
+### Screens
+
+| Package | Purpose |
+| --- | --- |
+| `browser/` | the browser of a creature, and the kept one whose logins an account's creatures share |
+| `computer/` | the desktops a creature works at: Linux, Windows, Android |
+| `screen/` | a desktop or browser shown to the user live, and who has mouse and keyboard |
+
+### Several creatures and machines
+
+| Package | Purpose |
+| --- | --- |
+| `terrarium/` | the engine: graphs, channels, output wiring, `group_*` tools, Drives, `TerrariumService` |
+| `laboratory/` | the network between a host and its workers, and the node process beside the web server |
+| `session/` | saved sessions (`.kohakutr`): store, history, resume, search |
+
+### Managing KT
+
+| Package | Purpose |
+| --- | --- |
+| `studio/` | what every surface shares: catalog, identity, sessions, persistence, editors, Gems, symbionts |
+| `packages/` | installing, finding and reading packages; the marketplace |
+| `package_check/` | whether a package, creature or recipe can be used, by file and line |
+| `looks/` | which figure stands for a creature |
+| `stickers/` | sticker packs: reading them, finding one by a mood |
+
+### Ways in
+
+| Package | Purpose |
+| --- | --- |
+| `api/` | the server: HTTP, WebSocket, accounts, use from other devices |
+| `cli/` | the `kt` command |
 | `serving/`        | Web/desktop launch helpers + process-metrics aggregator                                       |
-| `api/`            | FastAPI HTTP + WebSocket adapters over Studio and Terrarium                                   |
-| `cli/`            | `kt` command dispatcher (run / resume / web / model / config / ...)                           |
-| `session/`        | Session persistence via KohakuVault (.kohakutr files) + memory/FTS5/vector search             |
-| `packages/`       | Package install / resolve / marketplace (`packages.ensure()` public façade)                   |
-| `llm/`            | LLM provider abstraction (OpenAI-compatible, Codex OAuth, native Anthropic, presets, profiles) |
-| `parsing/`        | Streaming state machine for LLM output (bracket, XML, native)                                 |
-| `prompt/`         | System prompt aggregation, Jinja2 templating, plugin/skill loading                            |
-| `commands/`       | Framework commands executed inline during LLM streaming (read, info, jobs, wait)              |
-| `testing/`        | Test infrastructure (ScriptedLLM, TestAgentBuilder, output recorders)                         |
-| `utils/`          | Shared utilities (structured logging, async helpers, file safety guards)                      |
+| `launcher/` | the start of the packaged app, its releases side by side, updates |
+| `mcp_server/` | KT as an MCP server (`kt mcp-serve`) |
+| `external/` | agents outside KT that take part in a session |
+| `link/` | `kt-link`, the command those agents use |
+| `compose/` | the composition algebra (`>>`, `&`, `\|`, `*`) for user code |
+
+### Below everything
+
+| Package | Purpose |
+| --- | --- |
+| `utils/` | logging, files, processes, paths and other helpers |
+| `testing/` | a scripted model, recorders and builders for tests |
 
 ## Dependency flow
 

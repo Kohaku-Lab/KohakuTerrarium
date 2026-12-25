@@ -9,7 +9,7 @@
  * ``{detail}`` with the status distinguishing conflict (409) / permission
  * (403) / invalid transition or disabled registration (422) / not found (404).
  *
- * Re-uses the shared per-host axios instance via the default export from
+ * Re-uses the shared per-host client via the default export from
  * platform/api/api. Path params are encodeURIComponent'd (matches encodeTarget).
  */
 
@@ -103,6 +103,19 @@ export const drivesAPI = {
   async wake(sessionId, driveId, { expectedRevision = null } = {}) {
     const body = { expected_revision: expectedRevision, idempotency_key: newIdempotencyKey() }
     const { data } = await api.post(`${base(sessionId)}/${encodeURIComponent(driveId)}/wake`, body)
+    return data
+  },
+
+  /** Give a drive that stopped its next turn; `more` is added to a used-up budget. */
+  async goOn(sessionId, driveId, more = null) {
+    const url = `${base(sessionId)}/${encodeURIComponent(driveId)}/go-on`
+    const { data } = await api.post(url, { more })
+    return data
+  },
+
+  /** End a drive as done, also one that waits for this approval. */
+  async finish(sessionId, driveId) {
+    const { data } = await api.post(`${base(sessionId)}/${encodeURIComponent(driveId)}/finish`)
     return data
   },
 

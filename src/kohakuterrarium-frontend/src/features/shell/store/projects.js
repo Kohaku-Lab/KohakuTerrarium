@@ -13,12 +13,14 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
+import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { projectsAPI, sessionAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
+import { followKinds } from "@/platform/ws/serverChanges/useServerChanged"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 const SESSION_PAGE_LIMIT = 500
@@ -101,6 +103,7 @@ export const useProjectsStore = defineStore("projects", {
     _sessionMove: null,
     _subscribers: 0,
     _poll: null,
+    _unfollow: null,
   }),
 
   getters: {
@@ -137,7 +140,9 @@ export const useProjectsStore = defineStore("projects", {
       const includeHidden = this.includeHidden
       const task = Promise.resolve().then(async () => {
         try {
-          const data = await projectsAPI.list({ includeHidden })
+          const ask = () => projectsAPI.list({ includeHidden })
+          const begins = !this.loaded && !includeHidden
+          const data = await (begins ? fromSidebar("projects", ask) : ask())
           if (generation !== this._generation || scope !== this._scope) return false
           if (renameGeneration !== useSessionRenameStore().generation) {
             if (retryRename) return this.load({ force: true, retryRename: false })
@@ -327,7 +332,7 @@ export const useProjectsStore = defineStore("projects", {
         ...row.session,
         pwd: target.path,
         node_id: target.node ?? null,
-        project: { id: target.id, name: target.name },
+        project: { id: target.id, name: target.name, above: target.above },
       }
       this._sessionMove = { token, sourceId, targetId }
       this._generation++
@@ -614,6 +619,14 @@ export const useProjectsStore = defineStore("projects", {
       this.projects = list
     },
 
+    /** Sessions are called otherwise, are new or gone: read those of the open projects again. */
+    readSessionsAgain() {
+      for (const id of Object.keys(this.sessions)) {
+        if (this.isExpanded(id)) void this.loadSessions(id, { force: true })
+        else this.invalidateSessions(id)
+      }
+    },
+
     /** Keep the list current while a sidebar shows it; counted per caller. */
     startPolling() {
       this._subscribers++
@@ -622,6 +635,7 @@ export const useProjectsStore = defineStore("projects", {
         immediate: true,
       })
       this._poll.start()
+      this._unfollow = followKinds(["saved_sessions"], () => this.readSessionsAgain())
     },
 
     stopPolling() {
@@ -629,6 +643,8 @@ export const useProjectsStore = defineStore("projects", {
       if (this._subscribers > 0 || !this._poll) return
       this._poll.stop()
       this._poll = null
+      this._unfollow()
+      this._unfollow = null
     },
   },
 })

@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
@@ -15,6 +15,7 @@ from kohakuterrarium.studio.manage.catalog import (
     find_folder,
     find_startable,
 )
+from kohakuterrarium.studio.manage.know.settings.entry import Here
 from kohakuterrarium.studio.manage.send import speak, waits_for
 from kohakuterrarium.studio.manage.targets import Targets, saved_file
 from kohakuterrarium.studio.manage.unattended import (
@@ -54,9 +55,9 @@ async def start(
     kind = str(args.get("with") or "").strip()
     if kind and await _is_saved_session(reach, views, kind):
         view = await targets.bring_back(kind)
-        deed = "continued"
+        deed, installed = "continued", []
     else:
-        view = await _new_session(
+        view, installed = await _new_session(
             service, reach, caller, args, title, kind or worker, call_id
         )
         deed = "started"
@@ -67,6 +68,8 @@ async def start(
     text = f'{view.word} "{title}" {deed} with {lead.name}{where}. '
     if deed == "continued" and str(args.get("machine") or "").strip():
         text += "A saved session goes on where it was. "
+    if installed:
+        text += f"{' and '.join(installed)} was installed there for it. "
     if said.held_for:
         text += f"{lead.name} {waits_for(said.held_for)} "
     text += "You are woken when it ends its turn, fails or asks something."
@@ -89,7 +92,8 @@ async def _new_session(
     title: str,
     kind: str,
     call_id: str,
-) -> SessionView:
+) -> tuple[SessionView, list[str]]:
+    """The session it starts, and the packages its machine got for that."""
     wanted = Startable("worker", str(OWN_KIND), False)
     if kind:
         wanted = await asyncio.to_thread(find_startable, kind, reach)
@@ -115,9 +119,10 @@ async def _new_session(
             title=title,
             owner=reach.owner,
             mark=mark_of(caller.kind, caller.id, call_id, name=caller.name),
+            may_install=Here(service, reach).changes_host,
         )
-        views = await sessions(service, only=[started], sure=True)
-        return meant(views, started)
+        views = await sessions(service, only=[started["session"]], sure=True)
+        return meant(views, started["session"]), started["installed"]
     begin = lifecycle.start_terrarium if wanted.is_team else lifecycle.start_creature
     session = await begin(
         service,
@@ -133,11 +138,11 @@ async def _new_session(
         await ungate(service, session.session_id)
     await record_owner(service, session, reach.owner)
     views = await sessions(service, only=[session.session_id])
-    return meant(views, session.session_id)
+    return meant(views, session.session_id), []
 
 
-async def _start_there(service: Any, *, machine: str, **asked: Any) -> str:
-    """Start the session on another machine; its id."""
+async def _start_there(service: Any, *, machine: str, **asked: Any) -> dict[str, Any]:
+    """Start the session on another machine; what that answers."""
     engine = as_engine(service)
     if not link.reaches_others(engine):
         raise InvalidRequestError(

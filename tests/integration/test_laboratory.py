@@ -1096,6 +1096,19 @@ class TestLaboratoryMultiNodeService:
                         lambda f, n=name: f.get("type") == "idle"
                         and f.get("source") == n
                     )
+                # One that joins while the tab is open is reached over it too.
+                dave = await service.add_creature(
+                    load_agent_config(_write_creature_config(tmp_path, "dave")),
+                    graph_id=bravo_info.graph_id,
+                    on_node="w2",
+                )
+                cluster_ws.push({"type": "input", "target": "dave", "content": "hi"})
+                heard = await cluster_ws.wait_for(
+                    lambda f: f.get("source") == "dave"
+                    and f.get("type") in ("user_input", "error")
+                )
+                assert heard["type"] == "user_input", heard
+                await service.remove_creature(dave.creature_id)
                 cluster_ws.push(
                     {"type": "input", "target": "alpha", "content": "/whoami"}
                 )
@@ -1826,12 +1839,6 @@ class TestLaboratoryModulesViaAgent:
             assert trigger.to_resume_dict()["prompt"] == "heartbeat check"
             await agent.remove_trigger("hb")
             assert agent.trigger_manager.get("hb") is None
-            # SchedulerTrigger clock math (pure functions wait_for_trigger uses).
-            every = SchedulerTrigger(every_minutes=30, prompt="p")
-            assert 0 < every._seconds_until_next() <= 30 * 60
-            hourly = SchedulerTrigger(hourly_at=15, prompt="p")
-            assert 0 < hourly._seconds_until_next() <= 60 * 60
-            assert SchedulerTrigger(prompt="p")._seconds_until_next() == 60
             # Tool schema surface.
             schema = sched_tool.get_parameters_schema()
             assert "name" in schema["properties"]

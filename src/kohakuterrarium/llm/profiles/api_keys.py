@@ -113,7 +113,10 @@ def save_api_key(provider: str, key: str) -> None:
         )
         return
     keys = _file_keys_to_change()
-    keys[provider] = key
+    if key:
+        keys[provider] = key
+    else:
+        keys.pop(provider, None)
     _write_file_keys(keys)
     logger.info("API key saved", provider=provider)
 
@@ -236,6 +239,11 @@ def usable_key(name: str, env_var: str, base_url: str) -> str:
     if key or env_var or not is_near(interpolate_env_vars(base_url or "")):
         return key
     return NO_KEY
+
+
+def stored_keys() -> dict[str, str]:
+    """Every key saved on this computer by its name, not those from the environment."""
+    return _load_api_keys()
 
 
 def list_api_keys() -> dict[str, str]:

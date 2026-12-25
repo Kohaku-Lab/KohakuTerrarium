@@ -1,13 +1,14 @@
 <template>
   <FolderSheet v-if="isCompact && open" :initial="initial" :node="node" @close="open = false" @back="open = false" @pick="choose" />
-  <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" @pick="choose" />
+  <DirectoryPicker v-else-if="!isCompact && used" v-model="open" :initial-path="initial" :on-node="node" :title="t('touch.new.where')" @pick="choose" />
 </template>
 
 <script setup>
 import { useOnce } from "@/design/dom/useOnce"
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
-import { FolderSheet } from "@/features/shell/touch/lazyParts"
+import { FolderSheet } from "@/features/shell/newSession/lazySheets"
 import { useDensity } from "@/platform/device/useDensity"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Choose a folder of machine `node`: a dialog, on a phone a sheet. `pick` gives the path. */
 defineProps({
@@ -17,6 +18,7 @@ defineProps({
 const emit = defineEmits(["pick"])
 const open = defineModel({ type: Boolean, default: false })
 
+const { t } = useI18n()
 const { isCompact } = useDensity()
 const used = useOnce(open)
 

@@ -4,26 +4,26 @@
  * tells who waits and the start of the question. Pure functions.
  */
 
-import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
 import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { goesOn } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
-import { otherMachine } from "@/features/session/model/sessionModel"
-
-const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])
-
-/** Whether `message` is a question that still waits for its answer. */
-export function isOpenPrompt(message) {
-  return !!message && PROMPTS.has(message.uiEventType) && isOpenQuestion(message)
-}
-
-/** Whether the turn stands still until `message` is answered; a card only offers something, and some questions are left open. */
-export const holdsTurn = (message) =>
-  isOpenPrompt(message) && message.uiEventType !== "card" && !goesOn(message)
+import { otherMachine } from "@/features/session/model/creatures"
+import { isOpenPrompt } from "@/features/questions/open"
 
 /** Whether the creature of `item` goes on without its answer. */
 export const isPatient = (item) =>
   item.message ? goesOn(item.message) : item.asked?.wait === false
+
+/** When `item` was asked, or null when nobody says. */
+export function askedAt({ message, asked }) {
+  const seconds = message ? message.payload?.asked_at : asked?.asked_at
+  return seconds ? new Date(seconds * 1000) : message?.timestamp || null
+}
+
+const machineOf = (row, who) => otherMachine(row.creatures?.find((one) => one.name === who))
+
+/** The key of a drive that stopped, among all that waits. */
+export const driveKey = (id) => `drive:${id}`
 
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
 
@@ -46,11 +46,19 @@ export const openCount = (items) =>
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
  * What a creature asks whose machine is away can be answered only later, and is left out.
  * An item without its `message` has what the server says of it as `asked`.
- * A row read before `settledAt(waiterKey)` is out of date for that creature.
- * Questions whose creature goes on come last, also those of sessions that do not run:
- * such an item has its `row`.
+ * A row read before `settledAt(waiterKey)` is out of date for that creature; one that is
+ * `answered(waiterKey)` has an answer of this page on its way.
+ * Questions whose creature goes on come last, the newest first, also those of sessions
+ * that do not run: such an item has its `row`. After them the drives that stopped and
+ * need the user.
  */
-export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
+export function waitingItems({
+  targets,
+  rows,
+  chatOf,
+  settledAt = () => 0,
+  answered = () => false,
+}) {
   const items = []
   const later = []
   const askedBy = (sessionId, who) =>
@@ -81,17 +89,17 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
       const sessionId = row.runtime_id
       const asked = askedBy(sessionId, who)
-      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
+      const machine = machineOf(row, who)
       items.push({ key, sessionId, scope: null, tab: null, who, machine, message: null, asked })
     }
-    // Those someone waits with are counted above.
+    // Those a turn waits with are counted above.
     for (const { creature: who, ...asked } of row.questions || []) {
-      if (row.is_live && asked.wait) continue
+      if (asked.wait && row.waiting?.includes(who)) continue
       const sessionId = row.runtime_id || row.saved_name
       const key = waiterKey(sessionId, who)
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
-      const question = { ...asked, wait: false }
-      const machine = otherMachine(row.creatures?.find((one) => one.name === who))
+      const question = { ...asked, wait: !!(row.is_live && asked.wait) }
+      const machine = machineOf(row, who)
       items.push({
         key: asked.id,
         sessionId,
@@ -105,8 +113,40 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
       })
     }
   }
-  return [...items.filter((item) => !isPatient(item)), ...items.filter(isPatient)]
+  const open = items.filter(
+    ({ message, sessionId, who }) => message || !answered(waiterKey(sessionId, who)),
+  )
+  const stopped = rows.flatMap((row) => stoppedDrives(row, settledAt))
+  const time = (item) => askedAt(item)?.valueOf() || 0
+  const patient = open.filter(isPatient).sort((a, b) => time(b) - time(a))
+  return [...open.filter((item) => !isPatient(item)), ...patient, ...stopped]
 }
+
+/** The drives of `row` that stopped and need the user, each an item with its `drive`. */
+function stoppedDrives(row, settledAt) {
+  return (row.stopped_drives || [])
+    .map(({ creature: who, ...drive }) => ({
+      key: driveKey(drive.drive_id),
+      sessionId: row.runtime_id || row.saved_name,
+      scope: null,
+      tab: null,
+      who,
+      machine: machineOf(row, who),
+      message: null,
+      asked: {
+        id: `${driveKey(drive.drive_id)}@${drive.at}`,
+        wait: false,
+        text: drive.title,
+        asked_at: Date.parse(drive.at) / 1000,
+      },
+      drive,
+      row,
+    }))
+    .filter(({ key }) => row._receivedAt == null || row._receivedAt > settledAt(key))
+}
+
+/** The id of what `item` asks, the same on this page, in the server's list and in a notification; "" while it is not known. */
+export const askedId = (item) => (item.message ? item.key : item.asked?.id) || ""
 
 /** `items` by session, each `{id, items}`, in the order of its first item. */
 export function bySession(items) {

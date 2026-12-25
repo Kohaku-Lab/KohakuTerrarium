@@ -18,6 +18,7 @@ from kohakuterrarium.session.store.records.snapshot import (
     load_branch_snapshot,
     save_branch_snapshot,
 )
+from kohakuterrarium.session.vault.held import HeldWrites
 
 
 def _parsed(value: str | bytes) -> list[dict] | None:
@@ -37,6 +38,7 @@ class ConversationRecordsMixin:
     state: Any
     conversation: Any
     turn_rollup: Any
+    _writes: HeldWrites
 
     def _init_conversation(self) -> None:
         # Held over a whole save, so a record names what the file holds.
@@ -83,9 +85,7 @@ class ConversationRecordsMixin:
         ``sequence`` is ``content_sequence(agent)`` from when ``messages`` were
         taken; a state already saved at that sequence is not written again.
         """
-        with self._checkpoint_lock:
-            # A checkpoint ahead of its event log is not trusted on resume.
-            self._flush_events_cache()
+        with self._checkpoint_lock, self._writes.as_one():
             saved = self._saved_checkpoints.pop(agent, None)
             if (
                 saved is not None

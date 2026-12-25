@@ -30,6 +30,8 @@ import { computed } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { plainLine } from "@/features/chat/message/plainText"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
+import { EXPORTS } from "@/features/history/list/exports"
+import { markEntries } from "@/features/history/list/markEntries"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
 import { machineText } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
@@ -41,7 +43,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * One saved session opened from its row on a touch screen: what it is, how it ended,
  * its last exchange, and everything that can be done with it as `act` with the entry's
- * name; of a damaged one its file and its deletion. `read` asks for the list again.
+ * name; of a damaged one its file, its marks and its deletion. `read` asks for the list again.
  * `takeover` says what resuming it elsewhere means.
  */
 const props = defineProps({
@@ -69,6 +71,6 @@ const note = computed(() => {
   return !live && HINTS.includes(status) ? t(`lab.history.status.${status}Hint`) : ""
 })
 const DELETE = { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true }
-const OF_DAMAGED = [{ id: "download", icon: "i-carbon-download", text: "history.damage.download" }, DELETE]
-const entries = computed(() => (props.row.damage ? OF_DAMAGED : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, DELETE]))
+const DOWNLOAD = { id: "download", icon: "i-carbon-download", text: "history.damage.download" }
+const entries = computed(() => (props.row.damage ? [DOWNLOAD, ...markEntries(props.row), DELETE] : [{ id: "view", icon: "i-carbon-view", text: props.row.live ? "common.view" : "history.read" }, { id: "resumeInspector", icon: "i-carbon-radar", text: props.row.live ? "lab.history.openInspector" : "lab.history.resumeInspector" }, ...markEntries(props.row), { id: "rename", icon: "i-carbon-edit", text: "lab.history.rename" }, { id: "editSummary", icon: "i-carbon-text-short-paragraph", text: "lab.history.editSummary" }, { id: "regenerate", icon: "i-carbon-magic-wand", text: "lab.history.regenerate" }, props.row.hasVectorIndex ? { id: "rebuildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.rebuildEmbeddings" } : { id: "buildEmbeddings", icon: "i-carbon-machine-learning-model", text: "sessions.buildEmbeddings" }, ...EXPORTS, DELETE]))
 </script>

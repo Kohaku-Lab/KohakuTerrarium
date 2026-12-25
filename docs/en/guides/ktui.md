@@ -20,6 +20,10 @@ kt-ui @kt-biome/creatures/general      # start a creature or a terrarium
 kt run my-creature --mode ktui         # the same from kt run
 ```
 
+The launcher lists the sessions that run, the saved ones, and what can be started. Type to search: a
+saved session is found by its title and by what was said in it. `enter` goes on with it, `→` offers to
+rename, delete or stop it, `esc` and `ctrl+c` leave.
+
 ## Three layouts
 
 | Layout | What it is |
@@ -41,7 +45,7 @@ kt run my-creature --mode ktui         # the same from kt run
 | **Graph** `alt+2` | Which creature sends to which channel and listens to it, as a table you change in place. |
 | **Work** `alt+3` | What waits for your answer, what runs, the drives, the creatures' notes, and what is finished. |
 | **Debug** `alt+4` | The log, the recorded events, the parts of the system prompt, and the tool calls. |
-| **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (keys, providers, MCP servers, spawned creatures, look), and what can only be read (environment, cost, packages). |
+| **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (models, providers and their keys, MCP servers, what holds for every creature, look, KT itself), and what can only be read (environment, cost, packages). |
 
 The width of the terminal decides what stands beside the chat:
 
@@ -64,18 +68,22 @@ than 15 minutes.
 | Key | Does |
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
-| `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. |
+| `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. What is queued goes on waiting. `ctrl+s` in an empty input sends the last queued message now. |
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
+| `ctrl+←`, `alt+b`, `ctrl+w`, `ctrl+u`, `ctrl+y`, `ctrl+_` | Move and delete by word and line, put back, undo, as in a shell. A long message of yours shows its beginning and its end; `ctrl+o` opens it. |
 | `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
-| `!` | Run a shell command in the creature's folder. It runs until it ends or you stop it: `esc` twice or `ctrl+c` while it is what runs last, else `s` on the Work page or `ctrl+b`. Its output shows as it comes, and only the newest part is kept. Stopping it, or closing the terminal UI, ends everything it started except programs with a window of their own; what a finished command left running goes on. |
-| `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
+| `!` | Run a shell command in the creature's folder, on the computer where the creature works. It runs until it ends or you stop it: `esc` twice or `ctrl+c` while it is what runs last, else `s` on the Work page or `ctrl+b`. Its output shows as it comes, and only the newest part is kept. Stopping it, or closing the terminal UI, ends everything it started except programs with a window of their own; what a finished command left running goes on. |
+| `alt+v` | Attach the picture or files on the clipboard. `/attach <path>` attaches a file or a folder. An image dropped on the terminal, or its path pasted, is attached too. See [Give a creature files](giving-files.md). |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
 | `esc` | One step back: close, leave a page, clear the draft. |
 | `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
+| `ctrl+l` | Draw the screen again. |
+| `ctrl+z` | On Linux and macOS: put KT aside; `fg` brings it back. |
 | `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
+| `ctrl+d` | Leave, in an empty input. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
 
@@ -84,19 +92,26 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
 letters. `/` in an empty input lists the commands alone.
 
-`ctrl+k` and the name of a setting, such as `API keys`, opens it in every layout, and `/settings` lists
+`ctrl+k` and the name of a setting, such as `Default model` or `Log files`, opens it in every layout, and `/settings` lists
 them. What the Settings page only shows (environment, cost, packages) is there in full screen.
+Accounts, other devices and machines, screens, drives and updates are set in the web page: **KT itself** →
+**More on the page** opens it when the session runs in a server.
 
 What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
 
 ## Approvals and questions
 
-When a creature asks before a change, or has a question, a notice stands above the input. `F2`
+When a creature asks before a change, or has a question, a notice stands above the input. `F2`, or `enter` in an empty input,
 opens it, whichever creature it comes from, and `alt+j` shows the next one. The first row declines,
 and `esc` keeps the question waiting. A change of a file is shown as the lines that go (`-`) and come (`+`).
 The Work page shows the whole question, such as a long command or a diff, and is where a
 [proposal](proposals.md) that nobody stands still for waits. Options are picked with their number, and
 your own words are always an answer.
+
+Attached to a server, the last line also says how much waits in its other sessions, and the
+title of the terminal counts everything. The Work page lists it under **needs you in other
+sessions**. `F2` with nothing left to answer here, or `enter` on one there, goes on in that
+session with the question open.
 
 After your answer the oldest question that a creature stands still for opens by itself, again on declining, and says which
 one it is, such as `2 of 3`. What you press in its first 0.3 seconds counts for nothing. A question
@@ -128,6 +143,22 @@ On the Graph page, the arrow keys move over the creatures, the channels and wher
 | `i` | Invite an agent from outside KT, a [Symbiont](symbionts.md). |
 | `u` | Undo the last change to a channel or to who sends or listens. |
 
+### On several machines
+
+The creatures of a session in a KT server may run on [several machines](laboratory.md). On the Graph page
+`a` asks first where the new one runs, then which one it is, its name, and its folder there. The Graph page
+names the machine of each creature that does not run on the server itself.
+
+While a machine is away, its creatures stay in the list with a `–`:
+
+- What you write to one waits at the server and arrives when the machine is back.
+- A call or a `!` command that ran there says that it waits for the machine. It may go on there meanwhile.
+- A question stays, and can be answered once the machine is back.
+- A `!` command that you type now is not kept: it says that it was not run.
+
+If a machine comes back but a creature cannot go on there, for example because its folder is gone, the Graph
+page says why.
+
 ## What runs
 
 The Work page shows an entry beside its list: a command with its output, the trace of a sub-agent, a
@@ -153,18 +184,18 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. `/theme auto` follows the terminal. |
 | `/new` | Start another creature or a team in a session of its own. |
-| `/resume` | Go on with another saved session. |
+| `/resume` | Go on with another saved session, found by its title or by what was said in it; the row shows the place. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/logs` | The newest log lines. |
-| `/invite` | Invite an agent from outside KT. |
+| `/invite` | Agents from outside KT: who is here, in which session, and what each did last; write to one, take one out, invite one. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
 | `/sticker` | Choose a [sticker](stickers.md) by its words; with words after it, send the one that fits. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |
 
 ## Language
 
-ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Look** → **Language** on the
+ktui speaks [the language of the computer](../reference/builtins.md#user-commands). To choose another one, open **Appearance** → **Language** on the
 Settings page: English, 繁體中文, 简体中文, 日本語, Deutsch or 한국어. The whole screen changes at once, and a
 thing has the same name as on the web page.
 

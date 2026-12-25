@@ -13,7 +13,7 @@ from kohakuterrarium.computer.windows.hand.menus import Entry
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.documents import Document, Documents
-from kohakuterrarium.computer.windows.hand.driver import Answer
+from kohakuterrarium.computer.behind.hand.driver import Answer
 
 USERS, OURS = 10, 77
 LOST = Answer(False, text="UIA pixel click timeout")
@@ -343,16 +343,11 @@ class FakeKeyboard:
     told: list[tuple[Any, ...]] = field(default_factory=list)
     deaf: set[int] = field(default_factory=set)
     losing: set[int] = field(default_factory=set)
-    # windows in which the driver only believes that a key arrived
-    needed: set[int] = field(default_factory=set)
-    # the front window of the user that shares its keys with others
-    user_types_in: int = 0
+    # whether all windows are of one program, with one state of the keys
+    one_program: bool = False
 
-    def meets_user(self, window):
-        return self.user_types_in
-
-    def is_needed(self, window):
-        return window in self.needed
+    def shared_with(self, window):
+        return self.api.front() if self.one_program else 0
 
     def press(self, window, held, key):
         if window not in self.deaf:
@@ -360,8 +355,9 @@ class FakeKeyboard:
         return window not in self.deaf
 
     def type(self, window, text, ms=0):
-        if window not in self.deaf | self.losing:
+        if window not in self.deaf:
             self.told.append((window, text))
+        if window not in self.deaf | self.losing:
             self.api.there[window].colour = "green"
         return window not in self.deaf
 
@@ -410,7 +406,8 @@ def own_ways(api: FakeApi) -> dict[str, Any]:
 @dataclass
 class FakePrint:
     """How a window looks, drawn by Windows: those in ``black`` are black inside, and
-    those in ``frozen`` stay as they were."""
+    those in ``frozen`` stay as they were, until the driver looks where it is ``woken``.
+    """
 
     api: FakeApi
     window: int
@@ -418,14 +415,17 @@ class FakePrint:
     frozen: set[int]
     asked: list[int]
     freed: list[int]
+    woken: set[int] = field(default_factory=set)
     last: tuple[Any, ...] | None = None
 
     def take(self, frame):
         self.asked.append(self.window)
         there = self.api.there[self.window]
         now = there.colour, frame[2:]
-        if now == self.last or (self.last and self.window in self.frozen):
+        old = self.window in self.frozen - self.woken
+        if now == self.last or (self.last and old):
             return False, None
+        self.woken.discard(self.window)
         self.last = now
         image = Image.new("RGB", frame[2:], there.colour)
         if self.window in self.black:

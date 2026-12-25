@@ -36,7 +36,7 @@ vi.mock("@/features/setup/sessions", () => ({
 
 import SetupScreen from "./SetupScreen.vue"
 import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
-import SetupSection from "@/features/setup/settings/SetupSection.vue"
+import ConnectPart from "@/features/setup/settings/ConnectPart.vue"
 import { connectModel, connecting, ownFolder, setup } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -263,6 +263,14 @@ describe("SetupScreen", () => {
     expect(sessions.lessons).toHaveBeenLastCalledWith({ demo: false })
   })
 
+  it("offers the lessons no more to who has been through them", async () => {
+    const answered = { ...ownerView().approvals, answered: true }
+    const over = { connected: true, model: "m/x", approvals: answered, lessons_over: true }
+    const screen = await open(ownerView(over))
+    expect(at(screen, "setup-start-ready").exists()).toBe(true)
+    expect(at(screen, "setup-start-tutorial").exists()).toBe(false)
+  })
+
   it("goes back to the tab that asked for a model once the questions are answered", async () => {
     const openTab = vi.spyOn(useTabsStore(), "openTab").mockImplementation(() => {})
     const gem = { kind: "gem", id: "gem" }
@@ -286,7 +294,7 @@ describe("SetupScreen", () => {
     api.view.mockResolvedValue(view)
     api.detect.mockResolvedValue(view)
     connecting.value = true
-    const section = mount(SetupSection, { global: { stubs: { DirectoryPicker: true } } })
+    const section = mount(ConnectPart, { global: { stubs: { DirectoryPicker: true } } })
     await flushPromises()
     wire.scripts.push([problem("refused", [action("retry")])])
     await section.find('[data-test="setup-source-env"] button').trigger("click")
@@ -296,7 +304,7 @@ describe("SetupScreen", () => {
     await click(section, "setup-section-back")
     expect(at(section, "setup-sources").exists()).toBe(true)
     await click(section, "setup-section-back")
-    expect(at(section, "setup-again").exists()).toBe(true)
+    expect(connecting.value).toBe(false)
     section.unmount()
   })
 

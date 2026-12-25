@@ -12,17 +12,20 @@ import sys
 import tempfile
 import threading
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
 from kohakuterrarium import __version__
-from kohakuterrarium.errors import PackageError
+from kohakuterrarium.core.config.check.wording import A_MAPPING, parsed, wrong_kind
+from kohakuterrarium.errors import ConfigError, PackageError
 from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.packages.libraries.state import follow
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.near_words import close_to
@@ -48,21 +51,41 @@ def _force_rmtree(path: Path) -> None:
         shutil.rmtree(path, onerror=_on_error)
 
 
+@lru_cache(maxsize=512)
+def _manifest_at(path: str) -> ParsedFile:
+    return ParsedFile(yaml.safe_load)
+
+
 def _load_manifest(pkg_dir: Path) -> dict:
-    """Load kohaku.yaml manifest from a package directory."""
+    """Load kohaku.yaml manifest from a package directory.
+
+    Raises PackageError for one that cannot be read.
+    """
     manifest_file = pkg_dir / "kohaku.yaml"
     if not manifest_file.exists():
         manifest_file = pkg_dir / "kohaku.yml"
     if not manifest_file.exists():
         return {"name": pkg_dir.name}
 
-    with open(manifest_file, encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    try:
+        manifest = parsed(
+            "YAML", lambda: _manifest_at(str(manifest_file)).read(manifest_file)
+        )
+    except ConfigError as error:
+        raise PackageError(f"{manifest_file}: {error}") from error
+    if manifest is None:
+        return {}
+    if not isinstance(manifest, dict):
+        raise PackageError(
+            f"{manifest_file}: {wrong_kind('the file', manifest, A_MAPPING)}"
+        )
+    return manifest
 
 
 # The parts that a manifest lists, and what it says about the package itself.
 _PARTS = (
-    *("creatures", "terrariums", "tools", "plugins", "io", "triggers", "skills"),
+    *("creatures", "terrariums", "tools", "plugins", "subagents", "io", "triggers"),
+    "skills",
     *("commands", "user_commands", "prompts", "templates", "llm_presets"),
     *(
         "llm_backends",
@@ -74,8 +97,9 @@ _PARTS = (
     ),
 )
 _ABOUT = (
-    *("name", "version", "description", "framework", "python_dependencies"),
-    *("author", "authors", "license", "homepage", "repository", "tags"),
+    *("name", "version", "description", "description_i18n", "framework"),
+    "python_dependencies",
+    *("author", "authors", "license", "homepage", "repository", "tags", "packages"),
 )
 
 
@@ -316,6 +340,16 @@ def _redirected_install_target(python: list[str], what: str) -> _InstallTarget |
     )
 
 
+def _short(stderr: str) -> str:
+    """Why pip or uv gave up, without what they say about themselves."""
+    lines = [line.rstrip() for line in stderr.splitlines() if line.strip()]
+    errors = [line for line in lines if line.startswith("ERROR:")]
+    if not errors:
+        start = next((i for i, line in enumerate(lines) if "\u00d7" in line), 0)
+        errors = lines[start:]
+    return "\n".join(errors)[-500:]
+
+
 def _conflict_detail(stderr: str) -> str:
     marker = "The conflict is caused by"
     index = stderr.find(marker)
@@ -379,11 +413,10 @@ def _pip_install(args: list[str], *, what: str) -> bool:
                 "ResolutionImpossible" in stderr or "No solution found" in stderr
             ):
                 raise _dependency_conflict_error(what, stderr) from e
-            tail = stderr[-500:]
             raise PackageError(
                 f"Dependency install failed ({what}). The package files are "
                 f"installed but its Python dependencies are not — install them "
-                f"manually or re-run with the issue fixed.\npip stderr: {tail}"
+                f"manually or re-run with the issue fixed.\npip stderr: {_short(stderr)}"
             ) from e
     return target is not None
 

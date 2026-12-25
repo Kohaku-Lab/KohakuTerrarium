@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import (
@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.first_admin import owned_ids
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.link.keys import Link, LinkKeys
+from kohakuterrarium.api.managers.answers import AnswerBody
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
@@ -29,13 +30,6 @@ router = Router()
 
 class SayBody(BaseModel):
     text: str
-
-
-class AnswerBody(BaseModel):
-    """What was pressed on a question, and what was typed or picked with it."""
-
-    action: str
-    values: dict[str, Any] = Field(default_factory=dict)
 
 
 class InvitationBody(BaseModel):
@@ -58,18 +52,14 @@ async def get_symbionts(
     return symbionts_of(conn_info, user)
 
 
-def _links_of(conn: Request, user: User | None) -> list[Link]:
+def _links_of(conn: HTTPConnection, user: User | None) -> list[Link]:
     return LinkKeys().of_whole_kt(owned_ids(get_auth_config(conn), user))
 
 
-@router.get("")
-async def list_symbionts(
-    request: Request,
-    symbionts: AccountManagers = Depends(get_symbionts),
-    user: User | None = Depends(get_optional_user),
-) -> dict[str, Any]:
+async def symbiont_rows(conn: HTTPConnection, user: User | None) -> dict[str, Any]:
     """Those with a key, those that left, and the invitations still open."""
-    links = await asyncio.to_thread(_links_of, request, user)
+    symbionts = await get_symbionts(conn, user)
+    links = await asyncio.to_thread(_links_of, conn, user)
     return {
         "symbionts": await symbionts.ask("list"),
         "invitations": [
@@ -78,6 +68,13 @@ async def list_symbionts(
             if link.is_invitation
         ],
     }
+
+
+@router.get("")
+async def list_symbionts(
+    request: Request, user: User | None = Depends(get_optional_user)
+) -> dict[str, Any]:
+    return await symbiont_rows(request, user)
 
 
 @router.post("/invitations")

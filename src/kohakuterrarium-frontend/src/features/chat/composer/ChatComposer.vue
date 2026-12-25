@@ -8,27 +8,29 @@
         <slot name="attachment-name" :attachment="attachment"
           ><span class="kt-chat-composer__name">{{ attachment.name }}</span></slot
         >
+        <span v-if="attachment.file" class="kt-chat-composer__size">{{ formatBytes(attachment.file.size) }}</span>
         <button type="button" :aria-label="label('removeAttachment', { name: attachment.name })" :disabled="disabled" @click="removeAttachment(index)"><slot name="remove-icon">×</slot></button>
       </span>
     </div>
+    <slot v-if="showAttachmentActions && attachments.length" name="attachments-note" />
 
     <div class="kt-chat-composer__shell" :class="{ 'is-active': active, 'is-stacked': !!$slots.toolbar, 'is-desktop': !compactMode }" @mousedown.self.prevent>
       <template v-if="showAttachmentActions">
-        <input ref="imageInput" class="kt-chat-composer__file-input" type="file" accept="image/*" :disabled="disabled" @change="onFileChange($event, 'image')" />
-        <input ref="fileInput" class="kt-chat-composer__file-input" type="file" :disabled="disabled" @change="onFileChange($event, 'file')" />
+        <input ref="imageInput" class="kt-chat-composer__file-input" type="file" accept="image/*" multiple :disabled="disabled" @change="onFileChange($event, 'image')" />
+        <input ref="fileInput" class="kt-chat-composer__file-input" type="file" multiple :disabled="disabled" @change="onFileChange($event, 'file')" />
       </template>
 
+      <slot name="suggestions" />
+      <textarea ref="textarea" data-region-start :value="modelValue" rows="1" :placeholder="placeholder" :aria-label="label('message', {}, placeholder || 'Message')" :aria-autocomplete="ariaAutocomplete" :aria-expanded="ariaExpanded" :aria-controls="ariaControls" :aria-activedescendant="ariaActivedescendant" :role="inputRole" :disabled="disabled" @input="onInput" @keydown="onKeydown" @paste="onPaste" @focus="onFocus" @blur="onBlur" />
+      <slot name="after-input" />
+
       <button v-if="showAttachmentActions && hostAttach" type="button" class="kt-chat-composer__action--attach" :aria-label="label('attach', {}, 'Attach')" :title="label('attach', {}, 'Attach')" :disabled="disabled" @click="$emit('attach')"><slot name="more-icon">＋</slot></button>
-      <button v-else-if="showAttachmentActions && compactMode && active" type="button" :aria-label="label('moreActions')" :title="label('moreActions')" :disabled="disabled" @click="secondaryOpen = !secondaryOpen"><slot name="more-icon">＋</slot></button>
+      <button v-else-if="showAttachmentActions && compactMode && active" type="button" class="kt-chat-composer__action--more" :aria-label="label('moreActions')" :title="label('moreActions')" :disabled="disabled" @click="secondaryOpen = !secondaryOpen"><slot name="more-icon">＋</slot></button>
       <template v-else-if="showAttachmentActions">
         <button type="button" class="kt-chat-composer__action--file" :aria-label="label('attachFile')" :title="label('attachFile')" :disabled="disabled" @click="openFile"><slot name="file-icon">＋</slot></button>
         <button type="button" class="kt-chat-composer__action--image" :aria-label="label('attachImage')" :title="label('attachImage')" :disabled="disabled" @click="openImage"><slot name="image-icon">▧</slot></button>
       </template>
       <div v-if="$slots.toolbar" class="kt-chat-composer__toolbar"><slot name="toolbar" /></div>
-
-      <slot name="suggestions" />
-      <textarea ref="textarea" :value="modelValue" rows="1" :placeholder="placeholder" :aria-label="label('message', {}, placeholder || 'Message')" :aria-autocomplete="ariaAutocomplete" :aria-expanded="ariaExpanded" :aria-controls="ariaControls" :aria-activedescendant="ariaActivedescendant" :role="inputRole" :disabled="disabled" @input="onInput" @keydown="onKeydown" @paste="onPaste" @focus="onFocus" @blur="onBlur" />
-      <slot name="after-input" />
 
       <template v-if="showContextActions && !(compactMode && active)">
         <button type="button" class="kt-chat-composer__action--compact" :aria-label="label('compact')" :title="label('compact')" :disabled="disabled || contextActionsDisabled" @click="$emit('compact')"><slot name="compact-icon">⇤</slot></button>
@@ -57,7 +59,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
 
-import { buildMessageParts } from "./chatAttachments.js"
+import { buildMessageParts, formatBytes } from "./chatAttachments.js"
 import { shouldSendOnEnter } from "./chatInput.js"
 import { useGivenFiles } from "./useGivenFiles.js"
 import "./chat-composer.css"

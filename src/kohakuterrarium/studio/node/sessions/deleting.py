@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.staged import STAGING_FOLDER
+from kohakuterrarium.session.resume.staged import STAGING_FOLDER, without_file
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.artifact_use import count_files
@@ -38,6 +38,7 @@ async def delete_saved(
     for session_id in session_ids:
         if (store := engine._session_stores.get(session_id)) is not None:
             files.add(Path(store.path))
+        await engine.arrivals.end_in(session_id, "deleted")
         if has_session(engine, session_id):
             await stop_session(service, session_id=session_id, end_conversation=True)
     async with AsyncExitStack() as unread:
@@ -46,6 +47,8 @@ async def delete_saved(
         files |= {*await asyncio.to_thread(files_of, engine, session_ids)}
         if artifacts:
             await delete_desks_of(session_ids)
+            for folder in await asyncio.to_thread(without_file, session_ids):
+                await asyncio.to_thread(shutil.rmtree, folder, ignore_errors=True)
         return {"files": await asyncio.to_thread(_delete, files, artifacts)}
 
 

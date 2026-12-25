@@ -5,15 +5,22 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
-from kohakuterrarium.builtins.ktui.commands import command_list
+from kohakuterrarium.builtins.ktui.commands import command_list, skill_list
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
 from kohakuterrarium.builtins.ktui.models.offers import offer_items
 from kohakuterrarium.builtins.ktui.pages.graph.picture import at_work, resting
-from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
+from kohakuterrarium.builtins.ktui.pages.settings.sections import (
+    BEHAVIOUR,
+    KT_ITSELF,
+    MODELS,
+    SECTIONS,
+)
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -155,8 +162,17 @@ def commands(shell: "KtuiShell") -> list[Entry]:
             about=f"{c['args']} · {c['desc']}" if c.get("args") else c["desc"],
             kind=COMMAND,
             action=f"{'fill' if c.get('args') else COMMAND}:{c['name']}",
+            words=c["also"],
         )
-        for c in command_list(shell.focused, remote)
+        for c in command_list(shell.focused, remote, alone=not shell.multi)
+    ] + [
+        Entry(
+            name=f"/{c['name']}",
+            about=c["desc"],
+            kind=COMMAND,
+            action=f"fill:{c['name']}",
+        )
+        for c in skill_list(shell.focused)
     ]
 
 
@@ -213,7 +229,7 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
         if module["type"] != "plugin":
             continue
         on = bool(module.get("enabled"))
-        about = one_line(module.get("description") or "", 120)
+        about = one_line(ModuleWords(module, system_language()).about, 120)
         out.append(
             Entry(
                 name=str(module["name"]),
@@ -227,20 +243,35 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
 
 
 def settings(shell: "KtuiShell") -> list[Entry]:
-    """The sections of the Settings page; inline, those ``/config`` lists."""
+    """The sections of the Settings page and what they set; inline, those ``/config`` lists."""
     full = shell.mode == "fullscreen"
-    return [
+    sections = [
         Entry(
             name=say(s.title),
             about=say(s.about),
             kind=say("settings"),
-            words=s.title,
+            words=f"{s.title} {s.words}",
             action=f"settings:{s.id if full else s.listed}",
             icon="≡",
         )
         for s in SECTIONS
         if full or s.listed
     ]
+    rows = [
+        Entry(
+            name=row["label"],
+            about=row["detail"] or "",
+            kind=say("settings"),
+            action=(
+                f"settings:{s.id}/{row['value']}" if full else f"settings:{s.listed}"
+            ),
+            icon="≡",
+        )
+        for s in SECTIONS
+        if s.id in (MODELS, BEHAVIOUR, KT_ITSELF)
+        for row in shell.settings.items_of(s.listed)
+    ]
+    return sections + rows
 
 
 def pages(shell: "KtuiShell") -> list[Entry]:

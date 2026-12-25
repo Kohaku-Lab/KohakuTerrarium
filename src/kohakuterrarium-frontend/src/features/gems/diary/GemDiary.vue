@@ -1,6 +1,8 @@
 <template>
   <div data-test="gem-diary">
-    <p v-if="loaded && !entries.length" class="m-0 py-10 text-center kt-text-body text-warm-600 dark:text-warm-400">{{ t(working ? "gems.diary.first" : "gems.diary.empty") }}</p>
+    <p v-if="loaded && !entries.length" class="m-0 py-10 text-center kt-text-body text-warm-600 dark:text-warm-400">
+      {{ t(working ? "gems.diary.first" : "gems.diary.empty") }}<button v-if="working" type="button" class="block mx-auto mt-2" :class="LINK" data-test="gem-watch" @click="$emit('watch')">{{ t("gems.diary.watch") }}</button>
+    </p>
     <section v-for="day in days" :key="day.key" class="mb-5">
       <h2 class="first-letter:uppercase m-0 mb-1 kt-text-micro font-semibold tracking-[0.05em] text-warm-600 dark:text-warm-400">{{ day.label }}</h2>
       <ol class="m-0 p-0 list-none">
@@ -16,6 +18,7 @@ import { computed } from "vue"
 
 import DiaryRow from "@/features/gems/diary/DiaryRow.vue"
 import { diaryDays } from "@/features/gems/model/diary"
+import { LINK } from "@/features/gems/setup/words"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -28,7 +31,8 @@ const props = defineProps({
   // Results the user had not seen when the page was opened.
   unopened: { type: Set, required: true },
 })
-defineEmits(["open", "file", "older"])
+// `watch` asks for the conversation in which it works.
+defineEmits(["open", "file", "older", "watch"])
 
 const { t } = useI18n()
 const locale = useLocaleStore()

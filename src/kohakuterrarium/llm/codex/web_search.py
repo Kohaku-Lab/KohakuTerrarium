@@ -21,6 +21,9 @@ from kohakuterrarium.llm.codex.auth import (
     valid_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.llm.presets.shipped.build import SUCCESSOR
+from kohakuterrarium.llm.presets.shipped.retired import RETIRED
+from kohakuterrarium.llm.presets.shipped.shelf import SHELVES, recommended
 from kohakuterrarium.llm.profiles.companies import info
 from kohakuterrarium.llm.recovery.service import (
     ServiceAnswer,
@@ -28,6 +31,7 @@ from kohakuterrarium.llm.recovery.service import (
     told_of,
 )
 from kohakuterrarium.llm.responses.messages import ResponsesMessages
+from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 
@@ -37,16 +41,17 @@ AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
 
-DEFAULT_CODEX_SEARCH_MODEL = "gpt-5.6-luna"
-CODEX_SEARCH_MODELS = (
-    "gpt-6.1-sol",
-    "gpt-6-sol",
-    "gpt-6-luna",
-    "gpt-6-astra",
-    "gpt-5.6-luna",
-    "gpt-5.6-terra",
-    "gpt-5.6-sol",
-)
+CODEX_SEARCH_MODELS = tuple(recommended("codex"))
+DEFAULT_CODEX_SEARCH_MODEL = "gpt-6-luna"
+# What an option saved for another model of the subscription means.
+CODEX_SEARCH_ALIASES = {
+    **{
+        name: body[SUCCESSOR]
+        for name, body in SHELVES["codex"].items()
+        if body.get(SUCCESSOR)
+    },
+    **{name: new for (owner, name), new in RETIRED.items() if owner == "codex"},
+}
 _TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "msclkid"})
 # 200 is an answer that broke off.
 _MAY_PASS = frozenset({200, 408, 409, 429})
@@ -84,6 +89,8 @@ class CodexSubscriptionSearchBackend:
 
     def __init__(self, model: str = DEFAULT_CODEX_SEARCH_MODEL) -> None:
         self.model = model
+        # What the search used, also one that gave no result.
+        self.used: dict[str, int] = {}
 
     async def search(
         self, query: str, max_results: int, region: str
@@ -156,6 +163,7 @@ class CodexSubscriptionSearchBackend:
             async for event in stream:
                 collector.observe(event)
         finally:
+            self.used = collector.usage
             await client.close()
         return collector
 
@@ -292,10 +300,11 @@ class _SearchCollector:
             response = _value(event, "response")
             self._observe_final_search_calls(response)
             self.response_status = str(_value(response, "status", "completed"))
-            self.usage = _usage(_value(response, "usage"))
+            self.usage = responses_usage(_value(response, "usage"))
             return
         if event_type in {"response.failed", "response.incomplete"}:
             response = _value(event, "response")
+            self.usage = responses_usage(_value(response, "usage"))
             self._observe_final_search_calls(response)
             self.response_status = str(
                 _value(response, "status", event_type.removeprefix("response."))
@@ -426,15 +435,3 @@ class _SearchCollector:
                 "usage": self.usage,
             },
         )
-
-
-def _usage(value: Any) -> dict[str, int]:
-    if value is None:
-        return {}
-    details = _value(value, "input_tokens_details")
-    return {
-        "prompt_tokens": int(_value(value, "input_tokens", 0) or 0),
-        "completion_tokens": int(_value(value, "output_tokens", 0) or 0),
-        "total_tokens": int(_value(value, "total_tokens", 0) or 0),
-        "cached_tokens": int(_value(details, "cached_tokens", 0) or 0),
-    }

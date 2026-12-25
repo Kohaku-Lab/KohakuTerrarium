@@ -14,6 +14,7 @@ from typing import Any
 from kohakuterrarium.core.channel import generate_message_id, short_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.external.hearing import WAIT_AT_MOST
 from kohakuterrarium.terrarium.creature.naming import record_key
 
 #: Records of direct messages start with this, followed by the guest's record key.
@@ -207,19 +208,26 @@ async def next_messages(
     cursor: Cursor,
     timeout: float,
     seated: Callable[[], bool],
+    *,
+    name: str = "",
+    stays: bool = False,
+    peek: bool = False,
 ) -> tuple[list[dict[str, Any]], Cursor]:
     """Messages of others after ``cursor``; waits up to ``timeout`` for the first.
 
-    Raises when the guest loses its seat meanwhile.
+    ``name`` is for :meth:`Hearing.hung_up`. ``stays``: something listens again after the turn these cause. ``peek``: the agent
+    does not read them by this. Raises when the guest loses its seat meanwhile.
     """
     agent = record.creature.agent
     deadline = asyncio.get_running_loop().time() + timeout
-    agent.begin_wait()
-    try:
+    agent.seen()
+    with agent.hearing.listening(name, stays=stays) as this:
         while True:
             arrival = agent.arrival
             if not seated():
                 raise NotFoundError("The guest is not in the session any more.")
+            if this.gone:
+                return [], cursor
             messages, cursor = await record.since(cursor)
             heard = set(record.creature.listen_channels)
             others = [
@@ -229,10 +237,12 @@ async def next_messages(
             ]
             left = deadline - asyncio.get_running_loop().time()
             if others or left <= 0:
+                this.news, this.full = bool(others), timeout >= WAIT_AT_MOST
+                agent.seen()
+                if not peek:
+                    agent.has_read(cursor["at"])
                 return others, cursor
             try:
                 await asyncio.wait_for(arrival.wait(), left)
             except asyncio.TimeoutError:
                 pass
-    finally:
-        agent.end_wait()

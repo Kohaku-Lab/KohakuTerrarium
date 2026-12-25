@@ -1,3 +1,5 @@
+import { openLayer } from "@/platform/keyboard/focus/layers"
+import { wholePicture } from "@/platform/links/smallPicture"
 import { windowOpened } from "@/platform/navigation/windowBack"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
@@ -37,7 +39,7 @@ function button(text, style) {
 /** Download `url` through the page itself, with `<a download>` semantics. */
 export function downloadUrl(url, name = fileName(url)) {
   const anchor = document.createElement("a")
-  anchor.href = url
+  anchor.href = wholePicture(url)
   anchor.download = name
   anchor.rel = "noopener"
   anchor.style.display = "none"
@@ -106,15 +108,9 @@ function openViewer(picture, { ownWidth, onSave, large = false }) {
   stage.append(picture)
   overlay.append(stage, bar)
 
-  const onKey = (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault()
-      dismiss()
-    }
-  }
   function dismiss() {
     gone()
-    document.removeEventListener("keydown", onKey, true)
+    leave()
     overlay.remove()
   }
   overlay.__ktClose = dismiss
@@ -124,8 +120,8 @@ function openViewer(picture, { ownWidth, onSave, large = false }) {
   picture.addEventListener("click", (event) => show(!isLarge, event))
   save.addEventListener("click", onSave)
   close.addEventListener("click", dismiss)
-  document.addEventListener("keydown", onKey, true)
   document.body.appendChild(overlay)
+  const leave = openLayer({ el: overlay, close: dismiss })
   show(false)
   if (large) show(true)
   const gone = windowOpened(dismiss)
@@ -136,7 +132,7 @@ function openViewer(picture, { ownWidth, onSave, large = false }) {
 /** Show the image at `url` over the app. Returns the close function. */
 export function openImageLightbox(url) {
   const image = document.createElement("img")
-  image.src = url
+  image.src = wholePicture(url)
   image.alt = fileName(url)
   image.style.cssText = "object-fit:contain;"
   return openViewer(image, {

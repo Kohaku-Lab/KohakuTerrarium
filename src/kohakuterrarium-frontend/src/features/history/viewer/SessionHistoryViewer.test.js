@@ -37,10 +37,10 @@ it("loads saved history through its scoped bounded source and refreshes without 
     },
     live_job_ids: [],
   })
-  const Panel = defineComponent({
-    props: ["instance"],
+  const Messages = defineComponent({
+    props: ["scope"],
     setup(props) {
-      const chat = useChatStore(props.instance.id)
+      const chat = useChatStore(props.scope)
       return () =>
         h(
           "div",
@@ -51,7 +51,7 @@ it("loads saved history through its scoped bounded source and refreshes without 
   })
   wrapper = mount(SessionHistoryViewer, {
     attachTo: document.body,
-    global: { plugins: [pinia], stubs: { ChatPanel: Panel } },
+    global: { plugins: [pinia], stubs: { SavedConversation: Messages } },
   })
   await flushPromises()
   expect(full).not.toHaveBeenCalled()
@@ -137,15 +137,9 @@ it("re-derives the fallback reasoning panel across a materialized older page", a
     },
     live_job_ids: [],
   })
-  const Panel = defineComponent({
-    props: ["instance"],
-    setup(props) {
-      return () => h("div", { "data-test": "transcript" })
-    },
-  })
   wrapper = mount(SessionHistoryViewer, {
     attachTo: document.body,
-    global: { plugins: [pinia], stubs: { ChatPanel: Panel } },
+    global: { plugins: [pinia], stubs: { SavedConversation: true } },
   })
   await flushPromises()
   expect(index).toHaveBeenCalledWith("reason-one")
@@ -192,11 +186,15 @@ it("re-derives the fallback reasoning panel across a materialized older page", a
 it("loads a creature chosen from the tabs of the conversation, and the first one only once", async () => {
   const pinia = createPinia()
   setActivePinia(pinia)
-  useSessionDetailStore().name = "team"
-  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue({
+  const detail = useSessionDetailStore()
+  detail.name = "team"
+  const index = {
     meta: {},
-    targets: ["lead", "coder"],
-  })
+    targets: ["lead", "coder", "coder_9b4f82e2"],
+    names: { coder_9b4f82e2: "coder" },
+  }
+  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue(index)
+  await detail.loadMeta()
   const pages = vi.spyOn(sessionAPI, "getHistoryPage").mockImplementation(async (name, target) => ({
     messages: [{ role: "user", content: `to ${target}`, _history_key: "s1" }],
     events: [],
@@ -212,16 +210,18 @@ it("loads a creature chosen from the tabs of the conversation, and the first one
     },
     live_job_ids: [],
   }))
-  wrapper = mount(SessionHistoryViewer, {
-    global: { plugins: [pinia], stubs: { ChatPanel: true } },
-  })
+  wrapper = mount(SessionHistoryViewer, { global: { plugins: [pinia] } })
   await flushPromises()
   const chat = useChatStore("session:team")
+  // Two creatures had one name, and neither shows its id.
+  const tabs = () => wrapper.findAll("[role='tab']")
+  expect(tabs().map((tab) => tab.text())).toEqual(["lead", "coder", "coder (2)"])
   expect(pages.mock.calls.map((call) => call[1])).toEqual(["lead"])
-  chat.activeTab = "coder"
+  await tabs()[1].trigger("click")
   await flushPromises()
   expect(pages.mock.calls.map((call) => call[1])).toEqual(["lead", "coder"])
   expect(chat.messagesByTab.coder.map((message) => message.content)).toEqual(["to coder"])
+  expect(wrapper.text()).toContain("to coder")
 })
 
 it("names the machine of each creature of a saved team, and none it does not know", async () => {

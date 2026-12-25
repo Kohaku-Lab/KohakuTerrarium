@@ -12,6 +12,7 @@ import asyncio
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.agent.turn.requests import (
     INPUT_TYPES,
     attach_request_slips,
@@ -23,6 +24,7 @@ from kohakuterrarium.core.controller.context import (
 from kohakuterrarium.core.conversation.sent_prompt import PROMPT
 from kohakuterrarium.core.conversation.slips import slips_after_drop, slips_metadata
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.given.unseen import picture_place, picture_text
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.core.tools.output import render_content_text
@@ -72,9 +74,7 @@ class ExternalTurnMixin:
         parts = normalize_content_parts(content)
         if isinstance(parts, list):
             images = tuple(p for p in parts if isinstance(p, ImagePart))
-            text = render_content_text(
-                [p for p in parts if not isinstance(p, ImagePart)]
-            )
+            text = render_content_text([self._opened_there(p) for p in parts])
         else:
             images = ()
             text = render_content_text(content)
@@ -82,9 +82,7 @@ class ExternalTurnMixin:
             text = f"{answered}\n{text}"
         if note:
             text = f"{text}\n{note}"
-        if images and not self.supports("images"):
-            text = f"{text}\n{IMAGE_OMITTED}" if text else IMAGE_OMITTED
-            images = ()
+        images = images if self.supports("images") else ()
         if not text and not images:
             return None
         return ExternalInput(
@@ -96,6 +94,18 @@ class ExternalTurnMixin:
             sender=str(ctx.get("sender") or ""),
             metadata=dict(ctx),
         )
+
+    def _opened_there(self, part: Any) -> TextPart:
+        """What the harness reads for a part: files, and pictures it does not take, by
+        their place on this machine."""
+        if isinstance(part, FilePart):
+            return TextPart(text=self.controller.given.named(part))
+        if not isinstance(part, ImagePart):
+            return part
+        if self.supports("images"):
+            return TextPart(text="")
+        place = picture_place(part, self.session_store)
+        return TextPart(text=picture_text(part, place) if place else IMAGE_OMITTED)
 
     def _external_inputs(self, events: list[TriggerEvent]) -> list[ExternalInput]:
         inputs = []
@@ -134,7 +144,7 @@ class ExternalTurnMixin:
             return
         slips = message_slips(events, content)
         if not self.supports("images") and isinstance(content, list):
-            kept = [not isinstance(p, (ImagePart, FilePart)) for p in content]
+            kept = [not isinstance(p, ImagePart) for p in content]
             slips = slips_after_drop(slips, kept)
             content = [part for part, keep in zip(content, kept) if keep]
             content = content or [TextPart(text=IMAGE_OMITTED)]
@@ -149,13 +159,14 @@ class ExternalTurnMixin:
         if text:
             controller.conversation.append("assistant", text)
 
-    async def _process_batch_with_controller(self, events: list, controller) -> None:
-        """Run one harness turn for the batch; finalize it like a controller turn."""
+    async def _process_batch_with_controller(
+        self, events: list, controller
+    ) -> TurnEnding:
+        """Run one harness turn for the batch in place of the controller's rounds."""
         primary = events[0]
-        self._clear_rerun_execution_error(primary)
-        self._prepare_processing_cycle(primary, controller)
         inputs = self._external_inputs(events)
         self._mirror_user_message(controller, events)
+        self._events_told = True
         await self.refresh_kept_notes()
         self.settle_system_prompt()
         inputs = self._with_slips(inputs)
@@ -167,18 +178,16 @@ class ExternalTurnMixin:
         )
         if primary.type.startswith("drive_"):
             self._notify_drive_turn(primary)
-        if any(env.withdrawn for env in getattr(self, "_active_event_run", None) or []):
-            self._interrupt_active_turn()
         self.host._begin_turn()
         self.executor.begin_answer()
-        failure = ""
+        stopped, failure = False, ""
         turn_task = asyncio.create_task(self._drive_external_turn(inputs))
         self._processing_task = turn_task
         try:
             await turn_task
         except asyncio.CancelledError:
             logger.info("External turn cancelled")
-            self._tell_interrupted()
+            stopped = True
         except Exception as e:
             error_type = type(e).__name__
             failure = f"{error_type}: {e}"
@@ -199,17 +208,13 @@ class ExternalTurnMixin:
         self._last_turn_text = [self.host.turn_text] if self.host.turn_text else []
         self._mirror_assistant_message(controller)
         await self._save_harness_state()
-        if self._interrupt_requested and not any(
-            env.withdrawn for env in getattr(self, "_active_event_run", None) or []
-        ):
-            primary.context["interrupted_by_user"] = True
+        if stopped := self._note_stopped(primary, stopped):
             self._tell_interrupted()
         self._check_termination(self._last_turn_text)
-        await self._finalize_processing(
-            primary,
-            controller,
+        return TurnEnding(
             self.host.turn_text,
             failure=failure or self.host.turn_error,
+            stopped=stopped,
         )
 
     async def _drive_external_turn(self, inputs: list[ExternalInput]) -> None:
@@ -217,6 +222,8 @@ class ExternalTurnMixin:
         await self._apply_pending_model()
         self.open_system_prompt()
         await self._prompt_taken()
+        if not self._running:
+            raise asyncio.CancelledError
         if not inputs or self._interrupt_requested:
             return
         self._tell_new_conversation()
@@ -234,8 +241,11 @@ class ExternalTurnMixin:
                 await asyncio.gather(steer_task, return_exceptions=True)
 
     async def _steer_loop(self) -> None:
-        """Hand input that arrives during the turn to ``steer``."""
+        """Hand input that arrives during the turn to ``steer``, unless its message
+        was sent alone: then what waits opens the next turn."""
         inbox = self._event_inbox
+        if self._active_event_run and self._active_event_run[0].alone:
+            return
         while True:
             claimed = self._claim_foldable()
             if not claimed:

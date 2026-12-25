@@ -160,22 +160,34 @@ async def test_what_no_keyboard_has_is_pasted(screen, android):
     assert "ClipboardOverlay" in android.phone.said[-1]
 
 
+async def test_text_without_a_field_is_told(screen, android, monkeypatch):
+    monkeypatch.setattr(screen_module.effect, "TYPED_S", 0.02)
+    typed = {"do": "type", "text": "ab"}
+    assert await screen.perform(typed) is None
+    android.phone.field = False
+    assert "no text field" in (await screen.perform(typed))["text"]
+    # a game takes it all the same
+    assert await told(android, 2) == [("text", "ab"), ("text", "ab")]
+
+
 async def test_scripts_run_in_the_shell_of_the_phone(screen, android):
     android.phone.scripts = {"fails": (3, "oh"), "endless": (-1, "begin")}
-    run = {"do": "run", "code": "echo 'a'"}
+    run = {"do": "run", "code": "echo 'a'", "timeout": 60}
     assert await screen.perform(run) == {"exit": 0, "text": "", "cut": False}
     assert "cd /sdcard" in android.phone.said[-1]
-    done = await screen.perform({"do": "run", "code": "fails"})
+    done = await screen.perform({"do": "run", "code": "fails", "timeout": 60})
     assert (done["exit"], done["text"]) == (3, "oh")
     late = await screen.perform({"do": "run", "code": "endless", "timeout": 0.2})
     assert (late["exit"], late["text"]) == (None, "begin")
     with pytest.raises(ScreenError, match="no Python"):
-        await screen.perform({"do": "run", "code": "1", "language": "python"})
+        await screen.perform(
+            {"do": "run", "code": "1", "language": "python", "timeout": 60}
+        )
 
 
 async def test_a_long_output_keeps_its_end(screen, android):
     android.phone.scripts = {"long": (0, "x" * 30_000 + "end")}
-    done = await screen.perform({"do": "run", "code": "long"})
+    done = await screen.perform({"do": "run", "code": "long", "timeout": 60})
     assert done["cut"] and done["text"].endswith("end")
     assert len(done["text"]) == screen_module.OUTPUT_BYTES
 

@@ -1,5 +1,5 @@
 <template>
-  <SectionCard :title="t('studio.creature.modules.title')" icon="i-carbon-plug">
+  <SectionCard :title="t('studio.creature.modules.title')" :icon="kinds ? '' : 'i-carbon-plug'">
     <template #actions>
       <span class="kt-text-caption text-warm-500 tabular-nums">
         {{ totalCount }}
@@ -10,24 +10,27 @@
       {{ t("studio.creature.modules.empty") }}
     </div>
     <div v-else class="flex flex-col gap-0.5">
-      <ModuleSlotRow v-for="(slot, idx) in slots" :key="`${slot.kind}:${slot.name}:${idx}`" :kind="slot.kind" :name="slot.name" :type="slot.type" :inherited="slot.inherited" :entry="entryFor(slot) || {}" @hover="onHover(slot)" @leave="onLeave" @remove="$emit('remove', slot.kind, slot.name)" @override="$emit('override', slot.kind, slot.name)" @patch="(key, value) => $emit('patchEntry', slot.kind, slot.name, key, value)" />
+      <ModuleSlotRow v-for="(slot, idx) in slots" :key="`${slot.kind}:${slot.name}:${idx}`" :kind="slot.kind" :name="slot.name" :type="slot.type" :inherited="slot.inherited" :entry="entryFor(slot) || {}" :description="descriptionOf(slot)" :own="!!ownOf(slot)" @open="goStudio({ view: 'module', kind: `${slot.kind}s`, name: slot.name })" @remove="$emit('remove', slot.kind, slot.name)" @override="$emit('override', slot.kind, slot.name)" @patch="(key, value) => $emit('patchEntry', slot.kind, slot.name, key, value)" />
     </div>
-
-    <p class="mt-3 kt-text-caption text-warm-500">{{ t("studio.creature.modules.addHint") }}</p>
   </SectionCard>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
-import { useStudioUiStore } from "@/features/studio/store/ui"
+import { workspaceModules } from "@/features/studio/app/studioKinds"
+import { goStudio } from "@/features/studio/app/useStudioRoute"
+import { useStudioCatalogStore } from "@/features/studio/store/catalog"
+import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import ModuleSlotRow from "./ModuleSlotRow.vue"
+import { habitText } from "@/features/studio/creature/habits"
 import SectionCard from "./SectionCard.vue"
 
-const { t } = useI18n()
-const ui = useStudioUiStore()
+const { t, describe } = useI18n()
+const catalog = useStudioCatalogStore()
+const ws = useStudioWorkspaceStore()
 
 const props = defineProps({
   tools: { type: Array, default: () => [] },
@@ -35,12 +38,16 @@ const props = defineProps({
   triggers: { type: Array, default: () => [] },
   plugins: { type: Array, default: () => [] },
   effective: { type: Object, default: null },
+  /** Only these: some of "tool", "subagent", "trigger", "plugin". */
+  kinds: { type: Array, default: null },
 })
 
 defineEmits(["remove", "patchEntry", "override"])
 
 const slots = computed(() => {
-  const ownToolNames = new Set(props.tools.filter((t) => (t.type || "builtin") !== "trigger").map((t) => t.name))
+  const ownToolNames = new Set(props.tools.map((t) => t.name))
+  const wakers = new Set(props.effective?.wakers || [])
+  const ownPlugins = new Set(props.plugins.map((p) => p.name))
   const ownSubs = new Set(props.subagents.map((s) => s.name))
 
   const out = []
@@ -75,7 +82,7 @@ const slots = computed(() => {
     out.push({
       kind: "plugin",
       name: p.name,
-      type: p.type || "custom",
+      type: p.type || (catalog.pluginByName(p.name) ? "builtin" : "custom"),
       inherited: false,
     })
   }
@@ -84,7 +91,7 @@ const slots = computed(() => {
   if (eff) {
     for (const n of eff.tools || []) {
       if (!ownToolNames.has(n)) {
-        out.push({ kind: "tool", name: n, type: "builtin", inherited: true })
+        out.push({ kind: wakers.has(n) ? "trigger" : "tool", name: n, type: "builtin", inherited: true })
       }
     }
     for (const n of eff.subagents || []) {
@@ -97,8 +104,11 @@ const slots = computed(() => {
         })
       }
     }
+    for (const n of eff.plugins || []) {
+      if (!ownPlugins.has(n)) out.push({ kind: "plugin", name: n, type: "builtin", inherited: true })
+    }
   }
-  return out
+  return props.kinds ? out.filter((slot) => props.kinds.includes(slot.kind)) : out
 })
 
 const totalCount = computed(() => slots.value.length)
@@ -121,16 +131,15 @@ function entryFor(slot) {
   return null
 }
 
-function onHover(slot) {
-  ui.setHoverTarget({
-    source: "slot",
-    kind: slot.kind,
-    name: slot.name,
-    inherited: slot.inherited,
-  })
+/** The module of this workspace that the slot loads, when it is one. */
+function ownOf(slot) {
+  return workspaceModules(ws.summary).find((m) => m.kind === `${slot.kind}s` && m.name === slot.name)
 }
 
-function onLeave() {
-  ui.clearHoverTarget()
+function descriptionOf(slot) {
+  const plugin = slot.kind === "plugin" && !ownOf(slot) && catalog.pluginByName(slot.name)
+  if (plugin) return habitText({ ...plugin, description: describe(plugin) }, (entryFor(slot) || {}).options || props.effective?.plugin_options?.[slot.name], t)
+  const known = { tool: catalog.toolByName, subagent: catalog.subagentByName, trigger: catalog.triggerByName, plugin: catalog.pluginByName }[slot.kind]
+  return ownOf(slot)?.description || (props.effective?.own_tools || []).find((one) => one.name === slot.name)?.description || describe(known?.(slot.name))
 }
 </script>

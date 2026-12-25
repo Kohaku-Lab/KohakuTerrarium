@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Collection, Iterable
 from contextlib import suppress
-from datetime import datetime
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +15,12 @@ from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.run_state import STOP_AWAY, STOP_CRASH, STOP_SHUTDOWN
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.afar import link
 from kohakuterrarium.studio.manage.afar.rows import EXCHANGE, newest_pearls
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, saved_sessions, startables
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
@@ -34,8 +36,13 @@ from kohakuterrarium.studio.manage.views import (
     read_again,
     sessions,
 )
-from kohakuterrarium.studio.persistence.projects import session_scope
+from kohakuterrarium.studio.persistence.projects import (
+    marks_now,
+    out_of_sight,
+    session_scope,
+)
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
+from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.direct import Question
@@ -71,7 +78,7 @@ async def look(
     if search:
         return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
-        case "" | "running":
+        case "" | "running" | "sessions":
             views, unknown = await _others(service, caller)
             return Outcome(_running(views) + unknown)
         case "waiting":
@@ -109,6 +116,16 @@ async def look(
     )
 
 
+async def glance(
+    service: Any, reach: Reach, caller: Caller, since: float
+) -> tuple[str, str]:
+    """What runs now, and the saved sessions that something happened in after ``since``."""
+    views, unknown = await _others(service, caller)
+    own = session_name(service, caller.home) if caller.home else ""
+    saved = await asyncio.to_thread(_saved_lines, reach, "", None, own, since)
+    return _running(views) + unknown, "\n".join(saved) or "- none"
+
+
 def cut(text: Any, limit: int = LINE) -> str:
     """``text`` on one line, no longer than ``limit``."""
     line = " ".join(str(text or "").split())
@@ -126,7 +143,7 @@ def creature_state(member: Member) -> str:
         return _asks(question)
     outage = turn.get("outage")
     if outage and not outage["who"]:
-        at = _local_minute(outage["at"])
+        at = minute(outage["at"])
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
     if state in ("failed", "stopped") and member.problem:
@@ -171,7 +188,12 @@ async def _others(service: Any, caller: Caller) -> tuple[list[SessionView], str]
         views = await sessions(service, sure=True)
     except ConflictError as exc:
         views, unknown = await sessions(service), f"\n{exc}"
-    return [view for view in views if caller.home not in view.graphs], unknown
+    views = [view for view in views if caller.home not in view.graphs]
+    engine = as_engine(service)
+    for view in views:
+        lives = (letters.manager_of(engine, member.id) for member in view.members)
+        view.home_of = next(filter(None, lives), "")
+    return views, unknown
 
 
 def _place(view: SessionView) -> str:
@@ -187,7 +209,9 @@ def _running(views: list[SessionView]) -> str:
     lines = []
     for view in views:
         states = "; ".join(map(member_line, view.members))
-        lines.append(f'{view.word} "{cut(view.title, 60)}"{_place(view)}: {states}')
+        home = f", home of the Gems {view.home_of}" if view.home_of else ""
+        title = f'"{cut(view.title, 60)}"{home}{_place(view)}'
+        lines.append(f"{view.word} {title}: {states}")
     return "\n".join(lines) or "No session is running."
 
 
@@ -313,7 +337,7 @@ def _no_channel(name: str, there: Iterable[str]) -> NotFoundError:
 
 
 def _channel_line(row: dict[str, Any]) -> str:
-    when = datetime.fromtimestamp(float(row.get("ts") or 0)).strftime("%Y-%m-%d %H:%M")
+    when = minute(float(row.get("ts") or 0))
     head = (
         f"[{when}] {row.get('sender') or ''} #{short_id(row.get('message_id') or '')}"
     )
@@ -365,10 +389,37 @@ def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
 
 
 def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
-    """The saved sessions that fit, without ``own``, the one the caller lives in."""
+    lines = _saved_lines(reach, search, project, own)
+    return "\n".join(lines) or "No saved session fits."
+
+
+def _saved_lines(
+    reach: Reach,
+    search: str,
+    project: str | None,
+    own: str,
+    since: float | None = None,
+) -> list[str]:
+    """The saved sessions that fit, without ``own``, the one the caller lives in.
+
+    With ``since`` only those that something happened in after it.
+    """
     index = saved_sessions(reach)
     view, locations = session_scope(index, project, user_id=reach.user_id)
-    page = index.list(search=search, limit=LISTED, locations=locations)
+    marks = marks_now(index, reach.user_id)
+    only, put_away = Only(since=since), 0
+    if not search and marks.hidden:
+        rows = index.matching(locations=locations, only=only)
+        away = out_of_sight(marks.hidden, rows, ())
+        put_away = sum(row["name"] in away for row in rows)
+        only = replace(only, without=away)
+    page = index.list(
+        search=search,
+        limit=LISTED,
+        locations=locations,
+        only=only,
+        first=() if search else marks.pinned,
+    )
     lines, passed = [], 0
     for row in page.rows:
         if row["name"] == own:
@@ -381,19 +432,17 @@ def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         on = _on(normalize_node(row.get("node_id")))
         where = f" [{place['name']}{on}]" if place.get("name") else ""
-        when = _local_minute(str(row.get("last_active") or ""))
-        lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
+        when = minute(str(row.get("last_active") or ""))
+        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        marked = "".join(f" ({flag})" for flag, names in flags if row["name"] in names)
+        lines.append(f'{row["name"]} "{title}"{marked}{where} {when}: {about}')
     if (more := page.total - passed - len(lines)) > 0:
         lines.append(f"({more} more; search for words to find them)")
-    return "\n".join(lines) or "No saved session fits."
-
-
-def _local_minute(stamp: str) -> str:
-    """An ISO time as a clock on this machine shows it."""
-    try:
-        return datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return stamp[:16]
+    if put_away:
+        lines.append(
+            f"({put_away} more that the user put away; a search finds them, too)"
+        )
+    return lines
 
 
 def _catalog() -> str:
@@ -408,7 +457,7 @@ def _catalog() -> str:
 def _projects(reach: Reach, live: list[tuple[str, str]]) -> str:
     lines = [
         f"{row['name']}: {row['path']}{_on(row['node'])}, "
-        f"{max(row['session_count'], row['running_count'])} sessions"
+        f"{row['session_count']} sessions"
         for row in projects(reach, live)
     ]
     return "\n".join(lines) or "No project is known yet."
@@ -421,4 +470,4 @@ def _project_id(reach: Reach, name: str, live: list[tuple[str, str]]) -> str | N
     return None
 
 
-__all__ = ["creature_state", "cut", "look", "member_line"]
+__all__ = ["creature_state", "cut", "glance", "look", "member_line"]

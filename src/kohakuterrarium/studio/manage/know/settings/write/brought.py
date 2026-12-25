@@ -6,15 +6,18 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from kohakuterrarium.core.config.mcp_shapes import known_entry
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.packages.installed.report import Report
+from kohakuterrarium.packages.locations import installed_name
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.studio.catalog.packages.packages import (
-    install_package_op,
+    SKIPPED,
+    install_and_tell,
     installs_again,
     list_installed_packages,
     normalize_package_name,
     uninstall_package_op,
-    untried_note,
     update_package_op,
 )
 from kohakuterrarium.studio.identity.mcp.record import MCPServerRequest
@@ -68,31 +71,37 @@ def _install(source: Any) -> Changed:
         raise InvalidRequestError("'install' names the package or its address")
     known = {p["name"]: p["version"] for p in list_installed_packages()}
     before = {name: installs_again(name) for name in known}
-    name = install_package_op(source)
+    done = install_and_tell(source)
+    name = done.name
     back = {"install": before[name]} if before.get(name) else None
     if name not in known:
         back = {"remove": name}
-    return Changed(
-        name, str(known.get(name, ABSENT)), _version(name), back, untried_note(name)
-    )
+    was, note = str(known.get(name, ABSENT)), "\n".join(done.notes)
+    return Changed(name, was, _version(name), back, note)
 
 
 def _update(target: Any) -> Changed | None:
-    name = normalize_package_name(str(target or ""))
+    name = _name_of(target)
     was, before = _version(name), installs_again(name)
     code, message = update_package_op(name)
-    if code or message.startswith("Skipped"):
+    first, _, note = message.partition("\n")
+    if first.startswith(SKIPPED) or (code and not first.startswith("Updated")):
         raise InvalidRequestError(message)
-    note = "\n".join(message.splitlines()[1:])
     back = {"install": before} if before else None
     now = _version(name)
-    if was == now:
+    if was == now and not note:
         return None
     return Changed(name, was, now, back, note)
 
 
-def _remove(target: Any) -> Changed:
+def _name_of(target: Any) -> str:
+    """The name under which the package that ``target`` means is installed."""
     name = normalize_package_name(str(target or ""))
+    return installed_name(name) or name
+
+
+def _remove(target: Any) -> Changed:
+    name = _name_of(target)
     package = _installed(name)
     if package is None:
         raise NotFoundError(f"No package {name!r} is installed")
@@ -106,7 +115,9 @@ def _remove(target: Any) -> Changed:
             if kept
             else "It was copied from a folder, and that folder installs it again."
         )
-    uninstall_package_op(name)
+    report = Report()
+    uninstall_package_op(name, report=report)
+    note = "\n".join([*([note] if note else []), *report.notes])
     back = {"install": before} if before else None
     return Changed(name, str(package["version"]), ABSENT, back, note)
 
@@ -114,7 +125,7 @@ def _remove(target: Any) -> Changed:
 PACKAGES = _actions(
     {
         "install": (
-            "@NAME from the library, @NAME@VERSION, or a git address",
+            "@NAME from the library, @NAME@VERSION, a git address, or a zip file",
             _install,
         ),
         "update": ("the name of an installed package", _update),
@@ -185,6 +196,8 @@ def _add_server(given: Any) -> Changed | None:
     if not isinstance(given, dict) or not given.get("name"):
         raise InvalidRequestError("'add' is an object with the 'name' of the server")
     known = find_server(str(given["name"]))
+    if known is None:
+        given = known_entry(given)
     try:
         server = MCPServerRequest(**{**(known or {}), **given}).model_dump()
     except ValidationError as exc:
@@ -237,12 +250,12 @@ MCP = _actions(
     {
         "add": (
             "an object: name; command and args, or transport (streamable_http, sse) "
-            "and url; env, headers, connect_timeout. For a server that is there it changes these",
+            "and url; env, headers, cwd, connect_timeout. For a server that is there it changes these",
             _add_server,
         ),
         "remove": ("the name of a server", _remove_server),
     },
-    "Creatures that start from now on can use it.",
+    "Running creatures follow with their next message.",
 )
 
 __all__ = ["MARKETPLACES", "MCP", "PACKAGES"]

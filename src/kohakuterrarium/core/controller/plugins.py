@@ -4,8 +4,7 @@ import importlib
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.commands.base import Command
-from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.modules.plugin.dispatch import call_method, checked
+from kohakuterrarium.core.loader import make_instance
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.limits import limits_of, runs_code
@@ -34,33 +33,14 @@ async def run_post_llm_call_chain(
         return
     last = controller.conversation.get_last_assistant_message()
     original = last.get_text_content() if last else ""
-    current = original
-    edited_by: list[str] = []
-    base_method = getattr(BasePlugin, "post_llm_call", None)
-
-    for plugin in plugins._applicable_plugins():
-        method = getattr(type(plugin), "post_llm_call", None)
-        if method is None or method is base_method:
-            continue
-        try:
-            rewritten = await call_method(
-                plugin,
-                "post_llm_call",
-                messages,
-                current,
-                controller._last_usage or {},
-                model=getattr(controller.llm, "model", ""),
-            )
-            rewritten = checked("post_llm_call", rewritten)
-        except Exception as e:
-            plugins.hook_failed(plugin, "post_llm_call", e)
-            continue
-        if rewritten is not None and rewritten != current:
-            current = rewritten
-            edited_by.append(getattr(plugin, "name", "?"))
-
+    current, edited_by = await plugins.rewrite_answer(
+        messages,
+        original,
+        controller._last_usage or {},
+        getattr(controller.llm, "model", ""),
+    )
     if edited_by and current != original and last is not None:
-        last.content = current
+        last.content = controller.rewritten_answer = current
         _emit_edit_marker(controller, original, current, edited_by)
 
 
@@ -236,7 +216,7 @@ def _load_one_package_command(
         ):
             logger.info("Command left out: it runs code", command=name)
             return
-        cmd = cls()
+        cmd = make_instance(cls, {})
     except Exception as e:
         logger.warning(
             "Failed to load package command",

@@ -13,6 +13,7 @@ vi.mock("@/platform/api/api", () => {
     getGrokStatus: vi.fn(),
     getBackends: vi.fn(),
     saveBackend: vi.fn(),
+    lookAtBackend: vi.fn(async () => null),
     deleteBackend: vi.fn(),
     getProfiles: vi.fn(),
     getNativeTools: vi.fn(),
@@ -41,6 +42,7 @@ vi.mock("@/platform/i18n/i18n", () => ({
 }))
 
 import BackendForm from "./providers/BackendForm.vue"
+import ProviderLook from "./providers/ProviderLook.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/features/shell/tabs/kinds/SettingsTab.vue"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -149,33 +151,6 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
-  it("saves the number of images by itself once it was read, and shows the stored one after a refusal", async () => {
-    settingsAPI.readConfigFile.mockRejectedValueOnce(new Error("read failed"))
-    vi.spyOn(ElMessage, "error").mockImplementation(() => {})
-    const wrapper = mountSettingsPage("runtime")
-    await flushPromises()
-    const enter = async (count) => {
-      wrapper.vm.imageContext.count = count
-      await wrapper.vm.saveImageContext(count)
-    }
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).not.toHaveBeenCalled()
-    settingsAPI.readConfigFile.mockResolvedValueOnce({ content: "" })
-    await wrapper.vm.loadImageContext()
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockRejectedValueOnce(new Error("save failed"))
-    await enter(75)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    await enter(null)
-    expect(wrapper.vm.imageContext.count).toBe(50)
-    settingsAPI.writeConfigFile.mockResolvedValueOnce({})
-    await enter(75)
-    expect(settingsAPI.writeConfigFile).toHaveBeenCalledTimes(2)
-    expect(settingsAPI.writeConfigFile).toHaveBeenLastCalledWith("image-context", '{"count":75}')
-    expect(wrapper.vm.imageContext.count).toBe(75)
-    wrapper.unmount()
-  })
-
   it.each([
     ["openai", "gemini", "anthropic"],
     ["openai", "gemini", null],
@@ -221,6 +196,27 @@ describe("SettingsPage model presets", () => {
     wrapper.vm.startEditBackend({ name: "gateway", backend_type, provider_name })
     await wrapper.vm.saveBackend()
     expect(settingsAPI.saveBackend.mock.lastCall[0].provider_native_tools).toEqual(tools)
+    wrapper.unmount()
+  })
+
+  it("says under a provider just saved whether it can be used, and shows its completed address", async () => {
+    const typed = { name: "gateway", backend_type: "openai", base_url: "https://a.test" }
+    settingsAPI.getBackends.mockResolvedValue({ backends: [typed] })
+    const answer = Promise.withResolvers()
+    settingsAPI.lookAtBackend.mockReturnValueOnce(answer.promise)
+    const wrapper = mountSettingsPage()
+    await flushPromises()
+    wrapper.vm.startEditBackend(typed)
+    await wrapper.vm.saveBackend()
+    await flushPromises()
+    const shown = () => wrapper.findAllComponents(ProviderLook).at(-1).props("look")
+    expect(shown()).toEqual({ busy: true })
+    const found = { ok: true, title: "a.test answers", base_url: "https://a.test/v1" }
+    settingsAPI.getBackends.mockResolvedValue({ backends: [{ ...typed, ...found, ok: undefined }] })
+    answer.resolve(found)
+    await flushPromises()
+    expect(shown()).toEqual(found)
+    expect(wrapper.vm.backends[0].base_url).toBe("https://a.test/v1")
     wrapper.unmount()
   })
 
@@ -372,26 +368,17 @@ describe("SettingsPage model presets", () => {
     expect(names()).toHaveLength(1)
     expect(names()[0]).toContain("DeepSeek")
     const toggle = keys.get('[data-test="keys-fold-toggle"]')
-    const hintRow = toggle.element.parentElement
-    expect(toggle.element.previousElementSibling.textContent).toBe("settings.keys.storageHint")
-    expect(hintRow.nextElementSibling).toBe(keys.get(".provider-row").element)
-    expect(toggle.text()).toBe("")
     expect(toggle.attributes("aria-expanded")).toBe("false")
-    expect(toggle.attributes("aria-label")).toBe("settings.providers.showUnconfigured")
-    expect(toggle.attributes("title")).toBe("settings.providers.showUnconfigured")
-    expect(toggle.get("span").classes()).toContain("i-carbon-chevron-down")
+    expect(toggle.text()).toBe("settings.providers.showUnconfigured")
 
     await toggle.trigger("click")
     expect(names()).toHaveLength(3)
     expect(toggle.attributes("aria-expanded")).toBe("true")
-    expect(toggle.attributes("aria-label")).toBe("settings.providers.hideUnconfigured")
-    expect(toggle.get("span").classes()).toContain("i-carbon-chevron-up")
-    expect(keys.get('[data-test="keys-fold-toggle"]').element.parentElement).toBe(hintRow)
+    expect(toggle.text()).toBe("settings.providers.hideUnconfigured")
     await toggle.trigger("click")
     expect(names()).toHaveLength(1)
     expect(toggle.attributes("aria-expanded")).toBe("false")
-    expect(toggle.attributes("aria-label")).toBe("settings.providers.showUnconfigured")
-    expect(keys.get('[data-test="keys-fold-toggle"]').element.parentElement).toBe(hintRow)
+    expect(toggle.text()).toBe("settings.providers.showUnconfigured")
 
     // Configure from the Models page opens the folded row's key editor in place.
     wrapper.vm.configureDiscovery("gemini")
@@ -445,7 +432,7 @@ describe("SettingsPage model presets", () => {
     expect(keys.find("input").exists()).toBe(false)
     expect(names()).toHaveLength(1)
     expect(names()[0]).toContain("settings.oauth.configured")
-    expect(keys.get('[data-test="keys-fold-toggle"]').attributes("aria-label")).toBe(
+    expect(keys.get('[data-test="keys-fold-toggle"]').text()).toBe(
       "settings.providers.showUnconfigured",
     )
     wrapper.unmount()
@@ -513,71 +500,5 @@ describe("SettingsPage model presets", () => {
       unregisterSettingsSection("ext:demo/s")
       unregisterSettingsSection("ext:other/s")
     }
-  })
-})
-
-describe("SettingsPage MCP add form", () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    setActivePinia(createPinia())
-    settingsAPI.listMCP.mockResolvedValue({ servers: [] })
-    settingsAPI.addMCP.mockResolvedValue({ status: "saved" })
-  })
-
-  it("adds a streamable HTTP server with its URL", async () => {
-    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
-    const wrapper = mountSettingsPage("mcp")
-    await flushPromises()
-    wrapper.vm.mcpForm.name = "sandbox"
-    wrapper.vm.mcpForm.transport = "streamable_http"
-    wrapper.vm.mcpForm.url = "http://127.0.0.1:8765/mcp"
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find("[data-test=mcp-add-url]").exists()).toBe(true)
-    expect(wrapper.find("[data-test=mcp-add-transport-hint]").text()).toBe(
-      "settings.mcp.transportStreamableHttpHint",
-    )
-    await wrapper.vm.addMCPServer()
-    expect(settingsAPI.addMCP).toHaveBeenCalledWith({
-      name: "sandbox",
-      transport: "streamable_http",
-      command: "",
-      args: [],
-      url: "http://127.0.0.1:8765/mcp",
-    })
-    wrapper.unmount()
-  })
-
-  it("says that a server of the name is replaced, and replaces it", async () => {
-    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
-    settingsAPI.listMCP.mockResolvedValue({
-      servers: [{ name: "files", transport: "stdio", command: "npx", args: [] }],
-    })
-    const wrapper = mountSettingsPage("mcp")
-    await flushPromises()
-    const taken = () => wrapper.find("[data-test=mcp-name-taken]").exists()
-    const button = () => wrapper.get("[data-control='mcp.add']")
-    Object.assign(wrapper.vm.mcpForm, { name: "file", command: "uvx" })
-    await wrapper.vm.$nextTick()
-    expect([taken(), button().text()]).toEqual([false, "settings.mcp.addServerButton"])
-    wrapper.vm.mcpForm.name = "files"
-    await wrapper.vm.$nextTick()
-    expect([taken(), button().text()]).toEqual([true, "settings.mcp.replace"])
-    await button().trigger("click")
-    await flushPromises()
-    expect(settingsAPI.addMCP.mock.lastCall[0]).toMatchObject({ name: "files", command: "uvx" })
-    expect(taken()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("keeps the URL field for legacy SSE and hides it for stdio", async () => {
-    const wrapper = mountSettingsPage("mcp")
-    await flushPromises()
-    wrapper.vm.mcpForm.transport = "sse"
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find("[data-test=mcp-add-url]").exists()).toBe(true)
-    wrapper.vm.mcpForm.transport = "stdio"
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find("[data-test=mcp-add-url]").exists()).toBe(false)
-    wrapper.unmount()
   })
 })

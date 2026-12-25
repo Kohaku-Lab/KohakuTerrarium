@@ -133,29 +133,29 @@ def test_a_missing_testing_package_ends_the_process(monkeypatch, script):
 def test_models_are_built_only_behind_the_factories():
     """A new builder or a new importer of a factory must join the switch."""
     builders, importers = set(), set()
-    named = modules_naming("Provider(", "kohakuterrarium.bootstrap.llm")
+    makers = {"kohakuterrarium.bootstrap.llm", "kohakuterrarium.llm.create"}
+    named = modules_naming("Provider(", *makers)
     for module, _path, tree in named:
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 name = getattr(node.func, "id", getattr(node.func, "attr", ""))
                 if name.endswith("Provider") and name[0].isupper():
                     builders.add(module)
-            if (
-                isinstance(node, ast.ImportFrom)
-                and node.module == "kohakuterrarium.bootstrap.llm"
-            ):
+            if isinstance(node, ast.ImportFrom) and node.module in makers:
                 importers |= {
                     (module, a.name) for a in node.names if a.name in FACTORIES
                 }
     own_forks = {m for m in builders if m.startswith("kohakuterrarium.llm.")}
-    # ``agent_init`` and ``agent.model`` make only the placeholder without a model.
+    # These three make only the placeholder without a model.
     assert builders - own_forks == {
         "kohakuterrarium.bootstrap.llm",
         "kohakuterrarium.bootstrap.agent_init",
         "kohakuterrarium.core.agent.model",
+        "kohakuterrarium.package_check.configs",
     }
-    behind = {t for t in LLM_FACTORY_TARGETS if t[0] != "kohakuterrarium.bootstrap.llm"}
-    assert importers == behind
+    # The factories themselves stand in their own modules.
+    made = {(maker, name) for maker in makers for name in FACTORIES}
+    assert importers - made == set(LLM_FACTORY_TARGETS) - made
 
 
 def test_no_external_agent_is_bound_while_models_are_scripted(monkeypatch):

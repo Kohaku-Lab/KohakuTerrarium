@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, watch } from "vue"
 
+import { olderPackageOf } from "@/features/models/inventory/olderPackage"
 import { useSharedT } from "@/platform/i18n/sharedT.js"
 import {
   bindProviderPresets,
@@ -10,12 +11,13 @@ import {
 // Discovery is an optional host capability. Only the provider being viewed
 // contacts its upstream, and only an explicit save can create a preset.
 // Catalogs come from the shared provider-models cache: cached rows show at
-// once and a stale list revalidates in the background. A provider opens on its saved
-// models where the user has some, with `savedFirst` where KT has any.
-export function useSwitcherCatalog(inventory, open, provider, savedFirst = false) {
+// once and a stale list revalidates in the background. A provider opens on the models
+// KT has for it, and on its own list where KT has none.
+export function useSwitcherCatalog(inventory, open, provider) {
   const t = useSharedT()
   const { catalog: api, models: presets, hasLoaded } = inventory
-  const providers = ref([])
+  const known = ref([])
+  const providers = computed(() => known.value.filter((b) => b.model_discovery))
   const entry = shallowRef(null)
   const rows = computed(() =>
     bindProviderPresets(
@@ -38,11 +40,7 @@ export function useSwitcherCatalog(inventory, open, provider, savedFirst = false
     get: () =>
       sourceOverride.value ??
       (hasLoaded?.value === false ||
-        presets.value.some(
-          (p) =>
-            (p.provider || p.login_provider) === provider.value &&
-            (savedFirst || p.source === "user"),
-        )),
+        presets.value.some((p) => (p.provider || p.login_provider) === provider.value)),
     set: (saved) => {
       sourceOverride.value = saved
     },
@@ -51,6 +49,8 @@ export function useSwitcherCatalog(inventory, open, provider, savedFirst = false
   const refreshIndex = ref(0)
   const retryProviders = ref(0)
   const backend = computed(() => providers.value.find((b) => b.name === provider.value))
+  // A provider without a list may come from a package that is behind.
+  const behind = computed(() => olderPackageOf(known.value, provider.value))
   const visible = computed(() => Boolean(backend.value) && !showSaved.value)
   const selected = computed(() => rows.value.find((row) => row.id === selectedId.value))
 
@@ -63,12 +63,12 @@ export function useSwitcherCatalog(inventory, open, provider, savedFirst = false
       })
       providersError.value = ""
       if (!isOpen || !api) {
-        providers.value = []
+        known.value = []
         return
       }
       try {
         const { backends } = await api.getBackends()
-        if (current) providers.value = backends.filter((b) => b.model_discovery)
+        if (current) known.value = backends
       } catch (cause) {
         if (current)
           providersError.value = cause?.response?.data?.detail || t("switcher.catalogsFailed")
@@ -104,6 +104,7 @@ export function useSwitcherCatalog(inventory, open, provider, savedFirst = false
   return {
     providers,
     backend,
+    behind,
     visible,
     showSaved,
     selectedId,

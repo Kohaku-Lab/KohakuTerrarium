@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import (
     find_version,
@@ -84,7 +84,7 @@ def _read(path: Path, read: Callable[[SessionStore, Path], _T]) -> _T:
     """Read the session at ``path`` through the store that writes it, or its file."""
     if (asked := _ask_running(path, read)) is not None:
         return asked.result()
-    store = SessionStore.open_readonly(path)
+    store = SessionStore.open_readonly(path, snapshot=True)
     try:
         return read(store, path)
     finally:

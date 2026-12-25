@@ -15,7 +15,6 @@ from kohakuterrarium.bootstrap import llm as bootstrap_llm
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.events import (
-    TriggerEvent,
     create_tool_complete_event,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -223,7 +222,7 @@ class TestBatchingInvariants:
             await agent.stop()
 
     async def test_mixed_busy_batch_one_banner_and_queue_drains(self, make_agent):
-        # tool_complete + subagent_output + user_input arriving DURING a
+        # Results of a tool and a sub-agent, and a message, arriving DURING a
         # turn fold into it: one combined delivery banner for the two
         # completions, and all three reach the conversation in the turn.
         started = asyncio.Event()
@@ -260,7 +259,7 @@ class TestBatchingInvariants:
                 create_tool_complete_event(job_id="grep_1", content="hits")
             )
             await agent.inject_event(
-                TriggerEvent(type="subagent_output", content="sub", job_id="agent_2")
+                create_tool_complete_event(job_id="agent_2", content="sub")
             )
             await agent.inject_input("also this", source="web")
             release.set()

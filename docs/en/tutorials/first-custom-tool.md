@@ -65,13 +65,15 @@ from kohakuterrarium.modules.tool.base import (
 class WordCountTool(BaseTool):
     """Count the words in a string."""
 
+    changes_nothing = True
+
     @property
     def tool_name(self) -> str:
         return "wordcount"
 
     @property
     def description(self) -> str:
-        # One line; goes straight into the system prompt.
+        # One line: what the model reads when it decides whether to call this.
         return "Count the words in a given piece of text."
 
     @property
@@ -109,6 +111,8 @@ Key points:
   it to build the tool schema the LLM sees.
 - `_execute` is async. Return a `ToolResult`. `output` is either a
   string or a list of `ContentPart` for multimodal results.
+- `changes_nothing = True` says that the tool only reads or computes. Without it KT
+  [asks you](../guides/asking-before-changes.md) before each call.
 - If your tool needs working directory / session / memory, set
   `needs_context = True` on the class and accept `context` as a
   keyword argument in `_execute`. See

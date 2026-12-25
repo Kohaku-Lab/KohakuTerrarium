@@ -54,6 +54,8 @@ studio/
 │                              adjust (settings; know/settings/write says how each is changed); its
 │                              list (record/), what it hears (watch/), letters, and sessions that
 │                              run on other machines (afar/)
+├── raising/                   a creature being made: its trial, and the keeper that builds it
+│                              (see raising/README.md)
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)
@@ -64,7 +66,7 @@ studio/
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
     ├── creature/              command, model, modules, plugins, runtime, state
-    ├── sessions/              start, stopping, members, moving, recipe, reading, editing, ...
+    ├── sessions/              start, stopping, reading, ... ; changing/ = members, folder, wiring, configs
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     ├── files/                 actions (files.*: list, read, change, send), access, conversation
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/

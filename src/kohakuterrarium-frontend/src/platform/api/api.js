@@ -1,7 +1,7 @@
 /**
  * API client for KohakuTerrarium backend.
  *
- * The ``baseURL`` is resolved dynamically per request:
+ * The address is resolved dynamically per request:
  *
  *   - **same-origin mode** (default, ``kt serve`` / web build): the
  *     hosts store has no active host; we send relative ``/api/...``
@@ -33,7 +33,7 @@
  * the LoginPane, ``admin`` opens the admin-token modal, then the original
  * request is retried.
  *
- * Resolution happens in an axios request interceptor so the SAME
+ * Resolution happens in a request interceptor so the SAME
  * ``api`` instance works for every consumer — no plumbing through
  * route components.  Components that need to react to host changes
  * subscribe to ``useHostsStore()`` directly.
@@ -44,8 +44,6 @@
  * app), and also keeps SSR / test bootstraps happy.
  */
 
-import axios from "axios"
-
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import {
@@ -55,15 +53,20 @@ import {
   mcpProbeTimeout,
   nodeProxiedTimeout,
 } from "@/platform/api/apiDeadlines"
+import { createClient, sendByFetch } from "@/platform/api/client"
+import { askingAgain } from "@/platform/api/deadReads"
 import { hostHeaders } from "@/platform/api/hostHeaders"
+import { requestBegins } from "@/platform/api/lineUse"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
+import { keepPrefsOn } from "@/platform/prefs/uiPrefs"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumeProgress"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
+import { doubtServer, heardServer } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 function encodeTarget(target) {
@@ -132,9 +135,13 @@ async function followOperation(config, onStatus) {
   return response
 }
 
-/** Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``. */
+/**
+ * Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``.
+ * ``onStatus`` hears how far a post is.
+ */
 export const detached = {
-  post: (url, data, config = {}) => followOperation({ ...config, method: "post", url, data }),
+  post: (url, data, config = {}, onStatus) =>
+    followOperation({ ...config, method: "post", url, data }, onStatus),
   delete: (url, config = {}) => followOperation({ ...config, method: "delete", url }),
 }
 
@@ -171,11 +178,33 @@ async function followResume(sessionName, body, onProgress) {
   }
 }
 
-// ``baseURL`` stays empty so the interceptor controls every URL.
-const api = axios.create({
-  baseURL: "",
-  timeout: 30000,
+const api = createClient({ timeout: 30000, adapter: askingAgain(sendByFetch) })
+
+/** A request without an answer after this lets the page look whether the server is there. */
+const LATE_MS = 6000
+const LATE_KEY = "__kt_late"
+const ENDED_KEY = "__kt_ended"
+
+api.interceptors.request.use((config) => {
+  config[LATE_KEY] = setTimeout(doubtServer, LATE_MS)
+  config[ENDED_KEY] = requestBegins()
+  return config
 })
+const settled = (config, answer) => {
+  clearTimeout(config?.[LATE_KEY])
+  config?.[ENDED_KEY]?.()
+  if (answer) heardServer()
+}
+api.interceptors.response.use(
+  (answer) => {
+    settled(answer.config, answer)
+    return answer
+  },
+  (error) => {
+    settled(error.config, error.response)
+    return Promise.reject(error)
+  },
+)
 
 /** The path a request was asked for, which a retry starts from again. */
 const PATH_KEY = "__kt_path"
@@ -516,10 +545,10 @@ export const terrariumAPI = {
     return withBranchPaths(data)
   },
 
-  /** `sendNow`: the turn makes way for a waiting message, so the creature returns to it. */
-  async interruptCreature(id, name, { sendNow = false } = {}) {
+  /** `sendNow`: the turn makes way for the waiting message of that id; the creature returns to it. */
+  async interruptCreature(id, name, { sendNow = "" } = {}) {
     const url = `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`
-    const { data } = await (sendNow ? api.post(url, { send_now: true }) : api.post(url))
+    const { data } = await (sendNow ? api.post(url, { send_now: sendNow }) : api.post(url))
     return data
   },
 
@@ -647,6 +676,14 @@ export const terrariumAPI = {
   async withdrawInput(id, name, eventId) {
     const { data } = await api.delete(
       `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
+    )
+    return data
+  },
+
+  /** Take the answer to a question out of the messages that wait for a machine. */
+  async withdrawAnswer(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/answers/${encodeTarget(eventId)}`,
     )
     return data
   },
@@ -1054,9 +1091,31 @@ export const sessionAPI = {
     return data
   },
 
-  /** Conversations that are still open, whether live or dormant; `running` gives the live ones. */
-  async listOpen({ running = false } = {}) {
-    const { data } = await api.get("/sessions/open", running ? { params: { running } } : undefined)
+  /**
+   * Conversations that are still open, whether live or dormant; `running` gives the live ones.
+   * With the mark `since` the answer is what changed, `{mark, whole, rows, gone}`, or of an older
+   * server the whole list. `told`: the change feed has said that something did.
+   */
+  async listOpen(ask = {}) {
+    const { data } = await api.get("/sessions/open", { params: ask })
+    return data
+  },
+
+  /** `{open, projects, recent}`: what a page that begins reads of the session files. */
+  async sidebar() {
+    const { data } = await api.get("/sidebar")
+    return data
+  },
+
+  /** The names of the sessions the user `pinned`, and of those put away (`hidden`). */
+  async getMarks() {
+    const { data } = await api.get("/sessions/marks")
+    return data
+  },
+
+  /** Set `pinned` or `hidden` of the sessions `names`; answers with all marks. */
+  async setMarks(names, changes) {
+    const { data } = await api.put("/sessions/marks", { names, ...changes })
     return data
   },
 
@@ -1159,8 +1218,22 @@ export const sessionAPI = {
     sort = "last_active",
     order = "",
     project = "",
+    after = "",
+    before = "",
+    creature = "",
+    gems = true,
+    read = false,
+    hidden = true,
+    pinnedFirst = false,
   } = {}) {
     const params = { limit, offset }
+    if (!hidden) params.hidden = false
+    if (pinnedFirst) params.pinned_first = true
+    if (after) params.after = after
+    if (before) params.before = before
+    if (creature) params.creature = creature
+    if (!gems) params.gems = false
+    if (read) params.read = true
     if (search) params.search = search
     if (refresh) params.refresh = true
     if (configType) params.config_type = configType
@@ -1171,6 +1244,32 @@ export const sessionAPI = {
       params,
       ...(refresh ? { timeout: SLOW_READ_TIMEOUT_MS } : {}),
     })
+    return data
+  },
+
+  /** What the list can be narrowed to: `{ oldest, creatures: [{ name, count }] }`. */
+  async choices() {
+    const { data } = await api.get("/sessions/choices")
+    return data
+  },
+
+  /** Save a session file, or the archive of one with its pictures; resolves to `{ name }`. */
+  async importFile(file) {
+    const { data } = await api.post("/sessions/import", file, {
+      params: { name: file.name },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+
+  /** Copy a session up to the end of `turn` of `agent` into a new one; resolves to its `{ name }`. */
+  async forkAfter(sessionName, { turn, agent, branch }) {
+    const { data } = await api.post(
+      `/sessions/${encodeTarget(sessionName)}/fork`,
+      { at_turn: turn, agent, branch },
+      { timeout: SLOW_READ_TIMEOUT_MS },
+    )
     return data
   },
 
@@ -1343,6 +1442,22 @@ export const sessionAPI = {
     return data
   },
 
+  /** What deleting several sessions in one go concerns. */
+  async describeDeletions(names) {
+    const { data } = await api.post("/sessions/deletion", { names })
+    return data
+  },
+
+  /**
+   * Delete several sessions as `delete` does; answers which are gone and which `failed`.
+   * `onStatus` gets the running operation, with its `done` of `total` once it knows them.
+   */
+  async deleteSeveral(names, { artifacts = false } = {}, onStatus) {
+    const body = { names, artifacts }
+    const { data } = await detached.post("/sessions/delete", body, {}, onStatus)
+    return data
+  },
+
   /** What deleting a session concerns: its other files, its pearls, its machine. */
   async describeDeletion(sessionName) {
     const { data } = await api.get(`/sessions/${sessionName}/deletion`, { params: { team: true } })
@@ -1358,6 +1473,18 @@ export const sessionAPI = {
   /** Name a session; empty clears the name. */
   async setTitle(sessionName, title) {
     const { data } = await api.put(`/sessions/${sessionName}/title`, { title })
+    return data
+  },
+
+  /** What became of the work its open proposals hand in: `{[id]: {in} | {gone}}`. */
+  async questionsSince(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/questions/since`)
+    return data.since
+  },
+
+  /** Say "no, or not now" to an open question; the session is not started for it. */
+  async declineQuestion(sessionName, id) {
+    const { data } = await api.post(`/sessions/${sessionName}/questions/${id}/decline`)
     return data
   },
 
@@ -1478,6 +1605,11 @@ export const sessionAPI = {
     const params = new URLSearchParams({ format })
     if (agent) params.set("agent", agent)
     return `/api/sessions/${encodeURIComponent(sessionName)}/export?${params.toString()}`
+  },
+
+  /** The address of a session to give to somebody: its file, with its pictures if it has any. */
+  wholeFileUrl(sessionName) {
+    return `/api/sessions/${encodeURIComponent(sessionName)}/file?whole=true`
   },
 
   /** The address of a saved session's file as it is, also when it is damaged. */
@@ -1646,6 +1778,16 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
+  /** Whether the address and key of a provider, and its `model`, are right; null when it has no address. */
+  async lookAtBackend(name, model = "") {
+    const url = `/settings/backends/${encodeURIComponent(name)}/look`
+    const { data } = await api.post(
+      url,
+      { model },
+      { params: { lang: useLocaleStore().locale }, timeout: LLM_CALL_TIMEOUT_MS },
+    )
+    return data.look
+  },
   /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
   async deleteBackend(name, { presets = false } = {}) {
     const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {
@@ -1722,16 +1864,21 @@ export const settingsAPI = {
     return data
   },
   // MCP server management
-  async listMCP() {
-    const { data } = await api.get("/settings/mcp")
+  async listMCP(node = "_host") {
+    const { data } = await api.get("/settings/mcp", _nodeQuery(node))
     return data
   },
-  async addMCP(server) {
-    const { data } = await api.post("/settings/mcp", server)
+  /** The servers a pasted text describes, and the places it leaves open; saves nothing. */
+  async readMCP(text) {
+    const { data } = await api.post("/settings/mcp/read", { text })
     return data
   },
-  async removeMCP(name) {
-    const { data } = await api.delete(`/settings/mcp/${name}`)
+  async addMCP(server, node = "_host") {
+    const { data } = await api.post("/settings/mcp", server, _nodeQuery(node))
+    return data
+  },
+  async removeMCP(name, node = "_host") {
+    const { data } = await api.delete(`/settings/mcp/${encodeURIComponent(name)}`, _nodeQuery(node))
     return data
   },
   /**
@@ -1741,18 +1888,22 @@ export const settingsAPI = {
    * @param {string} name
    * @param {object} patch
    */
-  async patchMCP(name, patch) {
-    const { data } = await api.patch(`/settings/mcp/${name}`, patch)
+  async patchMCP(name, patch, node = "_host") {
+    const target = `/settings/mcp/${encodeURIComponent(name)}`
+    const { data } = await api.patch(target, patch, _nodeQuery(node))
     return data
   },
   /**
    * Probe an MCP server: connect, list_tools, disconnect.
-   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds.
-   * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, elapsed_ms: number|null}>}
+   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds; ``changes`` are
+   * tried without being saved.
+   * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, tools: string[], elapsed_ms: number|null}>}
    */
-  async testMCP(name, probeTimeout = null) {
-    const { data } = await api.post(`/settings/mcp/${name}/test`, undefined, {
-      timeout: mcpProbeTimeout(probeTimeout),
+  async testMCP(name, probeTimeout = null, { node = "_host", changes } = {}) {
+    const there = _nodeQuery(node)
+    const { data } = await api.post(`/settings/mcp/${encodeURIComponent(name)}/test`, changes, {
+      ...there,
+      timeout: mcpProbeTimeout(probeTimeout) + (there ? nodeProxiedTimeout(2) : 0),
     })
     return data
   },
@@ -1830,6 +1981,11 @@ export const registryAPI = {
       { name, ...elsewhere(onNode) },
       { timeout: SLOW_READ_TIMEOUT_MS },
     )
+    return data
+  },
+  /** The packages that an update of all brings forward, `{name, version}` each. */
+  async newer() {
+    const { data } = await api.get("/registry/newer")
     return data
   },
   /** Install a package of this KT on the machine `onNode`, as it is here. */
@@ -1981,9 +2137,15 @@ export const extensionsAPI = {
 
 /** Process-wide stats surface (Stats tab). */
 export const statsAPI = {
-  /** @returns {Promise<{count, session_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
+  /** @returns {Promise<{count, session_bytes, old_bytes, search_bytes, artifacts_bytes, total_bytes, oldest_at, newest_at, session_dir}>} */
   async diskUsage() {
     const { data } = await api.get("/sessions/disk-usage")
+    return data
+  },
+
+  /** Tokens and cost from `since` (ISO) on: in total and by session, the largest first. */
+  async usage(since) {
+    const { data } = await api.get("/usage", { params: { since } })
     return data
   },
 
@@ -2134,5 +2296,7 @@ export const nodesAPI = {
     return data
   },
 }
+
+keepPrefsOn(settingsAPI)
 
 export default api

@@ -13,13 +13,15 @@ Reader is assumed to have `src/kohakuterrarium/` open alongside this
 doc. Concept docs under `../concepts/` explain *why*; this explains
 *where*.
 
-Sixteen flows are documented below. They are grouped as:
+The flows below are grouped as:
 
 1. **Agent runtime**: lifecycle, controller loop, tool pipeline,
-   sub-agents, triggers, prompt aggregation, plugins.
+   sub-agents, triggers, prompt aggregation, plugins, waiting for a model
+   service.
 2. **Persistence & memory**: session persistence, compaction.
 3. **Terrarium, Studio & adapters**: graph runtime, channels, environment
-   vs session, Studio management facade, API/CLI adapters, compose algebra, package system, MCP.
+   vs session, Studio management facade, API/CLI adapters, compose algebra,
+   package system, MCP, machines and processes, the server, the kept browser.
 
 A final [Cross-cutting invariants](#cross-cutting-invariants) section
 collects the rules that apply system-wide.
@@ -38,15 +40,11 @@ the Terrarium engine: `Terrarium(pwd=…)` plus `engine.add_creature(…)`
 embedders construct the agent directly with `await Agent.build(…)`.
 
 `Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) runs
-bootstrap in a fixed order: `_init_llm`, `_init_registry`,
-`_init_executor`, `_init_subagents`, `_init_output`, `_init_controller`,
-`_init_input`, `_init_user_commands`, `_init_triggers`. The mixin
-layout is `AgentInitMixin` (`bootstrap/agent_init.py`) + `AgentHandlersMixin`
-(`core/agent/turn/handlers.py`) + `AgentToolsMixin` (`core/agent/tools/dispatch.py`),
-plus `AgentConstructMixin` (`Agent.build` /
-`Agent.from_path`), `AgentTurnMixin` (typed `run` / `run_stream`),
-`AgentExtensionsMixin`, `AgentMessagesMixin`, `AgentModelMixin`,
-`AgentCompactMixin`, `AgentLifecycleMixin`.
+bootstrap in a fixed order: `_init_llm`, `_init_registry`, `_init_executor`,
+`_init_plugins`, `_init_subagents`, `_init_output`, `_init_skills`,
+`_init_controller`, `_init_input`, `_init_user_commands`, `_init_triggers`. The
+class is put together from one mixin per concern; `core/agent/README.md` says
+what each is for.
 
 Registry init has three phases: wire creature-declared tools,
 drop any provider-native tools unsupported by the active provider, then
@@ -79,7 +77,7 @@ for the conceptual picture.
 Everything flows through `TriggerEvent` (`core/events.py`). Fields:
 `type, content, context, timestamp, job_id?, prompt_override?, stackable`.
 Types include `user_input`, `idle`, `timer`, `context_update`,
-`tool_complete`, `subagent_output`, `channel_message`, `monitor`,
+`tool_complete`, `channel_message`, `monitor`,
 `error`, `startup`, `shutdown`.
 
 Every producer hands its event to `agent.post_event(event)`, which puts it
@@ -129,12 +127,14 @@ store, and the agent name.
 
 Three modes:
 
-- **Direct**: awaited in the same turn. Results batch into the next
-  controller feedback event.
-- **Background**: `run_in_background=true` in the tool's result. The
-  task keeps running; completion emits a future `tool_complete` event.
-- **Stateful**: sub-agents and similar long-running handles. Results
-  are stored in `jobs` and retrieved with the `wait` framework command.
+- **Direct**: awaited in the same turn, and what a tool is that names no
+  `execution_mode`. Results batch into the next controller feedback event.
+- **Background**: `run_in_background=true` in the call. The task keeps
+  running; completion emits a future `tool_complete` event. A command
+  (`moves_to_background`) first stays `Executor.start_seconds` in its turn, so
+  that the model reads how it started.
+- **Stateful**: a tool that stays open over several turns. Its end starts no
+  turn by itself.
 
 Invariants (enforced in `core/agent/turn/handlers.py` and
 `core/jobs/executor.py`):
@@ -156,11 +156,12 @@ See [concepts/modules/tool.md](../concepts/modules/tool.md) and
 
 Sub-agents are spawned by `modules/subagent/manager.py:spawn`. A sub-agent
 cannot spawn sub-agents, so there is no depth setting. A new `SubAgent`
-(`modules/subagent/base.py`) reuses the parent's registry, LLM, and
-tool format but maintains its own conversation.
+(`modules/subagent/base.py`) reuses the parent's tools, LLM, and tool format,
+and runs on a `Controller` and an `Executor` of its own. What happens at each
+step, and when it is stopped there, is in `modules/subagent/README.md`.
 
-Completion pushes a `subagent_output` event back to the parent
-controller.
+The result of one in the background reaches the parent as a `tool_complete`
+event, like that of a tool.
 
 Shared iteration budgets are resolved in `SubAgentManager._resolve_child_budget`:
 `budget_allocation` creates a fresh child budget, otherwise `budget_inherit`
@@ -178,7 +179,7 @@ Built-ins: `TimerTrigger`, `SchedulerTrigger`, `ChannelTrigger` and
 `ContextUpdateTrigger`. The `TriggerManager`
 (`core/trigger_manager.py`) keeps a dict of triggers and their
 background tasks. On start, it launches one task per trigger that
-iterates `fire()` and pushes events into the agent's queue. The
+calls `wait_for_trigger()` again and again and pushes events into the agent's queue. The
 `CallableTriggerTool` (`modules/trigger/callable.py`) wraps each universal trigger class so agents can hot-plug
 triggers at runtime.
 
@@ -198,7 +199,7 @@ when the graph changes; a model that has read the prompt is told the difference.
 
 Parts are joined with double newlines. `system.md` must never contain
 the tool list, tool call syntax, or full tool docs; those are
-auto-aggregated or loaded on demand via the `info` framework command.
+auto-aggregated or loaded on demand with the `info` tool.
 
 See [impl-notes/prompt-aggregation.md](../concepts/impl-notes/prompt-aggregation.md).
 
@@ -226,6 +227,18 @@ Packages declare plugins in `kohaku.yaml`; plugins listed in
 
 See [concepts/modules/plugin.md](../concepts/modules/plugin.md).
 
+### 1.8 Waiting for a model service
+
+`llm/recovery/outage.py` tells the faults that pass by themselves (no
+connection, an overloaded service, a rate limit with a known end) from those
+that need somebody (no credit, a wrong key). After a passing one the turn does
+not fail: the creature's `OutageDesk` (`core/outage.py`) holds it, waits longer
+each time and asks again, and creatures of one process that wait for the same
+service take turns. Sub-agents wait at the desk of their creature. Clients read
+the state as the `service_outage` activity and can end the wait or ask at once.
+Time limits on work stand still meanwhile (`utils/work_clock.py`). How long a
+provider is waited for is a setting (`llm/profiles/outage.py`).
+
 ---
 
 ## 2. Persistence & memory
@@ -233,10 +246,13 @@ See [concepts/modules/plugin.md](../concepts/modules/plugin.md).
 ### 2.1 Session persistence
 
 Sessions live in a single `.kohakutr` file backed by KohakuVault
-(SQLite). Tables (`session/store/lifecycle/tables.py`): `meta`, `state`, `events`
+(SQLite), format version 4 (`session/store/lifecycle/version.py`). A file of an
+older format is converted into a new one beside it (`session/migrations/`) and
+stays as it was. Tables (`session/store/lifecycle/tables.py`): `meta`, `state`, `events`
 (append-only), `channels` (message history), `subagents` (snapshots
-before destruction), `jobs`, `messages` (saved conversations in shared
-segments), `history_blocks` (full-text index, built by the first search). Binary artifacts live beside the DB in
+before destruction), `jobs` and `messages` (saved conversations in shared
+segments). The search index is a file of its own in `.kt-search`
+(`session/search/beside.py`). Binary artifacts live beside the DB in
 `<session>.artifacts/` and are managed by `session/store/records/artifacts.py`.
 
 Writes happen on:
@@ -262,18 +278,18 @@ See [impl-notes/session-persistence.md](../concepts/impl-notes/session-persisten
 
 ### 2.2 Context compaction
 
-`core/compact/manager.py:CompactManager` runs after every turn.
-`should_compact(prompt_tokens)` checks whether prompt tokens exceed
-80% of `max_context` (configurable via `compact.threshold` and
-`compact.max_tokens`). On trigger it emits a `compact_start` activity
+`core/compact/manager.py:CompactManager` is asked after every answer and
+at the end of a turn. `should_compact()` checks whether the next request
+exceeds 80% of `max_context` (configurable via `compact.threshold` and
+`compact.max_tokens`). A `CompactRound` (`core/compact/round.py`) emits a `compact_start` activity
 event, spawns a background task that runs the summarizer LLM
 (`core/compact/writing.py`: the model chosen for compaction, else or
 when it fails the creature's own), and
-atomically splices the summary into the conversation *between* turns.
+atomically splices the summary into the conversation.
 The live zone (the last `keep_recent_turns` turns) is never summarized.
 
-The atomic-splice design means the controller never sees messages
-vanish mid-turn. See
+An edit of a summarized message meanwhile gives the summary up, and
+messages added meanwhile stay behind it. See
 [impl-notes/non-blocking-compaction.md](../concepts/impl-notes/non-blocking-compaction.md)
 for the full reasoning.
 
@@ -327,10 +343,10 @@ membership reuse the existing store. `terrarium/session/coord.py`
 implements both branches and emits `TOPOLOGY_CHANGED`
 events.
 
-**Event bus.** `terrarium/events.py:EngineEvent` is the unified
-observable surface. Kinds cover text chunks, channel messages,
-topology changes, session forks, creature lifecycle, processing
-start / end, and errors. `Terrarium.subscribe(filter)` returns an
+**Event bus.** `terrarium/events.py:EngineEvent` tells what happens to the
+structure: topology and wiring changes, creature lifecycle, channel messages,
+Drives, and whether a creature is in a turn. Text, tool activity and errors of
+one creature come through `Creature.run_stream` / `Creature.attach` instead. `Terrarium.subscribe(filter)` returns an
 async iterator over events matching `EventFilter`. Each subscriber
 gets its own queue; cancelling the iterator de-registers.
 
@@ -457,6 +473,43 @@ resources on demand over the same session.
 
 Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http`, `http` / `sse`.
 
+### 3.8 Machines and processes
+
+A `HostNode` (`laboratory/node/host.py`) is the engine of one account, or of a
+server without accounts, and what serves its workers. By default that engine
+runs in a process of its own beside the web server (`laboratory/node/apart/`),
+which starts it again when it dies; both talk over the same line as a host and
+a worker on another computer.
+
+Whoever wants something of a creature asks the `TerrariumService`
+(`terrarium/service/`), which finds the machine it lives on. What runs there is
+an operation of `studio/node/`, registered by name with `@node_op`. A worker
+records its own sessions and the host keeps a copy of each
+(`session/sync.py`), so that it can be read and resumed while the worker is
+away.
+
+See [concepts/laboratory.md](../concepts/laboratory.md).
+
+### 3.9 The server
+
+`api/lifespan.py` starts and stops the parts of a server in one order for every
+mode. `api/account_mode.py` holds what depends on accounts, and turns them on
+or off while the server runs. A module of `api/routes/` declares a `Router` of
+`api/routing.py`: FastAPI analyses its routes at their first request, so that
+several hundred of them do not slow the start.
+
+Every console command begins in `doors.py`, which needs only the standard
+library: an install that is not whole is told in sentences.
+
+### 3.10 The kept browser
+
+The logins of an account live in one browser (`browser/kept/`) that the
+sessions of its creatures share. Each session gets a lease and sees only its
+own tabs. The browser ends with its last session; a session with network rules
+of its own gets a browser of its own.
+
+See `browser/README.md`.
+
 ---
 
 ## Cross-cutting invariants
@@ -478,8 +531,8 @@ something.
 - **Event stackability.** A burst of identical stackable events
   coalesces into one user message; non-stackable events always break a
   batch.
-- **Backpressure.** `controller.push_event` awaits when the queue is
-  full. Runaway triggers get throttled instead of dropping events.
+- **No event is dropped.** The inbox of an agent has no limit; what waits is
+  shown in `agent.waiting_events`.
 - **Terrarium session isolation.** Creatures never touch each other's
   sessions. Shared state goes through `environment.shared_channels`,
   period.

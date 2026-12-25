@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
 import { moduleDescription, modulePresentation } from "./modulePresentation"
 import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
 import { translate } from "@/platform/i18n/i18n"
+import { loadLocale, messages } from "@/platform/i18n/locales"
 import strings from "@/platform/i18n/locales/settingsModules"
+
+beforeAll(() => Promise.all(SUPPORTED_LOCALES.map(loadLocale)))
 
 const tFor = (locale) => (key, params) => translate(locale, key, params)
 
@@ -44,12 +47,14 @@ describe("module settings translations", () => {
       const layout = modulePresentation(module, { backend: "auto" }, t)
       expect(moduleDescription(module, t)).not.toBe(module.description)
       expect(layout.fields.backend.label).toBe(
-        strings[locale]["settings.moduleInfo.plugin.sandbox.backend.label"],
+        messages[locale]["settings.moduleInfo.plugin.sandbox.backend.label"],
       )
       expect(layout.fields.backend.doc).toBe(
-        strings[locale]["settings.moduleInfo.plugin.sandbox.backend.doc"],
+        messages[locale]["settings.moduleInfo.plugin.sandbox.backend.doc"],
       )
-      expect(layout.fields.backend.labels.audit).toBe(strings[locale]["settings.moduleValue.audit"])
+      expect(layout.fields.backend.labels.audit).toBe(
+        messages[locale]["settings.moduleValue.audit"],
+      )
       expect(JSON.stringify(module)).toBe(before)
       expect(layout.fields.future_option).toBeDefined()
     },
@@ -73,21 +78,16 @@ describe("module settings translations", () => {
     }
     const layout = modulePresentation(module, {}, tFor("zh-CN"))
     expect(moduleDescription(module, tFor("zh-CN"))).toBe(module.description)
-    expect(
-      moduleDescription({ type: "tool", name: "image_gen", description: "English" }, tFor("zh-CN")),
-    ).toBe("使用 Codex 生成或编辑图片。")
-    expect(
-      moduleDescription({ type: "plugin", name: "browser", description: "English" }, tFor("zh-CN")),
-    ).toBe("通过 browser_* 工具操作交互式 Chromium 浏览器。")
-    expect(
-      moduleDescription(
-        { type: "plugin", name: "repeat_guard", description: "English" },
-        tFor("zh-CN"),
-      ),
-    ).toBe("拦截使用相同参数反复以相同方式失败的工具调用。")
-    expect(
-      moduleDescription({ type: "plugin", name: "ui.view", description: "English" }, tFor("zh-CN")),
-    ).toBe("允许生物提议视图更改，由用户决定是否应用。")
+    for (const [type, name] of [
+      ["tool", "image_gen"],
+      ["plugin", "browser"],
+      ["plugin", "repeat_guard"],
+      ["plugin", "ui.view"],
+    ]) {
+      const words = messages["zh-CN"][`settings.moduleInfo.${type}.${name}`]
+      expect(words, name).toBeTruthy()
+      expect(moduleDescription({ type, name, description: "English" }, tFor("zh-CN"))).toBe(words)
+    }
     expect(layout.fields.backend).toMatchObject({
       label: "Author's label",
       doc: "Author's help",

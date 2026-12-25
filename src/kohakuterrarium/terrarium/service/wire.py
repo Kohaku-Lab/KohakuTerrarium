@@ -121,6 +121,8 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "capabilities": dict(c.capabilities),
         "place": c.place,
         "screens": list(c.screens),
+        "stopped_drives": list(c.stopped_drives),
+        "pwd": c.pwd,
         **({"prepared": True} if c.prepared else {}),
         **({"guest": dict(c.guest)} if c.guest else {}),
     }
@@ -162,6 +164,8 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         guest=dict(d["guest"]) if d.get("guest") else None,
         place=d.get("place"),
         screens=tuple(str(one) for one in d.get("screens") or ()),
+        stopped_drives=tuple(d.get("stopped_drives") or ()),
+        pwd=str(d.get("pwd") or ""),
         prepared=bool(d.get("prepared")),
     )
 
@@ -179,6 +183,7 @@ def pack_channel_info(c: ChannelInfo) -> dict[str, Any]:
         "creator": c.creator,
         "closed": c.closed,
         "attendance": c.attendance and [list(astuple(one)) for one in c.attendance],
+        "former": list(c.former),
     }
 
 
@@ -191,6 +196,7 @@ def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
         closed=bool(d.get("closed", False)),
         attendance=d.get("attendance")
         and tuple(Attendance(*line) for line in d["attendance"]),
+        former=tuple(d.get("former") or ()),
     )
 
 

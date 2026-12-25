@@ -8,6 +8,7 @@ import os
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import (
@@ -16,6 +17,7 @@ from kohakuterrarium.errors import (
     ProjectsFileError,
 )
 from kohakuterrarium.studio.gems.saved import gems_folder
+from kohakuterrarium.studio.persistence.projects.marks import marks_in
 from kohakuterrarium.studio.persistence.projects.membership import (
     Location,
     ProjectRoot,
@@ -31,10 +33,13 @@ from kohakuterrarium.studio.persistence.projects.paths import (
 )
 from kohakuterrarium.studio.persistence.projects.store import (
     load_document,
-    load_records,
     update_document,
 )
+from kohakuterrarium.studio.persistence.session_index.only import Only
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.raising.record import Records, studio_folder
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -67,28 +72,46 @@ def build_view(
     as empty (found projects only) instead of raising.
     """
     try:
-        records = load_records(user_id)
+        document = load_document(user_id)
+        return _viewer(index, live)(document)
     except ProjectsFileError as exc:
         if strict:
             raise
         logger.warning("Saved projects ignored", error=str(exc), path=exc.path)
-        records = []
-    return _viewer(index, live)(records)
+    return _viewer(index, live)({"projects": []})
 
 
 def _viewer(
     index: SessionIndex, live: LiveLocations
-) -> Callable[[list[dict[str, Any]]], ProjectView]:
-    """Makes the view of saved records over the sessions as they are now.
+) -> Callable[[dict[str, Any]], ProjectView]:
+    """Makes the view of a projects document over the sessions as they are now.
 
-    The folders in which Gems live are no projects.
+    The folders in which Gems live and creatures are tried are no projects, and the
+    conversations Studio keeps for itself are no work in one.
     """
-    return partial(
-        ProjectView,
-        groups=index.location_counts(),
-        live=tuple(live),
-        no_projects=[str(gems_folder(folder)) for folder in index.folders],
+    kept = frozenset(
+        normalize_session_stem(Path(file))
+        for folder in index.folders
+        for file in Records.at(folder).sessions()
     )
+    made = partial(
+        ProjectView,
+        groups=index.location_counts(Only(without=kept)),
+        live=tuple(live),
+        no_projects=[
+            str(place(folder))
+            for folder in index.folders
+            for place in (gems_folder, studio_folder)
+        ],
+    )
+
+    def view_of(document: dict[str, Any]) -> ProjectView:
+        hidden = marks_in(document).hidden
+        with one_look():
+            away = index.location_counts(Only(names=hidden)) if hidden else None
+            return made(document["projects"], away=away)
+
+    return view_of
 
 
 def list_projects(
@@ -110,7 +133,7 @@ def list_projects(
             return doc
 
         document = update_document(freeze, user_id=user_id)
-    view = view_of(document["projects"])
+    view = view_of(document)
     return {
         "projects": view.projects(include_hidden=include_hidden),
         "unassigned": view.unassigned.public_counts(),
@@ -118,7 +141,7 @@ def list_projects(
 
 
 def _position_projects(document, view_of) -> ProjectView:
-    view = view_of(document["projects"])
+    view = view_of(document)
     rows = view.projects(include_hidden=True, include_position=True)
     if not document.get("order_initialized"):
         batches = [(legacy_order(rows), 0)]
@@ -148,7 +171,7 @@ def _position_projects(document, view_of) -> ProjectView:
                 document["projects"].append(record)
             record["position"] = position
     document["order_initialized"] = True
-    return view_of(document["projects"])
+    return view_of(document)
 
 
 def _find_record(document: dict[str, Any], pid: str) -> dict[str, Any] | None:
@@ -280,7 +303,7 @@ def reorder_projects(
     view_of = _viewer(index, live)
 
     def mutate(document: dict[str, Any]) -> dict[str, Any]:
-        view = view_of(document["projects"])
+        view = view_of(document)
         rows = view.projects(include_hidden=True, include_position=True)
         group = [
             row
@@ -324,7 +347,7 @@ def reorder_projects(
             record.pop("discovered", None)
             record["position"] = position
 
-        view = view_of(document["projects"])
+        view = view_of(document)
         return {
             "projects": view.projects(include_hidden=include_hidden),
             "unassigned": view.unassigned.public_counts(),
@@ -356,7 +379,7 @@ def _write_session_order(
             stored = _stored_session_order(record)
             if stored is not None:
                 return {"order": stored}
-        view = _viewer(index, live)(document["projects"])
+        view = _viewer(index, live)(document)
         root = view.get(pid)
         if root is None:
             raise NotFoundError(f"Unknown project: {pid}")

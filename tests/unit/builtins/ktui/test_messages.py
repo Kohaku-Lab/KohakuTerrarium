@@ -18,6 +18,7 @@ from tests.unit.core.agent.turn.test_inbound import message_from
 
 class _View:
     def __init__(self):
+        self.jobs = {}
         self.reset()
 
     def reset(self, on_screen=True):
@@ -30,6 +31,13 @@ class _View:
 
     def __getattr__(self, name):
         return lambda *args, **kwargs: None
+
+
+def _entry(creature, view):
+    output = SimpleNamespace(follow_machine=lambda: None)
+    return SimpleNamespace(
+        creature=creature, agent=creature.agent, view=view, output=output
+    )
 
 
 @pytest.mark.parametrize("action", ["retry", "edit"])
@@ -49,7 +57,7 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         await creature.run("other follow-up", timeout=8)
         await agent.select_branch(1, 1)
 
-        entry = SimpleNamespace(creature=creature, agent=agent, view=_View())
+        entry = _entry(creature, _View())
         entry.view.usage.add({"prompt_tokens": 1000, "cost_usd": 0.5})
         shell = SimpleNamespace(
             entries={creature.creature_id: entry},
@@ -128,7 +136,7 @@ async def test_a_retry_shows_and_sends_what_joined_the_turn(tmp_path):
         await creature.run("go on", timeout=8)
 
         view = _View()
-        entry = SimpleNamespace(creature=creature, agent=agent, view=view)
+        entry = _entry(creature, view)
         shell = SimpleNamespace(
             entries={creature.creature_id: entry},
             mode="fullscreen",

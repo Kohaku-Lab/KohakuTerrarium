@@ -63,6 +63,10 @@ python packaging/android/fetch_sandbox.py
 # Build the frontend (once or when frontend changes)
 ( cd src/kohakuterrarium-frontend && npm ci && npm run build )
 
+# Put kt-biome and the documentation into the app
+python scripts/bundle_packages.py
+python scripts/bundle_docs.py
+
 # Build the APK.  ``postcreate.py`` between create + update is
 # mandatory — Briefcase has no native way to merge our custom
 # Java into the generated tree; that script does the merge.

@@ -6,12 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
+from kohakuterrarium.builtins.user_commands.memory import MemoryCommand
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.memory.model import USER
 from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END, PLAIN
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.conversation_log import read_conversation
 from kohakuterrarium.session.resume.branch import replayed_messages_for
@@ -158,6 +160,7 @@ async def _exercise_kept(
     assert _request(llm).count("Saved kept note") == 1
     told = [r for r in await agent.conversation_records() if r.kind == "memory"]
     assert (told[-1].name, told[-1].source) == ("build", "kept")
+    assert told[-1].turn == (await agent.conversation_records())[-1].turn
     assert {r.source for r in told[:-1]} == {"session"}
     # The answer is replaced, its note stays: the next one hears of it.
     if call is _native:
@@ -177,7 +180,7 @@ async def _exercise_kept(
     async with Terrarium(session_dir=folder / "others") as engine:
         guest = await engine.add_creature(str(config), llm=other, pwd=folder)
         await guest.run("hi", timeout=5)
-        assert "## build (kept since " in _request(other)
+        assert "## build (kept, last changed " in _request(other)
         assert "NOTE-ONE" not in _request(other) and "USE-UV" in _request(other)
         await guest.run("improve", timeout=5)
         assert guest.agent.kept_notes.get("build").text == "USE-UV-RUN"
@@ -193,6 +196,152 @@ async def _exercise_kept(
     await creature.run("turn F", timeout=5)
     said = str(llm.last_messages[-1]["content"])
     assert "Another session changed your memory. The kept note 'build' now" in said
+
+
+async def _exercise_long_use(root: Path, config: Path) -> None:
+    """Notes that contradict each other, a hand in the files, a renamed folder."""
+    folder = root / "otter"
+    folder.mkdir()
+    log = "\n".join(f"run {i} took {i * 7} s" for i in range(9000))
+    keep = {"action": "write", "where": "kept"}
+    async with Terrarium(session_dir=root / "weeks") as engine:
+
+        async def session(*answers: str) -> tuple[Any, NativeNotesLLM]:
+            llm = NativeNotesLLM([*answers, "ok"])
+            creature = await engine.add_creature(str(config), llm=llm, pwd=folder)
+            return creature, llm
+
+        spring, _ = await session(
+            _native(**keep, name="project", content="Called Otter.\nIn src/otter."),
+            _native(**keep, name="deploy", content="Deploy: git push heroku main."),
+            _native(**keep, name="log", content=log),
+        )
+        await spring.run("go", timeout=5)
+        notes = spring.agent.kept_notes.place.path
+        (notes / "wishes.md").write_bytes("Short answers.\r\n".encode("utf-16"))
+        (notes / "photo.md").write_bytes(b"\xff\xfe\x00")
+
+        # The short ones stand whole, and a change names what it makes doubtful.
+        summer, llm = await session(
+            _native(**keep, name="deployment", content="We left heroku for Fly."),
+            _native(
+                action="edit",
+                name="project",
+                old="Called Otter",
+                content="Called Heron",
+            ),
+            _native(action="delete", name="log"),
+            _native(action="read", name="log", find="run 8765 "),
+        )
+        await summer.run("go on", timeout=5)
+        start = str(llm.last_messages[1]["content"])
+        assert "by someone who opened its file)\nShort answers.\n" in start
+        assert "git push heroku main" in start and "Read the note for the rest" in start
+        told = [str(m["content"]) for m in llm.last_messages if m["role"] == "tool"]
+        assert "- deploy (kept, " in told[0]
+        assert "'Otter' still stands" in told[1] and "In src/otter." in told[1]
+        assert "you had not read kept note 'log'" in told[2]
+        assert len(told) == 4 and told[3].endswith(f"run 8765 took {8765 * 7} s")
+        before = {n.name: n.text for n in summer.agent.kept_notes.current().values()}
+        assert before["log"] == log
+        # A plugin learns the same: which notes there are, and which stand whole.
+        context = PluginContext(_host_agent=(await session())[0].agent)
+        there = {note.name: note for note in await context.memory()}
+        assert {name: note.text for name, note in there.items()} == before
+        assert {name for name in there if not there[name].whole} == {"log"}
+        assert there["deploy"].where == "kept"
+
+        # The folder gets the new name of the project: its notes are offered.
+        folder = root / "heron"
+        folder.mkdir()
+        (root / "otter").rmdir()
+        autumn, llm = await session()
+        service = LocalTerrariumService(engine)
+        args = {"creature_id": autumn.creature_id}
+        found = await service.node_call(
+            "memory.read", args, creature=autumn.creature_id
+        )
+        (one,) = found["kept"]["former"]
+        assert found["notes"] == [] and one["name"] == "otter"
+        asked = UserCommandContext(agent=autumn.agent)
+        said = (await MemoryCommand().execute("", asked)).output
+        assert "otter had " in said and "/memory from otter" in said
+        args["folder"] = one["folder"]
+        taken = await service.node_call(
+            "memory.take_over", args, creature=autumn.creature_id
+        )
+        assert {n["name"]: n["text"] for n in taken["notes"]} == before
+        assert taken["kept"]["unread"] == ["photo.md"]
+        assert taken["kept"]["former"] == [] and taken["kept"]["name"] == "heron"
+        said = (await MemoryCommand().execute("", asked)).output
+        assert "Short answers." in said and "photo.md" in said
+        assert len(said) < 3000 and "/memory log]" in said
+        listed = [
+            line[3:].split(" (")[0] for line in said.split("\n") if line[:3] == "## "
+        ]
+        newest_first = [note["name"] for note in taken["notes"]]
+        assert listed == newest_first[::-1], "the newest stands beside the prompt"
+        await autumn.run("and now?", timeout=5)
+        assert "We left heroku for Fly." in _request(llm)
+        await _exercise_corrections(autumn, llm, service)
+
+
+async def _exercise_corrections(creature: Any, llm: ScriptedLLM, service: Any) -> None:
+    """One note is corrected and the others are named; what was lost is taken back."""
+    agent, cid = creature.agent, creature.creature_id
+    asked = UserCommandContext(agent=agent)
+
+    async def say(words: str) -> str:
+        done = await MemoryCommand().execute(words, asked)
+        return str(done.output or done.error)
+
+    # The creature: a note of the session makes a kept one doubtful, and an old
+    # note that it reads says how old it is.
+    llm.script = [ScriptEntry("ok")] * llm.call_count
+    llm.script += [
+        ScriptEntry(answer)
+        for answer in (
+            _native(action="write", name="plan", content="1. data in tools/club.db\n"),
+            "ok",
+            _native(action="write", name="data", where="kept", content="tools/club.db"),
+            _native(
+                action="edit", name="plan", old="tools/club.db", content="db/club.db"
+            ),
+            _native(action="read", name="deploy"),
+            _native(action="read", name="plan"),
+            _native(action="delete", name="deploy"),
+            "ok",
+            _native(action="read", name="plan"),
+            "ok",
+        )
+    ]
+    for turn in ("plan", "move the data", "read it"):
+        await creature.run(turn, timeout=5)
+    told = [str(m["content"]) for m in llm.last_messages if m["role"] == "tool"][-6:]
+    assert "'tools/club.db' still stands in these" in told[1]
+    assert "- data (kept, " in told[1]
+    assert told[3].startswith("1. data in db/club.db"), "this turn wrote it"
+    assert "This note" not in told[3] and "last changed 1 turn ago" in told[5]
+
+    # The user: the same for a correction, and what a note said before.
+    said = await say("set data There are 40 boats")
+    assert "still stands" not in said
+    await say('set "wishes" Short answers, 40 boats')
+    said = await say("set data There are 42 boats")
+    assert "'40 boats' still stands in 'wishes'" in said
+    listed = await say("before data")
+    assert listed.index("tools/club.db") < listed.index("40 boats"), "newest last"
+    await say("back data 2")
+    assert agent.kept_notes.get("data").text == "tools/club.db"
+
+    # The creature deleted a kept note; it is named and comes back to its place.
+    assert "Deleted: deploy" in await say("")
+    args = {"creature_id": cid, "name": "deploy", "where": "kept"}
+    (lost,) = (await service.node_call("memory.earlier", args, creature=cid))["texts"]
+    assert "git push heroku main" in lost["text"]
+    await say("back deploy")
+    assert agent.kept_notes.get("deploy").text == lost["text"]
+    assert "Deleted:" not in await say("")
 
 
 def _raw_types(store: SessionStore) -> set[str]:
@@ -307,7 +456,8 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         # write stays where the creature made it. A text format records no source
         # turns: its summary has the notes as they are and stays on its branch.
         summary = await _compact(agent, summaries)
-        assert f"{SUMMARY}\n\n{AFTER_SUMMARY}" in summary and summary.endswith(END)
+        written, notes = summary.split(AFTER_SUMMARY)
+        assert SUMMARY in written and "turn 1" in written and notes.endswith(END)
         native = tool_format == "native"
         assert ("NOTE-ONE" in summary) == native == ("NOTE-TWO" not in summary)
         assert KEY not in summary and "SHORT" in summary
@@ -341,6 +491,8 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         kept = _texts(agent)
         path = Path(agent.session_store.path)
     await _exercise_former_names(path, folder / "former", config)
+    if tool_format == "native":
+        await _exercise_long_use(folder, config)
 
     async with await Terrarium.resume(str(path), llm=ScriptedLLM(["back"])) as engine:
         restored = engine.list_creatures()[0]

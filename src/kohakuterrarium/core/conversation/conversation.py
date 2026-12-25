@@ -11,12 +11,14 @@ from kohakuterrarium.errors import ConversationSealedError
 from kohakuterrarium.llm.message import (
     ADDED_TOOLS_KEY,
     ContentPart,
+    FilePart,
     ImagePart,
     Message,
     MessageContent,
     MessageList,
     Role,
     TextPart,
+    content_part_from_dict,
     coalesce_user_contents,
     create_message,
     messages_to_dicts,
@@ -25,6 +27,7 @@ from kohakuterrarium.llm.message import (
 )
 from kohakuterrarium.core.conversation.calls import sendable_calls
 from kohakuterrarium.core.conversation.locator import opens_reply
+from kohakuterrarium.core.conversation.old_pictures import without_old_pictures
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     loaded_metadata,
@@ -266,8 +269,9 @@ class Conversation:
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
         ``slips`` is for provider calls only; it puts the slips a message
-        carries into its text, leaves out answers that say nothing and makes
-        calls saved with a fault sound; ``known_names`` of tools stay as they are.
+        carries into its text, leaves out answers that say nothing and old
+        pictures of a screen, and makes calls saved with a fault sound;
+        ``known_names`` of tools stay as they are.
         """
         messages = normalize_tool_names(messages_to_dicts(self._messages))
         if include_metadata:
@@ -286,6 +290,7 @@ class Conversation:
             )
         if slips:
             messages = [m for m in messages if not says_nothing(m)]
+            messages = without_old_pictures(messages)
         return messages
 
     def _with_notices(
@@ -490,7 +495,7 @@ class Conversation:
         for part in content:
             if isinstance(part, TextPart):
                 parts.append({"type": "text", "text": part.text})
-            elif isinstance(part, ImagePart):
+            elif isinstance(part, (ImagePart, FilePart)):
                 parts.append(part.to_dict())
         return parts
 
@@ -499,7 +504,9 @@ class Conversation:
         slips = msg.metadata.get(SLIPS_KEY)
         if not slips or not isinstance(msg.content, list):
             return msg.metadata
-        kept = [isinstance(part, (TextPart, ImagePart)) for part in msg.content]
+        kept = [
+            isinstance(part, (TextPart, ImagePart, FilePart)) for part in msg.content
+        ]
         return {**msg.metadata, SLIPS_KEY: slips_after_drop(slips, kept)}
 
     def _deserialize_content(self, content: Any) -> MessageContent:
@@ -516,8 +523,11 @@ class Conversation:
             kind = item.get("type")
             if kind == "text":
                 parts.append(TextPart(text=item.get("text", "")))
+            elif kind == "file":
+                parts.append(content_part_from_dict(item))
             elif kind == "image_url":
                 # Accept the legacy flat shape so older sessions remain readable.
+                place = (item.get("meta") or {}).get("place")
                 if "image_url" in item and isinstance(item["image_url"], dict):
                     img = item["image_url"]
                     url = img.get("url", "")
@@ -536,6 +546,7 @@ class Conversation:
                         detail=detail,
                         source_type=source_type,
                         source_name=source_name,
+                        place=place,
                     )
                 )
         return parts

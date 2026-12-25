@@ -70,11 +70,15 @@ class QuestionDesk:
         self._said: dict[str, list[dict[str, str]]] = {}
         self._tasks: set[asyncio.Task] = set()
         self._any_open = False
+        # Those it stood still for when its server went; it does nothing else since.
+        self._stood_at: set[str] = set()
         # Whether the session held no open question when it was attached.
         self._began_clear = False
         # What a list of all sessions shows of the open ones, as last looked at.
         self.listed: list[dict[str, Any]] = []
         self._noted: Any = None
+        # Whether its last question came back to it, to be asked better.
+        self.sent_back = False
         # Gives the creature a message under an id; set by who hosts it.
         self.deliver: Callable[[str, str], Any] = self._inject
         # Whether the asker sits outside KT and reads messages only, no slips.
@@ -183,9 +187,28 @@ class QuestionDesk:
         self._noted = noted
 
     def _waits(self, version: str) -> bool:
-        """Whether a call stands still until it is answered."""
+        """Whether the creature stands still until it is answered."""
         reply = self._widgets.pending_replies.get(version)
-        return reply is not None and not reply.done()
+        return version in self._stood_at or (reply is not None and not reply.done())
+
+    def stood_still_since(self, turn_began: float) -> None:
+        """Know the questions that the turn cut off by a restart stood still for."""
+        self._stood_at = {
+            one.id
+            for one in self.own()
+            if one.spec.get("wait") and self._time_of(one) >= turn_began
+        }
+        self.look()
+
+    def goes_on(self) -> None:
+        """A turn began: its creature stands still no more for what is open."""
+        if not self._stood_at:
+            return
+        left = {one.id for one in self.open()} & self._stood_at
+        self._stood_at = set()
+        for version in left:
+            self._keep(self._widgets.stop_waiting(version))
+        self.look()
 
     def find(self, any_id: str) -> OpenQuestion | None:
         """An open question by its id or that of its newest version."""
@@ -225,7 +248,7 @@ class QuestionDesk:
         self.note_answer(question, reply)
         message = answer_message(question.id, question.spec, answer, reply.user or "")
         bare_no = answer.kind == NO and not (answer.text or answer.remarks)
-        if bare_no and not self.outside:
+        if bare_no and not self.outside and question.id not in self._stood_at:
             self._agent.add_slip(
                 message,
                 source=SOURCE,
@@ -311,7 +334,7 @@ class QuestionDesk:
             return True
         return False
 
-    def hear(self, content: Any) -> bool:
+    def hear(self, content: Any, input_id: str = "") -> bool:
         """Take a typed message for the answer a call waits for, if one does.
 
         It is not when something else, like a permission, waits too.
@@ -323,7 +346,7 @@ class QuestionDesk:
             return False
         if any(split_version_id(event_id) is None for event_id in waiting):
             return False
-        said = UIReply(waiting[0], SUBMIT, {"text": text})
+        said = UIReply(waiting[0], SUBMIT, {"text": text}, input_id=input_id)
         return self._widgets.submit_legacy_reply(said)[0]
 
     def note_message(self) -> None:

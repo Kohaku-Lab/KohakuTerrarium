@@ -16,7 +16,7 @@ store/
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
 ├── derived.py           StoreDerivedMixin       token usage, fork entry points
-├── fork.py              perform_fork            fork implementation
+├── fork.py              perform_fork            fork implementation; the file has its name once it is complete
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
 ├── token_views.py       token usage for agents and session trees
@@ -57,6 +57,7 @@ store/
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
     ├── questions.py     QuestionRecordsMixin    what each creature asks the user, for lists of sessions
+    ├── pearls.py        PearlChangesMixin       whether the log records that others changed a pearl
     ├── plugin_state.py                          what plugins keep: keys, and what a fork takes along
     ├── state_rows.py    StateRowsMixin          tells of written rows; which go to a host's copy
     ├── artifacts.py     session-local binary artifacts
@@ -65,6 +66,7 @@ store/
     ├── resume_point.py  clean empty-tail continuation publication
     ├── snapshot.py      independent conversation checkpoints per branch lineage
     ├── segments.py      Segments                conversations cut into shared pieces
+    ├── forked.py        carry_checkpoints       the checkpoints a fork takes along, cut at its point
     ├── key_order.py                             the order of keys in messages and events
     └── storage.py       ConversationTable       whole or segments, as the file has it
 ```
@@ -101,6 +103,11 @@ tables → restore counters → join record names (restores the event counters a
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
+
+The next event id is known from the last clean close without reading the events. The
+last event of each name is read all the same: events are committed before the counters
+that cover them, so after a kill the counters can be those of an earlier close, and
+then all events are read for their ids.
 
 ## One file, one writer
 
@@ -139,20 +146,48 @@ A write that fails for its file (full disk, locked by another program) makes eve
 table of the store keep its rows in memory (`vault/held.py`), so nothing else waits
 for SQLite's five seconds. Reads through the store see these rows; a second handle on
 the file does not. `HeldWrites` tries again every second and writes the tables in one
-order: branch paths, events, then the rest, so that a checkpoint is never ahead of its
-events. Rows put together with `put_many` are committed together. One table keeps at
-most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own and raises when it fails;
-`store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
-(`session/output/saving.py`). What waits is lost when the store is closed
-or the process ends before that.
+order: branch paths, events, conversations, then the rest, so that a checkpoint is never
+ahead of its events, nor its marks ahead of the conversation. Rows put together with `put_many` are committed together. One table keeps at
+most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own
+and raises when it fails; `store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
+(`session/output/saving.py`). A store that is closed before that writes what waits to a
+file of its own (`vault/aside.py`), in `unsaved/` of KT's folder or in the user's folder
+for temporary files. The next store that opens the session to write puts these rows into
+it before it reads its counters; a server does so for every session when it starts. They
+stay aside when another event took the place of one of them. Only a process that is
+killed, or a computer where no folder takes a file, loses them.
+
+A file that is not there (its drive was pulled out, its folder renamed) is held in the
+same way, and reads of what is not in memory fail at once with the sentence of
+`utils/file/computer.py`. Open handles on a drive that went away stay dead when it is
+back: SQLite then says "disk I/O error" or "locking protocol" for ever. So when an
+attempt fails at a file that is there again, `HeldWrites` takes the rows that wait out
+of the old tables, lets all of them go and opens them anew (`_open_anew`), with the
+writer lock and what `register_companion_closer(..., in_file=True)` named. Meanwhile
+`vault/unopened.py` stands for each table. All of them must go first: connections of one
+process share SQLite's shared memory, and a dead one keeps the new ones out.
+The databases beside a session (Drives, session index, waiting messages) let go of a
+dead connection themselves and open the file that is there at the next use.
 
 ## What a commit costs
 
 Every table is a SQLite connection of its own, and a commit writes each page it
-touches as a whole into the write-ahead log. Files are created with pages of
-4 KB (`session/vault/pages.py`), and `events/flush.py` commits the events of
-0.1 seconds together. The kinds in `WRITTEN_AT_ONCE` (`events/append.py`) are
-committed when they are appended, with everything appended before them.
+touches as a whole into the write-ahead log. Session files are created with pages of
+1 KB (`session/vault/pages.py`): nearly every commit adds a few hundred bytes, and
+reading a long session takes as long as with larger pages.
+
+Every write goes to memory first, where the store's own reads see it, and is committed
+at once. A thread that says so has it wait (`vault/held.py`):
+
+- `store.soon()`: up to 0.1 seconds, for the rows that follow. `SessionOutput` writes
+  everything but running text this way; `events/flush.py` keeps the time. The kinds in `WRITTEN_AT_ONCE`
+  (`events/append.py`) are committed when they are appended, with everything that waits.
+- `store.as_one()`: until the block ends, for the rows of one checkpoint.
+- `store.at_once()`: not at all, inside one of the others.
+
+`flush_or_hold()` does nothing inside either, and a read never commits. Running text
+(`session/output/text_buffer.py`) is kept in rows of about 800 characters, of which only
+the last is written again as the text grows.
 
 ## Record names
 
@@ -172,7 +207,7 @@ name; a read-only open computes the same view and writes nothing.
 
 A file of format 4 keeps conversations in the table `messages`
 (`records/segments.py`). `c:<hash>` is a segment: 32 messages at fixed positions,
-fewer when they are large. `r:<agent>:<slot>` is one saved conversation: the
+fewer when they are over 12 KB. `r:<agent>:<slot>` is one saved conversation: the
 segments it is made of, its unfinished end, and what a checkpoint records about
 it (path, watermark, compact counters). The row written last is the latest
 conversation, so it is not stored a second time. A save writes the segments that

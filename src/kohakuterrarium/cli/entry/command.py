@@ -2,17 +2,18 @@
 
 import argparse
 import sys
-from pathlib import Path
+from collections.abc import Callable
 
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.task.given import Task, TaskUnusable, UnreadInput, task_from
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.stdin_line import decoded, piped_text
 
 run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
 run_and_follow = deferred("kohakuterrarium.cli.entry.follow:run_and_follow")
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
+forget_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:forget_cli")
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 native_window_available = deferred(
     "kohakuterrarium.serving.desktop.webview_probe:native_window_available"
@@ -26,20 +27,13 @@ launch_desktop_app = deferred(
 quit_waiting = deferred("kohakuterrarium.serving.desktop.stay.window:quit_waiting")
 
 
-def task_input(args: argparse.Namespace) -> str | None:
-    """The ``--task`` / ``--task-file`` text, or ``None`` for an ordinary run."""
-    path = args.task_file
-    if path is None:
-        return args.task
-    if path == "-":
-        return piped_text(sys.stdin.read())
-    return decoded(Path(path).read_bytes())
-
-
-def run_command(args: argparse.Namespace) -> int:
-    """``kt run``; ``@pkg/...`` paths are resolved where the config is loaded."""
+def _with_task(args: argparse.Namespace, start: Callable[[Task | None], int]) -> int:
+    """Run ``start`` with the task of ``args``; 2 when they give none that can run."""
     try:
-        task = task_input(args)
+        task = task_from(args)
+    except TaskUnusable as exc:
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
+        return 2
     except OSError as exc:
         there = "There is nothing at {path}."
         gone = isinstance(exc, FileNotFoundError)
@@ -47,8 +41,23 @@ def run_command(args: argparse.Namespace) -> int:
         failed = say("The task cannot be read: {error}", error=why)
         print(say("Error: {error}", error=failed), file=sys.stderr)
         return 2
+    unread = UnreadInput(args)
+    unread.tell()
+    code = run_and_follow(
+        lambda: start(task),
+        llm=args.llm,
+        log_level=args.log_level or "INFO",
+        log_stderr=args.log_stderr,
+    )
+    # What came while the task ran.
+    unread.tell()
+    return code
 
-    def start() -> int:
+
+def run_command(args: argparse.Namespace) -> int:
+    """``kt run``; ``@pkg/...`` paths are resolved where the config is loaded."""
+
+    def start(task: Task | None) -> int:
         return run_agent_cli(
             args.agent_path,
             args.log_level,
@@ -59,23 +68,15 @@ def run_command(args: argparse.Namespace) -> int:
             extra_creatures=list(args.add_creatures),
             extra_channels=list(args.add_channels),
             task=task,
-            task_timeout=args.task_timeout,
-            task_background_wait=args.task_background_wait,
-            task_foreground=args.task_foreground,
         )
 
-    return run_and_follow(
-        start,
-        llm=args.llm,
-        log_level=args.log_level or "INFO",
-        log_stderr=args.log_stderr,
-    )
+    return _with_task(args, start)
 
 
 def resume_command(args: argparse.Namespace) -> int:
     """``kt resume``."""
 
-    def start() -> int:
+    def start(task: Task | None) -> int:
         return resume_cli(
             args.session,
             args.pwd,
@@ -86,11 +87,10 @@ def resume_command(args: argparse.Namespace) -> int:
             log_stderr=args.log_stderr,
             missing_images=args.missing_images,
             here=args.here,
+            task=task,
         )
 
-    return run_and_follow(
-        start, llm=args.llm, log_level=args.log_level, log_stderr=args.log_stderr
-    )
+    return _with_task(args, start)
 
 
 def attach_command(args: argparse.Namespace) -> int:
@@ -98,6 +98,8 @@ def attach_command(args: argparse.Namespace) -> int:
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
         return 1
+    if args.forget:
+        return forget_cli(args.url)
     return attach_cli(args.session, args.url, args.creature, args.mode)
 
 
@@ -137,6 +139,5 @@ __all__ = [
     "attach_command",
     "resume_command",
     "run_command",
-    "task_input",
     "web_command",
 ]

@@ -12,13 +12,13 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
     resolve_branch_view_strict,
 )
+from kohakuterrarium.session.output.text_buffer import cut_off_texts
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import (
     _build_lineage,
     _call_id_for,
     new_child_id,
     _collect_copy_range,
-    _copy_artifacts,
     _copy_table,
     _decode_key,
     _record_child_in_parent,
@@ -580,64 +580,6 @@ class TestForkDriveTables:
             s.close()
 
 
-# ── _copy_artifacts ──────────────────────────────────────────────
-
-
-class TestCopyArtifacts:
-    def test_missing_source_noop(self, tmp_path):
-        source = tmp_path / "src.kohakutr"
-        dest = tmp_path / "dst.kohakutr"
-        dest.write_bytes(b"")
-        # No raise.
-        _copy_artifacts(source, dest)
-
-    def test_copies_files(self, tmp_path):
-        source = tmp_path / "src.kohakutr"
-        source.write_bytes(b"")
-        art = tmp_path / "src.artifacts"
-        art.mkdir()
-        (art / "a.png").write_bytes(b"data")
-        dest = tmp_path / "dst.kohakutr.v2"
-        dest.write_bytes(b"")
-        _copy_artifacts(source, dest)
-        # Destination artifacts dir created with the file.
-        dest_art = tmp_path / "dst.kohakutr.artifacts"
-        assert (dest_art / "a.png").read_bytes() == b"data"
-
-    def test_copies_subdirs(self, tmp_path):
-        source = tmp_path / "src.kohakutr"
-        source.write_bytes(b"")
-        art = tmp_path / "src.artifacts"
-        sub = art / "sub"
-        sub.mkdir(parents=True)
-        (sub / "b.png").write_bytes(b"nested")
-        dest = tmp_path / "dst.kohakutr.v2"
-        dest.write_bytes(b"")
-        _copy_artifacts(source, dest)
-        dest_art = tmp_path / "dst.kohakutr.artifacts"
-        assert (dest_art / "sub" / "b.png").read_bytes() == b"nested"
-
-    def test_pre_existing_target_artifact_is_not_overwritten(self, tmp_path):
-        # If the child already has an artifact with the same name, the
-        # copy skips it — the existing child file wins.
-        from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
-
-        source = tmp_path / "src.kohakutr"
-        source.write_bytes(b"")
-        art = tmp_path / "src.artifacts"
-        art.mkdir()
-        (art / "shared.png").write_bytes(b"parent-bytes")
-        dest = tmp_path / "dst.kohakutr.v2"
-        dest.write_bytes(b"")
-        # Pre-seed the child's artifacts dir with a same-named file.
-        dest_art = artifacts_dir_for(dest)
-        dest_art.mkdir(parents=True, exist_ok=True)
-        (dest_art / "shared.png").write_bytes(b"child-bytes")
-        _copy_artifacts(source, dest)
-        # The pre-existing child file is preserved, not clobbered.
-        assert (dest_art / "shared.png").read_bytes() == b"child-bytes"
-
-
 # ── _copy_table defensive row handling ───────────────────────────
 
 
@@ -739,18 +681,64 @@ class TestCollectCopyRange:
             s._closed = True
 
 
-def test_a_fork_does_not_say_that_it_runs(tmp_path):
+def test_a_fork_neither_runs_nor_goes_on_with_the_answer_of_its_parent(tmp_path):
     source = _store(tmp_path)
     try:
         source.meta["agents"] = ["alice"]
         event_id = source.append_event("alice", "user_input", {"content": "hi"})[1]
         run_state.set_lifecycle(source, live=True)
+        run_state.write_run(source, "alice", run_state.STARTED)
+        source.state["alice:open_text"] = {"pieces": 1, "tail": "an answer"}
+        source.state["alice:open_text:0"] = "half of "
+        assert cut_off_texts(source) == ["alice"]
         child = perform_fork(
             source, str(tmp_path / "child.kohakutr"), at_event_id=event_id
         )
         try:
             assert run_state.read_lifecycle(child) == {}
+            assert run_state.read_run(child, "alice") is None
+            assert cut_off_texts(child) == []
+            assert child.state.get("alice:open_text:0") is None
             assert run_state.read_lifecycle(source)["live"] is True
+        finally:
+            child.close()
+    finally:
+        source.close()
+
+
+def test_a_fork_has_the_numbers_and_the_channel_only_up_to_its_cut(tmp_path):
+    """With those of the parent it would be compacted at once, and know what came later."""
+    source = _store(tmp_path)
+
+    def used(agent, turn, prompt):
+        usage = {"prompt_tokens": prompt, "completion_tokens": 1, "cost_usd": 0.5}
+        source.append_event(agent, "token_usage", usage, turn_index=turn)
+        source.save_turn_rollup(agent, turn, {"tokens_in": prompt})
+
+    try:
+        source.meta["agents"] = ["alice", "bob"]
+        used("bob", 1, 70)
+        used("alice", 1, 9000)
+        source.append_event("alice", "compact_complete", {}, turn_index=1)
+        cut = source.append_event("alice", "text", {"content": "a"}, turn_index=1)[1]
+        source.save_channel_message("team", {"content": "early", "ts": 1.0})
+        used("alice", 2, 4000)
+        source.save_channel_message("team", {"content": "late"})
+        whole = {"total_input_tokens": 13000, "last_prompt_tokens": 4000}
+        source.save_state("alice", token_usage=whole)
+        source.save_state("bob", token_usage={"last_prompt_tokens": 70, "of": "bob"})
+        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
+        try:
+            usage = child.load_token_usage("alice")
+            assert usage["last_prompt_tokens"] == 0
+            assert (usage["total_input_tokens"], usage["cost_usd"]) == (9000, 0.5)
+            # Nothing of bob stays behind.
+            assert child.load_token_usage("bob")["of"] == "bob"
+            turns = [row["turn_index"] for row in child.list_turn_rollups("alice")]
+            assert turns == [1]
+            assert len(child.list_turn_rollups("bob")) == 1
+            told = [row["content"] for row in child.get_channel_messages("team")]
+            assert told == ["early"]
         finally:
             child.close()
     finally:

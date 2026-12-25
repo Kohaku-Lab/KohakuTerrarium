@@ -41,6 +41,7 @@ from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
 from kohakuterrarium.screen.control import USER, USER_HOLDS, Control
 from kohakuterrarium.screen.source import Glance
 from kohakuterrarium.screen.steps import Steps
+from kohakuterrarium.utils.policies import FolderLimits
 
 # The part of the screen around a point that must still look the same.
 AROUND_POINT = 48
@@ -61,6 +62,10 @@ INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "typ
 
 CLOSED = "its creature is stopped; its computer starts with it again"
 USED = "The user has worked on this screen since your last call."
+RESTARTED = (
+    "What your programs may reach has changed, so the desktop was started again; the "
+    "programs that were open are closed."
+)
 OVERTAKEN = (
     "the user worked on this screen since your last call; nothing was done, go on from "
     "the screen as it is now"
@@ -104,6 +109,9 @@ class ComputerSession:
     def __init__(self, place: Place, desk: Desk, holds: Holds = HOLDS) -> None:
         self.place = place
         self.desk = desk
+        # what the sandbox leaves to its programs now; the desk has it from its start
+        self.limits = desk.limits
+        self._restarted = False
         self.control = Control()
         self.steps = Steps()
         self.round = 0
@@ -125,6 +133,9 @@ class ComputerSession:
         self._opening = asyncio.Lock()
         self._screen: Screen | None = None
         self._shown: bytes | None = None
+        # the last whole picture in the creature's conversation, as long as it is sure
+        # to be there
+        self.whole: bytes | None = None
         self._stopped_round = -1
         # what the screen said of itself when the creature was told last
         self._noted = ""
@@ -223,6 +234,7 @@ class ComputerSession:
     async def viewer(self) -> Screen:
         """A second connection to the desk, for the user's panel; starts it if needed."""
         if not self.running:
+            await self._follow_limits()
             if self._screen is not None:
                 await self._forget(self._screen)
             with self._held():
@@ -272,11 +284,14 @@ class ComputerSession:
                 lambda waits: tell.waits(USER_HOLDS if waits else "", "")
             )
             self.doing = steps
+            await self._follow_limits()
             used = self.control.was_used()
             if used:
                 self._told_round = self.round
             self._overtaken = used or 0 < asked_in <= self._told_round
-            self._news = USED if used else ""
+            news = (used and USED, self._restarted and RESTARTED)
+            self._news = " ".join(filter(None, news))
+            self._restarted = False
             try:
                 with self._held():
                     screen = await self._opened()
@@ -324,6 +339,14 @@ class ComputerSession:
         """Say whose the desk is now, after a rename or in another session."""
         if (self.desk.session, self.desk.creature) != (session, creature):
             self.desk = replace(self.desk, session=session, creature=creature)
+
+    async def _follow_limits(self) -> None:
+        """Shut the desk down when what its programs may reach is no longer the same;
+        the next opening starts it with what holds now."""
+        if self._started and _held(self) != _held(self, self.limits):
+            await self.stop()
+            self._restarted = True
+        self.desk = replace(self.desk, limits=self.limits)
 
     async def _forget(self, screen: Screen) -> None:
         """Drop a lost connection. What the creature saw last stays known, so that a
@@ -393,6 +416,15 @@ class ComputerSession:
             )
 
         return ask
+
+
+def _held(session: ComputerSession, limits: FolderLimits | None = None) -> FolderLimits:
+    """What a desk is started with; the rules for programs here are nothing to a
+    computer of its own."""
+    limits = session.desk.limits if limits is None else limits
+    if not session.place.features.walled:
+        return limits
+    return replace(limits, confined=False, rules="")
 
 
 def _first_point(step: dict[str, Any]) -> tuple[float, float] | None:

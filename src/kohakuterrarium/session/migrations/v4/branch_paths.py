@@ -4,6 +4,7 @@ import time
 from collections import Counter
 from typing import Any
 
+from kohakuterrarium.session.pearls.record import is_by_others
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.path_codec import NODE_FORMAT_VERSION
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
@@ -54,7 +55,8 @@ def convert_events(store: SessionStore, *, rewrite: bool) -> Counter[str]:
     """Take damaged event rows out of the copy ``store``; return how many per creature.
 
     With ``rewrite`` event rows are written back with nodes. A row whose payload
-    dwarfs its path is left as it is: both forms are read.
+    dwarfs its path is left as it is: both forms are read. The copy also learns
+    whether it records that others changed a pearl.
     """
     if rewrite:
         # Stamped before the first write, which is what turns node storage on.
@@ -62,11 +64,15 @@ def convert_events(store: SessionStore, *, rewrite: bool) -> Counter[str]:
     keys = scan_keys(store.events)
     damaged: list[Any] = []
     rewritten = 0
+    pearls_by_others = False
     reported = time.monotonic()
     for start in range(0, len(keys), REWRITE_CHUNK):
         chunk = keys[start : start + REWRITE_CHUNK]
         rows = list(read_values(store.events, chunk, what="event", unreadable=damaged))
         damaged += [key for key, event in rows if not isinstance(event, dict)]
+        pearls_by_others = pearls_by_others or any(
+            is_by_others(event) for _, event in rows if isinstance(event, dict)
+        )
         rows = [row for row in rows if rewrite and _worth_rewriting(row[1])]
         store.events.put_many([(key, dict(event)) for key, event in rows])
         # Committed per batch, so rewritten rows never pile up in memory.
@@ -83,4 +89,5 @@ def convert_events(store: SessionStore, *, rewrite: bool) -> Counter[str]:
             )
     for key in damaged:
         store.events.delete(key)
+    store.note_pearls_by_others(pearls_by_others)
     return Counter(key_text(key).rsplit(":e", 1)[0] for key in damaged)

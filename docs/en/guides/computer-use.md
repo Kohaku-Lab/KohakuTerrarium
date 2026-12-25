@@ -22,7 +22,7 @@ and the window you are in are not used.
 |---|---|---|---|
 | Choose where creatures work | Settings → **Computer and browser** | | |
 | Internet and project folder of new desktops | Settings → **Computer and browser** → **New desktops** | | |
-| Give one creature its own place | **Studio** → the creature | | `computer` under `plugins:` in its config |
+| Give one creature its own place | **Studio** → the creature → **Habits** | | `computer` under `plugins:` in its config |
 | Watch the screen, work at it | **Screen** at the bottom right of the chat, or the screen button on a card | | |
 | See the desktops that are kept | Settings → **Computer and browser** | `/computer list` | |
 | Delete a desktop | Settings → **Computer and browser** | `/computer delete <id>` | |
@@ -37,6 +37,7 @@ creature has them.
 | Place | What it is | Needs |
 | --- | --- | --- |
 | Windows programs in the background | programs of your Windows, in windows behind yours; recommended on Windows | Windows; about 0.2 GB |
+| Mac programs in the background (experimental) | programs of your Mac, in windows behind yours | macOS 13 or newer, and two switches in System Settings; about 0.25 GB |
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 3 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
@@ -47,7 +48,8 @@ A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
-network. Both count for desktops made afterwards.
+network. Both count for desktops made afterwards. Programs there can play sound: you do
+not hear it, but the creature can record it into a file.
 
 With several places on, a creature works in the one you turned on first unless it, or you in
 the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
@@ -70,6 +72,11 @@ takes the whole system away again.
 On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
 Only what holds up the place itself stays closed: it is not root on the phone, and a
 Docker or WSL desktop cannot mount drives or create devices.
+
+Where the [sandbox](../reference/builtin-plugins.md#sandbox) is on, its rules hold for
+desktops too: the network, what the project folder shows and whether it can be written, and
+the `run` and `open` steps. A desktop starts again when these rules change. What clicks and keys
+do inside a program, no rule holds.
 
 ### Android phones
 
@@ -113,6 +120,8 @@ What was tried:
 | File Explorer | clicks, shortcuts, renaming |
 | Windows Terminal | typing, Enter, arrow keys, Ctrl+C |
 | Calculator | its buttons; no keys |
+| MuseScore | clicks, notes by their letters; sometimes no keys until you click into it once |
+| Blender | clicks and menus; no keys, as it hears only the real keyboard |
 | Discord, Slack, Microsoft Office | not tested |
 
 **Websites** open in KohakuTerrarium's own browser when the creature has the
@@ -129,7 +138,9 @@ in it.
 Reading words needs Microsoft's Visual C++ runtime, which most computers have. Where it is
 missing, the row in the settings links to Microsoft's installer; all else works without it.
 
-When something does not get through, the creature is told so and what to use instead.
+When something does not get through, the creature is told so and what to use instead. It is
+also told when nothing is seen to change after it typed or pressed a key. An input method
+that is on, such as Bopomofo, does not get in the way of what it types.
 
 - **Its own programs first.** It works in the programs it opened. It also sees which
   windows you have open, and when you ask for one, as in "change this picture in my
@@ -140,6 +151,59 @@ When something does not get through, the creature is told so and what to use ins
 - **At the end.** When the session stops, its own programs close, never a window of
   yours. One with unsaved work stays open and asks you whether to save.
 - **Your windows.** You see its windows on the task bar and can use them yourself.
+
+### Mac programs in the background
+
+Experimental. The creature opens programs of your Mac. Their windows open behind yours, and
+KohakuTerrarium sends them clicks and keys directly, through
+[cua-driver](https://github.com/trycua/cua). Your mouse, your keyboard and the window you
+are in stay yours.
+
+**Not tried on a Mac yet.** The logic is tested, and an automatic trial for GitHub's Macs is
+there to be started; no person has used it on a Mac of their own. The tables below say what
+it is made to do.
+
+**Two switches in macOS.** macOS lets a program see and use other programs only when you
+allow it. **Set up** gets the driver, about 250 MB, and then opens **System Settings >
+Privacy & Security**. Switch on the app that KohakuTerrarium runs in under both:
+
+- **Accessibility**, for clicks, keys and menus;
+- **Screen & System Audio Recording**, for pictures of the windows. Older versions of macOS
+  call it Screen Recording.
+
+The row in the settings names the app: KohakuTerrarium for the installed app, your terminal
+program when you started `kt` there. It shows which switch is still off, with a button that
+leads to it, and notices by itself when you have turned it. Until both are on, the creature
+is told that only you can change this.
+
+After an update of an app without a signature of Apple's, macOS keeps the switch on but no
+longer counts it. Take the app out of the list with **−** and press the button in the
+settings again.
+
+| Made to work | Does not work |
+| --- | --- |
+| Clicks, straight drags, typing, shortcuts of a program such as Cmd+S | Shortcuts of macOS itself, such as Cmd+Space or Cmd+Tab |
+| Menus of the menu bar, by their name | Clicks while a key such as Cmd is held |
+| Dialogs, buttons, the mouse wheel | Curved drags in one stroke |
+| Text in every language, also while an input method such as Pinyin or Zhuyin is on | Programs that hear only the real keyboard, such as some games |
+| Reading words in Latin, Chinese and Japanese letters, on Apple silicon with macOS 14 or newer | Reading words on Macs with an Intel processor |
+
+- **Its own programs first.** When you ask for a window you have open, it uses that one, and
+  the window stays where it is.
+- **A program you have open** is started a second time for the creature, so your windows
+  and its windows stay apart. Finder, Mail, Messages, browsers and some others exist only
+  once; there it opens a window beside yours.
+- **It waits for you.** While you type or click in the window it works in, it waits, and
+  goes on two seconds after you have stopped.
+- **It never quits a program that holds a window of yours**, also not with Cmd+Q. It closes
+  its own window instead.
+- **At the end.** When the session stops, its own windows and programs close. One with
+  unsaved work stays open and asks you.
+- **Your files.** Programs there reach your files and your network, as in a terminal.
+- **The live picture** moves less smoothly than on the other places.
+
+Also not tried: windows on another Space or in Stage Manager, programs built like a browser
+(VS Code, Slack) while they are covered, and several monitors.
 
 ### The second Windows seat
 
@@ -206,7 +270,7 @@ plugins:
   - name: computer
     options:
       places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background,
-                                 # windows.seat
+                                 # windows.seat, macos.background
 ```
 
 ## Watch and work at the screen

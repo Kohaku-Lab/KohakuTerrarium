@@ -24,7 +24,7 @@ single-user open-host behaviour.
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
 | Switch accounts on or off | **Settings** → **Account** | `multi_user` in `config.toml`, `KT_AUTH_MULTI_USER` |
 | Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
-| Set a new password for somebody who forgot theirs | | `kt admin users reset-password` |
+| Set a new password for somebody who forgot theirs | **Admin** → **Users** → **New password** | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
@@ -114,7 +114,7 @@ affected. To reach KT from a phone, use [Use from outside](use-from-outside.md) 
 tunnel of your own.
 
 If something else checks the visitors, for example Cloudflare Access, a login at your reverse
-proxy, or an IP allow list, press **I protect it myself** in **Settings → Use from outside** at
+proxy, or an IP allow list, press **I protect it myself** in **Settings → Phone and remote** at
 the computer, or run `kt serve tunnel allow-public`. Both write this setting:
 
 ```toml
@@ -209,7 +209,7 @@ the token changes.
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to
 its own bundled host.  "This computer is never asked" includes every page
-open in a browser on it, those of other websites too; Settings → Check says so.
+open in a browser on it, those of other websites too; Settings → Security check says so.
 The switch is ``loopback_bypass`` in ``<config_dir>/config.toml`` (or
 ``KT_AUTH_LOOPBACK_BYPASS=0``).  Set it to ``false`` to have this computer asked
 as well, and always for a production deployment behind a reverse proxy:
@@ -370,7 +370,8 @@ when creating it, or in the invitation, and can change it later in the account l
 |---|---|---|
 | Folders | all of them | its own work folder, its own Studio project and the folders you name |
 | Commands, terminal, code of its own | yes | no |
-| Server logs, environment variables | yes | no |
+| The log of the own creatures, environment variables | yes | no |
+| The log of the server, which tells what everybody does | administrators only | no |
 | [Computer use](computer-use.md#accounts), the [shared browser](browser.md#multi-user-hosts) and its logins | administrators only | no |
 
 A trusted account can in effect read everything on the host, because its creatures
@@ -477,6 +478,17 @@ kt admin users add operator --role admin --home-dir /srv/kt
 
 A server without an administrator prints the complete command in its console.
 
+## When somebody forgets the password or leaves
+
+An administrator gives a **New password** under **Admin** → **Users**. The browsers of that person
+have to log in again; their creatures go on, and API tokens stay. They change it under **Settings** →
+**Account**.
+
+An account that is switched off stops at once, creatures and Gems with it, and comes back whole. A
+deleted one does not come back, but its sessions and files stay in ``users/<user_id>/``, closed to
+everybody but administrators. **Settings** → **Files** shows administrators what every person uses on
+the disk, with the folders of deleted accounts; delete such a folder yourself when nobody needs it.
+
 ## Migrating an existing single-user host to multi-user
 
 When accounts are required, the first administrator has what was there before: sessions, Gems,
@@ -507,7 +519,7 @@ so a DB leak cannot be replayed.
 
 ## Threat model
 
-**Settings → Check** lists what a host leaves open at the moment, such as a server
+**Settings → Security check** lists what a host leaves open at the moment, such as a server
 others reach without a login or open registration, with a button for each.
 `kt doctor` prints the same list, for a server that requires accounts only what the machine itself
 leaves open.

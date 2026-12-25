@@ -3,7 +3,7 @@
     <div ref="areaEl" class="relative flex-1 min-w-0 min-h-0 flex" :style="[dockFloor, { '--chat-text': textSize('chat') }]" :class="{ 'kt-v2-dock-row': dockFloor }" data-test="v2-chat-area">
       <ConversationRail v-if="showRail" ref="railRef" :beside="second.shown.value" :can-open-beside="second.offered.value" @open-beside="second.open" @close-beside="second.close" />
       <div ref="columnsEl" class="flex-1 min-w-0 min-h-0 flex" data-test="v2-columns">
-        <section class="flex-1 min-w-0 min-h-0 flex flex-col" @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
+        <section class="flex-1 min-w-0 min-h-0 flex flex-col" data-region @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
           <ColumnHead v-if="second.shown.value" :tab-key="ctx.chat.activeTab" :members-shown="second.roomForMembers.value || pinnedWindow ? null : membersOver" @members="membersOver = !membersOver" />
           <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="place.column.value" data-test="v2-chat-column-host">
             <ChatColumn ref="columnRef" :strip="false" :room-below="place.under.value">
@@ -36,7 +36,7 @@ import { computed, provide, ref, watch } from "vue"
 import { WIDGET_SURFACE_KEY } from "@/features/chat/widgets/useWidget"
 import MembersPanel from "@/features/room/members/MembersPanel.vue"
 import AddDialog from "@/features/session/add/AddDialog.vue"
-import ChatColumn from "@/features/session/chat/ChatColumn.vue"
+import ChatColumn from "@/features/chat/column/ChatColumn.vue"
 import ColumnHead from "@/features/session/chat/ColumnHead.vue"
 import ConversationRail from "@/features/session/chat/ConversationRail.vue"
 import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"
@@ -48,7 +48,7 @@ import Dock from "@/features/session/dock/Dock.vue"
 import WidgetFrame from "@/features/session/dock/WidgetFrame.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { channelMembers } from "@/features/session/model/sessionModel"
+import { channelMembers } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import SideView from "@/features/session/side/SideView.vue"
 import { useDensity } from "@/platform/device/useDensity"

@@ -7,6 +7,7 @@
       <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="!byFinger" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><span class="flex-1" /></template>
         <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
+        <template #attachments-note><GivenNotes :attachments="attachments" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
         <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send points-right'" /></template>
@@ -39,6 +40,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { quickStarts } from "@/features/lab/model/quickStarts"
+import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
 import { attachmentErrorText, namePastedFile } from "@/features/chat/composer/chatAttachments"
 import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
@@ -54,7 +56,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
-import { ChatComposer } from "@kohakuterrarium/chat-ui"
+import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 
 /**
  * A new session on a phone starts with what it should do. Whom to ask and in
@@ -66,6 +68,7 @@ const props = defineProps({
   mode: { type: String, default: "creature" },
   initialConfig: { type: String, default: "" },
   initialPwd: { type: String, default: "" },
+  initialNode: { type: String, default: "_host" },
 })
 const emit = defineEmits(["close", "started"])
 
@@ -74,7 +77,7 @@ const ROW = "w-full min-h-[52px] flex items-center gap-3 px-4 text-left text-[15
 
 const { t } = useI18n()
 const { byFinger } = useDensity()
-const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd })
+const session = useNewSession({ mode: props.mode, config: props.initialConfig, pwd: props.initialPwd, node: props.initialNode })
 const { mode: kind, name, namePlaceholder, onNode, pwd, nodeProjects, configPath, starting, error, canSubmit, choose, setPwd } = session
 
 const page = ref("")
@@ -173,8 +176,8 @@ function close() {
 
 async function loadChoices() {
   try {
-    const data = await sessionAPI.list({ limit: 12, sort: "last_active" })
-    recent.value = data?.sessions?.filter((s) => !s.kept_by) || []
+    const data = await sessionAPI.list({ limit: 12, sort: "last_active", gems: false, hidden: false })
+    recent.value = data?.sessions || []
   } catch {
     /* the catalog still offers some */
   }
@@ -202,4 +205,4 @@ onMounted(() => {
 })
 </script>
 
-<style scoped src="../../../chat/panel/chat-panel.css"></style>
+<style scoped src="../../../chat/composer/composer-look.css"></style>

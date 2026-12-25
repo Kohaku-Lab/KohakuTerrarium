@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
 vi.mock("@/features/memory/store/memoryApi", () => ({
-  memoryAPI: { read: vi.fn(), write: vi.fn() },
+  memoryAPI: { read: vi.fn(), write: vi.fn(), takeOver: vi.fn(), earlier: vi.fn() },
 }))
 
 import CreatureMemory from "@/features/memory/CreatureMemory.vue"
@@ -241,6 +241,37 @@ it("adds a note, but not over one that has the name", async () => {
   expect(page.find('[data-test="memory-new"]').exists()).toBe(false)
 })
 
+it("finds a note among many by words of its name or text", async () => {
+  expect((await open()).find('[data-test="memory-find"]').exists()).toBe(false)
+  kept = Array.from({ length: 9 }, (_, i) => note(`bug-${i}`, `fixed in part ${i}`, `c${i}`))
+  const page = await open()
+  const field = page.find('[data-test="memory-find"]')
+  await field.setValue("PART bug-7")
+  expect(page.findAll("[data-note]").map((one) => one.attributes("data-note"))).toEqual(["bug-7"])
+  await field.setValue("nowhere")
+  expect(page.findAll("[data-note]")).toHaveLength(0)
+  expect(page.find('[role="status"]').exists()).toBe(true)
+  await field.setValue("")
+  expect(page.findAll("[data-note]")).toHaveLength(9)
+})
+
+it("offers the notes of the project under its former name, and names unread files", async () => {
+  kept = []
+  const former = [{ name: "otter", folder: "C:/otter", notes: 53 }]
+  memoryAPI.read.mockResolvedValue({ notes: [], kept: { ...project, former }, team })
+  const theirs = [note("deploy", "to Fly", "k1", { where: "kept" })]
+  const now = { ...project, former: [], unread: ["photo.md"] }
+  memoryAPI.takeOver.mockResolvedValue({ notes: theirs, kept: now, team })
+  const page = await open()
+  expect(page.find('[data-test="memory-former"]').text()).toContain("53")
+  await page.find('[data-test="memory-take-over"]').trigger("click")
+  await flushPromises()
+  expect(memoryAPI.takeOver).toHaveBeenCalledWith("g", "ada", "C:/otter")
+  expect(row(page, "deploy").text()).toContain("to Fly")
+  expect(page.find('[data-test="memory-former"]').exists()).toBe(false)
+  expect(page.find('[data-test="memory-unread"]').text()).toContain("photo.md")
+})
+
 it("deletes at once and brings the note back on undo", async () => {
   const page = await open()
   await row(page, "plan").find('[data-test="memory-delete"]').trigger("click")
@@ -276,4 +307,52 @@ it("carries neither a half-written note nor its failure to another creature", as
   expect(row(page, "plan").text()).toContain("one")
   expect(row(page, "plan").find("textarea").exists()).toBe(false)
   expect(page.find('[role="alert"]').exists()).toBe(false)
+})
+
+it("shows what a note said before, brings a deleted one back, and names what is out of date", async () => {
+  const lost = { name: "deploy", where: "kept", by: "creature:bob", at: 1 }
+  const texts = {
+    plan: [note("plan", "one\nand two", "c0")],
+    deploy: [note("deploy", "push", "d0")],
+  }
+  kept[0].earlier = true
+  memoryAPI.read.mockImplementation(async () => ({
+    notes: kept,
+    gone: [lost],
+    kept: project,
+    team,
+  }))
+  memoryAPI.earlier.mockReset().mockImplementation(async (_s, _c, name) => texts[name])
+  const page = await open()
+  expect(row(page, "key").find('[data-test="memory-earlier"]').exists()).toBe(false)
+  await row(page, "plan").find('[data-test="memory-earlier"]').trigger("click")
+  await flushPromises()
+  expect(
+    row(page, "plan")
+      .findAll("[data-gone]")
+      .map((line) => line.text()),
+  ).toEqual(["and two"])
+
+  const left = [{ words: "one", name: "key", where: "session" }]
+  const save = memoryAPI.write.getMockImplementation()
+  memoryAPI.write.mockImplementationOnce(async (...args) => ({
+    ...(await save(...args)),
+    stale: left,
+  }))
+  await row(page, "plan").find('[data-test="memory-take-back"]').trigger("click")
+  await flushPromises()
+  expect(kept[0].text).toBe("one\nand two")
+  await page.find('[data-test="memory-stale"] button').trigger("click")
+  await flushPromises()
+  expect(row(page, "key").find("textarea").element.value).toBe("x")
+
+  await page.setProps({ revision: 5 })
+  await flushPromises()
+  await page.find('[data-test="memory-gone"]').trigger("click")
+  await page.find('[data-test="memory-gone-show"]').trigger("click")
+  await flushPromises()
+  expect(page.find('[data-gone-note="deploy"]').text()).toContain("bob")
+  await page.find('[data-gone-note="deploy"] [data-test="memory-take-back"]').trigger("click")
+  await flushPromises()
+  expect(kept[0]).toMatchObject({ name: "deploy", text: "push", where: "kept" })
 })

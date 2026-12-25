@@ -2,7 +2,7 @@
   <div class="kt-tap kt-pane h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 tight:px-4 pt-3 shrink-0 flex-wrap">
-      <Segments v-model="activeTab" :options="tabs" test-id="library" />
+      <Segments v-model="activeTab" :options="tabs" :label="t('lab.library.title')" test-id="library" />
 
       <div class="relative flex-1 min-w-[12rem] tight:basis-[calc(100%-6.5rem)] tight:order-1">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search kt-text-body text-warm-400 pointer-events-none" aria-hidden="true" />
@@ -75,7 +75,7 @@
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-3 lt-lg:grid-cols-2 narrow:grid-cols-2 tight:grid-cols-1 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
+        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :about="about(pkg)" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -87,7 +87,7 @@
           {{ t("library.installedTitle") }}
           <span class="kt-text-caption font-normal text-warm-500"> ({{ currentList.length }}) </span>
         </h2>
-        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" :elsewhere="elsewhere" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
+        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" :elsewhere="elsewhere" :fresh="fresh" @run="toRun = $event" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
@@ -102,6 +102,7 @@
     <InstallConfirmModal :open="installOpen" :pkg="pendingInstall" :on-node="target" @close="installOpen = false" @installed="onInstalled" />
     <InstallFromSourceModal :open="installFromSourceOpen" :on-node="target" @close="installFromSourceOpen = false" @installed="onSourceInstalled" />
     <SourceListSettings :open="sourcesOpen" @close="sourcesOpen = false" />
+    <NewSessionDialog v-if="toRun" :mode="toRun.mode" :initial-config="toRun.config" @close="toRun = null" />
     <PackageFilesDrawer v-model="filesOpen" :package-name="filesTarget" />
   </div>
 </template>
@@ -120,12 +121,17 @@ import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
+import { tellDone, tellUpdated, tellUpdatedAll } from "@/features/catalog/newer/updateTold"
 import { packageName } from "@/features/catalog/packageName"
+import { usersOf } from "@/features/catalog/packageUse"
+import { updateFor } from "@/features/catalog/updates"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
+import { marketplaceAPI } from "@/features/catalog/store/marketplaceApi"
+import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
-import { packagesAPI, registryAPI } from "@/platform/api/api"
+import { openWorkspace } from "@/features/shell/rail/useOpenStudio"
+import { packagesAPI, registryAPI, runtimeGraphAPI } from "@/platform/api/api"
 import { saidOfUpdate } from "@/features/chat/message/row/refusedTool.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
@@ -137,10 +143,9 @@ const props = defineProps({ initialTab: { type: String, default: "browse" }, ini
 
 const emit = defineEmits(["view"])
 
-const { t, locale } = useI18n()
+const { t, locale, describe } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
-const { openWorkspace } = useStudioWorkspace()
 
 // The machine that the packages are on. The picker says "" when it left.
 const THIS_MACHINE = "_host"
@@ -166,6 +171,8 @@ const installFromSourceOpen = ref(false)
 const pendingInstall = ref(null)
 const filesOpen = ref(false)
 const filesTarget = ref("")
+const fresh = ref("")
+const toRun = ref(null)
 
 // Installed-packages list — one row per kt package (NOT per
 // creature/terrarium) so the Installed tab can render each package
@@ -212,10 +219,11 @@ const installedByName = computed(() => {
   }
   return found
 })
-// "Update all" target list: non-editable packages.  ``registryAPI.updateAll``
-// already filters out non-git internally, so we just exclude editable
-// here.  Empty list → button is disabled.
-const gitInstalled = computed(() => installed.value.filter((p) => !p.editable))
+// What "Update all" has to do; without any the button is disabled.
+/** What an entry of the marketplace says it is for; an installed package may say it in more languages. */
+const about = (pkg) => describe([pkg, installedByName.value.get(pkg.name)].find((one) => one?.description_i18n?.[locale.value]) || pkg)
+
+const gitInstalled = computed(() => installed.value.filter((p) => p.updates))
 
 const searchPlaceholder = computed(() => {
   if (activeTab.value === "modules") return moduleCount.value ? t("library.search.modulesN", { n: moduleCount.value }) : t("library.search.modules")
@@ -225,12 +233,12 @@ const searchPlaceholder = computed(() => {
 
 const currentList = computed(() => {
   if (activeTab.value === "browse") {
-    return marketplace.search({ query: query.value, tag: activeTag.value })
+    return marketplace.search({ query: query.value, tag: activeTag.value, describe: about })
   }
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return `${packageName(pkg, t)} ${describe(pkg)}`.toLowerCase().includes(q)
   })
 })
 
@@ -259,6 +267,8 @@ function clearFilters() {
 // Bound store getter passed to the accordion so it can flag
 // "update available" per-row without importing the store itself.
 const marketplaceByName = (name) => marketplace.byName(name)
+/** The entry of the marketplace for an installed package, which may have another name here. */
+const listedAs = (pkg) => marketplaceByName(pkg.name) || marketplaceByName(pkg.manifest_name)
 
 async function loadInstalled() {
   const onNode = target.value
@@ -306,21 +316,28 @@ function onInstall(pkg) {
   installOpen.value = true
 }
 
-async function onInstalled() {
+async function onInstalled(done) {
+  fresh.value = done?.name || ""
   await loadInstalled()
   activeTab.value = "installed"
 }
 
-async function onSourceInstalled() {
-  installFromSourceOpen.value = false
-  await loadInstalled()
-  activeTab.value = "installed"
+// The dialog stays while it has something to tell.
+async function onSourceInstalled(done) {
+  if (!done.notes?.length) installFromSourceOpen.value = false
+  await onInstalled(done)
 }
 
 async function onUninstall(pkg) {
+  const { graphs = [] } = await runtimeGraphAPI.snapshot().catch(() => ({}))
+  const { running, needing } = usersOf(pkg, installed.value, graphs, target.value)
+  const lines = [t("library.uninstall.ask", { name: pkg.name })]
+  if (running.length) lines.push(t("library.uninstall.running", { names: running.join(", ") }))
+  if (needing.length) lines.push(t("library.uninstall.needed", { names: needing.join(", ") }))
   try {
-    await ElMessageBox.confirm(t("library.uninstall.ask", { name: pkg.name }), t("library.confirm"), {
+    await ElMessageBox.confirm(lines.join("\n"), t("library.confirm"), {
       type: "warning",
+      customStyle: { whiteSpace: "pre-line" },
       confirmButtonText: t("library.uninstall"),
       cancelButtonText: t("library.cancel"),
     })
@@ -328,9 +345,9 @@ async function onUninstall(pkg) {
     return
   }
   try {
-    await registryAPI.uninstall(pkg.name, { onNode: target.value })
-    ElMessage.success(t("library.uninstall.done", { name: pkg.name }))
+    const { notes } = await registryAPI.uninstall(pkg.name, { onNode: target.value })
     await loadInstalled()
+    tellDone(t, t("library.uninstall.done", { name: pkg.name }), notes)
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
   }
@@ -341,10 +358,14 @@ async function onUpdate(pkg) {
   next.add(pkg.name)
   updatingSet.value = next
   try {
-    const r = await registryAPI.update(pkg.name, { onNode: target.value })
-    if (r?.status === "newest") ElMessage.info(t("library.update.newest", { name: pkg.name }))
-    else ElMessage.success([t("library.update.done", { name: pkg.name }), ...(r?.message || "").split("\n").slice(1)].join(" · "))
+    const onNode = target.value
+    // A copied one has no address to ask, but the marketplace may have it. One that was
+    // asked for by its version stays at it until it is installed without.
+    const asks = pkg.updates === false || (pkg.pinned && updateFor(pkg, listedAs(pkg)))
+    const listed = asks && !pkg.lacks?.length ? listedAs(pkg) : null
+    const r = listed ? await marketplaceAPI.install({ spec: `@${listed.name}`, name: pkg.name, onNode }) : await registryAPI.update(pkg.name, { onNode })
     await loadInstalled()
+    tellUpdated(t, pkg.name, r)
   } catch (err) {
     const message = saidOfUpdate(t, err?.response?.data?.detail || err?.message || String(err))
     ElMessage.error({ message, customClass: "whitespace-pre-line" })
@@ -360,8 +381,7 @@ async function onUpdateAll() {
   updatingAll.value = true
   try {
     const r = await registryAPI.updateAll()
-    const lines = (r.messages || []).map((line) => saidOfUpdate(t, line)).join("\n")
-    await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close"), customStyle: { whiteSpace: "pre-line" } }).catch(() => {})
+    await tellUpdatedAll(t, r)
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))

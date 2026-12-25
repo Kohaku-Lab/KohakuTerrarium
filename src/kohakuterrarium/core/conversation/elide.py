@@ -9,6 +9,8 @@ outputs stay in the session event log, so the agent can re-run the tool
 or use ``search_history`` to get them back.
 """
 
+import re
+from collections.abc import Set
 from typing import Any
 
 from kohakuterrarium.core.compact.text import extract_message_text
@@ -26,6 +28,8 @@ HEAD_CHARS = 200
 # Below this size a stub saves nothing — leave the message alone.
 MIN_ELIDABLE_CHARS = 320
 MAX_DESC_CHARS = 80
+# The line above each result of a round of calls that stood in the text.
+_RESULT_OF = re.compile(r"^## (\w+)_[0-9a-f]{8} - ", re.MULTILINE)
 
 
 def _describe_tool_call(conversation, tool_call_id):
@@ -66,14 +70,32 @@ def _stub(text: str, desc: str = "a tool") -> str:
     )
 
 
-def elide_stale_tool_results(conversation: Any) -> int:
+def _of_tools(conversation: Any, names: Set[str]) -> set[int]:
+    """The ``id()`` of the messages that hold a result of one of these tools."""
+    messages, calls = conversation.get_messages(), set()
+    for msg in messages:
+        for call in getattr(msg, "tool_calls", None) or ():
+            if (call.get("function") or {}).get("name") in names:
+                calls.add(call.get("id"))
+    found = set()
+    for msg in messages:
+        if getattr(msg, "tool_call_id", None) in calls:
+            found.add(id(msg))
+        elif _is_tool_feedback(msg):
+            told = _RESULT_OF.findall(extract_message_text(msg) or "")
+            if not names.isdisjoint(told):
+                found.add(id(msg))
+    return found
+
+
+def elide_stale_tool_results(conversation: Any, keep: Set[str] = frozenset()) -> int:
     """Stub out every tool-feedback message before the model's last message.
 
     What follows that message the model has not read yet, also when the user
     added something behind it. Content is rewritten in place —
     role, ``tool_call_id`` and message order are preserved, so provider
-    pairing and index-based edit/regen flows are unaffected. Returns the
-    number of messages elided.
+    pairing and index-based edit/regen flows are unaffected. Results of the
+    tools named in ``keep`` stay whole. Returns the number of messages elided.
     """
     messages = conversation.get_messages()
     tail = len(messages)
@@ -81,8 +103,9 @@ def elide_stale_tool_results(conversation: Any) -> int:
         tail -= 1
 
     elided = 0
+    whole = _of_tools(conversation, keep) if keep else ()
     for msg in messages[:tail]:
-        if not _is_tool_feedback(msg):
+        if not _is_tool_feedback(msg) or id(msg) in whole:
             continue
         meta = getattr(msg, "metadata", None)
         if isinstance(meta, dict) and meta.get("tool_results_elided"):
@@ -108,6 +131,10 @@ def estimate_message_tokens(msg: Any) -> int:
     """Conservatively estimate one message's model-visible tokens."""
     total_chars = 0
     total_chars += text_weight(extract_message_text(msg) or "")
+    parts = getattr(msg, "content", None)
+    for part in parts if isinstance(parts, list) else ():
+        for one in (getattr(part, "shown", None) or {}).get("parts", ()):
+            total_chars += text_weight(one.get("text") or "")
     for call in getattr(msg, "tool_calls", None) or []:
         fn = call.get("function") or {}
         args = fn.get("arguments") or ""
@@ -127,7 +154,7 @@ def estimate_tokens(conversation: Any) -> int:
     return estimate_messages_tokens(conversation.get_messages())
 
 
-def elide_after_compact(controller: Any) -> int:
+def elide_after_compact(controller: Any, keep: Set[str] = frozenset()) -> int:
     """Elide stale tool results after a compact splice (compact companion).
 
     Compact summarizes the compact zone but leaves the live zone (recent
@@ -140,4 +167,4 @@ def elide_after_compact(controller: Any) -> int:
     config = getattr(controller, "config", None)
     if config is not None and not getattr(config, "elide_tool_results", True):
         return 0
-    return elide_stale_tool_results(controller.conversation)
+    return elide_stale_tool_results(controller.conversation, keep)

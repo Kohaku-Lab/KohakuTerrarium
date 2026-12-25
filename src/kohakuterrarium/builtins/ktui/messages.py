@@ -14,6 +14,7 @@ Switching versions redraws the whole transcript on the chosen branch.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.notices import EDIT, tell_about
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.replay import draw, draw_above
@@ -22,6 +23,8 @@ from kohakuterrarium.builtins.ktui.turns import (
     ALL_TURNS,
     RESUME_TURNS,
     current_part,
+    in_background,
+    is_open,
     part_beside,
     shown_branches,
     versions_at,
@@ -104,12 +107,12 @@ class MessageActions:
             if view.begins is not None and view.above() is not None:
                 part = await part_beside(entry.agent, turns=more, before=view.begins)
                 if part.events:
-                    await draw_above(view, part)
+                    beside = in_background(entry.agent, view.jobs)
+                    await draw_above(view, part, beside)
                     self.shell.refresh()
                     return
             await _fresh(entry.agent)
-            running = getattr(entry.agent, "processing", False)
-            self._redraw(entry, turns=2 * more, running=running)
+            self._redraw(entry, turns=2 * more, running=is_open(entry.agent))
         finally:
             self._loading.discard(cid)
 
@@ -117,9 +120,7 @@ class MessageActions:
         """Whether the creature's machine can be asked; says so when it is away."""
         away = absence_of(entry.creature)
         if away is not None:
-            self.shell.app.notify(
-                say("{machine} is away", machine=away.machine), "warning"
-            )
+            self.shell.app.notify(away.why, "warning")
         return away is None
 
     def _ready(self, entry: "Entry", msg: "Message") -> bool:
@@ -207,6 +208,21 @@ class MessageActions:
             ),
         )
 
+    async def rerun_elsewhere(self, entry: "Entry", turn: int) -> None:
+        """Another client has ``turn`` answered again: the transcript up to its message,
+        or inline that message as it is now."""
+        agent, until = entry.agent, (turn, True)
+        await _fresh(agent)
+        if self.shell.mode == "fullscreen":
+            self._redraw(entry, until=until)
+            return
+        recorded = Recorded(Usage())
+        draw(recorded, current_part(agent, turns=1, until=until))
+        said = [args for method, args in recorded.calls if method == "user_message"]
+        for text, *_ in said[-1:]:
+            entry.view.render("user_message", text, None, turn)
+        self.shell.refresh()
+
     async def switch(self, entry: "Entry", turn: int, step: int) -> None:
         agent = entry.agent
         branches, current = versions_at(agent, turn)
@@ -241,7 +257,9 @@ class MessageActions:
         part = current_part(entry.agent, turns=turns, until=until)
         with self.shell.app.batch():
             view.reset(self.shell.chrome.chatting)
-            draw(view, part, running=running)
+            beside = in_background(entry.agent, view.jobs)
+            draw(view, part, running=running, background=beside)
+        entry.output.follow_machine()
         # What was used stays; what fills the context is that of the branch.
         if used.tokens_in or used.tokens_out:
             used.last_prompt = view.usage.last_prompt

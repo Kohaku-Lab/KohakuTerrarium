@@ -11,11 +11,17 @@ from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index.refresh import list_again
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
-HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
+history_beside = deferred("kohakuterrarium.session.search.beside:history_beside")
+index_stats = deferred("kohakuterrarium.session.search.beside:index_stats")
+record_tokens_in = deferred("kohakuterrarium.session.search.spent:record_tokens_in")
+session_embedding = deferred(
+    "kohakuterrarium.session.search.embedding:session_embedding"
+)
 
 logger = get_logger(__name__)
 
@@ -26,8 +32,8 @@ ProgressCallback = Callable[[dict[str, Any]], None]
 def index_status(path: Path) -> dict[str, Any]:
     """Return a status snapshot for a session's vector index.
 
-    Pure read — opens the SessionStore + HistoryIndex, reads counters,
-    closes them again. Safe to call from a request handler.
+    Pure read: the session file stays as it is. Safe to call from a request
+    handler.
 
     Returns the same shape regardless of whether an index exists:
 
@@ -41,59 +47,31 @@ def index_status(path: Path) -> dict[str, Any]:
     - ``vec_blocks``     — vector-index block count
     - ``agents``         — list of agent names that have events to index
     """
-    store = SessionStore.open_to_read(path)
+    store = SessionStore.open_readonly(path)
     try:
-        return index_status_of(store)
+        return _status(store, index_stats(path, store))
     finally:
         store.close(update_status=False)
 
 
 def index_status_of(store: SessionStore) -> dict[str, Any]:
-    """:func:`index_status` of an open store."""
-    meta = store.load_meta()
-    # Without an embedder no model is loaded only to read counters.
-    history = HistoryIndex(str(store.path), embedder=None, store=store)
-    try:
-        stats = history.get_stats()
-        saved: Any = None
-        try:
-            saved = store.state.get("embedding_config")
-        except KeyError:
-            pass
-        saved = saved if isinstance(saved, dict) else {}
-        vec_blocks = int(stats.get("vec_blocks") or 0)
-        return {
-            "indexed": vec_blocks > 0,
-            "embedder": saved.get("provider"),
-            "model": saved.get("model"),
-            "dimensions": stats.get("dimensions"),
-            "fts_blocks": int(stats.get("fts_blocks") or 0),
-            "vec_blocks": vec_blocks,
-            "agents": list(meta.get("agents", [])),
-        }
-    finally:
-        history.close()
+    """:func:`index_status` of the open store of a running session."""
+    return _status(store, index_stats(store.path, store))
 
 
-def index_status_quick(path: Path) -> bool:
-    """Cheap probe — does ``path`` have a vector index?
-
-    Used by the saved-session listing so the row shows a "Build /
-    Rebuild" affordance without paying for a full meta read per row.
-    Opens the store, reads only the ``vec_dimensions`` state key,
-    closes.
-    """
-    store = SessionStore.open_to_read(path)
-    try:
-        history = HistoryIndex(str(path), embedder=None)
-        try:
-            return (
-                history.has_vectors and (history.get_stats().get("vec_blocks") or 0) > 0
-            )
-        finally:
-            history.close()
-    finally:
-        store.close(update_status=False)
+def _status(store: SessionStore, stats: dict[str, Any]) -> dict[str, Any]:
+    saved = stats["model"] or store.state.get("embedding_config", None)
+    saved = saved if isinstance(saved, dict) else {}
+    vec_blocks = int(stats.get("vec_blocks") or 0)
+    return {
+        "indexed": vec_blocks > 0,
+        "embedder": saved.get("provider"),
+        "model": saved.get("model"),
+        "dimensions": stats.get("dimensions"),
+        "fts_blocks": int(stats.get("fts_blocks") or 0),
+        "vec_blocks": vec_blocks,
+        "agents": list(store.load_meta().get("agents", [])),
+    }
 
 
 def _report_agent(
@@ -140,6 +118,9 @@ def build_index(
     ``provider == "auto"`` resolves to ``"model2vec"`` for the
     embedder ctor (matches the lazy-init behaviour in
     :mod:`session.embedding`).
+
+    The index is a file beside the session, whose own file is only read; what a
+    service counted for the vectors is recorded there.
     """
 
     def emit(phase: str, percent: int, agent: str = "", **extra: Any) -> None:
@@ -160,7 +141,8 @@ def build_index(
             )
 
     emit("scan", 0, blocks_indexed=0, blocks_total=0)
-    store = SessionStore(path)
+    embedder, agents = None, []
+    store = SessionStore.open_readonly(path)
     try:
         meta = store.load_meta()
         agents = list(meta.get("agents", []))
@@ -183,13 +165,17 @@ def build_index(
             }
 
         resolved_provider = "model2vec" if provider == "auto" else provider
-        embed_config: dict[str, Any] = {"provider": resolved_provider}
+        # The address of a service is in what the session was searched with so far.
+        kept = session_embedding(store)
+        if kept.get("provider") != resolved_provider:
+            kept = {}
+        embed_config: dict[str, Any] = {**kept, "provider": resolved_provider}
         if model:
             embed_config["model"] = model
         if dimensions:
             embed_config["dimensions"] = dimensions
         embedder = create_embedder(embed_config)
-        history = HistoryIndex(str(path), embedder=embedder, store=store)
+        history = history_beside(path, store, embedder)
         try:
             # A forced build starts from the first event.
             if force:
@@ -222,16 +208,10 @@ def build_index(
                 info["blocks"] for info in indexed_per_agent.values()
             )
             if total_blocks_indexed > 0:
-                try:
-                    store.state["embedding_config"] = {
-                        "provider": resolved_provider,
-                        "model": model,
-                        "dimensions": dimensions,
-                    }
-                except Exception as e:  # pragma: no cover - state vault corruption
-                    logger.warning("embedding_config persist failed", error=str(e))
+                history.remember_model(embed_config)
 
             stats = history.get_stats()
+            list_again(path)
             emit(
                 "write",
                 100,
@@ -250,6 +230,7 @@ def build_index(
             history.close()
     finally:
         store.close(update_status=False)
+        record_tokens_in(path, agents[0] if agents else "", embedder)
 
 
-__all__ = ["index_status", "index_status_quick", "build_index"]
+__all__ = ["index_status", "build_index"]

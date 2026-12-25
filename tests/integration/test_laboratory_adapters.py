@@ -51,7 +51,8 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api import node as host_nodes
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import history as persistence_history
-from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
+from kohakuterrarium.api.routes.persistence import summary_edit
+from kohakuterrarium.api.routes.persistence.lists import open_sessions
 from kohakuterrarium.api.routes.persistence import restore_state
 from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
@@ -70,7 +71,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import SessionLockedError, error_text
 from kohakuterrarium.session import run_state
-from kohakuterrarium.session.machines import take_from_worker
+from kohakuterrarium.session.machines.holder import take_from_worker
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
@@ -888,6 +889,13 @@ class TestWorkerSessionResume:
             assert fourth.session_id == graph_id
             [mine] = here.list_creatures()
             assert there.list_graphs() == []
+            # The worker keeps the newest of the copies it was sent.
+            kept = tmp_path / "config" / "resume"
+            await wait_until(
+                lambda: len(list(kept.glob(f"*/{graph_id}.kohakutr"))) == 1,
+                timeout=10,
+                what="the older copy to be gone",
+            )
             assert (await mine.run("four", timeout=5)).ok
             said.append("four")
             assert_one_conversation(said, tmp_path / "sessions")
@@ -2997,7 +3005,9 @@ class TestStudioCatalogAdapter:
                 # absent one reports that nothing was removed.
                 assert await call("list", {}) == {"packages": []}
                 assert await call("uninstall", {"name": "@nonexistent/pkg"}) == {
-                    "removed": False
+                    "removed": False,
+                    "complete": True,
+                    "notes": [],
                 }
 
                 # install names its missing argument.

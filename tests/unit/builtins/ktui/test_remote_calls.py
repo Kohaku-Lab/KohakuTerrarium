@@ -174,12 +174,13 @@ async def test_a_command_is_answered_in_the_language_of_the_computer(monkeypatch
     session = SimpleNamespace(
         post=AsyncMock(return_value={"output": "ok"}), refresh_creatures=AsyncMock()
     )
-    agent = RemoteAgent.__new__(RemoteAgent)
-    agent.session, agent._path = session, lambda route: route
+    session.session_id = "s1"
+    agent = RemoteAgent(session, {"creature_id": "c1", "name": "alice"})
     result = await agent._try_slash_command_text("/status now")
     assert result.output == "ok"
     session.post.assert_awaited_once_with(
-        "command", {"command": "status", "args": "now", "language": "ko"}
+        "/api/sessions/s1/creatures/c1/command",
+        {"command": "status", "args": "now", "language": "ko"},
     )
 
 
@@ -227,12 +228,12 @@ async def test_a_call_nobody_answered_is_told_in_the_users_words(code, machine, 
     )
     async with session.http:
         with pytest.raises(RemoteError) as said:
-            await session.engine.add_creature("@kt-biome/creatures/general")
+            await session.engine.adding.add("@kt-biome/creatures/general", None)
         assert str(said.value) == str(told)
         prefer("de")
         try:
             with pytest.raises(RemoteError, match=f"^{german}"):
-                await session.engine.add_creature("@kt-biome/creatures/general")
+                await session.engine.adding.add("@kt-biome/creatures/general", None)
         finally:
             prefer(None)
 

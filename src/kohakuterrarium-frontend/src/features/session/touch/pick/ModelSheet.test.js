@@ -109,6 +109,16 @@ describe("the phone's model sheet", () => {
     expect(ctx.sheet.value).toBe(null)
   })
 
+  it("shows the recommended models and the others on a tap", async () => {
+    const older = { provider: "codex", name: "gpt-4", model: "gpt-4", available: true }
+    __inventory.models.value = [...MODELS, { ...older, front: false }]
+    const { wrapper } = await open("lead")
+    expect($(wrapper, "model-gpt-4").exists()).toBe(false)
+    await $(wrapper, "model-more").trigger("click")
+    expect($(wrapper, "model-gpt-4").exists()).toBe(true)
+    expect($(wrapper, "model-more").exists()).toBe(false)
+  })
+
   it("tells a preset without its provider from one without a key", async () => {
     const gone = { provider: "acme", name: "fast", model: "m1", provider_missing: true }
     __inventory.models.value = [...MODELS, { ...gone, available: false }]
@@ -238,5 +248,19 @@ describe("the phone's model sheet", () => {
     expect(await providers(PHONE_INSTANCE)).toEqual(["codex", "openai"])
     expect(await providers(as("ext"))).toEqual(["ext"])
     expect(await providers(as(null))).toEqual(["codex", "ext", "openai"])
+  })
+
+  it("says at a provider that its package is behind", async () => {
+    const newer = { installed: "0.3.2", version: "0.4.8", linked: false }
+    const backends = [{ name: "codex", package: "kt-codex", newer }, { name: "openai" }]
+    __inventory.catalog = { getBackends: async () => ({ backends }) }
+    try {
+      const { wrapper } = await open("worker")
+      expect($(wrapper, "older-package").text()).toContain("0.4.8")
+      await $(wrapper, "model-provider-openai").trigger("click")
+      expect($(wrapper, "older-package").exists()).toBe(false)
+    } finally {
+      delete __inventory.catalog
+    }
   })
 })

@@ -22,7 +22,7 @@ from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
-from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.machines.parts import PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.summary.record import read_summary
@@ -93,7 +93,7 @@ class _Script:
         creature = (
             args.get("creature_id") if operation.startswith("creatures.") else None
         )
-        where = {"creature": creature} if creature else {"node": self._node()}
+        where = {"creature": creature} if creature else {"node": self.node()}
         try:
             answer = await self.service.node_call(operation, args, **where)
         except Exception as exc:  # noqa: BLE001 - errors are part of the comparison
@@ -104,7 +104,7 @@ class _Script:
         self.answers.append((operation, self._plain(answer)))
         return answer
 
-    def _node(self) -> str:
+    def node(self) -> str:
         nodes = getattr(self.service, "connected_nodes", None)
         return nodes()[0] if nodes else self.service.files_node
 
@@ -151,6 +151,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.records_sent", session_id=sid)
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
+    assert await ask("sessions.questions_since", name=sid) == {}
+    await ask("sessions.decline_question", name=sid, question="gone")
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
     assert await ask("creatures.outage", creature_id=alice) is False
@@ -161,6 +163,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("creatures.reload_credentials")
 
     # What it has said.
+    last = await ask("sessions.last_said", name=sid, creature="alice", limit=20)
+    assert last and len(last) <= 21
     index = await ask("sessions.history_index", name=sid)
     assert "alice" in index["targets"]
     page = {"stream": "events", "limit": 50}
@@ -261,6 +265,25 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     gone = {"type": "input_cancel", "event_id": "never sent"}
     await ask("attach.input", **place, authority=asker, frame=gone)
 
+    # A line the user runs beside the conversation.
+    line = {"creature_id": alice, "line_id": "line-one"}
+    ran = await ask("attach.run_line", **line, line="echo from the user")
+    assert ran["folder"] == str(root / "work")
+    read = {**line, "after": 0}
+    while (
+        await script.service.node_call("attach.read_line", read, node=script.node())
+    )["running"]:
+        await asyncio.sleep(0.05)
+    told = await ask("attach.read_line", **read)
+    assert (told["code"], "from the user" in told["text"]) == (0, True)
+    # The stop may arrive before its line, which is not started then.
+    line["line_id"] = "another"
+    assert await ask("attach.stop_line", **line) is False
+    await ask("attach.run_line", **line, line="mkdir started")
+    told = await ask("attach.read_line", **line, after=0)
+    assert (told["running"], told["stopped"]) == (False, True)
+    assert not (root / "work" / "started").exists()
+
     # What it leaves open.
     left_open = await ask("audit.look")
     free = next(found for found in left_open if found["id"] == "creatures.free")
@@ -273,6 +296,10 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    before = await ask("memory.earlier", creature_id=alice, name="tea")
+    assert before == {"texts": []}
+    await ask("memory.take_over", creature_id=alice, folder=str(root / "before"))
+    assert "No kept notes" in script.answers[-1][1]
     shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
     row = {**shared, "change_id": "team:c1:cup"}
     assert await ask("memory.team_join", graph_id=sid, rows=[row]) is True
@@ -313,14 +340,20 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.rename_creature", creature_id=bob, name="bobby")
     await ask("sessions.rename_creature", creature_id=bob, name="Greeting")
+    given = await ask("sessions.set_look", creature_id=bob, look="kohaku")
+    assert given["look"] == engine.get_creature(bob).look == "kohaku"
     joined = await ask(
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )
     assert engine.get_creature(joined[0]).name == "rex"
     await engine.remove_creature(bob)
 
+    decided = await ask("approvals.team_read", graph_id=sid)
+    await ask("approvals.team_join", graph_id=sid, parts=[decided])
+
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}
+    assert await ask("sessions.move_target", pwd=str(root / "elsewhere"))
     await ask("sessions.move", **move, pwd=str(root / "elsewhere"))
     assert Path(engine.get_creature(alice).agent.executor._working_dir) == (
         root / "elsewhere"
@@ -350,6 +383,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"
     assert set_to["creatures"] == ["alice"]
+    turn = {"agent": "alice", "turn": 1, "branch": None}
+    assert await ask("sessions.turn_end", name=sid, **turn) >= asked["event_id"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -411,7 +446,12 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert await ask("login.state") == no_worker
     assert await ask("login.switch", on=True) == no_worker
     await ask("login.renew_token", token="next")
+    await ask("sessions.reread", session_id=team["session_id"])
+    await _raise_creatures(ask, script, engine, team["session_id"])
     await ask("sessions.stop", session_id=team["session_id"])
+    path = str(engine._session_stores[sid].path)
+    # Who deletes a session hears that it runs, and stops it.
+    assert await ask("sessions.let_go", paths=[path]) == [sid]
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)
     await ask("sessions.path", name=sid)
@@ -424,6 +464,45 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert kept == {"files": 0, "bytes": 0, "desks": 1}
     assert await place.desks() == []
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
+
+
+async def _raise_creatures(
+    ask, script: _Script, engine: Terrarium, session_id: str
+) -> None:
+    """Keep the team of the session, make a creature of its member and raise that."""
+    own, running = str(script.root / "own"), set(engine._session_stores)
+    where = {"session_id": session_id, "workspace": own}
+    assert (await ask("raising.team_of", **where))["there"] is False
+    assert await ask("raising.save_team", **where, name="crew")
+    await ask("raising.save_team", **where, name="crew")
+    [member] = engine.get_graph(session_id).creature_ids
+    made = await ask("raising.creature_from", **where, creature_id=member)
+    folder = Path(own) / "creatures" / made["name"]
+    at = {"folder": str(folder), "workspace": own, "works_in": ""}
+
+    await ask("raising.before", at=at)
+    await ask("raising.open", at=at, kind="trial")
+    keeper = (await ask("raising.open", at=at, kind="keeper"))["keeper"]
+    assert [t async for t in script.service.chat(keeper["creature_id"], "Hi")]
+    look = "raising.look", {"at": at}
+    while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
+        await asyncio.sleep(0.01)
+    prompt = folder / "prompts" / "system.md"
+    before = prompt.read_text(encoding="utf-8")
+    prompt.write_text("You are a bird.", encoding="utf-8")
+    assert await ask("raising.before", at=at)
+    await ask("raising.restore", at=at, files=["prompts/system.md"])
+    assert prompt.read_text(encoding="utf-8") == before
+    elsewhere = str(script.root / "elsewhere")
+    moved = await ask("raising.work_in", at=at, folder=elsewhere)
+    assert moved["trial"]["works_in"] == elsewhere
+    assert await ask("raising.start_over", at=at, kind="trial")
+    assert await ask("raising.rename", at=at, name="wren")
+    assert await ask("raising.look", at=at) == {"moved_to": "wren"}
+    at["folder"] = str(folder.with_name("wren"))
+    assert (await ask("raising.look", at=at))["keeper"]["session_id"]
+    await ask("raising.forget", at=at)
+    assert set(engine._session_stores) == running
 
 
 async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:

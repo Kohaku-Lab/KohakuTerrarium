@@ -22,7 +22,7 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 | Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
 | Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
 ## When to write a plugin vs a tool vs a module
@@ -162,12 +162,16 @@ class ToolGuard(BasePlugin):
 ### Persistent plugin state
 
 `context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures
-of the session share.
+of the session share. In a team on several machines each machine keeps its own; what the user
+always allows (`permgate`) is brought together by KT.
 
 Use `context.get_state(key)` and `context.set_state(key, value)` for state that
 should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
+
+A value is plain data: texts, numbers, lists, dicts, and also sets, dates, paths and arrays
+of numpy. An object of a class of your own cannot be read back; save its fields.
 
 The state goes along when the session is opened on another machine. A path or a
 process number in it may mean nothing there, or something else: check that it is
@@ -191,6 +195,28 @@ and the system prompt when the plugin is loaded or enabled, and leave when it
 is disabled or removed; enabling it again restores the same instances.
 
 ```python
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+
+
+class ShowAppTool(BaseTool):
+    tool_name = "show_app"
+    description = "Show a web app to the user."
+    parameters = {
+        "type": "object",
+        "properties": {"host": {"type": "string", "description": "Where the app is."}},
+        "required": ["host"],
+    }
+
+    def __init__(self, allowed_hosts: list[str]):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts
+
+    async def _execute(self, args: dict, **kwargs) -> ToolResult:
+        if args["host"] not in self.allowed_hosts:
+            return ToolResult(error=f"{args['host']} is not one of the allowed hosts")
+        return ToolResult(output=f"https://{args['host']}/")
+
+
 class AppsPlugin(BasePlugin):
     name = "apps"
 
@@ -266,8 +292,16 @@ removed text pin beside its newest message, and the pins themselves change with 
 next compaction. A changed pin with a picture builds the system prompt anew.
 
 ```python
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.modules.plugin.base import PluginContext
+
+
 class Persona(BasePlugin):
     name = "persona"
+
+    def __init__(self, picture: str):
+        super().__init__()
+        self.picture = picture          # an address or a data: URL
 
     async def on_load(self, context: PluginContext) -> None:
         self.ctx = context
@@ -276,7 +310,7 @@ class Persona(BasePlugin):
         self.ctx.pin_message(
             "persona",
             "user",
-            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+            [TextPart(text="This is your appearance."), ImagePart(url=self.picture)],
         )
 ```
 
@@ -335,12 +369,14 @@ The user reads the reason and the agent waits for the next input. See the
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
+    def __init__(self):
+        super().__init__()
+        self.tokens = {"in": 0, "out": 0, "cached": 0}
+
     async def post_llm_call(self, messages, response, usage, **kwargs):
-        my_db.record(
-            tokens_in=usage.get("prompt_tokens"),
-            tokens_out=usage.get("completion_tokens"),
-            cached=usage.get("cached_tokens", 0),
-        )
+        self.tokens["in"] += usage.get("prompt_tokens", 0)
+        self.tokens["out"] += usage.get("completion_tokens", 0)
+        self.tokens["cached"] += usage.get("cached_tokens", 0)
         return None   # don't rewrite the response
 ```
 
@@ -376,7 +412,7 @@ plugins do. Full reference:
 | `ui.view` | plugin | `contribute_tools` | The agent proposes a change to a view of the web page; you apply it. See the [reference](../reference/builtin-plugins.md#uiview). |
 | `computer` | plugin | `contribute_tools`, `contribute_user_commands`, `get_tool_visibility`, `runtime_services`, `get_prompt_content`, `pre_llm_call` | On by default; shows nothing until a place is turned on in the settings. A desktop to work on. See [Computer use](computer-use.md). |
 | `browser` | plugin | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content` | A browser for the creature. See [Browser](browser.md). |
-| `goal` | plugin | `contribute_user_commands`, `get_prompt_content` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
+| `goal` | plugin | `contribute_user_commands` | `/goal`: a task that goes on for many turns. KT adds it by itself. See [Drives and /goal](goal.md). |
 | `gems` | plugin | `contribute_tools`, `get_tool_visibility`, `get_prompt_content` | What makes a creature a [Gems](gems.md). KT adds it by itself. |
 | `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
 
@@ -540,8 +576,8 @@ A turned-off tool:
 - is saved with the session and turned off again on resume, before the agent
   runs anything.
 
-The switch applies to this agent only. Sub-agents build their own tool set
-from their config and keep every tool they list. Framework tools (`info`,
+The switch applies to this agent and its sub-agents: the `tools` of a sub-agent
+only narrow down what is on for the agent. Framework tools (`info`,
 `skill`, `send_channel`, `group_send`) can be turned off too; `/module`
 prints a warning that says what stops working. While `info` is off, tools
 that would require reading their documentation first are not blocked.
@@ -556,6 +592,7 @@ to `agent.add_tool` to label a tool you register for an MCP server.
 
 Bundle into a package:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # my-pack/kohaku.yaml
 name: my-pack
@@ -567,11 +604,12 @@ plugins:
 
 Consumers enable it in their creature:
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 plugins:
   - name: tool_guard
     type: package
-    options: { deny_patterns: [...] }
+    options: { deny_patterns: ["rm -rf /"] }
 ```
 
 See [Packages](packages.md).

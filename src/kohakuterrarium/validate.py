@@ -6,11 +6,12 @@ first failure, allowing scripts and CI to use validation as a gate::
     import kohakuterrarium as kt
 
     kt.validate.config("./scoring-agent")          # config parses + base resolves
-    kt.validate.llm("openai/gpt-5@reasoning=high") # profile + credentials resolve
+    kt.validate.llm("openai/gpt-6.2-sol@high")  # profile + credentials resolve
     report = kt.validate.creature("./scoring-agent")  # full build dry-run
-    await kt.validate.ping("openai/gpt-5")         # one real round-trip
+    kt.validate.package("./scoring-pack")       # a package and all it lists
+    await kt.validate.ping("openai/gpt-6.2-sol")   # one real round-trip
 
-``kt doctor`` is the CLI wrapper over the same functions.
+``kt doctor`` and ``kt validate`` are the CLI wrappers over the same functions.
 """
 
 import asyncio
@@ -23,7 +24,7 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
-from kohakuterrarium.bootstrap.tools import is_removed
+from kohakuterrarium.bootstrap.tools import removed_tools
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -31,13 +32,15 @@ from kohakuterrarium.errors import (
     ConfigError,
     ExternalBackendBindingError,
     LLMNotConfiguredError,
+    PackageError,
     UnusableResponseError,
 )
-from kohakuterrarium.core.compact.manager import compact_config
+from kohakuterrarium.core.compact.config import compact_config
 from kohakuterrarium.core.config.check.wording import told_with
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.external.assembly import ExternalCreature
-from kohakuterrarium.llm.base import BaseLLMProvider
+from kohakuterrarium.llm.base import BaseLLMProvider, ToolSchema
+from kohakuterrarium.llm.endpoint import is_near
 from kohakuterrarium.llm.profiles.backend_registry import (
     bound_backend,
     ensure_unbound,
@@ -50,6 +53,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     resolve_controller_llm,
     unresolved_model,
 )
+from kohakuterrarium.package_check import Checked, check as check_package
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
 from kohakuterrarium.terrarium.creature.config_notes import notes_of_team
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -58,12 +62,26 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# How long a model on this network may take for its first words.
+NEAR_SECONDS = 180.0
+
+_TRIAL_TOOL = ToolSchema(
+    "note",
+    "Write a line into the notes. Use it when the user asks for a note.",
+    {
+        "type": "object",
+        "properties": {"line": {"type": "string"}},
+        "required": ["line"],
+    },
+)
+
 
 @dataclass
 class ValidationReport:
     """Result of a successful :func:`creature` dry-run build.
 
-    ``warnings`` names what the config says and KT does not use.
+    ``plugins`` are those that are switched on. ``warnings`` names what the config
+    says and KT does not use.
     """
 
     name: str
@@ -200,6 +218,22 @@ async def terrarium(path: "str | Path", *, llm_binding: Any = None) -> TeamRepor
         )
 
 
+def package(path: "str | Path" = ".") -> Checked:
+    """Check a package folder, all it lists, and its creatures and recipes; blocking.
+
+    It need not be installed, and no model is asked. Its code is imported. See
+    :func:`kohakuterrarium.package_check.check` for a check that does not raise.
+
+    Raises:
+        PackageError: names every fault with its file and line.
+    """
+    checked = check_package(path)
+    if checked.faults:
+        told = (f"{one.file}:{one.line}: {one.text}" for one in checked.faults)
+        raise PackageError("\n".join(told))
+    return checked
+
+
 def _report_of(agent: Agent) -> ValidationReport:
     """What was built for ``agent``; raises for what would fail at its first turn."""
     cfg = agent.config
@@ -209,7 +243,9 @@ def _report_of(agent: Agent) -> ValidationReport:
             compact_config(cfg.compact)
     plugin_names: list[str] = []
     if agent.plugins is not None:
-        plugin_names = sorted(p.get("name", "") for p in agent.plugins.list_plugins())
+        plugin_names = sorted(
+            one["name"] for one in agent.plugins.list_plugins() if one["enabled"]
+        )
     return ValidationReport(
         name=cfg.name,
         config_path=str(cfg.agent_path),
@@ -217,16 +253,8 @@ def _report_of(agent: Agent) -> ValidationReport:
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
-        warnings=[*agent.config_notes, *_removed_tools(agent, cfg)],
+        warnings=[*agent.config_notes, *removed_tools(cfg, agent.registry)],
     )
-
-
-def _removed_tools(agent: Agent, cfg: AgentConfig) -> list[str]:
-    """One line for each tool the config names that KT had once."""
-    gone = [tool.name for tool in cfg.tools if is_removed(tool)]
-    can_ask = agent.registry.get_tool("ask") is not None
-    hint = "" if can_ask else "; add `ask` if the creature should ask the user"
-    return [f"`{name}` no longer exists and is left out{hint}" for name in gone]
 
 
 def _check_native_tool_support(cfg: AgentConfig, llm_binding: Any) -> None:
@@ -250,21 +278,26 @@ def _check_native_tool_support(cfg: AgentConfig, llm_binding: Any) -> None:
     )
 
 
-async def answers(selector: str, *, timeout: float = 20.0) -> str:
+async def answers(selector: str, *, timeout: float = 20.0, tool: bool = False) -> str:
     """Send one short request to ``selector`` and return the first text it says.
 
-    The request carries no tools and is not repeated on failure; the rest of the
-    reply is not awaited.
+    The request is not repeated on failure, and the rest of the reply is not awaited.
+    With ``tool`` it brings one, and a call of it counts as an answer without text.
     """
     provider = create_llm_provider(AgentConfig(name="_kt_answers"), selector)
     if isinstance(provider, BaseLLMProvider):
         provider.stop_retrying()
-    replies = provider.chat([{"role": "user", "content": "Reply with exactly: ok"}])
+    replies = provider.chat(
+        [{"role": "user", "content": "Reply with exactly: ok"}],
+        **({"tools": [_TRIAL_TOOL]} if tool else {}),
+    )
 
     async def first() -> str:
         async for piece in replies:
             if isinstance(piece, str) and piece.strip():
                 return piece
+        if tool and provider.last_tool_calls:
+            return ""
         raise UnusableResponseError("The model returned no text.", reason="empty")
 
     try:
@@ -287,6 +320,9 @@ async def ping(selector_or_provider: Any = None, *, timeout: float = 30.0) -> st
         if profile is not None:
             ensure_unbound(profile.backend_type, "a ping target")
     provider = coerce_llm_provider(selector_or_provider, cfg)
+    if is_near(getattr(provider, "base_url", "") or ""):
+        # Its server may have to load the model first.
+        timeout = max(timeout, NEAR_SECONDS)
     reply = await asyncio.wait_for(
         provider.chat_complete(
             [{"role": "user", "content": "Reply with exactly: pong"}]

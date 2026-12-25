@@ -1,20 +1,21 @@
 <template>
-  <!-- eslint-disable-next-line vue/no-v-html -->
-  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" v-html="rendered" />
+  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" @keydown.space="onSpace" />
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useChatLabels } from "../message/chatLabels.js"
 import { copyText } from "../../../platform/clipboard/clipboard.js"
+import { createBlockDom } from "./blockDom.js"
 import { codeLanguages } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
 import { resolvePlatformLink } from "../../../platform/links/externalLinks.js"
 import { openDrawing, openImageLightbox } from "../../../platform/links/imageLightbox.js"
 import { fileLinkTarget, useFileLinks } from "./fileLinks.js"
+import { hasFormula, mathParts } from "./math.js"
 import { markdownEngine } from "./markdownEngine.js"
-import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
+import { createBlockRenderer } from "./markdownBlocks.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { mentionTarget, useMentions } from "./mentions.js"
 import { hydrateMermaid, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
@@ -42,12 +43,19 @@ const symbols = useSymbols()
 const stickers = useStickers()
 const label = useChatLabels()
 
+/** The pictures that open large. */
+const PICTURE = "img:not(.kt-symbol, a img)"
+
 // Pictures inside the text take their address from the media resolver, like every other picture.
 const mediaImages = createMarkdownMediaResolver(useMediaResolver())
 function syncMedia() {
   nextTick(() => {
     mediaImages.resolve(rootEl.value)
-    hydrateMermaid(rootEl.value)
+    for (const image of rootEl.value?.querySelectorAll(PICTURE) || []) {
+      image.tabIndex = 0
+      image.setAttribute("role", "button")
+    }
+    hydrateMermaid(rootEl.value, label("chat.drawing"))
   })
 }
 
@@ -58,6 +66,20 @@ function onEnter(e) {
   const name = mentions && mentionTarget(e.target)
   if (file) openFile(file)
   else if (name) mentions.open(name)
+  else openPicture(e.target)
+}
+
+function onSpace(e) {
+  if (openPicture(e.target)) e.preventDefault()
+}
+
+/** Shows the picture or drawing at `target` over the page; false where there is none. */
+function openPicture(target) {
+  const drawing = target.closest?.('.kt-mermaid[data-state="done"]')?.querySelector("svg")
+  if (drawing) openDrawing(drawing)
+  else if (target.matches?.(PICTURE)) openImageLightbox(target.src)
+  else return false
+  return true
 }
 
 function onClick(e) {
@@ -103,9 +125,7 @@ function onClick(e) {
   if (e.defaultPrevented) return
   const anchor = e.target.closest?.("a[href]")
   if (!anchor) {
-    const drawing = e.target.closest?.('.kt-mermaid[data-state="done"]')?.querySelector("svg")
-    if (drawing) openDrawing(drawing)
-    else if (e.target.matches?.("img:not(.kt-symbol)")) openImageLightbox(e.target.src)
+    openPicture(e.target)
     return
   }
   const href = anchor.getAttribute("href")
@@ -180,51 +200,52 @@ function decodeHtmlEntities(s) {
     .replace(/&#039;/g, "'")
 }
 
-function renderMarkdown(content) {
-  try {
-    const html = md.render(content)
-    // Replace KaTeX error markers with a compact code-style fallback so
-    // the user sees the raw LaTeX, not the parse-error message. The
-    // actual error is emitted to the console for debugging.
-    return html.replace(KATEX_ERROR_RE, (_match, _tag, titleHtml, bodyHtml) => {
-      const latex = decodeHtmlEntities(titleHtml)
-      const msg = decodeHtmlEntities(bodyHtml.replace(/<[^>]+>/g, ""))
-      // Dump char codes of the first 30 chars — makes it trivial to spot
-      // any invisible char that's slipping past the INVISIBLE_CHARS filter.
-      const codes = Array.from(latex.slice(0, 30))
-        .map((c) => `${c === "\n" ? "\\n" : c === "\r" ? "\\r" : c}(0x${c.codePointAt(0).toString(16).toUpperCase()})`)
-        .join(" ")
-      console.warn(`[MarkdownRenderer] KaTeX parse error for ${JSON.stringify(latex)}: ${msg}\n  chars: ${codes}`)
-      // titleHtml is already HTML-escaped so it's safe to embed as-is.
-      return `<code class="katex-fallback">${titleHtml}</code>`
-    })
-  } catch (err) {
-    console.warn("[MarkdownRenderer] markdown-it render failed, falling back to escaped text:", err)
-    return md.render(content.replace(/\$/g, "\\$"))
-  }
+/** Shows formulas that KaTeX cannot read as they were written; the error goes to the console. */
+function showBadFormulas(html) {
+  return html.replace(KATEX_ERROR_RE, (_match, _tag, titleHtml, bodyHtml) => {
+    const latex = decodeHtmlEntities(titleHtml)
+    const msg = decodeHtmlEntities(bodyHtml.replace(/<[^>]+>/g, ""))
+    // The codes of the first characters show an invisible one that INVISIBLE_CHARS let through.
+    const codes = Array.from(latex.slice(0, 30))
+      .map((c) => `${c === "\n" ? "\\n" : c === "\r" ? "\\r" : c}(0x${c.codePointAt(0).toString(16).toUpperCase()})`)
+      .join(" ")
+    console.warn(`[MarkdownRenderer] KaTeX parse error for ${JSON.stringify(latex)}: ${msg}\n  chars: ${codes}`)
+    // titleHtml is already HTML-escaped so it's safe to embed as-is.
+    return `<code class="katex-fallback">${titleHtml}</code>`
+  })
 }
 
-// Reuse rendered HTML for the unchanged block prefix of streamed content;
-// only the changed tail block re-renders each throttle window.
-const incremental = new IncrementalMarkdownRenderer(renderMarkdown)
+const renderer = createBlockRenderer(md, showBadFormulas)
+
+function renderBlocks(content) {
+  try {
+    return renderer.render(content)
+  } catch (err) {
+    console.warn("[MarkdownRenderer] markdown-it render failed, falling back to escaped text:", err)
+    renderer.reset()
+    return [md.render(content.replace(/\$/g, "\\$"))]
+  }
+}
 
 /*
  * Throttled rendering.
  *
  * `md.render` + `hljs.highlight` is expensive and grows with content
  * length — running it on every streaming chunk (~30 fps) saturates
- * both CPU and GPU (the latter because `v-html` swaps the whole
- * subtree, invalidating every code-block compositor layer).
+ * the CPU.
  *
  * We coalesce rapid updates: the last-requested render runs at most
  * once per THROTTLE_MS, plus a guaranteed trailing render so the
  * final content is always correct. A brand-new mount / cleared
  * content renders synchronously to avoid a flicker of empty output.
- *
- * `shallowRef` avoids deep reactivity on a value that's always
- * replaced whole.
  */
-const rendered = shallowRef("")
+const draw = createBlockDom()
+let blocks = []
+
+function show(next) {
+  blocks = next
+  if (rootEl.value) draw(rootEl.value, blocks)
+}
 
 const THROTTLE_MS = 80 // ~12 fps during streaming; user eye can't tell
 
@@ -234,12 +255,12 @@ let pendingContent = null
 
 function doRender(content) {
   if (!content) {
-    rendered.value = ""
-    incremental.reset()
+    show([])
+    renderer.reset()
     mediaImages.dispose()
     return
   }
-  rendered.value = incremental.render(preprocessLatex(content))
+  show(renderBlocks(preprocessLatex(content)))
   lastRenderAt = performance.now()
   syncMedia()
 }
@@ -266,23 +287,30 @@ function scheduleRender(content) {
 
 // Immediate render on first content so the component never mounts empty.
 if (props.content) doRender(props.content)
+onMounted(() => show(blocks))
 
 watch(
   () => props.content,
   (content) => scheduleRender(content),
 )
 
-// Code blocks get the colors of a language that has just loaded, and new labels;
-// names get their pictures.
-watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value, () => stickers?.shown.value], () => {
-  incremental.reset()
+const FENCE = /^[ \t>*+\d.-]*(?:```|~~~)/m
+const drawnWith = [
+  // What came after the text that needs it: the colors of a language, and formulas.
+  () => FENCE.test(props.content) && codeLanguages.value,
+  () => !!mathParts.value && hasFormula(preprocessLatex(props.content)),
+]
+
+// Code blocks get new labels, and names their pictures.
+watch([...drawnWith, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value, () => stickers?.shown.value], () => {
+  renderer.reset()
   doRender(props.content)
 })
 
-// The blocks kept by `incremental` hold diagrams in the old colours.
+// The blocks kept by `renderer` hold diagrams in the old colours.
 const stopThemeWatch = watchPageTheme(globalThis.document, () => {
-  incremental.reset()
-  redrawMermaid(rootEl.value)
+  renderer.reset()
+  redrawMermaid(rootEl.value, label("chat.drawing"))
 })
 
 onBeforeUnmount(() => {
@@ -296,8 +324,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
-@import "katex/dist/katex.min.css";
-
 .md-content {
   line-height: 1.65;
   word-wrap: break-word;

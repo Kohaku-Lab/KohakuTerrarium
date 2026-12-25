@@ -281,3 +281,69 @@ class TestCanvasImagePromotes:
         assert result.error
         assert "large" in result.error.lower()
         assert result.metadata.get("canvas_preview") is None
+
+
+class TestSvg:
+    LOGO = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+        '<circle cx="20" cy="20" r="18" fill="#803010"/></svg>'
+    )
+
+    async def test_drawn_edited_and_named_as_a_pearl(self, tmp_path):
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            agent = RecordedAgent(store)
+            ctx = _ctx(tmp_path, agent=agent)
+            tool = CanvasTool()
+            made = await tool._execute(
+                {**IMAGE, "title": "Hill logo", "content": self.LOGO}, ctx
+            )
+            assert made.error is None
+            # What the model sees is drawn: no provider takes an SVG.
+            assert _image_part(made).url.startswith("data:image/png;base64,")
+            await agent.recorder.drain()
+            [pearl] = list_pearls(store, "alice")
+            change = {"find": "#803010", "replace": "#104020"}
+            edit = {"action": "edit", "pearl": pearl["pearl_id"], "version": 1}
+            assert (await tool._execute({**edit, "edits": [change]}, ctx)).success
+            await agent.recorder.drain()
+            [pearl] = list_pearls(store, "alice")
+            first, second = pearl["versions"]
+            assert first["media_type"] == second["media_type"] == "image/svg+xml"
+            text = (store.artifacts_dir / second["artifact"]).read_text("utf-8")
+            assert text == self.LOGO.replace("#803010", "#104020")
+        finally:
+            store.close()
+
+    async def test_a_picture_of_the_folder_is_put_inside(self, tmp_path):
+        Image.new("RGB", (4, 4), "red").save(tmp_path / "leaf.png")
+        svg = self.LOGO.replace("</svg>", '<image href="leaf.png"/></svg>')
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            agent = RecordedAgent(store)
+            ctx = _ctx(tmp_path, agent=agent)
+            result = await CanvasTool()._execute(
+                {**IMAGE, "title": "Logo", "content": svg}, ctx
+            )
+            assert result.success
+            await agent.recorder.drain()
+            [pearl] = list_pearls(store, "alice")
+            kept = store.artifacts_dir / pearl["versions"][0]["artifact"]
+            assert 'href="data:image/png;base64,' in kept.read_text("utf-8")
+        finally:
+            store.close()
+
+    @pytest.mark.parametrize("content", ["<svg", "<html></html>", "no picture"])
+    async def test_what_is_no_svg_is_said_and_not_kept(self, tmp_path, content):
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            agent = RecordedAgent(store)
+            ctx = _ctx(tmp_path, agent=agent)
+            result = await CanvasTool()._execute(
+                {**IMAGE, "title": "Logo", "content": content}, ctx
+            )
+            assert "SVG" in result.error
+            await agent.recorder.drain()
+            assert list_pearls(store, "alice") == []
+        finally:
+            store.close()

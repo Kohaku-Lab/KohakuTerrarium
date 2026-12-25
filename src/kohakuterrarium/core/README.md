@@ -11,24 +11,26 @@ concerns stay at the top level.
 | Path                  | Responsibility                                                                                           |
 | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `agent/`              | `Agent`, assembled from per-concern mixins (`assembly.py`); `turn/`, `tools/`, `history/`; see `agent/README.md` |
-| `controller/`         | `controller` (`Controller`: LLM conversation loop + event queue), `context`, `messages`, `metrics`, `plugins`, `recovery`, `inline_upload` |
-| `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `sanitize`, `snapshot`, `branch`, `continuation`, `media`, `source`, `locator`, `settled_identity`, `settled_refresh`, `context_snapshot`, `pinned` |
-| `compact/`            | `manager` (`CompactManager`: non-blocking background summarization, atomic splice), `branch`, `splice`, `text`, `arguments` |
+| `controller/`         | `controller` (`Controller`: LLM conversation loop + event queue), `context`, `messages`, `metrics`, `plugins`, `recovery` |
+| `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `old_pictures`, `sanitize`, `snapshot`, `branch`, `continuation`, `media`, `source`, `locator`, `settled_identity`, `settled_refresh`, `context_snapshot`, `pinned` |
+| `compact/`            | `manager` (`CompactManager`: when a compaction begins, and the one that runs), `round` (one from start to end), `window`, `splice`, `writing`; see `compact/README.md` |
 | `config/`             | `load` (`load_agent_config` / `build_agent_config`), `types` (`AgentConfig`, …), `merge`, `serde`, `resolve` |
-| `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `label`, `single_flight`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
-| `tools/`              | `dispatch` (pre-dispatch policy), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context` |
+| `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `ending` (how a call ended, for everybody who hears of it), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |
+| `tools/`              | `settle` (arguments as the tool takes them), `dispatch` (pre-dispatch policy), `results` (what the model and the plugins hear of ended calls), `output` (normalization), `gate`, `native_validation`, `provider_tools`, `execution_context`; see `tools/README.md` |
+| `given/`              | `part` (what a model gets of a file), `files` (pictures and files kept with the session), `reader` (`GivenFiles`: puts them into a request), `unseen` (pictures for a model that sees none) |
 | `known_files/`        | `record` (`KnownFiles`: files a conversation named, also after compaction), `reading` (paths in text), `handover` (the line about files below a task or message) |
 | `ways.py`             | By which way a message came, told to the creature when it changes                                        |
 | `events.py`           | `TriggerEvent`, `EventType`, constructors (`create_tool_complete_event`, …)                              |
 | `event_inbox.py`      | Unbounded single-consumer ingress queue for agent events                                                 |
 | `pending_input.py`    | Stable identities and edit/cancel helpers for queued input                                               |
 | `outage.py`           | `OutageDesk`: the waits of a creature and its sub-agents while a model's service does not answer: told, ended, given up |
+| `pointing.py`, `viewing.py` | What the user points at, and what they have open beside the chat, as the model reads it |
 | `turn.py`             | `TurnResult` / `TextChunk` / `Activity` / `TurnEnded`: typed turn events + capture                       |
 | `channel.py`          | `AgentChannel`, `ChannelMessage`, `ChannelRegistry`: named pub/sub channels                              |
 | `session.py`          | `Session`: keyed shared state registry (channels, scratchpad, TUI, extras)                               |
 | `environment.py`      | `Environment`: inter-creature state per user request                                                     |
 | `scratchpad.py`       | The memory's notes as a key-value store (`memory/` holds what they are, `slips/` text only the model reads) |
-| `termination.py`      | `TerminationConditions`: max_turns / max_tokens / max_duration / idle / keywords                         |
+| `termination.py`      | `TerminationConfig`, `TerminationChecker`: max_turns / max_tokens / max_duration / idle / keywords                         |
 | `trigger_manager.py`  | `TriggerManager`: owns trigger instances + async tasks, hot-add/remove                                   |
 | `output_wiring.py`    | Turn-end event delivery between creatures through configured wiring                                      |
 | `budget.py`           | Shared budget primitives for agent / sub-agent loops                                                     |

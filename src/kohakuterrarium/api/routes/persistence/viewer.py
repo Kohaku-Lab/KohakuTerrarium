@@ -23,7 +23,7 @@ from fastapi.responses import Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.file_answer import raw_file_answer
+from kohakuterrarium.api.file_answer import attachment, raw_file_answer
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -41,7 +41,7 @@ from kohakuterrarium.api.routes.persistence.saved_parts import (
 )
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
@@ -49,7 +49,9 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
+known_as = deferred("kohakuterrarium.studio.persistence.known_as:known_as")
 raw_file = deferred("kohakuterrarium.studio.persistence.raw_file:raw_file")
+whole_file = deferred("kohakuterrarium.studio.persistence.raw_file:whole_file")
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
 router = Router()
@@ -115,6 +117,7 @@ async def get_session_tree(
     )
     members = await member_files_or_404(session_name, service, folders)
     merged = await run_in_persistence_executor(_merged_nodes, members[0][1])
+    await run_in_persistence_executor(_say_titles, folders, tree["nodes"])
     edges = [
         {"from": node["id"], "to": tree["session_id"], "type": "merge"}
         for node in merged
@@ -124,6 +127,20 @@ async def get_session_tree(
         "nodes": [*tree["nodes"], *merged],
         "edges": [*tree["edges"], *edges],
     }
+
+
+def _say_titles(folders: SessionFolders, nodes: list[dict[str, Any]]) -> None:
+    """Give the forks and the original in ``nodes`` the ``title`` the list shows."""
+    wanted = {node["name"]: node for node in nodes if node.get("name")}
+    if not wanted:
+        return
+    for row in folders.index().matching(every_file=True):
+        if node := wanted.get(row["name"]):
+            node["title"] = row.get("title") or row.get("summary") or row["preview"]
+    for name, node in wanted.items():
+        # A fork made just now is in no index yet.
+        if "title" not in node and (path := folders.find(name)) is not None:
+            node["title"] = known_as(path)["title"]
 
 
 def _merged_nodes(path: Path) -> list[dict[str, Any]]:
@@ -174,7 +191,12 @@ async def get_session_exchanges(
     """The last ``limit`` quoted exchanges of the primary (or given) agent."""
     args = {"agent": agent, "limit": limit}
     return await session_view(
-        service, folders, session_name, "exchanges", args, merge=merge_exchanges
+        service,
+        folders,
+        session_name,
+        "exchanges",
+        args,
+        merge=lambda parts: merge_exchanges(parts, session_name),
     )
 
 
@@ -241,24 +263,27 @@ async def get_session_export(
     return Response(
         content=export["body"],
         media_type=export["content_type"],
-        headers={
-            "Content-Disposition": f'attachment; filename="{export["name"]}.{kind}"'
-        },
+        headers={"Content-Disposition": attachment(f"{export['name']}.{kind}")},
     )
 
 
 @router.get("/{session_name}/file")
 async def get_session_file(
-    session_name: str, folders: SessionFolders = Depends(get_session_folders)
+    session_name: str,
+    whole: bool = False,
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> Response:
     """The session as one file, also while it runs; a damaged one as it is.
 
-    A damaged file with a write-ahead log beside it is a zip archive of both.
+    A damaged file with a write-ahead log beside it is a zip archive of both. With
+    ``whole`` the file is named after the title, and the pictures and files of a session
+    that has any come along in a zip archive; ``POST /import`` takes either.
     """
     path = await run_in_persistence_executor(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
-    return raw_file_answer(await run_in_persistence_executor(raw_file, path))
+    take = whole_file if whole else raw_file
+    return raw_file_answer(await run_in_persistence_executor(take, path))
 
 
 async def _messages(

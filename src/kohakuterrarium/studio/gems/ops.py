@@ -4,9 +4,11 @@ import asyncio
 import base64
 import time
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.chat.apps import chat_apps
 from kohakuterrarium.studio.gems import view
 from kohakuterrarium.studio.gems.host.gem import LivingGem
@@ -17,6 +19,8 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_to_keep,
 )
 from kohakuterrarium.studio.manage.hosts import Hosts, Operation
+from kohakuterrarium.studio.usage.report import DAYS
+from kohakuterrarium.studio.usage.spent import Sum, spent
 
 hosts = Hosts("gems", GemHost)
 
@@ -106,11 +110,36 @@ async def rest(gem: LivingGem, *, until: float | None, end: bool) -> dict[str, A
     return view.row(gem)
 
 
+@_gem_op("user_answers")
+async def user_answers(
+    gem: LivingGem, *, question: str, action: str, values: dict[str, Any]
+) -> dict[str, str]:
+    """The answer of the user to a question of the Gem, as pressed in its session."""
+    creature = gem.session.creature
+    if question not in {one["id"] for one in view.questions(gem)}:
+        raise ConflictError("This has been answered or replaced already.")
+    reply = UIReply(question, action, values, timestamp=time.time())
+    _taken, status = creature.agent.output_router.submit_reply_with_status(reply)
+    return {"status": status}
+
+
 @_gem_op("diary")
 async def diary(gem: LivingGem, *, limit: int, before: int | None) -> dict[str, Any]:
     entries = gem.folder.diary.page(limit, before)
     more = bool(entries) and bool(gem.folder.diary.page(1, entries[-1]["seq"]))
     return {"entries": [view.diary_entry(e) for e in entries], "more": more}
+
+
+@_gem_op("used")
+async def used(gem: LivingGem) -> dict[str, Any]:
+    """Tokens and money of the last days: its own session and those it started."""
+    now = datetime.now().astimezone()
+    found = await asyncio.to_thread(spent, gem.reach.session_dirs, now, DAYS)
+    total = Sum()
+    for session, one in found.rows:
+        if session.started_by == gem.gem.id:
+            total.add(one)
+    return {"days": DAYS, "tokens": total.tokens, **total.cost}
 
 
 @_gem_op("work")

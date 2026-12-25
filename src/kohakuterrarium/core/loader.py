@@ -1,18 +1,24 @@
 """Loading of custom components from files and installed packages."""
 
+import copy
 import importlib
 import importlib.util
 import inspect
+import re
 import sys
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, TypeVar
 
+from kohakuterrarium import __version__
 from kohakuterrarium.core.config.check.wording import (
     A_MAPPING,
     did_you_mean,
     wrong_kind,
 )
+from kohakuterrarium.core.moved import name_now
+from kohakuterrarium.packages.installed.at_fault import of_package, package_at_fault
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import (
     ensure_module_importable,
@@ -31,6 +37,42 @@ class ModuleLoadError(Exception):
     """Raised when a configured module or object cannot be loaded."""
 
     pass
+
+
+@dataclass(frozen=True)
+class Part:
+    """What the ``class`` of a tool, a plugin or another ``kind`` has to be.
+
+    ``base`` is the class it subclasses, or one of several. What has all ``methods``
+    will do as well.
+    """
+
+    kind: str
+    base: type | tuple[type, ...]
+    methods: tuple[str, ...] = ()
+
+    def fits(self, value: Any) -> bool:
+        """Whether ``value``, a class or an object, is such a part."""
+        cls = value if isinstance(value, type) else type(value)
+        if issubclass(cls, self.base):
+            return True
+        return bool(self.methods) and all(
+            callable(getattr(value, name, None)) for name in self.methods
+        )
+
+    def no_fit(self, name: str, place: object) -> ModuleLoadError:
+        """The error for ``name`` in the file or module ``place``, which is no such part."""
+        bases = self.base if isinstance(self.base, tuple) else (self.base,)
+        wanted = " or ".join(base.__name__ for base in bases)
+        or_function = (
+            " or a function with `@kohakuterrarium.tool` above it"
+            if self.kind == "tool"
+            else ""
+        )
+        return ModuleLoadError(
+            f"`{name}` in {place} is no {self.kind}; `class` names a class that "
+            f"subclasses {wanted}{or_function}"
+        )
 
 
 def _as_taken(cls: Any, options: dict[str, Any]) -> dict[str, Any]:
@@ -61,6 +103,40 @@ def _written_as_file(module_path: str) -> str:
     return ".".join(part for part in parts if part not in (".", "..", "/"))
 
 
+class OtherVersionError(ModuleLoadError):
+    """Raised for code that imports a part of KohakuTerrarium which this one lacks."""
+
+
+def _absent_part(error: BaseException) -> str:
+    """The module of KohakuTerrarium, or the name in one, that ``error`` did not find."""
+    module = getattr(error, "name", None) or ""
+    if not isinstance(error, ImportError) or not module.startswith("kohakuterrarium."):
+        return ""
+    if isinstance(error, ModuleNotFoundError):
+        return module
+    name = re.match(r"cannot import name '(\w+)' from '", str(error))
+    return f"{module}.{name[1]}" if name else ""
+
+
+def _for_other_version(
+    module_path: str, error: BaseException
+) -> OtherVersionError | None:
+    """The error for code of ``module_path`` that needs another KohakuTerrarium."""
+    part = _absent_part(error)
+    if not part:
+        return None
+    here = f"KohakuTerrarium {__version__}"
+    if _is_part(part, module_path):
+        return OtherVersionError(f"There is no Python module '{part}' in {here}")
+    told = (
+        f"{module_path}{of_package(package_at_fault(error))} is written for an older "
+        f"KohakuTerrarium: it uses {part}, "
+    )
+    if now := name_now(part):
+        return OtherVersionError(f"{told}which is {now} in {__version__}")
+    return OtherVersionError(f"{told}which {__version__} does not have")
+
+
 def _needs(module_path: str, error: ModuleNotFoundError) -> str:
     """The sentence about a library that the code of ``module_path`` imports."""
     return (
@@ -85,12 +161,18 @@ def _why_not_imported(module_path: str, error: ImportError) -> str:
 
 
 def _classes_of(module: Any) -> list[str]:
-    """The classes that a module defines itself."""
+    """The classes that a module defines itself, and its objects that run code: tools
+    made of functions among them."""
     return [
         name
         for name, value in vars(module).items()
-        if isinstance(value, type) and value.__module__ == module.__name__
+        if (isinstance(value, type) and value.__module__ == module.__name__)
+        or getattr(type(value), "runs_code", None)
     ]
+
+
+class OptionsError(ModuleLoadError):
+    """Raised for options that a class needs and does not get, or does not take."""
 
 
 class CodeLeftOutError(ModuleLoadError):
@@ -127,19 +209,43 @@ def _misfit(cls: Any, options: dict[str, Any]) -> str:
     return f"{cls.__name__} {' and '.join(said)}" if said else ""
 
 
-def make_instance(cls: type[T], options: dict[str, Any], **given: Any) -> T:
+def _own_copy(made: T, options: Mapping[str, Any], given: dict[str, Any]) -> T:
+    """A copy of an object that a module has ready, so that no two creatures share it."""
+    if options:
+        named = ", ".join(f"`{name}`" for name in options)
+        raise ModuleLoadError(
+            f"{named} is given to an object that already exists; only a class takes "
+            "options"
+        )
+    try:
+        own = copy.deepcopy(made)
+    except Exception as e:
+        raise ModuleLoadError(
+            f"{type(made).__name__} cannot be copied for each creature; name the class "
+            f"instead of an object: {e}"
+        ) from e
+    for name, value in given.items():
+        if value is not None:
+            setattr(own, name, value)
+    return own
+
+
+def make_instance(cls: type[T] | T, options: dict[str, Any], **given: Any) -> T:
     """``cls`` made with ``options``; ModuleLoadError names those that do not fit.
 
+    An object that is no class, as ``@kohakuterrarium.tool`` makes one, is copied.
     ``given`` are arguments of KT itself: they go by name, never into ``options``.
     """
     if not isinstance(options, Mapping):
         raise ModuleLoadError(wrong_kind("options", options, A_MAPPING))
+    if not callable(cls):
+        return _own_copy(cls, options, given)
     arguments = {**given, **_as_taken(cls, options)}
     try:
         return cls(**arguments)
     except TypeError as e:
         if why := _misfit(cls, arguments):
-            raise ModuleLoadError(why) from e
+            raise OptionsError(why) from e
         raise
 
 
@@ -180,9 +286,11 @@ class ModuleLoader:
                     raise ModuleLoadError(f"Unknown module type: {module_type}")
         except ModuleLoadError:
             raise
-        except ModuleNotFoundError as e:
-            raise ModuleLoadError(_needs(module_path, e)) from e
         except Exception as e:
+            if other := _for_other_version(module_path, e):
+                raise other from e
+            if isinstance(e, ModuleNotFoundError):
+                raise ModuleLoadError(_needs(module_path, e)) from e
             raise ModuleLoadError(
                 f"Failed to load {class_name} from {module_path}: {e}"
             ) from e
@@ -193,40 +301,79 @@ class ModuleLoader:
         class_name: str,
         module_type: str = "custom",
         options: dict[str, Any] | None = None,
+        part: Part | None = None,
     ) -> T:
-        """Load a class and instantiate it with configured options."""
-        cls = self.load_class(module_path, class_name, module_type)
-        return make_instance(cls, options or {})
+        """Load a class and instantiate it with configured options.
+
+        ModuleLoadError says so when the class, or what it makes, is no ``part``.
+        """
+        found = self.load_class(module_path, class_name, module_type)
+        if part is None:
+            return make_instance(found, options or {})
+        no_fit = part.no_fit(
+            class_name, self.module_file(module_path, module_type) or module_path
+        )
+        if not part.fits(found):
+            # A function may make the part, unless it is what a tool is to be made of.
+            if isinstance(found, type) or not callable(found):
+                raise no_fit
+            if inspect.iscoroutinefunction(found):
+                raise no_fit
+            if part.kind == "tool" and _misfit(found, options or {}):
+                raise no_fit
+        made = make_instance(found, options or {})
+        if not part.fits(made):
+            raise no_fit
+        return made
 
     def load_config_object(
         self,
         module_path: str,
-        object_name: str,
+        object_name: str | None,
         module_type: str = "custom",
+        *,
+        kind: type | None = None,
+        named: str = "",
     ) -> Any:
-        """Load a named module-level configuration object."""
+        """Load a named module-level configuration object.
+
+        Without an ``object_name`` it is the only object of the type ``kind`` that the
+        module has, or the one whose ``name`` is ``named``.
+        """
         self._require_known(module_path, module_type)
         try:
             match module_type:
                 case "custom":
                     module = self._load_module_from_file(module_path)
                 case "package":
-                    module = importlib.import_module(module_path)
+                    module = self._import_or_say_why(module_path)
                 case _:
                     raise ModuleLoadError(f"Unknown module type: {module_type}")
+            if object_name:
+                if not hasattr(module, object_name):
+                    raise ModuleLoadError(
+                        f"Object '{object_name}' not found in module {module_path}"
+                    )
+                return getattr(module, object_name)
 
-            if not hasattr(module, object_name):
-                raise ModuleLoadError(
-                    f"Object '{object_name}' not found in module {module_path}"
-                )
-
-            return getattr(module, object_name)
+            found = {id(one): one for one in vars(module).values()}
+            found = [one for one in found.values() if kind and isinstance(one, kind)]
+            called = [one for one in found if getattr(one, "name", None) == named]
+            if len(called) == 1 or len(found) == 1:
+                return (called or found)[0]
+            wanted = kind.__name__ if kind else "object"
+            raise ModuleLoadError(
+                f"{module_path} has no {wanted} named '{named}'; name the object in "
+                "`config`"
+            )
 
         except ModuleLoadError:
             raise
         except Exception as e:
+            if other := _for_other_version(module_path, e):
+                raise other from e
             raise ModuleLoadError(
-                f"Failed to load {object_name} from {module_path}: {e}"
+                f"Failed to load {object_name or named} from {module_path}: {e}"
             ) from e
 
     def module_file(self, module_path: str, module_type: str = "custom") -> Path | None:
@@ -334,14 +481,7 @@ class ModuleLoader:
 
     def _load_from_package(self, module_path: str, class_name: str) -> type:
         """Load class from installed package."""
-        if dotted := _written_as_file(module_path):
-            raise ModuleLoadError(
-                f"`module` in a package is a dotted name, not a file: write {dotted}"
-            )
-        try:
-            module = self._import_package_module(module_path)
-        except ImportError as e:
-            raise ModuleLoadError(_why_not_imported(module_path, e)) from e
+        module = self._import_or_say_why(module_path)
 
         if not hasattr(module, class_name):
             raise ModuleLoadError(
@@ -356,6 +496,19 @@ class ModuleLoader:
             package=module_path,
         )
         return cls
+
+    def _import_or_say_why(self, module_path: str) -> Any:
+        """The dotted module; ModuleLoadError says why it cannot be imported."""
+        if dotted := _written_as_file(module_path):
+            raise ModuleLoadError(
+                f"`module` in a package is a dotted name, not a file: write {dotted}"
+            )
+        try:
+            return self._import_package_module(module_path)
+        except ImportError as e:
+            if other := _for_other_version(module_path, e):
+                raise other from e
+            raise ModuleLoadError(_why_not_imported(module_path, e)) from e
 
     @staticmethod
     def _import_package_module(module_path: str) -> Any:

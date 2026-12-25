@@ -27,6 +27,12 @@ def fails_turn(activity_type: str, metadata: dict) -> bool:
     )
 
 
+def is_of_service(metadata: dict) -> bool:
+    """Whether the service of the model gave the error of a turn, by failing or refusing."""
+    refusal = refusal_from(metadata.get("refusal") or {})
+    return bool(metadata.get("passing") or refusal and not refusal.again)
+
+
 def _seconds_between(start: str, end: str) -> float:
     passed = datetime.fromisoformat(end) - datetime.fromisoformat(start)
     return max(0.0, passed.total_seconds())
@@ -65,6 +71,19 @@ class TurnObserver(BaseOutputModule):
     def _tell(self) -> None:
         if self._on_change is not None:
             self._on_change()
+
+    def recall_failure(
+        self, started_at: float, ended_at: float, service_failed: bool
+    ) -> None:
+        """Take the failed last turn of an earlier run for the last one, until another begins."""
+        if self.started_at is not None:
+            return
+        self.started_at, self.ended_at = (
+            datetime.fromtimestamp(at, timezone.utc).isoformat()
+            for at in (started_at, ended_at)
+        )
+        self.outcome = "failed"
+        self.service_failed = service_failed
 
     async def write(self, content: str) -> None:
         pass
@@ -110,9 +129,7 @@ class TurnObserver(BaseOutputModule):
         if fails_turn(activity_type, metadata):
             self.outcome = "failed"
             refusal = refusal_from(metadata.get("refusal") or {})
-            self.service_failed = bool(
-                metadata.get("passing") or refusal and not refusal.again
-            )
+            self.service_failed = is_of_service(metadata)
             self.why = (
                 refusal.plain() if refusal else str(metadata.get("error") or detail)
             )
@@ -137,7 +154,8 @@ class TurnObserver(BaseOutputModule):
         """The turn's ``number``, state and times, the ``job`` it runs now, by name, the
         ``ask`` it waits with (``WidgetService.pending_question``), all its open
         ``questions`` of the tool ``ask``, the model's service it waits for
-        (``OutageDesk.told``), since when, and how long it waited before.
+        (``OutageDesk.told``), since when, how long it waited before, and when a person
+        last asked it for something (``asked_at``).
         """
         started_at, ended_at = self.started_at, self.ended_at
         job_name = ask = None
@@ -180,11 +198,11 @@ class TurnObserver(BaseOutputModule):
             "outage": agent.outage.told() if state == "running" else None,
             "waits_since": self.waits_since if state == "running" else None,
             "waited_s": round(self.waited_s, 1),
+            "asked_at": getattr(agent, "person_asked_at", None),
         }
 
 
 def _has_queued_results(agent: Any) -> bool:
     return any(
-        env.event.type in ("tool_complete", "subagent_output")
-        for env in agent._event_inbox._dq.copy()
+        env.event.type == "tool_complete" for env in agent._event_inbox._dq.copy()
     )

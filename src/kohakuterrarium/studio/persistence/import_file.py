@@ -1,14 +1,28 @@
 """Bring a session file from elsewhere on disk into the session folder."""
 
+import re
 import sqlite3
+from contextlib import ExitStack, closing
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile, is_zipfile
 
+from kohakuterrarium.session.building import (
+    building_name,
+    copy_artifacts,
+    discard,
+    discard_abandoned,
+    fold_in,
+    place,
+)
 from kohakuterrarium.session.files import is_session_file_name
 from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
+from kohakuterrarium.session.vault.apart.process import connect_private
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
@@ -39,8 +53,8 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     A file already inside ``session_dir`` is left where it is. Of a session that
     lies there in several formats the newest is taken. The copy goes through
     SQLite's backup API, so a session that still has write-ahead data arrives
-    complete. Of a damaged file the readable rows are copied; one without any is
-    refused.
+    complete, and the pictures and files beside it come along. Of a damaged file the
+    readable rows are copied; one without any is refused.
     """
     source = source.resolve()
     if not is_session_file_name(source.name) or not source.is_file():
@@ -52,18 +66,81 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     session_dir.mkdir(parents=True, exist_ok=True)
     name = _free_name(normalize_session_stem(source), session_dir)
     target = session_dir / f"{name}{SESSION_SUFFIX}"
+    discard_abandoned(target, held=False)
+    building = building_name(target)
+    with ExitStack() as cleanup:
+        cleanup.callback(discard, building)
+        _copy_whole(source, building)
+        _leave_search_model(building)
+        fold_in(building)
+        copy_artifacts(source, target, Path(f"{building}.artifacts"))
+        place(building, target)
+    return name
+
+
+def import_upload(upload: Path, name: str, session_dir: Path) -> str:
+    """Take a session that arrived as the file ``upload`` into ``session_dir``.
+
+    It is a session file, or the zip archive that :func:`whole_file` makes of one with
+    its pictures. ``name`` is what the file was called. The files of an archive are
+    unpacked beside ``upload``, whose folder must be its own.
+    """
+    if not is_zipfile(upload):
+        source = upload.with_name(f"{_plain(name)}{SESSION_SUFFIX}")
+        upload.rename(source)
+        return import_session_file(source, session_dir)
+    try:
+        with ZipFile(upload) as archive:
+            source = _unpack(archive, upload.parent / "unpacked")
+    except (BadZipFile, NotImplementedError, OSError, RuntimeError) as exc:
+        raise SessionImportError(f"{name} could not be read: {exc}") from exc
+    if source is None:
+        raise SessionImportError(f"{name} has no session in it")
+    return import_session_file(source, session_dir)
+
+
+def _plain(name: str) -> str:
+    """``name`` without its endings, in letters that every address takes as they are."""
+    stem = re.split(r"\.kohakutr|\.kt\b", name, maxsplit=1)[0]
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", stem).strip("-")[:60] or "session"
+
+
+def _unpack(archive: ZipFile, folder: Path) -> Path | None:
+    """The session file of ``archive`` in ``folder``, with what belongs to it beside it."""
+    names = [name for name in archive.namelist() if "/" not in name.replace("\\", "/")]
+    session = next((name for name in names if is_session_file_name(name)), None)
+    if session is None:
+        return None
+    source = folder / session
+    beside = f"{artifacts_folder(source).name}/"
+    for entry in archive.infolist():
+        name = entry.filename
+        belongs = name in (session, f"{session}-wal") or name.startswith(beside)
+        if belongs and not entry.is_dir():
+            # ``extract`` keeps every name inside the folder.
+            archive.extract(entry, folder)
+    return source
+
+
+def _leave_search_model(building: Path) -> None:
+    """Forget with which model, address and key its former place searched the session."""
+    with closing(connect_private(building)) as db, db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'state'").fetchone():
+            db.execute("DELETE FROM state WHERE key = ?", (EMBEDDING_KEY.encode(),))
+
+
+def _copy_whole(source: Path, building: Path) -> None:
+    """Copy ``source``, or what can still be read of it, to ``building``."""
     if not looks_broken(source):
         try:
-            copy_database(source, target, snapshot=True)
-            return name
+            copy_database(source, building, snapshot=True)
+            return
         except sqlite3.DatabaseError as exc:
-            target.unlink(missing_ok=True)
+            discard(building)
             if not is_corruption(exc):
                 raise SessionImportError(
                     f"{source.name} could not be copied: {exc}"
                 ) from exc
-    if not salvage(source, target):
-        target.unlink(missing_ok=True)
+    if not salvage(source, building):
         raise SessionImportError(f"{source.name} is not a session file")
-    finish_mended(target, source)
-    return name
+    finish_mended(building, source)

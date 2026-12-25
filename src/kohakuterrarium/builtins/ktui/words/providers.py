@@ -3,7 +3,6 @@
 WORDS = {
     # the lists
     "providers": ("供應商", "供应商", "プロバイダー", "제공자", "Anbieter"),
-    "built in": ("內建", "内置", "内蔵", "내장", "ab Werk"),
     "+ add a provider": (
         "+ 新增供應商",
         "+ 添加供应商",
@@ -44,7 +43,7 @@ WORDS = {
         " · 供应商已不存在",
         " · プロバイダーがありません",
         " · 제공자가 없습니다",
-        " · ihr Anbieter ist weg",
+        " · sein Anbieter ist weg",
     ),
     "Browse provider models": (
         "瀏覽供應商模型",
@@ -86,7 +85,7 @@ WORDS = {
     "needs a name without spaces": (
         "名稱不能有空格",
         "名称不能有空格",
-        "空白のない名前が必要です",
+        "は空白のない名前にしてください",
         "공백 없는 이름이 필요합니다",
         "braucht einen Namen ohne Leerzeichen",
     ),
@@ -242,10 +241,10 @@ WORDS = {
     ),
     "The model of the sub-agent {name}": (
         "子代理 {name} 的模型",
-        "子智能体 {name} 的模型",
+        "子代理 {name} 的模型",
         "サブエージェント {name} のモデル",
         "하위 에이전트 {name}의 모델",
-        "Das Modell des Sub-Agent {name}",
+        "Das Modell des Sub-Agenten {name}",
     ),
     "The model of child creatures ({name})": (
         "子生物的模型（{name}）",
@@ -294,14 +293,14 @@ WORDS = {
         "{what}是 {model}，现在不能用：请另选一个。",
         "{what}は {model} ですが、今は使えません。別のものを選んでください。",
         "{what}은(는) {model}인데 지금은 쓸 수 없습니다. 다른 모델을 고르세요.",
-        "{what} ist {model} und funktioniert jetzt nicht: wähle ein anderes.",
+        "{what} ist {model} und funktioniert jetzt nicht: Wähle ein anderes.",
     ),
     "{what} was {model}: choose another one.": (
         "{what}原本是 {model}：請另選一個。",
         "{what}原来是 {model}：请另选一个。",
         "{what}は {model} でした。別のものを選んでください。",
         "{what}은(는) {model}이었습니다. 다른 모델을 고르세요.",
-        "{what} war {model}: wähle ein anderes.",
+        "{what} war {model}: Wähle ein anderes.",
     ),
     "{what} was {model}: it follows the creature's again.": (
         "{what}原本是 {model}：改回使用生物自己的模型。",
@@ -331,13 +330,6 @@ WORDS = {
         "名前か ID で絞り込み",
         "이름이나 ID로 필터",
         "Nach Name oder ID filtern",
-    ),
-    "Add {provider}/{selected} to your models?": (
-        "要把 {provider}/{selected} 加入你的模型嗎？",
-        "要把 {provider}/{selected} 加入你的模型吗？",
-        "{provider}/{selected} を自分のモデルに追加しますか？",
-        "{provider}/{selected}을(를) 내 모델에 추가할까요?",
-        "{provider}/{selected} zu deinen Modellen hinzufügen?",
     ),
     "Saved {provider}/{name}": (
         "已儲存 {provider}/{name}",
@@ -446,7 +438,7 @@ WORDS = {
         "推理强度",
         "推論の強さ",
         "추론 강도",
-        "Reasoning-Aufwand",
+        "Denkaufwand",
     ),
     "model {provider}/{name} saved": (
         "已儲存模型 {provider}/{name}",
@@ -558,7 +550,7 @@ WORDS = {
         "儲存的模型剛剛有變動：請重新選擇",
         "保存的模型刚刚有变动：请重新选择",
         "保存済みのモデルが変わりました。選び直してください",
-        "저장된 모델이 그 사이 바뀌었습니다. 다시 고르세요",
+        "저장된 모델이 그사이 바뀌었습니다. 다시 고르세요",
         "die gespeicherten Modelle haben sich geändert: wähle noch einmal",
     ),
     # MCP servers
@@ -598,20 +590,80 @@ WORDS = {
         "MCP-Server hinzufügen",
     ),
     "Transport": ("傳輸方式", "传输方式", "接続方式", "전송 방식", "Transport"),
-    "Command": ("命令", "命令", "コマンド", "명령", "Befehl"),
-    "stdio: the program to run": (
-        "stdio：要執行的程式",
-        "stdio：要运行的程序",
-        "stdio：実行するプログラム",
-        "stdio: 실행할 프로그램",
-        "stdio: das Programm, das läuft",
+    "Command": ("指令", "命令", "コマンド", "명령", "Befehl"),
+    "the program to run": (
+        "要執行的程式",
+        "要运行的程序",
+        "実行するプログラム",
+        "실행할 프로그램",
+        "das Programm, das gestartet wird",
     ),
-    "streamable_http / sse: the endpoint": (
-        "streamable_http / sse：端點",
-        "streamable_http / sse：端点",
-        "streamable_http / sse：エンドポイント",
-        "streamable_http / sse: 엔드포인트",
-        "streamable_http / sse: der Endpunkt",
+    "Arguments": ("參數", "参数", "引数", "인수", "Argumente"),
+    "Variables": ("變數", "变量", "変数", "변수", "Variablen"),
+    "Headers": ("標頭", "标头", "ヘッダー", "헤더", "Header"),
+    "the working folder if empty": (
+        "留空就用工作資料夾",
+        "留空就用工作文件夹",
+        "空なら作業フォルダー",
+        "비우면 작업 폴더",
+        "leer: der Arbeitsordner",
+    ),
+    "takes {example}": (
+        "要寫成 {example}",
+        "要写成 {example}",
+        "{example} の形で書きます",
+        "{example} 형식으로 씁니다",
+        "braucht die Form {example}",
+    ),
+    "paste what its README gives": (
+        "貼上它的 README 給的內容",
+        "粘贴它的 README 给的内容",
+        "README にある内容を貼り付ける",
+        "README에 있는 내용 붙여 넣기",
+        "einfügen, was seine README angibt",
+    ),
+    "fill in its fields": (
+        "自己填欄位",
+        "自己填字段",
+        "項目を入力する",
+        "항목을 직접 입력",
+        "die Felder ausfüllen",
+    ),
+    "Paste the JSON for Claude or Cursor, the command, or the address of the server": (
+        "貼上給 Claude 或 Cursor 的 JSON、指令，或伺服器的網址",
+        "粘贴给 Claude 或 Cursor 的 JSON、命令，或服务器的地址",
+        "Claude や Cursor 用の JSON、コマンド、またはサーバーのアドレスを貼り付けてください",
+        "Claude나 Cursor용 JSON, 명령, 또는 서버 주소를 붙여 넣으세요",
+        "Füge das JSON für Claude oder Cursor, den Befehl oder die Adresse des Servers ein",
+    ),
+    "Still to fill in": (
+        "還要填的",
+        "还要填的",
+        "まだ入力が必要なもの",
+        "더 채울 것",
+        "Noch auszufüllen",
+    ),
+    "test it": ("測試", "测试", "試す", "시험하기", "testen"),
+    "Starting {names}. A first start may download it.": (
+        "正在啟動 {names}。第一次啟動時可能要先下載。",
+        "正在启动 {names}。第一次启动时可能要先下载。",
+        "{names} を起動しています。初回はダウンロードすることがあります。",
+        "{names} 시작 중입니다. 처음 시작할 때는 내려받느라 시간이 걸릴 수 있습니다.",
+        "{names} startet. Beim ersten Mal wird es vielleicht erst heruntergeladen.",
+    ),
+    "{name} works: {n} tool": (
+        "{name} 可以用：{n} 個工具",
+        "{name} 可以用：{n} 个工具",
+        "{name} は使えます：ツール {n} 個",
+        "{name} 사용 가능: 도구 {n}개",
+        "{name} funktioniert: {n} Werkzeug",
+    ),
+    "{name} works: {n} tools": (
+        "{name} 可以用：{n} 個工具",
+        "{name} 可以用：{n} 个工具",
+        "{name} は使えます：ツール {n} 個",
+        "{name} 사용 가능: 도구 {n}개",
+        "{name} funktioniert: {n} Werkzeuge",
     ),
     "Timeout (s)": (
         "逾時（秒）",
@@ -620,12 +672,12 @@ WORDS = {
         "시간 제한(초)",
         "Zeitlimit (s)",
     ),
-    "MCP server {new} saved · new sessions use it": (
-        "已儲存 MCP 伺服器 {new} · 新的工作階段會使用它",
-        "已保存 MCP 服务器 {new} · 新的会话会使用它",
-        "MCP サーバー {new} を保存しました · 新しいセッションで使われます",
-        "MCP 서버 {new} 저장됨 · 새 세션에서 사용됩니다",
-        "MCP-Server {new} gespeichert · neue Sitzungen benutzen ihn",
+    "MCP servers saved: {names}": (
+        "已儲存 MCP 伺服器：{names}",
+        "已保存 MCP 服务器：{names}",
+        "MCP サーバーを保存しました：{names}",
+        "MCP 서버 저장됨: {names}",
+        "MCP-Server gespeichert: {names}",
     ),
     # keys and sign-ins
     "API key · which provider?": (
@@ -646,7 +698,7 @@ WORDS = {
     "{name} has a sign-in of its own: run {command} in a terminal": (
         "{name} 有自己的登入：在終端機執行 {command}",
         "{name} 有自己的登录：在终端运行 {command}",
-        "{name} には独自のサインインがあります：端末で {command} を実行してください",
+        "{name} には独自のログインがあります。ターミナルで {command} を実行してください",
         "{name}에는 자체 로그인이 있습니다: 터미널에서 {command}을(를) 실행하세요",
         "{name} hat eine eigene Anmeldung: Führe {command} in einem Terminal aus",
     ),
@@ -758,9 +810,9 @@ WORDS = {
     "On any device: open {url} and enter **{code}**.": (
         "在任何裝置上：開啟 {url} 並輸入 **{code}**。",
         "在任何设备上：打开 {url} 并输入 **{code}**。",
-        "どの端末でも：{url} を開いて **{code}** を入力してください。",
+        "どのデバイスでも：{url} を開いて **{code}** を入力してください。",
         "아무 기기에서나 {url}을 열고 **{code}**를 입력하세요.",
-        "Auf irgendeinem Gerät: öffne {url} und gib **{code}** ein.",
+        "Auf einem beliebigen Gerät: Öffne {url} und gib **{code}** ein.",
     ),
     "Your browser opens [the sign-in page]({url}).": (
         "瀏覽器會開啟[登入頁面]({url})。",
@@ -779,7 +831,7 @@ WORDS = {
     "Waiting for you to finish there · esc cancels": (
         "等你在那裡完成 · esc 取消",
         "等你在那里完成 · esc 取消",
-        "そのページで済ませるのを待っています · esc でキャンセル",
+        "そのページでの操作が終わるのを待っています · esc でキャンセル",
         "그 페이지에서 마치기를 기다리는 중 · esc로 취소",
         "Wartet, bis du dort fertig bist · esc bricht ab",
     ),
@@ -797,6 +849,13 @@ WORDS = {
         "プロバイダーに接続できません。もう一度試してください。",
         "제공자에 연결할 수 없습니다. 다시 시도하세요.",
         "Der Anbieter ist nicht erreichbar. Versuch es noch einmal.",
+    ),
+    "Nothing answers at the address of this provider. Start its model server, then try again.": (
+        "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
+        "这个供应商的地址没有回应。请先启动它的模型服务器，再试一次。",
+        "このプロバイダーのアドレスから応答がありません。モデルサーバーを起動してから、もう一度試してください。",
+        "이 제공자의 주소에서 응답이 없습니다. 모델 서버를 시작한 뒤 다시 시도하세요.",
+        "Unter der Adresse dieses Anbieters antwortet nichts. Starte seinen Modellserver und versuch es noch einmal.",
     ),
     "The provider returned an invalid model list.": (
         "供應商傳回的模型清單無效。",

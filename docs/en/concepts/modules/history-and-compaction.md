@@ -67,8 +67,9 @@ in the live tail; summarisation does not pause the controller.
 - `messages`: latest snapshots for fast resume, in shared segments
 - `subagents`: conversation snapshots for sub-agents
 - `jobs`: tool/subagent execution records
-- `history_blocks`: full-text index over events, built by the first search
-- (vector index, optional, when embeddings are built)
+
+The search index over events is a file of its own in `.kt-search` beside the session:
+the words, built by the first search, and vectors when embeddings are built.
 
 ### Compaction contract
 
@@ -118,6 +119,19 @@ Every change is an event of the log, stamped with its turn and branch:
 going back to an earlier branch goes back to its notes. `memory: false` in
 a creature's config leaves the tool out.
 
+A note goes wrong when one is corrected and another is not. After every change
+the notes that still say what it replaced (a name, a number with its word, a
+path) are named: to the creature when it made the change, to you when you did.
+A note that the creature reads says how old it is.
+
+What a note said before stays within reach. The Memory panel shows it under
+"earlier", with the lines that are gone marked, and lists the notes that were
+deleted; `ktui` has it in the note's menu, and `/memory before <name>` and
+`/memory back <name>` do the same. Texts of the session and of the team come
+from the event log. A kept note has its last 20 texts in the hidden folder
+`.earlier` beside the files, except one that may contain a key; delete that
+folder to forget them.
+
 A note belongs to its session unless it is **kept**: then later sessions
 have it too, for what stays true once the work at hand is done. The
 creature keeps one with `where: kept`, you with the
@@ -130,7 +144,16 @@ projects instead, and a path names a folder of your own. The Memory panel
 shows where the folder is. You may open, edit, copy or delete the files by hand.
 
 - Kept notes come at the start of a session and after a summary, behind the
-  session's own, and take half of the space at most.
+  session's own, and take half of the space at most. What you wrote comes
+  first, then the newest; a long note gives way to short ones. The others are
+  listed with their first line and the day of their last change, and
+  `read` with `find` looks for words in all of them.
+- After the creature writes a kept note, it is told which others speak of the
+  same, and corrects or deletes what is out of date.
+- When a project's folder is renamed, its notes stay under the former name. While
+  the new one has none, the Memory panel and `/memory` offer them, and
+  `/memory from <project>` takes them over.
+- A file that is larger than 1 MB, or no text, is left out; the panel names it.
 - When another session, or you, change a kept note, a running creature is
   told with its next request.
 - Nobody writes over words they have not seen: of two sessions that change

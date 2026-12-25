@@ -38,7 +38,10 @@ vi.mock("@/features/drives/store/driveSettingsApi", () => ({
 }))
 vi.mock("@/features/shell/update/appUpdateApi", () => ({
   appUpdateAPI: {
-    getState: async () => ({ settings: { channel: ["", "stable", "beta"][server.number] } }),
+    getState: async () => ({
+      launcher_install: true,
+      settings: { channel: ["", "stable", "beta"][server.number] },
+    }),
   },
 }))
 vi.mock("@/features/catalog/store/marketplaceApi", () => ({
@@ -58,19 +61,21 @@ import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
 import SoftwareSection from "@/features/settings/software/SoftwareSection.vue"
 
 const Shown = { props: ["modelValue"], template: "<b>{{ modelValue }}</b>" }
+const channel = (page) =>
+  page.get("[data-test=update-channel] [aria-pressed=true]").attributes("data-option")
 const values = (page) => page.findAll("b").map((one) => one.text())
 
 it.each([
   ["process", NodeSettingsPanel, (page) => values(page)[0], "same", "separate"],
-  ["drives", DriveSettingsPanel, (page) => values(page)[0], "1", "2"],
-  ["updates", SoftwareSection, (page) => values(page)[1], "stable", "beta"],
+  ["drives", DriveSettingsPanel, (page) => values(page)[3], "1", "2"],
+  ["updates", SoftwareSection, channel, "stable", "beta"],
   ["library", CatalogTab, (page) => String(page.text().includes("kt-second")), "false", "true"],
 ])(
   "the page of the %s shows what was changed while it is open",
   async (_, Page, read, old, now) => {
     server.number = 1
     setActivePinia(createPinia())
-    const stubs = { ElInputNumber: Shown, ElRadioGroup: Shown, ElSelect: Shown, ElSegmented: Shown }
+    const stubs = { ElInputNumber: Shown, ElRadioGroup: Shown, ElSelect: Shown }
     const page = mount(Page, { global: { stubs } })
     await flushPromises()
     expect(read(page)).toBe(old)

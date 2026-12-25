@@ -30,10 +30,11 @@ and APIs in the [programmatic guide](programmatic-drive.md).
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Allow Drives with a goal on this KT, or not | Settings → **Creature runtime** → **Kinds of Drives** → `goal` | | `kt config drive set registration:goal off` |
+| Allow Drives with a goal on this KT, or not | Settings → **Behaviour** → **Advanced** → **Drives** → `goal` | | `kt config drive set registration:goal off` |
 | Take `/goal` from a creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
 | Start a Drive | `/goal <objective>` in the chat, or **Drives** → **New Drive** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
 | Pause, change or end it | **Drives** | Work | `kt drive` |
+| Let one that stopped go on, or call it done | Its card at the end of the chat, in **For you to decide** and on its own page | Work → **Needs you** | |
 
 ## Two independent toggles
 
@@ -42,9 +43,9 @@ A Drive with a goal rests on **two separate switches**, both on. Turning one off
 | Toggle | What it is | Where it is switched |
 |---|---|---|
 | The `goal` **registration** | The deterministic `kind="goal"` policy: schema, autonomy-aware readiness, projection, terminal verifier. | [Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml); in Python, `Terrarium(drive_registrations=[...])` without it. |
-| `GoalPlugin` | The built-in plugin that contributes the `/goal` command and a short prompt fragment on what such a Drive means. | The plugin panel (`/plugin`, the settings of the session), or `enabled: false` in a creature's `plugins:`. A bare `Agent` outside a `Terrarium` starts without it. |
+| `GoalPlugin` | The built-in plugin that contributes the `/goal` command. | The plugin panel (`/plugin`, the settings of the session), or `enabled: false` in a creature's `plugins:`. A bare `Agent` outside a `Terrarium` starts without it. |
 
-- **Registration disabled** → `drive_create(kind="goal")` and `/goal
+- **Kind disabled** → `drive_create(kind="goal")` and `/goal
   set` fail closed with a clear message; any Drive records already in the
   store stay inspectable.
 - **Plugin disabled** → `/goal` disappears from every command inventory;
@@ -105,8 +106,9 @@ plugin's or the creature's identity — and resolves the
 `TerrariumService` plus the focused creature from trusted command
 context. It never accepts an actor string from the command text, and it
 stores no state of its own: every `show` / `list` reads live Drive
-state. `/goal set` with no explicit id operates on the creature's single
-most recent active Drive; give an id to disambiguate.
+state. A command without an id acts on the creature's most recent Drive
+that the command fits; give an id to choose another. `/goal set` always
+creates a new one.
 
 `/goal set` defaults to `autonomy=manual`: the creature works one turn
 now, and `/goal resume` wakes it for the next one. Pass
@@ -129,16 +131,16 @@ Drive created through `/goal` is identical to one created any other way.
 `goal` is a Drive kind, not a redefinition of Drive. Its `spec` is:
 
 ```python
-{
-    "objective": str,                       # required
-    "success_criteria": list[str],
-    "constraints": list[str],
-    "completion_policy": "self_propose" | "user_confirm" | "verifier",
-    "autonomy": "manual" | "continue_when_ready",
+spec = {
+    "objective": "Ship the release",              # required
+    "success_criteria": ["CI is green"],
+    "constraints": ["No new dependencies"],
+    "completion_policy": "self_propose",          # or "user_confirm", "verifier"
+    "autonomy": "manual",                         # or "continue_when_ready"
     "budgets": {
-        "max_turns": int | None,
-        "max_tool_calls": int | None,
-        "max_walltime_s": int | None,
+        "max_turns": 40,                          # each one a number or None
+        "max_tool_calls": None,
+        "max_walltime_s": None,
     },
 }
 ```
@@ -208,10 +210,10 @@ the `goal` registration's `completion_policy` decides what finalizes it:
 
 - **`self_propose`** — an authorized proposal is accepted directly. The
   creature can complete its own Drive when it judges the objective met.
-- **`user_confirm`** — only a **user-actor** proposal finalizes. A
-  creature proposing completion is *not* accepted; completion stays with
-  the human `/goal complete` path. This is how you keep a human in the
-  loop.
+- **`user_confirm`** — you decide. When the creature proposes completion,
+  the Drive waits: it gets no further turns, and the web page shows the
+  proposal with **Approve** and **Reject**. Rejecting blocks the Drive until
+  it is resumed. `/goal complete` completes it as well.
 - **`verifier`** — the proposal must carry non-empty evidence; an
   evidence-less completion is rejected.
 
@@ -224,10 +226,21 @@ Completing a paused Drive does not reactivate it or schedule another turn;
 the completion policy and authorization checks still apply. Without an ID,
 `/goal complete` selects the newest active or paused Drive on the focused creature.
 
+## A Drive that gets nothing done waits longer
+
+With `continue_when_ready` the next turn begins when the last one ends. A turn
+got nothing done when it ran no tool besides the Drive tools and said less than
+1000 characters. After two such turns in a row the Drive waits a minute before
+the next one, then two, four and so on, at most an hour. The web page shows
+when it goes on. It goes on at once when the creature gets any other turn, such
+as your message or a timer, when you change or wake the Drive, and after the next turn
+that does something the pause is over.
+
 ## Budgets pause, they never complete
 
 A Drive's `budgets` bound how far `continue_when_ready` autonomy runs
-before it must stop and check in. When a budget is exhausted:
+before it must stop and check in. Turns, tool calls and seconds are those of the
+turns the Drive itself started. When a budget is exhausted:
 
 - readiness stops re-arming, with an observable reason like
   `turn budget exhausted (3/3)`;
@@ -236,6 +249,16 @@ before it must stop and check in. When a budget is exhausted:
 
 Budget exhaustion is a "stop and ask", not a success. This is a hard
 rule across the whole Drive runtime.
+
+The status stays `active`, but no page calls such a Drive active: it reads **stopped**, with
+what is used up ("40 of 40 runs used") and the last line of what its last turn said. It waits
+for you, also after a restart, until you give it more (the same amount again is filled in) or
+call it done. A Drive that its creature blocked or reports as done waits for you the same way;
+one you blocked yourself does not. One that only waits longer, because nothing got done, reads
+**resting** with the time it goes on.
+
+A program gives it more with `POST /api/sessions/{session_id}/drives/{drive_id}/go-on` and ends
+it with `/finish` ([all routes](../reference/http-routes.md)).
 
 ## Interrupting pauses the Drive
 

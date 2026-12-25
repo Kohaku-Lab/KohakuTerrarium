@@ -6,6 +6,7 @@ import threading
 import pytest
 from PIL import Image
 
+from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.windows.hand import hand as module
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceSlowError
@@ -37,6 +38,8 @@ def api(monkeypatch):
     monkeypatch.setattr(module, "CLEAR_WITHIN_S", 0.05)
     monkeypatch.setattr(module, "SCROLLED_WITHIN_S", 0.03)
     monkeypatch.setattr(module, "ASK_EVERY_S", 0.01)
+    for name in ("TYPED_S", "PRESSED_S", "LOOK_EVERY_S"):
+        monkeypatch.setattr(effect, name, 0.01)
     api = FakeApi()
     api.open(1, "Bank", (100, 50, 900, 700), USERS, "red")
     api.open(2, "Paint", (150, 80, 400, 300), colour="blue")
@@ -150,7 +153,7 @@ async def test_a_lost_click_that_opened_a_dialog_counts_as_done(hand, api, drive
     ]
     # the keys go to the dialog, as the window below does not listen
     await step(hand, do="key", keys="Enter")
-    assert driver.told[-1] == ("press_key", 3, {"key": "return"})
+    assert hand.own["keyboard"].told == [(3, [], "return")]
 
 
 async def test_a_lost_click_counts_as_done_when_the_window_changed(hand, api, driver):
@@ -221,6 +224,7 @@ async def test_text_goes_where_it_went_before_the_window_gave_the_front_back(
 ):
     where = []
     driver.on["type_text"] = lambda: where.append(api.listens(2))
+    hand.own["keyboard"].deaf.add(2)
     guard = FrontGuard(api, hand.desk)
     guard.look()
     await step(hand, do="click", x=60, y=40)
@@ -238,35 +242,50 @@ async def test_text_goes_where_it_went_before_the_window_gave_the_front_back(
     assert where == [21]
 
 
-async def test_a_shortcut_the_driver_refuses_goes_through_the_menu(hand, api, driver):
-    driver.says["press_key"] = REFUSED
+async def test_a_shortcut_of_a_menu_goes_through_the_menu(hand, api, driver):
     hand.calls.bars[2] = (Entry("File", opens=(Entry("Save", "Ctrl+S", 7),)),)
     await step(hand, do="key", keys="ctrl+s")
     assert hand.calls.sent == [(2, 7)] and hand.own["keyboard"].told == []
     await step(hand, do="key", keys="ctrl+shift+s")
     assert hand.own["keyboard"].told == [(2, ["ctrl", "shift"], "s")]
-    driver.says.clear()
-    await step(hand, do="key", keys="ctrl+s")
-    assert hand.calls.sent == [(2, 7)]
 
 
-async def test_text_the_driver_refuses_is_typed_and_must_be_seen(hand, driver):
-    driver.says["type_text"] = REFUSED
-    await step(hand, do="type", text="a")
-    assert hand.own["keyboard"].told == [(2, "a")]
+async def test_text_and_keys_without_an_effect_are_told_and_stop_nothing(hand, driver):
+    async def said(**values):
+        return (await hand.answer({"op": "step", "step": values}))["note"]
+
+    assert await said(do="type", text="a") is None
     hand.own["keyboard"].losing.add(2)
-    with pytest.raises(HandError, match="nothing in the window is seen"):
-        await step(hand, do="type", text="b")
+    assert await said(do="type", text="b")
+    assert await said(do="type", text=" ") is None
+    assert "ctrl+c" in (await said(do="key", keys="ctrl+c"))["text"]
+    assert [told[1] for told in hand.own["keyboard"].told] == ["a", "b", " ", ["ctrl"]]
+    # it calls keys sent that a program never got
+    assert driver.told == []
 
 
-async def test_where_the_driver_only_believes_in_its_keys_it_is_not_asked(hand, driver):
-    hand.own["keyboard"].needed.add(2)
-    await step(hand, do="key", keys="esc")
-    assert hand.own["keyboard"].told == [(2, [], "escape")] and driver.told == []
+async def test_a_window_that_gets_no_keys_from_kt_gets_them_from_the_driver(
+    hand, driver
+):
+    hand.own["keyboard"].deaf.add(2)
+    await step(hand, do="key", keys="ctrl+shift+Esc")
+    await step(hand, do="type", text="琥珀\r\n", ms=8.4)
+    assert driver.told == [
+        ("press_key", 2, {"key": "escape", "modifiers": ["ctrl", "shift"]}),
+        ("type_text", 2, {"text": "琥珀\n", "literal": True, "delay_ms": 8}),
+    ]
 
 
 async def test_keys_wait_while_the_user_types_in_the_same_program(hand, api, driver):
-    hand.own["keyboard"].user_types_in = 1
+    hand.own["keyboard"].one_program = True
+    # they only move the mouse there
+    api.front_window, api.idle, api.pointer_at = 1, 6, (4, 4)
+    hand.user.look()
+    await step(hand, do="key", keys="ctrl+a")
+    assert len(hand.own["keyboard"].told) == 1
+    hand.own["keyboard"].told.clear()
+    api.idle, api.button = 5, True
+    hand.user.look()
     for values in ({"do": "key", "keys": "ctrl+a"}, {"do": "type", "text": "a"}):
         with pytest.raises(UserWorksError) as fault:
             await step(hand, **values)
@@ -332,12 +351,10 @@ async def test_keys_text_and_wheel_reach_the_window_on_top(hand, driver):
     await step(hand, do="key", keys="ctrl+shift+Esc", count=2)
     await step(hand, do="type", text="琥珀\r\n", ms=8.4)
     await step(hand, do="scroll", dy=-2, x=60, y=40)
-    combo = ("press_key", 2, {"key": "escape", "modifiers": ["ctrl", "shift"]})
-    assert driver.told[:2] == [combo, combo]
-    values = {"text": "琥珀\n", "literal": True, "delay_ms": 8}
-    assert driver.told[2] == ("type_text", 2, values)
+    combo = (2, ["ctrl", "shift"], "escape")
+    assert hand.own["keyboard"].told == [combo, combo, (2, "琥珀\n")]
     wheel = {"x": 10, "y": 10, "direction": "up", "amount": 2}
-    assert driver.told[3] == ("scroll", 2, wheel)
+    assert driver.told == [("scroll", 2, wheel)]
 
 
 async def test_the_clicked_window_has_the_keys_and_not_its_palette(hand, api, driver):
@@ -350,7 +367,8 @@ async def test_the_clicked_window_has_the_keys_and_not_its_palette(hand, api, dr
     api.there[2].enabled = True
     api.open(4, "Name", (150, 80, 100, 50), owner=2)
     await step(hand, do="key", keys="b")
-    assert [window for _, window, _ in driver.told] == [2, 2, 3, 4]
+    assert [window for _, window, _ in driver.told] == [2]
+    assert [window for window, *_ in hand.own["keyboard"].told] == [2, 3, 4]
 
 
 async def test_a_drag_is_one_straight_stretch(hand, driver):
@@ -392,7 +410,7 @@ async def test_with_nothing_open_the_creature_learns_how_to_open(hand, api):
 
 
 async def test_a_script_runs_in_the_folder_and_lists_have_no_name(hand, api):
-    assert (await step(hand, do="run", code="krita"))["exit"] == 0
+    assert (await step(hand, do="run", code="krita", timeout=60))["exit"] == 0
     language, code, seconds, *_ = hand.ran[0]
     assert (language, code, seconds) == ("bash", "krita", 60.0)
     api.open(4, "", (200, 100, 60, 90))

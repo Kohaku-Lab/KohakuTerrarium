@@ -14,7 +14,7 @@
     </div>
 
     <section class="shrink-0 border-t kt-v2-line flex flex-col" :class="touchedOpen ? 'max-h-[45%] min-h-32' : ''">
-      <button class="h-8 shrink-0 flex items-center gap-2 px-3 kt-text-micro uppercase tracking-wider text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" data-test="v2-touched-toggle" @click="setTouchedOpen(!touchedOpen)">
+      <button class="h-8 shrink-0 flex items-center gap-2 px-3 kt-text-micro uppercase tracking-wider text-warm-500 hover:text-warm-700 dark:hover:text-warm-200" :aria-expanded="touchedOpen" data-test="v2-touched-toggle" @click="setTouchedOpen(!touchedOpen)">
         <span :class="touchedOpen ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
         <span class="flex-1 text-left">{{ t("ws.touched") }}</span>
         <span v-if="touchedOpen" class="font-mono normal-case">{{ touchedCount }}</span>
@@ -24,7 +24,7 @@
         <template v-for="action in TOUCHED_ACTIONS" :key="action">
           <div v-if="touched[action].length" class="mb-2">
             <div class="px-1 mb-0.5 kt-text-micro uppercase tracking-wider text-warm-400">{{ t(`ws.action.${action}`) }} · {{ touched[action].length }}</div>
-            <button v-for="entry in touched[action]" :key="`${entry.action}\u0000${entry.path}\u0000${entry.command}`" class="w-full flex items-center gap-2 px-1.5 py-1 rounded text-left enabled:hover:bg-warm-100 dark:enabled:hover:bg-warm-800 disabled:cursor-default" :title="entry.path || entry.command" :disabled="!entry.path" @click="onTouched(entry)">
+            <button v-for="entry in touched[action]" :key="`${entry.action}\u0000${entry.path}\u0000${entry.command}`" class="w-full flex items-center gap-2 px-1.5 py-1 rounded text-left enabled:hover:bg-warm-200/60 dark:enabled:hover:bg-warm-800 disabled:cursor-default" :title="entry.path || entry.command" :disabled="!entry.path" @click="onTouched(entry)">
               <span class="w-3 shrink-0 text-center" :class="ACTION_STYLE[action].cls">{{ ACTION_STYLE[action].glyph }}</span>
               <PathText v-if="entry.path" class="font-mono text-warm-700 dark:text-warm-300 flex-1" :path="shortPath(entry.path)" :title="entry.path" /><span v-else class="font-mono text-warm-700 dark:text-warm-300 truncate flex-1">{{ entry.command }}</span>
               <span v-if="entry.diff" class="kt-text-micro text-iolite shrink-0">{{ t("ws.diff") }}</span>

@@ -11,15 +11,19 @@ from kohakuterrarium.cli.words import (
     check,
     errors,
     link,
+    models,
     packages,
     run,
     serve,
     session,
     tunnel,
+    uninstall,
+    usage,
 )
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server
 from kohakuterrarium.core.config import words as config_words
-from kohakuterrarium.session import machine_words
+from kohakuterrarium.packages.installed import newer_words
+from kohakuterrarium.session.machines import words as machine_words
 from kohakuterrarium.session.repair import words as damage
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal
@@ -49,11 +53,15 @@ WORDS: Table = (
     | errors.WORDS
     | link.WORDS
     | machine_words.WORDS
+    | models.WORDS
+    | newer_words.WORDS
     | packages.WORDS
     | run.WORDS
     | serve.WORDS
     | session.WORDS
     | tunnel.WORDS
+    | uninstall.WORDS
+    | usage.WORDS
 )
 say = speaker(WORDS)
 _REASONS: Table = (

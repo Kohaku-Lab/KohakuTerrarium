@@ -17,11 +17,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
-import { registryAPI } from "@/platform/api/api"
+import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -45,6 +45,13 @@ const title = computed(() => {
   return missing.value ? t("chat.noModel.package.title", { package: missing.value, machine: props.machine }) : t("chat.noModel.title")
 })
 const text = computed(() => (missing.value ? t(auth.mayChangeHost ? "chat.noModel.package.text" : "chat.noModel.package.ask") : noModelText(t, auth.mayChangeHost)))
+
+/** The row outlives the installation: after a reload the machine may have the package. */
+onMounted(async () => {
+  if (!missing.value) return
+  const there = await packagesAPI.list({ onNode: props.machine }).catch(() => [])
+  if (!state.value && there.some((one) => one.name === missing.value)) state.value = "done"
+})
 
 async function install() {
   state.value = "running"

@@ -8,11 +8,14 @@ from kohakuterrarium.core.agent.turn.inbound import JOINED_EVENTS
 from kohakuterrarium.core.slips.model import SLIP_EVENT
 from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.history.told import JOB_TOLD, job_of
 from kohakuterrarium.session.store.events.carried import CARRIED, is_carried
 
 _JOB_EVENTS = frozenset(
     {"tool_call", "tool_result", "subagent_call", "subagent_result"}
 )
+# What the model has of jobs stands before the messages that joined with them.
+_RESULT_EVENTS = _JOB_EVENTS | {JOB_TOLD}
 # What an answer consists of and what a page shows beside it.
 _ANSWER_EVENTS = _JOB_EVENTS | {
     "processing_start",
@@ -27,6 +30,7 @@ _ANSWER_EVENTS = _JOB_EVENTS | {
     "text_chunk",
     "subagent_tool",
     "background_result",
+    JOB_TOLD,
     "activity:background_result",
     "activity:drive_turn",
     "activity:wire_inbound",
@@ -73,10 +77,6 @@ def last_answer_start(turn: Iterable[dict[str, Any]]) -> int | None:
     return start
 
 
-def _job(event: dict[str, Any]) -> str:
-    return str(event.get("call_id") or event.get("job_id") or "")
-
-
 def _kept_rows(
     rows: list[dict[str, Any]], jobs: Collection[str], slips: Collection[str]
 ) -> list[dict[str, Any]]:
@@ -84,7 +84,7 @@ def _kept_rows(
     start = last_answer_start(rows) or 0
     before = [event for event in rows if event["event_id"] < start]
     answered = [event for event in before if event["type"] in _ANSWER_EVENTS]
-    known = {_job(event) for event in answered if event["type"] in _JOB_EVENTS}
+    known = {job_of(event) for event in answered if event["type"] in _JOB_EVENTS}
     widgets = {event.get("widget_id") for event in answered if "widget_id" in event}
 
     def is_kept(event: dict[str, Any]) -> bool:
@@ -94,14 +94,15 @@ def _kept_rows(
         if kind in _WIDGET_EVENTS:
             return event.get("widget_id") in widgets
         if kind in _JOB_EVENTS and event["event_id"] >= start:
-            return _job(event) in jobs or _job(event) in known
+            return job_of(event) in jobs or job_of(event) in known
+        if kind == JOB_TOLD and event["event_id"] >= start:
+            return event["role"] == "user" and any(j in jobs for j in event["jobs"])
         return kind in JOINED_EVENTS or (
             kind in _ANSWER_EVENTS and event["event_id"] < start
         )
 
     after = [event for event in rows if event["event_id"] >= start]
-    # Results reach the model before the messages that joined with them.
-    after.sort(key=lambda event: event["type"] not in _JOB_EVENTS)
+    after.sort(key=lambda event: event["type"] not in _RESULT_EVENTS)
     return [event for event in (*before, *after) if is_kept(event)]
 
 

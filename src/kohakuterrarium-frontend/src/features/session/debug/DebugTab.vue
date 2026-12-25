@@ -5,13 +5,13 @@
     </TouchPage>
     <template v-else>
       <div class="kt-v2-line shrink-0 flex flex-col gap-2 px-3 py-2 border-b">
-        <nav class="flex gap-1 overflow-x-auto scrollbar-none" role="tablist" @wheel="wheelAlong">
+        <nav class="flex gap-1 overflow-x-auto scrollbar-none" :aria-label="t('tab.debug')" role="tablist" @wheel="wheelAlong">
           <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-9 px-3 shrink-0 rounded-lg kt-text-body flex items-center gap-1.5" :class="view === v.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
         </nav>
         <div class="flex items-center gap-1">
           <template v-if="view !== 'prompt'">
             <el-input v-model="query" class="flex-1 min-w-0" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
-            <el-select v-model="kind" class="!w-28 shrink-0" :placeholder="t('debug.allKinds')" clearable>
+            <el-select v-model="kind" :aria-label="t('debug.allKinds')" class="!w-28 shrink-0" :placeholder="t('debug.allKinds')" clearable>
               <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
             </el-select>
             <button class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500'" :aria-label="paused ? t('debug.resume') : t('debug.pause')" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" /></button>
@@ -22,7 +22,7 @@
         <div v-if="view !== 'prompt'" class="flex items-center gap-2 kt-text-caption text-warm-400">
           <span class="font-mono">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
           <span v-if="view === 'logs'" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }}</span>
-          <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-32 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
+          <el-select :aria-label="t('debug.allSources')" v-if="sources.length > 1" v-model="source" size="small" class="!w-32 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
             <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
           </el-select>
           <button v-if="view === 'logs'" class="ml-auto h-8 px-2 rounded text-warm-500" @click="logs.clear()">{{ t("debug.clear") }}</button>
@@ -34,23 +34,23 @@
         <EventDetail v-else mode="prompt" :prompt-text="promptFor === promptTarget ? promptText : ''" :previous-text="promptFor === promptTarget ? previousPrompt : ''" :prompt-target="promptTarget" :prompt-fetched-at="promptFetchedAt" :prompt-loading="promptLoading" :prompt-error="promptError" @refresh="loadPrompt" />
       </div>
       <div v-else class="kt-v2-panel flex-1 min-h-0">
-        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : t(`debug.none.${view}`)" @select="selectedKey = $event" />
+        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : noneText" @select="selectedKey = $event" />
       </div>
     </template>
   </div>
 
   <div v-else ref="rootEl" class="kt-v2-canvas kt-pane h-full flex flex-col min-h-0" data-test="v2-debug-tab">
     <div class="kt-v2-line min-h-11 shrink-0 flex flex-wrap items-center gap-x-2 tight:gap-x-1 gap-y-1 py-1 px-4 tight:px-3 border-b">
-      <nav class="shrink-0 max-w-full overflow-x-auto scrollbar-none flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist" @wheel="wheelAlong">
+      <nav class="shrink-0 max-w-full overflow-x-auto scrollbar-none flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" :aria-label="t('tab.debug')" role="tablist" @wheel="wheelAlong">
         <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="shrink-0 h-7 px-3 tight:px-2 rounded-md kt-text-body flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span class="tight:hidden" :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
       </nav>
       <span v-if="view !== 'prompt'" class="hidden tight:block basis-full -mt-1" />
       <template v-if="view !== 'prompt'">
         <el-input v-model="query" size="small" class="!w-64 tight:flex-1 min-w-24 tight:min-w-16" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
-        <el-select v-model="kind" size="small" class="!w-36 tight:!w-24 shrink-0" :placeholder="t('debug.allKinds')" clearable>
+        <el-select v-model="kind" :aria-label="t('debug.allKinds')" size="small" class="!w-36 tight:!w-24 shrink-0" :placeholder="t('debug.allKinds')" clearable>
           <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
         </el-select>
-        <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40 tight:!w-24 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
+        <el-select v-if="sources.length > 1" v-model="source" :aria-label="t('debug.allSources')" size="small" class="!w-40 tight:!w-24 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
           <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
         </el-select>
         <div class="shrink-0 flex items-center gap-2 tight:gap-1">
@@ -78,7 +78,7 @@
     </div>
     <div v-else class="flex-1 min-h-0 flex">
       <div v-show="!narrow || !selectedRow" class="kt-v2-panel kt-v2-edge flex-1 min-w-0" :class="narrow ? '' : 'border-r'">
-        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : t(`debug.none.${view}`)" @select="selectedKey = $event" />
+        <EventList :rows="filtered" :selected-key="selectedKey" :tail="view === 'logs'" :empty-label="sourceRows.length ? t('debug.empty') : noneText" @select="selectedKey = $event" />
       </div>
       <div v-if="!narrow || selectedRow" class="kt-v2-canvas flex flex-col min-h-0" :class="narrow ? 'flex-1 min-w-0' : 'w-[44%] min-w-80 shrink-0'">
         <button v-if="narrow" type="button" class="kt-v2-line shrink-0 h-9 px-3 flex items-center gap-1.5 border-0 border-b kt-text-body text-warm-600 dark:text-warm-300 hover:text-iolite" data-test="v2-debug-back" @click="selectedKey = null"><span class="i-carbon-arrow-left" />{{ t(`debug.${view}`) }}</button>
@@ -104,6 +104,7 @@ import TouchPage from "@/features/shell/touch/TouchPage.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useLogStream } from "@/features/session/live/useLogStream"
 import { useAccessStore } from "@/platform/hosts/access"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { terrariumAPI } from "@/platform/api/api"
 import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
@@ -130,8 +131,11 @@ const narrow = useNarrow(rootEl, 40)
 const logs = useLogStream({ autoConnect: false })
 
 const access = useAccessStore()
+const auth = useAuthStore()
 const views = computed(() => VIEWS.filter((v) => access.isOpen(v.id)))
 const view = computed(() => (access.isOpen(ctx.debugView.value) ? ctx.debugView.value : "events"))
+/** Only administrators see the lines of the server; others would wait for them in vain. */
+const noneText = computed(() => t(`debug.none.${view.value === "logs" && !auth.mayChangeHost ? "logsOwn" : view.value}`))
 const query = ref("")
 const kind = ref("")
 const source = ref("")

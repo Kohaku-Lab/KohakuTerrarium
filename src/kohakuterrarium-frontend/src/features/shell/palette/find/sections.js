@@ -1,6 +1,5 @@
 /** The sections of Settings as entries for `match.js`, found by the same words there and in the search of the shell. */
 
-import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
@@ -27,8 +26,8 @@ export function sectionEntry(section, group, t, locale) {
   }
 }
 
+/** All sections that are registered and shown. */
 export function sectionEntries(t, locale) {
-  registerBuiltinSettingsSections()
   return visibleSettingsGroups().flatMap((group) =>
     group.sections.map((section) => sectionEntry(section, group, t, locale)),
   )

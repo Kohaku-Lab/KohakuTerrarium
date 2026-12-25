@@ -41,6 +41,7 @@ from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.termination import TerminationDecision
 from kohakuterrarium.core.turn import TurnCapture
@@ -50,7 +51,6 @@ from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
-from kohakuterrarium.modules.subagent.result import SubAgentResult
 from tests.helpers.response_stream import InterruptedResponseLLM
 from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 from kohakuterrarium.modules.tool.base import (
@@ -695,7 +695,6 @@ class TestStopFinalizesInflightJobs:
             await asyncio.wait_for(turn, 5)
             await wait_until(lambda: not agent._interrupt_finalizers, timeout=5)
             assert job.job_id not in agent._active_handles
-            assert not agent._interrupt_finalizer_error
             assert agent.executor.get_result(job.job_id).cancelled
             assert (
                 len(
@@ -1076,7 +1075,7 @@ class TestOutputWiringEmit:
             # This turn dispatched bash_bg as deliverable background work.
             agent._turn_dispatched_bg = {"bash_bg"}
             # Busy → the wire is deferred, not fired.
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             assert calls == []
             # The background job completes; the follow-up turn (which
             # dispatched nothing new → empty _turn_dispatched_bg) re-emits.
@@ -1086,7 +1085,8 @@ class TestOutputWiringEmit:
             from kohakuterrarium.core.events import create_tool_complete_event
 
             await agent._emit_output_wiring(
-                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0)
+                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0),
+                TurnEnding(),
             )
             assert len(calls) == 1
             assert calls[0]["content"] == "all done, here is the result"
@@ -1123,7 +1123,7 @@ class TestOutputWiringEmit:
             # This turn dispatched NOTHING to the background (the running
             # monitor is unrelated / persistent).
             agent._turn_dispatched_bg = set()
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             # Wire fires despite the running job — not stranded.
             assert len(calls) == 1
             assert calls[0]["content"] == "my real output"
@@ -1159,13 +1159,14 @@ class TestOutputWiringEmit:
             # defer: the queued completion still owns the emit.
             agent._turn_dispatched_bg = {"bash_bg"}
             agent._last_turn_text = ["working on it in the background"]
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             # The queued completion drives a follow-up turn (fresh cycle
             # reset the owed set) that emits the real post-completion result.
             agent._turn_dispatched_bg = set()
             agent._last_turn_text = ["all done, here is the result"]
             await agent._emit_output_wiring(
-                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0)
+                create_tool_complete_event(job_id="bash_bg", content="", exit_code=0),
+                TurnEnding(),
             )
             # Exactly ONE delivery, carrying the real result — not the
             # mid-flight "working on it" text from the deferred turn.
@@ -1209,7 +1210,7 @@ class TestOutputWiringEmit:
             assert "bash_bg" not in agent._turn_dispatched_bg
             # So the turn-end emit fires (not stranded on a phantom follow-up).
             agent._last_turn_text = ["all done, here is the result"]
-            await agent._emit_output_wiring(create_user_input_event("hi"))
+            await agent._emit_output_wiring(create_user_input_event("hi"), TurnEnding())
             assert len(calls) == 1
             assert calls[0]["content"] == "all done, here is the result"
         finally:
@@ -1422,15 +1423,11 @@ class TestDispatchSubAgentEventDirect:
     async def test_full_dispatch_with_handle(self, make_agent, notify):
         agent = make_agent()
         release, admitted = asyncio.Event(), asyncio.Event()
-        jid = "agent_x_42"
 
-        async def work():
-            await release.wait()
-            return SubAgentResult(output="scouted")
-
-        async def spawn(event):
-            agent.subagent_manager._tasks[jid] = asyncio.create_task(work())
-            return jid, True
+        class Scout(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                await release.wait()
+                yield "scouted"
 
         complete = agent._on_backgroundify_complete
 
@@ -1439,9 +1436,11 @@ class TestDispatchSubAgentEventDirect:
             admitted.set()
 
         agent._on_backgroundify_complete = on_complete
-        agent.subagent_manager.spawn_from_event = spawn
-        agent.subagent_manager._configs["explore"] = SubAgentConfig(
-            name="explore", notify_controller_on_background_complete=notify
+        agent.subagent_manager.llm = Scout()
+        agent.subagent_manager.register(
+            SubAgentConfig(
+                name="explore", notify_controller_on_background_complete=notify
+            )
         )
         evt = SubAgentCallEvent(
             name="explore",
@@ -1450,10 +1449,8 @@ class TestDispatchSubAgentEventDirect:
         )
         await agent.start()
         try:
-            await agent._dispatch_subagent_event(
-                evt, agent.controller, {}, [], {}, True
-            )
-            handle = agent._active_handles[jid]
+            await agent._dispatch_subagent_event(evt, agent.controller, {}, [], {})
+            ((jid, handle),) = agent._active_handles.items()
             assert handle.promoted
             placeholder = agent.controller.conversation.get_messages()[-1]
             assert (placeholder.role, placeholder.tool_call_id, placeholder.name) == (
@@ -1522,7 +1519,6 @@ class TestDispatchSubAgentEventDirect:
                 {},
                 [],
                 {},
-                False,
             )
             start = next(call for call in calls if call[0] == "subagent_start")
             assert start[2]["model"] == "gpt-child-actual"
@@ -1552,9 +1548,7 @@ class TestDispatchSubAgentEventDirect:
         handles = {}
         await agent.start()
         try:
-            await agent._dispatch_subagent_event(
-                evt, agent.controller, handles, [], {}, False
-            )
+            await agent._dispatch_subagent_event(evt, agent.controller, handles, [], {})
             (handle,) = handles.values()
             assert (await handle.wait()).error == "blocked"
         finally:
@@ -1913,8 +1907,7 @@ class TestMidTurnBatchDrain:
                 for m in agent.controller.conversation.get_messages()
                 if getattr(m, "role", None) == "user"
             )
-            assert "Running in background" in all_user
-            assert "No final result is available yet" in all_user
+            assert "running in background as job hangbg_" in all_user
             assert "another turn to act" not in all_user
             assert "controller" not in all_user
             assert "hangbg" in all_user

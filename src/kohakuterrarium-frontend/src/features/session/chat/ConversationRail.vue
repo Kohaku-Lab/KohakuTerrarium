@@ -1,21 +1,22 @@
 <template>
-  <aside ref="panelEl" class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-test="conversation-rail">
-    <div v-if="!collapsed" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': dragging }" data-test="conversation-rail-grip" @pointerdown="startDrag" />
+  <aside ref="panelEl" class="kt-v2-panel kt-v2-edge h-full shrink-0 flex flex-col border-r" :class="[collapsed ? 'w-12' : '', floating ? 'absolute left-0 top-0 z-40 max-w-full shadow-lg' : 'relative']" :style="collapsed ? null : { width: `${width}px` }" data-region :aria-label="`${t('rail.agents')}, ${t('rail.channels')}`" data-test="conversation-rail">
     <header class="h-10 shrink-0 flex items-center" :class="collapsed ? 'justify-center' : 'justify-end pr-3'">
-      <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
+      <button class="w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="collapsed ? t('rail.expand') : t('rail.collapse')" data-test="conversation-rail-toggle" @click="toggle">
         <span :class="collapsed ? 'i-carbon-side-panel-open' : 'i-carbon-side-panel-close'" />
       </button>
     </header>
     <div class="flex-1 min-h-0 overflow-y-auto pb-3" :class="collapsed ? 'px-1.5' : 'px-2'">
       <section v-for="group in groups" :key="group.id" class="mb-3">
-        <h4 v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 pb-1 kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
-          <span>{{ t(`rail.${group.id}`) }}</span> <span class="font-mono font-normal">{{ group.items.length }}</span>
+        <div v-if="!collapsed" class="group flex items-center gap-1 pl-2 pr-1 pb-1 kt-text-micro font-semibold uppercase tracking-wide text-warm-400">
+          <h2 class="m-0 flex items-center gap-1 text-[length:inherit] font-[inherit]">
+            <span>{{ t(`rail.${group.id}`) }}</span> <span class="font-mono font-normal">{{ group.items.length }}</span>
+          </h2>
           <span class="flex-1" />
           <button type="button" class="w-5 h-5 rounded flex items-center justify-center normal-case text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
-        </h4>
+        </div>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
-        <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && canRemove(o), 'is-beside': !collapsed && o.key === beside }">
-          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
+        <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" @contextmenu="openMenu(o, contextMenuAnchor($event), $event)" :class="{ 'can-pair': !collapsed && canPair(o), 'can-more': !collapsed && hasMore(o), 'is-beside': !collapsed && o.key === beside }">
+          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg kt-text-body transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && underName(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800']" :title="titleOf(o)" :aria-label="heardAs(o)" :aria-current="o.key === chat.activeTab || undefined" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center kt-text-micro font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
@@ -39,8 +40,8 @@
             </template>
           </button>
           <WaitingLine v-if="!collapsed" marked :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 kt-text-caption" @pick="chat.openTab(o.key)" />
-          <button v-if="!collapsed && canRemove(o)" type="button" class="kt-v2-rail-more absolute right-1 top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('dock.more')" :aria-label="`${t('dock.more')}: ${labelOf(o)}`" :data-test="`more-${o.key}`" @click="openMenu(o, buttonMenuAnchor($event), $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
-          <button v-if="!collapsed && (canPair(o) || o.key === beside)" type="button" :class="canRemove(o) ? 'right-7' : 'right-1'" class="kt-v2-rail-pair absolute top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')" :aria-label="`${t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')}: ${labelOf(o)}`" :data-test="`beside-${o.key}`" @click="o.key === beside ? emit('close-beside') : emit('open-beside', o.key)"><span :class="o.key === beside ? 'i-carbon-close' : 'i-carbon-split-screen'" /></button>
+          <button v-if="!collapsed && hasMore(o)" type="button" class="kt-v2-rail-more absolute right-1 top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t('dock.more')" :aria-label="`${t('dock.more')}: ${labelOf(o)}`" :data-test="`more-${o.key}`" @click="openMenu(o, buttonMenuAnchor($event), $event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+          <button v-if="!collapsed && (canPair(o) || o.key === beside)" type="button" :class="hasMore(o) ? 'right-7' : 'right-1'" class="kt-v2-rail-pair absolute top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')" :aria-label="`${t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')}: ${labelOf(o)}`" :data-test="`beside-${o.key}`" @click="o.key === beside ? emit('close-beside') : emit('open-beside', o.key)"><span :class="o.key === beside ? 'i-carbon-close' : 'i-carbon-split-screen'" /></button>
         </div>
         <button v-if="collapsed && group.id === 'agents'" type="button" class="w-full h-9 flex items-center justify-center" :title="t('add.title')" data-test="rail-add-collapsed" @click="ctx.openAdd('creature')">
           <span class="w-7 h-7 rounded-full border border-dashed border-warm-400 flex items-center justify-center text-warm-500 hover:text-iolite hover:border-iolite"><span class="i-carbon-add" /></span>
@@ -54,12 +55,14 @@
         <RemoveCreature :creature-id="removing" @close="closeRemoval" />
       </ModalShell>
     </Teleport>
+    <div v-if="!collapsed" class="kt-v2-grip -right-[5px]" :class="{ 'is-dragging': dragging }" :title="it('shell.rail.resize')" :aria-label="it('grip.width', { name: `${t('rail.agents')}, ${t('rail.channels')}` })" :aria-description="it('grip.hint')" data-test="conversation-rail-grip" v-bind="grip" />
   </aside>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, ref } from "vue"
 
+import { rowWords } from "@/design/stateWords"
 import CreatureMark from "@/design/CreatureMark.vue"
 import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/GuestMark.vue"
@@ -67,29 +70,27 @@ import InlineName from "@/design/InlineName.vue"
 import ModalShell from "@/design/ModalShell.vue"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
+import { useResizableWidth } from "@/design/split/useResizableWidth"
 import { useSidePanel } from "@/design/split/useSidePanel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { configNameOf, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/sessionModel"
+import { configNameOf, conversationOptions, creatureState, creatureWork, otherMachine } from "@/features/session/model/creatures"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useV2T } from "@/features/session/model/v2Strings"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
+import { useLeaving } from "@/features/shell/rail/useOpenStudio"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { useI18n } from "@/platform/i18n/i18n"
-import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The Chat tab's left list of conversations: agents (privileged first)
  * and designed channels, one click each, with busy, status, unread and
  * waiting marks, and under a waiting agent what it asks; each header's + opens the "Add to session" dialog. A row's button,
  * or Ctrl/Cmd+click, opens it beside the active conversation (`beside` is
- * the one there now). The menu of an agent also removes it, after the question the graph asks. Resizable by its grip, or collapsed to an icon column; both choices are remembered.
+ * the one there now). The menu of an agent also gives it another look, makes a creature of it in Studio and removes it, after the question the graph asks. Resizable by its grip, or collapsed to an icon column; both choices are remembered.
  * A chat of little width has the icon column.
  */
 /** In rem: the conversation keeps its smallest width beside it. */
 const ROOM = 32
-const WIDTH_KEY = "kt.v2.rail.width"
-const MIN_PX = 140
-const MAX_PX = 360
 const props = defineProps({
   beside: { type: String, default: "" },
   canOpenBeside: { type: Boolean, default: false },
@@ -99,40 +100,11 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const t = useV2T()
 const { t: it } = useI18n()
+const { makeCreature } = useLeaving()
 
 const panelEl = ref(null)
 const { collapsed, floating, fold, toggle } = useSidePanel({ key: "kt.v2.rail.collapsed", panel: panelEl, room: ROOM })
-const clamp = (v) => Math.max(MIN_PX, Math.min(MAX_PX, v))
-const width = ref(clamp(Number(readLocalPref(WIDTH_KEY)) || 176))
-const dragging = ref(false)
-let stopDrag = () => {}
-
-function startDrag(e) {
-  const grip = e.currentTarget
-  const left = grip.parentElement.getBoundingClientRect().left
-  e.preventDefault()
-  grip.setPointerCapture?.(e.pointerId)
-  dragging.value = true
-  const onMove = (ev) => {
-    width.value = clamp(ev.clientX - left)
-  }
-  const onUp = () => {
-    dragging.value = false
-    writeLocalPref(WIDTH_KEY, String(Math.round(width.value)))
-    stopDrag()
-  }
-  stopDrag = () => {
-    grip.releasePointerCapture?.(e.pointerId)
-    document.removeEventListener("pointermove", onMove)
-    document.removeEventListener("pointerup", onUp)
-    document.removeEventListener("pointercancel", onUp)
-    stopDrag = () => {}
-  }
-  document.addEventListener("pointermove", onMove)
-  document.addEventListener("pointerup", onUp)
-  document.addEventListener("pointercancel", onUp)
-}
-onBeforeUnmount(() => stopDrag())
+const { width, dragging, grip } = useResizableWidth({ key: "kt.v2.rail.width", min: 140, max: 360, initial: 176 })
 const options = computed(() => conversationOptions(ctx.instance.value, chat._rootSourceName))
 const groups = computed(() =>
   [
@@ -149,6 +121,10 @@ function pick(o, event) {
 }
 const idOf = (o) => o.creature?.creature_id || o.creature?.id || ""
 const canRemove = (o) => o.kind === "creature" && options.value.filter((one) => one.kind === "creature").length > 1 && !!idOf(o) && !!ctx.canRenameCreature?.(o.creature)
+const canChangeLook = (o) => o.kind === "creature" && ctx.canChangeLook(o.creature)
+const canKeep = (o) => o.kind === "creature" && !o.guest && !!idOf(o) && !!ctx.canRenameCreature?.(o.creature)
+// What its own button offers; the menu of a right click has all of it.
+const hasMore = (o) => canChangeLook(o) || canRemove(o)
 
 const menu = ref(null)
 // The creature whose removal is asked about, by id.
@@ -158,11 +134,13 @@ const menuItems = computed(() => {
   const { row } = menu.value
   const items = []
   if (canPair(row)) items.push({ id: "beside", label: t("rail.openBeside"), icon: "i-carbon-split-screen" })
+  if (canChangeLook(row)) items.push({ id: "look", label: it("looks.change"), icon: "i-carbon-color-palette" })
+  if (canKeep(row)) items.push({ id: "make-creature", label: it("shell.leave.creature"), icon: "i-carbon-bee" })
   if (canRemove(row)) items.push({ id: "remove", label: it("graph.action.removeCreature"), icon: "i-carbon-trash-can", danger: true })
   return items
 })
 function openMenu(row, anchor, event) {
-  if (!canPair(row) && !canRemove(row)) return
+  if (!canPair(row) && !hasMore(row) && !canKeep(row)) return
   event.preventDefault()
   menu.value = { row, ...anchor }
 }
@@ -170,6 +148,8 @@ function pickMenu(id) {
   const { row } = menu.value
   menu.value = null
   if (id === "beside") emit("open-beside", row.key)
+  else if (id === "look") ctx.changeLook(row.creature)
+  else if (id === "make-creature") void makeCreature(ctx.sessionId.value, idOf(row))
   else removing.value = idOf(row)
 }
 function closeRemoval() {
@@ -180,6 +160,7 @@ const labelOf = (o) => o.name
 // What it was made from and its machine, when that is another one.
 const underName = (o) => [configNameOf(o.creature), otherMachine(o.creature)].filter(Boolean).join(" · ")
 const titleOf = (o) => [labelOf(o), o.privileged && t("privileged"), otherMachine(o.creature)].filter(Boolean).join(" · ")
+const heardAs = (o) => rowWords({ name: labelOf(o), kind: o.kind, privileged: o.privileged, beside: otherMachine(o.creature) || underName(o) }, { state: o.kind === "creature" && stateOf(o), unread: unread(o) && chat.unreadCounts[o.key], t: it })
 function badgeTone(o) {
   if (o.key === chat.activeTab) return "bg-iolite text-white"
   if (o.kind === "channel") return "bg-aquamarine/15 text-aquamarine"

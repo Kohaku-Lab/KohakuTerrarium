@@ -17,7 +17,9 @@ vi.mock("@/platform/api/api", () => ({
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
   useTabsStore: () => ({ createSession, openTab }),
 }))
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({ t: (k) => k, describe: (row) => row.description }),
+}))
 vi.mock("@/features/shell/newSession/randomName", () => ({
   randomNameFor: (kind) => `random-${kind}`,
 }))
@@ -110,15 +112,15 @@ describe("NewSessionDialog: creature", () => {
     w.unmount()
   })
 
-  it("prefills configuration, name and chat opening without starting until submitted", async () => {
+  it("asks only for name, machine and folder of a given creature, and starts it when submitted", async () => {
     const w = mount(NewSessionDialog, {
       props: { initialConfig: "/my/creature", initialName: "alice", initialAttachMode: "chat" },
       attachTo: document.body,
     })
     await flushPromises()
     expect(createSession).not.toHaveBeenCalled()
-    expect(configInput(w).element.value).toBe("/my/creature")
-    expect(w.find('[data-test="new-open-chat"]').attributes("aria-checked")).toBe("true")
+    expect(configInput(w).exists()).toBe(false)
+    expect(w.find('[data-test="new-open-chat"]').exists()).toBe(false)
     await submit(w).trigger("click")
     await flushPromises()
     expect(createSession).toHaveBeenCalledWith(

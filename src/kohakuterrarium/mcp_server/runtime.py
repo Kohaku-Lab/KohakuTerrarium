@@ -21,6 +21,7 @@ from kohakuterrarium.core.tools.dispatch import (
     start_tool_task,
     tool_background_handle,
 )
+from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.mcp_server.config import MCPToolsConfig
 from kohakuterrarium.mcp_server.delegation.delegation import DelegationRuntime
@@ -290,7 +291,13 @@ class ToolRuntime(ToolCatalog):
     async def _call(self, name, args, caller):
         if name not in self.registry.list_tools():
             raise ValueError(f"Unknown tool: {name}")
-        event = ToolCallEvent(name=name, args=dict(args))
+        event = settled_call(
+            ToolCallEvent(name=name, args=dict(args)),
+            self.registry,
+            self.executor.working_folder,
+        )
+        if event.fault:
+            return JobResult(job_id="", error=event.fault)
         try:
             event = await dispatch_tool_hooks(
                 self.plugins,

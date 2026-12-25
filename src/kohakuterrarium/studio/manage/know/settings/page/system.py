@@ -1,6 +1,6 @@
 """The account, connected machines, the software and its files."""
 
-from datetime import datetime
+import platform
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -13,6 +13,7 @@ from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.manage.afar import link
+from kohakuterrarium.studio.manage.clock import minute
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
@@ -24,6 +25,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
 from kohakuterrarium.studio.manage.know.settings.write import running, system
 from kohakuterrarium.studio.persistence.leftovers import find_leftovers
 from kohakuterrarium.studio.persistence.old_files import find_old_files
+from kohakuterrarium.studio.persistence.store import disk_usage_of
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -163,6 +165,11 @@ def _folders(here: Here) -> str:
     )
 
 
+def _space(here: Here) -> str:
+    used = disk_usage_of(here.reach.session_dirs)
+    return f"{used['total_bytes'] / 1e6:,.0f} MB in {used['count']} sessions"
+
+
 def _left_files(here: Here) -> str:
     left = find_leftovers(here.reach.session_dirs)
     files = sum(len(one.files) for one in left)
@@ -209,7 +216,7 @@ def _config_files(here: Here) -> list[str]:
     found = sorted(p for p in Path(config_path()).glob("*") if p.is_file())
     kinds = (".json", ".yaml", ".yml", ".toml")
     return [
-        f"{p.name}, changed {datetime.fromtimestamp(p.stat().st_mtime):%Y-%m-%d %H:%M}"
+        f"{p.name}, changed {minute(p.stat().st_mtime)}"
         for p in found
         if p.suffix in kinds
     ]
@@ -261,7 +268,7 @@ ENTRIES = (
         by_user=ACCESS,
     ),
     setting(
-        "account",
+        "providers",
         "usage",
         "What is left of a Codex or Grok subscription.",
         lambda here: "kt_look at='usage' asks the provider",
@@ -324,6 +331,16 @@ ENTRIES = (
     ),
     setting(
         "software",
+        "details",
+        "What this installation is and runs on, its log to read, and both to send along "
+        "with a report of a problem.",
+        lambda here: f"Python {platform.python_version()} on {platform.platform()}",
+        "settings",
+        words=("diagnostics", "problem", "bug", "report"),
+        by_user=NOTHING,
+    ),
+    setting(
+        "storage",
         "logs",
         "After how many days KT deletes its log files. kt_look at='log' reads them.",
         _logs,
@@ -332,16 +349,16 @@ ENTRIES = (
         write=running.LOGS,
     ),
     setting(
-        "software",
-        "details",
-        "Where KT keeps its files, and what it runs on.",
+        "storage",
+        "folders",
+        "Where KT keeps its files.",
         _folders,
         "settings",
         words=("folder", "path", "where are my sessions"),
         by_user=NOTHING,
     ),
     setting(
-        "setup",
+        "providers",
         "first-model",
         "The guided way to connect a first model.",
         _first_model,
@@ -351,7 +368,7 @@ ENTRIES = (
         by_user=ACCESS,
     ),
     setting(
-        "setup",
+        "runtime",
         "approvals",
         "Whether creatures ask before they run a command or change a file: one switch for "
         "every command and every file, in all sessions.",
@@ -371,6 +388,17 @@ ENTRIES = (
         host=False,
         words=("lesson", "demo", "learn", "started", "beginner", "first"),
         by_user=NOTHING,
+    ),
+    setting(
+        "storage",
+        "disk-space",
+        "What saved sessions take on the disk, and how much of it are old files, search "
+        "indexes, pictures and videos.",
+        _space,
+        "sessions",
+        words=("disk", "space", "size", "large", "full"),
+        by_user=NOTHING,
+        cards=("people-space",),
     ),
     setting(
         "storage",

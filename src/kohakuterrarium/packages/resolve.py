@@ -17,27 +17,31 @@ from kohakuterrarium.errors import (
     PackagePathNotFoundError,
     PackageRefError,
 )
+from kohakuterrarium.packages.installed.needed import named_in
 from kohakuterrarium.packages.locations import (
     get_package_root,
     is_local_project,
     missing_link,
     project_dir,
 )
+from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.file.look import once
+from kohakuterrarium.utils.file.scope import share_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import found_at
+from kohakuterrarium.utils.secrets import hide_logins
 
 logger = get_logger(__name__)
 
 
 def package_root_map() -> dict[str, str]:
     """Map each resolved package root to its package name."""
-    mapping: dict[str, str] = {}
-    for pkg in list_packages():
-        root = get_package_root(pkg["name"])
-        if root is not None:
-            mapping[str(root.resolve())] = pkg["name"]
-    return mapping
+    return dict(once("roots of the packages", _roots))
+
+
+def _roots() -> dict[str, str]:
+    return {str(Path(pkg["path"]).resolve()): pkg["name"] for pkg in list_packages()}
 
 
 def package_ref(path: Path, roots: dict[str, str] | None = None) -> str | None:
@@ -46,8 +50,12 @@ def package_ref(path: Path, roots: dict[str, str] | None = None) -> str | None:
     The longest matching root wins, so a nested package does not inherit its
     parent's reference. The local project uses an empty package name.
     """
-    resolved = path.resolve()
     mapping = package_root_map() if roots is None else roots
+    share = share_of(path)
+    if share and share not in map(share_of, mapping):
+        # Looking at a file of another computer signs in there.
+        return None
+    resolved = path.resolve()
     best: str | None = None
     for root in mapping:
         if resolved.is_relative_to(root) and (best is None or len(root) > len(best)):
@@ -96,6 +104,10 @@ def resolve_package_path(ref: str) -> Path:
             )
         if (folder := missing_link(package_name)) is not None:
             raise PackageNotInstalledError(link_missing(package_name, folder))
+        if source := _named_source(package_name):
+            raise PackageNotInstalledError(
+                f"Package not installed: {package_name}. Run: kt install {source}"
+            )
         raise PackageNotInstalledError(
             f"Package not installed: {package_name}. "
             f"Run: kt install @{package_name} (marketplace) "
@@ -114,6 +126,17 @@ def resolve_package_path(ref: str) -> Path:
         )
 
     return resolved
+
+
+def _named_source(name: str) -> str:
+    """What installs the package ``name``, as an installed one that needs it says."""
+    for package in list_packages():
+        if name not in package.get("needs", ()):
+            continue
+        for one in named_in(_load_manifest(Path(package["path"]))):
+            if one.name == name:
+                return hide_logins(one.source)
+    return ""
 
 
 def resolve_any_path(path: str | Path) -> Path:
@@ -191,9 +214,16 @@ def ensure_module_importable(module_path: str) -> bool:
 
 
 def declared_names(kind: str) -> list[str]:
-    """The names that installed packages list under ``kind`` of their manifests."""
+    """The names that installed packages list under ``kind`` of their manifests.
+
+    One that is only there to say what has replaced it is left out.
+    """
     entries = (one for pkg in list_packages() for one in pkg.get(kind) or ())
-    return [one["name"] for one in entries if isinstance(one, dict) and "name" in one]
+    return [
+        one["name"]
+        for one in entries
+        if isinstance(one, dict) and "name" in one and not one.get("replaced_by")
+    ]
 
 
 def declared_by(kind: str, name: str) -> tuple[str, dict] | None:
@@ -221,6 +251,15 @@ def resolve_package_tool(tool_name: str) -> tuple[str, str] | None:
                 if module_path and class_name:
                     return (module_path, class_name)
     return None
+
+
+def resolve_package_subagent(name: str) -> tuple[str, str | None] | None:
+    """The module of a sub-agent that an installed package lists, and the object in it.
+
+    Returns ``(module_path, config_name)``, or None. An entry need not name the object.
+    """
+    _package, entry = declared_by("subagents", name) or ("", {})
+    return (entry["module"], entry.get("config")) if entry.get("module") else None
 
 
 def _resolve_manifest_entry(

@@ -58,6 +58,8 @@ class ScratchpadTool(BaseTool):
             )
         if action in ("set", "get", "delete") and not key:
             return ToolResult(error=f"Key is required for {action} action")
+        if action == "set" and "value" not in args:
+            return ToolResult(error="Nothing was set: `value` is missing")
 
         try:
             match action:

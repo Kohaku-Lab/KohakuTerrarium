@@ -4,11 +4,19 @@ import math
 import os
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from types import MappingProxyType
 from typing import Any
 
-from kohakuterrarium.browser.policy import ExternalCheck, HostPattern, NetworkPolicy
+from kohakuterrarium.browser.policy import (
+    EVERYTHING,
+    WEB_ONLY,
+    ExternalCheck,
+    HostPattern,
+    NetworkPolicy,
+    Reach,
+    ReachNow,
+)
 from kohakuterrarium.browser.secrets import parse_secrets
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.host_api import is_own_server
@@ -48,7 +56,7 @@ class BrowserOptions:
     block_hosts: tuple[str, ...] = ()
     allow_loopback: bool = True
     allow_private: bool = True
-    allow_host_api: bool = False
+    allow_host_api: bool = True
     secrets: Mapping[str, Mapping[str, Any]] = field(
         default_factory=lambda: MappingProxyType({}), hash=False
     )
@@ -76,19 +84,27 @@ class BrowserOptions:
         external_check: ExternalCheck | None = None,
         *,
         public_only: bool = False,
+        reach: ReachNow | None = None,
     ) -> NetworkPolicy:
         """The :class:`NetworkPolicy` these options describe.
 
         ``public_only`` closes this machine and the private network whatever
-        the options say.
+        the options say. ``reach`` says at each check what else than the web is open;
+        without it everything is.
         """
+
+        def reaches() -> Reach:
+            now = WEB_ONLY if public_only else reach() if reach else EVERYTHING
+            return now if self.allow_host_api else replace(now, own_servers=False)
+
         return NetworkPolicy(
             allow_hosts=self.allow_hosts,
             block_hosts=self.block_hosts,
             allow_loopback=self.allow_loopback and not public_only,
             allow_private=self.allow_private and not public_only,
             external_check=external_check,
-            own_server=None if self._reaches_own(public_only) else is_own_server,
+            own_server=is_own_server,
+            reach=reaches,
         )
 
     def shareable(self) -> bool:
@@ -97,9 +113,6 @@ class BrowserOptions:
         return not self.fresh and all(
             getattr(self, name) == getattr(usual, name) for name in OWN_BROWSER
         )
-
-    def _reaches_own(self, public_only: bool) -> bool:
-        return self.allow_host_api and not public_only
 
 
 def _fail(key: str, message: str) -> ConfigError:

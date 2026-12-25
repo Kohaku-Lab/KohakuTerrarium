@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  callHunks,
-  endsTurn,
-  folderRows,
-  fullPath,
-  pathBelow,
-  turnPaths,
-  workFolders,
-  writtenFiles,
-} from "./changes"
+import { callHunks, endsTurn, folderRows, turnPaths, workFolders, writtenFiles } from "./changes"
+import { fullPath, pathBelow } from "../../model/files/paths"
 
 const call = (name, args, extra = {}) => ({ type: "tool", name, args, status: "done", ...extra })
 const says = (...parts) => ({ role: "assistant", parts })

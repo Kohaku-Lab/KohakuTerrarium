@@ -17,7 +17,11 @@ export default {
     "admin.users.actions": "Actions",
     "admin.users.delete": "Delete",
     "admin.users.deleteConfirm": ({ username }) =>
-      `Delete user "${username}"? This cannot be undone.`,
+      `Delete user "${username}"? The account cannot be brought back. What it made in KT stays on this computer, closed to everybody else; Settings > Files shows how much that is.`,
+    "admin.users.newPassword": "New password",
+    "admin.users.newPasswordAsk":
+      "Choose a new password for {username} and give it to them. Their browsers log in again with it, and they can change it under Settings > Account.",
+    "admin.users.newPasswordSet": "{username} has a new password.",
     "admin.users.deleted": "User deleted.",
     "admin.users.createdOk": "User created.",
     "admin.users.you": "you",
@@ -39,7 +43,8 @@ export default {
     "admin.invitations.onlyHere":
       "This page is open at an address that only this computer knows. Open KT at its network address to get a link that works for others.",
     "admin.invitations.closed":
-      "This server takes new accounts only from an administrator, so an invitation link does not work. Set registration to invite_only in the server's settings to use links.",
+      "This server takes new accounts only from an administrator, so an invitation link does not work.",
+    "admin.invitations.letIn": "Let links work",
     "admin.invitations.copyLink": "Copy link",
     "admin.invitations.revoke": "Revoke",
     "admin.invitations.revokeConfirm":
@@ -73,11 +78,11 @@ export default {
   },
   "zh-CN": {
     "admin.portal.subtitle": "管理此服务器的用户、邀请与主机安全。",
-    "admin.portal.notAuthorized": "需要管理员账户才能查看此页面。",
+    "admin.portal.notAuthorized": "需要管理员账号才能查看此页面。",
     "admin.portal.tabs.users": "用户",
     "admin.portal.tabs.invitations": "邀请",
     "admin.portal.tabs.security": "安全",
-    "admin.users.subtitle": "此主机上的所有账户。",
+    "admin.users.subtitle": "此主机上的所有账号。",
     "admin.users.create": "创建用户",
     "admin.users.username": "用户名",
     "admin.users.password": "密码",
@@ -87,7 +92,12 @@ export default {
     "admin.users.lastLogin": "上次登录",
     "admin.users.actions": "操作",
     "admin.users.delete": "删除",
-    "admin.users.deleteConfirm": "要删除用户“{username}”吗？此操作无法撤销。",
+    "admin.users.deleteConfirm":
+      "要删除用户“{username}”吗？账号无法恢复。对方在 KT 里做的东西留在这台电脑上，别人打不开；“设置 > 文件”会显示它们占多少空间。",
+    "admin.users.newPassword": "新密码",
+    "admin.users.newPasswordAsk":
+      "为 {username} 设一个新密码并告诉对方。对方的浏览器要用它重新登录，之后可以在“设置 > 账号”里更改。",
+    "admin.users.newPasswordSet": "{username} 有了新密码。",
     "admin.users.deleted": "已删除用户。",
     "admin.users.createdOk": "已创建用户。",
     "admin.users.you": "你",
@@ -107,8 +117,8 @@ export default {
     "admin.invitations.linkHint": "把这条链接发给对方，打开后就能取名字、设密码。只显示一次。",
     "admin.invitations.onlyHere":
       "你现在用的网址只有这台电脑能打开。改用 KT 的网络地址打开这一页，才会得到别人能用的链接。",
-    "admin.invitations.closed":
-      "这台服务器只让管理员创建账号，邀请链接不会起作用。要用链接，请把服务器设置里的 registration 改成 invite_only。",
+    "admin.invitations.closed": "这台服务器只让管理员创建账号，所以邀请链接无法使用。",
+    "admin.invitations.letIn": "让链接可用",
     "admin.invitations.copyLink": "复制链接",
     "admin.invitations.revoke": "吊销",
     "admin.invitations.revokeConfirm": "要吊销此邀请吗？之后将无法用它注册。",
@@ -120,29 +130,29 @@ export default {
     "admin.security.adminToken": "管理员令牌",
     "admin.security.enabled": "已启用",
     "admin.security.disabled": "已停用",
-    "admin.security.tail": "已启用 — 结尾为 …{tail}",
-    "admin.security.rotateHost": "轮换服务器令牌",
-    "admin.security.rotateAdmin": "轮换管理员令牌",
+    "admin.security.tail": "已启用，结尾为 …{tail}",
+    "admin.security.rotateHost": "更换服务器令牌",
+    "admin.security.rotateAdmin": "更换管理员令牌",
     "admin.security.rotateHostConfirm":
-      "要立即轮换服务器令牌吗？现有客户端必须改用新令牌，否则会被拒绝。",
-    "admin.security.rotateAdminConfirm": "要立即轮换管理员令牌吗？之后更改配置必须使用新令牌。",
-    "admin.security.rotated": "已轮换令牌。",
+      "现在要更换服务器令牌吗？其他设备要改用新的令牌，否则会被拒绝。",
+    "admin.security.rotateAdminConfirm": "现在要更换管理员令牌吗？之后更改设置时要用新的令牌。",
+    "admin.security.rotated": "已更换令牌。",
     "admin.security.turnOn": "开启",
     "admin.security.turnOnHostConfirm": "要开启服务器令牌吗？之后其他设备需要它才能打开这个 KT。",
     "admin.security.turnOnAdminConfirm":
       "要开启管理员令牌吗？之后持有它的人可以更改这台服务器的设置。",
     "admin.security.turnedOn": "已开启令牌。",
-    "admin.security.newTokenTitle": "新令牌 — 请立即复制",
+    "admin.security.newTokenTitle": "新令牌：请立即复制",
     "admin.security.newTokenHint": "只显示一次。你在本机保存的此服务器令牌已自动更新。",
     "admin.security.copy": "复制",
   },
   "zh-TW": {
     "admin.portal.subtitle": "管理此伺服器的使用者、邀請與主機安全。",
-    "admin.portal.notAuthorized": "需要管理員帳戶才能檢視此頁面。",
+    "admin.portal.notAuthorized": "需要管理員帳號才能檢視此頁面。",
     "admin.portal.tabs.users": "使用者",
     "admin.portal.tabs.invitations": "邀請",
     "admin.portal.tabs.security": "安全性",
-    "admin.users.subtitle": "此主機上的所有帳戶。",
+    "admin.users.subtitle": "此主機上的所有帳號。",
     "admin.users.create": "建立使用者",
     "admin.users.username": "使用者名稱",
     "admin.users.password": "密碼",
@@ -152,7 +162,12 @@ export default {
     "admin.users.lastLogin": "上次登入",
     "admin.users.actions": "操作",
     "admin.users.delete": "刪除",
-    "admin.users.deleteConfirm": "要刪除使用者「{username}」嗎？此操作無法復原。",
+    "admin.users.deleteConfirm":
+      "要刪除使用者「{username}」嗎？帳號無法復原。對方在 KT 裡做的東西留在這台電腦上，別人打不開；「設定 > 檔案」會顯示它們占多少空間。",
+    "admin.users.newPassword": "新密碼",
+    "admin.users.newPasswordAsk":
+      "替 {username} 設一個新密碼並告訴對方。對方的瀏覽器要用它重新登入，之後可以在「設定 > 帳號」裡更改。",
+    "admin.users.newPasswordSet": "{username} 有了新密碼。",
     "admin.users.deleted": "已刪除使用者。",
     "admin.users.createdOk": "已建立使用者。",
     "admin.users.you": "你",
@@ -172,8 +187,8 @@ export default {
     "admin.invitations.linkHint": "把這條連結傳給對方，打開後就能取名字、設密碼。只顯示一次。",
     "admin.invitations.onlyHere":
       "你現在用的網址只有這台電腦能開。改用 KT 的網路位址開啟這一頁，才會拿到別人能用的連結。",
-    "admin.invitations.closed":
-      "這台伺服器只讓管理員建立帳號，邀請連結不會有用。要用連結，請把伺服器設定裡的 registration 改成 invite_only。",
+    "admin.invitations.closed": "這台伺服器只讓管理員建立帳號，所以邀請連結無法使用。",
+    "admin.invitations.letIn": "讓連結可用",
     "admin.invitations.copyLink": "複製連結",
     "admin.invitations.revoke": "撤銷",
     "admin.invitations.revokeConfirm": "要撤銷此邀請嗎？之後將無法用它註冊。",
@@ -185,19 +200,19 @@ export default {
     "admin.security.adminToken": "管理員權杖",
     "admin.security.enabled": "已啟用",
     "admin.security.disabled": "已停用",
-    "admin.security.tail": "已啟用 — 結尾為 …{tail}",
-    "admin.security.rotateHost": "輪換伺服器權杖",
-    "admin.security.rotateAdmin": "輪換管理員權杖",
+    "admin.security.tail": "已啟用，結尾為 …{tail}",
+    "admin.security.rotateHost": "更換伺服器權杖",
+    "admin.security.rotateAdmin": "更換管理員權杖",
     "admin.security.rotateHostConfirm":
-      "要立即輪換伺服器權杖嗎？現有用戶端必須改用新權杖，否則會被拒絕。",
-    "admin.security.rotateAdminConfirm": "要立即輪換管理員權杖嗎？之後變更設定必須使用新權杖。",
-    "admin.security.rotated": "已輪換權杖。",
+      "現在要更換伺服器權杖嗎？其他裝置要改用新的權杖，否則會被拒絕。",
+    "admin.security.rotateAdminConfirm": "現在要更換管理員權杖嗎？之後更改設定時要用新的權杖。",
+    "admin.security.rotated": "已更換權杖。",
     "admin.security.turnOn": "開啟",
     "admin.security.turnOnHostConfirm": "要開啟伺服器權杖嗎？之後其他裝置需要它才能打開這個 KT。",
     "admin.security.turnOnAdminConfirm":
       "要開啟管理員權杖嗎？之後持有它的人可以變更這台伺服器的設定。",
     "admin.security.turnedOn": "已開啟權杖。",
-    "admin.security.newTokenTitle": "新權杖 — 請立即複製",
+    "admin.security.newTokenTitle": "新權杖：請立即複製",
     "admin.security.newTokenHint": "只顯示一次。你在本機儲存的此伺服器權杖已自動更新。",
     "admin.security.copy": "複製",
   },
@@ -217,7 +232,12 @@ export default {
     "admin.users.lastLogin": "最後のログイン",
     "admin.users.actions": "操作",
     "admin.users.delete": "削除",
-    "admin.users.deleteConfirm": "ユーザー「{username}」を削除しますか？ 元に戻せません。",
+    "admin.users.deleteConfirm":
+      "ユーザー「{username}」を削除しますか？削除したアカウントは元に戻せません。KT で作ったものはこのコンピューターに残り、ほかの人は開けません。容量は「設定 > ファイル」で分かります。",
+    "admin.users.newPassword": "新しいパスワード",
+    "admin.users.newPasswordAsk":
+      "{username} の新しいパスワードを決めて、本人に伝えてください。ブラウザーではこれでログインし直します。本人は「設定 > アカウント」で変更できます。",
+    "admin.users.newPasswordSet": "{username} のパスワードを変更しました。",
     "admin.users.deleted": "ユーザーを削除しました。",
     "admin.users.createdOk": "ユーザーを作成しました。",
     "admin.users.you": "自分",
@@ -239,10 +259,11 @@ export default {
     "admin.invitations.onlyHere":
       "いま開いているアドレスは、このコンピューターでしか使えません。KT のネットワークアドレスで開き直すと、ほかの人も使えるリンクになります。",
     "admin.invitations.closed":
-      "このサーバーでは管理者だけがアカウントを作れるため、招待リンクは使えません。使うには、サーバー設定の registration を invite_only にしてください。",
+      "このサーバーでは管理者だけがアカウントを作れるため、招待リンクは使えません。",
+    "admin.invitations.letIn": "リンクを使えるようにする",
     "admin.invitations.copyLink": "リンクをコピー",
     "admin.invitations.revoke": "無効にする",
-    "admin.invitations.revokeConfirm": "この招待を無効にしますか？ 以後、登録には使えません。",
+    "admin.invitations.revokeConfirm": "この招待を無効にしますか？以後、登録には使えません。",
     "admin.invitations.revoked": "招待を無効にしました。",
     "admin.invitations.none": "有効な招待はありません。",
     "admin.security.subtitle":
@@ -255,19 +276,19 @@ export default {
     "admin.security.rotateHost": "サーバートークンを更新",
     "admin.security.rotateAdmin": "管理者トークンを更新",
     "admin.security.rotateHostConfirm":
-      "サーバートークンを今すぐ更新しますか？ 今のクライアントは、新しいトークンに変えないと拒否されます。",
+      "サーバートークンを今すぐ更新しますか？今のクライアントは、新しいトークンに変えないと拒否されます。",
     "admin.security.rotateAdminConfirm":
-      "管理者トークンを今すぐ更新しますか？ 以後の設定変更には新しいトークンが必要です。",
+      "管理者トークンを今すぐ更新しますか？以後の設定変更には新しいトークンが必要です。",
     "admin.security.rotated": "トークンを更新しました。",
     "admin.security.turnOn": "有効にする",
     "admin.security.turnOnHostConfirm":
-      "サーバートークンを有効にしますか？ 以後、ほかの端末でこの KT を開くにはトークンが必要です。",
+      "サーバートークンを有効にしますか？以後、ほかのデバイスでこの KT を開くにはトークンが必要です。",
     "admin.security.turnOnAdminConfirm":
-      "管理者トークンを有効にしますか？ 以後、これを持つ人はこのサーバーの設定を変更できます。",
+      "管理者トークンを有効にしますか？以後、これを持つ人はこのサーバーの設定を変更できます。",
     "admin.security.turnedOn": "トークンを有効にしました。",
     "admin.security.newTokenTitle": "新しいトークン — 今すぐコピーしてください",
     "admin.security.newTokenHint":
-      "表示されるのは一度だけです。この端末に保存されているこのサーバーのトークンは自動で更新しました。",
+      "表示されるのは一度だけです。このデバイスに保存されているこのサーバーのトークンは自動で更新しました。",
     "admin.security.copy": "コピー",
   },
   ko: {
@@ -286,7 +307,12 @@ export default {
     "admin.users.lastLogin": "마지막 로그인",
     "admin.users.actions": "작업",
     "admin.users.delete": "삭제",
-    "admin.users.deleteConfirm": '"{username}" 사용자를 삭제할까요? 되돌릴 수 없습니다.',
+    "admin.users.deleteConfirm":
+      '"{username}" 사용자를 삭제할까요? 계정은 되돌릴 수 없습니다. KT에서 만든 것은 이 컴퓨터에 남고 다른 사람은 열 수 없습니다. 차지하는 용량은 설정 > 파일에 나옵니다.',
+    "admin.users.newPassword": "새 비밀번호",
+    "admin.users.newPasswordAsk":
+      "{username}의 새 비밀번호를 정해 본인에게 알려 주세요. 브라우저에서는 이 비밀번호로 다시 로그인하며, 본인이 설정 > 계정에서 바꿀 수 있습니다.",
+    "admin.users.newPasswordSet": "{username}의 비밀번호를 바꿨습니다.",
     "admin.users.deleted": "사용자를 삭제했습니다.",
     "admin.users.createdOk": "사용자를 만들었습니다.",
     "admin.users.you": "나",
@@ -308,11 +334,12 @@ export default {
     "admin.invitations.onlyHere":
       "지금 연 주소는 이 컴퓨터에서만 쓸 수 있습니다. KT의 네트워크 주소로 이 페이지를 열면 다른 사람도 쓸 수 있는 링크가 나옵니다.",
     "admin.invitations.closed":
-      "이 서버는 관리자만 계정을 만들 수 있어 초대 링크가 작동하지 않습니다. 링크를 쓰려면 서버 설정의 registration을 invite_only로 바꾸세요.",
+      "이 서버는 관리자만 계정을 만들 수 있어 초대 링크가 작동하지 않습니다.",
+    "admin.invitations.letIn": "링크 사용 허용",
     "admin.invitations.copyLink": "링크 복사",
-    "admin.invitations.revoke": "취소",
-    "admin.invitations.revokeConfirm": "이 초대를 취소할까요? 더 이상 가입에 쓸 수 없습니다.",
-    "admin.invitations.revoked": "초대를 취소했습니다.",
+    "admin.invitations.revoke": "무효화",
+    "admin.invitations.revokeConfirm": "이 초대를 무효화할까요? 더 이상 가입에 쓸 수 없습니다.",
+    "admin.invitations.revoked": "초대를 무효화했습니다.",
     "admin.invitations.none": "유효한 초대가 없습니다.",
     "admin.security.subtitle":
       "이 서버를 지키는 두 토큰입니다. 변경은 바로 적용되며, 토큰을 쓰는 사람은 곧바로 새 토큰이 필요합니다.",
@@ -347,7 +374,7 @@ export default {
     "admin.portal.tabs.security": "Sicherheit",
     "admin.users.subtitle": "Alle Konten auf diesem Host.",
     "admin.users.create": "Nutzer anlegen",
-    "admin.users.username": "Benutzername",
+    "admin.users.username": "Nutzername",
     "admin.users.password": "Passwort",
     "admin.users.role": "Rolle",
     "admin.users.active": "Aktiv",
@@ -356,7 +383,11 @@ export default {
     "admin.users.actions": "Aktionen",
     "admin.users.delete": "Löschen",
     "admin.users.deleteConfirm":
-      "Nutzer „{username}“ löschen? Das lässt sich nicht rückgängig machen.",
+      "Nutzer „{username}“ löschen? Das Konto lässt sich nicht zurückholen. Was damit in KT entstanden ist, bleibt auf diesem Computer und ist für alle anderen zu; Einstellungen > Dateien zeigt, wie viel es ist.",
+    "admin.users.newPassword": "Neues Passwort",
+    "admin.users.newPasswordAsk":
+      "Wähle ein neues Passwort für {username} und teile es der Person mit. Ihre Browser melden sich damit neu an; ändern kann sie es unter Einstellungen > Konto.",
+    "admin.users.newPasswordSet": "{username} hat ein neues Passwort.",
     "admin.users.deleted": "Nutzer gelöscht.",
     "admin.users.createdOk": "Nutzer angelegt.",
     "admin.users.you": "du",
@@ -378,7 +409,8 @@ export default {
     "admin.invitations.onlyHere":
       "Diese Seite ist unter einer Adresse offen, die nur dieser Computer kennt. Öffne KT unter seiner Netzwerkadresse, damit der Link auch für andere funktioniert.",
     "admin.invitations.closed":
-      "Auf diesem Server legen nur Administratoren Konten an, daher funktioniert ein Einladungslink nicht. Stelle registration in den Servereinstellungen auf invite_only, um Links zu nutzen.",
+      "Auf diesem Server legen nur Administratoren Konten an, daher funktioniert ein Einladungslink nicht.",
+    "admin.invitations.letIn": "Links zulassen",
     "admin.invitations.copyLink": "Link kopieren",
     "admin.invitations.revoke": "Widerrufen",
     "admin.invitations.revokeConfirm":

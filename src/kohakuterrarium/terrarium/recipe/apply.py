@@ -7,14 +7,18 @@ import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.graph.ownership import ancestors
+from kohakuterrarium.terrarium.recipe.lineage import generations_of
 from kohakuterrarium.terrarium.recipe.transaction import (
     RecipeApplyTransaction,
     rollback_shielded,
 )
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.terrarium.spawn.budget import follow_line
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
@@ -103,6 +107,7 @@ async def _apply(
         transaction=transaction,
         environment=environment,
     )
+    _follow_lines(engine, graph_id, transaction.created_creature_ids)
     await _wire_members(engine, config, runtime_ids, root_creature, environment)
 
     if config.max_creatures:
@@ -111,8 +116,14 @@ async def _apply(
         await before_start(graph_obj)
     if start:
         for creature_id in transaction.created_creature_ids:
-            creature = engine.get_creature(creature_id)
-            await creature.start()
+            creature = engine._creatures.get(creature_id)
+            if creature is None:
+                continue
+            try:
+                await creature.start()
+            except EndedMeanwhileError:
+                # Who stops it takes it away in this moment.
+                continue
             if engine._drive_runtime is not None:
                 engine._drive_runtime.schedule_reconcile(creature)
 
@@ -132,6 +143,7 @@ def _prepare_graph(
 ) -> tuple[str, GraphTopology]:
     if graph is not None:
         graph_id = engine._resolve_graph_id(graph)
+        engine.arrivals.reached(graph_id)
         return graph_id, engine.get_graph(graph_id)
 
     graph_id = _topo.new_graph_id()
@@ -139,6 +151,7 @@ def _prepare_graph(
     engine._topology.graphs[graph_id] = graph_obj
     engine._environments[graph_id] = Environment(env_id=f"env_{graph_id}")
     transaction.record_graph(graph_id)
+    engine.arrivals.reached(graph_id)
     return graph_id, graph_obj
 
 
@@ -156,6 +169,8 @@ async def _declare_channels(
                 graph_id,
                 channel.name,
                 description=channel.description,
+                creator=runtime_ids.get(channel.creator),
+                closed=channel.closed,
             )
             transaction.record_channel(graph_id, channel.name)
 
@@ -196,6 +211,7 @@ async def _add_members(
     transaction: RecipeApplyTransaction,
     environment: Environment,
 ) -> Creature | None:
+    generations = generations_of(config.creatures)
     for creature_config in config.creatures:
         creature = _build_recipe_creature(
             builder,
@@ -214,10 +230,14 @@ async def _add_members(
                 f"reserved {runtime_ids[creature_config.name]!r}"
             )
         transaction.record_creature(creature.creature_id)
+        parent_id = runtime_ids.get(creature_config.parent)
+        in_line = parent_id is not None or creature_config.generation is not None
         await engine.add_creature(
             creature,
             graph=graph_id,
             is_privileged=creature_config.is_privileged,
+            parent_creature_id=parent_id,
+            _generation=generations[creature_config.name] if in_line else None,
             start=False,
             session=False,
             _identity_reserved=True,
@@ -261,6 +281,19 @@ async def _add_members(
         session=False,
         _identity_reserved=True,
     )
+
+
+def _follow_lines(engine: "Terrarium", graph_id: str, creature_ids: list[str]) -> None:
+    """Give each member what its config leaves open of its creator's spawn rule."""
+    graph = engine.get_graph(graph_id)
+    changed = []
+    for creature_id in sorted(creature_ids, key=lambda one: len(ancestors(graph, one))):
+        creature = engine.get_creature(creature_id)
+        parent = engine._creatures.get(creature.parent_creature_id or "")
+        if parent is not None and follow_line(creature, parent.spawn):
+            changed.append(creature)
+    if changed:
+        engine._spawn_limits_changed(changed)
 
 
 async def _wire_members(

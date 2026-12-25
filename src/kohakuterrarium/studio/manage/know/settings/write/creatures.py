@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.packages.install import note_on_change
+from kohakuterrarium.packages.installed.record import note_on_change
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.editors.yaml.creature import (
@@ -63,7 +63,7 @@ def _config_of(name: str, reach: Any) -> Path:
 
 def _is_closed(path: str) -> bool:
     steps = path.split(".")
-    return bool(_CLOSED & set(steps)) or names_secret(path)
+    return bool(_CLOSED & set(steps)) or any(map(names_secret, steps))
 
 
 def _flat(value: Any, path: str = "") -> dict[str, Any]:

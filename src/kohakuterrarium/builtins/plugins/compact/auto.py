@@ -11,18 +11,16 @@ class AutoCompactPlugin(BasePlugin):
     name = "compact.auto"
     priority = 30
     description = (
-        "Start eager background compaction after high-token LLM responses; "
-        "main agents retain deferred turn-boundary checks when it is disabled, "
-        "while sub-agents require it for automatic compaction. Set "
-        "compact.enabled=false to disable automatic compaction."
+        "Starts to compact the conversation as soon as an answer leaves it too long, "
+        "instead of at the end of the turn."
     )
 
     def __init__(self) -> None:
         super().__init__()
-        self._manager: Any = None
+        self._context: PluginContext | None = None
 
     async def on_load(self, context: PluginContext) -> None:
-        self._manager = context.compact_manager
+        self._context = context
 
     async def post_llm_call(
         self,
@@ -31,9 +29,6 @@ class AutoCompactPlugin(BasePlugin):
         usage: dict,
         **kwargs: Any,
     ) -> None:
-        if self._manager is None or not isinstance(usage, dict):
-            return None
-        prompt_tokens = int(usage.get("prompt_tokens") or 0)
-        if self._manager.should_compact(prompt_tokens):
-            self._manager.trigger_compact()
-        return None
+        manager = self._context.compact_manager if self._context else None
+        if manager is not None:
+            manager.compact_if_due()

@@ -1,6 +1,10 @@
 """What a model is told: schema by place, pictures or words, and plain refusals."""
 
+import base64
+import io
+
 import pytest
+from PIL import Image
 
 from kohakuterrarium.builtins.tools.computer.common import NO_PLUGIN, SHOWN_WORDS
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
@@ -26,7 +30,7 @@ class Access:
     def places(self):
         return (self.place.id,)
 
-    def session(self, place=""):
+    def session(self, place="", programs=None):
         if place not in ("", self.place.id):
             raise PlaceUnavailableError(f"there is no place {place!r} here")
         return self._session
@@ -42,12 +46,14 @@ def access():
     return Access()
 
 
-async def call(tool, access, **args):
+async def call(tool, access, *, agent=None, subagent="", **args):
     services = {COMPUTER_SERVICE: access} if access is not None else {}
     context = ToolContext(
         agent_name="alice",
         session=None,
         working_dir=None,
+        agent=agent,
+        subagent=subagent,
         runtime_services=services,
     )
     return await tool.execute(args, context=context)
@@ -55,6 +61,11 @@ async def call(tool, access, **args):
 
 def told(result) -> str:
     return "\n".join(p.text for p in result.output if isinstance(p, TextPart))
+
+
+def _opened(part):
+    data = part.url.partition(";base64,")[2]
+    return Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
 
 
 def pictures(result) -> list[ImagePart]:
@@ -72,6 +83,12 @@ def test_place_is_asked_for_only_where_there_is_a_choice(tool):
         "linux.docker",
         "android",
     ]
+
+
+def test_only_the_steps_that_the_places_can_do_are_offered():
+    tool = ComputerDoTool(kinds=lambda: frozenset({"run", "click"}))
+    items = tool.get_parameters_schema()["properties"]["steps"]["items"]
+    assert items["properties"]["do"]["enum"] == ["click", "run"]
 
 
 def test_the_step_schema_names_every_kind_and_field():
@@ -100,10 +117,43 @@ async def test_a_stopped_list_still_brings_its_picture(access):
 
 
 async def test_pictures_asked_for_come_before_the_last_one(access):
+    whole = await call(ComputerDoTool(), access, steps=[CLICK, {"do": "picture"}])
+    assert len(pictures(whole)) == 1
     steps = [CLICK, {"do": "picture"}, CLICK]
     result = await call(ComputerDoTool(), access, steps=steps)
     assert told(result).endswith("Picture of step 2:")
     assert [part.source_name for part in pictures(result)] == ["screen 2", "screen now"]
+
+
+async def test_only_what_is_new_is_shown_again(access):
+    async def do(**who):
+        steps = [{"do": "move", "x": 1, "y": 1}]
+        return await call(ComputerDoTool(), access, steps=steps, **who)
+
+    def sizes(result):
+        return [_opened(part).size for part in pictures(result)]
+
+    await access.session().look()
+    own, desk = {"agent": object()}, access.place.desktop
+    whole = [desk.image.size]
+    assert sizes(await do(**own)) == whole
+    same = await do(**own)
+    assert pictures(same) == [] and "looks the same" in told(same)
+    # a faint change, and one more: both are told against the same whole picture
+    desk.paint((200, 100, 219, 109), "#f0f0f0")
+    part = await do(**own)
+    assert sizes(part) == [(52, 42)] and "[184, 84, 52, 42]" in told(part)
+    desk.paint((230, 100, 239, 109), "black")
+    part = await do(**own)
+    assert "[184, 84, 72, 42]" in told(part)
+    assert _opened(pictures(part)[0]).getpixel((50, 20)) == (0, 0, 0)
+    # who has not seen that picture gets the whole one, and so does who asks for it
+    assert sizes(await do(**own, subagent="explore")) == whole
+    assert sizes(await do()) == whole
+    assert sizes(await call(ComputerLookTool(), access, **own)) == whole
+    assert pictures(await do(**own)) == []
+    desk.paint((0, 0, 399, 200), "black")
+    assert sizes(await do(**own)) == whole
 
 
 async def test_a_model_without_eyes_gets_words_and_is_told_once(access):

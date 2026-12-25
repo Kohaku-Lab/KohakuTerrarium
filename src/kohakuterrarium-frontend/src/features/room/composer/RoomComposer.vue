@@ -14,6 +14,7 @@
         </template>
         <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
         <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
+        <template #attachments-note><GivenNotes :attachments="attachments" :chat="chat" :tab="tabKey || ''" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
         <template #send-icon><span class="i-carbon-send points-right" /></template>
@@ -44,7 +45,9 @@ import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
-import { ChatComposer, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
+import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
+import GivenNotes from "@/features/chat/composer/GivenNotes.vue"
+import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
 
 /**
  * The composer of a channel, one line high until the text needs more: files,

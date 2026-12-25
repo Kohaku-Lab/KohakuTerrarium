@@ -22,6 +22,7 @@ from kohakuterrarium.api.routes.catalog.elsewhere import (
     HOST_NODE,
     INSTALL_SECONDS,
     ask_catalog,
+    package_answer,
 )
 from kohakuterrarium.api.routes.catalog.bring import bring_package
 from kohakuterrarium.api.routes.catalog.install_flight import (
@@ -30,6 +31,7 @@ from kohakuterrarium.api.routes.catalog.install_flight import (
     install_identity,
 )
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.packages.installed.report import Report
 from kohakuterrarium.packages.locations import (
     is_package_name,
     packages_dir,
@@ -37,11 +39,13 @@ from kohakuterrarium.packages.locations import (
 )
 from kohakuterrarium.studio.catalog.packages.packages import (
     NEWEST,
+    SKIPPED,
+    Installed,
+    install_and_tell,
     install_failed,
-    install_package_op,
     uninstall_package_op,
-    update_all_packages_op,
-    update_package_op,
+    update_all_and_tell,
+    update_and_tell,
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.deferred import deferred
@@ -51,6 +55,9 @@ from kohakuterrarium.utils.logging import get_logger
 _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
+
+updatable = deferred("kohakuterrarium.packages.installed.newer:updatable")
+in_all_languages = deferred("kohakuterrarium.core.config.words:in_all_languages")
 
 logger = get_logger(__name__)
 
@@ -132,18 +139,24 @@ async def list_local():
     return [entry.as_registry_dict() for entry in entries]
 
 
+@router.get("/newer")
+async def list_newer():
+    """The packages that an update of all brings forward, as far as KT knows; a git
+    repository has no ``version``."""
+    found = await run_in_io_executor(updatable)
+    return {"packages": [{"name": n, "version": v} for n, v in found.items()]}
+
+
 @router.post("/install", dependencies=[Depends(verify_admin_token)])
 async def install(req: InstallRequest):
-    """Install a package from a git URL."""
+    """Install a package; ``notes`` are what there is to tell about it."""
     try:
-        name = await install_flight.run(
+        done = await install_flight.run(
             install_identity(req.url, req.name),
             req.url,
-            lambda: run_in_io_executor(
-                install_package_op, source=req.url, name=req.name
-            ),
+            lambda: run_in_io_executor(install_and_tell, source=req.url, name=req.name),
         )
-        return {"status": "installed", "name": name}
+        return installed_answer(done)
     except InstallConflictError as e:
         raise HTTPException(409, f"Install failed: {e}")
     except Exception as e:
@@ -151,18 +164,29 @@ async def install(req: InstallRequest):
         raise HTTPException(400, install_failed(e))
 
 
+def installed_answer(done: Installed) -> dict:
+    """What the page gets for a package installed on this machine."""
+    told = {"complete": done.complete, "notes": done.told(running=True)}
+    return package_answer(done.name, told)
+
+
 @router.post("/uninstall", dependencies=[Depends(verify_admin_token)])
 async def uninstall(req: UninstallRequest, service: Any = Depends(get_service)):
-    """Uninstall a package by name, from this machine or ``on_node``."""
+    """Uninstall a package by name, from this machine or ``on_node``; ``notes`` say
+    where changed files of it are kept."""
     if req.on_node != HOST_NODE:
         body = {"name": req.name}
         done = await ask_catalog(service, req.on_node, "uninstall", body, 60.0)
-        removed = done.get("removed")
+        removed, answer = done.get("removed"), package_answer(req.name, done)
     else:
-        removed = await run_in_io_executor(uninstall_package_op, req.name)
+        report = Report()
+        removed = await run_in_io_executor(
+            uninstall_package_op, req.name, report=report
+        )
+        answer = installed_answer(Installed(req.name, report.notes))
     if not removed:
         raise HTTPException(404, f"Package not found: {req.name}")
-    return {"status": "uninstalled", "name": req.name}
+    return {**answer, "status": "uninstalled"}
 
 
 @router.post("/bring", dependencies=[Depends(verify_admin_token)])
@@ -181,24 +205,38 @@ async def update_one(
         done = await ask_catalog(
             service, on_node, "update", {"name": name}, INSTALL_SECONDS
         )
-        rc, msg = done["code"], done["message"]
+        rc, message, answer = done["code"], done["message"], package_answer(name, done)
     else:
-        rc, msg = await run_in_io_executor(update_package_op, name)
-    if rc == 0:
-        status = "newest" if msg.startswith(NEWEST) else "ok"
-        return {"status": status, "name": name, "message": msg}
-    raise HTTPException(500, msg)
+        rc, message, updated = await run_in_io_executor(update_and_tell, name)
+        answer = installed_answer(updated)
+    if rc and answer["complete"]:
+        raise HTTPException(500, message)
+    status = "newest" if message.startswith(NEWEST) else "ok"
+    if message.startswith(SKIPPED):
+        status = "skipped"
+    return {**answer, "status": status, "message": message}
 
 
 @router.post("/update-all", dependencies=[Depends(verify_admin_token)])
 async def update_all():
-    """Update every git-backed installed package; returns a summary."""
-    rc, messages, updated, skipped = await run_in_io_executor(update_all_packages_op)
+    """Update every git-backed installed package; returns a summary.
+
+    ``lines`` are the ``messages`` line by line, in every language of the page.
+    """
+    done = await run_in_io_executor(update_all_and_tell)
+    lines = [
+        {"text": text, "said": in_all_languages(text)}
+        for message in done.told()
+        for text in (
+            [message] if message.startswith("Failed ") else message.split("\n")
+        )
+    ]
     return {
-        "ok": rc == 0,
-        "updated": updated,
-        "skipped": skipped,
-        "messages": messages,
+        "lines": lines,
+        "ok": done.code == 0,
+        "updated": done.updated,
+        "skipped": done.skipped,
+        "messages": done.messages,
     }
 
 

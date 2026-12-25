@@ -23,6 +23,7 @@ from kohakuterrarium.computer.errors import (
     StepUnsureError,
 )
 from kohakuterrarium.computer.places.protocol import Region, Window, Words
+from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed
@@ -31,7 +32,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 DRAG_MS, MOVE_MS = 500, 300
-SCRIPT_S = 60
 OUTPUT_BYTES = 20_000
 HOME = "/sdcard"
 RGBA, HEAD_BYTES = 1, 16
@@ -48,6 +48,13 @@ FOCUS = "dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp'"
 APP = re.compile(r"mFocusedApp=ActivityRecord\{\S+ \S+ (\S+)")
 FRONT = re.compile(r"mCurrentFocus=Window\{\S+ \S+ ([^}]+)\}")
 BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+# What the keyboard writes to; no field is null there.
+LISTENS = "dumpsys input_method | grep -E '^ *mServedInputConnection='"
+NO_LISTENER = "=null"
+NO_FIELD = (
+    "typed, but no text field was chosen, so the text may be nowhere: tap the field "
+    "before you type"
+)
 # The dump needs a moment without movement, which a running film never has.
 WORDS = "uiautomator dump /dev/tty"
 WORDS_S = 20.0
@@ -76,6 +83,7 @@ class PhoneScreen:
         self._seen: bytes | None = None
         self._stream = PhoneView(running)
         self._stream_from = 0.0
+        self.slow = False
         self._ended = False
         # whether a connection ended while the finger or a key was down
         self._cut = False
@@ -128,10 +136,12 @@ class PhoneScreen:
                     fresh=fresh, fit=fit, quality=quality, wait=wait
                 )
                 self._size = _turned(self._size, self._stream.turned)
+                self.slow = False
                 return jpeg
             except CallError as exc:
                 logger.debug("The phone gives pictures one by one", reason=str(exc))
                 self._stream_from = now() + WITHOUT_STREAM_S
+                self.slow = True
 
         async def look() -> bytes | None:
             raw = await self._pixels()
@@ -170,8 +180,10 @@ class PhoneScreen:
                 return _words(said[start : end + len(b"</hierarchy>")], region)
         raise ScreenError("the words cannot be read while the screen keeps moving")
 
-    async def exists(self, path: str) -> bool:
-        said = await self._read(f"[ -e {shlex.quote(path)} ] && echo there")
+    async def exists(self, path: str, text: str = "") -> bool:
+        path = shlex.quote(path)
+        there = f"grep -qF -e {shlex.quote(text)} {path}" if text else f"[ -e {path} ]"
+        said = await self._read(f"{there} && echo there")
         return bool(said.strip())
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
@@ -190,6 +202,17 @@ class PhoneScreen:
                 await self._back()
                 if step["do"] == "run" or control.given > given:
                     raise StepUnsureError(INTERRUPTED) from exc
+
+    async def _takes_text(self) -> bool:
+        """Whether a text field listens, which one that was just tapped does soon."""
+        until = asyncio.get_running_loop().time() + effect.TYPED_S
+        while True:
+            said = (await self._read(LISTENS)).decode("utf-8", "replace")
+            if NO_LISTENER not in said:
+                return True
+            if asyncio.get_running_loop().time() > until:
+                return False
+            await asyncio.sleep(effect.LOOK_EVERY_S)
 
     async def _perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         fingers = self._fingers
@@ -234,8 +257,10 @@ class PhoneScreen:
             case "keys_up":
                 await fingers.keys_up(split(step["keys"]))
             case "type":
+                listens = await self._takes_text()
                 if await fingers.write(step["text"], step.get("ms", 0)):
                     await self._phone.shell(CLOSE_CLIPBOARD)
+                return None if listens else {"text": NO_FIELD}
             case other:
                 raise ScreenError(f"this screen has no step {other!r}")
         return None
@@ -309,7 +334,7 @@ class PhoneScreen:
     async def _run(self, step: dict[str, Any]) -> dict[str, Any]:
         if step.get("language", "bash") != "bash":
             raise ScreenError("the phone has no Python; write the script for its shell")
-        seconds = step.get("timeout", SCRIPT_S)
+        seconds = step["timeout"]
         code = shlex.quote(step["code"])
         # the phone ends the script itself, a little after nobody waits any more
         command = f"cd {HOME}; timeout -s KILL {seconds + 1:g} sh -c {code}"

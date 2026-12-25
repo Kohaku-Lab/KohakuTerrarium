@@ -122,6 +122,7 @@ async function open(pearls, instance = {}, away = "") {
     },
   })
   wrapper = mount(Host, {
+    attachTo: document.body,
     global: { stubs: { AppFrame, DiffView, CodeFileView, MonacoEditor, teleport: true } },
   })
   await flushPromises()

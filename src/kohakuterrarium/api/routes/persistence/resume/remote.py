@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.machines import MACHINE_KEYS, TEAM_KEY, given_to
+from kohakuterrarium.session.machines.holder import MACHINE_KEYS, TEAM_KEY, given_to
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.held import check_in_use
 from kohakuterrarium.session.resume.target import current_file
@@ -19,6 +19,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.hooks import push_index_update
+from kohakuterrarium.studio.persistence.viewer.paths import listing_folder
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 
 
@@ -57,7 +58,7 @@ def snapshot_mirror(path: Path) -> RemoteMirrorSnapshot:
     return RemoteMirrorSnapshot(
         path=path,
         meta={key: original_meta.get(key, _MISSING) for key in _MIRROR_KEYS},
-        index_row=get_session_index_default(path.parent).get(path.name),
+        index_row=get_session_index_default(listing_folder(path)).get(path.name),
     )
 
 
@@ -86,7 +87,7 @@ def persist_remote_workspace_meta(
         )
         if key in worker_meta
     }
-    index = get_session_index_default(path.parent)
+    index = get_session_index_default(listing_folder(path))
     snapshot = snapshot_mirror(path)
     store: SessionStore | None = SessionStore(path, writer_lock=True)
     try:
@@ -114,7 +115,7 @@ def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
 
     A resume may have converted the session: then its newest file is put back.
     """
-    index = get_session_index_default(snapshot.path.parent)
+    index = get_session_index_default(listing_folder(snapshot.path))
     path = current_file(snapshot.path)
     store: SessionStore | None = None
     try:

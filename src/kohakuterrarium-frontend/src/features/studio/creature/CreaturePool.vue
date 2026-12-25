@@ -1,5 +1,5 @@
 <template>
-  <ItemPool :title="t('studio.creature.pool.title')" searchable :search-value="search" @update:search-value="search = $event">
+  <ItemPool :title="described ? '' : t('studio.creature.pool.title')" :searchable="!few" :search-value="search" @update:search-value="search = $event">
     <div v-if="catalog.loading && !catalog.loaded" class="px-3 py-4 kt-text-caption text-warm-500">
       {{ t("studio.common.loading") }}
     </div>
@@ -7,12 +7,12 @@
       {{ catalog.error.message || t("studio.common.error") }}
     </div>
     <div v-else class="flex flex-col py-1">
-      <PoolGroup :title="t('studioApp.pool.workspace')" :count="ownModules.length" :expanded="expanded.workspace" data-test="pool-workspace" @toggle="expanded.workspace = !expanded.workspace">
-        <PoolItem v-for="m in ownModules" :key="`${m.kind}/${m.name}`" :label="m.name" :description="t(`studioApp.kind.${m.kind}.noun`)" :wired="(m.users || []).includes(creature.name)" :icon="kindMeta(m.kind).icon" source="workspace" :data-test="`pool-own-${m.kind}-${m.name}`" @hover="() => {}" @leave="() => {}" @click="toggleOwn(m)" />
+      <PoolGroup v-if="!few || ownModules.length" :title="t('studioApp.pool.workspace')" :count="ownModules.length" :expanded="expanded.workspace" data-test="pool-workspace" @toggle="expanded.workspace = !expanded.workspace">
+        <PoolItem :described="described" v-for="m in ownModules" :key="`${m.kind}/${m.name}`" :label="m.name" :description="m.description || t(`studioApp.kind.${m.kind}.noun`)" :wired="(m.users || []).includes(creature.name)" :icon="kindMeta(m.kind).icon" source="workspace" :data-test="`pool-own-${m.kind}-${m.name}`" @click="toggleOwn(m)" />
         <button type="button" class="w-full px-5 py-1.5 flex items-center gap-2 text-left kt-text-body text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="pool-make-own" @click="makeOwn"><span class="i-carbon-add" />{{ t("studioApp.pool.own") }}</button>
       </PoolGroup>
       <PoolGroup v-for="g in groups" :key="g.key" :title="g.label" :count="g.items.length" :empty-hint="g.emptyHint" :expanded="expanded[g.key]" @toggle="expanded[g.key] = !expanded[g.key]">
-        <PoolItem v-for="item in g.items" :key="item.name" :label="item.name" :description="item.description" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @hover="onHover(g.key, item.name)" @leave="onLeave" @click="onClick(g.key, item)" />
+        <PoolItem :described="described" v-for="item in g.items" :key="item.name" :label="item.name" :description="describe(item)" :wired="g.wired.has(item.name)" :icon="g.itemIcon" :source="item.source" @click="onClick(g.key, item)" />
       </PoolGroup>
     </div>
   </ItemPool>
@@ -27,18 +27,27 @@ import { goStudio } from "@/features/studio/app/useStudioRoute"
 import ItemPool from "@/features/studio/frame/ItemPool.vue"
 import { useStudioCatalogStore } from "@/features/studio/store/catalog"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
-import { useStudioUiStore } from "@/features/studio/store/ui"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { moduleAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
+import { habitText } from "@/features/studio/creature/habits"
 import PoolGroup from "./PoolGroup.vue"
 import PoolItem from "./PoolItem.vue"
 
-const { t } = useI18n()
+const props = defineProps({
+  /** Only these: some of "tools", "subagents", "triggers", "plugins". */
+  kinds: { type: Array, default: null },
+  /** Each with what it does beside its name. */
+  described: Boolean,
+})
+
+/** The kinds a creature may set for itself are a handful. */
+const few = computed(() => props.kinds?.join() === "triggers")
+
+const { t, describe } = useI18n()
 const catalog = useStudioCatalogStore()
 const creature = useStudioCreatureStore()
-const ui = useStudioUiStore()
 const ws = useStudioWorkspaceStore()
 
 const search = ref("")
@@ -53,7 +62,7 @@ const expanded = reactive({
 
 onMounted(() => catalog.fetchAll())
 
-const ownModules = computed(() => filter(workspaceModules(ws.summary)))
+const ownModules = computed(() => filter(workspaceModules(ws.summary)).filter((m) => !props.kinds || props.kinds.includes(m.kind)))
 
 /** Make a module for this creature; the page changes, so its edits are saved first. */
 function makeOwn() {
@@ -88,10 +97,11 @@ const wiredPlugins = computed(() => new Set((creature.plugins || []).map((p) => 
 function filter(list) {
   const q = search.value.trim().toLowerCase()
   if (!q) return list
-  return list.filter((x) => x.name.toLowerCase().includes(q) || (x.description || "").toLowerCase().includes(q))
+  return list.filter((x) => `${x.name} ${describe(x)}`.toLowerCase().includes(q))
 }
 
-const groups = computed(() => [
+const groups = computed(() => all.value.filter((group) => !props.kinds || props.kinds.includes(group.key)))
+const all = computed(() => [
   {
     key: "tools",
     label: t("studio.module.kinds.tools"),
@@ -119,20 +129,12 @@ const groups = computed(() => [
   {
     key: "plugins",
     label: t("studio.module.kinds.plugins"),
-    items: filter(catalog.plugins),
+    items: filter(catalog.plugins.map((one) => ({ ...one, description: habitText({ ...one, description: describe(one) }, null, t), description_i18n: null }))),
     wired: wiredPlugins.value,
     emptyHint: t("studio.creature.pool.noPlugins"),
     itemIcon: "i-carbon-plug",
   },
 ])
-
-function onHover(kind, name) {
-  ui.setHoverTarget({ source: "pool", kind, name })
-}
-
-function onLeave() {
-  ui.clearHoverTarget()
-}
 
 /** Pool groups use plural kinds (``tools``/``subagents``/…) but
  *  ``creature.toggleModule`` wants the singular ("tool", …). */
@@ -183,6 +185,5 @@ function onClick(kind, item) {
     // Override the default entryType for non-builtin sources.
     ...(item.source !== "builtin" ? { type: entryType } : {}),
   })
-  ui.setHoverTarget({ source: "pool", kind, name: item.name, pinned: true })
 }
 </script>

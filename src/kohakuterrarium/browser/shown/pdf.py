@@ -2,9 +2,13 @@
 
 import base64
 import re
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from kohakuterrarium.browser.snapshot import Node, normalize
+from kohakuterrarium.utils.pdf.text import page_parts
 
 PDF_TYPE = "application/pdf"
 TYPE_JS = "() => document.contentType"
@@ -35,6 +39,20 @@ def page_query(url: str) -> str:
     return f"Page {found[1]} of " if found else ""
 
 
+def local_pdf(url: str) -> str | None:
+    """The file of this computer at ``url`` as base64, which no script may fetch.
+
+    ``None`` when ``url`` is an address of the web or the file cannot be read.
+    """
+    parts = urlsplit(url)
+    if parts.scheme != "file":
+        return None
+    try:
+        return base64.b64encode(Path(url2pathname(parts.path)).read_bytes()).decode()
+    except (OSError, ValueError):
+        return None
+
+
 def pdf_nodes(encoded: Any) -> list[Node]:
     """The pages of a PDF given as base64, each a region; empty when it cannot be read."""
     try:
@@ -60,6 +78,10 @@ def pdf_nodes(encoded: Any) -> list[Node]:
 
 
 def _paragraphs(page: Any) -> list[Node]:
-    blocks = [block[4] for block in page.get_text("blocks") if block[6] == 0]
+    blocks = [
+        text
+        for part in page_parts(page)
+        for text in (part.split("\n") if part.startswith("| ") else [part])
+    ]
     said = [text for text in map(normalize, blocks) if text] or [_NOTHING]
     return [Node(kind="text", role="text", value=text) for text in said]

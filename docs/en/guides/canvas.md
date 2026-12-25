@@ -10,7 +10,7 @@ tags:
 # Canvas
 
 The canvas is the space beside the chat for what your creatures make. One thing a creature made is
-called a **pearl**: a page that runs, a document, a piece of code or an image. Every change to it is a
+called a **pearl**: a page that runs, a document, a piece of code, an image or a video. Every change to it is a
 version, and you can go back to any of them.
 
 ## Where to set it
@@ -26,7 +26,7 @@ version, and you can go back to any of them.
 | Put a code block on it | **Open in canvas** on the block | | |
 | Switch it off or on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.apps` | `/plugin` → `ui.apps` | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `ui.apps` | | |
-| Give it to a creature in every client | **Studio** → the creature | | `canvas` under `tools:` in its config |
+| Give it to a creature in every client | **Studio** → the creature → **What it can do** | | `canvas` under `tools:` in its config |
 
 It is on by default. The creatures of `kt-biome` can also make pearls while you talk to them in the
 terminal; ktui does not draw them; the line of the call says where to see them: the address of the
@@ -39,7 +39,8 @@ KT server, or `kt serve` and then the page **Pearls**.
 | Page | HTML that runs: a calculator, a chart you can change, a small game. |
 | Document | Text with headings, lists and tables. |
 | Code | Code with line numbers and colours. |
-| Image | A picture the creature took from a file or generated. |
+| Image | A picture the creature generated, drew as SVG or took from a file. Ask for a change ("the same in green", "with our logo") and it is the next version, so you can compare the two. Pictures that belong together, such as a set of icons, are one pearl each. |
+| Video | A video the creature generated. |
 
 Files of your project are not pearls. The creature writes those into the folder, and the change shows
 in the chat.
@@ -75,13 +76,13 @@ The line at the top of the canvas holds:
 | **Open by itself** | [Shows the pearl on a tab of its own](#open-one-by-itself). |
 | **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
-A page cannot reach the internet on its own or the rest of KT. Of your files it shows only pictures from the
+A page cannot reach the rest of KT, and it asks the internet for data only where you allow it. Of your files it shows only pictures from the
 creature's working folder that it names itself, read while the session runs; a download takes them along.
-When a page asks for something that will not load, the creature is told so as it makes the page. Links ask
-you before they open. What a page stores, such as a high score or a list, is kept with it. A page loads
+When a page asks for something that will not load, the creature is told so as it makes the page. Links open
+in your browser. What a page stores, such as a high score or a list, is kept with it. A page loads
 scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). When it wants something
-from another host, such as the tiles of a map, a line above it names the host: **Allow here** lets this pearl load
-from it, **Always allow** every page; the hosts of all pages can be removed under Settings → Check. A page can offer
+from another host, such as the tiles of a map or the weather of now, a line above it names the host: **Allow here** lets
+this pearl load from it and send to it, **Always allow** every page; the hosts of all pages can be removed under Settings → Security check. A page can offer
 files to download. What you do in
 it can reach the creature as a message, only after you click in the page. The chat then has a line with the
 name of the page and of the message; click it to see what was sent.
@@ -107,7 +108,8 @@ The pencil opens the title and the text of a page, a document or code. Saving ad
 on [a tab of its own](#open-one-by-itself) also while the session does not run. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
 you take **Use the new one** or **Keep mine**. When the two changes touch different places, **Keep both** puts
 them together in the editor, for you to read and save. What you have not saved yet stays in this browser, also after
-a reload. An image has no text to change.
+a reload. Once the editor closes, your version is in the session's file, also if KT or the computer stops right
+then. An image has no text to change.
 
 The creature learns of your change with your next message; the change alone does not wake it. Its own
 next change is made on your version. Where the two touch the same place, it gets your version and repeats

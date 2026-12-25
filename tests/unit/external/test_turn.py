@@ -1,6 +1,7 @@
 """``external/turn.py``: harness turns inside the agent's event consumer."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -106,6 +107,20 @@ class TestInputs:
         mirrored = plain.conversation_history[-2]["content"]
         assert "image_url" not in str(mirrored)
 
+    async def test_a_given_file_is_named_with_a_place_the_harness_can_open(self):
+        file = {"name": "notes.txt", "content": "a list of birds"}
+        creature, _ = build(Plain)
+        async with creature:
+            await creature.run(
+                [{"type": "text", "text": "read"}, {"type": "file", "file": file}]
+            )
+            [[item]] = creature.received
+            head, place = item.text.split("\nPath: ", 1)
+            assert head == "read\nAttached file: notes.txt"
+            assert Path(place).read_text("utf-8") == "a list of birds"
+            mirrored = creature.conversation_history[-2]["content"]
+            assert mirrored[-1]["file"]["name"] == "notes.txt"
+
     async def test_channel_message_is_formatted_like_the_controller_without_triggers(
         self,
     ):
@@ -162,6 +177,27 @@ class TestMidTurnInput:
         injected = [e for e in events_of(store) if e["type"] == "user_input_injected"]
         assert [e["content"] for e in injected] == ["more"]
 
+    async def test_a_message_sent_alone_is_not_joined_by_the_queue(self):
+        creature, _ = build(turns=[[("wait",)], [("text", "b")], [("text", "a")]])
+        async with creature:
+            turn = asyncio.create_task(creature.run("first"))
+            await until(lambda: creature._external_turn_active)
+            creature._steer_task.cancel()
+            waiting = [
+                asyncio.create_task(creature.inject_input(text, pending_id=text))
+                for text in ("a", "b")
+            ]
+            await until(lambda: len(creature._event_inbox) == 2)
+            creature.interrupt(send_now="b")
+            await until(lambda: len(creature.received) == 3)
+            creature.release()
+            await asyncio.gather(turn, *waiting)
+        assert [items[-1].text.split("\n")[-1] for items in creature.received] == [
+            "first",
+            "b",
+            "a",
+        ]
+
     async def test_cancelled_steer_closes_the_claimed_capture(self):
         creature, _ = build(GatedSteer, turns=[[("wait",), ("text", "done")]])
         async with creature:
@@ -203,6 +239,23 @@ class TestInterrupt:
         assert result.interrupted_by_user is True
         assert "late" not in result.text
         assert "interrupt" in out.activity_types()
+
+    @pytest.mark.parametrize("kind", [ScriptedExternalCreature, Plain])
+    async def test_a_stop_while_the_turn_opens_does_not_run_the_harness(self, kind):
+        creature, _ = build(kind)
+        async with creature:
+            show = creature.output_router.emit
+
+            async def stop_on_input(event):
+                await show(event)
+                if event.type == "user_input" and event.content == "one":
+                    creature.interrupt()
+
+            creature.output_router.emit = stop_on_input
+            first = await creature.run("one")
+            second = await creature.run("two")
+        assert first.interrupted_by_user and second.text == "echo: two"
+        assert [[item.text for item in turn] for turn in creature.received] == [["two"]]
 
     async def test_without_interrupt_the_turn_ends_when_the_harness_ends(self):
         creature, out = build(Plain, turns=[[("wait",), ("text", "late")]])

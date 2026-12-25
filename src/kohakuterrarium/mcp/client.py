@@ -1,116 +1,46 @@
 """MCP client manager — manages connections to multiple MCP servers."""
 
 import asyncio
+import difflib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
+from functools import partial
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium import mcp
-from kohakuterrarium.errors import MCPConfigError, MCPError
+from kohakuterrarium.errors import MCPConfigError, MCPError, MCPToolError
+from kohakuterrarium.mcp.connect.guard import ServerGuard, unguarded
+from kohakuterrarium.mcp.connect.owner import Connection, kinds_of
+from kohakuterrarium.mcp.connect.program import ProgramWords, names_a_folder
+from kohakuterrarium.mcp.connect.ways import may_speak_another, open_way, ways_of
+from kohakuterrarium.mcp.entry.server import MCPServerConfig
 from kohakuterrarium.mcp.transports import normalize_mcp_transport
 from kohakuterrarium.utils.deferred import deferred, deferred_module
-from kohakuterrarium.utils.env_interp import interpolate_env_vars, unset_env_vars
 from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
+    from kohakuterrarium.llm.message import ContentPart
     from kohakuterrarium.mcp.diagnose import HandshakeObserver
 
 anyio = deferred_module("anyio")
 pydantic = deferred_module("pydantic")
 _observe = deferred("kohakuterrarium.mcp.diagnose:HandshakeObserver")
+answer_of = deferred("kohakuterrarium.mcp.answers:answer_of")
+contents_of = deferred("kohakuterrarium.mcp.answers:contents_of")
 display_url = deferred("kohakuterrarium.mcp.diagnose:display_url")
 explain_failure = deferred("kohakuterrarium.mcp.diagnose:explain_failure")
 explain_timeout = deferred("kohakuterrarium.mcp.diagnose:explain_timeout")
-leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
 logger = get_logger(__name__)
 
 DEFAULT_MCP_CONNECT_TIMEOUT = 20.0
+# A program may have to download itself before it answers for the first time.
+FIRST_START_SECONDS = 180.0
+# As many tools are named to somebody who asks for one that is not there.
+_NAMED_TOOLS = 8
 _METHOD_NOT_FOUND = -32601  # JSON-RPC error code
 _CONNECTION_CLOSED = (-32000, "Connection closed")  # what the SDK answers itself
-
-
-@dataclass
-class MCPServerConfig:
-    """Configuration for a single MCP server."""
-
-    name: str
-    transport: str = "stdio"  # stdio / sse / streamable_http
-    command: str = ""  # For stdio: executable command
-    args: list[str] = field(default_factory=list)  # For stdio: command arguments
-    env: dict[str, str] = field(default_factory=dict)  # For stdio: env vars
-    url: str = ""  # For sse / streamable_http: server URL
-    headers: dict[str, str] = field(default_factory=dict)  # For sse / streamable_http
-    connect_timeout: float | None = None  # Optional per-server connection timeout
-
-    @classmethod
-    def from_entry(
-        cls, entry: dict[str, Any], *, expand_env: bool = True
-    ) -> "MCPServerConfig":
-        """Build a config from a registry or ``mcp_servers`` entry.
-
-        Keys that are not connection fields are ignored and ``entry`` is not
-        changed. With ``expand_env``, ``${VAR}`` / ``${VAR:default}`` in
-        command, args, env, url and headers are expanded; an unset variable
-        without a default raises :class:`MCPConfigError`.
-        """
-        name = str(entry.get("name") or "")
-        values = {key: entry.get(key) for key in _EXPANDED_FIELDS}
-        if expand_env:
-            for key in _EXPANDED_FIELDS:
-                _require_env_vars(name, key, values[key])
-            values = interpolate_env_vars(values)
-        return cls(
-            name=name,
-            transport=str(entry.get("transport") or "stdio"),
-            command=str(values["command"] or ""),
-            args=[str(a) for a in _shaped(name, "args", values["args"], list)],
-            env={
-                str(k): str(v)
-                for k, v in _shaped(name, "env", values["env"], dict).items()
-            },
-            url=str(values["url"] or ""),
-            headers={
-                str(k): str(v)
-                for k, v in _shaped(name, "headers", values["headers"], dict).items()
-            },
-            connect_timeout=_entry_timeout(name, entry.get("connect_timeout")),
-        )
-
-
-_EXPANDED_FIELDS = ("command", "args", "env", "url", "headers")
-
-
-def _require_env_vars(server: str, key: str, value: Any) -> None:
-    missing = unset_env_vars(value)
-    if not missing:
-        return
-    if len(missing) == 1:
-        subject = f"environment variable {missing[0]} is not set"
-    else:
-        subject = f"environment variables {', '.join(missing)} are not set"
-    raise MCPConfigError(f"{subject} (used in {key} of server {server})")
-
-
-def _shaped(server: str, key: str, value: Any, kind: type) -> Any:
-    if value is None:
-        return kind()
-    if not isinstance(value, kind):
-        noun = "a list" if kind is list else "a mapping"
-        raise MCPConfigError(f"{key} of server {server} must be {noun}")
-    return value
-
-
-def _entry_timeout(server: str, value: Any) -> float | None:
-    if value in (None, ""):
-        return None
-    try:
-        return float(value)
-    except (TypeError, ValueError) as e:
-        raise MCPConfigError(
-            f"connect_timeout of server {server} must be a number, got {value!r}"
-        ) from e
 
 
 @dataclass
@@ -126,16 +56,10 @@ class MCPServerInfo:
     has_resources: bool = False  # Server declares the resources capability
 
 
-def _observer_kind(transport: str) -> str:
-    try:
-        return normalize_mcp_transport(transport)
-    except MCPError:
-        return "stdio"
-
-
-def _kinds(exc: BaseException | None) -> list[str]:
-    """Exception type names of ``exc``'s root causes, safe to log."""
-    return [type(e).__name__ for e in leaf_exceptions(exc)] if exc else []
+def start_seconds(config: MCPServerConfig) -> float:
+    """How long somebody who waits for a server without a time limit waits for it."""
+    is_program = normalize_mcp_transport(config.transport) == "stdio"
+    return FIRST_START_SECONDS if is_program else DEFAULT_MCP_CONNECT_TIMEOUT
 
 
 def _method_missing(exc: Exception) -> bool:
@@ -155,11 +79,6 @@ def _cut_off(exc: Exception) -> bool:
     return (code, message) == _CONNECTION_CLOSED
 
 
-def _base64_size(text: str) -> int:
-    """How many bytes the base64 ``text`` stands for."""
-    return len(text.rstrip("=")) * 3 // 4
-
-
 async def _list_pages(fetch: Callable[..., Awaitable[Any]], key: str) -> list[Any]:
     """Collect the ``key`` items from every page of an MCP listing."""
     items: list[Any] = []
@@ -168,10 +87,18 @@ async def _list_pages(fetch: Callable[..., Awaitable[Any]], key: str) -> list[An
     while True:
         page = await fetch(cursor=cursor)
         items.extend(getattr(page, key))
-        cursor = page.nextCursor
+        cursor = getattr(page, "nextCursor", None)
         if not cursor or cursor in seen:
             return items
         seen.add(cursor)
+
+
+def _tool_entry(tool: Any) -> dict[str, Any]:
+    return {
+        "name": tool.name,
+        "description": tool.description or "",
+        "input_schema": getattr(tool, "inputSchema", None) or {},
+    }
 
 
 def _resource_entry(item: Any, uri: Any, *, template: bool) -> dict[str, Any]:
@@ -192,123 +119,6 @@ async def _cancel_and_wait(task: asyncio.Task[Any]) -> None:
         task.exception()
 
 
-class _MCPConnection:
-    """Owns one MCP server's transport + session lifecycle on a single
-    dedicated asyncio task.
-
-    The MCP stdio / sse / streamable-http transports and ``ClientSession``
-    are built on ``anyio`` task groups, whose cancel scopes are
-    *task-bound*: the context-manager ``__aenter__`` and ``__aexit__``
-    MUST run on the same task. The manager's ``connect()`` runs on one
-    task (agent build) and ``disconnect()`` on another (the executor's
-    tool task) — entering the CM on one and exiting on the other raises
-    ``CancelledError`` (BUG B-mcp-1). This owner task enters the CMs,
-    signals readiness, waits for a close request, then exits the CMs —
-    every CM operation stays on ``self._task``.
-    """
-
-    def __init__(self) -> None:
-        self.session: Any = None
-        self.transports: tuple[Any, Any] | None = None
-        self.instructions: str = ""
-        self.has_resources: bool = False
-        self.error: BaseException | None = None
-        self._ready = asyncio.Event()
-        self._close = asyncio.Event()
-        self._task: asyncio.Task[None] | None = None
-
-    async def open(self, name: str, ctx: Any, client_session_cls: Any) -> None:
-        """Start the owner task and block until the connection is ready
-        (or its open failed). Re-raises the open failure on the caller."""
-        self._task = asyncio.create_task(self._run(name, ctx, client_session_cls))
-        await self._ready.wait()
-        if self.error is not None:
-            # The owner task already unwound anything it entered.
-            raise self.error
-
-    async def _run(self, name: str, ctx: Any, client_session_cls: Any) -> None:
-        session: Any = None
-        entered_ctx = False
-        entered_session = False
-        try:
-            entered = await ctx.__aenter__()
-            entered_ctx = True
-            try:
-                read_stream = entered[0]
-                write_stream = entered[1]
-            except (IndexError, TypeError) as e:
-                raise MCPConfigError(
-                    f"MCP server {name}: transport did not yield read/write streams"
-                ) from e
-            session = client_session_cls(read_stream, write_stream)
-            await session.__aenter__()
-            entered_session = True
-            init_result = await session.initialize()
-            self.instructions = getattr(init_result, "instructions", None) or ""
-            capabilities = getattr(init_result, "capabilities", None)
-            self.has_resources = getattr(capabilities, "resources", None) is not None
-            self.session = session
-            self.transports = (read_stream, write_stream)
-        except BaseException as e:  # noqa: BLE001 — surfaced via self.error
-            self.error = e
-            try:
-                await self._unwind(
-                    e,
-                    session if entered_session else None,
-                    ctx if entered_ctx else None,
-                )
-            finally:
-                self._ready.set()
-            return
-
-        # Open succeeded — let the connect() caller proceed, then hold
-        # the connection open until disconnect requests teardown.
-        self._ready.set()
-        await self._close.wait()
-        try:
-            await session.__aexit__(None, None, None)
-        except Exception as e:
-            logger.debug("Failed to close MCP session", error=str(e), exc_info=True)
-        try:
-            await ctx.__aexit__(None, None, None)
-        except Exception as e:
-            logger.debug(
-                "Failed to exit MCP transport context", error=str(e), exc_info=True
-            )
-
-    async def _unwind(self, error: BaseException, session: Any, ctx: Any) -> None:
-        """Exit the session and transport this task entered before ``error``."""
-        if session is not None:
-            try:
-                await session.__aexit__(type(error), error, error.__traceback__)
-            except BaseException as e:  # noqa: BLE001 — teardown of a failed open
-                logger.debug("MCP session unwind after open failure", cause=_kinds(e))
-        if ctx is not None:
-            try:
-                await ctx.__aexit__(type(error), error, error.__traceback__)
-            except BaseException as e:  # noqa: BLE001 — teardown of a failed open
-                logger.debug("MCP transport unwind after open failure", cause=_kinds(e))
-
-    async def aclose(self) -> None:
-        """Request teardown and wait for the owner task to finish it.
-
-        Safe to call regardless of which task invokes it — the actual
-        CM exit happens on ``self._task``. An open still in progress is
-        cancelled. Idempotent.
-        """
-        self._close.set()
-        task = self._task
-        if task is None:
-            return
-        if not self._ready.is_set():
-            task.cancel()
-        await asyncio.wait({task})
-        if not task.cancelled() and task.exception() is not None:
-            logger.debug(
-                "MCP connection owner task error", cause=_kinds(task.exception())
-            )
-
-
 class ConnectReplaced(MCPError):
     """Another connect or disconnect of the server ended this attempt."""
 
@@ -324,11 +134,17 @@ class MCPClientManager:
         self._limited = current_limits() is not None
         self._servers: dict[str, MCPServerInfo] = {}
         self._sessions: dict[str, Any] = {}  # name -> ClientSession
-        self._transports: dict[str, Any] = {}  # name -> (read, write)
-        self._stdio_contexts: dict[str, Any] = {}  # name -> transport context manager
-        self._connections: dict[str, _MCPConnection] = {}  # name -> owner-task wrapper
+        self._connections: dict[str, Connection] = {}  # name -> owner-task wrapper
         self._lock = asyncio.Lock()
         self._ended: set[str] = set()  # servers that ended by themselves
+        self._listing: set[asyncio.Task[None]] = set()
+        # The working folder of the creature, where programs start.
+        self.folder: Callable[[], Path | None] = lambda: None
+        # The rules of the creature for the programs and addresses of servers.
+        self.guard: Callable[[], ServerGuard] = unguarded
+        self._confined: set[str] = set()  # programs held to the working folder
+        # Called when a connected server offers other tools than before.
+        self.on_change: Callable[[], None] = lambda: None
 
     @property
     def servers(self) -> dict[str, MCPServerInfo]:
@@ -363,8 +179,35 @@ class MCPClientManager:
         # An attempt of that name that is still open gives way to this one.
         await self._cleanup_connection(config.name, remove_server=False)
 
-        observer = _observe(_observer_kind(config.transport))
-        connect_task = asyncio.create_task(self._connect_impl(config, observer))
+        refused: MCPError | None = None
+        try:
+            for way in ways_of(config.transport):
+                try:
+                    info = await self._attempt(config, way, timeout)
+                except ConnectReplaced:
+                    raise
+                except MCPError as e:
+                    refused = refused or e
+                    if not may_speak_another(e):
+                        break
+                    timeout = timeout or DEFAULT_MCP_CONNECT_TIMEOUT
+                else:
+                    self._ended.discard(config.name)
+                    return info
+        except MCPConfigError as e:  # a transport nobody knows
+            refused = e
+        self._record_failure(config, refused)
+        raise refused
+
+    async def _attempt(
+        self, config: MCPServerConfig, way: str, timeout: float | None
+    ) -> MCPServerInfo:
+        """Connect in one way; every failure is one typed error with its cause."""
+        observer = _observe(way)
+        words = ProgramWords(config.name) if way == "stdio" else None
+        connect_task = asyncio.create_task(
+            self._connect_impl(config, way, observer, words)
+        )
         failed_task = asyncio.create_task(observer.failed.wait())
         try:
             done, _ = await asyncio.wait(
@@ -372,11 +215,16 @@ class MCPClientManager:
                 timeout=timeout,
                 return_when=asyncio.FIRST_COMPLETED,
             )
+            if connect_task not in done:
+                await _cancel_and_wait(connect_task)
         except asyncio.CancelledError:
             await _cancel_and_wait(connect_task)
             raise
         finally:
             failed_task.cancel()
+            observer.disarm()
+            if words is not None:
+                words.close()
 
         if connect_task in done:
             if connect_task.cancelled():
@@ -384,32 +232,24 @@ class MCPClientManager:
                     f"MCP server {config.name}: another connect or disconnect took "
                     "the place of this one"
                 )
-            try:
-                info = connect_task.result()
-            except Exception as e:
-                error = explain_failure(config, e, observer, timeout=timeout)
-                cause: BaseException = e
-            else:
-                observer.disarm()
-                self._ended.discard(config.name)
-                return info
+            if (cause := connect_task.exception()) is None:
+                return connect_task.result()
+            wrote = await words.last_of_all() if words else ""
+            error = explain_failure(
+                config, cause, observer, timeout=timeout, wrote=wrote
+            )
+        elif observer.failure is not None:
+            cause = observer.failure.error or RuntimeError("handshake failed")
+            error = explain_failure(config, cause, observer, timeout=timeout)
         else:
-            await _cancel_and_wait(connect_task)
-            if observer.failure is not None:
-                cause = observer.failure.error or RuntimeError("handshake failed")
-                error = explain_failure(config, cause, observer, timeout=timeout)
-            else:
-                cause = asyncio.TimeoutError()
-                error = explain_timeout(config, observer, float(timeout or 0))
-        observer.disarm()
-        self._record_failure(config, error, cause)
+            cause = asyncio.TimeoutError()
+            wrote = await words.last_of_all() if words else None
+            error = explain_timeout(config, observer, float(timeout or 0), wrote=wrote)
         if error is cause:
             raise error
         raise error from cause
 
-    def _record_failure(
-        self, config: MCPServerConfig, error: BaseException, cause: BaseException
-    ) -> None:
+    def _record_failure(self, config: MCPServerConfig, error: BaseException) -> None:
         info = self._servers.get(config.name)
         if info is None:
             info = MCPServerInfo(config=config)
@@ -425,14 +265,19 @@ class MCPClientManager:
             error=str(error),
         )
         logger.debug(
-            "MCP connect failure causes", server=config.name, cause=_kinds(cause)
+            "MCP connect failure causes",
+            server=config.name,
+            cause=kinds_of(error.__cause__ or error),
         )
 
     async def _connect_impl(
-        self, config: MCPServerConfig, observer: "HandshakeObserver"
+        self,
+        config: MCPServerConfig,
+        way: str,
+        observer: "HandshakeObserver",
+        words: ProgramWords | None,
     ) -> MCPServerInfo:
         from mcp import ClientSession
-        from mcp.client.stdio import StdioServerParameters, stdio_client
 
         name = config.name
         info = MCPServerInfo(config=config, status="connecting")
@@ -441,99 +286,135 @@ class MCPClientManager:
             info = replace(before, config=config, status="restarting", error="")
         self._servers[name] = info
 
+        conn = Connection(words)
+        # Registered before opening, so a cancelled or failed connect finds it.
+        self._connections[name] = conn
         try:
-            transport = normalize_mcp_transport(config.transport)
-            if transport == "stdio":
-                if not config.command:
-                    raise MCPConfigError(
-                        f"MCP server {name}: stdio transport requires 'command'"
-                    )
-
-                params = StdioServerParameters(
-                    command=config.command,
-                    args=config.args,
-                    env=config.env if config.env else None,
-                )
-                ctx = stdio_client(params)
-            elif transport == "sse":
-                from mcp.client.sse import sse_client
-
-                if not config.url:
-                    raise MCPConfigError(
-                        f"MCP server {name}: SSE transport requires 'url'"
-                    )
-                ctx = sse_client(
-                    config.url,
-                    headers=config.headers or None,
-                    httpx_client_factory=observer.client_factory,
-                )
-            else:
-                from mcp.client.streamable_http import streamablehttp_client
-
-                if not config.url:
-                    raise MCPConfigError(
-                        f"MCP server {name}: streamable_http transport requires 'url'"
-                    )
-                ctx = streamablehttp_client(
-                    config.url,
-                    auth=mcp.oauth.auth_for(config),
-                    headers=config.headers or None,
-                    httpx_client_factory=observer.client_factory,
-                )
-
-            session = await self._open_transport_session(name, ctx, ClientSession)
-            info.instructions = self._connections[name].instructions
-            info.has_resources = self._connections[name].has_resources
-
-            try:
-                tools = (await session.list_tools()).tools
-            except Exception as e:
-                if not (info.has_resources and _method_missing(e)):
-                    raise
-                tools = []
-            info.tools = [
-                {
-                    "name": t.name,
-                    "description": t.description or "",
-                    "input_schema": t.inputSchema if hasattr(t, "inputSchema") else {},
-                }
-                for t in tools
-            ]
+            await conn.open(
+                name,
+                self._way_in(way, config, observer, words),
+                ClientSession,
+                message_handler=self._hearing(name),
+                list_roots_callback=self._roots_for(config),
+            )
+            self._sessions[name] = conn.session
+            info.instructions = conn.instructions
+            info.has_resources = conn.has_resources
+            info.tools = await self._read_tools(conn.session, info.has_resources)
             info.status = "connected"
 
             logger.info(
                 "MCP server connected",
                 server=name,
-                transport=config.transport,
+                transport=way,
                 url=display_url(config.url),
                 tools=len(info.tools),
             )
             return info
         except BaseException:
             info.status = "error"
-            if self._servers.get(name) is info:
-                await self._cleanup_connection(name, remove_server=False)
-            raise
-
-    async def _open_transport_session(
-        self, name: str, ctx: Any, client_session_cls: Any
-    ) -> Any:
-        conn = _MCPConnection()
-        # Register before opening so a cancelled / failed connect can
-        # still find the owner task to tear it down.
-        self._connections[name] = conn
-        try:
-            await conn.open(name, ctx, client_session_cls)
-        except BaseException:
             if self._connections.get(name) is conn:
-                del self._connections[name]
-            await conn.aclose()
+                await self._cleanup_connection(name, remove_server=False)
+            else:
+                await conn.aclose()
             raise
 
-        self._stdio_contexts[name] = ctx
-        self._sessions[name] = conn.session
-        self._transports[name] = conn.transports
-        return conn.session
+    def _way_in(
+        self,
+        way: str,
+        config: MCPServerConfig,
+        observer: "HandshakeObserver",
+        words: ProgramWords | None,
+    ) -> Any:
+        """How the server is reached under the rules of the creature."""
+        guard, folder = self.guard(), self.folder()
+        self._confined.discard(config.name)
+        if way == "stdio":
+            held = guard.program(config, folder)
+            if held is not config:
+                self._confined.add(config.name)
+            return open_way(way, held, observer, folder, words)
+        guard.address(config.name, config.url)
+        observer.check = partial(guard.address, config.name)
+        return open_way(way, config, observer, folder, words)
+
+    async def _read_tools(self, session: Any, has_resources: bool) -> list[dict]:
+        """Every tool the server lists, on all pages of its list."""
+        try:
+            tools = await _list_pages(session.list_tools, "tools")
+        except Exception as e:
+            if not (has_resources and _method_missing(e)):
+                raise
+            tools = []
+        return [_tool_entry(tool) for tool in tools]
+
+    def _hearing(self, name: str) -> Callable[[Any], Awaitable[None]]:
+        """What to do with a message that a server sends by itself."""
+        told = False
+
+        async def hear(message: Any) -> None:
+            nonlocal told
+            if isinstance(message, Exception):
+                if not told:
+                    logger.warning(
+                        "MCP server prints lines that are no messages", server=name
+                    )
+                told = True
+                return
+            said = getattr(getattr(message, "root", None), "method", None)
+            if said == "notifications/tools/list_changed":
+                # Its answer comes on the stream that waits for this function.
+                task = asyncio.create_task(self._list_again(name))
+                self._listing.add(task)
+                task.add_done_callback(self._listing.discard)
+
+        return hear
+
+    def _roots_for(self, config: MCPServerConfig) -> Callable[..., Any] | None:
+        """Offers the working folder to a program that was given no folder itself."""
+        if normalize_mcp_transport(config.transport) != "stdio":
+            return None
+        if names_a_folder(config) or self.folder() is None:
+            return None
+
+        async def roots(_context: Any) -> Any:
+            from mcp.types import ListRootsResult, Root
+
+            folder = self.folder()
+            if folder is None:
+                return ListRootsResult(roots=[])
+            return ListRootsResult(roots=[Root(uri=folder.as_uri(), name=folder.name)])
+
+        return roots
+
+    async def folder_changed(self) -> None:
+        """Tell the servers that work in the working folder that it is another one.
+
+        A program that may write only in the former one starts again at its next call.
+        """
+        for name, conn in list(self._connections.items()):
+            if name in self._confined and name in self._sessions:
+                self._ended.add(name)
+                await self._cleanup_connection(name, remove_server=False)
+            elif conn.has_roots and conn.session is not None:
+                try:
+                    await conn.session.send_roots_list_changed()
+                except Exception as e:
+                    logger.debug("MCP server not told", server=name, error=str(e))
+
+    async def _list_again(self, name: str) -> None:
+        """Read the tools of a connected server again."""
+        info, session = self._servers.get(name), self._sessions.get(name)
+        if info is None or session is None:
+            return
+        try:
+            tools = await self._read_tools(session, info.has_resources)
+        except Exception as e:
+            logger.warning("MCP tools not read again", server=name, error=str(e))
+            return
+        if tools != info.tools and self._sessions.get(name) is session:
+            info.tools = tools
+            self.on_change()
 
     async def _cleanup_connection(self, name: str, *, remove_server: bool) -> None:
         conn = self._connections.pop(name, None)
@@ -544,8 +425,6 @@ class MCPClientManager:
             await conn.aclose()
 
         self._sessions.pop(name, None)
-        self._stdio_contexts.pop(name, None)
-        self._transports.pop(name, None)
 
         if remove_server:
             info = self._servers.pop(name, None)
@@ -578,13 +457,19 @@ class MCPClientManager:
             return await request(session)
         except Exception as e:
             if _cut_off(e):
-                raise MCPError(
-                    f"MCP server {server_name} ended during this call. It may have "
-                    "done a part of it; the next call starts the server again."
-                ) from e
+                raise MCPError(await self._ended_during(server_name)) from e
             if not _never_sent(e):
                 raise
         return await request(await self._start_again(server_name, session))
+
+    async def _ended_during(self, name: str) -> str:
+        said = (
+            f"MCP server {name} ended during this call. It may have done a part of it; "
+            "the next call starts the server again."
+        )
+        conn = self._connections.get(name)
+        wrote = await conn.words.last_of_all() if conn and conn.words else ""
+        return f"{said} It wrote last:\n{wrote}" if wrote else said
 
     async def _start_again(self, name: str, dead: Any) -> Any:
         """Connect a server that ended once more, unless another call did."""
@@ -608,14 +493,11 @@ class MCPClientManager:
         the tool.
         """
         self._require(server_name)
-        info = self._servers.get(server_name)
-        if info:
-            tool_names = [t["name"] for t in info.tools]
-            if tool_name not in tool_names:
-                raise ValueError(
-                    f"Tool '{tool_name}' not found on server '{server_name}'. "
-                    f"Available: {', '.join(tool_names)}"
-                )
+        if not self._offers(server_name, tool_name):
+            # A server may have got the tool without telling.
+            await self._list_again(server_name)
+            if not self._offers(server_name, tool_name):
+                raise ValueError(self._no_such_tool(server_name, tool_name))
 
         return await self._ask(
             server_name, lambda session: session.call_tool(tool_name, arguments=args)
@@ -623,28 +505,37 @@ class MCPClientManager:
 
     async def call_tool(
         self, server_name: str, tool_name: str, args: dict[str, Any]
-    ) -> str:
+    ) -> "str | list[ContentPart]":
         """Call a tool on a specific MCP server.
 
-        Returns the tool result as a string.
+        Returns its text, or text and pictures as content parts. Other binary data is
+        kept in a file, and the text says where. Raises :class:`MCPToolError` with the
+        server's text when the tool itself failed.
         """
         result = await self.call_tool_result(server_name, tool_name, args)
-
-        parts = []
-        for content in result.content:
-            if hasattr(content, "text"):
-                parts.append(content.text)
-            elif hasattr(content, "data"):
-                parts.append(f"[binary data: {_base64_size(content.data)} bytes]")
-            else:
-                parts.append(str(content))
-
-        output = "\n".join(parts) if parts else "(no output)"
-
+        answer = await asyncio.to_thread(
+            answer_of, result, f"{server_name}/{tool_name}"
+        )
         if result.isError:
-            return f"[MCP Error] {output}"
+            raise MCPToolError(
+                answer
+                if isinstance(answer, str)
+                else "\n".join(one.text for one in answer if one.type == "text")
+            )
+        return answer
 
-        return output
+    def _offers(self, server_name: str, tool_name: str) -> bool:
+        info = self._servers.get(server_name)
+        return info is None or any(one["name"] == tool_name for one in info.tools)
+
+    def _no_such_tool(self, server_name: str, tool_name: str) -> str:
+        names = [one["name"] for one in self._servers[server_name].tools]
+        said = f"Tool '{tool_name}' not found on server '{server_name}'."
+        if len(names) <= _NAMED_TOOLS:
+            return f"{said} Available: {', '.join(names)}"
+        near = difflib.get_close_matches(tool_name, names, n=_NAMED_TOOLS, cutoff=0.4)
+        said += f" Near it: {', '.join(near)}." if near else ""
+        return f"{said} mcp_list(server='{server_name}') lists its {len(names)} tools."
 
     def _require(self, server_name: str) -> None:
         """Raise ValueError unless the server runs or can be started again."""
@@ -684,10 +575,12 @@ class MCPClientManager:
         entries += [_resource_entry(t, t.uriTemplate, template=True) for t in templates]
         return list({entry["uri"]: entry for entry in entries}.values())
 
-    async def read_resource(self, server_name: str, uri: str) -> str:
-        """Read one resource on the server's open session, as text.
+    async def read_resource(
+        self, server_name: str, uri: str
+    ) -> "str | list[ContentPart]":
+        """Read one resource on the server's open session, as text and pictures.
 
-        Binary contents become a placeholder naming their type and size.
+        Other binary contents are kept in a file, and the text says where.
         Raises ValueError when the server is not connected, provides no
         resources, or ``uri`` is not a valid URI.
         """
@@ -698,20 +591,18 @@ class MCPClientManager:
             raise ValueError(f"Invalid resource URI: {uri}") from e
         result = await self._ask(server_name, lambda s: s.read_resource(target))
 
-        parts = []
-        for content in result.contents:
-            if hasattr(content, "text"):
-                parts.append(content.text)
-            else:
-                size = _base64_size(content.blob)
-                kind = content.mimeType or "unknown type"
-                parts.append(f"[binary data: {kind}, {size} bytes]")
-        return "\n".join(parts) or "(empty resource)"
+        found = await asyncio.to_thread(contents_of, result.contents, uri)
+        return found or "(empty resource)"
 
     def list_servers(self) -> list[dict[str, Any]]:
-        """List all servers with their tools."""
+        """List all servers with their tools.
+
+        ``wrote`` is what the program of a server that is still connecting wrote last.
+        """
         result = []
         for name, info in self._servers.items():
+            conn = self._connections.get(name)
+            waits = info.status == "connecting" and conn is not None and conn.words
             result.append(
                 {
                     "name": name,
@@ -721,6 +612,7 @@ class MCPClientManager:
                     "instructions": info.instructions,
                     "has_resources": info.has_resources,
                     "tools": info.tools,
+                    "wrote": conn.words.last() if waits else "",
                 }
             )
         return result
@@ -734,6 +626,8 @@ class MCPClientManager:
 
     async def shutdown(self) -> None:
         """Disconnect all servers."""
+        for task in list(self._listing):
+            task.cancel()
         names = list(self._servers.keys())
         for name in names:
             try:

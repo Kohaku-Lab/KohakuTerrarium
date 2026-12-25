@@ -4,21 +4,28 @@ Reads remain public, while source changes, refreshes, and installs require the
 configured admin token because they mutate local state or perform outbound work.
 """
 
+import tempfile
+from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.catalog.bring import send_package
 from kohakuterrarium.api.routes.catalog.elsewhere import HOST_NODE, install_there
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
     install_identity,
 )
+from kohakuterrarium.api.routes.catalog.packages import installed_answer
 from kohakuterrarium.api.routing import Router
+from kohakuterrarium.packages.locations import is_package_name
+from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
@@ -27,9 +34,10 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceNotFoundError,
     MarketplaceUnavailableError,
 )
+from kohakuterrarium.packages.sources import unpacked
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_failed,
-    install_package_op,
+    install_and_tell,
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
@@ -57,6 +65,7 @@ def _entry_to_dict(entry: MarketplaceEntry) -> dict[str, Any]:
         "name": entry.name,
         "repo": hide_logins(entry.repo),
         "description": entry.description,
+        "description_i18n": entry.description_i18n,
         "tags": list(entry.tags),
         "author": entry.author,
         "license": entry.license,
@@ -178,25 +187,83 @@ async def install_by_spec(
     """Resolve and install a package spec, blocking until completion.
 
     With ``on_node`` that machine gets the package, from the libraries it knows.
+    ``notes`` are what there is to tell about the package, each ``text`` and ``said``.
     """
     spec = req.spec.strip()
     if not spec:
         raise HTTPException(400, "spec is required")
 
-    async def install() -> str:
+    async def install() -> dict[str, Any]:
         if req.on_node != HOST_NODE:
             return await install_there(
                 service, req.on_node, spec, req.name, req.editable
             )
-        return await run_in_io_executor(
-            install_package_op, source=spec, name=req.name, editable=req.editable
-        )
+        return await _install_here(spec, req.name, req.editable)
 
-    identity = install_identity(spec, req.name)
-    if req.on_node != HOST_NODE:
-        identity = f"{req.on_node}:{identity}"
+    done = await _once(install, req.on_node, spec, req.name)
+    return {**done, "spec": hide_logins(spec)}
+
+
+@router.post("/install-file", dependencies=[Depends(verify_admin_token)])
+async def install_file(
+    request: Request,
+    filename: str,
+    on_node: str = HOST_NODE,
+    service: Any = Depends(get_service),
+) -> dict[str, Any]:
+    """Install the package in a zip file, which is the body of the request, on this
+    machine or ``on_node``."""
+    # The name of the file is that of a package without a manifest.
+    name = Path(filename.replace("\\", "/")).name
+    if not name.lower().endswith(".zip") or not is_package_name(name):
+        raise HTTPException(400, f"{filename} is not a zip file")
+    with tempfile.TemporaryDirectory(prefix="kt-upload-") as folder:
+        file = Path(folder) / name
+        with file.open("wb") as stream:
+            async for part in request.stream():
+                await run_in_io_executor(stream.write, part)
+
+        async def install() -> dict[str, Any]:
+            if on_node != HOST_NODE:
+                return await _send_zip(service, on_node, str(file))
+            return await _install_here(str(file), None, False)
+
+        return await _once(install, on_node, str(file), None)
+
+
+async def _install_here(spec: str, name: str | None, editable: bool) -> dict[str, Any]:
+    return installed_answer(
+        await run_in_io_executor(
+            install_and_tell, source=spec, name=name, editable=editable
+        )
+    )
+
+
+async def _send_zip(service: Any, node: str, file: str) -> dict[str, Any]:
+    """Send the package in a zip file of this computer to ``node`` and install it."""
+    opened = unpacked(file)
+    root = await run_in_io_executor(opened.__enter__)
     try:
-        name = await install_flight.run(identity, spec, install)
+        manifest = await run_in_io_executor(_load_manifest, root)
+        name = str(manifest.get("name") or root.name)
+        there = await send_package(service, node, name, root)
+        return await install_there(service, node, there, name)
+    finally:
+        await run_in_io_executor(opened.__exit__, None, None, None)
+
+
+async def _once(
+    install: Callable[[], Awaitable[dict[str, Any]]],
+    node: str,
+    spec: str,
+    name: str | None,
+) -> dict[str, Any]:
+    """Run ``install`` or join the same one, with the status code of each failure."""
+    identity = install_identity(spec, name)
+    if node != HOST_NODE:
+        identity = f"{node}:{identity}"
+    try:
+        return await install_flight.run(identity, spec, install)
     except HTTPException:
         raise
     except InstallConflictError as exc:
@@ -213,4 +280,3 @@ async def install_by_spec(
     except Exception as exc:
         logger.error("Marketplace install failed", spec=spec, error=str(exc))
         raise HTTPException(500, install_failed(exc)) from exc
-    return {"status": "installed", "name": name, "spec": hide_logins(spec)}

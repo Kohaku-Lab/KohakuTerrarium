@@ -8,7 +8,7 @@ import { memoryAPI } from "@/features/memory/store/memoryApi"
 const keyOf = (session, creature) => `${session}:${creature}`
 
 export const useMemoryStore = defineStore("memory", () => {
-  // key -> {notes, kept, team, loading, error}: the answer of the server as it is
+  // key -> {notes, gone, kept, team, loading, error}: the answer of the server as it is
   const entries = ref({})
   const requests = new Map()
 
@@ -37,23 +37,31 @@ export const useMemoryStore = defineStore("memory", () => {
     patch(key, { loading: true })
     let change
     try {
-      const { notes, kept, team } = await memoryAPI.read(session, creature)
-      change = { notes, kept, team, error: "" }
+      const { notes, gone, kept, team } = await memoryAPI.read(session, creature)
+      change = { notes, gone, kept, team, error: "" }
     } catch (err) {
       change = { error: err?.response?.data?.detail || err?.message || String(err) }
     }
     if (requests.get(key) === request) patch(key, { ...change, loading: false })
   }
 
-  /** Save or delete one note; returns the newer note that stopped it, or null. */
+  /** Save or delete one note; returns the newer note that stopped it as `conflict`, and what is `stale` now. */
   async function write(session, creature, note) {
     const key = keyOf(session, creature)
     const answer = await memoryAPI.write(session, creature, note)
-    requests.set(key, (requests.get(key) || 0) + 1)
-    const { notes, kept, team } = answer
-    patch(key, { notes, kept, team, loading: false, error: "" })
-    return answer.conflict
+    take(key, answer)
+    return { conflict: answer.conflict, stale: answer.stale || [] }
   }
 
-  return { entries, getFor, forget, load, write }
+  /** Give the project the kept notes it had while its folder was `folder`. */
+  async function takeOver(session, creature, folder) {
+    take(keyOf(session, creature), await memoryAPI.takeOver(session, creature, folder))
+  }
+
+  function take(key, { notes, gone, kept, team }) {
+    requests.set(key, (requests.get(key) || 0) + 1)
+    patch(key, { notes, gone, kept, team, loading: false, error: "" })
+  }
+
+  return { entries, getFor, forget, load, write, takeOver }
 })

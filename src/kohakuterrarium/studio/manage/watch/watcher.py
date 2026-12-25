@@ -81,6 +81,8 @@ class Watcher:
         self._joined: set[str] = set()
         # The files of sessions elsewhere in which a turn began.
         self._begun: set[str] = set()
+        # The files of sessions that the manager itself stops.
+        self._ending: set[str] = set()
         self._regroup = False
         self._loop: asyncio.AbstractEventLoop | None = None
 
@@ -134,8 +136,11 @@ class Watcher:
             follows[path] = ALWAYS if always else ONCE
         self._hear(path, view)
 
-    def unfollow(self, path: str) -> None:
+    def unfollow(self, path: str, *, ends: bool = False) -> None:
+        """Hear from it no more; ``ends``: the manager itself stops the session now."""
         path = lasting_path(path)
+        if ends:
+            self._ending.add(path)
         self._listener.state.follows.pop(path, None)
         self._listener.state.told_elsewhere.pop(path, None)
         self._heard.pop(path, None)
@@ -175,6 +180,7 @@ class Watcher:
     # What comes in, from any thread
 
     def _store_joined(self, session_id: str, store: Any) -> None:
+        self._ending.discard(lasting_path(store.path))
         if id(store) not in self._subscribed:
             callback = partial(self._event, lasting_path(store.path))
             self._subscribed[id(store)] = (store, callback)
@@ -205,6 +211,7 @@ class Watcher:
         self._touched()
 
     def _begins(self, path: str) -> None:
+        self._ending.discard(path)
         session_id = self._session_of(path)
         if session_id is not None and self._is_own_start(session_id):
             self._joined.add(session_id)
@@ -267,6 +274,8 @@ class Watcher:
             heard.due = None
             try:
                 view = await self._view_of(path)
+                if view is None and heard.far and heard.runs:
+                    view = await self._view_if_back(path)
             except ConflictError:
                 heard.due = self._now() + ASK_AGAIN_S
                 continue
@@ -274,6 +283,8 @@ class Watcher:
                 continue
             if view is not None:
                 news += self._read_one(path, heard, view)
+            elif path in self._ending:
+                self._ended(path, heard)
             elif heard.far and heard.runs:
                 by_user = await asyncio.to_thread(_user_stopped, path)
                 news.append(self._stopped(path, heard, by_user=by_user))
@@ -286,6 +297,16 @@ class Watcher:
             self._service, only=[path], exchanges=1, limit=quote, sure=True
         )
         return found[0] if found else None
+
+    async def _view_if_back(self, path: str) -> SessionView | None:
+        """What :meth:`_view_of` tells once no machine is to bring the session back.
+
+        Raises ``ConflictError`` as long as one is, or nobody can tell.
+        """
+        if link.reaches_others(self._engine):
+            if await link.is_coming(self._engine, path):
+                raise ConflictError("the session is on its way back")
+        return await self._view_of(path)
 
     async def _ungate_elsewhere(self, path: str) -> None:
         """Have nothing wait for an approval in a session of its own on a worker."""
@@ -350,6 +371,11 @@ class Watcher:
             "path": path,
         }
 
+    def _ended(self, path: str, heard: _Heard) -> None:
+        """Its manager stopped that session and need not be told."""
+        self._ending.discard(path)
+        heard.runs, heard.due = False, None
+
     def _look_at_graphs(self) -> list[dict[str, Any]]:
         """Follow creatures through merges and splits; tell which sessions stopped."""
         stopped = []
@@ -363,6 +389,8 @@ class Watcher:
             if moved:
                 heard.runs, heard.due = False, None
                 self.unfollow(path)
+            elif path in self._ending:
+                self._ended(path, heard)
             elif link.reaches_others(self._engine):
                 # It may go on elsewhere; the host is asked when the pause is over.
                 heard.far = True

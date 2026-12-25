@@ -65,14 +65,15 @@ commands without hunting for the settings page.
 ## Tray and attention
 
 The installed app puts an icon in the system tray (menu bar on macOS). The icon
-shows a red dot while something is waiting for your input, an amber dot when a turn
-failed and a blue dot when work has finished; its tooltip says how many, and the
+shows a red dot while a creature stands still for you, an amber dot when a turn
+failed and a blue dot when a question is left open or work has finished; its tooltip says how
+many, and the
 taskbar entry (Windows) or Dock icon (macOS) carries the same indicator plus a
 progress bar: moving while agents work, yellow when one waits for you, red after a
-failure. Clicking the icon brings the window back and opens the tab that needs you
-first.
+failure. Clicking the icon brings the window back and opens what waits for you: the
+question when it is the only one, else the list of them.
 
-The tray menu lists the sessions waiting for you, then your other sessions (choose one
+The tray menu lists what waits for you, by session, then your other sessions (choose one
 to open its tab), **New session**, **Open folder as session...** (the system folder
 dialog), the backend's state and memory, **Restart backend** and **Export
 diagnostics...**.
@@ -270,13 +271,20 @@ Release assets list SHA-256 sums so you can verify the download.
 ## Uninstalling
 
 Remove the app the way your system removes apps. On Windows its uninstaller also takes
-away the terminal commands and the releases the app unpacked, unless the one-line
-installer put commands of its own there; elsewhere that is the folder
-`~/.kohakuterrarium/runtime/versions`.
+away the terminal commands, the start at login, the releases the app unpacked and what KT
+downloaded, such as Chromium, unless another KT on the computer uses them. On macOS and
+Linux, run [`kt self-uninstall`](terminal-commands.md#remove-kt-and-come-back) first, which
+does the same.
+
+Close KT in your terminals before that. When one is still open, the Windows uninstaller names
+it and waits. You can also go on without closing it: KT is removed, what is open can stop
+working, and Windows deletes the files it uses later, at a sign-in or restart. An uninstall of
+the `.msi` without windows, such as one by a script, closes what is open.
 
 Your sessions, settings, keys and packages stay in `~/.kohakuterrarium`, also when the
 Windows uninstaller deletes "the application data": that is only what the window itself
-remembers. Installed again, the app finds them. To remove them too, delete that folder.
+remembers. Installed again, the app finds them. To remove them too, run
+`kt self-uninstall --purge` before you remove the app, or delete that folder.
 
 ## `kt app` on Linux
 

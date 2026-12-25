@@ -3,7 +3,7 @@
     <div v-if="error" class="px-4 py-2 kt-text-caption text-coral">{{ error }}</div>
     <div v-if="isCompact" data-test="status-agents-phone">
       <button v-for="row in rows" :key="row.name" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-agent-${row.name}`" @click="ctx.openSheet('agent', { name: row.name })">
-        <CreatureMark :state="row.state" />
+        <span aria-hidden="true" class="contents"><CreatureMark :state="row.state" /></span>
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 min-w-0">
             <span class="truncate kt-text-body font-medium" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ row.name }}</span>
@@ -48,7 +48,7 @@
             </td>
             <td class="px-2 py-1.5 tight:hidden">
               <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
-              <el-select v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
+              <el-select :aria-label="t('status.selectModel')" v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="!w-60" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
                 <el-option v-for="m in models" :key="m" :label="m" :value="m" />
               </el-select>
               <span v-else class="font-mono kt-text-caption text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>
@@ -60,9 +60,9 @@
             </td>
             <td class="px-4 py-1.5">
               <div class="flex items-center justify-end gap-1.5">
-                <button v-if="row.action === 'stop'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
-                <button v-else-if="row.action === 'start'" class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
-                <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
+                <button v-if="row.action === 'stop'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" :aria-label="`${t('status.stop')}: ${row.name}`" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
+                <button v-else-if="row.action === 'start'" class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" :aria-label="`${t('status.start')}: ${row.name}`" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
+                <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" :aria-label="`${t('status.openChat')}: ${row.name}`" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
                 <button v-if="rows.length > 1 && !row.absence.notBack" class="px-1.5 py-1 rounded text-warm-400 hover:text-coral" :title="it('graph.action.removeCreature')" :aria-label="it('graph.confirm.removeCreature', { name: row.name })" :data-test="`status-remove-${row.name}`" @click="removing = removing === row.id ? '' : row.id"><span class="i-carbon-trash-can block" /></button>
               </div>
             </td>
@@ -80,7 +80,7 @@
 </template>
 
 <script setup>
-import { computed, onActivated, reactive, ref } from "vue"
+import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
@@ -89,8 +89,9 @@ import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/sessionModel"
-import { agentRows, formatTokens, STATE_TONE } from "@/features/session/model/status/statusModel"
+import { rosterPending } from "@/features/session/model/creatures"
+import { agentRows, STATE_TONE } from "@/features/session/model/status/statusModel"
+import { formatTokens } from "@/design/format/usage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
@@ -98,6 +99,7 @@ import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { configAPI, terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useWhileShown } from "@/platform/time/useWhileShown"
 
 /**
  * Every creature of the session: status, model (switchable), tokens,
@@ -142,7 +144,7 @@ async function loadModels() {
     models.value = []
   }
 }
-onActivated(loadModels)
+useWhileShown(loadModels)
 
 const refresh = () => ctx.refresh()
 

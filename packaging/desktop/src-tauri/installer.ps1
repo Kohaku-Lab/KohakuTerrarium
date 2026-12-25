@@ -2,6 +2,37 @@
 # KT_APP_PYTHON is the folder of the app's Python, with a backslash at its end.
 param([string] $Action)
 $python = $env:KT_APP_PYTHON
+$app = if ($python) { Split-Path -Parent $python.TrimEnd('\') }
+
+. ([scriptblock]::Create([IO.File]::ReadAllText($env:KT_REMOVAL)))
+
+# Writes LINES to KT_NOTE_FILE, where the uninstaller reads them.
+function Write-Note([string[]] $Lines) {
+    $Lines -join "`r`n" | Set-Content -NoNewline -Encoding Unicode -LiteralPath $env:KT_NOTE_FILE
+}
+
+# What a person has open that runs in the app's Python, a line each. Left out are
+# the server, workers and the app's window, which the uninstaller ends itself, and all that one of these or an open one started.
+function Get-Open {
+    $all = @{}
+    Get-CimInstance Win32_Process | ForEach-Object { $all[[int] $_.ProcessId] = $_ }
+    $ours = @($all.Values | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($python, 'OrdinalIgnoreCase') })
+    $ended = @($all.Values | Where-Object { $_.ExecutablePath -eq (Join-Path $app 'kohakuterrarium.exe') })
+    $ended += @($ours | Where-Object { $_.CommandLine -match '__run-server|\\(server-)?at-login\\keeper\.py' })
+    $lines = foreach ($one in $ours) {
+        if ($one.ProcessId -in $ended.ProcessId) { continue }
+        $from, $seen = [int] $one.ParentProcessId, @([int] $one.ProcessId)
+        while ($all[$from] -and $from -notin $seen -and $from -notin $ours.ProcessId -and $from -notin $ended.ProcessId) {
+            $seen += $from
+            $from = [int] $all[$from].ParentProcessId
+        }
+        if ($from -in $ours.ProcessId -or $from -in $ended.ProcessId) { continue }
+        $words = if ($one.CommandLine -match '-m kohakuterrarium(?:\.launcher)?\s*(.*)$') { "kt $($Matches[1])".Trim() } else { $one.Name }
+        if ($words.Length -gt 60) { $words = $words.Substring(0, 57) + '...' }
+        "$words  (process $($one.ProcessId))"
+    }
+    $lines | Select-Object -First 6
+}
 
 # Ends the workers and the server that a login started from the app's Python; their command lines go to KT_WORKERS_FILE.
 function Stop-Workers {
@@ -13,13 +44,51 @@ function Stop-Workers {
     foreach ($one in $keepers) { taskkill /PID $one.ProcessId /T /F }
 }
 
-# Removes the app's Python when the one to be installed (KT_NEW_PYTHON) is another version, so that their files do not mix.
+# Has KT remove what it downloaded and what it added to this computer; sessions and settings stay.
+function Invoke-SelfUninstall {
+    & "$($python)python.exe" -I (Join-Path $app 'bootstrap\kohakuterrarium\launcher\leave_app.py')
+}
+
+# Removes the app's Python and launcher when the Python to be installed (KT_NEW_PYTHON) is another version, so that their files do not mix.
 # The libraries of packages in it are for the old one; KT installs them again.
 function Remove-OtherPython {
     $new = ([IO.File]::ReadAllText($env:KT_NEW_PYTHON) | ConvertFrom-Json).python -split '\.'
     $old = @(Get-ChildItem -Path "$($python)python3?*.dll" -ErrorAction SilentlyContinue)
     if (-not $old -or ($old.Count -eq 1 -and $old[0].BaseName -eq "python$($new[0])$($new[1])")) { return }
-    cmd /d /c rd /s /q "\\?\$($python.TrimEnd('\'))"
+    Remove-Programs
+}
+
+# Removes the app's Python and its launcher, with the libraries of packages and what Python compiled in them.
+function Remove-Programs {
+    Remove-All ('python', 'bootstrap' | ForEach-Object { Join-Path $app $_ }) $app
+}
+
+function Remove-EmptyKey($path) {
+    $key = Get-Item -LiteralPath "HKCU:\$path" -ErrorAction SilentlyContinue
+    if ($key -and $key.ValueCount + $key.SubKeyCount -eq 0) { Remove-Item -LiteralPath "HKCU:\$path" }
+}
+
+# Removes where setup.exe installed the app, else a later .msi takes that folder. The .msi has values of its own in this key.
+function Remove-KnownFolder {
+    $path = 'Software\kohaku\KohakuTerrarium'
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, $true)
+    if (-not $key) { return }
+    if ([string] $key.GetValue('') -eq $app) { '', 'Installer Language' | ForEach-Object { $key.DeleteValue($_, $false) } }
+    $key.Close()
+    $path, (Split-Path -Parent $path) | ForEach-Object { Remove-EmptyKey $_ }
+}
+
+# Removes the file types of sessions that name the app. The backup that Tauri puts back can be the app's own type.
+function Remove-FileTypes {
+    $type = 'KohakuTerrarium session'
+    foreach ($path in '.kohakutr', '.kohakutr-v4' | ForEach-Object { "Software\Classes\$_" }) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path, $true)
+        if (-not $key) { continue }
+        $key.DeleteValue("${type}_backup", $false)
+        if ([string] $key.GetValue('') -in '', $type) { $key.DeleteValue('', $false) }
+        $key.Close()
+        Remove-EmptyKey $path
+    }
 }
 
 # Removes the starts at login of workers and the server that name the app's Python.
@@ -51,37 +120,27 @@ function Remove-Commands {
     if ($kept -ne $path) { $key.SetValue('Path', $kept, $key.GetValueKind('Path')) }
 }
 
-# Removes what Python compiled in the app's folders, and the folders that are empty then.
-function Remove-Compiled {
-    $app = Split-Path -Parent $python.TrimEnd('\')
-    foreach ($root in 'python', 'bootstrap' | ForEach-Object { Join-Path $app $_ }) {
-        if (-not (Test-Path -LiteralPath $root)) { continue }
-        Get-ChildItem -LiteralPath $root -Recurse -Force -Directory -Filter __pycache__ |
-            ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Force -Filter *.pyc } | Remove-Item -Force
-        $folders = @(Get-ChildItem -LiteralPath $root -Recurse -Force -Directory) + (Get-Item -LiteralPath $root)
-        foreach ($one in $folders | Sort-Object { $_.FullName.Length } -Descending) {
-            if (-not (Get-ChildItem -LiteralPath $one.FullName -Force)) { Remove-Item -LiteralPath $one.FullName -Force }
-        }
-    }
+function Get-Runtime {
+    $settings = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.kohakuterrarium' }
+    [IO.Path]::GetFullPath((Join-Path $settings 'runtime'))
 }
 
 # Removes the releases the app unpacked, unless the commands of the one-line installer run from there.
 # What a running KT of another installation keeps beside them stays.
 function Remove-Releases {
-    $settings = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.kohakuterrarium' }
-    $runtime = [IO.Path]::GetFullPath((Join-Path $settings 'runtime'))
+    $runtime = Get-Runtime
     if (-not (Test-Path -LiteralPath $runtime) -or (Test-Path -LiteralPath (Join-Path $runtime 'terminal'))) { return }
-    # Unlike Remove-Item of Windows PowerShell, rd neither follows links nor stops at long paths.
-    foreach ($name in 'versions', 'manifest-cache') {
-        $one = Join-Path $runtime $name
-        if (Test-Path -LiteralPath $one) { cmd /d /c rd /s /q "\\?\$one" }
-    }
-    Remove-Item -LiteralPath (Join-Path $runtime 'active') -Force -ErrorAction SilentlyContinue
+    Remove-All ('versions', 'manifest-cache', 'active' | ForEach-Object { Join-Path $runtime $_ }) $runtime
     if (-not (Get-ChildItem -LiteralPath $runtime -Force)) { Remove-Item -LiteralPath $runtime -Force }
 }
 
 switch ($Action) {
+    'open' { Write-Note (Get-Open) }
     'before' { Stop-Workers }
+    'leave' { Invoke-SelfUninstall }
     'before-install' { Stop-Workers; Remove-OtherPython }
-    'removed' { Remove-Starts; Remove-Commands; Remove-Compiled; Remove-Releases }
+    'removed' {
+        Remove-Starts; Remove-Commands; Remove-KnownFolder; Remove-FileTypes
+        Write-Note @(Remove-Programs; Remove-Releases)
+    }
 }

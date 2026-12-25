@@ -345,7 +345,12 @@ def test_a_package_from_git_is_updated_while_the_server_runs(client, kt, tmp_pat
     said = client.post(
         "/api/registry/install", json={"url": str(upstream.root.as_uri())}
     )
-    assert said.json() == {"status": "installed", "name": "garden"}
+    assert said.json() == {
+        "status": "installed",
+        "name": "garden",
+        "complete": True,
+        "notes": [],
+    }
     client.post("/api/registry/install", json={"url": str(copied), "name": "copy"})
     assert set(_named(client, "/api/catalog/creatures-scan")) == {"gardener"}
 
@@ -374,7 +379,7 @@ def test_a_package_from_git_is_updated_while_the_server_runs(client, kt, tmp_pat
     # What it is based on is not installed, and still it is listed.
     assert _named(client, "/api/catalog/packages")["digger"]["source"] == "garden"
 
-    # What the user changed in it is not overwritten.
+    # What the user changed in it is kept beside the new version.
     update = "/api/registry/garden/update"
     own = client.get("/api/registry/garden/files/creatures/gardener/config.yaml").json()
     changed = {"content": own["content"] + "max_messages: 7\n"}
@@ -382,11 +387,12 @@ def test_a_package_from_git_is_updated_while_the_server_runs(client, kt, tmp_pat
     assert client.put(file, json=changed).status_code == 200
     upstream.write("creatures/gardener/config.yaml", "name: other\n")
     upstream.commit()
-    assert "local modifications" in client.post(update).json()["detail"]
-    assert client.get(file).json()["content"] == changed["content"]
-    assert client.put(file, json={"content": own["content"]}).status_code == 200
-    assert client.post(update).status_code == 200
+    notes = client.post(update).json()["notes"]
+    [note] = [one["text"] for one in notes if "yours is kept in" in one["text"]]
     assert client.get(file).json()["content"].strip() == "name: other"
+    kept = Path(note.partition("yours is kept in ")[2])
+    mine = (kept / "creatures" / "gardener" / "config.yaml").read_text(encoding="utf-8")
+    assert mine.split() == changed["content"].split()
 
     # An upstream that is gone: the answer says it, the package stays.
     upstream.root.rename(tmp_path / "moved")

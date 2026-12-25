@@ -1,18 +1,10 @@
-"""Unit tests for :mod:`kohakuterrarium.modules.subagent.runtime_builders`.
-
-Behavior-first: resolve_llm (re-exported from ``model_resolve``) inherits
-the parent on empty/sentinel models, resolves a known selector through the
-profile system, keeps the raw ``with_model`` override for bare AND raw
-``provider/model`` ids (OpenRouter/LiteLLM), and fails loud only on an
-unresolved ``@variations`` selector; build_compact_manager only builds when
-compaction is configured and wires the llm/config; build_plugin_manager /
-load_and_wrap_plugins handle the empty case.
-"""
+"""Which model, plugins and compaction the config of a sub-agent gives it."""
 
 import logging
 
 import pytest
 
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.modules.subagent import model_resolve
@@ -21,8 +13,6 @@ from kohakuterrarium.modules.subagent.model_resolve import resolve_subagent_llm
 from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
-    load_and_wrap_plugins,
-    resolve_llm,
 )
 
 
@@ -53,11 +43,6 @@ def _isolate_subagent_models(monkeypatch):
 
 
 class TestResolveLLM:
-    def test_resolve_llm_is_the_shared_resolver(self):
-        # The manager imports ``resolve_llm``; it must be the same
-        # canonical resolver so the two code paths never diverge.
-        assert resolve_llm is resolve_subagent_llm
-
     def test_empty_model_uses_exact_named_global_selector(self, monkeypatch):
         parent = _FakeLLM()
         selected = object()
@@ -69,7 +54,7 @@ class TestResolveLLM:
             model_resolve, "_create_from_profile", lambda profile: selected
         )
         cfg = SubAgentConfig(name="x", model=None)
-        assert resolve_llm(parent, cfg) is selected
+        assert resolve_subagent_llm(parent, cfg) is selected
         assert parent.with_model_calls == []
 
     def test_empty_model_inherits_when_named_global_missing(self, monkeypatch):
@@ -77,7 +62,7 @@ class TestResolveLLM:
         monkeypatch.setattr(model_resolve, "get_subagent_models", lambda: {})
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model=None)
-        assert resolve_llm(parent, cfg) is parent
+        assert resolve_subagent_llm(parent, cfg) is parent
         assert parent.with_model_calls == []
 
     def test_parent_sentinel_uses_named_global(self, monkeypatch):
@@ -91,21 +76,21 @@ class TestResolveLLM:
         )
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model="parent")
-        assert resolve_llm(parent, cfg) is selected
+        assert resolve_subagent_llm(parent, cfg) is selected
 
     def test_sentinel_model_inherits_parent(self, monkeypatch):
         _no_profiles(monkeypatch)
         parent = _FakeLLM()
         for sentinel in ("subagent-default", "inherit", "parent", "default"):
             cfg = SubAgentConfig(name="x", model=sentinel)
-            assert resolve_llm(parent, cfg) is parent
+            assert resolve_subagent_llm(parent, cfg) is parent
         assert parent.with_model_calls == []
 
     def test_whitespace_only_model_inherits_parent(self, monkeypatch):
         _no_profiles(monkeypatch)
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model="   ")
-        assert resolve_llm(parent, cfg) is parent
+        assert resolve_subagent_llm(parent, cfg) is parent
 
     def test_known_selector_resolves_through_profile_system(self, monkeypatch):
         # A selector that resolves is built from the resolved profile
@@ -127,7 +112,7 @@ class TestResolveLLM:
 
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model="anthropic/claude-opus-4.8")
-        out = resolve_llm(parent, cfg)
+        out = resolve_subagent_llm(parent, cfg)
         assert out is resolved_provider
         assert seen == {"get": "anthropic/claude-opus-4.8", "build": profile_obj}
         # The raw same-provider path must NOT run for a resolved profile.
@@ -139,7 +124,7 @@ class TestResolveLLM:
         _no_profiles(monkeypatch)
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model="my-raw-model-xyz")
-        resolved = resolve_llm(parent, cfg)
+        resolved = resolve_subagent_llm(parent, cfg)
         assert resolved is not parent
         assert resolved.model == "my-raw-model-xyz"
         assert parent.with_model_calls == ["my-raw-model-xyz"]
@@ -151,7 +136,7 @@ class TestResolveLLM:
         _no_profiles(monkeypatch)
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model="anthropic/claude-haiku-4.5")
-        resolved = resolve_llm(parent, cfg)
+        resolved = resolve_subagent_llm(parent, cfg)
         assert resolved is not parent
         assert resolved.model == "anthropic/claude-haiku-4.5"
         assert parent.with_model_calls == ["anthropic/claude-haiku-4.5"]
@@ -163,7 +148,7 @@ class TestResolveLLM:
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model="opus@reasoning=high")
         with pytest.raises(LLMNotConfiguredError, match="opus@reasoning=high"):
-            resolve_llm(parent, cfg)
+            resolve_subagent_llm(parent, cfg)
         # No silent inherit: the raw path is never reached.
         assert parent.with_model_calls == []
 
@@ -173,7 +158,7 @@ class TestResolveLLM:
         parent = _FakeLLM()
         cfg = SubAgentConfig(name="x", model="ghost-provider-xyz/ghost-model-123")
         with caplog.at_level(logging.WARNING):
-            out = resolve_llm(parent, cfg)
+            out = resolve_subagent_llm(parent, cfg)
         assert out.model == "ghost-provider-xyz/ghost-model-123"
         assert "profile not found" not in caplog.text.lower()
 
@@ -183,7 +168,7 @@ class TestResolveLLM:
         _no_profiles(monkeypatch)
         parent = _FakeLLM(fail_with_model=True)
         cfg = SubAgentConfig(name="x", model="bogus-model")
-        assert resolve_llm(parent, cfg) is parent
+        assert resolve_subagent_llm(parent, cfg) is parent
 
 
 class _ForkableLLM(_FakeLLM):
@@ -211,23 +196,19 @@ class TestSubAgentProviderFork:
         _no_profiles(monkeypatch)
         parent = _ForkableLLM()
         for sentinel in ("inherit", "parent", "default", "subagent-default"):
-            child = resolve_llm(parent, SubAgentConfig(name="x", model=sentinel))
+            child = resolve_subagent_llm(
+                parent, SubAgentConfig(name="x", model=sentinel)
+            )
             assert child is not parent and child.origin is parent
 
     def test_raw_model_override_is_forked_too(self, monkeypatch):
         _no_profiles(monkeypatch)
         parent = _ForkableLLM()
-        child = resolve_llm(parent, SubAgentConfig(name="x", model="raw-model"))
+        child = resolve_subagent_llm(
+            parent, SubAgentConfig(name="x", model="raw-model")
+        )
         assert child.model == "raw-model" and child.origin is not None
         assert child.origin is not parent
-
-    async def test_release_closes_only_forks(self):
-        parent = _ForkableLLM()
-        fork = parent.fork()
-        await model_resolve.release_forked_llm(fork)
-        await model_resolve.release_forked_llm(parent)
-        await model_resolve.release_forked_llm(object())
-        assert fork.closed and not parent.closed
 
 
 class TestBuildCompactManager:
@@ -257,11 +238,10 @@ class TestBuildCompactManager:
         assert cm._llm is llm
         assert cm._agent_name == "x"
 
-    def test_cooldown_alias_is_honoured(self):
-        # The config accepts either "cooldown" or "cooldown_seconds".
-        cfg = SubAgentConfig(name="x", compact={"cooldown": 5.0})
-        cm = build_compact_manager(cfg, _FakeLLM())
-        assert cm.config.cooldown_seconds == 5.0
+    def test_an_empty_key_keeps_the_default_of_a_sub_agent(self):
+        cfg = SubAgentConfig(name="x", compact={"threshold": None, "target": 0.3})
+        config = build_compact_manager(cfg, _FakeLLM()).config
+        assert (config.threshold, config.target) == (0.75, 0.3)
 
 
 class TestBuildPluginManager:
@@ -279,20 +259,11 @@ class TestBuildPluginManager:
             default_plugins=[],
         )
         loader = ModuleLoader(agent_path=None)
-        pm = build_plugin_manager(cfg, loader, [])
+        pm = build_plugin_manager(cfg, loader, [], init_plugins=init_plugins)
         names = [getattr(p, "name", "?") for p in pm._plugins]
         assert "budget" in names
 
-
-class TestLoadAndWrapPlugins:
-    async def test_falsy_plugin_manager_is_a_noop(self):
-        # A None / empty plugin manager → load_and_wrap_plugins returns
-        # immediately without touching the sub-agent.
-        await load_and_wrap_plugins(None, object(), _FakeLLM(), None)
-
-    async def test_empty_manager_is_a_noop(self):
-        from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-
-        empty = PluginManager()
-        # bool(empty) is False → early return, no on_load attempts.
-        await load_and_wrap_plugins(empty, object(), _FakeLLM(), None)
+    def test_plugins_that_nothing_loads_are_an_error(self):
+        cfg = SubAgentConfig(name="x", plugins=[{"name": "budget"}])
+        with pytest.raises(RuntimeError, match="nothing here loads them"):
+            build_plugin_manager(cfg, ModuleLoader(agent_path=None), [])

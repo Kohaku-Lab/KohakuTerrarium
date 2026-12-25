@@ -1,6 +1,7 @@
 /** Pictures of the creature's folder that a page names, as `data:` URLs. */
 
-import { isFilePath } from "@/features/chat/widgets/ktui/fileSource"
+import { isFilePath } from "@/features/chat/widgets/ktui/uiFiles"
+import { wholePicture } from "@/platform/links/smallPicture"
 
 const NAMED = /["'(=]\s*([^"'()<>\n]+?\.(?:png|jpe?g|gif|webp|svg|avif|bmp))(?=["')\s>])/gi
 
@@ -49,7 +50,9 @@ export function createPagePictures(media, mentions) {
     const found = await media.resolveImage(path)
     const { url, resourceId } = typeof found === "string" ? { url: found } : found
     try {
-      loaded[path] = url.startsWith("data:") ? url : await dataUrl(await (await fetch(url)).blob())
+      loaded[path] = url.startsWith("data:")
+        ? url
+        : await dataUrl(await (await fetch(wholePicture(url))).blob())
     } finally {
       if (resourceId) media.release(resourceId)
     }

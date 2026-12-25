@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.events import EventNotice, create_creature_output_event
 from kohakuterrarium.core.output_wiring import (
+    CIRCLE_NOTE,
+    CIRCLE_ROUNDS,
     NOTHING_SAID,
     ROOT_TARGET,
     OutputWiringEntry,
@@ -232,12 +234,16 @@ class TerrariumOutputWiringResolver:
         entries: list[OutputWiringEntry],
         note: str = "",
         failed: list[str] | None = None,
+        passed: dict[str, int] | None = None,
+        ends: bool = False,
     ) -> None:
         """Dispatch one event per entry into the resolved target's queue.
 
         The receiver reads the name of ``source``; the event has its id.
 
-        ``failed`` names the creatures whose turns failed on the way to this one.
+        ``failed`` names the creatures whose turns failed on the way to this one, and
+        ``passed`` how often each creature has passed something on along that way.
+        With ``ends`` none of these is woken again.
 
         A local target has the event when this returns; a remote one gets it
         from a task of its own. No turn of a target is awaited.
@@ -245,10 +251,19 @@ class TerrariumOutputWiringResolver:
         sender = self._creatures.get(source)
         shown = str(getattr(sender, "name", "") or source)
         unfinished = note
+        rounds = (passed or {}).get(source, 0)
         for entry in entries:
             silent = entry.with_content and not content.strip()
             note = unfinished or (NOTHING_SAID if silent else "")
             target_agent = self._resolve_target(entry.to, source=source)
+            to = entry.to
+            if target_agent is not None:
+                to = self._target_identity(to, target_agent)
+            if to in (passed or ()):
+                if ends:
+                    continue
+                if rounds >= CIRCLE_ROUNDS:
+                    note = f"{note} {CIRCLE_NOTE.format(round=rounds)}".strip()
             if target_agent is None:
                 # Cross-node fallback: a remote forwarder may know
                 # which peer hosts this name.  Only fires when an
@@ -286,6 +301,7 @@ class TerrariumOutputWiringResolver:
                                         "turn_index": turn_index,
                                         **({"note": note} if note else {}),
                                         **({"failed": failed} if failed else {}),
+                                        **({"passed": passed} if passed else {}),
                                     },
                                     "prompt_override": prompt_text,
                                 },
@@ -336,6 +352,7 @@ class TerrariumOutputWiringResolver:
                 prompt_override=prompt_text,
                 note=note,
                 failed=failed,
+                passed=passed,
             )
             event.context["source_name"] = shown
             event.notice = inbound_notice(

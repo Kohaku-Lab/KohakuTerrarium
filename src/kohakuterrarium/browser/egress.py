@@ -10,6 +10,10 @@ from kohakuterrarium.browser.policy import (
 )
 from kohakuterrarium.browser.proxy import EgressRecord
 
+SHARED_WITH_SANDBOX = (
+    "a creature in a sandbox works in this shared browser now, and none opens "
+    "KohakuTerrarium itself there meanwhile"
+)
 UNREACHABLE = {"upstream": "connect to", "resolve_failed": "resolve"}
 
 
@@ -35,7 +39,9 @@ def blocked_reason(record: EgressRecord, policy: NetworkPolicy) -> str:
         decision = policy.check_address(address, record.port)
         if decision:
             decision = policy.check_host(record.host, record.port)
-    return decision.reason if not decision.allowed else record.code
+    if not decision.allowed:
+        return decision.reason
+    return SHARED_WITH_SANDBOX if record.code == "own_server" else record.code
 
 
 def blocked_hops(records: list[EgressRecord], urls: list[str]) -> list[EgressRecord]:

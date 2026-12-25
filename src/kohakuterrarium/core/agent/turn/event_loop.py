@@ -14,15 +14,16 @@ from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
 )
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
-from kohakuterrarium.core.agent.turn.pictures import keep_waiting_pictures
+from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
+from kohakuterrarium.core.given.files import keep_waiting_given
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
+from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.context import declare_message_origin
-from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.event_inbox import (
     EventEnvelope,
     EventInbox,
-    TurnOutcome,
     keeps_own_turn,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
@@ -89,6 +90,8 @@ class AgentEventLoopMixin:
         self._startup_output = StartupOutput()
         # Live chat reply captures this agent still writes into.
         self._reply_captures: set[ReplyCapture] = set()
+        self._bg_dispatch_acks: dict[str, str] = {}
+        self._command_answers = CommandAnswers()
         # The single infinite event queue + its one consumer (queue-first
         # event system — see ``core/event_inbox.py`` + this module).
         self._event_inbox = EventInbox()
@@ -113,9 +116,6 @@ class AgentEventLoopMixin:
         self._consumer_quiescent = asyncio.Event()
         # Set when the consumer parks or ends and when awaited work changes.
         self._settle_wake = asyncio.Event()
-        self._bg_dispatch_acks: list[str] = []
-        self._commands_answered: list[str] = []
-        self._command_answers_given: set[tuple[str, str]] = set()
         self.trigger_manager = TriggerManager(
             self._process_event,
             post_event=self.post_event,
@@ -166,12 +166,13 @@ class AgentEventLoopMixin:
         active.append(capture)
         self.output_router.add_secondary(capture)
 
-    def _attach_folded_capture(self, capture: Any) -> None:
+    def _attach_folded_capture(self, capture: Any, *, joins: bool = True) -> None:
         if not isinstance(capture, ReplyCapture):
             return
         self._track_reply_capture(capture)
         capture.mark_queued()
-        self._join_active_turn(capture)
+        if joins:
+            self._join_active_turn(capture)
 
     def _attach_claimed_capture(self, capture: Any) -> None:
         if not isinstance(capture, ReplyCapture):
@@ -204,7 +205,7 @@ class AgentEventLoopMixin:
                 # scheduling hops; a fixed number of yields lets them share a turn.
                 for _ in range(0 if follows else _COALESCE_HOPS):
                     await asyncio.sleep(0)
-                await self._keep_waiting_pictures()
+                await self._keep_waiting_given()
                 if not self._running:
                     break
                 if not self._consumer_resume.is_set():
@@ -233,6 +234,7 @@ class AgentEventLoopMixin:
                 except Exception as e:
                     logger.error("Turn crashed in event consumer", exc_info=True)
                     self._record_rerun_execution_error(run[0].event, e)
+                    self._resolve_run(run, status="error")
                     self._reject_run(run, status="error")
                 turn_ended = True
         except asyncio.CancelledError:
@@ -245,8 +247,8 @@ class AgentEventLoopMixin:
         """Show that the creature waits for a model's service, or no longer does."""
         self.output_router.notify_activity(OUTAGE_ACTIVITY, "", {"outage": told})
 
-    async def _keep_waiting_pictures(self) -> None:
-        await keep_waiting_pictures(self._event_inbox, self.session_store)
+    async def _keep_waiting_given(self) -> None:
+        await keep_waiting_given(self._event_inbox, self.session_store)
 
     async def _run_turn_for_batch(self, run: list[EventEnvelope]) -> None:
         """Run ONE turn for a stackable run and resolve its futures.
@@ -254,43 +256,22 @@ class AgentEventLoopMixin:
         Captures (``run`` / ``run_stream`` / ``run_event`` / a chat reply)
         attach BEFORE the turn so they record it from the start and detach after.
         The turn mutex is held for the whole turn so ``stop()`` can join."""
-        run = [env for env in run if not env.withdrawn]
-        if not run:
-            return
         primary = run[0].event
         captures = [env.capture for env in run if env.capture is not None]
         completion = asyncio.get_running_loop().create_future()
         self._turn_completion = completion
         self._active_event_run = run
-        self._answered_events = 0
         self._active_event_captures = captures
-        interrupted = False
+        ending = TurnEnding()
         attached = False
         try:
-            if getattr(self, "_interrupt_finalizers", ()):
-                wakeup = self._interrupt_fence_wakeup
-                while not self._interrupt_finalizer_error:
-                    interrupted_by_user = bool(
-                        primary.context.get("interrupted_by_user")
-                    )
-                    if interrupted_by_user or any(env.withdrawn for env in run):
-                        for capture in captures:
-                            self._close_reply_capture(capture)
-                        self._resolve_run(
-                            run, status="interrupted", interrupted=interrupted_by_user
-                        )
-                        return
-                    if not self._interrupt_finalizers:
-                        break
-                    wakeup.clear()
-                    await wakeup.wait()
-            error = getattr(self, "_interrupt_finalizer_error", None)
-            if error:
-                reason = f"Interrupted job settlement failed: {error}"
-                for env in run:
-                    if env.future is not None and env.event.type == "user_input":
-                        env.event.context["settlement_error"] = reason
-                raise RuntimeError(reason)
+            self._prepare_processing_cycle(primary)
+            while self._interrupt_finalizers:
+                if any(env.withdrawn for env in run):
+                    self._reject_run(run, status="interrupted")
+                    return
+                self._interrupt_fence_wakeup.clear()
+                await self._interrupt_fence_wakeup.wait()
             for cap in captures:
                 if isinstance(cap, ReplyCapture):
                     self._track_reply_capture(cap)
@@ -310,21 +291,7 @@ class AgentEventLoopMixin:
                         self._reject_run(run, status="rejected")
                         return
                     self._startup_output.begin_turn(run)
-                    if not keeps_own_turn(primary):
-                        self._join_claimed(self._claim_foldable())
-                    events = [env.event for env in run]
-                    begun = len(events)
-                    await self._begin_batch(events)
-                    if not keeps_own_turn(primary):
-                        await self._take_late_arrivals(events)
-                    self._open_requests(events, begun)
-                    await self._process_batch_with_controller(events, self.controller)
-                    interrupted = bool(
-                        primary.context.get("interrupted_by_user")
-                    ) or any(env.withdrawn for env in run)
-                except Exception as exc:
-                    await self._tell_broken_turn(run, exc)
-                    raise
+                    ending = await self._run_turn(run)
                 finally:
                     self._startup_output.end_turn()
                     self._turn_lock_holder = None
@@ -343,6 +310,7 @@ class AgentEventLoopMixin:
                                 registry.discard(cap)
             self._active_event_run = None
             self._active_event_captures = None
+            self._schedule_waiting()
             if self._turn_completion is completion:
                 self._turn_completion = None
             if not completion.done():
@@ -352,26 +320,60 @@ class AgentEventLoopMixin:
             raise asyncio.CancelledError
         self._resolve_run(
             run,
-            status="interrupted" if interrupted else "ok",
+            status="interrupted" if ending.stopped else "ok",
             interrupted=bool(primary.context.get("interrupted_by_user")),
         )
 
-    async def _tell_broken_turn(self, run: list[EventEnvelope], exc: Exception) -> None:
+    async def _run_turn(self, run: list[EventEnvelope]) -> TurnEnding:
+        """Open the turn of ``run``, run its rounds and end it.
+
+        A fault outside the rounds is raised once everybody has heard of the end."""
+        primary = run[0].event
+        joins = not (run[0].alone or keeps_own_turn(primary))
+        fault = None
+        try:
+            if joins:
+                self._join_claimed(self._claim_foldable())
+            events = [env.event for env in run]
+            begun = len(events)
+            await self._begin_batch(events)
+            if joins:
+                await self._take_late_arrivals(events)
+            self._open_requests(events, begun)
+            ending = await self._process_batch_with_controller(events, self.controller)
+        except Exception as exc:
+            fault = exc
+            ending = await self._break_off(run, exc)
+        try:
+            await self._finalize_processing(primary, ending)
+        except Exception as exc:
+            if fault is None:
+                fault = exc
+                self._tell_fault(exc)
+        if fault is not None:
+            raise fault
+        return ending
+
+    async def _break_off(self, run: list[EventEnvelope], exc: Exception) -> TurnEnding:
         """Keep the events of a turn that broke outside its rounds, and say why."""
-        error_type, error = type(exc).__name__, fault_text(exc)
         try:
             if not self._events_told:
                 for env in run:
                     await self.controller.push_event(env.event)
             await self._keep_unread(self.controller)
-            self.output_router.notify_activity(
-                "processing_error",
-                f"[{error_type}] {error}",
-                metadata={"error_type": error_type, "error": error},
-            )
-            await self.output_router.emit(OutputEvent(type="processing_end"))
         except Exception:
-            logger.error("Broken turn not told in full", exc_info=True)
+            logger.error("Events of a broken turn not kept", exc_info=True)
+        return TurnEnding(publish_content=False, failure=self._tell_fault(exc))
+
+    def _tell_fault(self, exc: Exception) -> str:
+        """Show ``exc`` as what broke the turn; its text for those who wait."""
+        error_type, error = type(exc).__name__, fault_text(exc)
+        self.output_router.notify_activity(
+            "processing_error",
+            f"[{error_type}] {error}",
+            metadata={"error_type": error_type, "error": error},
+        )
+        return f"{error_type}: {error}"
 
     async def _keep_unread(self, controller) -> None:
         """Put what the turn took and no request carried into the conversation."""
@@ -381,13 +383,13 @@ class AgentEventLoopMixin:
 
     async def _take_late_arrivals(self, events: list[TriggerEvent]) -> None:
         """Add what arrived while the turn was opening to its first model call."""
-        await self._keep_waiting_pictures()
+        await self._keep_waiting_given()
         while claimed := self._claim_foldable():
             self._join_claimed(claimed)
             late = [env.event for env in claimed]
             events.extend(late)
             await self._show_claimed(late)
-            await self._keep_waiting_pictures()
+            await self._keep_waiting_given()
 
     def _resolve_run(
         self, run: list[EventEnvelope], *, status: str, interrupted: bool = False
@@ -398,34 +400,21 @@ class AgentEventLoopMixin:
         the rest folded. Capture-based callers build their ``TurnResult``
         from their own capture and read only ``status`` + interrupt here."""
         for idx, env in enumerate(run):
-            fut = env.future
-            if fut is None or fut.done():
-                continue
-            fut.set_result(
-                TurnOutcome(
-                    status=status,
-                    was_primary=(idx == 0),
-                    interrupted_by_user=interrupted,
-                )
-            )
+            env.resolve(status, was_primary=idx == 0, interrupted_by_user=interrupted)
 
     def _reject_run(
         self, run: list[EventEnvelope], *, status: str = "rejected"
     ) -> None:
         """Resolve a run's futures as non-primary rejection (stop / crash)."""
         for env in run:
-            fut = env.future
-            if fut is not None and not fut.done():
-                fut.set_result(TurnOutcome(status=status, was_primary=False))
+            env.resolve(status)
             self._close_reply_capture(env.capture)
 
     def _drain_and_reject_inbox(self) -> None:
         """On consumer exit, reject every leftover awaiting future so no
         ``run`` / ``run_event`` caller hangs after the agent stopped."""
         for env in self._event_inbox.drain_all():
-            fut = env.future
-            if fut is not None and not fut.done():
-                fut.set_result(TurnOutcome(status="rejected", was_primary=False))
+            env.resolve("rejected")
         self._close_all_reply_captures()
 
     async def _begin_batch(self, events: list) -> None:
@@ -534,17 +523,13 @@ class AgentEventLoopMixin:
         labels: list[str] = []
         kinds: set[str] = set()
         for evt in events:
-            if evt.type not in ("tool_complete", "subagent_output"):
+            if evt.type != EventType.TOOL_COMPLETE:
                 continue
             job_id = getattr(evt, "job_id", "") or ""
             if not job_id:
                 continue
-            kind = (
-                "subagent"
-                if evt.type == "subagent_output" or job_id.startswith("agent_")
-                else "tool"
-            )
-            _, label = _make_job_label(job_id)
+            kind = "subagent" if job_id.startswith("agent_") else "tool"
+            _, label = make_job_label(job_id)
             jobs.append({"job_id": job_id, "kind": kind, "label": label})
             labels.append(label)
             kinds.add(kind)
@@ -605,17 +590,11 @@ class AgentEventLoopMixin:
         turn_index, branch_id, _ = output_turn(self)
         if not isinstance(turn_index, int) or not isinstance(branch_id, int):
             return {}
-        pure_feedback = bool(events) and all(
-            getattr(evt, "type", None) == "tool_complete" for evt in events
-        )
-        carries_results = any(
-            getattr(evt, "type", None) in {"tool_complete", "subagent_output"}
-            for evt in events
-        )
+        kinds = {event.type == EventType.TOOL_COMPLETE for event in events}
         return {
             "turn_index": turn_index,
             "branch_id": branch_id,
-            "origin_known": pure_feedback or not carries_results,
+            "origin_known": len(kinds) < 2,
             **inbound_metadata(events),
         }
 
@@ -633,15 +612,15 @@ class AgentEventLoopMixin:
             str(exc),
         )
 
-    async def _process_batch_with_controller(self, events: list, controller) -> None:
+    async def _process_batch_with_controller(
+        self, events: list, controller
+    ) -> TurnEnding:
         """Push the whole stackable run to the controller (one combined
         ``role=user`` message) and drive the controller loop. Cancellable
         via ``interrupt()``."""
         primary = events[0]
-        self._clear_rerun_execution_error(primary)
         self._bind_deferred_model()
         await self._renew_model_access()
-        self._prepare_processing_cycle(primary, controller)
         # The controller turns this batch into one user message; declare the
         # branch it is written on so a later compaction can attribute its text.
         declare_message_origin(controller, self._message_origin(events))
@@ -658,20 +637,16 @@ class AgentEventLoopMixin:
         if primary.type.startswith("drive_"):
             self._notify_drive_turn(primary)
 
-        # A stop that came while the turn was opening holds for its first round.
-        if primary.context.get("interrupted_by_user") or any(
-            env.withdrawn for env in getattr(self, "_active_event_run", None) or []
-        ):
-            self._interrupt_active_turn()
         said = SpokenText()
         loop_task = asyncio.create_task(self._run_controller_loop(controller, said))
         self._processing_task = loop_task
-        model_failed = response_stream_failed = False
+        stopped = model_failed = response_stream_failed = False
         failure = ""
         try:
             await loop_task
         except asyncio.CancelledError:
             logger.info("Processing cancelled by interrupt")
+            stopped = True
             self._tell_interrupted()
         except Exception as e:
             model_failed = e is controller.model_fault
@@ -714,19 +689,23 @@ class AgentEventLoopMixin:
             try:
                 await self._processing_task
             except asyncio.CancelledError:
+                stopped = True
                 self._tell_interrupted()
             finally:
                 self._processing_task = None
-        if self._interrupt_requested and not any(
-            env.withdrawn for env in getattr(self, "_active_event_run", None) or []
-        ):
-            primary.context["interrupted_by_user"] = True
         if self._turn_stopped:
             primary.context["turn_stopped"] = self._turn_stopped
-        await self._finalize_processing(
-            primary,
-            controller,
+        return TurnEnding(
             said.text,
             publish_content=not response_stream_failed,
             failure=failure,
+            stopped=self._note_stopped(primary, stopped),
         )
+
+    def _note_stopped(self, primary: TriggerEvent, stopped: bool) -> bool:
+        """Whether the turn was cut short; ``primary`` keeps that the user did it."""
+        if self._interrupt_requested and not any(
+            env.withdrawn for env in self._active_event_run or ()
+        ):
+            primary.context["interrupted_by_user"] = True
+        return stopped or self._interrupt_requested

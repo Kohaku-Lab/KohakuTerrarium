@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.options import (
     parse,
     shown,
 )
+from kohakuterrarium.builtins.module_words import ModuleWords
 
 WORDS = {"type": "list", "item_type": "string"}
 
@@ -58,7 +59,24 @@ def test_emptied_is_the_default():
 
 
 def test_a_choice_without_a_value_can_stay_without_one():
-    made = field("mode", {"type": "enum", "values": ["a", "b"]}, None)
-    assert made["options"] == ["", "a", "b"] and made["value"] == ""
-    switch = field("mode", {"type": "bool"}, True)["options"]
+    own = ModuleWords({"type": "plugin", "name": "of-a-package"}, "zh-TW")
+    first, *others = field("mode", {"type": "enum", "values": ["a", "b"]}, None, own)[
+        "options"
+    ]
+    assert first == "" and [o["value"] for o in others] == ["a", "b"]
+    switch = field("mode", {"type": "bool"}, True, own)["options"]
     assert [o["value"] for o in switch] == ["on", "off"]
+
+
+def test_a_choice_is_shown_in_the_language_and_kept_as_it_is():
+    spec = {"type": "enum", "values": ["none", "duckduckgo"], "doc": "What then."}
+    search = {"type": "tool", "name": "web_search"}
+    english, chinese = (
+        field("fallback", spec, "none", ModuleWords(search, language))
+        for language in ("en", "zh-TW")
+    )
+    assert chinese["name"] == "fallback" and chinese["value"] == "none"
+    assert [o["value"] for o in chinese["options"]] == spec["values"]
+    for part in ("label", "hint"):
+        assert chinese[part] != english[part]
+    assert chinese["options"][0]["label"] != english["options"][0]["label"]

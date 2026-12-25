@@ -11,7 +11,7 @@ tags:
 
 MCP 服务器让外部 MCP 客户端使用本机上已注册工作区中的 KT 能力。客户端可以直接调用文件与命令工具，也可以按需把任务委派给本地生物或一次性子代理。仅使用直接工具时，不会创建生物，也不会启动本地模型。
 
-`kt mcp-serve` 在每个 KT 配置环境中管理一个**统一端点**：一个后台进程、一个具备验证机制的 Streamable HTTP 端点，以及选用的托管 ngrok 或 Cloudflare 隧道。你在这个端点上注册一个或多个工作区，客户端通过 `workspace_id` 选择要操作的目录。本指南介绍的是「让外部客户端调用 KT」；若要让生物调用其他 MCP 服务器，请阅读 [MCP 客户端配置](mcp.md)。
+`kt mcp-serve` 在每个 KT 配置环境中管理一个**统一端点**：一个后台进程、一个具备验证机制的 Streamable HTTP 端点，以及选用的托管 ngrok 或 Cloudflare 隧道。你在这个端点上注册一个或多个工作区，客户端通过 `workspace_id` 选择要操作的目录。本指南介绍的是“让外部客户端调用 KT”；若要让生物调用其他 MCP 服务器，请阅读 [MCP 客户端配置](mcp.md)。
 
 > **开放前请确认权限范围。** 默认工具包含文件写入和命令执行；工作区是默认执行目录，**不是沙箱**。完整连接 URL 含访问密钥，持有它即可访问该端点上**所有已注册的工作区**，应当按凭据保管。详细说明见 [访问与隔离边界](#访问与隔离边界)。
 
@@ -19,7 +19,7 @@ MCP 服务器让外部 MCP 客户端使用本机上已注册工作区中的 KT �
 
 ## 在哪里设置
 
-网页上用按钮就能做到同样的事，而且每个 agent 各自登录：[让 agent 使用这台电脑](use-from-outside.md#让-agent-使用这台电脑)。反过来，让生物调用 MCP 服务器的工具，见 [MCP](mcp.md)。
+网页上用按钮就能做到同样的事，而且每个 Agent 各自登录：[让 Agent 使用这台电脑](use-from-outside.md#让-agent-使用这台电脑)。反过来，让生物调用 MCP 服务器的工具，见 [MCP](mcp.md)。
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
@@ -42,7 +42,7 @@ cd ./my-project
 kt mcp-serve start
 ```
 
-它会在 Cloudflare 开启一个临时网址，把这个目录注册为工作区，等到网址真的有响应，再显示要粘贴的完整 URL。第一次运行时，KT 会先询问能不能从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并检查它的指纹；没有终端可以回答时，用 `--download` 表示同意。已经安装的 `cloudflared` 会直接使用。
+它会在 Cloudflare 开启一个临时网址，把这个目录注册为工作区，等到网址真的有响应，再显示要粘贴的完整 URL。第一次运行时，KT 会从 GitHub 下载 Cloudflare 的程序 `cloudflared`，并检查它的指纹。已经安装的 `cloudflared` 会直接使用。
 
 URL 的形式为 `https://four-random-words-here.trycloudflare.com/mcp/<密钥>`。**每次启动的网址和密钥都是新的**，运行 `kt mcp-serve restart` 之后，以及 `cloudflared` 必须自行重新启动时也一样。这时要在 ChatGPT 中换上新的 URL；`kt mcp-serve url` 会显示当前的 URL。Cloudflare 不保证这种网址一直可用。
 
@@ -54,7 +54,7 @@ kt mcp-serve start --temporary
 
 ### 在 ChatGPT 中
 
-1. 打开 [Plugins](https://chatgpt.com/plugins)，点加号按钮，再选 **Add custom MCP server**。
+1. 打开 [插件](https://chatgpt.com/plugins)，点加号按钮，再选 **Add custom MCP server**。
 2. 输入名称。在 **Connection** 下方的 **Server URL** 粘贴命令行显示的完整 URL。认证方式选 **No authentication**：密钥已经在 URL 里。
 3. 阅读警告，点 **I understand and want to continue**，再点 **Create as a plugin**，然后安装这个插件。
 4. 在对话的输入框输入 `@`，选择这个插件，然后提出要求，例如：“调用 `workspaces`，再显示 `my-project` 的 `tree`。”
@@ -136,7 +136,7 @@ OpenAI 的 [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/sec
 | --- | --- | --- |
 | `cloudflare-quick` | 不需要准备，适合先试试。[临时网址](#先试试临时网址)，每次启动都是新的 | 询问后取得 `cloudflared`，并启动、监督和回收它 |
 | `ngrok` | 已安装并配置认证的 ngrok、账号和固定 HTTPS 域名 | 启动、监督和回收 ngrok 隧道进程 |
-| `cloudflare-fixed`，也可写成 `cloudflare` | 已安装的 cloudflared、一个本机管理的隧道（locally managed tunnel）、它的 UUID 与凭证文件，以及指向该隧道的固定主机名称 | 生成专用的本机 ingress 配置，并监督 cloudflared |
+| `cloudflare-fixed`，也可写成 `cloudflare` | 已安装的 cloudflared、一个本机管理的隧道（locally managed tunnel）、它的 UUID 与凭据文件，以及指向该隧道的固定主机名称 | 生成专用的本机 ingress 配置，并监督 cloudflared |
 | `external` | 自行维护的稳定 HTTPS 入口，并将请求转发到本机回环端口 | 只管理本地 MCP 服务，不启动或停止外部隧道 |
 | `openai` | OpenAI 的 `tunnel-client`，以及在 OpenAI 创建的隧道与密钥；只供 ChatGPT 与其他 OpenAI 产品使用。见 [OpenAI 自己的隧道](#不需要公开网址openai-自己的隧道) | 启动、监督和回收 `tunnel-client` |
 
@@ -153,18 +153,18 @@ kt mcp-serve setup --non-interactive --probe-proxy http://127.0.0.1:7897
 kt mcp-serve restart
 ```
 
-只接受回环地址 `127.0.0.1` 或 `[::1]` 上的 `http` 代理，端口不能为零，也不能带凭证。代理会收到对公开主机名称的 CONNECT 请求，TLS 仍然启用；MCP 路径含有密钥，所以只使用受信任的代理与受信任的 TLS 根凭证。这只影响就绪检查，不影响客户端流量或隧道连接。`--clear-probe-proxy` 恢复直接检查。重启后变更才生效。检查通过只证明从所配置的检查路径可以连到，不代表每个客户端网络都可以。较旧的 KT 版本读不了已保存的代理配置：降级之前先清除它，并用这个版本重启。
+只接受回环地址 `127.0.0.1` 或 `[::1]` 上的 `http` 代理，端口不能为零，也不能带凭据。代理会收到对公开主机名称的 CONNECT 请求，TLS 仍然启用；MCP 路径含有密钥，所以只使用受信任的代理与受信任的 TLS 根凭据。这只影响就绪检查，不影响客户端流量或隧道连接。`--clear-probe-proxy` 恢复直接检查。重启后变更才生效。检查通过只证明从所配置的检查路径可以连到，不代表每个客户端网络都可以。较旧的 KT 版本读不了已保存的代理配置：降级之前先清除它，并用这个版本重启。
 
 ### Cloudflare 本机管理的隧道
 
-安装 `cloudflared`，依 [Cloudflare 的说明](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/) 登录并创建本机管理的隧道。为固定主机名称创建 DNS 路由，并记下隧道 UUID 与生成的凭证文件。KT 不会创建隧道或 DNS 记录，也不管理远程配置的隧道。Quick Tunnel 是 `cloudflare-quick` 模式。
+安装 `cloudflared`，依 [Cloudflare 的说明](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/) 登录并创建本机管理的隧道。为固定主机名称创建 DNS 路由，并记下隧道 UUID 与生成的凭据文件。KT 不会创建隧道或 DNS 记录，也不管理远程配置的隧道。Quick Tunnel 是 `cloudflare-quick` 模式。
 
 ```powershell
 kt mcp-serve setup --non-interactive --mode cloudflare-fixed --origin https://mcp.example.com --port 9876 --cloudflare-tunnel-id 01234567-89ab-cdef-0123-456789abcdef --cloudflare-credentials C:/path/to/credentials.json
 kt mcp-serve start
 ```
 
-可执行文件不在 PATH 上时使用 `--cloudflared-bin`。KT 为所配置的主机名称与 `http://127.0.0.1:<port>` 写入自己的 ingress 配置，不会修改你既有的 cloudflared YAML。更改 KT 的端口后，运行 `kt mcp-serve restart` 为新实例重新生成路由。隧道凭证文件与 MCP URL 都要当作密钥保护。访问策略或防火墙必须同时允许 MCP 客户端与 KT 的公网就绪检查。请为这个端点使用专用的隧道：KT 的连接器对其他主机名称返回 404，与其他服务或配置不同的连接器共享隧道，会干扰送往它们的流量。同一隧道有多个连接器时，它们通往这个端点的路由必须一致。较旧的 KT 版本读不了已保存的 Cloudflare 模式端点；降级之前先切换回它支持的模式。
+可执行文件不在 PATH 上时使用 `--cloudflared-bin`。KT 为所配置的主机名称与 `http://127.0.0.1:<port>` 写入自己的 ingress 配置，不会修改你既有的 cloudflared YAML。更改 KT 的端口后，运行 `kt mcp-serve restart` 为新实例重新生成路由。隧道凭据文件与 MCP URL 都要当作密钥保护。访问策略或防火墙必须同时允许 MCP 客户端与 KT 的公网就绪检查。请为这个端点使用专用的隧道：KT 的连接器对其他主机名称返回 404，与其他服务或配置不同的连接器共享隧道，会干扰送往它们的流量。同一隧道有多个连接器时，它们通往这个端点的路由必须一致。较旧的 KT 版本读不了已保存的 Cloudflare 模式端点；降级之前先切换回它支持的模式。
 
 ### 配置、注册工作区并启动
 
@@ -177,9 +177,9 @@ kt mcp-serve start
 kt mcp-serve url
 ```
 
-`setup` 打开交互式设置向导，依序选择入口（按各自需要什么列出）、公网 origin（临时网址与 OpenAI 的隧道不需要）、本机端口、选用的 MCP 工具配置文件，以及所选隧道的可执行文件与它的配置文件或凭证。首次只使用默认工具时，可以不指定工具配置文件。保存前会显示变更摘要并要求确认；在向导中取消或输入结束（EOF）不会改动原配置。
+`setup` 打开交互式设置向导，依序选择入口（按各自需要什么列出）、公网 origin（临时网址与 OpenAI 的隧道不需要）、本机端口、选用的 MCP 工具配置文件，以及所选隧道的可执行文件与它的配置文件或凭据。首次只使用默认工具时，可以不指定工具配置文件。保存前会显示变更摘要并要求确认；在向导中取消或输入结束（EOF）不会改动原配置。
 
-**`setup` 只保存端点配置。** 它不会注册工作区、启动服务、安装隧道软件、注册账户、创建隧道或 DNS 路由、分配域名或测试公开连通性。保存前会检查本机依赖项；各项检查的时机见 [命令参数与非交互使用](#命令参数与非交互使用)。
+**`setup` 只保存端点配置。** 它不会注册工作区、启动服务、安装隧道软件、注册账号、创建隧道或 DNS 路由、分配域名或测试公开连通性。保存前会检查本机依赖项；各项检查的时机见 [命令参数与非交互使用](#命令参数与非交互使用)。
 
 `workspace add` 以 `myproject` 为名称注册一个已存在的目录，客户端之后用这个名称作为 `workspace_id`。可以注册多个工作区；详细规则见 [注册与管理工作区](#注册与管理工作区)。`start` 会自动注册运行时所在的目录，所以在项目目录里可以省略这条命令。没有注册任何工作区时，端点也能启动，但客户端除了 `workspaces` 以外没有可操作的目录。
 
@@ -208,8 +208,8 @@ kt mcp-serve url
 ```powershell
 kt mcp-serve start
 kt mcp-serve status
-kt mcp-serve url
 kt mcp-serve restart
+kt mcp-serve url
 kt mcp-serve stop
 ```
 
@@ -262,9 +262,9 @@ kt mcp-serve status --json
 
 ### 两个程序用同一个网址
 
-KT 的网页（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以设置成同一个固定网址：你在 Cloudflare 的域名、ngrok 网址，或 OpenAI 的隧道。两边都照样启动，而且只要另一边还在，各自都会说明：这里是 `start` 和 `status`，网页则在 **设置 → 在外面使用**。只会查看同一个 KT 文件夹，变动会在几秒内显示。
+KT 的网页（[在外面使用](use-from-outside.md)）和 `kt mcp-serve` 可以设置成同一个固定网址：你在 Cloudflare 的域名、ngrok 网址，或 OpenAI 的隧道。两边都照样启动，而且只要另一边还在，各自都会说明：这里是 `start` 和 `status`，网页则在 **设置 → 手机与远程**。只会查看同一个 KT 文件夹，变动会在几秒内显示。
 
-- **Cloudflare 和 OpenAI** 可能把每个请求送到两者中的任何一个，所以 agent 可能碰到它没预期的文件夹或登录，网址检查也可能偶尔失败。
+- **Cloudflare 和 OpenAI** 可能把每个请求送到两者中的任何一个，所以 Agent 可能碰到它没预期的文件夹或登录，网址检查也可能偶尔失败。
 - **ngrok** 只会把网址连到其中一个；另一个会被拒绝，直到前一个停止。
 
 请停止不需要的那一个：`kt mcp-serve stop`，或在网页上按 **关闭**。要同时使用两者，请让它们各用一个网址。
@@ -314,7 +314,7 @@ kt mcp-serve workspace remove myproject
 
 客户端先调用 `workspaces` 获取已注册的名称。除 `workspaces` 外，每个工具都必须带上 `workspace_id` 参数；缺少或名称未知时，调用会返回错误并提示先调用 `workspaces`。
 
-不指定工具配置文件时，每个工作区提供九个直接工具：`read`、`write`、`edit`、`multi_edit`、`glob`、`grep`、`tree`、`bash` 和 `python`，工作区目录是它们的默认工作目录。
+不指定工具配置文件时，每个工作区提供九个直接工具：`read`、`write`、`edit`、`multi_edit`、`glob`、`grep`、`tree`、`bash` 和 `python`，工作区目录是它们的默认工作文件夹。
 
 前台调用返回 KT Executor 的 `job_id`、输出、错误、退出码和元数据，并附带 `workspace_id`、`instance_id` 和 `server_instance_id`。`job_id` 标识该工作区中的一次执行，后续查询、等待或取消都使用该 ID 和同一个 `workspace_id`，不需要重新执行原操作。
 
@@ -406,7 +406,7 @@ MCP 工具配置顶层不接受 `workspace`、控制器通知设置、LLM 配置
 
 直接工具的执行插件使用常规 `name`、`type`、`module`、`class` 和 `options` 配置，只支持执行侧能力：加载与卸载、分发、执行前后钩子、运行时服务和转后台。插件在端点启动时统一校验，加载失败会中止启动；之后每个工作区加载运行时时还会各自实例化插件，此时失败会使该工作区进入 `unavailable` 状态。覆盖 LLM、Agent 生命周期、事件、compact、提示词、可见性、命令或终止钩子的插件会被拒绝。
 
-这些插件在运行时能获取的上下文只有工作目录、名称和实例 ID，没有宿主 Agent、Controller、会话持久化、模型切换或子代理创建能力。自定义插件需要遵守此约定；插件属于受信任的本地代码。这里的限制针对直接工具运行时，不替代委派目标自己的插件配置。
+这些插件在运行时能获取的上下文只有工作文件夹、名称和实例 ID，没有宿主 Agent、控制器、会话持久化、模型切换或子代理创建能力。自定义插件需要遵守此约定；插件属于受信任的本地代码。这里的限制针对直接工具运行时，不替代委派目标自己的插件配置。
 
 ## 委派给本地生物或子代理
 
@@ -479,7 +479,7 @@ plugins: []
 | `delegation_history` | 分页读取会话活动或当前公开对话快照 |
 | `delegation_close` | 停止并关闭本服务器拥有的会话，保留可读历史 |
 
-委派实例以所选工作区为工作目录，会话属于该工作区的运行时，只能用同一个 `workspace_id` 访问。一次典型的生物委派流程如下。以下是 MCP 工具调用示意，不是终端命令：
+委派实例以所选工作区为工作文件夹，会话属于该工作区的运行时，只能用同一个 `workspace_id` 访问。一次典型的生物委派流程如下。以下是 MCP 工具调用示意，不是终端命令：
 
 1. 调用 `delegation_targets(workspace_id="myproject")`，选择目标别名。
 2. 调用 `delegate(workspace_id="myproject", target="coder", prompt="调查失败的测试")`，保存返回的 `job_id` 和 `session_id`。前者标识本次执行，后者标识对话；提交在模型执行前返回。
@@ -503,7 +503,7 @@ plugins: []
 | 执行 `delegation_close` | 停止并关闭指定会话，保留可读历史 | 已关闭会话不能续接 |
 | 移除工作区或停止 MCP 服务器 | 取消所属任务，结束相关会话的生命周期 | 不自动恢复任务或会话，旧 MCP 句柄不再有效 |
 
-> 对**已完成任务**调用 `job_cancel` 不会产生效果。要停止生物会话中剩余的后台工作，应使用 `delegation_close`。取消不会回滚文件修改，也不承诺回收任意脱离 KT 管理的操作系统进程。
+> 对**已完成任务**调用 `job_cancel` 不会产生效果。要停止生物会话中剩余的后台工作，应使用 `delegation_close`。取消不会复原改过的文件；已经脱离 KT 管理的进程也不一定会停止。
 
 取消生物后，显式续接同一个、本服务器拥有的会话，会从已持久化的会话文件重建运行时（见 [查看历史与会话生命周期](#查看历史与会话生命周期)）。这与“关闭会话”或“重启服务器”不同，不应混为一谈。
 
@@ -547,7 +547,7 @@ kt mcp-serve start
 
 启动时，端点配置和工具配置的内容会一起写入绑定运行标识的私密 `active.json` 快照。当前实例及其所有隧道重试、以及之后才加载的工作区运行时，都使用这份快照，不会在运行中途采用待生效配置。修改工具配置文件后，`tools_revision` 的差异会出现在 `pending_changes` 中；重启后才生效。
 
-**快照不包含委派目标定义、ngrok 配置文件、Cloudflare 凭证文件与 OpenAI 密钥文件的内容。** 委派目标定义在委派实例创建时读取，修改后影响新创建的实例；隧道的配置文件或凭证文件变更后，可能影响下一次隧道重试。状态比较不侦测这些文件的内容。
+**快照不包含委派目标定义、ngrok 配置文件、Cloudflare 凭据文件与 OpenAI 密钥文件的内容。** 委派目标定义在委派实例创建时读取，修改后影响新创建的实例；隧道的配置文件或凭据文件变更后，可能影响下一次隧道重试。状态比较不检测这些文件的内容。
 
 ### 并发修改
 
@@ -604,7 +604,7 @@ kt mcp-serve url
 
 同一工作区的所有已认证客户端共享该工作区的读取记录、任务，以及委派会话与历史的访问权限。不要把不同客户端或不同对话当作权限隔离边界。
 
-委派实例以所选工作区为工作目录，不同对话共享目录中的文件，不创建 worktree 或文件系统隔离。MCP 不额外增加路径限制；委派目标的工具、插件和自动触发器遵循目标配置，**不受直接 MCP 工具白名单及其策略约束**。需要的运行限制和沙箱策略应配置在目标定义及其插件中。
+委派实例以所选工作区为工作文件夹，不同对话共享目录中的文件，不创建 worktree 或文件系统隔离。MCP 不额外增加路径限制；委派目标的工具、插件和自动触发器遵循目标配置，**不受直接 MCP 工具白名单及其策略约束**。需要的运行限制和沙箱策略应配置在目标定义及其插件中。
 
 HTTPS 隧道在服务商处终止 TLS，不应假设服务商无法看到明文。
 
@@ -643,7 +643,7 @@ kt mcp-serve url
 | 命令 | 主要参数 |
 | --- | --- |
 | `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--tunnel-client-bin`、`--openai-tunnel-id`、`--openai-key-file`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
-| `start` / `restart` | `--wait`，仅控制启动等待；`--download`，不询问就下载临时网址需要的 `cloudflared`；`start` 还有 `--temporary`。不接受上述配置参数 |
+| `start` / `restart` | `--wait`，仅控制启动等待；`start` 还有 `--temporary`。不接受上述配置参数 |
 | `url` | `--configured`，获取下一次启动使用的 URL。`openai` 模式下改为显示要选择的隧道 |
 | `rotate` | 无专用参数；仅在服务停止时替换密钥，保留其他设置 |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` 支持 `--force` |
@@ -670,7 +670,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 使用 `--json` 时，出错的命令输出 `{"error": "..."}`。
 
-保存前会检查 origin 与本机依赖项：解析工具配置、确认能找到所选的托管隧道可执行文件、确认明确指定的 ngrok 配置文件可读取，确认 Cloudflare 凭证与隧道 UUID 相符，以及确认 OpenAI 密钥文件以纯文本存放一把密钥。ngrok 配置文件的内容由 ngrok 在启动时验证，本机端口是否被占用也在启动时检查。
+保存前会检查 origin 与本机依赖项：解析工具配置、确认能找到所选的托管隧道可执行文件、确认明确指定的 ngrok 配置文件可读取，确认 Cloudflare 凭据与隧道 UUID 相符，以及确认 OpenAI 密钥文件以纯文本存放一把密钥。ngrok 配置文件的内容由 ngrok 在启动时验证，本机端口是否被占用也在启动时检查。
 
 ### 进程与隧道恢复机制
 
@@ -678,7 +678,7 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 公开连接故障不会触发随机域名回退，也不会创建新的工具实例。只有临时网址会在它的 `cloudflared` 结束时换成另一个；任务与会话不受影响。托管隧道结束后会以 1–30 秒的有界退避重试；仍在运行的隧道自行处理网络重连。监督进程会定期检查公开端点的实例身份，不下载任务内容。
 
-ngrok 子进程不继承 HTTP 代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道 token 或凭证环境变量；`tunnel-client` 保留连往 OpenAI 的代理，但不从环境继承密钥、目标或监听地址。系统代理不会更改。归属管线让隧道守护进程能在监督进程意外结束时回收自己的子进程。
+ngrok 子进程不继承 HTTP 代理环境变量；cloudflared 保留它们，但不继承会冲突的隧道令牌或凭据环境变量；`tunnel-client` 保留连往 OpenAI 的代理，但不从环境继承密钥、目标或监听地址。系统代理不会更改。归属管线让隧道守护进程能在监督进程意外结束时回收自己的子进程。
 
 Windows 上短暂占用文件的读取者可能延迟状态文件的原子更新。此类诊断写入失败不会停止工具执行；运行状态超过 30 秒未更新时会显示为 `unresponsive`，而仍被持有的归属锁会阻止重复启动。
 
@@ -698,6 +698,6 @@ Windows 上短暂占用文件的读取者可能延迟状态文件的原子更新
 ## 参阅
 
 - [MCP 客户端配置](mcp.md)：将外部 MCP 工具接入生物。
-- [生物配置](creatures.md)：定义本地委派目标。
+- [做一只生物](creatures.md)：定义本地委派目标。
 - [子代理](sub-agents.md)：子代理能力与配置。
 - [反向代理部署](deployment-reverse-proxy.md)：维护外部 HTTPS 入口。

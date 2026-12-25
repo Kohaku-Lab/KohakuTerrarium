@@ -1031,6 +1031,16 @@ class TestGetAllEvents:
         finally:
             s.close()
 
+    def test_a_clock_set_back_mixes_nothing(self, tmp_path):
+        s = _store(tmp_path)
+        try:
+            for agent, ts in [("a", 100), ("b", 101), ("a", 7200), ("a", 102)]:
+                s.append_event(agent, "x", {"ts": float(ts), "said": f"{agent} {ts}"})
+            said = [evt["said"] for _, evt in s.get_all_events()]
+            assert said == ["a 100", "b 101", "a 7200", "a 102"]
+        finally:
+            s.close()
+
 
 # ── artifacts ─────────────────────────────────────────────────────
 

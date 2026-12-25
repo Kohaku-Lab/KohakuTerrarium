@@ -241,6 +241,7 @@ DOCUMENTED_SYMBOLS: list[tuple[str, str]] = [
     ("kohakuterrarium.validate", "terrarium_config"),
     ("kohakuterrarium.validate", "llm"),
     ("kohakuterrarium.validate", "creature"),
+    ("kohakuterrarium.validate", "package"),
     ("kohakuterrarium.validate", "ping"),
     ("kohakuterrarium.validate", "ValidationReport"),
     # -- testing ------------------------------------------------------------
@@ -254,6 +255,7 @@ DOCUMENTED_SYMBOLS: list[tuple[str, str]] = [
     ("kohakuterrarium.browser", "BrowserSession.read_page"),
     ("kohakuterrarium.browser", "BrowserSession.close"),
     ("kohakuterrarium.browser", "BrowserOptions"),
+    ("kohakuterrarium.browser", "Reach"),
     ("kohakuterrarium.browser", "BrowserOptions.from_mapping"),
     ("kohakuterrarium.browser", "BrowserResult"),
     ("kohakuterrarium.browser", "PageRead"),
@@ -415,6 +417,7 @@ DOCUMENTED_SIGNATURES: list[tuple[str, str, list[str]]] = [
     ("kohakuterrarium.validate", "terrarium_config", ["path"]),
     ("kohakuterrarium.validate", "llm", ["selector"]),
     ("kohakuterrarium.validate", "creature", ["path", "llm_binding"]),
+    ("kohakuterrarium.validate", "package", ["path"]),
     ("kohakuterrarium.validate", "ping", ["selector_or_provider", "timeout"]),
     (
         "kohakuterrarium",

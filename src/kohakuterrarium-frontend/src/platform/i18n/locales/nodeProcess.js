@@ -20,7 +20,7 @@ export default {
     "settings.node.separate": "In a process of their own",
     "settings.node.next": "From the next start of KohakuTerrarium on",
     "settings.node.env":
-      "The environment variable KT_NODE_PROCESS chooses {value} and goes before this setting.",
+      "The environment variable KT_NODE_PROCESS chooses {value} and overrides this setting.",
     "settings.node.restart": "Restart the creatures",
     "settings.node.restartHint": "Closes their sessions and opens them again; the page stays.",
     "settings.node.restarted": "The creatures are starting again",
@@ -31,15 +31,15 @@ export default {
       "執行生物的程序一再結束，所以先停下，{time} 會再試一次。工作階段都已保存。",
     "node.start": "重新啟動",
     "node.restarting": "執行生物的程序結束了，正在重新啟動。",
-    "node.busy": "生物正忙著一個很長的步驟，做完才會讀訊息。",
+    "node.busy": "生物正在做一個很長的步驟，做完才會讀訊息。",
     "node.leftOut": "每次結束時它都在工作，所以保持關閉：{names}",
-    "node.turnCutOff": "這個回合還沒完成就中斷了。",
+    "node.turnCutOff": "這一輪還沒做完就中斷了。",
     "node.goOnAsk": "要從中斷的地方接著做嗎？",
     "node.goOn": "繼續",
     "node.goingOn": "生物會接著做",
     "settings.node.title": "生物在哪裡執行",
     "settings.node.hint":
-      "放在自己的程序裡時，生物當掉或卡住不會連帶影響這個頁面：它們會自己回來，中斷的回合會等你決定。",
+      "放在自己的程序裡時，生物當掉或卡住不會連帶影響這個頁面：它們會自己回來，中斷的那一輪會等你決定。",
     "settings.node.same": "在伺服器裡",
     "settings.node.separate": "在自己的程序裡",
     "settings.node.next": "下次啟動 KohakuTerrarium 時生效",
@@ -53,15 +53,15 @@ export default {
     "node.stoppedUntil": "运行生物的进程一再结束，所以先停下，{time} 会再试一次。会话都已保存。",
     "node.start": "重新启动",
     "node.restarting": "运行生物的进程结束了，正在重新启动。",
-    "node.busy": "生物正忙着一个很长的步骤，做完才会读消息。",
+    "node.busy": "生物正在做一个很长的步骤，做完才会读消息。",
     "node.leftOut": "每次结束时它都在工作，所以保持关闭：{names}",
-    "node.turnCutOff": "这个回合还没完成就中断了。",
+    "node.turnCutOff": "这一轮还没做完就中断了。",
     "node.goOnAsk": "要从中断的地方接着做吗？",
     "node.goOn": "继续",
     "node.goingOn": "生物会接着做",
     "settings.node.title": "生物在哪里运行",
     "settings.node.hint":
-      "放在自己的进程里时，生物崩溃或卡住不会影响这个页面：它们会自己回来，中断的回合会等你决定。",
+      "放在自己的进程里时，生物崩溃或卡住不会影响这个页面：它们会自己回来，中断的那一轮会等你决定。",
     "settings.node.same": "在服务器里",
     "settings.node.separate": "在自己的进程里",
     "settings.node.next": "下次启动 KohakuTerrarium 时生效",
@@ -83,7 +83,8 @@ export default {
     "node.goOnAsk": "途切れたところから続けますか？",
     "node.goOn": "続ける",
     "node.goingOn": "クリーチャーが続きを始めます",
-    "settings.node.title": "クリーチャーを動かす場所",
+    "settings.node.title":
+      "専用のプロセスで動かすと、クリーチャーが落ちたり固まったりしてもこのページは影響を受けません。クリーチャーは自動で戻り、途切れたターンは続けるかどうかの指示を待ちます。",
     "settings.node.hint":
       "専用のプロセスで動かすと、クリーチャーが落ちたり固まったりしてもこのページは影響を受けません。自動で戻り、途切れたターンはあなたを待ちます。",
     "settings.node.same": "サーバーの中",
@@ -97,7 +98,7 @@ export default {
   },
   ko: {
     "node.stopped":
-      "크리처를 실행하는 프로세스가 계속 종료되어 지금은 기다리고 있습니다. 세션은 저장되어 있습니다.",
+      "크리처를 실행하는 프로세스가 계속 종료되어 지금은 대기 중입니다. 세션은 저장되어 있습니다.",
     "node.stoppedUntil":
       "크리처를 실행하는 프로세스가 계속 종료되어 멈춰 있습니다. {time}에 다시 시도합니다. 세션은 저장되어 있습니다.",
     "node.start": "다시 시작",
@@ -110,7 +111,7 @@ export default {
     "node.goingOn": "크리처가 이어서 진행합니다",
     "settings.node.title": "크리처를 실행하는 곳",
     "settings.node.hint":
-      "별도 프로세스에서 실행하면 크리처가 멈추거나 충돌해도 이 페이지는 영향을 받지 않습니다. 스스로 돌아오고, 끊긴 턴은 당신을 기다립니다.",
+      "별도 프로세스에서 실행하면 크리처가 멈추거나 비정상 종료되어도 이 페이지는 영향을 받지 않습니다. 크리처는 자동으로 다시 시작되고, 끊긴 턴은 사용자가 계속할지 정할 때까지 기다립니다.",
     "settings.node.same": "서버 안에서",
     "settings.node.separate": "별도 프로세스에서",
     "settings.node.next": "KohakuTerrarium을 다음에 시작할 때부터 적용됩니다",
@@ -124,9 +125,9 @@ export default {
     "node.stopped":
       "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und wartet jetzt. Deine Sitzungen sind gespeichert.",
     "node.stoppedUntil":
-      "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und ist gestoppt. Neuer Versuch um {time}. Deine Sitzungen sind gespeichert.",
+      "Der Prozess, in dem deine Kreaturen laufen, endete immer wieder und ist jetzt angehalten. Neuer Versuch um {time}. Deine Sitzungen sind gespeichert.",
     "node.start": "Neu starten",
-    "node.restarting": "Der Prozess der Kreaturen ist beendet und startet neu.",
+    "node.restarting": "Der Prozess der Kreaturen hat sich beendet und startet neu.",
     "node.busy":
       "Die Kreaturen sind mit einem langen Schritt beschäftigt; Nachrichten lesen sie danach.",
     "node.leftOut": "Bleibt geschlossen, weil sie jedes Mal gerade arbeitete: {names}",
@@ -136,7 +137,7 @@ export default {
     "node.goingOn": "Die Kreatur macht weiter",
     "settings.node.title": "Wo Kreaturen laufen",
     "settings.node.hint":
-      "In einem eigenen Prozess reißt eine Kreatur, die abstürzt oder hängt, diese Seite nicht mit: Die Kreaturen kommen von selbst zurück, und eine abgebrochene Runde wartet auf dich.",
+      "Laufen sie in einem eigenen Prozess, reißt eine Kreatur, die abstürzt oder hängt, diese Seite nicht mit: Die Kreaturen kommen von selbst zurück, und eine abgebrochene Runde wartet auf dich.",
     "settings.node.same": "Im Server",
     "settings.node.separate": "In einem eigenen Prozess",
     "settings.node.next": "Gilt ab dem nächsten Start von KohakuTerrarium",

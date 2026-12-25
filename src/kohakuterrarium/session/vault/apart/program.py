@@ -82,6 +82,15 @@ class Work:
             db.execute("COMMIT")
         return done
 
+    def take_writing(self, path: str) -> None:
+        """Be the writer of ``path`` for a moment; an error when somebody else is."""
+        uri = f"{Path(path).resolve().as_uri()}?mode=rw"
+        with closing(
+            sqlite3.connect(uri, uri=True, timeout=self._busy, isolation_level=None)
+        ) as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("ROLLBACK")
+
     def data_version(self, path: str) -> int:
         """A number that is another one once somebody else has written to ``path``."""
         if path not in self._watched:

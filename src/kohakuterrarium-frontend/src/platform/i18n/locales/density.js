@@ -13,7 +13,7 @@ export default {
   "zh-CN": {
     "density.desktopOn": "正在使用桌面布局",
     "density.backToPhone": "返回手机布局",
-    "density.layout": "此设备的布局",
+    "density.layout": "这台设备的布局",
     "density.layoutHint": "自动：依屏幕大小以及使用手指还是鼠标决定。其他设备各自保留设置。",
     "density.auto": "自动",
     "density.compact": "手机",
@@ -31,9 +31,9 @@ export default {
   ja: {
     "density.desktopOn": "デスクトップ表示中",
     "density.backToPhone": "スマホ表示に戻す",
-    "density.layout": "この端末のレイアウト",
+    "density.layout": "このデバイスのレイアウト",
     "density.layoutHint":
-      "自動では、画面の大きさと、指とマウスのどちらで操作しているかで決まります。ほかの端末の設定は変わりません。",
+      "自動では、画面の大きさと、指とマウスのどちらで操作しているかで決まります。ほかのデバイスの設定は変わりません。",
     "density.auto": "自動",
     "density.compact": "スマホ",
     "density.desktop": "デスクトップ",

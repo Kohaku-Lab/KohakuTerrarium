@@ -189,7 +189,7 @@ describe("LessonBar", () => {
     const bar = await open(lessonView({ lesson: null }))
     await click(bar, "lesson-after-own_folder")
     expect(sessions.first).not.toHaveBeenCalled()
-    expect([connecting.value, activeSection.value]).toEqual([true, "setup"])
+    expect([connecting.value, activeSection.value]).toEqual([true, "providers"])
     expect(ownFolder.value).toBe(true)
     expect(at(bar, "lesson-after-phone").exists()).toBe(false)
     remote.relevant = true

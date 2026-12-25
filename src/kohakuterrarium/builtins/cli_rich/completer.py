@@ -13,13 +13,14 @@ from typing import Any
 from prompt_toolkit.completion import Completer, Completion
 from prompt_toolkit.document import Document
 
-from kohakuterrarium.llm.presets.catalog import iter_all_presets
+from kohakuterrarium.llm.presets.catalog import is_offered, iter_all_presets
 
 
 def _model_completions(prefix: str, agent: Any | None = None) -> list[tuple[str, str]]:
     """Suggest provider-qualified model profiles, also matching bare names."""
     out: list[tuple[str, str]] = []
-    for provider, name, data in iter_all_presets():
+    offered = sorted(iter_all_presets(), key=lambda one: not is_offered(one[2]))
+    for provider, name, data in offered:
         identifier = f"{provider}/{name}"
         if not (identifier.startswith(prefix) or name.startswith(prefix)):
             continue
@@ -132,3 +133,17 @@ class SlashCommandCompleter(Completer):
                         display=f"/{alias}",
                         display_meta=f"alias for /{name}",
                     )
+        for skill in self._skills():
+            if skill.name.lower().startswith(prefix) and skill.name not in seen:
+                yield Completion(
+                    text=skill.name,
+                    start_position=-len(prefix),
+                    display=f"/{skill.name}",
+                    display_meta=skill.description,
+                )
+
+    def _skills(self) -> list[Any]:
+        """The skills and commands that the user calls."""
+        registry = getattr(self._agent, "skills", None)
+        enabled = registry.list_enabled() if registry is not None else []
+        return [skill for skill in enabled if skill.user_invocable]

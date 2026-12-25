@@ -3,25 +3,21 @@
  *
  * Separate from platform/api/api.js by design: studio's backend is a
  * sibling router package, studio's frontend is an isolated
- * `/studio/**` tree. Shared axios transport is fine, but the
+ * `/studio/**` tree. The shared client is fine, but the
  * endpoints + shapes live here so runner code can't accidentally
  * depend on studio's surface.
  */
 
-import axios from "axios"
-
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
+import { createClient } from "@/platform/api/client"
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
 
-// Dynamic baseURL: same-origin by default, route through the active
+// Same-origin by default, route through the active
 // host when one is selected.  Mirrors platform/api/api.js.
-const http = axios.create({
-  baseURL: "",
-  timeout: 30000,
-})
+const http = createClient({ timeout: 30000 })
 
 http.interceptors.request.use((config) => {
   let hosts = null
@@ -107,6 +103,37 @@ export const creatureAPI = {
     run(http.put(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`, { content })),
 }
 
+const raised = (name, step = "") => `/raise/creatures/${encodeURIComponent(name)}${step}`
+
+/** The two conversations of a creature that is raised (`trial`, `keeper`), and what a session leaves. */
+export const raiseAPI = {
+  /** Make an empty creature for the keeper to fill: `{name}`. */
+  begin: () => run(http.post("/raise/creatures")),
+  /** `{files, trial, keeper}`, or `{moved_to}` after it got another name. */
+  look: (name) => run(http.get(raised(name))),
+  open: (name, kind) =>
+    run(http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
+  /** Have the trial work in another folder; its conversation goes on. */
+  workIn: (name, folder) => run(http.post(raised(name, "/works-in"), { folder })),
+  startOver: (name, kind) => run(http.post(raised(name, "/start-over"), { kind })),
+  rename: (name, to, description = "") =>
+    run(http.post(raised(name, "/name"), { name: to, description })),
+  /** The creature as the keeper found it: `{id, config, prompts, files: {path: {before, now}}}`. */
+  before: (name) => run(http.get(raised(name, "/before"))),
+  restore: (name, files) => run(http.post(raised(name, "/restore"), { files })),
+  /** What the team of a session would be saved as: `{name, there, creatures, root}`. */
+  teamOf: (session) => run(http.get(`/raise/sessions/${encodeURIComponent(session)}`)),
+  saveTeam: (session, name, replace = false) =>
+    run(http.post(`/raise/sessions/${encodeURIComponent(session)}/team`, { name, replace })),
+  /** Make a creature of one in a session: `{name, root, conversation}`. */
+  creatureFrom: (session, creature) =>
+    run(
+      http.post(`/raise/sessions/${encodeURIComponent(session)}/creature`, {
+        creature_id: creature,
+      }),
+    ),
+}
+
 export const moduleAPI = {
   list: (kind) => run(http.get(`/modules/${kind}`)),
   load: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}`)),
@@ -131,6 +158,9 @@ export const moduleAPI = {
         timeout: SLOW_READ_TIMEOUT_MS,
       }),
     ),
+  /** Call the saved tool once with `{args, pwd}`: `{ok, output, error, line, seconds}`. */
+  tryTool: (name, body) =>
+    run(http.post(`/modules/tools/${encodeURIComponent(name)}/try`, body, { timeout: 0 })),
   plug: (kind, name, creatures) =>
     run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/plug`, { creatures })),
   unplug: (kind, name, creatures) =>
@@ -182,6 +212,7 @@ export default {
   starters: starterAPI,
   manifest: manifestAPI,
   creatures: creatureAPI,
+  raise: raiseAPI,
   modules: moduleAPI,
   catalog: catalogAPI,
   packages: packagesAPI,

@@ -26,15 +26,30 @@ export function timeUnderDay(value, now = new Date()) {
   return dateText(date, { month: "short", day: "numeric", ...year })
 }
 
-/** Rows under Today, Yesterday and Earlier, in their order: `[{ id, title, rows }]`. */
-export function daySections(rows, sort, t, now = new Date()) {
+/**
+ * Rows under Today, Yesterday and Earlier, in their order: `[{ id, title, rows }]`; all under
+ * one heading when they are sorted by how well they fit a search. With
+ * `pinnedFirst` the pinned ones that `rows` begins with stand under their own.
+ */
+export function daySections(rows, sort, t, now = new Date(), pinnedFirst = false) {
+  if (sort === "relevance") {
+    const best = rows.map((row) => ({ row, when: whenLabel(row.lastActive, t, now) }))
+    return best.length ? [{ id: "best", title: t("history.bestMatch"), rows: best }] : []
+  }
   const names = {
     today: "history.today",
     yesterday: "sessions.yesterday",
     earlier: "history.earlier",
   }
   const found = new Map()
-  for (const row of rows) {
+  const rest = rows.findIndex((row) => !row.pinned)
+  const pinned = !pinnedFirst ? 0 : rest < 0 ? rows.length : rest
+  if (pinned) {
+    const first = rows.slice(0, pinned)
+    const under = first.map((row) => ({ row, when: whenLabel(momentOf(row, sort), t, now) }))
+    found.set("pinned", { id: "pinned", title: t("marks.pinned"), rows: under })
+  }
+  for (const row of rows.slice(pinned)) {
     const days = daysAgo(momentOf(row, sort), now)
     const id = days === 0 ? "today" : days === 1 ? "yesterday" : "earlier"
     if (!found.has(id)) found.set(id, { id, title: t(names[id]), rows: [] })
@@ -82,11 +97,10 @@ const FAILED = { id: "failed", text: "history.failed", dot: "bg-coral", words: "
 /**
  * Where a session stands, or null when there is nothing to say: the text key,
  * the full colour of its dot (or an icon instead) and the class of its words.
- * Of a running one whose last turn went wrong the dot says that it runs.
  */
 export function standingOf(row) {
   if (row.live || row.status === "running") {
-    if (row.failed) return { ...FAILED, dot: "bg-aquamarine" }
+    if (row.failed) return FAILED
     return {
       id: "running",
       text: "lab.rail.running",

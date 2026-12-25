@@ -17,7 +17,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from "vue"
 
 import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
-import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
+import { guestOfTab, hasCreatureTab } from "@/features/session/model/creatures"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
@@ -31,12 +31,12 @@ import {
   buildMessageParts,
   contentToEditableDraft,
   namePastedFile,
+  unsentFileText,
 } from "@/features/chat/composer/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { changeDraftOf, changedDraft, draftKeyFor } from "@/features/session/chat/drafts"
 import { useI18n } from "@/platform/i18n/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
-import { serverSilent } from "@/platform/ws/serverSilent"
 
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
 
@@ -74,13 +74,19 @@ export function useComposerSend({
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
   const ownerKey = () => chat.creatureIdsByTab?.[tabKey.value] || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
-  // What was typed while the session was still loading goes on in the conversation that opens.
+  // What was typed while the session was still loading goes on in the conversation that opens,
+  // and is sent there when Send was pressed already.
+  let sendOnceOpen = false
   function restoreDraft([key, session], [before, sessionBefore] = []) {
     const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
     const saved = (key && readLocalPref(key)) || ""
     inputText.value = saved && early ? `${saved}\n${early}` : saved || early
     if (early) persistDraft()
     nextTick(() => composerEl.value?.resize?.())
+    if (!key || !sendOnceOpen) return
+    sendOnceOpen = false
+    // An older draft that comes back is looked at first.
+    if (early && !saved) void nextTick(send)
   }
   function persistDraft() {
     const key = draftKey()
@@ -248,9 +254,11 @@ export function useComposerSend({
   const said = (tab) =>
     viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
 
-  // Before the first connection is open, a message waits for it.
+  // Without a connection a message waits for the next one.
   const connects = () =>
-    !serverSilent.value && (chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection)
+    chat._ws?.readyState === WebSocket.OPEN || chat.awaitsFirstConnection || chat.keepsTrying?.()
+
+  const onPartsError = (err) => ElMessage.error(unsentFileText(err, t) || errorText(err))
 
   /** Send `text` with `files` at once; the draft stays as it is. */
   async function sendBeside(text, files) {
@@ -261,12 +269,12 @@ export function useComposerSend({
       return
     }
     try {
-      const parts = await buildMessageParts(text, files)
+      const parts = await buildMessageParts(text, files, { saveFile: attachmentSaver(chat, tab) })
       const pending = chat.send(parts, { tab, beside: true, ...said(tab) })
       onSent?.()
       await pending
     } catch (err) {
-      ElMessage.error(errorText(err))
+      onPartsError(err)
     }
   }
 
@@ -285,6 +293,10 @@ export function useComposerSend({
     }
     try {
       const sendTab = tabKey.value
+      if (!sendTab && !chat._instanceId) {
+        sendOnceOpen = true
+        return
+      }
       if (!sendTab) {
         ElMessage.error(v2t("composer.noTab"))
         return
@@ -339,7 +351,7 @@ export function useComposerSend({
         })
       } catch (err) {
         clearOwnedSlashTarget()
-        ElMessage.error(errorText(err))
+        onPartsError(err)
         return
       }
       if (!sameSession()) return clearOwnedSlashTarget()

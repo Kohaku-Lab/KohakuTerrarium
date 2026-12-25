@@ -511,6 +511,8 @@ _STREAM_METADATA_KEYS = (
     "context_window",
     "compact_threshold",
     "context_limit",
+    # What the model gets of the files of a message.
+    "given",
     "error_type",
     "command",
     "stopped",
@@ -526,7 +528,10 @@ _STREAM_METADATA_KEYS = (
     "background",
     "subagent",
     "tool",
+    "call",
     "interrupted",
+    # Who stopped a turn.
+    "stopped_by",
     # Output-wiring frames need endpoint and source-event context for visualization.
     "from",
     "to",

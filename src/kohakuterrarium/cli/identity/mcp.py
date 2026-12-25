@@ -5,12 +5,19 @@ Delegates global and per-agent MCP operations to the canonical parser
 """
 
 import argparse
+import asyncio
+import re
 
 from kohakuterrarium import mcp
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.config.prompts import prompt as _prompt
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.mcp_shapes import line_of
+from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.mcp.client import MCPServerConfig
+from kohakuterrarium.mcp.entry.pasted import PROGRAMS as _PROGRAMS
+from kohakuterrarium.studio.identity.mcp.form import offered, save_all
+from kohakuterrarium.studio.identity.mcp.managed import try_server
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
     find_server,
@@ -21,7 +28,12 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     upsert_server,
 )
 
-_FROM_WHEN = "Creatures that run now keep the servers they started with."
+_FROM_WHEN = "Running creatures follow with their next message."
+_PASTE = (
+    "Paste the JSON, the command or the address that the README of the server gives,\n"
+    "then an empty line. Only Enter: answer questions about each field instead."
+)
+_NAME = re.compile(r"[\w.@-]+")
 
 
 def logout_cli(name: str, agent_path: str | None = None) -> int:
@@ -73,6 +85,92 @@ def list_cli() -> int:
             print(f"  env keys:  {list((server.get('env') or {}).keys())}")
         if server.get("headers"):
             print(f"  headers:   {list((server.get('headers') or {}).keys())}")
+    return 0
+
+
+def add_cli(words: list[str]) -> int:
+    """Add what ``words`` or a pasted text describe, or ask for each field.
+
+    ``words`` are a name with a command or an address behind it, or one of these alone.
+    """
+    words = [word for at, word in enumerate(words) if word != "--" or at > 1]
+    name = words[0] if words and _NAME.fullmatch(words[0]) else ""
+    if not words:
+        text = _pasted_text()
+    elif len(words) == 1:
+        text = "" if name else words[0]
+    elif name and name not in _PROGRAMS:
+        return _add_servers(line_of(words[1:]), name)
+    else:
+        text = line_of(words)
+    if text.strip():
+        return _add_servers(text)
+    return add_or_update_cli(name or None)
+
+
+def _pasted_text() -> str:
+    """The lines up to an empty one, or one line that holds no JSON or TOML.
+
+    An empty line inside a mapping belongs to it; two of them end that too.
+    """
+    print(_PASTE)
+    lines: list[str] = []
+    while True:
+        try:
+            line = input("> " if not lines else "")
+        except EOFError:
+            break
+        lines.append(line)
+        text = "".join(lines)
+        if not re.search(r"[{\[]|\\$", text):
+            break
+        inside = text.count("{") > text.count("}")
+        if not line.strip() and (not inside or not lines[-2].strip()):
+            break
+    return "\n".join(lines).strip()
+
+
+def _add_servers(text: str, name: str = "") -> int:
+    try:
+        offer = offered(text)
+    except MCPConfigError as e:
+        print(str(e))
+        return 1
+    left = {}
+    if offer.blanks:
+        print("The README leaves these to you. Enter keeps what it says.")
+        for at, blank in enumerate(offer.blanks):
+            where = " ".join(filter(None, (blank.server, blank.field, blank.key)))
+            left[at] = _prompt(where, blank.value)
+    servers = offer.filled([left[at] for at in range(len(offer.blanks))])
+    if name and len(servers) == 1:
+        servers[0]["name"] = name
+    try:
+        save_all(servers)
+    except ValueError as e:
+        print(str(e))
+        return 1
+    for server in servers:
+        print(f"Saved MCP server: {server['name']}")
+        print(f"Try it: kt config mcp test {server['name']}")
+    print(_FROM_WHEN)
+    return 0
+
+
+def test_cli(name: str) -> int:
+    """Start a server once and show its tools, or why it does not work."""
+    print(f"Starting {name}. A first start may download it.", flush=True)
+    try:
+        result = asyncio.run(try_server(name))
+    except LookupError as e:
+        print(str(e))
+        return 1
+    if not result["ok"]:
+        print(result["error"])
+        return 1
+    print(f"{name} works, {result['tool_count']} tools:")
+    for tool in result["tools"]:
+        print(f"  {tool}")
     return 0
 
 

@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.terrarium.channels.channels import register_drive_service
 from kohakuterrarium.terrarium.creature.ids import (
     _clean_creature_name,
@@ -33,6 +34,8 @@ from kohakuterrarium.terrarium.drive.config import (
     validate_runtime_selection,
 )
 from kohakuterrarium.terrarium.drive.policy import UNFINISHED_STATUSES
+from kohakuterrarium.terrarium.drive.delivery.pacing import work_of
+from kohakuterrarium.terrarium.drive.errors import DriveStorageAwayError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.injection import (
     install_drive_runtime,
@@ -98,7 +101,7 @@ def build_drive_runtime(
 def _result_to_settlement(result: Any) -> Settlement:
     """Map a turn result to the corresponding Drive settlement."""
     status = getattr(result, "status", "ok")
-    detail: dict[str, Any] = {}
+    detail: dict[str, Any] = work_of(result)
     correlation = getattr(result, "correlation_id", None)
     if correlation:
         detail["correlation_id"] = correlation
@@ -375,6 +378,20 @@ class DriveRuntime:
             lambda t, g=graph_id, c=creature_id: self._discard_reconcile(g, c, t)
         )
 
+    async def delivers_to(self, creature: Any) -> bool:
+        """Whether a Drive brings its work to ``creature``, once it was reconciled."""
+        tasks = self._reconcile_tasks.get(creature.graph_id, ())
+        await asyncio.gather(*tasks, return_exceptions=True)
+        began = datetime.fromtimestamp(run_state.BOOT_AT, timezone.utc)
+        manager = self._registry.peek(creature.graph_id)
+        try:
+            return manager is not None and await manager.brings_work_to(
+                creature.creature_id, since=began
+            )
+        except (DriveRepositoryClosedError, DriveStorageAwayError):
+            logger.warning("Drives not read", creature=creature.name, exc_info=True)
+            return False
+
     def _discard_reconcile(
         self, graph_id: str, creature_id: str, task: asyncio.Task
     ) -> None:
@@ -405,9 +422,6 @@ class DriveRuntime:
             return
         if not creature.is_running:
             return
-        session_dir = getattr(self._engine, "_session_dir", None)
-        if session_dir is not None:
-            await recover_split_intents(session_dir)
         # Topology changes can close the repository while this task waits on the
         # barrier, so a raced reconciliation must stop before manager startup.
         repo = self._registry.repository_for(creature.graph_id)
@@ -500,6 +514,15 @@ class DriveRuntime:
             await manager.resume_user_interrupted(creature_id)
         except DriveRepositoryClosedError:
             return
+        except DriveStorageAwayError as error:
+            # The chat already says that the session cannot be saved.
+            logger.warning("Paused drives wait for a later turn", error=str(error))
+
+    def on_other_turn(self, creature_id: str) -> None:
+        """Hear that the creature has a turn that no drive opened."""
+        manager = self._manager_for_creature(creature_id)
+        if manager is not None:
+            manager.rouse(creature_id)
 
     async def on_creature_removed(
         self,

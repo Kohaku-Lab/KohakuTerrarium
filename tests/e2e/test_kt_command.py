@@ -8,10 +8,13 @@ the package's git repository are local; the only seam is the model
 """
 
 import json
+import sqlite3
+from contextlib import closing
 
 import httpx
 import pytest
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, free_port
 from tests.helpers.market import market
 from tests.helpers.waiting import wait_until_sync
@@ -33,6 +36,26 @@ HELPERS = {
     "creatures/helper/config.yaml": (
         "name: helper\nsystem_prompt: You help.\n"
         "controller: {outage: {first_wait: 0}}\n"
+    ),
+    "creatures/helper/prompts/skills/ask.md": "Which $0, please? Which $ARGUMENTS?\n",
+}
+
+# A page whose threads wait for something that never comes, as for a folder on a computer
+# that is off: one in the server and one beside the creatures.
+HOLDS = {
+    "kohaku.yaml": "name: holds\nui: {api: 'holds_page:router', node: holds_node}\n",
+    "holds_node.py": (
+        "import asyncio, threading\n\nasync def hold(engine):\n"
+        "    loop = asyncio.get_running_loop()\n"
+        "    loop.run_in_executor(None, threading.Event().wait)\n"
+        "    return 'held'\n"
+    ),
+    "holds_page.py": (
+        "from fastapi import APIRouter, Depends\n"
+        "from kohakuterrarium.api.ext import package_node\n"
+        "from holds_node import hold\n\nrouter = APIRouter()\n\n"
+        "@router.get('/hold')\nasync def both(node=Depends(package_node)):\n"
+        "    return [await hold(None), await node.call('hold')]\n"
     ),
 }
 
@@ -62,6 +85,13 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert "helper" in said("list")
     answer = said("run", "@helpers/creatures/helper", "--task", "What is new?")
     assert answer.strip() == "The meeting moved to Friday."
+
+    # A task is a line of a chat: a skill gets its words, a command says its result.
+    once = ("run", "@helpers/creatures/helper", "--no-session", "--task")
+    for first_turn_only in ((), ("--task-background-wait", "0")):
+        done = said(*once, "/ask day", *first_turn_only)
+        assert done.strip() == "Friday, as I said."
+    assert "ask" in said(*once, "/skill list")
 
     # The terminal holds what a person needs; the log is there when it is asked for.
     task = (
@@ -105,6 +135,11 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     for begin in (("run", helper, "--no-session"), ("resume", saved.stem)):
         assert "Friday" not in said(*begin, lines="/stop\nWhich day?\n")
 
+    def answers_saved() -> list[str]:
+        with closing(SessionStore.open_readonly(saved)) as store:
+            events = store.get_resumable_events("helper")
+        return [e["content"] for e in events if e["type"] == "text_chunk"]
+
     # A server in the background goes on with it.
     port = free_port()
     kt.env["KT_AUTH_MULTI_USER"] = "requierd"
@@ -127,12 +162,37 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
                 params={"stream": "snapshot"},
             ).json()
             assert "The meeting moved to Friday." in json.dumps(history)
+            before = answers_saved()
+            # Another program has the file while something is said and KT is stopped.
+            with closing(sqlite3.connect(saved, isolation_level=None)) as other:
+                other.execute("BEGIN IMMEDIATE")
+                chat = (
+                    f"/api/sessions/{session}/creatures/{creature['creature_id']}/chat"
+                )
+                late = http.post(chat, json={"message": "Which day?"}).json()[
+                    "response"
+                ]
+                stopped = said("serve", "stop")
     finally:
         said("serve", "stop")
+    [kept] = (kt.home / "kt" / "unsaved").iterdir()
+    assert str(saved) in stopped and str(kept) in stopped
+    # The next start puts it into the session.
+    said("serve", "start", "--port", str(port))
+    try:
+        assert late and not kept.exists()
+        assert answers_saved() == [*before, late]
+    finally:
+        assert str(saved) not in said("serve", "stop")
     with pytest.raises(httpx.ConnectError):
         httpx.get(f"http://127.0.0.1:{port}/healthz")
 
     # One in a terminal is found by the same commands; a second one leaves it be.
+    page = kt.home / "kt" / "packages" / "holds"
+    (page / "ui").mkdir(parents=True)
+    for name, text in HOLDS.items():
+        (page / name).write_text(text, encoding="utf-8")
+    kt.env["KT_NODE_PROCESS"] = "separate"
     with kt.serve() as server:
         assert server.url in said("serve", "status")
         with kt.serve() as beside:
@@ -142,8 +202,11 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
         with kt.start("serve", "start", "-f", "--port", str(server.port)) as moved:
             told = f"Port {server.port} is used"
             wait_until_sync(lambda: told in moved.said(), what=told, timeout=90)
-        said("serve", "stop")
+        # A thread that still waits for something does not hold up the end.
+        assert server.get("/api/ext/holds/hold") == ["held", "held"]
+        assert "did not end" not in said("serve", "stop")
         assert server.process.wait(20) == 0
+    del kt.env["KT_NODE_PROCESS"]
     assert server.url not in said("serve", "status")
 
     # What stops a run is said once.

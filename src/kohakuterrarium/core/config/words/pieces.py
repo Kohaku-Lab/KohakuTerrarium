@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     # the places
     "the file": ("這個檔案", "这个文件", "このファイル", "이 파일", "Die Datei"),
-    "the config": ("這份設定", "这份设置", "この設定", "이 설정", "Die Konfiguration"),
+    "the config": ("這份設定", "这份配置", "この設定", "이 설정", "Die Konfiguration"),
     "an output_wiring entry": (
         "`output_wiring` 的一項",
         "`output_wiring` 的一项",
@@ -13,7 +13,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "a creature config": (
         "生物的設定",
-        "生物的设置",
+        "生物的配置",
         "クリーチャーの設定",
         "크리처 설정",
         "Die Konfiguration einer Kreatur",
@@ -72,6 +72,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "0 から 1 までの数値",
         "0에서 1 사이의 숫자",
         "eine Zahl von 0 bis 1",
+    ),
+    "a whole number from 1": (
+        "1 以上的整數",
+        "1 以上的整数",
+        "1 以上の整数",
+        "1 이상의 정수",
+        "eine ganze Zahl ab 1",
     ),
     "a whole number from 0 or {word}": (
         "0 以上的整數，或 {word}",
@@ -161,7 +168,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "the folder of another creature": (
         "另一隻生物的資料夾",
-        "另一个生物的文件夹",
+        "另一只生物的文件夹",
         "別のクリーチャーのフォルダー",
         "다른 크리처의 폴더",
         "der Ordner einer anderen Kreatur",
@@ -206,6 +213,31 @@ WORDS: dict[str, tuple[str, ...]] = {
         "eigenes Werkzeug",
     ),
     "trigger": ("觸發器", "触发器", "トリガー", "트리거", "Trigger"),
+    "input": ("輸入", "输入", "入力", "입력", "Eingabe"),
+    "output": ("輸出", "输出", "出力", "출력", "Ausgabe"),
+    "input or output": (
+        "輸入或輸出",
+        "输入或输出",
+        "入力か出力",
+        "입력이나 출력",
+        "Eingabe oder Ausgabe",
+    ),
+    "command": ("指令", "命令", "コマンド", "명령", "Befehl"),
+    "skill": ("技能", "技能", "スキル", "스킬", "Skill"),
+    "slash command": (
+        "斜線指令",
+        "斜杠命令",
+        "スラッシュコマンド",
+        "슬래시 명령",
+        "Slash-Befehl",
+    ),
+    "chat app": (
+        "聊天軟體",
+        "聊天软件",
+        "チャットアプリ",
+        "채팅 앱",
+        "Chat-App",
+    ),
     "plugin": ("外掛", "插件", "プラグイン", "플러그인", "Plugin"),
     "custom sub-agent": (
         "自訂子代理",

@@ -10,6 +10,7 @@ from kohakutui import App
 from kohakutui.ui import Composer
 
 import kohakuterrarium.builtins.ktui.interactions as mod
+from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.pending import REPORTS_DRAFT
 from kohakuterrarium.builtins.plugins.permgate.asking import LET_THROUGH
@@ -28,6 +29,12 @@ class _View:
     def job(self, _job_id):
         return None
 
+    # messages typed while a turn ran
+    waiting: list[str] = []
+
+    def unqueue_text(self, text: str) -> bool:
+        return text in self.waiting
+
 
 class _Router:
     def __init__(self, accept: bool = True):
@@ -43,6 +50,7 @@ class _Shell:
     """The parts of ``KtuiShell`` the queue uses, on an app with an input box."""
 
     mode = "inline"
+    multi = False
 
     def __init__(self, app: App):
         self.app = app
@@ -51,6 +59,9 @@ class _Shell:
         self.chrome = self
         self.composer = app.bottom.add(Composer(boxed=True))
         self.composer.focus()
+        self.entries = {}
+        self.elsewhere = Elsewhere(self)
+        self.attention = SimpleNamespace(asked=lambda _text: None)
         self.interactions = Interactions(self)
 
     async def dialog(self, spec, on_open=None, unseen=0.0):
@@ -242,6 +253,31 @@ async def test_the_answer_that_counted_is_named(shell):
     ]
 
 
+async def test_a_message_that_became_the_answer_is_not_called_another_ones(shell):
+    shell.view.waiting = ["the blue one"]
+    _ask_text(shell, "a")
+    shell.interactions.answered("a", "submit", {"text": "the blue one"})
+    assert shell.view.rendered[0][1] == "Which bucket for a? · the blue one"
+
+
+async def test_enter_opens_what_waits_but_not_as_the_second_press(shell, monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(mod.time, "monotonic", lambda: now[0])
+    router = _ask(shell, "a")
+    press = shell.interactions.enter_pressed
+    press(sent=True)
+    for _ in range(4):
+        now[0] += mod.AGAIN_SECONDS / 2
+        press()
+    await asyncio.sleep(0)
+    assert shell.dialogs == 0, "held since the message was sent"
+    now[0] += mod.AGAIN_SECONDS * 2
+    press()
+    await asyncio.sleep(0)
+    assert shell.dialogs == 1 and router.replies == []
+    shell.interactions.close()
+
+
 async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
     router = _ask(shell, "a")
     shell.interactions.open_current()
@@ -269,16 +305,6 @@ async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
     await _until(lambda: router.replies, "the reply")
 
 
-async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkeypatch):
-    monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.2)
-    _ask(shell, "a")
-    shell.interactions.open_current()
-    assert shell.interactions._open is None
-    await asyncio.sleep(0.25)
-    shell.interactions.open_current()
-    assert shell.interactions._open is not None
-
-
 async def test_next_walks_the_queue_and_closes_the_dialog(shell):
     _ask(shell, "a")
     _ask(shell, "b")
@@ -299,7 +325,7 @@ async def test_what_follows_can_be_answered(shell):
     shell.interactions.open_current()
     await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
     shell.app.inject({"key": "enter"})
-    await _until(lambda: "Allow c?  (probe) · 3 of 3" in _screen(shell), "the third")
+    await _until(lambda: "Allow c? · 3 of 3" in _screen(shell), "the third")
     assert shell.chosen == "ask:c" and routers[2].replies == []
 
 
@@ -308,9 +334,9 @@ async def test_one_settled_by_the_answer_before_it_makes_way_for_the_next(shell)
     shell.interactions.open_current()
     await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
     shell.app.inject({"key": "enter"})
-    await _until(lambda: "Allow b?  (probe) · 2 of 3" in _screen(shell), "the second")
+    await _until(lambda: "Allow b? · 2 of 3" in _screen(shell), "the second")
     shell.interactions.answered("b", "allow", {LET_THROUGH: True})
-    await _until(lambda: "Allow c?  (probe) · 2 of 2" in _screen(shell), "the third")
+    await _until(lambda: "Allow c? · 2 of 2" in _screen(shell), "the third")
     # one that is settled from elsewhere gives the keys back
     _ask(shell, "d")
     shell.interactions.supersede("c")

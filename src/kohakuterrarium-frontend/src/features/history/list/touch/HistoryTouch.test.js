@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
+  choices: vi.fn(async () => ({ oldest: "", creatures: [{ name: "lead" }, { name: "bob" }] })),
   listOpen: vi.fn(async () => []),
   delete: vi.fn(),
+  deleteSeveral: vi.fn(),
   setTitle: vi.fn(),
+  setMarks: vi.fn(),
 }))
 const messages = vi.hoisted(() => ({
   success: vi.fn(),
@@ -297,6 +300,58 @@ describe("order and filter", () => {
     expect(w.get('[data-test="history-filter"]').attributes("aria-label")).toContain("app")
     await press("history-everywhere")
     expect(api.list.mock.lastCall[0]).not.toHaveProperty("project")
+  })
+
+  it("narrows to a creature, and deletes the rows that were tapped", async () => {
+    api.list.mockResolvedValue({ sessions: many(0, 3), total: 3 })
+    await mountPage()
+    await filter()
+    const creature = body("history-creature")
+    creature.value = "bob"
+    creature.dispatchEvent(new Event("change"))
+    await flushPromises()
+    expect(api.list.mock.lastCall[0]).toMatchObject({ creature: "bob" })
+    expect(w.get('[data-test="history-filter"]').attributes("aria-label")).toContain("bob")
+    await press("history-choose")
+    for (const key of ["s0", "s2"])
+      await row(key).get('[data-test="history-open"]').trigger("click")
+    messages.confirm.mockResolvedValueOnce()
+    api.deleteSeveral.mockResolvedValue({ deleted: ["s0", "s2"], failed: [] })
+    api.list.mockResolvedValue({ sessions: many(1, 1), total: 1 })
+    await press("history-delete-chosen")
+    expect(api.deleteSeveral.mock.calls.map(([names]) => names)).toEqual([["s0", "s2"]])
+    expect(w.find('[data-test="history-choosing"]').exists()).toBe(false)
+    expect(w.findAll('[data-test="history-open"]')).toHaveLength(1)
+  })
+
+  it("puts the rows that were tapped away, and shows them again from the sheet", async () => {
+    api.list.mockResolvedValue({ sessions: many(0, 3), total: 3, hidden: 0 })
+    await mountPage()
+    await filter()
+    await press("history-choose")
+    await row("s1").get('[data-test="history-open"]').trigger("click")
+    api.setMarks.mockResolvedValue({ pinned: ["s2"], hidden: ["s1"] })
+    api.list.mockResolvedValue({
+      sessions: [2, 0].map((i) => session(`s${i}`)),
+      total: 2,
+      hidden: 1,
+    })
+    await press("history-hide-chosen")
+    expect(api.setMarks).toHaveBeenCalledWith(["s1"], { hidden: true })
+    const shown = () =>
+      w.findAll('[data-test^="history-row-"]').map((r) => r.attributes("data-test"))
+    expect(shown()).toEqual(["history-row-s2", "history-row-s0"])
+    expect(w.findAll('[data-test="history-heading"]').map((h) => h.text())).toEqual([
+      "Pinned",
+      "Today",
+    ])
+
+    await filter()
+    api.list.mockResolvedValue({ sessions: [2, 0, 1].map((i) => session(`s${i}`)), total: 3 })
+    await press("history-show-hidden")
+    expect(api.list.mock.lastCall[0]).toMatchObject({ hidden: true })
+    expect(under("s1")).toContain("Hidden")
+    expect(under("s0")).not.toContain("Hidden")
   })
 
   it("resumes on the machine picked there, and reads the whole list for headings by project", async () => {

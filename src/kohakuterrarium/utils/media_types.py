@@ -47,6 +47,9 @@ _TYPES = {
     ".m4a": "audio/mp4",
     ".flac": "audio/flac",
     ".ogg": "audio/ogg",
+    ".aac": "audio/aac",
+    ".aiff": "audio/aiff",
+    ".aif": "audio/aiff",
     ".mp4": "video/mp4",
     ".webm": "video/webm",
     ".mkv": "video/matroska",
@@ -71,4 +74,13 @@ def media_type(name: str | PurePath, unknown: str = UNKNOWN) -> str:
     return _all_types().get(PurePath(name).suffix.lower(), unknown)
 
 
-__all__ = ["UNKNOWN", "media_type"]
+def ending(kind: str, unknown: str = ".bin") -> str:
+    """The ending for a file of the type ``kind``, or ``unknown``."""
+    kind = kind.partition(";")[0].strip().lower()
+    known = (
+        end for table in (_TYPES, _all_types()) for end in table if table[end] == kind
+    )
+    return next(known, unknown)
+
+
+__all__ = ["UNKNOWN", "ending", "media_type"]

@@ -1,14 +1,8 @@
-"""Atomic conversation splicing and boundary selection.
-
-Split out of :mod:`compact` to keep that module under the file-size
-guard.
-"""
+"""Where a conversation is cut, and how the summary takes the place of what is before."""
 
 import asyncio
 from copy import deepcopy
-from dataclasses import dataclass
 from datetime import datetime
-from operator import is_
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import estimate_message_tokens
@@ -19,23 +13,6 @@ from kohakuterrarium.llm.message import create_message
 REATTACHED = "compact_reattached"
 
 _COPY_SLICE = 256  # messages copied before the event loop gets its turn
-
-
-@dataclass(frozen=True)
-class CompactPlan:
-    """The boundary chosen for a conversation, and the messages it was chosen from."""
-
-    conversation: Any
-    messages: list
-    boundary: int
-
-    def holds(self, conversation: Any, messages: list) -> bool:
-        """Whether ``conversation`` still consists of the very same messages."""
-        return (
-            conversation is self.conversation
-            and len(messages) == len(self.messages)
-            and all(map(is_, messages, self.messages))
-        )
 
 
 async def detached_copies(messages: list) -> list:
@@ -76,7 +53,6 @@ def splice_conversation(
     boundary: int,
     summary: str,
     compact_round: int,
-    expected_last: Any = None,
     expected_content: list | None = None,
     retain_latest_user: bool = False,
     source_path: set[tuple[int, int]] | None = None,
@@ -95,8 +71,6 @@ def splice_conversation(
     messages = conversation.get_messages()
 
     if boundary > len(messages) or boundary <= 1:
-        return False
-    if expected_last is not None and messages[boundary - 1] is not expected_last:
         return False
     if expected_content is not None and not same_content(
         messages[1:boundary], expected_content
@@ -177,8 +151,13 @@ def select_compact_boundary(
     target_tokens: int | None = None,
     prompt_tokens: int = 0,
     summary_tokens: int = 0,
+    unread_limit: int = 0,
 ) -> int:
-    """Select the old turn boundary, tightening it only when over budget."""
+    """Select the old turn boundary, tightening it only when over budget.
+
+    Results at the end, which the model has not read, stay when the request then has at
+    most ``unread_limit`` tokens.
+    """
     n = len(messages)
     boundary = n - count_keep_messages(messages, keep_recent_turns)
     while boundary > 1 and boundary < n and messages[boundary].role == "tool":
@@ -215,10 +194,24 @@ def select_compact_boundary(
     while token_boundary < n and messages[token_boundary].role == "tool":
         token_boundary += 1
 
+    unread = _unread_round_start(messages) if unread_limit else None
+    if unread is not None and unread < token_boundary:
+        kept = sizes[0] + reattached[unread] + sum(sizes[unread:])
+        if fixed_tokens + summary_tokens + kept <= unread_limit:
+            token_boundary = unread
+
     pending_start = _pending_tool_round_start(messages)
     if pending_start is not None:
         token_boundary = min(token_boundary, pending_start)
     return max(boundary, token_boundary)
+
+
+def _unread_round_start(messages: list) -> int | None:
+    """Where the calls begin whose results are the end of the conversation."""
+    index = len(messages) - 1
+    while index > 0 and messages[index].role == "tool":
+        index -= 1
+    return index if 0 < index < len(messages) - 1 else None
 
 
 def _pending_tool_round_start(messages: list) -> int | None:

@@ -26,7 +26,7 @@ async def send_sticker(shell: Any, words: str) -> None:
     if words:
         one = stickers.fitting(words)
         if one is None:
-            shell.app.notify(say("no sticker fits these words"), "info")
+            shell.app.notify(say("no sticker matches these words"), "info")
             return
         shell.send(entry, one.token(language))
         return
@@ -50,7 +50,7 @@ async def send_sticker(shell: Any, words: str) -> None:
 async def _download(shell: Any) -> bool:
     size = f"{BYTES / 1_000_000:.0f} MB"
     question = say("Download the KT stickers ({size})?", size=size)
-    if not await shell.panel(Confirm(question=question)):
+    if not await shell.panel(Confirm(question=question, default=True)):
         return False
     try:
         await fetch()

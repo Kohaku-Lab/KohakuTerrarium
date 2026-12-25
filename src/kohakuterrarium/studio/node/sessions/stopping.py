@@ -1,10 +1,12 @@
 """Stop sessions of a node and mark their files as paused or ended."""
 
 import asyncio
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.node.sessions.handles import has_session
+from kohakuterrarium.studio.persistence.one_resume import one_end
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
@@ -23,15 +25,33 @@ async def stop_session(
 ) -> None:
     """Stop a session; its conversation stays open unless ``end_conversation``.
 
-    The files are marked before the runtime goes. When marking or stopping fails,
-    the marks are put back and the session goes on running.
+    One that is just starting or being resumed ends at once: of a first start nothing
+    stays, and a saved session is as it was before. The files are marked before the
+    runtime goes. When marking or stopping fails, the marks are put back and the
+    session goes on running.
     """
+    stores = service.engine._restoring_stores, service.engine._session_stores
+    found = next((one[session_id] for one in stores if session_id in one), None)
+    files = () if found is None else (Path(found.path),)
+    how = "ended" if end_conversation else "stopped"
+    async with one_end(*files, how=how):
+        await _stop(service, session_id, files, how)
+
+
+async def _stop(
+    service: Any, session_id: str, files: tuple[Path, ...], how: str
+) -> None:
     engine = service.engine
     metas = meta_for(engine)
+    end_conversation = how == "ended"
+    ended = await engine.arrivals.end_in(session_id, how)
     if not has_session(engine, session_id):
         # The graph of a session can have been merged into another.
         metas.pop(session_id, None)
-        raise KeyError(f"session {session_id!r} not found")
+        if not ended and not files:
+            raise KeyError(f"session {session_id!r} not found")
+        await asyncio.to_thread(leave_closed, files, ended=end_conversation)
+        return
     store = engine._session_stores.get(session_id) or stores_for(engine).get(session_id)
     before = marks.read_mark(store) if store is not None else None
     mark = marks.stopped_mark(end_conversation=end_conversation)
@@ -64,6 +84,17 @@ async def stop_session(
         "Session ended" if end_conversation else "Session stopped",
         session_id=session_id,
     )
+
+
+def leave_closed(paths: Iterable[Path], *, ended: bool) -> None:
+    """Have sessions that do not run not come back by themselves (requires blocking).
+
+    ``ended`` closes their conversations too.
+    """
+    for path in paths:
+        _live.live_sessions().remove(path)
+        if ended:
+            marks.mark_copies([path], marks.stopped_mark(end_conversation=True))
 
 
 @node_op("sessions.records_sent")

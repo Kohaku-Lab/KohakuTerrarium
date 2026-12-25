@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.studio.persistence.session_index.current import current_index
 from kohakuterrarium.studio.persistence.store import delete_session_files
 from kohakuterrarium.terrarium.session.coord import (
     merge_session_stores,
@@ -46,8 +47,11 @@ def _has_picture(session: Path) -> bool:
     return (artifacts_folder(session) / PICTURE).is_file()
 
 
-def _delete(session: Path) -> None:
+def _delete(session: Path, *, looked: bool = True) -> None:
+    """Delete it with its files; ``looked``: the session list has read all of them."""
     root = _root(session)
+    if looked:
+        current_index(root)
     assert delete_session_files(session.stem, root, artifacts=True)
     assert not session.exists()
 
@@ -91,6 +95,17 @@ def test_a_deleted_session_in_between_hides_no_relation(tmp_path, how):
     _delete(between)
     _delete(source)
     assert _has_picture(source) and _has_picture(between)
+
+
+def test_a_fork_that_the_session_list_has_not_seen_counts(tmp_path):
+    """What the index knows of the others is from before the session went on in one."""
+    source, other = _save(tmp_path, "source"), _save(tmp_path, "other")
+    current_index(tmp_path)
+    store = SessionStore(str(other))
+    store.meta["parent_session_ids"] = ["source"]
+    store.close()
+    _delete(source, looked=False)
+    assert _has_picture(source)
 
 
 def test_a_fork_in_another_folder_counts(tmp_path):

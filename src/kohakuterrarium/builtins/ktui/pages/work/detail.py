@@ -8,10 +8,16 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
-from kohakuterrarium.builtins.ktui.asked import answers, said_lines, whole
+from kohakuterrarium.builtins.ktui.asked.card import (
+    answers,
+    said_lines,
+    since_asked,
+    whole,
+)
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.change import drawn
-from kohakuterrarium.builtins.ktui.format import clock
+from kohakuterrarium.builtins.ktui.format import age, clock
+from kohakuterrarium.builtins.ktui.interactions import away_at
 from kohakuterrarium.builtins.ktui.pending import declining_first
 from kohakuterrarium.builtins.ktui.spent import used
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
@@ -19,6 +25,7 @@ from kohakuterrarium.builtins.ktui.trace import Trace, step_props
 from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.asked.elsewhere import Asked
     from kohakuterrarium.builtins.ktui.pending import Pending
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -50,6 +57,20 @@ class Gone(Detail):
         self.doc.add(Text(say(text), tone="muted"))
 
 
+class FarQuestion(Detail):
+    """What waits in another session: answering it goes there."""
+
+    def __init__(self, shell: "KtuiShell", there: "Asked"):
+        super().__init__(shell)
+        self._there = there
+        self.doc.add(Text(there.text or there.creature, bold=True, tone="attention"))
+        said = say("asked in {session} · answering goes there", session=there.session)
+        self.doc.add(Text(said, tone="muted"))
+
+    def facts(self) -> str:
+        return self._there.creature
+
+
 class Question(Detail):
     """An approval or a question with everything it says."""
 
@@ -58,6 +79,9 @@ class Question(Detail):
         self.pending = pending
         # How many remarks of managers it shows; None until all else is there.
         self._said: int | None = None
+        # The line that names its answers, and whether they can be given.
+        self._answers: Node | None = None
+        self._open = True
         self.doc.add(Text(pending.question, bold=True, tone="attention"))
         change, about = pending.change(), pending.about
         if pending.spec is not None:
@@ -71,13 +95,19 @@ class Question(Detail):
         options = declining_first(pending.options())
         labels = [str(o.get("label") or o.get("id")) for o in options]
         if labels:
-            self.doc.add(
-                Text(
-                    say("answers: {answers}", answers=" · ".join(labels)), tone="muted"
-                )
-            )
+            self._name_answers(labels)
+
+    def _name_answers(self, labels: list[str]) -> None:
+        said = say("answers: {answers}", answers=" · ".join(labels))
+        self._open = not away_at(self.pending)
+        self._answers = self.doc.add(Text(said, tone="muted"))
+        self._answers.update(hidden=not self._open)
 
     def refresh(self) -> None:
+        can = not away_at(self.pending)
+        if self._answers is not None and can != self._open:
+            self._open = can
+            self._answers.update(hidden=not can)
         if self._said is None:
             return
         for line in said_lines(self.pending.spec or {}, self._said):
@@ -86,24 +116,38 @@ class Question(Detail):
 
     def facts(self) -> str:
         pending = self.pending
-        waited = clock(time.monotonic() - pending.created)
+        passed = time.monotonic() - pending.created
         name = pending.view.name
         since = "waiting {waited}" if pending.waits else "asked {waited} ago"
-        parts = [say(since, waited=waited)] + ([name] if name else [])
+        # An age of days says "ago" itself.
+        said = age(passed) if passed >= 86400 else say(since, waited=clock(passed))
+        parts = [said] + ([name] if name else [])
+        if machine := away_at(pending):
+            parts.append(say("answer once {machine} is back", machine=machine))
         if not pending.waits:
             parts.append(say("it goes on without the answer"))
+        if spec := pending.spec:
+            if (number := int(spec.get("number") or 1)) > 1:
+                parts.append(say("version {n}", n=number))
+        if count := len(pending.remarks):
+            kept = "{n} remark, sent with your answer"
+            parts.append(many(count, kept, "{n} remarks, sent with your answer"))
         if until := self.pending.deadline():
             parts.append(say("answer by {until}", until=until))
         return " · ".join(parts)
 
     async def _fill(self, spec: dict[str, Any]) -> None:
-        for part in await whole(spec, self.pending.view, self.shell):
+        now = await since_asked(self.pending.id, self.pending.view, self.shell)
+        if now is not None:
+            self.doc.add(now)
+        for part in await whole(
+            spec, self.pending.view, self.shell, self.pending.former
+        ):
             self.doc.add(part)
         self._said = 0
         self.refresh()
         labels = [label for _, label in answers(spec, clipped=False)]
-        said = say("answers: {answers}", answers=" · ".join(labels))
-        self.doc.add(Text(said, tone="muted"))
+        self._name_answers(labels)
 
 
 class Media(Detail):

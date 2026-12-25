@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.service.direct import (
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.waiting import wait_until
 
 
@@ -181,17 +182,29 @@ async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_
 
     # What it says it ran stands beside how that ended, the newest run of each.
     await talk.rests()
-    ran = ["git --version   # fine", "exit 3", "pytest -q"]
+    ran = [
+        "git --version   # fine",
+        "exit 3",
+        "pytest -q",
+        "false",
+        "true && echo 'a; b'",
+        "echo once",
+    ]
     talk.llm.script += ScriptedLLM(
         [
-            _bash("git --version") + "\n" + _bash("exit 3"),
+            _bash("echo once"),
+            # The exit code of a chain says nothing of what stood before a ";", and
+            # one that failed not what failed in it, though it worked before.
+            _bash("false; git --version && true && echo 'a; b'"),
+            _bash("echo once && exit 4"),
+            _bash("exit 3"),
             _ask(title="Good enough?", ran=ran),
             "Handed in.",
         ]
     ).script
     await talk.say("prove it")
     spec = next(e for e in talk.open_events() if e.payload["title"] == "Good enough?")
-    assert spec.payload["ran_worked"] == [True, False, None]
+    assert spec.payload["ran_worked"] == [True, False, None, None, True, None]
     await talk.engine.shutdown()
 
 
@@ -202,16 +215,34 @@ async def test_a_question_outlives_the_server_and_takes_a_late_answer(
     await talk.begin(_ask(title="Paint it?", wait=True), "unused")
     turn = talk.say("go")
     question = await talk.asked("Paint it?")
-    back = await talk.restart("I paint it green.")
+
+    def used():
+        return talk.store.load_meta()["last_active"]
+
+    before = used()
+    back = await talk.restart("unused")
     turn.cancel()
 
     # It stood still for the answer, so nothing goes on, and nothing is asked twice.
     assert back["interrupted"] == [] and back["killed"] == {}
     assert read_run_classes(talk.path) == {"ada": "idle"}
 
+    # However often the server starts, the creature stands still for it, and no
+    # start is a use of the session.
+    await talk.restart("Something else is done.", "I paint it green.")
     assert [one.id for one in talk.questions()] == [question.id]
-    # Nobody waits any more, and lists of sessions know it from the file alone.
     assert question_of(talk.ada) is None
+    assert talk.ada.turn_status()["questions"][0]["wait"] is True
+    assert [one.payload["wait"] for one in talk.open_events()] == [True]
+    assert used() == before
+
+    # Another message than the answer lets it go on, and the question stays open.
+    await talk.say("do something else first")
+    await talk.hears("Something else is done.")
+    await talk.rests()
+    assert talk.ada.turn_status()["questions"][0]["wait"] is False
+    assert [one.id for one in talk.questions()] == [question.id]
+    assert used() > before
     answer_question(talk.questions()[0], "yes, green", user="user")
     await talk.hears("I paint it green.")
     assert 'Paint it?"' in talk.heard() and "yes, green" in talk.heard()
@@ -249,11 +280,28 @@ async def test_a_question_outlives_the_server_and_takes_a_late_answer(
     await talk.engine.shutdown()
 
 
+async def test_a_bare_no_wakes_a_creature_that_stood_still_when_its_server_went(
+    tmp_path,
+):
+    talk = _Talk(tmp_path)
+    await talk.begin(_ask(title="Paint it?", wait=True), "unused")
+    turn = talk.say("go")
+    question = await talk.asked("Paint it?")
+    await talk.restart("Then it stays grey.")
+    turn.cancel()
+    assert talk.press(question.id, "no") == "accepted"
+    await talk.hears("Then it stays grey.")
+    assert talk.questions() == []
+    await talk.engine.shutdown()
+
+
 async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     talk = _Talk(tmp_path)
     here, elsewhere = tmp_path / "a.txt", tmp_path / "b.txt"
     listed = {"path": here.as_posix(), "content": "one"}
     entry = f"write {json.dumps(listed)}"
+    # The same call, written the way a model writes its own calls.
+    as_object = {"tool": "write", "args": listed}
     call = f"[/write]\n@@path={here.as_posix()}\none\n[write/]"
     await talk.begin(
         _ask(title="Put it in?", then=[entry]),
@@ -267,7 +315,7 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     await talk.rests()
     talk.llm.script[2:] = ScriptedLLM(
         [
-            _ask(id=first.id.split("-")[0], title="Put it in now?", then=[entry]),
+            _ask(id=first.id.split("-")[0], title="Put it in now?", then=[as_object]),
             "New version.",
             call,
             call,
@@ -299,6 +347,95 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
         )
     await talk.hears("done")
     assert not here.exists() and not elsewhere.exists()
+    await talk.engine.shutdown()
+
+
+async def test_a_message_beside_an_approval_leaves_the_call_waiting(tmp_path):
+    talk = _Talk(tmp_path)
+    file = tmp_path / "a.txt"
+    await talk.begin(
+        _write(file, "one"),
+        "It waits for you.",
+        "Written.",
+        plugins=[{"name": "permgate", "options": {"gated_tools": ["write"]}}],
+    )
+    talk.ada.agent.output_router.note_answer()
+    turn = talk.say("write it")
+    await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+    (job,) = talk.ada.agent.executor.job_store.get_running_jobs()
+    await wait_until(lambda: job.waiting_for == "user", timeout=15)
+    await talk.say("what is going on?")
+    # The creature reads what the call waits for.
+    await talk.hears("waits for the user")
+    await talk.hears("It waits for you.")
+    assert not file.exists()
+
+    talk.press(question_of(talk.ada).id, "allow_once")
+    await talk.hears("Written.")
+    await turn
+    assert file.read_text() == "one" and job.waiting_for == ""
+    await talk.engine.shutdown()
+
+
+async def test_work_on_a_branch_goes_in_after_one_yes(tmp_path):
+    talk = _Talk(tmp_path)
+    tree = Tree(tmp_path)
+    tree.write(".gitignore", "sessions/\n")
+    tree.commit(**{"lamp.txt": "dim\n"})
+    tree.git("switch", "-q", "-c", "lamp")
+    tree.write("lamp.txt", "bright\n")
+    tree.write("shade.txt", "nobody added me\n")
+    into = [
+        "git add lamp.txt shade.txt && git commit -q -m lamp",
+        "git switch -q main && git merge -q lamp",
+    ]
+    in_json = json.dumps({"command": into[1]})
+    look = {"title": "Take the lamp?", "show": ["git diff main"]}
+    vain = "You can try the lamp. No merge will run."
+    await talk.begin(
+        # A yes that does nothing comes back with one word, once.
+        _ask(title="Take the lamp?", yes=vain),
+        _ask(title="Try the lamp?", yes=vain),
+        "Handed in.",
+        _ask(**look, then=[], yes=vain),
+        # A yes that brings nothing in, and a choice of one, come back to the creature.
+        _ask(**look, yes="It is in main."),
+        _ask(title="Take the lamp?", options=["Yes"]),
+        # A call that would be shown as something else than what it says.
+        _ask(**look, then=[{"tool": "bash", "args": into[1]}]),
+        _ask(**look, then=[{"tool": "bsh", "args": {"command": into[1]}}]),
+        _ask(**look, then=[{"tool": "bash", "args": {"command": "ls"}, "cwd": "/"}]),
+        _ask(**look, then=[into[0], {"name": "bash", "arguments": in_json}]),
+        "Handed in.",
+        _bash(into[0]),
+        _bash(into[1]),
+        "It is in.",
+        plugins=[{"name": "permgate", "options": {"gated_tools": ["bash"]}}],
+    )
+    await talk.say("a lamp")
+    tried = await talk.asked("Try the lamp?")
+    await talk.rests()
+    assert [one.id for one in talk.questions()] == [tried.id]
+    assert talk.heard().count("Not shown yet") == 1
+    talk.press(tried.id, "no")
+    await talk.say("a better lamp")
+    question = await talk.asked("Take the lamp?")
+    await talk.rests()
+    assert talk.heard().count("Not shown yet") == 2
+    assert "`then` is missing" in talk.heard() and "no choice" in talk.heard()
+    assert talk.heard().count("cannot be read") == 3
+    [card] = talk.open_events()
+    assert [one["shown"] for one in card.payload["then"]] == into
+    [shown] = card.payload["show"]
+    assert shown["name"] == "lamp.diff"
+    [copy] = (tmp_path / "sessions").rglob("lamp.diff")
+    patch = copy.read_text(encoding="utf-8")
+    assert "+bright" in patch and "+nobody added me" in patch
+
+    assert talk.press(question.id, "yes") == "accepted"
+    await talk.hears("It is in.")
+    assert question_of(talk.ada) is None
+    assert tree.git("show", "main:shade.txt") == "nobody added me"
     await talk.engine.shutdown()
 
 

@@ -22,7 +22,8 @@ kt gems open Ruby
 A Gems sees every session and every project of your KT, new ones too, and can read
 files anywhere on this machine. You need not name a folder. To have it look somewhere
 first, ask it to pay special attention: `--folder ~/code/project`, or
-**Pay special attention to** on its page. It still sees everything else. When accounts
+**Pay special attention to** on its page. Each wake is told which files were written
+there since the last one. It still sees everything else. When accounts
 are on, a Gems sees the sessions of its account and the files that account may open.
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
@@ -41,10 +42,25 @@ setup of a Gems offers it as well. The desktop app has **Start at login** under 
 | Set up a Gems | The **Gems** row of the sidebar → **Set up** | `/gems` says how | `kt gems new [name] --for "<what>"` |
 | See its diary and its list | Its row → **Diary**, **List** | | `kt gems diary <name>`, `kt gems work <name>` |
 | Talk to it | Its row → **Talk** | | `kt gems open <name>` |
+| See what it used in the last days | Its row, below its name: with the sessions it started | | `kt usage` for all sessions |
 | Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gems wake <name>`, `kt gems rest <name>` |
 | Change picture, model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gems set <name> <key>=<value>` |
 | Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gems connect <name>`, `kt gems chat <name>` |
 | Remove it | Its row → **Settings** → **Remove** | | `kt gems remove <name>` |
+
+## Setting one up
+
+Three short steps, each filled in already, and **Start now** in every one: its name and its
+picture; what it does, its rhythm with a price for a day, and its model; and how it tells you.
+Everything else is in its settings and has a value that works. Where KT knows no project
+yet, give it a folder to begin with.
+
+It wakes at once. **Watch it** opens the conversation in which it works. Its first diary entry
+says what it found and what comes next. What you write into its list, it begins within a
+minute or two. An entry of the diary opens to what that wake took: minutes, money where the
+price is known, and tokens, with those that came from the cache apart. Its sub-agents are
+counted; sessions it started count for themselves. The seven days on its page may be more than
+the entries added up, because they hold the sessions it started too.
 
 ## When a Gems wakes
 
@@ -73,7 +89,20 @@ because the model cannot be reached, is tried again after 5, 30 and 120 minutes
 and then at the usual times.
 
 `kt gems rest Ruby` interrupts its work and that of the sessions it started, and
-lets it sleep until the next morning.
+lets it sleep until the next morning. When you say it in the morning, before its first wake,
+it sleeps through that day too.
+
+Wakes that found nothing are one line in the diary, which opens to each of them. A wake that
+ran commands belongs there only when no commit, branch or file of the projects is newer than
+the wake.
+
+## Several Gems
+
+Each Gems knows the others by name, sees in `kt_look` which session is whose, and can write
+to them with `kt_send`. Such a letter wakes the other one, which answers when it is asked for
+something. What arrives while it works, or right after, it reads together at its next wake; one that rests, after the rest. When two write to and fro, the
+pause before each next letter doubles from `collect_seconds` on, within a day; the usual times
+stay as they are, and every wake reads the letters that wait.
 
 ## What it can do
 
@@ -87,8 +116,9 @@ next time).
 Besides them it has the tools of the creature it is made from.
 
 When other [machines](laboratory.md) have joined, it can start a session on one of them:
-"run the tests on gpu-box, in /srv/app". The folder is one of that machine. A creature from
-an installed package must be installed there too; the files of any other are sent along.
+"run the tests on gpu-box, in /srv/app". The folder is one of that machine. The package
+of a creature is installed there if that machine lacks it, where the account may install
+packages; the files of any other creature are sent along.
 Without your word for it, a session starts on this computer, and one of a project on
 another machine starts there.
 
@@ -138,22 +168,30 @@ there it gives you the link. Saved sessions are deleted on the page only.
 
 An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
 
+## What its figure does
+
+Its figure works while it works, calls you while it has a question for you, and sleeps in
+its quiet hours. After a wake a Gems may choose what the figure does until the next one, so
+that you see how it went before you read a word: one sits in the rain, another shows a
+thumb up. When you come back after more than ten minutes, it greets you.
+
 ## A picture of your own
 
 KT draws a Gems as one of its small dragon girls. To use your own drawing, open its row →
-**Settings** → **Picture** → **Your own** (the first step when you set one up). Choose a
-zip file with all pictures, or one picture after the other; on a phone that is easier.
+**Settings** → **Look** → **Your own** (the first step when you set one up). One picture
+is enough: KT moves it a little as a whole. Choose a zip file with all pictures, or one picture after the other; on a phone that is easier.
 You see it act before you take it. **Download an example** on that page gives you a zip
 file that works, to replace the pictures in.
 
 | Picture | Name in the zip file | |
 |---|---|---|
 | Still | `still.png` | needed: stands there when nothing moves |
-| Working | `working.webp` | needed: moves while it works |
+| Working | `working.webp` | moves while it works |
 | Waiting | `waiting.webp` | calls you when it has a question |
 | Idle | `idle.webp` | moves now and then |
 | Sleeping | `sleeping.webp` | after three minutes without anything |
 | Face | `face.png` | for small places; KT cuts one out of the still picture otherwise |
+| Acts | any other name | shown now and then; `glad` after work is done, `sorry` after a failure |
 
 - PNG, WebP or GIF; the moving ones are animated WebP, GIF or APNG. The endings may differ
   from those in the table.
@@ -171,8 +209,10 @@ each Gems that had it gets one of KT's pictures. Live2D models cannot be used ye
 
 What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a
-click opens the Gems. Quiet hours hold results back until they are over. Both are in the
-last step of the setup and in its settings, and so are the chat apps.
+click opens the Gems. A phone gets them [while KT is closed there](use-from-outside.md#notifications-while-kt-is-closed)
+too, once you switched that on. The last step of the setup asks for these notifications and for a
+chat app. Quiet hours, from 22:00 to 08:00 unless you change them in its settings, hold
+results back until they are over.
 
 In the installed desktop app, closing the window leaves KT in the tray as long as a Gems
 lives there. The setup also offers to start KT with the computer; later that is
@@ -276,6 +316,50 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
   appears. In a group it hears of reactions only as an administrator.
 - A bot has one reader. Use one that no other program uses.
 
+## In QQ
+
+QQ support comes with `kt-biome` too, through an official QQ bot. The connection goes
+out from your computer; no public address is needed.
+
+```
+kt gems connect Ruby --app qq
+```
+
+1. Open [q.qq.com](https://q.qq.com), sign in with QQ and press **创建机器人** (make a bot).
+2. On the page of the bot copy its **AppID** and **AppSecret**. QQ shows the AppSecret only
+   once; if it is lost, make a new one there.
+3. On the same page choose **WebSocket** under **事件订阅与回调地址** (how events come), and
+   leave the list **IP 白名单** empty.
+4. Paste both into KT. In a script give them as one line, `AppID:AppSecret`.
+5. Send the bot the code that KT shows; it is in your QQ contacts as soon as you have made
+   it. This tells KT that the bot is yours, and links your private chat. If it is not in your
+   contacts, the link or the QR code adds it and sends the code by itself.
+6. For a group, add the bot to it and write there once what KT shows: `@Ruby` and a short
+   code. In QQ you have another id in every group, so this is how KT knows you there. A code
+   is good for one use; somebody else you want to be heard can use the next one, or be added
+   with `--hear`. A bot of a personal account can join groups that you own or run.
+
+Places, who is heard and `kt gems chat` work as in Discord. What differs:
+
+- What you write to it in KT does not appear in QQ; its answers do.
+- **When it may write.** A message to it can be answered for 60 minutes, four times in a
+  private chat and five times in a group. Beyond that it writes by itself, at most 1000
+  messages a day to one person or group and none between 0:00 and 6:00 in China, and only
+  where that is switched on: in a private chat you do that in the profile of the bot
+  (**允许主动发消息**), in a group its owner or an admin opens the bot in the list of members on
+  a phone (**机器人主动在群聊内发言**).
+- **What cannot be sent waits in KT.** The settings of your Gems and `kt gems chat` say how
+  many messages wait and why, and your Gems knows it. They go out in one message after the
+  next message there, or as soon as it is switched on; what is older than ten minutes says
+  when it was written.
+- In a group it hears only messages that mention it, unless the owner of the group lets it
+  read all of them, at the same place on a phone.
+- What you write while KT is off is not kept by QQ: write it again.
+- Pictures and stickers appear as pictures, videos up to 30 MB as videos, everything else up
+  to 200 MB as a file. Voice messages come with the words QQ has understood. A bot cannot put
+  reactions on messages in QQ.
+- A bot has one reader. Use one that no other program uses.
+
 ## Settings
 
 `kt gems set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
@@ -293,14 +377,14 @@ Places, who is heard and `kt gems chat` work as in Discord. What differs:
 | `stickers` | `on` | It may end an answer with a [sticker](stickers.md) when KT has some. `off`: never. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
-| `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. A model that holds less compacts earlier. 0: only when its model needs it. |
+| `compact_at` | 200000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. When nobody has spoken to it for an hour, it keeps only the first lines of what its tools returned before, but its notes, its list and your answers whole; the session has the full text, for you and for its `search_history`. A model that holds less compacts earlier. 0: only when its model needs it. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
 | `longest_collect_seconds` | 300 | up to this one. |
 | `merge_minutes` | 15 | Times this close together are one wake. |
 | `retry_minutes` | `5,30,120` | Pauses after failed wakes. |
 | `longest_turn_hours` | 12 | A longer turn is stopped and tried again. |
-| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. Writing to it counts as having read them. |
+| `unopened_results` | 3 | With this many unread results, new ones wait for the evening, unless you gave it the task. It is told at each wake which ones you have not opened, so that it does not tell them again. Writing to it counts as having read them. |
 | `keep_done_days` | 14 | How long finished entries stay in the list. |
 | `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
 

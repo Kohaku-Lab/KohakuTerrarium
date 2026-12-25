@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.history.records import history_detail
-from kohakuterrarium.session.machines import HOST_NODE
+from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.store import session_targets
 from kohakuterrarium.studio.persistence.teams import Part
@@ -47,6 +47,11 @@ def join_indexes(
         },
         "summary": next((i["summary"] for _part, i in read if i.get("summary")), ""),
         "targets": _targets(read),
+        "names": {
+            own: name
+            for _part, index in reversed(read)
+            for own, name in (index.get("names") or {}).items()
+        },
         "viewer_agents": _once(index.get("viewer_agents") for _part, index in read),
         "parts": [_describe(part, index, is_here) for part, index in parts],
     }

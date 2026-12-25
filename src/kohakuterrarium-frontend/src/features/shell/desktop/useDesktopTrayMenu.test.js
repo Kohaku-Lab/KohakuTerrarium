@@ -6,7 +6,6 @@ import { defineComponent, reactive } from "vue"
 const mocks = vi.hoisted(() => ({
   setTraySessions: vi.fn(async () => true),
   pickFolderNative: vi.fn(),
-  navigateToAttention: vi.fn(() => true),
   openSessionScope: vi.fn(() => true),
   hasDesktopHost: vi.fn(() => true),
   list: [],
@@ -22,8 +21,6 @@ vi.mock("@/platform/desktop/hostBridge", () => ({
   setTraySessions: mocks.setTraySessions,
 }))
 vi.mock("@/features/attention/attentionNavigation", () => ({
-  attentionTargetLabel: ({ scope, tab }) => `${scope}/${tab}`,
-  navigateToAttention: mocks.navigateToAttention,
   openSessionScope: mocks.openSessionScope,
 }))
 vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => mocks.instances }))
@@ -39,7 +36,10 @@ import {
   createAttentionState,
   publishAttention,
 } from "@/features/attention/store/attention"
+import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { messages } from "@/platform/i18n/locales"
 
 function mountMenu() {
   return mount(
@@ -69,9 +69,11 @@ beforeEach(() => {
     ],
   })
   clearAttentionRegistry()
+  _resetWaitingForTests()
 })
 
 afterEach(() => {
+  _resetWaitingForTests()
   vi.useRealTimers()
   clearAttentionRegistry()
 })
@@ -80,8 +82,9 @@ describe("buildTrayModel", () => {
   it("lists each waiting scope once and every listed session by its best name", () => {
     const model = buildTrayModel(
       [
-        { scope: "g1", tab: "root", pending: 1 },
-        { scope: "g1", tab: "helper", pending: 2 },
+        { sessionId: "g1", who: "root", message: {} },
+        { sessionId: "g1", who: "helper", message: null, asked: { count: 2 } },
+        { sessionId: "symbiont:s", who: "Ada", message: {} },
       ],
       [
         { id: "i1", graph_id: "g1", session_name: "Alpha" },
@@ -89,9 +92,12 @@ describe("buildTrayModel", () => {
         { id: "i2", config_name: "Beta again" },
         { session_name: "no id" },
       ],
-      ({ scope, tab }) => `${scope}/${tab}`,
+      ({ sessionId, who }) => `${sessionId}/${who}`,
     )
-    expect(model.waiting).toEqual([{ id: "g1", label: "g1/root" }])
+    expect(model.waiting).toEqual([
+      { id: "g1", label: "g1/root (3)" },
+      { id: "symbiont:s", label: "symbiont:s/Ada" },
+    ])
     expect(model.sessions).toEqual([
       { id: "g1", label: "Alpha" },
       { id: "i2", label: "Beta" },
@@ -135,7 +141,9 @@ describe("useDesktopTrayMenu", () => {
     })
     await settle()
     expect(mocks.setTraySessions).toHaveBeenCalledTimes(2)
-    expect(mocks.setTraySessions.mock.calls[1][0].waiting).toEqual([{ id: "g1", label: "g1/root" }])
+    expect(mocks.setTraySessions.mock.calls[1][0].waiting).toEqual([
+      { id: "g1", label: "Alpha · root" },
+    ])
 
     publishAttention("g1", "root", { ...createAttentionState(), completed: 1 })
     await settle()
@@ -152,19 +160,24 @@ describe("useDesktopTrayMenu", () => {
     useLocaleStore().setLocale("zh-CN")
     await settle()
     expect(mocks.setTraySessions).toHaveBeenCalledTimes(2)
-    expect(mocks.setTraySessions.mock.calls[1][0].labels).toEqual({
-      show: "显示 KohakuTerrarium",
-      waiting: "等待你处理",
-      sessions: "会话",
-      newSession: "新会话",
-      openFolder: "将文件夹作为会话打开…",
-      toggleHud: "显示或隐藏生物 HUD",
-      restartBackend: "重启后端",
-      exportDiagnostics: "导出诊断信息…",
-      quit: "退出",
-      backendRunning: "后端：运行中 - {mb} MB",
-      backendPhase: "后端：{phase}",
-    })
+    const words = messages["zh-CN"]
+    expect(mocks.setTraySessions.mock.calls[1][0].labels).toEqual(
+      Object.fromEntries(
+        [
+          "show",
+          "waiting",
+          "sessions",
+          "newSession",
+          "openFolder",
+          "toggleHud",
+          "restartBackend",
+          "exportDiagnostics",
+          "quit",
+          "backendRunning",
+          "backendPhase",
+        ].map((name) => [name, words[`tray.${name}`]]),
+      ),
+    )
     wrapper.unmount()
   })
 
@@ -179,7 +192,7 @@ describe("useDesktopTrayMenu", () => {
     wrapper.unmount()
   })
 
-  it("opens a waiting session on its waiting tab and any other session in its own tab", async () => {
+  it("opens what waits in a session, and any other session in its own tab", async () => {
     const wrapper = mountMenu()
     publishAttention("g1", "root", {
       ...createAttentionState(),
@@ -189,11 +202,8 @@ describe("useDesktopTrayMenu", () => {
       window.dispatchEvent(new CustomEvent(TRAY_ACTION_EVENT, { detail: { kind, id } }))
 
     act("session", "g1")
-    expect(mocks.navigateToAttention).toHaveBeenCalledWith({
-      scope: "g1",
-      tab: "root",
-      pending: 1,
-    })
+    expect(useTabsStore().activeId).toBe("attach:g1")
+    expect(mocks.openSessionScope).not.toHaveBeenCalled()
     act("session", "i2")
     expect(mocks.openSessionScope).toHaveBeenCalledWith("i2")
     wrapper.unmount()

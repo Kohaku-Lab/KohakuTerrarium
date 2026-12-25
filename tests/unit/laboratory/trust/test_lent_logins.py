@@ -29,7 +29,9 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
     set_default_model,
 )
+from kohakuterrarium.modules.subagent.model_resolve import resolve_subagent_llm
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
+from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -232,7 +234,11 @@ async def test_a_subagent_starts_with_the_login_of_its_own_model(
                 ("explore", "openai"),
                 ("summarize", "anthropic"),
             ):
-                llm = manager._resolve_subagent_llm(manager._configs[name])
+                llm = resolve_subagent_llm(
+                    manager.llm,
+                    manager.get_config(name),
+                    subagent_models=manager._subagent_models,
+                )
                 assert llm._client.api_key == KEYS[provider], name
         finally:
             api_keys.clear_api_key_resolver()
@@ -361,17 +367,30 @@ async def test_the_host_manages_the_logins_of_a_worker():
         assert get_existing_key("openai") == "from-the-host"
 
 
-async def test_a_worker_gets_the_login_of_the_model_for_compactions():
+@pytest.mark.parametrize("what", ["compactions", "summaries"])
+async def test_a_worker_gets_the_login_of_the_model_for(what):
     """Once the host has it run something, also when the model is chosen later."""
     async with laboratory("worker") as (host, worker):
         StudioIdentityAdapter(host)
         cache = IdentityCache(worker)
-        set_compact_model("deepseek/mine")
-        assert await cache.get_compact_model() == "deepseek/mine"
+
+        def choose(model: str) -> None:
+            if what == "compactions":
+                set_compact_model(model)
+            else:
+                save_settings({"source": "llm", "model": model})
+
+        async def chosen() -> str:
+            if what == "compactions":
+                return await cache.get_compact_model()
+            return (await cache.get_session_summary())["model"]
+
+        choose("deepseek/mine")
+        assert await chosen() == "deepseek/mine"
         assert await ask(worker, "get_api_key", provider="deepseek") == "refused"
 
         async def build(_message):
-            return {"model": await cache.get_compact_model()}
+            return {"model": await chosen()}
 
         worker.register_app_extension("terrarium.runtime", build)
         await host.request(
@@ -380,7 +399,7 @@ async def test_a_worker_gets_the_login_of_the_model_for_compactions():
             type="add_creature",
             body={"config": {}},
         )
-        set_compact_model("openai/gpt-6")
+        choose("openai/gpt-6")
         for provider, answer in (
             ("openai", KEYS["openai"]),
             ("anthropic", "refused"),

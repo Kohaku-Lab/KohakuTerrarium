@@ -24,13 +24,15 @@ import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from "vue"
 import { ElMessage } from "element-plus"
 
 import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
+import { forgetSaved } from "@/features/history/list/deletion/forgetSaved"
 import { followed, isDemo } from "@/features/setup/state"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
-import { loadSessionShell } from "@/features/shell/touch/lazyParts"
+import { loadSessionShell } from "@/features/session/loadShell"
 import ConfirmStopDialog from "@/features/shell/tabs/kinds/ConfirmStopDialog.vue"
 import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { useArtifactDetector } from "@/features/canvas/store/useArtifactDetector"
 import { useDensity } from "@/platform/device/useDensity"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { provideScope } from "@/platform/scope/useScope"
 import { useTouchBack } from "@/features/shell/touch/navigation/useTouchBack"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
@@ -45,6 +47,7 @@ import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const MachineNotice = lazyView(() => import("@/features/cluster/away/MachineNotice.vue"), { prefetch: false })
 const SessionShellV2 = lazyView(loadSessionShell, { prefetch: false })
@@ -97,6 +100,8 @@ const waits = computed(() => loading.value || Boolean(followed.value?.returning 
 const gone = ref(false)
 /** Whether nothing is saved of it any more; null until the server was asked. */
 const unsaved = ref(null)
+// The host and login the session was there with since this tab opened, "" before.
+let thereWith = ""
 const confirmStop = ref(false)
 let refreshTimer = null
 let disposed = false
@@ -149,10 +154,11 @@ async function loadInstance() {
       // What was shown stays readable while the session's machine is away.
       if (!machine.value) loadedInstance.value = null
       else if (!machine.value.silent && !loadedInstance.value) await showAsKnownLast(id)
-      if (!machine.value && unsaved.value === null) unsaved.value = await isUnsaved()
+      if (!machine.value && unsaved.value === null) await lookForSaved()
       return
     }
     unsaved.value = null
+    thereWith = getRuntimeScope()
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
       followJoined(props.tab, loadedInstance.value, loaded)
       return
@@ -190,15 +196,25 @@ async function showAsKnownLast(id) {
   chat.initForInstance(known, { initialTab: props.tab.initialTab || null })
 }
 
-async function isUnsaved() {
+/** Ask whether anything is saved of a session that does not run; one deleted elsewhere takes its tab along. */
+async function lookForSaved() {
+  const name = props.tab.saved_name || sessionName.value
+  const called = title.value || props.tab.config_name
+  let nothing = null
   try {
-    await sessionAPI.describeDeletion(props.tab.saved_name || sessionName.value)
-    return false
+    await sessionAPI.describeDeletion(name)
+    nothing = false
+    thereWith = getRuntimeScope()
   } catch (err) {
     // Another failure tells nothing.
-    return err?.response?.status === 404 ? true : null
+    if (err?.response?.status === 404) nothing = true
   }
+  if (disposed || !gone.value) return
+  unsaved.value = nothing
+  const wasHere = thereWith === getRuntimeScope() && !removed.value
+  if (nothing && wasHere && forgetSaved([name])) ElMessage.info(t("sessions.deletedNamed", { name: called }))
 }
+useServerChanged(["saved_sessions"], () => gone.value && !machine.value && !loading.value && lookForSaved())
 
 function retry() {
   unsaved.value = null

@@ -6,7 +6,8 @@ import { fileAttachment } from "@/features/canvas/pointing/fileReference"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { filesAt, THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { creaturePlace, namedFor } from "@/features/session/model/files/reference/creaturePlace"
-import { fullPath, pathBelow, pathKey, writtenFiles } from "@/features/session/touch/files/changes"
+import { writtenFiles } from "@/features/session/touch/files/changes"
+import { fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
 
 const SETTLE_MS = 120
 const SHOWN = 30

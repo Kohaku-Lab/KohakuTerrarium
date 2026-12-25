@@ -40,7 +40,7 @@ This guide covers:
 |---|---|---|---|
 | Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.declarative`, `ui.apps` | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
-| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Part of a creature | **Studio** → the creature → **Habits** | | `plugins:` in its config |
 
 ## Presenting your answer
 
@@ -141,7 +141,7 @@ form. Several panels are siblings:
 </ui>
 ```
 
-### Files from the working directory
+### Files of the creature
 
 `image`, `gallery`, `table` and `chart` take a file by its path:
 
@@ -153,8 +153,7 @@ form. Several panels are siblings:
 </ui>
 ```
 
-- `src` is relative to the creature's working directory, or absolute inside
-  it. An artifact URL of the same session also works.
+- `src` is relative to the creature's working directory, or absolute. An artifact URL of the same session also works.
 - `table` and `chart` read CSV, TSV, JSON (a list of objects or lists, a
   `{columns, rows}` object, or an object of lists) and JSON Lines. `columns`
   picks and formats table columns by name; `x` and `y` name a chart's label
@@ -168,9 +167,9 @@ form. Several panels are siblings:
   message in its place.
 - The file's content stays in the browser component. It does not enter
   `state` or expressions, so no `send` can carry it.
-- Remote URLs, `file:` URLs, network shares, files outside the working
-  directory (through `..` or a symlink too) and files of other sessions are
-  refused. A block cannot load a remote tracking pixel.
+- Remote URLs, `file:` URLs, network shares outside the working directory and
+  artifacts of other sessions are refused, and an account that is kept to its own
+  folders sees no file outside them. A block cannot load a remote tracking pixel.
 - Files are read on the machine that runs the creature.
 - Terminals draw images and print the file name of a `table` or `chart`.
 
@@ -256,14 +255,25 @@ A page is one HTML document. Inside it, `window.kt` gives:
 | `kt.data` | JSON the tool passed as `data` |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the app across reloads and resume |
 | `kt.send(name, data)` | a message to the creature; needs a recent user click in the app |
-| `kt.openLink(url)` | opens a link after the user confirms |
+| `kt.openLink(url)` | opens a link in the browser |
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent` (a button with white words),
-`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`.
+`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`. A state has
+`--kt-done`, `--kt-waiting` and `--kt-failed` for a dot, a bar or a line, and the same
+names with `-text` for words.
+
+`<link rel="stylesheet" href="kohaku-gems">` gives a page the look of KT: buttons, fields,
+cards, lists, tables and icons as `kg-` classes. The page needs no network for it, it follows
+light and dark, a downloaded page brings it along (about 60 KB), and the page's own styles
+win. The creature takes it when you named no look, and reads the pieces with `info` on
+`canvas:gems`.
 Check boxes, fields and scroll bars follow the ground the page paints: light on a
 light one, also in the dark theme. A page that sets `color-scheme` decides itself.
+
+How much belongs on a page and how it looks is told to the creature in the documentation of `canvas`
+(`info` on `canvas`): one question for each page, table and chart, each fact in one place, no slogans.
 
 A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
@@ -284,19 +294,19 @@ newest version, and marked as untrusted. Nobody is woken for them.
   `kt.state` is. `sessionStorage` lasts until the page loads again. Links to the
   web and `window.open` go through `kt.openLink`; `navigator.clipboard.writeText`
   works after a click. `alert`, `confirm` and `prompt` show nothing.
-- `<img src="photos/lake.png">` shows a picture of the creature's working folder,
+- `<img src="photos/lake.png">` shows a picture by its path from the creature's working folder,
   if the name of the file stands in the page or its `data`. The page gets the
   picture alone; it cannot read or list files.
 - A Content-Security-Policy is placed before the app's own markup.
-  `connect-src` is always `'none'`: an app cannot fetch, open WebSockets or
-  send beacons. A policy the app declares itself can only narrow this one.
+  `connect-src` holds only the hosts that the user allowed above the page: without one
+  an app cannot fetch, open WebSockets or send beacons. A policy the app declares itself can only narrow this one.
 - `allowed_hosts` opens script, style, font and image loading from the
   listed hosts. Presets: `common` (jsDelivr, cdnjs, unpkg, esm.sh, Google
   Fonts, Tailwind Play CDN), `fonts`, `tailwind`. A list may mix presets and
   bare host names: `[common, cdn.example.org]`. These hosts serve almost any
   public package, so the list widens which code can run, not where data
   is meant to go. The user can allow a further host above the page, for that page or for
-  all; what is loaded from a host can tell it something in its address.
+  all; the page can then load from it, request data from it and send to it.
 - Words that the page gives no colour, or one of the `--kt-*` names, become dark on a light
   ground of an element and light on a dark one when they could not be read there.
 

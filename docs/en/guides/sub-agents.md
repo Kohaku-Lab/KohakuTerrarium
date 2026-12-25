@@ -19,7 +19,7 @@ own substantial delegated work. The parent retains planning and decisions.
 
 | To do | Web page, desktop app | ktui | Files |
 |---|---|---|---|
-| Give a creature sub-agents | **Studio** → the creature → **Sub-agents** | | `subagents:` in its config |
+| Give a creature sub-agents | **Studio** → the creature → **What it can do** | | `subagents:` in its config |
 | Choose their model, prompt and limits | | | The entry under `subagents:` |
 | Watch or stop a running one | Its block in the chat | Work (`alt+3`) | |
 
@@ -37,6 +37,17 @@ The sub-agent's block in the chat shows the line too, and a message you type to
 a running sub-agent gets one the same way. `group_send` and
 `group_add_node` do the same; a creature in another folder or on another machine
 is told whose folder the files are in, with absolute paths.
+
+## When one is stopped
+
+You can stop one in the interface; the creature does it with `stop_task`. Its open
+tool calls are stopped with it, and the creature is told who stopped it and reads
+what the sub-agent had said so far. When the model does not answer, a sub-agent
+waits and tries again like its creature, and goes on with the creature's new model
+when you choose another one. After KT was killed, the session holds what a
+sub-agent had done until at most 15 seconds before; the run counts as stopped.
+However you open the session again, in the app or with `kt resume`, the creature
+is told which tools and sub-agents were cut off.
 
 ## Builtin task helpers
 
@@ -250,7 +261,7 @@ budgets, context hooks and lifecycle hooks are not shared.
 With `permgate` on the parent:
 
 - The question appears where the parent's own questions appear and names the
-  sub-agent: `Allow tool: write? (sub-agent worker)`.
+  sub-agent: `Allow it to write notes.md? (sub-agent worker)`.
 - "Always allow" holds for the whole session: a tool allowed on the parent's question
   is not asked about in a sub-agent, and the other way round.
 - A background sub-agent waits for the answer while the parent goes on. Without

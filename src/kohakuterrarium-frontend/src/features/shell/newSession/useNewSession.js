@@ -3,7 +3,8 @@
  * phone's sheet: a creature or a recipe (`mode`, `configPath`), its name, the
  * machine and the working directory, which starts as the one last used on that
  * machine, or as the folder open in VS Code around the page; what was last started there is chosen already. `initial` may give
- * `{ mode, config, pwd, name }`.
+ * `{ mode, config, pwd, node, name, fixed }`; with `fixed` its config stays the one given, and
+ * the session is called after it.
  */
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -23,8 +24,11 @@ export function useNewSession(initial = {}) {
 
   const mode = ref(KINDS.includes(initial.mode) ? initial.mode : KINDS[0])
   const name = ref(initial.name || "")
-  const namePlaceholder = ref(randomNameFor(mode.value))
-  const onNode = ref("_host")
+  const given = initial.fixed ? initial.config : ""
+  const namePlaceholder = ref(
+    given ? given.split(/[\\/]/).filter(Boolean).pop() : randomNameFor(mode.value),
+  )
+  const onNode = ref(initial.node || "_host")
   const pwd = ref(initial.pwd || "")
   const pwdTouched = ref(Boolean(initial.pwd))
   const projects = ref([])
@@ -86,7 +90,7 @@ export function useNewSession(initial = {}) {
   watch(
     onNode,
     () => {
-      configPath.value = lastOf()
+      configPath.value = given || lastOf()
       error.value = ""
       refreshPwd()
     },

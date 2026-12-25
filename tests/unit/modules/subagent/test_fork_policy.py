@@ -7,9 +7,11 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium import Agent
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.guard import FileReadState
@@ -29,6 +31,13 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
+
+
+def _executor(folder, ledger) -> Executor:
+    """The executor of a parent that works in ``folder`` and read what ``ledger`` says."""
+    executor = Executor()
+    executor._working_dir, executor._file_read_state = folder, ledger
+    return executor
 
 
 class ForkableScript(ScriptedLLM):
@@ -63,22 +72,19 @@ async def test_every_child_read_obeys_parent_policy(tmp_path, forked, policy_kin
     conversation = Conversation()
     conversation.append("user", "parent conversation must not change")
     before = conversation.to_json()
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(registry, llm, init_plugins=init_plugins)
     manager._parent_plugins = parent
     manager._capture_context = lambda: capture_context(conversation)
     ledger = FileReadState()
-    context = ToolContext("parent", None, tmp_path, file_read_state=ledger)
-    manager._parent_executor = SimpleNamespace(_build_tool_context=lambda: context)
+    manager._parent_executor = _executor(tmp_path, ledger)
     manager.register(
         SubAgentConfig(
             name="child", tools=["read"], model="parent", fork_context=forked
         )
     )
 
-    job_id = await manager.spawn(
-        "child", "Read the file", background=False, audience="user"
-    )
-    child = manager._jobs[job_id].subagent
+    job_id = await manager.spawn("child", "Read the file", background=False)
+    child = manager.get_live_subagent(job_id)
     transcript = child.conversation.to_json()
     assert "private-fork-policy-canary" not in transcript
     assert (
@@ -178,10 +184,8 @@ async def test_agent_build_wires_fork_policy_before_start(tmp_path, read_policy)
                 name="child", tools=["read"], model="parent", fork_context=True
             )
         )
-        job = await agent.subagent_manager.spawn(
-            "child", "read", background=False, audience="user"
-        )
-        child = agent.subagent_manager._jobs[job].subagent
+        job = await agent.subagent_manager.spawn("child", "read", background=False)
+        child = agent.subagent_manager.get_live_subagent(job)
         transcript = child.conversation.to_json()
         if read_policy == "deny":
             assert "agent-build-secret-canary" not in transcript
@@ -347,10 +351,9 @@ def _host(tmp_path, *policies, router=None, llm=None):
     parent = PluginManager()
     for policy in policies:
         parent.register(policy)
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(registry, llm, init_plugins=init_plugins)
     manager._parent_plugins = parent
-    context = ToolContext("parent", None, tmp_path, file_read_state=FileReadState())
-    manager._parent_executor = SimpleNamespace(_build_tool_context=lambda: context)
+    manager._parent_executor = _executor(tmp_path, FileReadState())
     host = SimpleNamespace(output_router=router)
     return manager, parent, PluginContext(working_dir=tmp_path, _host_agent=host)
 

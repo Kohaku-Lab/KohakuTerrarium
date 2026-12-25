@@ -1,7 +1,4 @@
-"""Wave B observability wiring for the Agent class.
-
-Route scratchpad writes and plugin timings through agent observability sinks.
-"""
+"""Routes writes of the notes and the scratchpad, and plugin timings, to the outputs."""
 
 from typing import Any
 
@@ -17,19 +14,18 @@ from kohakuterrarium.core.memory.model import (
 )
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.core.memory.team.notes import TeamNotes
-from kohakuterrarium.session.file_note import PLUGIN_FAILED, file_note_text
+from kohakuterrarium.session.file_note import (
+    CALL_UNCHECKED,
+    PLUGIN_FAILED,
+    file_note_text,
+)
+from kohakuterrarium.core.shown_name import shown_name as shown_name
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
 _TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cached_tokens", "total_tokens")
-
-
-def shown_name(agent: Any) -> str:
-    """What the agent is called; ``config.name`` is what its records are kept under."""
-    executor = getattr(agent, "executor", None)
-    return getattr(executor, "_agent_name", "") or agent.config.name
 
 
 def init_branch_state(agent: Any) -> None:
@@ -191,11 +187,14 @@ def wire_plugin_hook_timing(agent: Any) -> None:
 def wire_plugin_failures(agent: Any) -> None:
     """Tell the user the first time that a hook of a plugin fails.
 
+    A call that went on without the check of a guard is told every time.
     Until the creature takes its first event that is a note of its config.
     """
 
-    def _tell(plugin: str, hook: str, error: str) -> None:
+    def _tell(plugin: str, hook: str, error: str, unchecked: str | None = None) -> None:
         note = {"kind": PLUGIN_FAILED, "plugin": plugin, "hook": hook, "error": error}
+        if unchecked is not None:
+            note |= {"kind": CALL_UNCHECKED, "tool": unchecked}
         if agent._consumer_task is not None:
             tell_note(agent.output_router, note)
         elif (text := file_note_text(note)) not in agent.config_notes:

@@ -63,7 +63,7 @@ WORDS: Table = {
     "Repair it with:": (
         "修復指令：",
         "修复命令：",
-        "修復するには:",
+        "修復するには：",
         "복구 명령:",
         "So wird es repariert:",
     ),
@@ -89,7 +89,7 @@ WORDS: Table = {
     "The terminal UI needs kohakutui, which is not installed. Install it with:": (
         "終端機介面需要 kohakutui，但還沒有安裝。安裝指令：",
         "终端界面需要 kohakutui，但还没有安装。安装命令：",
-        "ターミナル UI には kohakutui が必要ですが、入っていません。インストールするには:",
+        "ターミナル UI には kohakutui が必要ですが、入っていません。インストールするには：",
         "터미널 UI에는 kohakutui가 필요하지만 설치되어 있지 않습니다. 설치 명령:",
         "Die Terminal-Oberfläche braucht kohakutui, das nicht installiert ist. So wird "
         "es installiert:",
@@ -97,7 +97,7 @@ WORDS: Table = {
     "The terminal UI needs a newer kohakutui than {version}. Install it with:": (
         "終端機介面需要比 {version} 更新的 kohakutui。安裝指令：",
         "终端界面需要比 {version} 更新的 kohakutui。安装命令：",
-        "ターミナル UI には {version} より新しい kohakutui が必要です。インストールするには:",
+        "ターミナル UI には {version} より新しい kohakutui が必要です。インストールするには：",
         "터미널 UI에는 {version}보다 새로운 kohakutui가 필요합니다. 설치 명령:",
         "Die Terminal-Oberfläche braucht ein neueres kohakutui als {version}. So wird es "
         "installiert:",

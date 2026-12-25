@@ -25,6 +25,12 @@ it.each([
   },
 )
 
+it("counts the tag a package was taken at before the version its manifest gives", () => {
+  const installed = { version: "1.0.0", tag: "v1.2.0" }
+  expect(updateFor(installed, versions("v1.2.0"))).toBe("")
+  expect(updateFor(installed, versions("v1.3.0"))).toBe("v1.3.0")
+})
+
 it("calls a package withdrawn when no version is left", () => {
   expect(isWithdrawn(versions({ tag: "v1", yanked: true }))).toBe(true)
   expect(isWithdrawn(versions({ tag: "v2", yanked: true }, "v1"))).toBe(false)

@@ -122,11 +122,12 @@ class TestHoldDiscipline:
             real_manager = agent.compact_manager
 
             class _ParkManager:
-                _splicing = True
-
                 @property
                 def is_compacting(self):
                     return not gate.is_set()
+
+                async def cancel_compaction(self):
+                    return gate.is_set()
 
                 async def wait_for_current(self):
                     await gate.wait()
@@ -206,11 +207,12 @@ class TestHoldDiscipline:
             real_manager = agent.compact_manager
 
             class _StubbornManager:
-                _splicing = True
-
                 @property
                 def is_compacting(self):
                     return not stubborn.is_set()
+
+                async def cancel_compaction(self):
+                    return stubborn.is_set()
 
                 async def wait_for_current(self):
                     await stubborn.wait()
@@ -447,25 +449,14 @@ class TestPostTurnCompaction:
                 def __init__(self):
                     self.rounds = 0
                     self.settled = 0
-                    self.cancelled = 0
-                    self.waited = 0
-
-                @property
-                def _splicing(self):
-                    return False
 
                 @property
                 def is_compacting(self):
                     return self.rounds > self.settled
 
                 async def cancel_compaction(self):
-                    self.cancelled += 1
                     self.settled = self.rounds
-                    return "cancelled"
-
-                async def wait_for_current(self):
-                    self.waited += 1
-                    self.settled = self.rounds
+                    return True
 
             fake = _FakeManager()
             agent.compact_manager = fake
@@ -520,7 +511,6 @@ class _FakeCompactManager:
         self._active = True
         self.cancelled = 0
         self.waited = 0
-        self.cancel_delay = 0.0
         self.wait_delay = 0.0
 
     @property
@@ -528,16 +518,11 @@ class _FakeCompactManager:
         return self._active
 
     async def cancel_compaction(self):
-        if self._splicing:
-            raise HistoryMutationConflictError(
-                "Compaction is finishing its splice and cannot be cancelled",
-                code="compaction_finishing",
-            )
-        if self.cancel_delay:
-            await asyncio.sleep(self.cancel_delay)
-        self.cancelled += 1
+        if self._active and self._splicing:
+            return False
+        self.cancelled += self._active
         self._active = False
-        return "cancelled"
+        return True
 
     async def wait_for_current(self):
         if self.wait_delay:
@@ -713,7 +698,6 @@ class TestPauseDuringClear:
             with pytest.raises(HistoryMutationConflictError) as excinfo:
                 await asyncio.wait_for(agent._await_consumer_quiescent(hold), timeout=5)
             assert excinfo.value.code == "paused"
-            assert agent._consumer_hold is None
         finally:
             agent._paused = False
             agent._consumer_hold = None

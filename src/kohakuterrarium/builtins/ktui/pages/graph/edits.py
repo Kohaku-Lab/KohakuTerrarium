@@ -8,17 +8,15 @@ from dataclasses import dataclass
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Confirm, Picker, Prompt
+from kohakutui.ui import Confirm, Picker
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.absence import absence_of
-from kohakuterrarium.builtins.ktui.format import one_line, reason_line
-from kohakuterrarium.builtins.ktui.pages.graph import growth
+from kohakuterrarium.builtins.ktui.format import reason_line
+from kohakuterrarium.builtins.ktui.pages.graph import adding, growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.builtins.ktui.remote_errors import Unanswered
 from kohakuterrarium.builtins.ktui.words import reason_of, say
-from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
-from kohakuterrarium.studio.sessions.module_defaults import asking_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -44,6 +42,8 @@ class Change:
 
 
 OPEN, CLOSED = "open", "closed"
+# the channel for a graph that has none
+TEAM = "team"
 # the answers to removing a creature that created others
 NOT, ONLY, SUBTREE = "not", "only", "subtree"
 
@@ -220,61 +220,24 @@ class GraphEdit:
     # -- creatures ------------------------------------------------------
 
     async def add_creature(self) -> None:
-        shell, graph_id = self.shell, self._graph.graph_id
-        config = await self._pick_config()
-        if not config:
-            return
-        name = await shell.panel(
-            Prompt(question=say("Name (empty: the config's)"), placeholder="")
-        )
-        if name is None:
-            return
-        # A KT that this terminal only joined gives it the settings itself.
-        joined = getattr(shell.engine, "keeps_running", False)
-        creature = await shell.engine.add_creature(
-            config,
-            graph=graph_id,
-            io="hosted",
-            name=str(name).strip() or None,
-            **({} if joined else {"settings": asking_first()}),
-        )
-        shell.app.notify(say("added {name}", name=creature.name), "success")
-
-    async def _pick_config(self) -> str:
-        """An installed creature, or a path that is typed."""
         shell = self.shell
-        try:
-            entries = [e for e in scan_catalog() if e.type == "creature"]
-        except Exception as exc:
-            logger.warning("installed creatures not listed", error=str(exc))
-            entries = []
-        items = [
-            {
-                "label": e.name,
-                "detail": one_line(e.description or str(e.path), 60),
-                "value": str(e.path),
-                "group": e.source or say("installed"),
-            }
-            for e in entries
+        if (wanted := await adding.ask(shell)) is None:
+            return
+        channel = await self._way_in() if wanted.machine else ""
+        name = await adding.start(shell, wanted, self._graph.graph_id, channel)
+        shell.app.notify(say("added {name}", name=name), "success")
+
+    async def _way_in(self) -> str:
+        """The channel by which a creature of another machine joins: the first one of the
+        graph, else a new one for everybody."""
+        open_ones = [
+            name
+            for name, info in self._graph.channels.items()
+            if not getattr(info, "direct", False)
         ]
-        items.append(
-            {"label": say("a config path…"), "value": "path:", "group": say("other")}
-        )
-        picked = await shell.panel(
-            Picker(
-                items=items,
-                title=say("Add a creature"),
-                placeholder=say("type to filter installed creatures"),
-                sidebar=True,
-                max_visible=10,
-            )
-        )
-        if picked != "path:":
-            return str(picked or "")
-        typed = Prompt(
-            question=say("Creature config path"), placeholder="./creatures/x"
-        )
-        return str(await shell.panel(typed) or "").strip()
+        if not open_ones:
+            await self.add_channel(TEAM)
+        return open_ones[0] if open_ones else TEAM
 
     async def stop_creature(self, cid: str) -> None:
         """Asks first while it works."""
@@ -293,11 +256,7 @@ class GraphEdit:
         entry = self.shell.entries[cid]
         waited = absence_of(entry.creature) is not None
         await self.shell.engine.start(cid)
-        said = (
-            say("{name} is not stopped any more")
-            if waited
-            else say("{name} runs again")
-        )
+        said = say("{name} will not be stopped") if waited else say("{name} runs again")
         self.shell.app.notify(say(said, name=entry.view.name), "success")
 
     async def limit_creature(self, cid: str, team: Team) -> None:

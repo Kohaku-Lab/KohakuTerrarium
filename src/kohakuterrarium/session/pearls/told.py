@@ -1,6 +1,6 @@
 """Tell a creature with its next message what others changed in its pearls."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from difflib import SequenceMatcher
 from typing import Any
@@ -14,6 +14,7 @@ from kohakuterrarium.session.pearls.book import (
 )
 from kohakuterrarium.session.pearls.failed import SOURCE as FAILURES
 from kohakuterrarium.session.pearls.failed import forget_failure
+from kohakuterrarium.session.pearls.record import PICTURES
 from kohakuterrarium.session.pearls.texts import changes_between
 
 SOURCE = "canvas"
@@ -43,7 +44,7 @@ async def tell_change(
         changed_by = [*(waiting.meta.get("by") or [USER]), by]
         first = await book.version(now.pearl_id, waiting.meta.get("from"))
         before = first or before
-    if _same(before, now):
+    if is_same(before, now):
         if waiting is not None:
             agent.withdraw_slip(waiting.id)
         return
@@ -76,7 +77,7 @@ def leave_change(
             meta = row.get("meta") or {}
             changed_by = [*(meta.get("by") or [USER]), by]
             before = saved_version(store, agent, pearl_id, meta.get("from")) or before
-    if _same(before, now):
+    if is_same(before, now):
         drop_slips(store, agent, pearl_id, NOTED_BY)
         return
     slip = replace(change_slip(before, now, changed_by), pair=pair)
@@ -85,7 +86,11 @@ def leave_change(
 
 def tell_deletion(agent: Any, record: dict[str, Any]) -> None:
     """Note that the user deleted a pearl, on whichever branch the chat goes on."""
-    slip = deletion_slip(record)
+    add_note(agent, deletion_slip(record))
+
+
+def add_note(agent: Any, slip: Slip) -> None:
+    """Let ``slip`` about a pearl wait for a running creature, on any branch."""
     forget_failure(agent, slip.key)
     agent.add_slip(
         slip.text,
@@ -112,6 +117,13 @@ def deletion_slip(record: dict[str, Any]) -> Slip:
     )
 
 
+def tells_deletion(slip: Mapping[str, Any]) -> bool:
+    """Whether a kept slip, or the event of a read one, is about a deleted pearl."""
+    return slip.get("source") == SOURCE and bool(
+        (slip.get("meta") or {}).get("deleted")
+    )
+
+
 def change_slip(
     before: KeptVersion, now: KeptVersion, changed_by: Sequence[str]
 ) -> Slip:
@@ -134,7 +146,7 @@ def change_note(before: KeptVersion, now: KeptVersion, by: str = USER) -> str:
     said += f": version {before.number} -> version {now.number}"
     if before.title != now.title:
         said += f', renamed from "{before.title}"'
-    if now.kind == "image" or before.content == now.content:
+    if now.kind in PICTURES or before.content == now.content:
         return said + ("" if before.data == now.data else ", with other data")
     added, removed = _line_counts(before.text, now.text)
     said += f" (+{added} -{removed} lines)"
@@ -144,7 +156,8 @@ def change_note(before: KeptVersion, now: KeptVersion, by: str = USER) -> str:
     return f"{said}; read it before you change it"
 
 
-def _same(before: KeptVersion, now: KeptVersion) -> bool:
+def is_same(before: KeptVersion, now: KeptVersion) -> bool:
+    """Whether there is nothing to tell of the way from ``before`` to ``now``."""
     return (before.title, before.content, before.data) == (
         now.title,
         now.content,
@@ -165,9 +178,12 @@ def _line_counts(before: str, now: str) -> tuple[int, int]:
 
 __all__ = [
     "NOTED_BY",
+    "add_note",
     "change_note",
     "deletion_slip",
+    "is_same",
     "leave_change",
     "tell_change",
     "tell_deletion",
+    "tells_deletion",
 ]

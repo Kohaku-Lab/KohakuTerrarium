@@ -29,12 +29,22 @@ _BACKGROUND_ARG = {
     "description": "Run without waiting; the result arrives in a later turn.",
 }
 
+# For a tool whose background call first shows how it started.
+_BESIDE_ARG = {
+    "type": "boolean",
+    "description": (
+        "For a server or long work: go on once it has started; "
+        "the result arrives when it ends."
+    ),
+}
+
 _SUBAGENT_BACKGROUND_ARG = {
     "type": "boolean",
     "description": "Default true. Set false to wait for the result before continuing.",
 }
 
-_GENERIC_PARAMS = {
+# What a tool that describes no arguments is offered with.
+GENERIC_PARAMS = {
     "type": "object",
     "properties": {
         "content": {"type": "string", "description": "Input content for the tool"}
@@ -70,7 +80,7 @@ def tool_parameters(registry: Registry, name: str) -> dict:
             logger.warning(
                 "Failed to get parameters schema", tool_name=name, error=str(e)
             )
-    return params or _GENERIC_PARAMS
+    return params or GENERIC_PARAMS
 
 
 def build_tool_schemas(
@@ -108,7 +118,11 @@ def build_tool_schemas(
             params = dict(params)
             params["properties"] = {
                 **params.get("properties", {}),
-                "run_in_background": dict(_BACKGROUND_ARG),
+                "run_in_background": dict(
+                    _BESIDE_ARG
+                    if getattr(tool, "moves_to_background", False)
+                    else _BACKGROUND_ARG
+                ),
             }
 
         schemas.append(

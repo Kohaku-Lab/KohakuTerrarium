@@ -5,7 +5,12 @@ import sys
 from typing import Any
 
 from kohakuterrarium.builtins.tools.ask.shown import shelf_of
-from kohakuterrarium.builtins.tools.ask.spec import question_event, title_of
+from kohakuterrarium.builtins.tools.ask.spec import (
+    files_of,
+    left_out,
+    question_event,
+    title_of,
+)
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
@@ -33,6 +38,7 @@ class AskTool(BaseTool):
     """Ask the user, and either wait for the answer or go on until it comes."""
 
     changes_nothing = True
+    asks_the_user = True
     needs_context: bool = True
 
     @property
@@ -42,8 +48,8 @@ class AskTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Ask the user: a question, a choice, or finished work for their yes. Use "
-            "it when what comes next is theirs to decide. Not for a teammate - use "
+            "Hand in finished work for the user's yes, or ask a question or a choice. "
+            "Use it when the next step is theirs to decide. Not for a teammate - use "
             "send_channel."
         )
 
@@ -53,11 +59,24 @@ class AskTool(BaseTool):
 
     def prompt_contribution(self) -> str | None:
         return (
-            "Ask when only the user has the fact or preference, when work that "
-            "stands apart from their files is ready to go in, or before something "
-            "leaves this computer or costs money. What they told you to do, just do. "
-            "Without `wait`, go on with the rest, then end your turn."
+            "End with `ask` when you finished work on a branch of its own, or a "
+            "report, document or message that somebody else will get, and before "
+            "you buy anything: the next step is the user's to order, and their yes "
+            'orders it, a commit and a merge too. For a branch: title "Merge the '
+            'faster search into main?", show ["git diff main"], then ["git add src '
+            'tests && git commit -m ...", "git switch main && git merge '
+            'faster-search"], yes "The change is in main; nothing is pushed." '
+            "Commands in `then` are how you ask for them: none runs before the yes, "
+            "and after it they run unasked. Where only the user can take the step, "
+            "`yes` says so. The card is the report: add one sentence at most. A "
+            "change right in the files the user works in needs no card. Ask a "
+            "question when only the user has the fact or preference."
         )
+
+    def touches(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> list[tuple[str, Any]]:
+        return [("read", path) for path in files_of(args, context)]
 
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
@@ -81,10 +100,17 @@ class AskTool(BaseTool):
         if router is None:
             return await self._stdin_fallback(title)
 
+        if desk is not None and not desk.sent_back and (said := left_out(args)):
+            desk.sent_back = True
+            return ToolResult(output=said, exit_code=0)
         try:
             event = await question_event(args, former, shelf_of(agent, context))
         except ValueError as error:
+            if desk is not None:
+                desk.sent_back = True
             return ToolResult(error=str(error))
+        if desk is not None:
+            desk.sent_back = False
         spec = event.payload
         if former is not None:
             desk.replaced(former)
@@ -103,7 +129,10 @@ class AskTool(BaseTool):
         """Put the question and return what the user said to it."""
         if not has_interactive_responder(router):
             return ToolResult(
-                output="(no responder: no interactive UI is attached to answer)",
+                output=(
+                    "(no responder: nobody can choose an answer here. Put the question "
+                    "and its choices into your reply)"
+                ),
                 exit_code=0,
             )
         timeout_s = float(timeout) if timeout is not None else None

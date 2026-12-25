@@ -1,12 +1,15 @@
 """E2E journey: a person changes a creature of an installed package in their own copy.
 
 They open the package in Studio, start to change its creature, read there that an update
-would replace their changes, and take a copy. What they had typed is in the copy, which
+keeps their changes, and take a copy. What they had typed is in the copy, which
 they save and can choose for a new session. They copy a tool of it too, and on a phone,
 in the files of the Library, the creature once more. The package stays as installed.
 
-Another one makes a creature with a tool of its own in the page, and takes both to a
-second computer as a package.
+Another one makes a creature with a tool of its own in the page, tries the tool there until
+it answers, runs the creature, and takes both to a second computer as a package.
+
+A third says in a sentence what they want. The keeper names and builds the creature, and
+they take back one part of what it changed; the rest of the change stays.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -44,6 +47,14 @@ def _renamed(path, new) -> bool:
     return True
 
 
+def _write_code(page, code: str) -> None:
+    """Replace what the code editor of the page holds."""
+    page.locator(".monaco-editor:visible").first.click(timeout=SHOWN)
+    page.keyboard.press("ControlOrMeta+A")
+    page.keyboard.press("Delete")
+    page.keyboard.insert_text(code)
+
+
 def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
     kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
     package = tmp_path / "home" / "kt" / "packages" / "crew"
@@ -68,20 +79,20 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         page.locator("[data-test=studio-ws-pkg-crew]").click()
         page.get_by_text("helper", exact=True).first.click(timeout=SHOWN)
         note = page.locator("[data-test=package-note]")
-        note.get_by_text("An update of the package replaces your changes").wait_for(
-            timeout=SHOWN
-        )
+        note.get_by_text("An update keeps your changes").wait_for(timeout=SHOWN)
 
-        # In a narrow window the middle column stays wide enough to work in.
+        # In a narrow window the talk and the parts take turns.
         page.set_viewport_size({"width": 768, "height": 860})
-        page.wait_for_function(
-            "() => document.querySelector('[data-test=package-note]').clientWidth > 280"
-        )
+        note.wait_for(state="hidden", timeout=SHOWN)
+        page.locator("[data-test=raise-tab-parts]").click(timeout=SHOWN)
+        note.wait_for(timeout=SHOWN)
         page.set_viewport_size({"width": 1280, "height": 860})
 
+        page.locator("[data-test=raise-part-who]").click()
         about = page.get_by_placeholder("(no description)")
         assert about.input_value() == "Helps the crew."
         about.fill("Helps me.")
+        page.locator("[data-test=raise-parts-back]").click()
         page.locator("[data-test=creature-copy]").click()
         note.wait_for(state="hidden", timeout=SHOWN)
         page.get_by_role("button", name="Save", exact=True).click(timeout=SHOWN)
@@ -99,6 +110,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             lambda: _renamed(config, kept), what="the file, let go by the server"
         )
         config.mkdir()
+        page.locator("[data-test=raise-part-who]").click()
         about.fill("Helps us all.")
         save = page.get_by_role("button", name="Save", exact=True)
         save.click(timeout=SHOWN)
@@ -114,6 +126,17 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
             what="the second save",
             timeout=SHOWN / 1000,
         )
+
+        # It gets a look to start with, and is one at random again without.
+        for look, line in (("onyx", True), ("random", False)):
+            page.locator("[data-test=creature-look]").click()
+            page.locator(f"[data-test=look-choice-{look}]").click(timeout=SHOWN)
+            save.click(timeout=SHOWN)
+            wait_until_sync(
+                lambda line=line: ("look: onyx" in _read(config)) == line,
+                what=f"the look {look}",
+                timeout=SHOWN / 1000,
+            )
 
         page.goto(f"{server.url}/?open=history")
         page.locator("[data-test=rail-new-session]").click(timeout=SHOWN)
@@ -133,8 +156,11 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note.get_by_text("alone does not work").wait_for(state="hidden", timeout=SHOWN)
         page.locator("[data-test=module-copy]").click(timeout=SHOWN)
         note.wait_for(state="hidden", timeout=SHOWN)
-        page.get_by_text("module: @/modules/tools/knock.py").wait_for(timeout=SHOWN)
-        assert (project / "modules/tools/knock.py").read_text("utf-8") == TOOL
+        wait_until_sync(
+            lambda: _read(project / "modules/tools/knock.py") == TOOL,
+            what="the copied tool",
+            timeout=SHOWN / 1000,
+        )
 
         phone = browser.new_context(**PHONE, is_mobile=True, locale="en-US").new_page()
         phone.on("pageerror", lambda error: errors.append(str(error)))
@@ -165,7 +191,8 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
 
 
 def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
-    kt = Kt(tmp_path / "home", [{"response": "Nothing to do."}])
+    wanted = {"response": "", "calls": [["reserve", {"text": "three ferns"}]]}
+    kt = Kt(tmp_path / "home", [wanted, {"response": "Reserved."}])
     errors = []
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
@@ -176,32 +203,142 @@ def test_an_own_creature_goes_to_another_computer(tmp_path, browser):
             page.locator(f"[data-test={name}]").first.click(timeout=SHOWN)
 
         click("studio-starter-blank")
-        page.locator("[data-test=create-name]").fill("clerk")
-        click("create-submit")
+        click("raise-name")
+        page.locator("[data-test=inline-name-input]").fill("店員", timeout=SHOWN)
+        page.keyboard.press("Enter")
 
         # From the creature: the new tool is plugged into it without being asked.
+        renamed = page.locator("[data-test=studio-rail-creature-店員][aria-current]")
+        renamed.wait_for(timeout=SHOWN)
+        click("raise-part-does")
         click("pool-make-own")
         click("create-kind-tools")
         page.locator("[data-test=create-name]").fill("reserve")
-        assert page.locator("[data-test=create-plug-clerk]").is_checked()
+        page.locator("[data-test=create-purpose]").fill("Reserves plants.")
+        assert page.locator("[data-test=create-plug-店員]").is_checked()
         click("create-submit")
-        page.get_by_text("module: @/modules/tools/reserve.py").wait_for(timeout=SHOWN)
 
-        click("studio-rail-overview")
+        # A mistake is shown with its line, and the tool answers once it is repaired.
+        page.locator("[data-test=trial-text]").fill("three ferns", timeout=SHOWN)
+        _write_code(page, 'return ToolResult(output=wanted + args["text"])')
+        click("trial-run")
+        shown = page.locator("[data-test=trial-line]", has_text="wanted + args")
+        shown.wait_for(timeout=SHOWN)
+        _write_code(page, 'return ToolResult(output="Kept: " + args["text"])')
+        click("trial-run")
+        answer = page.locator("[data-test=trial-output]", has_text="Kept: three ferns")
+        answer.wait_for(timeout=SHOWN)
+
+        # The creature runs, and from its session one is back at the creature.
+        click("wiring-open-店員")
+        click("creature-run")
+        page.locator("[data-test=new-pwd-input]").fill(str(kt.work), timeout=SHOWN)
+        click("new-submit")
+        page.locator("[data-test=v2-tab-chat]").wait_for(timeout=SHOWN)
+        page.locator("textarea:visible").last.fill("Three ferns.", timeout=SHOWN)
+        page.keyboard.press("Enter")
+        page.get_by_role("button", name="Allow once").click(timeout=SHOWN)
+        page.get_by_text("Reserved.", exact=True).first.wait_for(timeout=SHOWN)
+        click("open-in-studio")
+        page.locator("[data-test=slot-open-reserve]").wait_for(timeout=SHOWN)
+
+        click("creature-back")
         click("studio-make-package")
         page.locator("[data-test=package-name]").fill("plant-shop")
         page.locator("[data-test=package-folder-input]").fill(str(kt.work))
         click("package-submit")
         click("package-open")
-        page.get_by_text("@plant-shop/creatures/clerk").first.wait_for(timeout=SHOWN)
+        page.locator("[data-test=studio-ws-switch]", has_text="plant-shop").wait_for(
+            timeout=SHOWN
+        )
+        page.locator("[data-test=studio-creature-店員]").wait_for(timeout=SHOWN)
         assert not errors
 
-    wanted = {"response": "", "calls": [["reserve", {"text": "three ferns"}]]}
     other = Kt(tmp_path / "other", [wanted, {"response": "Reserved."}])
     shutil.copytree(kt.work / "plant-shop", other.work / "plant-shop")
     installed = other.run("install", "./plant-shop")
     assert installed.returncode == 0, installed.stdout + installed.stderr
-    done = other.run("run", "@plant-shop/creatures/clerk", "--task", "Three ferns.")
+    done = other.run("run", "@plant-shop/creatures/店員", "--task", "Three ferns.")
     assert done.returncode == 0 and "Reserved." in done.stdout, (
         done.stdout + done.stderr
     )
+
+
+def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
+    folder = "creatures/tea-friend"
+    about = "description: Says how long a tea brews.\n"
+    first = f"name: tea-friend\n{about}system_prompt: You know tea.\ntools: [read]\n"
+    second = first.replace("brews.", "brews, and keeps a list.").replace(
+        "[read]", "[read, write]"
+    )
+
+    def writes(config: str) -> list[dict]:
+        path = f"{folder}/config.yaml"
+        return [
+            {"response": "", "calls": [["read", {"path": path}]]},
+            {
+                "response": "",
+                "calls": [["write", {"path": path, "content": config}]],
+            },
+        ]
+
+    named = {"name": "tea-friend", "description": "Knows tea."}
+    script = [{"response": "", "calls": [["name_creature", named]]}, *writes(first)]
+    script += [{"response": "It knows tea now."}, *writes(second)]
+    kt = Kt(tmp_path / "home", [*script, {"response": "It keeps a list now."}])
+    config = tmp_path / "home" / "kt" / "project" / folder / "config.yaml"
+    errors = []
+    with kt.serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        def answered(text: str) -> None:
+            """Wait for the answer, and allow what the keeper asks for until then."""
+
+            def there() -> bool:
+                asked = page.get_by_role("button", name="Allow once", exact=True)
+                if asked.count():
+                    asked.first.click()
+                return page.get_by_text(text, exact=True).count() > 0
+
+            wait_until_sync(there, what=text, timeout=SHOWN / 1000)
+
+        page.goto(f"{server.url}/?open=studio")
+        page.locator("[data-test=studio-sentence-text]").fill(
+            "Something that helps me with tea", timeout=SHOWN
+        )
+        page.keyboard.press("Enter")
+        answered("It knows tea now.")
+        page.locator("[data-test=raise-name]", has_text="tea-friend").wait_for(
+            timeout=SHOWN
+        )
+
+        page.locator("[data-test=raise-build] textarea:visible").last.fill(
+            "Let it keep a list."
+        )
+        page.keyboard.press("Enter")
+        answered("It keeps a list now.")
+        who = page.locator("[data-test=raise-change-who]")
+        does = page.locator("[data-test=raise-change-does]")
+        who.wait_for(timeout=SHOWN)
+        # The page looks for changed files every two seconds.
+        page.locator("[data-test=raise-part-does]", has_text="write").wait_for(
+            timeout=SHOWN
+        )
+        page.locator("[data-test=raise-before-does]").click(timeout=SHOWN)
+        compared = page.locator("[data-test=raise-compared-does] .kt-v2-card")
+        compared.last.filter(has_text="write").wait_for(timeout=SHOWN)
+        assert "write" not in compared.first.inner_text()
+
+        # The marks are there after a reload too.
+        page.reload()
+        does.locator("[data-test=raise-take-back-does]").click(timeout=SHOWN)
+        does.wait_for(state="hidden", timeout=SHOWN)
+        assert who.is_visible()
+        wait_until_sync(
+            lambda: (said := _read(config)) and "write" not in said,
+            what="the file without what was taken back",
+            timeout=SHOWN / 1000,
+        )
+        assert "keeps a list" in _read(config)
+        assert not errors

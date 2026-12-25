@@ -9,12 +9,14 @@ tags:
 
 # Locking down your host
 
-**Problem:** you started running `kt serve` and now anyone on your
-LAN can hit `http://your-ip:8001` and chat with your LLM (= burn
-your API keys).
+**Problem:** you want to use KT from other devices, so you started it with
+`kt serve start --host 0.0.0.0`. Now anyone on your LAN can open
+`http://your-ip:8001`, use your models and spend your money.
+Without `--host`, only the computer it runs on can reach it.
 
-**End state:** four ascending levels of lockdown, each one a 30-second
-copy-paste away.  You pick the level that matches your situation.
+**End state:** only the people you allow can use the host. There are four levels, each
+stricter than the one before, and each is a few commands to copy. Take the one that
+fits you.
 
 **Prerequisites:** `kt` installed, can run `kt serve start` already.
 
@@ -79,6 +81,9 @@ kt serve restart
 # (or just kt serve start --host 0.0.0.0 if not running yet)
 ```
 
+A restart keeps the address the server was started with. If that was without `--host`, other
+computers cannot reach it: `kt serve stop`, then `kt serve start --host 0.0.0.0`.
+
 ### Step 3: verify
 
 From another machine:
@@ -91,16 +96,16 @@ curl http://YOUR_LAN_IP:8001/api/sessions/active
 With the right token:
 
 ```bash
-TOKEN=$(kt admin show-host-token --yes)
+TOKEN=$(kt admin show-host-token)
 curl -H "Authorization: Bearer $TOKEN" http://YOUR_LAN_IP:8001/api/sessions/active
 # → 200 OK
 ```
 
 ### Step 4: give friends the token
 
-Share `$TOKEN` over a secure channel (Signal / 1Password share / not
-WhatsApp).  Anyone with the token can connect via the web frontend
-or `curl`.
+Share `$TOKEN` over a secure channel (such as a Signal message or a
+1Password share).  Anyone with the token can connect via the web frontend,
+which asks for the **Server token**, or `curl`.
 
 ### Disable loopback bypass (production behind a reverse proxy)
 
@@ -126,9 +131,9 @@ kt serve restart             # existing clients drop, need the new token
 
 ## Level 2: Admin password (adds another 5 minutes)
 
-Friends with the host token can now chat, but they can also click
-"Save" on the Models page and burn through your OpenAI key.  Add a
-second password for config changes.
+Friends with the host token can now chat, but they can also open the
+settings and change your OpenAI key.  Add a second password that only
+changes of settings ask for.
 
 ### Step 1: generate the admin token
 
@@ -157,7 +162,7 @@ unaffected):
 ### Step 3: verify
 
 ```bash
-HOST=$(kt admin show-host-token --yes)
+HOST=$(kt admin show-host-token)
 ADMIN="..."   # admin_token in ~/.kohakuterrarium/config.toml
 
 # Friend trying to set a key → 401
@@ -178,7 +183,7 @@ curl -X POST http://localhost:8001/api/settings/keys \
 ### Step 4: share the host token, keep the admin token
 
 Give friends `$HOST`.  Don't give them `$ADMIN`.  When the frontend
-asks them to log in they paste the host token; when they save a
+asks for the **Server token** they paste the host token; when they save a
 setting it asks for the admin token, and only you have it.
 
 ---
@@ -240,9 +245,9 @@ http://YOUR_HOST:8001/#invite=9f3a8b...
 ```
 
 It opens the page where they choose a name and a password; the page asks for the host
-token first.  Afterwards they log in there with that name and password.  You can also
-create the invitations in the page, under **Admin** → **Invitations**; it shows the
-finished link.
+token first, which it calls **Server token**.  Afterwards they log in there with that name and password.  You can also
+create the invitations in the page: the **Admin** icon at the bottom left, beside the settings,
+then **Invitations**. It shows the finished link.
 
 A script registers and logs in with `curl`:
 
@@ -320,7 +325,7 @@ re-enable with `kt admin users enable alice`.
 ```bash
 kt admin users delete alice --yes
 # user 'alice' deleted (id=2).
-# note: per-user dir users/2/ kept (rm -rf to discard the user's sessions / prefs).
+# note: per-user dir /home/you/.kohakuterrarium/users/2 kept (rm -rf to discard the user's sessions / prefs).
 ```
 
 The disk directory is intentionally NOT deleted; `rm -rf` it
@@ -382,7 +387,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"   # reverse proxy in front for TLS
 secrets:
@@ -396,27 +401,33 @@ Provision the secret files once:
 
 ```bash
 mkdir -p secrets
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/host_token
-python -c "import secrets;print(secrets.token_hex(32))" > secrets/admin_token
+openssl rand -hex 32 > secrets/host_token
+openssl rand -hex 32 > secrets/admin_token
 chmod 600 secrets/*
+sudo chown -R 1000 secrets     # KT runs as this user in the container
 docker compose up -d
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
+
+KT has to be able to read these files; otherwise the tokens count as not set, and the log says so.
 
 See [Docker deployment](../guides/deployment-docker.md) for the
 full Compose example.
 
 ### systemd: secrets via `LoadCredential=`
 
+This adds to the service that `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host`
+installed; see [systemd deployment](../guides/deployment-systemd.md) for that first step.
+
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
-sudo cp packaging/systemd/auth-secrets.example.conf \
-    /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf
+sudo curl -fsSL -o /etc/systemd/system/kohakuterrarium-host.service.d/auth.conf \
+    https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/packaging/systemd/auth-secrets.example.conf
 
 sudo mkdir -p /etc/kohakuterrarium/credentials
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/host_token
-python -c "import secrets;print(secrets.token_hex(32))" | \
+openssl rand -hex 32 | \
     sudo install -m 0400 /dev/stdin /etc/kohakuterrarium/credentials/admin_token
 
 sudo systemctl daemon-reload
@@ -470,7 +481,7 @@ and the frontend's connection state machine.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `401 unauthorized` on every call | Wrong / missing host token | Re-run `kt admin show-host-token --yes`, double-check the header |
+| `401 unauthorized` on every call | Wrong / missing host token | Re-run `kt admin show-host-token`, double-check the header |
 | `401 admin_required` on a setting save | L3 enabled, no `X-Admin-Token` | Add the admin token header |
 | Browser shows endless reconnect after toggling auth | Token in localStorage doesn't match new config | Clear browser storage / re-paste token |
 | `multi_user_disabled` on `/me` | L4 is off; `/me` makes no sense | Either enable L4 or stop calling `/me` |

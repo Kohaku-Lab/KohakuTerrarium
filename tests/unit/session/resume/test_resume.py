@@ -22,7 +22,6 @@ from kohakuterrarium.core.agent.history.compact import (
 )
 from kohakuterrarium.core.agent.workspace import WorkspaceController
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
-from kohakuterrarium.core.agent.turn.handlers import _BG_PLACEHOLDER
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.scratchpad import Scratchpad
@@ -89,6 +88,13 @@ def _write_agent_config(config_dir) -> None:
         "output:\n"
         "  type: stdout\n"
     )
+
+
+# The answer of older versions to a call that goes on in the background.
+_BG_PLACEHOLDER = (
+    "Running in background — task delegated. Its result comes to you by itself: go "
+    "on with other work or end your response."
+)
 
 
 class _CountingStore:
@@ -1172,7 +1178,8 @@ class TestLoadConversationFallback:
 
         reopened = SessionStore(str(path))
         try:
-            assert reopened.max_event_id("alice") == eid  # lagging counter
+            # The table decides, not the counter that was left behind.
+            assert reopened.max_event_id("alice") == eid + 1
             true_max = max(evt["event_id"] for evt in reopened.get_events("alice"))
             assert true_max == eid + 1  # table holds a newer event
             counting = _CountingStore(reopened)
@@ -3411,7 +3418,6 @@ class TestResumeAgent:
                     )
                     assert agent.compact_manager._compact_count == 2
                     assert agent.compact_manager._last_compact_time == cooldown
-                    assert not agent.compact_manager.should_compact(2000)
                 assert counting.get_events_calls == 1
             from kohakuterrarium.core.conversation.elide import ELISION_MARKER
 

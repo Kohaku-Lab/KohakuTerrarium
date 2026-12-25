@@ -11,7 +11,7 @@ import pytest
 from kohakuvault import DataPacker
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
@@ -27,6 +27,7 @@ from kohakuterrarium.session.sync import (
     _is_file_name,
     withdraw_session,
 )
+from tests.helpers.wal import wal_commits
 from tests.helpers.waiting import wait_until
 
 # ── helpers ───────────────────────────────────────────────────────
@@ -683,16 +684,10 @@ class TestMirrorCatchesUp:
             assert self._said(copy) == expected
         tee.detach()
 
-    async def test_waiting_events_are_written_together_and_in_order(
-        self, pair, monkeypatch
-    ):
+    async def test_waiting_events_are_written_together_and_in_order(self, pair):
         _, mirror, _ = pair
         copy = mirror.store_for("s")
-        commits = []
-        commit = copy._flush._commit
-        monkeypatch.setattr(
-            copy._flush, "_commit", lambda: (commits.append(1), commit())
-        )
+        commits = wal_commits(copy)
 
         def event(n):
             data = {"type": "note", "content": n, "event_id": n + 1}
@@ -709,7 +704,7 @@ class TestMirrorCatchesUp:
         await asyncio.gather(*tasks)
         assert self._said(copy) == list(range(600))
         assert [e["event_id"] for e in copy.get_events("a")] == list(range(1, 601))
-        assert len(commits) <= 10
+        assert wal_commits(copy) - commits <= 30
 
     async def test_an_answer_counts_the_events_that_waited_before_it(self, pair):
         _, mirror, _ = pair

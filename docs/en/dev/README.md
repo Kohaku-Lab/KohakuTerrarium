@@ -14,14 +14,14 @@ For contributors working on the framework itself. Not for users.
 
 See the top-level [CONTRIBUTING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CONTRIBUTING.md) for setup,
 branch conventions, and PR flow. Read [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)
-before touching code; it encodes the architecture rules (Creature vs
-Terrarium vs Root, controller-as-orchestrator, non-blocking tool
-dispatch) and the style conventions (modern type hints, no in-function
+before touching code; it encodes the architecture rules (creature and
+terrarium, the controller that hands work out, tools that run while the model
+writes) and the style conventions (modern type hints, no in-function
 imports, logging instead of `print`).
 
 ## In this section
 
-- [Architecture](internals.md): implementation-level map of the 16
+- [Architecture](internals.md): implementation-level map of the
   runtime flows. Read alongside `src/kohakuterrarium/`.
 - [Testing](testing.md): three-tier discipline (unit / integration /
   e2e), audit loop, the `ScriptedLLM` / `TestAgentBuilder` harness,
@@ -29,7 +29,9 @@ imports, logging instead of `print`).
 - [Dependency rules](dependency-graph.md): the leaf-first import
   discipline and how to verify with `scripts/dep_graph.py`.
 - [Frontend](frontend.md): Vue 3 dashboard, panel registration,
-  WebSocket contracts.
+  WebSocket contracts, what a screen reader hears.
+- [Languages](languages.md): the words of each language and where the
+  texts are.
 - [Tauri source development](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/packaging/desktop/DEVELOPMENT.md):
   check local Python and Vite changes in the real desktop window.
 
@@ -51,6 +53,6 @@ imports, logging instead of `print`).
 
 ## Code-near docs
 
-Every subpackage under `src/kohakuterrarium/` has its own `README.md`
-covering the files it contains. Those are the most accurate description
+Every package under `src/kohakuterrarium/` has its own `README.md`
+covering what it contains. Those are the most accurate description
 of "what actually lives here." Use them together with this section.

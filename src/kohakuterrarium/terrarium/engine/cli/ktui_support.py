@@ -13,7 +13,7 @@ from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
 
-from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.install.words import say as say_install
 from kohakuterrarium.utils.language import system_language
@@ -63,7 +63,7 @@ def ktui_too_old(module: ModuleType | None = None) -> str | None:
 
 # A title that every shell takes between double quotes as it is written.
 _TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)""")
-_ONE_WORD = re.compile(r"[\w./\\:@~-]+")
+_ONE_WORD = re.compile(r"[\w./:@~-]+")
 
 
 def typed_session(path: Path, root: Path, title: str = "") -> str:
@@ -93,12 +93,23 @@ RENDERER_ENV = RENDERER.name
 
 # a session ktui's /resume chose: the launcher that started ktui resumes it once ktui left
 _next_session: str | None = None
+_next_note = ""
 
 
-def request_session(path: str) -> None:
-    """Asks the launcher to resume ``path`` after the current session ends."""
-    global _next_session
-    _next_session = path
+def request_session(path: str, note: str = "") -> None:
+    """Asks the launcher to resume ``path`` after the current session ends; ``note`` is
+    said there."""
+    global _next_session, _next_note
+    _next_session, _next_note = path, note
+
+
+# a session that goes on in the KT server, where agents outside KT can join it
+_next_in_server: str | None = None
+
+
+def request_in_server(path: str) -> None:
+    global _next_in_server
+    _next_in_server = path
 
 
 # a creature ktui's setup chose, started by the same launcher
@@ -140,6 +151,20 @@ def take_next_folder() -> str:
     return folder
 
 
+def take_next_note() -> str:
+    """What the session that starts now says first (once)."""
+    global _next_note
+    note, _next_note = _next_note, ""
+    return note
+
+
+def take_next_in_server() -> str | None:
+    """The session that ktui asked to go on in the KT server (once), or None."""
+    global _next_in_server
+    path, _next_in_server = _next_in_server, None
+    return path
+
+
 def take_next_draft() -> str:
     """The text for the input box of the session that starts now (once)."""
     global _next_draft
@@ -169,10 +194,13 @@ __all__ = [
     "ktui_too_old",
     "ktui_unavailable",
     "request_creature",
+    "request_in_server",
     "request_session",
     "take_next_creature",
     "take_full_screen",
     "take_next_draft",
     "take_next_folder",
+    "take_next_in_server",
+    "take_next_note",
     "take_next_session",
 ]

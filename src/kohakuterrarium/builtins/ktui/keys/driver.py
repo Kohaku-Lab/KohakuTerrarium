@@ -74,6 +74,8 @@ class Keys:
             outage=not on_channel and bool(entry.view.outage),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.answerable,
+            stopped=len(shell.elsewhere.stopped()),
+            elsewhere=shell.elsewhere.count,
             queued=entry.view.cancellable,
             active=len(shell.board.segments()) if shell.mode == "inline" else 0,
             can=chrome.pages.can(),
@@ -103,6 +105,9 @@ class Keys:
             wanted["esc"] = "escape"
         if state.paging:
             wanted.update(page_bindings(state.page))
+        # with a draft the input box sends that one itself
+        if state.empty and state.queued and state.working:
+            wanted["ctrl+s"] = "send_queued"
         app = self.shell.app
         bound = self._passing
         for chord in [c for c, action in bound.items() if wanted.get(c) != action]:

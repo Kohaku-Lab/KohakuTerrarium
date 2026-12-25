@@ -1,5 +1,7 @@
 """Pages of other websites on a KT without a login: refused, paired, and who is spared."""
 
+import socket
+
 import httpx
 import pytest
 from starlette.testclient import WebSocketDenialResponse
@@ -106,7 +108,7 @@ def test_the_refusal_can_be_read_and_says_what_to_do(make):
         assert answer.headers["access-control-allow-origin"] == "*"
         assert "access-control-allow-credentials" not in answer.headers
         text = answer.json()["detail"]["message"]
-        for part in (SITE, "Use from outside", "Allow another page", "host token"):
+        for part in (SITE, "Phone and remote", "Allow another page", "host token"):
             assert part in text
         assert "I protect it myself" in text
         plain = client.get("/", headers={**PAGE, "Accept": "text/html"})
@@ -116,7 +118,7 @@ def test_the_refusal_can_be_read_and_says_what_to_do(make):
         assert client.options("/api/settings/keys", headers=asks).status_code == 200
 
 
-def test_a_paired_page_does_everything_but_let_others_in(make):
+def test_a_paired_page_does_everything_and_lets_others_in(make):
     with make() as client:
         page = _pair(client)
         assert client.get("/api/settings/keys", headers=page).status_code == 200
@@ -126,14 +128,15 @@ def test_a_paired_page_does_everything_but_let_others_in(make):
         assert asked["page"] == SITE and not asked["at_computer"]
         assert asked["device"]["name"] == "Windows, Chrome"
 
-        # It may show a code; the answer stays at the computer.
+        # It may show a code and answer who brings it.
         code = client.post(f"{BASE}/pages/code", json={}, headers=page).json()
         code = code["pages"]["code"]["text"]
         other = {"Origin": "https://other.example"}
         client.post(f"{BASE}/pages/start", json={"code": code}, headers=other)
         request = client.get(BASE, headers=page).json()["request"]
         path = f"{BASE}/requests/{request['id']}"
-        assert client.post(path, json={"allow": True}, headers=page).status_code == 403
+        assert _refused(client.post(path, json={"allow": True}, headers=other))
+        assert client.post(path, json={"allow": True}, headers=page).status_code == 200
 
 
 def test_a_key_is_good_for_its_website_only_and_until_it_is_removed(make):
@@ -280,7 +283,30 @@ def _works(client, headers) -> bool:
         return socket.receive_json()["type"] == "watching"
 
 
-def test_the_own_programs_pages_and_network_keep_working(make):
+def _tailscale(monkeypatch, *addresses):
+    """Names of Tailscale lead to ``addresses`` for this computer."""
+    ask = socket.getaddrinfo
+
+    def answer(name, *args, **more):
+        if not str(name).endswith(".ts.net"):
+            return ask(name, *args, **more)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (a, 0)) for a in addresses]
+
+    monkeypatch.setattr(socket, "getaddrinfo", answer)
+
+
+@pytest.mark.parametrize(
+    "addresses", [(), ("208.111.34.7",), ("100.64.0.1", "8.8.8.8")]
+)
+def test_a_tailscale_website_of_somebody_else_is_refused(make, monkeypatch, addresses):
+    _tailscale(monkeypatch, *addresses)
+    with make() as client:
+        page = {"Origin": "https://site.tail9.ts.net"}
+        assert _refused(client.get("/api/settings/keys", headers=page))
+
+
+def test_the_own_programs_pages_and_network_keep_working(make, monkeypatch):
+    _tailscale(monkeypatch, "100.101.102.104")
     with make() as client:
         for header in (
             {"User-Agent": "python-httpx"},

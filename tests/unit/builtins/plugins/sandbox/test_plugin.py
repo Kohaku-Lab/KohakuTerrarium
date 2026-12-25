@@ -772,6 +772,13 @@ class TestWebToolsKeepTheirDecisions:
             ),
             (
                 WebFetchTool(),
+                {"url": "https://kim:tulip@example.com/page"},
+                {"network": "deny"},
+                "SandboxViolation[network]: web_fetch: network access denied "
+                "(https://example.com/page)",
+            ),
+            (
+                WebFetchTool(),
                 {"url": "evil.test/x"},
                 {"network_allowlist": ["example.com"]},
                 "SandboxViolation[network]: web_fetch: host 'evil.test' not "
@@ -1355,3 +1362,32 @@ async def test_a_path_is_judged_as_the_tool_opens_it(paths, tool, form):
     policy = SandboxPlugin(fs_deny=[str(outside)])
     with pytest.raises(PluginBlockError):
         await policy.pre_tool_execute({"path": path}, tool_name=tool, context=context)
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({}, (True, True, True, ("closed", "one/.env"))),
+        ({"network": "deny"}, (False, True, True, ("closed", "one/.env"))),
+        ({"profile": "READ_ONLY"}, (False, True, False, ("closed", "one/.env"))),
+        ({"fs_read": "deny"}, (True, False, True, ("closed", "one/.env"))),
+        ({"backend": "audit", "network": "deny"}, (True, True, True, ())),
+    ],
+)
+def test_what_a_desk_with_the_folder_may_do(paths, options, expected):
+    work, _, _ = paths
+    (work / "closed").mkdir()
+    (work / "one").mkdir()
+    (work / "one" / ".env").touch()
+    policy = SandboxPlugin(fs_deny=["closed", "one/.env", "not-there"], **options)
+    policy._context = SimpleNamespace(working_dir=work, host_agent=None)
+    limits = policy.limits_for(work)
+    found = (limits.network, limits.reads, limits.writes, limits.hidden)
+    assert found == expected
+
+
+@pytest.mark.parametrize("program", ["python", "python.exe", "C:/tools/uv.EXE"])
+def test_a_network_program_is_known_with_its_ending(program):
+    policy = SandboxPlugin(network="deny")
+    with pytest.raises(PluginBlockError, match="network command"):
+        policy.confined([program, "server.py"], None)

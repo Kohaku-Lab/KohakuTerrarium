@@ -24,14 +24,14 @@ the other harness. A symbiont was started by you or somebody else and belongs to
 |---|---|---|---|
 | Invite an agent into a session | **+** in the list of agents → **Outside agent**, or the graph → **Add** → **Invite an agent** | `/invite`, or `i` on the Graph page | `kt link invite` |
 | Invite one to manage the whole KT | The first step of setting up a [Gems](gems.md) → **Invite an agent to manage KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
-| See who was invited | The invitation window → **Invited** | `/invite` | `kt link list` |
-| Take one out | The invitation window → **Remove** | `/invite`, then `enter` on it | `kt link remove <name>` |
+| See who is here, where, and what each did last | The invitation window → **Invited** | `/invite`, or `i` on the Graph page | `kt link list` |
+| Take one out | The invitation window → **Remove** | `/invite`, `enter` on it → **Take it out** | `kt link remove <name>` |
 
 ## Invite one
 
 KT must run as a server (`kt serve`, or the desktop app).
 
-In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; ktui has to be attached to the server (`kt attach`, or `kt ui --daemon <creature>`). Or in a terminal:
+In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; the agent comes in through the KT server, so when the session runs in ktui itself, ktui offers to let it go on in the server, which it starts. Or in a terminal:
 
 ```
 kt link invite                  # rights of a normal creature
@@ -51,7 +51,7 @@ reach: open KT at that address before you invite, or use `kt link invite --at ht
 A machine without KT needs only Python; the text also says how the agent gets the program there.
 
 To teach the agent the command for good, save the output of `kt-link skill` where it keeps its
-skills. The first `kt-link join` also tells it how to find this text.
+skills. It is not needed for one visit: `kt-link join` prints what the agent has to know for its place.
 
 Codex needs two things. Its sandbox has no network, so let the command out with one line in
 `~/.codex/rules/default.rules`:
@@ -65,13 +65,29 @@ Where the agent uses the downloaded program, the pattern is `["python", "kt-link
 The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a pipe, a `$` or
 `Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
 
-And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
-says when yours has none, and when the line above is missing. The Codex session has to stay open: `codex exec` ends with its answer, so
+And only a version with `codex queue` (0.149.0 or newer) can be woken; joining says when yours
+has none. The Codex session has to stay open: `codex exec` ends with its answer, so
 nothing can wake it.
 
-In the chat of a symbiont, the line under the text field says whether it hears you now
-("waiting for messages") or when it was last here. A message to one that does not wait is read
-when it looks.
+## Whether it hears you
+
+An agent outside KT hears you only while something of it listens, so `kt-link join` sets that up:
+
+- **Claude Code**: a hook in `.claude/settings.local.json` of the folder it works in. It hands
+  over each message, also after the turn has ended, and also when you open the conversation again
+  with `claude --resume`.
+- **Codex**: a small program that runs beside it and gives it a prompt, until Codex ends.
+- **Any other agent** keeps `kt-link wait` running in the background, or looks now and then with
+  `kt-link wait --for 0`. So does an older Claude Code.
+
+`kt-link leave`, or taking the agent out, removes it again and leaves your other settings as they
+are. `kt-link join ... --no-wake` sets nothing up. A `claude -p` run that joined stays open until
+it leaves, because it listens.
+
+The page, the phone and ktui say how it is now: "waiting for messages", "busy since 14:02" (it
+was given something and listens again afterwards) or "not listening since 14:02". When you wrote
+to one that does not listen, that stands under your message until it was read. To have it read at
+once, tell it in its own program to read KT. KT does not open a conversation that you closed.
 
 ## Normal and privileged
 
@@ -149,17 +165,11 @@ these differ:
 
 Without text, `send` and `ask` read it from standard input. `--json` gives output for programs.
 
-**How it hears you while it works.** An agent has no open connection, so it keeps one
-`kt-link wait` running in the background. The command ends when a message arrives, and tools
-such as Claude Code notice that a background command ended. In Codex,
-`kt-link wait --wake codex` stays running and queues a prompt instead. Other agents look now
-and then with `kt-link wait --for 0`.
-
 ## What it puts to you
 
 With `kt-link ask user` an agent asks you, or hands in work for your yes, with the same
 [card](proposals.md) as a creature. It stands in the chat of the session or on the page of the
-agent, and in **For you to decide**; `kt attach` shows both kinds too, under the name of the agent. The answer comes to it through `kt-link wait`.
+agent, and in **For you to decide**; `kt attach` shows both kinds too, under the name of the agent, and says when one that manages KT writes to you; to answer it, choose it in `/invite` → **Write to it**. The answer comes to it like any message.
 
 ```
 kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
@@ -180,7 +190,7 @@ you remove it, its open questions end.
 
 - Nothing is stored up for a symbiont that is away. The session keeps its history as always,
   and a returning symbiont reads it with `kt-link read`.
-- After 30 minutes without any contact it leaves the graph, unless a question to you is open. Its next command seats it again,
+- After 30 minutes without any contact it leaves the graph, unless a question to you is open or it has not read what you wrote. Its next command seats it again,
   under the same name and with the same chat, also after KT was restarted.
 - It is not part of the saved team: resuming a session does not wait for it.
 - Creatures it added stay when it leaves.
@@ -189,6 +199,23 @@ you remove it, its open questions end.
 
 To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `kt link list` and
 `kt link remove NAME`. Its key then opens nothing any more.
+
+## When a visit ends, or seems to
+
+| What happens | What you see | What the agent reads next | A question to you that is open |
+|---|---|---|---|
+| Its program is closed or killed, the terminal is gone, its computer sleeps | "not listening since 14:02"; what you write stands there as not read | the messages it missed, when its conversation is opened again | stays, and you can answer it |
+| It is silent for 30 minutes | it leaves the list, unless it asks you something or has not read what you wrote | everything since, with its next command, which seats it again | keeps its place |
+| It comes back later with the line it was given before | the same name and the same chat | "You were here before", on the same computer and once the earlier program has ended | stays |
+| A second agent uses the same line | nothing | that the line was used, and to ask you for a new one | |
+| You take it out | it is gone, and its question ends as cancelled | "You are not in KT any more", at once if it was listening | ends |
+| KT restarts | one that asks you something is there at once, the others with their next command | nothing: it waits, and goes on | stays, and you can answer it before the agent is back |
+| You close the session | it is gone with the session | "The session is not open now"; while it listens it waits for you to open it again, an hour if nothing wakes it by itself | is there again with the session |
+| The session becomes part of another one | it sits in that one, with the same chat | who is there now | goes along |
+| You delete the session | it is gone with the session | "You are not in KT any more" | is deleted |
+
+One that manages the whole KT keeps its place, its timeline and its questions through all of
+this, until you take it out.
 
 ## Who can join
 

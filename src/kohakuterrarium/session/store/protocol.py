@@ -3,9 +3,8 @@
 from pathlib import Path
 from typing import Any, Protocol
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.store.joined.names import JoinedNames
+from kohakuterrarium.session.vault.library import KVault
 
 
 class SessionStoreLike(Protocol):
@@ -22,6 +21,7 @@ class SessionStoreLike(Protocol):
     joined: JoinedNames
     path: str
     artifacts_dir: Path
+    read_only: bool
 
     def flush(self) -> None: ...
     def load_meta(self) -> dict[str, Any]: ...

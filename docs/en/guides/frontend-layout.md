@@ -124,12 +124,29 @@ list down reads it again.
 | Ctrl+K | Search KT and run commands |
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
+| F6, Shift+F6 | Go to the next or the previous part of the window: rail, tabs, conversation, what stands beside it |
+| Arrow keys | Move along tabs, menus, the file tree and, on the graph, from node to node |
+| Arrow keys, Home, End, Enter on the grip of a pane | Make it narrower or wider, narrowest, widest, back to the usual width |
+| Enter on a graph node or line | Open the conversation in the node, or the card of the line |
+| Enter on a port of a node, an arrow key, Enter | Connect the two nodes |
+| F2, Delete on a tab | Rename it, close it |
+| Ctrl+Alt, pressed and let go | Take the keys back from a terminal or a live screen |
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
 | Ctrl with +, - or 0, or Ctrl and the mouse wheel | Text size of the pane under the pointer: chat, file tree, file, document |
 | ? | List the keys that work on this page |
 
 Ctrl+K and the page keys also work while an input is focused; a terminal keeps Ctrl and a digit for
 itself.
+
+## With a screen reader
+
+Every control has a name, and F6 leads from one part of the window to the next. What a creature writes is read aloud
+paragraph by paragraph while it still writes; when it takes long, you hear that it still works and with what. A
+question or an approval is told at once, with the answers there are. A row in a list says its name first, then how it
+stands.
+
+On the graph the arrow keys go from node to node, and each node says which channels and wires it has. Your reader has to
+pass the arrow keys on for that: in Orca switch to focus mode with Insert+A, in NVDA with Insert+Space.
 
 ## Search and commands
 

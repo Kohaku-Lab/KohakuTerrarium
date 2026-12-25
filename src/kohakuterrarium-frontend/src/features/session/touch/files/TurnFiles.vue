@@ -34,7 +34,8 @@ import CommandsStay from "@/features/session/chat/CommandsStay.vue"
 import { useTurnChanges } from "@/features/session/model/changes/useTurnChanges"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { baseName } from "@/features/session/model/workspace/languageOf"
-import { pathBelow, pathKey, turnPaths } from "@/features/session/touch/files/changes"
+import { turnPaths } from "@/features/session/touch/files/changes"
+import { pathBelow, pathKey } from "@/features/session/model/files/paths"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The files that the turn ending at message `index` wrote; a row opens the file's change, and each file or the whole turn can be taken back. */

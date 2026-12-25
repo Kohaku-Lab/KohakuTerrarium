@@ -3,17 +3,23 @@
 from collections.abc import Mapping
 from typing import Any
 
+from kohakuterrarium.session.store.identity import CACHE_KEY
+
+MODEL_SELECTION_STATE_KEY = "model_selection"
+
 # The end of the key ``<creature>:<setting>`` in the state of a session.
 SETTINGS = (
-    "model_selection",
+    MODEL_SELECTION_STATE_KEY,
     "llm_profile",
     "plugin_selection",
     "plugins_known",
+    "plugins_by_default",
     "disabled_tools",
     "prompt_edits",
     "native_tool_options",
     "tool_options",
     "plugin_options",
+    CACHE_KEY,
 )
 
 

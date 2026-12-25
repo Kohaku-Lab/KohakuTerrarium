@@ -195,7 +195,7 @@ class TestNavigate:
 
     async def test_refused_scheme_is_an_error_naming_the_rule(self, env):
         _, driver, run = env
-        result = await run("browser_navigate", {"url": "file:///etc/passwd"})
+        result = await run("browser_navigate", {"url": "gopher://shop.test/"})
         assert "only http and https" in result.error
         assert driver.plans == []
 

@@ -28,7 +28,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
-from kohakuterrarium.builtins.ktui.asked import shown_message
+from kohakuterrarium.builtins.ktui.asked.card import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
@@ -40,6 +40,7 @@ from kohakuterrarium.builtins.ktui.format import (
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
+from kohakuterrarium.builtins.ktui.long_message import message_body
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.builtins.ktui.spent import Usage
@@ -82,7 +83,7 @@ LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
     "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
-    "command_start",
+    "command_start", "tool_runs", "subagent_runs",
 }  # fmt: skip
 
 
@@ -147,6 +148,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._row = row or LiveRow(app)
         # the wait for its model's service, as the creature's ``outage`` tells it
         self.outage: dict[str, Any] | None = None
+        # a sentence that stands below the conversation, and its row while it is shown
+        self._standing: tuple[str, Any] = ("", None)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
@@ -198,6 +201,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
                 self.finished.append(job)
         return job
 
+    def _known_job(self, job: Job, began: float | None) -> None:
+        """A job that the history tells of, running since ``began``."""
+        if began is not None:
+            job.started -= max(0.0, time.time() - began)
+        self.jobs.setdefault(job.job_id, job)
+
     # -- dispatch -------------------------------------------------------
 
     def render(self, method: str, *args: Any) -> None:
@@ -231,6 +240,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if not focused:
             self._leave()
             self.focused = False
+            self.stand(self._standing[0])
             self.doc.set_printing(False)
             return
 
@@ -247,6 +257,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if self.processing:
             self._status_on()
         self._draw_outage()
+        self.stand(self._standing[0])
 
     def _reply_turn(self, turn: tuple[int, int] | None) -> None:
         self._next_turn = turn
@@ -337,6 +348,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._at(None, None)
         self.begins = None
         self._turn = None
+
+    def show_calls(self, collapse_tools: bool, batch_size: int) -> None:
+        """How the tool calls that are still to come are drawn."""
+        self.collapse_tools, self.batch_size = collapse_tools, batch_size
+        self._runs.size = batch_size
 
     def heading(self) -> str | None:
         """The line with its name if it is still to be written, for ``show_document``: it
@@ -450,7 +466,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             )
         return Cell(
             role="user",
-            children=[Text(shown_message(text))],
+            children=message_body(shown_message(text)),
             actions=named(actions),
             trailer=trailer,
         )
@@ -481,10 +497,21 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._assistant = self.doc.add(Cell(role="assistant", stream_flush=True))
             self._new_message()
             self._reply = ReplyStream(
-                self.app, self._assistant, self.ui, self._next_turn
+                self.app, self._assistant, self.ui, self._next_turn, self._next_cell
             )
             self._next_turn = None
         self._reply.feed(chunk)
+
+    def _next_cell(self) -> Node | None:
+        """The cell a reply goes on in when scrollback may have a part of its present one."""
+        if not self.doc.printed(self._assistant):
+            return None
+        self._reply.freeze()
+        self._assistant.seal()
+        self._assistant = self.doc.add(
+            Cell(role="assistant", icon="", stream_flush=True)
+        )
+        return self._assistant
 
     def _assistant_end(self, end_run: bool = True) -> None:
         self._held = ""
@@ -541,6 +568,17 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             self._row.start()
         elif not self.processing:
             self._row.stop()
+
+    def stand(self, words: str) -> None:
+        """Shows ``words`` below the conversation until others or none are given."""
+        said, node = self._standing
+        if said == words and (node is not None) == bool(words and self.focused):
+            return
+        if node is not None:
+            node.remove()
+        shown = words and self.focused
+        row = self.app.live.add(Text(words, tone="attention")) if shown else None
+        self._standing = (words, row)
 
     def _args_progress(self, name: str, chars: int) -> None:
         self._row.say(
@@ -603,6 +641,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         """Forgets a queued message that is sent again or was taken back."""
         self._queue_remove(pending_id)
 
+    def unqueue_text(self, text: str) -> bool:
+        """Forgets the first queued message that says ``text``; False when there is none."""
+        said = (one for one, (shown, _) in self._queued.items() if shown == text)
+        pending_id = next(said, None) if text else None
+        if pending_id is not None:
+            self._queue_remove(pending_id)
+        return pending_id is not None
+
     def unqueue_last(self) -> str | None:
         """Forgets the newest queued message and returns its id (the caller cancels it in KT)."""
         if not self._queued:
@@ -610,6 +656,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         pending_id = next(reversed(self._queued))
         self._queue_remove(pending_id)
         return pending_id
+
+    @property
+    def last_queued(self) -> str:
+        """The id of the newest message that waits for the creature, or ""."""
+        sent = [one for one in self._queued if one not in self._unsent]
+        return sent[-1] if sent else ""
 
     @property
     def cancellable(self) -> int:
@@ -648,18 +700,29 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         )
         self._cells[job_id] = self._runs.parent(job_id).add(spec)
 
-    def _tool_waits(self, job_id: str, waiting_for: str) -> None:
-        """The call waits for another job, or goes on when ``waiting_for`` is empty."""
-        cell = self._cells.get(job_id)
-        if cell is not None:
-            note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
-            cell.update(summary=note)
+    def _tool_runs(
+        self,
+        job_id: str,
+        name: str,
+        detail: str,
+        background: bool,
+        began: float | None,
+        args: Any,
+    ) -> None:
+        """A call of the history that has not ended."""
+        self._known_job(Job(job_id, name, "tool", detail, background, args=args), began)
+        self._tool_start(job_id, name, detail, False)
+        if background:
+            self._promote(job_id, name)
 
-    def _tool_asks(self, job_id: str, asks: bool) -> None:
-        """The call waits for the user, or goes on."""
+    def tell_wait(self, job: Job) -> None:
+        """Says at the call of ``job`` what it waits for, or nothing when it goes on."""
+        self.render("tool_waits", job.job_id, job.where if job.waits else "")
+
+    def _tool_waits(self, job_id: str, said: str) -> None:
         cell = self._cells.get(job_id)
         if cell is not None:
-            cell.update(summary=say("waiting for your answer") if asks else "")
+            cell.update(summary=said or None)
 
     def _tool_end(
         self,
@@ -706,9 +769,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if error:
             tone = "muted" if plain or ended == "not_started" else "danger"
             cell.add(Text(error, tone=tone))
-        elif body is not None:
+        if body is not None:
             cell.add(body)
-        elif output.strip():
+        elif output.strip() and output.strip() != error.strip():
             cell.add(output_box(output))
         cell.update(status=status, summary=summary, trailer=duration(took))
         cell.seal()

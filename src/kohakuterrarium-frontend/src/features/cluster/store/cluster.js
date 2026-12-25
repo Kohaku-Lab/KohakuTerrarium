@@ -43,13 +43,27 @@
 import { defineStore } from "pinia"
 import { computed, ref, watch } from "vue"
 
-import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { nodesAPI } from "@/platform/api/api"
 import { watchKind } from "@/platform/ws/serverChanges/feed"
+import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 const POLL_INTERVAL_MS = 15_000
 const HOST_SITE_ID = "_host"
+// The longest a session is still shown as waiting for a machine that is back.
+const BACK_WITHIN_MS = 2_000
+
+let readRunning = async () => {}
+/** Set what reads the sessions that run: they are known before their machine is said to be back. */
+export function readsRunning(read) {
+  readRunning = read
+}
+
+/** Whether a machine in `before` has a session that none in `after` waits for. */
+function anyBack(before, after) {
+  const waiting = new Set(after.flatMap((machine) => machine.sessions || []))
+  return before.some((machine) => machine.sessions.some((id) => !waiting.has(id)))
+}
 
 /**
  * Deterministic color hash for a site id.  Returns one of a fixed
@@ -128,6 +142,28 @@ export const useClusterStore = defineStore("cluster", () => {
     return away.value.find((machine) => machine.nodeId === home) || { nodeId: home, since: null }
   }
 
+  /** Whether a machine can be asked now, as far as the lab status says. */
+  function isThere(nodeId) {
+    if (!nodeId || nodeId === HOST_SITE_ID || !connected.value) return true
+    return connected.value.includes(nodeId)
+  }
+
+  /** The one machine all of `nodeIds` name, when it is there; "" for several or one away. */
+  function oneThere(nodeIds) {
+    const [first, ...others] = new Set(nodeIds.map((node) => node || HOST_SITE_ID))
+    return !others.length && first && isThere(first) ? first : ""
+  }
+
+  /** What an open conversation that does not run waits for, as `awayOf` tells it, or null. */
+  function waitsFor(row) {
+    if (row.is_live) return null
+    const machine = awayOf(row.saved_name)
+    if (machine || isRemoved(row.saved_name)) return machine
+    const waiting = { nodeId: row.node_id || HOST_SITE_ID, since: null }
+    if (row.stop_reason === "coming") return { ...waiting, returning: true }
+    return row.stop_reason === "away" ? awayOf(row.saved_name, row.node_id) || waiting : null
+  }
+
   /** Whether every creature of the session was removed while its machine is away. */
   function isRemoved(sessionId) {
     return away.value.some((machine) => machine.removed?.includes(sessionId))
@@ -152,22 +188,28 @@ export const useClusterStore = defineStore("cluster", () => {
     const mine = ++statusRequest
     const scope = getRuntimeScope()
     const status = await nodesAPI.labStatus()
-    if (mine !== statusRequest || scope !== getRuntimeScope()) return status
+    const isLatest = () => mine === statusRequest && scope === getRuntimeScope()
+    if (!isLatest()) return status
+    const here = (status?.clients || []).map((client) => client.node_id)
+    const gone = (status?.away || []).filter((machine) => !here.includes(machine.node_id))
+    const waiting = [...gone, ...(status?.returning || [])]
+    if (anyBack([...away.value, ...returning.value], waiting)) {
+      await Promise.race([readRunning(), new Promise((done) => setTimeout(done, BACK_WITHIN_MS))])
+      if (!isLatest()) return status
+    }
     if (status?.mode) mode.value = status.mode
-    connected.value = (status?.clients || []).map((client) => client.node_id)
+    connected.value = here
     newer.value = (status?.newer || [])
       .map((machine) => machine.node_id)
       .filter((nodeId) => !connected.value.includes(nodeId))
-    away.value = (status?.away || [])
-      .filter((machine) => !connected.value.includes(machine.node_id))
-      .map((machine) => ({
-        nodeId: machine.node_id,
-        since: machine.last_seen ? machine.last_seen * 1000 : null,
-        sessions: machine.sessions || [],
-        removed: machine.removed || [],
-        creatures: machine.creatures || null,
-        stopping: machine.stopping || {},
-      }))
+    away.value = gone.map((machine) => ({
+      nodeId: machine.node_id,
+      since: machine.last_seen ? machine.last_seen * 1000 : null,
+      sessions: machine.sessions || [],
+      removed: machine.removed || [],
+      creatures: machine.creatures || null,
+      stopping: machine.stopping || {},
+    }))
     returning.value = (status?.returning || []).map((machine) => ({
       nodeId: machine.node_id,
       sessions: machine.sessions || [],
@@ -204,6 +246,7 @@ export const useClusterStore = defineStore("cluster", () => {
     lastHydratedAt.value = Date.now()
   }
 
+  /** Read the machines; resolves to `false` when the server gave no answer. */
   async function hydrate() {
     error.value = ""
     let known = null
@@ -224,7 +267,7 @@ export const useClusterStore = defineStore("cluster", () => {
       // in place so a transient hiccup doesn't flap the UI.
       error.value = e?.message || String(e)
       lastHydratedAt.value = Date.now()
-      return
+      return false
     }
     sites.value = (resp?.nodes || []).map((n) => ({
       nodeId: n.node_id,
@@ -246,7 +289,7 @@ export const useClusterStore = defineStore("cluster", () => {
       changed: refreshAway,
       down: () => {},
     })
-    interval = createVisibilityInterval(hydrate, POLL_INTERVAL_MS)
+    interval = createChangePoller("nodes", hydrate, POLL_INTERVAL_MS)
     interval.start()
   }
 
@@ -333,6 +376,9 @@ export const useClusterStore = defineStore("cluster", () => {
     awayKey,
     // actions
     awayOf,
+    isThere,
+    oneThere,
+    waitsFor,
     isRemoved,
     stoppingOf,
     isSilent,

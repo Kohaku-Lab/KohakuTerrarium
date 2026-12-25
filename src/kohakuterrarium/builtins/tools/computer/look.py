@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import bool_arg, text_arg
 from kohakuterrarium.builtins.tools.computer.common import ComputerTool
+from kohakuterrarium.builtins.tools.computer.pictures import Reader
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
 
@@ -51,13 +52,16 @@ class ComputerLookTool(ComputerTool):
         self,
         session: "ComputerSession",
         args: dict[str, Any],
-        sees: bool,
+        reader: Reader,
         tell: "Tell",
     ) -> ToolResult:
         look = await session.look(
             region=args.get("region"),
             window=text_arg(args, "window") or "",
-            words=bool_arg(args, "text") or not sees,
+            words=bool_arg(args, "text") or not reader.sees,
             tell=tell,
         )
-        return await self.answer([], look, sees)
+        if look.region is None:
+            # who asks for the screen gets the whole of it
+            session.whole = None
+        return await self.answer(session, [], look, reader)

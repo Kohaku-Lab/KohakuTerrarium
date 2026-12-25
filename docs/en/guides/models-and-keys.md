@@ -17,13 +17,13 @@ is already there.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Connect a first model | Settings → **Setup and tutorial** | `/setup` | `kt setup` |
-| Enter a key | Settings → **Providers** | `ctrl+k` → **API keys** | `kt config key set <provider>` |
+| Connect a first model | Settings → **Providers** → **Connect a model** | `/setup` | `kt setup` |
+| Enter a key | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config key set <provider>` |
 | Sign in with a subscription | Settings → **Providers** | `/login <provider>` | `kt login codex` |
 | Add a provider or your own model server | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider add` |
 | Delete a provider; each place asks whether its models go too | Settings → **Providers** | `ctrl+k` → **Providers** | `kt config provider delete <name>` |
-| Choose what happens [when a service does not answer](#when-the-model-does-not-answer) | Settings → **Providers** | | `kt config provider outage` |
-| Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Your models** | `kt config llm add` |
+| Choose what happens [when a service does not answer](#when-the-model-does-not-answer) | Settings → **Providers** | `ctrl+k` → **Providers** → the provider | `kt config provider outage` |
+| Add a model | Settings → **Models** → **Add a model** | `ctrl+k` → **Models** | `kt config llm add` |
 | Choose the default model | Settings → **Models** → **Default model** | `ctrl+k` → **Default model** | `kt model default <name>` |
 | Change the model of a running creature | The model's name in the chat | `/model` | |
 | Start with another model once | | | `--llm <name>` with `kt-ui`, `kt run` or `kt resume` |
@@ -31,6 +31,56 @@ is already there.
 
 With [accounts](authentication.md) on, only an administrator sees Providers and Models. On a KT with
 [several machines](laboratory.md), **Manage on** in Providers chooses whose keys you change.
+
+## What you have
+
+### A subscription
+
+ChatGPT, Grok, Kimi Code, GLM Coding and OpenCode Go need no address. ChatGPT: `kt login codex`, or
+**Log in** under Settings → **Providers**. Grok: KT uses the sign-in of the Grok CLI. The others give
+you a key on their page; enter it at their name. Claude and Antigravity work through the packages
+`kt-claude-code` and `kt-agy`. What is left of a subscription is under Settings → **Providers**.
+
+### OpenRouter
+
+One key for the models of many companies. In **Connect a model** you sign in on the page of OpenRouter
+and KT gets a key by itself, or enter a key at **OpenRouter**. Then choose models under
+Settings → **Models** → **Add a model**.
+
+### Another provider with an address and a key
+
+DeepSeek and Qwen are in the list of providers: enter the key there. For any other, choose
+**Add provider** under Settings → **Providers**:
+
+1. Give it a name, and the *base URL* from the page of the provider. Kimi: `https://api.moonshot.ai/v1`,
+   GLM: `https://api.z.ai/api/paas/v4`, Mistral: `https://api.mistral.ai/v1`, SiliconFlow:
+   `https://api.siliconflow.com/v1`. The type stays `openai`, unless the provider says that its address
+   is for Anthropic clients.
+2. Set the key. KT then reads the list of models and says under the provider whether the address and
+   the key are right; **Test** does it again. No model is asked, so it costs nothing. An address that
+   only lacks its end, such as `/v1`, is completed.
+3. Add a model under Settings → **Models**. When the provider has no model of that name, KT says so and
+   names the nearest ones.
+
+These services differ in what they accept. KT learns it from the first refusal, and goes on by itself.
+
+### A model on your own computer
+
+Start the server first; **Connect a model** finds Ollama, LM Studio, vLLM and llama.cpp on this
+computer by itself. For another computer enter its address there, such as `http://192.168.1.5:8000/v1`.
+
+- **Room.** KT works best with a context of 32,000 tokens or more. Ollama: `OLLAMA_CONTEXT_LENGTH=32768`.
+  llama.cpp: `-c 32768`. LM Studio: the context length when the model is loaded. vLLM: `--max-model-len`.
+  KT asks the server how much there really is, which for Ollama is often far less than the model can take,
+  and the chat says so. With less than 100,000 tokens a creature gets shorter tool results and shorter
+  instructions, and with little room only the tools it needs most: it knows the names of the others and
+  fetches one with `info`. There is nothing to set. Ollama leaves out a part of a request that is too long
+  without an error; the chat says when that happened. A long text is better kept in a file.
+- **Tools.** When the server takes no tools for a model, KT has it write its calls as text, which works
+  less well, and the chat says so. llama.cpp: `--jinja`. vLLM: `--enable-auto-tool-choice`
+  with the `--tool-call-parser` of the model. Ollama: a model marked with *tools*.
+- **Loading.** While the server still loads the model, the creature waits and the chat says so. It also
+  waits up to an hour for the first word of an answer.
 
 ## Which model a creature uses
 
@@ -42,8 +92,10 @@ The first of these that is set:
 
 A choice in a session changes that one creature. The others in the session, and new sessions, keep theirs.
 
-A model is written `provider/name`, for example `codex/gpt-6-sol`. `kt model list` shows those you
-have a key for, `kt model list --all` every one; variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-4.7@reasoning=xhigh`.
+A model is written `provider/name`, for example `codex/gpt-6.2-sol`. `kt model list` shows the
+few that KT recommends at the providers you have a key for, `kt model list --all` every one. The lists in the
+app and in ktui do the same: the others are behind "more", and a search finds them all. A model that has been
+succeeded stays usable and names the newer one. Variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-5.6@reasoning=xhigh`.
 
 ## Where keys are kept
 

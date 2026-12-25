@@ -7,8 +7,11 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.session.machines import HOST_NODE
-from kohakuterrarium.studio.persistence.artifact_use import is_shared
+from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.studio.persistence.artifact_use import (
+    is_shared,
+    shared_with_others,
+)
 from kohakuterrarium.studio.persistence.deletion import (
     Deletion,
     WorkerCopy,
@@ -27,6 +30,7 @@ from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -199,6 +203,65 @@ async def describe_team(
     }
 
 
+async def describe_several(
+    service: Any, teams: Sequence[tuple[Sequence[str], Path]], *, run: Run
+) -> dict[str, Any]:
+    """What deleting several sessions concerns: the names and the folder of each team.
+
+    ``files`` and ``bytes`` are those that no other session may show, and
+    ``shown_elsewhere`` says that there are more. ``node`` is as in :func:`describe`.
+    """
+    each = await run(_describe_here, teams)
+    away = _once(
+        node for one in each for node in one["nodes"] if not is_connected(service, node)
+    )
+    asked: dict[str, list[str]] = {}
+    for one in each:
+        if one["files"] or one["shown_elsewhere"]:
+            continue
+        for node in one["nodes"]:
+            if node not in away:
+                asked.setdefault(node, []).extend(one["session_ids"])
+    there = await asyncio.gather(
+        *(_files_there(service, node, ids) for node, ids in asked.items())
+    )
+    going = [one for one in each if not one["shown_elsewhere"]] + there
+    own = set().union(*(one["own_ids"] for one in each))
+    return {
+        "sessions": len({one["team"] for one in each}),
+        "files": sum(one.get("files", 0) for one in going),
+        "bytes": sum(one.get("bytes", 0) for one in going),
+        "shown_elsewhere": any(one["files"] and one["shown_elsewhere"] for one in each),
+        "pearls": sum(one["pearls"] for one in each),
+        "desks": await count_desks(own) + sum(one.get("desks", 0) for one in there),
+        "node": ", ".join(away or _once(node for one in each for node in one["nodes"])),
+        "node_away": bool(away),
+    }
+
+
+def _describe_here(teams: Sequence[tuple[Sequence[str], Path]]) -> list[dict]:
+    """What this computer knows of each session of the teams that is there."""
+    with one_look():
+        shared = shared_after(teams)
+        return [
+            found | {"team": at, "own_ids": _ids_of(name, folder)}
+            for at, (names, folder) in enumerate(teams)
+            for name in names
+            if (found := describe_deletion(name, folder, shared=shared[at]))
+        ]
+
+
+def shared_after(teams: Sequence[tuple[Sequence[str], Path]]) -> list[bool]:
+    """Whether another session may show the files of a team once all these are gone."""
+    with one_look():
+        return shared_with_others(
+            [
+                [path for name in names for path in session_targets_of(name, folder)]
+                for names, folder in teams
+            ]
+        )
+
+
 def _once(nodes: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(nodes))
 
@@ -209,13 +272,15 @@ async def delete_team(
     session_dir: Path,
     *,
     artifacts: bool,
+    shared: bool | None = None,
     run: Run,
 ) -> tuple[Deletion, list[str]]:
     """:func:`delete_session` for the sessions of a team, the leading one last.
 
     So a deletion that fails halfway leaves the team in the list by the same name.
     """
-    shared = await run(_shared, names, session_dir) if artifacts else None
+    if artifacts and shared is None:
+        shared = await run(_shared, names, session_dir)
     done, waiting = [], []
     for name in reversed(names):
         deleted, waits = await delete_session(
@@ -320,8 +385,10 @@ __all__ = [
     "delete_team",
     "delete_waiting_copies",
     "describe",
+    "describe_several",
     "describe_team",
     "is_connected",
     "mirror_of",
     "refuse_deleted",
+    "shared_after",
 ]

@@ -1,17 +1,17 @@
 /**
- * L4 auth feature HTTP wrappers — thin axios pass-throughs to
+ * L4 auth feature HTTP wrappers — thin pass-throughs to
  * ``/api/auth/*`` for the *authenticated* surface (account self-service
  * + admin management).
  *
  * Lives separately from platform/api/api.js (same rationale as
- * features/catalog/store/marketplaceApi.js): that file is large and its per-host axios
- * interceptor already routes baseURL + injects the L2/L3/L4 headers, so
+ * features/catalog/store/marketplaceApi.js): that file is large and its per-host
+ * interceptor already finds the host + injects the L2/L3/L4 headers, so
  * these wrappers get the right host + credentials for free.  Re-uses the
- * shared axios instance via the default export.
+ * shared client via the default export.
  *
- * NOT covered here (handled in platform/hosts/auth.js via *raw* axios so they
+ * NOT covered here (handled in platform/hosts/auth.js via the *plain* client so they
  * bypass the 401-> login-modal interceptor and can set per-host base +
- * client_kind + withCredentials): ``capabilities`` / ``login`` /
+ * client_kind): ``capabilities`` / ``login`` /
  * ``register`` / ``logout`` / ``me``.  Everything below is an ordinary
  * authenticated call that SHOULD ride the shared interceptor — if the
  * session expired mid-action, the 401 -> login prompt is the desired
@@ -78,9 +78,9 @@ export const authApi = {
     return data.user
   },
 
-  /** Patch role / is_active / kind / folders.  Backend guards the last active admin. */
-  async patchUser(userId, { role, isActive, kind, folders } = {}) {
-    const body = { kind, folders }
+  /** Patch role / is_active / kind / folders / password.  Backend guards the last active admin. */
+  async patchUser(userId, { role, isActive, kind, folders, password } = {}) {
+    const body = { kind, folders, password }
     if (role !== undefined) body.role = role
     if (isActive !== undefined) body.is_active = isActive
     const { data } = await api.patch(`${PREFIX}/users/${userId}`, body)
@@ -91,6 +91,13 @@ export const authApi = {
     const { data } = await api.delete(`${PREFIX}/users/${userId}`)
     return data
   },
+
+  /** `{ accounts: [{ id, username, folder, bytes }], free }`; a deleted account has no `username`. */
+  accountSpace: async () => (await api.get(`${PREFIX}/users/space`, { timeout: 0 })).data,
+
+  /** New accounts need an invitation, whose link works from now on. */
+  inviteOnly: async () =>
+    (await api.put(`${PREFIX}/admin/registration`, { mode: "invite_only" })).data,
 
   // ── Admin: invitations ─────────────────────────────────────────
   async listInvitations() {

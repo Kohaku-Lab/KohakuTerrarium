@@ -2,6 +2,7 @@
 its name) and the focused creature's registry, listed in the palette and run for the focused
 creature."""
 
+import asyncio
 from typing import Any
 
 from kohakutui.ui import Confirm, Picker
@@ -16,11 +17,38 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     MODEL,
     PLUGINS,
 )
-from kohakuterrarium.builtins.ktui.servers import stop_session
+from kohakuterrarium.builtins.ktui.servers import (
+    forget,
+    someone_works,
+    stop_session,
+)
 from kohakuterrarium.builtins.ktui.stickers import send_sticker
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
+
+# the ones most used, which a bare ``/`` lists first
+FIRST = (
+    "new", "resume", "model", "attach", "config", "copy", "compact", "rename", "export",
+    "help", "keys", "exit",
+)  # fmt: skip
+# other words a command is looked for by
+ALSO = {
+    "agents": "tasks jobs bg",
+    "attach": "file image picture upload",
+    "compact": "summarize",
+    "config": "settings preferences options",
+    "exit": "quit q bye",
+    "keys": "shortcuts hotkeys",
+    "logs": "errors debug",
+    "new": "start create",
+    "older": "history",
+    "renderer": "mode inline fullscreen",
+    "resume": "sessions history continue open load",
+    "setup": "connect provider key",
+    "stop": "kill",
+    "theme": "colors colours dark light",
+}
 
 LOCAL_COMMANDS = [
     {
@@ -28,7 +56,10 @@ LOCAL_COMMANDS = [
         "desc": "creatures, sub-agents, jobs and approvals (↓ from the input)",
     },
     {"name": "focus", "args": "<name>", "desc": "show another creature"},
-    {"name": "config", "desc": "settings: display, models, keys, providers, MCP"},
+    {
+        "name": "config",
+        "desc": "settings: display, models, creatures, providers, MCP, KT itself",
+    },
     {"name": "theme", "desc": "colour theme (remembered)"},
     {"name": "renderer", "desc": "inline · hybrid · fullscreen (remembered)"},
     {"name": "logs", "desc": "the newest log lines, warnings and stray output"},
@@ -50,13 +81,17 @@ LOCAL_COMMANDS = [
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {
         "name": "invite",
-        "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
+        "desc": "agents outside KT (Claude Code, Codex, …): who is here; invite one, take one out",
     },
     {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
         "desc": "write the conversation to a file · [md|html|jsonl] [path]",
+    },
+    {
+        "name": "logout",
+        "desc": "attached to a server: forget the sign-in to it kept on this computer",
     },
     {"name": "exit", "desc": "leave (attached to a server: the session keeps running)"},
     {
@@ -86,24 +121,50 @@ def registry_of(entry: Any) -> dict:
     return dict(registry or getattr(entry.agent.input, "_user_commands", {}) or {})
 
 
-def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
-    """ktui's commands, then the creature's. ``/stop`` is ktui's only for a session in a
-    server (``remote``)."""
+def command_list(
+    entry: Any, remote: bool = False, alone: bool = False
+) -> list[dict[str, str]]:
+    """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
+    other names of each. ``/stop`` and ``/logout`` are ktui's only for a session in a server
+    (``remote``), one of the creature's that is also called like one of ktui's is not listed
+    again, and ``/focus`` is for more than one creature (not ``alone``)."""
+    left_out = {"focus"} if alone else set()
+    if not remote:
+        left_out |= {"stop", "logout"}
     listed = [
         {key: text if key == "name" else say(text) for key, text in c.items()}
         for c in LOCAL_COMMANDS
-        if remote or c["name"] != "stop"
+        if c["name"] not in left_out
     ]
     known = {c["name"] for c in listed}
-    for name, cmd in sorted(registry_of(entry).items()):
-        if name not in known:
+    registry = registry_of(entry)
+    for name, cmd in sorted(registry.items()):
+        if known.isdisjoint((name, *(getattr(cmd, "aliases", None) or ()))):
             listed.append(
                 {
                     "name": name,
                     "desc": one_line(say(getattr(cmd, "description", "")), 60),
                 }
             )
-    return listed
+    for command in listed:
+        name = command["name"]
+        aliases = getattr(registry.get(name), "aliases", None) or ()
+        command["also"] = " ".join((ALSO.get(name, ""), *aliases)).strip()
+    place = {name: at for at, name in enumerate(FIRST)}
+    return sorted(listed, key=lambda c: place.get(c["name"], len(place)))
+
+
+def skill_list(entry: Any) -> list[dict[str, str]]:
+    """The skills and commands of the creature that a user calls with ``/name``."""
+    registry = getattr(entry.agent, "skills", None)
+    if registry is None:
+        return []
+    taken = {c["name"].lower() for c in command_list(entry)}
+    return [
+        {"name": skill.name, "desc": one_line(skill.description, 60)}
+        for skill in registry.list_enabled()
+        if skill.user_invocable and skill.name.lower() not in taken
+    ]
 
 
 def help_text(entry: Any, remote: bool = False) -> str:
@@ -119,16 +180,17 @@ async def stop_remote(shell: Any) -> None:
     """``/stop`` attached to a server: the session stops there (it stays saved), then ktui
     leaves; ``/exit`` would leave it running."""
     session = shell.engine.session
-    sure = await shell.dialog(
-        Confirm(
-            question=say(
-                "Stop {session_id} in the server, then leave?",
-                session_id=session.session_id,
+    if await someone_works(session.base_url, session.session_id):
+        sure = await shell.dialog(
+            Confirm(
+                question=say(
+                    "A creature is still working. Stop {session_id} in the server, then leave?",
+                    session_id=session.session_id,
+                )
             )
         )
-    )
-    if not sure:
-        return
+        if not sure:
+            return
     error, later = await stop_session(session.base_url, session.session_id)
     if error:
         shell.app.notify(say("not stopped: {why}", why=error), "error")
@@ -137,6 +199,18 @@ async def stop_remote(shell: Any) -> None:
         "{session_id} is stopped; it stays saved.", session_id=session.session_id
     )
     shell.exit()
+
+
+async def forget_server(shell: Any) -> None:
+    """``/logout`` attached to a server: this computer asks for the sign-in the next time."""
+    url = shell.engine.session.base_url
+    known = await asyncio.to_thread(forget, url)
+    said = (
+        say("the sign-in to {url} is forgotten here", url=url)
+        if known
+        else say("no sign-in to {url} is kept here", url=url)
+    )
+    shell.app.notify(said, "success" if known else "info")
 
 
 async def run_command(shell: Any, text: str, echo: bool = True) -> None:
@@ -153,7 +227,8 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         area = DETAIL if section else MAIN
         shell.chrome.go(Place(page="settings", area=area, item=section))
         return
-    if echo:
+    # A skill comes back as a message of its own, which shows the line.
+    if echo and name.lower() not in {s["name"].lower() for s in skill_list(entry)}:
         view.render("user_message", text, None)
     remote = getattr(shell.engine, "keeps_running", False)
     match name:
@@ -162,6 +237,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "stop" if remote:
             await stop_remote(shell)
+            return
+        case "logout" if remote:
+            await forget_server(shell)
             return
         case "theme":
             await shell.settings.choose_theme(args.strip())
@@ -267,7 +345,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             shell.messages.branch_selected(entry)
         view.render("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
-        shell.send(entry, str(result.output))
+        shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model
     shell.refresh()
 

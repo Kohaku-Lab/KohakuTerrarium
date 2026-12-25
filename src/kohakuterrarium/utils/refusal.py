@@ -17,6 +17,7 @@ TITLES = {
     "limit": "The limit of the account at {service} is used up",
     "model": "{service} does not offer {model} to this account",
     "region": "{service} does not serve this country",
+    "tools": "{model} at {service} cannot call any tools",
     "context": "The conversation is too long for {model}",
     "content": "{service} refuses to answer this",
     "picture": "{service} cannot use a picture in this conversation",
@@ -35,13 +36,24 @@ TITLES = {
     "denied": "{service} does not let KT in without a valid sign-in",
     "program": "The program of {service} cannot be started",
     "ended": "The program of {service} stopped right away",
+    "starting": "{service} has not answered yet",
     "no_server": "What answers at the address of {service} is not an MCP server",
     "repository": "{service} has no such repository, or it is private",
 }
 # What a turn can end with; the others are only met by tools, packages and searches.
 OF_A_MODEL = (
     *("key", "sign_in", "expired", "program", "credit", "limit", "model", "region"),
-    *("context", "content", "picture", "size", "address", "busy", "away", "refused"),
+    *(
+        "tools",
+        "context",
+        "content",
+        "picture",
+        "size",
+        "address",
+        "busy",
+        "away",
+        "refused",
+    ),
 )
 # Kinds that this computer noticed: the reason is not the words of the service.
 NOTICED_HERE = ("unreached", "program", "ended")

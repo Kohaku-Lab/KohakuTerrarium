@@ -1,11 +1,11 @@
 <template>
   <TouchSession v-if="isCompact" :machine="machine" :session-name="sessionName" @stop="$emit('stop')" />
   <div v-else class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
-    <div class="kt-pane shrink-0"><SessionBar @stop="$emit('stop')" /></div>
+    <div class="kt-pane shrink-0" data-region><SessionBar @stop="$emit('stop')" /></div>
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice />
     <ConfigNotes />
-    <div class="flex-1 min-h-0 relative overflow-hidden">
+    <div class="flex-1 min-h-0 relative overflow-hidden" data-region>
       <KeepAlive :include="kept">
         <component :is="current" :key="ctx.tab.value" class="absolute inset-0" />
       </KeepAlive>
@@ -17,6 +17,8 @@
 import { computed, provide, toRef, watch } from "vue"
 
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
+import { useClusterStore } from "@/features/cluster/store/cluster"
+import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
@@ -26,11 +28,12 @@ import { provideSessionQuestions } from "@/features/session/model/questions"
 import { TABS } from "@/features/session/model/registry"
 import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
-import { awayInstance } from "@/features/session/model/sessionModel"
+import { awayInstance } from "@/features/session/model/creatures"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
-import { TouchSession } from "@/features/shell/touch/lazyParts"
+import { TouchSession } from "@/features/session/lazyTouch"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -70,6 +73,16 @@ const ctx = provideSessionV2(
     stop: () => emit("stop"),
   }),
 )
+const conversations = useConversationsStore()
+const cluster = useClusterStore()
+// A copy goes on at one machine, so a team on several has none.
+provideContinueApart(() => {
+  const row = conversations.rows.find((one) => one.runtime_id === props.instanceId)
+  if (!row) return ""
+  const nodes = (props.instance?.creatures || []).map((one) => one.home_node || row.node_id)
+  const node = cluster.oneThere([row.node_id, ...nodes])
+  return node && (row.saved_name || (node === "_host" ? "" : row.runtime_id))
+})
 provideSessionQuestions(ctx, provideSessionCanvas(ctx, { phone: isCompact }))
 useUnseenWork(ctx)
 useEditorLink(ctx)

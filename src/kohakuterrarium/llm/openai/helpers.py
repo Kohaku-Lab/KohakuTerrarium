@@ -8,33 +8,42 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 TOOL_CALL_EXTRA_KEY = "_kt_tool_call_extra"
+_CACHED = ("cached_tokens", "prompt_cache_hit_tokens")
 
 
 def extract_usage(usage: Any) -> dict[str, int | float]:
     """Extract KT's standard token-usage dict from SDK usage objects."""
     if not usage:
         return {}
-    cached = 0
-    cache_write = 0
-    details = getattr(usage, "prompt_tokens_details", None)
-    if details:
-        cached = getattr(details, "cached_tokens", 0) or 0
-        cache_write = getattr(details, "cache_write_tokens", 0) or 0
+    details = delta_field(usage, "prompt_tokens_details")
+    prompt = _tokens(usage, "prompt_tokens")
+    total = _tokens(usage, "total_tokens")
+    # xAI and Gemini count reasoning in the total alone.
+    completion = max(_tokens(usage, "completion_tokens"), total - prompt)
+    # Kimi and DeepSeek have names of their own for what was in the cache.
+    cached = _tokens(details, "cached_tokens") or next(
+        filter(None, (_tokens(usage, name) for name in _CACHED)), 0
+    )
     result = {
-        "prompt_tokens": usage.prompt_tokens or 0,
-        "completion_tokens": usage.completion_tokens or 0,
-        "total_tokens": usage.total_tokens or 0,
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "total_tokens": total or prompt + completion,
         "cached_tokens": cached,
-        "cache_write_tokens": cache_write,
+        "cache_write_tokens": _tokens(details, "cache_write_tokens"),
     }
-    completion_details = getattr(usage, "completion_tokens_details", None)
-    reasoning = getattr(completion_details, "reasoning_tokens", None)
+    completion_details = delta_field(usage, "completion_tokens_details")
+    reasoning = delta_field(completion_details, "reasoning_tokens")
     if reasoning is not None:
         result["reasoning_tokens"] = reasoning
     dollars = _reported_dollars(usage)
     if dollars is not None:
         result["cost_usd"] = dollars
     return result
+
+
+def _tokens(holder: Any, name: str) -> int:
+    count = delta_field(holder, name)
+    return count if type(count) is int and count > 0 else 0
 
 
 def _reported_dollars(usage: Any) -> float | None:

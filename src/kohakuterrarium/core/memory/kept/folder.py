@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from kohakuterrarium.core.memory.kept.earlier import EarlierTexts, Past
 from kohakuterrarium.core.memory.kept.form import (
     SUFFIX,
     from_file,
@@ -22,6 +23,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 LOCK_NAME = ".lock"
+ABOUT_NAME = "folder.txt"
 # Seconds a change waits for the change of another session.
 PATIENCE = 10.0
 MAX_FILES = 1000
@@ -39,10 +41,20 @@ class KeptFolder:
         self._about = about
         # Path -> (time, size, note or None) as last read.
         self._read: dict[Path, tuple[int, int, NoteChange | None]] = {}
+        self._earlier = EarlierTexts(path)
+
+    def earlier(self) -> dict[str, Past]:
+        """What the notes said before, by name; deleted ones are there too."""
+        return self._earlier.all()
 
     def notes(self) -> dict[str, NoteChange]:
         """The notes by name, the oldest first."""
         return {n.name: n for n in sorted(self._files().values(), key=lambda n: n.at)}
+
+    def unread(self) -> list[str]:
+        """The files that were no readable note when the folder was read last."""
+        bad = [path for path, (_, _, note) in self._read.items() if note is None]
+        return [path.relative_to(self.path).as_posix() for path in bad]
 
     def change(self, name: str, make: Make) -> NoteChange | None:
         """Replace the note ``name`` by what ``make`` gives for it as it is now.
@@ -57,11 +69,20 @@ class KeptFolder:
             if new is None:
                 return None
             if new.text is None:
-                if path is not None:
+                if path is not None and now is not None:
+                    self._earlier.add(now, new)
                     path.unlink(missing_ok=True)
                 return new
             path = path or self._free_path(name)
-            write_atomic(path, to_file(new, path))
+            data = to_file(new, path)
+            if len(data) > MAX_BYTES:
+                raise ValueError(
+                    f"Not saved: a kept note has at most {MAX_BYTES:,} bytes. Keep the "
+                    "text in a file and note where it is"
+                )
+            if now is not None:
+                self._earlier.add(now, new)
+            write_atomic(path, data)
             return new
 
     def _find(self, name: str) -> tuple[Path | None, NoteChange | None]:
@@ -82,7 +103,7 @@ class KeptFolder:
     @contextmanager
     def _locked(self) -> Iterator[None]:
         self.path.mkdir(parents=True, exist_ok=True)
-        about = self.path / "folder.txt"
+        about = self.path / ABOUT_NAME
         if self._about and not about.exists():
             about.write_text(self._about + "\n", encoding="utf-8")
         lock = FileLock(self.path / LOCK_NAME)

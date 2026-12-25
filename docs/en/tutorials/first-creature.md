@@ -70,7 +70,7 @@ every command:
 
 ```bash
 kt model list
-kt model default codex/gpt-6-sol
+kt model default codex/gpt-6.2-sol
 ```
 
 ## Step 3: Run an out-of-the-box creature
@@ -180,8 +180,12 @@ Ask it for something that needs the new tools:
 ```
 
 You should see the house rules from your system prompt take effect,
-and a call of the new `notebook_edit` tool. Exit cleanly; the
-session saves automatically.
+and a call of the new `notebook_edit` tool. KT asks before a creature
+changes something: press `F2`, choose **Allow once** with the arrow
+keys, and press Enter.
+[Asking before changes](../guides/asking-before-changes.md) says what
+is asked and how to switch it off. Exit cleanly; the session saves
+automatically.
 
 ## What you learned
 

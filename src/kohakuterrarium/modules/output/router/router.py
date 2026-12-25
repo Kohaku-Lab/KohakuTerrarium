@@ -8,20 +8,14 @@ from kohakuterrarium.modules.output.router.interactive import (
     OutputRouterInteractiveMixin,
 )
 from kohakuterrarium.modules.output.router.parsing import OutputRouterParseEventMixin
-from kohakuterrarium.modules.output.router.state import CompletedOutput, OutputState
+from kohakuterrarium.modules.output.router.state import CompletedOutput
 from kohakuterrarium.modules.output.router.widgets import OutputRouterWidgetsMixin
 from kohakuterrarium.modules.output.widgets.service import (
     WIDGET_EVENT_TYPES,
     WidgetService,
 )
 from kohakuterrarium.modules.output.widgets.legacy import LEGACY_EVENT_TYPES
-from kohakuterrarium.parsing import (
-    AssistantImageEvent,
-    CommandEvent,
-    OutputCallEvent,
-    SubAgentCallEvent,
-    ToolCallEvent,
-)
+from kohakuterrarium.parsing import AssistantImageEvent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,24 +44,14 @@ class OutputRouter(
         default_output: OutputModule,
         *,
         named_outputs: dict[str, OutputModule] | None = None,
-        suppress_tool_blocks: bool = True,
-        suppress_subagent_blocks: bool = True,
     ):
-        """Initialize output targets, suppression state, and event queues."""
+        """Initialize output targets and interactive state."""
         self.default_output = default_output
         self.named_outputs = named_outputs or {}
-        self.suppress_tool_blocks = suppress_tool_blocks
-        self.suppress_subagent_blocks = suppress_subagent_blocks
 
         self.model_recovery_status: dict | None = None
         # The last report of a tool call being written, with its whole draft.
         self.open_draft: dict | None = None
-        self._state = OutputState.NORMAL
-        self._pending_tool_calls: list[ToolCallEvent] = []
-        self._pending_subagent_calls: list[SubAgentCallEvent] = []
-        self._pending_commands: list[CommandEvent] = []
-        self._pending_outputs: list[OutputCallEvent] = []
-
         self._completed_outputs: list[CompletedOutput] = []
 
         self._secondary_outputs: list[OutputModule] = []
@@ -99,39 +83,6 @@ class OutputRouter(
         if hasattr(self, "_renderers_listeners"):
             self._maybe_link_router(output)
             self.refresh_renderers()
-
-    @property
-    def state(self) -> OutputState:
-        """Current output state."""
-        return self._state
-
-    @property
-    def pending_tool_calls(self) -> list[ToolCallEvent]:
-        """Get and clear pending tool calls."""
-        calls = self._pending_tool_calls
-        self._pending_tool_calls = []
-        return calls
-
-    @property
-    def pending_subagent_calls(self) -> list[SubAgentCallEvent]:
-        """Get and clear pending sub-agent calls."""
-        calls = self._pending_subagent_calls
-        self._pending_subagent_calls = []
-        return calls
-
-    @property
-    def pending_commands(self) -> list[CommandEvent]:
-        """Get and clear pending commands."""
-        commands = self._pending_commands
-        self._pending_commands = []
-        return commands
-
-    @property
-    def pending_outputs(self) -> list[OutputCallEvent]:
-        """Get and clear pending output events."""
-        outputs = self._pending_outputs
-        self._pending_outputs = []
-        return outputs
 
     @property
     def completed_outputs(self) -> list[CompletedOutput]:
@@ -348,14 +299,21 @@ class OutputRouter(
             await secondary.on_processing_start()
 
     async def on_processing_end(self) -> None:
-        """Notify all output modules that processing has ended."""
+        """Tell every output that processing has ended, then raise the first fault."""
         self.widgets.questions.look()
         await self._clear_model_recovery()
-        await self.default_output.on_processing_end()
-        for output in self.named_outputs.values():
-            await output.on_processing_end()
-        for secondary in self._secondary_outputs:
-            await secondary.on_processing_end()
+        fault = None
+        for output in (
+            self.default_output,
+            *self.named_outputs.values(),
+            *self._secondary_outputs,
+        ):
+            try:
+                await output.on_processing_end()
+            except Exception as exc:
+                fault = fault or exc
+        if fault is not None:
+            raise fault
 
     async def _clear_model_recovery(self) -> None:
         """Keep a terminal sequence marker so stale queued frames cannot revive it."""
@@ -373,18 +331,9 @@ class OutputRouter(
                 )
             )
 
-    def reset(self) -> None:
-        """Reset per-round state while retaining unconsumed completion feedback."""
-        self._state = OutputState.NORMAL
-        self._pending_tool_calls.clear()
-        self._pending_subagent_calls.clear()
-        self._pending_commands.clear()
-        self._pending_outputs.clear()
-
     def clear_all(self) -> None:
-        """Clear per-round state and completed output feedback after a turn."""
-        self.reset()
+        """Forget what was sent to the outputs, once a turn is over."""
         self._completed_outputs.clear()
 
 
-__all__ = ["CompletedOutput", "OutputRouter", "OutputState"]
+__all__ = ["CompletedOutput", "OutputRouter"]

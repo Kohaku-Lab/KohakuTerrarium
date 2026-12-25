@@ -473,8 +473,7 @@ class TestStudio:
         (helper / "config.yaml").write_text(CONFIG, "utf-8")
         app = _app()
         ann, tess = _as(app, ANN), _as(app, TESS)
-        about = {"name": "crew", "on_update": "stop", "shared": True}
-        about["linked"] = False
+        about = {"name": "crew", "on_update": "kept", "shared": True, "linked": False}
         for client, writable in ((ann, False), (tess, True)):
             opened = client.post(self.OPEN, json={"path": "@crew"}).json()
             assert opened["package"] == about | {"writable": writable}
@@ -674,7 +673,9 @@ class TestSockets:
         with TestClient(app):
             for path in (*self.LOGS, self.PTY):
                 assert self._status(_as(app, ANN), path) == 403
-                assert self._status(_as(app, TESS), path) == 101
+                # The log of the server tells what everybody does.
+                whole = path == "/ws/daemon/logs"
+                assert self._status(_as(app, TESS), path) == (403 if whole else 101)
                 assert self._status(_as(app, BOSS), path) == 101
 
     def test_the_terminal_of_a_creature_stays_closed_behind_the_route(self, host):
@@ -905,6 +906,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "watched": False,
         "with_unused": False,
         "unless_open": False,
+        "args": {},
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):
@@ -1040,7 +1042,7 @@ def test_a_message_that_waited_has_the_rights_of_now(host):
         set_kind(conn, BOSS, "limited")
         set_folders(conn, BOSS, [f"laptop: {host.open}"])
     now = rights_now(app, BOSS, admin)
-    assert (now.principal, now.is_operator) == ("user:3", False)
+    assert (now.principal, now.is_operator) == ("user:3", True)
     assert now.folders["laptop"] == OpenFolders((str(host.open),))
     # Nobody sends in the name of an account that is off or gone.
     with connection() as conn:

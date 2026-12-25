@@ -11,6 +11,7 @@ from kohakuterrarium.computer.windows.hand.view import DeskView
 from tests.helpers.fake_windows import FakeApi, FakeDriver, FakePrint, desk_of
 
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 128, 0)
+GRAY = (128, 128, 128)
 CLICK = {"op": "step", "step": {"do": "click"}}
 SCRIPT = {"op": "step", "step": {"do": "run"}}
 
@@ -21,6 +22,9 @@ def api(monkeypatch):
     monkeypatch.setattr(module, "STILL_EVERY_S", 0.01)
     monkeypatch.setattr(module, "DRIVER_EVERY_S", 0.005)
     monkeypatch.setattr(module, "SETTLED_S", 0.02)
+    monkeypatch.setattr(module, "CHECK_TOP_S", 5.0)
+    monkeypatch.setattr(module, "CHECK_SOON_S", 0.01)
+    monkeypatch.setattr(module, "DOUBTS_FOR_S", 0.03)
     api = FakeApi()
     api.open(1, "Paint", (150, 80, 400, 300), colour="blue")
     return api
@@ -95,6 +99,21 @@ async def test_a_window_that_windows_draws_black_never_shows_so(view, api):
     assert near(image, (100, 100), RED)
 
 
+async def test_where_windows_draws_nothing_the_driver_does_and_it_is_said(api):
+    def none(window):
+        raise OSError("no such function")
+
+    view = DeskView(desk_of(api), FakeDriver(api), none, api)
+    first, image = await look(view)
+    assert near(image, (100, 100), BLUE)
+    api.there[1].colour = "red"
+    second, image = await look(view, first)
+    assert near(image, (100, 100), RED)
+    asked = {"op": "view", "seen": second, "fit": None, "quality": 95, "wait": 0}
+    said = await view.answer(asked)
+    assert said["slow"] and said["data"] is None
+
+
 async def test_a_window_that_stays_old_after_a_step_is_seen_through(view, api):
     first, _ = await look(view)
     view.frozen.add(1)
@@ -105,10 +124,41 @@ async def test_a_window_that_stays_old_after_a_step_is_seen_through(view, api):
     assert near(image, (100, 100), RED)
     # Windows draws it right again, and is taken for it
     view.frozen.clear()
-    await look(view, second, wait=0.1)
-    asked = view.driver.pictures
-    await look(view, second, wait=0.1)
-    assert view.driver.pictures == asked
+    asked = 0
+    async with asyncio.timeout(5):
+        while asked != view.driver.pictures:
+            asked = view.driver.pictures
+            second, _ = await look(view, second, wait=0.1)
+
+
+async def test_a_covered_window_that_only_the_driver_has_drawn_anew_keeps_moving(
+    api, monkeypatch
+):
+    monkeypatch.setattr(module, "DOUBTS_FOR_S", 60.0)
+    woken = set()
+
+    class Waking(FakeDriver):
+        async def picture(self, process, window):
+            woken.add(window)
+            return await super().picture(process, window)
+
+    view = DeskView(
+        desk_of(api),
+        Waking(api),
+        lambda window: FakePrint(api, window, set(), {1}, [], [], woken),
+        api,
+    )
+    seen, _ = await look(view)
+    # Windows draws it once more after the driver looked: that is over now.
+    woken.clear()
+    with view.beside(CLICK):
+        api.there[1].colour = "gray"
+    seen, image = await look(view, seen)
+    assert near(image, (100, 100), GRAY)
+    for name, colour in (("red", RED), ("green", GREEN), ("blue", BLUE)) * 3:
+        api.there[1].colour = name
+        seen, image = await look(view, seen)
+        assert near(image, (100, 100), colour)
 
 
 async def test_the_driver_is_free_during_a_step_but_helps_beside_a_script(view, api):

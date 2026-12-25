@@ -2,9 +2,8 @@
 
 from typing import Any
 
-from kohakuvault import KVault
-
 from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.library import KVault
 
 
 def turn_rollup_key(agent: str, turn_index: int) -> str:

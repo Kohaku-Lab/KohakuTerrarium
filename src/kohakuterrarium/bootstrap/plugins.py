@@ -1,18 +1,23 @@
 """Bootstrap plugin loading — config + package discovery."""
 
-import importlib
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
-from kohakuterrarium.bootstrap.unknown import misnamed_hooks, no_plugin
+from kohakuterrarium.bootstrap.unknown import (
+    misnamed_hooks,
+    no_plugin,
+    replaced_plugin,
+    unknown_options,
+)
 from kohakuterrarium.builtins.plugin_catalog import (
+    in_subagents,
     is_default_on,
     list_catalog_plugins,
     lookup_plugin,
     resolve_plugin_specs,
 )
-from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader
+from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, Part
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.packages.resolve import ensure_package_importable
@@ -20,6 +25,8 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+A_PLUGIN = Part("plugin", BasePlugin)
 
 
 def init_plugins(
@@ -30,6 +37,7 @@ def init_plugins(
     *,
     strict: bool = False,
     catalog_defaults: bool = True,
+    for_subagent: bool = False,
 ) -> PluginManager:
     """Load configured plugins and register discovered plugins as disabled.
 
@@ -37,6 +45,8 @@ def init_plugins(
     policy plugin is unsafe. Discovery remains lenient so unrelated broken
     packages cannot block the agent. ``catalog_defaults=False`` discovers the
     default-on catalog plugins disabled too (a host with no chat client).
+    ``for_subagent`` discovers nothing but the default-on ones that a sub-agent
+    has a use for: nobody turns on another one in it.
     """
     manager = PluginManager()
     merged_configs = _merge_default_plugin_specs(
@@ -56,8 +66,15 @@ def init_plugins(
             if isinstance(cfg, dict) and cfg.get("enabled") is False:
                 manager.disable(plugin.name)
 
+    if for_subagent:
+        useful = [spec for spec in list_catalog_plugins() if in_subagents(spec["name"])]
+        _discover_catalog_plugins(manager, config_names, loader, useful)
+        return manager
+
     # Unconfigured catalog plugins remain available for runtime enablement.
-    _discover_catalog_plugins(manager, config_names, loader, catalog_defaults)
+    _discover_catalog_plugins(
+        manager, config_names, loader, list_catalog_plugins(), catalog_defaults
+    )
 
     # Unconfigured package plugins also remain available but inactive.
     _discover_package_plugins(manager, config_names, loader)
@@ -96,10 +113,11 @@ def _discover_catalog_plugins(
     manager: PluginManager,
     already_loaded: set[str],
     loader: ModuleLoader | None,
+    specs: list[dict[str, Any]],
     defaults: bool = True,
 ) -> None:
     """Register unconfigured built-in plugins as available, disabled unless default-on."""
-    for spec in list_catalog_plugins():
+    for spec in specs:
         name = spec.get("name", "")
         if not name or name in already_loaded:
             continue
@@ -162,6 +180,11 @@ def _load_one(
     class_name = cfg.get("class", cfg.get("class_name", ""))
     options = cfg.get("options", {})
 
+    if configured and name and lookup_plugin(name) is None:
+        if gone := replaced_plugin(name, module):
+            config_note(gone)
+            return None
+
     ptype = cfg.get("type", "package")
     # Name-only entries prefer the built-in catalog before installed packages.
     if name and not module:
@@ -180,26 +203,20 @@ def _load_one(
     if module.startswith("kohakuterrarium."):
         ptype = "package"
     try:
-        if loader:
-            plugin = loader.load_instance(
-                module, class_name, module_type=ptype, options=options
-            )
-        else:
-            # Both load paths pass options as constructor keyword arguments.
-            mod = importlib.import_module(module)
-            cls = getattr(mod, class_name)
-            plugin = cls(**options) if options else cls()
-
-        if not isinstance(plugin, BasePlugin):
-            unusable(f"Plugin {name!r} ({module}.{class_name}) is not a BasePlugin")
-            return None
-
+        if loader is None:
+            loader, ptype = ModuleLoader(), "package"
+        plugin = loader.load_instance(
+            module, class_name, module_type=ptype, options=options, part=A_PLUGIN
+        )
         if name:
             plugin.name = name
         elif not getattr(plugin, "name", "") or plugin.name == "unnamed":
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if configured:
+            for note in unknown_options(plugin, options or {}):
+                config_note(note)
         if (configured or package) and not module.startswith("kohakuterrarium."):
             for note in misnamed_hooks(plugin):
                 config_note(f"@{package}: {note}" if package else note)
@@ -239,7 +256,7 @@ def _discover_package_plugins(
             if not isinstance(plugin_def, dict):
                 continue
             name = plugin_def.get("name", "")
-            if not name or name in already_loaded:
+            if not name or name in already_loaded or plugin_def.get("replaced_by"):
                 continue
             plugin = _load_one(plugin_def, loader, package=pkg["name"])
             if plugin:

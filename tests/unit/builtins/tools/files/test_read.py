@@ -12,7 +12,11 @@ from kohakuterrarium.builtins.tools.files.read import (
     ReadTool,
     encode_page,
 )
-from kohakuterrarium.modules.tool.base import ToolConfig, ToolContext
+from kohakuterrarium.modules.tool.base import (
+    DEFAULT_MAX_OUTPUT,
+    ToolConfig,
+    ToolContext,
+)
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 
 
@@ -122,6 +126,21 @@ class TestReadPdfPages:
         assert result.success is False
         assert "pdf_image_format" in result.error
 
+    async def test_a_row_of_a_table_is_one_line(self, tmp_path):
+        path = tmp_path / "table.pdf"
+        doc = pymupdf.open()
+        page = doc.new_page()
+        rows = [("Plant", "Height"), ("Fern", "12"), ("Moss", "3")]
+        for number, row in enumerate(rows):
+            for column, cell in enumerate(row):
+                page.insert_text((72 + 120 * column, 100 + 16 * number), cell)
+        doc.save(path)
+        doc.close()
+        result = await ReadTool().execute({"path": str(path)}, context=_ctx(tmp_path))
+        assert (
+            "| Plant | Height |\n| Fern | 12 |\n| Moss | 3 |" in result.output[0].text
+        )
+
 
 class TestReadDefaultLineGuard:
     async def test_huge_file_capped_at_default_lines_with_navigation(self, tmp_path):
@@ -182,9 +201,6 @@ class TestReadDefaultLineGuard:
         )
 
     async def test_byte_cap_aligned_with_executor_max_output(self, tmp_path):
-        # A file under the default line guard but over the byte cap must
-        # truncate at 256 * 1024 bytes (aligned with the executor's
-        # max_output default).
         path = tmp_path / "wide.txt"
         path.write_text(
             "\n".join(f"row {i} " + "x" * 400 for i in range(1000)),
@@ -195,5 +211,5 @@ class TestReadDefaultLineGuard:
         result = await ReadTool().execute({"path": str(path)}, context=ctx)
 
         assert result.success is True
-        assert len(result.output.encode()) <= 256 * 1024
+        assert len(result.output.encode()) <= DEFAULT_MAX_OUTPUT
         assert "of 1000; offset=" in result.output

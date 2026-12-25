@@ -13,9 +13,18 @@ from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import live_branch_path
+from kohakuterrarium.core.jobs.job import USER_STOPPED
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.resume.resume import resume_agent
 from tests.helpers.resumed_context import assert_same_history
+
+# The answer to a call that the user stopped.
+STOPPED_ANSWER = f"Cancelled: {USER_STOPPED}"
+
+
+def _stopped(job_id: str) -> str:
+    """How a stopped job in the background is told to the model."""
+    return f"[Tool {job_id} cancelled]\n{STOPPED_ANSWER}"
 
 
 @dataclass(frozen=True)
@@ -317,7 +326,7 @@ class _Runtime:
             expected_parts = []
             for index in batch:
                 if state.jobs[index].cancelled:
-                    expected_parts.append(f"[Tool {self.jobs[index]} cancelled]")
+                    expected_parts.append(_stopped(self.jobs[index]))
                 else:
                     expected_parts.append(
                         f"[Tool {self.jobs[index]} completed]\nTWO_RESULT_{index}"
@@ -399,7 +408,7 @@ async def exercise_mid_turn_fold(
                 request = runtime.provider.requests[-1]
                 content = str(request[-1].get("content"))
                 expected = (
-                    f"[Tool {runtime.jobs[second]} cancelled]"
+                    _stopped(runtime.jobs[second])
                     if cancel_second
                     else f"[Tool {runtime.jobs[second]} completed]\nTWO_RESULT_{second}"
                 )
@@ -455,9 +464,7 @@ async def exercise_mid_turn_fold(
                 assert "BRANCH_A" not in request and "BRANCH_B" in request
                 assert request.count(f"TWO_RESULT_{first}") == 1
                 second_marker = (
-                    f"[Tool {runtime.jobs[second]} cancelled]"
-                    if cancel_second
-                    else f"TWO_RESULT_{second}"
+                    STOPPED_ANSWER if cancel_second else f"TWO_RESULT_{second}"
                 )
                 assert (
                     request.count(second_marker) == 1
@@ -581,25 +588,18 @@ async def exercise_two_job_trace(tmp_path, monkeypatch, trace, *, resume=False):
                 assert (
                     request.count(marker) == 1
                 ), f"resumed job {index} outcome: {request}"
-            restored_results = [
-                (m.metadata.get("job_id"), m.content)
-                for m in restored.controller.conversation.get_messages()
-                if m.role == "tool" and m.metadata.get("job_id") in runtime.jobs
-            ]
-            expected_results = [
-                (
-                    runtime.jobs[index],
-                    (
-                        f"[Tool {runtime.jobs[index]} cancelled]"
-                        if state.jobs[index].cancelled
-                        else f"TWO_RESULT_{index}"
-                    ),
+            messages = restored.controller.conversation.get_messages()
+            for index, job in enumerate(runtime.jobs):
+                marker = (
+                    f"[Tool {job} cancelled]"
+                    if state.jobs[index].cancelled
+                    else f"TWO_RESULT_{index}"
                 )
-                for index in range(2)
-            ]
-            assert (
-                restored_results == expected_results
-            ), "restored tool results and ownership"
+                [told] = [m for m in messages if marker in str(m.content)]
+                owned = {told.metadata.get("job_id")}.union(
+                    told.metadata.get("job_ids") or ()
+                )
+                assert job in owned, "restored tool results and ownership"
         finally:
             await restored.stop()
             store.close()

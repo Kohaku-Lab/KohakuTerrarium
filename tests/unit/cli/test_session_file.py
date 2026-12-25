@@ -56,7 +56,7 @@ def test_several_matches_are_asked_about(saved, monkeypatch, capsys):
     _answers(monkeypatch, "2", "7")
     assert resolve_session("cat") == saved[0], "the newest is listed first"
     said = capsys.readouterr().out
-    assert "Several sessions fit 'cat'" in said
+    assert "Several sessions match 'cat'" in said
     assert "2. cat_one  1970-01-01" in said and "tabby" in said
     assert resolve_session("cat") is None
 
@@ -116,6 +116,21 @@ def test_a_session_without_a_title_is_found_by_what_the_lists_show(
     _answers(monkeypatch, "")
     resolve_session(None)
     assert "Write a shopping list  graph_a" in capsys.readouterr().out
+
+
+def test_words_said_in_a_session_find_it_when_no_name_does(saved, tmp_path, capsys):
+    path = tmp_path / "cow.kohakutr"
+    store = SessionStore(path)
+    store.init_meta("cow", "agent", "", str(tmp_path), ["cat"])
+    said = ("the retry of the lamp", "and the walrus?", "thanks")
+    for text in said:
+        store.append_event("cat", "user_input", {"content": text})
+    store.close()
+    assert resolve_session("walrus retry") == path
+    assert "Reading what was said" in capsys.readouterr().err
+    assert resolve_session("walrus bird") is None
+    assert not capsys.readouterr().err, "each session is read once"
+    assert resolve_session("dog") == saved[2]
 
 
 def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):

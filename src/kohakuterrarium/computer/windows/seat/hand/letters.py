@@ -111,6 +111,12 @@ class Letters:
         layout = self._layout(self._focus(front))
         return self._found(char, layout)
 
+    def stroke_in(self, window: int, char: str) -> Stroke | None:
+        """The key for ``char`` on the keyboard of a window that need not be in front."""
+        if ord(char) > 0xFFFF:
+            return None
+        return self._found(char, self._user.GetKeyboardLayout(self._thread(window)))
+
     def moved_on(self) -> None:
         """Another part of the window may have the keyboard now."""
         self._front = 0

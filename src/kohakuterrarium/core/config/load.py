@@ -5,13 +5,16 @@ Supports YAML, JSON, and TOML formats with environment variable interpolation.
 """
 
 import json
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from kohakuterrarium.errors import ConfigError, ConfigNotFoundError
+from kohakuterrarium.errors import (
+    ConfigError,
+    ConfigNotFoundError,
+    PackageNotInstalledError,
+)
 from kohakuterrarium.core.config.check.creature import check_creature, check_paths
 from kohakuterrarium.core.config.check.notes import creature_notes
 from kohakuterrarium.core.config.check.wording import (
@@ -22,6 +25,7 @@ from kohakuterrarium.core.config.check.wording import (
     is_number,
     told_with,
     wrong_kind,
+    parsed,
 )
 from kohakuterrarium.core.config.files import CONFIG_NAMES, with_found_files
 from kohakuterrarium.core.config.history import move_former_embedding
@@ -68,6 +72,7 @@ from kohakuterrarium.utils.env_interp import (
 )
 from kohakuterrarium.utils.limits import current_limits, is_open, require_open
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 
 logger = get_logger(__name__)
 
@@ -128,21 +133,6 @@ def _load_config_file(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise at_place(str(path), wrong_kind("the file", data, A_MAPPING))
     return data
-
-
-def parsed(kind: str, read: Callable[[], Any]) -> Any:
-    """What ``read`` returns; ConfigError when the text is not valid ``kind``."""
-    try:
-        return read()
-    except yaml.MarkedYAMLError as exc:
-        mark = exc.problem_mark or exc.context_mark
-        spot = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
-        why = exc.problem or exc.context
-        raise ConfigError(f"not valid {kind}{spot}: {why}") from exc
-    except (yaml.YAMLError, json.JSONDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise ConfigError(f"not valid {kind}: {exc}") from exc
-    except UnicodeDecodeError as exc:
-        raise ConfigError(f"not saved as UTF-8: {exc}") from exc
 
 
 def _resolve_base_config_path(base_config: str, child_dir: Path) -> Path | None:
@@ -216,12 +206,34 @@ def config_folders(agent_path: str | Path) -> list[Path]:
 # It is re-exported above as `_merge_configs` so existing imports keep working.
 
 
+def _without_removed_tools(tools: list[Any]) -> list[Any]:
+    """The entries of ``tools:`` without the built-in ones that KT had once."""
+
+    def is_there(entry: Any) -> bool:
+        entry = {"name": entry} if isinstance(entry, str) else entry
+        return (
+            not isinstance(entry, dict)
+            or entry.get("name") not in REMOVED_TOOLS
+            or entry.get("type", "builtin") != "builtin"
+        )
+
+    return [entry for entry in tools if is_there(entry)]
+
+
+def _is_of_another_package(ref: str | None, heir: Path) -> bool:
+    """Whether ``ref`` is in an installed package and the folder ``heir`` is not in it."""
+    if ref is None or ref.startswith("@/"):
+        return False
+    return ref.split("/")[0] != (package_ref(heir) or "").split("/")[0]
+
+
 def _load_base_config_data(
     base_path: Path, heirs: tuple[Path, ...] = ()
 ) -> dict[str, Any] | None:
     """Load raw config data from a base config directory.
 
-    ``heirs`` are the folders that inherit from it, the creature's own first.
+    ``heirs`` are the folders that inherit from it, the creature's own first. A
+    tool that KT had once is not inherited from another package.
     """
     config_file = _find_config_file(base_path)
     if config_file is None:
@@ -257,6 +269,9 @@ def _load_base_config_data(
 
     ancestor_refs = list(data.get("_package_config_refs", []))
     own_ref = package_ref(base_path)
+    if heirs and _is_of_another_package(own_ref, heirs[-1]):
+        if isinstance(tools := data.get("tools"), list):
+            data["tools"] = _without_removed_tools(tools)
     data["_package_config_refs"] = ([own_ref] if own_ref else []) + [
         ref for ref in ancestor_refs if ref != own_ref
     ]
@@ -453,6 +468,13 @@ def _resolve_inheritance(
         return config_data
 
     base_path = _resolve_base_config_path(base_config_ref, agent_path)
+    if not base_path and base_config_ref.startswith("@"):
+        try:
+            base_path = resolve_package_path(base_config_ref)
+        except PackageNotInstalledError as error:
+            raise ConfigNotFoundError(str(error)) from error
+        except (FileNotFoundError, ValueError):
+            pass
     if not base_path:
         raise ConfigNotFoundError(
             f"base_config {base_config_ref!r} could not be resolved "
@@ -550,6 +572,7 @@ def _construct_agent_config(
         child_models=_model_overrides(config_data, "child_models"),
         spawn=_spawn_config(config_data),
         version=config_data.get("version", "1.0"),
+        look=config_data.get("look") or "",
         # ``llm:`` is the canonical YAML key; ``llm_profile:`` (the
         # dataclass field name) is accepted as an alias so writing the
         # field name in YAML is no longer silently dropped.
@@ -640,6 +663,7 @@ def _construct_agent_config(
         agent_path=agent_path,
         session_key=config_data.get("session_key"),
         mcp_servers=_listed(config_data, "mcp_servers"),
+        mcp_registry=config_data.get("_mcp_registry"),
         plugins=_listed(config_data, "plugins"),
         memory=_memory_settings(config_data.get("memory")),
         history=dict(config_data.get("history") or {}),
@@ -767,21 +791,16 @@ def _render_prompt_context(config: AgentConfig) -> None:
 
 
 def _merge_global_mcp_servers(config_data: dict[str, Any]) -> dict[str, Any]:
-    """Merge global mcp_servers.yaml into creature config as implicit baseline.
+    """Add the servers for every creature to those of a creature's config.
 
-    Global servers are added unless the creature already defines a server
-    with the same ``name`` (creature-wins, :func:`_merge_identity_list`
-    semantics); a missing or malformed global file degrades silently.
+    One of the same name in the config goes before; a missing or malformed global file
+    degrades silently.
     """
-    global_servers = load_global_mcp_servers()
-    if not global_servers:
-        return config_data
-
-    creature_servers = config_data.get("mcp_servers") or []
-    # global = base, creature = child → creature wins on name collision
-    config_data["mcp_servers"] = _merge_identity_list(
-        global_servers, creature_servers, "name"
-    )
+    shared = load_global_mcp_servers()
+    config_data["_mcp_registry"] = shared
+    if shared:
+        own = config_data.get("mcp_servers") or []
+        config_data["mcp_servers"] = _merge_identity_list(shared, own, "name")
     return config_data
 
 

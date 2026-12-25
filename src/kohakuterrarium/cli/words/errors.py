@@ -2,7 +2,7 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "There is no command '{name}'.": (
-        "沒有「{name}」這個命令。",
+        "沒有「{name}」這個指令。",
         "没有“{name}”这个命令。",
         "「{name}」というコマンドはありません。",
         "'{name}' 명령은 없습니다.",
@@ -23,7 +23,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Vielleicht meintest du: {command}",
     ),
     "All commands: {command}": (
-        "所有命令：{command}",
+        "所有指令：{command}",
         "所有命令：{command}",
         "すべてのコマンド: {command}",
         "모든 명령: {command}",
@@ -32,14 +32,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "There is no '{value}' here. There are: {choices}": (
         "這裡沒有「{value}」。可以用：{choices}",
         "这里没有“{value}”。可以用：{choices}",
-        "ここに「{value}」はありません。使えるもの: {choices}",
+        "ここに「{value}」はありません。使えるもの：{choices}",
         "여기에는 '{value}'이(가) 없습니다. 쓸 수 있는 것: {choices}",
         "'{value}' gibt es hier nicht. Es gibt: {choices}",
     ),
     "{name} cannot be '{value}'. It can be: {choices}": (
         "{name} 不能是「{value}」。可以是：{choices}",
         "{name} 不能是“{value}”。可以是：{choices}",
-        "{name} に「{value}」は使えません。使えるもの: {choices}",
+        "{name} に「{value}」は使えません。使えるもの：{choices}",
         "{name}에는 '{value}'을(를) 쓸 수 없습니다. 쓸 수 있는 것: {choices}",
         "{name} kann nicht '{value}' sein. Möglich sind: {choices}",
     ),
@@ -53,21 +53,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Not understood: {what}": (
         "看不懂：{what}",
         "看不懂：{what}",
-        "わからない指定です: {what}",
+        "認識できない指定です：{what}",
         "이해할 수 없습니다: {what}",
         "Nicht verstanden: {what}",
     ),
     "Missing: {what}": (
         "還缺少：{what}",
         "还缺少：{what}",
-        "足りません: {what}",
+        "足りません：{what}",
         "빠졌습니다: {what}",
         "Es fehlt: {what}",
     ),
     "One of these is needed: {what}": (
         "需要其中一個：{what}",
         "需要其中一个：{what}",
-        "どれか 1 つが必要です: {what}",
+        "どれか 1 つが必要です：{what}",
         "다음 중 하나가 필요합니다: {what}",
         "Eins davon wird gebraucht: {what}",
     ),
@@ -88,7 +88,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "\nCancelled: no answer was given.": (
         "\n已取消：沒有得到回答。",
         "\n已取消：没有得到回答。",
-        "\n取り消しました: 回答がありませんでした。",
+        "\nキャンセルしました：回答がありませんでした。",
         "\n취소됨: 답이 없었습니다.",
         "\nAbgebrochen: Es kam keine Antwort.",
     ),

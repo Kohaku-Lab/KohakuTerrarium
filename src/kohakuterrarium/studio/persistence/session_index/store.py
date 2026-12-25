@@ -6,35 +6,39 @@ filename; search-row values store the same filename to avoid a separate row-ID
 mapping.
 
 The index is long-lived and tolerates concurrent processes through
-KohakuVault's WAL and busy retries. Entry updates are last-writer-wins.
+KohakuVault's WAL and busy retries. Entry updates are last-writer-wins, and each
+index leaves a mark after a write, by which the others know to read the rows again.
 """
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
 from threading import Event, RLock
 from typing import Any
-
-from kohakuvault import KVault, TextVault
+from uuid import uuid4
 
 from kohakuterrarium.session.files import (
     lasting_path,
     name_with_version,
     version_in_name,
 )
-from kohakuterrarium.session.machines import MIRROR_FOLDER
-from kohakuterrarium.session.vault.handles import dispose
+from kohakuterrarium.session.machines.holder import MIRROR_FOLDER
+from kohakuterrarium.session.vault.handles import dispose, let_go
 from kohakuterrarium.session.vault.io import read_prefix, scan_keys
+from kohakuterrarium.session.vault.library import KVault, TextVault
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
-from kohakuterrarium.session.search.query import typing_expressions
+from kohakuterrarium.session.search.query import searched_words, typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
+    SHOWN_FIELDS,
     SessionIndexEntry,
 )
 from kohakuterrarium.studio.persistence.session_index.folding import (
     PLACES,
+    SAID,
     SCORE,
     fold,
     fold_words,
@@ -42,9 +46,27 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     merged_under,
     nodes_of,
     places_of,
+    with_forks,
     with_stop_reasons,
 )
+from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
+from kohakuterrarium.studio.persistence.session_index.said.blocks import SaidSince
+from kohakuterrarium.studio.persistence.session_index.said.place import (
+    place_of,
+    places_with,
+)
+from kohakuterrarium.studio.persistence.session_index.said.table import (
+    SaidHit,
+    SaidTable,
+)
+from kohakuterrarium.utils.file.computer import (
+    HELD,
+    computer_refusal,
+    file_gone,
+    is_cut_off,
+)
 from kohakuterrarium.utils.file.hold import FileHold
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.moved import has_moved, now_at
 
@@ -52,13 +74,11 @@ logger = get_logger(__name__)
 
 
 _ABSENT = object()
+# Sessions and their latest ``last_active`` per ``(node_id, pwd)``.
+Counts = dict[tuple[str, str], tuple[int, str]]
+# The key of the mark of one open index in ``meta``: how often it wrote.
+_WRITER = b"writer:"
 _FOLDERS = ("pwd", "config_path")
-
-
-def _iter_kv_keys(kv: KVault) -> Iterator[str]:
-    """Every key of ``kv`` as a filename string."""
-    for k in scan_keys(kv):
-        yield k.decode("utf-8") if isinstance(k, (bytes, bytearray)) else str(k)
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +161,12 @@ class SessionIndex:
         self._writer: ThreadPoolExecutor | None = None
         self._path = str(sidecar_path)
         sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+        # Whether a write failed since the file was last known to be reached.
+        self._doubted = False
+        self._closed = False
+        self._open(sidecar_path)
+
+    def _open(self, sidecar_path: Path) -> None:
         # FTS column definitions are fixed at table creation. Purging stale
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
@@ -161,9 +187,67 @@ class SessionIndex:
         self._pearls.enable_auto_pack()
         self._pearl_texts = KVault(self._path, table="pearl_texts", page_size=PAGE_SIZE)
         self._pearl_texts.enable_auto_pack()
-        self._closed = False
+        self._use = KVault(self._path, table="token_use", page_size=PAGE_SIZE)
+        self._use.enable_auto_pack()
+        self._said = SaidTable(self._path)
+        self._mark, self._writes = _WRITER + uuid4().hex.encode(), 0
+        # The marks of the other indexes when ``_known`` was read.
+        self._others: dict[bytes, int] = {}
+        # The rows of ``entries`` by filename, see ``_see_others``.
+        self._known: dict[str, dict[str, Any]] | None = None
+        # The counts of ``location_counts`` and the revision they are of.
+        self._counted: tuple[int, dict[Only, Counts]] | None = None
+        # What ``shown_stamp`` answered and the revision it is of.
+        self._stamped: tuple[int, int] | None = None
         self._stamp_schema()
+        self._drop_marks()
         self._hold.take()
+
+    @property
+    def _tables(self) -> tuple[Any, ...]:
+        return (
+            self._entries,
+            self._search,
+            self._meta,
+            self._pearls,
+            self._pearl_texts,
+            self._use,
+            *self._said.tables,
+        )
+
+    def ready(self) -> None:
+        """Be open on the file that is there now; raises while its folder is away.
+
+        After a folder that went away came back, the open tables no longer reach it.
+        """
+        path = Path(self._path)
+        with self._write_lock:
+            if self._closed or (path.exists() and self._reaches()):
+                return
+            if not path.parent.is_dir():
+                self._doubted = True
+                raise file_gone(path.parent)
+            logger.info("Session index opened again", path=self._path)
+            # What changed meanwhile is found by looking at the files again.
+            self._startup_reconciled = False
+            self._doubted = True
+            for table in self._tables:
+                let_go(table)
+            with suppress(OSError):
+                self._hold.release()
+            self._hold.close()
+            self._open(path)
+            self._doubted = False
+
+    def _reaches(self) -> bool:
+        if self._doubted:
+            return False
+        try:
+            self._meta.get("schema_version")
+            return True
+        except Exception as error:  # noqa: BLE001 - whatever it is, a new table tells
+            refusal = computer_refusal(error, self._path)
+            return refusal is not None and refusal.code == HELD
 
     def _stamp_schema(self) -> None:
         """Persist schema telemetry and the authoritative FTS column order.
@@ -262,32 +346,41 @@ class SessionIndex:
         session takes the place of the one of its older file.
         """
         with self._write_lock:
-            cols = entry.to_search_columns()
-            self._mark_changed(entry.filename)
-            existing = self._entries.get(entry.filename)
-            rowid = int((existing or {}).get("_search_rowid", 0))
-            if rowid:
-                try:
-                    if self._search.get_by_id(rowid)[0] != cols:
-                        self._search.update(rowid, cols, entry.filename)
-                    entry._search_rowid = rowid
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning(
-                        "FTS row missing; reinserting",
-                        rowid=rowid,
-                        error=str(exc),
-                        exc_info=True,
-                    )
-                    entry._search_rowid = int(
-                        self._search.insert(cols, value=entry.filename)
-                    )
-            else:
+            self.ready()
+            try:
+                self._upsert(entry)
+                self._leave_mark()
+            except Exception as error:
+                self._doubted = is_cut_off(error, self._path)
+                raise
+
+    def _upsert(self, entry: SessionIndexEntry) -> None:
+        cols = entry.to_search_columns()
+        self._mark_changed(entry.filename)
+        existing = self._entries.get(entry.filename)
+        rowid = int((existing or {}).get("_search_rowid", 0))
+        if rowid:
+            try:
+                if self._search.get_by_id(rowid)[0] != cols:
+                    self._search.update(rowid, cols, entry.filename)
+                entry._search_rowid = rowid
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "FTS row missing; reinserting",
+                    rowid=rowid,
+                    error=str(exc),
+                    exc_info=True,
+                )
                 entry._search_rowid = int(
                     self._search.insert(cols, value=entry.filename)
                 )
-            self._entries.put(entry.filename, asdict(entry))
-            if existing is None:
-                self._drop_older(entry.filename)
+        else:
+            entry._search_rowid = int(self._search.insert(cols, value=entry.filename))
+        row = asdict(entry)
+        self._entries.put(entry.filename, row)
+        self._kept()[entry.filename] = row
+        if existing is None:
+            self._drop_older(entry.filename)
 
     def _drop_older(self, filename: str) -> None:
         """Remove the rows of the session of ``filename`` in older formats."""
@@ -297,9 +390,49 @@ class SessionIndex:
             if self.fingerprint(other) is not None:
                 self.delete(other)
 
+    def _drop_marks(self) -> None:
+        """Forget the marks there are; an index that is open just reads once more."""
+        try:
+            for key in scan_keys(self._meta, _WRITER):
+                self._meta.delete(key)
+        except Exception as exc:  # noqa: BLE001 - they only take a little room
+            logger.info("marks of the session index stay", error=str(exc))
+
+    def _leave_mark(self) -> None:
+        """Tell the indexes of other processes that rows changed; after the write."""
+        self._writes += 1
+        self._meta.put(self._mark, self._writes)
+
+    def _see_others(self) -> None:
+        """Have the rows read again when another process wrote since they were."""
+        try:
+            marks = dict(read_prefix(self._meta, _WRITER, what="index mark"))
+        except Exception as exc:  # noqa: BLE001 - what is known stays good to show
+            logger.info("marks of the session index not read", error=str(exc))
+            return
+        marks.pop(self._mark, None)
+        if marks != self._others:
+            self._others, self._known = marks, None
+            self._said.read_again()
+            self._revision += 1
+
+    def shown_stamp(self) -> tuple[int, ...]:
+        """Another one once a list of these sessions tells something else of one.
+
+        When a session was used last and what its creatures answered does not count.
+        """
+        with self._write_lock:
+            self._see_others()
+            if self._stamped is None or self._stamped[0] != self._revision:
+                kept = sorted(self._kept().items())
+                told = [(n, [row.get(f) for f in SHOWN_FIELDS]) for n, row in kept]
+                self._stamped = self._revision, hash(repr(told))
+            return (self._stamped[1],)
+
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""
         with self._write_lock:
+            self._see_others()
             return self._revision
 
     def _mark_changed(self, filename: str) -> None:
@@ -340,6 +473,9 @@ class SessionIndex:
             self._mark_changed(filename)
             self._pearls.delete(filename)
             self._pearl_texts.delete(filename)
+            self._use.delete(filename)
+            self._said.delete(filename)
+            self._kept().pop(filename, None)
             existing = self._entries.get(filename, _ABSENT)
             if existing is _ABSENT:
                 return False
@@ -355,6 +491,7 @@ class SessionIndex:
                         exc_info=True,
                     )
             self._entries.delete(filename)
+            self._leave_mark()
             return True
 
     def clear(self) -> None:
@@ -363,6 +500,7 @@ class SessionIndex:
             self._revision += 1
             self._clear_revision = self._revision
             self._entry_revisions.clear()
+            self._known = None
             try:
                 self._entries.clear()
             except Exception as exc:  # noqa: BLE001
@@ -374,28 +512,58 @@ class SessionIndex:
             try:
                 self._pearls.clear()
                 self._pearl_texts.clear()
+                self._use.clear()
+                self._said.clear()
             except Exception as exc:  # noqa: BLE001
-                logger.warning("clear pearls failed", error=str(exc), exc_info=True)
+                logger.warning(
+                    "clear pearls, token use and words failed",
+                    error=str(exc),
+                    exc_info=True,
+                )
+            self._leave_mark()
 
     def get(self, filename: str) -> dict[str, Any] | None:
-        entry = self._entries.get(filename)
+        entry = self._kept().get(filename)
         return None if entry is None else _strip_internal(entry)
 
+    def stored_row(self, filename: str) -> dict[str, Any] | None:
+        """The row as it is stored, internal fields included; not to be changed."""
+        return self._kept().get(filename)
+
     def fingerprint(self, filename: str) -> tuple[float, int] | None:
-        d = self._entries.get(filename)
+        d = self._kept().get(filename)
         if d is None:
             return None
         return (float(d.get("file_mtime", 0.0)), int(d.get("file_size", 0)))
 
     def all_filenames(self) -> list[str]:
-        return list(_iter_kv_keys(self._entries))
+        with self._write_lock:
+            return list(self._kept())
 
-    def _entry_rows(self) -> Iterator[dict[str, Any]]:
-        """The entries; folders of this computer are where they are after a move of KT."""
+    def _kept(self) -> dict[str, dict[str, Any]]:
+        """The stored rows by filename, read from the table once; not to be changed.
+
+        Who needs what other processes wrote calls :meth:`_see_others` before.
+        """
+        if (known := self._known) is None:
+            with self._write_lock:
+                known = self._known = {
+                    str(row["filename"]): row
+                    for _, row in read_prefix(self._entries, what="index entry")
+                    if isinstance(row, dict)
+                }
+        return known
+
+    def rows(self) -> Iterator[dict[str, Any]]:
+        """All entries as they are stored, internal fields included.
+
+        Folders of this computer are where they are after a move of KT.
+        """
+        with self._write_lock:
+            self._see_others()
+            kept = with_forks(list(self._kept().values()))
         moved, now = has_moved(), cache(now_at)
-        for _, entry in read_prefix(self._entries, what="index entry"):
-            if not isinstance(entry, dict):
-                continue
+        for entry in map(dict, kept):
             if moved and not entry.get("node_id"):
                 entry |= {name: now(entry.get(name) or "") for name in _FOLDERS}
             yield entry
@@ -406,12 +574,12 @@ class SessionIndex:
         Full scans support aggregation; filtered and paginated callers should
         use :meth:`list` to benefit from FTS and sorting.
         """
-        for entry in self._entry_rows():
+        for entry in self.rows():
             yield _strip_internal(entry)
 
     def stored(self) -> list[dict[str, Any]]:
         """All rows as they are stored, to choose from for :meth:`as_one`."""
-        return list(self._entry_rows())
+        return list(self.rows())
 
     @staticmethod
     def as_one(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -420,15 +588,15 @@ class SessionIndex:
 
     def home_of(self, name: str) -> dict[str, Any] | None:
         """The entry whose folder and machine the listed row of session ``name`` has."""
-        entry = home_part(name, self._entry_rows())
+        entry = home_part(name, self.rows())
         return None if entry is None else _strip_internal(entry)
 
     def names(self) -> set[str]:
         """The names sessions of this folder are opened by."""
-        return {str(entry.get("name") or "") for entry in self._entry_rows()}
+        return {str(entry.get("name") or "") for entry in self.rows()}
 
     def count(self) -> int:
-        return len(self._entries)
+        return len(self._kept())
 
     @property
     def folders(self) -> tuple[Path, ...]:
@@ -441,16 +609,34 @@ class SessionIndex:
         here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
         return mirrored if mirrored.is_file() and not here.is_file() else here
 
-    def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
+    def location_counts(self, only: Only = EVERYTHING) -> Counts:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
         One pass over the entry table; project grouping folds these pairs.
         """
-        return count_locations(self.matching())
+        with self._write_lock:
+            self._see_others()
+            revision = self._revision
+            if has_moved():
+                # Where a moved folder is can change without a change of the rows.
+                key = ("locations", self._path, revision, only)
+                counted = once(key, lambda: count_locations(self.matching(only=only)))
+                return dict(counted)
+            if self._counted is None or self._counted[0] != revision:
+                self._counted = revision, {}
+            counted = self._counted[1]
+            if only not in counted:
+                counted[only] = count_locations(self.matching(only=only))
+            return dict(counted[only])
+
+    def any_merged(self, names: Collection[str]) -> bool:
+        """Whether one of ``names`` was merged into another session."""
+        rows = self._kept().values()
+        return any(row.get("merged_into") and row.get("name") in names for row in rows)
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:
         """The sessions that were merged into ``name`` and are listed as that one."""
-        return [_strip_internal(row) for row in merged_under(name, self._entry_rows())]
+        return [_strip_internal(row) for row in merged_under(name, self.rows())]
 
     def matching(
         self,
@@ -460,6 +646,7 @@ class SessionIndex:
         config_type: str | None = None,
         node_id: str | None = None,
         locations: set[tuple[str, str]] | None = None,
+        only: Only = EVERYTHING,
         reach: int = 20,
         every_file: bool = False,
     ) -> list[dict[str, Any]]:
@@ -471,7 +658,7 @@ class SessionIndex:
         enough hits for it.
         """
         q = (search or "").strip()
-        rows = every = list(self._entry_rows())
+        rows = every = list(self.rows())
         if q and every_file:
             rows = self._hits(" AND ".join(typing_expressions(q)), every, reach)
         elif q:
@@ -482,7 +669,9 @@ class SessionIndex:
         return [
             row
             for row in rows
-            if row and self._passes(row, status, config_type, node_id, locations)
+            if row
+            and self._passes(row, status, config_type, node_id, locations)
+            and only.takes(row)
         ]
 
     def _hits(
@@ -503,11 +692,23 @@ class SessionIndex:
         ]
         # Orphaned FTS rows are absent here; reconciliation owns their cleanup.
         found = {str(row.get("filename") or ""): row for row in every}
+        said = self._said.hits(expression)
+        # One point more puts what a list shows of a session before what was said in it.
+        scores = {name: 1.0 + float(score) for name, score in reversed(hits)}
+        inside = {name: score / (1.0 + score) for name, (score, _) in said.items()}
+        order = [*(name for name, _ in hits), *sorted(inside, key=inside.get)[::-1]]
         return [
-            {**found[name], SCORE: float(score)}
-            for name, score in hits
+            {
+                **found[name],
+                SCORE: scores.get(name, inside.get(name, 0.0)),
+                SAID: self._said_there(said, name, name not in scores),
+            }
+            for name in dict.fromkeys(order)
             if name in found
         ]
+
+    def _said_there(self, said: dict, name: str, only: bool) -> tuple[SaidHit, ...]:
+        return (SaidHit(self._said, said[name][1], only),) if name in said else ()
 
     def list(
         self,
@@ -521,12 +722,16 @@ class SessionIndex:
         limit: int = 20,
         offset: int = 0,
         locations: set[tuple[str, str]] | None = None,
+        only: Only = EVERYTHING,
+        first: Collection[str] = (),
     ) -> SessionIndexPage:
         """Return a filtered, sorted, optionally searched page.
 
         Filters use exact equality; ``locations`` keeps only rows whose raw
-        ``(node_id, pwd)`` is in the set. Relevance sorting preserves TextVault's
-        BM25 order and is meaningful only with search text. Limits remain
+        ``(node_id, pwd)`` is in the set, and ``only`` narrows further. A row found by
+        words said in the session has ``said``, the place of them. The sessions named in
+        ``first`` stand before the others, in the same order. Relevance sorting
+        preserves the BM25 order and is meaningful only with search text. Limits remain
         unbounded above because programmatic callers request the complete index;
         HTTP callers enforce their own page sizes.
         """
@@ -538,9 +743,18 @@ class SessionIndex:
             config_type=config_type,
             node_id=node_id,
             locations=locations,
+            only=only,
             reach=limit + offset,
         )
-        return page_of(rows, sort=sort, order=order, limit=limit, offset=offset)
+        return page_of(
+            rows,
+            sort=sort,
+            order=order,
+            limit=limit,
+            offset=offset,
+            search=search,
+            first=first,
+        )
 
     def _passes(
         self,
@@ -563,6 +777,16 @@ class SessionIndex:
 
     def meta_put(self, key: str, value: Any) -> None:
         self._meta.put(key, value)
+
+    def known_use(self, filename: str) -> dict[str, Any] | None:
+        """What :meth:`keep_use` stored for a session file."""
+        return self._use.get(filename, None)
+
+    def keep_use(self, filename: str, record: dict[str, Any]) -> None:
+        """Store the token use of a session file that is still in the index."""
+        with self._write_lock:
+            if filename in self._kept():
+                self._use.put(filename, record)
 
     def known_pearls(self, filename: str) -> dict[str, Any] | None:
         """What :meth:`keep_pearls` stored for a session file."""
@@ -600,6 +824,37 @@ class SessionIndex:
         if len(texts) != before:
             self._pearl_texts.put(filename, {**record, "texts": texts})
 
+    def known_said(self, filename: str) -> dict[str, Any] | None:
+        """How far the words said in a session file are read, see :class:`SaidTable`."""
+        with self._write_lock:
+            self._see_others()
+            return self._said.state(filename)
+
+    def said_with(self, query: str) -> dict[str, str]:
+        """The session files in which each word of ``query`` was said, the last active one
+        first, with that part (see :func:`places_with`)."""
+        rows = sorted(self.rows(), key=lambda row: str(row.get("last_active") or ""))
+        names = [str(row["filename"]) for row in reversed(rows)]
+        return places_with(self._said, query, names)
+
+    def keep_said(
+        self,
+        filename: str,
+        stamp: Sequence[Any],
+        said: SaidSince,
+        before: dict[str, Any] | None,
+    ) -> None:
+        """Store more words of a session file that is still in the index.
+
+        ``before`` is what :meth:`known_said` answered; when another reader was faster
+        nothing is stored.
+        """
+        with self._write_lock:
+            self._see_others()
+            if filename in self._kept() and self._said.state(filename) == before:
+                self._said.add(filename, stamp, said)
+                self._leave_mark()
+
     def close(self) -> None:
         """Release native SQLite handles immediately.
 
@@ -624,13 +879,7 @@ class SessionIndex:
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
         self._hold.release()
-        for table in (
-            self._entries,
-            self._search,
-            self._meta,
-            self._pearls,
-            self._pearl_texts,
-        ):
+        for table in self._tables:
             try:
                 dispose(table)
             except Exception as exc:  # noqa: BLE001
@@ -642,14 +891,12 @@ class SessionIndex:
         return self._path
 
 
-def count_locations(
-    rows: Iterable[dict[str, Any]],
-) -> dict[tuple[str, str], tuple[int, str]]:
-    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``.
+def count_locations(rows: Iterable[dict[str, Any]]) -> Counts:
+    """Number of rows and latest ``last_active`` per place.
 
-    A row counts once in every place it stands for.
+    A row counts once in every ``(node_id, pwd)`` it stands for.
     """
-    out: dict[tuple[str, str], tuple[int, str]] = {}
+    out: Counts = {}
     for row in rows:
         for key in dict.fromkeys(places_of(row)):
             count, latest = out.get(key, (0, ""))
@@ -658,12 +905,19 @@ def count_locations(
 
 
 def page_of(
-    rows: list[dict[str, Any]], *, sort: str, order: str, limit: int, offset: int
+    rows: list[dict[str, Any]],
+    *,
+    sort: str,
+    order: str,
+    limit: int,
+    offset: int,
+    search: str = "",
+    first: Collection[str] = (),
 ) -> SessionIndexPage:
     """Sort stored rows and cut out one page of public rows.
 
     KohakuVault gives better hits a higher score; ``relevance`` puts those first
-    and ``asc`` turns that order round.
+    and ``asc`` turns that order round. The rows of the names ``first`` go before all.
     """
     sort = sort if sort in _VALID_SORT_KEYS else "last_active"
     if sort == "relevance":
@@ -672,7 +926,13 @@ def page_of(
             rows.reverse()
     else:
         rows = sorted(rows, key=lambda e: e.get(sort) or "", reverse=order != "asc")
-    page = [_strip_internal(e) for e in rows[offset : offset + limit]]
+    if first:
+        rows = sorted(rows, key=lambda e: e.get("name") not in first)
+    words = searched_words(search)
+    page = [
+        {**_strip_internal(e), "said": place_of(e, e.get(SAID) or (), words)}
+        for e in rows[offset : offset + limit]
+    ]
     return SessionIndexPage(page, len(rows), offset, limit)
 
 
@@ -681,6 +941,9 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e = dict(e)
     e.pop("_search_rowid", None)
     e.pop(SCORE, None)
+    e.pop(SAID, None)
     e.pop(PLACES, None)
     e.pop("team", None)
+    e.pop("kin", None)
+    e.pop("heard", None)
     return with_stop_reasons(e)

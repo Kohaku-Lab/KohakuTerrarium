@@ -18,7 +18,6 @@ and session directory; the only seam is the LLM (``KT_TEST_LLM_SCRIPT``).
 
 import json
 import os
-import socket
 import subprocess
 import sys
 import threading
@@ -29,15 +28,13 @@ import httpx
 import pytest
 from websockets.sync.client import connect
 
+from kohakuterrarium.session.history.inbound import as_shown
+
+from tests.helpers.ports import free_port
+
 pytestmark = pytest.mark.timeout(240)
 
 LONG_REPLY = "Working through the long task step by step. " * 40
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _write_fixtures(root: Path) -> tuple[Path, Path, Path, Path]:
@@ -84,8 +81,10 @@ def _write_fixtures(root: Path) -> tuple[Path, Path, Path, Path]:
                         f"@@type={shell_type}\n{sleeper}\n[bash/]",
                         "match": "start the sleeper",
                     },
-                    {"response": "Rerunning the sleeper.", "match": "were killed"},
-                    {"response": "Continuing the task.", "match": "server restarted"},
+                    {
+                        "response": "Continuing the task.",
+                        "match": "runs you, restarted",
+                    },
                     "OK",
                 ]
             }
@@ -97,7 +96,7 @@ def _write_fixtures(root: Path) -> tuple[Path, Path, Path, Path]:
 
 class _Server:
     def __init__(self, root: Path, script: Path, *, auto_resume: bool = True) -> None:
-        self.port = _free_port()
+        self.port = free_port()
         env = {
             **os.environ,
             "KT_CONFIG_DIR": str(root / "config"),
@@ -184,9 +183,11 @@ def _creatures(client: httpx.Client, sid: str) -> list[dict]:
     return client.get(f"/api/sessions/active/{sid}/creatures").json()
 
 
-def _history(client: httpx.Client, sid: str, cid: str) -> dict:
+def _history(
+    client: httpx.Client, sid: str, cid: str, stream: str = "snapshot"
+) -> dict:
     return client.get(
-        f"/api/sessions/{sid}/creatures/{cid}/history", params={"stream": "snapshot"}
+        f"/api/sessions/{sid}/creatures/{cid}/history", params={"stream": stream}
     ).json()
 
 
@@ -311,17 +312,17 @@ def test_crashed_server_restores_running_sessions(tmp_path):
         epsilon2 = _creatures(s2.client, sessions["epsilon"]["session_id"])[0]
 
         def _epsilon_told():
-            msgs = _history(
-                s2.client, sessions["epsilon"]["session_id"], epsilon2["creature_id"]
-            )["messages"]
+            where = sessions["epsilon"]["session_id"], epsilon2["creature_id"]
+            history = _history(s2.client, *where)
+            events = _history(s2.client, *where, stream="events")["events"]
             told = [
-                m["content"]
-                for m in msgs
-                if m["role"] == "user" and "were killed" in str(m["content"])
+                event["content"]
+                for event in map(as_shown, events)
+                if event["type"] == "trigger_fired"
             ]
             replied = any(
-                "Rerunning the sleeper." in str(m.get("content"))
-                for m in msgs
+                "Continuing the task." in str(m.get("content"))
+                for m in history["messages"]
                 if m["role"] == "assistant"
             )
             return told if told and replied else None
@@ -365,7 +366,7 @@ def test_crashed_server_restores_running_sessions(tmp_path):
                 if m["role"] == "user" and isinstance(m["content"], str)
             ]
             replies = [m["content"] for m in msgs if m["role"] == "assistant"]
-            return any("server restarted" in u for u in users) and any(
+            return any("runs you, restarted" in u for u in users) and any(
                 "Continuing the task." in (r or "") for r in replies
             )
 

@@ -42,6 +42,7 @@ const SOON_ROOTS = [
   "/src/features/gems/notices/notices.js",
   "/src/features/gems/stay/keepApp.js",
   "/src/features/gems/row/GemRows.vue",
+  "/src/features/lab/cost/LabCostLine.vue",
   "/src/features/pointing/PagePointer.vue",
   "/src/features/symbionts/row/SymbiontRows.vue",
 ]
@@ -68,7 +69,11 @@ const UTILITIES = ["uno.css", "/src/style.css", "/src/print.css"]
 const VIEW_LISTS = [
   "/src/features/shell/macro/registerBuiltins.js",
   "/src/features/shell/touch/lazyParts.js",
+  "/src/features/session/lazyTouch.js",
+  "/src/features/session/loadShell.js",
+  "/src/features/chat/message/lazyBlock.js",
   "/src/features/shell/newSession/lazyDialog.js",
+  "/src/features/shell/newSession/lazySheets.js",
   "/src/features/shell/palette/lazyDialog.js",
   "/src/features/graph/lazyGraphSurface.js",
 ]

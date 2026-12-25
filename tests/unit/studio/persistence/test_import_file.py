@@ -1,14 +1,19 @@
 """Importing a session file from outside the session folder."""
 
 import sqlite3
+import zipfile
 from contextlib import closing
 
 import pytest
 
+from kohakuterrarium.session.migrations.v4.copying import copy_database
+from kohakuterrarium.studio.persistence import import_file
 from kohakuterrarium.studio.persistence.import_file import (
     SessionImportError,
     import_session_file,
+    import_upload,
 )
+from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 
 
 def _database(path, rows=("a", "b")):
@@ -43,6 +48,31 @@ def test_a_session_from_elsewhere_arrives_with_its_content_and_a_fresh_name(tmp_
     third = import_session_file(source, sessions)
     assert (second, third) == ("plan-2", "plan-3")
     assert _rows(sessions / "plan-3.kohakutr") == ["a", "b"]
+
+
+def test_a_session_comes_whole_or_not_at_all(tmp_path, monkeypatch):
+    """What lies in the folder at any moment is what a kill then leaves in the list."""
+    source = tmp_path / "downloads" / "plan.kohakutr"
+    source.parent.mkdir()
+    _database(source)
+    pictures = tmp_path / "downloads" / "plan.artifacts"
+    pictures.mkdir()
+    (pictures / "cat.png").write_bytes(b"cat")
+    sessions, listed = tmp_path / "sessions", []
+
+    def copied(*args, **kwargs):
+        copy_database(*args, **kwargs)
+        listed.append(all_session_files(sessions))
+        if len(listed) == 1:
+            raise sqlite3.OperationalError("disk full")
+
+    monkeypatch.setattr(import_file, "copy_database", copied)
+    with pytest.raises(SessionImportError, match="disk full"):
+        import_session_file(source, sessions)
+    assert not list(sessions.iterdir())
+    assert import_session_file(source, sessions) == "plan"
+    assert listed == [[], []]
+    assert (sessions / "plan.artifacts" / "cat.png").read_bytes() == b"cat"
 
 
 def test_nothing_is_left_beside_a_file_of_the_user(tmp_path):
@@ -119,3 +149,25 @@ def test_a_file_that_is_not_a_database_leaves_nothing_behind(tmp_path):
         import_session_file(source, sessions)
 
     assert list(sessions.iterdir()) == []
+
+
+def test_an_archive_writes_nothing_outside_the_session(tmp_path):
+    """Whoever made the file does not choose where on the computer its parts go."""
+    made = tmp_path / "plan.kohakutr"
+    _database(made)
+    upload = tmp_path / "arrived" / "upload"
+    upload.parent.mkdir()
+    with zipfile.ZipFile(upload, "w") as archive:
+        archive.write(made, "plan.kohakutr")
+        archive.writestr("plan.artifacts/cat.png", b"cat")
+        for name in ("plan.artifacts/../../../evil.txt", "../evil.txt", "evil.txt"):
+            archive.writestr(name, b"evil")
+    made.unlink()
+
+    name = import_upload(upload, "plan.zip", tmp_path / "sessions")
+
+    pictures = tmp_path / "sessions" / f"{name}.artifacts"
+    assert (pictures / "cat.png").read_bytes() == b"cat"
+    written = {path.parent for path in tmp_path.rglob("evil.txt")}
+    unpacked = tmp_path / "arrived" / "unpacked"
+    assert written <= {pictures, unpacked / "plan.artifacts"}

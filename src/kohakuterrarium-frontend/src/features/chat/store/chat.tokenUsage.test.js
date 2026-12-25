@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useChatStore } from "./chat"
 import { agentRows, contextRows } from "@/features/session/model/status/statusModel"
 import { terrariumAPI } from "@/platform/api/api"
+import { noCost } from "@/platform/cost/cost"
 
 function tokenEvent(id, prompt, completion) {
   return {
@@ -196,13 +197,7 @@ describe("token updates of work that has no block of its own", () => {
 })
 
 describe("what the tokens cost", () => {
-  const cost = (fields) => ({
-    cost_usd: 0,
-    covered_usd: 0,
-    covered_tokens: 0,
-    unpriced_tokens: 0,
-    ...fields,
-  })
+  const cost = (fields) => ({ ...noCost(), ...fields })
 
   it("takes the totals the backend sends, and adds the sub-agents to those of the session", () => {
     chat._handleActivity("bob", {

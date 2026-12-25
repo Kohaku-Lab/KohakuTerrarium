@@ -1,4 +1,4 @@
-import { cloneVNode, defineComponent, h } from "vue"
+import { Fragment, cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
 import { endsAnswer } from "@/features/chat/message/answers.js"
@@ -91,7 +91,7 @@ export default defineComponent({
     "viewport-ready",
     "reply",
   ],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     provideMessageEditDrafts()
     const { isDecision } = provideDecisions(() => props.messages)
     let viewport = null
@@ -297,8 +297,6 @@ export default defineComponent({
             {
               key: "sentinel:processing",
               class: ["kt-transcript-processing", { "is-still": props.processingStill }],
-              role: "status",
-              "aria-live": "polite",
             },
             [
               h("span", { class: "kt-transcript-processing__dot", "aria-hidden": "true" }),
@@ -324,6 +322,9 @@ export default defineComponent({
           ),
         )
       }
+
+      const end = slots.end?.()
+      if (end) content.push(h(Fragment, { key: "sentinel:end" }, end))
 
       return h("section", { class: "kt-transcript-section" }, [
         props.reconnecting

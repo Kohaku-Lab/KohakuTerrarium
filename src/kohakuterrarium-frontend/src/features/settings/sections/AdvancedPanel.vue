@@ -44,13 +44,13 @@
       <div v-if="editorLoading" class="py-8 text-center text-secondary">{{ t("common.loading") }}</div>
       <template v-else>
         <PathText class="kt-text-caption text-warm-400 mb-2 font-mono" :path="editing?.path" />
-        <el-input v-model="editorContent" type="textarea" :rows="22" class="font-mono" @input="dirty = true" />
+        <el-input :aria-label="editing?.name" v-model="editorContent" type="textarea" :rows="22" class="font-mono" @input="dirty = true" />
         <p v-if="saveError" class="kt-text-caption text-coral mt-2">{{ saveError }}</p>
         <p v-if="!editing?.exists" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-2">
           {{ t("advanced.newFileHint") }}
         </p>
         <p v-if="dirty" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-2">
-          {{ t("advanced.unsaved") }}
+          {{ t("registry.editUnsaved") }}
         </p>
       </template>
       <template #footer>
@@ -129,7 +129,7 @@ async function save() {
 }
 
 function onDialogClose(done) {
-  if (dirty.value && !window.confirm(t("advanced.discardConfirm"))) {
+  if (dirty.value && !window.confirm(t("registry.editDiscardConfirm"))) {
     return
   }
   if (typeof done === "function") done()

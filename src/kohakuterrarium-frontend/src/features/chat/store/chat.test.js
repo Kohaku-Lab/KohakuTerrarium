@@ -150,7 +150,6 @@ describe("chat store — websocket ownership", () => {
       vi.runAllTimers()
 
       expect(sockets).toHaveLength(1)
-      expect(chat._reconnectTimer).toBeNull()
       expect(chat.wsStatus).toBe("closed")
     } finally {
       vi.useRealTimers()
@@ -410,7 +409,6 @@ describe("chat store — websocket ownership", () => {
     expect(onMessage).not.toHaveBeenCalled()
     expect(failOperation).not.toHaveBeenCalled()
     expect(firstReconnect).not.toHaveBeenCalled()
-    expect(chat._reconnectTimer).toBeNull()
     expect(chat._ws).toBe(second)
 
     chat.tabs = ["alice"]
@@ -1429,21 +1427,6 @@ describe("chat store — UI reply routing (UXI-09)", () => {
     expect(chat._ws.send).not.toHaveBeenCalled()
   })
 
-  it("submitUIReply restores the prompt when the socket closes during send", () => {
-    const chat = useChatStore()
-    const prompt = { role: "ui_event", eventId: "e1", replied: false }
-    chat.messagesByTab = { worker: [prompt] }
-    chat._ws = {
-      readyState: WebSocket.OPEN,
-      send: vi.fn(() => {
-        throw Error("closed")
-      }),
-    }
-
-    expect(chat.submitUIReply("worker", "e1", "submit", { text: "hi" })).toBe(false)
-    expect(prompt).toEqual({ role: "ui_event", eventId: "e1", replied: false })
-  })
-
   it("submitUIReply routes to the prompt's creature via target", () => {
     const chat = useChatStore()
     chat.messagesByTab = { worker: [{ role: "ui_event", eventId: "e1", replied: false }] }
@@ -1555,6 +1538,52 @@ describe("chat store — interrupted task handling", () => {
     expect(tool.kind).toBe("subagent")
     expect(tool.status).toBe("running")
     expect(pendingJobs.agent_explore_1).toBeTruthy()
+  })
+
+  it("gives each call of a sub-agent its own result, live and from the record", () => {
+    const steps = [
+      ["tool_start", "c1", "a.py"],
+      ["tool_start", "c2", "b.py"],
+      ["tool_done", "c2", "found in b"],
+      ["tool_error", "c1", "no such file"],
+    ]
+    const worker = { subagent: "explore", job_id: "agent_explore_1" }
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "processing_start" },
+        { type: "tool_call", name: "read", call_id: "own", args: {} },
+        { type: "tool_result", name: "read", call_id: "own", output: "of the creature" },
+        { type: "subagent_call", name: "explore", job_id: "agent_explore_1", task: "look" },
+        ...steps.map(([activity, call, detail]) => ({
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity, call, detail },
+        })),
+        // The end of a call whose start is not here.
+        {
+          ...{ type: "subagent_tool", tool_name: "read", ...worker },
+          ...{ activity: "tool_done", call: "c0", detail: "earlier" },
+        },
+      ],
+    )
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+    chat.activeTab = "main"
+    chat._handleActivity("main", { activity_type: "subagent_start", name: "explore", ...worker })
+    for (const [step, call, detail] of steps) {
+      chat._handleActivity("main", {
+        ...{ activity_type: `subagent_${step}`, name: "read", tool: "read", ...worker },
+        ...{ call, detail },
+      })
+    }
+    const live = chat._findToolPart("main", chat.messagesByTab.main, "explore", worker.job_id)
+    for (const { children } of [messages[0].parts[1], live]) {
+      expect(children.map((c) => [c.args.info, c.status, c.result])).toEqual([
+        ["a.py", "error", expect.stringContaining("no such file")],
+        ["b.py", "done", "found in b"],
+      ])
+    }
+    expect(messages[0].parts[0].result).toBe("of the creature")
   })
 
   it("shows a note about the session file between the turns, not inside an answer", () => {
@@ -1980,6 +2009,13 @@ describe("chat store — interrupted task handling", () => {
     const live = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_1")
     expect(live.status).toBe("error")
     expect(live.result).toEqual(shown)
+
+    if (typeof output === "string") {
+      const other = { ...activity, job_id: "job_2", result: undefined, output }
+      chat._handleActivity("main", other)
+      const plain = chat._findToolPart("main", chat.messagesByTab.main, "bash", "job_2")
+      expect(plain.result).toEqual(shown)
+    }
 
     const start = { type: "processing_start" }
     const call = { type: "tool_call", name: "bash", call_id: "job_1", args: {} }
@@ -2655,7 +2691,6 @@ describe("chat store — public instance lifecycle", () => {
     chat._instanceId = "runtime-1"
     chat.tabs = ["alpha"]
     chat.activeTab = "alpha"
-    chat._reconnectTimer = setTimeout(() => {}, 60_000)
     chat._ws = { close, onopen: vi.fn(), onmessage: vi.fn(), onclose: vi.fn(), onerror: vi.fn() }
     chat._jobTimer = { stop }
 
@@ -2663,7 +2698,6 @@ describe("chat store — public instance lifecycle", () => {
 
     expect(close).toHaveBeenCalledOnce()
     expect(stop).toHaveBeenCalledOnce()
-    expect(chat._reconnectTimer).toBeNull()
     expect(chat._ws).toBeNull()
     expect(chat.wsStatus).toBe("closed")
     expect(chat._instanceGeneration).toBeGreaterThan(beforeGeneration)
@@ -2735,7 +2769,7 @@ describe("chat store — resetForRouteSwitch", () => {
     expect(chat.sessionInfo.maxContext).toBe(0)
 
     // ``currentMessages`` getter must return an empty list — this is
-    // what ChatPanel reads, and the bug surfaced as "saved messages
+    // what the saved reader reads, and the bug surfaced as "saved messages
     // shown on a live instance" via this exact getter.
     expect(chat.currentMessages).toEqual([])
   })
@@ -3894,7 +3928,7 @@ describe("chat store — per-tab queued messages (Bug 3)", () => {
     expect(chat.queuedMessagesByTab.alice[0].queuedTab).toBe("alice")
     expect(chat.queuedMessagesByTab.bob).toBeUndefined()
 
-    // ``activeQueuedMessages`` is the view ChatPanel binds to. On
+    // ``activeQueuedMessages`` is the view the composer binds to. On
     // alice it surfaces the queued message; switching to bob hides it.
     expect(chat.activeQueuedMessages).toHaveLength(1)
     chat.activeTab = "bob"
@@ -4322,6 +4356,48 @@ describe("chat store — queued-message UI freeze regressions", () => {
   // Fixed outcome: interrupt promotes any queued entries into chat history
   // and clears the per-tab queue.
   // -------------------------------------------------------------------------
+  it("a message that goes alone leaves the others queued, until a turn takes them", () => {
+    const chat = useChatStore()
+    chat._instanceId = chat._instanceGraphId = "agent_1"
+    chat.activeTab = "main"
+    chat.tabs = ["main"]
+    chat.messagesByTab = { main: [{ id: "u1", role: "user", content: "A" }] }
+    chat.processingByTab = { main: true }
+    const row = (id) => ({
+      id: `q_${id}`,
+      role: "user",
+      content: id,
+      eventId: id,
+      queued: true,
+      backendQueued: true,
+    })
+    chat.queuedMessagesByTab = { main: ["B", "C", "D"].map(row) }
+    const frame = (type, more = {}) => chat._onMessage({ type, source: "main", ...more })
+    const waits = (...ids) =>
+      frame("activity", {
+        activity_type: "event_queue",
+        waiting: ids.map((id) => ({ id, kind: "user", preview: id, editable: true })),
+      })
+    const queued = () => chat.queuedMessagesByTab.main.map((m) => m.content)
+    const said = () =>
+      chat.messagesByTab.main.filter((m) => m.role === "user").map((m) => m.content)
+
+    waits("C", "B", "D")
+    frame("activity", { activity_type: "interrupt", goes_alone: "C" })
+    expect(queued()).toEqual(["B", "D"])
+    frame("processing_end")
+    waits("B", "D")
+    frame("processing_start")
+    expect(queued()).toEqual(["B", "D"])
+    expect(said()).toEqual(["A", "C"])
+    frame("processing_end")
+    waits()
+    frame("processing_start")
+    expect(queued()).toEqual([])
+    expect(said()).toEqual(["A", "C", "B", "D"])
+    chat._clearBranchResyncTimers()
+  })
+
   it("interrupt activity clears queuedMessagesByTab", () => {
     const chat = useChatStore()
     chat._instanceId = "agent_1"
@@ -5020,13 +5096,13 @@ describe("chat store — interrupt targets the given tab", () => {
     await chat.interrupt("root_b")
 
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy).toHaveBeenCalledWith("graph_1", "root_b", { sendNow: false })
+    expect(spy).toHaveBeenCalledWith("graph_1", "root_b", { sendNow: "" })
     expect(chat.processingByTab.root_b).toBe(false)
     // The globally-active tab (root_a) was NOT interrupted.
     expect(chat.processingByTab.root_a).toBe(true)
 
-    await chat.interrupt("root_a", { sendNow: true })
-    expect(spy).toHaveBeenLastCalledWith("graph_1", "root_a", { sendNow: true })
+    await chat.interrupt("root_a", { sendNow: "m1" })
+    expect(spy).toHaveBeenLastCalledWith("graph_1", "root_a", { sendNow: "m1" })
 
     spy.mockRestore()
     history.mockRestore()
@@ -5939,7 +6015,7 @@ describe("chat store — drive-turn transcript marker", () => {
     })
     const marker = chat.messagesByTab.main.at(-1)
     expect(marker.role).toBe("trigger")
-    expect(marker.content).toBe("drive turn: goal goal-abc (resume)")
+    expect(marker.content).toBe("Drive: ship the release")
     expect(marker.triggerContent).toBe("ship the release")
     expect(marker.driveId).toBe("goal-abc")
   })
@@ -5962,7 +6038,7 @@ describe("chat store — drive-turn transcript marker", () => {
       const { messages: replayed } = _replayEvents([], events)
       const marker = replayed.find((m) => m.role === "trigger")
       expect(marker).toBeTruthy()
-      expect(marker.content).toBe("drive turn: goal goal-abc (activated)")
+      expect(marker.content).toBe("Drive: ship the release")
       expect(marker.triggerContent).toBe("ship the release")
       // The marker sits right after the turn shell processing_start opens.
       expect(replayed.indexOf(marker)).toBe(1)

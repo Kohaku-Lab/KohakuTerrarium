@@ -75,6 +75,11 @@ tools:
     class: MyTool
 ```
 
+`class` also takes a function with `@kohakuterrarium.tool` above it, for a tool without
+options, and any object that the module has ready, such as `MY_TOOL = MyTool(limit=3)`. Each
+creature gets a copy of its own. The same goes for plugins, triggers, inputs, outputs and commands,
+here and in a `kohaku.yaml`. See [`@kt.tool`](../reference/python.md#kttool--functiontool).
+
 Tool execution modes (set via `BaseTool.execution_mode`):
 
 - **direct** (the default): awaited within the turn, result becomes a `tool_complete` event.
@@ -139,11 +144,27 @@ class MirrorTool(BaseTool):
   each connection and refuse it when that returns a reason. The service
   is absent while no sandbox is enabled.
 
+What depends on the arguments in another way is said by `touches`, for each call:
+
+```python
+class ReportTool(BaseTool):
+    def touches(self, args, context=None):
+        yield "read", args["template"]           # or "write"
+        yield "url", f"https://{args['site']}/"
+        yield "command", ["pandoc", args["template"]]
+```
+
+`"command"` is a program the tool starts on this computer without the
+`subprocess_runner` service, `"program"` one it starts in a container or on another
+computer. A tool that starts programs through `subprocess_runner` need not name them. What a
+tool leaves out, no rule holds; the settings list tools that declare nothing below the
+switch of the sandbox.
+
 The declarations add to the sandbox's built-in name tables, which gate
 `web_fetch` and `web_search` by name. Any other tool that declares none
 of them is not gated on the network axis. A
 `@kt.tool` function takes the same names as keyword arguments:
-`@kt.tool(url_arguments=["url"])`.
+`@kt.tool(url_arguments=["url"])`, and `touches=` as a function of the arguments.
 
 ### Use by limited accounts
 
@@ -509,9 +530,12 @@ locale and then by key, where `{name}` stands for one of its `values`. Without t
 key the page shows the English sentence.
 
 ```python
-errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+class MyChat(ChatApp):
+    errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
 
-raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+    async def check(self):
+        page = "https://chat.example.com/bots"
+        raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": page})
 ```
 
 - `receive()` connects and yields messages. Yield `Connected()` after every new
@@ -520,17 +544,26 @@ raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={
   `Moved(place, to)` when a place has got another id.
 - `send()` returns the id of the message. Raise `ChatRefused(message, fix)` when the
   user has to do something, `MessageRefused(message)` when the app will never take this
-  one message, and `NotNow(again_in=...)` when it takes nothing at present; without a
-  time KT tries again after the next message from that place. Any other error means that
+  one message, and `NotNow(message, again_in=...)` when it takes nothing at present; without
+  a time KT tries again after the next message from that place, or when you yield
+  `Reachable(place)`. What waits is kept, also over a restart: the page shows how much and
+  your `message` (with `key` as above), the creature is told, and short texts that waited go
+  out as one. Any other error means that
   the message may have arrived: KT looks for it with `history()` before it sends it
   again. `key` stays the same for the same message.
+- `message.last` and `message.last_at` are the last message of somebody who is heard there and
+  its time, for an app that takes answers only for a while.
 - `history()` is optional. Without it a message whose arrival is unclear is sent again.
 - `confirms = True` is for apps that keep a message until the bot confirms it: KT asks
   `receive()` for the next event only when it has stored the last one, so confirm a
   message when your generator goes on after its `yield`.
 - An app that does not tell who owns the bot leaves `owner_id` empty. The owner is then
   the first one who sends the bot the code that KT shows. `pair_url` is a link that does
-  so, with `{code}` in it.
+  so, with `{code}` in it; write `pair_link(code)` when your app has to make that link.
+- A token of several parts: `token_parts = ("App ID", "Secret")`. KT asks for each and gives
+  you them joined with `:`.
+- `ids_differ = True` is for an app in which a person has another id in every group. The owner
+  then links a group by writing a short code of KT to the bot there.
 - `message.speaker` is set when the words are the user's, written in KT. Set
   `shows_user = False` when your app cannot show them.
 - `private_place(owner_id)` opens the chat with the owner alone, for an app in which a
@@ -552,7 +585,10 @@ there is no picture (`ref=None`).
 from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
 
 wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
-ChatMessage(..., text="hi :wave:", symbols=(wave,))
+ChatMessage(
+    id="8", place="garden", author_id="u1", author="Eve",
+    text="hi :wave:", at=time.time(), symbols=(wave,),
+)
 ```
 
 - `picture(symbol)` loads from the servers of the app only. Without it KT calls `fetch()`.
@@ -657,7 +693,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-For a sub-agent that wraps an entire custom agent (e.g. a different framework, or a Python-first implementation), subclass `SubAgent` and implement `async run(input_text) -> SubAgentResult`. See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
+To hand work to a different framework or to an agent of your own, write a tool that runs it, or add it as an [external creature](external-creatures.md). See [concepts/modules/sub-agent](../concepts/modules/sub-agent.md).
 
 ## Packaging custom modules
 

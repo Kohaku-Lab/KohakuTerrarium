@@ -12,11 +12,11 @@
         {{ t(rows.length ? "add.noConfigs" : auth.mayChangeHost ? "add.noneInstalled" : "add.askForInstall") }}
         <button v-if="!rows.length && auth.mayChangeHost" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none kt-text-body text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
       </div>
-      <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
+      <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-200/60 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
         <span class="kt-v2-b mt-0.5 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="modelValue === r.path ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
         <span class="min-w-0 flex-1">
           <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
-          <span v-if="r.description" class="kt-text-caption text-warm-500 line-clamp-2">{{ r.description }}</span>
+          <span v-if="describe(r)" class="kt-text-caption text-warm-500 line-clamp-2">{{ describe(r) }}</span>
           <PathText class="kt-text-micro font-mono text-warm-400" :path="r.path" />
           <span v-if="r.from_here" class="block kt-text-caption text-warm-500" :data-test="`add-brings-${r.name}`">{{ it(r.installs ? "machine.brings.package" : "machine.brings.creature", { package: r.installs, machine: onNode }) }}</span>
         </span>
@@ -53,7 +53,7 @@ const props = defineProps({
 const emit = defineEmits(["update:modelValue", "picked", "left"])
 
 const t = useV2T()
-const { t: it } = useI18n()
+const { t: it, describe } = useI18n()
 const auth = useAuthStore()
 const rows = ref([])
 const loading = ref(false)
@@ -63,7 +63,7 @@ const query = ref("")
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return rows.value
-  return rows.value.filter((r) => `${r.name} ${r.description || ""} ${r.path}`.toLowerCase().includes(q))
+  return rows.value.filter((r) => `${r.name} ${describe(r)} ${r.path}`.toLowerCase().includes(q))
 })
 
 function openLibrary() {

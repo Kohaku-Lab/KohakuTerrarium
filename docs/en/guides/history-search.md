@@ -21,7 +21,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 |---|---|---|---|
 | Search a saved session | **History** → **View** → **Find** | | `kt search <session> <query>` |
 | Build the index for search by meaning | **History** → **View** → **Find** → **Build embeddings** | | `kt embedding <session>` |
-| Choose the embedder of a creature | **Studio** → the creature → **History search / embedding** | | `history.embedding` in its config |
+| Choose the embedder of a creature | **Studio** → the creature → **What it remembers** → **History search / embedding** | | `history.embedding` in its config |
 | Let the creature search | Ask it; its tool is `search_history` | The same | |
 
 ## What's searchable
@@ -86,6 +86,11 @@ kt embedding "fix the login" \
 
 Incremental: running `kt embedding` again only indexes new events.
 
+Neither this nor a search writes to the session file, also while the session runs: the
+index is a file of its own in `.kt-search` beside the sessions. A session of an older
+format is not converted for it, and keeps its index when it goes on in a new file.
+Vectors that an older version wrote into the session file are used again.
+
 ## Rebuild a Session's search index
 
 Close **all** readers and writers of the Session, including external processes.
@@ -111,7 +116,9 @@ external artifacts. Missing source namespaces, unreadable events and
 unsupported archive formats are refused before index replacement.
 
 A verified logical SQLite backup includes prior indexes and committed WAL
-data. Rebuild updates the existing database in place. If maintenance fails
+data; the index beside the session is copied to a `.search` file next to it. Rebuild
+updates the existing database in place. A session of an older format is converted first:
+its file stays as it is and is the backup, and the command names the new file. If maintenance fails
 after updates start, the indexes and embedding configuration may be
 inconsistent. **Keep the Session offline until a rebuild succeeds or the
 backup is restored.** Resume and ordinary search do not guarantee detection
@@ -119,11 +126,9 @@ or repair of a partially rebuilt index. This also applies to an interruption
 that prevents the command from reporting an error. Keep the backup and do
 not delete WAL/SHM files manually.
 
-Ordinary searches need none of this. An index of an earlier version is replaced
-by the first search on its own: the new one is built from the events, then the
-former one is removed in the background. The space of its texts is used for new
-data, but the file does not become smaller by itself, and part of the space of
-its vectors stays taken. A rebuild gives all of it back.
+Ordinary searches need none of this. The first search builds the index beside the
+session on its own. An index that an earlier version wrote into the session file stays
+there and takes room; a rebuild gives it back.
 A branch change needs no work on the index.
 
 ## Search from the CLI

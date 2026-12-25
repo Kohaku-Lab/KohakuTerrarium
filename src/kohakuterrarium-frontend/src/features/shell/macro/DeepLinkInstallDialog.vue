@@ -5,6 +5,7 @@
       <code class="px-2 py-1 rounded bg-warm-100 dark:bg-warm-800 font-mono kt-text-code" data-test="deep-link-spec">{{ spec }}</code>
       <div class="kt-text-caption text-warm-500">{{ t("deepLink.install.warning") }}</div>
       <div v-if="state === 'done'" class="text-sage-ink kt-text-caption" data-test="deep-link-done">{{ t("deepLink.install.done") }}</div>
+      <InstallNotes v-if="notes.length" :notes="notes" />
       <div v-if="state === 'failed'" class="text-coral kt-text-caption" data-test="deep-link-failed">{{ message || t("deepLink.install.failed") }}</div>
     </div>
     <template #footer>
@@ -17,12 +18,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue"
 
 import LaterDialog from "@/design/dialog/LaterDialog.vue"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
 import { DEEP_LINK_INSTALL_EVENT } from "@/features/shell/desktop/deepLink"
 import { useI18n } from "@/platform/i18n/i18n"
+
+const InstallNotes = defineAsyncComponent(() => import("@/features/catalog/InstallNotes.vue"))
 
 const { t } = useI18n()
 const marketplace = useMarketplaceStore()
@@ -30,6 +33,7 @@ const open = ref(false)
 const spec = ref("")
 const state = ref("idle")
 const message = ref("")
+const notes = ref([])
 const busy = computed(() => state.value === "installing")
 
 function onInstallLink(event) {
@@ -38,6 +42,7 @@ function onInstallLink(event) {
   spec.value = next
   state.value = "idle"
   message.value = ""
+  notes.value = []
   open.value = true
 }
 
@@ -45,7 +50,7 @@ async function confirm() {
   state.value = "installing"
   message.value = ""
   try {
-    await marketplace.install(spec.value)
+    notes.value = (await marketplace.install(spec.value)).notes || []
     state.value = "done"
   } catch (error) {
     state.value = "failed"

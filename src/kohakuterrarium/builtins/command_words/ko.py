@@ -3,7 +3,7 @@
 WORDS = {
     # The end of a session
     "Session saved. To resume:": "세션을 저장했습니다. 이어서 하려면:",
-    'Session "{title}" saved. To resume:': "세션 “{title}”을(를) 저장했습니다. 이어서 하려면:",
+    'Session "{title}" saved. To resume:': "세션 '{title}'을(를) 저장했습니다. 이어서 하려면:",
     # Shared
     "{n} message": "메시지 {n}개",
     "{n} messages": "메시지 {n}개",
@@ -12,14 +12,14 @@ WORDS = {
     "Your account is limited on this server and cannot run /{name}.": (
         "이 서버에서 계정이 제한되어 있어 /{name}을(를) 실행할 수 없습니다."
     ),
-    "No agent context.": "여기에는 대상 크리처가 없습니다.",
-    "no creature context": "여기에는 대상 크리처가 없습니다",
+    "There is no creature here.": "여기에는 대상 크리처가 없습니다.",
+    "no creature here": "여기에는 대상 크리처가 없습니다",
     "no focused creature": "포커스된 크리처가 없습니다",
     "No creature selected": "선택된 크리처가 없습니다",
     "unknown creature: {name}": "알 수 없는 크리처: {name}",
-    "No agent / session store in context.": "크리처나 저장된 세션이 없습니다.",
+    "There is no creature here, or no saved session.": "크리처나 저장된 세션이 없습니다.",
     "Failed to parse arguments: {error}": "인수를 해석할 수 없습니다: {error}",
-    "Working directory: {path}": "작업 디렉터리: {path}",
+    "Working directory: {path}": "작업 폴더: {path}",
     "enabled": "사용 중",
     "disabled": "사용 안 함",
     "running": "실행 중",
@@ -30,7 +30,7 @@ WORDS = {
     "status": "상태",
     # What each command does
     "List or switch the live branch of a turn (regen / edit alternatives)": (
-        "턴의 현재 브랜치를 나열하거나 전환(regen / edit로 생긴 대안)"
+        "턴의 현재 분기를 나열하거나 전환(regen / edit로 생긴 다른 답변)"
     ),
     "Ask a context-aware side question; --continue/--open/--stop JOB_ID": (
         "현재 컨텍스트로 곁가지 질문하기, --continue/--open/--stop JOB_ID"
@@ -51,8 +51,8 @@ WORDS = {
     "Fork the current session into a new file": "현재 세션을 새 파일로 분기",
     "Show available commands": "사용할 수 있는 명령 표시",
     "List running jobs for the focused creature": "포커스된 크리처의 실행 중인 작업 나열",
-    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | clear": (
-        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | clear"
+    "Show or change the memory: [name] | set <name> <text> | share <name> | keep <name> | delete <name> | before <name> | back <name> [number] | clear | from <project>": (
+        "메모리 표시 또는 변경: [이름] | set <이름> <내용> | share <이름> | keep <이름> | delete <이름> | before <이름> | back <이름> [번호] | clear | from <프로젝트>"
     ),
     "<name>": "<이름>",
     "<text>": "<내용>",
@@ -72,7 +72,7 @@ WORDS = {
     ),
     "List / enable / disable / show procedural skills": "절차 스킬 나열, 켜기, 끄기, 보기",
     "Spawn a new creature from a recipe (privileged focus only)": (
-        "레시피로 새 크리처 생성(특권 노드에 포커스했을 때만)"
+        "레시피로 새 크리처 생성(특권 크리처에 포커스했을 때만)"
     ),
     "Start a stopped creature": "중지된 크리처 시작",
     "Show the status of the creature and its session": "크리처와 세션의 상태 표시",
@@ -88,7 +88,7 @@ WORDS = {
         "보내지 않은 메시지: 나열, send [NUMBER]로 보내기, drop [NUMBER]으로 버리기"
     ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
-        "크리처의 작업 디렉터리 표시 또는 전환: /workspace [<path>]"
+        "크리처의 작업 폴더 표시 또는 전환: /workspace [<path>]"
     ),
     "Manage drives with a goal (set/show/list/pause/…)": "목표가 있는 드라이브 관리(set/show/list/pause/…)",
     "Desktops of the creatures: list, reset, delete <id>": (
@@ -98,32 +98,32 @@ WORDS = {
         "지속 모드: 작업이 끝날 때까지 계속 진행(on/off/status)"
     ),
     # /branch, /regen, /edit, /fork
-    "No branches recorded yet.": "아직 기록된 브랜치가 없습니다.",
+    "No branches recorded yet.": "아직 기록된 분기가 없습니다.",
     "turn {turn} edit {n}/{count}: branches {branches} — {preview!r}": (
-        "턴 {turn} 편집 {n}/{count}: 브랜치 {branches} — {preview!r}"
+        "턴 {turn} 편집 {n}/{count}: 분기 {branches} — {preview!r}"
     ),
     "turn {turn} regen 1..{count}: branches {branches} (latest: {latest})": (
-        "턴 {turn} 다시 생성 1..{count}: 브랜치 {branches}(최신: {latest})"
+        "턴 {turn} 다시 생성 1..{count}: 분기 {branches}(최신: {latest})"
     ),
     "No multi-branch turns yet — every turn has a single live response.": (
-        "아직 브랜치가 여러 개인 턴이 없습니다. 모든 턴의 답변은 하나입니다."
+        "아직 분기가 여러 개인 턴이 없습니다. 모든 턴의 답변은 하나입니다."
     ),
-    "Turns with alternatives:": "대안이 있는 턴:",
+    "Turns with alternatives:": "다른 답변이 있는 턴:",
     "Use '/branch <turn> <branch_id>' to switch.": (
         "/branch <turn> <branch_id>로 전환합니다."
     ),
     "Switched every turn back to its latest branch ({messages}).": (
-        "모든 턴을 최신 브랜치로 되돌렸습니다({messages})."
+        "모든 턴을 최신 분기로 되돌렸습니다({messages})."
     ),
     "turn_index and branch_id must be integers.": (
         "turn_index와 branch_id는 정수여야 합니다."
     ),
     "Turn {turn} has no recorded events.": "턴 {turn}에는 기록이 없습니다.",
     "Turn {turn} has no branch {branch}. Available: {branches}": (
-        "턴 {turn}에 브랜치 {branch}이(가) 없습니다. 사용 가능: {branches}"
+        "턴 {turn}에 분기 {branch}이(가) 없습니다. 사용 가능: {branches}"
     ),
     "Switched turn {turn} → branch {branch} ({messages} live).": (
-        "턴 {turn} 전환 → 브랜치 {branch}(현재 {messages})."
+        "턴 {turn} 전환 → 분기 {branch}(현재 {messages})."
     ),
     "Regenerating last response...": "마지막 답변을 다시 생성하는 중…",
     "Index {index} out of range (conversation has {messages})": (
@@ -167,7 +167,7 @@ WORDS = {
     "Compaction not configured.": "압축이 설정되어 있지 않습니다.",
     "Compaction already in progress.": "이미 압축하는 중입니다.",
     "Compaction already in progress": "이미 압축하는 중",
-    "Compaction unavailable — no controller is bound to this creature.": (
+    "Cannot compact: this creature has no controller.": (
         "압축할 수 없습니다. 이 크리처에 컨트롤러가 없습니다."
     ),
     "Compaction unavailable": "압축할 수 없음",
@@ -199,13 +199,13 @@ WORDS = {
     ),
     "Exiting session.": "세션을 종료합니다.",
     "Are you sure you want to exit this session?": "이 세션을 종료할까요?",
-    "This creature has no workspace controller.": "이 크리처는 작업 디렉터리를 바꿀 수 없습니다.",
-    "Working directory → {path}": "작업 디렉터리 → {path}",
+    "The working folder of this creature cannot be switched.": "이 크리처는 작업 폴더를 바꿀 수 없습니다.",
+    "Working directory → {path}": "작업 폴더 → {path}",
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "이 설정 화면에는 터미널이 필요합니다. 여기서는 앱의 설정 페이지를 여세요."
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
-        "설정 화면은 Rich CLI에서만 쓸 수 있습니다.\n셸에서 `kt config`로 같은 변경을 하거나\n{files}을 직접 편집하세요."
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same changes, or\nedit {files} directly.": (
+        "설정 화면은 Rich CLI에서만 쓸 수 있습니다.\n셸에서 `kt config`로 같은 변경을 하거나\n{files}을(를) 직접 편집하세요."
     ),
     "Settings overlay unavailable in this frontend": "이 화면에서는 설정을 열 수 없습니다",
     "This creature does not expose get_system_prompt.": (
@@ -213,8 +213,7 @@ WORDS = {
     ),
     "Failed to read system prompt: {error}": "시스템 프롬프트를 읽을 수 없습니다: {error}",
     "(system prompt is empty)": "(시스템 프롬프트가 비어 있음)",
-    "The model was told of these parts beside its messages. They become "
-    "part of the sent prompt with the next compaction: {parts}": (
+    "The model was told about these parts along with its messages. They become part of the system prompt with the next compaction: {parts}": (
         "모델은 다음 부분을 메시지와 함께 전달받았습니다. 다음 압축 때 전송되는 프롬프트 자체에 들어갑니다: {parts}"
     ),
     # /help
@@ -225,13 +224,13 @@ WORDS = {
     "Submit message": "메시지 보내기",
     "Insert newline": "줄 바꿈",
     "Go on in a new line": "다음 줄에 이어 쓰기",
-    "Move in buffer (falls through to history at edges)": "입력 안에서 이동(끝에서는 기록으로)",
+    "Move in the input (at its start or end: through the history)": "입력 안에서 이동(끝에서는 기록으로)",
     "Force prev / next in history": "기록의 이전 / 다음",
     "Reverse-incremental history search": "기록을 거슬러 검색",
     "Start / end of line": "줄 처음 / 끝",
     "Delete previous word": "앞 단어 삭제",
-    "Kill to end / start of line": "줄 끝 / 처음까지 잘라내기",
-    "Yank (paste kill-ring)": "잘라낸 글 붙여넣기",
+    "Cut to end / start of line": "줄 끝 / 처음까지 잘라내기",
+    "Paste what was cut last": "잘라낸 글 붙여넣기",
     "Interrupt the running creature": "실행 중인 크리처 중단",
     "Clear input, or Ctrl+C again to interrupt": "입력 지우기, Ctrl+C를 다시 누르면 중단",
     "Quit": "종료",
@@ -252,8 +251,8 @@ WORDS = {
         "Rich CLI 모델 선택(인수 없이 `/model`로 열기):"
     ),
     "Move through the models": "모델 목록에서 이동",
-    "Cycle variation option on the hovered row": "선택한 줄의 변형 옵션 바꾸기",
-    "Switch which variation group is being cycled": "바꿀 변형 그룹 전환",
+    "Switch the variation of the selected row": "선택한 줄의 변형 옵션 바꾸기",
+    "Go to another group of variations": "바꿀 변형 그룹 전환",
     "Apply the selected model + variations": "선택한 모델과 변형 적용",
     "Cancel": "취소",
     "TUI model picker (opens on `/model` with no args or F3):": (
@@ -261,6 +260,17 @@ WORDS = {
     ),
     # /memory
     "The memory is empty": "메모리가 비어 있습니다",
+    "'{words}' still stands in '{name}'": "'{words}'이(가) '{name}'에 아직 남아 있습니다",
+    "Deleted: {names}. /memory back <name> brings one back": "삭제됨: {names}. /memory back <이름>으로 되돌립니다",
+    "Nothing is known of what '{name}' said before": "'{name}'의 이전 내용은 알 수 없습니다",
+    "/memory back {name} [number] saves one of them again": "/memory back {name} [번호]로 그중 하나를 다시 저장합니다",
+    "There is no former project '{name}' here": "여기에 이전 프로젝트 '{name}'이(가) 없습니다",
+    "{name} had {n} kept notes, and its folder is gone. If it is this project "
+    "under its former name: /memory from {name}": (
+        "{name}에 보관 노트 {n}개가 있었지만 폴더가 없어졌습니다. 이 프로젝트의 이전 이름이라면: /memory from {name}"
+    ),
+    "[{n} characters in all: /memory {name}]": "[모두 {n}자: /memory {name}]",
+    "Not read, too large or no text: {files}": "읽지 못함(너무 크거나 텍스트가 아님): {files}",
     "There is no note '{name}'": "'{name}' 노트가 없습니다",
     "What should '{name}' say?": "'{name}'에 무엇을 적을까요?",
     "Not done: '{name}' says something else already:\n{text}": (
@@ -270,10 +280,10 @@ WORDS = {
     "Deleted note '{name}'": "'{name}' 노트를 삭제했습니다",
     "Saved team note '{name}'": "'{name}' 팀 노트를 저장했습니다",
     "Deleted team note '{name}'": "'{name}' 팀 노트를 삭제했습니다",
-    "Saved kept note '{name}'": "'{name}' 장기 노트를 저장했습니다",
-    "Deleted kept note '{name}'": "'{name}' 장기 노트를 삭제했습니다",
+    "Saved kept note '{name}'": "'{name}' 보관 노트를 저장했습니다",
+    "Deleted kept note '{name}'": "'{name}' 보관 노트를 삭제했습니다",
     "'{name}' is kept: later sessions have it too": (
-        "'{name}' 노트를 장기 보관합니다. 이후 세션에도 있습니다"
+        "'{name}' 노트를 보관합니다. 이후 세션에도 있습니다"
     ),
     "'{name}' is a team note: every creature of the graph has it": (
         "'{name}'은(는) 팀 노트입니다. 그래프의 모든 크리처에게 있습니다"
@@ -282,24 +292,25 @@ WORDS = {
     "Deleted {n} notes": "노트 {n}개를 삭제했습니다",
     "{n} team note stays": "팀 노트 {n}개는 남습니다",
     "{n} team notes stay": "팀 노트 {n}개는 남습니다",
-    "{n} kept note stays": "장기 노트 {n}개는 남습니다",
-    "{n} kept notes stay": "장기 노트 {n}개는 남습니다",
+    "{n} kept note stays": "보관 노트 {n}개는 남습니다",
+    "{n} kept notes stay": "보관 노트 {n}개는 남습니다",
     "team": "팀",
-    "kept": "장기",
+    "kept": "보관",
     "you": "나",
-    "sub-agent {name}": "서브 에이전트 {name}",
-    "someone outside KT": "KT 밖의 누군가",
+    "sub-agent {name}": "하위 에이전트 {name}",
+    "someone who opened its file": "파일을 직접 연 사람",
     "a program": "프로그램",
     # /model
     "Current model: {name}": "현재 모델: {name}",
     "Available models:": "사용할 수 있는 모델:",
+    "{count} more. To list all: {command}": "{count}개 더 있음. 모두 보기: {command}",
     "No models with API keys configured.": "API 키가 설정된 모델이 없습니다.",
     "Run: {command}": "실행: {command}",
-    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)": (
-        "전환: /model <provider>/<name>(예: /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+    "Switch: /model <provider>/<name>  (e.g. /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)": (
+        "전환: /model <provider>/<name>(예: /model codex/gpt-6.2-sol, /model openai/gpt-6.2-sol@reasoning=high)"
     ),
     "Switch Model": "모델 전환",
-    "No agent context for model switching.": "모델을 전환할 크리처가 없습니다.",
+    "There is no creature here whose model could be switched.": "모델을 전환할 크리처가 없습니다.",
     "Switched to: {name}": "전환됨: {name}",
     "Model switched to {name}": "모델을 {name}(으)로 전환했습니다",
     # /module, /plugin, /tool_options
@@ -320,8 +331,8 @@ WORDS = {
     "{n} opt": "옵션 {n}개",
     "(priority {n})": "(우선순위 {n})",
     "from {origin}": "출처: {origin}",
-    "No runtime-mutable options.": "실행 중에 바꿀 수 있는 옵션이 없습니다.",
-    "{name} has no runtime-mutable options.": "{name}에는 실행 중에 바꿀 수 있는 옵션이 없습니다.",
+    "No options that can be changed while running.": "실행 중에 바꿀 수 있는 옵션이 없습니다.",
+    "{name} has no options that can be changed while running.": "{name}에는 실행 중에 바꿀 수 있는 옵션이 없습니다.",
     "Options:": "옵션:",
     "options:": "옵션:",
     "unavailable: {value} — {reason}": "사용 불가: {value} — {reason}",
@@ -329,8 +340,8 @@ WORDS = {
     "Plugin '{name}' enabled.": "'{name}' 플러그인을 켰습니다.",
     "Plugin '{name}' disabled.": "'{name}' 플러그인을 껐습니다.",
     "Tool '{name}' turned on.": "'{name}' 도구를 켰습니다.",
-    "Tool '{name}' turned off.": "'{name}' 도구를 껐습니다.",
-    "No {name} helper.": "{name}을(를) 사용할 수 없습니다.",
+    "Tool '{name}' turned off, for its sub-agents too.": "'{name}' 도구를 껐습니다. 서브 에이전트도 쓸 수 없습니다.",
+    "{name} is not available here.": "{name}을(를) 사용할 수 없습니다.",
     "Reset all options on {name} to defaults.": "{name}의 모든 옵션을 기본값으로 되돌렸습니다.",
     "Cleared overrides on {name}.": "{name}의 재정의를 지웠습니다.",
     "Unknown option {key!r} for {name}.": "{name}에 {key!r} 옵션이 없습니다.",
@@ -350,7 +361,7 @@ WORDS = {
     "Select a plugin to toggle it, or use /plugin enable|disable <name>": (
         "플러그인을 골라 전환하거나 /plugin enable|disable <name>을 쓰세요"
     ),
-    "Tip: /module covers plugins + provider-native tools in one surface.": (
+    "Tip: /module covers plugins + provider-native tools in one place.": (
         "팁: /module에서 플러그인과 제공자 기본 도구를 함께 다룰 수 있습니다."
     ),
     "This creature does not expose native_tool_options.": (
@@ -364,7 +375,7 @@ WORDS = {
     "Set {name}: {options}": "{name} 설정: {options}",
     "Expected key=value, got {text!r}": "key=value 형식이어야 하는데 {text!r}입니다",
     "Missing key in {text!r}": "{text!r}에 이름이 없습니다",
-    "No registry available.": "도구 목록이 없습니다.",
+    "There is no list of tools here.": "도구 목록이 없습니다.",
     "(defaults)": "(기본값)",
     "No provider-native tools with editable options on this creature.": (
         "이 크리처에는 옵션을 바꿀 수 있는 제공자 기본 도구가 없습니다."
@@ -378,7 +389,7 @@ WORDS = {
     "Tool: {name}": "도구: {name}",
     "(no editable options)": "(바꿀 수 있는 옵션 없음)",
     # /skill
-    "No skill registry on this creature.": "이 크리처는 스킬을 쓸 수 없습니다.",
+    "This creature cannot use skills.": "이 크리처는 스킬을 쓸 수 없습니다.",
     "Unknown /skill subcommand: {name!r}. Use list / enable / disable / toggle / show.": (
         "/skill의 알 수 없는 하위 명령: {name!r}. list / enable / disable / toggle / show를 쓰세요."
     ),
@@ -408,7 +419,7 @@ WORDS = {
     "{name} is already stopped": "{name}은(는) 이미 중지되었습니다",
     "stop failed: {error}": "중지 실패: {error}",
     "Stopped {name}": "{name}을(를) 중지했습니다",
-    "No trigger manager on this creature.": "이 크리처는 트리거를 쓸 수 없습니다.",
+    "This creature cannot use triggers.": "이 크리처는 트리거를 쓸 수 없습니다.",
     "Failed to list triggers: {error}": "트리거를 나열할 수 없습니다: {error}",
     "No active triggers.": "활성 트리거가 없습니다.",
     "Active triggers ({n}):": "활성 트리거({n}):",
@@ -448,9 +459,9 @@ WORDS = {
         "턴 {turn}, 메시지 {message}, 부분 {part}: {url}"
     ),
     "Only this branch's context will change; recorded events are preserved.": (
-        "이 브랜치의 컨텍스트만 바뀌며 기록된 이벤트는 그대로 남습니다."
+        "이 분기의 컨텍스트만 바뀌며 기록된 이벤트는 그대로 남습니다."
     ),
-    "Confirm with {command}": "{command}로 승인",
+    "Confirm with {command}": "{command}(으)로 승인",
     # /drives and /goal
     "Drive": "드라이브",
     "Drives": "드라이브",
@@ -462,11 +473,11 @@ WORDS = {
     "No drives in this graph.": "이 그래프에는 드라이브가 없습니다.",
     "no such drive: {name}": "해당 드라이브 없음: {name}",
     "recorded progress on {name}": "{name}의 진행 상황을 기록했습니다",
-    "/drives needs a running terrarium service; none is available in this context": (
+    "/drives needs a running terrarium; there is none here": (
         "/drives에는 실행 중인 테라리움이 필요하지만 여기에는 없습니다"
     ),
     "/drives has no focused creature to act on": "/drives를 적용할 포커스된 크리처가 없습니다",
-    "this mutation needs --revision N; run /drives show <id> to read it": (
+    "this change needs --revision N; run /drives show <id> to read it": (
         "이 변경에는 --revision N이 필요합니다. /drives show <id>로 확인하세요"
     ),
     "--{name} must be an integer, got {value!r}": (
@@ -497,11 +508,11 @@ WORDS = {
     "No live drives with a goal in this graph.": "이 그래프에는 목표가 있는 진행 중인 드라이브가 없습니다.",
     "No live drive with a goal for this creature.": "이 크리처에는 목표가 있는 진행 중인 드라이브가 없습니다.",
     "list shows live drives with a goal in the graph; show <id> can display finished ones too; actions without an id select an eligible live drive on the focused creature; resume wakes a manual drive for its next turn, and resume <id> starts a cancelled one again": "list는 그래프에서 목표가 있는 진행 중인 드라이브를 보여 주고 show <id>는 끝난 것도 보여 줍니다. id가 없으면 포커스된 크리처의 해당 드라이브를 고릅니다. resume은 수동 드라이브를 다음 한 턴 진행하고, resume <id>는 취소한 드라이브를 다시 시작합니다",
-    "/goal needs a running terrarium; none is available in this context": (
+    "/goal needs a running terrarium; there is none here": (
         "/goal에는 실행 중인 테라리움이 필요하지만 여기에는 없습니다"
     ),
     "/goal has no focused creature to act on": "/goal을 적용할 포커스된 크리처가 없습니다",
-    "/goal principal must be a user actor": "/goal은 사용자만 실행할 수 있습니다",
+    "only the user can use /goal": "/goal은 사용자만 실행할 수 있습니다",
     "note: {text}": "참고: {text}",
     "autonomy=manual: one turn now; /goal resume wakes the next": (
         "autonomy=manual: 지금 한 턴 진행합니다. 다음 턴은 /goal resume으로 깨웁니다"
@@ -526,7 +537,7 @@ WORDS = {
     "Completed by {who}": "{who}이(가) 완료",
     "Marked as failed by {who}": "{who}이(가) 실패로 표시",
     "Cancelled by {who}": "{who}이(가) 취소",
-    "Retired by {who}": "{who}이(가) 정리",
+    "Retired by {who}": "{who}이(가) 보관",
     "Paused: the user interrupted its turn": "일시 중지됨: 사용자가 턴을 중단했습니다",
     "the user": "사용자",
     # /persistent and /computer
@@ -560,18 +571,18 @@ WORDS = {
     "session {id}": "세션 {id}",
     "No model is connected": "연결된 모델이 없습니다",
     "Model profile not found: {name}. Did you mean {names}?": (
-        "'{name}' 라는 모델이 없습니다. {names} 인가요?"
+        "'{name}'(이)라는 모델이 없습니다. 혹시 {names}인가요?"
     ),
-    "Model profile not found: {name}": "'{name}' 라는 모델이 없습니다.",
+    "Model profile not found: {name}": "'{name}'(이)라는 모델이 없습니다.",
     "The service of the model cannot be reached": "모델 서비스에 연결할 수 없습니다",
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
     ),
     # While the service of a model does not answer
     "The service of {service} does not answer.": "{service} 서비스가 응답하지 않습니다.",
-    "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에 응답하지 않습니다.",
+    "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에게 응답하지 않습니다.",
     "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
     "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
     "The conversation could not be compacted; it is unchanged": "대화를 압축하지 못했습니다. 내용은 그대로입니다",
-    "The service answers again at {time}.": "서비스는 {time}에 다시 응답합니다.",
+    "The service answers again at {time}.": "서비스가 {time}부터 다시 응답합니다.",
 }

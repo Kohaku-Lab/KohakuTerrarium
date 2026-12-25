@@ -12,8 +12,11 @@ from typing import Any, TextIO
 from kohakuterrarium.builtins.tools.files.binary import is_not_text, not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.tools.output_size import beginning, output_size
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
+    MAX_DEFAULT_LINES,
+    MAX_LINE_CHARS,
     BaseTool,
     ExecutionMode,
     ToolResult,
@@ -24,6 +27,7 @@ from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.encoding import Encoding, read_with, shown
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.pdf.text import page_text
 
 aiofiles = deferred_module("aiofiles")
 PIL = deferred_module("PIL")
@@ -32,9 +36,8 @@ ImageChops = deferred_module("PIL.ImageChops")
 
 logger = get_logger(__name__)
 
-MAX_DEFAULT_LINES = 2000
-MAX_LINE_CHARS = 2000
-MAX_TEXT_BYTES = 250 * 1024
+# Of the answer, room for the remark on how to go on.
+_REMARK_BYTES = 300
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
@@ -66,12 +69,13 @@ def _lines_of(path: Path, start: int, stop: int) -> _Lines:
     return _Lines(kept, total, encoding)
 
 
-def _page(lines: _Lines, first: int, most_bytes: int, whole: bool) -> tuple[str, int]:
+def _page(lines: _Lines, first: int, limit: int, whole: bool) -> tuple[str, int]:
     """The numbered ``lines`` that fit, and how many those are.
 
     Very long lines are cut unless they are to be shown ``whole``.
     """
     rows: list[str] = []
+    room = limit - min(_REMARK_BYTES, limit // 4)
     size = 0
     for number, line in enumerate(lines.kept, start=first):
         text = shown(line.rstrip("\n\r"))
@@ -80,12 +84,12 @@ def _page(lines: _Lines, first: int, most_bytes: int, whole: bool) -> tuple[str,
                 f"{text[:MAX_LINE_CHARS]} ... (the first {MAX_LINE_CHARS} of "
                 f"{len(text)} characters; offset={number}, limit=1 shows all)"
             )
-        row = f"{number:6}→{text}"
-        size += len(row.encode("utf-8", "replace")) + 1
-        if 0 < most_bytes < size:
+        row = f"{number}\t{text}"
+        size += output_size(f"{row}\n", limit)
+        if 0 < room < size:
             if rows:
                 break
-            row = row.encode("utf-8", "replace")[:most_bytes].decode("utf-8", "ignore")
+            row = beginning(row, room, limit)
             row += f" ... (cut here, {len(text)} characters; python can show the rest)"
         rows.append(row)
     return "\n".join(rows), len(rows)
@@ -183,13 +187,15 @@ class ReadTool(BaseTool):
             return ToolResult(error=not_text(file_path))
 
         first = max(offset, 1)
-        most_bytes = int(self.config.extra.get("max_output_bytes", MAX_TEXT_BYTES))
+        most = self.output_limit
+        if "max_output_bytes" in self.config.extra:
+            most = int(self.config.extra["max_output_bytes"])
         try:
             # Taken before reading: a change meanwhile then counts as not read.
             mtime_ns = os.stat(file_path).st_mtime_ns
             stop = first - 1 + (limit or MAX_DEFAULT_LINES)
             lines = await asyncio.to_thread(_lines_of, file_path, first - 1, stop)
-            page, count = _page(lines, first, most_bytes, limit == 1)
+            page, count = _page(lines, first, most, limit == 1)
             remarks = _remarks(lines, first, count)
             output = "\n\n".join(part for part in (page, remarks) if part)
 
@@ -273,25 +279,10 @@ class ReadTool(BaseTool):
 
         for page_num in range(start, end):
             page = doc[page_num]
-
-            # Geometric sorting approximates natural reading order across blocks.
-            blocks = page.get_text("dict", flags=pymupdf.TEXT_PRESERVE_WHITESPACE)[
-                "blocks"
-            ]
-            blocks.sort(key=lambda b: (b["bbox"][1], b["bbox"][0]))
-
-            page_lines = [f"\n--- Page {page_num + 1}/{total_pages} ---\n"]
-            for block in blocks:
-                if block["type"] == 0:  # Text block
-                    for line in block.get("lines", []):
-                        text_parts = []
-                        for span in line.get("spans", []):
-                            text = span.get("text", "")
-                            if text.strip():
-                                text_parts.append(text)
-                        if text_parts:
-                            page_lines.append("".join(text_parts))
-            text_sections.extend(page_lines)
+            text_sections.append(f"\n--- Page {page_num + 1}/{total_pages} ---\n")
+            if said := page_text(page):
+                text_sections.append(said)
+            await asyncio.sleep(0)
 
             try:
                 pix = page.get_pixmap(matrix=mat, alpha=False)

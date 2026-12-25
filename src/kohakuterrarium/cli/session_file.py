@@ -1,6 +1,7 @@
 """Which session file a command of ``kt`` means."""
 
 import os
+import sys
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -32,6 +33,18 @@ read_entry_from_disk = deferred(
     "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
 
+by_marks = deferred("kohakuterrarium.studio.persistence.listed.marked:by_marks")
+session_marks = deferred(
+    "kohakuterrarium.studio.persistence.projects.marks:session_marks"
+)
+CurrentEntries = deferred(
+    "kohakuterrarium.studio.persistence.session_index.current:CurrentEntries"
+)
+
+find_said = deferred(
+    "kohakuterrarium.studio.persistence.session_index.said.finding:find_said"
+)
+
 logger = get_logger(__name__)
 
 
@@ -46,7 +59,8 @@ def resolve_session(
 ) -> Path | None:
     """The session file that ``query`` means; the user picks when it means several.
 
-    It is a path, a file name, a title, or a part of either; None lists the recent ones.
+    It is a path, a file name, a title, a part of either, or words that were said in it;
+    None lists the recent ones.
     With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
     if query and (Path(query).is_file() or is_session_file_name(query)):
@@ -71,9 +85,11 @@ def resolve_session(
         return sessions[0]
 
     if not query:
-        shown = listed(sessions, sessions, 10)
+        found = by_marks(sessions, CurrentEntries(session_root))
+        shown = listed(found.seen or found.away, sessions, 10)
         print(say("Recent sessions:"))
-        query = _asked(shown, "Number or title (Enter: 1): ")
+        aside = len(listed(found.away, sessions)) if found.seen and found.away else 0
+        query = _asked(shown, "Number or title (Enter: 1): ", aside)
         if not query or query.isdigit():
             return _numbered(shown, query or "1") if query is not None else None
 
@@ -83,12 +99,12 @@ def resolve_session(
     rows = listed(matches, sessions, 10)
     if len(rows) < 2:
         return rows[0].path
-    print(say("Several sessions fit '{query}':", query=query))
+    print(say("Several sessions match '{query}':", query=query))
     return _numbered(rows, _asked(rows, "Number [1-{count}]: ") or "")
 
 
 def none_fits(query: str) -> bool:
-    """Whether no saved session is called like ``query``, in its name or its title."""
+    """Whether no saved session is called like ``query`` or has its words."""
     root = session_dir()
     return not (root.exists() and _meant(query, saved_files(root)))
 
@@ -119,31 +135,57 @@ def shown_title(file: Path) -> str:
 
 
 def _meant(query: str, sessions: list[Path]) -> list[Path]:
-    """The sessions called ``query``, else those with it in their name or title.
+    """The sessions called ``query``, else those with it in their name or title, else those
+    in which each of its words was said.
 
     One without a title is found by what the lists show in its place.
     """
     names = {file: normalize_session_stem(file) for file in sessions}
     if called := [file for file in sessions if names[file] == query]:
         return called
-    wanted = query.strip().casefold()
-    titles = {file: str(_meta(file).get("name") or "") for file in sessions}
+    wanted, entries = query.strip().casefold(), CurrentEntries(session_dir())
+    found = {file: entries.of(file) for file in sessions}
+    titles = {file: entry.title if entry else "" for file, entry in found.items()}
     if called := [f for f in sessions if titles[f].strip().casefold() == wanted]:
         return called
-    if found := [
+    if part := [
         f for f in sessions if query in names[f] or wanted in titles[f].casefold()
     ]:
-        return found
+        return part
     wanted = wanted.removesuffix("…")
-    shown = {file: shown_title(file).casefold() for file in sessions}
+    shown = {
+        file: " ".join(entry.shown.split()).casefold() if entry else ""
+        for file, entry in found.items()
+    }
     called = [file for file in sessions if shown[file] == wanted]
-    return called or [file for file in sessions if wanted in shown[file]]
+    called = called or [file for file in sessions if wanted in shown[file]]
+    return called or _said(wanted, sessions)
 
 
-def _asked(rows: "list[Row]", question: str) -> str | None:
-    """What the user answers below the numbered ``rows``; None for who leaves."""
+def _said(query: str, sessions: list[Path]) -> list[Path]:
+    """Those of ``sessions`` in which each word of ``query`` was said."""
+    parts, told = {}, False
+    for found in find_said(session_dir(), query):
+        parts = found.parts
+        if found.unread and not told:
+            told = True
+            line = "Reading what was said in the sessions, once. Left: {count}"
+            print(say(line, count=found.unread), file=sys.stderr)
+    return [file for file in sessions if file.name in parts]
+
+
+def _asked(rows: "list[Row]", question: str, aside: int = 0) -> str | None:
+    """What the user answers below the numbered ``rows``; None for who leaves.
+
+    ``aside`` is how many hidden ones are not among them.
+    """
+    marks = session_marks(strict=False)
     for number, row in enumerate(rows, 1):
-        print(f"  {number}. {_described(row)}")
+        flags = (("pinned", marks.pinned), ("hidden", marks.hidden))
+        on = [say(flag) for flag, names in flags if not names.isdisjoint(row.names)]
+        print(f"  {number}. {_described(row, on)}")
+    if aside:
+        print(say("  Hidden: {count}. A word of its title finds one.", count=aside))
     print()
     try:
         return input(say(question, count=len(rows))).strip()
@@ -157,9 +199,9 @@ def _numbered(rows: "list[Row]", answer: str) -> Path | None:
     return None
 
 
-def _described(row: "Row") -> str:
-    """Title, file, time, what the session was started with, whether it is damaged, and
-    the other machines that have it."""
+def _described(row: "Row", marks: list[str]) -> str:
+    """Title, file, time, what the session was started with, its marks, whether it is
+    damaged, and the other machines that have it."""
     file, meta = row.path, _meta(row.path)
     source = Path(meta.get("config_path") or "").name
     used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
@@ -168,7 +210,7 @@ def _described(row: "Row") -> str:
     said = say(ROWS[damage]) if damage else ""
     machine = ", ".join(row.machines)
     where = say("on {machine}", machine=machine) if machine else ""
-    about = (title, normalize_session_stem(file), used, source, said, where)
+    about = (title, normalize_session_stem(file), used, source, *marks, said, where)
     return "  ".join(str(part) for part in about if part)
 
 

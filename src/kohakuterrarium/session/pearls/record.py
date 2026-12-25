@@ -16,10 +16,13 @@ IMAGE_TYPES = {
     "jpeg": "image/jpeg",
     "gif": "image/gif",
     "webp": "image/webp",
+    "svg": "image/svg+xml",
 }
 
-Kind = Literal["page", "doc", "code", "image"]
+Kind = Literal["page", "doc", "code", "image", "video"]
 Maker = Literal["creature", "user"]
+# Kinds whose content is looked at, not read as text.
+PICTURES = frozenset(("image", "video"))
 
 DELETED = "deleted"
 
@@ -119,6 +122,13 @@ def is_deletion(event: dict[str, Any]) -> bool:
         event.get("type", EVENT_TYPE) == EVENT_TYPE
         and isinstance(change, dict)
         and change.get("kind") == DELETED
+    )
+
+
+def is_by_others(event: dict[str, Any]) -> bool:
+    """Whether a session event records a change of a pearl by another than its maker."""
+    return event.get("type") == EVENT_TYPE and (
+        event.get("made_by") == "user" or bool(event.get("by"))
     )
 
 

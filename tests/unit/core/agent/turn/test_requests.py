@@ -5,6 +5,8 @@ work, and about requests "Send now" cut off; and that a rebuilt conversation
 says the same.
 """
 
+import asyncio
+
 import pytest
 
 from kohakuterrarium.core.agent.turn.requests import (
@@ -285,6 +287,8 @@ class TestMessagesThatJoin:
             await turns.settle()
             seen = without_results(last_seen(turns))
             assert len(seen) == 3
+            placed = seen[2].pop(2)
+            assert placed["text"].startswith("Attached picture: ")
             assert [part.get("text") for part in seen[2]] == [
                 f"{FIRST}\n\n",
                 "TASK D",
@@ -296,7 +300,9 @@ class TestMessagesThatJoin:
             assert rebuilt(store) == seen
             await turns.agent.regenerate_last_response()
             await turns.settle()
-            assert without_results(last_seen(turns)) == seen
+            again = without_results(last_seen(turns))
+            assert again[2].pop(2) == placed
+            assert again == seen
             assert rebuilt(store) == seen
 
     async def test_a_result_written_meanwhile_does_not_part_them(self, tmp_path, store):
@@ -351,6 +357,50 @@ class TestSendNow:
             turns.send("TASK C")
             await turns.settle()
             assert last_seen(turns)[-1] == "TASK C"
+
+    async def test_one_message_goes_alone_and_the_rest_keeps_its_order(self, tmp_path):
+        async with queued_turns(tmp_path, [SLOW, "c", "b and d"]) as turns:
+            agent = turns.agent
+            await begin(turns, "TASK A")
+            for name in "BCD":
+                turns.background(agent.inject_input(f"TASK {name}", pending_id=name))
+            await wait_until(lambda: len(agent._event_inbox) == 3)
+            agent.interrupt(send_now="C")
+            await turns.settle()
+            assert [seen[-1] for seen in map(user_contents, turns.llm.call_log)] == [
+                "TASK A",
+                f'{cut_off_slip(["TASK A"])}\n\nTASK C',
+                TWO.format("TASK B", "TASK D"),
+            ]
+
+    async def test_a_message_sent_now_may_come_after_the_wish(self, tmp_path):
+        """A client asks for both at once, and either may arrive first."""
+        async with queued_turns(tmp_path, [SLOW, "c", "b"]) as turns:
+            agent = turns.agent
+            await begin(turns, "TASK A")
+            turns.background(agent.inject_input("TASK B", pending_id="B"))
+            await wait_until(lambda: len(agent._event_inbox) == 1)
+            assert not agent.interrupt(send_now="C")
+            turns.background(agent.inject_input("TASK C", pending_id="C"))
+            await turns.settle()
+            assert [seen[-1] for seen in map(user_contents, turns.llm.call_log)] == [
+                "TASK A",
+                f'{cut_off_slip(["TASK A"])}\n\nTASK C',
+                "TASK B",
+            ]
+
+    async def test_the_answer_to_a_message_is_not_cut_off_by_sending_it(self, tmp_path):
+        """The click may come when the turn has just taken the message."""
+        async with queued_turns(tmp_path, [SLOW]) as turns:
+            turns.background(turns.agent.inject_input("TASK A", pending_id="A"))
+            await wait_until(lambda: turns.llm.call_count == 1, timeout=10)
+            await asyncio.wait_for(
+                turns.agent.interrupt_and_wait(send_now="A"), timeout=0.2
+            )
+            await turns.settle()
+            assert turns.agent.controller.conversation.get_messages()[-1].content == (
+                "Working on it."
+            )
 
     async def test_a_plain_stop_says_nothing(self, tmp_path):
         async with queued_turns(tmp_path, [SLOW, "b"]) as turns:

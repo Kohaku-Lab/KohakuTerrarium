@@ -28,6 +28,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
+from kohakuterrarium.utils.policies import FolderLimits
 
 DESK_SCRIPT = ("sh", "/opt/kt-system/desk.sh")
 SYSTEM_MB = 2900
@@ -127,6 +128,9 @@ class WslPlace:
                         f"the project folder {desk.folder} does not exist"
                     )
                 await self.distribution.update()
+                if desk.limits != FolderLimits():
+                    # one that still runs since an earlier start of KohakuTerrarium
+                    await self._run("stop", name, timeout=STOP_S)
                 running = await _Running.start(self._start_command(name, desk))
                 self._running[name] = running
         try:
@@ -170,14 +174,17 @@ class WslPlace:
 
     def _start_command(self, name: str, desk: Desk) -> list[str]:
         about = {"session": desk.session, "creature": desk.creature}
-        folder = PureWindowsPath(desk.folder or "")
+        limits = desk.limits
+        folder = PureWindowsPath(desk.folder or "" if limits.reads else "")
         return self._script(
             "start",
             name,
             NAME=json.dumps(about),
             DRIVE=folder.drive,
             FOLDER=folder.relative_to(folder.anchor).as_posix(),
-            NETWORK="yes" if desk.network else "no",
+            NETWORK="yes" if desk.online else "no",
+            WRITES="yes" if limits.writes else "no",
+            HIDDEN="|".join(limits.hidden),
         )
 
     def _script(self, do: str, name: str, **variables: str) -> list[str]:

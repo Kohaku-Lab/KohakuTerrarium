@@ -35,11 +35,26 @@ class EventEnvelope:
     future: "asyncio.Future | None" = None
     capture: Any = None
     withdrawn: bool = False
+    # Opens the next turn by itself, before everything else that waits.
+    alone: bool = False
     number: int = field(default_factory=itertools.count(1).__next__)
     queued_at: float = field(default_factory=time.monotonic)
 
     def __post_init__(self) -> None:
         self.event.content = clean_content(self.event.content)
+
+    def resolve(
+        self,
+        status: str,
+        *,
+        was_primary: bool = False,
+        interrupted_by_user: bool = False,
+    ) -> None:
+        """Tell whoever waits for the event how it ended; the first word counts."""
+        if self.future is not None and not self.future.done():
+            self.future.set_result(
+                TurnOutcome(status, was_primary, interrupted_by_user)
+            )
 
 
 def keeps_own_turn(event: TriggerEvent) -> bool:
@@ -116,7 +131,32 @@ class EventInbox:
 
     def opens_own_turn(self) -> bool:
         """Whether the oldest event keeps the next turn for itself."""
-        return bool(self._dq) and keeps_own_turn(self._dq[0].event)
+        if not self._dq:
+            return False
+        return self._dq[0].alone or keeps_own_turn(self._dq[0].event)
+
+    def send_first(self, pending_id: str) -> bool:
+        """Have a waiting message open the next turn alone; the rest keeps its order.
+
+        False when it does not wait, or a rerun does, which goes before it.
+        """
+        if self.has_event(lambda event: bool((event.context or {}).get("rerun"))):
+            return False
+        for index, env in enumerate(self._dq):
+            if pending_id_of(env.event) == pending_id:
+                del self._dq[index]
+                env.alone = True
+                self._dq.appendleft(env)
+                self._changed()
+                return True
+        return False
+
+    @property
+    def goes_alone(self) -> str:
+        """The pending id of the message that opens the next turn alone, or ""."""
+        if not self._dq or not self._dq[0].alone:
+            return ""
+        return pending_id_of(self._dq[0].event) or ""
 
     def claim_run(self) -> list[EventEnvelope]:
         """Claim what the next turn opens with; the rest stays queued.
@@ -208,16 +248,6 @@ class EventInbox:
                 return True
         return False
 
-    def cancel(self, pending_id: str) -> bool:
-        """Drop a still-queued event by id; resolve its future if any."""
-        for idx, env in enumerate(self._dq):
-            if pending_id_of(env.event) == pending_id:
-                del self._dq[idx]
-                self._changed()
-                _reject_future(env, status="rejected")
-                return True
-        return False
-
     def withdraw(self, target: EventEnvelope) -> None:
         """Remove this envelope by identity if it is still queued."""
         for index, env in enumerate(self._dq):
@@ -229,18 +259,10 @@ class EventInbox:
     def remove_where(self, pred: Callable[[TriggerEvent], bool]) -> list[EventEnvelope]:
         """Remove and return envelopes whose events match ``pred``.
 
-        The caller must resolve futures because removal may represent cancellation,
-        interruption, or another domain-specific outcome.
+        The caller resolves them, for it knows what their removal means.
         """
         removed = [env for env in self._dq if pred(env.event)]
         if removed:
             self._dq = deque(env for env in self._dq if not pred(env.event))
             self._changed()
         return removed
-
-
-def _reject_future(env: EventEnvelope, *, status: str) -> None:
-    """Resolve an awaiting envelope's future so its caller never hangs."""
-    fut = env.future
-    if fut is not None and not fut.done():
-        fut.set_result(TurnOutcome(status=status, was_primary=False))

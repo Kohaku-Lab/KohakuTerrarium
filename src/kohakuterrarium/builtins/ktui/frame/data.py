@@ -1,6 +1,7 @@
 """What the pages and the palette list, read from the shell: running tools, sub-agents, the
 graph and drives. Plain data (tree items, rows)."""
 
+import asyncio
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -39,7 +40,7 @@ def jobs(shell: "KtuiShell") -> list[dict]:
             if job.kind != "tool":
                 continue
             where = f" · {entry.view.name}" if many else ""
-            waits = f" · {job.where}" if job.waiting_for or job.asks else ""
+            waits = f" · {job.where}" if job.waits else ""
             out.append(
                 {
                     "label": job.name,
@@ -56,11 +57,16 @@ def at_work(shell: "KtuiShell", everything: bool) -> str:
     """What the live row says beside the turn: how many calls run (``everything``), and what
     the calls of the creature on screen wait for."""
     entry = shell.entries.get(shell.focus_id)
-    waits = [j for j in entry.view.jobs.values() if j.holder] if entry else []
-    calls = [j for e in shell.entries.values() for j in e.view.jobs.values()]
+    here = list(entry.view.jobs.values()) if entry else []
+    if away := next((job for job in here if job.away), None):
+        return away.where
+    waits = [j for j in here if j.holder]
+    calls = [
+        j for e in shell.entries.values() for j in e.view.jobs.values() if not j.away
+    ]
     running = sum(not j.asks for j in calls) - len(waits)
     said = [say("{running} running", running=running)] if everything and running else []
-    if entry and any(job.asks for job in entry.view.jobs.values()):
+    if any(job.asks for job in here):
         said.insert(0, say("waiting for your answer"))
     if waits:
         behind = sum(1 for j in waits if j.holder == waits[0].holder)
@@ -114,6 +120,13 @@ class Drives:
             return
         self._at = time.monotonic()
         self._task = self.shell.spawn(self._read(on_change))
+
+    async def fresh(self) -> None:
+        """Returns once ``rows`` is what the service says now."""
+        self.again()
+        self.poll(self.shell.refresh)
+        if self._task is not None:
+            await asyncio.wait({self._task})
 
     async def _read(self, on_change: Any) -> None:
         # a failure is shown where drives are, never raised (it would land in the transcript)

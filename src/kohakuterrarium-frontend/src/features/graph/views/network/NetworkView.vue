@@ -21,8 +21,9 @@ import PlaceCard from "@/features/graph/canvas/opened/PlaceCard.vue"
 import { useInPlace } from "@/features/graph/canvas/opened/useInPlace"
 import { usePortPull } from "@/features/graph/canvas/ports/usePortPull"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
-import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
-import { groupTitle, shownStatus } from "@/features/graph/graphTheme"
+import { backdropElements, edgeElement, kindsOnce } from "@/features/graph/views/shared/elements"
+import { groupTitle } from "@/features/graph/graphTheme"
+import { shownStatus } from "@/features/session/model/creatureStatus"
 import { useLines } from "@/features/graph/live/useLines"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { useGraphLiveStore } from "@/features/graph/store/live"
@@ -187,19 +188,21 @@ const nodes = computed(() => {
 })
 
 const edges = computed(() =>
-  lines.value
-    // Vue Flow drops edges whose endpoints are not nodes yet, so only placed endpoints are passed.
-    .filter((e) => boxes.value.has(e.source) && boxes.value.has(e.target))
-    .map((e) =>
-      edgeElement(e, {
-        ...drawnBy(e),
-        selected: props.view.selection?.id === e.id,
-        dimmed: isDim(e.id),
-        lit: hoverEdgeId.value === e.id || (!!hoverLit.value && hoverLit.value.has(e.id)),
-        told: hoverEdgeId.value === e.id,
-        pulseAt: e.kind === "channel" ? live.pulses[e.target] || 0 : 0,
-      }),
-    ),
+  kindsOnce(
+    lines.value
+      // Vue Flow drops edges whose endpoints are not nodes yet, so only placed endpoints are passed.
+      .filter((e) => boxes.value.has(e.source) && boxes.value.has(e.target))
+      .map((e) =>
+        edgeElement(e, {
+          ...drawnBy(e),
+          selected: props.view.selection?.id === e.id,
+          dimmed: isDim(e.id),
+          lit: hoverEdgeId.value === e.id || (!!hoverLit.value && hoverLit.value.has(e.id)),
+          told: hoverEdgeId.value === e.id,
+          pulseAt: e.kind === "channel" ? live.pulses[e.target] || 0 : 0,
+        }),
+      ),
+  ),
 )
 
 // ── pulling a line ──────────────────────────────────────────────────
