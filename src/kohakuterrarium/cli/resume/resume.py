@@ -303,11 +303,12 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
         return pwd_override
     if not is_terminal(sys.stdin):
         gone = (
-            "The folder of this session is gone: {path}. Name another one with --pwd."
+            "The folder of this session is not on this computer: {path}."
+            " Name another one with --pwd."
         )
         print(say(gone, path=saved), file=sys.stderr)
         return False
-    print(say("The folder of this session is gone: {path}", path=saved))
+    print(say("The folder of this session is not on this computer: {path}", path=saved))
     while True:
         entered = input(say("Go on in which folder? (Enter leaves) ")).strip()
         if not entered:

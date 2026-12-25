@@ -22,6 +22,7 @@ from kohakuterrarium.studio.persistence.projects.membership import (
 from kohakuterrarium.studio.persistence.projects.ops import (
     add_project,
     annotate_rows,
+    annotate_teams,
     build_view,
     forget_project,
     get_session_order,
@@ -47,6 +48,7 @@ __all__ = [
     "SessionMarks",
     "add_project",
     "annotate_rows",
+    "annotate_teams",
     "build_view",
     "forget_marks",
     "forget_project",

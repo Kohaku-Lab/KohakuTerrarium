@@ -163,8 +163,8 @@ function closeRemoval() {
   void ctx.refresh()
 }
 const labelOf = (o) => o.name
-// What it was made from and its machine, when that is another one.
-const underName = (o) => [configNameOf(o.creature), otherMachine(o.creature)].filter(Boolean).join(" · ")
+// Its machine, when that is another one, and what it was made from.
+const underName = (o) => [otherMachine(o.creature), configNameOf(o.creature)].filter(Boolean).join(" · ")
 const titleOf = (o) => [labelOf(o), o.privileged && t("privileged"), otherMachine(o.creature)].filter(Boolean).join(" · ")
 const heardAs = (o) => rowWords({ name: labelOf(o), kind: o.kind, privileged: o.privileged, beside: otherMachine(o.creature) || underName(o) }, { state: o.kind === "creature" && stateOf(o), unread: unread(o) && chat.unreadCounts[o.key], t: it })
 function badgeTone(o) {

@@ -394,6 +394,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
         "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
     ),
+    "This session could not be saved on {machine}: {error}. KT keeps trying by itself. Remove the cause on {machine}; if KT is closed there before that works, the latest messages are kept in another folder of {machine} if there is room, and are back when KT opens the session again.": (
+        "這個工作階段無法存到 {machine} 上：{error}。KT 會自動重試；請到 {machine} 上排除問題。若在成功之前關閉那裡的 KT，只要 {machine} 還有空間，最近的對話會放在那裡的另一個資料夾，下次開啟這個工作階段時就會回來。",
+        "这个会话无法保存到 {machine} 上：{error}。KT 会自动重试；请到 {machine} 上排除问题。如果在成功之前关闭那里的 KT，只要 {machine} 还有空间，最近的对话会放在那里的另一个文件夹，下次打开这个会话时就会回来。",
+        "このセッションを {machine} に保存できませんでした：{error}。KT は自動で再試行します。{machine} 側で原因を取り除いてください。成功する前にそこの KT を終了した場合、{machine} に空きがあれば最新のメッセージは別のフォルダーに保存され、次にこのセッションを開いたときに元に戻ります。",
+        "이 세션을 {machine}에 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. {machine}에서 원인을 해결하세요. 성공하기 전에 그곳의 KT를 닫으면 {machine}에 공간이 있는 한 최근 대화를 그곳의 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
+        "Diese Sitzung konnte auf {machine} nicht gespeichert werden: {error}. KT versucht es von selbst weiter; behebe die Ursache auf {machine}. Wird KT dort vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner von {machine}, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
+    ),
     "Part of this session could not be read:": (
         "這個工作階段有一部分無法讀取：",
         "这个会话有一部分无法读取：",

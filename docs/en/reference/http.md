@@ -398,7 +398,8 @@ open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
 (`{"id", "name", "above"}` or `null`, by the same rule as `GET /api/sessions`), and
-`kept_by` as there. A list calls the session by the first of `title`, `summary` and
+`kept_by` as there. `also_in` has the ids of the other projects in which creatures of its team
+on other machines work: such a project counts and lists the session no second time. A list calls the session by the first of `title`, `summary` and
 `preview` (what was said first) that has text, as in `GET /api/sessions`, else by
 `config_name`; without a title a running one may have only one of the other two. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
@@ -410,6 +411,8 @@ the call or of the question, at most 200 characters; `args` (`{name, value}` eac
 the file, creature or channel of a call where there is one. It is the oldest open
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
+`parts_away` names the machines that are away with a part of a running team; `turn` tells
+only of the other parts.
 A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
 speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
 generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.

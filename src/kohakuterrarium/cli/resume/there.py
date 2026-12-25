@@ -313,7 +313,8 @@ def _replace_folders(http: Any, path: str, body: dict[str, Any]) -> bool:
 def _other_folder(saved: str, node: str | None) -> str:
     """The folder on ``node`` to work in, as ``saved`` is gone there."""
     if node in (None, HOST_NODE):
-        print(say("The folder of this session is gone: {path}", path=saved))
+        absent = "The folder of this session is not on this computer: {path}"
+        print(say(absent, path=saved))
     elif saved:
         gone = "The working folder is not there on {node}: {named}"
         print(say(gone, node=node, named=saved))

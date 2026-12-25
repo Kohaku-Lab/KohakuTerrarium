@@ -310,3 +310,25 @@ it("says that the clock of a machine is wrong, not that it is a few seconds off"
     wrapper.unmount()
   }
 })
+
+it("says beside a machine that left with the former address of this computer what to do", async () => {
+  // Changed twice within a minute: a machine that left then never knew the one between.
+  const former_addresses = [
+    { address: "ws://192.168.1.7:8100", until: 1000 },
+    { address: "ws://127.0.0.1:8100", until: 1020 },
+  ]
+  joining.read.mockResolvedValue({ ...OPEN, former_addresses })
+  useClusterStore().away = [
+    { nodeId: "quarry", since: 1_005_000, sessions: [] },
+    // Was here at the address of now.
+    { nodeId: "later", since: 5_000_000, sessions: [] },
+  ]
+  for (const layout of ["regular", "compact"]) {
+    useDensity().setOverride(layout)
+    const wrapper = await show()
+    const notes = wrapper.findAll("[data-test^='address-note-']")
+    expect(notes.map((one) => one.attributes("data-test"))).toEqual(["address-note-quarry"])
+    expect(notes[0].text()).toContain("192.168.1.7")
+    wrapper.unmount()
+  }
+})

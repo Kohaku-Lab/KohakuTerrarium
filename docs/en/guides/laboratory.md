@@ -77,8 +77,8 @@ another name, takes another account, or makes a command that also
   it on again and they come back by themselves.
 - **After a restart** of KT it is open again if it was on.
 - **When the address of this computer changes** KT opens at the new one and the page
-  shows it. A machine that joined at the old address needs the command once more;
-  the name of this computer as own address, or a fixed address in the router, avoids that.
+  shows it. A machine that joined at the old address needs the command once more: the
+  page says so beside it, and so does the terminal there. The name of this computer as own address, or a fixed address in the router, avoids that.
 - **When it cannot open**, because another program has the port or there is no network,
   the page says so in one sentence, and KT tries again by itself.
 - **Nothing happens on the other computer?** The firewall of this one may block the port.
@@ -362,8 +362,8 @@ one of the session or a new one, `team`.
 
 A session on another machine is worked on like one of this computer, in the page, on the phone and in ktui:
 rename, pin, search or export it, move it to another project of that machine, or go on from its middle in a
-new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer; it cannot be
-moved to another project or continued from its middle.
+new session, which starts there too. A team over several machines has one name on all of them and stands under the project of its part on this computer. A project in which
+another part works says so and opens the team. A team cannot be moved to another project or continued from its middle.
 
 ### From the HTTP API
 
@@ -604,6 +604,9 @@ back to the host mirror as normal.
 The page asks the host only; the host fetches a file from the machine that has it,
 over the connection the worker opened. No port has to be opened on a worker.
 
+- When a team works in several folders, on one machine or more, the Workspace tab names
+  the shown one over the files; a click on it leads to the others. A file that a creature
+  touched is opened on the machine of that creature.
 - Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
   the host with the session's record. They stay visible while the worker is away.
   One that had not been copied yet says that its machine is not connected, and

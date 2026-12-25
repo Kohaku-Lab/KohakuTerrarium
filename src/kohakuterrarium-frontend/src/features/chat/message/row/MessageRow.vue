@@ -8,7 +8,7 @@
   <ConversationMessage v-else-if="message.role === 'clear' || message.role === 'stopped'" :message="message" />
 
   <!-- What happened to the session's file, or to the session on another machine -->
-  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null">
+  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled && !isSavingNote(message)" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null">
     <template v-if="message.note?.kind === 'needs_converter'" #note>
       <GetConverter class="mt-1" :node="chat.machineOfTab?.(messageTab) || ''" :size-mb="message.note.size_mb">
         <template #ready>
@@ -279,7 +279,7 @@ import NoModelRow from "@/features/chat/message/refused/NoModelRow.vue"
 import MoreStep from "./MoreStep.vue"
 import RefusedRow from "@/features/chat/message/refused/RefusedRow.vue"
 import { knowsRefusal } from "@/features/chat/message/refused/refusal.js"
-import { isSettled } from "@/features/chat/message/refused/fileNote.js"
+import { isSavingNote, isSettled } from "@/features/chat/message/refused/fileNote.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
 import { systemText } from "@/features/chat/message/folderMoved"
