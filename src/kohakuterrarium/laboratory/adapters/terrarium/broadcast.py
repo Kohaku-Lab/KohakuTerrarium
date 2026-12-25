@@ -8,7 +8,7 @@ but are marked so the persistence hook does not broadcast them again.
 import asyncio
 import time
 from collections import Counter
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Coroutine, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
@@ -211,19 +211,28 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if one[0] in graphs and one[3] in graphs[one[0]].channels
         ]
 
-    async def forward_send(
+    def forward_send(
         self,
         graph_id: str,
         channel: str,
         wire_message: dict[str, Any],
-    ) -> dict[str, Delivery]:
-        """Forward a local channel message to every subscribed peer.
+    ) -> Coroutine[Any, Any, dict[str, Delivery]]:
+        """Forward a local channel message to every peer that is subscribed now.
 
         Returns how it fared with each. A peer out of reach stays subscribed and
         gets the message when it is back; one that no longer listens does not. The
         pictures in it go along.
         """
         peers = sorted(self._heard_as(graph_id, channel).items())
+        return self._send_to(peers, graph_id, channel, wire_message)
+
+    async def _send_to(
+        self,
+        peers: list[tuple[str, str]],
+        graph_id: str,
+        channel: str,
+        wire_message: dict[str, Any],
+    ) -> dict[str, Delivery]:
         store = self._engine._session_stores.get(graph_id)
         path = getattr(store, "path", None)
         session = str(path) if path else None
@@ -236,6 +245,20 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             )
         )
         return {peer: how for (peer, _known_as), how in zip(peers, outcomes)}
+
+    def channel_renamed(self, graph_id: str, old: str, new: str) -> None:
+        """Send on ``new`` to those that heard ``old``; what waits goes by its old name.
+
+        They take it once the host subscribed them to the new name.
+        """
+        if (known := self._heard_of.pop((graph_id, old), None)) is not None:
+            self._heard_of[graph_id, new] = known
+        for key in [key for key in self._heard_in if key[:2] == (graph_id, old)]:
+            self._heard_in[graph_id, new, key[2]] = self._heard_in.pop(key)
+        self._hearers.rename(graph_id, old, new)
+        for key in self._held.targets():
+            if key[2] == old and self._moved.get(key, key[:2])[1] == graph_id:
+                self._moved.setdefault(key, key[:2])
 
     def keep_on(self, shelf: MessageShelf) -> None:
         """Keep messages that wait on disk, and go on with those of before."""
@@ -687,15 +710,26 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
         A subscribed graph that merged or split is followed through its creatures.
         A subscription without a target counts only when one graph has the channel.
+        A channel that was renamed here is found by each name it had.
         """
         local: dict[str, Any] = {}
+        names = {channel}
         for gid, env in self._engine._environments.items():
             registry = getattr(env, "shared_channels", None)
-            found = registry.get(channel) if registry is not None else None
+            if registry is None:
+                continue
+            renames = getattr(registry, "_channel_renames", {})
+            found = registry.get(channel) or registry.get(renames.get(channel, ""))
             if found is not None:
                 local[gid] = found
+                names |= {
+                    found.name,
+                    *(a for a, b in renames.items() if b == found.name),
+                }
         chosen: set[str] = set()
-        targets = self._targets.get((sender_node, graph_id, channel), {})
+        targets: dict[str | None, frozenset[str]] = {}
+        for name in names:
+            targets |= self._targets.get((sender_node, graph_id, name), {})
         for target, members in targets.items():
             if target in local:
                 chosen.add(target)

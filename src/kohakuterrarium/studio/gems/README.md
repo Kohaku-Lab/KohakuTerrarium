@@ -41,16 +41,15 @@ gems/
   each further one of an exchange back twice as long (`GemState.letters_from`, `letters_to`).
 - `host/traces.py` tells whether the commands of a wake left a commit, a branch or a changed
   file; without that, and without a deed, the diary calls the wake `nothing`.
-- `host/written.py` tells a wake which files of the folders in `looks_after` were written
-  since the last finished one, so that it neither reads all of them again nor takes a
-  part that it does not look at for unchanged.
 - A wake after an hour's pause begins with `Agent.shorten_old_results`: no provider has the
   conversation in its cache any more, and the tool results of earlier wakes are most of it.
   Results of `NOTES` stay whole, what was shortened stays as it is, and the wake says so.
 - Every time that a Gems is told is by the clock of its user (`timezone`): what is told in
   `studio/manage` goes through `manage/clock.py:minute`.
-- A wake without news is told what runs and which saved sessions something happened in since
-  the last finished one (`Manage.glance`), so that it does not have to ask for it.
+- A wake at a time of its own (`OF_ITS_DAY`), or without news, is told what changed since the
+  last such one (`GemState.looked_at`), so that it does not have to ask: what runs and
+  which sessions have something new (`Manage.glance`), and what was committed and written in
+  every project, on each machine (`Manage.changed`, `studio/manage/changed/`).
 - `figure` of `kt_work` is the act its picture shows until the next wake: `GemState.figure`,
   one of those of its look (`MadeLooks.acts`), which stand in its prompt. `view.py` also
   tells whether its quiet hours are on.

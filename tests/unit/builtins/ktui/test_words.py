@@ -1,4 +1,5 @@
-"""What ktui says in the six languages: nothing is left in English, and a thing has one name."""
+"""What ktui and the older front ends say in the six languages: nothing is left in English,
+and a thing has one name."""
 
 import ast
 from collections import Counter
@@ -8,8 +9,9 @@ from string import Formatter
 import pytest
 from rich.cells import cell_len
 
-from kohakuterrarium.builtins import ktui
+from kohakuterrarium.builtins import cli_rich, ktui, terminal_attention, tui
 from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.builtins.inputs import cli as typed
 from kohakuterrarium.builtins.ktui.keys import table
 from kohakuterrarium.builtins.ktui.keys.arming import Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
@@ -24,6 +26,7 @@ from kohakuterrarium.builtins.ktui.words import (
     say,
 )
 from kohakuterrarium.builtins.module_words import ModuleWords
+from kohakuterrarium.builtins.outputs import stdout
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
@@ -80,8 +83,9 @@ def _texts(node: ast.AST) -> set[str]:
 
 
 def _said() -> set[str]:
-    files = [*Path(ktui.__file__).parent.rglob("*.py")]
-    files += Path(cli.__file__).parent.glob("ktui*.py")
+    files = [Path(one.__file__) for one in (stdout, terminal_attention, typed)]
+    for front_end in (cli, cli_rich, ktui, tui):
+        files += Path(front_end.__file__).parent.rglob("*.py")
     found = set().union(*(_sentences(ast.parse(f.read_text("utf-8"))) for f in files))
     states = [KeyState(page=page, **more) for page in PAGES for more in SITUATIONS]
     found |= {key.hint(state) for state in states for key in table.KEYS if key.hint}

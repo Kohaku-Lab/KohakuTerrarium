@@ -450,31 +450,37 @@ async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     question = await talk.asked("Ship it?")
     await talk.rests()
     name = question.id.split("-")[0]
-    talk.llm.script[2:] = ScriptedLLM([_ask(id=name, close="ship it"), "Fine."]).script
+    talk.llm.script[2:] = ScriptedLLM(
+        ["When?", _ask(id=name, close="ship it"), "Fine."]
+    ).script
+    await talk.say("hm")
+    await talk.hears("When?")
+    assert f"Your question {name}" in str(talk.llm.call_log[2])
+    await talk.rests()
     await talk.say("OK")
     await talk.hears("Fine.")
-    assert name in str(talk.llm.call_log[2])
+    assert str(talk.llm.call_log[3]).count(f"Your question {name}") == 1
     assert talk.questions() == []
     await talk.rests()
 
     # Of two that are open the creature is told both: it knows which one is meant.
-    talk.llm.script[4:] = ScriptedLLM(
+    talk.llm.script[5:] = ScriptedLLM(
         [_ask(title="Cut it?"), _ask(title="Fold it?"), "Asked.", "unused"]
     ).script
     await talk.say("and then")
     ids = [(await talk.asked(one)).id.split("-")[0] for one in ("Cut it?", "Fold it?")]
     await talk.rests()
     closing = [_ask(id=one, close="yes, cut and fold") for one in ids]
-    talk.llm.script[7:] = ScriptedLLM([*closing, "Both."]).script
+    talk.llm.script[8:] = ScriptedLLM([*closing, "Both."]).script
     await talk.say("yes, both")
     await talk.hears("Both.")
-    last = str(talk.llm.call_log[7]).rpartition("yes, both")[2]
+    last = str(talk.llm.call_log[8]).rpartition("yes, both")[2]
     assert all(one in last for one in ids)
     assert talk.questions() == []
     await talk.rests()
 
     # A bare no starts no turn; the creature reads it with the next message.
-    talk.llm.script[10:] = ScriptedLLM(
+    talk.llm.script[11:] = ScriptedLLM(
         [_ask(title="Print it?"), "Asked.", "I see.", _ask(title="Bind it?"), "Asked."]
     ).script
     await talk.say("go on")

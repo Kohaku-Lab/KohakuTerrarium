@@ -5,7 +5,7 @@ Without it ktui looks on every beat of its own.
 
 import asyncio
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
@@ -22,6 +22,20 @@ AGAIN_SECONDS = 5.0
 ASKED = ("open_sessions", "symbionts", "gems")
 
 
+async def _hear(session: "RemoteSession", ws: Any) -> None:
+    watched = ""
+    while True:
+        if watched != session.session_id:
+            watched = session.session_id
+            await ws.send(json.dumps({"watch": [f"session:{watched}", *ASKED]}))
+        told = json.loads(await ws.recv())
+        kinds = told.get("kinds") or ()
+        if f"session:{watched}" in kinds:
+            session.hears = True
+            await session.spawn(session.look())
+        session.tell_asked(kind for kind in ASKED if kind in kinds)
+
+
 async def follow_news(session: "RemoteSession") -> None:
     """Looks at the session whenever the server says so, until it is cancelled.
 
@@ -32,18 +46,12 @@ async def follow_news(session: "RemoteSession") -> None:
             async with ws_connect(
                 session.socket_url("/ws/changes"), **session.socket_options()
             ) as ws:
-                watched = ""
-                while True:
-                    if watched != session.session_id:
-                        watched = session.session_id
-                        wanted = [f"session:{watched}", *ASKED]
-                        await ws.send(json.dumps({"watch": wanted}))
-                    told = json.loads(await ws.recv())
-                    kinds = told.get("kinds") or ()
-                    if f"session:{watched}" in kinds:
-                        session.hears = True
-                        await session.spawn(session.look())
-                    session.tell_asked(kind for kind in ASKED if kind in kinds)
+                try:
+                    await _hear(session, ws)
+                except asyncio.CancelledError:
+                    # Nobody may be there to say goodbye to.
+                    ws.transport.abort()
+                    raise
         except (
             OSError,
             asyncio.TimeoutError,

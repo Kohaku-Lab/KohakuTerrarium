@@ -1,7 +1,8 @@
 """Local times of day, and the rules after which an entry wakes its Gem.
 
 A rule is ``{"kind": "once", "at": <time>}`` or ``{"kind": "daily" | "weekdays" |
-"weekly", "at": "HH:MM"}``, the last one with ``day`` (0 is Monday).
+"weekly" | "monthly", "at": "HH:MM"}``, the last two with their ``days`` (see
+:mod:`kohakuterrarium.utils.days`); a weekly one may have one ``day`` instead (0 is Monday).
 """
 
 import re
@@ -10,19 +11,18 @@ from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo
 
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+from kohakuterrarium.utils.days import WEEKDAYS, Day, falls_on, read_days
+
 WAKE_FORMS = (
     "'in 40m', 'in 2h', 'in 3d', '2026-12-24 09:00', '09:00', 'tomorrow 09:00', "
-    "'daily 08:30', 'weekdays 08:30', 'weekly mon 08:30'"
+    "'daily 08:30', 'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 08:30'"
 )
 _UNITS = {"m": 60, "h": 3600, "d": 86400}
 _IN = re.compile(r"in (\d+(?:\.\d+)?) ?(m|mins?|minutes?|h|hrs?|hours?|d|days?)")
 _TIME = r"([01]?\d|2[0-3]):([0-5]\d)"
 _DATE = re.compile(rf"(\d{{4}})-(\d\d)-(\d\d)[ t]{_TIME}")
 _NEXT = re.compile(rf"(tomorrow )?{_TIME}")
-_EVERY = re.compile(
-    rf"(daily|weekdays|weekly)(?: (mon|tue|wed|thu|fri|sat|sun))? {_TIME}"
-)
+_EVERY = re.compile(rf"(daily|weekdays|weekly|monthly)((?: [a-z]+| \d+)*) {_TIME}")
 _FAR = datetime(9000, 1, 1, tzinfo=timezone.utc).timestamp()
 
 
@@ -101,16 +101,20 @@ def next_by_rule(
         fits = (
             kind == "daily"
             or (kind == "weekdays" and day.weekday() < 5)
-            or (kind == "weekly" and day.weekday() == rule.get("day", 0))
+            or (kind in ("weekly", "monthly") and falls_on(day, _days(rule)))
         )
         at = on_day(day, rule["at"], zone)
         if fits and at > after:
             return at
 
 
+def _days(rule: dict[str, Any]) -> list[Day]:
+    return rule.get("days") or [WEEKDAYS[rule.get("day", 0)]]
+
+
 def parse_wake(text: str, now: float, zone: tzinfo | None) -> dict[str, Any]:
     """The rule for ``text``; a ``ValueError`` names the forms it can have."""
-    text = " ".join(text.lower().split())
+    text = " ".join(text.lower().replace(",", " ").split())
     if found := _IN.fullmatch(text):
         return {"kind": "once", "at": now + float(found[1]) * _UNITS[found[2][0]]}
     if found := _DATE.fullmatch(text):
@@ -127,13 +131,15 @@ def parse_wake(text: str, now: float, zone: tzinfo | None) -> dict[str, Any]:
             return {"kind": "once", "at": on_day(day, clock_time, zone)}
         return {"kind": "once", "at": next_clock_time(clock_time, now, zone)}
     found = _EVERY.fullmatch(text)
-    if found and (found[1] == "weekly") == bool(found[2]):
+    if found and (found[1] in ("weekly", "monthly")) == bool(found[2]):
         rule: dict[str, Any] = {
             "kind": found[1],
             "at": f"{int(found[3]):02}:{found[4]}",
         }
         if found[2]:
-            rule["day"] = DAYS.index(found[2])
+            rule["days"] = days = read_days(found[2])
+            if any((one in WEEKDAYS) != (found[1] == "weekly") for one in days):
+                raise ValueError(f"{text!r} is not a time. Use one of {WAKE_FORMS}")
         return rule
     raise ValueError(f"{text!r} is not a time. Use one of {WAKE_FORMS}")
 
@@ -142,8 +148,8 @@ def say_rule(rule: dict[str, Any], zone: tzinfo | None) -> str:
     """A rule in the words :func:`parse_wake` takes."""
     if rule["kind"] == "once":
         return say_time(rule["at"], zone)
-    day = f" {DAYS[rule.get('day', 0)]}" if rule["kind"] == "weekly" else ""
-    return f"{rule['kind']}{day} {rule['at']}"
+    days = _days(rule) if rule["kind"] in ("weekly", "monthly") else []
+    return " ".join([rule["kind"], *map(str, days), rule["at"]])
 
 
 def say_time(at: float, zone: tzinfo | None) -> str:

@@ -25,6 +25,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from kohakuterrarium.cli.select.select import NavState, RunnableGroup
+from kohakuterrarium.cli.words import say
 
 _MIN_VISIBLE = 5
 # Reserve space for the title, filter, hint, borders, and padding.
@@ -49,7 +50,7 @@ def _render_entry(runnable, selected: bool) -> Text:
     )
     name_style = "bold" if selected else ""
     if runnable.kind == "terrarium":
-        line.append("[team] ", style="magenta")
+        line.append(f"[{say('team')}] ", style="magenta")
     line.append(runnable.name, style=name_style)
     detail = runnable.description
     if runnable.kind == "terrarium" and runnable.members:
@@ -63,16 +64,20 @@ def _render_entry(runnable, selected: bool) -> Text:
     return line
 
 
+def _more(count: int) -> str:
+    return say("{count} more", count=count)
+
+
 def _render(state: NavState, width: int, height: int) -> str:
     """Render picker state to terminal ANSI text."""
     rows = state.rows
     body: list = []
     if not rows:
-        body.append(Text("  no matches", style="dim yellow"))
+        body.append(Text(f"  {say('nothing fits')}", style="dim yellow"))
     else:
         start, end = _viewport(len(rows), state.cursor, height)
         if start > 0:
-            body.append(Text(f"  ↑ {start} more", style="dim bright_black"))
+            body.append(Text(f"  ↑ {_more(start)}", style="dim bright_black"))
         for i in range(start, end):
             row = rows[i]
             selected = i == state.cursor
@@ -87,28 +92,29 @@ def _render(state: NavState, width: int, height: int) -> str:
             else:
                 body.append(_render_entry(row.runnable, selected))
         if end < len(rows):
-            body.append(Text(f"  ↓ {len(rows) - end} more", style="dim bright_black"))
+            body.append(Text(f"  ↓ {_more(len(rows) - end)}", style="dim bright_black"))
 
     filter_line = Text()
-    filter_line.append("  filter: ", style="dim")
+    filter_line.append(f"  {say('search')}: ", style="dim")
     filter_line.append(
-        state.filter or "(type to filter)", style="cyan" if state.filter else "dim"
+        state.filter or say("(type to search)"),
+        style="cyan" if state.filter else "dim",
     )
 
     hint = Text()
     for key, label in (
-        ("↑↓", " move  "),
-        ("←→", " fold  "),
-        ("type", " filter  "),
-        ("enter", " run  "),
-        ("esc", " cancel"),
+        ("↑↓", say("move")),
+        ("←→", say("open and close")),
+        (say("type"), say("search")),
+        ("enter", say("start")),
+        ("esc", say("cancel")),
     ):
         hint.append(key, style="cyan")
-        hint.append(label, style="dim")
+        hint.append(f" {label}  ", style="dim")
 
     panel = Panel(
         Group(*body, Text(""), filter_line, hint),
-        title=Text("Select a creature or terrarium", style="bold magenta"),
+        title=Text(say("Choose a creature or a team"), style="bold magenta"),
         border_style="magenta",
         padding=(0, 1),
         expand=True,

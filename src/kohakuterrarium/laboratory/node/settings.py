@@ -42,7 +42,9 @@ def _parse(raw: Any) -> NodeSettings:
     process = given.get("process")
     process = SEPARATE if process is None else process
     if process not in CHOICES:
-        raise ConfigError(f"node.process is {' or '.join(CHOICES)}, not {process!r}")
+        raise ConfigError(
+            f"node.process is one of {', '.join(CHOICES)}, not {process!r}"
+        )
     minutes = given.get("idle_minutes")
     minutes = IDLE_MINUTES if minutes is None else minutes
     if type(minutes) not in (int, float) or not 0 <= minutes < math.inf:

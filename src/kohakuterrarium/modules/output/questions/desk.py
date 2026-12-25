@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.core.conversation.slips import still_holds
 from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -350,14 +351,18 @@ class QuestionDesk:
         return self._widgets.submit_legacy_reply(said)[0]
 
     def note_message(self) -> None:
-        """Beside a message of the user, name the open questions it may answer."""
-        if found := self.open():
-            asked = [named(one.id, one.spec) for one in found]
-            self._agent.add_slip(
-                may_answer_hint(asked, self.closes_with),
-                source=SOURCE,
-                key=_OPEN,
-            )
+        """Beside a message of the user, name the open questions it may answer.
+
+        A creature reads it once, as long as its context still has it.
+        """
+        found = self.open()
+        if not found:
+            return
+        asked = [named(one.id, one.spec) for one in found]
+        text = may_answer_hint(asked, self.closes_with)
+        messages = self._agent.controller.conversation.get_messages()
+        if self.outside or not still_holds(messages, SOURCE, text):
+            self._agent.add_slip(text, source=SOURCE, key=_OPEN)
 
     def reminders(self, held: Callable[[str], bool]) -> list[Slip]:
         """A slip about the open questions the creature's context does not hold."""
