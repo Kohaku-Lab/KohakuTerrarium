@@ -30,9 +30,7 @@ pub fn navigate_main(app: AppHandle, args: Args) -> bool {
                 "window.dispatchEvent(new CustomEvent('kt:navigate-main',{{detail:{target}}}))"
             ))
             .is_ok();
-        let _ = main.show();
-        let _ = main.unminimize();
-        let _ = main.set_focus();
+        crate::window::show(&main);
         sent
     })
 }

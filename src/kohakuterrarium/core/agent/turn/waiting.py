@@ -12,10 +12,12 @@ from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.pending_input import pending_id_of, stamp_pending_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.session.history.inbound import RESTARTED, SERVICE_BACK
+from kohakuterrarium.session.history.speaker import USER_NAMES
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -41,6 +43,13 @@ def _kind(event: TriggerEvent) -> str:
     return "drive" if event.type.startswith("drive_") else "trigger"
 
 
+def is_from_teammate(event: TriggerEvent) -> bool:
+    """Whether another creature said ``event``, to this one or in a channel."""
+    if _kind(event) == "channel":
+        return (event.context or {}).get("sender") not in USER_NAMES
+    return event.type == EventType.CREATURE_OUTPUT
+
+
 def _is_mail(event: TriggerEvent) -> bool:
     """Whether nobody would send ``event`` again if it were lost in the queue."""
     if event.type in (EventType.STARTUP, EventType.SHUTDOWN):
@@ -64,7 +73,8 @@ def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
 def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
     """Describe one queued event: id, kind, sender, channel and a preview.
 
-    A user message keeps its whole text, so an interface can offer to edit it.
+    A user message keeps its whole text, so an interface can offer to edit it, and one
+    with files has their names as ``files`` and its words alone as ``text``.
     """
     event = env.event
     ctx = event.context or {}
@@ -85,6 +95,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
         "editable": kind == "user"
         and bool(pending_id)
         and isinstance(event.content, str),
+        **(carried(event.content) if kind == "user" else {}),
         **quoted(ctx),
     }
 
@@ -102,6 +113,7 @@ def describe_unsent(entry: dict[str, Any]) -> dict[str, Any]:
         "preview": render_content_text(content),
         "editable": False,
         "unsent": True,
+        **carried(content),
     }
 
 
@@ -150,14 +162,14 @@ class AgentWaitingMixin:
         return [env.event.content for env in (*self._event_inbox.envelopes(), *running)]
 
     def _held_events(self) -> list[EventEnvelope]:
-        """Queued events no turn has taken yet; empty while nothing holds them."""
+        """Queued events no turn has taken yet; while nothing holds them, what is set aside."""
         workspace = getattr(self, "workspace", None)
         held = (
             not self._consumer_resume.is_set()
             or getattr(workspace, "move_boundary", None) is not None
         )
         if not held and getattr(self, "_active_event_run", None) is None:
-            return []
+            return list(self._event_inbox.aside)
         return [
             env
             for env in self._event_inbox.envelopes()

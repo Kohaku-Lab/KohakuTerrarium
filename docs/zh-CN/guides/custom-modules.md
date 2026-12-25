@@ -666,6 +666,25 @@ python_dependencies:
 
 `ScriptedLLM`、`OutputRecorder` 与其他工具见[测试](../dev/testing.md)。
 
+## 让别人也有机会运行
+
+同一个进程里的生物共用一个事件循环。耗时的工作要放在 `await` 后面；会卡住的函数放进线程：
+
+```python
+async def _execute(self, args, **kwargs):
+    found = await asyncio.to_thread(self.index.search, args["query"])
+    return ToolResult(output=found)
+```
+
+模块或插件拖累别人时，KT 会照常继续，并指出是谁、来自哪个包：
+
+| 代码做了什么 | 会怎样 |
+|---|---|
+| 一直运行或睡眠，没有 `await` | 一分钟内超过 3 秒，对话会说是谁让大家等。60 秒后那次调用会被[结束](serving.md#服务器停止响应时)；停在同一个调用里的则是 10 分钟后。 |
+| 输入每次都马上返回 | 会问得慢一点，下一个事件也会等前一个做完。日志会指出它。 |
+| 输出抛出错误 | 对话会说一次；其他输出照样收到全部内容。 |
+| `pre_llm_call` 每次请求都加上同一段文字 | 对话会说一次。模型应该一直有的文字，请用 [`get_prompt_content`](plugins.md)。 |
+
 ## 疑难排解
 
 - **找不到模块。** `module:` 的路径从生物的文件夹算起。不确定时就写绝对路径。

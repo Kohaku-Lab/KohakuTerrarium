@@ -1,0 +1,70 @@
+---
+title: What waits for the user
+summary: The one state that every sign of an open question reads, when each sign appears and when it goes.
+tags:
+  - dev
+  - attention
+---
+
+# What waits for the user
+
+A creature asks before a call, asks a question with the tool `ask`, or has a Drive that stopped and
+needs a decision. Many places show that. All of them read one state, so an answer given in one place
+clears the others.
+
+## The state
+
+1. **The creature holds it.** `WidgetService.open_asks()` has the ids of what it stands still for,
+   `QuestionDesk.listed` every open question, also of a creature that goes on. A question ends there: by an
+   answer from anywhere, when it is withdrawn or replaced, when its time is over, when "never ask again" lets
+   it through, or with its creature.
+2. **The engine tells of it.** `Creature._turn_changed` compares the ids of all that is open, and each
+   change is a `CREATURE_TURN` event. `SessionNews` (`studio/node/sessions/news.py`) hears it from the
+   server's own process, the node process and every worker, and hears of a machine that goes or comes back.
+3. **The server has one list of it.** `GET /api/sessions/open` gives `waiting`, `asks`, `questions` and
+   `stopped_drives` for each session, and `to_decide`, their number. What agents outside KT ask in no session is in
+   `GET /api/symbionts`. A question has the same id everywhere.
+4. **`/ws/changes` says that it changed** (`open_sessions`, `symbionts`), at most twice a second. What no engine
+   event tells (a question of a Symbiont, one declined in a session that sleeps) is said with `tell_asked(service)`.
+
+A client reads the list when it is told, and only without the line on a beat of its own.
+
+## The places
+
+On the page all of them read `useWaiting()` (`features/shell/waiting/useWaiting.js`): the server's list, with the
+questions of the chats that this page follows in the place of their rows. An answer given here counts at once.
+
+| Place | Reads | Appears | Goes |
+|---|---|---|---|
+| Card in the chat | the chat socket: `widget`, `widget_close` | when it is asked; after a reload from the recorded events | stays, and says how it ended |
+| Dock above the input, strip of creatures | `useWaiting` | with the question; when the card is not on the screen | with the question |
+| Rail, pill, Home, History, tabs, lists on a phone | `useWaiting` | in every session, also one that sleeps | with the question |
+| Graph (cards, groups, the button in the head) and Lab | `useWaiting`, over `graph/store/live.js` | while a creature stands still for it | with the question |
+| Title and icon of the page, tray, status bar of VS Code | `useWaiting().count` | for what is not on the screen before the user | with the question |
+| Notification of the page | `useWaiting`, over `waiting/notices.js` | once for each question, when the user is not at the page | with the question, or when it is opened |
+| Web push (KT closed) | the same list, `api/push/watch.py` | when no page of that device is in front | a message takes it away 2 seconds after the question is over |
+| ktui: card and queue | the chat socket, or the engine itself with `kt run` | when it is asked | with the question; the line says how it ended |
+| ktui: other sessions, title | the same list, `builtins/ktui/asked/` | in an attached ktui | with the question |
+| `kt gems` | `gems/view.py::questions`, at the call | while the question of a Gems is open | with the question |
+| Result of a Gems with a question in it: its ring, Discord, Telegram | `Results`, each with the id of its question | when it may ring | counts as opened once the question is over; one that did not ring yet is not sent. A message in a chat app stays, as every message does |
+| An agent outside KT (`kt-link`, `kt mcp-serve`) | `open_questions_of` in the engine, at the call | when it looks, or waits for news | a late answer is told that the question is over |
+| Studio, the two sides of a trial | the engine of the trial, every 2 seconds while it is seen | while the creature stands still | with the question |
+
+## Limits of the state
+
+- **A hidden page** keeps the line only when it shows something outside itself (title, icon, tray, notifications),
+  and then only for the two lists above (`hearHidden` in `serverChanges/feed.js`). The server reads them for it at news,
+  and every 32 seconds without. A phone puts a hidden page to sleep; web push stands in for it.
+- **A machine that is away** cannot be answered. What its creatures ask is left out everywhere and comes back with it. A
+  notification that was sent stays meanwhile.
+- **A stopped session** keeps its open question, and the answer brings the session back. A creature that is removed takes
+  its question with it.
+- **After a restart of KT** an open question of `ask` is there again from the session. A permission belongs to the
+  call that was cut off, and goes with it.
+- **"Never ask again"** given in one process is taken up by the node process within a second
+  (`studio/node/process.py`).
+
+## A new place
+
+Read `useWaiting()` on the page, or the list of open sessions elsewhere. Do not count from the state of a turn, and do not
+start a timer. Whatever asks the user outside an engine calls `tell_asked` when that begins and ends.

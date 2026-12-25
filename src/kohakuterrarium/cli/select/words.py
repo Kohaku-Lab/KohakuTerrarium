@@ -25,8 +25,8 @@ WORDS: Table = {
         "Oder mach deine eigene in {path}",
     ),
     "Choose a creature or a team": (
-        "選一個生物或團隊",
-        "选一个生物或团队",
+        "選一隻生物或一個團隊",
+        "选一只生物或一个团队",
         "クリーチャーかチームを選ぶ",
         "크리처나 팀 고르기",
         "Wähle eine Kreatur oder ein Team",
@@ -82,7 +82,7 @@ WORDS: Table = {
     ),
     "type": (
         "打字",
-        "打字",
+        "输入",
         "入力",
         "입력",
         "tippen",

@@ -128,7 +128,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "in Windows ausgeschaltet (Einstellungen > Apps > Autostart)",
     ),
     "{starts}, running now (process {pid})": (
-        "{starts}，正在執行（行程 {pid}）",
+        "{starts}，正在執行（程序 {pid}）",
         "{starts}，正在运行（进程 {pid}）",
         "{starts}、動作中（プロセス {pid}）",
         "{starts}, 실행 중(프로세스 {pid})",
@@ -212,7 +212,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Jetzt und mit dem Computer starten:",
     ),
     "Follow its log:": (
-        "看它的記錄：",
+        "看它的日誌：",
         "看它的日志：",
         "ログを追うには：",
         "로그 따라 보기:",
@@ -298,7 +298,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Uninstalled: {name}": (
         "已解除安裝：{name}",
         "已卸载：{name}",
-        "削除しました：{name}",
+        "アンインストールしました：{name}",
         "제거했습니다: {name}",
         "Deinstalliert: {name}",
     ),
@@ -331,8 +331,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Der Worker hat aufgehört: {reason}",
     ),
     "The connection to {host} is lost. What runs here goes on.": (
-        "和 {host} 的連線斷了。這裡在跑的會繼續。",
-        "和 {host} 的连接断了。这里在跑的会继续。",
+        "和 {host} 的連線斷了。這裡執行中的會繼續。",
+        "和 {host} 的连接断了。这里运行中的会继续。",
         "{host} との接続が切れました。ここで動いているものは続きます。",
         "{host}와(과)의 연결이 끊겼습니다. 여기서 실행 중인 것은 계속됩니다.",
         "Die Verbindung zu {host} ist weg. Was hier läuft, läuft weiter.",
@@ -403,14 +403,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     "note": (
         "提醒",
         "提醒",
-        "メモ",
+        "注意",
         "참고",
         "Hinweis",
     ),
     "installed": (
         "已安裝",
         "已安装",
-        "あり",
+        "インストール済み",
         "설치됨",
         "installiert",
     ),

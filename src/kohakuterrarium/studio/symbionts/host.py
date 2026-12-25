@@ -93,6 +93,10 @@ class SymbiontHost:
         """Those who are here and can be written to."""
         return [one for one in self._seated.values() if one.is_here]
 
+    def asks(self) -> list[str]:
+        seated = self._seated.values()
+        return [entry["id"] for one in seated for entry in one.questions.open()]
+
     def past(self) -> list[tuple[SymbiontFolder, Symbiont]]:
         return list(self._past.values())
 

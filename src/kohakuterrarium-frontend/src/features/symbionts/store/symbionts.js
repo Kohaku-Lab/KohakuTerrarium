@@ -3,6 +3,7 @@
 import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
+import { keepRemarks } from "@/features/questions/remarks"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
@@ -44,6 +45,7 @@ export const useSymbiontsStore = defineStore("symbionts", {
     async answer(id, question, action, values = {}) {
       try {
         await symbiontsAPI.answer(id, question, action, values)
+        keepRemarks(question, [])
       } catch (error) {
         ElMessage.error(apiErrorDetail(error))
       }

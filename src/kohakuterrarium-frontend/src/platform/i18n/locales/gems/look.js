@@ -64,7 +64,7 @@ export default {
     "gems.look.own": "自己的",
     "gems.look.title": "自己的圖",
     "gems.look.intro":
-      "一張圖就可以開始。可以選一個 zip 檔一次放好全部的圖，也可以在下面一張一張選。",
+      "一張圖就可以開始。全部的圖可以用一個 zip 檔一次選好，也可以在下面一張一張選。",
     "gems.look.zip": "選擇 zip 檔",
     "gems.look.reading": "讀取中…",
     "gems.look.example": "下載範例",
@@ -120,7 +120,7 @@ export default {
     "gems.look.own": "自己的",
     "gems.look.title": "自己的图",
     "gems.look.intro":
-      "一张图就可以开始。可以选一个 zip 文件一次放好全部的图，也可以在下面一张一张选。",
+      "一张图就可以开始。全部的图可以用一个 zip 文件一次选好，也可以在下面一张一张选。",
     "gems.look.zip": "选择 zip 文件",
     "gems.look.reading": "读取中…",
     "gems.look.example": "下载示例",

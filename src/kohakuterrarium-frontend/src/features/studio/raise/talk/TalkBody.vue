@@ -3,11 +3,11 @@
     <div v-if="kind === 'trial' && here?.fault" class="shrink-0 px-4 py-2 flex items-start gap-2 bg-coral/10 kt-text-caption" role="alert" data-test="raise-fault">
       <span class="i-carbon-warning text-coral shrink-0 mt-0.5" />
       <span class="flex-1 min-w-0 [overflow-wrap:anywhere] text-warm-700 dark:text-warm-200">{{ t("raise.talk.fault") }} {{ here.fault }}</span>
-      <button type="button" class="shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend" @click="raised.askKeeper(t('raise.talk.mendText', { fault: here.fault }))">{{ t("raise.talk.mend") }}</button>
+      <button type="button" class="kt-tap-around shrink-0 text-iolite dark:text-iolite-light hover:underline" data-test="raise-mend" @click="raised.askKeeper(t('raise.talk.mendText', { fault: here.fault }))">{{ t("raise.talk.mend") }}</button>
     </div>
     <p v-if="error && here?.session_id" class="shrink-0 px-4 py-2 kt-text-caption text-coral [overflow-wrap:anywhere]" role="alert">{{ error }}</p>
     <div class="flex-1 min-h-0" @focusin="kind === 'trial' && raised.beforeTrying()">
-      <component :is="loadedChat" v-if="here?.session_id" :key="here.session_id" :session-id="here.session_id" :revision="here.revision || ''" :mend-text="kind === 'trial' ? t('raise.talk.mend') : ''" @mend="(notes) => raised.askKeeper(t('raise.talk.mendNotes', { notes }))" />
+      <RaiseChat v-if="here?.session_id" :key="here.session_id" :session-id="here.session_id" :revision="here.revision || ''" :mendable="kind === 'trial'" @mend="(notes) => raised.askKeeper(t('raise.talk.mendNotes', { notes }))" />
       <RaiseStart v-else-if="here" :title="text('title')" :hint="(kind === 'trial' && creature.config.description) || text('hint')" :placeholder="text('placeholder')" :busy="busy" :earlier="here.exists" :error="error" @send="begin" />
     </div>
   </section>
@@ -19,7 +19,7 @@ import { computed, watch } from "vue"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 import { useI18n } from "@/platform/i18n/i18n"
 
-import { loadedChat } from "./loadedChat"
+import RaiseChat from "./RaiseChat.vue"
 import RaiseStart from "./RaiseStart.vue"
 
 /** One of the two conversations of a creature: the box that begins it, or the chat. */

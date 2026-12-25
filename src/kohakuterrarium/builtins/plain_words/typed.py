@@ -2,8 +2,8 @@
 
 WORDS: dict[str, tuple[str, ...]] = {
     "resumed session": (
-        "恢復的工作階段",
-        "恢复的会话",
+        "繼續的工作階段",
+        "继续的会话",
         "再開したセッション",
         "이어서 연 세션",
         "fortgesetzte Sitzung",
@@ -49,7 +49,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     "Type a number (1 to {n}) or a name; enter alone cancels.": (
         "請輸入號碼（1 到 {n}）或名稱；直接按 enter 就取消。",
         "请输入号码（1 到 {n}）或名称；直接按 enter 就取消。",
-        "番号（1〜{n}）か名前を入力してください。enter だけなら中止します。",
+        "番号（1〜{n}）か名前を入力してください。enter だけならキャンセルします。",
         "번호(1~{n})나 이름을 입력하세요. enter만 누르면 취소합니다.",
         "Tippe eine Nummer (1 bis {n}) oder einen Namen; Enter allein bricht ab.",
     ),

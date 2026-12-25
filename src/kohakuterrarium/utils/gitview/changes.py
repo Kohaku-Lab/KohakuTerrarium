@@ -96,9 +96,7 @@ def _track(git: IsolatedGit, paths: list[bytes]) -> None:
     """Add files to the index copy so that a diff reports them."""
     entries = [e for p in paths if (e := _index_entry(git, p)) is not None]
     if entries:
-        git.run(
-            "update-index", "-z", "--index-info", limit=65536, stdin=b"".join(entries)
-        )
+        git.update_index("-z", "--index-info", stdin=b"".join(entries))
 
 
 def _drop_special(git: IsolatedGit) -> bool:
@@ -114,10 +112,7 @@ def _drop_special(git: IsolatedGit) -> bool:
         if not (stat.S_ISREG(mode) or stat.S_ISLNK(mode) or stat.S_ISDIR(mode)):
             special.append(name + b"\0")
     if special:
-        git.run(
-            "update-index", "--force-remove", "-z", "--stdin", limit=65536,
-            stdin=b"".join(special),
-        )  # fmt: skip
+        git.update_index("--force-remove", "-z", "--stdin", stdin=b"".join(special))
     return bool(special)
 
 

@@ -164,7 +164,7 @@ WORDS = {
         "läuft noch: {names}",
     ),
     "exit {code}": (
-        "結束代碼 {code}",
+        "結束碼 {code}",
         "退出码 {code}",
         "終了コード {code}",
         "종료 코드 {code}",
@@ -305,6 +305,20 @@ WORDS = {
         "{file}、ほか {n} ファイル",
         "{file} 외 파일 {n}개",
         "{file}, {n} weitere Datei",
+    ),
+    "{n} file": (
+        "{n} 個檔案",
+        "{n} 个文件",
+        "ファイル {n} 件",
+        "파일 {n}개",
+        "{n} Datei",
+    ),
+    "{n} files": (
+        "{n} 個檔案",
+        "{n} 个文件",
+        "ファイル {n} 件",
+        "파일 {n}개",
+        "{n} Dateien",
     ),
     "{file}, {n} more files": (
         "{file}，還有 {n} 個檔案",
@@ -1598,14 +1612,14 @@ WORDS = {
         "{names} 加入了",
         "{names} が参加しました",
         "{names} 참여함",
-        "{names} ist dabei",
+        "Dazugekommen: {names}",
     ),
     "{names} left": (
         "{names} 離開了",
         "{names} 离开了",
         "{names} が退出しました",
         "{names} 나감",
-        "{names} ist nicht mehr dabei",
+        "Gegangen: {names}",
     ),
     "decision": (
         "決定",
@@ -1667,7 +1681,7 @@ WORDS = {
         "停止 {name}",
         "停止 {name}",
         "{name} を停止",
-        "{name} 멈추기",
-        "{name} stoppen",
+        "{name} 중지",
+        "{name} anhalten",
     ),
 }

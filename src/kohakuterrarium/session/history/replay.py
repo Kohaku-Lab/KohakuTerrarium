@@ -8,7 +8,7 @@ from kohakuterrarium.core.compact.branch import (
 )
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.slips import bind_slip, replay_slip
-from kohakuterrarium.core.jobs.ending import ending_of
+from kohakuterrarium.core.jobs.ending import Ending, ending_of
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT, SEEN_EVENT
@@ -35,6 +35,7 @@ from kohakuterrarium.session.history.told import (
     JOB_TOLD,
     in_call_order,
     place_ahead,
+    tell_uncalled,
     told_message,
     told_once,
 )
@@ -479,6 +480,7 @@ def replay_conversation(
     # Where the messages since the last run begin, and the words that a job runs.
     begun = 0
     running: set[int] = set()
+    endings: dict[int, Ending] = {}
 
     def _flush_text() -> None:
         nonlocal merge_image
@@ -693,7 +695,7 @@ def replay_conversation(
                 )
         elif etype == "tool_result":
             job_id = job_of(evt)
-            content = ending_of(job_id, evt).told()
+            ending = ending_of(job_id, evt)
             result_key = (job_id, evt.get("turn_index"), evt.get("branch_id"))
             provider_id = (
                 provider_ids.get(result_key)
@@ -709,7 +711,7 @@ def replay_conversation(
                     provider_id = next(iter(identity_providers))
             message = {
                 "role": "tool",
-                "content": content,
+                "content": ending.told(),
                 "tool_call_id": evt.get("tool_call_id") or provider_id or job_id,
                 "name": _clean_tool_name(evt),
             }
@@ -719,6 +721,7 @@ def replay_conversation(
                     "result_event_id": evt.get("_source_event_id", evt.get("event_id")),
                     "tool_result_phase": "final",
                 }
+            endings[id(message)] = ending
             messages.append(message)
         elif etype == SLIP_EVENT:
             if include_metadata:
@@ -749,6 +752,7 @@ def replay_conversation(
     _flush_text()
     if as_told:
         in_call_order(messages, running)
+        tell_uncalled(messages, endings)
     return messages
 
 

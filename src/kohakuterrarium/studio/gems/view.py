@@ -31,6 +31,7 @@ def diary_entry(noted: dict[str, Any]) -> dict[str, Any]:
 def row(living: LivingGem) -> dict[str, Any]:
     """One line of the list of Gems: who, what it does now, when it wakes next."""
     gem, state = living.gem, living.gem.state
+    living.desk.note_answers()
     cause = living.next()
     unopened = [r for r in living.folder.results if not r["opened"]]
     return {

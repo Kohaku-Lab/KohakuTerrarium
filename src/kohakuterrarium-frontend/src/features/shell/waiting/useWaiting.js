@@ -43,7 +43,7 @@ function create() {
   const { nameOf } = useSessionNames()
   const tabs = useTabsStore()
   const symbionts = useSymbiontsStore()
-  const { appMode } = useAppMode()
+  const { inStudio } = useAppMode()
   const open = ref(false)
   const targets = shallowRef([])
   const finished = shallowRef({})
@@ -125,7 +125,7 @@ function create() {
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
   // What holds up the session on the screen is asked there.
   const beside = ({ sessionId, scope }) =>
-    appMode.value === "studio" || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
+    inStudio.value || (!tabs.showsSession(scope) && !tabs.showsSession(sessionId))
   const elsewhere = computed(() =>
     all.value.filter((item) => !inSight.value || isPatient(item) || beside(item)),
   )

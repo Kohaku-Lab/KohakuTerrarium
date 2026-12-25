@@ -1,6 +1,7 @@
 """Explicit tool execution bindings shared by agents and tool-only hosts."""
 
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -14,6 +15,7 @@ from kohakuterrarium.modules.tool.doc_mode import (
 )
 from kohakuterrarium.utils.file.guard import FileReadState
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.loop_steps import Part, Tell, in_steps, part
 
 logger = get_logger(__name__)
 
@@ -33,6 +35,11 @@ class ExecutionBinding:
 
 class ExecutorContextMixin:
     """Resolve explicit bindings or the existing live Agent binding."""
+
+    def _init_parts_state(self) -> None:
+        # Hears what the user has to know of a tool from outside KT.
+        self.tell_note: Tell | None = None
+        self._parts: dict[str, Part] = {}
 
     @property
     def _execution_plugins(self):
@@ -86,7 +93,13 @@ class ExecutorContextMixin:
 
     def _run_of(self, tool: Tool) -> Callable[..., Any]:
         """What runs ``tool`` once every plugin hook has seen the arguments."""
-        return tool.execute
+        known = self._parts.get(tool.tool_name)
+        if known is None or known.about is not tool:
+            known = part(tool.tool_name, tool, tell=self.tell_note)
+            if known is None:
+                return tool.execute
+            self._parts[tool.tool_name] = known
+        return partial(in_steps, known, tool.execute)
 
     def _wrap_tool_execute(
         self,

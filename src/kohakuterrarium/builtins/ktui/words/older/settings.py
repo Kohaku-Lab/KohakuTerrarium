@@ -135,8 +135,8 @@ WORDS: dict[str, tuple[str, ...]] = {
         "ein/aus",
     ),
     "This creature has none.": (
-        "這個生物沒有。",
-        "这个生物没有。",
+        "這隻生物沒有。",
+        "这只生物没有。",
         "このクリーチャーにはありません。",
         "이 크리처에는 없습니다.",
         "Diese Kreatur hat keine.",
@@ -290,7 +290,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The name stays: delete the provider and add a new one.": (
         "名稱不能改：請刪掉這個供應商，再新增一個。",
-        "名称不能改：请删掉这个供应商，再新增一个。",
+        "名称不能改：请删掉这个供应商，再添加一个。",
         "名前は変えられません。プロバイダーを削除して新しく追加してください。",
         "이름은 바꿀 수 없습니다. 제공자를 지우고 새로 추가하세요.",
         "Der Name bleibt: Lösche den Anbieter und füge einen neuen hinzu.",

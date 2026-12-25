@@ -31,7 +31,7 @@
     <div v-if="modelValue.length" class="flex flex-wrap gap-1">
       <span v-for="name in modelValue" :key="name" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light kt-text-caption font-mono">
         {{ name }}
-        <button class="text-iolite/70 hover:text-coral" @click="toggle(name)">
+        <button class="kt-tap-around text-iolite/70 hover:text-coral" @click="toggle(name)">
           <div class="i-carbon-close kt-text-caption" />
         </button>
       </span>

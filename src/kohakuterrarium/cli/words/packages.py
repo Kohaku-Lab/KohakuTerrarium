@@ -236,7 +236,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "prompts": ("提示詞", "提示词", "プロンプト", "프롬프트", "Prompts"),
     "templates": ("範本", "模板", "テンプレート", "템플릿", "Vorlagen"),
-    "stickers": ("貼圖", "贴图", "スタンプ", "스티커", "Sticker"),
+    "stickers": ("貼圖", "贴纸", "スタンプ", "스티커", "Sticker"),
     "chat_apps": (
         "聊天軟體",
         "聊天软件",

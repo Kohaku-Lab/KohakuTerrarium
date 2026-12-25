@@ -15,8 +15,8 @@
       <button v-if="ending" type="button" class="kt-question-tool" :title="t('chat.widget.minimize')" :aria-label="t('chat.widget.minimize')" @click="unfolded = false"><span class="i-carbon-chevron-up" /></button>
     </header>
     <p class="m-0 mt-0.5 mb-2 ml-6 kt-text-caption" :class="!ending && spec.wait !== false ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500'" data-test="question-state">{{ state }}</p>
-    <QuestionText :spec="spec"><ShownList :items="ending ? shown : shown.filter((item) => !item.option)" @open="open" /></QuestionText>
-    <QuestionAnswer v-if="!ending && !away && !page?.reading" :id="widget.id" class="mt-3" pictures :spec="spec" @open="open" @answer="(action, values) => props.host.send(action, values)" />
+    <QuestionText :spec="spec"><ShownList :items="ending ? shown : shown.filter((item) => !item.option)" :version="leaves" @open="open" /></QuestionText>
+    <QuestionAnswer v-if="answerable" :id="widget.id" class="mt-3" pictures :spec="spec" @open="open" @answer="(action, values) => props.host.send(action, values)" />
     <AnswerGiven v-else-if="ending" class="mt-3" :spec="spec" :resolution="resolution" />
   </article>
 </template>
@@ -27,7 +27,7 @@ import { computed, ref, useId } from "vue"
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"
-import { allShown, endOf } from "@/features/questions/model"
+import { allShown, endOf, hasParts } from "@/features/questions/model"
 import { useQuestionHost } from "@/features/questions/questionHost"
 import ShownList from "@/features/questions/shown/ShownList.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -47,6 +47,8 @@ const resolution = computed(() => props.widget.resolution || {})
 const away = computed(() => resolution.value.awayAt || "")
 const ending = computed(() => endOf(spec.value, resolution.value, t))
 const shown = computed(() => allShown(spec.value))
+const answerable = computed(() => !ending.value && !away.value && !page?.reading)
+const leaves = computed(() => (answerable.value && hasParts(spec.value) ? props.widget.id : ""))
 const canOpen = computed(() => shown.value.some((item) => item.kind === "file"))
 const mark = computed(() => {
   const { repliedActionId, ended, waits } = resolution.value

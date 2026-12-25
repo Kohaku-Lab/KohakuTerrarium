@@ -238,9 +238,9 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   )
   const isAtWork = (member) =>
     isCreatureBusy(chat, member.key) && !asks.value.some((ask) => ask.who === member.name)
+  const atWork = computed(() => (channel.value ? people.members.value.filter(isAtWork) : []))
   const workingLine = computed(() => {
-    if (!channel.value) return ""
-    const names = people.members.value.filter(isAtWork).map((member) => member.name)
+    const names = atWork.value.map((member) => member.name)
     if (!names.length) return ""
     const shown = names.slice(0, NAMES_WORKING).join(t("room.and"))
     const more = names.length - NAMES_WORKING
@@ -248,6 +248,13 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
       ? t("room.workingMore", { names: shown, n: more })
       : t("room.working", { names: shown })
   })
+  async function stopTeam() {
+    try {
+      await rooms.stopTeam(ctx.sessionId.value, channel.value)
+    } catch (error) {
+      notes.push({ level: "error", title: apiErrorDetail(error) })
+    }
+  }
   // The user's last message when nobody in the channel takes it.
   const unheard = computed(() => {
     const last = rows.value.at(-1)
@@ -280,6 +287,8 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
     insertName: (name) => composer?.insertName(name),
     asks,
     workingLine,
+    teamWorks: computed(() => atWork.value.length > 0),
+    stopTeam,
     /** The working member that `name` calls, to stop it. */
     workerNamed: (name) =>
       people.members.value.find(

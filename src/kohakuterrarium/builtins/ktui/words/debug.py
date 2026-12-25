@@ -254,5 +254,5 @@ WORDS = {
         "하위 에이전트 수치 {n}개",
         "{n} Sub-Agent-Werte",
     ),
-    "exit code": ("結束代碼", "退出码", "終了コード", "종료 코드", "Exit-Code"),
+    "exit code": ("結束碼", "退出码", "終了コード", "종료 코드", "Exit-Code"),
 }

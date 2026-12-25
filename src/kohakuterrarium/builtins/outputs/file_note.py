@@ -11,6 +11,7 @@ from kohakuterrarium.session.file_note import (
     PICTURE_LEFT_OUT,
     away_times,
     other_branch,
+    part_named,
 )
 from kohakuterrarium.utils.language import system_language
 
@@ -55,7 +56,8 @@ LITTLE_ROOM = "{program} gives {model} only {room} tokens of context. KT leaves 
 LESS_ROOM = "{program} gives {model} only {room} of the {most} tokens of context it can have. KT leaves out what does not fit, so the creature knows less at a time. This gives it more: {setting}"
 AS_TEXT = "{model} takes no tool calls where it runs, so KT has it write them as text. That works less well than with a model that takes them."
 
-REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything. A long text is better kept in a file, which the creature reads in parts."
+REQUEST_CUT = "The last request was about {size} tokens, and {program} gives {model} only {room}. It leaves out the rest without saying so, so the model has not read everything."
+LONG_MESSAGE = "This message is about {size} tokens, too much at once for the {room} tokens of context that {model} has. The creature gets its beginning, its end and the place of a file with all of it, which it can read in parts."
 
 
 def _away(note: Mapping[str, Any]) -> Iterator[str]:
@@ -225,16 +227,36 @@ def file_note_line(note: Mapping[str, Any]) -> str:
             sizes = {key: f"{note[key]:,}" for key in ("size", "room")}
             named = {key: note[key] for key in ("program", "model")}
             said = [say(REQUEST_CUT, **named, **sizes)]
+        case "long_message":
+            sizes = {key: f"{note[key]:,}" for key in ("size", "room")}
+            said = [say(LONG_MESSAGE, model=note["model"], **sizes)]
         case "calls_as_text":
             said = [say(AS_TEXT, model=note["model"])]
         case "key_missing":
             said = [_without_key(note)]
         case "plugin_failed":
             line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
-            said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]
+            plugin = part_named(note, hook=False)
+            said = [say(line, plugin=plugin, hook=note["hook"]), note["error"]]
         case "call_unchecked":
             line = "The plugin “{plugin}” failed, so this call of {tool} went on without its check."
-            said = [say(line, plugin=note["plugin"], tool=note["tool"]), note["error"]]
+            plugin = part_named(note, hook=False)
+            said = [say(line, plugin=plugin, tool=note["tool"]), note["error"]]
+        case "held_up":
+            line = (
+                "“{part}” held up everything else in KT for {seconds} s within a minute. "
+                "Its author can change that: long work belongs behind `await`."
+            )
+            said = [say(line, part=part_named(note), seconds=note["seconds"])]
+        case "output_failed":
+            line = "The output “{part}” failed, so something is missing there."
+            said = [say(line, part=part_named(note)), note["error"]]
+        case "text_repeated":
+            line = (
+                "The plugin “{part}” gives the model the same text again with every "
+                "request, which costs more each time."
+            )
+            said = [say(line, part=part_named(note))]
         case _:
             parts = [
                 many(note[key], *words)

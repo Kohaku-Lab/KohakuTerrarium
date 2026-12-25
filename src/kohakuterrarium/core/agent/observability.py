@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
+from kohakuterrarium.core.agent.part_notes import teller, tell_or_keep
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
@@ -14,11 +14,8 @@ from kohakuterrarium.core.memory.model import (
 )
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.core.memory.team.notes import TeamNotes
-from kohakuterrarium.session.file_note import (
-    CALL_UNCHECKED,
-    PLUGIN_FAILED,
-    file_note_text,
-)
+from kohakuterrarium.packages.installed.at_fault import package_of
+from kohakuterrarium.session.file_note import CALL_UNCHECKED, PLUGIN_FAILED
 from kohakuterrarium.core.shown_name import shown_name as shown_name
 from kohakuterrarium.utils.logging import get_logger
 
@@ -201,11 +198,11 @@ def wire_plugin_failures(agent: Any) -> None:
         note = {"kind": PLUGIN_FAILED, "plugin": plugin, "hook": hook, "error": error}
         if unchecked is not None:
             note |= {"kind": CALL_UNCHECKED, "tool": unchecked}
-        if agent._consumer_task is not None:
-            tell_note(agent.output_router, note)
-        elif (text := file_note_text(note)) not in agent.config_notes:
-            agent.config_notes.append(text)
+        if package := package_of(agent.plugins.get_plugin(plugin)):
+            note["package"] = package
+        tell_or_keep(agent, note)
 
+    agent.plugins.tell_note = teller(agent)
     agent.plugins.set_failure_callback(_tell)
 
 

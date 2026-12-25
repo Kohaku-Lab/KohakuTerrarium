@@ -20,11 +20,12 @@ page: change the table with them.
 | --- | --- |
 | the page | `src/kohakuterrarium-frontend/src/platform/i18n/locales/` |
 | the page of a session | `src/kohakuterrarium-frontend/src/features/session/model/strings/` |
-| ktui | `src/kohakuterrarium/builtins/ktui/words/` |
+| ktui | `src/kohakuterrarium/builtins/ktui/words/`, the older front ends in its `older/` |
 | the plain terminal, the notes of a session | `src/kohakuterrarium/builtins/plain_words/` |
 | slash commands | `src/kohakuterrarium/builtins/command_words/` |
 | tools and plugins in Settings | `src/kohakuterrarium/builtins/module_words/` |
 | `kt` and its help | `src/kohakuterrarium/cli/words/`, `cli/select/words.py`, `cli/installs_words.py`, `cli/gem/words/`, `core/config/words/` |
+| what every surface says of a session or a package | `src/kohakuterrarium/session/open_words.py`, `packages/installed/newer_words.py` |
 | the VS Code extension | `extensions/vscode/l10n/`, `extensions/vscode/package.nls*.json` |
 
 On the Python side the English sentence is the key of its translations: who changes it changes it where it is said too.
@@ -48,12 +49,18 @@ those of Taiwan and of the mainland, not one text converted.
 | session | 工作階段 | 会话 |
 | Pearl | 珍珠 | 珍珠 |
 | Drive | 驅力 | 驱力 |
-| Symbiont | 共生者 | 共生者 |
+| Symbiont, outside agent | 共生者、外面的 agent | 共生者、外面的 Agent |
 | channel, wire | 頻道、接線 | 频道、接线 |
 | graph | 關係圖 | 关系图 |
 | to spawn | 衍生 | 派生 |
 | branch of a conversation | 分支 | 分支 |
 | turn | 輪 | 轮 |
+| to resume a session | 繼續 | 继续 |
+| to come back by itself, to recover | 恢復 | 恢复 |
+| to pin, to hide | 釘選、隱藏 | 置顶、隐藏 |
+| decision (in a channel) | 決定 | 决定 |
+| notification | 通知 | 通知 |
+| sticker | 貼圖 | 贴纸 |
 | provider | 供應商 | 供应商 |
 | machine, worker | 機器、工作機器 | 机器、工作机器 |
 | away | 不在線 | 不在线 |
@@ -92,9 +99,11 @@ beside code. Long vowels are written (フォルダー, サーバー, ブラウ�
 | cancel (a dialog), take back (a Drive, an invitation) | キャンセル、取り消す |
 | working folder, workspace | 作業フォルダー、ワークスペース |
 | memory, note, history | メモリ、ノート、履歴 |
+| remark (on finished work) | 指摘 |
 | to compact, context | 圧縮、コンテキスト |
 | sub-agent, trigger, tool, plugin | サブエージェント、トリガー、ツール、プラグイン |
 | sticker, look | スタンプ、見た目 |
+| notification, decision (in a channel) | 通知、決定事項 |
 | default | 既定 |
 
 ## Korean
@@ -126,6 +135,7 @@ be told apart from a creature. Creatures are counted with 마리. After a placeh
 | sub-agent, trigger, tool, plugin | 하위 에이전트, 트리거, 도구, 플러그인 |
 | limit | 한도 |
 | sticker, look | 스티커, 모습 |
+| notification, decision (in a channel) | 알림, 결정 |
 | to refresh | 새로고침 |
 
 ## German
@@ -158,6 +168,7 @@ The user is du, in small letters, never Sie. Buttons are infinitives (Speichern)
 | to compact, context | verdichten, der Kontext |
 | sub-agent, trigger, tool, plugin | der Sub-Agent, der Trigger, das Werkzeug, das Plugin |
 | token | das Token, die Tokens |
-| job, user | die Aufgabe, der Nutzer |
+| job, user, user name | die Aufgabe, der Nutzer, der Nutzername |
+| notification | die Benachrichtigung |
 | reasoning effort | der Denkaufwand |
 | to refresh | neu laden |

@@ -233,6 +233,12 @@ class SessionReadView:
                 return
             yield key_text(key), value
 
+    def channel_names(self) -> list[str]:
+        """The channels something was said in."""
+        vault = self._table("channels")
+        keys = scan_keys(vault, None) if vault is not None else ()
+        return sorted({key_text(key).rpartition(":m")[0] for key in keys})
+
     def load_meta(self, *, discover_agents: bool = True) -> dict[str, Any]:
         meta = dict(self.items("meta"))
         known = list(meta.get("agents") or [])
