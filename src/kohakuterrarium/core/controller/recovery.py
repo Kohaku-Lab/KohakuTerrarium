@@ -57,9 +57,9 @@ async def chat_with_recovery(
             request.begun()
 
     reports = reports or CallReports(output_router)
-    request = asks() if asks is not None else None
     with session_media_scope(media_session_path), under(limits):
         stream = llm.chat(messages, **kwargs)
+    request = asks() if asks is not None else None
     try:
         while True:
             with (
