@@ -91,7 +91,7 @@ async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine
 /goal assign <id> <creature>
 ```
 
-`/goal` 用你的身分做事，不是外掛或生物的身分。它自己不存任何東西，每次 `show` 和 `list` 看到的都是現在的狀態。不寫 id 時指這隻生物最近那一個；要指別的就寫 id。`/goal set` 一定建新的；不寫動作、直接寫一句話也一樣：`/goal 讓測試全部通過`。
+`/goal` 用你的身分做事，不是外掛或生物的身分，指令的文字裡也不能指定身分。它自己不存任何東西，每次 `show` 和 `list` 看到的都是現在的狀態。不寫 id 時指這隻生物最近那一個；要指別的就寫 id。`/goal set` 一定建新的；不寫動作、直接寫一句話也一樣：`/goal 讓測試全部通過`。
 
 `/goal set` 預設 `autonomy=continue_when_ready`：生物自己一直做到達成。寫 `autonomy=manual` 時現在做一輪，之後每次 `/goal resume` 再做一輪。`/goal list` 列同一張圖裡所有沒結束的 Drive，也寫交給了誰，所以交給別隻的也看得到。`/goal resume` 讓暫停、等待或受阻的繼續並馬上做一輪；加 id 也能重新開始取消掉的，原本內容都在。已經有其他 Drive 時建新的會順便告訴你。每隻生物能同時進行的數量有上限，到了會請你先暫停或取消一個。
 
@@ -157,7 +157,7 @@ Drive 變成等待（`waiting`）就停。只有設了 `not_before` 或 `depende
 - **`user_confirm`**：只有你說完成才算。生物提出後停下等你，網頁出現這個提議，按**接受**或**退回**；也可以打 `/goal complete`。退回後 Drive 變受阻，要有人讓它繼續。想自己把關用這個。
 - **`verifier`**：提出一定要附證據，沒有不收。
 
-KT 不判斷目標是否真的達成，只查提出的人能不能提、有沒有照規則。暫停中的 Drive 也能直接完成，不用先繼續。
+KT 不判斷目標是否真的達成，只查提出的人能不能提、有沒有照規則。暫停中的 Drive 也能直接完成，不用先繼續，完成它也不會讓它重新開始或多跑一輪。`/goal complete` 沒寫 id 時，指這隻生物最新的那個進行中或暫停中的 Drive。
 
 ## 沒有進展時會越等越久
 
@@ -226,5 +226,6 @@ KT 不叫生物直接重做。某步驟絕對不能做兩次（例如付款）�
 
 - [Drive 的概念](../concepts/multi-agent/drive.md)：Drive 怎麼運作。
 - [從 Python 使用 Drive](programmatic-drive.md)：工具和 API。
+- [Drive 身分的修復](drive-identity-recovery.md)：停止對話時有什麼保證，以及怎麼保守地修好已經失聯的 Drive。
 - 原始碼：`kohakuterrarium.terrarium.drive.goal` 的 `GoalDriveRegistration`，和 `kohakuterrarium.terrarium.drive.goal_plugin` 的 `GoalPlugin`。
 - [設定檔參考](../reference/configuration.md)：在 `drive-settings.yaml` 打開或關掉註冊項。
