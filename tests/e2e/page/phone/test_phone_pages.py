@@ -111,6 +111,16 @@ INSIDE = {
 }
 
 
+# The controls of the bar at the bottom that are not whole on the screen.
+CUT_OFF = """() => [...document.querySelectorAll("[data-test=touch-nav] button")]
+  .filter((one) => {
+    const { top, left, right, bottom } = one.getBoundingClientRect()
+    return top < 0 || left < 0 || right > innerWidth + 1 || bottom > innerHeight + 1
+  })
+  .map((one) => one.dataset.test)"""
+ZOOM = "document.documentElement.currentCSSZoom"
+
+
 def test_the_pages_of_the_phone(tmp_path, browser):
     script = [
         {
@@ -302,4 +312,32 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         heading = page.locator("[data-test=lab-touch] h2").first
         assert heading.locator("span").inner_text() == "1"
         context.close()
+
+        # A page the user made larger ends where the screen ends, and can be made smaller again.
+        for zoom in (1.5, 2):
+            context = browser.new_context(
+                viewport={"width": 390, "height": 800},
+                locale="de-DE",
+                **SCREENS["finger"],
+            )
+            page = context.new_page()
+            page.goto(server.url)
+            page.evaluate(
+                "(zoom) => localStorage.setItem('kt-mobile-zoom', zoom)", zoom
+            )
+            page.goto(f"{server.url}/?open=history")
+            page.locator("[data-test=history-headline]:visible").first.wait_for(
+                timeout=SHOWN
+            )
+            assert page.evaluate(ZOOM) == zoom
+            assert page.evaluate(CUT_OFF) == []
+            page.locator("[data-test=touch-nav-settings]").tap()
+            page.locator("[data-test=settings-host]:visible").wait_for(timeout=SHOWN)
+            page.goto(f"{server.url}/?open=settings/appearance")
+            usual = page.locator("[data-place=display] button:has(.i-carbon-reset)")
+            usual.wait_for(timeout=SHOWN)
+            assert not page.evaluate(STICKS_OUT, False)
+            usual.tap()
+            page.wait_for_function(f"{ZOOM} === 1", timeout=SHOWN)
+            context.close()
     market.close()

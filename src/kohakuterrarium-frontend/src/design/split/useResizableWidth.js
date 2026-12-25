@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, ref } from "vue"
 
 import { holdPointer } from "@/design/dom/holdPointer"
 import { sideGrip } from "@/design/split/gripKeys"
+import { ownPx } from "@/platform/device/pageZoom"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 export function useResizableWidth({ key, min, max, initial, edge = "right" }) {
@@ -33,7 +34,9 @@ export function useResizableWidth({ key, min, max, initial, edge = "right" }) {
     dragging.value = true
     letGo = holdPointer(e, {
       move(ev) {
-        width.value = clamp(edge === "left" ? rect.right - ev.clientX : ev.clientX - rect.left)
+        width.value = clamp(
+          ownPx(edge === "left" ? rect.right - ev.clientX : ev.clientX - rect.left),
+        )
       },
       end() {
         dragging.value = false

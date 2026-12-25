@@ -163,6 +163,24 @@ feature 互相 import。如果要顯示排在後面的 feature 的某個部分�
 `useNarrow(element, rem)`；會自己收起的側欄用 `useSidePanel`。帶 `kt-pane` 的頁面把對話框和選單放到 `body`：較舊的瀏覽器會把
 `position: fixed` 放在窗格裡面。
 
+## 使用者放大的頁面
+
+整頁的大小是 `<html>` 上的 `zoom`（`platform/device/pageZoom.js`）。瀏覽器仍然用螢幕去量 `vh`、`vw`、安全區域和
+`@media`，量完才放大，所以 1.5 倍時 `100dvh` 會超出螢幕下緣半個螢幕。因此所有樣式都照沒有縮放的樣子寫，由建置改成用頁面去量
+（`scripts/postcss-page-screen.mjs`，Element Plus 和 class 也包含在內）：
+
+| 寫的 | 建出來的 |
+| --- | --- |
+| `60dvh`、`90vw` | `calc(60 * var(--kt-vh))`、`calc(90 * var(--kt-vw))` |
+| `env(safe-area-inset-top)` | 同一個值，除以 `--kt-zoom` |
+| `@media (max-width: …)` | `@container kt-screen (…)`，這個容器就是 `<html>` |
+
+- 寫在程式裡或對話框 `width` 裡的大小，建置看不到：那裡用 `%`、`ownScreen()`，或 `/ var(--kt-zoom, 1)`。漏掉的由
+  `pageScreen.test.js` 找出來。
+- `innerWidth`、`clientX`、`getBoundingClientRect()` 是螢幕的像素，樣式是頁面的像素：用 `ownPx()` 和 `ownRect()` 換算。
+- `useShellKind` 依頁面實際有的空間決定版面。手機和桌面各有一個大小，用哪一個（`phoneSized`）只看螢幕，否則這個選擇會改變它自己。
+- 手機放到 2 倍時只剩大約 190 px。列在那裡會換行，底部那一列則拿掉名稱，讓所有按鈕都看得到（`useWordsFit`）。
+
 ## 頁面的對齊線
 
 對齊看的是畫出來的東西，不是按鈕看不見的空白：圖示的筆畫對齊上面文字的第一個字。手機上每個頁面左右各有一條 16 px 的線。

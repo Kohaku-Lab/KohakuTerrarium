@@ -40,7 +40,7 @@ export function useKeyboardShortcuts() {
 
     if (e.shiftKey && (e.key === ")" || e.key === "0")) {
       e.preventDefault()
-      theme.setZoom(theme._isMobile ? DEFAULT_MOBILE_ZOOM : DEFAULT_DESKTOP_ZOOM)
+      theme.setZoom(theme.sizedForPhone ? DEFAULT_MOBILE_ZOOM : DEFAULT_DESKTOP_ZOOM)
       return
     }
   }

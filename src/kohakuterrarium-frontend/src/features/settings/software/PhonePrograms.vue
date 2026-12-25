@@ -3,7 +3,7 @@
     <SettingsRow :title="t('phonePrograms.title')" :hint="names">
       <KButton size="sm" icon="i-carbon-document" data-test="phone-programs-show" @click="open = true">{{ t("phonePrograms.show") }}</KButton>
     </SettingsRow>
-    <el-dialog v-model="open" :title="t('phonePrograms.title')" width="min(42rem, calc(100vw - 2rem))" align-center append-to-body>
+    <el-dialog v-model="open" :title="t('phonePrograms.title')" width="min(42rem, calc(100% - 2rem))" align-center append-to-body>
       <div class="flex flex-col gap-3" data-test="phone-programs-texts">
         <p class="m-0 kt-text-body text-warm-600 dark:text-warm-300">
           {{ t("phonePrograms.source", { file: SOURCES }) }}

@@ -19,7 +19,7 @@
         <span class="w-5 shrink-0 flex justify-center">
           <CreatureMark :state="row.mark" />
         </span>
-        <LookFace v-if="row.creature?.look" :id="row.creature.look" :size="30" class="shrink-0" />
+        <LookFace v-if="row.creature?.look" :id="row.creature.look" :size="30" class="shrink-0 max-[239px]:!hidden" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px]" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'"
             ><span class="truncate" :class="row.active ? 'font-semibold' : ''">{{ row.name }}</span
@@ -49,15 +49,15 @@
     </div>
 
     <h3 class="m-0" :class="HEAD">{{ t("touch.session.tools") }}</h3>
-    <div class="grid grid-cols-2 gap-2 px-3.5">
+    <div class="grid grid-cols-2 max-[299px]:grid-cols-1 gap-2 px-3.5">
       <button v-for="tool in tools" :key="tool.id" type="button" class="kt-v2-canvas kt-v2-line min-w-0 min-h-12 px-3 border rounded-xl flex items-center gap-2.5 text-left text-[15px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`inside-tool-${tool.id}`" :data-control="{ graph: graph ? null : 'session.graph', canvas: 'session.canvas' }[tool.id]" @click="openTool(tool)">
         <span :class="tool.icon" class="text-[17px] text-warm-500 shrink-0" /><span class="flex-1 min-w-0 truncate">{{ tool.label }}</span
         ><span v-if="tool.count" class="shrink-0 font-mono text-[13px] text-warm-500">{{ tool.count }}</span>
       </button>
     </div>
 
-    <div class="kt-v2-line mt-3 min-h-[52px] flex items-center gap-3 px-4 border-t text-[15.5px] text-warm-800 dark:text-warm-100" data-test="inside-text-size">
-      <span class="i-carbon-text-scale w-5 text-[17px] shrink-0" /><span class="flex-1 min-w-0">{{ t("textSize.of", { place: t("textSize.place.chat") }) }}</span
+    <div class="kt-v2-line mt-3 min-h-[52px] flex flex-wrap items-center gap-x-3 px-4 border-t text-[15.5px] text-warm-800 dark:text-warm-100" data-test="inside-text-size">
+      <span class="i-carbon-text-scale w-5 text-[17px] shrink-0" /><span class="flex-1 min-w-0 basis-22">{{ t("textSize.of", { place: t("textSize.place.chat") }) }}</span
       ><TextSizeSteps place="chat" />
     </div>
 
