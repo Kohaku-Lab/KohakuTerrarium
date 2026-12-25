@@ -98,10 +98,17 @@ async def test_the_page_can_say_which_address_a_machine_that_left_still_knows(tm
         assert [one["address"] for one in former] == [f"ws://{OLD}:{port}"]
         assert abs(former[0]["until"] - time.time()) < 60
         # The page is told of the next change without being loaded again.
-        network.lost, network.found, version = {NEW}, OLD, joining.version
-        await wait_until(lambda: joining.version > version, timeout=10)
-        former = joining.overview()["former_addresses"]
-        assert [one["address"] for one in former][1:] == [f"ws://[{NEW}]:{port}"]
+        network.lost, network.found = {NEW}, OLD
+        read, shown = joining.version, former
+
+        def page() -> list[str]:
+            """What a page shows that reads again whenever it is told to."""
+            nonlocal read, shown
+            if joining.version != read:
+                read, shown = joining.version, joining.overview()["former_addresses"]
+            return [one["address"] for one in shown]
+
+        await wait_until(lambda: page()[1:] == [f"ws://[{NEW}]:{port}"], timeout=10)
 
 
 async def test_a_start_goes_on_where_the_network_is_not_there_yet(tmp_path):

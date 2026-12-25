@@ -3699,6 +3699,7 @@ async def _what_all_sessions_have(app: App) -> None:
     await _until(lambda: "b open in the browser" not in screen(), "it closed")
     await _type(app, "/sessions")
     await _until(lambda: "enter: rename, pin, hide" in screen(), "the saved sessions")
+    await _until(lambda: "Question 0." in _picked_from(app), "the other session")
     assert "Is this brief?" not in _picked_from(app), "the one that is open is left out"
     app.inject({"key": "enter"})
     await _until(lambda: "‹ back" in screen(), "what can be done with it")

@@ -213,9 +213,8 @@ async def test_a_hook_before_a_call_may_start_a_child_agent(tmp_path):
         agent.attach_session_store(store)
         await run_pre_tool_dispatch(agent, ToolCallEvent("bash", {}, ""))
         assert plugin.child.config.name == "helper"
-        (event,) = [
-            e for e in store.get_events("host") if e["type"] == "agent_attached"
-        ]
+        events = await store.run(store.get_events, "host")
+        (event,) = [e for e in events if e["type"] == "agent_attached"]
         assert event["attached_by"] == "plugin:child"
     finally:
         store.close()

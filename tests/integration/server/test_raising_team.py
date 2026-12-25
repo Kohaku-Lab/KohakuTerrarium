@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 import yaml
 
+from kohakuterrarium.session.files import newest_sessions, normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
 from kohakuterrarium.testing.llm import ScriptEntry
@@ -280,9 +281,8 @@ def test_a_team_that_took_its_files_again_is_the_one_they_start(team):
             one for one in team.ask("GET", "/trials")["trials"] if one["now"] is True
         ]
         team.ask("POST", "/start-over", kind="trial")
-        beside = ("-wal", "-shm")
-        files = page.kept.glob(f"{row['session']}.kohakutr*")
-        return next(one for one in files if not one.name.endswith(beside))
+        files = {normalize_session_stem(one): one for one in newest_sessions(page.kept)}
+        return files[row["session"]]
 
     write(member("heron", privileged=True), member("crab"), water={"description": "W"})
     team.tell("crab", "Who are you?")
