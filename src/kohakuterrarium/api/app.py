@@ -130,8 +130,8 @@ from kohakuterrarium.api.routes.identity import (
 from kohakuterrarium.api.routes.identity import settings as identity_settings
 from kohakuterrarium.api.routes.identity import logs as identity_logs
 from kohakuterrarium.api.routes.identity import node as identity_node
-from kohakuterrarium.api.routes.identity.rules import attention as identity_attention
-from kohakuterrarium.api.routes.identity.rules import spawn as identity_spawn
+from kohakuterrarium.api.routes.identity.teams import attention as identity_attention
+from kohakuterrarium.api.routes.identity.teams import spawn as identity_spawn
 from kohakuterrarium.api.routes.identity import (
     module_defaults as identity_module_defaults,
 )

@@ -41,6 +41,12 @@ its own last message there or before it left the channel. `will_join` notes what
 one that wires it knows; the host sends a machine the messages of the others with it
 (`multi_node/earlier.py`).
 
+## Who reads it too
+
+Under a message that names nobody, each creature that reads it at once finds the names of
+the others that do ("scout and writer read this now too"). One that reads alone, or later,
+finds nothing (`also_read_by` in `stamp.py`, `channel_text.py`).
+
 ## Somebody waits for it
 
 A creature whose creator still waits for its answer has nothing else to do between two

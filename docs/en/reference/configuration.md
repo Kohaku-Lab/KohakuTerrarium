@@ -943,7 +943,7 @@ little later.
 | names somebody with `@name`, or answers a message | those named, and whose message it answers |
 | has `@all` | everyone |
 | of the user, to nobody | those in the conversation: they wrote in the channel within their last 3 turns. Without any, everyone |
-| of a creature, to nobody | the only other listener. Where several listen, nobody. The `root` of a recipe, which listens to every channel, does not count beside another |
+| of a creature, to nobody | the only other listener. Where several listen, nobody. The `root` of a recipe, which listens to every channel, does not count beside another. While a creature still owes the one that spawned it an answer, that one reads it too |
 
 A creature reads what waits for it when the channel has been quiet for 60 seconds
 or 10 messages wait, but not sooner than 3 minutes after it did so last. A turn

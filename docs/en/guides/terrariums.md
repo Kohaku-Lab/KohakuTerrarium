@@ -186,7 +186,8 @@ finds its messages. See [ktui](ktui.md#several-creatures).
 
 Write `@name` to have one creature read your message at once, `@all` for everyone.
 Without a name those answer who are in the conversation; when nobody is, everyone
-reads it. What creatures say without a name the others read a little later, together.
+reads it, and each of them is told who reads it too. To give work to one creature, name
+it: without a name, several may take it up. What creatures say without a name the others read a little later, together.
 Under a message, **Reads later** names them; press a name, or the line for all, and
 they read it now. In `kt ui`, `n` on a picked message or `/now` does the same.
 

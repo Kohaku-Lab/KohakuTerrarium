@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.terrarium.attention.rule import rule_of
+from kohakuterrarium.core.config.attention import ADDRESSED, NAMED
+from kohakuterrarium.terrarium.attention.rule import pace_of, rule_of
 from kohakuterrarium.terrarium.creature.naming import record_key
 
 if TYPE_CHECKING:
@@ -14,13 +15,15 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class Listener:
     """``names`` are what it was called before. ``active``: it wrote in the channel within
-    its last turns. ``follows``: it listens to every channel to follow the team."""
+    its last turns. ``follows``: it listens to every channel to follow the team. ``mode``:
+    how it reads the channel, ``named`` too for one that does not follow the talk."""
 
     id: str
     name: str
     names: tuple[str, ...] = ()
     active: bool = False
     follows: bool = False
+    mode: str = ADDRESSED
 
     @property
     def is_unknown(self) -> bool:
@@ -38,6 +41,7 @@ class Listener:
             tuple(map(str, data.get("names") or ())),
             bool(data.get("active")),
             bool(data.get("follows")),
+            str(data.get("mode") or ADDRESSED),
         )
 
 
@@ -59,15 +63,16 @@ def listeners_here(
             if channel not in heard or creature is None or not creature.is_running:
                 continue
             desk = getattr(creature.agent, "reads_later", None)
-            turns = rule_of(engine, creature, channel).active_turns
+            rule = rule_of(engine, creature, channel)
             before = {record_key(creature), *creature.former_names} - {creature.name}
             found.append(
                 Listener(
                     cid,
                     creature.name,
                     (*creature.former_ids, *sorted(before)),
-                    desk is not None and desk.is_active(channel, turns),
+                    desk is not None and desk.is_active(channel, rule.active_turns),
                     _follows_team(creature),
+                    NAMED if pace_of(rule).never else rule.mode,
                 )
             )
     return found

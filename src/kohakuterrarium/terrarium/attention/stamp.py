@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.channel import ChannelMessage, plain_text
+from kohakuterrarium.core.config.attention import EVERYONE, NAMED
 from kohakuterrarium.terrarium.attention.hearers import Listener, listeners_of
 from kohakuterrarium.terrarium.attention.named import EVERYBODY, meant_by, names_in
 from kohakuterrarium.terrarium.attention.rule import ALL, reads_at_once
@@ -34,7 +35,8 @@ def stamp(
         desk.wrote_in(channel)
         graph = engine._topology.graphs[graph_id]
         hears = {cid for cid, on in graph.listen_edges.items() if channel in on}
-        at_once = who_reads_at_once(engine, graph_id, channel, message)
+        readers = who_reads_at_once(engine, graph_id, channel, message)
+        at_once = {one.id for one in readers}
         note_said(engine, sender, hears, at_once)
         link = getattr(engine, "_broadcast_adapter", None)
         if link is not None:
@@ -78,19 +80,38 @@ def _who_waits(
 
 def who_reads_at_once(
     engine: "Terrarium", graph_id: str, channel: str, message: ChannelMessage
-) -> set[str]:
-    """The ids of those who read a stamped ``message`` at once."""
-    marks = [(message.attention or {}).get(key) for key in ("named", "now")]
-    found = set()
+) -> list[Listener]:
+    """Those who read a stamped ``message`` at once, without its sender."""
+    found = []
     for one in listeners_of(engine, graph_id, channel):
         here = engine._creatures.get(one.id)
+        if one.id == message.sender_id or one.is_unknown:
+            continue
         if (
             reads_at_once(engine, here, channel, message)
             if here is not None
-            else ALL in marks or any(one.id in (mark or ()) for mark in marks)
+            else _reads_elsewhere(one, message.attention or {})
         ):
-            found.add(one.id)
+            found.append(one)
     return found
+
+
+def _reads_elsewhere(one: Listener, marks: dict[str, Any]) -> bool:
+    """:func:`reads_at_once` for a listener on another machine."""
+    named, now = marks.get("named") or (), marks.get("now") or ()
+    if named == ALL or one.id in named or one.mode == EVERYONE:
+        return True
+    return one.mode != NAMED and (now == ALL or one.id in now)
+
+
+def also_read_by(
+    engine: "Terrarium", creature: Any, channel: str, message: ChannelMessage
+) -> list[str]:
+    """The names of the others who read a ``message`` that names nobody at once."""
+    if (message.attention or {}).get("named"):
+        return []
+    readers = who_reads_at_once(engine, creature.graph_id, channel, message)
+    return sorted(one.name for one in readers if one.id != creature.creature_id)
 
 
 def _only_one(listeners: list[Listener]) -> list[str] | str:
@@ -145,4 +166,4 @@ def misnamed(engine: "Terrarium", graph_id: str, channel: str, content: Any) -> 
     return " ".join(lines)
 
 
-__all__ = ["misnamed", "stamp", "who_reads_at_once"]
+__all__ = ["also_read_by", "misnamed", "stamp", "who_reads_at_once"]
