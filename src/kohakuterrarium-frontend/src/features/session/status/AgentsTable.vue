@@ -76,6 +76,7 @@
         </template>
       </tbody>
     </table>
+    <LeftCreatures />
   </StatusSection>
 </template>
 
@@ -94,6 +95,7 @@ import { agentRows, STATE_TONE } from "@/features/session/model/status/statusMod
 import { formatTokens } from "@/design/format/usage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useModelNames } from "@/features/models/inventory/useModelNames"
+import LeftCreatures from "@/features/session/status/LeftCreatures.vue"
 import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
@@ -104,7 +106,7 @@ import { useWhileShown } from "@/platform/time/useWhileShown"
 /**
  * Every creature of the session: status, model (switchable), tokens,
  * current job, start/stop, removal and a jump to its chat. On phones each creature
- * is a row that opens its agent sheet.
+ * is a row that opens its agent sheet. Those that left follow, folded.
  */
 const ctx = useSessionV2()
 const t = useV2T()

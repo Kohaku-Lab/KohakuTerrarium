@@ -21,6 +21,7 @@ _LEFT_THERE = (
     "Still running, but only waiting for requests: {jobs}. The command does not wait "
     "for it; it goes on in KT."
 )
+_AWAY = "There is no connection to {machine} at the moment. The answer comes once it is back."
 
 
 class TaskNews:
@@ -44,6 +45,10 @@ class TaskNews:
                 _print(say("To wait for it: --task-background-wait inf"))
             case "question":
                 self._question(news)
+            case "away":
+                _print(say(_AWAY, machine=news["machine"]))
+            case "back":
+                _print(say("{machine} is back.", machine=news["machine"]))
             case _:
                 tell_trouble(news)
 

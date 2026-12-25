@@ -1,5 +1,5 @@
 <template>
-  <span v-if="ids.length && looksShown" class="look-pair" :class="{ 'look-pair--two': ids.length > 1 }" aria-hidden="true">
+  <span v-if="ids.length && facesShown" class="look-pair" :class="{ 'look-pair--two': ids.length > 1 }" aria-hidden="true">
     <LookFace v-for="id in ids" :id="id" :key="id" :size="ids.length > 1 ? 16 : 22" />
     <span v-if="$slots.default" class="look-pair__mark"><slot /></span>
   </span>
@@ -9,7 +9,7 @@
 import { computed } from "vue"
 
 import LookFace from "@/features/looks/figure/LookFace.vue"
-import { looksShown } from "@/features/looks/store/shown"
+import { facesShown } from "@/features/looks/store/shown"
 
 /** Who is in a session, as one face or two in the same place; privileged creatures come first. The slot lies on their corner. */
 const props = defineProps({ creatures: { type: Array, default: () => [] } })

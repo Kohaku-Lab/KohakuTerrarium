@@ -87,7 +87,7 @@
       <!-- Presentation (bounded, user-facing) -->
       <section v-if="hasContent(record.presentation)">
         <div class="drive-section-title">{{ t("section.presentation") }}</div>
-        <DriveFacts :value="record.presentation" />
+        <DriveRaw :value="record.presentation" :of="t('section.presentation')"><DriveFacts :value="record.presentation" /></DriveRaw>
       </section>
 
       <!-- Spec -->
@@ -99,14 +99,14 @@
           </button>
         </div>
         <div v-if="!showSpec" class="kt-text-caption text-warm-400 italic">{{ t("spec.collapsed") }}</div>
-        <DriveFacts v-else-if="hasContent(record.spec)" :value="record.spec" />
+        <DriveRaw v-else-if="hasContent(record.spec)" :value="record.spec" :of="t('section.spec')"><DriveFacts :value="record.spec" /></DriveRaw>
         <div v-else class="kt-text-caption text-warm-400 italic">{{ t("spec.none") }}</div>
       </section>
 
       <!-- Terminal proposal / verification -->
       <section v-if="hasContent(record.terminal_evidence)">
         <div class="drive-section-title">{{ t("section.evidence") }}</div>
-        <DriveFacts :value="record.terminal_evidence" />
+        <DriveRaw :value="record.terminal_evidence" :of="t('section.evidence')"><DriveFacts :value="record.terminal_evidence" /></DriveRaw>
       </section>
 
       <!-- Progress timeline -->
@@ -132,14 +132,16 @@
       <!-- Audit summary -->
       <section v-if="audit.length">
         <div class="drive-section-title">{{ t("section.audit") }}</div>
-        <ul class="flex flex-col gap-1 kt-text-caption">
-          <li v-for="a in audit" :key="a.audit_id || a.created_at" class="flex items-center gap-2">
-            <span class="text-warm-600 dark:text-warm-300" data-test="drive-operation">{{ words.word("op", a.operation) }}</span>
-            <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ words.status(a.before_status) }} → {{ words.status(a.after_status) }}</span>
-            <span class="flex-1" />
-            <span class="text-warm-400">{{ words.who(a.actor, names) }} · {{ ago(a.created_at) }}</span>
-          </li>
-        </ul>
+        <DriveRaw :value="audit" :of="t('section.audit')"
+          ><ul class="flex flex-col gap-1 kt-text-caption">
+            <li v-for="a in audit" :key="a.audit_id || a.created_at" class="flex items-center gap-2">
+              <span class="text-warm-600 dark:text-warm-300" data-test="drive-operation">{{ words.word("op", a.operation) }}</span>
+              <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ words.status(a.before_status) }} → {{ words.status(a.after_status) }}</span>
+              <span class="flex-1" />
+              <span class="text-warm-400">{{ words.who(a.actor, names) }} · {{ ago(a.created_at) }}</span>
+            </li>
+          </ul></DriveRaw
+        >
       </section>
     </div>
 
@@ -182,6 +184,7 @@ import { computed, ref, watch } from "vue"
 
 import DriveDeliveryList from "@/features/drives/DriveDeliveryList.vue"
 import DriveFacts from "@/features/drives/DriveFacts.vue"
+import DriveRaw from "@/features/drives/DriveRaw.vue"
 import StoppedDrive from "@/features/drives/StoppedDrive.vue"
 import { useStopOf } from "@/features/drives/store/useStopOf"
 import { useDriveText } from "@/features/drives/store/useDriveText"
