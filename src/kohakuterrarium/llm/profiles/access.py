@@ -155,20 +155,31 @@ def supports_history_edit(agent: Any) -> bool:
     return bool(supports("history_edit"))
 
 
+def supports_becoming_two(agent: Any) -> bool:
+    """Whether a second creature can go on with the past of ``agent``: KT has the
+    conversation, and no other program keeps it."""
+    return not _is_external(agent)
+
+
 def creature_capabilities(agent: Any) -> dict[str, bool]:
     """The capability flags a creature listing advertises for its agent."""
-    return {"history_edit": supports_history_edit(agent)}
+    return {
+        "history_edit": supports_history_edit(agent),
+        "become_two": supports_becoming_two(agent),
+    }
 
 
 def normalize_capabilities(raw: Any) -> dict[str, bool]:
     """A fresh capabilities dict, fully capable when ``raw`` is unusable.
 
-    Unknown shapes normalize to ``{"history_edit": True}`` (the safe default:
-    UIs keep edit affordances visible); known keys are coerced to ``bool``.
+    Unknown shapes normalize to every capability (the safe default: UIs keep the
+    affordances visible); known keys are coerced to ``bool``. An older machine does not
+    tell ``become_two``; who cannot edit its history there is run by another program.
     """
-    if not isinstance(raw, dict) or not raw:
-        return {"history_edit": True}
-    return {str(key): bool(value) for key, value in raw.items()}
+    told = raw if isinstance(raw, dict) else {}
+    told = {str(key): bool(value) for key, value in told.items()}
+    edits = told.setdefault("history_edit", True)
+    return {**told, "become_two": told.get("become_two", edits)}
 
 
 def selection_status(agent: Any) -> dict[str, str | None]:

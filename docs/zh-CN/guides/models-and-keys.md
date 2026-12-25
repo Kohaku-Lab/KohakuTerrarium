@@ -24,7 +24,7 @@ tags:
 | 添加模型 | 设置 → **模型** → **添加模型** | `ctrl+k` → **模型** | `kt config llm add` |
 | 选默认模型 | 设置 → **模型** → **默认模型** | `ctrl+k` → **默认模型** | `kt model default <name>` |
 | 给运行中的生物换模型 | 点聊天里的模型名 | `/model` | |
-| 选[画图用的模型](#画图用的模型) | 设置 → **模型** → **图片用的模型**；只改某个对话时，在它的模型菜单里选 **图片** | `ctrl+k` → **图片用的模型** | `kt run` 里用 `/model pictures` |
+| 选[画图用的模型](#画图用的模型) | 设置 → **模型** → **图片用的模型**；只改某个对话时，在它的模型菜单里选 **图片** | `ctrl+k` → **图片用的模型** | `kt config pictures set model <name>`；`kt run` 里用 `/model pictures` |
 | 只这一次换个模型启动 | | | `kt ui`、`kt run` 或 `kt resume` 后面加 `--llm <name>` |
 | 检查能不能用 | | | `kt doctor`；`kt doctor --ping` 会真的发一次请求 |
 
@@ -74,6 +74,8 @@ DeepSeek 和 Qwen 本来就在供应商列表里，直接填密钥。别的供�
 
 模型写作 `provider/name`，例如 `codex/gpt-6.2-sol`。`kt model list` 列出你有密钥的那些供应商里 KT 推荐的几个模型，`kt model list --all` 列出全部。应用和 ktui 里的列表也一样：其余的收在“更多”里，搜索能搜到全部。已经有后继版本的模型照样能用，旁边会写出更新的那个。推理强度这类变体写在 `@` 后面：`anthropic/claude-opus-5.6@reasoning=xhigh`。
 
+<a id="画图的模型"></a>
+
 ## 画图用的模型
 
 带 `image_gen` 工具的生物能画图、改图。画图的模型和它对话用的模型不是同一个，但在同一个地方选：
@@ -96,6 +98,8 @@ DeepSeek 和 Qwen 本来就在供应商列表里，直接填密钥。别的供�
 **列表里没有的模型**，或你自己的服务：点列表下面的**添加其他模型**，填它的供应商和模型 id。`openai` 类型的供应商按两种格式之一来调用：*OpenAI 图片*（`/images/generations` 和 `/images/edits`），或 *Gemini*（Google 自家的 `generateContent`），地址用这个供应商的 base URL。一张图 KT 最多等十分钟，等的时候你可以停掉。画图的花费记在对话的费用里；KT 不知道价格的模型，图照样记，只是没有价格。
 
 用 ChatGPT 或 Grok 订阅的生物自带这个工具。其他生物要[在它的配置里](configuration.md)把 `image_gen` 写到 `tools:` 下面。
+
+**试过什么。** 每个服务都是照它的文档做的，并用模拟服务测过。还没有用真的 OpenAI、Gemini、OpenRouter 或 xAI 密钥画过图。
 
 ## 密钥存在哪里
 

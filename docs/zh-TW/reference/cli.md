@@ -600,6 +600,17 @@ kt config node {show | set process <same|separate|default> | set idle_minutes <�
 kt config compaction {show | set model <供應商/名稱|default> | set when_idle <token 數|on|off>}
 ```
 
+### `kt config pictures`
+
+顯示或設定所有生物用的[畫圖的模型](../guides/models-and-keys.md#畫圖的模型)，以及最近的圖片每次一起送幾張。`list` 列出你能用的模型（`✓`）、你自己加的，和選中的那個（`*`）；`--all` 列出全部。`add` 把清單裡沒有的模型加到你的某個供應商底下。
+
+```
+kt config pictures list [--all]
+kt config pictures {show | set model <供應商/模型|default> | set last_pictures <0-16|default>}
+kt config pictures add <供應商> <模型> [--format openai|gemini]
+kt config pictures delete <供應商> <模型>
+```
+
 ### `kt config logs`
 
 顯示或設定 KT 幾天後刪除自己的[日誌](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。

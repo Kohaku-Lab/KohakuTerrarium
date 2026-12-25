@@ -171,7 +171,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 - `on_busy: "reject"`（默认）：有一轮正在跑、正在压缩、有排队中的输入或后台任务时返回 409。`on_busy: "clear"`（网页界面用的就是它）会停掉正在跑的这一轮、正在进行的压缩和被替换掉的那些轮次的任务，然后抢在排队中的输入之前回答。更早轮次的任务照常跑。
 - 这期间新来的输入放到之后的轮次里处理。
 - 修改被拒绝时返回 409，带 `detail: {"code", "message"}`。
-- 返回内容和 `regenerate` 一样，上面的规则同样适用。`capabilities` 写着 `history_edit: false` 的生物（例如外部 harness）这两个操作都做不了。
+- 返回内容和 `regenerate` 一样，上面的规则同样适用。`capabilities` 写着 `history_edit: false` 的生物（例如外部 harness）这两个操作都做不了。`become_two: false` 表示它不能[分化成两只](../guides/become-two.md)。
 
 #### `POST {creature}/messages/{msg_idx}/rewind`
 

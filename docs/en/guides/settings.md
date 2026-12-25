@@ -28,6 +28,7 @@ a guide of its own, listed at the end.
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
 | How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | Compact idle conversations | Settings → **Models** → **Compact while idle** | `ctrl+k` → **Compact while idle** | `kt config compaction set when_idle <tokens>` |
+| Which model draws | Settings → **Models** → **Model for pictures** | `ctrl+k` → **Model for pictures** | `kt config pictures set model <name>` |
 | See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
 | See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | `/space` | |
 | See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |

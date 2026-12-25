@@ -12,6 +12,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { holdPointer } from "@/design/dom/holdPointer"
 import { fingerInput } from "@/features/screen/fingerInput"
 import { buttonOf, isPaste, keyStep, pointAt, wheelNotches } from "@/features/screen/screenInput"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
@@ -140,7 +141,7 @@ function move(event) {
 function down(event) {
   if (!props.usable) return
   event.preventDefault()
-  event.currentTarget.setPointerCapture?.(event.pointerId)
+  holdPointer(event)
   if (byFinger(event)) return finger.down(event)
   // Not for a finger: it would open the keyboard at every tap.
   focus()

@@ -34,7 +34,7 @@ npm run test   --prefix src/kohakuterrarium-frontend
 
 - **Vue 3.5+**，用 `<script setup>` 的 Composition API
 - **Pinia 3** 管状态（chat 用 options API 的 store，canvas 和 palette 用 composition API）
-- **Vite**（rolldown-vite），配 UnoCSS、unplugin-auto-import、unplugin-vue-components
+- **Vite**，配 UnoCSS、unplugin-auto-import、unplugin-vue-components
 - **Element Plus 2.11**：对话框、下拉菜单、选择框、tooltip
 - **Monaco Editor**：代码编辑
 - **Vditor**：富 Markdown 编辑

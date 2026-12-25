@@ -1,4 +1,6 @@
-import { ref } from "vue"
+import { onScopeDispose, ref } from "vue"
+
+import { holdPointer } from "@/design/dom/holdPointer"
 
 const CLOSE_DISTANCE = 96
 const CLOSE_SPEED = 0.6 // px per ms
@@ -7,30 +9,25 @@ const CLOSE_SPEED = 0.6 // px per ms
 export function useSheetDrag(close) {
   const offset = ref(0)
   const dragging = ref(false)
-  let from = null
+  let letGo = () => {}
+  onScopeDispose(() => letGo())
 
   function start(event) {
     if (event.button > 0 || event.target.closest?.("button, a, input")) return
-    from = { y: event.clientY, at: event.timeStamp, id: event.pointerId }
+    const from = { y: event.clientY, at: event.timeStamp }
+    letGo()
     dragging.value = true
-    event.currentTarget.setPointerCapture?.(event.pointerId)
+    letGo = holdPointer(event, {
+      move: (now) => (offset.value = Math.max(0, now.clientY - from.y)),
+      end(last) {
+        const speed = offset.value / Math.max(1, last.timeStamp - from.at)
+        const far = offset.value > CLOSE_DISTANCE || speed > CLOSE_SPEED
+        dragging.value = false
+        offset.value = 0
+        if (far && last.type !== "pointercancel") close()
+      },
+    })
   }
 
-  function move(event) {
-    if (event.pointerId !== from?.id) return
-    offset.value = Math.max(0, event.clientY - from.y)
-  }
-
-  function end(event) {
-    if (event.pointerId !== from?.id) return
-    const speed = offset.value / Math.max(1, event.timeStamp - from.at)
-    const leave =
-      event.type !== "pointercancel" && (offset.value > CLOSE_DISTANCE || speed > CLOSE_SPEED)
-    from = null
-    dragging.value = false
-    offset.value = 0
-    if (leave) close()
-  }
-
-  return { offset, dragging, start, move, end }
+  return { offset, dragging, start }
 }

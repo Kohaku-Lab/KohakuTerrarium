@@ -135,6 +135,18 @@ BAR = """(header) => new Promise((done) => {
 })"""
 
 
+# How wide an element is at once after it got 32 px more.
+GROWN = """() => {
+  const one = document.body.appendChild(document.createElement("span"))
+  one.style.cssText = "position: absolute; padding: 0"
+  const before = one.offsetWidth
+  one.style.padding = "0 16px"
+  const grown = one.offsetWidth - before
+  one.remove()
+  return grown
+}"""
+
+
 def _seam(page) -> list[tuple]:
     """The colours above and below the foot of the active tab, where they differ."""
     tab = page.locator(f"{HEADER} [role=tab][aria-selected=true]")
@@ -167,6 +179,7 @@ def test_the_bar_of_a_session_is_one_with_its_page_and_stands_still(tmp_path, br
         page.locator("[draggable]", has_text="clerk").click()
         bar = page.locator(HEADER)
         bar.wait_for()
+        assert page.evaluate(GROWN) == 32, "with less motion a change is there at once"
 
         seams = {}
         for column in (180, 320, 520):

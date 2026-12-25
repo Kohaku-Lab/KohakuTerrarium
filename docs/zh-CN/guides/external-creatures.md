@@ -66,6 +66,8 @@ harness 的一轮结束时，`run_turn` 返回。harness 说的话、做的事�
 | `async interrupt_turn()` | `interrupt` | 用户中断正在运行的一轮 |
 | `harness_state() -> dict` | `resume` | 每轮之后和停止时；返回值保存在对话记录里 |
 | `async restore_harness(state)` | `resume` | 继续对话后的第一轮之前，在保存状态的那台机器上调用；接不下去就抛异常 |
+| `harness_place() -> str` | `fork` | 和 `harness_state()` 一起调用：这一轮之后，harness 那边的对话停在哪里；说不出来就返回 `""` |
+| `async fork_harness(state, place)` | `fork` | 对话的副本（回答下面的分支按钮、`/fork`）第一次打开时，代替 `restore_harness`：把 `state` 对应的对话复制到 `place` 为止，在副本里继续，原来的对话不动；复制不了就抛异常 |
 | `async set_model(model, options)` | `model` | 切换模型后，下一轮之前 |
 | `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 换了新文本时：第一轮之前、harness 压缩之后（`compact_done`）、`update_system_prompt(replace=True)` 之后、换了模型、没有恢复到保存的状态，以及一天没有轮次之后又有变化 |
 
@@ -89,6 +91,7 @@ harness 的一轮结束时，`run_turn` 返回。harness 说的话、做的事�
 | `approvals` | `host.request_approval()` | 没有来回确认 |
 | `interrupt` | `interrupt_turn()` 让 harness 停下 | 中断只给这一轮打标记，并取消它在等的 KT 工具调用；harness 结束时这一轮才结束 |
 | `resume` | 保存并恢复 harness 的状态；换了机器，或 `restore_harness` 抛异常时，开一个新对话，聊天里会说明（类上写 `resumes_anywhere = True`：状态在任何机器上都有效） | 继续对话时启动一个全新的 harness；对话历史照样显示 |
+| `fork` | 对话的副本会得到 harness 对话的副本，切在副本开始的地方 | 副本开一个新的 harness 对话，之前说过的内容以文本交给它，聊天里会说明。不知道该切在哪里、在另一台机器上，或 `fork_harness` 抛异常时也一样 |
 | `model` | 允许的切换交给 `set_model()` | 拒绝切换模型，并给出清楚的提示 |
 | `usage` | `host.emit_usage()` 更新 Token 和上下文占用；带 `cost_usd` 时还更新 Agent 报上来的美元金额。`prompt_tokens` 是这一轮的全部输入，缓存部分也算；`context_used` 是上下文用了多少 | 不更新用量 |
 | `activity` | `host.emit_activity()` 显示内置工具调用 | 不显示内置工具调用 |
@@ -97,7 +100,7 @@ harness 的一轮结束时，`run_turn` 返回。harness 说的话、做的事�
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 显示 harness 的压缩 | 不显示 |
 | `history_edit` | 子类重写 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成、编辑、回退、接着别的分支做，都回复 “not supported by this creature”；切换 `/branch` 还要重写 `select_branch` |
 
-外部生物一律是这样：KT 的压缩关闭（`/compact` 回复“没有配置压缩。”），LLM 层的插件 hook（`pre_llm_call`、`post_llm_call`）从不触发，因为根本没有 KT 的模型调用。它也不能[分化成两只](become-two.md)，因为 KT 手里只有它对话的一部分。
+外部生物一律是这样：KT 的压缩关闭（`/compact` 回复“没有配置压缩。”），LLM 层的插件 hook（`pre_llm_call`、`post_llm_call`）从不触发，因为根本没有 KT 的模型调用。它也不能[分化成两只](become-two.md)，因为 KT 手里只有它对话的一部分。界面上也不提供这个操作。
 
 ## Host 服务
 

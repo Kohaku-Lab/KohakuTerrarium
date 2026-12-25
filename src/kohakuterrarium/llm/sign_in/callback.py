@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 from kohakuterrarium.llm.sign_in import page
 from kohakuterrarium.llm.sign_in.failure import NoCallbackPort, SignInFailed
 from kohakuterrarium.utils.network.listening import keep_listening
+from kohakuterrarium.utils.network.staying import end_stays, stay
 
 Login = TypeVar("Login")
 
@@ -21,6 +22,7 @@ class Callback:
 
     ``ports`` are tried in order; 0 takes any free one. An answer without
     ``state`` belongs to another sign-in: it gets a page and changes nothing.
+    The address answers for a while after the end, until the next sign-in begins.
     """
 
     def __init__(
@@ -78,11 +80,11 @@ class Callback:
             self._ended.set_result(None)
             return login
         finally:
-            server.close()
-            await self._part()
+            await self._part(server)
 
     async def _listen(self) -> asyncio.Server:
         keep_listening()
+        await end_stays()
         for port in self._ports:
             try:
                 return await asyncio.start_server(self._visit, "127.0.0.1", port)
@@ -90,16 +92,26 @@ class Callback:
                 taken = error
         raise NoCallbackPort(f"No port is free for the sign-in: {taken}") from taken
 
-    async def _part(self) -> None:
-        """Let the browser receive its page, then end every connection."""
+    async def _part(self, server: asyncio.Server) -> None:
+        """Let the browser receive its page; without one, end every connection."""
+        told = False
         try:
-            if self._ended.done() and self._answering:
-                await asyncio.wait(self._answering, timeout=PAGE_SECONDS)
+            if self._ended.done():
+                if self._answering:
+                    await asyncio.wait(self._answering, timeout=PAGE_SECONDS)
+                told = True
         finally:
-            rest = list(self._visits)
-            for visit in rest:
-                visit.cancel()
-            await asyncio.gather(*rest, return_exceptions=True)
+            if told:
+                stay(lambda: self._close(server))
+            else:
+                rest = list(self._visits)
+                self._close(server)
+                await asyncio.gather(*rest, return_exceptions=True)
+
+    def _close(self, server: asyncio.Server) -> None:
+        server.close()
+        for visit in list(self._visits):
+            visit.cancel()
 
     async def _visit(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
