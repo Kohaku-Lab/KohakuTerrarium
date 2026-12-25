@@ -458,7 +458,9 @@ class Executor(ExecutorContextMixin):
                     one["relative_path"] for one in metadata.get("artifacts") or ()
                 ]
                 files = [made.artifact] if made.artifact else stored
-                note = await keep_generated(self._agent, files, place, made.kind)
+                note = await keep_generated(
+                    self._agent, files, place, made.kind, job_id=job_id
+                )
                 if note:
                     normalized = noted(normalized, note)
                     for name in files if guard else ():

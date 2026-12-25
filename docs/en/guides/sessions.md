@@ -86,6 +86,10 @@ on other machines go too. What is still there:
   Settings → **Files** lists them.
 - **What you took out before**: a session you continued in a new one from the middle, an
   exported session file or page, or a [backup](back-up-and-move.md) of the KT folder.
+- **What a plugin wrote down of it** in files of its own, until that plugin runs again. KT then
+  tells a plugin that asks that you deleted the session, and it can
+  [forget it](../reference/plugin-hooks.md#sessions-that-a-plugin-remembers). For that a file in the
+  session folder keeps a fingerprint of the session's id, and nothing else of it.
 
 A session that you only closed is not deleted. It is in **History**.
 

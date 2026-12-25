@@ -11,11 +11,14 @@ _EXPORTS = {
     "CallEnd": "kohakuterrarium.modules.plugin.calls",
     "StopTurn": "kohakuterrarium.modules.plugin.calls",
     "CreatureInfo": "kohakuterrarium.modules.plugin.creature",
+    "DriveInfo": "kohakuterrarium.modules.plugin.creature",
     "MemoryNote": "kohakuterrarium.modules.plugin.creature",
+    "SessionInfo": "kohakuterrarium.modules.plugin.creature",
     "PluginManager": "kohakuterrarium.modules.plugin.manager.manager",
     "PluginOptionError": "kohakuterrarium.modules.plugin.option_validation",
     "validate_plugin_options": "kohakuterrarium.modules.plugin.option_validation",
     "ConversationRecord": "kohakuterrarium.session.history.conversation_log",
+    "PearlRef": "kohakuterrarium.session.pearls.made",
 }
 
 __all__ = list(_EXPORTS)
