@@ -22,8 +22,7 @@ _DAY_S = 86400
 def its_own(gem: LivingGem, days: int) -> list[tuple[Session, Used]]:
     """What its session and those it started used in the last ``days`` (blocks)."""
     now = datetime.now().astimezone()
-    found = spent(gem.reach.session_dirs, now, days)
-    return [row for row in found.rows if row[0].started_by == gem.gem.id]
+    return spent(gem.reach.session_dirs, now, days, started_by=gem.gem.id).rows
 
 
 def a_month(gem: LivingGem | None, model: str) -> dict[str, Any]:

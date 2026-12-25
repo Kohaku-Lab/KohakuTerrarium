@@ -12,6 +12,7 @@ from kohakuterrarium.computer.windows.hand.arrivals import (
     USERS,
     Arrivals,
 )
+from kohakuterrarium.computer.windows.hand.playing import Playing
 from tests.helpers.fake_windows import OURS, FakeApi
 from tests.helpers.fake_windows import USERS as OTHER
 
@@ -151,3 +152,24 @@ def test_a_number_that_windows_gives_out_again_is_judged_again(api, arrivals, cl
     api.open(2, "notes.txt - Notepad", (0, 0, 9, 9), 20)
     arrivals.end(step)
     assert arrivals.kind(2) == CREATURES
+
+
+def test_an_app_that_windows_started_for_the_creature_is_heard(api, arrivals, clock):
+    """An app of the Store is no child of the desk; a program with a window of the user
+    is not heard, as it may play for them."""
+    heard = Playing(api, arrivals, lambda: BEGAN)
+    api.files |= {30: r"C:\Program Files\WindowsApps\Player\Player.exe"}
+    api.began |= {30: BEGAN + 1}
+    api.running[31] = 30
+    step = arrivals.begin("start player:")
+    clock.now += 1
+    api.open(2, "Player", (0, 0, 9, 9), 30)
+    # nobody has judged the window yet
+    assert 30 not in heard()
+    assert arrivals.kind(2) == CREATURES
+    arrivals.end(step)
+    assert {OURS, 30, 31} <= heard() and OTHER not in heard()
+    clock.now += GRACE_S + 60
+    api.idle = 0
+    api.open(3, "Player of the user", (0, 0, 9, 9), 30)
+    assert arrivals.kind(3) == USERS and 30 not in heard()

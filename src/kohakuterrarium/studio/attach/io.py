@@ -18,6 +18,7 @@ from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.service.limited import typing_as
 
 TEAM_CHANGED = "team changed"
@@ -108,7 +109,9 @@ async def _serve(
         await inputs.send(stream, place, frame)
 
     async def show(frame: dict[str, Any]) -> dict[str, Any] | None:
-        return None if inputs.came(frame) else frame
+        if inputs.came(frame):
+            return None
+        return goes_on_here(frame, clock_ahead(service, stream.node))
 
     try:
         async with stream:

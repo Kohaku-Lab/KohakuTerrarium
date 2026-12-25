@@ -210,7 +210,7 @@ tags:
 | `GET /api/sessions/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
 | `GET /api/sessions/{session_name}/file` | The session as one file, also while it runs; a damaged one as it is. | `?whole` |
 | `POST /api/sessions/{session_name}/fork` | Fork a session at `at_event_id`, or after `at_turn`, into a new store. | `{at_event_id, at_turn, agent, branch, mutate, name}` |
-| `POST /api/sessions/{session_name}/give` | Copy the session as it is now into the history of the person `to`. | `{to*}` |
+| `POST /api/sessions/{session_name}/give` | Copy the session as it is now into the history of the person `to`, and tell them. | `{to*}` |
 | `GET /api/sessions/{session_name}/history` | Return session metadata and available read-only history targets. |  |
 | `GET /api/sessions/{session_name}/history/{target}` | Return one bounded history page for an agent, root, or channel target. | `?paged, stream, limit, before, after, history_id, shared_paths, around` |
 | `GET /api/sessions/{session_name}/history/{target}/detail` | Retrieve the full value for a saved or live-store history preview. | `?stream*, ref*, history_id*` |
@@ -232,6 +232,14 @@ tags:
 | `PUT /api/sessions/{session_name}/title` | Name a session; a running one is renamed live, empty text clears the name. | `{title}` |
 | `GET /api/sessions/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/sessions/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
+
+## 其他账号送的副本
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/given` | The copies the caller was given, the last first, each with `by` and `seen`. |  |
+| `GET /api/given/people` | The user names of those the caller can give something to. |  |
+| `POST /api/given/seen` | The caller has seen that it was given these. | `{ids*}` |
 
 ## 项目
 

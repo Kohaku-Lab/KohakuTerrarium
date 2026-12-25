@@ -4,6 +4,7 @@
       <slot name="head" />
       <span class="flex-1" />
       <KButton v-if="seen && usable && isCompact" size="sm" icon="i-carbon-keyboard" :aria-label="t('side.screen.keyboard')" @click="viewEl?.focus()" />
+      <KButton v-if="seen && screen.deaf != null" size="sm" :icon="sound.on.value ? 'i-carbon-volume-up' : 'i-carbon-volume-mute'" :aria-label="t(sound.on.value ? 'side.screen.mute' : 'side.screen.hear')" :title="t(sound.on.value ? 'side.screen.mute' : 'side.screen.hear')" :aria-pressed="sound.on.value" data-action="sound" @click="hear" />
       <KButton v-if="mine" size="sm" variant="primary" data-action="give-back" @click="send({ type: 'give_back' })">{{ t("side.screen.giveBack") }}</KButton>
       <KButton v-else-if="seen && name && !typing" size="sm" :variant="atWork ? 'primary' : undefined" data-action="take" @click="take">{{ t("side.screen.take") }}</KButton>
     </div>
@@ -25,6 +26,7 @@
     <p v-if="readable" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-open-line">{{ t("side.screen.page.openLine") }}</p>
     <template v-if="seen">
       <p v-for="card in cards" :key="card.program" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-card">{{ t("side.screen.card", card) }}</p>
+      <p v-if="aboutSound" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="screen-sound">{{ aboutSound }}</p>
       <p v-if="screen.slow" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-warm-500" role="status" data-test="screen-slow">{{ t("side.screen.slow") }}</p>
     </template>
     <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :touched="screen.place === 'android'" :name="t('side.screen.title')" :label="t('side.screen.keyboard')" @step="input" @fit="fit" @typing="typing = $event">
@@ -77,6 +79,7 @@ import { isOpenLine } from "@/features/session/side/screen/openLine"
 import { stepText } from "@/features/session/side/screen/stepWords"
 import { useDensity } from "@/platform/device/useDensity"
 
+const BESIDE_THE_USER = new Set(["windows.background", "macos.background"])
 /** Only the user can open it again, as Windows asks for a password. */
 const SEAT_CLOSED = /^the second Windows seat is not /
 
@@ -108,7 +111,7 @@ const { isCompact } = useDensity()
 const viewEl = ref(null)
 /** The keyboard on the screen types into the picture, which then needs all the room. */
 const typing = ref(false)
-const { link, screen, picture, seen, error, missed, handing, send, hand, fit } = props.stream
+const { link, screen, picture, seen, error, missed, handing, sound, send, hand, fit } = props.stream
 const live = { picture }
 
 const held = computed(() => screen.value?.holder === "user")
@@ -125,6 +128,21 @@ const heldText = computed(() => {
 const failed = computed(() => (SEAT_CLOSED.test(error.value) ? t("side.screen.seatClosed") : error.value))
 /** Programs that draw on a slower graphics card than this computer has. */
 const cards = computed(() => (screen.value?.cards || []).map((card) => ({ ...card, program: card.program.replace(/\.exe$/i, "") })))
+
+/** The user pressed the button of a screen that has no sound. */
+const inVain = ref(false)
+watch(props.stream.path, () => (inVain.value = false))
+function hear() {
+  if (screen.value.deaf) inVain.value = !inVain.value
+  else if (sound.on.value) sound.mute()
+  else sound.hear()
+}
+/** Why nothing is heard, or that it plays twice: programs beside those of the user have no output of their own. */
+const aboutSound = computed(() => {
+  const { deaf, place } = screen.value
+  if (deaf) return inVain.value ? t(`side.screen.deaf.${deaf}`) : ""
+  return sound.on.value && BESIDE_THE_USER.has(place) ? t("side.screen.soundTwice") : ""
+})
 
 const inWords = (step) => stepText(step, screen.value?.place, t)
 const doingText = computed(() => {
