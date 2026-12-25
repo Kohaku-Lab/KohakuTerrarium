@@ -42,7 +42,7 @@ from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
 from kohakuterrarium.session.given import GIVEN_KEY
-from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY, TEAM_KEY, TOLD_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
@@ -61,8 +61,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it or who gave it, its team on other machines and who of it hears its
-# channels, who visits it from outside, what it asks the user, and whether it runs.
+# manager of the whole KT started it or who gave it, its team on other machines, what its machine told
+# of it and who hears its channels, who visits it from outside, what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -73,6 +73,7 @@ _PARENT_ONLY_META = frozenset(
         GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
+        TOLD_KEY,
         HEARD_BY_KEY,
         GUESTS,
         OPEN_QUESTIONS,
