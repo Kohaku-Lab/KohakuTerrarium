@@ -22,7 +22,7 @@ from kohakuterrarium.studio.node.sessions.handles import (
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
 from kohakuterrarium.terrarium.graph.topology import successor
-from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory, rested
 from kohakuterrarium.terrarium.service.node.calls import hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -134,7 +134,11 @@ def session_here(service: Any, session_id: str) -> Session:
     if facts is None:
         raise KeyError(f"session {session_id!r} not found")
     # Callers change what they get; the report stays as it came.
-    return Session(**copy.deepcopy(dict(facts["session"])))
+    session = Session(**copy.deepcopy(dict(facts["session"])))
+    if not directory_of(service).is_current:
+        for status in session.creatures:
+            status |= {"turn": rested(status.get("turn")), "is_processing": False}
+    return session
 
 
 def listings_here(service: Any) -> list[SessionListing]:

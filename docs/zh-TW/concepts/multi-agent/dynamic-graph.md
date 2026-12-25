@@ -72,6 +72,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 | `Terrarium.remove_channel` | 若該頻道是唯一路徑，可能分裂 | 分裂側的記帳 |
 | `Terrarium.connect(a, b, ...)` | 若 `a`、`b` 在不同圖 → 合併 | 合併 store；記下 `parent_session_ids` |
 | `Terrarium.disconnect(a, b, ...)` | 可能分裂 | 分裂側的記帳 |
+| 從頻道拿掉一條線：關係圖頁面、ktui、`group_channel` | 可能分裂：那隻生物不再收聽或發言，其他生物照舊 | 分裂側的記帳 |
 
 同樣的 mutation 也透過[群組工具](../glossary.md#group-tools--群組工具)
 （`group_add_node`、`group_remove_node`、`group_control_node`、

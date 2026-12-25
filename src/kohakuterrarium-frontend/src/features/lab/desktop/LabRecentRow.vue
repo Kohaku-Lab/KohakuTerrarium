@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2-line border-t" :data-test="`lab-recent-${row.key}`">
-    <div class="group relative flex items-start gap-1.5 pl-2 pr-3.5 py-2 cursor-pointer" :class="open ? 'bg-warm-200/40 dark:bg-warm-700/30' : 'hover:bg-warm-200/50 dark:hover:bg-warm-700/40'" @click="$emit('toggle', row.key)">
+    <div class="group relative flex items-start gap-1.5 pl-2 pr-3.5 py-2 [@media(pointer:coarse)]:py-3 cursor-pointer" :class="open ? 'bg-warm-200/40 dark:bg-warm-700/30' : 'hover:bg-warm-200/50 dark:hover:bg-warm-700/40'" @click="$emit('toggle', row.key)">
       <RowButton :aria-expanded="open" :aria-labelledby="wordsId" data-test="lab-recent-toggle" />
       <span class="shrink-0 w-4 h-[1.125rem] flex items-center justify-center text-warm-400" :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
       <div :id="wordsId" class="min-w-0 flex-1">
@@ -19,8 +19,8 @@
           <span v-if="title" class="truncate kt-text-caption text-warm-500" data-test="lab-recent-title">{{ title }}</span>
         </div>
       </div>
-      <span class="shrink-0 pt-0.5 kt-text-caption font-mono text-warm-400" :class="resuming === row.key ? 'hidden' : resumable && 'group-hover:hidden'">{{ whenLabel(row.lastActive, t) }}</span>
-      <button v-if="resumable" type="button" class="shrink-0 px-2 py-0.5 rounded border border-iolite/40 bg-iolite/10 kt-text-body text-iolite dark:text-iolite-light enabled:hover:bg-iolite enabled:hover:text-white" :class="resuming === row.key ? 'inline-flex' : ['hidden group-hover:inline-flex', resuming ? 'opacity-50' : '']" :disabled="!!resuming" data-test="lab-recent-resume" @click.stop="$emit('resume', row)">{{ resuming === row.key ? resumeLabel(t, resuming) : t(row.live ? "common.open" : "common.resume") }}</button>
+      <span class="shrink-0 pt-0.5 kt-text-caption font-mono text-warm-400" :class="resuming === row.key ? 'hidden' : resumable && 'lab-recent-when'">{{ whenLabel(row.lastActive, t) }}</span>
+      <button v-if="resumable" type="button" class="shrink-0 px-2 py-0.5 rounded border border-iolite/40 bg-iolite/10 kt-text-body text-iolite dark:text-iolite-light enabled:hover:bg-iolite enabled:hover:text-white" :class="resuming === row.key ? 'inline-flex' : ['lab-recent-go', resuming ? 'opacity-50' : '']" :disabled="!!resuming" data-test="lab-recent-resume" @click.stop="$emit('resume', row)">{{ resuming === row.key ? resumeLabel(t, resuming) : t(row.live ? "common.open" : "common.resume") }}</button>
     </div>
     <div v-if="open" class="pl-7 pr-3.5 pb-3 flex flex-col gap-2.5" data-test="lab-recent-detail">
       <HistoryQuote v-if="!row.damage" :session-key="row.key" :limit="3" :reload-key="row.lastActive" />
@@ -73,3 +73,18 @@ const title = computed(() => recentTitle(props.row))
 const chip = computed(() => (props.row.damage ? "" : STATUS_CHIP[props.row.status]))
 const resumable = computed(() => props.row.damage !== "unreadable")
 </script>
+
+<style scoped>
+/* A mouse finds the button where the time stands; a finger opens the row, which has it below. */
+.lab-recent-go {
+  display: none;
+}
+@media not (pointer: coarse) {
+  .group:hover > .lab-recent-go {
+    display: inline-flex;
+  }
+  .group:hover > .lab-recent-when {
+    display: none;
+  }
+}
+</style>

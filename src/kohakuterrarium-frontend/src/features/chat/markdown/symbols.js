@@ -12,9 +12,15 @@ const LOOK = /\uFE0F/g
 
 /** `pictures` is a ref with the address of a picture by the name in the text. */
 export function provideSymbols(pictures) {
-  const shown = computed(() => {
-    const rows = Object.entries(pictures.value || {})
-    return new Map(rows.map(([name, url]) => [name.replace(LOOK, ""), url]))
+  // The same pictures given again are the same map, so that no text is drawn again for them.
+  const shown = computed((before) => {
+    const rows = Object.entries(pictures.value || {}).map(([name, url]) => [
+      name.replace(LOOK, ""),
+      url,
+    ])
+    const same =
+      before?.size === rows.length && rows.every(([name, url]) => before.get(name) === url)
+    return same ? before : new Map(rows)
   })
   provide(SYMBOLS_KEY, shown)
 }
