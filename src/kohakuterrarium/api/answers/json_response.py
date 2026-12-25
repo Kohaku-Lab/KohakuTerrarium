@@ -1,6 +1,7 @@
 """JSON responses whose body is encoded off the event loop."""
 
 import json
+import math
 from typing import Any
 
 from fastapi.encoders import jsonable_encoder
@@ -25,7 +26,10 @@ async def json_response(payload: Any) -> Response:
 
 
 def encode_body(payload: Any) -> bytes:
-    """Encode ``payload`` as FastAPI's default JSON response does."""
+    """Encode ``payload`` as FastAPI answers a route that says it returns a dict.
+
+    NaN and the infinities are ``null``.
+    """
     try:
         text = _split_encode(payload, _SPLIT_DEPTH)
         if _DROPPED_KEY not in text:
@@ -33,7 +37,19 @@ def encode_body(payload: Any) -> bytes:
     except (TypeError, ValueError):
         # Values JSON has no form for; the converter below knows some of them.
         pass
-    return _encode(jsonable_encoder(payload)).encode("utf-8")
+    return _encode(_with_null(jsonable_encoder(payload))).encode("utf-8")
+
+
+def _with_null(value: Any) -> Any:
+    """``value`` with ``None`` for each number that JSON has no form for."""
+    match value:
+        case float():
+            return value if math.isfinite(value) else None
+        case list():
+            return [_with_null(item) for item in value]
+        case dict():
+            return {key: _with_null(item) for key, item in value.items()}
+    return value
 
 
 def _split_encode(value: Any, depth: int) -> str:
