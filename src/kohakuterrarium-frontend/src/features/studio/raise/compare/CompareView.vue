@@ -16,7 +16,7 @@
     </div>
     <div class="kt-v2-line shrink-0 border-t px-4 py-3">
       <div class="mx-auto w-full max-w-3xl flex flex-col gap-2">
-        <div v-if="said.length" class="flex flex-wrap items-center gap-1.5" role="group" :aria-label="t('raise.compare.said')">
+        <div v-if="said.length" class="flex flex-wrap items-center gap-1.5 [@media(pointer:coarse)]:gap-3" role="group" :aria-label="t('raise.compare.said')">
           <button v-if="said.length > 1" type="button" class="kt-choice shrink-0" :disabled="resting" data-test="raise-compare-all" @click="say(said)"><span class="i-carbon-renew mr-1" aria-hidden="true" />{{ t("raise.compare.all") }}</button>
           <button v-for="one in said" :key="one" type="button" class="kt-choice min-w-0 max-w-72" :title="one" :disabled="resting" data-test="raise-compare-said" @click="say([one])">
             <span class="truncate">{{ one }}</span>
