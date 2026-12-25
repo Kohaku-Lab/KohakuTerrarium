@@ -24,14 +24,16 @@ class Duty:
     speaks: bool = False
     # Whether its creator had a word of it, or about it, since it last wrote to it.
     word: bool = False
-    # A turn that ended without an answer while others may still write to it: {content,
-    # source_event_type, turn_index}.
+    # A turn that ended without an answer while others may still write to it or work for
+    # it: {content, source_event_type, turn_index}.
     held: dict[str, Any] | None = None
     # One of those others works on another machine.
     held_for_elsewhere: bool = False
     # Since when that machine cannot be asked, by the monotonic clock.
     unsure_since: float | None = None
-    # ``held`` is of an earlier run of KT, and what became of the others is not known yet.
+    # ``held`` is of an earlier run of KT.
+    recalled: bool = False
+    # What became of the others since that run is not known yet.
     asleep: bool = False
 
     def kept(self) -> dict[str, Any]:
@@ -53,7 +55,7 @@ class Duty:
         if waits := record.get("waits_with"):
             self.held = {key: waits[key] for key in waits if key != "elsewhere"}
             self.held_for_elsewhere = bool(waits.get("elsewhere"))
-            self.asleep = True
+            self.recalled = self.asleep = True
 
     def wake(self, by_itself: bool) -> None:
         """The others of its team are back too, or known to be away.
