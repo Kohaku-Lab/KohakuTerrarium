@@ -676,6 +676,14 @@ async def _say_what_waits(
         row["return_failed"] = found.get("return_failed")
 
 
+def _leave_out_absent(service: TerrariumService, rows: list[dict]) -> None:
+    """What was asked on a machine that is away can be answered only once it is back."""
+    here = record_of(service).listed
+    for row in rows:
+        if not row["is_live"] and row["node_id"] not in ("_host", *here):
+            row["questions"], row["stopped_drives"] = [], []
+
+
 async def open_session_rows(
     service: TerrariumService,
     folders: SessionFolders,
@@ -697,6 +705,7 @@ async def open_session_rows(
         user_id,
     )
     await _say_what_waits(app, service, folders, rows)
+    _leave_out_absent(service, rows)
     try:
         await _attach_turns(service, rows)
     except Exception:

@@ -332,7 +332,11 @@ async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
     assert second.id == f"{first.id.split('-')[0]}-2"
     await talk.rests()
 
-    assert talk.press(second.id, "yes") == "accepted"
+    # The creature is told to do what the yes comes with before the calls.
+    left_out = {"place": "b.txt", "text": "leave this out"}
+    assert talk.press(second.id, "yes", remarks=[left_out]) == "accepted"
+    await talk.hears("Do that first; then the calls you listed run without asking")
+    assert "- b.txt: leave this out" in talk.heard()
     # The same call again, and another one, are asked about as always.
     for path in (here, elsewhere):
         await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
@@ -449,12 +453,28 @@ async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     talk.llm.script[2:] = ScriptedLLM([_ask(id=name, close="ship it"), "Fine."]).script
     await talk.say("OK")
     await talk.hears("Fine.")
-    assert f"Your question {name}" in str(talk.llm.call_log[2])
+    assert name in str(talk.llm.call_log[2])
+    assert talk.questions() == []
+    await talk.rests()
+
+    # Of two that are open the creature is told both: it knows which one is meant.
+    talk.llm.script[4:] = ScriptedLLM(
+        [_ask(title="Cut it?"), _ask(title="Fold it?"), "Asked.", "unused"]
+    ).script
+    await talk.say("and then")
+    ids = [(await talk.asked(one)).id.split("-")[0] for one in ("Cut it?", "Fold it?")]
+    await talk.rests()
+    closing = [_ask(id=one, close="yes, cut and fold") for one in ids]
+    talk.llm.script[7:] = ScriptedLLM([*closing, "Both."]).script
+    await talk.say("yes, both")
+    await talk.hears("Both.")
+    last = str(talk.llm.call_log[7]).rpartition("yes, both")[2]
+    assert all(one in last for one in ids)
     assert talk.questions() == []
     await talk.rests()
 
     # A bare no starts no turn; the creature reads it with the next message.
-    talk.llm.script[4:] = ScriptedLLM(
+    talk.llm.script[10:] = ScriptedLLM(
         [_ask(title="Print it?"), "Asked.", "I see.", _ask(title="Bind it?"), "Asked."]
     ).script
     await talk.say("go on")

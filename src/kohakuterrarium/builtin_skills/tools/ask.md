@@ -31,6 +31,8 @@ A card for the user, who presses a button or answers.
 - Without `wait` the answer comes later as a message.
 - After a pressed yes each call of `then` runs once unasked.
 - `show` is copied as it is now; `git diff main` with uncommitted and new files.
+- A yes can name changes or parts to leave out: do that first. A call that has to
+  differ for it is asked about like any other.
 - Asked to change what you handed in, do it, then call `ask` with its `id`: `text`
   says what is different now, then the whole again.
 

@@ -73,7 +73,7 @@ def draw(
     background: Collection[str] = (),
 ) -> None:
     """Draws a part of a history at the end of ``view``. ``running``: the last turn goes on,
-    so its reply and its calls stay open. ``background``: the calls that run on beside the
+    so its reply and its calls stay open, those of a turn that was cut off do not. ``background``: the calls that run on beside the
     turns. ``dividers`` frame what was said, if anything was; above it the mark of older
     turns stands instead."""
     said = part.is_cut or any(e.get("type") in SAID_KINDS for e in part.events)
@@ -341,6 +341,11 @@ class _Replay:
         elif kind == "processing_start":
             self.began = at
 
+    def _is_of_this_turn(self, call_id: str) -> bool:
+        """Whether the call was made since the last turn began."""
+        at = self.called.get(call_id)
+        return at is None or self.began is None or at >= self.began
+
     def finish(
         self,
         running: bool = False,
@@ -356,7 +361,7 @@ class _Replay:
             if call_id in later:
                 continue
             beside = call_id in background
-            if running or beside:
+            if beside or (running and self._is_of_this_turn(call_id)):
                 began = self.called.get(call_id)
                 view.render("tool_runs", call_id, name, detail, beside, began, args)
                 continue
@@ -364,7 +369,8 @@ class _Replay:
             view.render("tool_end", call_id, name, "", say("no result recorded"), 0.0)
         for job_id, (name, task) in self.subagents.items():
             beside = job_id in background
-            if (running or beside) and job_id not in later:
+            runs = beside or (running and self._is_of_this_turn(job_id))
+            if runs and job_id not in later:
                 began = self.called.get(job_id)
                 view.render("subagent_runs", job_id, name, task, beside, began)
         self.calls.clear()

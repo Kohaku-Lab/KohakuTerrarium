@@ -350,12 +350,11 @@ class QuestionDesk:
         return self._widgets.submit_legacy_reply(said)[0]
 
     def note_message(self) -> None:
-        """Beside a message of the user, name the one question it may answer."""
-        found = self.open()
-        if len(found) == 1:
-            question = found[0]
+        """Beside a message of the user, name the open questions it may answer."""
+        if found := self.open():
+            asked = [named(one.id, one.spec) for one in found]
             self._agent.add_slip(
-                may_answer_hint(named(question.id, question.spec), self.closes_with),
+                may_answer_hint(asked, self.closes_with),
                 source=SOURCE,
                 key=_OPEN,
             )

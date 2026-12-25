@@ -14,10 +14,10 @@ from kohakuterrarium.builtins.tools.ask.spec import (
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
-    answer_words,
     in_full,
     read_answer,
     split_version_id,
+    told,
 )
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -150,9 +150,8 @@ class AskTool(BaseTool):
                 exit_code=0,
             )
         answer = read_answer(event.payload, reply.action_id, reply.values)
-        said = (
-            "" if answer.kind == "no" and not answer.pressed else answer_words(answer)
-        )
+        unsaid = answer.kind == "no" and not answer.pressed
+        said = "" if unsaid else told(event.payload, answer)
         return ToolResult(output=said or "(no response)", exit_code=0)
 
     async def _stdin_fallback(self, question: str) -> ToolResult:
