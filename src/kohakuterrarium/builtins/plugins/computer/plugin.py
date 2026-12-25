@@ -14,7 +14,6 @@ from uuid import uuid4
 
 from kohakuterrarium.builtins.plugins.computer.browser import browser_of
 from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
-from kohakuterrarium.builtins.plugins.computer.held import HeldPrograms
 from kohakuterrarium.builtins.plugins.screens import TurnPictures, wake_on_return
 from kohakuterrarium.builtins.tools.computer.common import PLACE_ARG
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
@@ -35,7 +34,7 @@ from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.program_limits import FolderLimits, ProgramPolicy
+from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy
 
 if TYPE_CHECKING:
     from kohakuterrarium.computer.session import ComputerSession
@@ -267,7 +266,8 @@ class ComputerPlugin(BasePlugin):
         folder = self._context.creature.working_dir if self._context else None
         folder = folder if settings.project_folder else None
         programs = programs or self._rules()
-        held = HeldPrograms(programs) if isinstance(programs, ProgramPolicy) else None
+        if not isinstance(programs, ProgramPolicy):
+            programs = None
         return Desk(
             session=self._session_id(),
             creature=self._context.creature.called if self._context else "",
@@ -275,8 +275,8 @@ class ComputerPlugin(BasePlugin):
             network=settings.network,
             key=self._desk_key(),
             browser=partial(browser_of, self._context) if self._context else None,
-            limits=held.limits_for(folder) if held else FolderLimits(),
-            programs=held,
+            limits=programs.limits_for(folder) if programs else FolderLimits(),
+            programs=programs,
         )
 
     async def _stop(self) -> None:

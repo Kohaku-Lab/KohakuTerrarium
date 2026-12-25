@@ -27,7 +27,7 @@ from kohakuterrarium.computer.places.protocol import (
     Desk,
     PlaceState,
 )
-from kohakuterrarium.utils.program_limits import FolderLimits
+from kohakuterrarium.utils.policies import FolderLimits
 
 OLDER = f"{image.REPOSITORY}:older"
 

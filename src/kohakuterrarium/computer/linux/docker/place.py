@@ -30,7 +30,7 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.utils.program_limits import FolderLimits
+from kohakuterrarium.utils.policies import FolderLimits
 
 LABEL = "kohakuterrarium.desk"
 WORK_FOLDER = "/work"

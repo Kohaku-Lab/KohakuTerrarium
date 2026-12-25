@@ -1,26 +1,18 @@
-import { AxiosError } from "axios"
-import { expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const clients = vi.hoisted(() => [])
-vi.mock("axios", async (load) => {
-  const real = await load()
-  const create = (options) => clients[clients.push(real.default.create(options)) - 1]
-  return { ...real, default: { ...real.default, create } }
-})
+import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
+import { metaAPI } from "@/features/studio/api/api"
+import api from "@/platform/api/api"
 
-import "@/platform/api/api"
-import "@/features/studio/api/api"
-import "@/features/shell/update/appUpdateApi"
+beforeEach(() => setActivePinia(createPinia()))
+afterEach(() => vi.unstubAllGlobals())
 
-it("every client of the page gives the server's reason", async () => {
-  expect(clients).toHaveLength(3)
-  for (const client of clients) {
-    client.defaults.adapter = (config) => {
-      const response = { status: 400, data: { detail: "No such folder" }, headers: {} }
-      return Promise.reject(
-        new AxiosError("Request failed", "ERR_BAD_REQUEST", config, null, response),
-      )
-    }
-    await expect(client.get("/x")).rejects.toThrow("No such folder")
-  }
+it.each([
+  ["the page", () => api.get("/x")],
+  ["Studio", () => metaAPI.health()],
+  ["the update", () => appUpdateAPI.getState()],
+])("the client of %s gives the server's reason", async (_name, ask) => {
+  vi.stubGlobal("fetch", async () => Response.json({ detail: "No such folder" }, { status: 400 }))
+  await expect(ask()).rejects.toThrow("No such folder")
 })

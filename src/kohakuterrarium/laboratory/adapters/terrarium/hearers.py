@@ -3,7 +3,7 @@
 from collections.abc import Collection
 from typing import Any
 
-from kohakuterrarium.session.machines import HEARD_BY_KEY
+from kohakuterrarium.session.machines.holder import HEARD_BY_KEY
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

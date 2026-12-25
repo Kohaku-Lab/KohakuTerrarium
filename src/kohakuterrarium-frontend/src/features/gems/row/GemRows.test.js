@@ -35,11 +35,13 @@ it("says of each Gem what matters most now", async () => {
     gemRow({ id: "a", state: "working", unopened_results: 2 }),
     gemRow({ id: "b", unopened_results: 1 }),
     gemRow({ id: "c", state: "elsewhere" }),
+    gemRow({ id: "d", state: "working", questions: [{ id: "q" }] }),
   ])
   const says = (id) => wrapper.find(`[data-test="gem-row-${id}"]`).text()
   expect(says("a")).toContain("Working")
   expect(says("b")).toContain("Has news")
   expect(says("c")).toContain("In another KT")
+  expect(says("d")).toContain("waits for you")
   wrapper.unmount()
 })
 

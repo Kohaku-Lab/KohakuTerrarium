@@ -49,7 +49,7 @@ refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/i
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py` | Package docstring                                                                                                                                     |
 | `client.py`   | `MCPClientManager`: one connection per server, its tools, calls, pictures and long answers; `MCPServerInfo`; how long a first start may take |
-| `entry/`      | What a user writes: `server` (`MCPServerConfig`, expands `${VAR}`), `shapes` (lists and the mappings of other programs), `pasted` (what a README gives) |
+| `entry/`      | What a user writes: `server` (`MCPServerConfig`, expands `${VAR}`), `pasted` (what a README gives); the shapes other programs write are read by `core/config/mcp_shapes.py` |
 | `connect/`    | How a connection is made: `owner` (the task that holds it), `program` (environment, folder, last words of a stdio server), `ways` (the two transports over HTTP, one after the other) |
 | `answers.py`  | A result as text, pictures and saved files |
 | `parameters.py` | The parameters of a tool as lines for the model |

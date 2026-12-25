@@ -24,7 +24,7 @@ MCP 是一種讓程式提供工具給 AI 使用的通用協定。你把伺服器
 | 為每隻生物加入伺服器 | 設定 → **MCP 伺服器** | `ctrl+k` → **MCP 伺服器** | `kt config mcp add` |
 | 看它能不能用 | 設定 → **MCP 伺服器** → **測試** | `ctrl+k` → **MCP 伺服器** → 該伺服器 → **測試** | `kt config mcp test <name>` |
 | 修改或移除 | 設定 → **MCP 伺服器** → 該伺服器 | `ctrl+k` → **MCP 伺服器** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
-| 只給一隻生物 | **Studio** → 該生物 | | 生物設定的 `mcp_servers:` |
+| 只給一隻生物 | **Studio** → 該生物 → **會做什麼** | | 生物設定的 `mcp_servers:` |
 | 看一隻生物有哪些伺服器 | | | `kt mcp list --agent <path>` |
 
 改了設定之後，正在執行的生物從下一則訊息開始跟上：新加的和改過的可以用，移除的就沒有了。寫在生物自己設定裡的，要重新打開它的工作階段才會換。

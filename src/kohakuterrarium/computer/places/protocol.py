@@ -10,8 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
-from kohakuterrarium.utils.program_limits import FolderLimits, ProgramPolicy
+from kohakuterrarium.errors import PluginBlockError
+from kohakuterrarium.utils.policies import FolderLimits, ProgramPolicy
 
 Region = tuple[int, int, int, int]
 Report = Callable[[str], None]
@@ -134,12 +136,14 @@ class Desk:
     def held(self, argv: list[str], *own: str) -> list[str]:
         """``argv`` as a program of this computer that the sandbox holds, for one start.
 
-        ``own`` are the folders of the desk itself. Raises ``PlaceUnavailableError``
-        when it may not run at all.
+        ``own`` are the folders of the desk itself.
         """
         if self.programs is None:
             return argv
-        return self.programs.confined(argv, self.folder, write_allow=own)
+        try:
+            return self.programs.confined(argv, self.folder, write_allow=own)
+        except PluginBlockError as exc:
+            raise PlaceUnavailableError(str(exc)) from exc
 
 
 @dataclass(frozen=True)

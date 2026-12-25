@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.function import FunctionTool
 from kohakuterrarium.utils.file.path import real_path
-from kohakuterrarium.utils.program_limits import FolderLimits
+from kohakuterrarium.utils.policies import FolderLimits
 
 # Attributes by which a tool says what it reaches.
 _DECLARES = ("path_arguments", "url_arguments", "network_hosts", "network_access")

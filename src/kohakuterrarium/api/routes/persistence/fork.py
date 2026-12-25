@@ -13,7 +13,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import ForkRequest, ForkResponse
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.session.machines import NODE_KEY, is_of_worker
+from kohakuterrarium.session.machines.holder import NODE_KEY, is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.copies import copied_turn_end
 from kohakuterrarium.studio.persistence.fork import fork_session_handler

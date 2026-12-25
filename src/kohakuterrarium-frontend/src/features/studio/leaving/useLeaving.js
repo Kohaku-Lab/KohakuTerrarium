@@ -14,6 +14,8 @@ const TAKEN = 409
 export function useLeaving() {
   const { t } = useI18n()
   const { ws, openWorkspace } = useStudioWorkspace()
+  // The words of the menu, without the dots that promise a question.
+  const title = () => t("shell.leave.team").replace(/\s*(…|\.{3})$/, "")
   const say = (err) => void ElMessage.error(err?.message || String(err))
 
   /** What the user answers to a question; null when they leave it. */
@@ -30,7 +32,7 @@ export function useLeaving() {
       if (err?.status !== TAKEN) throw err
     }
     const yes = await answerOf(
-      ElMessageBox.confirm(t("shell.leave.taken", { name }), t("shell.leave.team"), {
+      ElMessageBox.confirm(t("shell.leave.taken", { name }), title(), {
         confirmButtonText: t("shell.leave.replace"),
         cancelButtonText: t("common.cancel"),
       }),
@@ -43,7 +45,7 @@ export function useLeaving() {
     try {
       const { name } = await raiseAPI.teamOf(session)
       const answer = await answerOf(
-        ElMessageBox.prompt(t("shell.leave.teamHint"), t("shell.leave.team"), {
+        ElMessageBox.prompt(t("shell.leave.teamHint"), title(), {
           inputValue: name,
           inputPattern: /\S/,
           inputErrorMessage: t("shell.leave.nameNeeded"),
@@ -61,7 +63,8 @@ export function useLeaving() {
   async function makeCreature(session, creature) {
     try {
       const made = await raiseAPI.creatureFrom(session, creature)
-      leaveForKeeper(made.name, t("shell.leave.fromTalk", { file: made.conversation }))
+      if (made.conversation)
+        leaveForKeeper(made.name, t("shell.leave.fromTalk", { file: made.conversation }))
       if (ws.root === made.root) await ws.refresh()
       else await openWorkspace(made.root)
       goStudio({ view: "creature", name: made.name })

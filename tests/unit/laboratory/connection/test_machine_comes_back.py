@@ -30,7 +30,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.session.history.replay import replay_conversation
-from kohakuterrarium.session.parts import COMPLETE_KEY, PART_KEY
+from kohakuterrarium.session.machines.parts import COMPLETE_KEY, PART_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.service import history as live_history
