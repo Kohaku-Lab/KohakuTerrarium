@@ -10,7 +10,9 @@ from rich.console import Console, Group, RenderableType
 from rich.panel import Panel
 from rich.text import Text
 
+from kohakuterrarium.builtins.cli_rich.dialogs.hints import key_hints
 from kohakuterrarium.builtins.cli_rich.dialogs.settings.model import TABS
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.cli_rich.dialogs.settings.settings import (
@@ -63,7 +65,7 @@ def _build_panel(overlay: "SettingsOverlay") -> RenderableType:
         flash_line.append("  " + flash, style="yellow")
 
     panel_body = Group(tab_line, Text(""), body, Text(""), flash_line, hint)
-    title = Text("Settings", style="bold magenta")
+    title = Text(say("Settings"), style="bold magenta")
     return Panel(
         panel_body,
         title=title,
@@ -77,9 +79,9 @@ def _render_tab_line(overlay: "SettingsOverlay") -> Text:
     line = Text()
     for i, tab in enumerate(TABS):
         if tab == overlay.tab:
-            line.append(f" {tab} ", style="bold cyan reverse")
+            line.append(f" {say(tab)} ", style="bold cyan reverse")
         else:
-            line.append(f" {tab} ", style="dim")
+            line.append(f" {say(tab)} ", style="dim")
         if i < len(TABS) - 1:
             line.append("│", style="bright_black")
     return line
@@ -89,7 +91,7 @@ def _render_list_body(overlay: "SettingsOverlay") -> RenderableType:
     rows: list[RenderableType] = []
     entries = overlay._entries.get(overlay.tab) or []
     if not entries:
-        rows.append(Text("  (empty)", style="dim"))
+        rows.append(Text(f"  {say('(empty)')}", style="dim"))
         return Group(*rows)
 
     total = len(entries)
@@ -101,11 +103,13 @@ def _render_list_body(overlay: "SettingsOverlay") -> RenderableType:
         start = max(0, min(cursor - half, total - VISIBLE_ROWS))
         end = start + VISIBLE_ROWS
     if start > 0:
-        rows.append(Text(f"  ↑ {start} more above", style="dim bright_black"))
+        rows.append(Text(f"  {say('↑ {n} more', n=start)}", style="dim bright_black"))
     for i in range(start, end):
         rows.append(_render_row(overlay.tab, entries[i], i == cursor))
     if end < total:
-        rows.append(Text(f"  ↓ {total - end} more below", style="dim bright_black"))
+        rows.append(
+            Text(f"  {say('↓ {n} more', n=total - end)}", style="dim bright_black")
+        )
     return Group(*rows)
 
 
@@ -114,12 +118,12 @@ def _render_row(tab: str, row: dict[str, Any], selected: bool) -> Text:
     prefix = "  › " if selected else "    "
     prefix_style = "bold bright_cyan" if selected else "dim"
     line.append(prefix, style=prefix_style)
-    if tab == "Keys":
+    if tab == "API keys":
         line.append(row["provider"].ljust(14), style="bold" if selected else "")
         masked_style = "green" if row["has_key"] else "dim"
         line.append(row["masked"], style=masked_style)
         if row.get("env"):
-            line.append(f"   env:{row['env']}", style="dim")
+            line.append(f"   ${row['env']}", style="dim")
     elif tab == "Providers":
         if row.get("is_add_row"):
             line.append(row["name"], style="bold green" if selected else "green")
@@ -129,7 +133,7 @@ def _render_row(tab: str, row: dict[str, Any], selected: bool) -> Text:
         if row.get("base_url"):
             line.append(row["base_url"], style="dim")
         if row.get("built_in"):
-            line.append("  (built-in)", style="dim bright_black")
+            line.append(f"  ({say('built in')})", style="dim bright_black")
     elif tab == "Models":
         marker = "✓ " if row["is_default"] else "  "
         line.append(marker, style="green" if row["is_default"] else "dim")
@@ -140,9 +144,10 @@ def _render_row(tab: str, row: dict[str, Any], selected: bool) -> Text:
         line.append(row["model"].ljust(32), style="dim")
         line.append(f"({row.get('provider') or '—'})", style="magenta")
         if row.get("user_defined"):
-            line.append("  user", style="yellow")
+            line.append(f"  {say('your own')}", style="yellow")
         if not row.get("available", True):
-            why = "provider gone" if row.get("provider_missing") else "no key"
+            gone = row.get("provider_missing")
+            why = say("its provider is gone" if gone else "no key")
             line.append(f"  ({why})", style="dim yellow")
     elif tab == "MCP":
         if row.get("is_add_row"):
@@ -167,10 +172,10 @@ def _render_form_body(form: "FormState | None") -> RenderableType:
         style = "bold" if is_current else ""
         line = Text()
         line.append(prefix, style="bright_cyan" if is_current else "dim")
-        line.append(f"{fld.label}: ", style=style)
+        line.append(f"{say(fld.label)}: ", style=style)
         line.append_text(_render_field_value(fld, is_current))
         if fld.hint and is_current:
-            line.append(f"    {fld.hint}", style="dim")
+            line.append(f"    {say(fld.hint)}", style="dim")
         rows.append(line)
     if form.message:
         rows.append(Text(""))
@@ -190,7 +195,7 @@ def _render_field_value(fld: "FormField", is_current: bool) -> Text:
     value = fld.value
     shown = ("•" * len(value)) if (fld.secret and value) else value
     if not shown:
-        out.append("(empty)", style="dim italic")
+        out.append(say("(empty)"), style="dim italic")
     else:
         out.append(shown, style="cyan" if is_current else "")
     if is_current:
@@ -200,61 +205,49 @@ def _render_field_value(fld: "FormField", is_current: bool) -> Text:
 
 def _render_confirm_body(confirm) -> RenderableType:
     assert confirm is not None
-    also = f"[P] {confirm.also}   " if confirm.also else ""
+    also = f"p {confirm.also}   " if confirm.also else ""
     return Group(
         Text(""),
         Text(f"  {confirm.message}", style="bold yellow"),
         Text(""),
-        Text(f"  [Y]es   {also}[N]o / esc", style="dim"),
+        Text(f"  y {say('Yes')}   {also}n/esc {say('No')}", style="dim"),
     )
 
 
 def _render_drives_hint(section: Any) -> Text:
-    hint = Text()
     if section.editing:
-        segments = [("digits", "value"), ("enter", "commit"), ("esc", "cancel")]
+        segments = [("0-9", "value"), ("enter", "save"), ("esc", "cancel")]
     else:
         segments = [
-            ("↑↓", "navigate"),
-            ("enter/space", "toggle/edit"),
+            ("↑↓", "choose"),
+            ("enter/space", "Edit"),
             ("s", "save"),
-            ("a", "apply"),
-            ("tab", "switch tab"),
+            ("a", "Use it now"),
+            ("tab", "next page"),
             ("esc", "close"),
         ]
-    for i, (k, label) in enumerate(segments):
-        if i > 0:
-            hint.append("  ")
-        hint.append(k, style="cyan")
-        hint.append(f" {label}", style="dim")
-    return hint
+    return key_hints(segments)
 
 
 def _render_hint(mode: str) -> Text:
-    hint = Text()
     if mode == "list":
         segments: list[tuple[str, str]] = [
-            ("↑↓", "navigate"),
-            ("tab", "switch tab"),
-            ("enter", "edit/select"),
+            ("↑↓", "choose"),
+            ("tab", "next page"),
+            ("enter", "Edit"),
             ("d", "delete"),
             ("esc", "close"),
         ]
     elif mode == "form":
         segments = [
             ("tab/↑↓", "field"),
-            ("←→", "cycle"),
-            ("enter", "next/save"),
+            ("←→", "choose"),
+            ("enter", "next field, then save"),
             ("esc", "cancel"),
         ]
     else:
         segments = [
-            ("y", "confirm"),
+            ("y", "do it"),
             ("n/esc", "cancel"),
         ]
-    for i, (k, label) in enumerate(segments):
-        if i > 0:
-            hint.append("  ")
-        hint.append(k, style="cyan")
-        hint.append(f" {label}", style="dim")
-    return hint
+    return key_hints(segments)

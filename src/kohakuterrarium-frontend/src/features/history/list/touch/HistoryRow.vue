@@ -73,8 +73,8 @@ const waits = computed(() => props.asks.map((ask) => ask.who))
 const standing = computed(() => (props.row.damage ? null : standingOf(props.row)))
 const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {
-  const { keptFrom, startedBy, gemId, projectName, pwdName, hidden } = props.row
-  return [hidden && t("marks.hidden"), props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
+  const { keptFrom, startedBy, givenBy, gemId, projectName, pwdName, hidden } = props.row
+  return [hidden && t("marks.hidden"), props.when, machineText(props.row, t), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), givenBy && t("give.from", { name: givenBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
 })
 
 let held = false

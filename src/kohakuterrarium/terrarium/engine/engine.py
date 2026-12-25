@@ -580,7 +580,9 @@ class Terrarium:
             if not c.agent.left:
                 c.agent.output_router.widgets.questions.cancel_all()
         ran = c.is_running
-        if c.graph_id in self._restoring_stores:
+        if c.graph_id in self._restoring_stores and not self.arrivals.brings(
+            c.graph_id
+        ):
             # The others go on coming back without it.
             ran = True
             with c.kept_stopped():
@@ -1180,7 +1182,7 @@ class Terrarium:
         c = self._creature(creature)
         was_running = c.is_running
         await c.start()
-        if not c.is_running:
+        if c.stop_requested and not c.is_running:
             # It was stopped while it started.
             return
         if not was_running:
@@ -1224,7 +1226,7 @@ class Terrarium:
         if c.is_running or self._shutting_down:
             return False
         await self.start(c)
-        if not c.is_running:
+        if c.stop_requested and not c.is_running:
             raise EndedMeanwhileError("stopped", f"Creature {c.name!r}")
         return True
 

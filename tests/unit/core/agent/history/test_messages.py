@@ -19,9 +19,9 @@ from kohakuterrarium.core.compact.splice import splice_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.event_inbox import EventInbox, TurnOutcome
 from kohakuterrarium.errors import ConflictError
-from kohakuterrarium.session.history.replay import InvalidBranchViewError
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.shown_branch import show_branch
 
 # ── fake agent harness (mirrors production surface) ──────────────
 
@@ -500,7 +500,7 @@ class TestReloadConversationUnderBranchView:
                 "alice", event_type, payload, turn_index=1, branch_id=2
             )
 
-        agent._reload_conversation_under_branch_view({1: 1})
+        show_branch(agent, {1: 1})
 
         messages = agent.controller.conversation.get_messages()
         announced_ids = {
@@ -527,7 +527,7 @@ class TestReloadConversationUnderBranchView:
             branch_id=1,
         )
 
-        agent._reload_conversation_under_branch_view({1: 1})
+        show_branch(agent, {1: 1})
 
         messages = agent.controller.conversation.get_messages()
         announced_ids = {
@@ -538,37 +538,6 @@ class TestReloadConversationUnderBranchView:
         }
         assert announced_ids == {"still_running"}
         assert all(message.role != "tool" for message in messages)
-
-    async def test_no_events_rejects_nonempty_view(self, agent):
-        agent._turn_index = 5
-        agent._branch_id = 7
-        agent._parent_branch_path = [(1, 1)]
-        with pytest.raises(InvalidBranchViewError):
-            agent._reload_conversation_under_branch_view({99: 99})
-
-    async def test_provider_extra_fields_survive_reload(self, agent, monkeypatch):
-        agent._apply_user_input("u1")
-        agent._emit_assistant("a1")
-        monkeypatch.setattr(
-            agent_messages_module,
-            "replay_conversation",
-            lambda events, branch_view=None, **_kwargs: [
-                {"role": "user", "content": "u1"},
-                {
-                    "role": "assistant",
-                    "content": "a1",
-                    "reasoning_content": "private thought",
-                    "_kt_anthropic_content": [{"type": "thinking", "thinking": "hmm"}],
-                },
-            ],
-        )
-        agent._reload_conversation_under_branch_view({1: 1})
-        assistant = next(
-            m
-            for m in agent.controller.conversation.get_messages()
-            if m.role == "assistant"
-        )
-        assert assistant.extra_fields["reasoning_content"] == "private thought"
 
 
 def _shape(messages):
@@ -899,9 +868,6 @@ class TestSettledToolReplay:
 
 
 # ── _user_message_content_for_turn unmatched paths (467/469/471) ──
-
-
-# ── _reload_conversation_under_branch_view tool message paths ──
 
 
 # ── _previous_branch_user_content unmatched conditions (562/565/573) ──

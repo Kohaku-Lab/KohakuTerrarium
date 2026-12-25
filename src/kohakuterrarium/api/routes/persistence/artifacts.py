@@ -5,7 +5,7 @@ when this router is mounted under ``/api/sessions``.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from functools import partial
 from pathlib import Path
 from urllib.parse import unquote
@@ -21,6 +21,8 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.session.given import given_in
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.attach.workspace.source import file_here
 from kohakuterrarium.studio.persistence.artifact_source import from_its_machine
 from kohakuterrarium.studio.persistence.artifacts import (
@@ -56,7 +58,19 @@ def _resolve_artifact(
             return resolve_artifact_file(artifacts, decoded)
         except NotFoundError as exc:
             missing = exc
+    for artifacts in _in_given_copies(session_name, folders):
+        try:
+            return resolve_artifact_file(artifacts, decoded)
+        except NotFoundError:
+            continue
     raise missing
+
+
+def _in_given_copies(session_name: str, folders: SessionFolders) -> Iterator[Path]:
+    """The artifacts of the caller's copies whose addresses still name ``session_name``."""
+    for index, row in folders.placed():
+        if session_name in given_in(row).get("names", ()):
+            yield artifacts_folder(index.path_of(row["filename"]))
 
 
 @router.get("/{session_name}/artifacts/{filepath:path}")

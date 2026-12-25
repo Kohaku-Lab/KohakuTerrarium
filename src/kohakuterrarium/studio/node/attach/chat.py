@@ -15,6 +15,7 @@ from kohakuterrarium.core.ways import KT, SIDES
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.session.store.records.rooms import DECISION
 from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     session_info_frame,
@@ -177,6 +178,7 @@ def _channel_frame(channel: str, message: Any) -> dict[str, Any]:
         "source": "channel",
         "channel": channel,
         **message.fields(),
+        "decided": bool(message.metadata.get(DECISION)),
         "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
         "ts": ts.timestamp() if hasattr(ts, "timestamp") else time.time(),
     }

@@ -1,0 +1,77 @@
+"""What is said of a session that another KT has open, in the languages of the user.
+
+An English sentence is its own key; its translations are in the order zh-TW, zh-CN, ja,
+ko, de.
+"""
+
+from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.sentences import LANGUAGES, Table
+from kohakuterrarium.utils.template import values_of
+
+OPEN = "This session is open in {name} (process {pid}). Go on with it there, or close it there first. Its file: {path}"
+
+# What has it open: ``utils.process_name``, or a command such as `kt run`.
+HOLDERS: Table = {
+    "the KohakuTerrarium app": (
+        "KohakuTerrarium 應用程式",
+        "KohakuTerrarium 应用",
+        "KohakuTerrarium アプリ",
+        "KohakuTerrarium 앱",
+        "der KohakuTerrarium-App",
+    ),
+    "the KohakuTerrarium server on port {port}": (
+        "埠 {port} 的 KohakuTerrarium 伺服器",
+        "端口 {port} 的 KohakuTerrarium 服务器",
+        "ポート {port} の KohakuTerrarium サーバー",
+        "포트 {port}의 KohakuTerrarium 서버",
+        "dem KohakuTerrarium-Server an Port {port}",
+    ),
+    "`{command}`": (
+        "終端機的 `{command}`",
+        "终端的 `{command}`",
+        "ターミナルの `{command}`",
+        "터미널의 `{command}`",
+        "`{command}` in einem Terminal",
+    ),
+    "another process": (
+        "另一個程序",
+        "另一个进程",
+        "別のプロセス",
+        "다른 프로세스",
+        "einem anderen Prozess",
+    ),
+}
+WORDS: Table = {
+    OPEN: (
+        "這個工作階段正在{name}（程序 {pid}）裡開著。請在那裡接著做，或先在那裡關掉它。",
+        "这个会话正在{name}（进程 {pid}）里开着。请在那里接着做，或先在那里关掉它。",
+        "このセッションは{name}（プロセス {pid}）で開かれています。そちらで続けるか、先に閉じてください。",
+        "이 세션은 {name}(프로세스 {pid})에서 열려 있습니다. 거기서 이어 가거나 먼저 닫으세요.",
+        "Diese Sitzung ist in {name} (Prozess {pid}) geöffnet. Dort weitermachen oder sie dort zuerst schließen.",
+    ),
+}
+
+
+def _in(table: Table, text: str, language: str) -> str:
+    """``text`` in ``language``, "" when ``table`` does not have it."""
+    for sentence, others in table.items():
+        if (values := values_of(sentence, text)) is not None:
+            if name := values.get("name"):
+                values["name"] = _in(HOLDERS, name, language) or name
+            return others[LANGUAGES.index(language)].format(**values)
+    return ""
+
+
+def translated(text: str) -> str:
+    """``text`` in the language of the terminal; "" when it is no sentence of these."""
+    language = system_language()
+    return _in(WORDS, text, language) if language in LANGUAGES else ""
+
+
+def in_all_languages(text: str) -> dict[str, str]:
+    """``text`` in every language, empty when it is no sentence of these."""
+    said = {language: _in(WORDS, text, language) for language in LANGUAGES}
+    return said if all(said.values()) else {}
+
+
+__all__ = ["HOLDERS", "OPEN", "WORDS", "in_all_languages", "translated"]

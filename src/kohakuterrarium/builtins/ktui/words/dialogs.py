@@ -1011,6 +1011,13 @@ WORDS = {
         "연결을 끊었습니다. {session_id}은(는) {url}에서 계속 실행됩니다. 돌아가려면:",
         "Getrennt; {session_id} läuft bei {url} weiter. Zurück geht es mit:",
     ),
+    "Detached; KT at {url} does not answer. Once it runs again:": (
+        "已離開；{url} 的 KT 沒有回應。等它再次執行後：",
+        "已离开；{url} 的 KT 没有回应。等它再次运行后：",
+        "切り離しました。{url} の KT は応答しません。また動き始めたら：",
+        "분리했습니다. {url}의 KT가 응답하지 않습니다. 다시 실행되면:",
+        "Getrennt; KT bei {url} antwortet nicht. Sobald es wieder läuft:",
+    ),
     "no running sessions at {url} (start one in its web page)": (
         "{url} 沒有執行中的工作階段（可以在它的網頁裡啟動）",
         "{url} 没有运行中的会话（可以在它的网页里启动）",

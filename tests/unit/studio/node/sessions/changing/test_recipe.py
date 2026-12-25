@@ -104,6 +104,10 @@ class _FakeEngine:
         for creature in list(creatures):
             await self.start(creature.creature_id)
 
+    async def start_all(self, creatures):
+        for creature in creatures:
+            await self.start(creature.creature_id)
+
     async def remove_channel(self, gid, name):
         self.calls.append(("remove_channel", name))
 

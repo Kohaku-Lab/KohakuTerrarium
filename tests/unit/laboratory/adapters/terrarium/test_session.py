@@ -16,6 +16,7 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import (
@@ -50,6 +51,7 @@ class _FakeEngine:
         self._creatures: dict[str, object] = {}
         self.creatures = self._creatures
         self._removed: list[str] = []
+        self.arrivals = Arrivals()
 
     def list_graphs(self) -> list:
         return []

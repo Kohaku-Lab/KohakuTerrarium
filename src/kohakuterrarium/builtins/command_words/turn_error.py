@@ -64,7 +64,7 @@ def said_error(
         return title, f"{returns_line(returns_at)}\n{text}" if returns_at else text
     say = Say(system_language())
     if kind == NOT_COMPACTED:
-        return say(_NOT_COMPACTED), said_tool_error(error, say)
+        return say(_NOT_COMPACTED), said_tool_error(say(error), say)
     if error == _UNREACHED:
         return say("The service of the model cannot be reached"), kind or error
     if not error.startswith(NO_USABLE_MODEL):

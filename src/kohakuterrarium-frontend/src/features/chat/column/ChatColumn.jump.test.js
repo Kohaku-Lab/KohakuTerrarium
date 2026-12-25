@@ -51,6 +51,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots =
     windowStart: ref(0),
     hasOlderHistory: ref(false),
     earlierState: ref("start"),
+    tailSignature: ref("0"),
     processing: ref(false),
     isNearBottom: ref(nearBottom),
     atEnd: ref(true),

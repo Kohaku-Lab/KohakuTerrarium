@@ -33,6 +33,7 @@ from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.saving import SavingWatchMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker, is_frozen, note_cut_off
+from kohakuterrarium.session.store.events.digest import job_of
 from kohakuterrarium.session.store.records.resume_point import stage_point
 from kohakuterrarium.session.store.records.snapshot import compact_state
 from kohakuterrarium.session.output.text_buffer import (
@@ -170,7 +171,7 @@ class SessionOutput(
 
     def _append_event(self, event_type: str, data: dict) -> Future:
         """Append one event under this sink's configured namespace."""
-        job_id = data.get("job_id") or data.get("call_id") or ""
+        job_id = job_of(data)
         ti, bi = self._current_turn_branch(event_type, job_id)
         return self._append_event_at(
             event_type, data, ti, bi, self._current_parent_path(event_type, job_id)
