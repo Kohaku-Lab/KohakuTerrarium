@@ -44,6 +44,8 @@ class _View(AtLimit):
     def render(self, *args):
         self.rendered.append(args)
 
+    aside = render
+
 
 def test_background_results_clear_every_delivered_job_and_show_counts():
     view = _View()

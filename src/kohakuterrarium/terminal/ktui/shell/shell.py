@@ -539,7 +539,7 @@ class KtuiShell(ShellInput):
         if not task.cancelled() and task.exception() is not None:
             exc = task.exception()
             logger.warning("ktui task failed", error=str(exc), exc_info=exc)
-            self.focused.view.render("error", f"{type(exc).__name__}: {exc}")
+            self.focused.view.aside("error", f"{type(exc).__name__}: {exc}")
 
     async def _consume(self) -> None:
         async for ev in self.app.aevents():

@@ -262,6 +262,24 @@ class CreatureView(
         self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
 
+    def aside(self, method: str, *args: Any) -> None:
+        """Draws what is no part of a running reply: it stands above the block being
+        written, which goes on below it."""
+        with self.app.batch():
+            rest = self._cut_reply()
+            self.render(method, *args)
+            if rest:
+                self._text(rest)
+
+    def _cut_reply(self) -> str:
+        if self._assistant is None or self.doc.printed(self._assistant):
+            return ""
+        rest = self._reply.cut()
+        if rest and not self._reply.text.strip():
+            self.doc.discard(self._assistant)
+            self._assistant = self._reply = None
+        return rest
+
     def _new_message(self) -> None:
         """An answer or a message to the creature begins: unread while it is not shown."""
         if not self.focused:
@@ -870,7 +888,8 @@ class CreatureView(
         self._sub_batch.pop(job_id, None)
         if cell is not None:
             cell.update(
-                status="background", summary=say("moved to the background (ctrl+b)")
+                status=say("background"),
+                summary=say("moved to the background (ctrl+b)"),
             )
             cell.seal()
             self._runs.done(job_id)

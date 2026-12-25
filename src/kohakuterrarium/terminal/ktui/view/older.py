@@ -26,6 +26,9 @@ class PlaceAbove:
             self.turns.add(node.id)
         return node
 
+    def printed(self, node: Node) -> bool:
+        return self.doc.printed(node)
+
     def discard(self, node: Node) -> None:
         self.doc.discard(node)
         self.end -= 1

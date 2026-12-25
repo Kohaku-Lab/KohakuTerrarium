@@ -30,7 +30,11 @@ from kohakuterrarium.terminal.ktui.format import (
     stop_line,
     trigger_line,
 )
-from kohakuterrarium.terminal.ktui.beside import side_goes_on, tell_ended
+from kohakuterrarium.terminal.ktui.beside import (
+    side_goes_on,
+    tell_ended,
+    tell_started,
+)
 from kohakuterrarium.terminal.ktui.history.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.terminal.ktui.view.calls.tool_bodies import (
     files_of,
@@ -420,16 +424,20 @@ class _Replay:
             case "activity:command_result" if data.get("detail"):
                 self.flush_text()
                 said = str(data["detail"])
-                view.render("markdown_notice", str(data.get("command")), said, False)
+                view.aside("markdown_notice", str(data.get("command")), said, False)
             case "activity:btw_started":
-                side_goes_on(view, data)
+                if asked := str(data.get("detail") or ""):
+                    self.flush_text()
+                    tell_started(view, asked, data)
+                else:
+                    side_goes_on(view, data)
             case "activity:btw_result":
                 self.flush_text()
                 tell_ended(view, str(data.get("detail") or ""), data)
             case "activity:command_error":
                 self.flush_text()
                 said = said_reason(str(data.get("detail") or ""))
-                view.render("error", f"{data.get('command')}: {said}")
+                view.aside("error", f"{data.get('command')}: {said}")
             case "context_cleared":
                 self.flush_text()
                 view.render("notice", cleared_line(data), "accent", None)

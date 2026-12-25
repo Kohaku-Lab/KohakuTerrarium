@@ -496,6 +496,44 @@ def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     assert order == sorted(order), shown
 
 
+REPLY = """First words.
+
+{block}
+
+Last words."""
+BLOCKS = [
+    "```python\ndef one(text):\n\n    return text\n```",
+    "| a | b |\n| --- | --- |\n| one | two |",
+    '<ui title="Cost">\n<stat label="Seats">8</stat>\n</ui>',
+]
+
+
+@pytest.mark.parametrize("block", BLOCKS)
+def test_a_typed_command_leaves_every_block_of_a_running_reply_whole(app, block):
+    app.set_mode("fullscreen")
+    ui = UiContext(UiHost(), lambda _: None, lambda: False, lambda: None)
+
+    def shown() -> list[str]:
+        app.sync()
+        return [row.rstrip() for row in app.screen() if row.strip()]
+
+    reply = REPLY.format(block=block)
+    whole = CreatureView(app, "a", "whole", ui=ui)
+    whole.render("text", reply)
+    whole.render("status_off")
+    rows = shown()
+    for cut in range(len(reply)):
+        view = CreatureView(app, "c", "coder", ui=ui)
+        view.render("text", reply[:cut])
+        view.aside("user_message", "/jobs", None)
+        view.aside("markdown_notice", "/jobs", "No jobs run", False)
+        view.render("text", reply[cut:])
+        view.render("status_off")
+        told = [row for row in shown() if "jobs" not in row.lower()]
+        # what goes on in a cell of its own has the mark of a reply again
+        assert [r.lstrip(" ●") for r in told] == [r.lstrip(" ●") for r in rows], cut
+
+
 def test_a_time_stands_only_where_the_conversation_paused_and_after_a_long_turn(app):
     """The same for what is read from the history and for what is said now."""
     app.inject({"resize": (80, 60)})

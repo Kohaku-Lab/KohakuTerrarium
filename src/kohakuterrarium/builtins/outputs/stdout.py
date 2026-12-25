@@ -237,7 +237,8 @@ class StdoutOutput(BaseOutputModule):
             return
         title = beside_title(metadata)
         if activity_type == "btw_started":
-            shown = f"\n[{title} · {beside_started(detail)}]\n"
+            dot = "" if detail else " ·"
+            shown = f"\n[{title}{dot} {beside_started(detail)}]\n"
         else:
             head = f"{title} · {say('error')}" if metadata.get("error") else title
             shown = f"\n[{head}]\n{said_beside(detail, metadata)}\n[/btw]\n"

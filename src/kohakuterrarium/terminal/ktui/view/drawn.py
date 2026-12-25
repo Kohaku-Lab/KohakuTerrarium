@@ -65,6 +65,8 @@ class Recorded(AtLimit):
         if method != "older":
             self.calls.append((method, args))
 
+    aside = render
+
 
 class Drawn:
     def __init__(self) -> None:

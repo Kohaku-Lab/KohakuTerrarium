@@ -294,7 +294,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         return
     # A skill comes back as a message of its own, which shows the line.
     if echo and name.lower() not in {s["name"].lower() for s in skill_list(entry)}:
-        view.render("user_message", text, None)
+        view.aside("user_message", text, None)
     remote = getattr(shell.engine, "keeps_running", False)
     match name:
         case "exit" | "quit" | "q":
@@ -332,7 +332,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "help" | "h" | "?":
             shown = help_text(entry, remote)
-            view.render("markdown_notice", "/help", shown, False)
+            view.aside("markdown_notice", "/help", shown, False)
             return
         case "keys":
             shell.spawn(shell.show_help())
@@ -439,10 +439,10 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if isinstance(data, dict) and await _command_data(shell, data):
         pass
     elif result is None:
-        view.render("error", say("unknown command: /{name}", name=name))
+        view.aside("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
         if view.takes_answer(getattr(result, "answer_id", "")):
-            view.render("error", said_reason(str(result.error)))
+            view.aside("error", said_reason(str(result.error)))
     elif told_by_events(result):
         pass
     elif result.output and result.consumed:
@@ -451,7 +451,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         if name in ("branch", "br") and args.strip():
             shell.messages.branch_selected(entry)
         if view.takes_answer(getattr(result, "answer_id", "")):
-            view.render("markdown_notice", f"/{name}", str(result.output), False)
+            view.aside("markdown_notice", f"/{name}", str(result.output), False)
     elif result.output:
         shell.send(entry, str(result.output), typed=text)
     view.usage.model = model_id(entry.agent) or view.usage.model

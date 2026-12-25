@@ -10,12 +10,13 @@ from kohakuterrarium.terminal.ktui.words import say
 if TYPE_CHECKING:
     from kohakuterrarium.terminal.ktui.shell.shell import KtuiShell
 
-# the conversation above stays in sight by this much
-LEFT = 8
+# frame, title, line of keys and the gap above, in the two thirds of the screen that a
+# dialog at the input may take
+AROUND = 5
 
 
 def reading_rows() -> int:
-    return max(6, shutil.get_terminal_size((100, 30)).lines - LEFT)
+    return max(6, shutil.get_terminal_size((100, 30)).lines * 2 // 3 - AROUND)
 
 
 async def read(

@@ -12,6 +12,8 @@ only start at a line start); each segment gets a view in the reply's cell, in or
   ``ui.declarative`` plugin tells the model on its next call. Closed blocks with controls take input until they freeze (D26).
 """
 
+import re
+
 from collections.abc import Callable
 from typing import Any
 
@@ -23,6 +25,8 @@ from kohakuterrarium.builtins.kt_ui.markup import may_open_block, split_message
 from kohakuterrarium.terminal.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.utils.page_links import links_as_words
 
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+
 
 def _safe_prefix(text: str) -> str:
     """``text`` up to the first line that might still open a block (held until decided)."""
@@ -31,6 +35,24 @@ def _safe_prefix(text: str) -> str:
         if may_open_block(line):
             return "".join(kept + "\n" for kept in lines[:i])
     return text
+
+
+def _last_block(text: str) -> int:
+    """Where the last block of Markdown begins: after the last blank line that is not in a
+    code block."""
+    begins = at = 0
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        at += len(line)
+        mark = _FENCE.match(line)
+        if fence:
+            if mark and mark[1].startswith(fence) and not mark[2].strip():
+                fence = ""
+        elif mark:
+            fence = mark[1]
+        elif not line.strip():
+            begins = at
+    return begins
 
 
 class _MarkdownView:
@@ -88,6 +110,21 @@ class ReplyStream:
             last = self.segments[-1]
             last["text" if last["kind"] == "markdown" else "source"] += chunk
         self._sync(final=False)
+
+    def cut(self) -> str:
+        """Takes the block that is being written out again, and returns its text."""
+        last = self.segments[-1] if self.segments else {"kind": "", "closed": True}
+        if last["kind"] == "markdown":
+            whole = last["text"]
+            rest = whole[_last_block(whole) :]
+        else:
+            rest = "" if last["closed"] else last["source"]
+        # what a split leaves out of its segments stays where it is
+        if not rest.strip() or not self.text.endswith(rest):
+            return ""
+        self.text = self.text.removesuffix(rest)
+        self.close()
+        return rest
 
     def close(self) -> None:
         """The reply is complete: every segment is final."""

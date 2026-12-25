@@ -616,10 +616,10 @@ class KtuiOutput(BaseOutputModule):
                 pass
             case "command_result":
                 said = str(md.get("answer") or detail)
-                view.render("markdown_notice", f"/{_command(md)}", said, False)
+                view.aside("markdown_notice", f"/{_command(md)}", said, False)
             case "command_error":
                 said = str(md.get("answer") or detail)
-                view.render("error", f"/{_command(md)}: {said}")
+                view.aside("error", f"/{_command(md)}: {said}")
             case "btw_started":
                 tell_started(view, detail, md)
             case "btw_result":
