@@ -192,8 +192,9 @@ async def test_stop_during_the_startup_turn_refuses_the_rerun(saved):
 async def test_an_engine_that_is_shutting_down_still_refuses(saved):
     service, creature, llm = await saved()
     service.engine._shutting_down = True
-    with pytest.raises(ConflictError, match="not running"):
+    with pytest.raises(HistoryMutationConflictError) as refused:
         await service.regenerate(creature.creature_id)
+    assert refused.value.code == "not_running"
     assert not creature.is_running
 
 
@@ -210,6 +211,7 @@ async def test_external_history_is_refused_without_starting(saved, monkeypatch):
     monkeypatch.setattr(
         type(creature.agent), "is_external_creature", True, raising=False
     )
-    with pytest.raises(ConflictError, match="not running"):
+    with pytest.raises(HistoryMutationConflictError) as refused:
         await service.regenerate(creature.creature_id)
+    assert refused.value.code == "not_running"
     assert not creature.is_running

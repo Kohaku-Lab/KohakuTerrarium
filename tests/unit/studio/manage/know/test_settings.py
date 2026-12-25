@@ -85,6 +85,7 @@ TOLD_ROWS = {
     "setup.practice": "learn",
     "shell.stats.savedSessions": "disk-space",
     "software.help": "details",
+    "software.keep.": "updates",
     "textSize.place.": "text-size",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')

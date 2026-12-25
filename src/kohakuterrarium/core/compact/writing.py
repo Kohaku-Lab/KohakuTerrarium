@@ -157,18 +157,21 @@ class SummaryWriting:
                     model=chosen,
                     error=str(exc),
                 )
-        behind = await self._find_behind() if self._find_behind is not None else None
-        if behind is not None:
-            try:
+        behind = None
+        try:
+            if self._find_behind is not None:
+                behind = await self._find_behind()
+            if behind is not None:
                 return await self._from_cache(behind)
-            except Exception as exc:
-                if behind.alone:
-                    raise
-                logger.info(
-                    "No summary from the cache; it is written from the text",
-                    model=selector_of(self._own),
-                    error=str(exc),
-                )
+        except Exception as exc:
+            if behind is not None and behind.alone:
+                raise
+            logger.info(
+                "No summary from the cache; it is written from the text",
+                model=selector_of(self._own),
+                error=str(exc),
+                exc_info=behind is None,
+            )
         own = own_writer(self._own, self._answer, self._window)
         return await self._by(own, text)
 
