@@ -209,6 +209,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
+    "kohakuterrarium.studio.node.task": ((), ("sessions.task",)),
     "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),
     "kohakuterrarium.studio.node.at_login": (
         ("login.renew_token", "login.state", "login.switch"),

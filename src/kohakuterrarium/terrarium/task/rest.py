@@ -2,17 +2,18 @@
 
 import asyncio
 import contextlib
-import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.tools.subprocess.serving import only_waits
-from kohakuterrarium.cli.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
-    from kohakuterrarium.terrarium.engine.engine import Terrarium
+    from kohakuterrarium.terrarium.creature.host import Creature
+
+# Told the descriptions of jobs.
+TellJobs = Callable[[list[str]], None]
 
 # So long a program has listened, with nobody connected, and written nothing before it
 # counts as a server only.
@@ -29,18 +30,18 @@ class OnlyServers:
     """Tells an agent that waits when all its background jobs are servers without work.
 
     A server started for the task never reports back. Everything else, a build or a
-    test run, is waited for. ``can_be_told``: the command has the option to wait.
+    test run, is waited for. ``tell_left`` gets the jobs that end with the wait.
     """
 
-    def __init__(self, agent: "Agent", *, can_be_told: bool = False) -> None:
+    def __init__(self, agent: "Agent", tell_left: TellJobs) -> None:
         self._agent = agent
-        self._can_be_told = can_be_told
+        self._tell_left = tell_left
         self._since = self._last = 0.0
         self._written: dict[str, int] = {}
         self.jobs: frozenset[str] = frozenset()
 
     async def __call__(self) -> bool:
-        """Whether the wait is over; says on stderr which jobs end with it."""
+        """Whether the wait is over."""
         jobs = self._agent.awaited_background
         if jobs and jobs == self.jobs:
             return True
@@ -56,14 +57,7 @@ class OnlyServers:
         if now - self._since < QUIET_SECONDS:
             return False
         self.jobs = jobs
-        text = (
-            "Still running, but only waiting for requests: {jobs}. The run does not "
-            "wait for it and ends it."
-        )
-        names = ", ".join(self._agent.describe_jobs(jobs))
-        print(say(text, jobs=names), file=sys.stderr)
-        if self._can_be_told:
-            print(say("To wait for it: --task-background-wait inf"), file=sys.stderr)
+        self._tell_left(self._agent.describe_jobs(jobs))
         return True
 
     def _output_of_servers(self, jobs: frozenset[str]) -> dict[str, int]:
@@ -81,24 +75,25 @@ class OnlyServers:
 
 
 class TeamAtRest:
-    """Waits until no creature of an engine has anything left to do.
+    """Waits until no creature of ``team`` has anything left to do.
 
-    A server that only waits for requests is not waited for; ``can_be_told`` is that
+    A server that only waits for requests is not waited for; ``tell_left`` is that
     of :class:`OnlyServers`.
     """
 
-    def __init__(self, engine: "Terrarium", *, can_be_told: bool = False) -> None:
-        self._engine = engine
-        self._can_be_told = can_be_told
+    def __init__(
+        self, team: Callable[[], "Iterable[Creature]"], tell_left: TellJobs
+    ) -> None:
+        self._team = team
+        self._tell_left = tell_left
         self._servers: dict[str, OnlyServers] = {}
 
-    async def wait(self, on_wait: Callable[[list[str]], None]) -> None:
+    async def wait(self, on_wait: TellJobs) -> None:
         """Wait out the turns, messages and background jobs of every creature."""
         while True:
-            for member in self._engine.list_creatures():
+            for member in list(self._team()):
                 enough = self._servers.setdefault(
-                    member.creature_id,
-                    OnlyServers(member.agent, can_be_told=self._can_be_told),
+                    member.creature_id, OnlyServers(member.agent, self._tell_left)
                 )
                 await member.agent.wait_until_settled(
                     on_wait=on_wait,
@@ -108,10 +103,10 @@ class TeamAtRest:
             await asyncio.sleep(_DELIVERY_SECONDS)
             if all(
                 member.agent.settled_but_for(self._servers[member.creature_id].jobs)
-                for member in self._engine.list_creatures()
+                for member in list(self._team())
                 if member.creature_id in self._servers
             ):
                 return
 
 
-__all__ = ["WAIT_NOTICE_SECONDS", "OnlyServers", "TeamAtRest"]
+__all__ = ["WAIT_NOTICE_SECONDS", "OnlyServers", "TeamAtRest", "TellJobs"]

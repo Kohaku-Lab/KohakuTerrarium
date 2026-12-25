@@ -20,12 +20,14 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `editor.py`      | Opens a file for a command in the editor of the user                                                                     |
 | `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
 | `piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
-| `task/`          | `--task` of `kt run` / `kt resume`: what is given (`given.py`), the work of the creature and its team (`work.py`, `rest.py`), the answer as text or JSON (`answer.py`) |
+| `questions.py`   | Approvals and other questions on a plain terminal, answered by the next typed line |
+| `task/`          | `--task` of `kt run` / `kt resume`: what is given (`given.py`), the work (`work.py` here, `there.py` in the KT that has the session), what is told meanwhile (`news.py`) and the answer as text or JSON (`answer.py`); the work itself is `terrarium/task/` |
 | `stopped.py`     | A run stopped by Ctrl+C, `SIGTERM` or a closing terminal: an orderly end and its exit code |
 | `resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
-| `resume_there.py` | `kt resume` of a session that another machine has: the running KT resumes it there, ktui shows it |
+| `resume_there.py` | `kt resume` of a session that another machine or a running KT has: it goes on there, shown in ktui or given its task |
 | `session_file.py` | Which session file `kt resume`, `kt history` and `kt drive` mean: by path, name, part of a name, or picked from a list |
 | `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
+| `entry/beside.py` | `kt web` beside a KT that runs: opens the page of that one |
 | `doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
 | `setup/`         | `kt setup`: connect a model by questions (`dialog.py`) or flags (`headless.py`), then start (`command.py`)             |

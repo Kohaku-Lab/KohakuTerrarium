@@ -27,6 +27,9 @@ SCRIPT = [
     {"match": "Which day", "response": "Friday, as I said."},
     {"match": "Are you asleep", "response": "", "breaks": True},
     {"match": "Are you asleep", "response": "Only dozing."},
+    # One process says each of these once, and a server is asked more often.
+    *[{"match": "Which day", "response": "Friday, as I said."}] * 3,
+    {"match": "What is new", "response": "The meeting moved to Friday."},
 ]
 
 
@@ -78,6 +81,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
     assert "All checks passed" in said("doctor")
     missing = kt.run("run", "@helpers/creatures/helper")
     assert missing.returncode == 1 and "kt install @helpers" in missing.stderr
+    slip = kt.run("resume", "--last", "--task", "Hi", "--nonsense")
+    assert slip.returncode == 2 and "usage: kt resume" in slip.stderr
 
     # From the marketplace to an answer.
     assert "helps with meetings" in said("marketplace", "search", "meetings")
@@ -162,6 +167,13 @@ def test_a_person_works_with_the_kt_command(tmp_path, market_address):
                 params={"stream": "snapshot"},
             ).json()
             assert "The meeting moved to Friday." in json.dumps(history)
+            # A script goes on with it there, by a task or by its lines.
+            again = ("resume", saved.stem)
+            assert said(*again, "--task", "Which day?") == "Friday, as I said.\n"
+            assert said(*again, lines=asked) == answers
+            told = json.loads(said(*again, "--task", "What is new?", "--json"))
+            assert told["answer"] == "The meeting moved to Friday."
+            assert told["status"] == "ok" and told["session"] == str(saved)
             before = answers_saved()
             # Another program has the file while something is said and KT is stopped.
             with closing(sqlite3.connect(saved, isolation_level=None)) as other:

@@ -5,77 +5,68 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+from kohakuterrarium.cli.task.given import Task
+from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.utils.deferred import deferred
 
-if TYPE_CHECKING:
-    from kohakuterrarium.core.agent import Agent
-    from kohakuterrarium.core.turn import TurnResult
+said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 
-token_snapshot = deferred("kohakuterrarium.core.token_ledger:token_snapshot")
-selector_of = deferred("kohakuterrarium.llm.cost:selector_of")
-
-_COUNTED = ("prompt", "completion", "cached", "total", "cost_usd", "unpriced_tokens")
+# Exit codes of a task: the run failed, timed out (see also ``cli.stopped``).
+FAILED = 1
+TIMED_OUT = 124
 
 
-class Account:
-    """What one task used, made before it starts, and the JSON that reports it.
+def give_account(
+    account: dict[str, Any], task: Task, session: Path | None, questions: list[str]
+) -> int:
+    """Print the ``account`` of ``task`` (``TaskWork.run``); the exit code.
 
-    ``session`` is the file ``kt resume`` goes on with, None for a run that is not saved.
+    ``session`` is the file ``kt resume`` goes on with, None for a run that is not
+    saved, and ``questions`` those that nobody answered.
     """
-
-    def __init__(self, agent: "Agent", session: Path | None) -> None:
-        self._agent, self._session = agent, session
-        self._before = token_snapshot(agent)["token_usage"]
-
-    def report(
-        self,
-        answer: str,
-        result: "TurnResult",
-        code: int,
-        error: str,
-        questions: list[str],
-    ) -> str:
-        """All that a program may want to know, as one JSON object."""
+    code, error = _outcome(account, task)
+    if task.as_json:
         told = {
-            "answer": answer,
-            "status": result.status,
+            "answer": account["answer"],
+            "status": account["status"],
             "exit_code": code,
             "error": error or None,
-            "session": str(self._session.resolve()) if self._session else None,
-            "model": selector_of(self._agent.llm) or None,
+            "session": str(session.resolve()) if session else None,
+            "model": account["model"],
             "questions": questions,
-            "tools": _tools(result),
-            "tokens": self._used(),
-            "seconds": round(result.duration_s, 1),
+            "tools": account["tools"],
+            "tokens": account["tokens"],
+            "seconds": round(account["seconds"], 1),
         }
-        return json.dumps(told, ensure_ascii=False, indent=2)
-
-    def _used(self) -> dict[str, Any]:
-        """Tokens and their price in dollars, None where some of it has no known price."""
-        after = token_snapshot(self._agent)["token_usage"]
-        used = {
-            name: after.get(name, 0) - self._before.get(name, 0) for name in _COUNTED
-        }
-        unpriced = used.pop("unpriced_tokens")
-        used["cost_usd"] = None if unpriced else round(used["cost_usd"], 6)
-        return used
+        print_out(json.dumps(told, ensure_ascii=False, indent=2))
+    elif account["answer"]:
+        print_out(account["answer"])
+    if error:
+        print(say("Error: {error}", error=error), file=sys.stderr)
+    return code
 
 
-def _tools(result: "TurnResult") -> list[dict[str, Any]]:
-    """The tool calls that ended, in the order in which they did."""
-    names: dict[str, str] = {}
-    calls = []
-    for call in result.tool_calls:
-        job = str(call.metadata.get("job_id") or "")
-        if call.kind == "tool_start":
-            names[job] = str(call.metadata.get("tool_name") or "")
-            continue
-        failed = call.kind == "tool_error"
-        error = str(call.metadata.get("error") or call.detail) if failed else None
-        calls.append({"name": names.get(job, ""), "error": error})
-    return calls
+def _outcome(account: dict[str, Any], task: Task) -> tuple[int, str]:
+    """The exit code, and what went wrong."""
+    status = account["status"]
+    if status == "ok":
+        return 0, ""
+    if status == "timeout":
+        limit, seconds = task.timeout, task.background_wait
+        text = "The background work did not end within {seconds} s (--task-background-wait)."
+        if limit is not None and account["seconds"] >= limit:
+            text = "No answer within {seconds} s (--task-timeout)."
+            seconds = limit
+        return TIMED_OUT, say(text, seconds=f"{seconds or 0:g}")
+    kind, text = said_error(
+        "",
+        str(account["error"] or status),
+        refusal=account["refusal"],
+        script=True,
+    )
+    return FAILED, reason(f"{kind}\n{text}" if kind else text)
 
 
 def print_out(text: str) -> None:
@@ -90,4 +81,4 @@ def print_out(text: str) -> None:
             raise
 
 
-__all__ = ["Account", "print_out"]
+__all__ = ["FAILED", "TIMED_OUT", "give_account", "print_out"]
