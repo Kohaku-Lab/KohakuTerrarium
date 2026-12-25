@@ -30,8 +30,9 @@ def is_back(row: dict) -> bool:
 def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
     """Give those of ``rows`` that wait to be brought back ``stop_reason`` ``coming``.
 
-    One that another KT process has open gets ``elsewhere``. Those that failed to say why in ``return_failed``. They have the ``name`` of a
-    session of ``folders`` (requires blocking).
+    One that another KT process has open gets ``elsewhere``; those that failed say why
+    in ``return_failed``. ``rows`` have the ``name`` of a session of ``folders``
+    (requires blocking).
     """
     listed = {path_key(folder) for folder, _owner in folders.listed()}
     known = {
