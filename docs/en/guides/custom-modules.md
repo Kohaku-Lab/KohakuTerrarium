@@ -207,11 +207,15 @@ the guidance is left out while none of the listed renderers is attached.
 
 ### Media in tool results
 
+An `ImagePart` shows the model a picture. A `FilePart` with the `path` of a sound or a video, or with its bytes in
+`data_base64` and its `mime`, plays it to a model that takes it, and gives others its length, loudness and
+pictures from it. `start` and `seconds` choose a part.
+
 A tool that returns `ImagePart` / `FilePart` media declares a
 `MediaPolicy` (`kohakuterrarium.modules.tool.media_policy`) with three
 independent switches:
 
-- `persist` (default `True`): inline `data:` images are copied into the
+- `persist` (default `True`): inline `data:` images and the bytes of sounds and videos are copied into the
   session's artifact store and listed under "Saved artifacts". With
   `persist=False`, nothing is written and the part travels through as-is.
 - `pinned` (default `True`): the preview stays visible under the tool
@@ -552,7 +556,9 @@ class MyChat(ChatApp):
   the message may have arrived: KT looks for it with `history()` before it sends it
   again. `key` stays the same for the same message.
 - `message.last` and `message.last_at` are the last message of somebody who is heard there and
-  its time, for an app that takes answers only for a while.
+  its time, for an app that takes answers only for a while. For one that takes a last message
+  from the bot there: `message.interim` says that the answer is still to come, and
+  `message.if_last` holds words to put below the text, because more waits in KT.
 - `history()` is optional. Without it a message whose arrival is unclear is sent again, and
   without `confirms` as well the user is told that what is written while KT is off is lost.
 - `confirms = True` is for apps that keep a message until the bot confirms it: KT asks
@@ -630,6 +636,11 @@ class MyChat(ChatApp):
   file is only named), `REACT` for `react()`, and `REPLY`, a message that answers another
   one: its id is `message.reply_to` in `send()`. Send the words without it when that
   message is gone.
+- `STREAM` is for an app that can show an answer while it is written: KT calls
+  `write(place, message, draft)` with the text so far, about every half second. Return an id
+  for it, which is `draft` in the next call, or `""` when that place cannot do it. Every text
+  begins with the one before. `send()` with `message.draft` completes the answer; KT calls it
+  also when the answer breaks off.
 - `actions` are your app's own. The second text says when to use it, in half a sentence;
   the creature reads the arguments when it looks the action up. `optional` names those
   that may be left out. KT checks names and arguments before it calls `act()`, whose
@@ -735,6 +746,27 @@ See [Packages](packages.md).
 Build a real agent whose model is a script, and hand your module in, as in the [test of the tool](#tools) above. `Agent.build` takes `tools=[...]`, `plugins=[...]`, `subagents=[...]`, `outputs={"name": ...}` and `input_module=`; a trigger you test alone, with `await trigger.wait_for_trigger()`.
 
 [Testing](../dev/testing.md) describes `ScriptedLLM`, `OutputRecorder` and the other helpers.
+
+## Leave the others their turn
+
+All creatures of a process share one event loop. Long work belongs behind an `await`; a function
+that blocks goes into a thread:
+
+```python
+async def _execute(self, args, **kwargs):
+    found = await asyncio.to_thread(self.index.search, args["query"])
+    return ToolResult(output=found)
+```
+
+When a module or plugin does something that costs the others, KT goes on without it and names it
+with its package:
+
+| What the code does | What happens |
+|---|---|
+| Runs or sleeps without an `await` | After 3 seconds within a minute the conversation says who holds everything up. After 60 seconds the call is [ended](serving.md#when-the-server-stops-responding), after 10 minutes if it waits in one call. |
+| An input that returns at once every time | It is asked more slowly, and the next event waits for the one before. The log names it. |
+| An output that raises | The conversation says so once; the other outputs get everything. |
+| `pre_llm_call` that adds the same text with every request | The conversation says so once. For text the model should always have, use [`get_prompt_content`](plugins.md#prompt-contributions). |
 
 ## Troubleshooting
 

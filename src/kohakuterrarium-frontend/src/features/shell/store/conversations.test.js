@@ -307,6 +307,28 @@ describe("conversations store", () => {
     expect(tabs.surfaceTabsForTarget("saved-one").chat).toBeUndefined()
   })
 
+  it("continues a team on several machines where each of it was", async () => {
+    const store = useConversationsStore()
+    const createSession = vi.spyOn(useTabsStore(), "createSession").mockResolvedValue("runtime-one")
+    vi.spyOn(useInstancesStore(), "fetchAll").mockResolvedValue()
+    sessionAPI.listOpen.mockResolvedValue([
+      {
+        id: "team",
+        saved_name: "at-gpu",
+        node_id: "_host",
+        parts: [
+          { name: "at-gpu", node_id: "gpu" },
+          { name: "here", node_id: "" },
+        ],
+      },
+    ])
+    await store.fetchAll()
+
+    await store.resume(store.rows[0])
+
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ onNode: "" }))
+  })
+
   it("keeps another conversation resume single-flight while a runtime stops", async () => {
     const store = useConversationsStore()
     const tabs = useTabsStore()

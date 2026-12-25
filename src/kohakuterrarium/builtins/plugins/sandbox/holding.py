@@ -60,25 +60,36 @@ def _says_nothing(tool: Any) -> bool:
     return getattr(kind, "touches", BaseTool.touches) is BaseTool.touches
 
 
-def gaps_of(agent: Any, *, commands: bool, writes_free: bool) -> list[dict[str, Any]]:
+def gaps_of(
+    agent: Any, *, commands: bool, writes_free: bool, reads: bool, hosts: bool
+) -> list[dict[str, Any]]:
     """What the rules do not reach, by a key that pages have words for.
 
     With ``agent`` only what this creature has, by name; without one everything that a
     creature may have. ``commands`` tells whether any may run, ``writes_free`` whether
-    no system rule holds what they write.
+    no system rule holds what they write; ``reads`` and ``hosts`` whether the rules
+    leave every file and every host open. What touches every user comes ``first``.
     """
     found: list[dict[str, Any]] = []
+    mcp = "mcp_free" if writes_free else "mcp"
 
-    def add(what: str, names: Iterable[str] = (), always: bool = False) -> None:
+    def add(
+        what: str, names: Iterable[str] = (), always: bool = False, first: bool = False
+    ) -> None:
         names = sorted(set(filter(None, names)))
         if names or always:
-            found.append({"what": what, "names": names})
+            found.append({"what": what, "names": names, "first": first})
 
-    add("commands", always=commands)
-    add("command_writes", always=commands and writes_free)
+    outside = bool(getattr(type(agent), "is_external_creature", False))
+    held = "commands_free" if writes_free else "commands"
+    add("harness" if outside else held, always=commands, first=True)
+    add("reads", always=reads, first=True)
+    add("hosts", always=hosts, first=True)
     if agent is None:
-        for what in ("tools", "plugins", "mcp", "computer", "harness", "provider"):
+        for what in ("tools", "plugins", mcp, "computer"):
             add(what, always=True)
+        add("harness", always=commands)
+        add("provider", always=True)
         return found
     registry = getattr(agent, "registry", None)
     names = registry.list_tools() if registry is not None else []
@@ -88,10 +99,8 @@ def gaps_of(agent: Any, *, commands: bool, writes_free: bool) -> list[dict[str, 
     plugins = _enabled(getattr(agent, "plugins", None))
     add("plugins", (one.name for one in plugins if _is_foreign(type(one))))
     servers = getattr(getattr(agent, "_mcp_manager", None), "servers", None) or {}
-    add("mcp", servers)
+    add(mcp, servers)
     add("computer", _places(plugins))
-    outside = getattr(type(agent), "is_external_creature", False)
-    add("harness", always=bool(outside))
     add("provider", native)
     return found
 

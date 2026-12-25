@@ -190,6 +190,7 @@ class HostNode:
         Again before the first worker joins: another process may have added to it.
         """
         self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+        self.record.renamed_channels.keep_on(self._shelf.line("renames"))
         self.record.deleted_channels.keep_on(self._shelf.line("channels"))
         self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
         self.record.line_limits.keep_on(self._shelf.line("limits"))

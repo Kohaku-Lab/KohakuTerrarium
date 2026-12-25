@@ -8,7 +8,7 @@ can split them; the resulting deltas drive session-store coordination.
 """
 
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
@@ -489,18 +489,28 @@ def connect(
     return name, delta
 
 
+def _is_heard(g: GraphTopology, channel: str, *, by_others_than: str) -> bool:
+    return any(
+        channel in heard
+        for creature_id, heard in g.listen_edges.items()
+        if creature_id != by_others_than
+    )
+
+
 def disconnect(
     state: TopologyState,
     sender_id: str,
     receiver_id: str,
     *,
     channel: str | None = None,
+    heard_elsewhere: Collection[str] = (),
 ) -> TopologyDelta:
     """Drop the channel-mediated link between two creatures.
 
-    If ``channel`` is given, only that channel's send/listen pair is
-    removed.  If ``None``, every channel where ``sender_id`` sends and
-    ``receiver_id`` listens is unwired.  May split the graph.
+    ``receiver_id`` stops listening to ``channel``, or if ``None`` to every channel
+    where ``sender_id`` sends.  The sender leaves a channel that no other creature
+    listens to; those of other machines listen to ``heard_elsewhere``.  May split
+    the graph.
     """
     g = state.graph_of(sender_id)
     if state.creature_to_graph.get(receiver_id) != g.graph_id:
@@ -517,8 +527,11 @@ def disconnect(
     )
     for ch in targets:
         if ch in g.channels:
-            g.send_edges.get(sender_id, set()).discard(ch)
             g.listen_edges.get(receiver_id, set()).discard(ch)
+            if ch not in heard_elsewhere and not _is_heard(
+                g, ch, by_others_than=sender_id
+            ):
+                g.send_edges.get(sender_id, set()).discard(ch)
 
     return _normalize_components(state, g, affected=affected)
 

@@ -45,9 +45,12 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "path": {"type": "string", "description": "File path to read"},
             "offset": {
                 "type": "integer",
-                "description": "First line to read, as numbered (PDF: first page)",
+                "description": "First line to read (PDF: page; sound, video: second)",
             },
-            "limit": {"type": "integer", "description": "Lines (PDF: pages) to read"},
+            "limit": {
+                "type": "integer",
+                "description": "Lines to read (PDF: pages; sound, video: seconds)",
+            },
         },
         "required": ["path"],
     },

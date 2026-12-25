@@ -12,6 +12,7 @@ from kohakuterrarium.llm.catalog_endpoints import (
     looks_like_bearer_endpoint,
 )
 from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.launcher.outside.told import way_of
 from kohakuterrarium.llm.codex.auth import (
     LoginServiceError,
     valid_subscription_tokens,
@@ -38,6 +39,8 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.outside.refused import unreached
 
 stated_refusal = deferred("kohakuterrarium.llm.recovery.refusal:stated_refusal")
 
@@ -156,8 +159,10 @@ async def _get(client, url, **params) -> dict:
         raise ModelDiscoveryError(
             f"The provider refused the model list request (HTTP {exc.response.status_code})."
         ) from None
-    except httpx.RequestError:
-        raise ModelDiscoveryError("Could not reach the provider. Try again.") from None
+    except httpx.RequestError as exc:
+        unread = ModelDiscoveryError(unreached(exc, url).plain())
+        unread.way = way_of(exc)
+        raise unread from None
     except ValueError:
         raise ModelDiscoveryError(
             "The provider returned an invalid model list."
@@ -647,7 +652,7 @@ async def _fill_from_registry(
 
 
 async def _read_catalog(kind, base_url, headers, transport):
-    async with httpx.AsyncClient(
+    async with async_client(
         transport=transport, timeout=15, follow_redirects=False, headers=headers
     ) as client:
         return await _fetch_catalog(client, kind, base_url)

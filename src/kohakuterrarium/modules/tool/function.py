@@ -99,6 +99,11 @@ class FunctionTool(BaseTool):
         return self._name
 
     @property
+    def function(self) -> Callable[..., Any]:
+        """The function the tool was made from."""
+        return self._fn
+
+    @property
     def says_more(self) -> bool:
         """Whether ``touches`` was given for the function."""
         return self._touches is not None

@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.core.given.played.converter.here import CONVERTER
 from kohakuterrarium.laboratory.node import settings as node
 from kohakuterrarium.llm.codex.image.budget import (
     CODEX_MAX_IMAGES,
@@ -36,6 +37,7 @@ SUMMARIES = "summaries"
 PICTURES = "pictures"
 PROCESS = "process"
 LOGS = "logs"
+MEDIA = "media"
 
 _IMAGE_FILE = "/api/settings/config-files/image-context/content"
 
@@ -117,6 +119,10 @@ _GROUPS = {
         lambda: asdict(log_files.load_settings()),
         log_files.save_settings,
         **_route("logs"),
+    ),
+    # Changed by ``converter.py``: it is downloaded or deleted, not set.
+    MEDIA: _Group(
+        lambda: asdict(CONVERTER.state()), lambda values: None, **_route("media")
     ),
 }
 

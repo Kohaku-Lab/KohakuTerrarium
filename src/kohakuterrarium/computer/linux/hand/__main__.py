@@ -22,9 +22,11 @@ from kohakuterrarium.computer.linux.hand.opening import (
     open_thing,
 )
 from kohakuterrarium.computer.linux.hand.scripts import run_script
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.computer.linux.hand.sound import DeskSound
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
+from kohakuterrarium.computer.sound.takes import SoundError, Takes
+from kohakuterrarium.screen import effect
 
 CLICK_MS = 30.0
 # A game that draws 20 pictures a second asks as often which keys are down.
@@ -42,6 +44,7 @@ class Hand:
         self._stop = stop = line.stop
         self.eyes = Eyes(self._display, line.woken, line.hurried)
         self.hands = Hands(self._display, stop)
+        self.takes = Takes(DeskSound)
         self._method = InputMethod(self._display)
         self._letters_held = False
 
@@ -70,6 +73,11 @@ class Hand:
             case "let_go":
                 self.let_go()
                 return {}
+            case "listen" | "listening" | "heard":
+                try:
+                    return self.takes.answer(request)
+                except SoundError as exc:
+                    raise HandError(str(exc)) from None
             case "step":
                 return {"note": self._looked_at(request["step"])}
         raise HandError(f"unknown request {request['op']!r}")
@@ -83,7 +91,7 @@ class Hand:
         before = self.eyes.image(region)
         with self._method if _gives_letters(step) else nullcontext():
             self.step(step)
-            seen = effect.shows(before, lambda: self.eyes.image(region), seconds)
+            seen = effect.shows(before, lambda: self.eyes.image(region), seconds, step)
         return None if seen else effect.unseen(step)
 
     def let_go(self) -> None:
@@ -278,6 +286,7 @@ def main() -> None:
             answers.write(json.dumps(answer) + "\n")
             answers.flush()
     finally:
+        hand.takes.close()
         hand.let_go()
 
 

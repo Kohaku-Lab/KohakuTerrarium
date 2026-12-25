@@ -22,7 +22,7 @@
 
     <div v-if="phase === 'error'" class="flex items-start gap-2 py-2 kt-text-body text-coral">
       <span class="i-carbon-warning-alt-filled kt-text-title shrink-0 mt-0.5" aria-hidden="true" />
-      <span class="break-words">{{ t("codexLogin.failed", { error: errorMessage }) }}</span>
+      <span class="break-words whitespace-pre-line">{{ t("codexLogin.failed", { error: errorMessage }) }}</span>
     </div>
 
     <template #footer>
@@ -43,6 +43,7 @@ import { computed, onUnmounted, ref, watch } from "vue"
 import SignInCard from "@/features/setup/screen/SignInCard.vue"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { hostHeaders } from "@/platform/api/hostHeaders"
+import { inPageLanguage } from "@/platform/api/said"
 import { useI18n } from "@/platform/i18n/i18n"
 import { besideServer } from "@/platform/hosts/sameComputer"
 
@@ -145,7 +146,7 @@ function take(event) {
       closing = setTimeout(() => emit("close"), 1200)
       break
     case "error":
-      fail(event.message)
+      fail(inPageLanguage(event, "message"))
   }
 }
 

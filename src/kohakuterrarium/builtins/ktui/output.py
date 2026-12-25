@@ -49,6 +49,7 @@ from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
@@ -58,6 +59,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     render_widget_as_legacy,
 )
+from kohakuterrarium.session.file_note import NEEDS_CONVERTER
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -198,7 +200,9 @@ class KtuiOutput(BaseOutputModule):
         if pending_id in self._shown:
             return
         self._held[pending_id] = content
-        self.view.queue(pending_id, content_display_text(content))
+        beside = carried(content)
+        text = beside.get("text", content_display_text(content))
+        self.view.queue(pending_id, text, len(beside.get("files", ())))
         self.shell.refresh()
 
     def _waits(self, waiting: list[dict]) -> None:
@@ -285,6 +289,7 @@ class KtuiOutput(BaseOutputModule):
             "context_limit": before.context_limit,
             "last_prompt": before.last_prompt,
             "given": before.given,
+            "lacks_converter": before.lacks_converter,
         }
         recorded = Recorded(Usage(**known))
         store = getattr(self.agent, "session_store", None)
@@ -565,6 +570,7 @@ class KtuiOutput(BaseOutputModule):
             case "file_note":
                 note = md.get("note") or {}
                 line = file_note_line(note) if note else detail
+                view.usage.lacks_converter |= note.get("kind") == NEEDS_CONVERTER
                 view.render("notice", line, note_tone(note), None)
             case "session_saved":
                 view.render(

@@ -1,7 +1,7 @@
 /** What the box of a failed or stopped turn says, in the language of `t`. */
 
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
-import { inSettings, knowsRefusal, refusalReason, refusalTitle } from "./refusal.js"
+import { ON_THE_WAY, inSettings, knowsRefusal, refusalReason, refusalTitle } from "./refusal.js"
 import { saidOfService } from "./refusedTool.js"
 
 // How the server begins these errors (llm/deferred_provider.py).
@@ -58,10 +58,12 @@ export function refusalKept(t, { kind, again }) {
 export function refusalText(t, message, locale, { mayChange = true, goesOn = false } = {}) {
   const { kind, own, command, provider } = message.refusal
   const help = command ? "outside" : kind === "away" && own ? "own" : HELP_OF[kind] || kind
-  const others = !mayChange && (command || inSettings(message.refusal))
+  const onTheWay = ON_THE_WAY.includes(kind)
+  const others = !mayChange && (command || onTheWay || inSettings(message.refusal))
+  const helps = onTheWay ? `chat.refusedTool.${kind}` : `chat.refused.help.${help}`
   return [
     message.returnsAt && t("outage.returns", { time: returnTime(message, locale) }),
-    t(others ? "chat.refused.askHost" : `chat.refused.help.${help}`, {
+    t(others ? "chat.refused.askHost" : helps, {
       command: `kt login ${provider}`,
     }),
     goesOn && (others || !command) && refusalKept(t, message.refusal),

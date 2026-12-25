@@ -11,6 +11,8 @@ from kohakuterrarium.session.files import (
     session_key,
 )
 from kohakuterrarium.studio.gems.saved import GEM_FILE, gems_folder, saved_gems
+from kohakuterrarium.studio.raising.record import FILE as STUDIO_FILE
+from kohakuterrarium.studio.raising.record import studio_folder
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 from kohakuterrarium.utils.config_dir import config_path
@@ -36,7 +38,7 @@ def follow_moved(moved: Mapping[Path, Path]) -> None:
     """Follow the session files that went from the keys to the values (blocking).
 
     The sessions that ran come back from the new place, and the Gems and Symbionts
-    beside the old folder find theirs there.
+    beside the old folder find theirs there, as Studio does beside either.
     """
     if not moved:
         return
@@ -52,6 +54,9 @@ def follow_moved(moved: Mapping[Path, Path]) -> None:
         ):
             for record in home.glob("*.json"):
                 _follow_in(record, places)
+    for folder in {path.parent for pair in moved.items() for path in pair}:
+        if (record := studio_folder(folder) / STUDIO_FILE).is_file():
+            _follow_in(record, places)
 
 
 def note_home() -> None:
@@ -82,7 +87,7 @@ def _file_now(session: str) -> Path | None:
 
 
 def _records() -> list[Path]:
-    """The records of every Gems and Symbiont, also those of accounts."""
+    """The records of every Gems and Symbiont and of Studio, also those of accounts."""
     home = config_path()
     sessions = [Path(here().sessions), *home.glob("users/*/sessions")]
     kept = [
@@ -93,7 +98,11 @@ def _records() -> list[Path]:
             *saved_symbionts(symbionts_folder(one)),
         )
     ]
-    return [record for folder in kept for record in folder.glob("*.json")]
+    raised = [studio_folder(one) / STUDIO_FILE for one in sessions]
+    return [
+        *(record for folder in kept for record in folder.glob("*.json")),
+        *filter(Path.is_file, raised),
+    ]
 
 
 def _places_before() -> list[Place]:

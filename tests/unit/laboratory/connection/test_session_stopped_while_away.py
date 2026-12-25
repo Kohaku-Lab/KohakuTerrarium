@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.multi_node.record import (
     put_back,
     resumed_on,
 )
+from kohakuterrarium.terrarium.multi_node.stopped_sessions import stop_later
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
@@ -74,6 +75,24 @@ def _saved(one, session_id):
 
 async def _is_done(one):
     await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
+
+
+async def test_a_stop_given_as_the_machine_comes_back_needs_no_page(
+    tmp_path, monkeypatch
+):
+    """The machine has listed what it runs already, and nobody asks for a list again."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        first = await _session(one, "first")
+        await one.service.list_creatures()
+        await one.leave()
+        await one.come_back()
+        record = one.service._record
+        await wait_until(
+            lambda: "w1" in record.listed and "w1" not in record.joining, timeout=10
+        )
+        stop_later(one.service, first.graph_id, "w1", end=False)
+        await wait_until(lambda: first.creature_id not in one.engine, timeout=15)
+        await _is_done(one)
 
 
 @pytest.mark.parametrize("restart", [False, True], ids=["same host", "next host"])

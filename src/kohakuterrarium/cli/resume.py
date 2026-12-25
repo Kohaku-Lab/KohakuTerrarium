@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.session.resume.images import MissingImagesPolicy
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+watched = deferred("kohakuterrarium.serving.loop_watchdog:watched")
 run_state = deferred_module("kohakuterrarium.session.run_state")
 _engine = deferred_module("kohakuterrarium.terrarium.engine.engine")
 _images = deferred_module("kohakuterrarium.session.resume.images")
@@ -197,9 +198,8 @@ def resume_cli(
     try:
         check_picked_model(llm)
         with stopped.watched(signals=by_script):
-            result = asyncio.run(
-                _run(path, resolved_pwd, llm, io_mode, missing_images, task)
-            )
+            run = _run(path, resolved_pwd, llm, io_mode, missing_images, task)
+            result = asyncio.run(watched(stopped.ends_with(run)))
     except KeyboardInterrupt:
         result = stopped.told()
         if not by_script:

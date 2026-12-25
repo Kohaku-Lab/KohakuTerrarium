@@ -444,6 +444,7 @@ function mapConversation(data, hostScope) {
     is_live: Boolean(data.is_live),
     pwd: data.pwd || "",
     node_id: data.node_id || "_host",
+    parts: data.parts || [],
     creatures: data.creatures || [],
     last_active: data.last_active || null,
     project: data.project || null,

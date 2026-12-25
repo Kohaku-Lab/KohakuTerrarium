@@ -15,6 +15,7 @@ from kohakuterrarium.errors import (
     ResponseStreamError,
     UnusableResponseError,
 )
+from kohakuterrarium.launcher.outside.told import UNREACHED, way_of
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.companies import PROVIDERS, info
 from kohakuterrarium.llm.profiles.types import model_identity_for
@@ -28,6 +29,7 @@ from kohakuterrarium.llm.recovery.errors import (
 )
 from kohakuterrarium.llm.recovery.outage import passing_fault
 from kohakuterrarium.llm.recovery.outcome import declined_by_error
+from kohakuterrarium.utils.outside.refused import refusal_by
 from kohakuterrarium.utils.refusal import OF_A_MODEL, Refusal
 
 BAD_KEY = (
@@ -105,6 +107,7 @@ def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
     if not kind:
         return None
     known = provider in PROVIDERS or package_backend(provider) is not None
+    own = bool(provider) and not known
     stated = stated_refusal(exc)
     said, note = stated.get("said", ""), stated.get("note", "")
     if not stated and isinstance(exc, LLMNotConfiguredError):
@@ -112,6 +115,11 @@ def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
     elif not stated:
         said = own_words(exc)
     company = info(provider or identity.provider_name or type(llm).__name__)
+    way = way_of(exc)
+    if way is not None and (kind == way.kind or kind == "away" and not own):
+        return refusal_by(
+            way, company.name, provider=provider, model=identity.model or "", own=own
+        )
     return Refusal(
         kind,
         company.name,
@@ -119,7 +127,7 @@ def refusal_of(exc: BaseException, llm: Any) -> Refusal | None:
         identity.model or "the model",
         said if said not in _OF_THE_LIBRARY else "",
         (company.billing_page or company.key_page) if kind == "credit" else "",
-        own=bool(provider) and not known,
+        own=own,
         note=note,
         command=stated.get("command", ""),
     )
@@ -145,6 +153,8 @@ def refusal_kind(exc: BaseException, *, signed_in: bool = False) -> str:
         return ""
     if isinstance(exc, LLMNotConfiguredError):
         return "sign_in" if signed_in else ""
+    if (way := way_of(exc)) and way.kind != UNREACHED:
+        return way.kind
     status = getattr(exc, "status_code", None)
     said = provider_error_text(exc).lower()
     if _has(said, REGION):

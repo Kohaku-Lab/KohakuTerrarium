@@ -124,6 +124,12 @@ the notes that still say what it replaced (a name, a number with its word, a
 path) are named: to the creature when it made the change, to you when you did.
 A note that the creature reads says how old it is.
 
+A plan goes wrong when nobody ticks it. A step such as `- [ ] parser in src/parser.py`
+counts as left behind when the creature, or a sub-agent of it, changed that file and the
+work then went on in other files for three turns; a step that names no file, three turns
+after a later step was ticked. The creature is reminded of it once, beside the newest
+message. You are not told.
+
 What a note said before stays within reach. The Memory panel shows it under
 "earlier", with the lines that are gone marked, and lists the notes that were
 deleted; `ktui` has it in the note's menu, and `/memory before <name>` and
@@ -142,6 +148,9 @@ default one folder per project the creatures work in
 `memory: {folder: creature}` makes them follow the creature through all
 projects instead, and a path names a folder of your own. The Memory panel
 shows where the folder is. You may open, edit, copy or delete the files by hand.
+A kept note goes back into one session alone with the speech bubble in the panel, the
+note's menu in `ktui`, or `/memory here <name>`; a team note as well. The others are told
+that it is gone, and its texts stay within reach.
 
 - Kept notes come at the start of a session and after a summary, behind the
   session's own, and take half of the space at most. What you wrote comes

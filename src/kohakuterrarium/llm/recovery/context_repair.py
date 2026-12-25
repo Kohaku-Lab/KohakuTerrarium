@@ -9,11 +9,11 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from kohakuterrarium.llm.media.sounds import SOUND
+from kohakuterrarium.llm.media.played import PART_TYPES
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
+from kohakuterrarium.llm.recovery.recordings import names_recording
 
-MEDIA_PART_TYPES = frozenset({"image_url", "input_image", "image"})
-SOUND_PART_TYPES = frozenset({SOUND})
+MEDIA_PART_TYPES = frozenset({"image_url", "input_image", "image", *PART_TYPES})
 REASON_LIMIT = 300
 _HTML_TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 
@@ -27,13 +27,14 @@ def _short(reason: str) -> str:
     return text if len(text) <= REASON_LIMIT else text[: REASON_LIMIT - 1] + "…"
 
 
-def media_note(count: int, reason: str, *, sounds: bool = False) -> str:
+def media_note(count: int, reason: str) -> str:
     """Text that replaces removed media, telling the model what happened."""
     why = _short(reason) or "the provider rejected the request"
-    if sounds:
+    if names_recording(why):
         return (
-            f"[{count} sound(s) removed: the model provider rejected the request "
-            f"({why}). The sound(s) were not heard.]"
+            f"[{count} recording(s) or image(s) removed: the model provider rejected the "
+            f"request ({why}). They were neither heard nor seen. If one is still needed, "
+            "read a shorter part of it with offset and limit, in seconds.]"
         )
     return (
         f"[{count} image(s) removed: the model provider rejected the request "
@@ -48,20 +49,20 @@ def drop_note(reason: str) -> str:
     return f"\n\nThe model provider rejected the request: {why}"
 
 
-def _is_media(part: Any, types: frozenset[str]) -> bool:
-    return isinstance(part, dict) and part.get("type") in types
+def _is_media(part: Any) -> bool:
+    return isinstance(part, dict) and part.get("type") in MEDIA_PART_TYPES
 
 
-def _media_count(message: dict[str, Any], types: frozenset[str]) -> int:
+def _media_count(message: dict[str, Any]) -> int:
     content = message.get("content")
     if message.get("role") not in {"user", "tool"} or not isinstance(content, list):
         return 0
-    return sum(_media_in(part, types) for part in content)
+    return sum(map(_media_in, content))
 
 
-def _media_in(part: Any, types: frozenset[str]) -> int:
-    """How many of ``types`` a part is, or has in what the model gets of a file."""
-    return sum(_is_media(one, types) for one in (part, *_shown_parts(part)))
+def _media_in(part: Any) -> int:
+    """How many pictures a part is, or has in what the model gets of a file."""
+    return _is_media(part) + sum(map(_is_media, _shown_parts(part)))
 
 
 def _shown_parts(part: Any) -> list[Any]:
@@ -69,42 +70,26 @@ def _shown_parts(part: Any) -> list[Any]:
     return shown["parts"] if isinstance(shown, dict) else []
 
 
-def refused_types(messages: list[dict[str, Any]], reason: str) -> frozenset[str]:
-    """What a refusal for ``reason`` is about: the sounds of ``messages``, or pictures."""
-    speaks_of_sound = "audio" in reason.lower()
-    order = (MEDIA_PART_TYPES, SOUND_PART_TYPES)[:: -1 if speaks_of_sound else 1]
-    there = (one for one in order if any(_media_count(m, one) for m in messages))
-    return next(there, MEDIA_PART_TYPES)
-
-
-def _strip_message(
-    message: dict[str, Any], reason: str, types: frozenset[str]
-) -> dict[str, Any]:
+def _strip_message(message: dict[str, Any], reason: str) -> dict[str, Any]:
     parts: list[Any] = []
     removed = 0
     for part in message["content"]:
-        removed += _media_in(part, types)
-        if _is_media(part, types):
+        removed += _media_in(part)
+        if _is_media(part):
             continue
-        shown = _shown_parts(part)
-        left = [one for one in shown if not _is_media(one, types)]
-        if len(left) < len(shown):
+        if any(map(_is_media, _shown_parts(part))):
+            left = [one for one in _shown_parts(part) if not _is_media(one)]
             part = {**part, "shown": {**part["shown"], "parts": left}}
         parts.append(part)
-    note = media_note(removed, reason, sounds=types == SOUND_PART_TYPES)
-    parts.append({"type": "text", "text": note})
+    parts.append({"type": "text", "text": media_note(removed, reason)})
     return {**message, "content": parts}
 
 
 def strip_media(
     messages: list[dict[str, Any]], scope: RepairScope, reason: str = ""
 ) -> tuple[int, list[dict[str, Any]]]:
-    """Replace pictures or sounds, whichever were refused, with a note.
-
-    ``newest`` edits one message, ``all`` every one.
-    """
-    types = refused_types(messages, reason)
-    counts = [_media_count(message, types) for message in messages]
+    """Replace media parts with a note; ``newest`` edits one message, ``all`` every one."""
+    counts = [_media_count(message) for message in messages]
     targets = [i for i, count in enumerate(counts) if count]
     if not targets:
         return 0, messages
@@ -112,7 +97,7 @@ def strip_media(
         targets = targets[-1:]
     result = list(messages)
     for index in targets:
-        result[index] = _strip_message(messages[index], reason, types)
+        result[index] = _strip_message(messages[index], reason)
     return sum(counts[i] for i in targets), result
 
 

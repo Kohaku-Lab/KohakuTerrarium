@@ -14,10 +14,10 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
 import { asked } from "@/features/studio/start/sentence"
-import { useDensity } from "@/platform/device/useDensity"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** The sentence a creature begins with. Enter begins; `empty` and `copy` begin without a sentence. */
+/** The sentence a creature begins with. Enter begins, in the layout for touch a line; `empty` and `copy` begin without a sentence. */
 const props = defineProps({
   modelValue: { type: String, default: "" },
   busy: { type: Boolean, default: false },
@@ -27,7 +27,7 @@ const emit = defineEmits(["update:modelValue", "begin", "empty", "copy"])
 const QUIET = "h-9 px-2 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-iolite/10 hover:text-iolite dark:hover:text-iolite-light disabled:opacity-50 whitespace-nowrap flex items-center gap-1.5"
 
 const { t } = useI18n()
-const { isCompact } = useDensity()
+const { byFinger } = useShellKind()
 const area = ref(null)
 
 function fit() {
@@ -42,7 +42,7 @@ function onInput(event) {
 }
 
 function onKey(event) {
-  if (!shouldSendOnEnter(event, { isCompact: isCompact.value })) return
+  if (!shouldSendOnEnter(event, { isTouch: byFinger.value })) return
   event.preventDefault()
   begin()
 }
@@ -70,6 +70,6 @@ onBeforeUnmount(() => observer?.disconnect())
 onMounted(() => {
   fit()
   observer?.observe(area.value)
-  if (!isCompact.value) area.value?.focus()
+  if (!byFinger.value) area.value?.focus()
 })
 </script>

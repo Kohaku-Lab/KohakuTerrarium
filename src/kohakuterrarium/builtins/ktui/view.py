@@ -37,6 +37,7 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     duration,
     one_line,
+    with_files,
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
@@ -154,6 +155,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         self._progress: dict[str, Node] = {}
         self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
+        # how many files each queued message carries, for those that do
+        self._carries: dict[str, int] = {}
         # those of them that the server is not known to have
         self._unsent: set[str] = set()
         self._init_inbound()
@@ -424,16 +427,20 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         )
 
     def _user_message(
-        self, text: str, pending_id: str | None = None, turn: int | None = None
+        self,
+        text: str,
+        pending_id: str | None = None,
+        turn: int | None = None,
+        by: str | None = None,
     ) -> None:
         self._assistant_end()
         if pending_id:
             self._queue_remove(pending_id)
         if turn is not None:
             self._turn = turn
-        node = self.doc.add(self._user_cell(text, turn))
+        node = self.doc.add(self._user_cell(text, turn, by))
         node.seal()
-        self.messages[node.id] = Message("user", text, turn, node)
+        self.messages[node.id] = Message("user", text, turn, node, by)
 
     def mark_versions(self, versions: dict[int, tuple[int, int]]) -> None:
         """Full screen: the messages in place say which version of their turn is shown."""
@@ -445,7 +452,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
     def _redraw_message(self, message: Message) -> None:
         """A message of the user again in its place, with what its turn has now."""
         before = message.node
-        node = self.doc.replace(before, self._user_cell(message.text, message.turn))
+        cell = self._user_cell(message.text, message.turn, message.by)
+        node = self.doc.replace(before, cell)
         if node is None:
             return
         node.seal()
@@ -454,8 +462,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             node.id if i == before.id else i: m for i, m in self.messages.items()
         }
 
-    def _user_cell(self, text: str, turn: int | None) -> Cell:
-        """A message of the user, its keys, and which version of its turn it is."""
+    def _user_cell(self, text: str, turn: int | None, by: str | None) -> Cell:
+        """A message of the user, its keys, and which version of its turn it is.
+
+        ``by`` names somebody else who was the user then.
+        """
         actions = list(USER_ACTIONS) if turn is not None else USER_ACTIONS[:1]
         trailer = None
         shown, count = self.versions.get(turn, (0, 0)) if turn is not None else (0, 0)
@@ -466,6 +477,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             )
         return Cell(
             role="user",
+            title=by,
             children=message_body(shown_message(text)),
             actions=named(actions),
             trailer=trailer,
@@ -596,8 +608,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
 
     # -- queued input ---------------------------------------------------
 
-    def queue(self, pending_id: str, text: str) -> None:
-        """Shows a message as waiting; one that stands there keeps its place."""
+    def queue(self, pending_id: str, text: str, files: int = 0) -> None:
+        """Shows a message with so many ``files`` as waiting; one that stands there
+        keeps its place."""
+        self._carries[pending_id] = files
         if pending_id in self._queued:
             self._queued[pending_id] = (text, self._queued[pending_id][1])
             self.mark_sent(pending_id)
@@ -616,12 +630,13 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             node.update(value=self._queue_line(pending_id, text))
 
     def _queue_line(self, pending_id: str, text: str) -> str:
+        files = self._carries.get(pending_id, 0)
         said = (
             "  not sent yet · {text}  (ctrl+x cancels the last)"
             if pending_id in self._unsent
             else "  queued · {text}  (ctrl+x cancels the last)"
         )
-        return say(said, text=one_line(shown_message(text), 70))
+        return say(said, text=with_files(shown_message(text), files))
 
     def _queue_add(self, pending_id: str, text: str) -> None:
         row = Text(self._queue_line(pending_id, text), tone="faint")
@@ -630,6 +645,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
 
     def _queue_remove(self, pending_id: str) -> None:
         self._unsent.discard(pending_id)
+        self._carries.pop(pending_id, None)
         _, node = self._queued.pop(pending_id, ("", None))
         if node is not None:
             node.remove()

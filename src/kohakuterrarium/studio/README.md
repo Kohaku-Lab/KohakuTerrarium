@@ -40,6 +40,7 @@ studio/
 │   ├── search/                build, search
 │   ├── cluster/               fold, paths
 │   ├── live/  summary/        live run tracking, session summaries
+│   ├── giving/                the pictures a copy for another person brings along
 │   ├── stop/                  marks of stopped sessions, stopping on other machines
 │   └── lifecycle.py  registry.py  topology.py  ...
 ├── persistence/               saved sessions: store, fork, history, resume, artifacts, viewer,

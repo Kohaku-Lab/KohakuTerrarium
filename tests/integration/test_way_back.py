@@ -219,11 +219,18 @@ def test_an_old_conversation_is_found_gone_on_with_given_away_and_deleted(
     # What is said later is found as well, and what was read before stays.
     store = SessionStore(str(login))
     turn(store, "alice", 5, "One more", "The harbour is open.")
+    told = {"sender": "bob", "content": "The ferry\nleaves at noon.", "ts": 1.0}
+    store.save_channel_message("quay", told)
     leave(store, last_active="2025-03-14T10:00:00+00:00")
     assert listed(refresh=True, limit=1, gems=False) == ["paint_1"]
     for word, number in (("harbour", 5), ("lantern", 2)):
         (row,) = search(word)["sessions"]
         assert (row["name"], row["said"]["turn"]) == ("login_1", number)
+    (row,) = search("ferry")["sessions"]
+    assert (row["name"], row["said"]["text"]) == (
+        "login_1",
+        "The ferry leaves at noon.",
+    )
 
     # By month and by creature.
     march = {"after": "2025-03-01T00:00:00Z", "before": "2025-04-01T00:00:00Z"}

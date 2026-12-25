@@ -424,10 +424,12 @@ class TestOversizeRejection:
 
 
 class TestOpenAITimeout:
-    async def test_a_reply_may_stay_silent_for_five_minutes_by_default(self):
+    async def test_a_reply_may_stay_silent_for_five_minutes_but_not_the_connection(
+        self,
+    ):
         async with OpenAIProvider(api_key="test", model="test") as provider:
             assert provider._open_client().timeout == 300.0
-            assert provider._ws_connection_options["open_timeout"] == 300.0
+            assert provider._ws_connection_options["open_timeout"] == 20.0
 
     async def test_the_constructor_timeout_reaches_the_client(self):
         async with OpenAIProvider(api_key="test", model="test", timeout=45) as provider:

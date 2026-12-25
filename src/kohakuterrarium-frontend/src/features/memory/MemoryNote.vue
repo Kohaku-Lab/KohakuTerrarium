@@ -5,16 +5,18 @@
       <span v-if="note.secret" class="shrink-0 i-carbon-warning-alt kt-text-body text-amber-shadow dark:text-amber-light" :title="t(`memory.secret.${note.secret}`)" :aria-label="t(`memory.secret.${note.secret}`)" role="img" data-test="memory-secret" />
       <span v-if="note.after_web" class="shrink-0 i-carbon-link kt-text-body text-warm-400" :title="t('memory.afterWeb')" :aria-label="t('memory.afterWeb')" role="img" data-test="memory-web" />
       <span class="flex-1" />
-      <template v-if="!editing">
-        <button v-if="canShare" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.share')" :aria-label="t('memory.share')" data-test="memory-share" @click="move('team', note)"><span class="block i-carbon-user-multiple" /></button>
-        <button v-if="canKeep" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.keep')" :aria-label="t('memory.keep')" data-test="memory-keep" @click="move('kept', note)"><span class="block i-carbon-bookmark" /></button>
-        <button class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.edit')" :aria-label="t('memory.edit')" data-test="memory-edit" @click="edit"><span class="block i-carbon-edit" /></button>
-        <button class="shrink-0 p-0.5 text-warm-400 hover:text-coral" :title="t('memory.delete')" :aria-label="t('memory.delete')" data-test="memory-delete" @click="remove(note)"><span class="block i-carbon-trash-can" /></button>
-      </template>
+      <div v-if="!editing" class="shrink-0 flex items-center gap-1.5 [@media(pointer:coarse)]:gap-0 [@media(pointer:coarse)]:-my-1.5 [@media(pointer:coarse)]:-mr-2">
+        <button v-for="one in byFinger ? [] : moves" :key="one.to" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t(one.says)" :aria-label="t(one.says)" :data-test="one.test" @click="move(one.to, note)"><span class="block" :class="one.icon" /></button>
+        <button class="shrink-0 p-0.5 flex items-center justify-center text-warm-400 hover:text-iolite" :title="t('memory.edit')" :aria-label="t('memory.edit')" data-test="memory-edit" @click="edit"><span class="block i-carbon-edit" /></button>
+        <button class="shrink-0 p-0.5 flex items-center justify-center text-warm-400 hover:text-coral" :title="t('memory.delete')" :aria-label="t('memory.delete')" data-test="memory-delete" @click="remove(note)"><span class="block i-carbon-trash-can" /></button>
+      </div>
     </div>
-    <div v-if="facts || note.earlier" class="kt-text-micro text-warm-400 break-words">
-      <span data-test="memory-facts">{{ facts }}</span>
-      <button v-if="note.earlier && !editing" class="ml-2 text-iolite dark:text-iolite-light hover:underline" :class="before && 'underline'" :aria-expanded="before" data-test="memory-earlier" @click="before = !before">{{ t("memory.earlier") }}</button>
+    <div v-if="facts || note.earlier || (byFinger && moves.length)" class="flex flex-wrap items-center gap-x-2 [@media(pointer:coarse)]:gap-x-4 [@media(pointer:coarse)]:gap-y-3 [@media(pointer:coarse)]:py-1.5 kt-text-micro text-warm-400 break-words">
+      <span v-if="facts" class="min-w-0" data-test="memory-facts">{{ facts }}</span>
+      <template v-if="byFinger && !editing">
+        <button v-for="one in moves" :key="one.to" class="kt-tap-around text-iolite dark:text-iolite-light" :data-test="one.test" @click="move(one.to, note)">{{ t(one.says) }}</button>
+      </template>
+      <button v-if="note.earlier && !editing" class="kt-tap-around text-iolite dark:text-iolite-light hover:underline" :class="before && 'underline'" :aria-expanded="before" data-test="memory-earlier" @click="before = !before">{{ t("memory.earlier") }}</button>
     </div>
     <template v-if="editing">
       <textarea ref="field" v-model="draft" :rows="rows" :aria-label="note.name" class="kt-memory-field mt-1" @keydown.ctrl.enter.prevent="save()" @keydown.meta.enter.prevent="save()" @keydown.esc.stop.prevent="stop" />
@@ -43,17 +45,22 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
 
-/** One note; `write` saves it and answers with the newer note that stopped it, `readEarlier` has what it said before. `canShare` with the team, `canKeep` for later sessions. */
+/** One note; `write` saves it and answers with the newer note that stopped it, `readEarlier` has what it said before. `canShare` with the team, `canKeep` for later sessions, `canLeave` these for this session alone. */
 const props = defineProps({
   note: { type: Object, required: true },
   write: { type: Function, required: true },
   readEarlier: { type: Function, required: true },
   canShare: { type: Boolean, default: false },
   canKeep: { type: Boolean, default: false },
+  canLeave: { type: Boolean, default: false },
 })
 
 const LONG_LINES = 6
 const LONG_CHARS = 420
+
+// A finger sees no titles, so there the moves are told in words.
+const byFinger = Boolean(window.matchMedia?.("(pointer: coarse)").matches)
+const moves = computed(() => [props.canShare && { to: "team", says: "memory.share", icon: "i-carbon-user-multiple", test: "memory-share" }, props.canKeep && { to: "kept", says: "memory.keep", icon: "i-carbon-bookmark", test: "memory-keep" }, props.canLeave && { to: "session", says: "memory.here", icon: "i-carbon-chat", test: "memory-here" }].filter(Boolean))
 
 const t = useV2T()
 const locale = useLocaleStore()

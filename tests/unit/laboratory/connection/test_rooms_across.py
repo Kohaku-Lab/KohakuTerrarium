@@ -2,7 +2,6 @@
 
 import pytest
 
-from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import rooms
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
@@ -58,8 +57,11 @@ async def test_a_channel_goes_on_while_the_machine_that_names_the_team_is_away(
         listed = {c.name: c.description for c in await service.list_channels(team)}
         assert listed == {"news": "", "plans": "what comes next"}
         await service.remove_channel(team, "plans")
-        with pytest.raises(ChannelRenameError):
-            await service.rename_channel(team, "news", "old news")
+        # Renamed and back again: the machine has nothing to do for it later.
+        await service.rename_channel(team, "news", "old news")
+        assert [c.name for c in await service.list_channels(team)] == ["old news"]
+        await service.rename_channel(team, "old news", "news")
+        assert not service._record.renamed_channels
         assert [c.name for c in await service.list_channels(team)] == ["news"]
 
         [_before, meanwhile] = await service.channel_history(
