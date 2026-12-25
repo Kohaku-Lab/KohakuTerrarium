@@ -251,12 +251,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "접속을 받을 주소(기본값: 이 컴퓨터만, 0.0.0.0: 집 네트워크도)",
         "Unter welcher Adresse es erreichbar ist (Standard: nur dieser Computer; 0.0.0.0: auch das Heimnetz)",
     ),
-    "The port; the next free one when it is taken": (
-        "連接埠；被佔用就用下一個空的",
-        "端口；被占用就用下一个空的",
-        "ポート。使用中なら次に空いているもの",
-        "포트. 사용 중이면 다음 빈 포트",
-        "Der Port; ist er belegt, der nächste freie",
+    "The port (default 8001); the next free one when it is taken": (
+        "連接埠（預設 8001）；被佔用就用下一個空的",
+        "端口（默认 8001）；被占用就用下一个空的",
+        "ポート（既定は 8001）。使用中なら次に空いているもの",
+        "포트(기본값 8001). 사용 중이면 다음 빈 포트",
+        "Der Port (Standard 8001); ist er belegt, der nächste freie",
     ),
     "Without the web page (for developers of KT)": (
         "不含網頁（給開發 KT 的人）",
