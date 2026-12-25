@@ -11,7 +11,7 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-const tap = () => window.dispatchEvent(new Event("pointerup"))
+const tap = (at = {}) => window.dispatchEvent(new MouseEvent("pointerup", at))
 const open = (view) => {
   const pressed = vi.fn()
   const wrapper = mount(view, {
@@ -19,7 +19,11 @@ const open = (view) => {
     global: { stubs: { teleport: true } },
   })
   wrapper.find("[data-test='inner']").element.addEventListener("click", pressed)
-  return { wrapper, pressed, press: () => wrapper.find("[data-test='inner']").trigger("click") }
+  return {
+    wrapper,
+    pressed,
+    press: (at) => wrapper.find("[data-test='inner']").trigger("click", at),
+  }
 }
 
 for (const [name, view] of Object.entries({ AppSheet, TouchPage })) {
@@ -61,5 +65,15 @@ it("takes clicks at once when no tap opened it", async () => {
   vi.advanceTimersByTime(1000)
   const { pressed, press } = open(AppSheet)
   await press()
+  expect(pressed).toHaveBeenCalledOnce()
+})
+
+it("takes a new tap at another place at once", async () => {
+  tap({ clientX: 60, clientY: 40 })
+  const { pressed, press } = open(TouchPage)
+  vi.advanceTimersByTime(80)
+  await press({ clientX: 70, clientY: 50 })
+  expect(pressed).not.toHaveBeenCalled()
+  await press({ clientX: 60, clientY: 300 })
   expect(pressed).toHaveBeenCalledOnce()
 })

@@ -619,6 +619,12 @@ li + li > .st-pick {
   color: transparent;
   min-height: 1.8em;
 }
+/* `style.css` gives fields this size where a finger is used. */
+@media (pointer: coarse) {
+  .st-text > div {
+    font-size: max(16px, 1rem) !important;
+  }
+}
 .st-text ins {
   text-decoration: none;
   border-radius: 3px;

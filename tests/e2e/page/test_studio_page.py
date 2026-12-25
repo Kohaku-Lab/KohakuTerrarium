@@ -62,6 +62,12 @@ TOO_SMALL = """async () => {
     }
     return small
 }"""
+LAYERS = """() => [...document.querySelectorAll(".st-text")].map((text) =>
+    ["div", "textarea"].map((layer) => {
+        const { fontSize, lineHeight, letterSpacing } = getComputedStyle(text.querySelector(layer))
+        return [fontSize, lineHeight, letterSpacing].join()
+    })
+)"""
 TOOL = 'class Knock:\n    """Knocks."""\n'
 CONFIG = "name: helper\ndescription: Helps the crew.\nsystem_prompt: You help.\n"
 
@@ -456,6 +462,9 @@ def test_a_creature_is_raised_from_a_sentence(tmp_path, browser):
         reads = tablet.locator("[data-test=design-part-read]")
         reads.wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
+        # What marks new words lies under a field, line for line.
+        layers = tablet.evaluate(LAYERS)
+        assert layers and all(marks == field for marks, field in layers), layers
         reads.tap()
         tablet.locator("[data-test=design-tool-once]").wait_for(timeout=SHOWN)
         assert tablet.evaluate(TOO_SMALL) == []
