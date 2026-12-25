@@ -99,6 +99,7 @@ from kohakuterrarium.parsing import (
     ToolCallEvent,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.utils.clock import elapsed
 from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import fault_text
@@ -247,6 +248,10 @@ class Controller:
         self._remake: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
         # The estimated size of the last request to a model whose server told its context.
         self.sent_tokens = 0
+        # When it went out and to which model, on a clock that nobody sets.
+        self.elapsed: Callable[[], float] = elapsed
+        self.sent_at: float | None = None
+        self.sent_to: Any = None
         # The marks of the messages that request had, see ``message_marks``.
         self.sent_marks: list[int] = []
         # The tools in it that run at the provider.

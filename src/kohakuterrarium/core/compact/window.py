@@ -17,6 +17,9 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
 from kohakuterrarium.llm.senses import Senses, senses_of
 
+# No estimate is more than so many times too high.
+_LEAST_SCALE = 0.5
+
 
 class PromptMeasure(NamedTuple):
     """A provider-reported prompt size and the messages that bound its prompt."""
@@ -36,8 +39,10 @@ def _head(conversation: Any) -> Any:
 
 
 def note_request(host: Any) -> None:
-    """Remember which history the request has that goes out now."""
+    """Remember which history the request has that goes out now, when and to whom."""
     host._sent_head = _head(host.conversation)
+    if callable(elapsed := getattr(host, "elapsed", None)):
+        host.sent_at, host.sent_to = elapsed(), host.llm
 
 
 def compacted_since_sent(host: Any) -> bool:
@@ -67,10 +72,7 @@ def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
     if not room_of(llm).small:
         return size
     size += PICTURE_TOKENS * sum(map(_pictures, messages))
-    schemas = getattr(host, "_sent_tools", None) if tools else None
-    for schema in schemas or ():
-        size += int(closer_tokens(json.dumps(schema.to_api_format())))
-    return size
+    return size + (_tool_tokens(host) if tools else 0)
 
 
 def _recorded(messages: list[Any], senses: Senses) -> int:
@@ -128,6 +130,26 @@ def request_tokens(host: Any) -> int:
     messages = host.conversation.get_messages()
     size = estimate_messages_tokens(messages) + _pinned_tokens(host)
     return size + _unestimated(host, messages, tools=True)
+
+
+def history_scale(host: Any, size: int) -> float:
+    """How many tokens one estimated token of the history is, in a request of ``size``.
+
+    Not every message says all that is sent with it, such as the thinking of a model.
+    """
+    messages = host.conversation.get_messages()
+    history = estimate_messages_tokens(messages[1:])
+    if not history or not counted_tokens(host):
+        return 1.0
+    fixed = estimate_messages_tokens(messages[:1]) + _pinned_tokens(host)
+    fixed += _tool_tokens(host)
+    return max(_LEAST_SCALE, (size - fixed) / history)
+
+
+def _tool_tokens(host: Any) -> int:
+    """About what the tool list of the last request takes."""
+    schemas = getattr(host, "_sent_tools", None) or ()
+    return int(sum(closer_tokens(json.dumps(one.to_api_format())) for one in schemas))
 
 
 def _pinned_tokens(host: Any) -> int:

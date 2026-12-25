@@ -12,6 +12,7 @@ from kohakuterrarium.core.compact.splice import select_compact_boundary
 from kohakuterrarium.core.compact.window import (
     compacted_since_sent,
     counted_tokens,
+    history_scale,
     mandatory_tokens,
     never_counted,
     request_again,
@@ -47,6 +48,8 @@ class CompactManager:
         # Compactions in a row that came to nothing, and until when none begins by itself.
         self._failures: int = 0
         self._rests_until: float = 0
+        # The models that wrote no summary from their cache, or missed it.
+        self.unfit: set[str] = set()
         # Hears of the tokens of a summary, for a host without a session.
         self.on_used: Callable[[dict[str, Any]], None] | None = None
         # Why ``trigger_compact`` did nothing: ``no_controller``, ``busy``, ``too_short``.
@@ -217,6 +220,7 @@ class CompactManager:
             target_tokens=aim.target,
             prompt_tokens=size,
             summary_tokens=self.added_by(aim),
+            scale=history_scale(host, size),
             unread_limit=min(room.request, self.config.max_tokens) if room.small else 0,
         )
 

@@ -8,9 +8,13 @@ tool-feedback round are left alone, like stale tool-result elision.
 import json
 from typing import Any
 
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import (
     _is_tool_feedback,
     elide_after_compact,
+    elide_stale_tool_results,
+    estimate_messages_tokens,
+    may_elide,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -77,6 +81,17 @@ def compact_tool_arguments(conversation: Any, registry: Any) -> int:
         conversation._metadata.total_chars = conversation.get_context_length()
         logger.debug("Old tool-call arguments compacted", count=changed)
     return changed
+
+
+def shortened_tokens(controller: Any, agent: Any, copies: list[Any]) -> int:
+    """The estimated size that :func:`after_compact` leaves of ``copies``, which it
+    changes."""
+    piece = Conversation()
+    piece._messages = copies
+    if may_elide(controller):
+        elide_stale_tool_results(piece)
+    compact_tool_arguments(piece, getattr(agent, "registry", None))
+    return estimate_messages_tokens(copies)
 
 
 def after_compact(controller: Any, agent: Any) -> None:

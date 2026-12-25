@@ -1,5 +1,5 @@
-"""A long conversation that is left alone is compacted once, while the provider still
-has it in its cache.
+"""A long conversation is compacted for as little as possible: by a request that the
+provider reads from its cache, and once while nobody is there, before that is gone.
 
 The model caches as a provider does and the clock is moved by the test.
 """
@@ -25,6 +25,7 @@ from tests.helpers.caching_model import SUMMARY, CachingLLM
 from tests.helpers.waiting import wait_until
 
 ASKED = "[From the runtime"
+FROM_TEXT = "Summarize this conversation"
 KINDS = {"compact_start", "compact_complete", "compact_skipped", "processing_error"}
 # About 3,000 tokens; ten turns of it are a conversation worth a summary.
 LONG = "The wing of the building has a north side. " * 280
@@ -103,6 +104,7 @@ class _World:
 async def world(tmp_path):
     clock = FakeClock(time.time())
     script = [ScriptEntry(SUMMARY, match=ASKED) for _ in range(9)]
+    script += [ScriptEntry(SUMMARY, match=FROM_TEXT) for _ in range(9)]
     llm = CachingLLM(clock, [*script, ScriptEntry("Noted, the serial is K12179.")])
     waits = asyncio.Event()
 
@@ -169,6 +171,53 @@ async def test_a_conversation_left_alone(world):
     summary = ended["cost_usd"]
     small = came_back["prompt_tokens"] * 5 / 1e6
     assert summary + small < size * 5 / 1e6
+
+    # One that is six times as long as asked for does not keep the more of it.
+    await world.talk(40)
+    size = llm.last_usage["prompt_tokens"]
+    await world.pass_time(600)
+    assert world.asked() == 2
+    await agent.run("What is the serial?")
+    assert llm.last_usage["prompt_tokens"] < size / 8
+
+
+async def test_one_that_is_due_goes_the_cheaper_way(world):
+    """Either way that is wrong costs money or the compaction: the full price for what is
+    cached, a second full price where the cache is gone, no summary at all."""
+    agent, llm = world.agent, world.llm
+
+    async def compacted() -> tuple[dict, str]:
+        """How one ended, and what the model was asked last."""
+        await world.talk(10)
+        if gone:
+            await world.pass_time(600)
+        assert agent.compact_manager.trigger_compact()
+        await agent.compact_manager.wait_for_current()
+        ended = world.compactions()[-1]
+        assert ended["type"] == "compact_complete"
+        assert ended["summary"].startswith(SUMMARY)
+        return ended, str(llm.call_log[-1][-1]["content"])
+
+    gone = False
+    ended, asked = await compacted()
+    before = llm.call_log[-2]
+    assert ASKED in asked and llm.call_log[-1][: len(before)] == before
+    assert ended["cached_tokens"] > 25_000
+
+    # Nothing is cached any more: only the older part is sent, as text.
+    gone = True
+    ended, asked = await compacted()
+    assert FROM_TEXT in asked and world.asked() == 1
+
+    # An answer that is no summary: it is written from the text after all, and both
+    # requests are counted. This model is not asked that way again.
+    gone = False
+    llm.script[1] = ScriptEntry("Sure, I go on with the work.", match=ASKED)
+    ended, asked = await compacted()
+    assert FROM_TEXT in asked and world.asked() == 2
+    assert ended["prompt_tokens"] > 2 * llm.last_usage["prompt_tokens"]
+    await compacted()
+    assert world.asked() == 2
 
 
 async def test_what_keeps_it_from_happening(world):

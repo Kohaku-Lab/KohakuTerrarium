@@ -152,11 +152,13 @@ def select_compact_boundary(
     prompt_tokens: int = 0,
     summary_tokens: int = 0,
     unread_limit: int = 0,
+    scale: float = 1.0,
 ) -> int:
     """Select the old turn boundary, tightening it only when over budget.
 
     Results at the end, which the model has not read, stay when the request then has at
-    most ``unread_limit`` tokens.
+    most ``unread_limit`` tokens. ``scale`` is how many tokens one that is estimated
+    here takes in a request.
     """
     n = len(messages)
     boundary = n - count_keep_messages(messages, keep_recent_turns)
@@ -167,6 +169,7 @@ def select_compact_boundary(
         return boundary
 
     sizes = [estimate_message_tokens(msg) for msg in messages]
+    sizes[1:] = [int(size * scale) for size in sizes[1:]]
     estimated_history = sum(sizes)
     fixed_tokens = max(0, prompt_tokens - estimated_history)
     if fixed_tokens + summary_tokens >= target_tokens:

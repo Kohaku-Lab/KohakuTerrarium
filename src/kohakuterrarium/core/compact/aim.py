@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from kohakuterrarium.core.compact.idle.from_cache import FromCache
+    from kohakuterrarium.core.compact.from_cache import FromCache
 
 # Why a compaction began: nobody was there, and the cache was about to run out.
 IDLE = "idle"
@@ -22,7 +22,7 @@ class Aim:
     compact_model: str | None = None
     # Empty for one that its size or a person asked for.
     because: str = ""
-    # Has the creature's own model write behind the conversation, not from its text.
+    # How the creature's own model writes; None: from the cache where that is cheaper.
     behind: "FromCache | None" = None
 
     @property
