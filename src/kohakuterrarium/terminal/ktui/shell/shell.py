@@ -53,7 +53,7 @@ from kohakuterrarium.terminal.ktui.models.items import model_id
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.palette.palette import Palette
 from kohakuterrarium.terminal.ktui.shell.prompt_history import PromptHistory
-from kohakuterrarium.terminal.ktui.teaching import Teaching
+from kohakuterrarium.terminal.ktui.pages.teaching import Teaching
 from kohakuterrarium.terminal.ktui.updates import notice as update_notice
 from kohakuterrarium.terminal.ktui.updates import watch_packages
 from kohakuterrarium.terminal.ktui.room.lines import called
