@@ -185,7 +185,8 @@ class TestLink:
             diff = agent.folder / "fix.diff"
             diff.write_text("+ one\n")
             fix = ("ask", "user", "The fix is ready", "--show", "fix.diff")
-            code, said = await agent.run(*fix, "--yes", "I merge it")
+            merge = ("--yes", "I merge it", "--then", "git merge login-fix")
+            code, said = await agent.run(*fix, *merge)
             fix_id = re.search(r"q_[0-9a-f]{6}", said)[0]
             assert code == 0
             [asked] = await questions()
@@ -194,6 +195,7 @@ class TestLink:
                 await http.get(f"/{graph_id}/creatures/{guest_id}/history")
             ).json()
             [card] = history["questions"]
+            assert "git merge login-fix" in card["payload"]["prompt"]
             copy = await http.get(url + card["payload"]["show"][0]["url"])
             assert copy.content.split() == [b"+", b"one"]
             remark = {"place": "fix.diff:1", "text": "say why"}

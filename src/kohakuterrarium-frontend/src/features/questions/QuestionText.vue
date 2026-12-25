@@ -6,7 +6,7 @@
       <span class="kt-question-quiet">{{ t("question.yesMeans") }}</span> {{ spec.yes }}
     </p>
     <div v-if="spec.then?.length" data-test="question-then">
-      <p class="m-0 mb-1 kt-text-caption kt-question-quiet">{{ t("question.then") }}</p>
+      <p class="m-0 mb-1 kt-text-caption kt-question-quiet">{{ t(spec.outside ? "question.thenOutside" : "question.then") }}</p>
       <pre class="kt-question-calls"><span v-for="(call, i) in spec.then" :key="i" class="kt-question-call" :class="done.includes(i) ? 'is-done' : ''"><i v-if="done.includes(i)" class="i-carbon-checkmark text-sage" role="img" :aria-label="t('question.ran')" />{{ call.shown }}</span></pre>
     </div>
     <details v-if="spec.ran?.length" :open="full" data-test="question-ran">

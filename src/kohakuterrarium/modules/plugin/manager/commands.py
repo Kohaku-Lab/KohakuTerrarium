@@ -76,6 +76,15 @@ class PluginCommandRefreshMixin:
             del cache[key]
         return out
 
+    def subagent_givers(self) -> list[Any]:
+        """The active plugins that may contribute sub-agents."""
+        none = BasePlugin.contribute_subagents
+        return [
+            plugin
+            for plugin in self._applicable_plugins()
+            if getattr(type(plugin), "contribute_subagents", none) is not none
+        ]
+
     def unregister(self, name: str) -> bool:
         """Remove same-named plugins, clear toggle state, and refresh inventories."""
         before = len(self._plugins)
