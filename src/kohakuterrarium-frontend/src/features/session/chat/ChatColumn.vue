@@ -52,6 +52,7 @@ import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { figureOfGem, gemOfCreature } from "@/features/gems/face/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
 import { useSleep } from "@/features/looks/play/useSleep"
@@ -130,6 +131,8 @@ const props = defineProps({
   second: { type: Boolean, default: false },
   // A conversation of its own choice instead of the active one.
   tab: { type: String, default: "" },
+  // One of many conversations on a page: few rows stay ready beyond those shown.
+  fewRows: { type: Boolean, default: false },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
   // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
@@ -171,7 +174,7 @@ provideSymbols(pictures)
 useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
-const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow") })
+const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: composerFiles(chat, () => tabKey.value), filesOf: (tab) => composerFiles(chat, () => tab), movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
@@ -281,9 +284,12 @@ const look = computed(() => (looksShown.value && !room.channel.value && lookOf(c
 const helpers = computed(() => helpersOf(chat.runningJobs, tabKey.value))
 const workState = computed(() => {
   if (asked.value) return "waiting"
-  return showProcessing.value ? "processing" : creatureState(creatureStatus(creature.value), false)
+  if (showProcessing.value) return "processing"
+  const rests = creatureState(creatureStatus(creature.value), false)
+  return rests === "idle" && viewport.messages.value.at(-1)?.role === "error" ? "failed" : rests
 })
-const { asleep, wake } = useSleep(() => workState.value === "idle")
+const { holds, sleep } = figureOfGem(() => gemOfCreature(ctx.instance.value?.id, creature.value?.creature_id))
+const { asleep, wake } = useSleep(() => ["idle", "failed"].includes(workState.value), sleep)
 const situation = computed(() => situationOf(workState.value, asleep.value))
 const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
 const greetingEl = ref(null)
@@ -294,6 +300,8 @@ const figure = computed(() => ({
   changes: ctx.canChangeLook(creature.value),
   look: look.value,
   situation: situation.value,
+  stopped: !!chat.stoppedByTab[tabKey.value],
+  holds: holds.value,
   helpers: helpers.value,
   // The figure has a size of its own, whatever that of the text around it.
   size: figurePx.value / textSize(props.textPlace),
@@ -423,7 +431,7 @@ function onGlobalKeydown(e) {
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), sendBeside: composer.sendBeside }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), toEnd: jumpToLatest, sendBeside: composer.sendBeside }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions

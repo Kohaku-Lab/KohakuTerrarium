@@ -341,6 +341,9 @@ class BaseTool(UIOwnerMixin):
     # keeps the agent's own notes; approvals may let it run without asking.
     changes_nothing: bool = False
 
+    # A call is itself a question that the user answers: approvals ask nothing before it.
+    asks_the_user: ClassVar[bool] = False
+
     # Clients show what :meth:`draft` finds in a call the model still writes.
     shows_draft: ClassVar[bool] = False
 

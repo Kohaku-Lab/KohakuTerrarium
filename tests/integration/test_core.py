@@ -1688,8 +1688,8 @@ class TestCoreIntegration:
             # The plugin's pre_tool_dispatch rewrite landed: the executed
             # tool saw the appended marker, so its output carries it.
             assert "echoed:ping-rewritten" in convo_text
-            # A chat input carries no pending id, so the tool saw none.
-            assert echo.turn_input_ids == [()]
+            # The tool is told which message its turn answers, and only while it runs.
+            assert [len(ids) for ids in echo.turn_input_ids] == [1]
             assert agent.turn_input_ids == ()
             # The controller looped exactly twice for turn 1 (call, wrap-up).
             assert agent.llm.call_count == 2
