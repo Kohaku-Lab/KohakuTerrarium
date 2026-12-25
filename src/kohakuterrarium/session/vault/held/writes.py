@@ -563,6 +563,25 @@ class HeldWrites:
         waiting = {table.name: table.left() for table in self._tables}
         return {name: one for name, one in waiting.items() if one.rows or one.gone}
 
+    def keep_gone(self) -> bool:
+        """Have the whole session kept when its file is not there but still readable.
+
+        For after :meth:`left`; the file is closed then. Windows lets nobody delete an
+        open file, and one of a lost drive says there for seconds that it is in use.
+        """
+        if os.name == "nt" or self.vault is None or self._file is None:
+            return False
+        if self._file.found() is not None:
+            return False
+        try:
+            if not self._file.keep(self.opened_tables(), {}):
+                return False
+        except Exception as error:
+            logger.warning("Session not kept as a whole", error=str(error))
+            return False
+        self._file.close(self._stand_aside())
+        return True
+
     def opened_tables(self) -> dict[str, Any]:
         """The tables of the open file by name."""
         return {table.name: table.raw for table in self._tables}

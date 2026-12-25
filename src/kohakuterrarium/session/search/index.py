@@ -55,7 +55,7 @@ from kohakuterrarium.session.search.tables.vectors import (
 )
 from kohakuterrarium.session.search.write_lock import IndexWriteLock
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
-from kohakuterrarium.session.vault.library import Vault
+from kohakuterrarium.session.vault.library import Vault, mapped_bytes
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.logging import get_logger
 
@@ -74,8 +74,6 @@ EMBED_CHARS = 6_000
 _REUSE_ROWS = 512
 _SWEEP_ROWS = 256
 _REMOVE_ROWS = 64
-# A search reads every vector of the file.
-_MMAP_BYTES = 256 << 20
 
 Progress = Callable[[str, int, int], None]
 
@@ -152,7 +150,7 @@ class HistoryIndex:
 
     def _open_indexes(self, db_path: str) -> None:
         self._file = self._resources.open(
-            Vault, db_path, page_size=PAGE_SIZE, mmap_size=_MMAP_BYTES
+            Vault, db_path, page_size=PAGE_SIZE, mmap_size=mapped_bytes(db_path)
         )
         self._state = self._file.kv(STATE_TABLE)
         self._state.enable_auto_pack()

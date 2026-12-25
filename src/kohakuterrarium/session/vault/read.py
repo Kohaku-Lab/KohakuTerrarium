@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.vault.library import KVault, Vault
+from kohakuterrarium.session.vault.library import KVault, Vault, open_table
 from kohakuterrarium.utils.file.beside import read_start
 from kohakuterrarium.utils.file.computer import unreadable_for_room
 from kohakuterrarium.utils.file.share import on_share
@@ -166,7 +166,7 @@ def open_read_table(
     else:
         target = str(path)
     try:
-        vault = KVault(target, table=table, read_only=True, **options)
+        vault = open_table(target, table, read_only=True, **options)
     except Exception as exc:
         if _MISSING_TABLE in str(exc):
             return None

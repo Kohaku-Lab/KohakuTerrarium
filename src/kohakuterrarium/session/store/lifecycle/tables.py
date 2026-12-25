@@ -15,7 +15,7 @@ from kohakuterrarium.session.store.records.secret_rows import (
 )
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
-from kohakuterrarium.session.vault.library import Vault
+from kohakuterrarium.session.vault.library import Vault, mapped_bytes
 from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE, ready_share
 from kohakuterrarium.session.vault.read import open_read_file, read_table_or_absent
 from kohakuterrarium.session.vault.watched import WatchedTable
@@ -45,7 +45,6 @@ _SIZES = {
     "cache_kb": 16384,
     "reader_cache_kb": 4096,
     "reader_idle_limit": 4,
-    "mmap_size": 256 << 20,
 }
 
 # One commit writes all tables. Where damaged pages refuse one of them, those that may
@@ -66,7 +65,11 @@ def _tell_state(store: Any, keys: Iterable[Any]) -> None:
 def open_file(path: str) -> Vault:
     """Open the file of a session to write to; its tables open by name."""
     return Vault(
-        path, page_size=SESSION_PAGE_SIZE, enable_wal=not on_share(path), **_SIZES
+        path,
+        page_size=SESSION_PAGE_SIZE,
+        enable_wal=not on_share(path),
+        mmap_size=mapped_bytes(path),
+        **_SIZES,
     )
 
 
@@ -79,7 +82,9 @@ def open_store_tables(
     """
     if read_only:
         # One that may outlive a writer's start shares the WAL.
-        store._vault = open_read_file(Path(path), snapshot=snapshot, **_SIZES)
+        store._vault = open_read_file(
+            Path(path), snapshot=snapshot, mmap_size=mapped_bytes(path), **_SIZES
+        )
         for name in TABLE_NAMES:
             setattr(store, name, read_table_or_absent(store._vault, name))
     else:

@@ -280,7 +280,8 @@ class StoreHandleMixin:
                         error=str(e),
                         exc_info=True,
                     )
-            if waiting := self._writes.left():
+            waiting = self._writes.left()
+            if not self._writes.keep_gone() and waiting:
                 keep_aside(self._path, waiting)
                 # Closing the file would wait for it once more.
                 self._writes.let_go()

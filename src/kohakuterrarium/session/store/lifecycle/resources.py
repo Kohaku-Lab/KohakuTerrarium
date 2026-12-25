@@ -95,8 +95,7 @@ class OpenedAnew:
         store._hold.close()
         store._hold = FileHold(self.path)
         if store._locks_writers:
-            with suppress(OSError):
-                release_writer_lock(store._writer_lock)
+            release_writer_lock(store._writer_lock)
             store._writer_lock = None
             store._writer_lock = acquire_writer_lock(self.path)
 
@@ -110,8 +109,7 @@ class OpenedAnew:
     def refused(self) -> None:
         store = self._store
         store._hold.release()
-        with suppress(OSError):
-            release_writer_lock(store._writer_lock)
+        release_writer_lock(store._writer_lock)
         store._writer_lock = None
 
     def open(self) -> Vault:

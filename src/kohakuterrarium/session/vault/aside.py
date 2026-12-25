@@ -18,7 +18,7 @@ from typing import Any
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.held import HeldWrites, Waiting
 from kohakuterrarium.session.vault.lenient import is_in_use
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import open_table
 from kohakuterrarium.session.vault.read import open_read_file
 from kohakuterrarium.session.vault.states import NotEarlierError, missing_of_whole
 from kohakuterrarium.utils.config_dir import config_dir, config_path
@@ -29,7 +29,7 @@ logger = get_logger(__name__)
 
 _FOLDER = "unsaved"
 _ENDING = ".kvault"
-# The ending of a file with every row of a session, whose own file is another one now.
+# The ending of a file with every row of a session, whose own file is not at its path.
 _WHOLE = ".whole" + _ENDING
 # Rows that are copied by one commit.
 _CHUNK = 500
@@ -41,10 +41,14 @@ _lost: list[str] = []
 
 @dataclass(frozen=True, slots=True)
 class KeptAside:
-    """What is kept for the session file ``session``, in ``file``."""
+    """What is kept for the session file ``session``, in ``file``.
+
+    That is the ``whole`` session, or what is to be added to it.
+    """
 
     session: Path
     file: Path
+    whole: bool
 
 
 def _temporary() -> Path:
@@ -123,6 +127,10 @@ class _UnreadableError(Exception):
     """The file whose rows are to be kept cannot be read any more."""
 
 
+class _BusyError(_UnreadableError):
+    """The same, but only for now."""
+
+
 def _read_all(table: Any, left_out: Iterable[bytes]) -> Iterator[tuple[bytes, Any]]:
     skipped = frozenset(left_out)
     try:
@@ -130,9 +138,8 @@ def _read_all(table: Any, left_out: Iterable[bytes]) -> Iterator[tuple[bytes, An
             if key not in skipped:
                 yield key, value
     except Exception as error:
-        if is_in_use(error):
-            raise
-        raise _UnreadableError(str(error)) from error
+        problem = _BusyError if is_in_use(error) else _UnreadableError
+        raise problem(str(error)) from error
 
 
 def keep_whole(
@@ -158,13 +165,15 @@ def keep_whole(
 
     try:
         file = _first_place(session, _WHOLE, write)
+    except _BusyError:
+        raise
     except _UnreadableError as error:
         logger.warning("Session cannot be read", path=str(session), error=str(error))
         return False
     if file is None:
         raise OSError(f"No place takes the rows of {session}")
     logger.warning(
-        "Session kept elsewhere, as another file is at its path",
+        "Session kept elsewhere, as its file is not at its path any more",
         path=str(session),
         kept=str(file),
     )
@@ -226,7 +235,7 @@ def _made_whole(file: Path) -> Iterator[Path]:
 
 
 def _put(file: Path, table: str, rows: Iterable[tuple[Any, Any]]) -> None:
-    into = KVault(str(file), table=table)
+    into = open_table(file, table)
     try:
         into.enable_auto_pack()
         rows = iter(rows)
@@ -237,7 +246,7 @@ def _put(file: Path, table: str, rows: Iterable[tuple[Any, Any]]) -> None:
 
 
 def _rows(file: Path, table: str) -> dict[bytes, Any]:
-    out = KVault(str(file), table=table)
+    out = open_table(file, table)
     try:
         out.enable_auto_pack()
         return dict(out.items())
@@ -325,7 +334,9 @@ def kept_aside(since: float = 0.0) -> list[KeptAside]:
         try:
             if file.stat().st_mtime >= since:
                 session = _rows(file, _ABOUT)[b"session"]
-                found.setdefault(session, KeptAside(Path(session), file))
+                kept = KeptAside(Path(session), file, file.name.endswith(_WHOLE))
+                if kept.whole or session not in found:
+                    found[session] = kept
         except Exception as error:  # noqa: BLE001 - others are still told of
             logger.warning("Kept rows unreadable", path=str(file), error=str(error))
     return list(found.values())

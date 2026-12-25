@@ -14,6 +14,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.aside import kept_aside
+from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
 from tests.helpers.system.drive_away import errors_as_text, kill_open_files
 
 if os.name == "nt":
@@ -142,6 +143,58 @@ def test_a_file_that_is_no_earlier_state_stays_as_it_is(tmp_path, other):
 
     # Its own file comes back, and has all of it at its next opening.
     place.lead_to(first)
+    assert _said(place.path)[0] == [0, 1, 2]
+    assert not kept_aside()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="an open file cannot be deleted")
+@pytest.mark.parametrize("said_since", [True, False])
+@pytest.mark.parametrize("back", ["the file", "a copy of what was kept"])
+def test_a_file_that_is_gone_at_the_end_is_kept_whole(tmp_path, said_since, back):
+    """Somebody deleted it, but who has it open can still read it."""
+    place = _Place(tmp_path)
+    folder = tmp_path / "first"
+    folder.mkdir()
+    place.lead_to(folder)
+    store = _session(place.path, "one", 0, 1)
+    store.state["p:n"] = 1
+    store.flush()
+    place.lead_to(None)
+    if said_since:
+        _say(store, 2)
+        store.flush_or_hold()
+    store.close(update_status=False)
+    [kept] = kept_aside()
+    assert kept.whole and Path(kept.session) == place.path
+
+    bring_back_kept()
+    assert kept_aside() == [kept]
+    if back == "the file":
+        place.lead_to(folder)
+    else:
+        (tmp_path / "second").mkdir()
+        shutil.copy(kept.file, tmp_path / "second" / "s.kohakutr")
+        place.lead_to(tmp_path / "second")
+    assert _said(place.path) == ([0, 1, 2] if said_since else [0, 1], 1)
+    assert not kept_aside()
+
+
+def test_of_a_file_that_nobody_can_read_only_the_last_is_kept(tmp_path):
+    place = _Place(tmp_path)
+    folder = tmp_path / "first"
+    folder.mkdir()
+    place.lead_to(folder)
+    store = _session(place.path, "one", 0, 1)
+    store.checkpoint()
+    with errors_as_text():
+        kill_open_files(folder)
+        place.lead_to(None)
+        _say(store, 2)
+        store.flush_or_hold()
+        store.close()
+    [kept] = kept_aside()
+    assert not kept.whole
+    place.lead_to(folder)
     assert _said(place.path)[0] == [0, 1, 2]
     assert not kept_aside()
 

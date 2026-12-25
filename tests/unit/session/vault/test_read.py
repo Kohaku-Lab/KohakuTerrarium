@@ -3,7 +3,7 @@
 import pytest
 from kohakuvault import KVault
 
-import kohakuterrarium.session.vault.read as vault_read
+import kohakuterrarium.session.vault.library as library
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
 from kohakuterrarium.session.vault.read import (
     open_read_table,
@@ -98,7 +98,7 @@ def test_a_table_that_cannot_be_set_up_is_released(path, monkeypatch, opened):
             opened.append(self)
             raise RuntimeError("setup failed")
 
-    monkeypatch.setattr(vault_read, "KVault", Failing)
+    monkeypatch.setattr(library, "KVault", Failing)
     with pytest.raises(RuntimeError, match="setup failed"):
         open_read_table(path, "meta", snapshot=True)
     assert is_disposed(opened[-1])

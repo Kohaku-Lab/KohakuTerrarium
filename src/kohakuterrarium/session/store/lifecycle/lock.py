@@ -67,9 +67,16 @@ def is_open_elsewhere(path: str | Path) -> bool:
 
 
 def release_writer_lock(lock: "FileLock | None") -> None:
-    """Release ``lock`` if present. Tolerates ``None`` (read-only opens)."""
-    if lock is not None:
+    """Release ``lock`` if present. Tolerates ``None`` (read-only opens).
+
+    One on a drive that went away cannot be given back; it ends with its handle.
+    """
+    if lock is None:
+        return
+    try:
         lock.release()
+    except OSError as error:
+        logger.info("Lock not given back", path=str(lock.path), error=str(error))
 
 
 def close_file(

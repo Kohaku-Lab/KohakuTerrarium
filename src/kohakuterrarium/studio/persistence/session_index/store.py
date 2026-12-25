@@ -38,7 +38,7 @@ from kohakuterrarium.session.vault.io import (
     scan_keys,
     write_rows,
 )
-from kohakuterrarium.session.vault.library import KVault, Vault
+from kohakuterrarium.session.vault.library import KVault, Vault, open_table
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.session.search.query import (
@@ -411,7 +411,7 @@ class SessionIndex:
         stored_version: Any = None
         meta = None
         try:
-            meta = KVault(str(sidecar_path), table="meta")
+            meta = open_table(sidecar_path, "meta")
             if "search_columns" in meta:
                 stored = meta.get("search_columns")
             if "schema_version" in meta:

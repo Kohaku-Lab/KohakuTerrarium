@@ -147,6 +147,31 @@ are partly in its `-wal` still (`vault/whole.py`) replaces nothing and is not se
 bytes. When one part of a team copy fails the team goes on, the chat says so, and the
 older file stays. Rows that are already damaged in the source are left out and told.
 
+Pages of a session file or search index are read through memory that maps the file only
+on the drive KT itself runs from (`vault/library.py`, `mapped_bytes`). Reading a mapped
+page of a drive that is gone ends the process, an ordinary read is an error of that one
+session. Without the mapping a whole history takes about 1.4 ms longer for each MB.
+
+## When the file takes nothing
+
+While a file cannot be written (a full disk, a drive that is away, another program that
+holds it) every row waits in memory (`vault/held/`), and all that waits goes in with one
+commit once it can be. More than 256 MB of one table go into a file that is opened anew
+with several commits. Where another file took the place of the open one, the whole
+session lies in `unsaved/` until the last of them, so a kill between them loses nothing.
+
+What still waits when the session is closed goes into `unsaved/` in KT's folder
+(`vault/aside.py`), and into the file when a store opens it again:
+
+| At the path of the session | In `unsaved/` |
+| -------------------------- | ------------- |
+| its file | what waits |
+| another file, which is not an earlier state of it | the whole session |
+| nothing, and the deleted file can still be read, as on Linux and macOS while it is open | the whole session: a copy of it at the old path opens as before |
+| nothing, and nothing can be read, as when a drive was pulled out | what waits, without the beginning |
+
+A session that is deleted in KT is closed first, and nothing of it is kept.
+
 ## What the host's copy of a worker's session holds
 
 A session that is opened again, on any machine, is opened from the host's copy: what is

@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.vault.library import KVault
+from kohakuterrarium.session.vault.library import open_table
 
 from kohakuterrarium.session.building import building_name, discard, discard_abandoned
 from kohakuterrarium.session.migrations.v4.copying import copy_database
@@ -95,7 +95,7 @@ def copy_for_others(path: Path) -> Path:
         if not _has_secrets(copy):
             return copy
         for name in _SETTINGS:
-            table = KVault(str(copy), table=name)
+            table = open_table(copy, name)
             try:
                 table.enable_auto_pack()
                 drop_secrets(table)
