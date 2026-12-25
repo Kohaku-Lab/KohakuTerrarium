@@ -131,7 +131,9 @@ What was tried:
 [browser](browser.md). You sign in there yourself under **Logins to websites** in
 **Settings > Computer and browser**, with **Sign in here** or **Sign in in a window**. When the creature has no browser, or KohakuTerrarium's
 own cannot open, your browser opens instead, with your logins; so does it when you ask for
-a window you have open.
+a window you have open. Pages the creature reads with its browser tools stay hidden
+meanwhile. A login in one counts in the other within seconds, unless a website keeps it
+elsewhere than in its cookies.
 
 If VS Code or Obsidian is already running, a file the creature opens lands there. When the
 session stops, VS Code closes and shows unsaved text again at its next start. When
