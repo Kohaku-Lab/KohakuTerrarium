@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light or dark as the phone is, which the page also asks for its theme "System". -->
+    <style name="AppTheme.Base" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:statusBarColor">@color/kohaku_ground</item>
+        <item name="android:navigationBarColor">@color/kohaku_ground</item>
+        <item name="android:windowLightStatusBar">@bool/kohaku_light</item>
+    </style>
+
+    <!-- `values-v35` of Briefcase has one of its own between this and the base. -->
+    <style name="AppTheme" parent="AppTheme.Base"/>
+
+    <style name="AppTheme.Launcher">
+        <item name="android:windowBackground">@drawable/splash_screen_background</item>
+    </style>
+</resources>

@@ -22,17 +22,35 @@ Briefcase-generated tree between ``briefcase create android`` and
   KohakuTerrarium the app shows: the one on the phone, or the page
   of a computer at the computer's own address.  Kept over restarts.
 
+- ``Look.java``, beside it — the bars of the system and the app
+  itself have the ground of the page, which the page tells
+  (``platform/device/phoneApp.js``).
+
+- ``Saves.java`` — puts what the page saves into Downloads; a
+  WebView does not do it.  The page hands over what it made
+  (``platform/device/phoneSaves.js``).
+
+- ``FilePicker.java`` — the chooser of the phone, or its camera, for
+  a file field of the page.
+
+- ``Words.java`` — looks up what the app says.
+
+- ``app/src/main/res/values*/{colors,styles}.xml`` — the theme:
+  light or dark as the phone is, which also is what the page gets
+  for its theme "System".
+
 - ``app/src/main/res/xml/network_security_config.xml`` — permits
   addresses without TLS, which a KT in the home network has.  The
   file Briefcase generates permits only the phone itself.
 
 - ``app/src/main/res/values*/kohaku_words.xml`` — what the activity
-  says while it has no page to show, in the languages of the page.
+  says while it has no page to show, and of files it saves, in the
+  languages of the page.
 
 - ``app/src/main/java/org/kohaku/terrarium/KohakuHostService.java`` —
-  foreground service that owns Python's lifecycle.  Extracts the
-  bundled sandbox (``assets/sandbox/bin/<abi>/busybox`` →
-  ``<configDir>/bin/busybox``), starts Chaquopy, runs
+  foreground service that owns Python's lifecycle.  Copies
+  what ``assets/sandbox/bin/`` names to ``<configDir>/bin``, starts
+  Chaquopy, runs
   ``kohakuterrarium.serving.android.main()``.  The service
   outlives the activity (the activity is just chrome).  When the
   user swipes the app from Recents (``onTaskRemoved``), or Android
@@ -63,8 +81,13 @@ These come through Briefcase's documented
 
 - Copies the ``.java`` files and the resources above into the
   generated tree
-- Mounts the busybox bin tree (from ``packaging/android/bin/``)
-  under ``app/src/main/assets/sandbox/bin/``
+- Puts the programs of ``packaging/android/bin/`` into
+  ``app/src/main/jniLibs/``, the rest of it, with the licences that
+  the app shows, under ``app/src/main/assets/sandbox/bin/``; fails
+  when the licences are not there
+- Names in the manifest every change that the activity lives
+  through, so that turning, dark mode, a split screen or a keyboard
+  do not load the page anew
 - Patches the generated manifest's launcher
   ``android:name=".MainActivity"`` to point at our package
 - Flips ``android:allowBackup`` from Briefcase's default

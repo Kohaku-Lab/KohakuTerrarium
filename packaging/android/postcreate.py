@@ -17,11 +17,10 @@ Layout this script expects:
     ├── template/                       ← source of overrides
     │   ├── app/src/main/java/...       ← Java to drop in
     │   └── app/src/main/res/...        ← resources to drop in
-    └── bin/                            ← CI-populated busybox tree
+    └── bin/                            ← what ``programs/build.py`` builds
         ├── manifest.json
-        ├── arm64-v8a/busybox
-        ├── armeabi-v7a/busybox
-        └── x86_64/busybox
+        ├── licences.json
+        └── arm64-v8a/lib*.so
 
 After Briefcase generates the project under
 ``build/kohakuterrarium/android/gradle/app/``, run this:
@@ -38,12 +37,14 @@ It:
   3. Removes Briefcase's default placeholder Activity (it ships
      ``org.beeware.android.MainActivity``; we use our own).
   4. Patches the generated ``AndroidManifest.xml`` so the launcher
-     activity points at our ``MainActivity`` instead of beeware's.
+     activity points at our ``MainActivity`` instead of beeware's, and
+     keeps its page through every change of the phone's settings.
 
 CI runs this between ``create`` and ``build``.
 """
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -59,6 +60,13 @@ GENERATED_PROJECT = (
 
 OUR_PACKAGE = "org.kohaku.terrarium"
 OUR_PACKAGE_PATH = "org/kohaku/terrarium"
+
+# Android begins the activity anew, and the page with it, for a change not named here:
+# another size, light and dark, a keyboard that is attached.
+CONFIG_CHANGES = (
+    "orientation|screenSize|smallestScreenSize|screenLayout|density|"
+    "keyboard|keyboardHidden|navigation|uiMode"
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -106,9 +114,11 @@ def main(argv: list[str] | None = None) -> int:
     rc |= copy_resources(args.template, gen)
     rc |= copy_sandbox_jni_libs(args.sandbox, gen, args.skip_sandbox_check)
     rc |= copy_sandbox_assets(args.sandbox, gen, args.skip_sandbox_check)
+    rc |= check_licences(args.sandbox)
     rc |= build_pure_wheels(gen)
     rc |= patch_android_requirements(gen)
     rc |= patch_launcher_activity(gen)
+    rc |= patch_config_changes(gen)
     rc |= patch_allow_backup(gen)
     rc |= remove_default_activity(gen)
     return rc
@@ -252,6 +262,23 @@ def copy_sandbox_assets(sandbox_dir: Path, generated: Path, skip_check: bool) ->
         copied += 1
     print(f"  sandbox  {copied} file(s) -> {dst_root.relative_to(generated)}")
     return 0
+
+
+def check_licences(sandbox_dir: Path) -> int:
+    """Refuse an app whose programs come without the texts of their licences."""
+    if not any(sandbox_dir.rglob("lib*.so")):
+        return 0
+    listed = sandbox_dir / "licences.json"
+    if listed.is_file() and all(
+        one["text"].strip() for one in json.loads(listed.read_text(encoding="utf-8"))
+    ):
+        return 0
+    print(
+        f"error: no licence texts in {listed}.  Run "
+        "``python packaging/android/programs/build.py`` first.",
+        file=sys.stderr,
+    )
+    return 1
 
 
 # Packages to entirely DROP from requirements.txt on Android.
@@ -781,6 +808,25 @@ def patch_launcher_activity(generated: Path) -> int:
 
     manifest.write_text(text, encoding="utf-8")
     print(f"  manifest  launcher activity -> {OUR_PACKAGE}.MainActivity")
+    return 0
+
+
+def patch_config_changes(generated: Path) -> int:
+    """Have the activity live through the changes of ``CONFIG_CHANGES``."""
+    manifest = generated / "src" / "main" / "AndroidManifest.xml"
+    if not manifest.is_file():
+        print(f"error: manifest missing at {manifest}", file=sys.stderr)
+        return 1
+    text = manifest.read_text(encoding="utf-8")
+    ours = f'android:configChanges="{CONFIG_CHANGES}"'
+    text, found = re.subn(r'android:configChanges="[^"]*"', ours, text, count=1)
+    if not found:
+        text, found = re.subn(r"(<activity\b)", rf"\1 {ours}", text, count=1)
+    if not found:
+        print("error: no <activity> in AndroidManifest.xml", file=sys.stderr)
+        return 1
+    manifest.write_text(text, encoding="utf-8")
+    print("  manifest  configChanges -> the page stays")
     return 0
 
 

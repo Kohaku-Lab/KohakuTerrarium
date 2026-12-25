@@ -14,7 +14,7 @@
       <span class="app-frame-title" :title="appTitle">{{ appTitle }}</span>
       <button type="button" class="app-frame-btn" :title="t('app.reload')" :disabled="srcdoc === null" data-test="app-frame-reload" @click="reload"><span class="i-carbon-renew" /></button>
       <button type="button" class="app-frame-btn" :title="t('app.source')" :disabled="sourceHtml === null" data-test="app-frame-source" @click="sourceOpen = true"><span class="i-carbon-code" /></button>
-      <button type="button" class="app-frame-btn" :title="t('app.openTab')" :disabled="srcdoc === null" data-test="app-frame-tab" @click="openInTab"><span class="i-carbon-new-tab" /></button>
+      <button v-if="!inPhone" type="button" class="app-frame-btn" :title="t('app.openTab')" :disabled="srcdoc === null" data-test="app-frame-tab" @click="openInTab"><span class="i-carbon-new-tab" /></button>
       <button v-if="!maximized" type="button" class="app-frame-btn" :title="t('app.fullscreen')" :disabled="srcdoc === null" data-test="app-frame-fullscreen" @click="enterFullscreen"><span class="i-carbon-maximize" /></button>
       <button v-else type="button" class="app-frame-btn app-frame-exit" :title="t('app.exitFullscreen')" data-test="app-frame-exit" @click="exitFullscreen"><span class="i-carbon-minimize" /> {{ t("app.exitFullscreen") }}</button>
     </div>
@@ -57,6 +57,7 @@ import { ElDialog } from "element-plus"
 
 import api from "@/platform/api/api"
 import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { inPhoneApp } from "@/platform/device/phoneApp"
 import { openExternal } from "@/platform/links/openLinks"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -71,6 +72,8 @@ import { createPagePictures, readable } from "./page/pagePictures.js"
 const CHAT_MAX_VH = 70
 const MAX_FAILURES = 50
 const TAB_URL_LIFETIME_MS = 60_000
+// The app of a phone has no tabs.
+const inPhone = inPhoneApp()
 
 const props = defineProps({
   widget: { type: Object, default: null },
@@ -150,7 +153,7 @@ function initPayload() {
 function srcdocFor(html, init, pointable = false) {
   const hosts = props.allowedHosts || (props.host ? spec.value.allowed_hosts : [])
   const openHosts = [...pageHosts.of(props.widget?.id), ...allowedHere]
-  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable })
+  return buildSrcdoc({ html, hosts, openHosts, init, theme: theme.value, bridge: withBridge.value, pointable, inPhone })
 }
 
 // The hosts allowed for a page that has no id to keep them by.

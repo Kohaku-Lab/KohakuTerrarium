@@ -46,6 +46,7 @@ import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
 import { takeShow } from "@/platform/device/phoneApp"
+import { savesToPhone } from "@/platform/device/phoneSaves"
 import { installHeardParts } from "@/platform/device/heardParts"
 import { installLayers } from "@/platform/keyboard/focus/layers"
 import { installRegions } from "@/platform/keyboard/focus/regions"
@@ -65,6 +66,7 @@ import "./design/surfaces.css"
 import "./platform/theme/less-motion.css"
 import "./platform/theme/forced-colors.css"
 
+savesToPhone(window)
 meetBrowser()
 const invitation = takeInvitation()
 takeConnectLink()

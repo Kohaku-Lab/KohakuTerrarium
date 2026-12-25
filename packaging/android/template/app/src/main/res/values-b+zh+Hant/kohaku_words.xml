@@ -7,4 +7,7 @@
     <string name="computer_connecting">正在連到 %1$s…</string>
     <string name="computer_lost">%1$s 沒有回應。</string>
     <string name="computer_open">打開 %1$s</string>
+    <string name="file_saving">正在儲存 %1$s…</string>
+    <string name="file_saved">已存到「下載」：%1$s</string>
+    <string name="file_not_saved">無法儲存 %1$s。</string>
 </resources>
