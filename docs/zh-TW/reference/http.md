@@ -107,7 +107,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `POST /api/sessions/active/creature` | 啟動一隻生物。內容：[`SessionStart`](#sessionstart)。返回工作階段，並帶 `status: "running"`。負責啟動的機器沒有回應時，code 為 `start_cut_off` 或 `start_slow`（見 [Response 慣例](#response-慣例)）：如果啟動了，機器回來或做完後它就會出現在清單裡。 |
 | `POST /api/sessions/active/terrarium` | 啟動一份配方，內容相同。 |
-| `GET /api/sessions/active` | 所有執行中的工作階段：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known"}]`，其中 `creatures` 是數量，`machines` 是工作階段所在的所有機器。回答得慢、沒有回答或不在的機器不會讓其他人等：它的工作階段以最後已知的狀態列出，`last_known` 寫出那台機器。標頭 `X-KT-Unanswered-Nodes` 寫出沒有回答的機器。 |
+| `GET /api/sessions/active` | 所有執行中的工作階段：`[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known", "parts_away"}]`，其中 `creatures` 是數量，`machines` 是工作階段所在的所有機器。回答得慢、沒有回答或不在的機器不會讓其他人等：它的工作階段以最後已知的狀態列出，`last_known` 寫出那台機器，不在的機器也寫在 `parts_away` 裡。標頭 `X-KT-Unanswered-Nodes` 寫出沒有回答的機器。 |
 | `GET /api/sessions/active/{session_id}` | 一個工作階段，用它的 id，或其中一隻生物的 id。 |
 | `DELETE /api/sessions/active/{session_id}` | 停止工作階段。它仍然保存著，可以恢復。 |
 | `POST /api/sessions/active/{session_id}/end` | 結束對話：停止它，並從打開的對話中移除。 |

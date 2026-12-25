@@ -80,16 +80,19 @@ def _running_items(sessions: list[dict]) -> list[dict]:
             names = ", ".join(
                 str(c.get("name", "")) for c in creatures if isinstance(c, dict)
             )
-        silent = s.get("last_known") or []
+        silent, away = s.get("last_known") or [], s.get("parts_away") or []
+        late = [one for one in silent if one not in away]
         machines = s.get("machines") or [s.get("node_id") or HOST_NODE]
         there = [one for one in machines if one not in {HOST_NODE, *silent}]
-        lost = say("{machine} is away", machine=", ".join(silent)) if silent else ""
+        lost = say("{machine} is away", machine=", ".join(away)) if away else ""
+        kept = say("{machine}: last known", machine=", ".join(late)) if late else ""
         where = say("on {machine}", machine=", ".join(there)) if there else ""
         asks = count_to_decide(s.get("to_decide") or 0)
         given = str(s.get("name") or "")
         called = one_line(s.get("shown") or given, 60)
         kind = given if given not in (called, names) else ""
-        about = (asks, lost, one_line(s.get("about"), 40), kind, names or "—", where)
+        below = one_line(s.get("about"), 40)
+        about = (asks, lost, kept, below, kind, names or "—", where)
         items.append(
             {
                 "label": called or s["session_id"],

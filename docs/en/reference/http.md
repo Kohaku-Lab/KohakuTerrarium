@@ -139,7 +139,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 |---|---|
 | `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. Without an answer of the machine that starts it, the code is `start_cut_off` or `start_slow` (see [Response conventions](#response-conventions)): if it did start, it is in the list once the machine is back or done. |
 | `POST /api/sessions/active/terrarium` | Start a recipe, with the same body. |
-| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known"}]`, with `creatures` as a number and `machines` all those the session is on. A machine that is late, does not answer or is away holds nobody up: what it ran last is listed, and `last_known` names it. The header `X-KT-Unanswered-Nodes` names those that gave no answer. |
+| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id", "machines", "last_known", "parts_away"}]`, with `creatures` as a number and `machines` all those the session is on. A machine that is late, does not answer or is away holds nobody up: what it ran last is listed, and `last_known` names it, `parts_away` too when it is away. The header `X-KT-Unanswered-Nodes` names those that gave no answer. |
 | `GET /api/sessions/active/{session_id}` | One session, by its id or the id of a creature in it. |
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
