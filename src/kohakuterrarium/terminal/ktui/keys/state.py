@@ -38,6 +38,8 @@ class KeyState:
     outage: bool = False
     # a limit ended the last turn of that creature, and the user can let it go on
     more: bool = False
+    # the process of the creatures ``hangs`` or is ``stopped``, and can be started again
+    node: str = ""
     # a file here was not played, and what opens it can be downloaded
     converter: bool = False
     # conversations to switch between, approvals waiting, queued messages, active-row entries

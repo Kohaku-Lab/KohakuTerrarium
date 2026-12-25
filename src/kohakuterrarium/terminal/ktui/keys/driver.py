@@ -77,6 +77,7 @@ class Keys:
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
             more=not on_channel and entry.view.more,
+            node=shell.node_row.stands,
             converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.count,

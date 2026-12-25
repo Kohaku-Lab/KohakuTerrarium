@@ -19,6 +19,7 @@ account, or in the one node of a server without accounts.
 | `main.py`     | Uvicorn entrypoint (`python -m kohakuterrarium.api.main`), default port 8001                                                  |
 | `deps.py`     | `get_service()`: the `MultiNodeTerrariumService` of the account a request comes from                                          |
 | `node.py`     | `make_node()`: a `HostNode` (engine, service, workers) for one account, or for a server without accounts                      |
+| `node_watch.py` | Tells the terminal and the log of a server that the process of its creatures hangs, starts again or is stopped |
 | `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
 | `routing.py` | `Router` and `Api`: every module of `routes/` declares a `Router`, whose routes FastAPI analyses at their first request, not at the start |
 | `account_mode.py` | What depends on accounts, and turning them on or off while the server runs |
