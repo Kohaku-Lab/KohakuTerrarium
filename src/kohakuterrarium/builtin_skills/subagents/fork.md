@@ -52,10 +52,13 @@ of arbitrary custom tool code.
 `/btw QUESTION` starts a user-audience side run. Neither the question nor answer
 becomes parent LLM input, and completion does not wake the parent controller.
 
-- `/btw --continue JOB_ID QUESTION`: follow up after completion or stopping.
-- `/btw --more JOB_ID`: after the money limit stopped it, allow more and take up the open question.
-- `/btw --open JOB_ID`: reopen the transcript, hiding the inherited parent prefix.
-- `/btw --stop JOB_ID`: stop that side job only.
+- `/btw --continue QUESTION`: follow up after completion or stopping.
+- `/btw --more`: after the money limit stopped it, allow more and take up the open question.
+- `/btw --open`: show its transcript again, without the inherited parent prefix.
+- `/btw --stop`: stop that side job only.
+
+Each means the newest side conversation. `/btw` alone lists all of them with their
+job IDs; an ID behind the option (`/btw --open JOB_ID`) names an older one.
 
 With session persistence, follow-ups retain the same run and job ID, source
 provenance, and saved inherited context. The visible transcript hides that prefix;
