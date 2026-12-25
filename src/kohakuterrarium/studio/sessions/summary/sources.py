@@ -60,11 +60,14 @@ def llm_request(
     messages: list | None, compaction: str = "", first: str = ""
 ) -> list[dict]:
     """The chat request ``llm_text`` sends: opening prompt, latest exchanges, compaction."""
-    opening = first or first_prompt(messages, _PROMPT_LIMIT)
-    parts = [f"Opening request:\n{one_line(opening, 600)}"]
+    opening = one_line(first or first_prompt(messages, _PROMPT_LIMIT), 600)
+    exchanges = recent_exchanges(messages, 3, 600)
+    parts = []
+    if not any(one_line(item["user"], 600) == opening for item in exchanges):
+        parts.append(f"Opening request:\n{opening}")
     if compaction:
         parts.append(f"Summary of earlier context:\n{one_line(compaction, 1200)}")
-    for item in recent_exchanges(messages, 3, 600):
+    for item in exchanges:
         who = "User" if "by" not in item else item["by"] or "Event"
         parts.append(
             f"{who}: {item['user']}\nAssistant: {item['reply'] or '(no reply)'}"

@@ -110,7 +110,6 @@ def _format_drive(summary: dict[str, Any]) -> str:
         f"Drive {summary['drive_id']}: {summary['title']}",
         f"Status: {summary['status']} | Kind: {summary['kind']} | Revision: {summary['revision']}",
         f"Owner: {summary['owner']} | Assignee: {_format_value(summary.get('assignee'))}",
-        f"Scope: {summary['scope_type']}:{summary['scope_id']} | Priority: {summary['priority']}",
     ]
     if summary.get("last_change"):
         lines.insert(2, summary["last_change"])
@@ -118,13 +117,12 @@ def _format_drive(summary: dict[str, Any]) -> str:
         lines.insert(2, f"Does not go on by itself: {summary['stopped']}")
     if summary.get("availability") is not None:
         lines.append(f"Availability: {summary['availability']}")
-    if summary.get("durability") is not None:
+    if summary.get("priority"):
+        lines.append(f"Priority: {summary['priority']}")
+    if summary.get("durability") not in (None, "persistent"):
         lines.append(f"Durability: {summary['durability']}")
     if summary.get("proposal") is not None:
         lines.append(f"Proposal: {summary['proposal']}")
-    actions = summary.get("allowed_actions") or []
-    if actions:
-        lines.append(f"Allowed actions: {_format_value(actions)}")
     if summary.get("notice"):
         lines.append(f"Notice: {summary['notice']}")
     return "\n".join(lines)
@@ -140,15 +138,11 @@ def _format_payload(payload: dict[str, Any]) -> str:
     if {"drive_id", "title", "status", "kind"}.issubset(payload):
         return _format_drive(payload)
     if "progress_id" in payload:
-        return (
-            f"Progress recorded for drive {payload['drive_id']}.\n"
-            f"Progress ID: {payload['progress_id']}"
-        )
+        return f"Progress recorded for drive {payload['drive_id']}."
     if "proposal_id" in payload:
         return (
             f"Transition proposed for drive {payload['drive_id']}: "
-            f"{payload['target_status']} ({payload.get('proposal', 'pending')}).\n"
-            f"Proposal ID: {payload['proposal_id']}"
+            f"{payload['target_status']} ({payload.get('proposal', 'pending')})."
         )
     if "delivery_id" in payload:
         return (
@@ -182,7 +176,7 @@ def _drive_error_result(exc: DriveError) -> ToolResult:
     ):
         return _err(f"registration unavailable: {exc}")
     if isinstance(exc, DriveNotFoundError):
-        return _err(f"not found: {exc}")
+        return _err(f"not found: {exc}; drive_status lists those you can see")
     return _err(f"invalid: {exc}")
 
 

@@ -76,6 +76,12 @@ def patch_scratchpad(
     return agent_patch_scratchpad(agent, updates)
 
 
+def _next_at(trigger: Any) -> float | None:
+    """When ``trigger`` fires next, in seconds since 1970, where a clock tells."""
+    told = getattr(trigger, "next_at", None)
+    return told() if callable(told) else None
+
+
 def list_triggers(
     service: "TerrariumService", session_id: str, creature_id: str
 ) -> list[dict[str, Any]]:
@@ -90,6 +96,7 @@ def list_triggers(
             "trigger_type": info.trigger_type,
             "running": info.running,
             "created_at": info.created_at.astimezone().isoformat(),
+            "next_at": _next_at(tm.get_trigger(info.trigger_id)),
         }
         for info in tm.list()
     ]

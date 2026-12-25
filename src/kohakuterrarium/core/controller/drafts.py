@@ -12,7 +12,8 @@ class CallReports:
     """Send the progress of one response's tool calls to the outputs.
 
     A tool with ``shows_draft`` adds a ``draft``: its fields and the ``text``
-    written since the ``part`` before. Part 0 starts the text again.
+    written since the ``part`` before. Part 0 starts the text again. One that writes a
+    file adds its ``file`` and how many ``lines`` it has so far.
     """
 
     def __init__(
@@ -28,8 +29,9 @@ class CallReports:
 
     def wants_text(self, name: str) -> bool:
         """Whether outputs show what a call of the tool ``name`` writes."""
-        shows = getattr(self._tool(name), "shows_draft", False)
-        return self._router is not None and shows is True
+        tool = self._tool(name)
+        shows = getattr(tool, "shows_draft", False) is True or bool(_file_names(tool))
+        return self._router is not None and shows
 
     async def report(self, progress: dict[str, Any]) -> None:
         """Send one report of a :class:`ToolCallProgress`."""
@@ -40,7 +42,9 @@ class CallReports:
         if arguments is not None:
             if isinstance(arguments, str):
                 arguments = partial_arguments(arguments)
-            draft = self._tool(payload["name"]).draft(arguments)
+            tool = self._tool(payload["name"])
+            payload.update(_file_of(tool, arguments))
+            draft = tool.draft(arguments)
             if draft is not None:
                 payload["draft"] = self._next_part(payload["index"], draft)
         await self._router.emit(
@@ -59,3 +63,26 @@ class CallReports:
             part, sent = -1, ""
         self._sent[index] = (part + 1, text)
         return {**draft, "text": text[len(sent) :], "part": part + 1}
+
+
+def _file_names(tool: Any) -> list[str]:
+    """The arguments of ``tool`` that name a file it writes."""
+    declared = getattr(tool, "path_arguments", None)
+    if not isinstance(declared, dict):
+        return []
+    return [name for name, way in declared.items() if way == "write"]
+
+
+def _file_of(tool: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+    """The file a call writes and the lines written so far, as far as it says them."""
+    names = _file_names(tool)
+    file = next((arguments[one] for one in names if arguments.get(one)), "")
+    if not isinstance(file, str) or not file:
+        return {}
+    texts = [
+        value
+        for name, value in arguments.items()
+        if name not in names and isinstance(value, str)
+    ]
+    longest = max(texts, key=len, default="")
+    return {"file": file, "lines": longest.count("\n") + 1 if longest else 0}

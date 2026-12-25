@@ -198,7 +198,9 @@ def _refusal(gctx: GroupContext, asked: SpawnAsked) -> str:
 
 
 def _failed(asked: SpawnAsked, exc: Exception) -> str:
-    return f"failed to spawn creature from {asked.config_path!r}: {exc}"
+    unknown = isinstance(exc, FileNotFoundError)
+    hint = ". group_status lists what you can spawn" if unknown else ""
+    return f"failed to spawn creature from {asked.config_path!r}: {exc}{hint}"
 
 
 async def _started_here(

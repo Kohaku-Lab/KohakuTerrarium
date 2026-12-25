@@ -24,9 +24,7 @@ This chat draws UI components that you write directly in your reply. Use one whe
 Before you send, check: the first thing they see answers the question. Each component answers a question they have, and each fact stands once, in the component or in the prose. Only what was asked for; a one-line answer stays a line. Headings name the thing, and a tone says a state.
 Mix components with Markdown prose; one reply can hold several `<ui>` blocks."""
 _HTML_LINE = "- a custom visual the components cannot express, such as an SVG drawing or a one-off control → `html` (a sandboxed frame with no network: inline every script, style and image)"
-_MIX_LINE = (
-    "Mix components with Markdown prose; one reply can hold several `<ui>` blocks."
-)
+_CHECK_LINE = "Before you send, check: "
 
 _SYNTAX = """#### Writing a block
 - A block starts with `<ui>` at the start of a line. End every block with `</ui>` on a line of its own before you go on with Markdown. Root attributes: `title="…"`, `layout="page"` for a wide view.
@@ -218,7 +216,9 @@ def inline_ui_section(on_demand: bool = True, html: bool = True) -> str:
             "a conversation, call `info` with `ui:<name>` for its props and an "
             "example."
         )
-    intro = _INTRO.replace(_MIX_LINE, (_HTML_LINE + "\n" if html else "") + _MIX_LINE)
+    intro = (
+        _INTRO.replace(_CHECK_LINE, f"{_HTML_LINE}\n{_CHECK_LINE}") if html else _INTRO
+    )
     syntax = (
         _SYNTAX
         if html

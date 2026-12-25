@@ -530,12 +530,13 @@ class TestApiTerrariumJourney:
             json={"enabled": True},
         )
         assert resp.status_code == 404
-        # modules — the unified plugin / native-tool / tool catalog; the
+        # modules — the unified plugin / native-tool / tool / sub-agent catalog; the
         # engine's channel tool is listed with its origin and state.
         resp = client.get(f"/api/sessions/{session_id}/creatures/alice/modules")
         assert resp.status_code == 200
         mods = resp.json()["modules"]
-        assert {m["type"] for m in mods} <= {"plugin", "native_tool", "tool"}
+        kinds = {m["type"] for m in mods}
+        assert kinds <= {"plugin", "native_tool", "tool", "subagent"}
         send = next(m for m in mods if m["name"] == "send_channel")
         assert (send["type"], send["enabled"]) == ("tool", True)
         assert send["origin"]["label"] == "builtin"
