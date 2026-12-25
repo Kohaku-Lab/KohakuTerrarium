@@ -1,4 +1,4 @@
-"""Change or remove a channel on every machine its graph runs on.
+"""Change, rename or remove a channel on every machine its graph runs on.
 
 A machine that is away when a channel is removed drops it when its part runs again.
 """
@@ -6,6 +6,7 @@ A machine that is away when a channel is removed drops it when its part runs aga
 from collections.abc import Awaitable, Callable, Collection
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, TopologyDelta
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
@@ -37,6 +38,81 @@ async def update_channel(
     if failed:
         raise failed[0]
     return answers[0]
+
+
+async def rename_channel(
+    service: "MultiNodeTerrariumService", graph_id: str, old: str, new: str
+) -> str:
+    """Rename the channel on every machine of the team, or on none."""
+    new = new.strip()
+    if len(record_of(service).team_of(service, graph_id)) < 2:
+        home = await service._resolve_graph_home(graph_id)
+        return await service.service_for(home).rename_channel(graph_id, old, new)
+    async with service._cluster_lock():
+        members = cluster_members_for(service, graph_id)
+        _refuse_without_all(service, graph_id, members)
+        parts = await gather_parts(service, [sid for _node, sid in members])
+        holders = await _that_can_rename(service, members, old, new)
+        renamed: list[tuple[Any, str]] = []
+        try:
+            for worker, sid in holders:
+                name = await worker.rename_channel(sid, old, new, across=True)
+                renamed.append((worker, sid))
+        except BaseException:
+            for worker, sid in reversed(renamed):
+                await worker.rename_channel(sid, new, old, across=True)
+            raise
+        settled = await settle(service, parts, [sid for _worker, sid in renamed])
+    for failure in settled.failures:
+        logger.warning("a renamed channel is not heard yet", reason=failure)
+    return name
+
+
+def _refuse_without_all(
+    service: "MultiNodeTerrariumService",
+    graph_id: str,
+    members: Collection[tuple[str, str]],
+) -> None:
+    """Raise when a part of the team does not run or its machine is away."""
+    record = record_of(service)
+    team = record.team_of(service, graph_id)
+    away = [node for node, _sid in members if node not in service._remotes]
+    away += sorted({node for node, graph in record.away.values() if graph in team})
+    if away or team - {sid for _node, sid in members}:
+        where = f"Machine {away[0]!r}" if away else "A part of the session"
+        raise ChannelRenameError(
+            "machine_away",
+            f"{where} is away; the channel can be renamed once it is back",
+        )
+
+
+async def _that_can_rename(
+    service: "MultiNodeTerrariumService",
+    members: Collection[tuple[str, str]],
+    old: str,
+    new: str,
+) -> list[tuple[Any, str]]:
+    """The parts that have the channel; raises when the new name means another one."""
+    places = [(service.service_for(node), sid) for node, sid in members]
+    graphs = {sid for _node, sid in members}
+    names = {
+        one.name for one in await service.list_creatures() if one.graph_id in graphs
+    }
+    holders = []
+    for place, channels in await ask_each(
+        (p, p[0].list_channels(p[1])) for p in places
+    ):
+        if isinstance(channels, BaseException):
+            raise channels
+        has = {channel.name for channel in channels}
+        names |= has
+        if old in has:
+            holders.append(place)
+    if not holders:
+        raise KeyError(f"channel {old!r} not found")
+    if new != old and new in names:
+        raise ChannelRenameError("name_taken", f"Name {new!r} is already in use")
+    return holders
 
 
 async def remove_channel(
@@ -201,5 +277,6 @@ __all__ = [
     "drop_deleted_channels",
     "note_deleted",
     "remove_channel",
+    "rename_channel",
     "update_channel",
 ]

@@ -307,6 +307,9 @@ triggers:
   - type: schedule
     options: { daily_at: "09:00" }
     prompt: "Say what is planned for today."
+  - type: schedule
+    options: { daily_at: "17:00", days: [mon, thu] }   # 或 days: [5, last]
+    prompt: "Write down what is still open."
   - type: channel
     options: { channel: alerts }
   - type: context
@@ -314,7 +317,7 @@ triggers:
     prompt: "Context changed, re-plan if needed."
 ```
 
-可以用的种类：`timer`、`schedule`、`context`、`channel`、`custom`、`package`。触发时，`prompt` 的内容会送给生物。`schedule` 按钟点触发：`daily_at`、`hourly_at` 或 `every_minutes`。要让生物自己定时间，给它 `add_schedule` 工具，见[怎么加工具？](#怎么加工具)和[内置功能参考](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具)。
+可以用的种类：`timer`、`schedule`、`context`、`channel`、`custom`、`package`。触发时，`prompt` 的内容会送给生物。`schedule` 按钟点触发：`daily_at`、`hourly_at` 或 `every_minutes`。加上 `days` 就只在某几天触发：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last`（当月最后一天）。没有那一天的月份，就在当月最后一天触发，所以 `31` 在四月是 30 日，在二月是月底。要让生物自己定时间，给它 `add_schedule` 工具，见[怎么加工具？](#怎么加工具)和[内置功能参考](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具)。
 
 ## 怎么设置压缩？
 

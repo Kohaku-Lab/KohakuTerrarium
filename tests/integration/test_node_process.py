@@ -489,12 +489,16 @@ class TestNodeProcessIntegration:
             assert "You help." in get(f"{creature}/system-prompt")["text"]
             assert get("/api/sessions/active")[0]["session_id"] == sid
             url = f"/api/sessions/active/terrariums/{sid}/rename"
-            assert client.post(url, json={"name": "Walk"}).status_code == 200
+            with _open_sessions_page(client) as shows:
+                assert client.post(url, json={"name": "Walk"}).status_code == 200
+                shows(lambda: row_of(sid)["title"] == "Walk")
             assert get("/api/sessions/active")[0]["name"] == "Walk"
             # The process of the creatures writes the list of saved sessions too.
             assert get("/api/sessions")["sessions"][0]["title"] == "Walk"
             title = f"/api/sessions/{row_of(sid)['saved_name']}/title"
-            assert client.put(title, json={"title": "Stroll"}).status_code == 200
+            with _open_sessions_page(client) as shows:
+                assert client.put(title, json={"title": "Stroll"}).status_code == 200
+                shows(lambda: row_of(sid)["title"] == "Stroll")
             assert get("/api/sessions")["sessions"][0]["title"] == "Stroll"
             assert client.put(title, json={"title": "Walk"}).status_code == 200
 

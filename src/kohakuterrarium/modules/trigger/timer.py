@@ -76,6 +76,14 @@ class TimerTrigger(BaseTrigger):
         self.clock = Clock()
         self._first_trigger = True
         self._stop_event: asyncio.Event | None = None
+        # When the interval that runs now ends.
+        self._ends: float | None = None
+
+    def next_at(self) -> float | None:
+        now = self.clock.now()
+        if self.immediate and self._first_trigger:
+            return now
+        return max(now, self._ends) if self._ends else now + self.interval
 
     def _ensure_events(self) -> None:
         """Lazily create asyncio primitives if not yet initialized."""
@@ -111,6 +119,7 @@ class TimerTrigger(BaseTrigger):
         self._first_trigger = False
 
         self._ensure_events()
+        self._ends = self.clock.now() + self.interval
         await self.clock.wait(self.interval, self._stop_event)
         if self._stop_event.is_set() or not self._running:
             return None
