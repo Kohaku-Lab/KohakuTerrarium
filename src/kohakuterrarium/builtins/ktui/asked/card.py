@@ -120,7 +120,7 @@ def answers(
     found.append((OWN_WORDS, say("In my own words")))
     found.append((NO, say("No, or not now")))
     if any(map(_is_text, _all_shown(spec))):
-        found.append((REMARK, say("Say something to a line")))
+        found.append((REMARK, say("Comment on a line")))
     if clipped:
         found.append((SHOW_ALL, say("Show all of it")))
     return found

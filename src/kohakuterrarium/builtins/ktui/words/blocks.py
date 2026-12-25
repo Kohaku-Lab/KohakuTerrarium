@@ -122,7 +122,7 @@ WORDS = {
     "[image: {what}]": (
         "[圖片：{what}]",
         "[图片：{what}]",
-        "[画像: {what}]",
+        "[画像：{what}]",
         "[이미지: {what}]",
         "[Bild: {what}]",
     ),

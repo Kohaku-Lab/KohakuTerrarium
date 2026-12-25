@@ -1,12 +1,12 @@
 // Texts of the model picker, the same in the page and in the VS Code view.
 export default {
   en: {
-    "switcher.older": "{version} of {package} is there.",
-    "switcher.older.state": "There is a newer state of {package}.",
+    "switcher.older": "{version} of {package} is available.",
+    "switcher.older.state": "Newer changes to {package} are available.",
     "switcher.older.noList":
-      "{package} {installed} is installed, {version} is there; a newer version may bring the list of models.",
+      "{package} {installed} is installed, {version} is available; the newer version may provide the list of models.",
     "switcher.older.stateNoList":
-      "There is a newer state of {package}; it may bring the list of models.",
+      "Newer changes to {package} are available; they may provide the list of models.",
     "switcher.older.linked":
       "{version} of {package} is out; this one is a link to your own folder.",
     "switcher.older.library": "To the Library",
@@ -63,11 +63,11 @@ export default {
     "switcher.catalogsFailed": "Could not load provider catalogs.",
   },
   "zh-TW": {
-    "switcher.older": "{package} 已經有 {version}。",
-    "switcher.older.state": "{package} 已經有更新的內容。",
+    "switcher.older": "{package} 有新版 {version}。",
+    "switcher.older.state": "{package} 有較新的內容。",
     "switcher.older.noList":
-      "已安裝 {package} {installed}，現在有 {version}；新版可能會帶來模型清單。",
-    "switcher.older.stateNoList": "{package} 有更新的內容；可能會帶來模型清單。",
+      "已安裝 {package} {installed}，現在有新版 {version}；新版可能會提供模型清單。",
+    "switcher.older.stateNoList": "{package} 有較新的內容，可能會提供模型清單。",
     "switcher.older.linked": "{package} 的 {version} 已發布；這個是指向你自己資料夾的連結。",
     "switcher.older.library": "前往資源庫",
     "switcher.loadingModels": "正在載入模型…",
@@ -82,7 +82,7 @@ export default {
     "switcher.providerModels": "供應商的模型",
     "switcher.savedPresets": "KT 裡的模型",
     "switcher.savedFailed": "無法載入 KT 裡的模型：{error}",
-    "switcher.configureProvider": "請先在設定中設定這個供應商，才能切換模型。",
+    "switcher.configureProvider": "請先到設定頁完成這個供應商的設定，才能切換模型。",
     "switcher.refreshPreset": "重新整理這個模型",
     "switcher.choosePreset": "從這裡選一個",
     "switcher.showMore": "顯示更多模型（{count}）",
@@ -122,11 +122,11 @@ export default {
     "switcher.catalogsFailed": "無法載入供應商的模型清單。",
   },
   "zh-CN": {
-    "switcher.older": "{package} 已经有 {version}。",
-    "switcher.older.state": "{package} 已经有更新的内容。",
+    "switcher.older": "{package} 有新版本 {version}。",
+    "switcher.older.state": "{package} 有较新的内容。",
     "switcher.older.noList":
-      "已安装 {package} {installed}，现在有 {version}；新版可能会带来模型列表。",
-    "switcher.older.stateNoList": "{package} 有更新的内容；可能会带来模型列表。",
+      "已安装 {package} {installed}，现在有新版本 {version}；新版本可能会提供模型列表。",
+    "switcher.older.stateNoList": "{package} 有较新的内容，可能会提供模型列表。",
     "switcher.older.linked": "{package} 的 {version} 已发布；这个是指向你自己文件夹的链接。",
     "switcher.older.library": "前往资源库",
     "switcher.loadingModels": "正在加载模型…",
@@ -141,7 +141,7 @@ export default {
     "switcher.providerModels": "供应商的模型",
     "switcher.savedPresets": "KT 里的模型",
     "switcher.savedFailed": "无法加载 KT 里的模型：{error}",
-    "switcher.configureProvider": "请先在设置中配置这个供应商，才能切换模型。",
+    "switcher.configureProvider": "请先到设置页完成这个供应商的配置，才能切换模型。",
     "switcher.refreshPreset": "刷新这个模型",
     "switcher.choosePreset": "从这里选一个",
     "switcher.showMore": "显示更多模型（{count}）",
@@ -184,9 +184,9 @@ export default {
     "switcher.older": "{package} の {version} があります。",
     "switcher.older.state": "{package} の新しい内容があります。",
     "switcher.older.noList":
-      "{package} {installed} がインストールされています。{version} が出ており、新しい版ならモデルの一覧が付くかもしれません。",
+      "{package} {installed} がインストールされています。{version} が公開されており、新しいバージョンにはモデルの一覧が含まれているかもしれません。",
     "switcher.older.stateNoList":
-      "{package} にはより新しい内容があります。モデルの一覧が付くかもしれません。",
+      "{package} には新しい内容があります。モデルの一覧が含まれているかもしれません。",
     "switcher.older.linked":
       "{package} の {version} が公開されています。これは自分のフォルダーへのリンクです。",
     "switcher.older.library": "ライブラリへ",
@@ -204,13 +204,13 @@ export default {
     "switcher.savedFailed": "KT のモデルを読み込めません：{error}",
     "switcher.configureProvider":
       "モデルを切り替えるには、設定でこのプロバイダーを設定してください。",
-    "switcher.refreshPreset": "KT のモデルを再読み込み",
-    "switcher.choosePreset": "KT のモデルを選択",
+    "switcher.refreshPreset": "このモデルを再読み込み",
+    "switcher.choosePreset": "この中から選択",
     "switcher.showMore": "さらにモデルを表示（{count}）",
     "switcher.loadingProvider": "プロバイダーのモデルを読み込んでいます…",
     "switcher.noProviderMatch": "一致するプロバイダーのモデルがありません。",
     "switcher.default": "既定",
-    "switcher.options": "{count} 個の選択肢",
+    "switcher.options": "オプション {count} 件",
     "switcher.providerMissing": "プロバイダーがありません",
     "switcher.loadingSaved": "KT のモデルを読み込んでいます…",
     "switcher.noPresetMatch": "一致するモデルがありません。",
@@ -222,13 +222,14 @@ export default {
     "switcher.sizeOfModel": "{size}（モデル）",
     "switcher.contextInvalid": "500000、500k、1.5m のように長さを入力してください。",
     "switcher.contextOver":
-      "モデルの既知のウィンドウ（{size}）を超えています。切り替えはできますが、長すぎるリクエストはプロバイダーが拒否することがあります。",
-    "switcher.contextWindow": "モデルのウィンドウ：{size}。",
+      "モデルのコンテキスト長の上限（{size}）を超えています。切り替えはできますが、長すぎるリクエストはプロバイダーに拒否されることがあります。",
+    "switcher.contextWindow": "モデルのコンテキスト長：{size}。",
     "switcher.contextHint": "モデルの既定値です。長さを入力すると、このセッションに設定します。",
-    "switcher.contextHintNew": "モデルの既定値です。別の長さで始めるには入力してください。",
+    "switcher.contextHintNew":
+      "モデルの既定値です。長さを入力すると、新しいクリーチャーはその長さで始まります。",
     "switcher.alsoForNew": "新しいクリーチャーにも使う",
     "switcher.savedForNew": "新しいクリーチャーは {model} を使います",
-    "switcher.newNotSaved": "新しいクリーチャー用のモデルを保存できませんでした: {error}",
+    "switcher.newNotSaved": "新しいクリーチャー用のモデルを保存できませんでした：{error}",
     "switcher.selector": "セレクター",
     "switcher.use": "このモデルを使う",
     "switcher.switch": "切り替え",
@@ -249,7 +250,7 @@ export default {
     "switcher.older.noList":
       "{package} {installed}이(가) 설치되어 있고 {version}이(가) 나와 있습니다. 새 버전에는 모델 목록이 있을 수 있습니다.",
     "switcher.older.stateNoList":
-      "{package}에 더 새로운 상태가 있습니다. 모델 목록이 있을 수 있습니다.",
+      "{package}의 새 내용이 있습니다. 모델 목록이 들어 있을 수 있습니다.",
     "switcher.older.linked":
       "{package} {version} 버전이 나왔습니다. 이 패키지는 내 폴더로 연결된 링크입니다.",
     "switcher.older.library": "라이브러리로",
@@ -266,8 +267,8 @@ export default {
     "switcher.savedPresets": "KT의 모델",
     "switcher.savedFailed": "KT의 모델을 불러올 수 없습니다: {error}",
     "switcher.configureProvider": "모델을 바꾸려면 설정에서 이 제공자를 설정하세요.",
-    "switcher.refreshPreset": "KT의 모델 새로고침",
-    "switcher.choosePreset": "KT의 모델 선택",
+    "switcher.refreshPreset": "이 모델 새로고침",
+    "switcher.choosePreset": "이 중에서 선택",
     "switcher.showMore": "모델 더 보기({count})",
     "switcher.loadingProvider": "제공자 모델을 불러오는 중…",
     "switcher.noProviderMatch": "일치하는 제공자 모델이 없습니다.",
@@ -284,8 +285,8 @@ export default {
     "switcher.sizeOfModel": "{size}(모델)",
     "switcher.contextInvalid": "500000, 500k, 1.5m처럼 길이를 입력하세요.",
     "switcher.contextOver":
-      "모델의 알려진 창({size})보다 큽니다. 전환할 수 있지만 너무 긴 요청은 제공자가 거부할 수 있습니다.",
-    "switcher.contextWindow": "모델 창: {size}.",
+      "알려진 모델 한도({size})보다 큽니다. 전환할 수는 있지만 너무 긴 요청은 제공자가 거부할 수 있습니다.",
+    "switcher.contextWindow": "모델 컨텍스트 창: {size}.",
     "switcher.contextHint": "모델 기본값입니다. 길이를 입력하면 이 세션에 설정됩니다.",
     "switcher.contextHintNew":
       "모델의 기본값입니다. 새 크리처가 다른 길이로 시작하게 하려면 입력하세요.",
@@ -300,20 +301,20 @@ export default {
     "switcher.switched": "{model}(으)로 전환했습니다",
     "switcher.switchedTarget": "{target}을(를) {model}(으)로 전환했습니다",
     "switcher.switchFailed": "모델을 전환하지 못했습니다: {error}",
-    "switcher.presetUnavailable": "KT의 모델을 찾을 수 없습니다. 제공자 목록을 새로 고치세요.",
+    "switcher.presetUnavailable": "모델을 찾을 수 없습니다. 제공자 목록을 새로 고치세요.",
     "switcher.presetsChanged": "KT의 모델이 바뀌었습니다. 다시 선택해 전환하세요.",
     "switcher.providerModelsFailed": "제공자 모델을 불러올 수 없습니다.",
     "switcher.catalogsFailed": "제공자 카탈로그를 불러올 수 없습니다.",
   },
   de: {
-    "switcher.older": "Von {package} ist {version} da.",
+    "switcher.older": "Von {package} ist {version} verfügbar.",
     "switcher.older.state": "Von {package} gibt es einen neueren Stand.",
     "switcher.older.noList":
-      "{package} {installed} ist installiert, {version} ist da; eine neuere Version bringt vielleicht die Liste der Modelle mit.",
+      "{package} {installed} ist installiert, {version} ist verfügbar; eine neuere Version bringt vielleicht die Liste der Modelle mit.",
     "switcher.older.stateNoList":
       "Von {package} gibt es einen neueren Stand; er bringt vielleicht die Liste der Modelle mit.",
     "switcher.older.linked":
-      "Von {package} ist {version} erschienen; dieses hier ist ein Link auf einen eigenen Ordner.",
+      "Von {package} ist {version} erschienen; dies hier ist ein Link auf deinen eigenen Ordner.",
     "switcher.older.library": "Zur Bibliothek",
     "switcher.loadingModels": "Modelle werden geladen…",
     "switcher.noModel": "Kein Modell",
@@ -324,16 +325,16 @@ export default {
     "switcher.refreshSaved": "Modelle in KT neu laden",
     "switcher.provider": "Anbieter",
     "switcher.source": "Modellquelle",
-    "switcher.providerModels": "Anbieter-Modelle",
-    "switcher.savedPresets": "Modelle in KT",
+    "switcher.providerModels": "Vom Anbieter",
+    "switcher.savedPresets": "In KT",
     "switcher.savedFailed": "Die Modelle in KT konnten nicht geladen werden: {error}",
     "switcher.configureProvider":
       "Richte diesen Anbieter in den Einstellungen ein, um Modelle zu wechseln.",
     "switcher.refreshPreset": "Dieses Modell neu laden",
     "switcher.choosePreset": "Eines davon wählen",
     "switcher.showMore": "Weitere Modelle anzeigen ({count})",
-    "switcher.loadingProvider": "Anbieter-Modelle werden geladen…",
-    "switcher.noProviderMatch": "Keine passenden Anbieter-Modelle.",
+    "switcher.loadingProvider": "Modelle des Anbieters werden geladen…",
+    "switcher.noProviderMatch": "Keine passenden Modelle beim Anbieter.",
     "switcher.default": "Standard",
     "switcher.options": "{count} Opt.",
     "switcher.providerMissing": "Anbieter fehlt",
@@ -352,7 +353,7 @@ export default {
     "switcher.contextHint":
       "Standard des Modells; gib eine Länge ein, um sie für diese Sitzung zu setzen.",
     "switcher.contextHintNew":
-      "Vorgabe des Modells; gib eine Länge ein, damit neue Kreaturen mit einer anderen starten.",
+      "Standard des Modells; gib eine Länge ein, damit neue Kreaturen mit einer anderen starten.",
     "switcher.alsoForNew": "Auch für neue Kreaturen",
     "switcher.savedForNew": "Neue Kreaturen starten mit {model}",
     "switcher.newNotSaved": "Das Modell für neue Kreaturen wurde nicht gespeichert: {error}",
@@ -367,7 +368,7 @@ export default {
     "switcher.presetUnavailable": "Modell nicht gefunden. Lade die Anbieterliste neu.",
     "switcher.presetsChanged":
       "Die Modelle in KT haben sich geändert. Wähle zum Wechseln erneut eines.",
-    "switcher.providerModelsFailed": "Anbieter-Modelle konnten nicht geladen werden.",
-    "switcher.catalogsFailed": "Anbieter-Kataloge konnten nicht geladen werden.",
+    "switcher.providerModelsFailed": "Die Modelle des Anbieters konnten nicht geladen werden.",
+    "switcher.catalogsFailed": "Die Kataloge der Anbieter konnten nicht geladen werden.",
   },
 }

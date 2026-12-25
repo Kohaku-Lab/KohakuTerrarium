@@ -55,8 +55,8 @@ export default {
     "settings.people.hint":
       "存在自己其他資料夾裡的不算。帳號刪除後資料夾會留下；沒有人需要的話，可以到那裡刪掉。",
     "settings.people.gone": "已刪除的帳號，{folder}",
-    "settings.people.free": "這個磁碟還有 {size}",
-    "settings.stored.title": "留在磁碟上的",
+    "settings.people.free": "這個磁碟還有 {size} 可用",
+    "settings.stored.title": "磁碟上的殘留檔案",
     "settings.left.row": "已刪除工作階段的檔案",
     "settings.left.hint":
       "刪除工作階段時，留在執行 KT 的這台電腦上的圖片、影片與其他檔案，不包含你的其他機器。你不刪除，它們就會一直留著；刪除後無法復原。",
@@ -69,10 +69,10 @@ export default {
     "settings.stored.all": "全部刪除",
     "settings.stored.gone": "已刪除",
     "settings.stored.deleteOf": "刪除 {name} 的檔案",
-    "settings.left.before": "升級前的舊副本：工作階段不需要它們。",
+    "settings.left.before": "升級前的舊副本，工作階段不需要它們。",
     "settings.left.maybe": "其他工作階段可能還會顯示其中一些。",
     "settings.left.kept": "有些檔案沒刪掉，可能有程式正在使用。",
-    "settings.old.row": "升級後的舊工作階段檔",
+    "settings.old.row": "已升級工作階段的舊檔案",
     "settings.old.hint":
       "在 KT 3 繼續的工作階段會改用新檔案，舊檔案留在旁邊。KT 2.x 只能開啟舊檔案，工作階段損壞時 KT 也靠它修復。刪除後這兩件事都做不到了；工作階段本身不受影響。",
     "settings.old.ask":
@@ -99,8 +99,8 @@ export default {
     "settings.people.hint":
       "存在自己其他文件夹里的不算。账号删除后文件夹会留下；没有人需要的话，可以到那里删掉。",
     "settings.people.gone": "已删除的账号，{folder}",
-    "settings.people.free": "这个磁盘还有 {size}",
-    "settings.stored.title": "留在磁盘上的",
+    "settings.people.free": "这个磁盘还有 {size} 可用",
+    "settings.stored.title": "磁盘上的残留文件",
     "settings.left.row": "已删除会话的文件",
     "settings.left.hint":
       "删除会话时，留在运行 KT 的这台电脑上的图片、视频和其他文件，不包含你的其他机器。你不删除，它们就会一直留着；删除后无法恢复。",
@@ -113,10 +113,10 @@ export default {
     "settings.stored.all": "全部删除",
     "settings.stored.gone": "已删除",
     "settings.stored.deleteOf": "删除 {name} 的文件",
-    "settings.left.before": "升级前的旧副本：会话不需要它们。",
+    "settings.left.before": "升级前的旧副本，会话不需要它们。",
     "settings.left.maybe": "其他会话可能还会显示其中一些。",
     "settings.left.kept": "有些文件没删掉，可能有程序正在使用。",
-    "settings.old.row": "升级后的旧会话文件",
+    "settings.old.row": "已升级会话的旧文件",
     "settings.old.hint":
       "在 KT 3 继续的会话会改用新文件，旧文件留在旁边。KT 2.x 只能打开旧文件，会话损坏时 KT 也靠它修复。删除后这两件事都做不到了；会话本身不受影响。",
     "settings.old.ask":
@@ -167,7 +167,7 @@ export default {
       "一覧にあるすべてのセッションの古いファイルを削除しますか？KT 2.x ではこれらのセッションを開けなくなります。セッション自体は残ります。",
     "settings.old.sessions": "{n} 件のセッション、{size}",
     "settings.old.file": "古いファイル、{size}",
-    "settings.old.used": "セッションの最終使用: {age}",
+    "settings.old.used": "セッションの最終使用：{age}",
     "settings.old.kept.in_use": "{n} 件は残りました。プログラムが使用中です。",
     "settings.old.kept.changed":
       "{n} 件は残りました。アップグレード後に古い KT が書き込んでいます。",
@@ -186,7 +186,7 @@ export default {
     "settings.people.title": "사람별 디스크 사용량",
     "settings.people.row": "각자의 KT 세션, Gems, 파일",
     "settings.people.hint":
-      "자기 다른 폴더에 저장한 것은 세지 않습니다. 계정을 삭제해도 폴더는 남으니, 아무도 필요로 하지 않으면 그곳에서 지우세요.",
+      "각자 KT 밖의 다른 폴더에 저장한 것은 포함하지 않습니다. 계정을 삭제해도 폴더는 남으니, 아무도 필요로 하지 않으면 그곳에서 지우세요.",
     "settings.people.gone": "삭제된 계정, {folder}",
     "settings.people.free": "이 디스크에 {size} 남음",
     "settings.stored.title": "디스크에 남은 것",
@@ -230,13 +230,13 @@ export default {
     "settings.people.title": "Speicherplatz pro Person",
     "settings.people.row": "Sitzungen, Gems und Dateien aller in KT",
     "settings.people.hint":
-      "Was in eigenen anderen Ordnern liegt, zählt nicht mit. Von einem gelöschten Konto bleibt der Ordner; lösche ihn dort, wenn ihn niemand braucht.",
+      "Was sie in eigenen Ordnern gespeichert haben, zählt nicht mit. Von einem gelöschten Konto bleibt der Ordner; lösche ihn dort, wenn ihn niemand braucht.",
     "settings.people.gone": "Gelöschtes Konto, {folder}",
     "settings.people.free": "{size} frei auf dieser Festplatte",
     "settings.stored.title": "Noch auf der Festplatte",
     "settings.left.row": "Dateien gelöschter Sitzungen",
     "settings.left.hint":
-      "Bilder, Videos und andere Dateien, die beim Löschen ihrer Sitzung auf dem Computer geblieben sind, auf dem KT läuft. Sie bleiben, bis du sie löschst, und lassen sich danach nicht zurückholen. Was auf deinen anderen Rechnern liegt, steht nicht hier.",
+      "Bilder, Videos und andere Dateien, die beim Löschen ihrer Sitzung auf dem Computer geblieben sind, auf dem KT läuft. Sie bleiben, bis du sie löschst, und lassen sich danach nicht zurückholen. Was auf deinen anderen Maschinen liegt, steht nicht hier.",
     "settings.left.ask": "Alles löschen ({what})? Es lässt sich nicht zurückholen.",
     "settings.left.none": "Keine vorhanden",
     "settings.left.files": ({ n, size }) => `${n} ${n === 1 ? "Datei" : "Dateien"}, ${size}`,

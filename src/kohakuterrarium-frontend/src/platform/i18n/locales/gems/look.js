@@ -12,7 +12,7 @@ export default {
     "gems.look.format":
       "PNG, WebP or GIF. The moving ones are animated WebP, GIF or APNG; two or three seconds are enough.",
     "gems.look.canvas":
-      "Leave the ground transparent, and draw every picture on a canvas of the same size: then the figure keeps its place and size.",
+      "Leave the background transparent, and draw every picture on a canvas of the same size, so that the figure keeps its place and size.",
     "gems.look.limits": "Each up to {mb} MB, {side} pixels wide and high, and {frames} frames.",
     "gems.look.names":
       "These names in a zip file have a meaning; any other picture becomes an act:",
@@ -43,7 +43,7 @@ export default {
     "gems.look.about.idle": "Moves now and then while it has nothing to do.",
     "gems.look.about.sleep": "After three minutes without anything.",
     "gems.look.about.face": "For small places. Without one, KT cuts it out of the still picture.",
-    "gems.look.note.opaque": "The ground is not transparent, so it stands there as a rectangle.",
+    "gems.look.note.opaque": "The background is not transparent, so it shows as a rectangle.",
     "gems.look.note.stands_still": "It has only one frame, so KT moves it a little as a whole.",
     "gems.look.fault.zip_broken": "This zip file cannot be read. Make a new one and try again.",
     "gems.look.fault.zip_locked": "This zip file has a password. Make one without.",
@@ -182,7 +182,7 @@ export default {
     "gems.look.example": "見本をダウンロード",
     "gems.look.unused": "使わなかったファイル：{names}",
     "gems.look.format":
-      "PNG、WebP、GIF が使えます。動く絵はアニメーション WebP、GIF、APNG で、2〜3 秒あれば十分です。",
+      "PNG、WebP、GIF が使えます。動く絵はアニメーション WebP、GIF、APNG で、2～3 秒あれば十分です。",
     "gems.look.canvas":
       "背景は透明にして、どの絵も同じ大きさのキャンバスに描いてください。キャラクターの位置と大きさがそろいます。",
     "gems.look.limits": "1 枚につき {mb} MB、縦横 {side} ピクセル、{frames} コマまでです。",
