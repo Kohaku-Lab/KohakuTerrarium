@@ -785,6 +785,11 @@ tags:
 | `POST /api/studio/raise/creatures` | Make an empty creature under a name that is free, for the keeper to fill. |  |
 | `GET /api/studio/raise/creatures/{name}` | Both conversations of a creature; `moved_to` alone when it has another name. |  |
 | `GET /api/studio/raise/creatures/{name}/before` | The creature as it was when the user last asked the keeper for something. |  |
+| `DELETE /api/studio/raise/creatures/{name}/compare` |  |  |
+| `POST /api/studio/raise/creatures/{name}/compare` | Load two generations beside each other; an empty one is the present state. | `{left, right}` |
+| `POST /api/studio/raise/creatures/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
+| `GET /api/studio/raise/creatures/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
+| `POST /api/studio/raise/creatures/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. |  |
 | `POST /api/studio/raise/creatures/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
 | `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |

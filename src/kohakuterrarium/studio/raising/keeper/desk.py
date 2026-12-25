@@ -23,6 +23,10 @@ KEEPER = "keeper"
 
 
 _TRIED = "[What the user tried with the creature since, and what it answered:]"
+_WENT_BACK = (
+    "[The user compared and went back to an earlier state of the creature, made for: "
+    "{why}\nRead its files again before you change them.]"
+)
 _IN_USE = (
     "The creature is answering the user right now, and takes changed files when it is "
     "done. Try again when it has answered."
@@ -55,9 +59,14 @@ class KeeperDesk:
         except ValueError:
             return self.folder.as_posix()
 
-    async def keep(self) -> None:
+    async def keep(self, asked_for: str) -> None:
         """Keep its files as they are now, for the user to compare and take back."""
-        await self._raising.keep_before()
+        await self._raising.keep_before(asked_for)
+
+    async def went_back(self) -> str:
+        """That the user went back to an earlier state of the creature, or nothing."""
+        why = await self._raising.went_back()
+        return _WENT_BACK.format(why=why) if why else ""
 
     async def tried(self) -> str:
         """What the user tried since the keeper last heard of the trial, or nothing."""
