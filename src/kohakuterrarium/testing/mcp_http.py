@@ -52,10 +52,16 @@ def _bearer_app(token: str) -> Any:
 
 @contextmanager
 def refused_loopback_port() -> Iterator[int]:
-    """A loopback port that refuses connections; nobody else gets it meanwhile."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        yield sock.getsockname()[1]
+    """A loopback port that refuses connections; nobody else gets it meanwhile.
+
+    It is the near end of a connection. A Mac lets who asks at a port that is only bound
+    wait for an answer.
+    """
+    with (
+        socket.create_server(("127.0.0.1", 0)) as far,
+        socket.create_connection(far.getsockname()) as near,
+    ):
+        yield near.getsockname()[1]
 
 
 @contextmanager

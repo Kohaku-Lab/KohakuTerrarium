@@ -103,5 +103,5 @@ def test_stalled_shutdown_raises_a_clear_error(monkeypatch):
 
 
 def test_refused_loopback_port_refuses_connections():
-    with refused_loopback_port() as port:
-        assert not _answers(port)
+    with refused_loopback_port() as port, pytest.raises(ConnectionRefusedError):
+        socket.create_connection(("127.0.0.1", port), timeout=10)
