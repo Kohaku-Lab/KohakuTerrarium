@@ -72,8 +72,9 @@ The app shows one KT at a time, and asks at its first start where that runs:
   code in the frame, or choose **Enter an address instead** and type the address and the eight characters. Without KT on
   the computer, the app has the one-line install to send to yourself. Compare the number, and allow the phone at the
   computer.
-- **Run on this phone**: KT and its creatures run in the app, and their files lie on the phone. There is no Git, no
-  program of a computer, and no browser for creatures.
+- **Run on this phone**: KT and its creatures run in the app, and their files lie on the phone. The app
+  brings bash and Git, and Claude Code and Antigravity can be [installed there](connect-agents.md#on-the-phone-itself).
+  There are no other programs of a computer, and no browser for creatures.
 
 A line at the top of the first page says where KT runs. Tap it to change places; Settings → **Phone and remote** →
 **Where KT runs** does the same. Both stay as they were, and the app opens at the one used last. While that is a computer,

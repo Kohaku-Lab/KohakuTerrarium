@@ -9,3 +9,8 @@ export const ANSWERS = ["creature", "session", "manage"]
 export function openConnect(start = "", program = "") {
   useTabsStore().openTab({ kind: "symbiont", id: "symbiont", start, program })
 }
+
+const KEPT = { claude: "claude-code", agy: "agy" }
+
+/** The program that KT's app on a phone keeps itself, by a `command` line that starts it; "" for others. */
+export const keptProgram = (command = "") => KEPT[command.split(" ")[0]] || ""

@@ -42,6 +42,7 @@
             <LocalPathField v-if="needsFolder" v-model="form.pwd" :label="t('programs.folder')" :browse-label="t('programs.browse')" :on-node="node" test-id="program-folder" />
             <button type="submit" :class="PRIMARY" class="self-start" :disabled="busy || !valid" data-control="program.add" data-test="program-add">{{ t(busy ? "programs.adding" : sessionId ? "programs.add" : "programs.begin") }}</button>
           </form>
+          <KeptProgram v-if="row.kept && row.usable && !working" :source="row" @search="load" />
           <button v-if="row.id === 'codex'" type="button" :class="LINK" class="-ml-1 text-left !whitespace-normal" data-test="program-itself" @click="$emit('itself')">{{ t("programs.itself") }}</button>
         </div>
       </div>
@@ -64,6 +65,7 @@ import { visibleChannels } from "@/state/sessions/members/sessionChannels"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
 import ProblemCard from "@/features/setup/screen/attempt/ProblemCard.vue"
+import KeptProgram from "@/features/setup/screen/sources/KeptProgram.vue"
 import ProgramSteps from "@/features/setup/screen/sources/ProgramSteps.vue"
 import { lastWorkdir, rememberWorkdir } from "@/state/newSession/lastWorkdir"
 import { useInstancesStore } from "@/state/sessions/instances"
@@ -182,7 +184,10 @@ async function prepare() {
 function act(action) {
   if (action === "retry") prepare()
   else if (action === "sign_in") signing.value = true
-  else pick({ id: open.value })
+  else if (action === "sign_in_here") {
+    forget()
+    load()
+  } else pick({ id: open.value })
 }
 
 async function signedIn() {

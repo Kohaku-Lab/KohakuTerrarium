@@ -237,6 +237,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
 | `GET /api/programs` | 可以当生物的 Claude Code、Codex 和 Antigravity，每个是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台机器上、有没有登录。查询参数：`lang`、`node`（一台已连接的机器）。 |
 | `POST /api/programs/{program}/prepare` | 缺少包时安装，检查程序，并返回启动它的生物所需的 `{creature, models: [{id, name}], model}`；要用户先做的事以 `{problem}` 返回，和首次设置相同。`program` 是 `claude-code`、`codex` 或 `agy`。不会问任何模型。查询参数：`lang`、`node`。 |
+| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 在手机的 KT App 里，用于 `claude-code` 和 `agy`：查看程序的进度；安装、更新到最新版本或继续；删除；中断下载。都返回 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, signing_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying` 或空字符串。`GET /api/programs` 的每一行也有同样的 `kept`，在电脑上是 `null`，这时这些路由返回 404。 |
+| `DELETE /api/programs/{program}/sign-in` | 同样在那里：结束在终端里等待登录的程序，见 [`WS /ws/programs/{program}/sign-in`](#ws-wsprogramsprogramsign-in)。返回相同。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
 | `GET /api/lessons` | 用户看过哪些页面演示：`{new, way, seen}`。`new`：KT 第一次询问时，他还没有已保存的会话。`way`：他想先要什么，`creature`、`gem` 或空字符串。`seen`：演示的 id。 |
 | `POST /api/lessons/way` | 用户想先要什么：`{way}`。 |
@@ -1300,6 +1302,12 @@ Response：`{"status": "removed", "name"}`。
 
 - 客户端发送：`{"type": "input", "data": "ls\n"}` 与 `{"type": "resize", "rows", "cols"}`。
 - 服务器发送：`{"type": "output", "data"}` 与 `{"type": "error", "data"}`。
+
+### `WS /ws/programs/{program}/sign-in`
+
+在手机的 KT App 里，用于 `claude-code` 和 `agy`：程序本身要求登录的终端。帧和生物的终端相同，
+最后是 `{"type": "ended", "code"}`，带程序的退出代码：登录成功是 0。客户端离开后程序会继续等 30 分钟，
+下一个客户端会再看到同一个问题。KT 不保存输入的任何内容。
 
 ### `WS /ws/sessions/{session_id}/observer`
 

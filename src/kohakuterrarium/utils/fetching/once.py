@@ -32,6 +32,11 @@ class SetUp:
             )
         await asyncio.shield(self._task)
 
+    def stop(self) -> None:
+        """Break off the work that runs; who waits for it is cancelled too."""
+        if self.running:
+            self._task.cancel()
+
     def forget(self) -> None:
         """Drop the last failure, as what it was about is deleted."""
         self.fault = ""

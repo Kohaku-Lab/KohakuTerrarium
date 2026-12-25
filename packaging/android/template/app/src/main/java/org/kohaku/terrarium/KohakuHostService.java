@@ -334,6 +334,7 @@ public class KohakuHostService extends Service {
                     {"KT_PROFILE", "mobile"},
                     {"KT_CONFIG_DIR", configDir.getAbsolutePath()},
                     {"KT_SANDBOX_BIN_DIR", sandboxBinDir},
+                    {"KT_NATIVE_LIB_DIR", nativeLibDir},
                     {"KT_PORT_FILE", portFile.getAbsolutePath()},
                     {"KT_SERVE_PORT", "8001"},
                 };

@@ -19,6 +19,7 @@ from pathlib import Path
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.launcher._lock import LockBusy, UpdateLock
 from kohakuterrarium.launcher.paths import scheme_site_dirs
+from kohakuterrarium.packages.libraries.missing import listed_in, missing_among
 from kohakuterrarium.packages.libraries.state import (
     found_all,
     is_wanting,
@@ -118,16 +119,7 @@ def _declared(root: Path) -> Iterator[str]:
     except PackageError:
         # The list of packages says that it cannot be read.
         pass
-    listed = root / "requirements.txt"
-    if listed.is_file():
-        try:
-            lines = listed.read_text(encoding="utf-8-sig").splitlines()
-        except UnicodeError:
-            # another encoding, which pip knows
-            lines = [f"-r {listed}"]
-        for line in lines:
-            if line := re.sub(r"(^|\s)#.*", "", line).strip():
-                yield line
+    yield from listed_in(root / "requirements.txt")
 
 
 def lacking(root: Path) -> list[str]:
@@ -135,19 +127,7 @@ def lacking(root: Path) -> list[str]:
 
     What only pip can read, such as an address, is not among them.
     """
-    found = []
-    for need in _declared(root):
-        try:
-            one = requirements.Requirement(need)
-        except requirements.InvalidRequirement:
-            continue
-        if one.marker is not None and not one.marker.evaluate({"extra": ""}):
-            continue
-        try:
-            importlib.metadata.distribution(one.name)
-        except importlib.metadata.PackageNotFoundError:
-            found.append(one.name)
-    return found
+    return missing_among(_declared(root))
 
 
 def _is_missing(need: str, *, extras: Iterable[str] = (), seen: set | None = None):

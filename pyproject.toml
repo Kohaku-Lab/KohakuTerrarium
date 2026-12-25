@@ -321,8 +321,13 @@ requires = [
 # Custom Java (MainActivity + KohakuHostService) and the busybox are copied
 # in by packaging/android/postcreate.py after `briefcase create android`.
 [tool.briefcase.app.kohakuterrarium.android]
-# No sources/requires overrides: deps come from [project], no Android-only extras.
-requires = []
+# What the app cannot install later, because it has no pip: the client library of the
+# package kt-claude-code (its Python code, not the program), and zstd, in which the
+# program arrives.
+requires = [
+    "claude-agent-sdk>=0.2.168,<0.3",
+    "zstandard>=0.22",
+]
 
 # Pinned to Briefcase's own defaults (it warns when unset). See
 # https://briefcase.readthedocs.io/en/stable/reference/platforms/android/gradle.html
@@ -344,6 +349,18 @@ target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.
 version_code = "20207000"
+# Programs in jniLibs (packaging/android/programs) are started, not only loaded, so they
+# have to lie on the disk as files; stripping again would only touch them.
+build_gradle_extra_content = """
+android {
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ["**/libktmusl.so", "**/libbash.so", "**/libgit.so", "**/libgitremote.so"]
+        }
+    }
+}
+"""
 # arm64-v8a only — covers ~99% of physical devices; x86_64 also tripped a
 # Chaquopy cross-ABI URL-ref resolution quirk.
 android_abis = ["arm64-v8a"]

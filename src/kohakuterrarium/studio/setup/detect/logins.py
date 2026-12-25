@@ -3,6 +3,7 @@
 import shutil
 
 from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.programs import (
     installed,
@@ -35,8 +36,10 @@ def find_programs() -> list[Source]:
 
 
 def _program(program: Program) -> Source:
+    kept = kept_program(program)
     if shutil.which(program.command) is None:
-        detail = ELSEWHERE if is_mobile_profile() else "absent"
+        nowhere = kept is None and is_mobile_profile()
+        detail = ELSEWHERE if nowhere else "absent"
     else:
         detail = {True: "detail", None: "unknown", False: "signed_out"}[
             signed_in(program)
@@ -49,6 +52,7 @@ def _program(program: Program) -> Source:
         installs=not installed(program),
         page=program.page,
         command=program.sign_in,
+        kept=kept.view() if kept else None,
         values={"program": program.name, "command": program.sign_in},
     )
 
