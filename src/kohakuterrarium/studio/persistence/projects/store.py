@@ -77,14 +77,17 @@ def _validate(document: Any, path: Path) -> dict[str, Any]:
     return document
 
 
-def read_document(user_id: int | None = None) -> dict[str, Any]:
+def read_document(
+    user_id: int | None = None, *, to_show: bool = False
+) -> dict[str, Any]:
     """The projects document as the file has it, its records not looked at.
 
-    A missing file is an empty document.
+    A missing file is an empty document. ``to_show``: while another program holds the
+    file it is what was read last.
     """
     path = projects_path(user_id)
     try:
-        document = _file.read(path)
+        document = _file.read_to_show(path) if to_show else _file.read(path)
     except FileNotFoundError:
         return _empty_document()
     except OSError as exc:
@@ -98,9 +101,12 @@ def read_document(user_id: int | None = None) -> dict[str, Any]:
     return _object(document, path)
 
 
-def load_document(user_id: int | None = None) -> dict[str, Any]:
-    """Read the projects document, each of its records with an ``id``."""
-    return _validate(read_document(user_id), projects_path(user_id))
+def load_document(
+    user_id: int | None = None, *, to_show: bool = False
+) -> dict[str, Any]:
+    """:func:`read_document`, each of its records with an ``id``."""
+    document = read_document(user_id, to_show=to_show)
+    return _validate(document, projects_path(user_id))
 
 
 def _acquire(lock: FileLock) -> None:
@@ -139,6 +145,7 @@ def update_document(
             document["version"] = document.get("version") or FILE_VERSION
             payload = json.dumps(document, ensure_ascii=False, indent=2)
             write_atomic(path, payload.encode("utf-8"))
+            _file.wrote(path, payload)
             return result
         finally:
             lock.release()

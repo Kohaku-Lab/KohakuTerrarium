@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.timing.found_at import found_at
 
 # A file changed this recently may change again within one step of its clock.
 _SETTLED_NS = 2_000_000_000
@@ -21,6 +22,8 @@ class ParsedFile:
     def __init__(self, parse: Callable[[str], Any]) -> None:
         self._parse = parse
         self._kept: tuple[tuple, bytes] | None = None
+        # What each path held when it was read or written last.
+        self._last: dict[str, bytes] = {}
 
     def read(self, path: Path) -> Any:
         """What ``path`` holds, as a copy of the caller's own (blocking).
@@ -29,6 +32,7 @@ class ParsedFile:
         """
         found = stat_of(path)
         if found is None:
+            self._last.pop(str(path), None)
             raise FileNotFoundError(errno.ENOENT, "No such file", str(path))
         identity = _identity(path, found)
         kept = self._kept
@@ -38,10 +42,28 @@ class ParsedFile:
         with open_to_read(path, encoding="utf-8") as file:
             text = file.read()
         value = self._parse(text)
+        self._last[str(path)] = content = pickle.dumps(value)
         settled = time.time_ns() - identity[-1] > _SETTLED_NS
         if settled and _identity(path, os.stat(path)) == identity:
-            self._kept = (identity, pickle.dumps(value))
+            self._kept = (identity, content)
         return value
+
+    def read_to_show(self, path: Path) -> Any:
+        """:meth:`read`, or what ``path`` held last while another program holds it, which
+        :func:`found_at` tells. Not for who writes the file back."""
+        try:
+            return self.read(path)
+        except FileNotFoundError:
+            raise
+        except OSError:
+            found_at()
+            if (last := self._last.get(str(path))) is None:
+                raise
+            return pickle.loads(last)
+
+    def wrote(self, path: Path, text: str) -> None:
+        """This process has just made ``text`` the content of ``path``."""
+        self._last[str(path)] = pickle.dumps(self._parse(text))
 
 
 def _identity(path: Path, found: os.stat_result) -> tuple:

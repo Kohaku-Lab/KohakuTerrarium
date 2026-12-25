@@ -171,10 +171,10 @@ async def test_what_stands_in_for_a_silent_node_is_read_again(node, monkeypatch)
     ],
     ids=["projects", "prefs"],
 )
-async def test_a_list_made_without_a_file_that_was_held_is_read_again(
+async def test_a_list_shows_what_a_held_file_said_last_and_is_read_again(
     node, monkeypatch, source, path_of, read, before, after
 ):
-    """What stands in for the file is not what the file says."""
+    """What it said last is no news, and not taken for what it says now."""
     file, held, readings = path_of(), False, []
     open_file = Path.open
 
@@ -199,7 +199,7 @@ async def test_a_list_made_without_a_file_that_was_held_is_read_again(
     assert await _beat(page) == ["list"]
     file.write_text(json.dumps(after | {"longer": "than before"}), "utf-8")
     held = True
-    assert await _beat(page) == ["list"]
+    assert await _beat(page) == [] and readings[-1] == readings[-2]
     held = False
     assert await _beat(page) == ["list"]
     assert readings[-1] == read() != readings[-2]
