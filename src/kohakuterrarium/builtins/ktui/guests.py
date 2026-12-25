@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 MARK = "◇"
+# the lines of a screen that has room for the whole text to give away and its buttons
+WHOLE_TEXT_FROM = 42
 # while the text to give away is shown, whether it was used is read this often (seconds)
 LOOKS_EVERY = 2.0
 # as long as no server answers
@@ -249,7 +251,7 @@ class Guests:
         used = asyncio.create_task(self._used(made["guest_id"]))
         try:
             while not used.done():
-                panel = asyncio.create_task(shell.panel(_card(made)))
+                panel = asyncio.create_task(shell.panel(_card(made, shell.size[1])))
                 await asyncio.wait({used, panel}, return_when=asyncio.FIRST_COMPLETED)
                 if not panel.done():
                     panel.cancel()
@@ -374,16 +376,25 @@ def _until(invitation: dict[str, Any]) -> str:
     return f"{datetime.fromtimestamp(invitation['expires_at']):%H:%M}"
 
 
-def _card(made: dict[str, Any]) -> Card:
+def _card(made: dict[str, Any], height: int) -> Card:
+    """The text to give away; on a low screen its first lines, so that the buttons have room."""
+    text, more = made["text"], ""
+    if height < WHOLE_TEXT_FROM and "kt-link join" in text:
+        head, _join, rest = text.partition("kt-link join")
+        text = f"{head}kt-link join{rest.partition(chr(10))[0]}\n"
+        more = "\n\n" + say(
+            "Copy takes the rest of the text too: how the agent gets the program, and how it hears you."
+        )
     return Card(
         title=say(
             "Paste this into your chat with the agent ({kind})", kind=_kind(made)
         ),
         body=say(
             "```\n{text}```\n\nAdd what you want from it. Works once, until {until}. This closes when the agent has joined.",
-            text=made["text"],
+            text=text,
             until=_until(made),
-        ),
+        )
+        + more,
         actions=[
             {"id": "copy", "label": say("Copy")},
             {"id": "close", "label": say("Close")},

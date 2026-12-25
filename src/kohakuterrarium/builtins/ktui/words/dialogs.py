@@ -750,6 +750,13 @@ WORDS = {
         "```\n{text}```\n\n원하는 일을 덧붙이세요. {until}까지 한 번만 쓸 수 있습니다. 에이전트가 들어오면 닫힙니다.",
         "```\n{text}```\n\nSchreib dazu, was der Agent tun soll. Gilt einmal, bis {until}. Das hier schließt sich, wenn der Agent da ist.",
     ),
+    "Copy takes the rest of the text too: how the agent gets the program, and how it hears you.": (
+        "複製時也會帶上其餘的文字：agent 怎麼取得程式、怎麼聽到你說話。",
+        "复制时也会带上其余的文字：Agent 怎么取得程序、怎么听到你说话。",
+        "コピーには残りの文も入ります。プログラムの入手方法と、あなたの声の届き方です。",
+        "복사하면 나머지 글도 함께 들어갑니다. 프로그램을 받는 방법과 당신의 말을 듣는 방법입니다.",
+        "Kopieren nimmt auch den restlichen Text mit: wie der Agent das Programm bekommt und wie er dich hört.",
+    ),
     # saved and running sessions
     "nothing said yet": (
         "還沒說話",
