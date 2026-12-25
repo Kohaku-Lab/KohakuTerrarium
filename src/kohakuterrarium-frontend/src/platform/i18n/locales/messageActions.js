@@ -32,7 +32,7 @@ export default {
   },
   "zh-CN": {
     "chat.you": "你",
-    "chat.byKeeper": "飼育員代你問的",
+    "chat.byKeeper": "饲育员代你问的",
     "chat.openInCanvas": "在画布中打开",
     "chat.copy": "复制",
     "chat.copyDone": "已复制！",
@@ -60,7 +60,7 @@ export default {
   },
   "zh-TW": {
     "chat.you": "你",
-    "chat.byKeeper": "饲育员代你问的",
+    "chat.byKeeper": "飼育員代你問的",
     "chat.openInCanvas": "在畫布中開啟",
     "chat.copy": "複製",
     "chat.copyDone": "已複製！",
