@@ -338,6 +338,13 @@ PLACES = {
         "画像 ペット 테마 어두운 밝은 언어 글자 글꼴 작은 확대 색 레이아웃 그림 펫 design dunkel hell sprache "
         "schrift klein farbe ansicht bild haustier"
     ),
+    "history": (
+        "saved sessions past old conversations archive resume search 紀錄 記錄 以前 舊的 對話 "
+        "儲存 恢復 搜尋 记录 旧的 对话 保存 恢复 搜索 記録 過去 会話 再開 検索 기록 지난 이전 대화 저장 재개 검색 gespeichert "
+        "vergangene alte gespräche archiv fortsetzen suche compare diff import open "
+        "file give copy share colleague 比較 匯入 開啟檔案 分享 給別人 比较 导入 打开文件 共享 共有 読み込む 비교 "
+        "공유 가져오기 vergleichen teilen importieren"
+    ),
     "remove": (
         "remove creature delete take out 移除生物 刪除生物 拿掉生物 趕走 删除生物 クリーチャーを外す クリーチャーを削除 "
         "크리처 제거 삭제 kreatur entfernen löschen"

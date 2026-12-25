@@ -246,7 +246,10 @@ async def draw_newcomer(
 
 async def _draw_one(shell: KtuiShell, entry: Entry, events: list[dict]) -> bool:
     """Whether the whole transcript was drawn anew."""
+    live = entry.agent.session_store.live
     anew = await entry.output.on_rejoin(events)
+    await entry.output.catch_up(live.get("text") or "")
+    entry.agent.shown_up_to = live.get("position") or 0
     if anew:
         shell.tell_config_notes(entry)
     if entry.agent.processing:

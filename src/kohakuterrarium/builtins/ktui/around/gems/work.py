@@ -7,6 +7,7 @@ from kohakutui.ui import Picker, Prompt
 from kohakuterrarium.builtins.ktui.around.gems.telling import when
 from kohakuterrarium.builtins.ktui.around.kt import named
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.utils.days import LAST, WEEKDAYS, Day
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -14,6 +15,15 @@ if TYPE_CHECKING:
 ADD = "add"
 OPEN = {"waiting": "Under way", "open": "Not started", "idea": "Idea"}
 _RULES = {"daily": "Every day {time}", "weekdays": "Weekdays {time}"}
+_NAMES = {
+    "mon": "Monday",
+    "tue": "Tuesday",
+    "wed": "Wednesday",
+    "thu": "Thursday",
+    "fri": "Friday",
+    "sat": "Saturday",
+    "sun": "Sunday",
+}
 
 
 async def keep(shell: "KtuiShell", name: str, at: str) -> None:
@@ -73,8 +83,21 @@ def _rule(item: dict[str, Any]) -> str:
         return ""
     if rule["kind"] == "once":
         return when(rule["at"])
-    known = _RULES.get(rule["kind"])
-    return say(known, time=rule["at"]) if known else item["wake_text"]
+    if known := _RULES.get(rule["kind"]):
+        return say(known, time=rule["at"])
+    days = rule.get("days") or [WEEKDAYS[rule.get("day", 0)]]
+    week = [say(_NAMES[day]) for day in days if day in _NAMES]
+    month = [_day_of_month(day) for day in days if day not in _NAMES]
+    parts = []
+    if week:
+        parts.append(say("Every {days}", days=", ".join(week)))
+    if month:
+        parts.append(say("Every month on {days}", days=", ".join(month)))
+    return f"{' · '.join(parts)} {rule['at']}"
+
+
+def _day_of_month(day: Day) -> str:
+    return say("the last day") if day == LAST else say("day {n}", n=day)
 
 
 __all__ = ["keep"]

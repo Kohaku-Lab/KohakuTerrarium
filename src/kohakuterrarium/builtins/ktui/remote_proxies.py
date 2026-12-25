@@ -204,6 +204,8 @@ class RemoteAgent:
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
         self.session_store = RemoteHistory()
+        # what was said up to this frame was drawn from it
+        self.shown_up_to = 0
         # the version chosen per turn, as last read from the server with the history
         self._branch_view: dict[int, int] = {}
         self.input = SimpleNamespace(_user_commands={})

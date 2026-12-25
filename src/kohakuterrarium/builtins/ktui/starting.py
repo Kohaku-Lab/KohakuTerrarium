@@ -1,6 +1,7 @@
 """What can be started: ``/new`` and ctrl+k go on in a new session with an installed creature or
 team. Attached to a server, the new session runs there too."""
 
+import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
@@ -11,6 +12,9 @@ from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.cli.select.select import enumerate_runnables
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,6 +74,10 @@ class Starting:
         shell = self.shell
         kind, _, ref = picked.partition(":")
         if not getattr(shell.engine, "keeps_running", False):
+            why = await asyncio.to_thread(_why_not, kind, ref)
+            if why:
+                self._not_started(why)
+                return
             shell.next_creature = ref
             shell.exit()
             return
@@ -92,11 +100,24 @@ class Starting:
         try:
             made = await shell.engine.session.post(path, body, timeout=START_SECONDS)
         except RemoteError as exc:
-            said = say("not started: {why}", why=reason_line(exc.detail))
-            shell.app.notify(said, "error", ttl=REASON_SECONDS)
+            self._not_started(exc.detail)
             return
         session_id = made.get("session", made)["session_id"]
         shell.leave_for(Next(session_id, creature, "", question))
+
+    def _not_started(self, why: str) -> None:
+        said = say("not started: {why}", why=reason_line(why))
+        self.shell.app.notify(said, "error", ttl=REASON_SECONDS)
+
+
+def _why_not(kind: str, ref: str) -> str:
+    """What is wrong with the files of a creature or a team; empty when they can be read.
+    Blocking."""
+    try:
+        load_terrarium_config(ref) if kind == TEAM else load_agent_config(ref)
+    except (KTError, OSError, ValueError) as exc:
+        return str(exc)
+    return ""
 
 
 def _for_server(ref: str) -> str:

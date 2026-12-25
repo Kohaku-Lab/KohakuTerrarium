@@ -7,6 +7,7 @@ from uuid import uuid4
 from kohakutui.ui import Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.around.kt import named
+from kohakuterrarium.builtins.ktui.around.reading import read
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.words import say
@@ -23,6 +24,21 @@ NEW, KEEP, PAGE = "new:", "keep:", "page:"
 SECONDS = 120
 # the folder of a creature and its reference in what a row does
 BETWEEN = "\t"
+
+
+def _row(one: dict[str, Any], mark: str) -> Entry:
+    """``mark``: ``asks`` when it waits for the user, ``busy`` when it is at work."""
+    about = one.get("description") or say("Nothing said about it yet.")
+    if one.get("error"):
+        about = say("Its files cannot be read.")
+    kind = {"asks": "waiting for you", "busy": "working"}.get(mark, "creature")
+    return Entry(
+        name=one["name"],
+        about=about,
+        kind=say(kind),
+        action=one["folder"] + BETWEEN + one["ref"],
+        icon="!" if mark == "asks" or one.get("error") else "●",
+    )
 
 
 class Made:
@@ -57,16 +73,8 @@ class Made:
     async def _listed(self) -> list[Entry]:
         kt = self.shell.kt
         opened = await kt.post(OPEN, MINE)
-        rows = [
-            Entry(
-                name=one["name"],
-                about=one.get("description") or say("Nothing said about it yet."),
-                kind=say("creature"),
-                action=one["folder"] + BETWEEN + one["ref"],
-                icon="●",
-            )
-            for one in opened["creatures"]
-        ]
+        marks = await kt.get(f"{RAISE}/creatures")
+        rows = [_row(one, marks.get(one["folder"], "")) for one in opened["creatures"]]
         rows.append(
             Entry(
                 say("Raise a creature"),
@@ -94,8 +102,16 @@ class Made:
         return any(row.get("kept_by") for row in rows if row.get("runtime_id") == mine)
 
     async def _one(self, folder: str, ref: str) -> None:
-        """What can be done with one."""
+        """What can be done with one; one that cannot be read can only be mended."""
         shell = self.shell
+        fault = await self._fault(folder)
+        if fault:
+            told = f"{say('Its files cannot be read.')}\n\n{fault}"
+            keys = {"m": "let the keeper mend it"}
+            if await read(shell, folder, told, keys) == "m":
+                text = say("It does not start any more. Please mend it.")
+                await self._talk(folder, "keeper", f"{text}\n\n{fault}")
+            return
         rows = [
             ("start", "Start it", "in a session of its own"),
             (
@@ -123,6 +139,16 @@ class Made:
                     given = await shell.kt.post(at, {"name": name})
                     said = say("It is called {name} now.", name=given["name"])
                     shell.app.notify(said, "success")
+
+    async def _fault(self, folder: str) -> str:
+        """Why the files of a creature cannot be read; empty when they can."""
+        try:
+            await self.shell.kt.get(f"{STUDIO}/creatures/{named(folder)}")
+        except RemoteError as exc:
+            if exc.status is None or exc.status == 404:
+                raise
+            return exc.detail
+        return ""
 
     async def _raise(self) -> None:
         """A new one: what is said here is the first the keeper hears."""

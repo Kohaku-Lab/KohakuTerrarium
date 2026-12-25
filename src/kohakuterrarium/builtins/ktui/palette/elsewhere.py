@@ -31,6 +31,12 @@ ON_THE_PAGE = (
         "Packages with creatures, tools and plugins",
     ),
     (
+        "history",
+        "history",
+        "History on the web page",
+        "Compare two sessions, open a session file, give a copy to another person",
+    ),
+    (
         "modules",
         "settings/modules",
         "Tools & Plugins",
