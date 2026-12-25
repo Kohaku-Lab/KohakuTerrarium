@@ -5,6 +5,7 @@ worker, the files and the resume are the real ones; the models are scripted.
 """
 
 import asyncio
+import os
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -143,6 +144,7 @@ async def test_a_session_on_a_worker_is_managed_like_one_here(
         try:
             await _written_to(shop, word)
             await _changed(shop, word, helper)
+            await _files_there(shop)
             await _outside_agent(shop, word)
             await _machine_away(shop, word)
             await _done_once_it_is_back(shop, word, helper)
@@ -232,6 +234,30 @@ async def _changed(shop, word, helper):
     assert 'now called "Counting"' in said, said
     assert f'{word} "Counting"' in await shop.gem("kt_look")
     shop.only_there(word)
+
+
+async def _files_there(shop):
+    """Of what is written in its folder the Gems hears at its next look."""
+    await shop.gem("kt_look")
+    page = shop.folder_there() / "page.html"
+    page.write_text("new", "utf-8")
+    now = shop.life.clock.now()
+    os.utime(page, (now, now))
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    told = await _look(shop)
+    assert " on w1 (" in told and "written page.html (" in told
+    await shop.life.clock.advance(60, lambda: asyncio.sleep(0.05))
+    assert "page.html" not in await _look(shop)
+    async with shop.away():
+        assert " on w1 (cannot be asked now)" in await _look(shop)
+
+
+async def _look(shop) -> str:
+    """What the Gems reads when its user wakes it."""
+    await wait_until(lambda: not shop.life.ruby.is_busy(), timeout=10)
+    shop.from_now()
+    shop.life.ruby.wake_now()
+    return await shop.woken("the user woke you")
 
 
 async def _outside_agent(shop, word):
