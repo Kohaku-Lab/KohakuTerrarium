@@ -3,6 +3,7 @@
 import asyncio
 import dataclasses
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -350,7 +351,9 @@ async def test_who_saw_the_other_program_hears_of_its_end(remote_of, monkeypatch
 
     monkeypatch.setattr(manager, "runs_at", runs_at)
     way = _fixed()
-    way.setup = SimpleNamespace(address=lambda: "https://a.test", status=dict)
+    way.setup = SimpleNamespace(
+        address=lambda: "https://a.test", status=dict, stop=AsyncMock()
+    )
     remote = remote_of(way, dataclasses.replace(QUICK, look=0.3))
 
     def other():
