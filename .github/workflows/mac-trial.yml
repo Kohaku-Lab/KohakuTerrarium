@@ -9,7 +9,7 @@ on:
       part:
         description: "What to try"
         type: choice
-        options: [all, programs, app, tutorials]
+        options: [all, programs, app, tutorials, browser]
         default: all
 
 permissions:
@@ -68,6 +68,40 @@ jobs:
         with:
           name: programs-${{ matrix.os }}
           path: trial/
+
+  browser:
+    if: inputs.part == 'all' || inputs.part == 'browser'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          pip install -e ".[dev,browser-use]"
+          python -m playwright install chromium
+          sudo --preserve-env=GITHUB_ACTIONS "$(which python)" scripts/mac_trial/allow.py
+
+      - name: See what a user sees of a creature's browser
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: python scripts/mac_trial/hidden_browser.py --out trial
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.os }}
+          path: trial/hidden-browser/
 
   tutorials:
     if: inputs.part == 'all' || inputs.part == 'tutorials'
