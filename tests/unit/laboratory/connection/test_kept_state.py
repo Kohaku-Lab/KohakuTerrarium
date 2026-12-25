@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sqlite3
+import subprocess
 import sys
 from contextlib import closing
 from datetime import date
@@ -301,19 +302,30 @@ def _is_open(path) -> bool:
     return False
 
 
+FILL = """
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1], isolation_level=None)
+rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+for (name,) in rows.fetchall():
+    if name.startswith("sqlite_"):
+        continue
+    db.execute(
+        f'CREATE TRIGGER "full_{name}" BEFORE INSERT ON "{name}" '
+        "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
+        if sys.argv[2] == "on"
+        else f'DROP TRIGGER "full_{name}"'
+    )
+db.close()
+"""
+
+
 def _fill(path, on: bool) -> None:
-    """Have the disk of a session file be full, or have room again."""
-    with closing(sqlite3.connect(path, isolation_level=None)) as db:
-        rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-        for (name,) in rows.fetchall():
-            if name.startswith("sqlite_"):
-                continue
-            db.execute(
-                f'CREATE TRIGGER "full_{name}" BEFORE INSERT ON "{name}" '
-                "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END"
-                if on
-                else f'DROP TRIGGER "full_{name}"'
-            )
+    """Have the disk of a session file be full, or have room again.
+
+    In a process of its own: inside one, two SQLites do not see each other's locks.
+    """
+    word = "on" if on else "off"
+    subprocess.run([sys.executable, "-c", FILL, str(path), word], check=True)
 
 
 async def test_a_copy_is_open_only_while_something_comes(tmp_path, monkeypatch):

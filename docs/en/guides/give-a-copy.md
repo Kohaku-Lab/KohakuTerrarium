@@ -50,6 +50,11 @@ the path in the folder. KT tells you which pictures of a Pearl it could not find
 is not connected; give the copy again once it is. What comes from outside the working folder is named
 before you give the copy.
 
+Your choices about what a creature may do are not theirs. When you switched the sandbox or
+[asking before changes](asking-before-changes.md) off, or a creature starts a program or an MCP
+server of yours, the other person sees that in a list above the conversation, and it waits until
+they press **Use all of it**, as in every [session from elsewhere](sessions.md#a-session-from-elsewhere).
+
 What a conversation holds is in the copy: before you give one, think of what the creature read in it.
 
 From a [limited account](authentication.md#layer-4-user-accounts), which runs no code of its own, a
