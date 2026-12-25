@@ -89,7 +89,8 @@ The graph record in the metadata is the team as it is now. Each change of it lea
 the config of a creature that left in `team_config:<digest>`; `team_steps_since` says since
 when these rows tell everything, 0 for a session that has them from its start. A fork undoes
 the steps after its cut (`store/team/then.py`), so it has the team of that moment, also one
-that was merged or split since. In a file that was merged or split the ids of events rise
+that was merged or split since. A step names the last event before it (`event`), which decides
+where both have the same time, as on a clock that moves in steps of 16 ms. In a file that was merged or split the ids of events rise
 within each creature only, so there the others are cut by time. Who left before
 `team_steps_since` is not guessed: a `file_note` of the fork names them. The parts of a team
 on several machines are kept with their times in `cluster_was` (`machines/holder.py`).
