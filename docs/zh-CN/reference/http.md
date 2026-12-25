@@ -237,6 +237,8 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
 | `GET /api/programs` | 可以当生物的 Claude Code、Codex 和 Antigravity，每个是 `{id, name, detail, about, usable, asks_sign_in, installs, package, page, command, terms, button}`：在不在那台机器上、有没有登录。查询参数：`lang`、`node`（一台已连接的机器）。 |
 | `POST /api/programs/{program}/prepare` | 缺少包时安装，检查程序，并返回启动它的生物所需的 `{creature, models: [{id, name}], model}`；要用户先做的事以 `{problem}` 返回，和首次设置相同。`program` 是 `claude-code`、`codex` 或 `agy`。不会问任何模型。查询参数：`lang`、`node`。 |
+| `GET`、`POST`、`DELETE /api/programs/{program}/kept`、`POST .../kept/stop` | 在手机的 KT App 里，用于 `claude-code` 和 `agy`：查看程序的进度；安装、更新到最新版本或继续；删除；中断下载。都返回 `{kept: {version, newer, size, stage, done, total, begun, fault, expects: {download, size}}, sign_in}`。`stage` 是 `asking`、`fetching`、`unpacking`、`trying` 或空字符串。`GET /api/programs` 的每一行也有同样的 `kept`，在电脑上是 `null`，这时这些路由返回 404。 |
+| `POST`、`DELETE /api/programs/{program}/sign-in`、`POST .../sign-in/code` | 同样在那里：让程序要求登录、结束登录，以及把页面上的代码 `{code}` 交给它。返回相同；`sign_in` 是 `null` 或 `{state, url, fault}`，`state` 是 `starting`、`waiting`、`checking`、`done` 或 `failed`。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
 | `GET /api/lessons` | 用户看过哪些页面演示：`{new, way, seen}`。`new`：KT 第一次询问时，他还没有已保存的会话。`way`：他想先要什么，`creature`、`gem` 或空字符串。`seen`：演示的 id。 |
 | `POST /api/lessons/way` | 用户想先要什么：`{way}`。 |

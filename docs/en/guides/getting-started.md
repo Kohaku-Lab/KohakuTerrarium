@@ -90,8 +90,8 @@ teams (the apps bring it along), and `kt-claude-code` or `kt-agy` when Claude Co
 computer. One press installs `kt-biome`; a program is installed where you [connect it](connect-agents.md). Later the Lab page and one line in the terminal interface name those that are still
 missing, until you have them or press **No, thanks**; in the terminal that is in `/setup`. The Library shows them first.
 
-On a phone that runs KT by itself, Claude Code, Antigravity and Grok are listed too. They run on a computer: start KT
-there, and **Connect to KT on a computer** on the phone opens the way to it.
+On a phone that runs KT by itself, Claude Code and Antigravity can be [installed on the phone](connect-agents.md#on-the-phone-itself).
+Grok runs on a computer: start KT there, and **Connect to KT on a computer** on the phone opens the way to it.
 
 The pages explain themselves when you first need them. The first time you open Studio, a session with its graph, a
 second creature's channels, a canvas, the Library, or the settings for other machines, use from outside and
@@ -208,7 +208,7 @@ See [Serving](serving.md) for when each surface is appropriate.
 - **`Permission denied` writing to `~/.kohakuterrarium/`.** The framework creates that directory on first run. If it already exists but is owned by another user (common after `sudo pip install`), fix ownership: `chown -R $USER ~/.kohakuterrarium`.
 - **`kt run` says "no model set".** No model is connected. Run `kt setup`, or `kt model default <name>`, or pass `--llm <name>`.
 - **The creature says it has no usable model, or that you are not signed in to Codex.** Set up the key or run `kt login codex`, then send the message again: a session that is already open picks it up and keeps the conversation.
-- **Claude Code or Antigravity needs you to sign in.** KT has no sign-in for them. Run the command that the message names (`claude auth login`, `agy acp --login`) in a terminal on the computer where the creature works, then go on in the chat.
+- **Claude Code or Antigravity needs you to sign in.** KT has no sign-in for them. Run the command that the message names (`claude auth login`, `agy acp --login`) in a terminal on the computer where the creature works, then go on in the chat. In the app on a phone: Settings → **Claude Code, Codex, agy …** → **Work in a team**, open its row and press **Sign in**.
 - **The limit of your plan is used up.** When it returns within 6 hours, the creature waits and goes on by itself. Otherwise the message says when; until then choose another model.
 - **You are not sure the model works.** `kt doctor` checks that credentials are there; `kt doctor --ping` makes one real request with them.
 - **`kt app` says that it needs pywebview.** Run the command it names. On Linux the window also needs a [webview of the system](desktop-app.md#kt-app-on-linux) and `kt app` opens the browser without one. `kt web` works without either.

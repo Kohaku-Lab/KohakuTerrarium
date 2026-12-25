@@ -100,7 +100,7 @@ KT 推薦的套件就列在旁邊，有沒有模型都能裝：`kt-biome` 有現
 Google Antigravity 時，還有 `kt-claude-code` 或 `kt-agy`。`kt-biome` 按一下就裝好；程式的套件會在你[連接它](connect-agents.md)時一起裝好。還沒裝的，之後實驗室頁和終端機介面的一行字會提到，
 直到你安裝或按**不用了**；終端機裡在 `/setup`。資源庫把它們排在最前面。
 
-在自己執行 KT 的手機上，也會列出 Claude Code、Antigravity 和 Grok。它們要在電腦上執行：在那裡啟動 KT，再按手機上的
+在自己執行 KT 的手機上，Claude Code 和 Antigravity 可以[裝在手機上](connect-agents.md#就在手機上)。Grok 要在電腦上執行：在那裡啟動 KT，再按手機上的
 **連接電腦上的 KT**，就會打開連過去的地方。
 
 每個頁面在你第一次用到時會自己示範。第一次打開 Studio、有關係圖的工作階段、有了第二隻生物之後的頻道、畫布、資源庫，以及設定裡的
@@ -220,7 +220,7 @@ kt serve stop
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** KT 第一次執行時會建立這個資料夾。如果它已經在那裡，但屬於別的使用者（常見於 `sudo pip install` 之後），把它改回你的：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 顯示 "no model set"。** 還沒有連接模型。請執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
 - **生物說沒有可用的模型，或說你沒有登入 Codex。** 設定好金鑰或執行 `kt login codex`，再送一次訊息就好：已經打開的工作階段會直接用上，對話也會保留。
-- **Claude Code 或 Antigravity 需要登入。** KT 不能替你登入它們。在生物工作的那台電腦上打開終端機，執行訊息裡寫的指令（`claude auth login`、`agy acp --login`），再回到聊天裡繼續。
+- **Claude Code 或 Antigravity 需要登入。** KT 不能替你登入它們。在生物工作的那台電腦上打開終端機，執行訊息裡寫的指令（`claude auth login`、`agy acp --login`），再回到聊天裡繼續。在手機的 App 裡：設定 → **Claude Code、Codex、agy…** → **在團隊裡工作**，打開那一列按**登入**。
 - **方案的用量用完了。** 6 小時內會恢復時，生物會等，然後自己接著做。更晚的話，訊息裡會寫什麼時候恢復；在那之前可以換一個模型。
 - **不確定模型能不能用。** `kt doctor` 檢查有沒有登入或金鑰；`kt doctor --ping` 會用它們真的問模型一次。
 - **`kt app` 說需要 pywebview。** 執行它寫出的指令。Linux 上的視窗還需要[系統的 webview](desktop-app.md#linux-上的-kt-app)，沒有時會改用瀏覽器打開。`kt web` 兩者都不需要。

@@ -539,7 +539,14 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/programs` | The programs with their state: whether each is there and signed in. | `?lang, node` |
+| `DELETE /api/programs/{program}/kept` | Delete the program from the phone. |  |
+| `GET /api/programs/{program}/kept` | How far a program is that KT installs itself, in its app on a phone. |  |
+| `POST /api/programs/{program}/kept` | Install the program, or its newest version, or go on with it. |  |
+| `POST /api/programs/{program}/kept/stop` | Break off the installation; what has arrived stays. |  |
 | `POST /api/programs/{program}/prepare` | What a creature of `program` is started with: `creature`, `models`, `model`. | `?lang, node, wait, operation` |
+| `DELETE /api/programs/{program}/sign-in` | End the program that waits for a login. |  |
+| `POST /api/programs/{program}/sign-in` | Let the program ask for a login; its page comes as `sign_in.url`. |  |
+| `POST /api/programs/{program}/sign-in/code` | Hand the program the code that its page showed. | `{code*}` |
 | `GET /api/setup` | What the setup screen shows to this caller. | `?lang` |
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |

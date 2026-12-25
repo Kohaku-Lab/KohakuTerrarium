@@ -69,6 +69,25 @@ starts one in the current folder.
 Claude Code and agy use their own sign-in on that computer. Codex uses that of KT: **Sign in to
 ChatGPT** in the row, or `kt login codex`.
 
+### On the phone itself
+
+The Android app of KT can have Claude Code and Antigravity without a computer. An iPhone cannot:
+iOS lets no app start another program.
+
+1. Open the row and press **Install here**. KT gets the program from its maker, checks it and
+   starts it once: about 126 MB to download and 342 MB on the phone for Claude Code, 89 MB and
+   288 MB for Antigravity. **Stop** breaks the download off, and it goes on later where it was.
+2. Press **Sign in**, then **Open the page**. Sign in there, copy the code that the page shows and
+   paste it in KT. The program keeps its login itself.
+3. Go on with **Use it**, as on a computer.
+
+The row shows the version and its size, **Update** when the maker has a newer one, and **Remove**,
+which leaves the login and the settings of the program. Creatures there also have `bash` and `git`.
+
+It works while the app is not in front and the screen is off, as long as the notification of KT is
+there. Android 15 ends that after six hours in the background; the session is there when you open KT
+again. Turn off battery saving for KT if your phone ends it earlier.
+
 ## Come into a session, or manage the whole KT
 
 You get a short text and paste it into your chat with the agent. How that goes on, what the agent
