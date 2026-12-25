@@ -4,6 +4,7 @@
       <ModelRow v-for="name in agents" :key="name" :name="name" :detail="modelOfCreature(ctx.instance.value, ctx.chat, name)" :data-test="`model-agent-${name}`" @click="agent = name" />
     </template>
     <template v-else>
+      <AskingRow v-if="asking.told.value" :key="agent" :name="agent" :told="asking.told.value" :busy="asking.busy.value" :error="asking.error.value" @choose="asking.choose" />
       <div class="kt-v2-float sticky top-0 z-1 px-4 pt-3 pb-2 flex items-center gap-1">
         <label class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 flex items-center gap-2 rounded-xl border focus-within:border-iolite">
           <span class="i-carbon-search shrink-0 text-warm-500" />
@@ -11,6 +12,7 @@
         </label>
         <button type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.model.refresh')" :disabled="inventory.refreshing.value" @click="inventory.refresh()"><span class="i-carbon-renew text-lg" :class="inventory.refreshing.value ? 'animate-spin' : ''" /></button>
       </div>
+      <p class="m-0 px-4 pb-1 kt-text-caption text-warm-600 dark:text-warm-400" data-test="model-note">{{ t("touch.model.note") }}</p>
       <p v-if="error" class="m-0 px-4 pb-2 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="model-error">{{ error }}</p>
       <div v-if="keyless" class="px-4 pb-3 flex items-center gap-3" role="alert" data-test="model-no-key">
         <p class="m-0 flex-1 min-w-0 kt-text-body text-warm-800 dark:text-warm-100 break-words">{{ t("touch.model.needsKey", { model: keyless.name, provider: nameOf(keyless) }) }}</p>
@@ -26,10 +28,6 @@
           <span class="flex-1">{{ t("switcher.alsoForNew") }}</span
           ><span class="i-carbon-add text-warm-400" />
         </button>
-        <section v-if="asking.told.value" class="kt-v2-line border-b pb-2" data-test="model-asking">
-          <h3 :class="CAP">{{ sayV2("asking.title", { name: agent }) }}</h3>
-          <AskingChoices :name="agent" :told="asking.told.value" :busy="asking.busy.value" :error="asking.error.value" @choose="asking.choose" />
-        </section>
         <template v-if="recents.length">
           <h3 :class="CAP">{{ t("touch.model.recent") }}</h3>
           <ModelRow v-for="r in recents" :key="r.selector" :name="r.name" :detail="r.detail" :busy="going === r.selector" :disabled="!!going" :data-test="`model-recent-${r.name}`" @click="switchTo(r.selector)" />
@@ -42,9 +40,6 @@
       </template>
       <p v-if="!(searching ? found : presets).length" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(inventory.initialLoading.value ? "touch.session.loading" : "touch.model.none") }}</p>
     </template>
-    <template v-if="agent" #footer>
-      <p class="m-0 text-center text-[13px] text-warm-600 dark:text-warm-400">{{ t("touch.model.note") }}</p>
-    </template>
   </AppSheet>
 </template>
 
@@ -55,13 +50,12 @@ import { computed, onMounted, ref } from "vue"
 import KButton from "@/design/ActionButton.vue"
 import ChoiceRow from "@/design/choice/ChoiceRow.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
-import AskingChoices from "@/features/session/asking/AskingChoices.vue"
+import AskingRow from "@/features/session/touch/pick/AskingRow.vue"
 import { buildSelector, findEntry, parseSelector, presetsFor, providerList, providerOf } from "@/features/session/model/phone/modelPick"
 import { contextOfCreature, modelOfCreature } from "@/features/session/model/phone/phoneModel"
 import { useAsking } from "@/features/session/model/asking/useAsking"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureNames } from "@/features/session/model/settings/settingsModel"
-import { useV2T } from "@/features/session/model/v2Strings"
 import { switchCreatureModel } from "@/features/session/phone/switchCreatureModel"
 import CurrentModel from "@/features/session/touch/pick/CurrentModel.vue"
 import ModelRow from "@/features/session/touch/pick/ModelRow.vue"
@@ -78,8 +72,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { accessOf, selectableRows } from "@/features/models/inventory/modelAccess"
 
 /**
- * The model of one creature on a phone: the one in use with its variations,
- * whether it asks before changes, the models used lately, then all by provider. A tap switches. Without
+ * Whether one creature asks before changes, and its model, on a phone: the one in use with
+ * its variations, those used lately, then all by provider. A tap switches. Without
  * `initialAgent` (in a channel) it asks first whose model it is.
  */
 const props = defineProps({ initialAgent: { type: String, default: "" } })
@@ -94,7 +88,6 @@ const auth = useAuthStore()
 
 const agents = computed(() => creatureNames(ctx.instance.value))
 const agent = ref(agents.value.includes(props.initialAgent) ? props.initialAgent : agents.value.length === 1 ? agents.value[0] : "")
-const sayV2 = useV2T()
 const asking = useAsking(ctx, () => agent.value)
 const current = computed(() => modelOfCreature(ctx.instance.value, ctx.chat, agent.value))
 const query = ref("")
