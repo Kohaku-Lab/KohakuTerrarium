@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap relative flex flex-col gap-1.5" :data-control="speaker?.works ? null : speaker?.toldAs === 'studio.say' ? 'studio.say' : speaker?.toldAs === 'studio.try-say' ? 'studio.try-say' : 'session.say'">
+  <div class="kt-tap relative flex flex-col gap-1.5" :data-control="isAtWork ? null : speaker?.toldAs === 'studio.say' ? 'studio.say' : speaker?.answeredAs === 'studio.try-say' ? 'studio.try-say' : 'session.say'">
     <AnswersOut :chat="chat" :tab="tabKey || ''" />
     <UnheardNote v-if="guest" :name="guest.name" :row="guestRow" />
     <div v-if="queue.length" class="flex flex-col gap-1.5">
@@ -83,6 +83,7 @@ import UnheardNote from "@/features/symbionts/guests/UnheardNote.vue"
 import { useGuest } from "@/features/symbionts/guests/useGuest"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/state/machines/useMachineTexts"
+import { firstMessageOf } from "@/state/newSession/firstMessage"
 import { isOpenQuestion } from "@/state/message/widgetModel"
 import AnswersOut from "@/features/questions/AnswersOut.vue"
 import ComposerContextMeter from "@/features/session/chat/composer/ComposerContextMeter.vue"
@@ -136,6 +137,8 @@ const StickerPicker = defineAsyncComponent(() => import("@/features/stickers/Sti
 const QUEUE_VISIBLE = 5
 const { t: it, locale } = useI18n()
 const speaker = useSpeaker()
+/** A guide in Studio waits with the box until all that was said is answered. */
+const isAtWork = computed(() => !!speaker?.value && (speaker.value.works || !!firstMessageOf(props.chat) || props.composer.sending.value || props.composer.processing.value))
 const t = useV2T()
 const { isCompact, byFinger } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)

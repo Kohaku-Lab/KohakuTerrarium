@@ -571,7 +571,11 @@ def test_somebody_new_is_led_through_studio(tmp_path, browser, device):
             {"response": "", "calls": [["write", {"path": prompt, "content": said}]]},
             {"response": "Done."},
         ]
-    kt = Kt(tmp_path / "home", [*script, {"response": "Oolong today."}])
+    # Every creature goes through the script from its start.
+    kt = Kt(
+        tmp_path / "home",
+        [{"match": "Which tea", "response": "Oolong today."}, *script],
+    )
     knows = json.dumps({**KNOWS_KT, "kt.lessons.new": True})
     (tmp_path / "home" / "kt" / "ui_prefs.json").write_text(knows, "utf-8")
     on_phone = device == "phone"
@@ -623,9 +627,13 @@ def test_somebody_new_is_led_through_studio(tmp_path, browser, device):
         trial = framed("studio.try-say")
         trial.locator("textarea").fill("Which tea?")
         trial.locator("[data-test=say-send]").click()
-        framed("studio.run").click()
+        start = framed("studio.run")
+        # Whoever goes on from here has read an answer.
+        trial = server.get("/api/studio/raise/creatures/new-creature")["trial"]
+        at = f"{trial['session_id']}/creatures/{trial['creature_id']}"
+        assert "Oolong today." in json.dumps(server.get(f"/api/sessions/{at}/history"))
+        start.click()
         page.locator("[data-test=point-note]").wait_for(state="detached", timeout=SHOWN)
-        page.get_by_text("Oolong today.").first.wait_for(timeout=SHOWN)
         folder = kt.home / "kt" / "project" / "creatures" / "new-creature"
         wait_until_sync(
             lambda: "grep" in _read(folder / "config.yaml"),
