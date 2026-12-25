@@ -160,7 +160,13 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (),
     ),
     "kohakuterrarium.studio.setup.tutorial.ops": (
-        ("tutorial.act", "tutorial.remove", "tutorial.start", "tutorial.view"),
+        (
+            "tutorial.act",
+            "tutorial.put_away",
+            "tutorial.remove",
+            "tutorial.start",
+            "tutorial.view",
+        ),
         (),
     ),
     "kohakuterrarium.studio.node.approvals": (
