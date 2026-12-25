@@ -102,7 +102,7 @@ plugins:
 `cost_budget` is what the whole session may cost: the creature, its sub-agents, your `/btw` questions and its
 compactions, also after the session is opened again. At the second number the turn ends, and the page says what was spent. **Go on with $5.00
 more** below that line allows as much again and the creature takes up where it was; `alt+m` does it in ktui, `/more` in
-the other terminals and in chat apps.
+the other terminals and in chat apps. A `/btw` that the limit stops says the same; after more is allowed, ask it again.
 
 Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
 the session, in the plugin's settings and in its panel. The request that passes the limit is still paid, so the amount

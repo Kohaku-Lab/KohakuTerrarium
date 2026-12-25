@@ -258,6 +258,20 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
         said = [str(row) for row in ann.controller.conversation.to_messages()]
         for words in ("what did you find?", "and now?"):
             assert any(words in row for row in said)
+        # Where the limit stops only such a question, more is allowed for the next one,
+        # and the creature, which has nothing left to do, is not woken.
+        told = {}
+        for _ in range(3):
+            side = await _ask_beside(ann, "And how much longer?")
+            _, told = ann.subagent_manager.side_conversation(side)
+            if told.get("stop_parts"):
+                break
+        assert told["stop_parts"]["more"]
+        before = len(bill.calls)
+        assert ann.allow_more()
+        side = await _ask_beside(ann, "And now?")
+        await wait_until(lambda: not ann.is_processing, timeout=20)
+        assert len(bill.calls) == before + 1
 
 
 def _service() -> FastAPI:
