@@ -201,6 +201,8 @@ store 自己的线程上复制：
 不会被读取。读不出来的清单是错误，不会退回 recipe，否则已移除的生物会再出现。
 
 没有清单的会话会从 `meta.config_path` 或 metadata 里的配置快照重建，并在那时得到清单。
+在另一台电脑上、用户还没允许的 recipe 不会被读取：清单由记录做成，允许之后生物才得到各自的配置
+（`terrarium/resume/lost_manifest.py`）。
 
 ## 维持的不变条件
 
@@ -211,7 +213,9 @@ store 自己的线程上复制：
 - **转换时历史保留。** 合并把历史联集到一个新 store 里；分裂把来源
   store 复制到每一个新 store。没有事件被丢、没有事件变得不可读。
 - **血缘被记下。** 每一次转换在新 store 的 meta 写入
-  `parent_session_ids` 与 `merged_at` / `split_at` 时间戳。
+  `parent_session_ids` 与 `merged_at` / `split_at` 时间戳。拥有者、封印和离开者的名字
+  也一样（`terrarium/session/facts/`）。每件事各自写入：写不进去的一件不会拖住其他的，
+  对话里会有一行说明少了哪一件。
 - **触发器对象永远指向活动频道。** 任何合并或分裂之后，每一个频道监
   听触发器都对着存活的 environment 拆掉重注入。
 - **拓扑形状以会话为准。** 恢复时的拓扑与配置来自它的清单，不是 recipe。

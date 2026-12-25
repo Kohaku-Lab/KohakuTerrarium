@@ -105,6 +105,20 @@ LONG_MESSAGE = "long_message"
 # does not know. What the team had on ``machines`` is gone.
 NOT_IN_BRANCH = "not_in_branch"
 
+# Two sessions were joined, or one was split, and the ``missing`` facts of the whole could
+# not be written into the new file: ``error`` says why.
+FACTS_MISSING = "facts_missing"
+
+# What each missing fact is, by its word in ``missing``.
+FACTS = {
+    "origin": "which sessions it came from",
+    "settings": "how it is opened again",
+    "owners": "whose it is",
+    "team": "who is in the team",
+    "starter": "who started it",
+    "trust": "what you allowed in it, so KT may ask again",
+}
+
 # The creature is a bud, and went its own way here: what is above was said with ``of``.
 # ``folder`` is its own copy of the project, on the Git branch ``branch``.
 BEGAN_AS_BUD = "began_as_bud"
@@ -432,6 +446,13 @@ def file_note_text(note: dict) -> str:
             )
         case "not_in_branch":
             return " ".join(_not_in_branch(note))
+        case "facts_missing":
+            missing = "; ".join(FACTS[one] for one in note["missing"])
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                "This session was joined or split, and KT could not write into its new "
+                f"file: {missing}. The conversation is all here. {why}"
+            )
         case "folder_gone":
             return (
                 f"The working folder {note['folder']} is not there. What this creature "

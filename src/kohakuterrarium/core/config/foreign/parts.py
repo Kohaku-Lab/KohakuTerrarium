@@ -22,6 +22,7 @@ _OWN_MODULES = "kohakuterrarium."
 FROM_A_FILE = "kohaku_custom_"
 FOLDER = "folder"
 MODEL = "model"
+MODEL_OPTIONS = "model_options"
 MCP = "mcp_server"
 TRIGGER = "trigger"
 OPTIONS = "options"
@@ -72,6 +73,8 @@ class Part:
     called: str = field(default="", compare=False)
     # Whether its options name a program or an address.
     reaches: bool = field(default=False, compare=False)
+    # Whether a session that an earlier KT sealed has it without a seal of its own.
+    late: bool = field(default=False, compare=False)
 
     @property
     def fingerprint(self) -> str:
@@ -132,9 +135,16 @@ def parts_of(config: Mapping[str, Any]) -> Iterator[Part]:
         shown = without_secrets(said["base_url"]) or said["api_key_env"]
         name = str(config.get("model") or "")
         yield Part(MODEL, name, shown, form_of(MODEL, said), (MODEL,))
-    history = config.get("history")
-    if isinstance(history, Mapping) and isinstance(history.get("embedding"), Mapping):
-        yield from search_part(history["embedding"], ("history", "embedding"))
+    if extra := config.get("extra_body"):
+        name = str(config.get("model") or config.get("llm_profile") or "")
+        form = form_of(MODEL_OPTIONS, extra)
+        shown = json.dumps(without_secrets(extra), ensure_ascii=False, default=str)
+        yield Part(MODEL_OPTIONS, name, shown, form, ("extra_body",), late=True)
+    # ``memory`` is where an earlier KT had it.
+    for key in ("history", "memory"):
+        block = config.get(key)
+        if isinstance(block, Mapping) and isinstance(block.get("embedding"), Mapping):
+            yield from search_part(block["embedding"], (key, "embedding"))
     yield from _shares(config)
 
 
@@ -154,12 +164,16 @@ def server_part(entry: Mapping[str, Any], place: At = ()) -> Part:
 
 
 def search_part(embedding: Mapping[str, Any], place: At = ()) -> Iterator[Part]:
-    """The service that makes the vectors of a search, when it has an address."""
+    """What makes the vectors of a search: a service with an address, a named model."""
     said = {key: embedding.get(key) for key in ("base_url", "api_key_env")}
     if any(said.values()):
         shown = without_secrets(said["base_url"] or said["api_key_env"])
         name = str(embedding.get("model") or "")
         yield Part(SEARCH, name, shown, form_of(SEARCH, said), place)
+    name, provider = str(embedding.get("model") or ""), embedding.get("provider")
+    # Any other loads the model into KT, out of a folder or from the hub.
+    if name and provider not in ("api", "none"):
+        yield Part(SEARCH, name, "", form_of(SEARCH, name), place, late=True)
 
 
 def option_parts(row: str, options: Any) -> Iterator[Part]:
@@ -187,6 +201,11 @@ def folder_part(folder: str) -> Part:
     """The folder a creature works in."""
     named = os.path.normcase(os.path.normpath(folder))
     return Part(FOLDER, "", folder, form_of(FOLDER, named))
+
+
+def recipe_part(source: str) -> Part:
+    """The recipe or config, on another computer, that a session was started from."""
+    return Part(FILE, "recipe", source, form_of(FILE, source))
 
 
 def off_part(plugin: str, agent: str) -> Part:
@@ -280,6 +299,9 @@ def _shares(config: Mapping[str, Any]) -> Iterator[Part]:
             yield Part(FILE, key, ", ".join(shared), form_of(FILE, value), (key,))
 
 
+# That the seals of the session are those of a KT that knows the late parts.
+WITH_LATE = Part("with_late", "", "", form_of("with late parts"))
+
 # That the session began here, or that all of it was allowed.
 HERE = Part("here", "", "", form_of("here"))
 
@@ -293,10 +315,12 @@ __all__ = [
     "MCP",
     "MODEL",
     "MODEL_KEYS",
+    "MODEL_OPTIONS",
     "OPTIONS",
     "Part",
     "SEARCH",
     "TRIGGER",
+    "WITH_LATE",
     "allowed_part",
     "folder_part",
     "form_of",
@@ -304,6 +328,7 @@ __all__ = [
     "off_part",
     "option_parts",
     "parts_of",
+    "recipe_part",
     "search_part",
     "server_part",
     "trigger_parts",

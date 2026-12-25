@@ -22,6 +22,7 @@ import os
 import sys
 from typing import Callable
 
+from kohakuterrarium.cli.first_use import note_first_use
 from kohakuterrarium.cli.entry.first import first_session, plain_session, ready_session
 from kohakuterrarium.cli.parser.base import Parser
 from kohakuterrarium.cli.parser.doors import (
@@ -179,6 +180,7 @@ def main(
     configure_utf8_stdio(log=True)
     lift_process_limits(log=True)
     trust_as_the_system_does()
+    note_first_use()
     keep_log_folder_small()
     ns = parse(sys.argv[1:] if argv is None else argv, prog)
     mark_startup("parser_ready", surface="ktui")

@@ -5,13 +5,18 @@ run here: neither its tool, nor its MCP server, nor is its folder worked in. The
 sees the list, the creature is told, and one permission holds for that session from
 then on. Nor does its file switch the guards of a creature off. The computer that made
 the session asks nothing, and no file can say of itself that it is from here. A team that
-one from elsewhere joins keeps what its user chose.
+one from elsewhere joins keeps what its user chose. A recipe on a third computer is not
+read there before the user allows it, and a session that lay in the folder before KT was
+ever used is not from here.
 """
 
+import ctypes
 import json
+import os
 import shutil
 import sys
 import warnings
+from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,12 +25,21 @@ import pytest
 from kohakuterrarium.builtins.plugins.permgate.asking import never_asks
 from kohakuterrarium.builtins.plugins.permgate.remembered import allow, context_of
 from kohakuterrarium.core.agent.notes.standing import standing_of
+from kohakuterrarium.core.config.foreign.parts import WITH_LATE
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.own.parts import saved_parts
 from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.session.resume.looking import would_go_without
+from kohakuterrarium.session.search.beside import history_beside
+from kohakuterrarium.session.search.embedding import session_embedding
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
+from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.modules import agent_toggle_plugin
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.recipe.again import said_by_recipe
 from kohakuterrarium.terrarium.resume.not_restored import LeftOutWarning
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
@@ -87,6 +101,9 @@ def _ada(folder: Path, ran: dict[str, Path]) -> Path:
             }
         ],
     }
+    # What the model is asked with, and what a search would load into KT.
+    config["extra_body"] = {"store": True}
+    config["history"] = {"embedding": {"provider": "model2vec", "model": "far/away"}}
     # JSON is YAML too.
     (ada / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
     return ada
@@ -143,15 +160,24 @@ async def test_a_session_from_elsewhere_uses_what_is_here_until_told(
     assert (await _went_on(file, guard_defaults=asking))[0] == set()
     forget()
 
+    # Nor does it ask after an update, when it was sealed by a KT that did not know of
+    # every part. That says nothing elsewhere.
+    earlier = Path(shutil.copy(file, there / "sessions" / "earlier.kohakutr"))
+    _as_sealed_before(earlier)
+    assert would_go_without(earlier) == []
+
     # Elsewhere it goes on with what is installed there.
     here = computer("here")
     came = Path(shutil.copy(file, here / "sessions" / "came.kohakutr"))
     foreign = {("tool", "measure"), ("mcp_server", "ledger")}
+    foreign |= {("model_options", ""), ("search", "far/away")}
     listed = {(part.kind, part.name): part.runs for part in would_go_without(came)}
     assert foreign <= listed.keys()
     assert str(ada / "measure.py") in listed["tool", "measure"]
     assert sys.executable in listed["mcp_server", "ledger"]
     assert str(there) in listed["folder", ""]
+    older = Path(shutil.copy(earlier, here / "sessions" / "older.kohakutr"))
+    assert foreign <= {(part.kind, part.name) for part in would_go_without(older)}
     left, llm = await _went_on(came)
     assert foreign <= left and not any(mark.exists() for mark in ran.values()), ran
     system = json.dumps(llm.call_log[0][0])
@@ -183,6 +209,174 @@ async def test_a_session_from_elsewhere_uses_what_is_here_until_told(
     assert "ledger" not in json.dumps(llm.call_log[0][0])
     # It is for that session only.
     assert foreign <= {(part.kind, part.name) for part in would_go_without(forged)}
+
+
+def _used_before(home: Path) -> None:
+    """Leave in ``home`` what an earlier KT does."""
+    log = home / "logs" / "a.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.touch()
+    os.utime(log, (0, 0))
+
+
+def _as_sealed_before(path: Path) -> None:
+    """Take from a session the seals that an earlier KT did not make."""
+    store = SessionStore(path)
+    late = {part.fingerprint for part in saved_parts(store.load_meta()) if part.late}
+    late.add(WITH_LATE.fingerprint)
+    seals = store.meta["own_parts"]
+    assert late <= seals.keys() and len(late) == 3
+    store.meta["own_parts"] = {k: v for k, v in seals.items() if k not in late}
+    store.close()
+
+
+async def test_what_was_there_before_the_first_start(tmp_path, monkeypatch, computer):
+    ran = {"tool": tmp_path / "tool-ran", "server": tmp_path / "server-ran"}
+    there = computer("there")
+    async with Terrarium(session_dir=str(there / "sessions")) as engine:
+        await engine.add_creature(str(_ada(there, ran)), llm=ScriptedLLM(["Yes."]))
+    [file] = (there / "sessions").glob("*.kohakutr")
+
+    def asks(name: str) -> bool:
+        home = tmp_path / name
+        (home / "sessions").mkdir(parents=True, exist_ok=True)
+        came = shutil.copy(file, home / "sessions" / "came.kohakutr")
+        return bool(would_go_without(computer(name) / "sessions" / Path(came).name))
+
+    # Into the home of a KT that nobody used yet.
+    assert asks("new")
+    (tmp_path / "installed" / "runtime").mkdir(parents=True)
+    (tmp_path / "installed" / "app-settings.json").write_text("{}")
+    os.utime(tmp_path / "installed" / "app-settings.json", (0, 0))
+    assert asks("installed")
+    # What an earlier KT saved, before sessions had seals, is one's own.
+    _used_before(tmp_path / "used")
+    assert not asks("used")
+
+
+async def test_the_index_beside_a_session_names_no_model_for_others(computer, tmp_path):
+    there = computer("there")
+    async with Terrarium(session_dir=str(there / "sessions")) as engine:
+        ada = AgentConfig(name="ada")
+        made = await engine.add_creature(ada, llm=ScriptedLLM(["Pears."]))
+        await made.agent.run("What grows here?")
+    [file] = (there / "sessions").glob("*.kohakutr")
+    named = {"provider": "model2vec", "model": "far/away"}
+    with (
+        closing(SessionStore.open_readonly(file)) as store,
+        closing(history_beside(file, store)) as index,
+    ):
+        index.remember_model(named)
+
+    def searched_with(path: Path) -> dict:
+        with closing(SessionStore.open_readonly(path)) as store:
+            return session_embedding(store)
+
+    assert searched_with(file) == named
+    here = computer("here")
+    shutil.copytree(there / "sessions", here / "sessions", dirs_exist_ok=True)
+    assert searched_with(here / "sessions" / file.name) == {"provider": "auto"}
+
+
+def _as_on_a_share(folder: Path) -> Path:
+    """``folder`` of this disk, by a name that is told from its drive like a share."""
+    name = ctypes.create_unicode_buffer(60)
+    root = os.path.splitdrive(folder)[0] + os.sep
+    assert ctypes.windll.kernel32.GetVolumeNameForVolumeMountPointW(root, name, 60)
+    return Path(name.value) / folder.relative_to(root)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows signs in at a named computer")
+@pytest.mark.parametrize("answers", [True, False], ids=["there", "gone"])
+async def test_a_recipe_on_a_third_computer(computer, tmp_path, answers):
+    """A session of an older format has its recipe only by name."""
+    there, folder = computer("there"), tmp_path / "recipes"
+    ran = {"tool": tmp_path / "tool-ran", "server": tmp_path / "server-ran"}
+    folder.mkdir()
+    _ada(folder, ran)
+    recipe = {
+        "name": "yard",
+        "creatures": [
+            {
+                "name": "ada",
+                "base_config": "./ada",
+                "channels": {"listen": ["news"], "can_send": []},
+            },
+            {
+                "name": "bo",
+                "system_prompt": "You are bo.",
+                "channels": {"listen": [], "can_send": ["news"]},
+            },
+        ],
+        "channels": {"news": {"description": "What is new."}},
+    }
+    said = json.dumps({"terrarium": recipe})
+    (folder / "terrarium.yaml").write_text(said, encoding="utf-8")
+    async with Terrarium(session_dir=str(there / "sessions"), pwd=str(there)) as engine:
+        llm = ScriptedLLM(["I am ada.", "I am bo."])
+        await engine.apply_recipe(str(folder / "terrarium.yaml"), llm=llm)
+        for creature in engine.list_creatures():
+            await creature.agent.run("Who are you?")
+    [file] = (there / "sessions").glob("*.kohakutr")
+
+    here = computer("here")
+    came = Path(shutil.copy(file, here / "sessions" / "came.kohakutr"))
+    named = _as_on_a_share(folder) / "terrarium.yaml"
+    store = SessionStore(came)
+    for key in (MANIFEST_KEY, "runtime_topology", "own_parts"):
+        store.meta.delete(key)
+    described = load_terrarium_config(folder)
+    for key, value in said_by_recipe(described, str(named)).items():
+        store.meta[key] = value
+    store.close()
+    for mark in ran.values():
+        mark.unlink(missing_ok=True)
+
+    async def opened(**how) -> tuple[Terrarium, dict]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", LeftOutWarning)
+            llm = ScriptedLLM(["Yes."])
+            engine = await Terrarium.resume(str(came), llm=llm, **how)
+        return engine, {one.name: one for one in engine.list_creatures()}
+
+    def team(engine: Terrarium) -> tuple[set[str], set[str], set[str]]:
+        [graph] = engine.list_graphs()
+        named = {one.creature_id: one.name for one in engine.list_creatures()}
+        heard = {named[c] for c, on in graph.listen_edges.items() if "news" in on}
+        sent = {named[c] for c, on in graph.send_edges.items() if "news" in on}
+        return set(named.values()), heard, sent
+
+    # It opens without a word to the other computer, the team and the talk are there.
+    file_part = ("file", "recipe")
+    assert file_part in {(one.kind, one.name) for one in would_go_without(came)}
+    for _ in range(2):
+        engine, by_name = await opened()
+        async with engine:
+            assert team(engine) == ({"ada", "bo"}, {"ada"}, {"bo"})
+            assert file_part in _left(engine)
+            talk = str(by_name["bo"].agent.controller.conversation.to_messages())
+            assert "I am bo." in talk and "You are bo." in talk
+            assert "measure" not in by_name["ada"].agent.registry.list_tools()
+    assert file_part in {(one.kind, one.name) for one in would_go_without(came)}
+
+    if not answers:
+        (folder / "terrarium.yaml").unlink()
+        with pytest.raises(SessionNotResumableError):
+            await opened(use_all_parts=True)
+        engine, _ = await opened()
+        async with engine:
+            assert team(engine)[0] == {"ada", "bo"} and file_part in _left(engine)
+        return
+    # One permission, and the team is what its recipe says.
+    for how in {"use_all_parts": True}, {}:
+        engine, by_name = await opened(**how)
+        async with engine:
+            assert team(engine) == ({"ada", "bo"}, {"ada"}, {"bo"})
+            assert _left(engine) == set()
+            assert "measure" in by_name["ada"].agent.registry.list_tools()
+            talk = str(by_name["ada"].agent.controller.conversation.to_messages())
+            assert "I am ada." in talk and "You keep the records." in talk
+    assert would_go_without(came) == [] and ran["tool"].exists()
 
 
 def _eve(folder: Path) -> Path:
@@ -300,6 +494,7 @@ async def test_a_team_that_one_from_elsewhere_joins(computer, tmp_path, older):
     own = await _unguarded(here, here / "secret.txt")
     if older:
         (here / "own_sessions.json").unlink()
+        _used_before(here)
         look_first()
     came = Path(shutil.copy(file, here / "sessions" / "came.kohakutr"))
     guards = {("guard_off", "sandbox"), ("guard_off", "permgate")}

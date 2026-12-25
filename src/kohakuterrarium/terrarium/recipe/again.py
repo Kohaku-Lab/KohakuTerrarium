@@ -156,6 +156,15 @@ def one_again(
     return Described(replace(joined, max_creatures=0), said, frozenset({item.name}))
 
 
+def first_again(manifest: GraphManifest, folder: Path) -> Described:
+    """``manifest`` whose first creature has the config in ``folder``; the others stay."""
+    first, *others = manifest.creatures
+    config = load_agent_config(folder)
+    first = _with_config(first, config, str(folder), config.name)
+    changed = replace(manifest, creatures=(first, *others))
+    return Described(changed, reread=frozenset({first.name}))
+
+
 # ── who is who ───────────────────────────────────────────────────
 
 

@@ -22,6 +22,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `run/piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
 | `questions.py`   | Approvals and other questions on a plain terminal, answered by the next typed line |
 | `task/`          | `--task` of `kt run` / `kt resume`: what is given (`given.py`), the run around the work (`work.py`; the work itself is `terrarium/task/`), work for a session that a running KT has (`there.py`), what is told meanwhile (`news.py`), the answer as text or JSON (`answer.py`) |
+| `first_use.py`   | Before the first command with a new KT home: tells own sessions from brought ones |
 | `stopped.py`     | A run stopped by Ctrl+C, `SIGTERM` or a closing terminal: an orderly end and its exit code |
 | `resume/resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
 | `resume/there.py` | `kt resume` of a session that another machine or a running KT has: it goes on there, shown in ktui or given its work |

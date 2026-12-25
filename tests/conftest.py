@@ -438,7 +438,13 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # any inherited value from the operator's shell — the inherited
     # ``KT_CONFIG_DIR`` could itself point at the real config and
     # bypass the autouse intent.
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
+    home = tmp_path / "kt-config-isolated"
+    monkeypatch.setenv("KT_CONFIG_DIR", str(home))
+    # A KT was used with it before, so that the sessions a test puts there are its own.
+    earlier = home / "logs" / "earlier.log"
+    earlier.parent.mkdir(parents=True)
+    earlier.touch()
+    os.utime(earlier, (0, 0))
     monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
     # ``setenv`` first: what a test starts through the launcher ends with the test.
     monkeypatch.setenv("KT_LAUNCHER_EXEC", "")

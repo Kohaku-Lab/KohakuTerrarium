@@ -16,6 +16,12 @@ from kohakuterrarium.errors import ClosedPathError, KTError
 from kohakuterrarium.llm.recovery.service import service_refusal
 from kohakuterrarium.session.own.parts import may_search_with
 from kohakuterrarium.session.search.index_files import model_of
+from kohakuterrarium.session.search.presets import (
+    DEFAULT_M2V_MODEL,
+    DEFAULT_ST_MODEL,
+    MODEL2VEC_PRESETS,
+    ST_PRESETS,
+)
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import without_env_vars
@@ -255,47 +261,6 @@ class NullEmbedder(BaseEmbedder):
         )
 
 
-MODEL2VEC_PRESETS: dict[str, dict[str, Any]] = {
-    # Compact static models trade retrieval quality for size and latency.
-    "tiny": {"model": "minishlab/potion-base-2M"},  # 64 dimensions, about 2 MB
-    "base": {"model": "minishlab/potion-base-8M"},  # 256 dimensions, about 8 MB
-    "retrieval": {"model": "minishlab/potion-retrieval-32M"},  # 512 dimensions
-    # Matryoshka dimensions support smaller indexes without changing models.
-    "best": {
-        "model": "sentence-transformers/static-retrieval-mrl-en-v1",
-    },
-    "multilingual": {
-        "model": "minishlab/potion-multilingual-128M",  # 101 languages
-    },
-    "multilingual-best": {
-        "model": "sentence-transformers/static-similarity-mrl-multilingual-v1",
-    },  # 51 languages
-    "science": {"model": "minishlab/potion-science-32M"},  # arXiv and PubMed
-}
-
-ST_PRESETS: dict[str, dict[str, Any]] = {
-    "tiny": {
-        "model": "ibm-granite/granite-embedding-30m-english",  # 512-token context
-    },
-    "small": {
-        "model": "ibm-granite/granite-embedding-small-english-r2",  # 8K context
-    },
-    "base": {
-        "model": "Alibaba-NLP/gte-modernbert-base",  # 8K context
-    },
-    "nomic": {
-        "model": "nomic-ai/nomic-embed-text-v1.5",  # 8K Matryoshka model
-    },
-    "gemma": {
-        "model": "google/embeddinggemma-300m",  # multilingual, 2K context
-    },
-    "multilingual": {
-        "model": "Alibaba-NLP/gte-multilingual-base",  # 70+ languages, 8K context
-    },
-}
-
-DEFAULT_M2V_MODEL = "sentence-transformers/static-similarity-mrl-multilingual-v1"
-DEFAULT_ST_MODEL = "Alibaba-NLP/gte-modernbert-base"
 DEFAULT_API_MODEL = "text-embedding-3-small"
 
 
@@ -341,10 +306,10 @@ def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     """The embedding settings a session is searched with.
 
     Those of the creature's config, else those its vectors were made with, unless only
-    the file of the session names their address. Under
+    a file from elsewhere names their address or their model. Under
     limits the session file does not say which key goes to which address.
     """
-    if chosen := history_embedding(config) or model_of(store.path):
+    if chosen := history_embedding(config) or model_beside(store):
         return chosen
     try:
         saved = store.state.get("embedding_config")
@@ -354,6 +319,14 @@ def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
     if isinstance(saved, dict) and may_search_with(store, saved):
         return saved if current_limits() is None else without_env_vars(saved)
     return {"provider": "auto"}
+
+
+def model_beside(store: Any) -> dict[str, Any] | None:
+    """The settings the index beside a session was made with, when they may be used."""
+    if (found := model_of(store.path)) is None:
+        return None
+    settings, seals = found
+    return settings if may_search_with(store, settings, seals) else None
 
 
 def configured_model(config: Any) -> str:

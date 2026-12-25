@@ -13,6 +13,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
+from kohakuterrarium.core.config.foreign.parts import recipe_part
 from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.own.parts import EVERYTHING, OWN_PARTS, Known
@@ -22,6 +23,7 @@ from kohakuterrarium.session.own.resuming import (
     known_of,
     sifted_snapshot,
     unread_folders,
+    unread_sources,
 )
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
@@ -146,6 +148,12 @@ async def resume_manifest_into_engine(
         )
 
 
+def _only(item: _manifest.ManifestCreature) -> dict[str, Any]:
+    """What a manifest says of where ``item`` was read from."""
+    said = {"source_ref": item.source_ref, "injected_runtime": item.injected_runtime}
+    return {"creatures": [said]}
+
+
 def _said_of_parts(store: SessionStore) -> dict[str, Any]:
     """What a session file says of its parts, with every path as it was saved."""
     return {key: store.meta.get(key) for key in (_manifest.MANIFEST_KEY, OWN_PARTS)}
@@ -237,6 +245,9 @@ async def _resume_reserved_manifest(
             if missing:
                 creature.agent.missing_keys.marks = missing
             creature.agent.left_out.take(known, left)
+            for source in unread_sources({_manifest.MANIFEST_KEY: _only(item)}):
+                creature.injected_runtime = item.injected_runtime
+                creature.agent.left_out.miss(recipe_part(source))
             if folder != item.pwd:
                 creature.agent.left_out.stay_out_of(item.pwd, creature.build_pwd)
             creature.agent._llm_spec = None

@@ -9,6 +9,7 @@ from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.core.conversation.file_note import (
     ANSWER_AGAIN,
     CUT_OFF,
+    FACTS,
     PICTURE_LEFT_OUT,
     away_times,
     other_branch,
@@ -339,6 +340,13 @@ def file_note_line(note: Mapping[str, Any]) -> str:
         case "output_failed":
             line = "The output “{part}” failed, so something is missing there."
             said = [say(line, part=part_named(note)), _why(note)]
+        case "facts_missing":
+            missing = "; ".join(say(FACTS[one]) for one in note["missing"])
+            line = (
+                "This session was joined or split, and KT could not write into its new "
+                "file: {missing}. The conversation is all here."
+            )
+            said = [say(line, missing=missing), _why(note)]
         case "text_repeated":
             line = (
                 "The plugin “{part}” gives the model the same text again with every "
