@@ -98,7 +98,7 @@ _TRANSITION_TITLES = {
 }
 _SET_FLAG_KEYS = frozenset({"autonomy", "policy", "criteria"})
 _USAGE = (
-    "/goal set [autonomy=manual|continue_when_ready] [policy=...] "
+    "/goal [set] [autonomy=manual|continue_when_ready] [policy=...] "
     "[criteria=a;b] <objective> | show [id] | list | pause [id] | "
     "resume [id] | cancel [id] | complete [id] | assign <id> <creature>"
 )
@@ -108,6 +108,12 @@ _USAGE_NOTE = (
     "the focused creature; resume wakes a manual drive for its next turn, and "
     "resume <id> starts a cancelled one again"
 )
+
+
+def _is_objective(text: str) -> bool:
+    """Whether words without an action are a goal; one plain word is a mistyped action."""
+    words = text.split()
+    return len(words) > 1 or not words[0].isascii()
 
 
 class _GoalUnavailable(Exception):
@@ -132,6 +138,8 @@ class GoalCommand(BaseUserCommand):
         tokens = (args or "").strip().split(None, 1)
         sub = tokens[0].lower() if tokens else "show"
         rest = tokens[1] if len(tokens) > 1 else ""
+        if sub not in _SUBCOMMANDS and _is_objective(args):
+            sub, rest = "set", args
         if sub not in _SUBCOMMANDS:
             return UserCommandResult(error=f"{say.usage(_USAGE)}\n{say(_USAGE_NOTE)}")
         try:

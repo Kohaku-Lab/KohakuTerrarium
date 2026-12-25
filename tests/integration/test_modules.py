@@ -2966,10 +2966,14 @@ class TestModulesIntegration:
             }
             cmd = agent.list_user_commands()["goal"]
 
-            # /goal set through the resolved command object. It immediately
-            # wakes the assigned creature once; autonomy defaults to manual.
+            typo = UserCommandContext(agent=agent, extra=dict(extra))
+            assert not (await cmd.execute("lsit", typo)).success
+
+            # /goal through the resolved command object, without an action: the words
+            # are the goal. It immediately wakes the assigned creature once;
+            # autonomy defaults to manual.
             set_res = await cmd.execute(
-                "set Fix the auth race",
+                "Fix the auth race",
                 UserCommandContext(agent=agent, extra=dict(extra)),
             )
             assert set_res.success, set_res.error
