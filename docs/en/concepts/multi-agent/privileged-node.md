@@ -85,7 +85,10 @@ turn, and the answer starts the next one. A creator is also told
 
 - when the first task of a creature ended without an answer, with the last text of
   that creature's own chat, once nothing below it works any more;
-- when a turn of it fails or reaches a limit, once until a turn ends well again.
+- when a turn of it fails or reaches a limit, once until a turn ends well again;
+- when KT ended in the middle of the first task and the creature waits for the user to
+  have it go on. This starts no turn of the creator: it reads it with its next one. The
+  creature is shown as cut off, with **Continue**, and still owes its answer.
 
 A turn that the user asked for or stopped is not told. An output wire that already
 brings the turn to the creator takes the place of the note.

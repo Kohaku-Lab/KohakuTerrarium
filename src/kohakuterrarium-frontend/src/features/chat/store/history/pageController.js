@@ -46,6 +46,7 @@ export function createHistoryPageController({ kind = "live", applyReplay, onChan
         publish()
       }
     },
+    peekOlder: source.peekCachedOlder,
     materializeOlder(beforeApply, options) {
       const result = source.materializeCachedOlder(beforeApply, options)
       const out = result.merged ? apply(result) : { applied: false }

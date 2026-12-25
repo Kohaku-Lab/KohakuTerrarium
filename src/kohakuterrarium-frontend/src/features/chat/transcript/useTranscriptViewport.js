@@ -57,6 +57,7 @@ import {
   placeReached,
 } from "@/features/chat/transcript/keptPlaces"
 import { createReaderGesture, isUpKey, isWriting } from "@/features/chat/transcript/readerGesture"
+import { notWhenIdle, whenIdle } from "@/features/chat/transcript/idle"
 import { createRowsAround, idOf, placeOf } from "@/features/chat/transcript/rowsAround"
 import { smoothScroll } from "@/platform/device/motion"
 import { cssZoom } from "@/platform/textSize/cssZoom"
@@ -77,26 +78,27 @@ const LOOKAHEAD_MIN_PX = 800
 const FILL_VIEWS = 3
 // What is mounted when a conversation opens.
 const FIRST_ROWS = { unitBudget: 80, messageLimit: 12 }
-// What is mounted between two frames while the reader scrolls up.
+// What is mounted between two frames while the reader scrolls up, and on a slow computer.
 const SCROLL_ROWS = { unitBudget: 30, messageLimit: 4 }
+const SCROLL_ROWS_SLOW = { unitBudget: 15, messageLimit: 2 }
+// What a press on the button for earlier messages mounts.
+const MANUAL_ROWS = {
+  unitBudget: CHAT_RENDER_UNIT_BUDGET,
+  messageLimit: CHAT_RENDER_MESSAGE_LIMIT,
+}
 // Rows added at a time to a view at the end, while nothing else happens.
 const GROW_ROWS = 5
-// A computer that takes longer than this for them, twice, stops at `FEW_ROWS`, as a view with
-// `fewRows` does: the others are mounted only when they are read.
+// A computer that takes longer than this for them, twice, is slow. It stops at `FEW_ROWS`, as a
+// view with `fewRows` does: the others are mounted only when they are read.
 const GROW_MS = 25
 const FEW_ROWS = { unitBudget: 250, messageLimit: 40 }
-const nextIdle = {
-  run: (work) =>
-    typeof requestIdleCallback === "function"
-      ? requestIdleCallback(work, { timeout: 400 })
-      : setTimeout(work, 120),
-  stop: (id) =>
-    typeof cancelIdleCallback === "function" ? cancelIdleCallback(id) : clearTimeout(id),
-}
 // How often in a row an older page may be refused before a search for a message gives up.
 const READ_BACK_RETRIES = 3
 // So many messages may come while a page is loaded again without the reader losing their place.
 const MOST_NEW = 100
+
+/** Lets a frame be drawn between two parts of a longer piece of work. */
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 export function useTranscriptViewport({
   chat,
@@ -180,7 +182,8 @@ export function useTranscriptViewport({
     return !!el && shown && el.clientHeight > 0 && textEnd(el) < FILL_VIEWS * el.clientHeight
   }
 
-  const keepsFew = () => fewRows || kept.slowSteps > 1
+  const isSlow = () => kept.slowSteps > 1
+  const keepsFew = () => fewRows || isSlow()
   /** How many rows above a view at the end can be mounted ahead of the reader. */
   const canGrow = () => {
     const list = messages.value
@@ -288,7 +291,12 @@ export function useTranscriptViewport({
         grow()
         return true
       },
-      prefetch: () => chat.prefetchOlderHistory(tabKey.value),
+      prefetch: async () => {
+        const tab = tabKey.value
+        const prefetched = await chat.prefetchOlderHistory(tab)
+        if (prefetched?.cached) await chat.readyOlderHistory?.(tab, nextTask)
+        return prefetched
+      },
       materialize: () => chat.materializeOlderHistory(tabKey.value),
       scroll: () => scrollToBottom(),
     },
@@ -303,7 +311,10 @@ export function useTranscriptViewport({
     captureAnchor: () => capturePrependAnchor(viewportEl.value),
     restoreAnchor: (anchor) => restorePrependAnchor(viewportEl.value, anchor),
     onBusy: (busy) => {
-      loadingEarlier.value = busy
+      // Rows that are there already come before the reader sees that they are waited for.
+      const el = viewportEl.value
+      loadingEarlier.value =
+        busy && (windowStart.value === 0 || !el || el.scrollTop < el.clientHeight)
     },
     onError: () => {
       earlierFailed.value = true
@@ -319,6 +330,7 @@ export function useTranscriptViewport({
       const context = scrollKey()
       const epoch = readingEpoch
       const prefetched = await chat.prefetchOlderHistory(tab)
+      if (prefetched?.cached) await chat.readyOlderHistory?.(tab, nextTask)
       if (
         disposed ||
         readingEpoch !== epoch ||
@@ -331,14 +343,15 @@ export function useTranscriptViewport({
       const shownBefore = messages.value.length
       const applied = chat.materializeOlderHistory(tab, () => enterHistoryAt(windowStart.value))
       if (!applied?.applied) return false
-      expandHistory(step)
+      // While the reader scrolls, a page and its first rows do not come in the same frame.
+      if (step === MANUAL_ROWS) expandHistory(step)
       return anchor || (messages.value.length === shownBefore ? EMPTY_BATCH : true)
     },
     getViewportEl: () => viewportEl.value,
     getMessages: () => messages.value,
     getContext: () => `${scrollKey()}:${readingEpoch}`,
-    autoStep: SCROLL_ROWS,
-    manualStep: { unitBudget: CHAT_RENDER_UNIT_BUDGET, messageLimit: CHAT_RENDER_MESSAGE_LIMIT },
+    autoStep: () => (isSlow() ? SCROLL_ROWS_SLOW : SCROLL_ROWS),
+    manualStep: MANUAL_ROWS,
   })
 
   function leaveHistory() {
@@ -370,7 +383,7 @@ export function useTranscriptViewport({
     ahead: lookahead,
     slow: keepsFew,
     moved: remember,
-    idle: nextIdle,
+    idle: { run: whenIdle, stop: notWhenIdle },
   })
   watch(
     () => messages.value.length,
