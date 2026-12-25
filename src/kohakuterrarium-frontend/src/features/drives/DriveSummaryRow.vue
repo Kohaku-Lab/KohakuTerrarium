@@ -5,8 +5,8 @@
       <span class="font-medium kt-text-body text-warm-700 dark:text-warm-200 truncate flex-1">{{ record.title || record.drive_id }}</span>
       <el-tag size="small" effect="plain" class="shrink-0">{{ words.kind(record.kind) }}</el-tag>
     </div>
-    <div class="flex items-center gap-2 kt-text-caption text-warm-500 min-w-0">
-      <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.standing(record) }}</span>
+    <div class="flex items-center gap-x-2 kt-text-caption text-warm-500 min-w-0" :class="{ 'flex-wrap': record.waits_for?.length }">
+      <span class="shrink-0 max-w-full truncate" :class="TONE_TEXT[status.tone]" :title="words.standing(record)" data-test="drive-standing">{{ words.standing(record) }}</span>
       <span class="truncate" dir="ltr">{{ words.who(record.owner, names) }} → {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>

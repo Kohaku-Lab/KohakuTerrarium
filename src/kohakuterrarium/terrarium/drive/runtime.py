@@ -225,6 +225,10 @@ class _EngineDriveSink:
         """What the creature waits for itself; its own turn counts."""
         return await self.given.look(creature_id)
 
+    def waited_for(self, creature_id: str) -> list[dict[str, Any]]:
+        """The creatures and jobs that the creature waits for."""
+        return self.given.waited_for(creature_id)
+
     def has_queued_foreign_work(self, creature_id: str) -> bool:
         creature = self._engine._creatures.get(creature_id)
         if creature is None:

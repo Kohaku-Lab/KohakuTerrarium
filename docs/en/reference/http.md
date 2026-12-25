@@ -990,7 +990,11 @@ Bodies and semantics:
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
   terminal proposal that waits for an approver, or is null. `goes_on_at` is
-  when a Drive goes on whose last turns got nothing done, or null. `status_change`
+  when a Drive goes on whose last turns got nothing done, or null. `waits_for`
+  lists the work its creature gave away and that it waits for, each
+  `{"kind", "name"}` with the kind `creature`, `subagent`, `tool`, `command`
+  (without a name) or `machine` (one that cannot be asked); empty while it waits
+  for nothing. `status_change`
   is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
   `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
   null in records written before it was kept.

@@ -87,6 +87,11 @@ class AgentCallEndsMixin:
             self._settle_wake.set()
         return self._open_calls.pop(job_id, None)
 
+    def running_call(self, job_id: str) -> tuple[str, str]:
+        """The kind (``tool`` or ``subagent``) and name of a running call; "" for others."""
+        kind, name, _args = self._open_calls.get(job_id, ("", "", {}))
+        return kind, name
+
     def _expect_background_report(self, job_id: str) -> None:
         """Note a background job whose result will start or join a turn.
 

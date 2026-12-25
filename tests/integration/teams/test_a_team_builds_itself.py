@@ -19,7 +19,7 @@ from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.guest.talk import send
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import finish_within, wait_until
 
 pytestmark = pytest.mark.timeout(90)
 
@@ -246,7 +246,7 @@ async def test_a_goal_waits_for_the_members_that_work(models, tmp_path):
             lead_config(tmp_path), llm=model, is_privileged=True, io="headless"
         )
         user = ActorRef("user", "anna")
-        await engine.drives.manager_for(lead.graph_id).create_drive(
+        goal = await engine.drives.manager_for(lead.graph_id).create_drive(
             CreateDriveRequest(
                 kind="goal",
                 title="the wall",
@@ -262,10 +262,27 @@ async def test_a_goal_waits_for_the_members_that_work(models, tmp_path):
             graph_id=lead.graph_id,
             is_privileged=True,
         )
+        service = LocalTerrariumService(engine)
+
+        async def shown_to_wait_for(*names: str) -> None:
+            """The lists of drives come to name these and nobody else."""
+
+            async def comes() -> None:
+                shown = None
+                while shown != set(names):
+                    await asyncio.sleep(0.01)
+                    view = await service.get_drive(
+                        goal.drive_id, actor=user, is_privileged=True
+                    )
+                    shown = {one["name"] for one in view.waits_for}
+
+            await finish_within(comes(), f"the goal waiting for {names}", 20)
+
         await wait_until(
             lambda: models.keys() >= set(HELD) and lead.status == "idle",
             what="both to have their work",
         )
+        await shown_to_wait_for(*HELD)
         models["slow"].free.set()
         await wait_until(
             lambda: "RESULT of slow" in read_by(model) and lead.status == "idle",
@@ -273,6 +290,7 @@ async def test_a_goal_waits_for_the_members_that_work(models, tmp_path):
         )
         # The other one still works.
         assert read_by(model).count("Goal ID:") == 1
+        await shown_to_wait_for("silent")
         models["silent"].free.set()
         await wait_until(
             lambda: read_by(model).count("Goal ID:") > 1, what="the goal to go on"
