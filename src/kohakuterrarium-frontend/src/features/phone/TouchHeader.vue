@@ -8,7 +8,7 @@
       </div>
     </slot>
     <slot name="actions" />
-    <component :is="HeaderPill" v-if="HeaderPill && pill && !elsewhere" :except="pillExcept" />
+    <component :is="HeaderPill" v-if="HeaderPill && pill && !elsewhere" :except="pillExcept" :short="!!$slots.actions" />
   </header>
 </template>
 
@@ -23,7 +23,8 @@ import { useI18n } from "@/platform/i18n/i18n"
  * The one header of a touch page: Back (not on a `root` page), what the page
  * is, its actions, and the pill of the shell: how many decisions wait for the user anywhere.
  * `pillExcept` leaves out the ones the page itself already shows. Beside
- * a list only the header of the list has that number.
+ * a list only the header of the list has that number. Next to actions the pill is
+ * short, so that the title keeps its place.
  */
 defineProps({
   title: { type: String, default: "" },

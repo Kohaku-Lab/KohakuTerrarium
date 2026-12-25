@@ -15,7 +15,7 @@
         </template>
         <button v-else type="button" class="st-crumb !text-inherit" :title="t('raise.rename')" data-test="raise-name" @click="naming?.begin?.()"><InlineName ref="naming" :value="name" :rename="rename" /></button>
       </h1>
-      <span class="ml-auto shrink-0 flex items-center gap-2"><slot name="actions" :narrow="narrow" /><component :is="HeaderPill" v-if="HeaderPill && compact" /></span>
+      <span class="ml-auto shrink-0 flex items-center gap-2"><slot name="actions" :narrow="narrow" /><component :is="HeaderPill" v-if="HeaderPill && compact" short /></span>
     </header>
 
     <div v-if="$slots.whole" class="flex-1 min-h-0"><slot name="whole" /></div>
