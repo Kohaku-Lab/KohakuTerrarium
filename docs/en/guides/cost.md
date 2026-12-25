@@ -126,7 +126,8 @@ opened again. At the second number the turns of all of them end, and the creatur
 spent, by itself and by the others, with the names of those who spent the most. **Go on with $5.00 more** below that
 line allows as much again, and everybody takes up where they were; `alt+m` does it in ktui, `/more` in the other
 terminals and in chat apps. In the chat of a spawned creature a line says whose limit it waits for. A `/btw` that the
-limit stops says the same; after more is allowed, ask it again. What a removed creature cost still counts.
+limit stops says the same; after more is allowed, ask it again. In a chat app the creature names
+the limit where you wrote to it, and its answer comes there after `/more`. What a removed creature cost still counts.
 
 Tokens of a model without a known price, and those a subscription pays for, are not counted. KT says so at the start of
 the session, in the plugin's settings and in its panel; a click there leads to where you

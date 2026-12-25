@@ -302,11 +302,17 @@ async def test_a_typed_line_answers_what_permgate_asks_a_teammate(
     answers = answer.split("\n")
 
     def types(module):
-        """A person who answers once a question stands there."""
+        """A person who answers once a question stands there, and leaves after the turn."""
         if keyboard.lines:
             return keyboard.lines.pop(0)
+
+        def is_time() -> bool:
+            if answers:
+                return prompt_line.prompt == "? "
+            return "Finished." in sys.stdout.getvalue()
+
         end = time.monotonic() + 10
-        while prompt_line.prompt != "? " and time.monotonic() < end:
+        while not is_time() and time.monotonic() < end:
             time.sleep(0.01)
         return answers.pop(0) if answers and prompt_line.prompt == "? " else "/exit"
 

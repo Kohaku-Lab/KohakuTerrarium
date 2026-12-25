@@ -26,10 +26,10 @@ LIMIT_SHARED = (
     "This creature goes on once you allow {name} more."
 )
 
-# By why it is not counted, and whether the model is named.
 GIVE_PRICE = (
     "You can give it in Settings → Models, under Price; from then on it counts."
 )
+# By why it is not counted, and whether the model is named.
 MONEY = {
     ("price", True): (
         "KT does not know the price of {model}, so what it costs is not counted for the "

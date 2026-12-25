@@ -119,7 +119,7 @@ async def scaffold_module(
 ) -> dict:
     _check_kind(kind)
     try:
-        return ws.scaffold_module(  # type: ignore[attr-defined]
+        return ws.scaffold_module(
             kind, body.name, body.template, body.plug_into, body.description
         )
     except FileExistsError:

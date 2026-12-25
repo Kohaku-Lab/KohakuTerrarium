@@ -7,8 +7,8 @@ runtime contribution refresh share the same applicability rules.
 import asyncio
 import functools
 import time
-from functools import partial
 from collections.abc import Awaitable
+from functools import partial
 from typing import Any, Callable
 
 from kohakuterrarium.errors import ComputerRefusedError, GuardFailedError

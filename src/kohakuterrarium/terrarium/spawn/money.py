@@ -201,7 +201,7 @@ class MoneyOfTeams:
             above = Team({**before, **here}).above(cid)
             heir = next((up for up in above if present.knows(up.creature_id)), None)
             if heir is not None and heir.creature_id in here:
-                row = {**one.cost, "name": one.name}
+                row = {**one.cost, "name": one.name, "former_ids": one.former_ids}
                 _add_gone(self._engine._creatures[heir.creature_id], {cid: row})
 
     def buds_apart(self, creature: "Creature") -> list[str]:
