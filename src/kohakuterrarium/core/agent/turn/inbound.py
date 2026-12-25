@@ -11,7 +11,12 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
-from kohakuterrarium.core.events import EventType, TriggerEvent, message_source
+from kohakuterrarium.core.events import (
+    LATER,
+    EventType,
+    TriggerEvent,
+    message_source,
+)
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.ways import way_said
 from kohakuterrarium.llm.message import content_parts_to_dicts
@@ -52,9 +57,11 @@ def inbound_payload(event: TriggerEvent, content: Any) -> dict[str, Any]:
         or context.get("sender"),
         "source_event_type": context.get("source_event_type"),
         "channel": context.get("channel"),
+        "message_id": context.get("message_id") if context.get("channel") else None,
+        LATER: context.get(LATER),
     }
     record = {
-        key: value if key == "content" else str(value)
+        key: value if key in ("content", LATER) else str(value)
         for key, value in payload.items()
         if value
     }

@@ -15,6 +15,7 @@ from kohakuterrarium.errors import (
     ConfigNotFoundError,
     PackageNotInstalledError,
 )
+from kohakuterrarium.core.config.attention import by_name
 from kohakuterrarium.core.config.check.creature import check_creature, check_paths
 from kohakuterrarium.core.config.check.notes import creature_notes
 from kohakuterrarium.core.config.check.wording import (
@@ -586,6 +587,7 @@ def _construct_agent_config(
         subagent_models=_model_overrides(config_data, "subagent_models"),
         child_models=_model_overrides(config_data, "child_models"),
         spawn=_spawn_config(config_data),
+        attention=by_name(config_data.get("attention")),
         version=config_data.get("version", "1.0"),
         look=config_data.get("look") or "",
         # ``llm:`` is the canonical YAML key; ``llm_profile:`` (the

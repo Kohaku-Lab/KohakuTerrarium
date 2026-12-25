@@ -99,6 +99,7 @@ class AgentStartupMixin:
         self._consumer_task = asyncio.create_task(
             self._run_event_consumer(), name=f"event_consumer_{self.config.name}"
         )
+        self.reads_later.look()
 
         if self._termination_checker:
             self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)

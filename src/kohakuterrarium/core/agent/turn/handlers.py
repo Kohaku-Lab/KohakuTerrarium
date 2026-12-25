@@ -10,6 +10,7 @@ from kohakuterrarium.core.agent.model_room import (
     follow_model_server,
     tell_what_was_missing,
 )
+from kohakuterrarium.core.agent.turn.later import LATER, is_later
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
     AgentOutputWiringMixin,
@@ -229,6 +230,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             logger.info("Rejecting ingress while paused", event_type=event.type)
             return None
 
+        if ctx.get(LATER):
+            stamp_pending_id(event)
+            self._put_in_inbox(EventEnvelope(event, capture=capture))
+            return None
+
         joins = (
             not is_rerun
             and not keeps_own_turn(event)
@@ -257,7 +263,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
     def _put_in_inbox(self, env: EventEnvelope) -> None:
         """Queue an event; a word of the user ends the waiting for a model's service."""
-        if (env.event.context or {}).get("insert_front"):
+        if is_later(env.event):
+            self.reads_later.hold(env)
+        elif (env.event.context or {}).get("insert_front"):
             self._event_inbox.put_front([env])
         else:
             self._queue_event(env)
@@ -749,11 +757,14 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # results are appended (so the native assistant.tool_calls →
         # role=tool pairing stays intact) and BEFORE the next LLM round
         # so the model sees the new input.
-        if not feedback_parts and not native_results_added:
+        ending = not feedback_parts and not native_results_added
+        if ending:
             # The turn ends here unless another message joins it.
             active_run = getattr(self, "_active_event_run", None)
             self._answered_events = len(active_run or ())
-        injected_count = await self._drain_mid_turn_pending_inputs(controller)
+        injected_count = await self._drain_mid_turn_pending_inputs(
+            controller, ending=ending
+        )
         if injected_count:
             native_results_added = True
 

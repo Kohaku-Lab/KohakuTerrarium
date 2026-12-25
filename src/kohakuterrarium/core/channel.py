@@ -107,6 +107,9 @@ class ChannelMessage:
     ``sender_id`` distinguishes creatures that share a display ``sender``;
     consumers fall back to ``sender`` for messages from older producers.
     ``quote`` describes the message ``reply_to`` names (see ``quote_of``).
+    ``attention`` says who reads it at once: ``named``, the ids of those it is for, and
+    ``now``, further ones; ``"*"`` is everybody. Without it all do. ``open``: who receives
+    it on another machine is to see whom it names.
     """
 
     sender: str
@@ -118,6 +121,7 @@ class ChannelMessage:
     channel: str | None = None
     sender_id: str | None = None
     quote: dict[str, Any] | None = None
+    attention: dict[str, Any] | None = None
 
     def fields(self) -> dict[str, Any]:
         """The JSON fields that every view of a message shares, without its time."""
@@ -128,6 +132,7 @@ class ChannelMessage:
             "content": self.content,
             "reply_to": self.reply_to,
             "quote": self.quote,
+            "attention": self.attention,
         }
 
 
@@ -142,6 +147,8 @@ class BaseChannel(ABC):
         self._on_send_callbacks: list[Any] = []
         # Finds a recorded message that is no longer in ``history``.
         self.find_recorded: Callable[[str], Awaitable[Any]] | None = None
+        # Completes a message before anybody gets it.
+        self.before_send: Callable[[ChannelMessage], None] | None = None
 
     async def _attach_quote(self, message: ChannelMessage) -> None:
         """Give an answer the whole id and the quote of the message it answers.
@@ -380,6 +387,8 @@ class AgentChannel(BaseChannel):
         """
         message.channel = self.name
         await self._attach_quote(message)
+        if self.before_send is not None:
+            self.before_send(message)
         self.history.append(message)
         if len(self.history) > self._max_history:
             self.history = self.history[-self._max_history :]

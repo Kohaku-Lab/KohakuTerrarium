@@ -50,7 +50,7 @@ from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
-from kohakuterrarium.session.unread_mail import MAIL_PREFIX
+from kohakuterrarium.session.unread_mail import MAIL_PREFIX, carry_later
 from kohakuterrarium.session.vault.io import (
     copy_rows,
     read_prefix,
@@ -411,7 +411,8 @@ def _fill_child(
         and not is_checkpoint_key(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
-        # What waits for its turn waits in the parent, and only that one runs. A call
+        # What waits for its turn waits in the parent, and only that one runs, but for
+        # channel messages that are read later: ``carry_later`` below. A call
         # that a yes lets run once runs there too.
         and not k.startswith((TYPED_PREFIX, MAIL_PREFIX, RUN_PREFIX))
         and not k.endswith(GRANTED)
@@ -443,6 +444,9 @@ def _fill_child(
     dest._subagent_runs.clear()
     dest._global_event_id = 0
     dest._restore_counters()
+    for agent in saved_agents(source):
+        if agent not in later:
+            carry_later(source, dest, agent, cut.left_behind(agent))
     _copy_branch_views(source, dest)
     dest.flush()
 

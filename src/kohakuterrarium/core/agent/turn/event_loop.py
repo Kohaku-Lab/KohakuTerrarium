@@ -13,6 +13,7 @@ from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
 )
+from kohakuterrarium.core.agent.turn.later import ReadsLater, takes_later_along
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.output_wiring import TurnEnding
 from kohakuterrarium.core.given.files import keep_waiting_given
@@ -96,6 +97,7 @@ class AgentEventLoopMixin:
         # The single infinite event queue + its one consumer (queue-first
         # event system — see ``core/event_inbox.py`` + this module).
         self._event_inbox = EventInbox()
+        self.reads_later = ReadsLater(self._event_inbox, lambda: bool(self._running))
         self._consumer_task: asyncio.Task | None = None
         # Paused while the running turn waits for a person.
         self._turn_waits = WaitGroup()
@@ -292,6 +294,8 @@ class AgentEventLoopMixin:
                     run[0].number if primary.context.get("rerun") else 0
                 )
                 self._events_told = False
+                if self._active_turn_open:
+                    self.reads_later.turn_began()
                 try:
                     if not self._running:
                         self._reject_run(run, status="rejected")
@@ -340,6 +344,8 @@ class AgentEventLoopMixin:
         try:
             if joins:
                 self._join_claimed(self._claim_foldable())
+            elif takes_later_along(run[0]):
+                self._join_claimed(self._claim_later())
             events = [env.event for env in run]
             begun = len(events)
             await self._begin_batch(events)
@@ -420,6 +426,9 @@ class AgentEventLoopMixin:
         """On consumer exit, reject every leftover awaiting future so no
         ``run`` / ``run_event`` caller hangs after the agent stopped."""
         for env in self._event_inbox.drain_all():
+            env.resolve("rejected")
+        # What was set aside is read after the next start; nobody waits for that.
+        for env in self._event_inbox.aside:
             env.resolve("rejected")
         self._close_all_reply_captures()
 
