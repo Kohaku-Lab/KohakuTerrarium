@@ -135,7 +135,16 @@ my-pack/
     user_commands/deploy.py
 ```
 
-你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。
+你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。沒有別的外掛接替時改寫 `gone: true`，使用者讀到的就是這個條目的 `description`，`description_i18n` 裡有的話用他的語言：
+
+```yaml
+plugins:
+  - name: old_jar
+    module: my_pack.plugins.old_jar     # 設定裡寫的
+    class: OldJarPlugin
+    gone: true
+    description: "The jar closes by itself now."
+```
 
 套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
 

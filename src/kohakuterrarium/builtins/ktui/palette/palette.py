@@ -371,6 +371,9 @@ class Palette:
             case "plugin":
                 modules = shell.chrome.pages.settings.modules
                 shell.spawn(modules.menu(shell.focused, f"plugin:{which}"))
+            case "plugins":
+                modules = shell.chrome.pages.settings.modules
+                shell.spawn(modules.menu_of_group(shell.focused, which))
             case "settings" if shell.mode == "fullscreen":
                 shell.chrome.go(Place(page=what, area=DETAIL, item=which))
             case "settings":

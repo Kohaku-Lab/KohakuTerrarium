@@ -177,6 +177,17 @@ class KeeperDesk:
             result.error = f"{result.error}\n{lacks}"
         return result
 
+    async def work_in(self, folder: str) -> str:
+        """Have the trial work in a folder of the user."""
+        path = Path(folder.strip().strip("\"'")).expanduser()
+        if not path.is_absolute():
+            raise InvalidRequestError("folder is the whole path of a folder")
+        await self._raising.work_in(str(path))
+        return (
+            f"The trial works in {path} from now on. What is in there is the user's: "
+            "write no examples into it."
+        )
+
     # ── its name ─────────────────────────────────────────────────
 
     async def rename(self, name: str, description: str) -> str:
