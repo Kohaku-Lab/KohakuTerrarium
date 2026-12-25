@@ -62,6 +62,14 @@ class SettingsForAll:
                 await self._tell(node, now)
             await asyncio.sleep(LOOKS_EVERY)
 
+    async def bring_up_to_date(self, node: str) -> None:
+        """Tell a worker now what changed since it was told last."""
+        if (told := self._told.get(node)) is None:
+            return
+        now = await asyncio.to_thread(self._now)
+        if now != told:
+            await self._tell(node, now)
+
     async def _tell(self, node: str, now: HostSettings) -> None:
         body = {"settings": now.to_dict()}
         try:

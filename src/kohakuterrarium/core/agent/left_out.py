@@ -109,7 +109,12 @@ class LeftOut:
         ]
         names = {part.name for part in out}
         self._row_parts[row] = out
-        self._rows[row] = {name: saved[name] for name in names}
+        kind = "plugin" if row == ROW else "tool"
+        # Whose part is left out finds no one to take them, and they wait with it.
+        waiting = {one.part.name for one in self._config if one.part.kind == kind}
+        self._rows[row] = {
+            name: one for name, one in saved.items() if name in names | waiting
+        }
         return {name: one for name, one in saved.items() if name not in names}
 
     def saved_options(self, row: str, options: dict[str, Any]) -> dict[str, Any]:
