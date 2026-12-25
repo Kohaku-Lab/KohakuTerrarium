@@ -27,21 +27,23 @@ def gone_plugin(name: str, module: str = "") -> str:
     return f"{said}. {about}" if about else said
 
 
-def lost_limits(name: str, options: Any) -> list[str]:
-    """A sentence for each limit that ``options`` set at such a plugin.
+def lost_limits(name: str, options: Any) -> dict[str, str]:
+    """A sentence for each limit that ``options`` set at such a plugin, and where it is now.
 
-    Its entry names under ``limits`` the options that held a creature back.
+    Its entry names under ``limits`` the options that held a creature back, each with
+    the ``plugin.option`` that does so today, or nothing.
     """
     package, entry = declared_by("plugins", name) or ("", {})
     if not is_gone(entry) or not isinstance(options, Mapping):
-        return []
+        return {}
     about = _about(entry)
-    return [
+    return {
         f"The limit `{key}: {options[key]}` does not hold any more: the package "
-        f"'{package}' has no plugin '{name}' now{about and '. '}{about}"
-        for key in entry.get("limits") or ()
+        f"'{package}' has no plugin '{name}' now{about and '. '}{about}": place
+        or ""
+        for key, place in (entry.get("limits") or {}).items()
         if options.get(key)
-    ]
+    }
 
 
 def about_gone(text: str, language: str) -> str:

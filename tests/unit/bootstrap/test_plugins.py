@@ -241,7 +241,7 @@ def test_a_limit_that_no_longer_holds_is_told_first_and_with_its_value(
     folder.mkdir(parents=True)
     (folder / "kohaku.yaml").write_text(
         "name: pots\nplugins:\n  - {name: old_jar, gone: true}\n"
-        "  - {name: old_purse, gone: true, limits: [budget]}\n",
+        "  - {name: old_purse, gone: true, limits: {budget: }}\n",
         encoding="utf-8",
     )
     notes = []

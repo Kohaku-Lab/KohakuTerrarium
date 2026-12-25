@@ -21,14 +21,42 @@ def tell_or_keep(agent: Any, note: dict[str, Any]) -> None:
         agent.config_notes.append(text)
 
 
-def tell_lost_limits(agent: Any, plugin: str, options: Any) -> bool:
-    """Say first which limits in ``options`` no longer hold, as ``plugin`` is gone."""
-    notes = lost_limits(plugin, options)
-    for note in notes:
-        if note not in agent.config_notes:
+def _is_set(agent: Any, place: str) -> bool:
+    """Whether ``place`` (``plugin.option``) sets a limit and its plugin is on.
+
+    Of a limit in two steps, ``soft`` and ``hard``, only the second one holds.
+    """
+    name, _, option = place.partition(".")
+    plugin = agent.plugins.get_plugin(name) if agent.plugins else None
+    if plugin is None or not agent.plugins.is_enabled(name):
+        return False
+    value = plugin.get_options().get(option)
+    match value:
+        case {}:
+            return bool(value.get("hard", value.get("limit")))
+        case [_, hard]:
+            return bool(hard)
+    return bool(value)
+
+
+def check_lost_limits(agent: Any) -> None:
+    """Say first which limits hold no more, except those that are set at their new place."""
+    for note, place in getattr(agent, "lost_limits", {}).items():
+        told = note in agent.config_notes
+        if _is_set(agent, place):
+            if told:
+                agent.config_notes.remove(note)
+        elif not told:
             logger.warning(note, agent_name=agent.config.name)
             agent.config_notes.insert(0, note)
-    return bool(notes)
+
+
+def tell_lost_limits(agent: Any, plugin: str, options: Any) -> bool:
+    """Note the limits in ``options`` of a ``plugin`` that is gone; whether there are any."""
+    lost = lost_limits(plugin, options)
+    agent.lost_limits.update(lost)
+    check_lost_limits(agent)
+    return bool(lost)
 
 
 def teller(agent: Any) -> Tell:
@@ -54,4 +82,10 @@ def wire_part_notes(agent: Any) -> None:
     agent.output_router.tell_note = tell
 
 
-__all__ = ["tell_or_keep", "tell_lost_limits", "teller", "wire_part_notes"]
+__all__ = [
+    "check_lost_limits",
+    "tell_or_keep",
+    "tell_lost_limits",
+    "teller",
+    "wire_part_notes",
+]

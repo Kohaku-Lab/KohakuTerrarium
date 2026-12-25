@@ -150,9 +150,10 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
-If the plugin held a creature back, name the options that did under `limits`, for example
-`limits: [budget_usd]`. Who has set one of them, in a config, in a saved session or as a
-default in Settings, reads first of all that this limit does not hold any more.
+If the plugin held a creature back, name the options that did under `limits`, each with
+the `plugin.option` that does so now, or with nothing: `limits: {max_flies: feeder.flies}`.
+Who has set one of them, in a config, in a saved session or as a default in Settings, reads
+first of all that this limit does not hold any more, until it is set at its new place.
 
 Under `description_i18n` a `description`, of the package or of one entry, is said in other
 languages; the page and `kt-ui` show the one of the user:
