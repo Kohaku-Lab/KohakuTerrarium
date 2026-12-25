@@ -17,7 +17,7 @@ import threading
 import time
 import webbrowser
 from argparse import Namespace
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 
 import httpx
 import pytest
@@ -32,11 +32,23 @@ from kohakuterrarium.terminal.ktui.remote.session import RemoteSession
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.network import host_api
+from tests.helpers.network.local_http import LocalHTTPServer
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
 
 CREATURE = "name: worker\nsystem_prompt: You work.\ninput: {type: none}\noutput: {type: none}\n"
+
+
+# The server of the app over a page of its own, for a checkout may have none built.
+SERVER = """
+import sys
+from pathlib import Path
+from kohakuterrarium.serving.desktop import server
+
+server.WEB_DIST_DIR = Path(sys.argv.pop(1))
+sys.exit(server.main())
+"""
 
 
 def _signed(key, port, at=None):
@@ -54,9 +66,14 @@ class _App:
         self._state = folder / "app.json"
         self._state.unlink(missing_ok=True)
         self._log = (folder / "app.log").open("w", encoding="utf-8")
+        page = folder / "page"
+        page.mkdir(exist_ok=True)
+        (page / "index.html").write_text(
+            "<!doctype html><html><title>KT</title></html>"
+        )
         self._process = subprocess.Popen(
             [
-                *(sys.executable, "-m", "kohakuterrarium.serving.desktop.server"),
+                *(sys.executable, "-c", SERVER, str(page)),
                 *("--source", "--port", "0", "--state-path", str(self._state)),
             ],
             env={**os.environ, LAUNCH_ENV: "launch"},
@@ -114,7 +131,7 @@ class _SlowStart:
 
     def __init__(self):
         self._now = 0.0
-        self.server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
+        self.server = LocalHTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
         self.server.server_bind()
 
     def monotonic(self):

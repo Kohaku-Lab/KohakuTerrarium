@@ -28,8 +28,9 @@ BUSY_SECONDS = 5.0
 
 
 @contextmanager
-def _work(busy: float = BUSY_SECONDS) -> Iterator[Give]:
+def _work(busy: float | None = None) -> Iterator[Give]:
     """Who takes the orders of ``program.Work``: ``give(order, *values)``."""
+    busy = BUSY_SECONDS if busy is None else busy
     child = _start(busy) if _LOCKS_OF_THE_PROCESS else None
     if child is None:
         with closing(program.Work(busy)) as work:
@@ -71,10 +72,11 @@ def _ask(child: subprocess.Popen, order: str, values: tuple) -> Any:
     raise answer
 
 
-def run_apart(order: str, *values: Any, busy: float = BUSY_SECONDS) -> Any:
+def run_apart(order: str, *values: Any, busy: float | None = None) -> Any:
     """Have one order of ``program.Work`` done; its error is raised here.
 
-    A file that somebody else has locked is waited for ``busy`` seconds.
+    A file that somebody else has locked is waited for ``busy`` seconds, or
+    ``BUSY_SECONDS``.
     """
     with _work(busy) as give:
         return give(order, *(_plain(value) for value in values))

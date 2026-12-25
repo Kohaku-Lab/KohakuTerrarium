@@ -11,6 +11,9 @@ from pathlib import Path
 
 PYTHONS = ("3.12", "3.13", "3.14")
 MACOS_DEFAULT_PYTHON = "3.13"
+# How many jobs share the tests of one Python version, so that each ends in about
+# eight minutes; see scripts/ci_parts.py.
+PARTS = {"ubuntu-latest": 2, "windows-latest": 5, "macos-latest": 3}
 FULL_EVENTS = {"schedule", "workflow_dispatch"}
 SHELLS = ("windows-latest", "ubuntu-22.04", "ubuntu-22.04-arm")
 SHELL_PATHS = (
@@ -22,13 +25,22 @@ SHELL_PATHS = (
 
 
 def python_cells(event: str) -> list[dict[str, str]]:
-    """Return the ``{os, python-version}`` cells of the test job."""
-    cells = [("ubuntu-latest", version) for version in PYTHONS]
-    # pythonnet (the pywebview Windows backend) has no 3.14 wheel.
-    cells += [("windows-latest", version) for version in PYTHONS if version != "3.14"]
+    """Return the ``{os, python-version, part}`` cells of the test job.
+
+    GitHub runs 20 jobs of an organisation at once and takes the first ones first, so
+    every system comes before the other versions of Python.
+    """
+    cells = [("ubuntu-latest", "3.13"), ("windows-latest", "3.13")]
     macos = PYTHONS if event in FULL_EVENTS else (MACOS_DEFAULT_PYTHON,)
     cells += [("macos-latest", version) for version in macos]
-    return [{"os": os, "python-version": version} for os, version in cells]
+    # pythonnet (the pywebview Windows backend) has no 3.14 wheel.
+    cells += [("windows-latest", "3.12")]
+    cells += [("ubuntu-latest", version) for version in PYTHONS if version != "3.13"]
+    return [
+        {"os": os, "python-version": version, "part": f"{part}-of-{PARTS[os]}"}
+        for os, version in cells
+        for part in range(1, PARTS[os] + 1)
+    ]
 
 
 def shell_systems(event: str, changed: list[str] | None) -> list[str]:

@@ -82,7 +82,7 @@ class Pages:
         page = self._page
         if page is None:
             return 0
-        beside = page.beside if page is self.graph else page.frame.beside
+        beside = page.beside if isinstance(page, GraphPage) else page.frame.beside
         return beside(columns)
 
     @property
@@ -101,7 +101,7 @@ class Pages:
         page = self._page
         if page is None or not page.owns(ev.id):
             return False
-        if page is self.graph:
+        if isinstance(page, GraphPage):
             page.handle(ev)
         elif ev.kind == "select":
             page.picked(ev.id, str(ev.value or ""))
