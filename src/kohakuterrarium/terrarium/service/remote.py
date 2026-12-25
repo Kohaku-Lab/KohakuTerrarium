@@ -27,7 +27,7 @@ engine over the wire is a destructive operation that belongs in
 explicit admin tooling, not the standard service surface.
 """
 
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncIterator
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -99,6 +99,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_connection_result,
     unpack_creature_info,
     unpack_disconnection_result,
+    is_known_kind,
     unpack_engine_event,
     unpack_graph_topology,
     unpack_topology_delta,
@@ -926,8 +927,10 @@ class RemoteTerrariumService(
         )
         return unpack_channel_info(body["channel"])
 
-    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
-        body = {"graph_id": graph_id, "name": old, "new_name": new}
+    async def rename_channel(
+        self, graph_id: str, old: str, new: str, *, across: bool = False
+    ) -> str:
+        body = {"graph_id": graph_id, "name": old, "new_name": new, "across": across}
         answer = await self._req("rename_channel", body)
         error = answer.get("error")
         if error and error.get("kind") == "conflict" and error.get("code"):
@@ -1126,34 +1129,33 @@ class RemoteTerrariumService(
         self,
         filter: EventFilter | None,
     ) -> AsyncIterator[EngineEvent]:
-        async with await self._open_events(filter) as rs:
-            async for frame in rs:
-                if (packed := frame.get("event")) is None:
-                    continue
-                event = unpack_engine_event(packed)
-                if event is not None and (filter is None or filter.matches(event)):
-                    yield event
-
-    async def _open_events(self, filter: EventFilter | None) -> RemoteStream:
-        """The events of the worker; all of them when it does not know a kind asked for."""
-
-        def open_with(wanted: EventFilter | None) -> Awaitable[RemoteStream]:
-            return RemoteStream.open(
-                demux=self._demux,
-                sender=self._sender,
-                target_node=self._target_node,
-                start_namespace="terrarium.events",
-                start_type="start_subscribe",
-                body={"filter": pack_event_filter(wanted)},
-                timeout=self._timeout,
-            )
-
+        """The events of the machine; between two versions of KT those that both know."""
         try:
-            return await open_with(filter)
+            stream = await self._open_subscription(filter)
         except RemoteStreamError as exc:
             if exc.kind != "invalid" or filter is None or filter.kinds is None:
                 raise
-            return await open_with(replace(filter, kinds=None))
+            # An older KT refuses a filter that names a kind it does not know.
+            stream = await self._open_subscription(replace(filter, kinds=None))
+        async with stream as rs:
+            async for frame in rs:
+                ev = frame.get("event")
+                if ev is None or not is_known_kind(ev["kind"]):
+                    continue
+                event = unpack_engine_event(ev)
+                if filter is None or filter.matches(event):
+                    yield event
+
+    async def _open_subscription(self, filter: EventFilter | None) -> RemoteStream:
+        return await RemoteStream.open(
+            demux=self._demux,
+            sender=self._sender,
+            target_node=self._target_node,
+            start_namespace="terrarium.events",
+            start_type="start_subscribe",
+            body={"filter": pack_event_filter(filter)},
+            timeout=self._timeout,
+        )
 
     # ------------------------------------------------------------------
     # Internal

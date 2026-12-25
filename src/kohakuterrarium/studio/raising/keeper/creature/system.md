@@ -82,6 +82,7 @@ subagents: [explore]
 triggers:                           # it wakes by itself
   - type: schedule
     options: { daily_at: "16:00" }  # or every_minutes: 30; for seconds, type: timer
+    # on certain days only: { daily_at: "09:00", days: [mon, thu] } or days: [5, last]
     prompt: It is four o'clock. Say which tea fits the day.
 ```
 

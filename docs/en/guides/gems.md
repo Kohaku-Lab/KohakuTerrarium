@@ -22,8 +22,8 @@ kt gems open Ruby
 A Gems sees every session and every project of your KT, new ones too, and can read
 files anywhere on this machine. You need not name a folder. To have it look somewhere
 first, ask it to pay special attention: `--folder ~/code/project`, or
-**Pay special attention to** on its page. Each wake is told which files were written
-there since the last one. It still sees everything else. When accounts
+**Pay special attention to** on its page. At its own times it is told what was committed
+and written in each of your projects since it looked last; those folders come first. When accounts
 are on, a Gems sees the sessions of its account and the files that account may open.
 
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it

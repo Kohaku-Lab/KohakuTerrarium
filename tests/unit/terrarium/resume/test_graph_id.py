@@ -97,12 +97,12 @@ async def test_resume_takes_the_io_of_add_creature(
     # A recipe member never reads the terminal, as when the recipe is applied.
     reads = reads and "recipe" not in request.node.callspec.id
     options = {} if io is None else {"io": io}
-    engine = await Terrarium.resume(saved, llm=ScriptedLLM(["resumed"]), **options)
+    engine = await Terrarium.resume(saved, llm=ScriptedLLM(["back again"]), **options)
     async with engine:
         [creature] = engine.list_creatures()
         assert isinstance(creature.agent.input, NoneInput) is not reads
         assert (await creature.run("after", timeout=5)).ok
-    assert capsys.readouterr().out.count("resumed") == prints
+    assert capsys.readouterr().out.count("back again") == prints
 
     with pytest.raises(ValueError, match="io= must be"):
         await Terrarium.resume(saved, io="loud")

@@ -312,13 +312,12 @@ def pack_engine_event(e: EngineEvent) -> dict[str, Any]:
     }
 
 
-_KINDS = frozenset(kind.value for kind in EventKind)
+def is_known_kind(kind: str) -> bool:
+    """Whether this KT knows a kind of event that another one names."""
+    return kind in EventKind._value2member_map_
 
 
-def unpack_engine_event(d: dict[str, Any]) -> EngineEvent | None:
-    """The event, None for a kind that only a newer KT knows."""
-    if d["kind"] not in _KINDS:
-        return None
+def unpack_engine_event(d: dict[str, Any]) -> EngineEvent:
     return EngineEvent(
         kind=EventKind(d["kind"]),
         creature_id=d.get("creature_id"),
@@ -341,7 +340,6 @@ def pack_event_filter(f: EventFilter | None) -> dict[str, Any] | None:
 
 
 def unpack_event_filter(d: dict[str, Any] | None) -> EventFilter | None:
-    """The filter without the kinds that only a newer KT knows."""
     if d is None:
         return None
     kinds = d.get("kinds")
@@ -350,7 +348,7 @@ def unpack_event_filter(d: dict[str, Any] | None) -> EventFilter | None:
     channels = d.get("channels")
     return EventFilter(
         kinds=(
-            {EventKind(v) for v in _KINDS.intersection(kinds)}
+            {EventKind(v) for v in kinds if is_known_kind(v)}
             if kinds is not None
             else None
         ),
@@ -578,6 +576,7 @@ __all__ = [
     "unpack_creature_build_input",
     "unpack_creature_info",
     "unpack_disconnection_result",
+    "is_known_kind",
     "unpack_engine_event",
     "unpack_event_filter",
     "unpack_graph_topology",
