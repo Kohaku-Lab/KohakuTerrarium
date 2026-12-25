@@ -223,7 +223,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "하위 에이전트",
         "Sub-Agents",
     ),
-    "skills": ("技能", "技能", "スキル", "스킬", "Skills"),
+    "skills": ("skill", "技能", "スキル", "스킬", "Skills"),
     "io": ("輸入與輸出", "输入与输出", "入出力", "입출력", "Ein- und Ausgabe"),
     "commands": ("指令", "命令", "コマンド", "명령", "Befehle"),
     "user_commands": (

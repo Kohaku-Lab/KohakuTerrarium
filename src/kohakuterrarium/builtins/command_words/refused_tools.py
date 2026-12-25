@@ -232,7 +232,7 @@ _WORDS = {
         "Unter der Adresse von {service} antwortet kein MCP-Server",
     ),
     TITLES["repository"]: (
-        "{service} 沒有這個儲存庫，或它是私人的",
+        "{service} 沒有這個 repository，或它是私人的",
         "{service} 没有这个仓库，或它是私有的",
         "{service} にそのリポジトリはないか、非公開です",
         "{service}에 그런 저장소가 없거나 비공개입니다",

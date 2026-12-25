@@ -265,7 +265,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Eingabe oder Ausgabe",
     ),
     "command": ("指令", "命令", "コマンド", "명령", "Befehl"),
-    "skill": ("技能", "技能", "スキル", "스킬", "Skill"),
+    "skill": ("skill", "技能", "スキル", "스킬", "Skill"),
     "slash command": (
         "斜線指令",
         "斜杠命令",

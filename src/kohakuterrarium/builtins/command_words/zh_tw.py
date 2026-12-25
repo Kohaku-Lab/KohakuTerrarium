@@ -66,7 +66,7 @@ WORDS = {
     "Open the interactive settings overlay (keys, providers, models, MCP)": (
         "打開設定面板（金鑰、供應商、模型、MCP）"
     ),
-    "List / enable / disable / show procedural skills": "列出／啟用／停用／查看技能",
+    "List / enable / disable / show procedural skills": "列出／啟用／停用／查看 skill",
     "Spawn a new creature from a recipe (privileged focus only)": (
         "照配方開一隻新生物（目前這隻要是特權生物）"
     ),
@@ -389,21 +389,21 @@ WORDS = {
     "Tool: {name}": "工具：{name}",
     "(no editable options)": "（沒有可改的選項）",
     # /skill
-    "This creature cannot use skills.": "這隻生物不能使用技能。",
+    "This creature cannot use skills.": "這隻生物不能使用 skill。",
     "Unknown /skill subcommand: {name!r}. Use list / enable / disable / toggle / show.": (
         "/skill 沒有這個子指令：{name!r}。可用：list / enable / disable / toggle / show。"
     ),
     "No procedural skills discovered.\nDrop a SKILL.md under .kt/skills/<name>/ or ~/.kohakuterrarium/skills/<name>/ to get started.": (
-        "沒有找到技能。\n把 SKILL.md 放到 .kt/skills/<name>/ 或 ~/.kohakuterrarium/skills/<name>/ 就能開始。"
+        "沒有找到 skill。\n把 SKILL.md 放到 .kt/skills/<name>/ 或 ~/.kohakuterrarium/skills/<name>/ 就能開始。"
     ),
     "(hidden)": "（隱藏）",
     "Toggle with /skill enable|disable|toggle <name>. Show body with /skill show <name>.": (
         "用 /skill enable|disable|toggle <name> 切換，用 /skill show <name> 看內容。"
     ),
-    "Skills": "技能",
-    "Unknown skill: {name}": "沒有這個技能：{name}",
-    "Skill '{name}' enabled.": "已啟用技能「{name}」。",
-    "Skill '{name}' disabled.": "已停用技能「{name}」。",
+    "Skills": "skill",
+    "Unknown skill: {name}": "沒有這個 skill：{name}",
+    "Skill '{name}' enabled.": "已啟用 skill「{name}」。",
+    "Skill '{name}' disabled.": "已停用 skill「{name}」。",
     "Origin": "來源",
     "Description": "說明",
     "Paths": "路徑",
