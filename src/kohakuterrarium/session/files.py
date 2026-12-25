@@ -13,7 +13,7 @@ import os
 import re
 from pathlib import Path
 
-from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.file.look import file_key, once
 from kohakuterrarium.utils.file.versioned import lasting_path, version_in_name
 
 _FIRST_WITH_DASH = 4
@@ -48,16 +48,20 @@ def is_session_database(name: str) -> bool:
     return not name.lower().endswith(".kt") and _DATABASE_RE.search(name) is not None
 
 
-def normalize_session_stem(path: Path) -> str:
+def normalize_session_stem(path: str | Path) -> str:
     """Return the logical session name without format or legacy suffixes."""
-    name = path.name
+    return stem_of_name(os.path.basename(path))
+
+
+def stem_of_name(name: str) -> str:
+    """:func:`normalize_session_stem` of a file name without a folder."""
     if name.endswith(".kohakutr"):
         return name[: -len(".kohakutr")]
     if name.endswith(".kt"):
         return name[: -len(".kt")]
     if found := re.search(r"\.(?:kohakutr|kt)[.-]v", name):
         return name[: found.start()]
-    return path.stem
+    return os.path.splitext(name)[0]
 
 
 def session_key(path: str | Path) -> str:
@@ -78,6 +82,10 @@ def name_with_version(name: str, version: int) -> str:
 
 def changed_at(path: Path) -> float:
     """When the session at ``path`` was last written to, also by who has it open now."""
+    return once(("changed", str(path)), lambda: _changed_at(path))
+
+
+def _changed_at(path: Path) -> float:
     best = path.stat().st_mtime
     try:
         beside = os.stat(f"{path}-wal")
@@ -88,14 +96,26 @@ def changed_at(path: Path) -> float:
 
 def newest_sessions(folder: Path) -> list[Path]:
     """The file in use of every session in ``folder``, the last changed one first."""
-    found: dict[str, Path] = {}
-    for path in folder.iterdir():
-        if not is_session_file_name(path.name) or not path.is_file():
+    with os.scandir(folder) as entries:
+        listed = {entry.name: entry for entry in entries}
+    found: dict[str, str] = {}
+    for name, entry in listed.items():
+        if not is_session_file_name(name) or not entry.is_file():
             continue
-        known = found.setdefault(lasting_path(path), path)
-        if version_in_name(path) > version_in_name(known):
-            found[lasting_path(path)] = path
-    return sorted(found.values(), key=changed_at, reverse=True)
+        known = found.setdefault(lasting_path(name), name)
+        if version_in_name(name) > version_in_name(known):
+            found[lasting_path(name)] = name
+    changed: dict[Path, float] = {}
+    for name in found.values():
+        path = folder / name
+        # The folder knows the time of a file that nobody has open.
+        told = None if f"{name}-wal" in listed else listed[name].stat().st_mtime
+        changed[path] = (
+            changed_at(path)
+            if told is None
+            else once(("changed", str(path)), lambda told=told: told)
+        )
+    return sorted(changed, key=changed.get, reverse=True)
 
 
 __all__ = [
@@ -108,5 +128,6 @@ __all__ = [
     "normalize_session_stem",
     "same_session",
     "session_key",
+    "stem_of_name",
     "version_in_name",
 ]

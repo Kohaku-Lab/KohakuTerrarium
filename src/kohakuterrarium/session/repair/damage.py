@@ -49,10 +49,10 @@ def damage_of(path: Path) -> str:
     return known[1]
 
 
-def known_damage(path: Path) -> str:
+def known_damage(path: str | Path) -> str:
     """The damage already found in a file as it is now, or ""; reads nothing of it."""
     known = _known.get(str(path))
-    return known[1] if known is not None and known[0] == file_mark(path) else ""
+    return known[1] if known and known[0] == file_mark(Path(path)) else ""
 
 
 def _can_be_mended(path: Path) -> bool:
