@@ -15,8 +15,9 @@ WAYS = ("creature", "gem")
 @dataclass(frozen=True)
 class Lesson:
     """``after`` says what somebody can do after it. ``needs`` is what has to be there
-    first: ``model``, ``session``, ``two`` (creatures in one session), ``pearl``, or
-    ``host`` (only who runs this KT has the page). ``phone`` has the steps there when they
+    first: ``model``, ``session``, ``two`` (creatures in one session), ``pearl``,
+    ``host`` (only who runs this KT has the page), or ``app`` (KT itself runs on a phone).
+    ``phone`` has the steps there when they
     are others, None when a phone does not have it."""
 
     id: str

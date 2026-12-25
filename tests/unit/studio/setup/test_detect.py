@@ -187,17 +187,20 @@ async def test_servers_that_never_finish_cost_the_time_of_one(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("printed", "group", "detail"),
+    ("printed", "group", "detail", "profile"),
     [
-        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail"),
-        ('{"loggedIn": false}', "other", "signed_out"),
-        ("not json", "found", "unknown"),
-        (None, "other", "absent"),
+        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail", ""),
+        ('{"loggedIn": true, "email": "me@example.com"}', "found", "detail", "mobile"),
+        ('{"loggedIn": false}', "other", "signed_out", ""),
+        ("not json", "found", "unknown", ""),
+        (None, "other", "absent", ""),
     ],
 )
 async def test_claude_code_itself_says_whether_it_is_signed_in(
-    monkeypatch, printed, group, detail
+    monkeypatch, printed, group, detail, profile
 ):
+    monkeypatch.setenv("KT_PROFILE", profile)
+
     def which(name):
         return "/bin/claude" if name == "claude" and printed else None
 

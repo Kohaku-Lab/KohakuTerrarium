@@ -266,8 +266,9 @@ ENTRIES = (
     setting(
         "remote",
         "ways",
-        "Use this KT in the browser of a phone or another computer; the creatures stay "
-        "here. Opens an address, a QR code pairs.",
+        "Use this KT in the browser or the KT app of a phone, or on another computer; the "
+        "creatures stay here. Opens an address, a QR code pairs. In the app of a phone it "
+        "also says whether KT runs there or on a computer, and changes that.",
         _outside,
         "use-from-outside",
         matters_in=("laboratory", "concepts/laboratory"),
@@ -281,7 +282,7 @@ ENTRIES = (
             "cloudflare",
             "ngrok",
         ),
-        cards=("pairing", "own-phone", "own-phones"),
+        cards=("app-place", "pairing", "own-phone", "own-phones"),
         by_user=ACCESS,
     ),
     setting(
