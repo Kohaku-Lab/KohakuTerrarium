@@ -1590,7 +1590,8 @@ class SessionMirrorWriter:
                 and session_id not in self._late
                 and not self.path_of(session_id).exists()
             )
-            if gone or self._opens(session_id):
+            says_nothing = not isinstance(body.get("meta"), dict)
+            if says_nothing or gone or self._opens(session_id):
                 self._apply_meta(session_id, body, msg.sender_node)
             else:
                 self._late.keep(session_id, "meta", (body, msg.sender_node))
