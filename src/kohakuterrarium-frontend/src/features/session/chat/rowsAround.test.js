@@ -53,7 +53,8 @@ afterEach(() => {
   delete Element.prototype.scrollIntoView
 })
 
-it("keeps a reader far up at their row, with only the rows around it, and leads to every other one", async () => {
+/** 500 messages in a view, and what a reader does there. */
+function open({ fewRows = false } = {}) {
   const message = (i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m ${i}` })
   const all = Array.from({ length: 500 }, (_, i) => message(i))
   const chat = reactive({
@@ -73,6 +74,7 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
           chat,
           tabKey: computed(() => tab.value),
           instanceId: ref("i1"),
+          fewRows,
         })
         return () =>
           h("div", { class: "view" }, [
@@ -107,6 +109,11 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
       await pass(40)
     }
   }
+  return { chat, el, inView, message, mounted, pass, scroll, tab, viewport, wrapper }
+}
+
+it("keeps a reader far up at their row, with only the rows around it, and leads to every other one", async () => {
+  const { chat, el, inView, message, mounted, pass, scroll, tab, viewport, wrapper } = open()
   await pass()
   expect(mounted().at(-1)).toBe(499)
 
@@ -145,5 +152,39 @@ it("keeps a reader far up at their row, with only the rows around it, and leads 
   expect(mounted().at(-1)).toBe(500)
   expect(viewport.isNearBottom.value).toBe(true)
   expect(el.scrollTop).toBe(el.scrollHeight - VIEW)
+
+  // Who rests a little above the end gets no endless page from those who go on writing.
+  await scroll(-900, 1)
+  await pass()
+  const resting = inView()
+  for (let i = 501; i < 1100; i += 1) {
+    chat.messagesByTab.long.push(message(i))
+    if (i % 25 === 0) await pass(1000)
+  }
+  await pass()
+  expect(inView()).toBe(resting)
+  expect(rows(el).length).toBeLessThan(350)
+  await scroll(300, 20)
+  expect(Number(inView().slice(1))).toBe(Number(resting.slice(1)) + 60)
+  wrapper.unmount()
+})
+
+it("keeps few rows ready in one of many views, and has the others when they are read", async () => {
+  const { chat, el, inView, message, mounted, pass, scroll, wrapper } = open({ fewRows: true })
+  await pass()
+  for (let i = 500; i < 700; i += 1) {
+    chat.messagesByTab.long.push(message(i))
+    if (i % 25 === 0) await pass(1000)
+  }
+  await pass()
+  expect(mounted().at(-1)).toBe(699)
+  expect(rows(el).length).toBeLessThan(60)
+
+  const from = Number(inView().slice(1))
+  await scroll(-300, 60)
+  await pass()
+  expect(Number(inView().slice(1))).toBe(from - 180)
+  expect(mounted()).toEqual(mounted().map((_, i) => mounted()[0] + i))
+  expect(rows(el).length).toBeLessThan(100)
   wrapper.unmount()
 })

@@ -294,6 +294,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    before = await ask("memory.earlier", creature_id=alice, name="tea")
+    assert before == {"texts": []}
     await ask("memory.take_over", creature_id=alice, folder=str(root / "before"))
     assert "No kept notes" in script.answers[-1][1]
     shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}

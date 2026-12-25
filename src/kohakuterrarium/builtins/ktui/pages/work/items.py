@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.builtins.ktui.format import clock, one_line, waited
-from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
+from kohakuterrarium.builtins.ktui.pages.work.memory import day_of, notes_in
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
@@ -166,7 +166,7 @@ def memory(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=one_line(note["name"], 60),
             about=one_line(note["text"], 120),
-            kind=entry.view.name if several else "",
+            kind=" ".join(filter(None, (several and entry.view.name, day_of(note)))),
             action=f"note:{cid}:{note['name']}",
             icon="≡",
         )
@@ -185,6 +185,7 @@ def shared_memory(shell: "KtuiShell", place: str) -> list[Entry]:
                 row = Entry(
                     name=one_line(note["name"], 60),
                     about=one_line(note["text"], 120),
+                    kind=day_of(note),
                     action=f"{place}:{cid}:{note['name']}",
                     icon="≡",
                 )
