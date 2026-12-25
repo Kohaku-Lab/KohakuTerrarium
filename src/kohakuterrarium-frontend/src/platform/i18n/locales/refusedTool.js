@@ -16,6 +16,8 @@ export default {
       "Check the address of the proxy, or ask whoever runs the network to allow the connection.",
     "chat.refusedTool.proxy_sign_in":
       "Put them into its address, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, and start KT again.",
+    "chat.refusedTool.not_allowed":
+      "It shows a page of its own instead. Ask whoever runs the network to allow the address.",
     "chat.refusedTool.model": "Choose another model.",
     "chat.refusedTool.content": "Ask for something else.",
     "chat.refusedTool.size": "Give it less at once.",
@@ -48,6 +50,7 @@ export default {
     "chat.refusedTool.proxy": "檢查代理的位址，或請管理網路的人放行這個連線。",
     "chat.refusedTool.proxy_sign_in":
       "把它們寫進代理的位址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新啟動 KT。",
+    "chat.refusedTool.not_allowed": "它改為顯示自己的頁面。請管理網路的人放行這個位址。",
     "chat.refusedTool.model": "換一個模型。",
     "chat.refusedTool.content": "換一個要求。",
     "chat.refusedTool.size": "一次少給一點。",
@@ -80,6 +83,7 @@ export default {
     "chat.refusedTool.proxy": "检查代理的地址，或请管理网络的人放行这个连接。",
     "chat.refusedTool.proxy_sign_in":
       "把它们写进代理的地址，HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT，再重新启动 KT。",
+    "chat.refusedTool.not_allowed": "它改为显示自己的页面。请管理网络的人放行这个地址。",
     "chat.refusedTool.model": "换一个模型。",
     "chat.refusedTool.content": "换一个要求。",
     "chat.refusedTool.size": "一次少给一点。",
@@ -113,6 +117,8 @@ export default {
       "プロキシのアドレスを確かめるか、ネットワークの管理者に接続の許可を頼んでください。",
     "chat.refusedTool.proxy_sign_in":
       "プロキシのアドレスに入れて (HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT)、KT を起動し直してください。",
+    "chat.refusedTool.not_allowed":
+      "代わりに独自のページを返しています。ネットワークの管理者に、このアドレスの許可を頼んでください。",
     "chat.refusedTool.model": "別のモデルを選んでください。",
     "chat.refusedTool.content": "別の内容を頼んでください。",
     "chat.refusedTool.size": "一度に渡す量を減らしてください。",
@@ -146,6 +152,8 @@ export default {
       "프록시 주소를 확인하거나 네트워크 관리자에게 연결을 허용해 달라고 하세요.",
     "chat.refusedTool.proxy_sign_in":
       "프록시 주소에 넣고(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT) KT를 다시 시작하세요.",
+    "chat.refusedTool.not_allowed":
+      "대신 자체 페이지를 보여 줍니다. 네트워크 관리자에게 이 주소를 허용해 달라고 하세요.",
     "chat.refusedTool.model": "다른 모델을 고르세요.",
     "chat.refusedTool.content": "다른 내용을 부탁하세요.",
     "chat.refusedTool.size": "한 번에 주는 양을 줄이세요.",
@@ -179,6 +187,8 @@ export default {
       "Prüfe die Adresse des Proxys, oder bitte die Verwaltung des Netzes, die Verbindung zu erlauben.",
     "chat.refusedTool.proxy_sign_in":
       "Schreibe sie in seine Adresse, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und starte KT neu.",
+    "chat.refusedTool.not_allowed":
+      "Es zeigt stattdessen eine eigene Seite. Bitte die Verwaltung des Netzes, die Adresse zu erlauben.",
     "chat.refusedTool.model": "Wähle ein anderes Modell.",
     "chat.refusedTool.content": "Bitte um etwas anderes.",
     "chat.refusedTool.size": "Gib ihm weniger auf einmal.",

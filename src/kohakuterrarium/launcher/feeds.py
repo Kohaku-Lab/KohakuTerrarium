@@ -80,7 +80,7 @@ def current_py_abi_tag() -> str:
     return f"{impl}{major}{minor}"
 
 
-def _channel_manifest_url(settings: AppSettings) -> str:
+def manifest_url(settings: AppSettings) -> str:
     """Return the configured channel manifest URL or reject an invalid feed."""
     feed = settings.feed
     channel = settings.channel
@@ -149,7 +149,7 @@ def fetch_manifest(settings: AppSettings, *, force_refresh: bool = False) -> dic
     ``force_refresh`` bypasses cached content and validators.
     """
     log = get_logger()
-    url = _channel_manifest_url(settings)
+    url = manifest_url(settings)
     channel = settings.channel
     cached = None if force_refresh else _read_cached_manifest(channel)
     meta = _read_etag_meta(channel) if not force_refresh else {}
@@ -316,6 +316,7 @@ __all__ = [
     "current_platform_tag",
     "current_py_abi_tag",
     "fetch_manifest",
+    "manifest_url",
     "newest_version",
     "pick_target",
     "resolve_feed",

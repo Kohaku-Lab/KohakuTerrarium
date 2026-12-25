@@ -1,6 +1,7 @@
 """The launcher's requests, with nothing but Python itself."""
 
 import http.client
+import io
 import socket
 import ssl
 import urllib.error
@@ -9,8 +10,9 @@ from functools import partial
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from kohakuterrarium.launcher.outside.filters import may_be_a_filter, shown_instead
 from kohakuterrarium.launcher.outside.proxies import proxy_for
-from kohakuterrarium.launcher.outside.told import Way, why
+from kohakuterrarium.launcher.outside.told import NOT_ALLOWED, Way, why
 from kohakuterrarium.launcher.outside.trust import trusted
 from kohakuterrarium.launcher.outside.waiting import CONNECT_S, for_each_address
 
@@ -88,7 +90,7 @@ def opened(request: urllib.request.Request, *, timeout: float) -> Any:
     """The answer to ``request``; ``timeout`` is the longest silence in seconds.
 
     Raises:
-        NotReachedError: nobody answered.
+        NotReachedError: nobody answered, or a filter in place of the address.
         urllib.error.HTTPError: the answer says no.
     """
     proxy = proxy_for(request.full_url)
@@ -102,7 +104,15 @@ def opened(request: urllib.request.Request, *, timeout: float) -> Any:
     except urllib.error.HTTPError as error:
         if error.code == 407 and proxy:
             raise NotReachedError(why(error, request.full_url, proxy)) from error
-        raise
+        if not may_be_a_filter(error.code, error.headers):
+            raise
+        page = error.read()
+        if came := shown_instead(page.decode(errors="replace")):
+            host = urlsplit(request.full_url).hostname or ""
+            raise NotReachedError(Way(NOT_ALLOWED, host, said=came)) from error
+        raise urllib.error.HTTPError(
+            error.url, error.code, error.msg, error.headers, io.BytesIO(page)
+        ) from error
     except (OSError, http.client.HTTPException) as error:
         raise NotReachedError(why(error, request.full_url, proxy)) from error
 

@@ -788,6 +788,7 @@ class RemoteTerrariumService(
         is_operator: bool = False,
         folders: OpenFolders | None = None,
         language: str = DEFAULT,
+        typed: str = "",
     ) -> dict[str, Any]:
         # Args is conventionally a string; accept dict for forward compatibility.
         # The host-authorized principal/operator travel over the trusted
@@ -803,6 +804,7 @@ class RemoteTerrariumService(
                     "is_operator": is_operator,
                     "folders": asdict(folders) if folders is not None else None,
                     "language": language,
+                    "typed": typed,
                 },
             )
         )

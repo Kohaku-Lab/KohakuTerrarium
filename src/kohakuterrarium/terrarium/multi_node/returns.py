@@ -44,6 +44,7 @@ class GraphReturn:
     asking: frozenset[Place] = frozenset()
     given_up: frozenset[Place] = frozenset()
     failed: Mapping[Place, FailedReturn] = field(default_factory=dict)
+    had: Mapping[Place, tuple["CreatureInfo", ...]] = field(default_factory=dict)
 
 
 class Returns:
@@ -146,6 +147,13 @@ class Returns:
         for place in [one for one in self._places() if one[1] in graph_ids]:
             self._drop(place)
 
+    def begin(self, place: Place) -> None:
+        """A graph starts again at ``place``: only what it had is known until it runs."""
+        had = self.had.get(place)
+        self.settle_graphs({place[1]})
+        if had is not None:
+            self.had[place] = had
+
     def of(self, graph_id: str) -> GraphReturn:
         """What is known of one graph now."""
         return GraphReturn(
@@ -153,6 +161,7 @@ class Returns:
             frozenset(one for one in self.asking if one[1] == graph_id),
             frozenset(one for one in self.given_up if one[1] == graph_id),
             {one: why for one, why in self.failed.items() if one[1] == graph_id},
+            {one: had for one, had in self.had.items() if one[1] == graph_id},
         )
 
     def put_back(self, held: GraphReturn) -> None:
@@ -160,6 +169,7 @@ class Returns:
         self.cut_off |= held.cut_off
         self.asking |= held.asking
         self.given_up |= held.given_up
+        self.had = {**held.had, **self.had}
         failed = {**held.failed, **self.failed}
         self.failed = {o: why for o, why in failed.items() if o not in self.given_up}
 

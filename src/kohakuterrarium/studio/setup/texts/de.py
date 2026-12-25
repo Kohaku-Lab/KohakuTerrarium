@@ -96,6 +96,8 @@ TEXTS: dict[str, str] = {
     "problem.proxy_sign_in.cause": "KT erreicht {host} über diesen Proxy.",
     "problem.proxy_refused.title": "Der Proxy {proxy} lässt KT nicht durch",
     "problem.proxy_refused.cause": "Vielleicht läuft er nicht, oder er erlaubt {host} nicht.",
+    "problem.not_allowed.title": "Dieses Netz lässt KT nicht zu {host}",
+    "problem.not_allowed.cause": "Es zeigt stattdessen eine eigene Seite. Bitte die Verwaltung des Netzes, {address} zu erlauben.",
     "problem.tls.title": "Der Verbindung zu {host} wird nicht vertraut",
     "problem.tls.cause": "Firmennetze ersetzen Zertifikate oft durch eigene.",
     "problem.server_down.title": "Unter {host} antwortet nichts",
