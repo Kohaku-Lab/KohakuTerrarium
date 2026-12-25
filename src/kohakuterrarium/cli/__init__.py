@@ -7,6 +7,7 @@ from collections.abc import Callable
 from functools import partial
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
+from kohakuterrarium.cli.first_use import note_first_use
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
@@ -75,6 +76,7 @@ def _show_version(verbose: bool) -> int:
 def _start() -> int:
     """``kt`` alone."""
     trust_as_the_system_does()
+    note_first_use()
     mark_startup("dispatch_selected", surface="ktui", command="start")
     import_numpy()
     ready_libraries()
@@ -109,6 +111,8 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _run_ready(args: argparse.Namespace) -> int:
+    if args.command != "uninstall":
+        note_first_use()
     note_place()
     if args.command in RUNS_CREATURES:
         import_numpy()

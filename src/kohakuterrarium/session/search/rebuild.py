@@ -18,12 +18,12 @@ from kohakuterrarium.session.search.blocks import extract_blocks
 from kohakuterrarium.session.search.embedding import (
     NullEmbedder,
     create_embedder,
+    model_beside,
 )
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.index_files import (
     index_file,
     index_files,
-    model_of,
     remove_index,
 )
 from kohakuterrarium.session.search.source_events import sourced_events
@@ -214,9 +214,11 @@ def _check_events(store, names) -> int:
 
 
 def _resolve_embedder(store, provider, model, dimensions):
-    saved = model_of(store.path) or store.state.get("embedding_config")
-    if isinstance(saved, dict) and not may_search_with(store, saved):
-        saved = None
+    saved = model_beside(store)
+    if saved is None:
+        saved = store.state.get("embedding_config")
+        if isinstance(saved, dict) and not may_search_with(store, saved):
+            saved = None
     config = dict(saved) if isinstance(saved, dict) else {}
     for key, value in (
         ("provider", provider),

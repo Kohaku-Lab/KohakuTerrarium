@@ -62,8 +62,8 @@ def put_back(config: dict[str, Any], left: Iterable[Left]) -> dict[str, Any]:
                 if not now.get("module"):
                     named = {k: v for k, v in now.items() if k == "named_outputs"}
                     saved[key] = {**one.entry, **named}
-            case ("history", "embedding"):
-                saved["history"] = {"embedding": one.entry, **(saved["history"] or {})}
+            case ("history" | "memory" as key, "embedding"):
+                saved[key] = {"embedding": one.entry, **(saved.get(key) or {})}
             case (key,) if key == MODEL:
                 if not saved.get("base_url") and not saved.get("api_key_env"):
                     said = {k: v for k, v in one.entry.items() if not saved.get(k)}
@@ -99,9 +99,8 @@ def _without(config: Mapping[str, Any], places: list[At]) -> dict[str, Any]:
                 kept["output"] = {
                     "named_outputs": kept["output"].get("named_outputs") or {}
                 }
-            case ("history", "embedding"):
-                history = kept["history"]
-                kept["history"] = {k: v for k, v in history.items() if k != "embedding"}
+            case ("history" | "memory" as key, "embedding"):
+                kept[key] = {k: v for k, v in kept[key].items() if k != "embedding"}
             case (key,) if key == MODEL:
                 for name in MODEL_KEYS:
                     kept.pop(name, None)

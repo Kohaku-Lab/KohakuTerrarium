@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.foreign.left_out import LeftOut
-from kohakuterrarium.core.config.foreign.parts import folder_part
+from kohakuterrarium.core.config.foreign.parts import folder_part, recipe_part
 from kohakuterrarium.core.config.foreign.sifting import Left, sift
 from kohakuterrarium.core.config.secrets.fields import Place
 from kohakuterrarium.core.config.secrets.home import filled_config
@@ -25,6 +25,9 @@ from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dirs
 from kohakuterrarium.utils.file.scope import share_of
 from kohakuterrarium.utils.limits import current_limits
+
+# The label in a manifest of a creature whose config is not in the session.
+CONFIG = "config"
 
 
 @dataclass(frozen=True)
@@ -75,8 +78,24 @@ def readable(source: str | None) -> str:
     Inside of :func:`building_known`; to read such a file would sign in there.
     """
     known = _building.get()
-    unknown = known is not None and not known.whole
-    return "" if not source or (unknown and share_of(source)) else source
+    if not source or known is None or not share_of(source):
+        return source or ""
+    return source if known.has(recipe_part(source)) else ""
+
+
+def unread_sources(meta: Mapping[str, Any]) -> list[str]:
+    """The files on another computer that creatures of a session wait to be read from."""
+    manifest = meta.get(MANIFEST_KEY)
+    if not isinstance(manifest, Mapping):
+        source = str(meta.get("config_path") or "")
+        waits = not meta.get("config_snapshot") and share_of(source)
+        return [source] if waits else []
+    found = (
+        str(one.get("source_ref") or "")
+        for one in manifest.get("creatures") or ()
+        if isinstance(one, Mapping) and CONFIG in (one.get("injected_runtime") or ())
+    )
+    return [source for source in dict.fromkeys(found) if share_of(source)]
 
 
 def built_known() -> Known:
@@ -178,6 +197,7 @@ def _shared_folders(meta: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
 
 __all__ = [
     "Asked",
+    "CONFIG",
     "building_known",
     "built_known",
     "folder_here",
@@ -189,4 +209,5 @@ __all__ = [
     "sifted_snapshot",
     "stand_in_folder",
     "unread_folders",
+    "unread_sources",
 ]

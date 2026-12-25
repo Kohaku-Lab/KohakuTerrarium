@@ -30,6 +30,7 @@ from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta, TopologyState
+from kohakuterrarium.terrarium.session.facts.facts import Facts
 from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
     partial_path,
@@ -117,6 +118,12 @@ class PreparedCopies:
     retired: list[Callable[[], None]] = field(default_factory=list)
     # The record keys the copies write under other names, by source graph.
     renames: KeyChanges = field(default_factory=dict)
+    # What each file of the change says of itself, by its store.
+    facts: dict[SessionStore, Facts] = field(default_factory=dict)
+
+    def facts_of(self, store: SessionStore) -> Facts:
+        """What the change writes of ``store`` as a whole."""
+        return self.facts.setdefault(store, Facts(store))
 
     def claim(
         self,

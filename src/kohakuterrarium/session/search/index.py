@@ -14,6 +14,7 @@ import numpy as np
 
 from kohakuterrarium.core.config.secrets.home import hidden_options
 from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.own.parts import search_seals
 from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 from kohakuterrarium.session.search.blocks import (
     Block,
@@ -214,10 +215,13 @@ class HistoryIndex:
         """Have later searches use these settings; those that name no model are not kept."""
         settings = {key: value for key, value in settings.items() if value}
         settings = hidden_options(settings)
-        if settings.get("provider") in (None, "auto", "none") or settings == self.model:
+        if settings.get("provider") in (None, "auto", "none"):
             return
+        if settings == self.model and self._vectors.seals is not None:
+            return
+        seals = search_seals(self._inside or self._path, settings)
         with self._writing:
-            self._vectors.model = settings
+            self._vectors.made_with(settings, seals)
 
     def _space(self) -> dict | None:
         """The vectors of the attached model, else of the one used last."""

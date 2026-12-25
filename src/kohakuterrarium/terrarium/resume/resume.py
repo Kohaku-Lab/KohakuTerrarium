@@ -76,7 +76,10 @@ from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.graph.attendance import forget_attendance
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.resume.later import left_for_later, wait_again
-from kohakuterrarium.terrarium.resume.lost_manifest import rebuild_lost_manifest
+from kohakuterrarium.terrarium.resume.lost_manifest import (
+    read_unread_recipe,
+    rebuild_lost_manifest,
+)
 from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
@@ -316,6 +319,11 @@ async def resume_into_engine(
     known = await asyncio.to_thread(known_of, path, meta, asked)
     if raw_manifest is None and await rebuild_lost_manifest(path, meta, known):
         path = await asyncio.to_thread(resolve_resume_path, path)
+        meta = await asyncio.to_thread(read_session_meta, path)
+        raw_manifest = meta.get(_manifest.MANIFEST_KEY)
+    elif raw_manifest is not None and await read_unread_recipe(
+        path, meta, known, must=asked.everything
+    ):
         meta = await asyncio.to_thread(read_session_meta, path)
         raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is not None:

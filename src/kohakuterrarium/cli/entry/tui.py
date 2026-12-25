@@ -7,6 +7,7 @@ creature (startup picker when omitted) and a leading ``resume`` verb.
 
 import sys
 
+from kohakuterrarium.cli.first_use import note_first_use
 from kohakuterrarium.cli.parser.doors import parse_standalone_args
 from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
 from kohakuterrarium.terminal.launch.ktui_support import (
@@ -38,6 +39,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
     configure_utf8_stdio(log=True)
     lift_process_limits(log=True)
     trust_as_the_system_does()
+    note_first_use()
     keep_log_folder_small()
     args = parse_standalone_args(prog=prog, argv=argv)
     mark_startup("parser_ready", surface="tui")

@@ -118,6 +118,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "모델 {name}의 주소",
         "Adresse des Modells {name}",
     ),
+    "extra settings of the model {name}": (
+        "模型 {name} 的額外設定",
+        "模型 {name} 的额外设置",
+        "モデル {name} の追加設定",
+        "모델 {name}의 추가 설정",
+        "zusätzliche Einstellungen des Modells {name}",
+    ),
     "search model {name}": (
         "搜尋模型 {name}",
         "搜索模型 {name}",
@@ -212,6 +219,7 @@ _KINDS = {
     "mcp_server": "MCP server {name}",
     "options": "options of {name}",
     "model": "address of the model {name}",
+    "model_options": "extra settings of the model {name}",
     "search": "search model {name}",
     "file": "file on another computer",
     "folder": "working folder",

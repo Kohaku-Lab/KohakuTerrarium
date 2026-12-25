@@ -141,6 +141,14 @@ export default {
     "chat.fileNote.heldUp":
       "“{part}” held up everything else in KT for {seconds} s within a minute. Its author can change that: long work belongs behind `await`.",
     "chat.fileNote.outputFailed": "The output “{part}” failed, so something is missing there.",
+    "chat.fileNote.factsMissing":
+      "This session was joined or split, and KT could not write into its new file: {missing}. The conversation is all here.",
+    "chat.fileNote.fact.origin": "which sessions it came from",
+    "chat.fileNote.fact.settings": "how it is opened again",
+    "chat.fileNote.fact.owners": "whose it is",
+    "chat.fileNote.fact.team": "who is in the team",
+    "chat.fileNote.fact.starter": "who started it",
+    "chat.fileNote.fact.trust": "what you allowed in it, so KT may ask again",
     "chat.fileNote.textRepeated":
       "The plugin “{part}” gives the model the same text again with every request, which costs more each time.",
     "chat.row.notCompacted": "Not compacted",
@@ -329,6 +337,14 @@ export default {
     "chat.fileNote.heldUp":
       "「{part}」在一分鐘內讓 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗時的工作要放在 `await` 後面。",
     "chat.fileNote.outputFailed": "輸出「{part}」出錯，所以那裡會少一些內容。",
+    "chat.fileNote.factsMissing":
+      "這個工作階段剛合併或分開，但 KT 沒能把這些寫進新檔案：{missing}。對話都還在。",
+    "chat.fileNote.fact.origin": "來自哪些工作階段",
+    "chat.fileNote.fact.settings": "怎麼再次打開",
+    "chat.fileNote.fact.owners": "屬於誰",
+    "chat.fileNote.fact.team": "團隊裡有誰",
+    "chat.fileNote.fact.starter": "由誰開始",
+    "chat.fileNote.fact.trust": "你允許過什麼，所以 KT 可能會再問一次",
     "chat.fileNote.textRepeated": "外掛「{part}」每次請求都再給模型同一段文字，所以一次比一次貴。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
@@ -508,6 +524,14 @@ export default {
     "chat.fileNote.heldUp":
       "“{part}”在一分钟内让 KT 的其他工作等了 {seconds} 秒。它的作者可以改善：耗时的工作要放在 `await` 后面。",
     "chat.fileNote.outputFailed": "输出“{part}”出错，所以那里会少一些内容。",
+    "chat.fileNote.factsMissing":
+      "这个会话刚合并或分开，但 KT 没能把这些写进新文件：{missing}。对话都还在。",
+    "chat.fileNote.fact.origin": "来自哪些会话",
+    "chat.fileNote.fact.settings": "怎么再次打开",
+    "chat.fileNote.fact.owners": "属于谁",
+    "chat.fileNote.fact.team": "团队里有谁",
+    "chat.fileNote.fact.starter": "由谁开始",
+    "chat.fileNote.fact.trust": "你允许过什么，所以 KT 可能会再问一次",
     "chat.fileNote.textRepeated": "插件“{part}”每次请求都再给模型同一段文字，所以一次比一次贵。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
@@ -694,6 +718,14 @@ export default {
     "chat.fileNote.heldUp":
       "「{part}」が 1 分間に {seconds} 秒、KT のほかの処理をすべて待たせました。作者が直せます：時間のかかる処理は `await` で待つようにします。",
     "chat.fileNote.outputFailed": "出力「{part}」が失敗したため、そこには一部が届いていません。",
+    "chat.fileNote.factsMissing":
+      "このセッションは結合または分割されましたが、KT は次の内容を新しいファイルに書き込めませんでした：{missing}。会話はすべて残っています。",
+    "chat.fileNote.fact.origin": "元になったセッション",
+    "chat.fileNote.fact.settings": "開き直すときの設定",
+    "chat.fileNote.fact.owners": "誰のものか",
+    "chat.fileNote.fact.team": "チームのメンバー",
+    "chat.fileNote.fact.starter": "誰が始めたか",
+    "chat.fileNote.fact.trust": "許可した内容（KT がもう一度尋ねることがあります）",
     "chat.fileNote.textRepeated":
       "プラグイン「{part}」はリクエストのたびに同じ文章をモデルにもう一度渡すため、費用が毎回増えます。",
     "chat.row.notCompacted": "圧縮できませんでした",
@@ -886,6 +918,14 @@ export default {
     "chat.fileNote.heldUp":
       "‘{part}’이(가) 1분 동안 {seconds}초나 KT의 다른 작업을 모두 기다리게 했습니다. 만든 사람이 고칠 수 있습니다: 오래 걸리는 일은 `await`로 기다려야 합니다.",
     "chat.fileNote.outputFailed": "출력 ‘{part}’이(가) 실패해 그곳에는 일부가 빠져 있습니다.",
+    "chat.fileNote.factsMissing":
+      "이 세션은 합쳐지거나 나뉘었지만 KT가 새 파일에 다음 내용을 쓰지 못했습니다: {missing}. 대화는 모두 그대로 있습니다.",
+    "chat.fileNote.fact.origin": "어느 세션에서 나왔는지",
+    "chat.fileNote.fact.settings": "다시 여는 방법",
+    "chat.fileNote.fact.owners": "누구의 것인지",
+    "chat.fileNote.fact.team": "팀에 누가 있는지",
+    "chat.fileNote.fact.starter": "누가 시작했는지",
+    "chat.fileNote.fact.trust": "허용한 내용(그래서 KT가 다시 물을 수 있음)",
     "chat.fileNote.textRepeated":
       "플러그인 ‘{part}’이(가) 요청마다 같은 글을 모델에 다시 주어 비용이 매번 늘어납니다.",
     "chat.row.notCompacted": "압축하지 못함",
@@ -1083,6 +1123,14 @@ export default {
     "chat.fileNote.heldUp":
       "„{part}“ hat alles andere in KT binnen einer Minute {seconds} s lang aufgehalten. Wer es geschrieben hat, kann das ändern: Lange Arbeit gehört hinter `await`.",
     "chat.fileNote.outputFailed": "Die Ausgabe „{part}“ ist gescheitert, daher fehlt dort etwas.",
+    "chat.fileNote.factsMissing":
+      "Diese Sitzung wurde zusammengelegt oder geteilt, und KT konnte in ihre neue Datei nicht schreiben: {missing}. Das Gespräch ist vollständig da.",
+    "chat.fileNote.fact.origin": "aus welchen Sitzungen sie kommt",
+    "chat.fileNote.fact.settings": "wie sie wieder geöffnet wird",
+    "chat.fileNote.fact.owners": "wem sie gehört",
+    "chat.fileNote.fact.team": "wer im Team ist",
+    "chat.fileNote.fact.starter": "wer sie begonnen hat",
+    "chat.fileNote.fact.trust": "was du darin erlaubt hast, daher fragt KT vielleicht noch einmal",
     "chat.fileNote.textRepeated":
       "Das Plugin „{part}“ gibt dem Modell bei jeder Anfrage noch einmal denselben Text, das kostet jedes Mal mehr.",
     "chat.row.notCompacted": "Nicht verdichtet",

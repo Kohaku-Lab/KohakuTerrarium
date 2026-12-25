@@ -715,14 +715,21 @@ came from another computer or another person, KT uses of that only what is here 
 
 - everything that KT brings and that installed packages bring;
 - MCP servers with the same command or address, and model providers with the same address
-  and key, that your settings have, whatever they are called there.
+  and key, that your settings have, whatever they are called there;
+- the models for a search by meaning that KT offers itself.
 
-The rest is left out. The session opens all the same, and a bar above the conversation
+The rest is left out, also extra settings that a model would be asked with, and a search
+model that only the file names. The session opens all the same, and a bar above the conversation
 lists what is missing with its exact command, module or address. **Use all of it** loads
 the session again with everything. That holds for this session from then on, also when it
 is copied or backed up here. The creature knows what it goes without and tells you when a
 task needs it. Until then the session works in a folder of its own, `work/` in the KT
 folder, unless you choose one when you open it.
+
+A session of an older KT may name its recipe only by path. When that is on another
+computer of the network, KT does not read it there by itself, because Windows would sign
+in with your name. The creatures open with their conversation, their last instructions
+and the tools of a new creature; with **Use all of it** they are what the recipe says.
 
 The same holds for what guards the creature, such as the sandbox and
 [asking before changes](asking-before-changes.md). A file that switches one of them off,
@@ -744,8 +751,9 @@ key in the KT folder (`own_sessions.json`), so a file cannot say of itself that 
 yours. The seals are good in a backup, and on a new computer when the whole KT folder
 [moved there](back-up-and-move.md). On a server with accounts a seal is for one account: a
 [copy that somebody gives you](give-a-copy.md) is a session from elsewhere for you.
-What lay in the session folder when this KT first ran counts as yours too. If you take
-only session files to a new computer, each asks once. A session of a
+What an earlier KT left in the session folder counts as yours too. If you take
+only session files to a new computer, each asks once, also when you put them there before
+KT ran for the first time. A session of a
 [worker](laboratory.md) is yours too: the copy that the host keeps has a seal for all that the
 worker knows, so it goes on elsewhere without a question, also while that worker is away.
 

@@ -68,13 +68,14 @@ terrarium/
 ├── channels/              channel layer (channels.py) and disconnect / split lifecycle
 ├── session/               engine-owned session stores
 │   ├── autosession.py     session_dir autosession: one store per graph
-│   ├── coord.py           merge / split coordination, lineage metadata
-│   ├── renamed_guards.py  guards switched off, for creatures renamed by a merge
+│   ├── coord.py           merge / split coordination
+│   ├── facts/             what a new file says of itself: lineage, owners, seals, who left
+│   │                      (+ renamed_guards.py)
 │   ├── event_copy.py  successor.py  unload.py  observers.py
 │   └── parting/          a branch of what another machine recorded alone
 ├── resume/                adopt a saved session into a live engine
 │   ├── resume.py  manifest.py  workspace.py
-│   ├── lost_manifest.py   a manifest for a hand-built team saved without one
+│   ├── lost_manifest.py   a manifest for a team saved without one that no recipe can describe, or not yet
 │   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
 │   ├── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
