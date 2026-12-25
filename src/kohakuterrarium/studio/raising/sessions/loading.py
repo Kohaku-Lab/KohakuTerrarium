@@ -218,6 +218,17 @@ class Loading(Placed):
             record.works_in = folder
             await asyncio.to_thread(place.records.save)
 
+    async def works_in(self) -> Path:
+        """The folder the trial works in, or would."""
+        return self._trial_folder(await self.record())
+
+    async def trial_agent(self, creature: str = "") -> Any:
+        """The agent of the loaded trial, None unless it has the files as they are."""
+        record = await self.record()
+        if self.live(record.trial) is None or record.taken != await self._state():
+            return None
+        return self.member(record.trial, creature).agent
+
     def _trial_folder(self, record: Raised) -> Path:
         if (trial := self.live(record.trial)) is not None:
             return Path(agent_working_dir(trial.agent))

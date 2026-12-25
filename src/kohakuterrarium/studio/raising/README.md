@@ -21,6 +21,8 @@ raising/
 ├── facts/           what can be told of it: every trial with its cost (trials), what the
 │                    loaded one reads each time, what a tool of it takes and one call of it
 │                    (trial), its skills
+├── part/            one tool, sub-agent, plugin or skill of it: where it is from, what it
+│                    says of itself and who has it (entry, reading), changing it (writing)
 └── keeper/          desk (what its tools do), tools, offers (what a creature can be given),
                      ordered and within (what runs without a question),
                      creature/ (config and prompt of the keeper)
@@ -85,6 +87,9 @@ raising/
   a plugin are read from its source by `studio/catalog/plugin_steps.py`.
 - A tool that the user tries runs in the executor of the trial, with its plugins, limits and
   folder. The gate asks as it does for the creature. Nothing of it enters the conversation.
+- A part is read from its files. One that the config does not name (given by a plugin, the
+  framework or the settings of the user) is looked for in the trial, which is opened for it.
+  `write_part` changes only code of the workspace and keeps the line ends of the file.
 - `trials_of` reads the saved files, in the process of the server.
 - Going back makes a new generation, so nothing is lost; the keeper hears of it once.
 - What is compared runs from a copy (`<studio>/compared/`) without its triggers, in a copy

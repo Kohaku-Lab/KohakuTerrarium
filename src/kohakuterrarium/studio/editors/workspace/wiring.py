@@ -104,7 +104,8 @@ def loads_as_copy(ws: Any, kind: str, name: str) -> bool:
     return not declared or declared in loadable_names(source)
 
 
-def _creature_configs(ws: Any, names: list[str] | None):
+def creature_configs(ws: Any, names: list[str] | None = None):
+    """The folder and the config file of each creature of the workspace, or of ``names``."""
     folder = ws.creatures_dir
     if not folder.is_dir():
         return
@@ -128,7 +129,7 @@ def module_users(ws: Any, kind: str, name: str) -> list[str]:
     """Names of the workspace creatures whose own config loads this module."""
     target = module_target(ws, kind, _module_file(ws, kind, name))
     users = []
-    for creature_dir, cfg in _creature_configs(ws, None):
+    for creature_dir, cfg in creature_configs(ws):
         try:
             config = load_creature_file(cfg)
         except Exception:
@@ -163,7 +164,7 @@ def users_by_file(
         for key, manifest in declared.items()
     }
     out: dict[tuple[str, Path], list[str]] = {key: [] for key in targets}
-    for creature_dir, cfg in _creature_configs(ws, None):
+    for creature_dir, cfg in creature_configs(ws):
         try:
             config = load_creature_file(cfg)
         except Exception:
@@ -177,7 +178,7 @@ def users_by_file(
 def _edit(ws: Any, kind: str, name: str, creatures: list[str], plug: bool) -> list[str]:
     target = module_target(ws, kind, _module_file(ws, kind, name))
     info = module_wiring(ws, kind, name) if plug else None
-    found = {d.name: (d, cfg) for d, cfg in _creature_configs(ws, creatures)}
+    found = {d.name: (d, cfg) for d, cfg in creature_configs(ws, creatures)}
     missing = [c for c in creatures if sanitize_name(c) not in found]
     if missing:
         raise FileNotFoundError(", ".join(missing))

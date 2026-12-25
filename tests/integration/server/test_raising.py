@@ -447,6 +447,67 @@ def test_studio_tells_what_a_creature_reads_did_and_cost(studio):
     )
 
 
+def test_a_part_of_a_creature_is_read_changed_and_weighed_against_its_absence(studio):
+    """What the page of one tool, plugin, sub-agent or skill does."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    path = f"/studio/raise/creatures/{studio.name}"
+    for place, text in {
+        "tools/brew.py": BREW.replace("\n", "\r\n"),
+        "tools/steep.py": STEEP,
+        "prompts/skills/pour/SKILL.md": POUR,
+    }.items():
+        (studio.folder() / place).parent.mkdir(parents=True, exist_ok=True)
+        (studio.folder() / place).write_bytes(text.encode())
+    brew = {"name": "brew", "type": "custom", "module": "./tools/brew.py"}
+    steep = {"name": "steep", "type": "custom", "module": "./tools/steep.py"}
+    config = {
+        "tools": [brew | {"class": "Brew"}, "write"],
+        "plugins": [steep | {"class": "Steep"}],
+        "subagents": ["explore"],
+    }
+    studio.save("You sell tea.", **config)
+
+    def part(which: str, status: int = 200, **change: Any) -> dict[str, Any]:
+        method = "PUT" if change else "GET"
+        return studio.ask(method, f"{path}/parts/{which}", status, **change)
+
+    # Each says where it is from and who has it, also what is not of this workspace.
+    own = part("tool/brew")
+    assert (own["origin"]["kind"], own["own"]) == ("creature", True)
+    assert own["users"] == [studio.name]
+    assert part("tool/write")["origin"]["kind"] == "builtin"
+    assert "path" in [one["name"] for one in part("tool/write")["gets"]]
+    assert part("subagent/explore")["prompt"].startswith("# explore")
+    plugin = part("plugin/steep")
+    assert (plugin["hooks"], plugin["brings"]) == (["post_tool_execute"], ["prompt"])
+    assert part("skill/pour")["body"].strip() == "Pour slowly."
+    part("tool/kettle", 404)
+
+    # Changed by hand: the rest of the file and its line ends stay, the trial has it.
+    source = own["module"]["raw_source"].replace("4 minutes", "5 minutes")
+    part("tool/brew", source=source)
+    assert part("tool/brew", form={"description": "Time a tea."})["description"] == (
+        "Time a tea."
+    )
+    written = (studio.folder() / "tools/brew.py").read_bytes()
+    assert b"5 minutes" in written
+    assert written.count(b"\n") == written.count(b"\r\n")
+    tried = studio.ask("POST", f"{path}/tools/brew/try", args={"tea": "oolong"})
+    assert tried["output"] == "oolong: 5 minutes, steeped"
+    part("skill/pour", body="Pour fast.")
+    skill = (studio.folder() / "prompts/skills/pour/SKILL.md").read_text("utf-8")
+    assert "description: How to pour tea." in skill and "Pour fast." in skill
+    part("tool/write", 400, source="broken")
+
+    # The same creature without the plugin and with it.
+    compared = studio.ask("POST", f"{path}/compare", without="steep")["compared"]
+    assert compared["without"] == "steep"
+    studio.ask("POST", f"{path}/compare/say", messages=["Which tea?"])
+    studio.until(lambda: all(_answers(studio, side) for side in compared["sides"]))
+    prompts = [json.loads(one)[0]["content"] for one in _Model.read_by_trial[-2:]]
+    assert sorted("Everything is steeped." in one for one in prompts) == [False, True]
+
+
 def test_a_creature_gets_what_only_its_user_has(studio):
     """A login goes from the page to the tool, and neither into a session nor to a model."""
     studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]

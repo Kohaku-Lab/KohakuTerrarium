@@ -361,6 +361,9 @@ def resolve_manifest_path(root_path: Path, module: str | None) -> Path | None:
     """
     if not module or not isinstance(module, str):
         return None
+    if "/" in module or "\\" in module or not all(module.split(".")):
+        # The path of a file, not a dotted module.
+        return None
     candidate = root_path / (module.replace(".", "/") + ".py")
     try:
         resolved = candidate.resolve()

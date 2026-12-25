@@ -75,7 +75,8 @@ def config_var_of(source: str) -> str | None:
     return None
 
 
-def _module_path(value: Any, creature_dir: Path) -> Path | None:
+def module_path(value: Any, creature_dir: Path) -> Path | None:
+    """The file that a config in ``creature_dir`` names as ``module``, there or not."""
     if not isinstance(value, str) or not value:
         return None
     try:
@@ -114,7 +115,7 @@ def _loads(entry: Any, target: Target | Path, creature_dir: Path) -> bool:
         return True
     return (
         entry.get("type", "custom") == "custom"
-        and _module_path(module, creature_dir) == target.path
+        and module_path(module, creature_dir) == target.path
     )
 
 
