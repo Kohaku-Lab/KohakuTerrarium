@@ -45,7 +45,10 @@ def _open_file(here: Here) -> str:
 def _pictures(here: Here) -> str:
     if here.prefs.get(page.PICTURES_KEY, "1") == "0":
         return "off"
-    return f"on, {here.prefs.get(page.PICTURES_SIZE_KEY) or 'small'} in the chat"
+    size = here.prefs.get(page.PICTURES_SIZE_KEY) or "small"
+    chat = "no figure" if size == "none" else size
+    faces = "" if here.prefs.get(page.PICTURES_FACES_KEY, "1") != "0" else "no "
+    return f"on, {chat} in the chat, {faces}faces in lists"
 
 
 def _attention(here: Here) -> str:
@@ -196,13 +199,14 @@ ENTRIES = (
         "appearance",
         "pictures",
         "The small dragon girls that show in the chat and in the graph what a creature "
-        "is doing, and how large the one in the chat is. A creature gets one at random; "
+        "is doing, whether the one in the chat (the desk pet) is there and how large, and "
+        "whether lists show their faces. A creature gets one at random; "
         "for a Gems the user chooses one, or gives files they drew. Windows of packages that "
         "float over KT are beside them.",
         _pictures,
         "settings",
         host=False,
-        words=("figure", "character", "avatar", "look", "desk pet"),
+        words=("figure", "character", "avatar", "look", "desk pet", "face"),
         cards=("overlays",),
         write=page.PICTURES,
         own=True,

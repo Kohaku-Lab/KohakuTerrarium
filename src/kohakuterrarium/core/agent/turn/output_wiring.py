@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.output_wiring import CIRCLE_ROUNDS
 from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -72,16 +73,23 @@ class AgentOutputWiringMixin:
         same = content == getattr(self, "_wired_text", None)
         return same and not getattr(self, "_turn_worked", False)
 
+    async def hand_on(self, said: str) -> None:
+        """Give the receivers the last words of a turn that a restart cut off after them."""
+        self._last_turn_text = [said]
+        await self._emit_output_wiring(TriggerEvent(RESTARTED), TurnEnding(said))
+
     async def _emit_output_wiring(
         self, trigger_event: TriggerEvent, ending: TurnEnding
     ) -> None:
         """Emit a ``creature_output`` event for each configured wiring entry.
 
-        Called at the end of ``_finalize_processing``. No-op when the
-        creature has no wiring configured or no resolver is attached
-        (standalone mode). Skips while this turn still owes the result of a
+        Called at the end of ``_finalize_processing``. No-op when no resolver is
+        attached (standalone mode). Skips while this turn still owes the result of a
         sub-agent or a background tool; its completion drives a follow-up turn
         whose finalization re-emits with the real result.
+
+        Wired or not, the creator of the creature hears of a turn it would not learn
+        of, unless the user asked for it or ended it.
 
         A failure goes to the receivers as a note. The event names the creatures
         that failed on the way to it; one that is among them and fails again tells
@@ -100,7 +108,7 @@ class AgentOutputWiringMixin:
             return
         failed = [one for one in failed if one != me] + [me] * bool(ending.failure)
         resolver = getattr(self, "_wiring_resolver", None)
-        if not entries or resolver is None:
+        if resolver is None:
             return
 
         if self._has_unfinished_turn_bg_jobs():
@@ -124,18 +132,29 @@ class AgentOutputWiringMixin:
             for name in {me, self.config.name}:
                 passed[name] = passed.get(name, 0) + 1
         turn_index, _, _ = output_turn(self)
+        turn = {
+            "source": me,
+            "content": content,
+            "source_event_type": trigger_event.type,
+            "turn_index": turn_index,
+            "entries": entries,
+            **({"failed": failed} if failed else {}),
+        }
+        note = self._unfinished_note(trigger_event, ending)
+        cut = ending.failure or context.get("turn_stopped")
+        by_hand = trigger_event.type == EventType.USER_INPUT or (
+            ending.stopped and not cut
+        )
         try:
-            await resolver.emit(
-                source=me,
-                content=content,
-                source_event_type=trigger_event.type,
-                turn_index=turn_index,
-                entries=entries,
-                note=self._unfinished_note(trigger_event, ending),
-                **({"failed": failed} if failed else {}),
-                **({"passed": passed} if passed else {}),
-                **({"ends": True} if ends else {}),
-            )
+            if entries:
+                await resolver.emit(
+                    **turn,
+                    note=note,
+                    **({"passed": passed} if passed else {}),
+                    **({"ends": True} if ends else {}),
+                )
+            if not by_hand:
+                await resolver.tell_creator(**turn, problem=note)
         except Exception as exc:
             logger.warning(
                 "Output wiring resolver raised - dropping emission",

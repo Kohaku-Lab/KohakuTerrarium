@@ -6,7 +6,7 @@ table. One without a translation is said in English.
 
 from collections.abc import Callable
 
-from kohakuterrarium.cli import installs_words
+import kohakuterrarium.cli.installs_words as installs_words
 from kohakuterrarium.cli.select import words as choice
 from kohakuterrarium.cli.words import (
     admin,

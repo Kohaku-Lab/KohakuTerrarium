@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.ktui.format import one_line, tokens
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
 from kohakuterrarium.builtins.ktui.spent import (
+    Usage,
     cost_together,
     made_words,
     money,
@@ -46,21 +47,29 @@ def env_rows(agent: Any) -> list[Row]:
     ]
 
 
+def _used(usage: Usage) -> str:
+    """The cost of a conversation and its tokens."""
+    used = say(
+        "in {prompt} (cache {cached}) · out {out}",
+        prompt=tokens(usage.tokens_in),
+        cached=tokens(usage.cached),
+        out=tokens(usage.tokens_out),
+    )
+    return f"{money(usage.cost)} · {used}"
+
+
 def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
-    """The session's cost, and the share of each creature and of its sub-agents."""
+    """The session's cost, and the share of each creature and of its sub-agents.
+
+    A creature that left has one row, with what its sub-agents cost.
+    """
     rows = []
     total = no_cost()
     for entry in shell.entries.values():
         u = entry.view.usage
         name = entry.view.name
         if u.tokens_in or u.tokens_out:
-            used = say(
-                "in {prompt} (cache {cached}) · out {out}",
-                prompt=tokens(u.tokens_in),
-                cached=tokens(u.cached),
-                out=tokens(u.tokens_out),
-            )
-            rows.append(Row(name, f"{money(u.cost)} · {used} · {u.model or '?'}"))
+            rows.append(Row(name, f"{_used(u)} · {u.model or '?'}"))
         media = cost_together(c for c in u.children.values() if made_media(c))
         others = [c for c in u.children.values() if not made_media(c)]
         if others:
@@ -69,6 +78,9 @@ def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
         if what := made_words(media):
             rows.append(Row(f"{name}: {what}", money(media)))
         add_cost(total, u.whole_cost())
+    for name, u in shell.gone.not_here().items():
+        rows.append(Row(say("{name} left", name=name), _used(u)))
+        add_cost(total, u.cost)
     if not rows:
         return say("nothing yet"), [Row(say("nothing used yet"), faint=True)]
     if len(rows) > 1:
