@@ -13,7 +13,7 @@ tags:
 
 一个对话记在一个 `.kohakutr` 文件里：聊天记录、事件、子代理的聊天记录、频道历史、记忆、任务记录、可恢复的触发器和配置元数据。继续对话时，KT 照这些记录把生物重新搭起来。它不是给运行中的进程做快照，生物对外部做过的事也不会回滚。
 
-概念入门：[历史与压缩](../concepts/modules/history-and-compaction.md)、[会话与环境](../concepts/modules/session-and-environment.md)。
+概念入门：[历史与压缩](../concepts/modules/history-and-compaction.md)、[Session 与 Environment](../concepts/modules/session-and-environment.md)。
 
 ## 在哪里设置
 

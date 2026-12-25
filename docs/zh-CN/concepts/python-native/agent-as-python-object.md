@@ -1,6 +1,6 @@
 ---
 title: Agent 作为 Python 对象
-summary: 为什么每个 Agent 都是 Python 对象、这样会解锁什么能力，以及嵌入式使用和执行 CLI 有何不同。
+summary: 为什么每个 Agent 都是一个 Python 对象，这带来什么能力，以及嵌进代码里用和跑 CLI 有什么不同。
 tags:
   - concepts
   - python
@@ -11,24 +11,24 @@ tags:
 
 ## 它是什么
 
-在 KohakuTerrarium 里，Agent 不是一份配置文件，配置文件只是描述它。主要的公开运行时句柄是一只运行中的 `Creature`：一个由 `Terrarium` 引擎托管的 async Python 对象。子代理是同一套 Agent runtime 在父生物内部的嵌套实例。`Studio` 是引擎之上的管理 facade，负责 catalog、identity、active sessions、persistence、attach 与 editor 流程。更底层的 `kohakuterrarium.core.agent.Agent` 仍然存在，用于进阶事件 / 输出控制。
+在 KohakuTerrarium 里，Agent 不是一个配置文件，配置文件只是描述它。对外的主要句柄是一只正在运行的 `Creature`：一个由 `Terrarium` 引擎托管的异步 Python 对象。子代理是同一套 Agent 运行时，嵌套在父生物里面。`Studio` 是引擎之上的管理门面，管目录、身份、活动对话、持久化、连接（attach）和编辑器流程。更底层的 `kohakuterrarium.core.agent.Agent` 仍然保留，用于需要精细控制事件和输出的场合。
 
-所有东西都可以被调用、被 await、被组合。
+所有东西都能调用、能 `await`、能组合。
 
 ## 为什么这很重要
 
-大多数 Agent 系统都暴露两层：
+大多数 Agent 系统分成两层：
 
-1. 一层配置层（YAML、JSON）来描述“这只 Agent”。
-2. 一个运行时（通常是 server 或 CLI）去读配置并产生行为。
+1. 一层配置（YAML、JSON），描述“这个 Agent”。
+2. 一个运行时（通常是服务器或 CLI），读配置、产生行为。
 
-而你真正想建立在上面的行为，通常又得放进第三层：另一个 process、另一个 container、另一套 plugin system。为了做一件其实可以只是函数调用的事情，却多了很多跳跃。
+你想在上面做的行为，一般只能放到第三层：另一个进程、另一个容器、另一套插件系统。本来一个函数调用就能做的事，要绕这么多道。
 
-KohakuTerrarium 把这些层收起：你可以直接 `import kohakuterrarium`、加载配置、启动生物、调用它，并且任意处理它吐出的事件。Agent 是一个 value；value 可以放进其他 value 里。
+KohakuTerrarium 把这几层压成一层：`import kohakuterrarium`，加载配置，创建 Agent，调用它，它的事件想怎么处理就怎么处理。Agent 是一个值，值可以放进别的值里。
 
-## 关键接口长什么样子
+## 主要接口长什么样
 
-应用代码优先从引擎层的 `Creature` 句柄开始。它有图成员身份，也有 streaming chat：
+应用代码先用引擎层的 `Creature` 封装。它带着图成员身份，还有一个流式聊天接口：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -43,28 +43,7 @@ finally:
     await engine.shutdown()
 ```
 
-生态瓶 recipe 也是同样形状：
-
-```python
-from kohakuterrarium import Terrarium
-
-async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engine:
-    swe = engine["swe"]
-    async for chunk in swe.chat("Fix the auth bug."):
-        print(chunk, end="")
-```
-
-当你还需要 catalog / settings / 会话 / persistence 策略时，用 `Studio`：
-
-```python
-from kohakuterrarium import Studio
-
-async with Studio() as studio:
-    session = await studio.sessions.start_creature("@kt-biome/creatures/general")
-    print(session.session_id)
-```
-
-只有在需要直接注入事件、自定义 output handler 或其它低层控制时，才下探到 `Agent`：
+只有需要直接注入事件、自定义输出处理函数或其他底层控制时，才下到 `Agent`：
 
 ```python
 from kohakuterrarium.core.agent import Agent
@@ -77,41 +56,62 @@ await agent.inject_input("Explain what this codebase does.")
 await agent.stop()
 ```
 
-## 因此你可以做什么
+生态瓶配方是同样的形状：
 
-真正的回报不是“Agent 是 Python”，而是“因为 Agent 是 Python，而模块也是 Python，所以你可以把 Agent 放进任何模块里”。几个具体 pattern：
+```python
+from kohakuterrarium import Terrarium
 
-### Plugin 里放 Agent（智慧护栏）
+async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engine:
+    swe = engine["swe"]
+    async for chunk in swe.chat("Fix the auth bug."):
+        print(chunk, end="")
+```
 
-做一个 `pre_tool_execute` 插件，实现内容是跑一只小型嵌套 Agent 来判断是否允许工具调用。外层生物的主对话可以保持清晰；护栏自己的推理在自己的上下文里完成。
+除了运行时托管，还需要目录、设置、对话、持久化这些策略时，把引擎包进 `Studio`：
 
-### Plugin 里放 Agent（无缝记忆）
+```python
+from kohakuterrarium import Studio
 
-一个 `pre_llm_call` 插件先跑一只很小的 retrieval Agent，去搜索会话的事件日志（或外部向量数据库），挑出相关的过去内容，然后把它注入 LLM 消息。从外层生物的角度看，它的记忆只是“自然地变好了”。
+async with Studio() as studio:
+    session = await studio.sessions.start_creature("@kt-biome/creatures/general")
+    print(session.session_id)
+```
 
-### Trigger 里放 Agent（自适应观察者）
+## 于是你能做什么
 
-不是写 `timer: 60s`，而是做一个自定义触发器，在 `wait_for_trigger()` 里每次都跑一只小 Agent。这只 Agent 会看目前状态，决定是否该唤醒外层生物。这种环境感知式智慧，不需要依赖固定规则。
+真正的好处不是“Agent 是 Python”，而是“Agent 是 Python，模块也是 Python，所以你可以把 Agent 放进任何模块里”。几种具体做法：
 
-### Tool 里放 Agent（上下文隔离的专家）
+### 插件里放 Agent（智能守门员）
 
-做一个工具，调用时会派生一只全新的 Agent 来完成工作。对 LLM 来说，它调用这个工具的方式跟其他工具完全一样；但从实现面看，这个工具本身就是一整套子系统。当你需要完全隔离的子系统（不同模型、不同工具、不同提示词）时，这就很好用。
+写一个 `pre_tool_execute` 插件，里面跑一个嵌套的小 Agent，决定这次工具调用放不放行。外层生物的主对话保持干净；守门员在自己的上下文里推理。
 
-### Output 模块里放 Agent（路由接待员）
+### 插件里放 Agent（无缝记忆）
 
-做一个输出模块，专门决定每一段文字该送去哪里。简单规则可以用 switch statement；如果路由判断很细腻，就接一只 Agent 进来读串流并做决策。
+`pre_llm_call` 插件跑一个很小的检索 Agent，搜对话的事件日志（或外部向量库），挑出相关的旧内容，注入到给 LLM 的消息里。从外层生物看，它的记忆只是“变好用了”。
 
-## 这让哪些交叉引用成为可能
+### 触发器里放 Agent（自适应监视器）
 
-[patterns](../patterns.md) 文件会用最小片段把这些做法逐一写开。这份概念文件存在的目的，是要讲清楚：*这些都不是特殊技巧*。它们只是“Agent 是第一等 Python value”的直接应用。
+不写 `timer: 60s`，而是写一个自定义触发器，在 `wait_for_trigger()` 里每个 tick 跑一个小 Agent。它查看当前状态，决定要不要唤醒外层生物。这样的后台智能不按固定规则走。
 
-## 不要被边界绑住
+### 工具里放 Agent（上下文隔离的专家）
 
-你不一定要用 Python 来建立生物，在大多数情况下，只靠配置文件就够了。但如果某份生物配置撞上墙，让你开始想要“在 Agent 正在执行的一个步骤里，再放进一只会做判断的 Agent”，那个 Python 基底其实早就在那里了，不需要再发明一套新的 plugin system。
+一个工具，被调用时新起一个 Agent 去干活。LLM 调它和调别的工具一样，但它背后是一整套子系统。当这个子系统需要完全隔离（不同的模型、工具、提示词）时，这很有用。
+
+### 输出模块里放 Agent（路由接待员）
+
+一个输出模块，负责决定每段文字发到*哪里*。规则简单就写个 switch；路由要细腻，就接一个 Agent 进来，让它读流然后决定。
+
+## 这些用法在哪里展开
+
+[用法模式](../patterns.md)那一页用最小代码片段把上面每一种都写了出来。这篇概念文档只想说清一点：*它们没有一个是特殊机制*，都是“Agent 是一等 Python 值”的直接应用。
+
+## 不要被它框住
+
+做生物不一定要写 Python，大多数情况光靠配置就够。但当某份生物配置碰了壁，你发现自己想要“在 Agent 正走的某一步里，放一个会做判断的 Agent”时，Python 这层底座早就在那里，不需要再来一套插件系统。
 
 ## 延伸阅读
 
-- [Composition algebra](composition-algebra.md)：给 Python 端 pipeline 用的操作子。
-- [Patterns](../patterns.md)：这些能力解锁出的意外用法。
-- [guides/programmatic-usage.md 指南](../../guides/programmatic-usage.md)：这一页的任务导向版本。
-- [reference/python.md 参考](../../reference/python.md)：签章与 API 索引。
+- [组合代数](composition-algebra.md)：在 Python 里搭流水线的顺手运算符。
+- [用法模式](../patterns.md)：由此解锁的一些出人意料的用法。
+- [从 Python 使用](../../guides/programmatic-usage.md)：这一页按任务组织的版本。
+- [Python API](../../reference/python.md)：函数签名和 API 索引。

@@ -188,7 +188,7 @@ else:
 | `drive_transition` | 每只生物 | 改自己或下属生物的 Drive 状态；让被指派的 Drive 重新运行、等待或卡住；提议完成。 |
 | `group_drive` | 仅特权生物 | 创建归整个图所有的 Drive；在图内指派 / 改派 / 取消指派、转移所有权、唤醒、废弃、修复，或重放死信。 |
 
-`group_drive` 是[特权节点](../concepts/multi-agent/privileged-node.md)管理整个图的接口；特权生物创建的帮手拿不到它。运行时开着时，引擎还会注入一小段提示词（通用的 Drive 约定，加上每个*已启用*注册项的说明，按名字排序）；当前的 Drive 记录绝不倒进提示词，它们以事件形式送达，或用 `drive_status` 查。
+`group_drive` 是[特权生物](../concepts/multi-agent/privileged-node.md)管理整个图的接口；特权生物创建的帮手拿不到它。运行时开着时，引擎还会注入一小段提示词（通用的 Drive 约定，加上每个*已启用*注册项的说明，按名字排序）；当前的 Drive 记录绝不倒进提示词，它们以事件形式送达，或用 `drive_status` 查。
 
 <a id="你能倚靠和不能倚靠的投递"></a>
 

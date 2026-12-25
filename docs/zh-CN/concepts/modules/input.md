@@ -1,6 +1,6 @@
 ---
 title: 输入 (Input)
-summary: 将用户消息带进事件队列的特化触发器。
+summary: 一种专门的触发器：把用户消息送进事件队列。
 tags:
   - concepts
   - module
@@ -11,62 +11,48 @@ tags:
 
 ## 它是什么
 
-**输入 (input)** 模块是外部世界把工作交给生物的方式。在正典推导中，
-它位于控制器之前，负责触发第一个事件。实务上，它只是一种特定型态
-的触发器：依惯例被标记为“用户输入”的那一种。
+**输入**（input）模块是外部世界把活交给生物的途径。按标准的推导，它排在控制器前面，触发第一个事件。实际上它只是一种特定的触发器：按惯例标成“用户输入”的那一种。
 
-## 为什么它存在
+<a id="为什么它存在"></a>
 
-如果一只生物只能响应环境中的触发器（timer、频道、webhook），
-那你就没办法和它聊天。大多数 Agent 至少有时会在人类参与的循环中运作，
-而那个人类需要一个可以输入文字的地方。
+## 为什么需要它
+
+只响应环境触发器（定时器、频道、webhook）的生物，你没法跟它聊天。大多数 Agent 的回路里，至少有时候有个人在另一头，那个人得有地方打字。
 
 ## 我们怎么定义它
 
-`InputModule` 实现一个非同步方法 `get_input()`，它会阻塞直到某个
-`TriggerEvent` 准备好。它返回的任何东西，都会像 timer 触发或频道
-消息一样，被推进事件队列。
+`InputModule` 实现一个异步方法 `get_input()`，它一直阻塞到有一个 `TriggerEvent` 就绪为止。返回什么，就原样推进事件队列，和定时器触发、频道消息没有区别。
 
-这也是为什么文件一直说“输入也是触发器”：从结构上来看确实如此。
-两者的差异主要在生命周期（输入通常在前景，触发器通常在背景）
-以及意图（输入承载的是用户内容）。
+文档里老说“输入也是触发器”，原因就在这儿：从结构上看它就是。两者的区别主要在生命周期（输入一般在前台，触发器一般在后台）和用途（输入带的是用户内容）。
 
 ## 我们怎么实现它
 
-内建输入模块：
+内置输入模块：
 
-- **`cli`**：从标准输入一行一行读取；以 `/` 开头的是 slash command。
-- **`cli_nonblocking`**：和 `cli` 表面相近，但会在每次按键之间把控制权还给
-  event loop，让触发器在输入过程中也能触发。
-- **`tui`**：当生物在 Textual 下执行时，TUI composer 就是输入来源。
-- **`none`**：永远不产生事件的 stub；给纯触发器驱动的生物使用。
+- **`cli`**：从标准输入逐行读取；以 `/` 开头的行是斜杠命令。
+- **`cli_nonblocking`**：基本用法一样，但会在按键之间把控制权还给事件循环，这样你输入的时候触发器照样能触发。
+- **`tui`**：生物在 Textual 下运行时，TUI 的输入框就是输入。
+- **`none`**：永远不产生事件的空实现，给纯靠触发器驱动的生物用。
 
-音频/ASR 实现不会由核心包导入。请参考 `examples/agent-apps/conversational/custom/` 下 opt-in 的 ASR 与 Whisper 输入模块，并通过 `type: custom` 加载。
+核心包有意不导入任何音频或语音识别（ASR）实现。`examples/agent-apps/conversational/custom/` 里有按需启用的 ASR 和 Whisper 输入模块，用 `type: custom` 加载。
 
-自定义输入可通过生物配置中的 `type: custom` 或 `type: package`
-注册。它们必须实现 `InputModule`，并由 `bootstrap/io.py` 加载。
+自定义输入在生物配置里通过 `type: custom` 或 `type: package` 注册。它必须实现 `InputModule`，由 `bootstrap/io.py` 加载。
 
-## 因此你可以做什么
+<a id="因此你可以做什么"></a>
 
-- **纯触发器生物**。 `input: { type: none }` 加上一个或多个
-  trigger：cron Creature、channel watcher、webhook receiver。
-- **多界面聊天**。 由 HTTP 驱动的部署不需要 CLI 输入：
-  `Creature` / `Studio` transport 可以通过 `inject_input()` 以编程方式推送
-  用户内容。
-- **感测器式输入**。 接上文件系统监控器、Discord listener，或 MQTT
-  consumer。生物本身不会知道差别。
-- **把输入当成策略层**。 输入模块可以在内容抵达控制器之前先转换
-  用户输入：翻译语言、做 moderation 检查、移除秘密信息。
+## 所以你能做什么
+
+- **只靠触发器的生物。** `input: { type: none }` 再配一个或几个触发器：定时任务生物、频道监视器、webhook 接收器。
+- **多种界面的聊天。** 用 HTTP 驱动的部署不需要命令行输入；`Studio` / `Creature` 的聊天路由通过 `inject_input()` 在代码里把用户内容推进去。
+- **传感器式的输入。** 接一个文件系统监视器、Discord 监听器或 MQTT 消费者。生物分不出区别。
+- **在输入上做策略。** 输入模块可以在用户打的内容到达控制器之前先加工：翻译语言、做内容审核、抹掉密钥。
 
 ## 不要被它框住
 
-输入是可选的。没有“人类坐在终端前”的 Discord bot 生物，可以完全
-省略输入，改由 HTTP WebSocket trigger 驱动自己。反过来说，一只生物
-也可以同时有多个有效输入界面：用户能在 CLI 打字，同时 webhook 在推
-事件，timer 也能一起触发。
+输入是可选的。一只 Discord 机器人生物，背后没有“坐在终端前的人”，完全可以不配输入，靠 HTTP WebSocket 触发器驱动自己。反过来，一只生物也可以同时有好几个实际的输入途径：用户在命令行打字的同时，webhook 在推事件，定时器也在触发。
 
 ## 另见
 
-- [触发器](trigger.md)：一般情况；输入只是它的特定形状。
-- [reference/builtins.md 的输入参考](../../reference/builtins.md)：内建输入模块完整列表。
-- [guides/custom-modules.md 指南](../../guides/custom-modules.md)：如何写你自己的输入。
+- [触发器](trigger.md)：一般情形；输入是它的一种具体形态。
+- [内置功能里的输入](../../reference/builtins.md)：内置输入模块的完整清单。
+- [自定义模块](../../guides/custom-modules.md)：怎么写自己的输入。

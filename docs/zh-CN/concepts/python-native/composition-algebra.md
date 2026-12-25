@@ -1,6 +1,6 @@
 ---
 title: 组合代数
-summary: 四个运算符加一组组合子，把 Agent 和异步可调用对象当成可组合的单元。
+summary: 四个运算符加一组组合子，把 Agent 和异步可调用对象当成可以拼接的单元。
 tags:
   - concepts
   - python
@@ -11,85 +11,62 @@ tags:
 
 ## 它是什么
 
-Agent 一旦成为 Python 值，你就会想把它们接起来。**组合代数
-（compose algebra）**是一小组运算符与组合子，把 Agent（以及任何
-异步可调用对象）当成可组合的单元：
+Agent 一旦成了 Python 值，你就会想把它们串起来。**组合代数（compose algebra）**是一小组运算符和组合子，把 Agent（以及任何异步可调用对象）当成可以拼接的单元：
 
-- `a >> b`：顺序（`a` 的输出变成 `b` 的输入）
-- `a & b`：并行（一起跑，返回元组 `(result_a, result_b)`）
-- `a | b`：回退（`a` 抛错就试 `b`）
+- `a >> b`：顺序（`a` 的输出作为 `b` 的输入）
+- `a & b`：并行（两个一起跑，返回元组 `(result_a, result_b)`）
+- `a | b`：回退（`a` 抛异常就试 `b`）
 - `a * N`：重试（总共最多试 `N` 次）
-- `pipeline.iterate(start)`：一次又一次运行整条流水线，每次的输出
-  就是下一次的输入；用 `async for` 运行，由你决定何时结束
+- `pipeline.iterate(start)`：把流水线跑了一遍又一遍，每次的输出是下一次的输入；它是一个 `async for` 循环，由你自己决定什么时候退出
 
-其他的都用名字，不用符号：`.each()` 做列表里的每一项、`.until()` 做到好
-为止、`first()` 用最先答好的、`.within()` 限制时间、`.returns()` 要求固定
-格式的答案，`.trace()` / `.stream()` 看每一步做了什么。
+其他功能用名字，不用符号：`.each()` 处理列表里的每一项，`.until()` 做有终点的多轮循环，`first()` 取最先给出的合格答案，`.within()` 限时，`.returns()` 要求答案是固定格式，`.trace()` / `.stream()` 看每一步做了什么。
 
-一切都返回 `BaseRunnable`，可以继续往下组。
+所有这些都返回 `BaseRunnable`，可以接着往下组合。
 
-## 为什么存在
+## 为什么要有它
 
-生物 (creature) 内部的控制器本来就是个循环。但有时你想要的循环在
-*生物外面*：作者 ↔ 评审来回迭代直到通过、并行集成挑出最佳答案、
-跨供应商的重试加回退。用裸的 `asyncio.gather` 和 `try/except` 当然
-做得到，但会把调用处弄得很乱。
+生物内部的控制器本来就是一个循环。但有时你要的循环在生物*外面*：写手 ↔ 评审来回改到通过、并行集成挑最好的答案、跨供应商的重试加回退。直接用 `asyncio.gather` 和 `try/except` 能做，只是调用处会很乱。
 
-这些运算符只是 asyncio 之上的人体工学语法糖。它们没有引入新的执行
-模型，只是让“组合两个 Agent”读起来像“把两个数相加”。
+这些运算符只是 asyncio 上面一层顺手的语法糖，没有引入新的执行模型。它们只是让“组合两个 Agent”读起来像“两个数相加”。
 
 ## 我们怎么定义它
 
-协议是 `BaseRunnable.run(input) -> Any`（异步）。实现了它的东西都
-可以组合。
+协议是 `BaseRunnable.run(input) -> Any`（异步）。实现了它的东西都能组合。
 
 运算符：
 
-- `__rshift__` 把两侧包进 `Sequence`（自动展平嵌套的 sequence；
-  右侧是 dict 则变成 `Router`）。
-- `__and__` 包进 `Product`；`run(x)` 对所有分支 `asyncio.gather`，
-  把 `x` 广播为共同输入；首个失败会取消其他分支。
-- `__or__` 包进 `Fallback`；出异常时落到下一个。
-- `__mul__` 包进 `Retry`；总共最多运行 N 次，直到没有异常。
+- `__rshift__` 把两边包进 `Sequence`（嵌套的 sequence 自动展平；右边是 dict 则变成 `Router`）。
+- `__and__` 包进 `Product`；`run(x)` 对所有分支做 `asyncio.gather`，把 `x` 当作各分支共同的输入；任何一个先失败就取消其他分支。
+- `__or__` 包进 `Fallback`；出异常就落到下一个。
+- `__mul__` 包进 `Retry`；最多运行 N 次，直到不抛异常。
 
-Agent 这一步的轮次失败时会抛出异常：供应商出错（在供应商自己重试
-之后）、被插件结束，或生物正在暂停。只说到一半的答案不会往下传。
-取消整条流水线时，进行中的模型调用也会停下。有人停下一只生物，整条流水线
-就停：这不是要由 `|` 或 `*` 处理的失败。
+Agent 这一步的轮次失败时会抛异常：供应商出错（供应商自己重试过之后）、轮次被插件结束，或者生物处于暂停状态。说到一半的答案不会传下去。取消流水线，进行中的模型调用也会停。有人手动停掉一只生物，整条流水线就停：这不算需要 `|` 或 `*` 来应对的失败。
 
-一步交给下一只生物的是文本，不会是命令：好几个答案变成分段的文本，数据变成
-JSON，开头的 `/` 没有特别意义。
+一步交给下一只生物的是文本，从来不是命令：多个答案变成几个段落，数据变成 JSON，开头的 `/` 没有任何含义。
 
-外加组合子：
+另外还有组合子：
 
-- `Pure(fn)`：包住一个同步或异步可调用对象；它会收到输入。
-- `Router(routes)`：输入 `(key, payload)` 时，用 `payload` 运行名为
-  `key` 的分支；其他输入则同时当成两者。
+- `Pure(fn)`：包住一个同步或异步可调用对象；它收到输入。
+- `Router(routes)`：输入是 `(key, payload)` 时，用 `payload` 运行名为 `key` 的分支；其他输入则整个既当 key 又当 payload。
 - `.map(fn)`：变换输出。
 - `.contramap(fn)`：变换输入。
-- `.fails_when(pred)`：谓词命中时抛错；与 `|` 搭配很有用。
+- `.fails_when(pred)`：条件成立就抛异常；配合 `|` 很好用。
 
 Agent 工厂：
 
-- `agent(config)`：把持久 Agent 包成 runnable。对话上下文跨调用累积。
-- `factory(config)`：按调用的 Agent。每次调用生成一个全新 Agent；
-  没有持久状态。
-- `step(creature)`：已经住在生态瓶里的生物。它保有自己的对话和会话，
-  流水线只决定现在轮到谁。
+- `agent(config)`：持久的 Agent 包成 runnable。对话上下文跨调用累积。
+- `factory(config)`：每次调用一个新 Agent；每次都现创建一个，不留状态。
+- `step(creature)`：已经住在生态瓶里的生物。它保留自己的对话和记录，流水线只决定轮到谁。
 
-流水线不会被翻译成频道。频道是广播，听到的生物自己决定做什么，所以表达
-不了“等两个都好”或“失败就问另一只”。
+流水线不会被翻译成频道。频道是广播，每个收听者自己决定怎么处理，所以它表达不了“两个都等到”或者“这个失败就问另一个”。
 
 ## 我们怎么实现它
 
-`compose/core.py` 放基础协议与组合子类。`compose/agent.py` 把 Agent
-包成 runnable，`compose/form.py` 把答案读成类型，`compose/record.py`
-记下一次运行的记录。
+`compose/core.py` 放基础协议和组合子类。`compose/agent.py` 把 Agent 包成 runnable，`compose/form.py` 把答案读成指定类型，`compose/record.py` 记录一次运行。
 
-Agent 工厂包装器处理生命周期样板：进入/离开时 start / stop 底层
-生物，每次调用运行一个 `Creature.run` 的轮次。
+Agent 工厂包装器处理生命周期的样板代码：进入和退出时启动、停止底下的生物，每次调用驱动一轮 `Creature.run`。
 
-## 一个真实示例
+## 一个真实例子
 
 ```python
 import asyncio
@@ -119,33 +96,25 @@ async def main():
 asyncio.run(main())
 ```
 
-两个 Agent、持久对话、反馈循环、带回退与重试的并行集成，全部在
-普通 Python 里完成。
+两个 Agent、持久对话、反馈循环、带回退和重试的并行集成，全是普通 Python。
 
-## 因此你能做什么
+## 于是你能做什么
 
-- **评审循环。**`(writer >> reviewer).until(approved, limit=5)`，
-  不用写新的编排代码。
-- **集成。**`(fast & deep) >> pick_best`：并行跑两个 Agent，再合并
-  结果。
-- **回退链。** 先试便宜的供应商；失败再退到更强的。
-- **瞬时故障的重试。** 任何 runnable 都能用 `* N` 包起来。
-- **处理一份列表。**`find >> check.each(limit=8) >> report`：每一项
-  都会做到，只有最后的答案回来。
+- **评审循环。** `(writer >> reviewer).until(approved, limit=5)`，不用写新的编排代码。
+- **集成。** `(fast & deep) >> pick_best` 并行跑两个 Agent，再把结果合起来。
+- **回退链。** 先试便宜的供应商，失败了退到更强的。
+- **应对偶发故障的重试。** 任何 runnable 都能用 `* N` 包起来。
+- **处理一个列表。** `find >> check.each(limit=8) >> report`：每一项都会做到，返回的只有最后那个答案。
 
-## 不要被边界绑住
+## 不要被它框住
 
-组合代数是可选的。生物配置加上 `Studio`、`Terrarium` 或直接的
-`Creature.chat()` 已经覆盖了大多数嵌入场景。这些运算符是为这种情况
-准备的：你*确实*想直接在纯 Python 里做多 Agent 编排，又不想管理一张
-运行时图。
+组合代数是可选的。生物配置加上 `Studio`、`Terrarium`，或者直接用 `Creature.chat()`，已经覆盖了大多数嵌入场景。这些运算符是给这种情况准备的：你*确实*想在纯 Python 里编排多个 Agent，又不想管一张运行时的图。
 
-状态说明：这套代数很有用，但仍在演化，运算符的精确集合可能根据
-反馈增减。内部流水线放心用；生产用途请按 early-stable 对待。
+现状说明：这套代数好用，但还在演进，具体有哪些运算符，可能根据反馈增减。内部流水线优先用它；用在生产环境，要当作早期稳定版看待。
 
-## 另请参阅
+## 延伸阅读
 
-- [Agent 作为 Python 对象](agent-as-python-object.md)：本文建立其上的基础。
-- [模式](../patterns.md)：混合组合代数与嵌入式 Agent 的用法。
-- [组合代数](../../guides/composition.md)：任务导向的用法。
-- [reference/python.md 的 kohakuterrarium.compose 一节](../../reference/python.md)：完整 API。
+- [Agent 作为 Python 对象](agent-as-python-object.md)：组合代数建立在它之上。
+- [用法模式](../patterns.md)：把组合代数和内嵌 Agent 混着用的做法。
+- [组合代数指南](../../guides/composition.md)：按任务讲怎么用。
+- [Python API](../../reference/python.md) 里的 kohakuterrarium.compose：完整 API。

@@ -159,9 +159,9 @@ terrarium:
     # writer and reviewer as in step 5
 ```
 
-在生态瓶 yaml 旁边创建 `prompts/root.md`，里面只需要写怎么分派任务的风格；团队有哪些生物和频道，框架会自动生成一段拓扑说明告诉它。每只生物都有管自己团队的[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特权节点，这些工具对它作用于整个团队。
+在生态瓶 yaml 旁边创建 `prompts/root.md`，里面只需要写怎么分派任务的风格；团队有哪些生物和频道，框架会自动生成一段拓扑说明告诉它。每只生物都有管自己团队的[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等）；root 是特权生物，这些工具对它作用于整个团队。
 
-ktui 打开时停在 root 上：你跟 root 说话，root 跟团队说话。更多内容见[特权节点](../concepts/multi-agent/privileged-node.md)。
+ktui 打开时停在 root 上：你跟 root 说话，root 跟团队说话。更多内容见[特权生物](../concepts/multi-agent/privileged-node.md)。
 
 ## 你学到了什么
 
@@ -177,6 +177,6 @@ ktui 打开时停在 root 上：你跟 root 说话，root 跟团队说话。更�
 ## 接下来读什么
 
 - [生态瓶这个概念](../concepts/multi-agent/terrarium.md)：它的约定和边界。
-- [特权节点](../concepts/multi-agent/privileged-node.md)：`root:` 指定的那个面向用户的特权节点。
+- [特权生物](../concepts/multi-agent/privileged-node.md)：`root:` 指定的那个面向用户的特权生物。
 - [生态瓶指南](../guides/terrariums.md)：实操参考。
 - [频道](../concepts/modules/channel.md)：广播语义、观察者，以及频道在哪里跨过模块的界线。
