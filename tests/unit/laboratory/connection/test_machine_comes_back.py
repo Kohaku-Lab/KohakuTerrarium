@@ -435,13 +435,13 @@ async def test_a_member_is_listed_all_the_time_its_machine_starts_again(
         await one.service.connect(*ends, channel="room")
         lead, bay = (session.session_id for session in started)
         await wait_until(lambda: one.service.mirror.path_of(bay).exists(), timeout=10)
-        away, back = {"lead": True, "bay": False}, {"lead": True, "bay": True}
+        away, back = [("bay", False), ("lead", True)], [("bay", True), ("lead", True)]
         seen = []
 
         async def look():
             while seen[-1:] != [back]:
                 rows = await one.http.get(f"/sessions/active/{lead}/creatures")
-                there = {row["name"]: "away_since" not in row for row in rows.json()}
+                there = sorted((r["name"], "away_since" not in r) for r in rows.json())
                 if there not in seen[-1:]:
                     seen.append(there)
                 await asyncio.sleep(0)

@@ -27,7 +27,7 @@ export default {
     "compactModel.savedOwn": "之後的壓縮會使用生物自己的模型",
     "compactIdle.title": "閒置時壓縮",
     "compactIdle.hint":
-      "長對話一段時間沒人說話時，在供應商的快取到期前做一次摘要，回來時花費較少。只在比較便宜時才做。供應商有說明快取保留多久才有效：Anthropic 或 OpenRouter 的 Claude、使用 API 金鑰的 GPT-5.6 及之後的模型。和每次壓縮一樣，可能會少掉一些細節。",
+      "長對話一段時間沒人說話時，在供應商的快取到期前做一次摘要，回來繼續時比較省。只在真的比較省時才做。適用於供應商說明了快取保留多久的模型：Anthropic 或 OpenRouter 的 Claude、使用 API 金鑰的 GPT-5.6 及之後的模型。和每次壓縮一樣，可能會少掉一些細節。",
     "compactIdle.from": "起始 token 數",
     "compactIdle.creatureHint":
       "從這個 Token 數起，在供應商的快取到期前壓縮。0 = 從不，留空 = 依照設定。",
@@ -43,7 +43,7 @@ export default {
     "compactModel.savedOwn": "之后的压缩会使用生物自己的模型",
     "compactIdle.title": "闲置时压缩",
     "compactIdle.hint":
-      "长对话一段时间没人说话时，在供应商的缓存到期前做一次摘要，回来时花费较少。只在比较便宜时才做。供应商有说明缓存保留多久才有效：Anthropic 或 OpenRouter 的 Claude、使用 API 密钥的 GPT-5.6 及之后的模型。和每次压缩一样，可能会少掉一些细节。",
+      "长对话一段时间没人说话时，在供应商的缓存到期前做一次摘要，回来继续时比较省。只在真的比较省时才做。适用于供应商说明了缓存保留多久的模型：Anthropic 或 OpenRouter 的 Claude、使用 API 密钥的 GPT-5.6 及之后的模型。和每次压缩一样，可能会少掉一些细节。",
     "compactIdle.from": "起始 token 数",
     "compactIdle.creatureHint":
       "从这个 Token 数起，在供应商的缓存到期前压缩。0 = 从不，留空 = 按照设置。",
@@ -57,7 +57,7 @@ export default {
     "compactModel.asInSettings": "設定に従う",
     "compactModel.saved": "今後の圧縮には {model} を使います",
     "compactModel.savedOwn": "今後の圧縮にはクリーチャー自身のモデルを使います",
-    "compactIdle.title": "休んでいる間に圧縮",
+    "compactIdle.title": "待機中に圧縮",
     "compactIdle.hint":
       "長い会話にしばらく書き込みがないとき、プロバイダーのキャッシュが切れる直前に一度だけ要約し、戻ったときの費用を抑えます。安くなる場合だけ行います。キャッシュの期間が示されている場合に働きます：Anthropic か OpenRouter の Claude、API キーで使う GPT-5.6 以降。ほかの圧縮と同じく、細部が失われることがあります。",
     "compactIdle.from": "開始トークン数",
@@ -73,12 +73,12 @@ export default {
     "compactModel.asInSettings": "설정을 따름",
     "compactModel.saved": "이제부터 압축에 {model} 모델을 사용합니다",
     "compactModel.savedOwn": "이제부터 압축에 크리처 자신의 모델을 사용합니다",
-    "compactIdle.title": "쉬는 동안 압축",
+    "compactIdle.title": "대기 중에 압축",
     "compactIdle.hint":
-      "긴 대화에 한동안 아무도 쓰지 않으면 제공자의 캐시가 끝나기 직전에 한 번 요약해, 돌아왔을 때 비용을 줄입니다. 더 저렴할 때만 합니다. 캐시 유지 시간이 알려진 경우에 작동합니다: Anthropic 또는 OpenRouter의 Claude, API 키로 쓰는 GPT-5.6 이후 모델. 모든 압축과 마찬가지로 세부 내용이 사라질 수 있습니다.",
+      "긴 대화에 한동안 아무도 쓰지 않으면 제공자의 캐시가 만료되기 직전에 한 번 요약해, 돌아왔을 때 비용을 줄입니다. 더 저렴할 때만 합니다. 캐시 유지 시간이 알려진 경우에 작동합니다: Anthropic 또는 OpenRouter의 Claude, API 키로 쓰는 GPT-5.6 이후 모델. 모든 압축과 마찬가지로 세부 내용이 사라질 수 있습니다.",
     "compactIdle.from": "시작 토큰 수",
     "compactIdle.creatureHint":
-      "이 토큰 수부터 제공자의 캐시가 끝나기 직전에 압축합니다. 0 = 안 함, 비우면 설정을 따름.",
+      "이 토큰 수부터 제공자의 캐시가 만료되기 직전에 압축합니다. 0 = 안 함, 비우면 설정을 따름.",
   },
   de: {
     "modelChoice.another": "Anderes Modell",

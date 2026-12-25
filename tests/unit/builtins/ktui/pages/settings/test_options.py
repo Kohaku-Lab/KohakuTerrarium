@@ -80,3 +80,12 @@ def test_a_choice_is_shown_in_the_language_and_kept_as_it_is():
     for part in ("label", "hint"):
         assert chinese[part] != english[part]
     assert chinese["options"][0]["label"] != english["options"][0]["label"]
+
+
+def test_an_option_that_is_not_set_shows_its_default():
+    own = ModuleWords({"type": "plugin", "name": "of-a-package"}, "en")
+    switch = field("loud", {"type": "bool", "default": True}, None, own)
+    assert switch["value"] == "on"
+    assert [o["value"] for o in switch["options"]] == ["on", "off"]
+    assert field("tries", {"type": "int", "default": 3}, None, own)["value"] == "3"
+    assert field("tries", {"type": "int", "default": 3}, 0, own)["value"] == "0"

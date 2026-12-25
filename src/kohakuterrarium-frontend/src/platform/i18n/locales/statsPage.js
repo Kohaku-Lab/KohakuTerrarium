@@ -162,7 +162,7 @@ export default {
     "shell.stats.daysAgo": "{n} 天前",
   },
   ja: {
-    "shell.stats.notCounted": "応答がないため、次のマシンは含まれていません: {machines}",
+    "shell.stats.notCounted": "応答がないため、次のマシンは含まれていません：{machines}",
     "shell.stats.last24h": "直近 24 時間",
     "shell.stats.last7d": "直近 7 日",
     "shell.stats.last30d": "直近 30 日",

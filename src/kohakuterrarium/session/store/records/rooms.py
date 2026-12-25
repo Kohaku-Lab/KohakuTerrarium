@@ -1,7 +1,7 @@
 """What a reader asks of a channel: what is new, what was decided, who said something."""
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -11,7 +11,8 @@ from kohakuterrarium.session.vault.io import key_text, read_prefix, read_values
 # In the metadata of a message that settles something.
 DECISION = "decision"
 # Rows of the ``state`` table. ``room:read:<channel>``: the message up to which the user
-# has read it. ``room:decided:<message id>``: whether the user calls it a decision.
+# has read it. ``room:decided:<message id>``: ``[whether the user calls it a decision,
+# when they said so]``.
 READ_PREFIX = "room:read:"
 DECIDED_PREFIX = "room:decided:"
 USER_SENDER = "human"
@@ -28,6 +29,18 @@ def is_decision(message: dict[str, Any]) -> bool:
     """Whether a recorded message is marked as one that settles something."""
     metadata = message.get("metadata")
     return isinstance(metadata, dict) and bool(metadata.get(DECISION))
+
+
+def _dated(value: Any) -> tuple[bool, float]:
+    """What a row of ``DECIDED_PREFIX`` says; an early one has no time."""
+    if isinstance(value, (list, tuple)):
+        return bool(value[0]), float(value[1])
+    return bool(value), 0.0
+
+
+def newer_mark(one: Sequence[Any], other: Sequence[Any]) -> Sequence[Any]:
+    """The later of two ``(decided, at)``; of one time, the one that is a decision."""
+    return max(one, other, key=lambda mark: (mark[1], mark[0]))
 
 
 def _text_of(message: dict[str, Any]) -> str:
@@ -133,10 +146,32 @@ class RoomRecordsMixin:
 
     def room_marks(self) -> dict[str, bool]:
         """What the user said of messages: whether each settles something, by its id."""
+        return {one: decided for one, (decided, _at) in self.dated_marks().items()}
+
+    def dated_marks(self) -> dict[str, tuple[bool, float]]:
+        """:meth:`room_marks`, each with when the user said it, 0 when that is unknown."""
         return {
-            key_text(key).removeprefix(DECIDED_PREFIX): bool(value)
+            key_text(key).removeprefix(DECIDED_PREFIX): _dated(value)
             for key, value in read_prefix(self.state, DECIDED_PREFIX)
         }
+
+    def take_marks(self, marks: Mapping[str, Sequence[Any]]) -> bool:
+        """Take in what the user said of messages elsewhere, where that is newer.
+
+        ``marks`` are as :meth:`dated_marks` gives them; whether there was any. Of two
+        of one time the one that says it is a decision counts.
+        """
+        known = self.dated_marks()
+        newer = {
+            f"{DECIDED_PREFIX}{one}": [bool(decided), float(at)]
+            for one, (decided, at) in marks.items()
+            if one not in known or newer_mark(known[one], (decided, at)) != known[one]
+        }
+        for key, mark in newer.items():
+            self.state[key] = mark
+        if newer:
+            self.tell_state(list(newer))
+        return bool(newer)
 
     def _unread(self, channel: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         place = self._read_place(channel)
@@ -243,13 +278,18 @@ class RoomRecordsMixin:
         self._set_place(channel, rows[-1])
         return True
 
-    def decide_message(self, channel: str, message_id: str, decided: bool) -> bool:
-        """Mark a recorded message as one that settles something, or take the mark away."""
+    def decide_message(
+        self, channel: str, message_id: str, decided: bool, at: float
+    ) -> bool:
+        """Mark a recorded message as one that settles something, or take the mark away.
+
+        ``at`` is when the user said so, in seconds since the epoch.
+        """
         found = self.find_channel_message(channel, message_id)
         if found is None:
             return False
         key = f"{DECIDED_PREFIX}{found[1]['message_id']}"
-        self.state[key] = decided
+        self.state[key] = [decided, at]
         self.tell_state([key])
         return True
 

@@ -749,12 +749,13 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         took: float,
         args: Any = None,
         ended: str = "",
+        user: str = "",
     ) -> None:
         if job_id in self._closed:
             self._closed.discard(job_id)
             return
         cell = self._cells.pop(job_id, None)
-        plain = plain_end(error)
+        plain = plain_end(error, user)
         error = plain or said_service_error(error, name)
         status = "error" if error else "ok"
         if plain:

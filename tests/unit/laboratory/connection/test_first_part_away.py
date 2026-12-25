@@ -1,0 +1,132 @@
+"""A team keeps its id and name while the machine of the part it is called after is away."""
+
+from itertools import count
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.api.node import take_in
+from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.sessions import lifecycle, rooms
+from kohakuterrarium.terrarium.graph import topology
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(90)
+
+
+async def _creature(one, name, node):
+    made = await lifecycle.start_creature(
+        one.service, config=AgentConfig(name=name), on_node=node
+    )
+    return made.session_id, made.creatures[0]["creature_id"]
+
+
+async def _seen(one, session_id):
+    """What the pages show of the only session: its ids, names, titles, who is there."""
+    [row] = (await one.http.get("/sessions/open")).json()
+    [listed] = (await one.http.get("/sessions/active")).json()
+    [graph] = (await one.service.runtime_graph_snapshot())["graphs"]
+    opened = (await one.http.get(f"/sessions/active/{session_id}")).json()
+    return {
+        "ids": {
+            row["runtime_id"],
+            listed["session_id"],
+            graph["graph_id"],
+            opened["session_id"],
+        },
+        "names": {row["title"], listed["name"], graph["name"], opened["name"]},
+        "conversation": row["conversation_id"],
+        "creatures": {one["name"] for one in opened["creatures"]},
+        "channels": [channel["name"] for channel in opened["channels"]],
+    }
+
+
+@pytest.mark.parametrize("again", ["nobody", "the host", "both"])
+async def test_the_team_is_the_same_session_all_the_time(tmp_path, monkeypatch, again):
+    """Fault: the team was another session, with another name and link, until the machine
+    of its first part was back; or it was in no list. ``again`` starts anew meanwhile.
+    """
+    ids = count(1)
+    monkeypatch.setattr(
+        topology, "uuid4", lambda: SimpleNamespace(hex=f"{next(ids):012x}")
+    )
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        team, far = await _creature(one, "far", "w1")
+        here, near = await _creature(one, "near", "_host")
+        assert team < here
+        for ends in ((near, far), (far, near)):
+            await one.service.connect(*ends, channel="quay")
+        await lifecycle.rename_session(one.service, team, "Harbour")
+        sent = await one.service.send_channel_message(team, "quay", "Red sails")
+        saved = Path(one.node.engine.get_creature(near).agent.session_store.path)
+        copy = one.service.mirror.path_of(team)
+        await wait_until(copy.exists, timeout=10, what="the copy")
+        both = [
+            one.node.engine.get_creature(near).agent.session_store,
+            one.engine.get_creature(far).agent.session_store,
+        ]
+        await wait_until(
+            lambda: all(store.get_channel_messages("quay") for store in both),
+            timeout=10,
+            what="the message on both",
+        )
+        await one.service.saved_teams.settled()
+        before = await _seen(one, team)
+        assert before == {
+            "ids": {team},
+            "names": {"Harbour"},
+            "conversation": before["conversation"],
+            "creatures": {"far", "near"},
+            "channels": ["quay"],
+        }
+
+        await one.leave()
+        if again != "nobody":
+            await one.restart_host()
+            await resume_session(one.service, saved, restore_runs=False)
+            await bring_back(one.service, saved)
+        assert await _seen(one, team) == before
+        assert record_of(one.service).going_on(one.service) == {team}
+        # It is named, spoken to and decided in under its id.
+        await lifecycle.rename_session(one.service, team, "Pier")
+        await one.service.send_channel_message(team, "quay", "Blue sails")
+        await rooms.decide(one.service, team, "quay", sent.message_id, True)
+        assert (await _seen(one, team))["names"] == {"Pier"}
+
+        if again == "both":
+            await one.restart_worker()
+            await take_in(one.service, "w1")
+        else:
+            await one.come_back()
+
+        await wait_until(lambda: far in one.engine, timeout=15, what="the first part")
+        there = one.engine.get_creature(far).agent.session_store
+        await wait_until(
+            lambda: not record_of(one.service).going_on(one.service)
+            and there.load_meta()["name"] == "Pier"
+            and lifecycle.get_session(one.service, team).name == "Pier",
+            timeout=15,
+            what="its new name",
+        )
+        assert await _seen(one, team) == {**before, "names": {"Pier"}}
+        await wait_until(
+            lambda: [m["text"] for m in there.room_decisions("quay")] == ["Red sails"],
+            timeout=10,
+            what="the decision",
+        )
+
+        # Away again, it is stopped as a whole from its one row.
+        await one.leave()
+        at = f"/sessions/open/{before['conversation']}/end"
+        ended = (await one.http.post(at)).json()
+        assert [waits["machine"] for waits in ended["waiting"]] == ["w1"]
+        assert (await one.http.get("/sessions/active")).json() == []
+        await one.come_back()
+        await wait_until(
+            lambda: not one.engine.list_creatures(), timeout=10, what="the end"
+        )
