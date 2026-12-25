@@ -10,36 +10,36 @@ sessions; with sessions, or when it does not list them, it is used as it is and 
 """
 
 import argparse
-import os
+import asyncio
+import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 
+from kohakuterrarium.builtins.ktui import servers as _servers
 from kohakuterrarium.cli.serve import serve_stop_cli
 from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.cli.version import get_package_version
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.terrarium.config import is_recipe
+from kohakuterrarium.utils.console import is_terminal
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.host_api import is_loopback
 
+# both need kohakutui, which is optional
+sign_in = deferred("kohakuterrarium.builtins.ktui.server_login:sign_in")
+attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 
-def attach_cli(*args, **kwargs):
-    from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_cli as attach
-
-    return attach(*args, **kwargs)
-
-
-def _headers() -> dict[str, str]:
-    token = os.environ.get("KT_HOST_TOKEN")
-    return {"X-KT-Host-Token": token} if token else {}
+START_SECONDS = 120
 
 
 def _sessions(url: str) -> list | None:
     """The server's running sessions, or None when it does not say (a refusal included)."""
     try:
-        response = httpx.get(
-            f"{url}/api/sessions/active", headers=_headers(), timeout=10
-        )
+        with _servers.ask(url, 10) as http:
+            response = http.get("/api/sessions/active")
         return list(response.json()) if response.status_code < 400 else None
     except (httpx.HTTPError, ValueError):
         return None
@@ -77,22 +77,35 @@ def _config_ref(ref: str) -> tuple[str, bool]:
 def start_session(url: str, ref: str, llm: str | None) -> str:
     """Starts ``ref`` in the server; its session id."""
     config_path, recipe = _config_ref(ref)
-    body = {"config_path": config_path, "pwd": str(Path.cwd()), "watched": True}
+    body = {"config_path": config_path, "watched": True}
+    if is_loopback(urlsplit(url).hostname or ""):
+        body["pwd"] = str(Path.cwd())
+    elif ref.startswith("@"):
+        # its packages are elsewhere than here
+        body["config_path"] = ref
     if llm:
         body["llm"] = llm
     kind = "terrarium" if recipe else "creature"
-    response = httpx.post(
-        f"{url}/api/sessions/active/{kind}", json=body, headers=_headers(), timeout=120
-    )
+    with _servers.ask(url, START_SECONDS) as http:
+        response = http.post(f"/api/sessions/active/{kind}", json=body)
     if response.status_code >= 400:
-        detail = response.json().get("detail") if response.content else ""
         failed = "The server did not start {name}: {reason}"
-        raise RuntimeError(say(failed, name=ref, reason=detail or response.text))
+        raise RuntimeError(say(failed, name=ref, reason=_servers.refusal(response)))
     return str(response.json()["session_id"])
 
 
+def _signed_in(url: str) -> bool:
+    """Whether the server lets this terminal in, asking for the sign-in where one can be
+    typed; why not is said."""
+    asks = is_terminal(sys.stdin) and is_terminal(sys.stdout)
+    why = asyncio.run(sign_in(url, ask=asks))
+    if why:
+        print(why, file=sys.stderr)
+    return why == ""
+
+
 def daemon_cli(ns: argparse.Namespace, ref: str) -> int:
-    """``kt-ui --daemon <ref>``."""
+    """``kt-ui --daemon <ref>``, in the server that ``--url`` names where it does."""
     if getattr(ns, "add_creatures", None) or getattr(ns, "add_channels", None):
         print(
             say(
@@ -102,7 +115,10 @@ def daemon_cli(ns: argparse.Namespace, ref: str) -> int:
         )
         return 2
     try:
-        url, note = server_for_daemon()
+        named = getattr(ns, "url", None)
+        url, note = (_servers.server_url(named), None) if named else server_for_daemon()
+        if not _signed_in(url):
+            return 1
         session_id = start_session(url, ref, getattr(ns, "llm", None))
     except (RuntimeError, httpx.HTTPError) as exc:
         print(say("Error: {error}", error=reason(exc)))
@@ -111,7 +127,8 @@ def daemon_cli(ns: argparse.Namespace, ref: str) -> int:
         print(note)
     print(say("{name} runs in the background now.", name=ref))
     stays = "/exit leaves it running. Come back with: {command}"
-    print(say(stays, command=f"kt attach {session_id}"))
+    where = f" --url {url}" if named else ""
+    print(say(stays, command=f"kt attach {session_id}{where}"))
     return attach_cli(session_id, url, None, getattr(ns, "renderer", None))
 
 

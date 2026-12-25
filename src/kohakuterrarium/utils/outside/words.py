@@ -6,6 +6,7 @@ _CONNECTION = "Check the connection of this computer. If its network needs a pro
 _CERTIFICATE = "The network may put its own certificate in place of the real one. Ask whoever runs it for the certificate file, add it to the certificates of the system or set SSL_CERT_FILE to its path, and start KT again."
 _PROXY = "Check the address of the proxy, or ask whoever runs the network to allow the connection."
 _PROXY_SIGN_IN = "Put them into its address, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, and start KT again."
+_NOT_ALLOWED = "It shows a page of its own instead. Ask whoever runs the network to allow the address."
 REASON = "The reason: {said}"
 
 # What helps when an address was not reached, whoever is there.
@@ -14,6 +15,7 @@ ON_THE_WAY = {
     "untrusted": _CERTIFICATE,
     "proxy": _PROXY,
     "proxy_sign_in": _PROXY_SIGN_IN,
+    "not_allowed": _NOT_ALLOWED,
 }
 
 # In Traditional and Simplified Chinese, Japanese, Korean and German.
@@ -46,6 +48,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "프록시 {service}에 이름과 비밀번호가 필요합니다",
         "Der Proxy {service} verlangt Name und Passwort",
     ),
+    TITLES["not_allowed"]: (
+        "這個網路不讓 KT 連到 {service}",
+        "这个网络不让 KT 连到 {service}",
+        "このネットワークは KT を {service} に接続させません",
+        "이 네트워크에서 KT가 {service}에 연결하지 못하게 합니다",
+        "Dieses Netz lässt KT nicht zu {service}",
+    ),
     _CONNECTION: (
         "檢查這台電腦的網路連線。如果這個網路要經過代理，把 HTTPS_PROXY 設成代理的位址，再重新啟動 KT。",
         "检查这台电脑的网络连接。如果这个网络要经过代理，把 HTTPS_PROXY 设成代理的地址，再重新启动 KT。",
@@ -73,6 +82,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "プロキシのアドレスに入れて (HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT)、KT を起動し直してください。",
         "프록시 주소에 넣고(HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT) KT를 다시 시작하세요.",
         "Schreibe sie in seine Adresse, HTTPS_PROXY=http://NAME:PASSWORD@HOST:PORT, und starte KT neu.",
+    ),
+    _NOT_ALLOWED: (
+        "它改為顯示自己的頁面。請管理網路的人放行這個位址。",
+        "它改为显示自己的页面。请管理网络的人放行这个地址。",
+        "代わりに独自のページを返しています。ネットワークの管理者に、このアドレスの許可を頼んでください。",
+        "대신 자체 페이지를 보여 줍니다. 네트워크 관리자에게 이 주소를 허용해 달라고 하세요.",
+        "Es zeigt stattdessen eine eigene Seite. Bitte die Verwaltung des Netzes, die Adresse zu erlauben.",
     ),
     REASON: (
         "原因：{said}",

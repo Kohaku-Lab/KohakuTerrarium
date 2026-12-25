@@ -7,7 +7,8 @@
 <script setup>
 import { computed } from "vue"
 
-import { isPatient, openCount } from "@/features/shell/waiting/model"
+import { isPatient } from "@/features/questions/model"
+import { openCount } from "@/features/shell/waiting/model"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 

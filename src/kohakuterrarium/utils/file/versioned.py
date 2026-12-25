@@ -14,9 +14,9 @@ def lasting_path(path: str | Path) -> str:
     return _VERSION_RE.sub("", str(path))
 
 
-def version_in_name(path: Path) -> int:
+def version_in_name(path: str | Path) -> int:
     """The number a session file carries in its name, 0 for one without."""
-    match = _VERSION_RE.search(path.name)
+    match = _VERSION_RE.search(str(path))
     return int(match[1]) if match else 0
 
 

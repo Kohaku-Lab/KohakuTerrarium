@@ -647,8 +647,8 @@ fold happens in two places:
 - **Listings** (`studio.sessions.cluster_fold`). Saved-sessions list,
   active-sessions list, runtime-graph snapshot all union members of
   the same cluster under the primary sid (lex-smallest member sid =
-  primary). The frontend never sees N separate sessions for one
-  cluster.
+  primary), also while the worker of that member is away. The frontend
+  never sees N separate sessions for one cluster.
 - **Operational** (chat WebSocket, channels, memory, group tools).
   Per-creature targeting is resolved through the `_home` registry,
   so `chat` and `inject_input` reach the right worker even when the
@@ -666,7 +666,7 @@ fold happens in two places:
 | **`TerrariumService`** | the Protocol Studio calls. Three impls: `Local`, `Remote`, `MultiNode`. |
 | **Cluster** | a set of cross-node-connected graphs. Tracked in `MultiNodeTerrariumService._cluster_links`. One logical session from the user's perspective. |
 | **Mirror** | the host-side replica of a worker's session file, populated by `SessionEventTee` → `SessionMirrorWriter`. Source of all read APIs. |
-| **Cluster fold** | union-find over `_cluster_links` to map every member sid to the cluster's primary sid; used everywhere the frontend lists or addresses a cluster. |
+| **Cluster fold** | union-find over `_cluster_links` and the links kept for workers that are away, to map every member sid to the cluster's primary sid; used everywhere the frontend lists or addresses a cluster. |
 
 ## Further reading
 

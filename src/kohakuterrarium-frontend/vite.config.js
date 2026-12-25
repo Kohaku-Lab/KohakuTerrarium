@@ -9,6 +9,7 @@ import { fileURLToPath, URL } from "node:url"
 
 import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
+import { elementSelectors } from "./scripts/vite-element-selectors.mjs"
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
 import { firstShell } from "./scripts/vite-first-shell.mjs"
 import { laterIcons } from "./scripts/vite-later-icons.mjs"
@@ -79,6 +80,7 @@ export default defineConfig({
       resolvers: [ElementPlusResolver()],
     }),
     controlsOfPage(),
+    elementSelectors(),
     elementParts(),
     extSharedPlugin(),
     fontLicenses(),

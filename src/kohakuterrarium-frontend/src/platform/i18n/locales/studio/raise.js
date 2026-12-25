@@ -2,6 +2,8 @@
 // one creature, and what it is made of in words.
 export default {
   en: {
+    "raise.start.intoProject":
+      "{name} is an installed package. What you raise here goes into your own project.",
     "raise.start.title": "What shall it do?",
     "raise.start.example": "Read my mail every morning and tell me what needs an answer.",
     "raise.start.begin": "Raise it",
@@ -113,6 +115,7 @@ export default {
     "raise.team.alone": "It works alone.",
   },
   "zh-TW": {
+    "raise.start.intoProject": "{name} 是已安裝的套件。在這裡養的生物會放進你自己的專案。",
     "raise.start.title": "它要做什麼？",
     "raise.start.example": "每天早上看我的信，告訴我哪些要回。",
     "raise.start.begin": "養一隻",
@@ -222,6 +225,7 @@ export default {
     "raise.team.alone": "它自己工作。",
   },
   "zh-CN": {
+    "raise.start.intoProject": "{name} 是已安装的包。在这里养的生物会放进你自己的项目。",
     "raise.start.title": "它要做什么？",
     "raise.start.example": "每天早上看我的邮件，告诉我哪些要回。",
     "raise.start.begin": "养一只",
@@ -331,6 +335,8 @@ export default {
     "raise.team.alone": "它自己工作。",
   },
   ja: {
+    "raise.start.intoProject":
+      "{name} はインストール済みのパッケージです。ここで育てるものは自分のプロジェクトに入ります。",
     "raise.start.title": "何をさせますか？",
     "raise.start.example": "毎朝メールを読んで、返事が要るものを教えて。",
     "raise.start.begin": "育てる",
@@ -440,6 +446,8 @@ export default {
     "raise.team.alone": "ひとりで働いています。",
   },
   de: {
+    "raise.start.intoProject":
+      "{name} ist ein installiertes Paket. Was du hier aufziehst, kommt in dein eigenes Projekt.",
     "raise.start.title": "Was soll sie tun?",
     "raise.start.example": "Lies jeden Morgen meine Mails und sag mir, was eine Antwort braucht.",
     "raise.start.begin": "Aufziehen",
@@ -554,6 +562,8 @@ export default {
     "raise.team.alone": "Sie arbeitet allein.",
   },
   ko: {
+    "raise.start.intoProject":
+      "{name}은(는) 설치된 패키지입니다. 여기서 기르는 것은 내 프로젝트에 들어갑니다.",
     "raise.start.title": "무엇을 하게 할까요?",
     "raise.start.example": "매일 아침 메일을 읽고 답장이 필요한 것을 알려 주세요.",
     "raise.start.begin": "키우기",

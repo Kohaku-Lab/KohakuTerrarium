@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.llm.cache_lifetime import lasts_longer
 from kohakuterrarium.llm.media.made import MediaMade
 from kohakuterrarium.llm.presets.media_prices import media_price_of
 from kohakuterrarium.llm.presets.prices import Rates, price_of
@@ -85,11 +86,13 @@ def cached_in(usage: Mapping[str, Any]) -> tuple[int, int]:
     return read, min(written, prompt - read)
 
 
-def _dollars(rates: Rates, usage: Mapping[str, Any], hour_cache: bool) -> float:
+def _dollars(rates: Rates, usage: Mapping[str, Any], long_cache: bool) -> float:
     """Cached, cache-writing and audio tokens are part of ``prompt_tokens``."""
     prompt = _count(usage, "prompt_tokens")
     cached, written = cached_in(usage)
-    write_rate = rates.cache_write_hour if hour_cache else rates.cache_write
+    write_rate = rates.cache_write
+    if long_cache and rates.cache_write_long is not None:
+        write_rate = rates.cache_write_long
     fresh = prompt - cached - written
     heard = min(_count(usage, "audio_tokens"), fresh)
     parts = (
@@ -166,7 +169,9 @@ def call_cost(llm: Any, usage: Mapping[str, Any]) -> dict[str, float]:
     rates = price and price.at(_count(usage, "prompt_tokens"), tier=str(tier))
     dollars = None
     if rates:
-        dollars = _dollars(rates, usage, extra.get("prompt_cache_ttl") == "1h")
+        promise = getattr(llm, "cache_promise", None)
+        promised = promise() if callable(promise) else None
+        dollars = _dollars(rates, usage, lasts_longer(model, extra, promised))
     return _shape(usage, dollars, covered)
 
 

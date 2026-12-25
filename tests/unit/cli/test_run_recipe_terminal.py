@@ -371,3 +371,52 @@ async def test_the_word_a_card_names_is_its_yes_and_other_words_are_not(
     }
     assert await _run(_recipe(tmp_path / "r", root=asks), io_mode="plain") == 0
     assert target.exists() is made
+
+
+@pytest.mark.parametrize(
+    ("answer", "told"),
+    [("2", 'picked "Large"'), ("Neither of them", "Neither of them"), ("/exit", "")],
+)
+async def test_a_typed_line_answers_what_a_teammate_asks(
+    tmp_path, keyboard, terminal, capsys, monkeypatch, answer, told
+):
+    """The answer goes to who asked, not to the creature the person talks to."""
+    terminal()
+    ask = {"title": "Which room?", "wait": True, "options": ["Small", "Large"]}
+    script = [
+        ScriptEntry("", match="tick", calls=[("ask", ask)]),
+        ScriptEntry("Thanks."),
+    ]
+    models = []
+
+    def model(*_args):
+        models.append(ScriptedLLM(list(script)))
+        return models[-1]
+
+    monkeypatch.setattr(agent_init, "create_llm_provider", model)
+    lines = [answer, "/exit"]
+
+    def types(module):
+        end = time.monotonic() + 10
+        while lines[0] == answer and prompt_line.prompt != "? ":
+            if time.monotonic() > end:
+                break
+            time.sleep(0.01)
+        if lines[0] != answer:
+            while "Thanks." not in heard() and time.monotonic() < end:
+                time.sleep(0.01)
+        return lines.pop(0)
+
+    shown = []
+
+    def heard():
+        shown.append(capsys.readouterr().out)
+        return "".join(shown)
+
+    monkeypatch.setattr(CLIInput, "_read_line", types)
+    asks = {"tools": ["ask"], "startup_trigger": {"prompt": "tick"}}
+    team = _recipe(tmp_path / "r", root={}, worker=asks)
+    assert await _run(team, io_mode="plain") == 0
+    assert heard().count("Which room?") == 1 and "worker: Which room?" in heard()
+    read = [str(m.last_messages) for m in models if m.last_messages]
+    assert len(read) == 1 and told in read[0]

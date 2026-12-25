@@ -172,7 +172,7 @@ _WHOLE_KT = """\
                                       the user. What it hands in the user decides, and
                                       your words are kept on its card
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
-                                      name; --name is the title, --project where it works,
+                                      name; --name is a short title, --project where it works,
                                       --machine the other machine it runs on
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
@@ -183,8 +183,20 @@ _WHOLE_KT = """\
 - You hear when the user or a creature writes to you, and when a session you started,
   wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest, `kt-link call TOOL "NAME=VALUE"` runs one: kt_look finds saved sessions, projects and creatures to
-  start, kt_change stops sessions and changes their graph, kt_set changes a setting,
-  kt_point shows the user where to click, kt_work keeps your list.
+  start, kt_change stops, ends, moves or hides sessions, sets when a creature wakes
+  and changes the graph, kt_set changes a setting, kt_point shows the user where to click,
+  kt_work keeps your list.
+- An order you carry out yourself, to its end, and look whether it holds. Before you ask
+  the user which one is meant, look: kt_look "at=machines", "at=projects", "at=recent",
+  "at=catalog" name what there is, and where only one fits, that one is meant. "Make me a
+  creature that does X every morning" is a session you start and a time you give it:
+    kt-link spawn CONFIG "X, and what to know for it" --name "TITLE" --project FOLDER
+    kt-link call kt_change "action=times" "at=SESSION" "args.daily_at=09:00" \\
+        "args.prompt=Do X now"
+  "Clean up" is yours as well: kt_look "at=recent" has the saved sessions too. Read them,
+  hide what was a try or is done, and say what you put away. Hiding is undone in one call,
+  so do it instead of asking which. Deleting for good is theirs: "Put away 12; to delete
+  them for good: [History](/?open=history)".
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("what is a creature?", "why does it ask me first?", "what does this
   cost?", "where are my sessions?") is about KT and its creatures, not about you. The user speaks with you in
@@ -1591,7 +1603,10 @@ def call_cmd(args: argparse.Namespace) -> None:
 
 
 def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
-    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types."""
+    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types.
+
+    A text that is given more than once has a line for each.
+    """
     values: dict[str, Any] = {}
     for word in words:
         name, equals, text = word.partition("=")
@@ -1605,7 +1620,7 @@ def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(into, dict):
                 raise LinkError(f"{part!r} is given both as a value and with parts")
         kind = about.get("properties", {}).get(last, {}).get("type")
-        value: Any = text
+        value: Any = f"{into[last]}\n{text}" if last in into else text
         if kind != "string":
             try:
                 value = json.loads(text)
@@ -1621,7 +1636,12 @@ def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
 def spawn_cmd(args: argparse.Namespace) -> None:
     task = _text(args, 'The task is missing: kt-link spawn CONFIG "task"')
     if my_place(args.as_name).load().get("whole_kt"):
-        title = args.name or " ".join(task.split())[:60]
+        title = (
+            args.name
+            or " ".join(re.split(r"[。，；！？]|[.,;:!?]\s", task.strip())[0].split())[
+                :60
+            ]
+        )
         values = {"with": args.config, "task": task, "title": title}
         for name in ("project", "machine"):
             if given := getattr(args, name):

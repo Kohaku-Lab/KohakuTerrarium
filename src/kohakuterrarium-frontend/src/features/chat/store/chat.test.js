@@ -484,7 +484,7 @@ describe("chat store — slash commands", () => {
 
     const outcome = await chat.send([{ type: "text", text: "/goal set X" }])
 
-    expect(commandSpy).toHaveBeenCalledWith("graph_1", "kohaku", "goal", "set X")
+    expect(commandSpy).toHaveBeenCalledWith("graph_1", "kohaku", "goal", "set X", "/goal set X")
     expect(outcome).toEqual({ handled: "command", result })
     expect(wsSend).not.toHaveBeenCalled()
     expect(chat.messagesByTab.kohaku).toEqual([])
@@ -641,9 +641,9 @@ describe("chat store — slash commands", () => {
     for (const line of ["/model", "/llm openai/x", "/Model a b"])
       expect(await type(line)).toMatchObject({ handled: "command" })
     expect(commandSpy.mock.calls.map((call) => call.slice(2))).toEqual([
-      ["model", ""],
-      ["llm", "openai/x"],
-      ["model", "a b"],
+      ["model", "", "/model"],
+      ["llm", "openai/x", "/llm openai/x"],
+      ["model", "a b", "/model a b"],
     ])
     expect(wsSend).not.toHaveBeenCalled()
     expect(chat.processingByTab.kohaku).toBeFalsy()

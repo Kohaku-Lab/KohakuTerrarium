@@ -66,7 +66,7 @@ import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
 import { SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
 import { gemsReady } from "./page/gems/gems.js"
 import { usePageHostsStore } from "./page/pageHosts.js"
-import { createPagePictures } from "./page/pagePictures.js"
+import { createPagePictures, readable } from "./page/pagePictures.js"
 
 const CHAT_MAX_VH = 70
 const MAX_FAILURES = 50
@@ -183,7 +183,8 @@ function setDocument(html) {
 }
 
 // What the page may ask for: pictures it names itself, in its text or its data.
-const pictures = createPagePictures(useMediaResolver(), (name) => `${sourceHtml.value}${JSON.stringify(spec.value.data ?? "")}`.includes(name))
+const said = computed(() => readable(`${sourceHtml.value}${JSON.stringify(spec.value.data ?? "")}`))
+const pictures = createPagePictures(useMediaResolver(), (name) => said.value.includes(name))
 
 const bridge = createAppBridge({
   getFrame: () => frame.value,

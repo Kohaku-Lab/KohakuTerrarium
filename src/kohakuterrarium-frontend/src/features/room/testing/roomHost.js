@@ -5,6 +5,7 @@ import { computed, defineComponent, h, nextTick, reactive, ref } from "vue"
 
 import { provideRoom } from "@/features/room/model/room"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 
 export const row = (id, sender, content, extra = {}) => ({
   id: `ch_${id}`,
@@ -84,7 +85,9 @@ export function mountInRoom(
           phone: ref(touch),
         }),
       )
-      room = provideRoom({ ctx, tabKey: computed(() => chat.activeTab), touch: ref(touch) })
+      const { asksBy } = useSessionWaits(ctx)
+      const tabKey = computed(() => chat.activeTab)
+      room = provideRoom({ ctx, tabKey, touch: ref(touch), asksBy })
       room.useViewport(viewport)
       return () =>
         component ? h(component, typeof props === "function" ? props(room) : props) : h("div")

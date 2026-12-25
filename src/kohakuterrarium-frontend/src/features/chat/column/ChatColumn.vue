@@ -49,6 +49,7 @@ import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { figureOfGem, gemOfCreature } from "@/features/gems/face/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
@@ -69,6 +70,7 @@ import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
+import { endedTurns } from "@/features/chat/column/endedTurns"
 import { useConversation } from "@/features/chat/column/useConversation"
 import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import ChatTranscript from "@/features/chat/column/ChatTranscript.vue"
@@ -85,6 +87,7 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
+import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useQuiet } from "@/features/chat/column/useQuiet"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
@@ -94,8 +97,6 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
-import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
-import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
@@ -113,12 +114,12 @@ import { serverSilent } from "@/platform/ws/serverSilent"
  * One chat column of the session: the transcript of the active
  * conversation (or, as `second`, of the one beside it) in a centered reading
  * column and the composer under it; an empty conversation shows a greeting with the composer centered.
- * A channel is a room (`features/room/`) with its own composer.
+ * A channel is a room with its own composer.
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
  * stays at the bottom, an approval it shows is only noted in the transcript, and
- * the card at the end of a turn that wrote files leads to their pages. While the session's machine
+ * the card at the end of a turn that wrote files leads to their changes. While the session's machine
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
@@ -134,7 +135,7 @@ const props = defineProps({
   strip: { type: Boolean, default: true },
   // Whether the beginning of the conversation names the folder it works in.
   place: { type: Boolean, default: true },
-  // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page.
+  // Size of the figure on the composer in px, 0 for none; by itself one for the width of the page, unless the user wants none in the chats.
   figureSize: { type: Number, default: undefined },
   // The place whose text size it has (`platform/textSize/places.js`).
   textPlace: { type: String, default: "chat" },
@@ -166,7 +167,7 @@ const pictures = useGemSymbols({
 provideSymbols(pictures)
 useStickerMarks(() => (keptBy.value?.kind === "gem" ? { look: creature.value?.look } : null))
 
-const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, lands: !props.tab })
+const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact, asksBy: useSessionWaits(ctx).asksBy, lands: !props.tab })
 const creature = computed(() => creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName))
 // Nobody gives the rest of the messages of a creature that left; the composer says that it did.
 const conversation = useConversation({ chat, tabKey, instanceId, positions: column.scrollPositions, roomBelow: toRef(props, "roomBelow"), fewRows: props.fewRows, gone: () => composer.gone.value, folder: () => (props.place ? baseName(creature.value?.pwd) : "") })
@@ -220,12 +221,15 @@ const processingLabel = computed(() => {
   return it("chat.processing")
 })
 
+const { creatureIn } = useSessionNames()
 useSpokenChat({
   scope: () => scopeOfStoreId(chat.$id) || "default",
   tabKey: () => tabKey.value,
-  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  name: () => creatureIn(chat._instanceGraphId, creatureNameFor(tabKey.value, chat._rootSourceName)),
   rows: () => viewport.messages.value || [],
   working: () => streaming.value,
+  waits: () => asked.value,
+  away: () => away.value,
   isChannel: () => Boolean(room.channel.value),
   t: it,
 })
@@ -251,7 +255,7 @@ const workState = computed(() => {
 const { holds, sleep } = figureOfGem(() => gemOfCreature(ctx.instance.value?.id, creature.value?.creature_id))
 const { asleep, wake } = useSleep(() => ["idle", "failed"].includes(workState.value), sleep)
 const situation = computed(() => situationOf(workState.value, asleep.value))
-const figurePx = computed(() => props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value))
+const figurePx = computed(() => (chatPx.value ? (props.figureSize ?? (props.narrow ? 0 : slots.above ? PHONE_PX : chatPx.value)) : 0))
 const greetingEl = ref(null)
 // Whether something lies open over the message box.
 const choosing = ref(false)
@@ -287,13 +291,18 @@ provide(
 )
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
-function draw(drawn, message, context) {
+// The phone has a page for one change, with the others of its turn beside it.
+const showChange = (list, at) => ctx.openSide("diff", { ...list[at], list, at })
+
+const turnEndedBy = endedTurns(viewport.messages, () => viewport.processing.value)
+
+function draw(drawn, message) {
   // One line stands for all that are answered there.
   if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(message, drawn)
-  const messages = viewport.messages.value
-  if (!endsTurn(messages, context.absoluteIndex, viewport.processing.value)) return row
-  return [row, h(slots.above ? TurnFiles : TurnChanges, { class: "kt-below-answer", messages, index: context.absoluteIndex, creature: writer() })]
+  const turn = turnEndedBy(message)
+  if (!turn) return row
+  return [row, h(TurnChanges, { class: "kt-below-answer", messages: turn, index: turn.length - 1, creature: writer(), folded: props.narrow, show: slots.above ? showChange : null })]
 }
 
 const {

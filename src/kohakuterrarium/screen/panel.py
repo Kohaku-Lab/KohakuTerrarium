@@ -31,6 +31,7 @@ from kohakuterrarium.screen.source import (
     MOVING_QUALITY,
     STILL_QUALITY,
     Glance,
+    HearingView,
     Source,
     View,
 )
@@ -53,6 +54,8 @@ LATE_S = 0.016
 AHEAD = 2
 # For a panel that does not say it.
 UNPACED_EVERY_S = 0.2
+# Pieces of sound on the way to a panel; more than these are late and left out.
+SOUND_AHEAD = 16
 # An input waits this long for a connection that is being made again.
 HOLD_S = 2.0
 
@@ -80,12 +83,14 @@ class Panel:
         self._room = asyncio.Event()
         self._room.set()
         self._backlog = Backlog()
+        self._hears = asyncio.Event()
+        self._unheard = 0
 
     async def run(self) -> None:
         """Serve the panel until its connection ends, or another screen took this one's place."""
         self._source.control.come()
-        parts = (self._report(), self._show(), self._listen(), self._work())
-        jobs = {asyncio.create_task(part) for part in parts}
+        parts = (self._report(), self._show(), self._sound(), self._listen())
+        jobs = {asyncio.create_task(part) for part in (*parts, self._work())}
         try:
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
             for job in done:
@@ -153,6 +158,40 @@ class Panel:
             due = max(due, began - LATE_S) + every
             await asyncio.sleep(max(0.0, due - time.monotonic()))
 
+    async def _sound(self) -> None:
+        """Send what plays there while the panel wants to hear it and the screen runs."""
+        while True:
+            await self._hears.wait()
+            viewer = None
+            try:
+                if self._source.running:
+                    viewer = await self._connected()
+                    await self._play(viewer)
+            except KTError as exc:
+                # one that was lost is made again, and heard again with it
+                stands = viewer is not None and viewer is self._viewer
+                if self._source.running and stands and viewer.alive:
+                    await self._mute(str(exc))
+            await asyncio.sleep(TELL_EVERY_S)
+
+    async def _play(self, viewer: View) -> None:
+        if not isinstance(viewer, HearingView):
+            return await self._mute()
+        hearing = await viewer.hear()
+        self._unheard = 0
+        try:
+            while self._hears.is_set() and viewer is self._viewer:
+                piece = await hearing.next()
+                if any(piece) and self._unheard < SOUND_AHEAD:
+                    self._unheard += 1
+                    await self._send({"type": "sound", "pcm": piece})
+        finally:
+            await hearing.close()
+
+    async def _mute(self, error: str = "") -> None:
+        self._hears.clear()
+        await self._send({"type": "muted", "error": error})
+
     async def _withheld(self) -> bool:
         """Whether a card shows no picture now; the first one after that is a fresh one."""
         try:
@@ -192,6 +231,10 @@ class Panel:
                 case "shown":
                     self._on_the_way = max(0, self._on_the_way - 1)
                     self._room.set()
+                case "sound":
+                    (self._hears.set if message.get("on") else self._hears.clear)()
+                case "heard":
+                    self._unheard = max(0, self._unheard - 1)
                 case _:
                     self._backlog.add(message)
 

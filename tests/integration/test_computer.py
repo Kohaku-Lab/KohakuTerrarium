@@ -269,6 +269,10 @@ class TestComputerIntegration:
             raise AssertionError("the stream ended")
 
         assert creature.get_status()["screens"] == [place.id]
+        # They unmute the desk, hear what plays, and mute it.
+        await stream.send({"type": "sound", "on": True})
+        assert any((await until(lambda frame: frame["type"] == "sound"))["pcm"])
+        await stream.send({"type": "sound", "on": False})
         click = {"do": "click", "x": 300, "y": 20}
         await stream.send({"type": "input", "step": click})
         await until(lambda frame: frame.get("in_passing"))

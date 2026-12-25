@@ -135,7 +135,18 @@ my-pack/
     user_commands/deploy.py
 ```
 
-你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。
+你的套件以前有、現在沒有的外掛，把它的項目留在清單裡，寫上 `replaced_by: <現在該用的外掛>`。設定裡還寫著它的生物照樣啟動，使用者會讀到該換成哪一個，各處的列表不再列出舊的。沒有別的外掛接替時改寫 `gone: true`，使用者讀到的就是這個條目的 `description`，`description_i18n` 裡有的話用他的語言：
+
+```yaml
+plugins:
+  - name: old_jar
+    module: my_pack.plugins.old_jar     # 設定裡寫的
+    class: OldJarPlugin
+    gone: true
+    description: "The jar closes by itself now."
+```
+
+如果這個外掛曾經限制生物，就把有限制作用的選項寫在 `limits` 下，並寫上現在由哪個 `外掛.選項` 負責，沒有就留空：`limits: {max_flies: feeder.flies}`。選項分幾級時，也寫上真正有作用的那一級：`budget.turn_budget.hard`。在設定檔、存下的工作階段或「設定」的預設值裡設過它的人，會最先讀到這個上限已經無效，直到在新的地方設好為止。
 
 套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
 

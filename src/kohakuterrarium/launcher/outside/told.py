@@ -1,20 +1,24 @@
-"""What stood in the way to an address: nobody there, a proxy or a certificate."""
+"""What stood in the way to an address: nobody there, a proxy, a certificate, a filter."""
 
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from kohakuterrarium.launcher.outside.trust import unusable_file
+
 UNREACHED = "unreached"
 UNTRUSTED = "untrusted"
 PROXY = "proxy"
 PROXY_SIGN_IN = "proxy_sign_in"
+NOT_ALLOWED = "not_allowed"
 
 TITLES = {
     UNREACHED: "{service} cannot be reached",
     UNTRUSTED: "This computer does not trust the certificate of {service}",
     PROXY: "The proxy {service} does not let KT through",
     PROXY_SIGN_IN: "The proxy {service} wants a name and a password",
+    NOT_ALLOWED: "This network does not let KT to {service}",
 }
 
 _SIGN_IN = (
@@ -32,6 +36,8 @@ _CERTIFICATE = (
     # Of git on Windows, by either of its libraries.
     *("openssl verify result", "sec_e_untrusted_root", "cert_e_untrustedroot"),
     "certificate verification failed",
+    # Of git on Linux, whose library is GnuTLS.
+    *("certificate signer not trusted", "server verification failed"),
     "self-signed certificate",
     "self signed certificate",
     "unable to get local issuer",
@@ -69,7 +75,7 @@ class Way:
         """Whether trying again meets the same."""
         if self.kind == PROXY:
             return "403" in self.said
-        return self.kind in (UNTRUSTED, PROXY_SIGN_IN)
+        return self.kind in (UNTRUSTED, PROXY_SIGN_IN, NOT_ALLOWED)
 
     def plain(self) -> str:
         """One line, in the form of ``Refusal.plain`` in ``utils/refusal.py``."""
@@ -124,13 +130,14 @@ def why(error: BaseException | str, url: str, proxy: str = "") -> Way:
     if through and any(mark in words for mark in _SIGN_IN):
         return Way(PROXY_SIGN_IN, host, through)
     if any(mark in words for mark in _CERTIFICATE):
-        return Way(UNTRUSTED, host, through, reason)
+        return Way(UNTRUSTED, host, through, unusable_file() or reason)
     if through and not any(kind in words for kind in _LATER):
         return Way(PROXY, host, through, f"{host}: {reason}")
     return Way(UNREACHED, host, "", reason)
 
 
 __all__ = [
+    "NOT_ALLOWED",
     "PROXY",
     "PROXY_SIGN_IN",
     "TITLES",

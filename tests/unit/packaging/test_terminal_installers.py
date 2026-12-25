@@ -77,7 +77,7 @@ class TestInstallSh:
 
         def run(**env):
             return subprocess.run(
-                ["sh", str(INSTALL_SH), "--base", release.as_uri()],
+                ["sh", str(INSTALL_SH), "--base", env.pop("BASE", release.as_uri())],
                 env=environment(env),
                 capture_output=True,
                 text=True,
@@ -258,6 +258,29 @@ class TestInstallSh:
         machine.command("ldd", ldd)
         result = machine()
         assert result.returncode == 0, result.stderr
+
+    @pytest.mark.parametrize(
+        ("curl", "env", "helps"),
+        [
+            ("echo said error; echo 407 000", {}, "NAME:PASSWORD@"),
+            ("echo said error; echo 200 403", {}, "to allow releases.example"),
+            ("echo SSL certificate; echo; echo 200 000", {}, "SSL_CERT_FILE=/path"),
+            ("echo certificate; echo 200 000", {"SSL_CERT_FILE": "/no"}, "there: /no"),
+            ("echo could not resolve; echo 000 000", {}, "HTTPS_PROXY=http://HOST"),
+        ],
+    )
+    def test_a_download_that_fails_says_what_helps(self, machine, curl, env, helps):
+        """curl does not name the status when a proxy refuses a wrong password."""
+        machine.command("curl", f"{curl}; exit 22")
+        result = machine(BASE="https://releases.example", **env)
+        assert result.returncode == 1 and helps in result.stderr
+
+    def test_settings_of_this_terminal_only_are_named(self, machine):
+        way = {"HTTPS_PROXY": "http://ann:secret@proxy:1", "SSL_CERT_FILE": "/x.pem"}
+        (machine.home / ".profile").write_text("export SSL_CERT_FILE=/x.pem\n")
+        out = machine(**way).stdout
+        assert "in new ones too: HTTPS_PROXY\n" in out and "secret" not in out
+        assert "in new ones too" not in machine().stdout
 
     def test_missing_commands_are_a_failure(self, machine):
         result = machine(KT_TEST_NO_SHIMS="1")

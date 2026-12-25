@@ -58,8 +58,9 @@ from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
-from kohakuterrarium.builtins.ktui.asked.elsewhere import Elsewhere, Next
+from kohakuterrarium.builtins.ktui.asked.elsewhere import CameFrom, Elsewhere, Next
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
+from kohakuterrarium.builtins.ktui.gone import Gone
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.turns import Part
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
@@ -138,6 +139,7 @@ class KtuiShell(ShellInput):
         self.board = Board(self)
         self.chrome = Chrome(self)
         self.kept = Kept(self)
+        self.gone = Gone(self)
         self.converter = ConverterOffer(self)
         self.settings = Settings(self)
         self.messages = MessageActions(self)
@@ -157,6 +159,8 @@ class KtuiShell(ShellInput):
         self.opening_note = ""
         # the session of the same server to attach to after this one
         self.next_attach: Next | None = None
+        # the session of that server shown before this one
+        self.came_from: CameFrom | None = None
         # what waits in the other sessions of that server
         self.elsewhere = Elsewhere(self)
         # the creature or team setup or /new chose: the launcher starts it after this session
@@ -309,6 +313,7 @@ class KtuiShell(ShellInput):
         for cid in gone:
             entry = self.entries.pop(cid)
             left.append(entry.view)
+            self.gone.left(entry.view)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()
@@ -405,7 +410,10 @@ class KtuiShell(ShellInput):
 
     def leave_for(self, there: Next) -> None:
         """Go on in another session of the server; this one goes on there."""
-        self.next_attach = there
+        creature = self.focused.view.name
+        called = self.elsewhere.called or creature
+        here = CameFrom(self.engine.session.session_id, called, creature)
+        self.next_attach = there._replace(came_from=here)
         self.exit()
 
     async def run(
@@ -438,6 +446,7 @@ class KtuiShell(ShellInput):
                 note = wide_lines(os.environ)
                 self.focused.view.render("notice", f"! {note}", "attention", None)
             self.spawn(update_notice(self.app))
+            self.spawn(self.gone.recall())
             self.spawn(watch_packages(self.app))
             self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())

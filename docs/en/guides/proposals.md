@@ -56,13 +56,14 @@ place. Your remarks go to the creature together, with any answer.
 When a yes covers several files or pictures, **Leave out** takes one of them away. Press **Yes, with 1 remark**
 and the creature does what you said first. A listed call that has to change for it is asked about like any other.
 
-While the machine of a creature is away its card cannot be answered. Your remarks stay, and the buttons are back
-with the machine.
+While the machine of a creature is away you can answer all the same. The answer waits at the server and arrives
+when the machine is back.
 
 The next version takes the place of the card; **Only what is new** shows what changed since the last one.
 
 In ktui, press `alt+3` to see it all on the Work page and `F2` to answer; **Comment on a line** lets you
-pick a line and **Leave a part out** a file or a picture. Of the next version, what is new comes first there.
+pick a line and **Leave a part out** a file or a picture. The question shows what you left out (`✗`) and what you
+said to a line (`✎`) until you answer. Of the next version, what is new comes first there.
 
 A creature can name the commands it ran as proof. KT looks up the newest run of each in the session and
 marks it as worked or failed, also when it was one of several in a call that worked; one without a mark

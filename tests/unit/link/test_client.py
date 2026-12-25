@@ -847,7 +847,17 @@ class TestTheWholeKt:
         main(["deny", "fox"])
         main(["listen", "fox"])
         assert "You listen to fox." in capsys.readouterr().out
-        main(["spawn", "swe", "fix  the\nbug", "--project", "/w", "--machine", "w1"])
+        main(
+            [
+                "spawn",
+                "swe",
+                "fix  the\nbug, then tell",
+                "--project",
+                "/w",
+                "--machine",
+                "w1",
+            ]
+        )
         main(["spawn", "swe", "fix", "--name", "Bug"])
         assert seat.asked[1:5] == [
             ("read", {"at": "fox", "last": 2}),
@@ -859,7 +869,7 @@ class TestTheWholeKt:
         assert first["tool"] == "kt_start"
         assert first["args"] == {
             "with": "swe",
-            "task": "fix  the\nbug",
+            "task": "fix  the\nbug, then tell",
             "title": "fix the bug",
             "project": "/w",
             "machine": "w1",

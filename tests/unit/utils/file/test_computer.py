@@ -27,6 +27,7 @@ FILE = "/home/ann/kt/keys.yaml"
         (OSError(errno.EACCES, "no", FILE + ".lock"), "denied"),
         (OSError(errno.EROFS, "Read-only file system", FILE), "read_only"),
         (OSError(errno.EIO, "Input/output error", FILE), "broken"),
+        (OSError(errno.ENAMETOOLONG, "File name too long", FILE), "too_long"),
         (sqlite3.OperationalError("database or disk is full"), "no_space"),
         (sqlite3.OperationalError("database is locked"), "held"),
     ],
@@ -48,6 +49,20 @@ def test_a_refusal_names_the_file_in_every_language_and_crosses_a_link(
     there = unpack_error(pack_error(refusal))
     assert isinstance(there, ComputerRefusedError)
     assert (there.code, str(there)) == (code, str(refusal))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the errors of Windows")
+def test_what_windows_says_of_a_name_and_of_a_file_in_the_cloud(tmp_path):
+    """Python makes "Invalid argument" of most of them."""
+    away = OSError(errno.EINVAL, "The cloud file provider is not running", FILE, 362)
+    assert computer_refusal(away).code == "in_cloud"
+    for name, code in (("a?b.txt", "bad_name"), ("x" * 300, "too_long")):
+        for act in (Path.touch, Path.mkdir, Path.read_bytes):
+            with pytest.raises(OSError) as refused:
+                act(tmp_path / name)
+            refusal = computer_refusal(refused.value, tmp_path / name)
+            assert refusal.code == code, act
+            assert len(in_all_languages(str(refusal))) == 5
 
 
 @pytest.mark.skipif(os.name != "nt", reason="only Windows has drives")

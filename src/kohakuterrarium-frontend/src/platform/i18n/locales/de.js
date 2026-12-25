@@ -814,7 +814,7 @@ export default {
   "studio.module.hooks.group.other": "Sonstige",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
+  "cluster.pill.sites": ({ n }) => `${n} ${n === 1 ? "Maschine" : "Maschinen"}`,
   "cluster.pill.tooltip": ({ n }) =>
     `${n} ${n === 1 ? "Maschine" : "Maschinen"} verbunden – für Details klicken`,
   "cluster.popover.title": "Verbundene Maschinen",
@@ -1673,9 +1673,6 @@ export default {
   "lab.history.status.elsewhereHint":
     "Ein anderes KT, etwa ein Terminal, hat diese Sitzung geöffnet. Dort weitermachen oder sie dort zuerst schließen.",
   "lab.history.status.coming": "kommt zurück",
-  "lab.history.status.elsewhere": "in einem anderen KT offen",
-  "lab.history.status.elsewhereHint":
-    "Ein anderes KT auf diesem Computer hat diese Sitzung offen; dort geht es weiter",
   "lab.history.status.comingHint":
     "Der Server ist wieder gestartet und stellt diese Sitzung wieder her",
   "lab.history.turns": ({ n }) => (n === 1 ? "1 Runde" : `${n} Runden`),
@@ -1700,7 +1697,7 @@ export default {
   "lab.history.project": "Projekt",
   "lab.history.allProjects": "Alle Projekte",
   "lab.history.noProject": "Kein Projekt",
-  "lab.history.groupByProject": "Nach Projekt gruppieren",
+  "lab.history.groupByProject": "Nach Projekt",
   "lab.history.projectEmpty": "Keine gespeicherten Sitzungen in diesem Projekt.",
   "lab.history.openAll": "Ganzer Verlauf",
   "lab.restore.restoring": ({ n }) =>

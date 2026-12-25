@@ -12,13 +12,14 @@ from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import UserCommandResult
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.stdin_line import next_line, piped_text
 
 logger = get_logger(__name__)
-say = deferred("kohakuterrarium.builtins.ktui.words:say")
+say = deferred("kohakuterrarium.builtins.plain_words:say")
 
 # What ends the input where no user commands are.
 _EXIT_WORDS = frozenset({"/exit", "/quit", "exit", "quit"})
@@ -67,6 +68,8 @@ class CLIInput(BaseInputModule):
         # Takes a line as the answer to a question of a creature, if one is asked; it gets
         # None once no more lines come.
         self.asked: Callable[[str | None], bool] | None = None
+        # Whether such a question stands there now, with a prompt of its own.
+        self.is_asked: Callable[[], bool] = lambda: False
         self._stopped = asyncio.Event()
         self._asking: asyncio.Task[None] | None = None
 
@@ -93,16 +96,26 @@ class CLIInput(BaseInputModule):
 
         async def once_idle() -> None:
             await idle()
-            if not self.exit_requested:
+            if not (self.exit_requested or self.is_asked()):
                 self._write_prompt(prompt)
 
         self._asking = asyncio.create_task(once_idle())
+
+    def ask_again(self) -> None:
+        """Show the prompt again, where a question of a creature stood instead."""
+        self._asked()
+        self._ask()
 
     def _asked(self) -> None:
         """The prompt is not needed any more."""
         if self._asking is not None:
             self._asking.cancel()
             self._asking = None
+
+    def put_away(self) -> None:
+        """Ask for no more lines: the run ends."""
+        self._asked()
+        prompt_line.end()
 
     async def _next_line(self) -> str | None:
         """The next line, or None at the end of the input and once stopped."""
@@ -184,6 +197,8 @@ class CLIInput(BaseInputModule):
                     return event
                 result = await self.try_user_command(line)
                 if result is not None:
+                    agent = getattr(self._user_command_context, "agent", None)
+                    keep_answer(agent, line, result)
                     if result.error:
                         print(say("Error: {error}", error=result.error))
                     elif result.output and result.consumed:

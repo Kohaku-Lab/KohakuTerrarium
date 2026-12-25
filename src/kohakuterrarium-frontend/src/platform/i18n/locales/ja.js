@@ -1642,9 +1642,6 @@ export default {
   "lab.history.status.elsewhereHint":
     "別の KT（ターミナルなど）がこのセッションを開いています。そちらで続けるか、先に閉じてください。",
   "lab.history.status.coming": "復元中",
-  "lab.history.status.elsewhere": "別の KT で開いています",
-  "lab.history.status.elsewhereHint":
-    "このコンピューターの別の KT がこのセッションを開いています。そちらで続けてください",
   "lab.history.status.comingHint": "サーバーが再起動し、このセッションを復元しています",
   "lab.history.turns": "{n} ターン",
   "lab.history.showQuote": "最近のやり取りを表示",
@@ -1666,7 +1663,7 @@ export default {
   "lab.history.project": "プロジェクト",
   "lab.history.allProjects": "すべてのプロジェクト",
   "lab.history.noProject": "プロジェクトなし",
-  "lab.history.groupByProject": "プロジェクトごとに表示",
+  "lab.history.groupByProject": "プロジェクト別",
   "lab.history.projectEmpty": "このプロジェクトに保存したセッションはありません。",
   "lab.history.openAll": "すべての履歴",
   "lab.restore.restoring": "サーバー再起動後、{n} 件のセッションを復元しています…",

@@ -17,6 +17,8 @@ operations.load()
 
 # Close code of a connection whose node went away; clients connect again.
 NODE_LOST_CLOSE_CODE = 1012
+# Why a connection ends whose session lost the machine of a part.
+NODE_LOST = "node lost"
 
 
 # Turns a frame of the node into the one the client gets, as JSON or bytes, or drops it.
@@ -61,12 +63,12 @@ async def bridge_stream(
             await stream.aclose()
     if not incoming.cancelled() and (left := incoming.exception()) is not None:
         if isinstance(left, NodeLostError):
-            await websocket.close(NODE_LOST_CLOSE_CODE, "node lost")
+            await websocket.close(NODE_LOST_CLOSE_CODE, NODE_LOST)
             return
         raise left
     failure = None if outgoing.cancelled() else outgoing.exception()
     if isinstance(failure, NodeLostError):
-        await websocket.close(NODE_LOST_CLOSE_CODE, "node lost")
+        await websocket.close(NODE_LOST_CLOSE_CODE, NODE_LOST)
     elif failure is not None:
         raise failure
     else:
@@ -111,4 +113,10 @@ async def _send_frames(
             )
 
 
-__all__ = ["NODE_LOST_CLOSE_CODE", "bridge_stream", "next_frame", "refuse_client"]
+__all__ = [
+    "NODE_LOST",
+    "NODE_LOST_CLOSE_CODE",
+    "bridge_stream",
+    "next_frame",
+    "refuse_client",
+]

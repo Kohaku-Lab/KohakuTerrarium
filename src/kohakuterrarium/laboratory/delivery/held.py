@@ -47,19 +47,22 @@ class HeldMessages:
 
     After :meth:`keep_on` a message is on disk until it arrived, was taken back or its
     sender was told, and the next process goes on with it. ``pack(target, message)``
-    makes JSON data of it and ``unpack(data, number)`` reads that again.
+    makes JSON data of it and ``unpack(data, number)`` reads that again. ``on_change`` is
+    called when a message begins to wait or waits no more.
     """
 
     def __init__(
         self,
         deliver: Callable[[Any, Any], Awaitable[Delivery]],
-        give_up: Callable[[Any, Any], bool],
+        give_up: Callable[[Any, Any], Awaitable[bool]],
         *,
         pack: Pack | None = None,
         unpack: Unpack | None = None,
         retry_seconds: float | None = None,
+        on_change: Callable[[], None] = lambda: None,
     ) -> None:
         self._deliver = deliver
+        self._on_change = on_change
         self._give_up = give_up
         self._pack = pack
         self._unpack = unpack
@@ -159,6 +162,7 @@ class HeldMessages:
         first_answer = self._put(target, message, number)
         if target in self._away:
             first_answer.set_result(Delivery.HELD)
+            self._on_change()
         return first_answer
 
     def _put(
@@ -190,8 +194,10 @@ class HeldMessages:
                 if target not in self._away:
                     logger.info("target is away, messages wait", target=str(target))
                 self._away.add(target)
-                for waiting in queue:
-                    _answer(waiting, Delivery.HELD)
+                if new := [one for one in queue if not one.first_answer.done()]:
+                    for waiting in new:
+                        _answer(waiting, Delivery.HELD)
+                    self._on_change()
                 with suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(soon.wait(), self._retry_seconds)
         finally:
@@ -211,13 +217,13 @@ class HeldMessages:
         try:
             if self._is_gone(waiting):
                 return Delivery.WITHDRAWN
+            waiting.on_its_way = True
             if not waiting.lost:
-                waiting.on_its_way = True
                 outcome = await self._deliver(target, waiting.message)
                 if outcome is not Delivery.LOST or not waiting.first_answer.done():
                     return outcome
                 waiting.lost = True
-            told = self._give_up(target, waiting.message)
+            told = await self._give_up(target, waiting.message)
             return Delivery.LOST if told else Delivery.HELD
         except Exception:
             logger.exception("message not delivered", target=str(target))
@@ -235,9 +241,12 @@ class HeldMessages:
         )
 
     def _end(self, waiting: _Waiting, outcome: Delivery) -> None:
+        waited = waiting.first_answer.done()
         _answer(waiting, outcome)
         if waiting.number is not None and self._line is not None:
             self._line.take_off(waiting.number)
+        if waited:
+            self._on_change()
 
     def close(self) -> None:
         """Stop; what is not on disk is lost."""

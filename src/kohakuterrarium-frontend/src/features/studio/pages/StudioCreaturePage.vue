@@ -10,7 +10,7 @@
       <template #try><TalkBody kind="trial" :raised="raised" /></template>
       <template #try-tools><TalkTools kind="trial" :raised="raised" /></template>
       <template #parts>
-        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :save="raised.save" @open="part = $event" @retry="raised.reload" @mend="(fault) => raised.askKeeper(t('raise.talk.mendText', { fault }))" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })" />
+        <PartsAside :part="part" :saves="raised.saves.value" :differs="raised.differs.value" :copying="copying" :before-id="raised.state.value?.before || ''" :building="!!raised.state.value?.keeper?.busy" :save="raised.save" @open="part = $event" @retry="raised.reload" @mend="(fault) => raised.askKeeper(t('raise.talk.mendText', { fault }))" @take-files="raised.takeFiles" @discard="raised.discard" @copy="onCopy" @run-team="(team) => (run = { mode: 'terrarium', config: team.ref })"><NeedsPart :needs="raised.state.value?.needs" :give="raised.give" /></PartsAside>
       </template>
     </RaiseFrame>
     <NewSessionDialog v-if="run.config" :mode="run.mode" :initial-config="run.config" @started="(started) => started.opened && setAppMode('terrarium')" @close="run = {}" />
@@ -22,6 +22,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { copyTexts } from "@/features/catalog/packageCopy"
+import { wantedQuestions } from "@/features/questions/wanted"
 import NewSessionDialog from "@/features/shell/newSession/NewSessionDialog.vue"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { creatureAPI, raiseAPI } from "@/features/studio/api/api"
@@ -31,6 +32,7 @@ import KButton from "@/features/studio/common/KButton.vue"
 import PartsAside from "@/features/studio/raise/anatomy/PartsAside.vue"
 import CompareView from "@/features/studio/raise/compare/CompareView.vue"
 import RaiseFrame from "@/features/studio/raise/frame/RaiseFrame.vue"
+import NeedsPart from "@/features/studio/raise/needs/NeedsPart.vue"
 import { leavePart, takePart } from "@/features/studio/raise/openPart"
 import TalkBody from "@/features/studio/raise/talk/TalkBody.vue"
 import TalkTools from "@/features/studio/raise/talk/TalkTools.vue"
@@ -59,6 +61,17 @@ registerUnsaved("studio", () => creature.dirty)
 
 const raised = useRaised(() => props.creatureNameProp, { moved })
 const side = computed({ get: () => raised.side.value, set: raised.show })
+// The conversation with the question that was chosen somewhere else comes forward.
+const TALKS = { keeper: "build", trial: "try" }
+watch(
+  () => Object.keys(TALKS).find((kind) => wantedQuestions[raised.state.value?.[kind]?.session_id]),
+  (kind) => {
+    if (!kind) return
+    delete wantedQuestions[raised.state.value[kind].session_id]
+    raised.show(TALKS[kind])
+  },
+  { immediate: true },
+)
 const part = ref(takePart(props.creatureNameProp))
 watch(part, (id) => leavePart(props.creatureNameProp, id))
 const run = ref({})

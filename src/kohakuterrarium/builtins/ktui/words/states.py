@@ -8,7 +8,6 @@ WORDS = {
     "Debug": ("除錯", "调试", "デバッグ", "디버그", "Debug"),
     "Settings": ("設定", "设置", "設定", "설정", "Einstellungen"),
     # what is listed
-    "creature": ("生物", "生物", "クリーチャー", "크리처", "Kreatur"),
     "creatures": ("生物", "生物", "クリーチャー", "크리처", "Kreaturen"),
     "channel": ("頻道", "频道", "チャンネル", "채널", "Kanal"),
     "channels": ("頻道", "频道", "チャンネル", "채널", "Kanäle"),
@@ -168,7 +167,6 @@ WORDS = {
     "failed": ("失敗", "失败", "失敗", "실패", "fehlgeschlagen"),
     "not started": ("未開始", "未开始", "未開始", "시작 안 됨", "nicht gestartet"),
     "interrupted": ("已中斷", "已中断", "中断", "중단됨", "unterbrochen"),
-    "cancelled": ("已取消", "已取消", "キャンセル済み", "취소됨", "abgebrochen"),
     "cancelled by user": (
         "已由使用者取消",
         "已由用户取消",
@@ -195,6 +193,13 @@ WORDS = {
     "off": ("關", "关", "オフ", "꺼짐", "aus"),
     "(none)": ("（無）", "（无）", "（なし）", "(없음)", "(keins)"),
     "loading…": ("載入中…", "加载中…", "読み込み中…", "불러오는 중…", "wird geladen…"),
+    "no list": (
+        "沒有清單",
+        "没有清单",
+        "一覧なし",
+        "목록 없음",
+        "keine Liste",
+    ),
     "not read: {why}": (
         "讀取失敗：{why}",
         "读取失败：{why}",

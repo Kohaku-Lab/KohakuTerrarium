@@ -71,6 +71,13 @@ PRESET = {"name": "p", "model": "m", "provider": "openai"}
         ("POST", "/keys", {"provider": "ghost", "key": "k"}, 404, "ghost"),
         ("POST", "/keys", {"provider": "openai", "key": ""}, 400, ""),
         ("DELETE", "/keys/ghost", None, 404, "ghost"),
+        (
+            "POST",
+            "/backends/deepseek/models?lang=de",
+            None,
+            409,
+            "Für deepseek gibt es noch keinen Schlüssel.",
+        ),
     ],
 )
 def test_what_is_refused_says_why_and_changes_nothing(

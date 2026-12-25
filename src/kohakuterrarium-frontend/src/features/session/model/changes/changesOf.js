@@ -33,6 +33,18 @@ function turnAt(messages, index) {
   return messages.slice(start, index + 1)
 }
 
+/** `turnAt` that gives the same array for a turn as long as its messages are the same. */
+export function keptTurns() {
+  const known = new WeakMap()
+  return (messages, index) => {
+    const turn = turnAt(messages, index)
+    const before = known.get(turn.at(-1))
+    if (before?.length === turn.length && before.every((one, at) => one === turn[at])) return before
+    known.set(turn.at(-1), turn)
+    return turn
+  }
+}
+
 /**
  * What the turn that ends at `index` changed: `files`, last changed first, each
  * `{path, items, counts}`, and `commands`, the first lines of the commands it ran,

@@ -6,6 +6,8 @@ table. One without a translation is said in English.
 
 from collections.abc import Callable
 
+import kohakuterrarium.cli.installs_words as installs_words
+from kohakuterrarium.cli.select import words as choice
 from kohakuterrarium.cli.words import (
     admin,
     audit,
@@ -14,24 +16,21 @@ from kohakuterrarium.cli.words import (
     errors,
     history,
     keys,
-    link,
-    mcp_serve,
     models,
     outlets,
     packages,
     reasons,
     run,
-    serve,
-    service,
     session,
     settings,
-    tunnel,
     uninstall,
     usage,
 )
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
+from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
 from kohakuterrarium.core.config import words as config_words
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
 from kohakuterrarium.session import open_words
@@ -70,10 +69,12 @@ WORDS: Table = (
     | admin.WORDS
     | audit.WORDS
     | check.WORDS
+    | choice.WORDS
     | damage.WORDS
     | drive.WORDS
     | errors.WORDS
     | history.WORDS
+    | installs_words.WORDS
     | keys.WORDS
     | link.WORDS
     | machine_words.WORDS
@@ -111,10 +112,11 @@ def reason(error: object) -> str:
     raised = error
     if isinstance(error, OSError):
         error = computer_refusal(error) or error
-    if said := open_words.translated(str(error)):
+    text = str(error)
+    if said := open_words.translated(text) or discovery_words.translated(text):
         return said
-    said = told(str(error), _REASONS, say)
-    said = said_reason(said) if said == str(error) else said
+    said = told(text, _REASONS, say)
+    said = said_reason(said) if said == text else said
     return with_package(raised, said) if isinstance(raised, BaseException) else said
 
 

@@ -18,11 +18,15 @@ import kohakuterrarium.session.run_state as run_state
 import kohakuterrarium.session.typed_inputs as typed_inputs
 import kohakuterrarium.session.unread_mail as unread_mail
 from kohakuterrarium.core.agent.turn.inbound import INBOUND_EVENT
+from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.modules.output.questions.model import named
+from kohakuterrarium.session.history.inbound import JOBS_LOST
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.spawn.cut_off import tell_creator
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -38,9 +42,23 @@ CONTINUE_NUDGE = (
 )
 # What a creature is told that goes on after the slip about what it lost.
 GO_ON = "[KT, which runs you, restarted. Go on with what is still open.]"
-JOBS_LOST = "restart"
 # The events that open a turn.
 _OPENERS = frozenset({INBOUND_EVENT, "user_input"})
+_CALLS = frozenset({"tool_call", "subagent_call"})
+# These say that a turn is under way.
+_OPENS = _OPENERS | {"processing_start", "assistant_round_start"}
+# After an answer of the model, these say that its turn went on or was over.
+_GOES_ON = frozenset(
+    {
+        *_CALLS,
+        *_OPENS,
+        "processing_end",
+        "user_input_injected",
+        "tool_result",
+        "subagent_result",
+        "background_result",
+    }
+)
 
 
 def read_run_classes(path: str | Path, *, of_boot: str = "") -> dict[str, str]:
@@ -53,18 +71,37 @@ def read_run_classes(path: str | Path, *, of_boot: str = "") -> dict[str, str]:
         agents = list(store.meta.get("agents") or [])
         runs = run_state.read_runs(store, agents)
         shut = run_state.read_lifecycle(store).get("stop_reason")
+        opened = {name for name in agents if _is_unnoted(store, name, runs[name])}
     finally:
         store.close(update_status=False)
     return {
-        name: _class_of(record, shut == run_state.STOP_SHUTDOWN)
+        name: _class_of(record, shut == run_state.STOP_SHUTDOWN, name in opened)
         for name, record in runs.items()
-        if not of_boot or (record or {}).get("boot_id") == of_boot
+        if not of_boot or name in opened or (record or {}).get("boot_id") == of_boot
     }
 
 
-def _class_of(record: dict | None, was_shut: bool) -> str:
-    """``was_shut``: whoever hosted the session went down, in this boot or before."""
+def _is_unnoted(store: SessionStore, agent: str, record: dict | None) -> bool:
+    """Whether a turn of ``agent`` was cut off that its run ``record`` does not know yet."""
+    if record is not None and "state" not in record:
+        # Another machine ends that turn.
+        return False
+    for event in store.iter_events_reversed(agent):
+        if event.get("type") == "processing_end":
+            return False
+        if event.get("type") in _OPENS:
+            since, _ = _last_hosted(store, agent)
+            known = max(since or 0.0, (record or {}).get("ended_at") or 0.0)
+            return since is not None and float(event.get("ts") or 0) >= known
+    return False
+
+
+def _class_of(record: dict | None, was_shut: bool, opened: bool) -> str:
+    """``was_shut``: whoever hosted the session went down, in this boot or before;
+    ``opened``: a turn began that the record does not know."""
     found = run_state.classify(record)
+    if opened and found == run_state.IDLE:
+        return INTERRUPTED
     if was_shut and run_state.is_open(record):
         found = INTERRUPTED
     left = found == INTERRUPTED and record.get("left_to_user")
@@ -90,6 +127,7 @@ def read_whole_run(path: str | Path) -> dict[str, dict[str, Any]]:
         "jobs": read_killed_jobs(path),
         "inputs": read_waiting_inputs(path),
         "mail": read_unread_mail(path),
+        "words": read_last_words(path),
     }
 
 
@@ -142,9 +180,48 @@ def read_unread_mail(path: str | Path) -> dict[str, list[dict]]:
     return _of_each_agent(path, unread_mail.left_unread)
 
 
-def _of_each_agent(
-    path: str | Path, read: Callable[[Any, str], list[dict]]
-) -> dict[str, list[dict]]:
+def read_last_words(path: str | Path) -> dict[str, dict[str, Any]]:
+    """``agent → {said, received}`` of the turns cut off after their last whole answer.
+
+    ``received`` tells whether another creature was given it (requires blocking).
+    """
+    return _of_each_agent(path, _last_words)
+
+
+def _last_words(store: SessionStore, agent: str) -> dict[str, Any] | None:
+    said, at = None, 0.0
+    for event in store.iter_events_reversed(agent):
+        kind = event.get("type")
+        if said is None and kind == "assistant_message":
+            message = event.get("message") or {}
+            if message.get("tool_calls") or message.get("metadata"):
+                return None
+            content = message.get("content") or ""
+            said = render_content_text(normalize_content_parts(content) or "").strip()
+            at = float(event.get("ts") or 0)
+        elif said is not None and kind == "assistant_round_start":
+            return {"said": said, "received": _is_received(store, agent, said, at)}
+        elif kind in (_CALLS if said is not None else _GOES_ON):
+            return None
+    return None
+
+
+def _is_received(store: SessionStore, agent: str, said: str, at: float) -> bool:
+    """Whether another creature has got what ``agent`` said ``at`` that time."""
+    for other in store.meta.get("agents") or []:
+        if other == agent:
+            continue
+        if any(said in one["text"] for one in unread_mail.left_unread(store, other)):
+            return True
+        for event in store.iter_events_reversed(other):
+            if float(event.get("ts") or 0) < at:
+                break
+            if event.get("type") == INBOUND_EVENT and said in str(event.get("content")):
+                return True
+    return False
+
+
+def _of_each_agent(path: str | Path, read: Callable[[Any, str], Any]) -> dict[str, Any]:
     store = SessionStore.open_readonly(Path(path))
     try:
         found = {agent: read(store, agent) for agent in store.meta.get("agents") or []}
@@ -209,7 +286,13 @@ async def _tell(
     """Have ``creature`` read ``text`` with whatever it reads next, if it lost something."""
     if not (jobs or mail):
         return
-    creature.agent.add_slip(text, source=JOBS_LOST, lasting=True, any_branch=True)
+    told = {
+        job_reaper.TOLD_JOBS: [job["job_id"] for job in jobs],
+        unread_mail.TOLD_MAIL: [one["id"] for one in mail],
+    }
+    creature.agent.add_slip(
+        text, source=JOBS_LOST, lasting=True, any_branch=True, meta=told
+    )
     if store is not None:
         await store.run(_mark_told, store, record_key(creature), jobs, mail)
 
@@ -228,6 +311,7 @@ async def apply_run_classes(
     jobs: dict[str, list[dict]] | None = None,
     inputs: dict[str, list[dict]] | None = None,
     mail: dict[str, list[dict]] | None = None,
+    words: dict[str, dict[str, Any]] | None = None,
     send_inputs: bool = True,
 ) -> dict[str, Any]:
     """Stop the stopped creatures of ``session_id``; with ``nudge``, wake the rest that need it.
@@ -237,10 +321,12 @@ async def apply_run_classes(
     then. With ``nudge``, and when it is paused, that comes by itself, and so does the word
     that its turn was cut off; else it waits until the user writes or has the creature go
     on. No such word goes to one that only stood still for the user's answer, which starts
-    its next turn, or whose Drive gives it the work again. ``inputs`` are given to their
+    its next turn, whose Drive gives it the work again, or whose last answer was whole:
+    that one goes to its receivers. ``inputs`` are given to their
     creatures either way; without ``send_inputs``, or in a stopped creature, they wait for
     the user to send them. A creature whose last turn failed, or that asked and stood
-    still, is still told so.
+    still, is still told so. The creator of one whose first task stands still is told
+    with whatever it reads next.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -260,15 +346,25 @@ async def apply_run_classes(
             await _tell(creature, store, lost_text(False, lost, unread), lost, unread)
             await engine.stop(creature_id)
             stopped.append(creature.name)
-            put_back(creature, waiting, send=False)
+            await put_back(creature, waiting, send=False)
             continue
         cut_off = verdict in (INTERRUPTED, LEFT_TO_USER)
         record = await store.run(run_state.read_run, store, key) if store else None
-        if asks := _still_asks(creature, lost):
+        asks = _still_asks(creature, lost)
+        # The user answered what it stood still for; the answer starts its next turn.
+        answered = any(one.get("waited_for") for one in waiting)
+        if asks or answered:
             lost = [job for job in lost if job["name"] != ASK]
-            if not (lost or unread) and store is not None:
+            if asks and not (lost or unread) and store is not None:
                 await store.run(run_state.leave_standing, store, key)
             cut_off = cut_off and bool(lost or unread)
+        # All that was cut off is the end of its turn: nothing is left to go on with.
+        last = (words or {}).get(key)
+        if cut_off and store is not None and last and not lost:
+            if not last["received"]:
+                await creature.agent.hand_on(last["said"])
+            await store.run(run_state.write_run, store, key, run_state.IDLE)
+            cut_off = False
         if record:
             creature.recall_turn(record, bool(asks or record.get("stands")))
         if cut_off:
@@ -292,7 +388,11 @@ async def apply_run_classes(
                     creature.go_on()
             elif verdict == INTERRUPTED and store is not None:
                 await store.run(run_state.leave_to_user, store, key)
-        put_back(creature, waiting, send=send_inputs)
+        await put_back(creature, waiting, send=send_inputs)
+    for creature_id in list(graph.creature_ids if graph else ()):
+        creature = engine._creatures.get(creature_id)
+        if creature is not None and creature.cut_off is not None:
+            await tell_creator(engine, creature)
     if store is not None:
         await store.run(run_state.settle_owed, store)
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}

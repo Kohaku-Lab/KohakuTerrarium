@@ -52,6 +52,13 @@ async def work_in(service: Any, *, at: dict[str, str], folder: str) -> dict[str,
     return await raising.look()
 
 
+@node_op("raising.give")
+async def give(service: Any, *, at: dict[str, str], values: dict[str, str]) -> dict:
+    raising = Raising(service, **at)
+    await raising.give(values)
+    return await raising.look()
+
+
 @node_op("raising.before")
 async def before(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
     return await Raising(service, **at).compared_before()
@@ -98,6 +105,11 @@ async def end_comparison(service: Any, *, at: dict[str, str]) -> dict[str, Any]:
     return await raising.look()
 
 
+@node_op("raising.begun")
+async def begun(service: Any, *, at: dict[str, str], wish: str) -> None:
+    await Raising(service, **at).begun(wish)
+
+
 @node_op("raising.rename")
 async def rename(
     service: Any, *, at: dict[str, str], name: str, description: str = ""
@@ -114,10 +126,12 @@ async def forget(service: Any, *, at: dict[str, str]) -> None:
 
 __all__ = [
     "before",
+    "begun",
     "compare",
     "end_comparison",
     "forget",
     "generations",
+    "give",
     "go_back",
     "look",
     "marks",

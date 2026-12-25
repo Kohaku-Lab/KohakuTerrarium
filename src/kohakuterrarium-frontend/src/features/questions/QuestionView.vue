@@ -43,7 +43,7 @@
         </li>
       </ol>
       <p v-if="open && away" class="m-0 kt-text-caption text-warm-500" data-test="question-later">{{ t("interaction.getsLater", { machine: away }) }}</p>
-      <QuestionAnswer v-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" @answer="(action, values) => $emit('answer', action, values)" />
+      <QuestionAnswer v-if="open" :id="message.eventId" :key="message.eventId" :spec="spec" :machine="machine" @answer="(action, values) => $emit('answer', action, values)" />
       <AnswerGiven v-else :spec="spec" :resolution="resolution" />
       <button v-if="!open && next" type="button" class="kt-question-tab self-start !max-w-full -ml-2.5" data-test="question-next" @click="$emit('next')">
         <span class="shrink-0 i-carbon-arrow-right" /><span class="truncate">{{ t("question.next", { title: next }) }}</span>
@@ -69,7 +69,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * All of one question: its text and each file it shows, with remarks on places of them,
  * and the answers below. `versions` are its other versions, `show` the key of the thing
- * to begin with, `away` the machine that gets the answer once it is back, `next` the
+ * to begin with, `machine` the one its creature runs on when that is
+ * not the server, `away` the same while it is away and gets the answer later, `next` the
  * title of another one that waits. Emits `answer(action, values)`, `pearl(item)` and `next`.
  */
 const props = defineProps({
@@ -77,6 +78,7 @@ const props = defineProps({
   versions: { type: Array, default: () => [] },
   show: { type: String, default: "" },
   away: { type: String, default: "" },
+  machine: { type: String, default: "" },
   next: { type: String, default: "" },
 })
 const emit = defineEmits(["answer", "pearl", "next"])

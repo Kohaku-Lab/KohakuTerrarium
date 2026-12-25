@@ -24,6 +24,7 @@ _FORGETS = "Windows.UI.Input.InputSite.WindowClass"
 _MENU = "Xaml_WindowedPopupClass"
 _NOTHING, _IF_NOT_HUNG, _ANSWER_MS = 0x0, 0x2, 3000
 _KEY_S, _CHOSEN_S, _AT_ONCE = 0.04, 0.6, 50
+_TURNS, _SETTLED_S = 3, 0.12
 # The number both sides of a held key share, by that of the side.
 _BOTH_SIDES = {0xA0: 0x10, 0xA2: 0x11, 0xA5: 0x12}
 # What a program takes from its queue for one character: down, the character and up,
@@ -55,6 +56,17 @@ class Keyboard:
         front = self._api.front()
         shares = front and self._thread(front) == self._thread(window)
         return front if shares else 0
+
+    def turn_to(self, window: int) -> bool:
+        """Make it the window its program works in, as Windows does before a click of
+        the user; ``False`` when it does not stay so."""
+        for _ in range(_TURNS):
+            if self._api.listens(window):
+                return True
+            self._listener(window)
+            # a program that comes to the front by it is sent back, and has to turn anew
+            time.sleep(_SETTLED_S)
+        return bool(self._api.listens(window))
 
     def press(self, window: int, held: list[str], key: str) -> bool:
         event = key_event(held, key)

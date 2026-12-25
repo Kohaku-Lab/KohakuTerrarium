@@ -6,7 +6,7 @@
     <span v-if="resolution.waits" class="shrink-0 kt-text-caption text-warm-500" data-test="question-unsent">{{ answerAwaits(resolution.waitsFor, t) }}</span>
     <span class="i-carbon-chevron-down shrink-0" />
   </button>
-  <article v-else :aria-labelledby="titleId" class="kt-question kt-v2-card" :class="{ 'is-waiting': !ending && spec.wait !== false, 'is-over': ending }" :data-test="`question-${widget.id}`">
+  <article v-else role="group" :aria-labelledby="`${titleId} ${stateId}`" class="kt-question kt-v2-card" :class="{ 'is-waiting': !ending && spec.wait !== false, 'is-over': ending }" :data-test="`question-${widget.id}`">
     <header class="flex items-start gap-2">
       <span class="shrink-0 mt-[3px]" :class="mark" />
       <h4 :id="titleId" class="m-0 min-w-0 flex-1 kt-text-emphasis font-semibold text-warm-800 dark:text-warm-100">{{ spec.title }}</h4>
@@ -14,9 +14,9 @@
       <button v-if="page?.open && canOpen" type="button" class="kt-question-tool" :title="t('question.openWhole')" :aria-label="t('question.openWhole')" data-test="question-open" @click="page.open(widget.id, '')"><span class="i-carbon-side-panel-open" /></button>
       <button v-if="ending" type="button" class="kt-question-tool" :title="t('chat.widget.minimize')" :aria-label="t('chat.widget.minimize')" @click="unfolded = false"><span class="i-carbon-chevron-up" /></button>
     </header>
-    <p class="m-0 mt-0.5 mb-2 ml-6 kt-text-caption" :class="!ending && spec.wait !== false ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500'" data-test="question-state">{{ state }}</p>
+    <p class="m-0 mt-0.5 mb-2 ml-6 kt-text-caption" :class="!ending && spec.wait !== false ? 'text-amber-shadow dark:text-amber-light' : 'text-warm-500'" :id="stateId" data-test="question-state">{{ state }}</p>
     <QuestionText :spec="spec"><ShownList :items="ending ? shown : shown.filter((item) => !item.option)" :version="leaves" @open="open" /></QuestionText>
-    <QuestionAnswer v-if="answerable" :id="widget.id" class="mt-3" pictures :spec="spec" @open="open" @answer="(action, values) => props.host.send(action, values)" />
+    <QuestionAnswer v-if="answerable" :id="widget.id" class="mt-3" pictures :spec="spec" :machine="widget.machine" @open="open" @answer="(action, values) => props.host.send(action, values)" />
     <AnswerGiven v-else-if="ending" class="mt-3" :spec="spec" :resolution="resolution" />
   </article>
 </template>
@@ -43,6 +43,7 @@ const { t } = useI18n()
 const page = useQuestionHost()
 const unfolded = ref(false)
 const titleId = useId()
+const stateId = useId()
 const spec = computed(() => props.widget.spec || {})
 const resolution = computed(() => props.widget.resolution || {})
 const away = computed(() => resolution.value.awayAt || "")

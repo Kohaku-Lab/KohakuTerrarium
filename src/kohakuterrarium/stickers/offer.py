@@ -11,6 +11,7 @@ from kohakuterrarium.stickers.shelf import home_folder, shelf
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.files import fetch_file, unpack
 from kohakuterrarium.utils.fetching.once import SetUp
+from kohakuterrarium.utils.file.atomic import move_to
 
 OWN = "kohaku"
 VERSION = 1
@@ -67,8 +68,8 @@ def _put(packed: Path, folder: Path) -> None:
     if read_pack(new, OWN) is None:
         raise FetchError(f"the file has no {PACK_FILE} that can be read")
     if place.exists():
-        place.rename(folder / "old")
-    new.rename(place)
+        move_to(place, folder / "old")
+    move_to(new, place)
 
 
 __all__ = ["fetch", "offer"]

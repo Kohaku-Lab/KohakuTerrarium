@@ -12,8 +12,9 @@ from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
-# Resumes the session of a file on a machine, or its whole team where that was.
-Open = Callable[[Any, Path, str | None, WorkFolders], Awaitable[None]]
+# Resumes the session of a file on a machine, or its whole team where that was; in the
+# folder of that name, if there is one.
+Open = Callable[[Any, Path, str | None, WorkFolders, str], Awaitable[None]]
 # Set by the module of the route, which imports this one.
 _open: list[Open] = []
 
@@ -24,14 +25,18 @@ def opens_for_managers(function: Open) -> Open:
     return function
 
 
-async def open_saved(service: Any, path: Path, node: str | None) -> None:
+async def open_saved(
+    service: Any, path: Path, node: str | None, folder: str = ""
+) -> None:
     """Resume the session of a file on ``node``, or its whole team where that was.
+
+    It works in ``folder`` from then on, if one is given.
 
     What stands against it is raised as an error of the framework.
     """
     try:
         work = await asyncio.to_thread(folders_of, service)
-        await _open[0](service, path, node, work)
+        await _open[0](service, path, node, work, folder)
     except HTTPException as exc:
         detail = exc.detail
         said = detail.get("message") if isinstance(detail, dict) else detail

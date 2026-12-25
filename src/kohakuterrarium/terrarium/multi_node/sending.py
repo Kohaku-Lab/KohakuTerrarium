@@ -117,6 +117,9 @@ class MessagesToWorkers:
         is_missed: Callable[[Target], bool] = lambda _target: False,
         retry: float | None = None,
     ) -> None:
+        # Called when a message begins to wait, is another one or waits no more.
+        self.on_change: list[Callable[[], None]] = []
+        self.on_arrived: list[Callable[[Message], None]] = []
         self.renew: Callable[[CommandAuthority], CommandAuthority | None] | None = None
         self._line: ShelfLine | None = None
         self._sender = sender
@@ -130,7 +133,12 @@ class MessagesToWorkers:
             pack=lambda _target, message: message.to_data(),
             unpack=_unpacked,
             retry_seconds=retry,
+            on_change=self._tell,
         )
+
+    def _tell(self) -> None:
+        for tell in tuple(self.on_change):
+            tell()
 
     def keep_on(self, line: ShelfLine) -> None:
         """Keep messages on ``line``; those there go on at the first use."""
@@ -150,6 +158,8 @@ class MessagesToWorkers:
     def keep(self, message: Message) -> None:
         """Have a message on disk before it is sent, or again after a change."""
         self.restore()
+        if message.waited:
+            self._tell()
         if self._line is None:
             return
         message.written += 1
@@ -248,6 +258,8 @@ class MessagesToWorkers:
         except Exception as exc:
             message.failure = exc
         else:
+            for tell in tuple(self.on_arrived):
+                tell(message)
             return Delivery.ARRIVED
         return Delivery.LOST
 
@@ -289,7 +301,7 @@ class MessagesToWorkers:
             message.asked_at = None
         return Delivery.HELD
 
-    def _give_up(self, target: Target, message: Message) -> bool:
+    async def _give_up(self, target: Target, message: Message) -> bool:
         logger.warning(
             "a message that waited for its machine is given up",
             target=str(target),

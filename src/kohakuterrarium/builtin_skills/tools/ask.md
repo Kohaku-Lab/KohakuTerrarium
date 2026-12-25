@@ -7,7 +7,7 @@ tags: [interaction]
 
 # ask
 
-A card for the user, with Yes, No and room for changes.
+A card the user answers.
 
 ## Arguments
 
@@ -18,21 +18,22 @@ A card for the user, with Yes, No and room for changes.
 | show | array | no | Files, pearl ids, links, `git diff main` |
 | options | array | no | Versions to pick from, `{name, note?, show?}`, not yes and no |
 | wait | boolean | no | `true`: the result is the answer |
+| folder | boolean | no | The answer is a folder they pick |
 | yes | string | no | What a yes does, in plain words |
 | then | array | no | Up to 10 calls you make after a yes, exact |
 | ran | array | no | Commands that prove it, as you ran them |
 | undo | string | no | How to undo it |
 | until | string | no | Latest time to answer |
-| id | string | no | An earlier question: this is its next version |
+| id | string | no | An earlier question this renews |
 | close | string | no | Ends `id`: their answer, or why |
 
 ## Behavior
 
-- Without `wait` the answer comes later as a message.
+- Without `wait` the answer is a later message.
 - After a pressed yes each call of `then` runs once unasked.
 - `show` is copied as it is now; `git diff main` with uncommitted and new files.
-- Asked to change what you handed in, do it, then call `ask` with its `id`: `text`
-  says what is different now, then the whole again.
+- Asked for changes, make them, then call `ask` with its `id`: `text` says what is
+  different, then the whole again.
 
 ## Limits
 

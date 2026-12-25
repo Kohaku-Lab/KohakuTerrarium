@@ -130,6 +130,13 @@ def merge_summary(
     compact_turns: list[int] = []
     hot_turns: list[dict[str, Any]] = []
     subagents = no_usage()
+    present = {name for _sid, part in per_member for name in part.get("present") or ()}
+    left = [
+        creature
+        for _sid, part in per_member
+        for creature in part.get("left") or ()
+        if creature["name"] not in present
+    ]
     for _member_sid, payload in per_member:
         for a in payload.get("agents") or []:
             if a not in seen_agents:
@@ -194,6 +201,8 @@ def merge_summary(
             "forks": totals_acc["forks"],
             "attached_agents": totals_acc["attached_agents"],
         },
+        "present": sorted(present),
+        "left": left,
         "hot_turns": hot_turns[:5],
         "error_turns": sorted(set(error_turns)),
         "compact_turns": sorted(set(compact_turns)),

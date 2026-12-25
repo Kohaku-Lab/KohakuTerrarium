@@ -84,6 +84,7 @@ _FILE_ERROR_STATUS = {
     "too_large": 413,
     "binary": 415,
     "failed": 500,
+    "refused": 503,
     "no_space": 507,
 }
 
@@ -139,7 +140,9 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     exc = unanswered.told(exc) or exc
     if kt_error_status(exc) == 500:
         exc = disk_full(exc) or exc
-    content = exc.payload() if isinstance(exc, _WITH_CODE) else _content(str(exc))
+    content = _content(str(exc))
+    if isinstance(exc, _WITH_CODE):
+        content |= exc.payload()
     if isinstance(exc, ComputerRefusedError):
         content["code"] = exc.code
     status = kt_error_status(exc)

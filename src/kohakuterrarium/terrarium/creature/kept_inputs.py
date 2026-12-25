@@ -180,9 +180,25 @@ async def run_kept(
 
     They leave the file afterwards; when the creature cannot start, they are left unsent.
     """
+    await give_kept(creature, await keep_inputs(creature, entries), wake)
+
+
+async def keep_inputs(
+    creature: Any, entries: list[dict[str, Any]]
+) -> list[tuple[KeptInput, dict[str, Any]]]:
+    """Write inputs down as those of this process, for :func:`give_kept`."""
     inputs = [(KeptInput.of(creature, entry), entry) for entry in entries]
     for kept, _ in inputs:
         await kept.take()
+    return inputs
+
+
+async def give_kept(
+    creature: Any,
+    inputs: list[tuple[KeptInput, dict[str, Any]]],
+    wake: Callable[[], Awaitable[Any]],
+) -> None:
+    """The part of :func:`run_kept` that follows when the inputs are on disk."""
     try:
         await wake()
     except Exception as exc:
@@ -257,7 +273,9 @@ __all__ = [
     "NoClient",
     "drop_unsent",
     "has_input",
+    "give_kept",
     "inject_typed",
+    "keep_inputs",
     "plain_content",
     "run_detached",
     "run_input",

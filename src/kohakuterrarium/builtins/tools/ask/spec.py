@@ -131,7 +131,10 @@ def _title(args: dict[str, Any]) -> tuple[str, str]:
 async def _spec(
     args: dict[str, Any], shelf: Shelf, question_id: str, number: int
 ) -> dict[str, Any]:
+    folder = bool_arg(args, "folder")
     options = await _options(args.get("options"), shelf, question_id)
+    if len(options) == 1 and not folder:
+        raise ValueError("one option is no choice: leave `options` out, a yes is there")
     then = _calls(args.get("then"), shelf)
     if then and options:
         raise ValueError(
@@ -149,6 +152,8 @@ async def _spec(
             name: text for name in _TEXTS if (text := str(args.get(name) or "").strip())
         },
     }
+    if folder:
+        spec["folder"] = True
     shown = _entries(args.get("show"))
     handed_in = is_proposal({"show": shown, "options": options})
     if handed_in and not (then or spec.get("yes")):
@@ -192,8 +197,6 @@ async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, A
         if show := await shown_items(_entries(one.get("show")), shelf, question_id):
             option["show"] = show
         found.append(option)
-    if len(found) == 1:
-        raise ValueError("one option is no choice: leave `options` out, a yes is there")
     return found
 
 

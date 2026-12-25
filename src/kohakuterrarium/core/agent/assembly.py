@@ -23,7 +23,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_memory,
     wire_plugin_failures,
 )
-from kohakuterrarium.core.agent.part_notes import wire_part_notes
+from kohakuterrarium.core.agent.part_notes import tell_lost_limits, wire_part_notes
 from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
@@ -222,6 +222,8 @@ class Agent(
             logger.warning(note, agent_name=config.name)
         # What its config says and KT cannot use, for whoever shows the creature.
         self.config_notes: list[str] = list(config.notes)
+        # Limits of plugins that are gone: what is said of each, and where it is set now.
+        self.lost_limits: dict[str, str] = {}
 
         # Extra slash commands merged in by _init_user_commands.
         self._extra_user_commands = dict(user_commands or {})
@@ -270,6 +272,10 @@ class Agent(
             if self.plugins is not None:
                 self.plugins.bind_host(self)
                 wire_plugin_failures(self)
+
+        for entry in config.plugins or ():
+            if isinstance(entry, dict) and entry.get("enabled") is not False:
+                tell_lost_limits(self, entry.get("name", ""), entry.get("options"))
 
         logger.info(
             "Agent initialized",

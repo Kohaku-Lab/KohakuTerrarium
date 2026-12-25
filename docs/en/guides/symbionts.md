@@ -113,6 +113,8 @@ no session. It has the place of a [Gems](gems.md) and manages KT from outside:
 - It sees every session, running and saved, starts new ones, opens saved ones again, and
   changes, stops and ends them. A session it starts runs its commands without asking, like one
   that a Gems starts, and says "started by" in the lab and in History.
+- It sets when a creature wakes by itself ("a report every morning at nine"), moves a session to
+  another machine, and hides sessions you no longer need. Deleting one for good stays with you.
 - It writes to every creature and answers their questions, under its own name.
 - It may allow or deny what a creature asks permission for, in your sessions too.
 - It keeps a list of what it has taken on, which you see.
