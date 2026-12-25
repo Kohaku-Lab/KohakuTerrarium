@@ -838,6 +838,8 @@ like `GET /api/node`, and `409` when the creatures run in the server.
 Have a creature go on with the turn that was cut off (its turn status has
 `"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
 
+`{"more": true}` goes on beyond the limit that ended the turn, such as the `cost_budget` of the plugin `budget`; without such a limit it answers as when there is nothing to go on with.
+
 ### `POST /api/sessions/{session_id}/go-on`
 
 Have every creature of the session go on that one restart of KT cut off. Body `{"id"}`: that of

@@ -56,7 +56,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `channels.py` | `ChannelView`: one channel as a conversation: its messages by day, who came and went, the line over what is new; answering a message, marking it as a decision |
 | `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages) |
-| `gone.py` | `Gone`: what the creatures used that left the session, kept as they leave or read from its record |
+| `gone.py` | `Gone`: the creatures that left the session: what each used, kept as it leaves or read from the record, and its conversation in a box over the input |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
@@ -285,6 +285,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+t` | while the service of a model does not answer: ask it now |
 | `alt+x` | while the service of a model does not answer: stop trying |
+| `alt+m` | when a money limit ended the turn: go on with more |
 | `alt+g` | download what opens every kind of sound and video, where the creature runs |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |

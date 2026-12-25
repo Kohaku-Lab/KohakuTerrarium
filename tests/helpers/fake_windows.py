@@ -32,6 +32,8 @@ class FakeWindow:
     enabled: bool = True
     # the name of its class; what lies above ``client`` is the bar with its title
     kind: str = ""
+    # the window it is a part of
+    part_of: int = 0
     client: int = 0
     minimised: bool = False
     # asks about unsaved work instead of closing
@@ -157,6 +159,10 @@ class FakeApi:
 
     def class_of(self, window):
         return self.there[window].kind
+
+    def parts_at(self, window, x, y):
+        parts = [part for part, about in self.there.items() if about.part_of == window]
+        return [part for part in parts if self.is_inside(part, x, y)]
 
     def is_inside(self, window, x, y):
         left, top, width, height = self.there[window].box

@@ -654,6 +654,8 @@ job 不存在时返回 404。
 让生物接着做被中断的轮次（其轮次状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的轮次时为 `false`。
 
+`{"more": true}` 会超过结束这一轮的上限继续做，例如插件 `budget` 的 `cost_budget`；没有这样的上限时，回答与没有可继续的轮次时相同。
+
 ### `POST /api/sessions/{session_id}/go-on`
 
 让会话里被 KT 某次重启中断的生物全部接着做。Body `{"id"}`：`GET /api/sessions/open` 里 `cut_off`

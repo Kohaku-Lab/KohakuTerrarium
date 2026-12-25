@@ -73,7 +73,8 @@ class GroupAddNodeTool(GroupTool):
             "channels": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Existing channels it listens and sends on",
+                "description": "Existing channels to put it on, with those whose "
+                "work touches its own",
             },
             "spawn_limit": {
                 "type": "integer",

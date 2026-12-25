@@ -23,10 +23,13 @@ async def require_input(service: Any, *, creature_id: str) -> None:
 
 
 @node_op("creatures.go_on")
-async def go_on(service: Any, *, creature_id: str) -> bool:
-    """Have a creature go on with a turn that a restart or its service cut off."""
+async def go_on(service: Any, *, creature_id: str, more: bool = False) -> bool:
+    """Have a creature go on with a turn that a restart or its service cut off, or with
+    ``more`` beyond the limit that ended it."""
     engine = service.engine
     creature = engine.get_creature(creature_id)
+    if more:
+        return creature.agent.allow_more()
     stood = creature.cut_off is not None
     goes = creature.go_on()
     if goes and stood:

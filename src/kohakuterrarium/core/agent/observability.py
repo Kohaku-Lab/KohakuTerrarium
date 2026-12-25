@@ -35,6 +35,8 @@ def init_branch_state(agent: Any) -> None:
     # Whether the user was told that the working folder is not there.
     agent._folder_gone_told = False
     agent._last_turn_text = []
+    # Whether the last turn has nothing more to do but to be put away.
+    agent.turn_over = True
     agent._turn_usage_accum = dict.fromkeys(_TOKEN_KEYS, 0)
 
 

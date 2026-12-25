@@ -207,16 +207,15 @@ def without(current: str, entries: list[SavedEntry]) -> list[SavedEntry]:
         return entries
     named = normalize_session_stem(session_key(current))
 
-    def is_current(path: str) -> bool:
-        named_so = os.path.normcase(normalize_session_stem(path)) == named
-        return named_so and same_session(path, current)
+    def holds(one: SavedEntry) -> bool:
+        first = Path(one.action)
+        return any(
+            os.path.normcase(normalize_session_stem(path)) == named
+            and same_session(path, current)
+            for path in (first, *(first.with_name(file) for file in one.files))
+        )
 
-    # a team has a file for each of its parts
-    return [
-        one
-        for one in entries
-        if not any(is_current(str(path)) for path in {one.action, *one.files})
-    ]
+    return [one for one in entries if not holds(one)]
 
 
 def damage_in(path: str) -> str:

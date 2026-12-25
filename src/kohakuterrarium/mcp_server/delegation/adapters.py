@@ -196,7 +196,8 @@ class CreatureExecution:
     def conversation(self):
         if self._creature is None:
             return []
-        return self._creature.agent.controller.conversation.to_messages()
+        held = self._creature.agent.controller.conversation
+        return held.to_messages(preserve_pending_tail=True)
 
 
 class SubagentExecution:
