@@ -366,7 +366,10 @@ class TestSymbionts:
             diff = agent.folder / "fix.diff"
             diff.write_text("+ one\n")
             fix = ("ask", "user", "The fix is ready", "--show", "fix.diff")
-            said = await kt_link(*fix, "--yes", "I merge it")
+            merged = "git merge login-fix"
+            code, said = await agent.run(*fix, "--yes", "I merge it")
+            assert code == 1 and "`--then` lists no command" in said
+            said = await kt_link(*fix, "--yes", "I merge it", "--then", merged)
             fix_id = re.search(r"q_[0-9a-f]{6}", said)[0]
             diff.write_text("+ two\n")
             (asked,) = (await page("GET"))["symbionts"][0]["questions"]
@@ -376,6 +379,7 @@ class TestSymbionts:
                 wrong = shown["url"].rsplit("/", 1)[0] + "/..%2f..%2f..%2fsymbiont.json"
                 assert (await http.get(server.url + wrong)).status_code >= 400
             assert copy.content.split() == [b"+", b"one"]
+            assert [one["shown"] for one in asked["spec"]["then"]] == [merged]
             remark = {"place": "fix.diff:1", "text": "say why"}
             await answers("submit", remarks=[remark])
             said = await kt_link("wait", "--for", "30")
@@ -383,14 +387,17 @@ class TestSymbionts:
             assert "- fix.diff:1: say why" in said
             waiting = asyncio.create_task(
                 kt_link(
-                    "ask", "user", "--id", fix_id, "--show", "fix.diff", "--for", "30"
+                    *("ask", "user", "--id", fix_id, "--show", "fix.diff"),
+                    *("--then", merged, "--for", "30"),
                 )
             )
             await _is_waiting(page)
             await answers("yes")
             told, answer = (await waiting).splitlines()
             assert fix_id in told
-            assert answer == f'[answer to {fix_id} "The fix is ready"] yes'
+            head, _, orders = answer.partition("] yes. ")
+            assert head == f'[answer to {fix_id} "The fix is ready"'
+            assert "run the commands you listed" in orders
 
             # The user answers another one in words, which ends it; one more stays open.
             choice = ("--option", "Red: warm", "--option", "Blue")

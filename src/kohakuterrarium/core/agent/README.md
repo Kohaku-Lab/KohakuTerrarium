@@ -52,6 +52,7 @@ agent/
 │   ├── options.py         ToolOptions
 │   ├── native_tools.py    NativeToolOptions
 │   ├── plugin_tools.py    AgentPluginToolsMixin
+│   ├── project_subagents.py AgentProjectSubagentsMixin  sub-agents of the folder and of plugins
 │   ├── plugin_options.py  PluginOptions
 │   └── metrics.py         tool metrics
 └── history/               conversation history

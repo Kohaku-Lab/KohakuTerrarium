@@ -173,7 +173,7 @@ agent, and in **For you to decide**; `kt attach` shows both kinds too, under the
 
 ```
 kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
-kt-link ask user "The login is repaired" --show fix.diff --show new.png --yes "I merge it"
+kt-link ask user "The login is repaired" --show fix.diff --show new.png --then "git merge login-fix"
 kt-link ask user --id q_1a2b3c --show fix.diff            # the next version
 kt-link ask user --id q_1a2b3c --close "take the blue one"
 ```
@@ -181,6 +181,11 @@ kt-link ask user --id q_1a2b3c --close "take the blue one"
 `--show` sends a copy of a file, or names a link or a pearl. The files of one question may have
 10 MB together; of a larger one you see the name only. `--text`, `--until`, `--undo` and `--ran`
 say more about it.
+
+`--then` names a command that it runs after your yes, `--yes` says in words what happens then. The
+card lists the commands; the agent runs them itself, in its own program and by the rules of that
+program. KT neither runs nor checks them. Work that speaks of a commit, a merge or a push without
+naming a command comes back to the agent once.
 
 The agent goes on meanwhile, so the card can wait as long as you like, also over a restart of KT.
 A symbiont in a session keeps its place there while a question of it is open. When it leaves or

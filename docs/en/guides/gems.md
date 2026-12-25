@@ -96,7 +96,7 @@ A Gems has seven tools for the whole KT: `kt_look` (what runs, what is saved, wh
 waits for an answer, the documentation, the settings, the tokens used, the warnings and
 errors in KT's log, and which page you have open), `kt_start` (start or continue a session), `kt_send` (write to a
 creature, a channel or you), `kt_change` (interrupt, stop, end, rename, change the
-model, switch a tool or plugin of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
+model, switch a tool, plugin or sub-agent of a running creature, add creatures, channels and wires), `kt_set` (change a setting you asked for),
 `kt_point` (show you in the page where to press) and `kt_work` (its list and its
 next time).
 Besides them it has the tools of the creature it is made from.

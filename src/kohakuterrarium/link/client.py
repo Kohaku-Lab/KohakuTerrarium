@@ -68,7 +68,7 @@ except SystemExit as end:
     sys.exit(2 if end.code == {_HAS_NEWS} else 0)
 """
 # What `ask user` can say beside the question itself.
-_ASKS = ("say", "show", "option", "yes", "undo", "until", "ran", "id", "close")
+_ASKS = ("say", "show", "option", "yes", "then", "undo", "until", "ran", "id", "close")
 
 _ABOUT = """\
 ---
@@ -98,11 +98,12 @@ _BASICS = """\
 - What the user has to decide, put to them as a card with buttons, not as a message: a
   question, a choice, or work that is ready for their yes. Not what you can decide.
     kt-link ask user "Merge the login fix?" --show fix.diff --show new.png \\
-        --yes "I merge it" --undo "git revert"
+        --yes "it is on main" --then "git merge login-fix" --undo "git revert"
     kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red" \\
         --text "Then I paint sign.svg in it and hand it in."
-  The card has Yes and No by itself: --yes says what you do after a yes, --undo how to
-  take that back later. --option is for other choices; then --text says what you do
+  The card has Yes and No by itself: --yes says what you do after a yes, --then
+  each command you run for it, which you run yourself, just as it stands there, and not
+  before the yes. --undo says how to take that back later. --option is for other choices; then --text says what you do
   next, which you read here if you come back in a new conversation. --show takes a file
   or picture of yours, a link or a pearl, --until when it is too late, --ran a command
   that proves it. It prints an id and ends at once: go on with the rest. The answer comes
@@ -1671,6 +1672,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, about in (
         ("--show", "file, picture, link or pearl to look at"),
         ("--option", "'NAME: note' to choose; each one its own --option"),
+        ("--then", "command you run after a yes, not before"),
         ("--ran", "command you ran, as proof"),
     ):
         card.add_argument(name, action="append", default=[], help=about)

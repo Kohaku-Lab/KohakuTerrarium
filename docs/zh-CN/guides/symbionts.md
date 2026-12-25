@@ -147,13 +147,16 @@ Agent 自己的页面上，也在**等你决定**里；用 `kt attach` 时两种
 
 ```
 kt-link ask user "要哪个颜色？" --option "蓝色: 和标志一样" --option "红色"
-kt-link ask user "登录修好了" --show fix.diff --show new.png --yes "我就合并"
+kt-link ask user "登录修好了" --show fix.diff --show new.png --then "git merge login-fix"
 kt-link ask user --id q_1a2b3c --show fix.diff            # 下一版
 kt-link ask user --id q_1a2b3c --close "选蓝色"
 ```
 
 `--show` 会送出文件的副本，也可以放链接或珍珠。同一个问题的文件合计最多 10 MB；放不下的文件只看得到名字。
 `--text`、`--until`、`--undo`、`--ran` 用来补充说明。
+
+`--then` 写明你说“是”之后它要执行的命令，`--yes` 用文字说明那时会发生什么事。卡片会列出这些命令；执行的是 agent 自己，在它
+自己的程序里，照那个程序的规则。KT 不执行也不检查。提到 commit、合并或推送却没写命令的东西，会先退回给 agent 一次。
 
 它提问之后会继续做事，所以卡片可以一直等你，KT 重新启动后也还在。会话里的共生者有问题还没得到回答时，会保留它的位置。
 它离开或你请它离开后，还开着的问题就结束。

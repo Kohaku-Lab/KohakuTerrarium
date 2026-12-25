@@ -78,11 +78,18 @@ def brief(spec: dict[str, Any]) -> str:
         parts.append(say("Yes: {what}", what=spec["yes"]))
     if then := spec.get("then"):
         lines = "\n".join(f"  {entry['shown']}" for entry in then)
-        parts.append(f"{say('After a yes, without asking again:')}\n{lines}")
+        parts.append(f"{_after_a_yes(spec)}\n{lines}")
     if spec.get("until"):
         parts.append(say("Until {when}", when=spec["until"]))
     parts += said_lines(spec)
     return "\n".join(part for part in parts if part)
+
+
+def _after_a_yes(spec: dict[str, Any]) -> str:
+    """What stands above the commands of ``then``."""
+    if spec.get("outside"):
+        return say("After a yes, in its own program:")
+    return say("After a yes, without asking again:")
 
 
 def said_lines(spec: dict[str, Any], start: int = 0) -> list[str]:
@@ -260,7 +267,7 @@ async def whole(
     if spec.get("yes"):
         parts.append(Text(say("Yes: {what}", what=spec["yes"])))
     if then := spec.get("then"):
-        parts.append(Text(say("After a yes, without asking again:")))
+        parts.append(Text(_after_a_yes(spec)))
         done = spec.get("done") or ()
         parts += [
             Code(value=("✓ " if index in done else "") + entry["shown"])

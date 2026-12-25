@@ -1,4 +1,4 @@
-"""The configurable modules of a creature: its plugins, native tools and tools."""
+"""The configurable modules of a creature: its plugins, tools and sub-agents."""
 
 from typing import Any
 
@@ -9,6 +9,7 @@ from kohakuterrarium.core.agent.tools.options import (
     agent_set_tool_options,
     agent_tool_inventory,
 )
+from kohakuterrarium.core.tools.switch import subagent_inventory, switch_subagent
 
 
 def agent_native_tool_inventory(agent: Any) -> list[dict[str, Any]]:
@@ -171,6 +172,7 @@ def agent_list_modules(agent: Any) -> list[dict[str, Any]]:
     out.extend(_inventory_plugins(agent))
     out.extend(_inventory_native_tools(agent))
     out.extend(_inventory_tools(agent))
+    out.extend(subagent_inventory(agent))
     config = getattr(agent, "config", None)
     plugin_specs = resolve_plugin_specs(getattr(config, "default_plugins", []))
     plugin_specs.extend(getattr(config, "plugins", []))
@@ -233,6 +235,10 @@ def agent_get_module_options(agent: Any, module_type: str, name: str) -> dict[st
                     "options": entry.get("values", {}),
                 }
         raise KeyError(name)
+    if module_type == "subagent":
+        if agent.registry.get_subagent(name) is None:
+            raise KeyError(name)
+        return {"type": "subagent", "name": name, "schema": {}, "options": {}}
     raise ValueError(f"Unknown module type: {module_type!r}")
 
 
@@ -261,6 +267,8 @@ async def agent_toggle_module(
         return switch_tool(
             agent, name, enabled, provider_native=module_type == "native_tool"
         )
+    if module_type == "subagent":
+        return switch_subagent(agent, name, enabled)
     raise ValueError(f"Unknown module type: {module_type!r}")
 
 

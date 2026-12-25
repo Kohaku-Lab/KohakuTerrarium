@@ -390,6 +390,9 @@ WORDS = {
     "Plugin '{name}' disabled.": "Plugin „{name}“ ausgeschaltet.",
     "Tool '{name}' turned on.": "Werkzeug „{name}“ eingeschaltet.",
     "Tool '{name}' turned off.": "Werkzeug „{name}“ ausgeschaltet.",
+    "Sub-agents": "Sub-Agenten",
+    "Sub-agent '{name}' turned on.": "Sub-Agent „{name}“ eingeschaltet.",
+    "Sub-agent '{name}' turned off.": "Sub-Agent „{name}“ ausgeschaltet.",
     "No {name} helper.": "{name} gibt es hier nicht.",
     "Reset all options on {name} to defaults.": (
         "Alle Optionen von {name} stehen wieder auf dem Standard."

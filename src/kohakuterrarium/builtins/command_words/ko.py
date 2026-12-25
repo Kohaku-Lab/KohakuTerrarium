@@ -294,7 +294,7 @@ WORDS = {
     "team": "팀",
     "kept": "장기",
     "you": "나",
-    "sub-agent {name}": "서브 에이전트 {name}",
+    "sub-agent {name}": "하위 에이전트 {name}",
     "someone who opened its file": "파일을 직접 연 사람",
     "a program": "프로그램",
     # /model
@@ -338,6 +338,9 @@ WORDS = {
     "Plugin '{name}' disabled.": "'{name}' 플러그인을 껐습니다.",
     "Tool '{name}' turned on.": "'{name}' 도구를 켰습니다.",
     "Tool '{name}' turned off.": "'{name}' 도구를 껐습니다.",
+    "Sub-agents": "하위 에이전트",
+    "Sub-agent '{name}' turned on.": "'{name}' 하위 에이전트를 켰습니다.",
+    "Sub-agent '{name}' turned off.": "'{name}' 하위 에이전트를 껐습니다.",
     "No {name} helper.": "{name}을(를) 사용할 수 없습니다.",
     "Reset all options on {name} to defaults.": "{name}의 모든 옵션을 기본값으로 되돌렸습니다.",
     "Cleared overrides on {name}.": "{name}의 재정의를 지웠습니다.",

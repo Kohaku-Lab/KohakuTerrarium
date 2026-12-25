@@ -39,6 +39,13 @@ WORDS = {
         "‘예’ 이후 다시 묻지 않고 실행:",
         "Nach einem Ja, ohne nochmals zu fragen:",
     ),
+    "After a yes, in its own program:": (
+        "按「是」之後，在它自己的程式裡執行：",
+        "按「是」之后，在它自己的程序里执行：",
+        "「はい」の後、自分のプログラムで実行：",
+        "‘예’ 이후 자기 프로그램에서 실행:",
+        "Nach einem Ja, in seinem eigenen Programm:",
+    ),
     "Until {when}": (
         "在這之前回答：{when}",
         "在这之前回答：{when}",

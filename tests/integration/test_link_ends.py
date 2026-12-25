@@ -230,6 +230,13 @@ async def test_every_end_of_a_visit(tmp_path, monkeypatch):
         assert code == 0 and "still there?" in said
         assert "\nada  " in (await agent.run("who"))[1]
 
+        # A copy of the session that goes again takes nothing from the original.
+        async with httpx.AsyncClient(base_url=kt.url, timeout=30) as http:
+            whole = await http.get(f"/api/sessions/{name}/file", params={"whole": True})
+            copy = await http.post("/api/sessions/import", content=whole.content)
+        await kt.ask("DELETE", f"/{copy.json()['name']}")
+        assert "\nada  " in (await agent.run("who"))[1]
+
         # Closed, the session only waits for the user; deleted, the visit is over.
         await kt.ask("DELETE", f"/active/{row['runtime_id']}")
         code, said = await agent.run("who")

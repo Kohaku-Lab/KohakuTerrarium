@@ -10,6 +10,8 @@ export default {
   "settings.modules.empty": "没有匹配的工具或插件。",
   "settings.modules.native": "供应商原生",
   "settings.modules.nativeTools": "供应商原生工具",
+  "settings.modules.subagents": "子代理",
+  "settings.modules.subagent": "子代理",
   "settings.modules.groupByOrigin": "按来源分组",
   "settings.modules.originHint":
     "标为 builtin 的工具在这台机器上运行。有别的来源替换同名工具时，列表显示正在用的那个。",
@@ -30,7 +32,8 @@ export default {
   "settings.modules.toggleMissing": "这只生物已经没有 {name}。列表已刷新。",
   "settings.modules.originKind.builtin": "随 KohakuTerrarium 提供，在这台机器上运行。",
   "settings.modules.originKind.package": "由已安装的包提供。",
-  "settings.modules.originKind.custom": "这只生物自己的工具文件。",
+  "settings.modules.originKind.custom": "这只生物自己定义的。",
+  "settings.modules.originKind.project": "来自这只生物工作的文件夹。",
   "settings.modules.originKind.plugin": "由插件添加。",
   "settings.modules.originKind.mcp": "由 MCP 服务器提供。",
   "settings.modules.originKind.runtime": "在生物运行时添加。",

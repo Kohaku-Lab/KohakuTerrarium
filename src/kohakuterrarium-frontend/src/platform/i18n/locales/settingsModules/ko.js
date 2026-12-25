@@ -12,6 +12,8 @@ export default {
   "settings.modules.empty": "일치하는 설정 가능 구성 요소가 없습니다.",
   "settings.modules.native": "제공자 기본 도구",
   "settings.modules.nativeTools": "제공자 기본 도구",
+  "settings.modules.subagents": "하위 에이전트",
+  "settings.modules.subagent": "하위 에이전트",
   "settings.modules.groupByOrigin": "출처별로 묶기",
   "settings.modules.originHint":
     "builtin으로 표시된 도구는 이 컴퓨터에서 실행됩니다. 다른 출처가 같은 이름의 도구를 대체하면 목록에는 현재 사용 중인 도구가 표시됩니다.",
@@ -36,7 +38,8 @@ export default {
   "settings.modules.originKind.builtin":
     "KohakuTerrarium에 포함되어 있으며 이 컴퓨터에서 실행됩니다.",
   "settings.modules.originKind.package": "설치된 패키지가 제공합니다.",
-  "settings.modules.originKind.custom": "이 크리처의 도구 파일입니다.",
+  "settings.modules.originKind.custom": "이 크리처가 직접 정의했습니다.",
+  "settings.modules.originKind.project": "이 크리처가 작업하는 폴더에 들어 있습니다.",
   "settings.modules.originKind.plugin": "플러그인이 추가했습니다.",
   "settings.modules.originKind.mcp": "MCP 서버가 제공합니다.",
   "settings.modules.originKind.runtime": "크리처 실행 중에 추가되었습니다.",

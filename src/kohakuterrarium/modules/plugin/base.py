@@ -29,6 +29,7 @@ from kohakuterrarium.utils.project_key import project_key
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
+    from kohakuterrarium.modules.subagent.config import SubAgentConfig
     from kohakuterrarium.core.compact.manager import CompactManager
     from kohakuterrarium.core.controller.controller import Controller
     from kohakuterrarium.core.registry import Registry
@@ -660,6 +661,17 @@ class BasePlugin(UIOwnerMixin):
         Called once per plugin instance; the tools join the registry, executor
         and prompt on load or enable and leave on disable or removal. A name
         that clashes with another tool fails the load.
+        """
+        return []
+
+    def contribute_subagents(self, folders: "list[Path]") -> "list[SubAgentConfig]":
+        """Return sub-agents that the agent has while this plugin is enabled.
+
+        ``folders`` are those of the project the agent works in, the root of its
+        repository first and the working folder last; none when its config sets
+        ``project_subagents: false``. Asked in a thread before every model request, so
+        it may read files and should be quick. A sub-agent of the config or of the
+        project with the same name goes first; tools the agent lacks are left out.
         """
         return []
 

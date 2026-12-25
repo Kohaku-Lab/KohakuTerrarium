@@ -38,6 +38,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.render import (
 )
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.core.tools.switch import subagent_inventory, switch_subagent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -141,6 +142,16 @@ class ModulePicker:
                         origin=(entry.get("origin") or {}).get("label", ""),
                     )
                 )
+        subagents = [
+            ModuleEntry(
+                type="subagent",
+                name=entry["name"],
+                description=entry["description"],
+                enabled=entry["enabled"],
+                origin=entry["origin"]["label"],
+            )
+            for entry in subagent_inventory(agent)
+        ]
         plugins.sort(
             key=lambda m: (
                 0 if m.enabled else 1,
@@ -154,6 +165,7 @@ class ModulePicker:
             "plugin": plugins,
             "native_tool": natives,
             "tool": tools,
+            "subagent": subagents,
         }
         for tid, entries in self._entries_by_type.items():
             cur = self._cursor.get(tid, 0)
@@ -260,7 +272,7 @@ class ModulePicker:
         if entry is None or entry.enabled is None:
             return
         agent = self._get_agent()
-        if entry.type in ("tool", "native_tool"):
+        if entry.type != "plugin":
             self._toggle_tool(agent, entry)
             return
         mgr = getattr(agent, "plugins", None) if agent else None
@@ -283,19 +295,26 @@ class ModulePicker:
         if agent is None:
             return
         try:
-            result = switch_tool(
-                agent,
-                entry.name,
-                None,
-                provider_native=entry.type == "native_tool",
-            )
+            if entry.type == "subagent":
+                result = switch_subagent(agent, entry.name, None)
+            else:
+                result = switch_tool(
+                    agent,
+                    entry.name,
+                    None,
+                    provider_native=entry.type == "native_tool",
+                )
         except Exception as e:
             self._flash = f"Toggle failed: {e}"
         else:
             state = "on" if result["enabled"] else "off"
+            what = "Sub-agent" if entry.type == "subagent" else "Tool"
             self._flash = " ".join(
                 part
-                for part in (f"Tool {entry.name!r} turned {state}.", result["warning"])
+                for part in (
+                    f"{what} {entry.name!r} turned {state}.",
+                    result["warning"],
+                )
                 if part
             )
         self._reload()

@@ -32,10 +32,15 @@ _SAID = ("title", "text", "yes")
 
 
 async def question_event(
-    args: dict[str, Any], former: OpenQuestion | None, shelf: Shelf
+    args: dict[str, Any],
+    former: OpenQuestion | None,
+    shelf: Shelf,
+    *,
+    outside: bool = False,
 ) -> OutputEvent:
     """A new question, or the version after ``former``, ready to be put to the user.
 
+    ``outside`` says that the asker runs its commands itself, in a program of its own.
     Raises ``ValueError`` with a reason for the asker.
     """
     question_id, number = new_question_id(), 1
@@ -45,6 +50,8 @@ async def question_event(
             args = args | {"yes": former.spec.get("yes")}
     spec = await _spec(args, shelf, question_id, number)
     spec["title"] = title_of(args) or (former.spec["title"] if former else "")
+    if outside:
+        spec["outside"] = True
     spec["prompt"] = as_text(spec)
     return OutputEvent(
         type="selection" if spec.get("options") else "ask_text",

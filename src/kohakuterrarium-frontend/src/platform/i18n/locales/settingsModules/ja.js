@@ -12,6 +12,8 @@ export default {
   "settings.modules.empty": "一致する設定可能なコンポーネントはありません。",
   "settings.modules.native": "プロバイダーネイティブ",
   "settings.modules.nativeTools": "プロバイダーネイティブツール",
+  "settings.modules.subagents": "サブエージェント",
+  "settings.modules.subagent": "サブエージェント",
   "settings.modules.groupByOrigin": "提供元でグループ化",
   "settings.modules.originHint":
     "builtin と表示されたツールはこのマシンで実行されます。別の提供元が同じ名前のツールを置き換えた場合、一覧には有効な方が表示されます。",
@@ -36,7 +38,8 @@ export default {
     "{name} はこのクリーチャーにもうありません。一覧を再読み込みしました。",
   "settings.modules.originKind.builtin": "KohakuTerrarium に同梱され、このマシンで実行されます。",
   "settings.modules.originKind.package": "インストール済みのパッケージが提供します。",
-  "settings.modules.originKind.custom": "このクリーチャー自身のツールファイルです。",
+  "settings.modules.originKind.custom": "このクリーチャー自身が定義しています。",
+  "settings.modules.originKind.project": "このクリーチャーの作業フォルダーにあります。",
   "settings.modules.originKind.plugin": "プラグインが追加しました。",
   "settings.modules.originKind.mcp": "MCP サーバーが提供します。",
   "settings.modules.originKind.runtime": "クリーチャーの実行中に追加されました。",
