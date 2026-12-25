@@ -88,6 +88,7 @@ async def test_who_waits_hears_of_it_also_when_another_is_answered_first(machine
     before, machine.may = machine.may, asyncio.Event()
     machine.may.set()
     await machine.known.ask("far", asyncio.sleep(0), within=10.0)
+    await wait_until(lambda: "far" not in machine.known)
     assert await machine.read() == {"news": {"new": 0}}
     await wait_until(lambda: machine.told)
     assert machine.told == [({"news": {"new": 0}}, True)]
