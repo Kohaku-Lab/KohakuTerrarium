@@ -70,7 +70,7 @@ def _who_waits(
 ) -> list[str]:
     """The creator of the sender while that one still owes it an answer."""
     sender = engine._creatures.get(message.sender_id)
-    if not getattr(sender, "owes_answer", False):
+    if sender is None or not sender.duty.owes:
         return []
     creator = creator_ids(engine, sender)
     return [one.id for one in listeners if one.id in creator]
