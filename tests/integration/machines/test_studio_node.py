@@ -630,6 +630,12 @@ async def _raise_creatures(
     await ask("raising.given", source=source, given=gifts)
     config = yaml.safe_load((gift / "config.yaml").read_text(encoding="utf-8"))
     assert config["look"] == "jade"
+    # A picture chosen where a copy of it runs is its own too.
+    ref = str(folder)
+    await ask("raising.went_out", ref=ref, folder="sent-1")
+    there = {"place": "/there/sent-1", "name": folder.name}
+    await ask("raising.picked_there", **there, look="ruby")
+    assert await ask("raising.faces", ref=ref) == {"": "ruby"}
     shutil.rmtree(twin)
     marks = await ask("raising.marks", creatures=str(folder.parent))
     assert folder.name not in marks

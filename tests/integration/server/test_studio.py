@@ -679,9 +679,9 @@ class TestStudioIntegration:
                 scoped_summary = studio.persistence.viewer.summary(
                     store, saved_stem, "scout"
                 )
-                # Only the summary of the whole session has the sub-agents apart.
-                children = summary["totals"].pop("subagents")
-                assert children["tokens"]["prompt"] == 0
+                # Only the summary of the whole session has these apart.
+                for part in ("subagents", "side_conversations"):
+                    assert summary["totals"].pop(part)["tokens"]["prompt"] == 0
                 assert scoped_summary["totals"] == summary["totals"]
                 assert scoped_summary["error_turns"] == summary["error_turns"]
                 assert scoped_summary["compact_turns"] == summary["compact_turns"]
