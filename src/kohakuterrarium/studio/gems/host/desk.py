@@ -178,16 +178,18 @@ class Desk:
         self._ring(text, [], question=version)
         self._changed()
 
-    def note_answers(self) -> None:
-        """Count what rings, or will, for a question as known once that waits no more."""
-        results = self._folder.results
-        asked = [one for one in results if one.get("question") and not one["opened"]]
-        if not asked or self.agent is None:
-            return
+    def is_over(self, result: dict[str, Any]) -> bool:
+        """Whether ``result`` tells of a question that waits for the user no more."""
+        if not result.get("question") or self.agent is None:
+            return False
         listed = self.agent.output_router.widgets.questions.listed
-        open_ones = {row["id"] for row in listed}
-        for result in asked:
-            if result["question"] not in open_ones:
+        return all(row["id"] != result["question"] for row in listed)
+
+    def note_answers(self) -> None:
+        """Count what rings, or will, for a question that is over as known."""
+        results = self._folder.results
+        for result in list(results):
+            if not result["opened"] and self.is_over(result):
                 results.opened(result["id"], now=self._now())
 
     def _ring(self, text: str, files: list[str], question: str = "") -> dict[str, Any]:
