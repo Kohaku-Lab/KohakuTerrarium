@@ -10,9 +10,7 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
-
-from PIL import Image
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.given.played.converter.protocol import (
     COPY_PRESET,
@@ -27,9 +25,13 @@ from kohakuterrarium.core.given.played.recording import (
     NotPlayable,
     Recording,
 )
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 np = deferred_module("numpy")
+open_picture = deferred("PIL.Image:open")
 
 # How long one call may take, and how long an answer about the PATH holds.
 _CALL_SECONDS = 600.0
@@ -198,7 +200,7 @@ class ProgramConverter:
 
     def pictures(
         self, path: Path, times: list[float], side: int
-    ) -> list[tuple[float, Image.Image]]:
+    ) -> "list[tuple[float, Image.Image]]":
         _, picture, _ = self._asked(path)
         if picture is None:
             return []
@@ -208,7 +210,7 @@ class ProgramConverter:
         for at in times:
             raw, _ = self._run(path, "-ss", str(at), *_input(path), *one, *kind)
             if raw:
-                found.append((at, Image.open(io.BytesIO(raw))))
+                found.append((at, open_picture(io.BytesIO(raw))))
         return found
 
     def mp4(self, path: Path, start: float, seconds: float, bits: int) -> bytes:
