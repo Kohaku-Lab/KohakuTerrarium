@@ -98,7 +98,11 @@ from kohakuterrarium.terrarium.graph.topology import (
     TopologyDelta,
     TopologyState,
 )
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
+from kohakuterrarium.modules.plugin.creature import (
+    CreatureInfo,
+    DriveInfo,
+    SessionInfo,
+)
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
@@ -112,6 +116,8 @@ if TYPE_CHECKING:
 _bud = deferred("kohakuterrarium.terrarium.budding.bud:bud")
 _give_back = deferred("kohakuterrarium.terrarium.budding.give_back:give_back")
 _creature_info = deferred("kohakuterrarium.terrarium.creature.info:creature_info")
+_drives_known = deferred("kohakuterrarium.terrarium.creature.info:drives_known")
+_sessions_known = deferred("kohakuterrarium.terrarium.creature.info:sessions_known")
 _pearls_of = deferred("kohakuterrarium.terrarium.creature.team_pearls:pearls_of")
 
 _logger = get_logger(__name__)
@@ -790,6 +796,16 @@ class Terrarium:
     def creature_info(self, agent: Any, working_dir: Path) -> CreatureInfo | None:
         """Who ``agent`` is here, and where it works; None for no creature (blocking)."""
         return _creature_info(self, agent, working_dir)
+
+    async def sessions_known(
+        self, agent: Any, session_ids: list[str]
+    ) -> dict[str, SessionInfo]:
+        """What became of these sessions, as the list that ``agent`` belongs to knows."""
+        return await _sessions_known(self, agent, session_ids)
+
+    async def drives_known(self, agent: Any) -> list[DriveInfo]:
+        """The Drives that the creature of ``agent`` works on, oldest first."""
+        return await _drives_known(self, agent)
 
     def pearls_of(self, name: str, context: ToolContext) -> tuple[Any, Any | None]:
         """The pearls that ``name`` made and its agent, for the creature of ``context``.
