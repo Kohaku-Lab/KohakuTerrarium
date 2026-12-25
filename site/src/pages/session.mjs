@@ -34,7 +34,7 @@ export function session({ code, asset }) {
   const review = recordings.swe_team[code].find(([, kind, , channel]) => kind === 'send' && channel === 'feedback')
   /** Of each moment: what stands below its text, the class of what holds both, and the place where it happens. */
   const parts = [
-    [command('kt-ui --daemon @kt-biome/terrariums/swe_team', t), ...beside(`<figure class="spot">${lines('ask-n', 3, code === 'zh-TW' ? 6 : 7)}</figure>`)],
+    [command('kt ui --daemon @kt-biome/terrariums/swe_team', t), ...beside(`<figure class="spot">${lines('ask-n', 3, code === 'zh-TW' ? 6 : 7)}</figure>`)],
     ['', '', spot([['graph', 'alt.graph']], { says: t('ses.2.c'), on: 'roomy' }) + spot([['graph-phone', 'alt.graph-phone']], { says: t('ses.2.c'), on: 'tight' })],
     [`<blockquote><b>reviewer</b> <code>#feedback</code><p>${escape(review[4])}</p></blockquote>`, ...beside(spot([['code', 'alt.code']], { says: t('ses.3.c'), on: 'wide' }) + spot([['files', 'alt.files']], { says: t('ses.3.d'), on: 'narrow' }))],
     ['', '', devices({
@@ -44,7 +44,7 @@ export function session({ code, asset }) {
       terminal: { html: lines('gate', 21, 26), says: t('ses.4.b') },
     }, 'phone')],
     ['', ...beside(spot([['chat', 'alt.chat']]))],
-    [command('kt-ui resume --last', t), ...beside(`<figure class="spot">${lines('back-n', 21, 26)}</figure>`)],
+    [command('kt resume --last', t), ...beside(`<figure class="spot">${lines('back-n', 21, 26)}</figure>`)],
     ['', ...beside(spot([['canvas', 'alt.canvas']]))],
   ]
   const moments = MOMENTS.map(([time, states], i) => {

@@ -68,7 +68,7 @@ test('the download page keeps the two products apart and offers each file once',
     assert.match(terminal, /install\.sh \| sh/)
     assert.match(terminal, /install\.ps1 \| iex/)
     assert.doesNotMatch(terminal, /releases\/download/)
-    assert.doesNotMatch(app, /install\.(?:sh|ps1)|kt-ui|kt serve/)
+    assert.doesNotMatch(app, /install\.(?:sh|ps1)|kt ui|kt serve/)
     for (const file of release.files) {
       assert.equal(app.split(`href="${file.url}"`).length, 2, file.name)
       assert.ok(page.includes(file.sha256), file.name)
@@ -88,7 +88,7 @@ test('the front page begins with both ways to install, apart, and everything on 
     assert.match(terminal, /install\.ps1 \| iex.*install\.sh \| sh/s)
     assert.doesNotMatch(terminal, /#app/)
     assert.doesNotMatch(terminal, /releases\/download/)
-    assert.doesNotMatch(app, /install\.(?:sh|ps1)|kt-ui|kt serve/)
+    assert.doesNotMatch(app, /install\.(?:sh|ps1)|kt ui|kt serve/)
     assert.doesNotMatch(phone, /install\.(?:sh|ps1)|\.(?:exe|msi|dmg)/)
     const offers = (system) => app.slice(app.indexOf(`<div data-on="${system}">`)).split('</div>')[0]
     for (const [system, kinds] of [['windows', ['exe', 'msi']], ['macos', ['dmg']], ['linux', ['appimage-x64', 'deb-x64', 'rpm-x64']]]) {

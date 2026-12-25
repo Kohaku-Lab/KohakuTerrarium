@@ -50,7 +50,7 @@ python tools/cards/make.py  # after a change of the headlines or of the looks
 npm run test:snippets  # only the code; CI runs this
 ```
 
-Terminal and desktop app are two products: the one-line install is for `kt-ui` and
+Terminal and desktop app are two products: the one-line install is for `kt` and
 `kt serve`, the installers are the desktop app. No page mixes them.
 
 `/install.sh` and `/install.ps1` redirect to the installers on the `manifests-stable`

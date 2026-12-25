@@ -16,9 +16,9 @@ export default {
   'ex.list': ['On this page', '這一頁有什麼', '这一页有什么'],
   'ex.recipe': ['The whole recipe', '整份配方', '整份配方'],
   'ex.save': [
-    'It is in the KT repository. If you have not downloaded that, make a folder, save the text above in it as `terrarium.yaml`, and start `kt-ui` with the path of the folder.',
-    '它在 KT 的原始碼裡。沒有下載原始碼的話，開一個資料夾，把上面的內容存成 `terrarium.yaml`，再執行 `kt-ui` 加上資料夾的路徑。',
-    '它在 KT 的源代码里。没有下载源代码的话，新建一个文件夹，把上面的内容存成 `terrarium.yaml`，再执行 `kt-ui` 加上文件夹的路径。',
+    'It is in the KT repository. If you have not downloaded that, make a folder, save the text above in it as `terrarium.yaml`, and start `kt ui` with the path of the folder.',
+    '它在 KT 的原始碼裡。沒有下載原始碼的話，開一個資料夾，把上面的內容存成 `terrarium.yaml`，再執行 `kt ui` 加上資料夾的路徑。',
+    '它在 KT 的源代码里。没有下载源代码的话，新建一个文件夹，把上面的内容存成 `terrarium.yaml`，再执行 `kt ui` 加上文件夹的路径。',
   ],
   'ex.living_graph.p': [
     'It starts as one creature. For this job it spawns two more and connects them. When the job is done, it is alone again.',

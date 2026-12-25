@@ -15,9 +15,9 @@ export default {
 
   'term.h': ['Terminal and server', '終端機與伺服器', '终端与服务器'],
   'term.p': [
-    'One line gives you `kt-ui`, where you work with creatures in the terminal, and `kt`, which also serves the web page.',
-    '一行指令裝好 `kt-ui` 和 `kt`：`kt-ui` 讓你在終端機裡跟生物一起工作，`kt` 還能開網頁。',
-    '一行命令装好 `kt-ui` 和 `kt`：`kt-ui` 让你在终端里和生物一起工作，`kt` 还能开网页。',
+    'One line gives you `kt`. Alone it opens the terminal front end, where you work with creatures; `kt serve` serves the web page.',
+    '一行指令裝好 `kt`。只輸入 `kt`，就在終端機裡跟生物一起工作；`kt serve` 提供網頁。',
+    '一行命令装好 `kt`。只输入 `kt`，就在终端里和生物一起工作；`kt serve` 提供网页。',
   ],
   'term.unix': ['macOS and Linux', 'macOS 與 Linux', 'macOS 与 Linux'],
   'term.windows': ['Windows, in PowerShell', 'Windows，在 PowerShell 裡', 'Windows，在 PowerShell 里'],

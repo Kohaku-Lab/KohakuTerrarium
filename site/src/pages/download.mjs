@@ -17,7 +17,7 @@ function system(name, t) {
 export function download({ code }) {
   const t = wordsFor(code)
   const date = new Date(release.published).toLocaleDateString(code, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
-  const uses = [['kt-ui', 'term.ui'], ['kt serve start', 'term.serve'], ['kt self-update', 'term.update'], ['kt self-uninstall', 'term.remove']]
+  const uses = [['kt', 'term.ui'], ['kt serve start', 'term.serve'], ['kt self-update', 'term.update'], ['kt self-uninstall', 'term.remove']]
   const docker = `docker run -d -p 8001:8001 -v kt:/home/kt/.kohakuterrarium ${release.image}`
   const files = [...release.files, release.android]
 
@@ -42,7 +42,7 @@ export function download({ code }) {
 </div>
 ${ORDER}
 <section class="then" id="then"><h2>${t('then.h')}</h2><p>${t('then.app')}</p>
-<ol><li><p>${t('then.model')}</p>${command('kt login codex', t)}</li><li><p>${t('then.biome')}</p>${command('kt install @kt-biome', t)}</li><li><p>${t('then.run')}</p>${command('kt-ui @kt-biome/creatures/general', t)}</li></ol></section>
+<ol><li><p>${t('then.model')}</p>${command('kt login codex', t)}</li><li><p>${t('then.biome')}</p>${command('kt install @kt-biome', t)}</li><li><p>${t('then.run')}</p>${command('kt ui @kt-biome/creatures/general', t)}</li></ol></section>
 <details class="sums" id="checksums"><summary>${t('sum.h')}</summary><p class="small">${t('sum.p')}</p><dl>${files.map((entry) => `<div><dt>${entry.name}</dt><dd><code>${entry.sha256}</code></dd></div>`).join('')}</dl></details>
 </div>
 <div class="site">${foot(t, code, '/download')}</div>`

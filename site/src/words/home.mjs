@@ -11,7 +11,7 @@ export default {
   'in.h': ['Install or download', '安裝或下載', '安装或下载'],
   'in.for': ['Your system', '你的系統', '你的系统'],
   'in.phone': ['Phone', '手機', '手机'],
-  'in.term': ['`kt-ui` and `kt serve`', '`kt-ui` 與 `kt serve`', '`kt-ui` 与 `kt serve`'],
+  'in.term': ['`kt` and `kt serve`', '`kt` 與 `kt serve`', '`kt` 与 `kt serve`'],
   'in.app': ['a window of its own, no terminal', '有自己的視窗，不用終端機', '有自己的窗口，不用终端'],
   'in.get': ['Download', '下載', '下载'],
   'in.any': ['Choose a system', '選一個系統', '选一个系统'],
