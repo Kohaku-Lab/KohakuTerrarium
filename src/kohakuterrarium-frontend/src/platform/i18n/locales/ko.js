@@ -1312,6 +1312,9 @@ export default {
   "software.mode.manual": "자동으로 확인하지 않음",
   "software.mode.notify-on-launch": "시작할 때 알림",
   "software.mode.auto-on-launch": "시작할 때 설치",
+  "software.keep.title": "남겨 둘 이전 버전 수",
+  "software.keep.hint":
+    "업데이트한 뒤 되돌릴 수 있도록 남깁니다. 차지하는 공간은 '파일'에서 볼 수 있습니다.",
   "software.channel.title": "사용할 버전",
   "software.channel.stable": "안정",
   "software.channel.beta": "베타",
