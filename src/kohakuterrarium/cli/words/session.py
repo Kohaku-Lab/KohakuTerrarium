@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "Use all of it in this session, from now on? [y/N] ": (
         "從現在起，這段對話裡全部啟用嗎？[y/N]",
-        "从现在起，在这个会话里全部使用吗？[y/N] ",
+        "从现在起，在这个对话里全部使用吗？[y/N]",
         "これからこのセッションですべて使いますか？ [y/N] ",
         "이제부터 이 세션에서 모두 사용할까요? [y/N] ",
         "Ab jetzt alles davon in dieser Sitzung verwenden? [y/N] ",
@@ -11,7 +11,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     # Which session
     "Recent sessions:": (
         "最近的對話：",
-        "最近的会话：",
+        "最近的对话：",
         "最近のセッション：",
         "최근 세션:",
         "Letzte Sitzungen:",
@@ -34,14 +34,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Reading what was said in the sessions, once. Left: {count}": (
         "正在讀以前聊過的內容，只要做這一次。還有 {count} 個",
-        "正在读会话里说过的话，只需要一次。还有 {count} 个",
+        "正在读对话里说过的话，只需要一次。还有 {count} 个",
         "セッションでの発言を読み込んでいます（初回のみ）。残り {count} 件",
         "세션에서 한 말을 읽는 중입니다(처음 한 번만). {count}개 남음",
         "Das in den Sitzungen Gesagte wird einmal gelesen. Verbleibend: {count}",
     ),
     "Several sessions match '{query}':": (
         "符合「{query}」的對話有好幾個：",
-        "符合“{query}”的会话有好几个：",
+        "符合“{query}”的对话有好几个：",
         "「{query}」に当てはまるセッションがいくつかあります：",
         "'{query}'에 맞는 세션이 여러 개 있습니다:",
         "Mehrere Sitzungen passen zu „{query}“:",
@@ -55,14 +55,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "No session chosen for: {query}": (
         "沒有選到對話：{query}",
-        "没有选到会话：{query}",
+        "没有选中对话：{query}",
         "セッションが選ばれていません：{query}",
         "선택된 세션이 없습니다: {query}",
         "Keine Sitzung gewählt für: {query}",
     ),
     "No session chosen. The saved ones are in {folder}": (
         "沒有選到對話。存下來的紀錄在 {folder}",
-        "没有选到会话。已保存的在 {folder}",
+        "没有选中对话。已保存的在 {folder}",
         "セッションが選ばれていません。保存先: {folder}",
         "선택된 세션이 없습니다. 저장된 곳: {folder}",
         "Keine Sitzung gewählt. Die gespeicherten liegen in {folder}",
@@ -98,7 +98,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "KT did not let this command in: {why}. A host token goes into KT_HOST_TOKEN.": (
         "KT 沒讓這個指令進去：{why}。host token 放在 KT_HOST_TOKEN。",
-        "KT 没有让这个命令进入：{why}。主机令牌请放进 KT_HOST_TOKEN。",
+        "KT 没有放行这个命令：{why}。主机 Token 请放进 KT_HOST_TOKEN。",
         "KT がこのコマンドを受け入れませんでした：{why}。ホストトークンは KT_HOST_TOKEN に設定します。",
         "KT가 이 명령을 받아들이지 않았습니다: {why}. 호스트 토큰은 KT_HOST_TOKEN에 넣으세요.",
         "KT hat diesen Befehl nicht hereingelassen: {why}. Ein Host-Token gehört in KT_HOST_TOKEN.",
@@ -119,14 +119,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The working folder is not there on {node}: {named}": (
         "{node} 上沒有這個工作資料夾：{named}",
-        "{node} 上没有这个工作文件夹：{named}",
+        "{node} 上没有这个工作目录：{named}",
         "作業フォルダーが {node} にありません：{named}",
         "{node}에 작업 폴더가 없습니다: {named}",
         "Den Arbeitsordner gibt es auf {node} nicht: {named}",
     ),
     "No working folder is known on {node}": (
         "不知道 {node} 上的工作資料夾",
-        "不知道 {node} 上的工作文件夹",
+        "不知道 {node} 上的工作目录",
         "{node} での作業フォルダーがわかりません",
         "{node}의 작업 폴더를 알 수 없습니다",
         "Auf {node} ist kein Arbeitsordner bekannt",
@@ -134,29 +134,29 @@ WORDS: dict[str, tuple[str, ...]] = {
     # Resume
     "No session fits '{query}'. All of them: {command}": (
         "找不到符合「{query}」的對話。全部列出：{command}",
-        "找不到符合“{query}”的会话。全部列表：{command}",
+        "找不到符合“{query}”的对话。全部列出：{command}",
         "「{query}」に合うセッションがありません。一覧: {command}",
         "'{query}'에 맞는 세션이 없습니다. 전체 목록: {command}",
         "Keine Sitzung passt zu „{query}“. Alle: {command}",
     ),
     "{n} picture of this session is no longer there:": (
         "這段對話有 {n} 張圖片不見了：",
-        "这个会话有 {n} 张图片已经不在了：",
+        "这个对话有 {n} 张图片已经不在了：",
         "このセッションの画像が {n} 枚なくなっています：",
         "이 세션의 그림 {n}개가 더 이상 없습니다:",
         "{n} Bild dieser Sitzung ist nicht mehr da:",
     ),
     "{n} pictures of this session are no longer there:": (
         "這段對話有 {n} 張圖片不見了：",
-        "这个会话有 {n} 张图片已经不在了：",
+        "这个对话有 {n} 张图片已经不在了：",
         "このセッションの画像が {n} 枚なくなっています：",
         "이 세션의 그림 {n}개가 더 이상 없습니다:",
         "{n} Bilder dieser Sitzung sind nicht mehr da:",
     ),
-    "turn {n}": ("第 {n} 輪", "第 {n} 回合", "ターン {n}", "턴 {n}", "Runde {n}"),
+    "turn {n}": ("第 {n} 輪", "第 {n} 轮", "ターン {n}", "턴 {n}", "Runde {n}"),
     "Resume cancelled.": (
         "已取消，沒有接著做。",
-        "已取消，没有继续会话。",
+        "已取消，没有继续对话。",
         "再開をキャンセルしました。",
         "재개를 취소했습니다.",
         "Nicht fortgesetzt.",
@@ -170,14 +170,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The folder of this session is not on this computer: {path}. Name another one with --pwd.": (
         "這台電腦上沒有這段對話的資料夾：{path}。用 --pwd 指定另一個。",
-        "这台电脑上没有这个会话的文件夹：{path}。用 --pwd 指定另一个。",
+        "这台电脑上没有这个对话的文件夹：{path}。用 --pwd 指定另一个。",
         "このセッションのフォルダーはこのコンピューターにありません: {path}。--pwd で別のものを指定してください。",
         "이 세션의 폴더가 이 컴퓨터에 없습니다: {path}. --pwd로 다른 폴더를 지정하세요.",
         "Den Ordner dieser Sitzung gibt es auf diesem Computer nicht: {path}. Nenne einen anderen mit --pwd.",
     ),
     "The folder of this session is not on this computer: {path}": (
         "這台電腦上沒有這段對話的資料夾：{path}",
-        "这台电脑上没有这个会话的文件夹：{path}",
+        "这台电脑上没有这个对话的文件夹：{path}",
         "このセッションのフォルダーはこのコンピューターにありません: {path}",
         "이 세션의 폴더가 이 컴퓨터에 없습니다: {path}",
         "Den Ordner dieser Sitzung gibt es auf diesem Computer nicht: {path}",
@@ -219,7 +219,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "This session is empty.": (
         "這份紀錄是空的。",
-        "这个会话是空的。",
+        "这个对话是空的。",
         "このセッションは空です。",
         "이 세션은 비어 있습니다.",
         "Diese Sitzung ist leer.",
@@ -291,7 +291,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "The session goes on in the KT server…": (
         "這段對話改到 KT 伺服器裡繼續…",
-        "会话会在 KT 服务器里继续…",
+        "对话会在 KT 服务器里继续…",
         "セッションは KT サーバーで続きます…",
         "세션이 KT 서버에서 이어집니다…",
         "Die Sitzung geht im KT-Server weiter…",
@@ -482,21 +482,21 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "{session} could not be saved completely. The rest is kept in {file} and goes into the session when KT opens it again.": (
         "{session} 沒有存完整。剩下的先放在 {file}，KT 下次打開時會放回去。",
-        "{session} 没有完整保存。其余内容保留在 {file}，KT 下次打开这个会话时会放回去。",
+        "{session} 没有完整保存。其余内容保留在 {file}，KT 下次打开这个对话时会放回去。",
         "{session} を完全には保存できませんでした。残りは {file} にあり、KT が次にこのセッションを開くときに戻されます。",
         "{session}을(를) 완전히 저장하지 못했습니다. 나머지는 {file}에 있으며 KT가 이 세션을 다시 열 때 들어갑니다.",
         "{session} konnte nicht vollständig gespeichert werden. Der Rest liegt in {file} und kommt in die Sitzung, wenn KT sie wieder öffnet.",
     ),
     "The file of {session} is gone. The whole session is in {file}: a copy of that at the old place opens as before.": (
         "{session} 的檔案不見了。整份紀錄都在 {file}：複製一份回原位就能照常打開。",
-        "{session} 的文件不见了。整个会话都在 {file}：把它复制回原来的位置，就能照常打开。",
+        "{session} 的文件不见了。整个对话记录都在 {file}：把它复制回原来的位置，就能照常打开。",
         "{session} のファイルがなくなりました。セッション全体は {file} にあります。元の場所にコピーすれば、これまでどおり開けます。",
         "{session} 파일이 없어졌습니다. 세션 전체는 {file}에 있으며, 원래 위치에 복사하면 전처럼 열립니다.",
         "Die Datei von {session} ist weg. Die ganze Sitzung liegt in {file}: Eine Kopie davon am alten Platz öffnet sich wie zuvor.",
     ),
     "The file of {session} is gone and could not be read any more. {file} has only what was written since, without the beginning; it goes into the session when its file is back.": (
         "{session} 的檔案不見了，也讀不回來了。{file} 只有之後寫下的部分，沒有開頭；檔案回來時會放回去。",
-        "{session} 的文件不见了，也无法再读取。{file} 只有之后写入的内容，没有开头；文件回来时会放回会话。",
+        "{session} 的文件不见了，也读不出来了。{file} 里只有之后写入的内容，没有开头；原文件回来时会合进对话记录。",
         "{session} のファイルがなくなり、もう読めませんでした。{file} にあるのはその後に書かれた内容だけで、始まりの部分はありません。ファイルが戻るとセッションに戻されます。",
         "{session} 파일이 없어졌고 더는 읽을 수 없었습니다. {file}에는 그 뒤에 쓴 내용만 있고 앞부분은 없습니다. 파일이 돌아오면 세션에 들어갑니다.",
         "Die Datei von {session} ist weg und war nicht mehr lesbar. {file} enthält nur, was danach geschrieben wurde, ohne den Anfang; es kommt in die Sitzung, wenn ihre Datei wieder da ist.",

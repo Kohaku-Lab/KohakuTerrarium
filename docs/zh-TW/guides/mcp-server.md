@@ -584,7 +584,7 @@ kt mcp-serve url
 | 錯誤 `工具設定檔對所有工作區都有效，裡面不能有 workspace。把它刪掉，再用 kt mcp-serve workspace add 加入資料夾。` | 工具設定檔現在是全域的，刪掉裡面的 `workspace` 欄位，改用 `workspace add` 註冊資料夾 |
 | 工具呼叫回 `Unknown workspace` | 名稱打錯或還沒註冊；呼叫 `workspaces` 看已註冊的名稱 |
 | `workspaces` 裡某個工作區是 `unavailable` | 看它的 `error`：常見是資料夾被刪或搬走、外掛載入失敗。修好後下一次呼叫會重新載入；資料夾搬走了就移掉舊註冊、重新 `workspace add` |
-| `workspace remove` 回 `工作區正在使用：請先完成工作並關閉工作階段，或用 --force` | 那個工作區還有執行中的呼叫、任務或沒關的對話；先完成或關掉，或加 `--force` |
+| `workspace remove` 回 `工作區正在使用：請先等工作做完、關掉對話，或用 --force` | 那個工作區還有執行中的呼叫、任務或沒關的對話；先完成或關掉，或加 `--force` |
 | 回 `不知道有沒有做成。再試之前，請先看 kt mcp-serve workspace list` | 指令可能已經執行了；先跑 `workspace list` 確認再決定要不要重試，不要直接重跑 |
 | 狀態是 `degraded`，或回 `執行中的 MCP 伺服器不接受指令。請先停止再啟動它。` | 本機管理通道有問題；現有工具呼叫不受影響，但要停掉重啟 endpoint 才能跑 `workspace` 指令 |
 | 改了設定沒生效 | 看 `pending_changes`、`restart_required`，停掉再啟動；重複 `start` 不會重啟。改的是委派目標定義或 ngrok 設定檔內容的話，狀態差異看不出來 |

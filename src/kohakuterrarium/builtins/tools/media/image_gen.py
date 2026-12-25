@@ -232,10 +232,14 @@ class ImageGenTool(BaseTool):
         prompt = str(args.get("prompt") or "")
         llm = getattr(getattr(context, "agent", None), "llm", None)
 
-        choice = None
+        # The option may be set anew while the picture is made.
+        asked, choice, own = self.model, None, None
+        provider = identity(llm)[0]
         with policy_of(context):
             try:
-                choice = await choice_for(self.model, identity(llm)[0])
+                choice = await choice_for(asked, provider)
+                own = _own_endpoint(llm, choice, asked)
+                provider = (own and provider) or choice.provider
                 images, sources = await self._input_images(args, context, choice)
                 order = PictureOrder(
                     prompt,
@@ -251,7 +255,7 @@ class ImageGenTool(BaseTool):
                     choice,
                     order,
                     refuses=refusal,
-                    endpoint=_own_endpoint(llm, choice),
+                    endpoint=own,
                 )
             except (
                 CodexImageError,
@@ -260,12 +264,13 @@ class ImageGenTool(BaseTool):
                 PictureError,
                 LLMNotConfiguredError,
             ) as exc:
-                return ToolResult(error=_said_no(exc, choice))
+                signed_in = own is None and not (choice and choice.backend.base_url)
+                return ToolResult(error=_said_no(exc, provider or CODEX, signed_in))
             except (ImageInputError, ValueError) as exc:
                 return ToolResult(error=str(exc))
         agent = getattr(context, "agent", None)
         for one in drawn:
-            await self._count_in(agent, one, choice)
+            await self._count_in(agent, one, choice.model, provider)
         parts = [part for one in drawn for part in one.parts]
         told = [TextPart(text=" ".join(notes))] if notes else []
         return ToolResult(
@@ -284,14 +289,16 @@ class ImageGenTool(BaseTool):
             },
         )
 
-    async def _count_in(self, agent: Any, one: Drawn, choice: PictureChoice) -> None:
+    async def _count_in(
+        self, agent: Any, one: Drawn, model: str, provider: str
+    ) -> None:
         made = MediaMade(
-            choice.model,
+            model,
             pictures=len(one.parts),
             size=await asyncio.to_thread(size_of, one.parts),
             usage=usage_in(one.answer),
         )
-        record_made(agent, self.tool_name, made, choice.provider)
+        record_made(agent, self.tool_name, made, provider)
 
     async def _input_images(
         self, args: dict[str, Any], context: ToolContext | None, choice: PictureChoice
@@ -389,24 +396,27 @@ def _count(value: Any) -> int:
     return value
 
 
-def _own_endpoint(llm: Any, choice: PictureChoice) -> tuple[str, str] | None:
-    """The address and key of the creature's own Codex service, when that one draws."""
+def _own_endpoint(
+    llm: Any, choice: PictureChoice, asked: str
+) -> tuple[str, str] | None:
+    """The address and key of the creature's own Codex service, when that one draws: it
+    is chosen, or the tool was ``asked`` for a model without a provider."""
     endpoint = getattr(llm, "image_endpoint", None)
     if choice.form != CODEX or not isinstance(endpoint, tuple) or not endpoint[1]:
         return None
-    return endpoint if identity(llm)[0] in ("", choice.provider) else None
+    bare = bool(asked) and "/" not in asked
+    return endpoint if bare or identity(llm)[0] in ("", choice.provider) else None
 
 
-def _said_no(exc: Exception, choice: PictureChoice | None) -> str:
-    """What a refusal means, and whose it is."""
+def _said_no(exc: Exception, provider: str, signed_in: bool) -> str:
+    """What a refusal of ``provider`` means."""
     if isinstance(exc, (GrokMediaError, GrokAuthError)):
         return said_no(exc)
-    provider = choice.provider if choice else "codex"
     refused = service_refusal(
         exc,
         info(provider).name,
         provider,
-        signed_in=choice is None or not choice.backend.base_url,
+        signed_in=signed_in,
         own=provider not in PROVIDERS,
     )
     return told_of(refused, exc)

@@ -157,10 +157,11 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### Provider-native 媒体
 
-**`image_gen`**：以 Codex 订阅的 Images 端点生成或编辑图片（默认 `gpt-image-2.6-sunburst`，可用工具选项 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物会自动加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下时，任何模型都能用。它是一般的工具：结果带有图片，会话存储会把生成的文件存进会话的 artifacts 目录。
+**`image_gen`**：用[你选的模型](../guides/models-and-keys.md#画图的模型)生成或修改图片：ChatGPT、Grok、OpenAI、Gemini、OpenRouter，或你加在任何供应商下面的模型。用 ChatGPT 或 Grok 订阅的生物本来就有它，不要的话写 `disable_provider_tools: [image_gen]`；其他生物把它列在 `tools:` 下面。它是一般的工具：结果带有图片，生成的文件存进这份聊天记录的 artifacts 目录。`grok_image_gen` 是它以前给 Grok 用的名字，意思是用 Grok 模型的 `image_gen`。
 
-- 参数：`prompt`；`title`，也是文件的名称；`pearl`，要修改的图片，结果是它的下一个版本；`transparent_background`；参考用的图片合计最多 5 张：`referenced_image_paths`（本机文件或图片的 id）与 `num_last_images_to_include`（对话中最近的图片）；工具选项设了 `gif: true` 时另有 `gif`（`frame_count`、`frame_duration_ms`）。
-- 尺寸、质量与静态图片的格式由后端决定。
+- 参数：`prompt`；`title`，也是文件的名称；`pearl`，要修改的图片，结果是它的下一个版本；`transparent_background`；`aspect_ratio`、`resolution`、`quality`、`n`；参考用的图片：`referenced_image_paths`（本机文件或图片的 id）与 `num_last_images_to_include`（对话中最近的图片）；工具选项设了 `gif: true` 时另有 `gif`（`frame_count`、`frame_duration_ms`）。
+- 选项：`model`（`provider/model`）、`last_pictures`（0 到 16；-1 是由生物决定）、`gif`。
+- 模型做不到的长宽比、分辨率或参考图张数，会在开始画之前就拒绝。ChatGPT 自己决定尺寸和质量。
 - 有自己的 `base_url` / `api_key` 的 Codex 后端（私有或企业部署）会在 `{base_url}/images/generations` 与 `/images/edits` 收到带有该密钥的请求；它必须提供这些 Codex Images 端点。
 
 ### Canvas
@@ -356,6 +357,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/help` | `/h`, `/?` | 列出命令。 |
 | `/status` | `/info` | 模型、消息数、工具、任务、压缩状态。 |
 | `/model [name]` | `/llm` | 显示当前的模型或切换。可以写 `provider/name[@variations]`。 |
+| `/model pictures [name \| default]` | | 显示或更换画图的模型；`last 0-16`、`last creature`、`last default` 决定最近的图片一起发几张。 |
 | `/settings` | `/config` | 打开设置：密钥、供应商、模型、MCP 服务器。 |
 | `/clear` | | 清除对话。会话的记录仍保留历史。 |
 | `/compact` | | 立刻压缩上下文。 |

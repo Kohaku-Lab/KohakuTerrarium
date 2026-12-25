@@ -45,7 +45,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Remove it, its list and its diary; sessions stay": (
         "移除它、它的清單和日記；紀錄會留著",
-        "移除它、它的列表和日记；会话会留着",
+        "移除它、它的清单和日记；对话都会留着",
         "Gems とそのリスト、日記を削除。セッションは残ります",
         "Gems와 목록, 일기를 제거. 세션은 남습니다",
         "Es mit Liste und Tagebuch entfernen; Sitzungen bleiben",
@@ -66,7 +66,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Its list; with words: a new entry": (
         "它的清單；加上文字就新增一項",
-        "它的列表；加上文字就添加一项",
+        "它的清单；加上文字就添加一项",
         "やることのリスト。言葉を付けると追加",
         "할 일 목록. 글을 붙이면 새 항목",
         "Seine Liste; mit Worten: ein neuer Eintrag",
@@ -221,7 +221,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Remove a bot and its token": (
         "移除一個機器人和它的 token",
-        "移除一个机器人和它的令牌",
+        "移除一个机器人和它的 Token",
         "ボットとそのトークンを削除",
         "봇과 토큰 제거",
         "Einen Bot und sein Token entfernen",

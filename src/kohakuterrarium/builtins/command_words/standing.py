@@ -50,14 +50,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     ELSEWHERE: (
         "這份紀錄是從別處來的。下面這些只有它的檔案提到，KT 都沒有用：",
-        "这个会话来自别处。只有它的文件提到的东西，KT 都没有使用：",
+        "这个对话来自别处。只有它的文件提到的东西，KT 都没有使用：",
         "このセッションはほかの場所から来たものです。そのファイルだけが挙げているものを KT は使っていません：",
         "이 세션은 다른 곳에서 왔습니다. 그 파일에만 적힌 것은 KT가 쓰지 않았습니다:",
         "Diese Sitzung kommt von woanders. KT hat weggelassen, was nur ihre Datei nennt:",
     ),
     ALL: (
         "要在這段對話裡全部啟用嗎？",
-        "从现在起，在这个会话里全部使用吗？",
+        "从现在起，在这个对话里全部使用吗？",
         "これからこのセッションですべて使いますか？",
         "이제부터 이 세션에서 모두 사용할까요?",
         "Ab jetzt alles davon in dieser Sitzung verwenden?",
@@ -71,7 +71,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     SOME: (
         "{command} 可以查看並啟用這份外來紀錄被略過的東西：{parts}",
-        "{command} 可以查看并使用这个外来会话略过的东西：{parts}",
+        "{command} 可以查看并使用这个外来对话里略过的部分：{parts}",
         "{command} で、ほかから来たこのセッションで使っていないものを確認して使えます：{parts}",
         "{command} 명령으로 다른 곳에서 온 이 세션에서 빠진 것을 보고 사용할 수 있습니다: {parts}",
         "{command} zeigt und verwendet, was in dieser Sitzung von woanders weggelassen ist: {parts}",
@@ -141,7 +141,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "working folder": (
         "工作資料夾",
-        "工作文件夹",
+        "工作目录",
         "作業フォルダー",
         "작업 폴더",
         "Arbeitsordner",
@@ -162,14 +162,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "switches the sandbox off": (
         "關掉沙盒",
-        "关掉沙盒",
+        "关掉沙箱",
         "サンドボックスをオフにする",
         "샌드박스를 끔",
         "schaltet die Sandbox aus",
     ),
     "does not ask before changes": (
         "改東西前不先問",
-        "改动前不先询问",
+        "改动前不再询问",
         "変更の前に確認しない",
         "변경 전에 묻지 않음",
         "fragt vor Änderungen nicht nach",
@@ -183,14 +183,14 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "loosens the sandbox": (
         "放寬沙盒",
-        "放宽沙盒",
+        "放宽沙箱",
         "サンドボックスの制限をゆるめる",
         "샌드박스 제한을 완화함",
         "lockert die Sandbox",
     ),
     "asks before fewer changes": (
         "有些改動不再先問",
-        "较少改动会先询问",
+        "要先问你的改动变少了",
         "確認する変更を減らす",
         "묻는 변경을 줄임",
         "fragt vor weniger Änderungen nach",

@@ -118,7 +118,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "its turns failed": (
         "它的那幾輪都失敗了",
-        "它的那几轮都失败了",
+        "它的几轮都失败了",
         "ターンが失敗しました",
         "턴이 실패했습니다",
         "seine Runden sind fehlgeschlagen",

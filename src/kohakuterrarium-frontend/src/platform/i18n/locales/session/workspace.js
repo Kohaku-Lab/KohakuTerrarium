@@ -112,7 +112,7 @@ export default {
   },
   "zh-CN": {
     "ws.files": "文件",
-    "ws.noRoot": "这个会话没有工作文件夹。",
+    "ws.noRoot": "这个对话没有工作目录。",
     "ws.empty": "这个文件夹是空的。",
     "ws.refresh": "刷新",
     "ws.folders": "文件夹：{name}。改看另一个",

@@ -145,6 +145,39 @@ def add_config_subparser(subparsers):
         "number of tokens, 'on' or 'off'",
     )
 
+    pictures_parser = sub.add_parser(
+        "pictures", help="The model that draws, for every creature"
+    )
+    pictures_sub = pictures_parser.add_subparsers(dest="config_pictures_command")
+    pictures_sub.add_parser("show", help="Show the settings")
+    i_list = pictures_sub.add_parser("list", help="List the models that draw")
+    i_list.add_argument(
+        "--all", action="store_true", help="also those without a sign-in or a key"
+    )
+    i_set = pictures_sub.add_parser(
+        "set", help="Set the model, or how many of the last pictures go along"
+    )
+    i_set.add_argument("field", choices=["model", "last_pictures"])
+    i_set.add_argument(
+        "value",
+        help="model: provider/model or 'default' (the service with a sign-in or a key); "
+        "last_pictures: 0 to 16 or 'default' (the creature decides)",
+    )
+    i_add = pictures_sub.add_parser(
+        "add", help="Add a model that is not in the list to a provider"
+    )
+    i_add.add_argument("provider")
+    i_add.add_argument("model")
+    i_add.add_argument(
+        "--format",
+        choices=["openai", "gemini"],
+        default="",
+        help="how it is asked; without it as is usual at the provider",
+    )
+    i_delete = pictures_sub.add_parser("delete", help="Remove a model you added")
+    i_delete.add_argument("provider")
+    i_delete.add_argument("model")
+
     node_parser = sub.add_parser("node", help="Where the creatures of a server run")
     node_sub = node_parser.add_subparsers(dest="config_node_command")
     node_sub.add_parser("show", help="Show the setting")

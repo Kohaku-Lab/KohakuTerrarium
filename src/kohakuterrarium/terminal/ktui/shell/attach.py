@@ -208,9 +208,11 @@ class ComposerHelper:
         return self._quotes.get(self._conversation())
 
     def answer(self, quote: dict[str, Any] | None) -> None:
-        """The next message answers ``quote``; None leaves what is there."""
+        """The next message answers ``quote``, or nothing."""
         if quote:
             self._quotes[self._conversation()] = quote
+        else:
+            self.drop_answer()
 
     def drop_answer(self) -> None:
         self._quotes.pop(self._conversation(), None)

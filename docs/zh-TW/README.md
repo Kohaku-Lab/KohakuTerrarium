@@ -85,8 +85,8 @@ KohakuTerrarium 是用來做 agent 的框架：agent 會自己決定下一步、
 
 - [在外面使用](guides/use-from-outside.md)：手機掃 QR code，就能用你的 KT。
 - [用伺服器提供 KT](guides/serving.md)：用 `kt web`、`kt app` 或 `kt serve` 打開網頁和 API。
-- [登入與權杖](guides/authentication.md)：誰能用、誰能改設定：host token、管理員 token 和使用者帳號。
-- [使用多台機器](guides/laboratory.md)：讓一個 KT 用好幾台電腦，不同電腦上的生物可以一起工作。
+- [登入與 token](guides/authentication.md)：誰能用、誰能改設定：host token、管理員 token 和使用者帳號。
+- [使用多台電腦](guides/laboratory.md)：讓一個 KT 用好幾台電腦，不同電腦上的生物可以一起工作。
 - [用 Docker 部署](guides/deployment-docker.md)：三種現成的 compose 設定，用官方的 image。
 - [用 systemd 部署](guides/deployment-systemd.md)：用 `kt service install` 裝成系統服務。
 - [反向代理與 TLS](guides/deployment-reverse-proxy.md)：用 nginx 或 Cloudflare Tunnel 加 HTTPS。
@@ -99,7 +99,7 @@ KohakuTerrarium 是用來做 agent 的框架：agent 會自己決定下一步、
 - [設定檔](guides/configuration.md)：按你想做的事，講生物的設定檔怎麼寫。
 - [自訂模組](guides/custom-modules.md)：自己寫工具、觸發器、輸入、輸出和 sub-agent。
 - [外掛](guides/plugins.md)：不用改工具，就能在呼叫前後加自己的規則，或在提示詞裡加內容。
-- [子代理](guides/sub-agents.md)：內建的和自己寫的 sub-agent、它們的額度和壓縮。
+- [sub-agent](guides/sub-agents.md)：內建的和自己寫的 sub-agent、它們的額度和壓縮。
 - [MCP](guides/mcp.md)：把 MCP 伺服器接給生物，用它們的工具。
 - [套件](guides/packages.md)：安裝套件，以及發布自己的。
 - [UI 擴充](guides/ui-extensions.md)：在網頁加自己的分頁和面板。

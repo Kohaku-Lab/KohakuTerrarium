@@ -54,10 +54,10 @@ export default {
     "cost.readOn": "價格取自各模型供應商的價目頁，{date} 讀取。",
   },
   "zh-CN": {
-    "lab.cost.since": "{when}以来：{used}",
+    "lab.cost.since": "从{when}算起：{used}",
     "lab.cost.tokens": "{n} 个 Token",
     "lab.cost.andPlan": "其余包含在订阅里",
-    "lab.cost.unread": "有 {n} 个会话读不出来，没有算进去。",
+    "lab.cost.unread": ({ n }) => `有 ${n} 个对话读不出来，没有算进去。`,
     "cost.subscription": "包含在订阅里",
     "cost.unknown": "价格未知",
     "cost.givePrice": "填写价格",

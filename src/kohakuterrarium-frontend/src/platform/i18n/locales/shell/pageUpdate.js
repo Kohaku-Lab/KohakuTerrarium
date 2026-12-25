@@ -45,7 +45,7 @@ export default {
     "update.unsaved.messageEdit": "正在编辑的消息",
     "update.unsaved.files": "已修改的文件",
     "update.unsaved.studio": "Studio 中的更改",
-    "update.unsaved.drives": "驱力设置",
+    "update.unsaved.drives": "Drive 设置",
     "update.unsaved.form": "表单中的文字",
   },
   ja: {

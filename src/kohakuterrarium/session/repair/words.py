@@ -27,7 +27,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     SENTENCES[REPAIRABLE]: (
         "檔案 {name} 已損壞；接著做的時候會救回還讀得到的內容",
-        "文件 {name} 已损坏；继续这个会话时会救回还能读到的内容",
+        "文件 {name} 已损坏；继续这个对话时会找回还能读到的内容",
         "ファイル {name} は壊れています。セッションを再開すると、まだ読める内容が復元されます",
         "파일 {name}이(가) 손상되었습니다. 세션을 재개하면 아직 읽을 수 있는 내용을 복구합니다",
         "Die Datei {name} ist beschädigt; beim Fortsetzen der Sitzung wird gerettet, was noch lesbar ist",
@@ -41,7 +41,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     ROWS[REPAIRABLE]: (
         "檔案已損壞；接著做的時候會救回還讀得到的內容",
-        "文件已损坏；继续时会救回还能读到的内容",
+        "文件已损坏；继续时会找回还能读到的内容",
         "ファイルが壊れています。再開すると、まだ読める内容が復元されます",
         "파일이 손상되었습니다. 재개하면 아직 읽을 수 있는 내용을 복구합니다",
         "die Datei ist beschädigt; beim Fortsetzen wird gerettet, was noch lesbar ist",

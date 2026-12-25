@@ -18,6 +18,7 @@ from PIL import Image
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.llm.pictures import choice, gemini, images_api
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from tests.helpers.models.fake_model_server import Answer, fake_model_server
 from tests.helpers.models.picture_server import (
@@ -25,7 +26,6 @@ from tests.helpers.models.picture_server import (
     OPENAI,
     OPENROUTER,
     PictureServer,
-    picture,
     picture_server,
 )
 
@@ -308,4 +308,20 @@ async def test_a_worker_draws_with_what_its_host_chose():
         assert asked == [("", "house")] and choice.get_last_pictures() == 3
     finally:
         choice.follow_host(None)
-    assert picture() and choice.get_last_pictures() == choice.CREATURE_DECIDES
+    assert choice.get_last_pictures() == choice.CREATURE_DECIDES
+
+
+async def test_a_worker_of_an_older_host_draws_with_what_it_has_itself():
+    async def host(_selector: str, _own_provider: str):
+        raise RuntimeError("unknown request get_pictures")
+
+    save_api_key("gemini", "k")
+    choice.follow_host(host)
+    try:
+        found = await choice.choice_for("")
+        assert (found.provider, found.available) == ("gemini", True)
+        named = await choice.choice_for("gemini/gemini-nano-banana-2.1")
+        assert named.model == "gemini-nano-banana-2.1"
+        assert choice.get_last_pictures() == choice.CREATURE_DECIDES
+    finally:
+        choice.follow_host(None)

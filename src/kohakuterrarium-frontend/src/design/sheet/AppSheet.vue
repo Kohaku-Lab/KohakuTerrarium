@@ -3,7 +3,7 @@
     <div v-show="!covered" ref="sheetEl" class="kt-v2 kt-sheet fixed inset-0 z-[2000] flex flex-col justify-end" role="dialog" aria-modal="true" :aria-label="title" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
       <div class="absolute inset-0 bg-black/45" data-test="sheet-backdrop" @click="$emit('close')" />
       <section class="kt-tap kt-v2-float kt-sheet-card relative w-full rounded-t-2xl shadow-2xl flex flex-col min-h-0" :class="{ 'kt-sheet-card--full': full, 'kt-sheet-card--held': drag.dragging.value }" :style="drag.offset.value ? { transform: `translateY(${drag.offset.value}px)` } : null" data-test="sheet-card">
-        <div class="shrink-0 touch-none" data-test="sheet-handle" @pointerdown="drag.start" @pointermove="drag.move" @pointerup="drag.end" @pointercancel="drag.end">
+        <div class="shrink-0 touch-none" data-test="sheet-handle" @pointerdown="drag.start">
           <div class="kt-sheet-grip flex justify-center pt-2"><span class="w-10 h-1 rounded-full bg-warm-300 dark:bg-warm-600" /></div>
           <header class="kt-v2-line min-h-12 flex items-center gap-2 pr-1 border-b" :class="nested ? 'pl-1' : 'pl-4'">
             <button v-if="nested" type="button" :class="BUTTON" :aria-label="t('common.back')" data-test="sheet-back" @click="$emit('back')"><span class="i-carbon-chevron-left kt-text-h2" /></button>

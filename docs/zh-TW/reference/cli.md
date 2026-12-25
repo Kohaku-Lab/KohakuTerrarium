@@ -600,6 +600,17 @@ kt config node {show | set process <same|separate|default> | set idle_minutes <�
 kt config compaction {show | set model <供應商/名稱|default> | set when_idle <token 數|on|off>}
 ```
 
+### `kt config pictures`
+
+顯示或設定所有生物用的[畫圖的模型](../guides/models-and-keys.md#畫圖的模型)，以及最近的圖片每次一起送幾張。`list` 列出你能用的模型（`✓`）、你自己加的，和選中的那個（`*`）；`--all` 列出全部。`add` 把清單裡沒有的模型加到你的某個供應商底下。
+
+```
+kt config pictures list [--all]
+kt config pictures {show | set model <供應商/模型|default> | set last_pictures <0-16|default>}
+kt config pictures add <供應商> <模型> [--format openai|gemini]
+kt config pictures delete <供應商> <模型>
+```
+
 ### `kt config logs`
 
 顯示或設定 KT 幾天後刪除自己的[log](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
@@ -1001,7 +1012,7 @@ Web server 的 token、使用者帳號與邀請。見[登入與 token](../guides
 | `kt admin show-host-qr [--url URL]` | 讓手機與這個 host 配對的 QR code。看到畫面的人都能連進來。`--url` 是手機要用的位址（預設：這台電腦的 LAN 位址，連接埠 `8001` 或 `KT_SERVE_PORT` 的值）。 |
 | `kt admin set-admin-token` | 產生並儲存 admin token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳號預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線電腦上的資料夾。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳號預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<電腦>: <路徑>'` 表示已連線電腦上的資料夾。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
 | `kt admin users trust <username>` | 這個帳號什麼都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |

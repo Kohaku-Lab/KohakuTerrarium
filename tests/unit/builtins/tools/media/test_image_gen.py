@@ -125,8 +125,13 @@ async def test_a_default_of_chatgpt_does_not_go_to_a_private_service(tmp_path, s
     set_picture_model("codex/gpt-image-2.5-flare")
     service.llm.provider_name = "company"
     context = _context(tmp_path, llm=service.llm)
-    result = await ImageGenTool().execute({"prompt": "frog"}, context)
+    tool = ImageGenTool()
+    result = await tool.execute({"prompt": "frog"}, context)
     assert not result.success and service.calls == []
+    # A model named without a provider is one of its own service.
+    tool.refresh_runtime_options({"model": "gpt-image-2.5"})
+    result = await tool.execute({"prompt": "frog"}, context)
+    assert result.success and service.calls[-1]["model"] == "gpt-image-2.5"
 
 
 def test_the_former_tool_of_grok_draws_with_groks_model():

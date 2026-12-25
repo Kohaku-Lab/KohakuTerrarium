@@ -255,7 +255,7 @@ subagents:
 
 所有內建工具和 sub-agent 看[內建功能參考](../reference/builtins.md)；自己寫看[自訂模組](custom-modules.md)。
 
-有些供應商自帶工具，沒寫在這裡也會有。例如用 Codex 的生物有 `image_gen`；不想要就寫在 `disable_provider_tools`。
+有些供應商自帶工具，這裡沒寫也會有。例如用 ChatGPT 或 Grok 訂閱的生物會有 `image_gen`；不想要的話，寫進 `disable_provider_tools`。
 
 ## 觸發器
 
@@ -351,6 +351,7 @@ agent 用這些指令讀串流的工具輸出、查沒記住的文件，以及�
 | `/status` | `/info` | 模型、訊息、工具、工作和壓縮的狀態 |
 | `/clear` | | 清除對話 |
 | `/model [name]` | `/llm` | 列出或更換模型 |
+| `/model pictures [name]` | | 列出或更換[畫圖的模型](models-and-keys.md#畫圖的模型) |
 | `/compact` | | 現在就壓縮 |
 | `/regen` | `/regenerate`, `/retry` | 重新產生上一次的回答 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 看外掛，打開或關掉 |

@@ -74,7 +74,7 @@ tags:
 - Agent 名称；
 - job store（让 `wait` / `read_job` 框架命令能找到这个工具的任务）。
 
-内置工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜索（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`）、provider-native 媒体（使用 Codex 登录时的 `image_gen`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在生态瓶的每只生物上）。
+内置工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜索（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`）、媒体（`image_gen`，用你选的模型画图），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在生态瓶的每只生物上）。
 
 ## 因此你可以做什么
 
@@ -82,7 +82,7 @@ tags:
 - **把工具当成状态控制柄**。 `context.session.scratchpad` 就是典型的 KV API；任何协作中的工具都可以通过它会合。
 - **会安装触发器的工具**。 任何通用触发器类别（默认为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该触发器安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到调用者的图里。
 - **自带指引的工具**。 工具可以贡献一小段提示词，说明怎么安全、有效地使用它。这些提示会以固定的顺序放在工具清单与框架提示之间。
-- **其实是供应商能力的工具**。 对模型来说是工具，对运行时来说不是：provider-native 工具照常注册，由供应商执行，框架再把它返回的产物存进会话。`image_gen` 则是普通工具，它调用 Codex 的 Images 端点，所以用其他模型时也能用。
+- **其实是供应商能力的工具**。 对模型来说是工具，对运行时来说不是：provider-native 工具照常注册，由供应商执行，框架再把它返回的产物存进会话。`image_gen` 则是普通工具，它去找你选的那个画图模型，所以不管生物用哪个模型说话都能用。
 - **包装子代理的工具**。 任何子代理调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
 - **会执行 Agent 的工具**。 因为工具就是普通 Python，某个工具可以内含一个 Agent，例如先用一个小型判断 Agent 检查参数，再派发真正动作的 guard 工具。参见 [用法模式](../patterns.md)。
 

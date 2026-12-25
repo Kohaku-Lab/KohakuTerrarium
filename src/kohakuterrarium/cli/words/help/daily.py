@@ -3,7 +3,7 @@
 WORDS: dict[str, tuple[str, ...]] = {
     "What your sessions used and cost in the last days": (
         "最近幾天各段對話用了多少、花了多少",
-        "最近几天各个会话用了多少、花了多少",
+        "最近几天各个对话用了多少、花了多少",
         "ここ数日のセッションの使用量と費用",
         "최근 며칠 동안 세션이 쓴 양과 비용",
         "Was deine Sitzungen in den letzten Tagen verbraucht und gekostet haben",
@@ -81,7 +81,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "whether creatures ask before they change something; free: none ever asks": (
         "生物要變更東西之前是否先問你；free：都不問",
-        "生物要更改东西之前是否先问你；free：都不问",
+        "生物改东西前是否先问你；free：都不问",
         "変更の前にクリーチャーが確認するか。free：どれも確認しない",
         "바꾸기 전에 크리처가 물을지. free: 아무도 묻지 않음",
         "ob Kreaturen vor Änderungen fragen; free: keine fragt",
@@ -181,7 +181,7 @@ WORDS: dict[str, tuple[str, ...]] = {
     ),
     "Codex: sign in with a code on any device instead of this computer's browser": (
         "Codex：不用這台電腦的瀏覽器，改用代碼在任何裝置上登入",
-        "Codex：不用这台电脑的浏览器，改用代码在任何设备上登录",
+        "Codex：不用这台电脑的浏览器，改用验证码在任何设备上登录",
         "Codex：このコンピューターのブラウザーの代わりに、どのデバイスからでもコードでログイン",
         "Codex: 이 컴퓨터의 브라우저 대신 아무 기기에서나 코드로 로그인",
         "Codex: mit einem Code auf einem beliebigen Gerät anmelden statt im Browser dieses Computers",
