@@ -19,7 +19,7 @@ import contextlib
 import base64
 import json
 from collections import deque
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from functools import partial
 from pathlib import Path
 from typing import Any, TypeVar
@@ -67,6 +67,8 @@ from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.outside.sockets import to_socket
 
 logger = get_logger(__name__)
 
@@ -122,6 +124,9 @@ class RemoteSession(FrameDispatch):
         self._rejoin_wanted = False
         # whether the server says when the session changed, and when it was looked at last
         self.hears = False
+        # The lists of what waits for the user that the server has news of.
+        self.asked: set[str] = set()
+        self.asked_news = asyncio.Event()
         self._looked_at = 0.0
         # whether the server runs the session
         self.running = True
@@ -134,7 +139,7 @@ class RemoteSession(FrameDispatch):
         self.on_refused: Callable[[str], Any] = lambda pending_id: None
 
     def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(
+        return async_client(
             base_url=self.base_url,
             headers=self._way.headers,
             timeout=30,
@@ -406,6 +411,12 @@ class RemoteSession(FrameDispatch):
         async with self._refreshing:
             await self._refresh(announce)
 
+    def tell_asked(self, kinds: Iterable[str]) -> None:
+        """Have the lists of ``kinds`` read again."""
+        if changed := set(kinds):
+            self.asked |= changed
+            self.asked_news.set()
+
     async def _refresh(self, announce: bool) -> None:
         session = self.session_id
         try:
@@ -539,6 +550,8 @@ class RemoteSession(FrameDispatch):
             else:
                 await held.read(ask, anew)
                 creature.agent._branch_view = dict(held.branches)
+                if held.answered or absence_of(creature) is not None:
+                    held.answered = await self._answered(creature)
         except RemoteError as exc:
             if exc.status is not None and absence_of(creature) is None:
                 self.on_state(
@@ -549,6 +562,12 @@ class RemoteSession(FrameDispatch):
                 )
         self.outbox.known({str(event.get("pending_id")) for event in held.events})
         return list(held.events)
+
+    async def _answered(self, creature: RemoteCreature) -> set[str]:
+        """The questions of a creature whose answers the server holds for its machine."""
+        cid = creature.creature_id
+        body = await self.get(f"/api/sessions/{self.session_id}/creatures/{cid}/input")
+        return {str(one["event_id"]) for one in (body or {}).get("answers") or ()}
 
     def events(self, event_filter: Any = None) -> AsyncIterator[EngineEvent]:
         async def follow() -> AsyncIterator[EngineEvent]:
@@ -618,9 +637,10 @@ class RemoteSession(FrameDispatch):
         scheme = "wss" if self.base_url.startswith("https") else "ws"
         return f"{scheme}://{self.base_url.split('://', 1)[-1]}{path}"
 
-    def socket_options(self) -> dict[str, Any]:
+    async def socket_options(self) -> dict[str, Any]:
         """What a socket of the server is opened with."""
         return {
+            **await to_socket(self.base_url),
             "subprotocols": self._way.protocols,
             "additional_headers": {**self._way.cookies, **self._app.headers},
             # leaving does not wait long for a server that is out of reach
@@ -651,7 +671,7 @@ class RemoteSession(FrameDispatch):
                         raise RemoteError(say("the session has no creatures left"))
                     async with ws_connect(
                         self._chat_url(),
-                        **self.socket_options(),
+                        **await self.socket_options(),
                         max_size=None,
                         max_queue=None,
                         open_timeout=TRY_SECONDS,

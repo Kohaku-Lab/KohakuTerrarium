@@ -228,6 +228,13 @@ class Outgoing:
     # that takes answers only for a while.
     last: str = ""
     last_at: float = 0
+    # Said on the way to an answer that is still to come.
+    interim: bool = False
+    # Words to put below the text when the app takes no other message there for now;
+    # empty when nothing else waits.
+    if_last: str = ""
+    # What :meth:`ChatApp.write` returned for the beginning of this text.
+    draft: str = ""
 
 
 # What a connection tells.
@@ -251,8 +258,8 @@ class ChatApp(ABC):
     # Whether ``receive`` is asked for the next event only when KT has stored the last
     # one. For apps that keep a message until the bot confirms it.
     confirms: bool = False
-    # What is possible there beside text: ``REACT``, ``REPLY``, ``FILES``. A class that
-    # does not say it has files, and reactions when it writes :meth:`react`.
+    # What is possible there beside text: ``REACT``, ``REPLY``, ``FILES``, ``STREAM``. A
+    # class that does not say it has files, and reactions when it writes :meth:`react`.
     can: frozenset[str] = frozenset({FILES})
     # What only this app knows; :meth:`act` does it.
     actions: tuple[ChatAction, ...] = ()
@@ -295,6 +302,15 @@ class ChatApp(ABC):
         not :class:`ChatRefused` or :class:`NotNow` means it may have arrived;
         :class:`MessageRefused` passes over this message alone.
         """
+
+    async def write(self, place: str, message: Outgoing, draft: str = "") -> str:
+        """Show the beginning of an answer that is still being written.
+
+        ``draft`` is what the last call for this answer returned. Every text begins with
+        the one before, and :meth:`send` with ``message.draft`` completes the answer.
+        Empty when the place cannot show it: the whole answer is sent then.
+        """
+        return ""
 
     async def history(self, place: str, after: str) -> list[ChatMessage]:
         """Messages after the id ``after``, oldest first; empty: the newest ones.

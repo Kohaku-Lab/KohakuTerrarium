@@ -13,8 +13,10 @@ from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.room.lines import by_user
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.node.sessions import rooms as here
+from kohakuterrarium.studio.sessions.rooms import stop_team
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -62,12 +64,13 @@ class Rooms:
         shown = self.shell.chrome.channel
         return shown is not None and shown.name == name and shown.on_screen
 
-    def is_kept(self, name: str) -> bool:
-        """Whether the session keeps what is decided and said there; tells the user if not."""
-        kept = name in self.states or self._server() is not None
+    def is_kept(self) -> bool:
+        """Whether the session keeps what is decided and said in it; tells the user if not."""
+        engine = self.shell.engine
+        kept = self._server() or readable_store(engine, self._graph) is not None
         if not kept:
             self.shell.app.notify(say("this session is not saved"), "warning")
-        return kept
+        return bool(kept)
 
     def first_new(self, name: str) -> str:
         return str((self.states.get(name) or {}).get("first_new") or "")
@@ -173,6 +176,17 @@ class Rooms:
         service, args = self._args(name)
         await here.read_up_to(service, **args)
 
+    async def stop(self, name: str) -> None:
+        """Stop everybody who works in a channel."""
+        if self._server() is None:
+            service = LocalTerrariumService(self.shell.engine)
+            await stop_team(service, self._graph, name)
+            return
+        try:
+            await self._server().post(self._path(name, "stop"), {})
+        except RemoteError as exc:
+            self.shell.app.notify(str(exc), "error")
+
     async def decisions(self, name: str) -> list[dict[str, Any]]:
         """The messages that settled something, newest first."""
         if self._server() is not None:
@@ -183,7 +197,7 @@ class Rooms:
 
     async def decide(self, name: str, message_id: str, decided: bool) -> None:
         """Mark a message as a decision, or take the mark away."""
-        if not self.is_kept(name):
+        if not self.is_kept():
             return
         if self._server() is None:
             service, args = self._args(name)

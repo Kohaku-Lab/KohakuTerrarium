@@ -326,6 +326,39 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         assert await waiting() == []
 
 
+@pytest.mark.parametrize("then", ["comes back", "it is taken back"])
+async def test_an_answer_arrives_although_its_page_was_closed(monkeypatch, then):
+    async with _creature_far_away(monkeypatch) as far:
+        here = (far.info.graph_id, "alice")
+        version = version_id("q_c01056", 1)
+        question = OutputEvent(
+            type="ask_text",
+            id=version,
+            interactive=True,
+            payload={"prompt": "Which colour?", "wait": True},
+        )
+        asking = asyncio.create_task(far.router.emit_and_wait(question))
+        page = _Page(far.service, far.info)
+        await wait_until(lambda: page.frames, timeout=5)
+        far.wire.go_dead()
+        page.answer(version, "green")
+        await asyncio.sleep(0.1)
+        await page.leave()
+        # It is no message, so the chat shows none that waits.
+        assert (await list_waiting_input(*here, far.service))["inputs"] == []
+        if then == "it is taken back":
+            await take_answer_of_input_back(*here, version, far.service)
+        await far.come_back()
+        if then == "comes back":
+            reply = await asyncio.wait_for(asking, 15)
+            assert reply.values == {"text": "green"}
+            assert far.heard() == []
+        else:
+            await asyncio.sleep(1)
+            assert not asking.done()
+            asking.cancel()
+
+
 @pytest.mark.parametrize("gap", ["silent", "away", "away, and it is taken back"])
 async def test_an_answer_counts_before_what_was_typed_after_it(monkeypatch, gap):
     """The line typed later is no answer to the question that the user had answered."""

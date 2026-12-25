@@ -11,7 +11,13 @@ vi.mock("@/platform/api/api", () => ({
   moduleDefaultsAPI: { list: vi.fn(), patch: vi.fn() },
 }))
 vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
-vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/platform/i18n/i18n", () => ({
+  useI18n: () => ({
+    t: (key) => key,
+    describe: (module) => module.description || "",
+    locale: { value: "en" },
+  }),
+}))
 
 const modules = () => [
   {

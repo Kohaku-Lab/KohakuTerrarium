@@ -768,7 +768,8 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
 
     What ran goes on both times, for the new administrator and for everybody; a machine
     joins again by itself; who was connected without a login is not any more. What was
-    made with an account waits in its folder.
+    made with an account waits in its folder. The new administrator has the projects,
+    the marks, the looks and Studio of before, and what they change stays.
     """
     creature = _ruby(tmp_path)
     kt, desk = Kt(tmp_path / "home", SCRIPT), Kt(tmp_path / "desk", SCRIPT)
@@ -782,6 +783,16 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
         server.post(f"/api/sessions/{session}/drives", drive)
         server.post("/api/gems", {"name": "Ruby", "creature": str(creature)})
         gem = _gem_rests(server)
+        server.post("/api/projects", {"path": str(kt.work), "name": "Harbour"})
+        marks = {"names": ["first"], "pinned": True}
+        assert server.http.put(MARKS, json=marks).is_success
+        prefs = {"values": {"theme": "dark"}}
+        server.post("/api/settings/ui-prefs", prefs)
+        server.post("/api/studio/workspace/open", {"path": str(kt.work)})
+        raised = server.post("/api/studio/raise/creatures", {})["name"]
+        raised = f"/api/studio/raise/creatures/{raised}"
+        trial = server.post(f"{raised}/open", {"kind": "trial"})["trial"]
+        assert trial["apart"]
         key, before = _agent_joins(server), _kept(kt)
         ada, mira = _Person(server, "ada"), _Person(server, "mira")
 
@@ -800,6 +811,17 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
             assert "first" in seen
             assert machine.process.poll() is None
 
+        def has_the_same(somebody, pinned: list[str]) -> None:
+            """Projects, marks, looks and the creature in Studio are theirs."""
+            projects = somebody.get("/api/projects")["projects"]
+            assert "Harbour" in [one["name"] for one in projects if one["saved"]]
+            assert somebody.get(MARKS)["pinned"] == pinned
+            looks = somebody.get("/api/settings/ui-prefs")["values"]
+            assert looks["theme"] == "dark"
+            somebody.post("/api/studio/workspace/open", {"path": str(kt.work)})
+            now = somebody.post(f"{raised}/open", {"kind": "trial"})["trial"]
+            assert now["apart"] and now["works_in"] == trial["works_in"]
+
         goes_on(server)
         stranger = connect(f"ws://127.0.0.1:{port}/ws/page")
         page = browser.new_page(locale="en-US")
@@ -815,6 +837,9 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
             while True:
                 stranger.recv(timeout=10)
         goes_on(ada.signs_in())
+        has_the_same(ada, ["first"])
+        unpinned = {"names": ["first"], "pinned": False}
+        assert ada.http.put(MARKS, json=unpinned).is_success
         ada.post("/api/auth/users", mira.account)
         mira.signs_in()
         assert _running(mira) == {}
@@ -833,6 +858,7 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
         page.locator("[data-control='people.on']").wait_for(timeout=60_000)
         page.close()
         goes_on(server)
+        has_the_same(server, [])
         assert "of mira" not in _running(server)
         assert _kept(kt) == before | {made}
 

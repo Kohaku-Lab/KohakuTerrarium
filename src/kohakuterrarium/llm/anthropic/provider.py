@@ -44,7 +44,7 @@ from kohakuterrarium.llm.anthropic.models import (
     takes_system_between,
 )
 from kohakuterrarium.llm.anthropic.outcome import TRUNCATED, ensure_usable
-from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime
+from kohakuterrarium.llm.cache_lifetime import anthropic_lifetime, anthropic_promise
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -73,6 +73,7 @@ from kohakuterrarium.llm.stream.segments import inject_anthropic_segments
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import sdk_client
 
 AsyncAnthropic = deferred("anthropic:AsyncAnthropic")
 Omit = deferred("anthropic:Omit")
@@ -187,6 +188,11 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
     def cache_lifetime(self) -> float:
         return anthropic_lifetime(self.extra_body)
 
+    def cache_promise(self) -> float | None:
+        if not is_anthropic_api_endpoint(self.base_url):
+            return None
+        return anthropic_promise(self.config.model, self.extra_body)
+
     def _can_add_tools(self) -> bool:
         return is_anthropic_api_endpoint(self.base_url) and takes_system_between(
             self.config.model
@@ -204,6 +210,7 @@ class AnthropicProvider(SdkClientMixin, BaseLLMProvider):
             timeout=self._patience(),
             max_retries=self._max_retries,
             default_headers=default_headers,
+            http_client=sdk_client("anthropic", timeout=self._timeout),
         )
 
     def _patience(self) -> Any:

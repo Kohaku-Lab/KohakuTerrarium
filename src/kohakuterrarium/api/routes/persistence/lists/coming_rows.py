@@ -1,4 +1,4 @@
-"""Which saved sessions this server is still bringing back after a restart."""
+"""Which saved sessions this server still brings back, and which another KT has open."""
 
 from collections.abc import Iterable
 from pathlib import Path
@@ -7,6 +7,8 @@ from typing import Any
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.files import normalize_session_stem
+from kohakuterrarium.session.store.lifecycle.lock import is_open_elsewhere
+from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 
 
@@ -28,8 +30,9 @@ def is_back(row: dict) -> bool:
 def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
     """Give those of ``rows`` that wait to be brought back ``stop_reason`` ``coming``.
 
-    Those that failed to say why in ``return_failed``. They have the ``name`` of a
-    session of ``folders`` (requires blocking).
+    One that another KT process has open gets ``elsewhere``; those that failed say why
+    in ``return_failed``. ``rows`` have the ``name`` of a session of ``folders``
+    (requires blocking).
     """
     listed = {path_key(folder) for folder, _owner in folders.listed()}
     known = {
@@ -50,6 +53,18 @@ def say_coming(app: Any, folders: SessionFolders, rows: Iterable[dict]) -> None:
         left = row.get("stop_reason") in (run_state.STOP_CRASH, run_state.STOP_SHUTDOWN)
         if left and row.get("name") in waiting:
             row["stop_reason"] = run_state.STOP_COMING
+        elif row.get("stop_reason") == run_state.STOP_CRASH:
+            path = _file_of(folders, row.get("name") or "")
+            if path is not None and is_open_elsewhere(path):
+                row["stop_reason"] = run_state.STOP_ELSEWHERE
+
+
+def _file_of(folders: SessionFolders, name: str) -> Path | None:
+    found = (
+        resolve_session_path(name, folder, partial=False)
+        for folder, _owner in folders.listed()
+    )
+    return next((path for path in found if path is not None), None)
 
 
 def _failed_now(row: dict) -> bool:

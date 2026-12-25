@@ -19,7 +19,7 @@ from kohakuterrarium.studio.manage.afar.rows import (
 )
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
 from kohakuterrarium.studio.node.creature.times import times_of
-from kohakuterrarium.studio.node.sessions.handles import session_listings
+from kohakuterrarium.studio.node.sessions.handles import is_coming, session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.creature.naming import root_id
@@ -215,6 +215,8 @@ def running_here(engine: Any, only: Collection[str] = ()) -> dict[str, SessionVi
     found = {}
     for listing in session_listings(engine):
         graph_id = listing.session_id
+        if is_coming(engine, graph_id):
+            continue
         store = engine._session_stores.get(graph_id)
         path = lasting_path(store.path) if store is not None else ""
         if only and graph_id not in only and path not in wanted:

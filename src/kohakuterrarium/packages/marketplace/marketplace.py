@@ -20,7 +20,6 @@ import os
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlsplit
 
 import yaml
 
@@ -38,6 +37,8 @@ from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.outside.refused import unreached
 from kohakuterrarium.utils.secrets import hide_logins
 
 Refusal = deferred("kohakuterrarium.utils.refusal:Refusal")
@@ -440,7 +441,8 @@ async def fetch_marketplace(
     new_cache = dict(cache)
     any_success = False
     silent: dict[str, str] = {}
-    async with httpx.AsyncClient(follow_redirects=True) as client:
+    first: Exception | None = None
+    async with async_client(follow_redirects=True) as client:
         for source in sources:
             existing = cache.get(source.url)
             etag = existing.etag if existing else ""
@@ -448,6 +450,7 @@ async def fetch_marketplace(
                 new_etag, parsed = await _fetch_one(client, source, etag)
             except (httpx.HTTPError, MarketplaceError) as exc:
                 silent[source.url] = hide_logins(str(exc)) or type(exc).__name__
+                first = first or exc
                 if existing is not None:
                     (logger.debug if quiet else logger.warning)(
                         "Marketplace fetch failed; using cached copy",
@@ -477,9 +480,7 @@ async def fetch_marketplace(
 
     _unanswered = silent
     if not any_success and not cache:
-        hosts = [urlsplit(source.url).netloc for source in sources]
-        why = next(iter(silent.values()), "")
-        told = [Refusal("unreached", host, said=why).plain() for host in hosts[:1]]
+        told = [unreached(first, one.url).plain() for one in sources[:1] if first]
         raise MarketplaceUnavailableError(
             "\n".join(
                 [

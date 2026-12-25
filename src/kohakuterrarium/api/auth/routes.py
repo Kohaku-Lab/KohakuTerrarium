@@ -22,6 +22,7 @@ from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.account_changes import account_changes
 from kohakuterrarium.api.auth.account_space import account_space
 from kohakuterrarium.api.auth.caller import is_at_the_computer
+from kohakuterrarium.api.auth.carry_over import carry_over
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
@@ -39,7 +40,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.login_tries import login_tries
-from kohakuterrarium.api.auth.logins import LOGIN_TOKEN, Asking, end_program
+from kohakuterrarium.api.auth.logins import Asking, begin_login, end_program
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.models import User
@@ -294,23 +295,18 @@ def start_session(
 
     A client of the kind ``api`` gets a token of its own beside the cookie.
     """
-    agent = request.headers.get("user-agent", "")[:300]
-    bearer, token_id = "", None
-    if client_kind == "api":
-        bearer, token = tokens_db.create_token(
-            conn, user.id, LOGIN_TOKEN, user_agent=agent
-        )
-        token_id = token.id
-    session_id, expires_at = sessions_db.create_session(
+    login, bearer = begin_login(
         conn,
         user.id,
+        request.headers.get("user-agent", "")[:300],
         expire_hours=cfg.session_expire_hours,
-        user_agent=agent,
-        token_id=token_id,
+        with_token=client_kind == "api",
     )
-    users_db.touch_last_login(conn, user.id)
-    _set_session_cookie(response, session_id, expires_at)
-    payload: dict[str, object] = {"user": _user_public(user), "expires_at": expires_at}
+    _set_session_cookie(response, login.session_id, login.expires_at)
+    payload: dict[str, object] = {
+        "user": _user_public(user),
+        "expires_at": login.expires_at,
+    }
     if bearer:
         payload["token"] = bearer
     return payload
@@ -454,6 +450,7 @@ def make_first_admin(
             raise name_refused(e, req.username) from e
         except users_db.AdminExistsError as e:
             raise HTTPException(404, _HAS_ADMIN) from e
+        carry_over(auth_config)
         answer = start_session(
             conn, request, response, user, req.client_kind, auth_config
         )

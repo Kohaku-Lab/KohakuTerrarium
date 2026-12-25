@@ -351,6 +351,39 @@ class TestLifecycleOps:
         finally:
             await engine.shutdown()
 
+    async def test_the_host_hears_of_a_named_team_under_its_name(self, tmp_path):
+        """A worker may end at any moment of the start; nothing brings the name later."""
+        for name in ("fern", "moss"):
+            (tmp_path / name).mkdir()
+            (tmp_path / name / "config.yaml").write_text(f"name: {name}\n")
+        recipe = tmp_path / "terrarium.yaml"
+        recipe.write_text(
+            "terrarium: {name: duo, creatures: [{name: fern, base_config: ./fern}, "
+            "{name: moss, base_config: ./moss}]}\n"
+        )
+        told = []
+
+        class Link:
+            async def notify(self, *, to_node, namespace, type, body):
+                told.append((type, body))
+
+        engine = await TestTerrariumBuilder().build()
+        adapter = TerrariumRuntimeAdapter(engine, _FakeNode())
+        adapter._session_attacher = WorkerSessionAttacher(
+            engine, Link(), session_dir=tmp_path / "worker"
+        )
+        try:
+            body = {"recipe_path": str(recipe), "persist": True}
+            out = await adapter._dispatch(
+                _msg("apply_recipe", body | {"session_name": "Later"})
+            )
+            assert "error" not in out
+            await wait_until(lambda: told, timeout=5, what="the first word")
+            kind, first = told[0]
+            assert kind == "meta" and first["meta"]["name"] == "Later"
+        finally:
+            await engine.shutdown()
+
     async def test_discard_recipe_removes_worker_store_and_releases_lock(
         self, tmp_path
     ):

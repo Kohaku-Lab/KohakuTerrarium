@@ -37,6 +37,7 @@ from kohakuterrarium.core.tools.results import (
     Piece,
     joined,
 )
+from kohakuterrarium.core.compact.idle.watch import IdleCompaction
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
 from kohakuterrarium.core.controller.command_answers import CommandAnswers
 from kohakuterrarium.core.controller.controller import Controller
@@ -105,6 +106,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     Contains the core event processing loop, tool startup, result collection,
     and background job status management.
     """
+
+    idle_compaction: IdleCompaction
 
     async def _restore_triggers(self, saved_triggers: list[dict]) -> None:
         """Re-create resumable triggers from saved state.
@@ -892,6 +895,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             for meta in self._direct_job_meta.values():
                 meta["conversation_flushed"] = True
         self._compact_if_due()
+        self.idle_compaction.turn_ended()
 
     def _compact_if_due(self) -> None:
         """Have a large context compacted in the background, while the turn goes on."""

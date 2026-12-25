@@ -123,6 +123,8 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
                 "state_piece",
                 "drives",
                 "drives_piece",
+                "conversation",
+                "conversation_piece",
             ),
             always,
         ),

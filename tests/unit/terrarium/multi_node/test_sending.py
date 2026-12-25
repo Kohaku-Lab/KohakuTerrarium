@@ -12,6 +12,7 @@ from kohakuterrarium.terrarium.multi_node import sending
 from kohakuterrarium.terrarium.multi_node.sending import Message, MessagesToWorkers
 from kohakuterrarium.terrarium.service.limited import rights_here
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from tests.helpers.power_cut import Disk
 from tests.helpers.waiting import wait_until
 
 ADMIN = CommandAuthority("user:1", True)
@@ -96,6 +97,20 @@ async def test_what_waits_goes_on_in_the_next_process(tmp_path):
         await wait_until(lambda: not messages.line.everything())
     async with _process(tmp_path, workers) as messages:
         assert messages.waiting() == []
+
+
+async def test_what_is_told_to_wait_outlasts_a_power_cut(tmp_path, monkeypatch):
+    """The first message finds its machine away, the second one waits behind it."""
+    disk = Disk(tmp_path / "waiting.db", monkeypatch)
+    async with _process(tmp_path, {}) as messages:
+        for text in ("one", "two"):
+            assert await messages.put(_note(text)) is Delivery.HELD
+            after = tmp_path / f"after {text}"
+            disk.cut().put_at(after / "waiting.db")
+    async with _process(after, {}) as messages:
+        assert [m.body["text"] for m in messages.waiting("alice")] == ["one", "two"]
+    async with _process(tmp_path / "after one", {}) as messages:
+        assert [m.body["text"] for m in messages.waiting("alice")] == ["one"]
 
 
 async def test_a_message_that_was_kept_but_not_confirmed_is_sent(tmp_path):

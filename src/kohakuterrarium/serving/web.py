@@ -32,6 +32,7 @@ from kohakuterrarium.serving.interpreter import (
     tune_server_interpreter,
 )
 from kohakuterrarium.serving.page_socket import PageSocket
+from kohakuterrarium.serving.quiet_server import QuietServer
 from kohakuterrarium.serving.running_server import RunningServer, start_options
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
@@ -46,6 +47,7 @@ from kohakuterrarium.utils.logging import (
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.host_api import announce as announce_host_api
+from kohakuterrarium.utils.host_api import ports as host_api_ports
 from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 
 if sys.platform == "win32":
@@ -107,7 +109,7 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> None:
         sock.bind((host, port))
 
 
-class _SavingServer(uvicorn.Server):
+class _SavingServer(QuietServer):
     """A server that says when the app has closed and everything is saved."""
 
     def __init__(self, config: uvicorn.Config) -> None:
@@ -327,6 +329,17 @@ def _forget_once_made(app, state_path: str | None, notes: list[str]) -> None:
         )
 
 
+def _moved_line(asked: int, port: int) -> str:
+    """Why the server is at ``port`` and not at ``asked``."""
+    if asked in host_api_ports():
+        there = _probe_url("127.0.0.1", asked)
+        return (
+            f"Port {asked} is used by another KT, at {there}, so this one took "
+            f"port {port}."
+        )
+    return f"Port {asked} is used by another program, so KT took port {port}."
+
+
 def worker_join_lines(app) -> list[str]:
     """How workers join a host that made its own token; empty when it was given one."""
     if not getattr(app.state, "lab_token_made", False):
@@ -429,9 +442,7 @@ def run_web_server(
 
     url, *notes = server_address_lines(app, host, port)
     if port != asked:
-        notes.append(
-            f"Port {asked} is used by another program, so KT took port {port}."
-        )
+        notes.append(_moved_line(asked, port))
 
     if dev:
         print(f"API-only mode on {url}")

@@ -29,7 +29,15 @@ from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.near_words import close_to
+from kohakuterrarium.utils.outside.refused import unreached
 from kohakuterrarium.utils.secrets import hide_logins
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
+pip_is_set = deferred("kohakuterrarium.utils.outside.running:pip_is_set")
+pip_setting = deferred("kohakuterrarium.utils.outside.running:pip_setting")
+run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
 
 package_install = deferred("kohakuterrarium.launcher.package_install:package_install")
 
@@ -155,11 +163,32 @@ DEP_POLICIES = ("auto", "never")
 
 NO_PIP = "No module named pip"
 
+# Where pip gets libraries, unless its own settings name a mirror.
+INDEX = "https://pypi.org/"
+_NOT_REACHED = (
+    *("proxyerror", "newconnectionerror", "connecttimeouterror", "sslerror"),
+    *("nameresolutionerror", "failed to resolve", "error sending request"),
+    *("connection to", "client error (connect)"),
+)
+
 DEPS_MISSING = "The package files are installed but its Python dependencies are not."
 
 
 def _run(cmd: list[str]) -> None:
-    subprocess.run(cmd, check=True, capture_output=True)
+    env = program_environment(INDEX, hurried=True)
+    run_outside(cmd, INDEX, _has_own_index, env=env)
+
+
+def _own_index() -> str:
+    """The setting of pip or uv that names an index, or ``""``; blocks."""
+    given = (os.environ.get(name) for name in ("UV_DEFAULT_INDEX", "UV_INDEX_URL"))
+    return next(filter(None, given), "") or pip_setting("index-url")
+
+
+def _has_own_index() -> bool:
+    if any(name.startswith("UV_") and "INDEX" in name for name in os.environ):
+        return True
+    return pip_is_set("index-url", "find-links", "proxy")
 
 
 def _stderr_of(error: subprocess.CalledProcessError) -> str:
@@ -340,6 +369,12 @@ def _redirected_install_target(python: list[str], what: str) -> _InstallTarget |
     )
 
 
+# What pip says of each try, and the reason that is the innermost of its quotes.
+_BROKEN_BY = re.compile(r"connection broken by '(.*'.*)': ")
+_QUOTED = re.compile(r"'([^']+)'")
+_ADDRESS = re.compile(r"https?://[^\s'\"<>)]+")
+
+
 def _short(stderr: str) -> str:
     """Why pip or uv gave up, without what they say about themselves."""
     lines = [line.rstrip() for line in stderr.splitlines() if line.strip()]
@@ -348,6 +383,21 @@ def _short(stderr: str) -> str:
         start = next((i for i, line in enumerate(lines) if "\u00d7" in line), 0)
         errors = lines[start:]
     return "\n".join(errors)[-500:]
+
+
+def _not_reached(stderr: str) -> str:
+    """The refusal in what pip or uv wrote when it did not get to an index."""
+    lines = [one for one in stderr.splitlines() if _names_no_answer(one)]
+    if not lines:
+        return ""
+    address = _ADDRESS.search("\n".join(lines)) or _ADDRESS.search(_own_index())
+    said = _BROKEN_BY.search(lines[-1])
+    reason = _QUOTED.findall(said[1])[-1] if said else lines[-1].strip()
+    return unreached(reason, address[0] if address else INDEX).plain()
+
+
+def _names_no_answer(line: str) -> bool:
+    return any(mark in line.lower() for mark in _NOT_REACHED)
 
 
 def _conflict_detail(stderr: str) -> str:
@@ -413,6 +463,8 @@ def _pip_install(args: list[str], *, what: str) -> bool:
                 "ResolutionImpossible" in stderr or "No solution found" in stderr
             ):
                 raise _dependency_conflict_error(what, stderr) from e
+            if refused := _not_reached(stderr):
+                raise PackageError(f"{refused}\n{DEPS_MISSING}") from e
             raise PackageError(
                 f"Dependency install failed ({what}). The package files are "
                 f"installed but its Python dependencies are not — install them "

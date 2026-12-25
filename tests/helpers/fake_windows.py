@@ -9,6 +9,7 @@ from typing import Any
 
 from PIL import Image
 
+from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.menus import Entry
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
 from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
@@ -397,10 +398,21 @@ class FakePages:
         return window in self.moved
 
 
+class Silence:
+    """The sound of a desk where nothing plays."""
+
+    def read(self) -> bytes:
+        return bytes(4800)
+
+    def close(self) -> None:
+        pass
+
+
 def own_ways(api: FakeApi) -> dict[str, Any]:
     """What KT does by itself beside the driver, for a hand."""
     ways = {"keyboard": FakeKeyboard(api), "mouse": FakeMouse()}
-    return {**ways, "popups": FakePopups(api), "pages": FakePages()}
+    ways |= {"popups": FakePopups(api), "pages": FakePages()}
+    return {**ways, "takes": Takes(Silence)}
 
 
 @dataclass

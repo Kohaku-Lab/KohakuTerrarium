@@ -18,14 +18,17 @@ class NoCallbackPort(OSError):
 class SignInFailed(KTError, RuntimeError):
     """A sign-in with ``service`` that ended without a login.
 
-    ``kind`` names a cause in ``words.py``; ``detail`` is what the service said.
+    ``kind`` names a cause in ``words.py``; ``detail`` is what the service said, and
+    ``told`` the whole message where that is known better.
     """
 
-    def __init__(self, kind: str, detail: str = "", *, service: str) -> None:
+    def __init__(
+        self, kind: str, detail: str = "", *, service: str, told: str = ""
+    ) -> None:
         self.kind = kind
         self.detail = " ".join(detail.split())[:DETAIL_LIMIT]
         cause = text(f"cause.{kind}", service=service)
-        super().__init__(f"{cause} ({self.detail})" if self.detail else cause)
+        super().__init__(told or (f"{cause} ({self.detail})" if self.detail else cause))
 
 
 __all__ = ["CODE_WARNING", "NoCallbackPort", "SignInFailed"]

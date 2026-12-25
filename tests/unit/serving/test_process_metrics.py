@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.serving import process_metrics
-from kohakuterrarium.serving.process_metrics import ProcessMetrics
+from kohakuterrarium.serving.process_metrics import ProcessMetrics, added_up
 
 
 @pytest.fixture
@@ -50,6 +50,26 @@ def test_rates_count_calls_in_steps_of_five_seconds(clock):
     # A server that runs for months keeps five minutes.
     assert metrics.snapshot()["rates"]["error"] == [1] * 60
     assert metrics.snapshot()["rates"]["llm"] == []
+
+
+def test_several_processes_add_up(clock):
+    """Fault: percentiles or averages of the processes averaged, rates put together by their
+    place in the list, or a process that answers twice counted twice."""
+    here, there, alone = [ProcessMetrics() for _ in range(3)]
+    for milliseconds in range(1, 1001):
+        here.observe_llm("o", "m", "ok", float(milliseconds))
+        alone.observe_llm("o", "m", "ok", float(milliseconds))
+    clock.at += 10
+    for milliseconds in (5000.0, 6000.0):
+        there.observe_llm("o", "m", "ok", milliseconds)
+        alone.observe_llm("o", "m", "ok", milliseconds)
+    both = added_up([here.told(), there.told(), here.told()])
+    whole = alone.snapshot()
+    assert both["counters"] == whole["counters"]
+    assert both["rates"]["llm"] == whole["rates"]["llm"] == [1000, 2]
+    [found] = both["histograms"]["llm_response_ms"].values()
+    [exact] = whole["histograms"]["llm_response_ms"].values()
+    assert found["1h"] == pytest.approx(exact["1h"], rel=0.01)
 
 
 def test_tokens_that_were_not_used_make_no_entry():

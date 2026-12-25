@@ -97,7 +97,7 @@ class AgentEndingMixin:
     async def _end_when_idle(self, checker: TerminationChecker) -> None:
         look = min(_LOOK_S, checker.config.idle_timeout / 4)
         while self._running:
-            if not self._only_waits():
+            if not self.only_waits():
                 checker.record_activity()
             elif checker.idle_too_long():
                 self._end_itself(checker.reason, checker.reason_parts)
@@ -106,7 +106,7 @@ class AgentEndingMixin:
                 return
             await asyncio.sleep(look)
 
-    def _only_waits(self) -> bool:
+    def only_waits(self) -> bool:
         """Whether nothing goes on here and nobody is asked or waited for."""
         compaction = self.compact_manager
         return not (

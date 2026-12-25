@@ -111,7 +111,7 @@ export const raiseAPI = {
   begin: () => run(http.post("/raise/creatures")),
   /** Which creatures wait for the user or are at work: `{name: "asks" | "busy"}`. */
   marks: () => run(http.get("/raise/creatures")),
-  /** `{files, trial, keeper}`, or `{moved_to}` after it got another name. */
+  /** `{files, trial, keeper, earlier, compared}`, or `{moved_to}` after it got another name. */
   look: (name) => run(http.get(raised(name))),
   open: (name, kind) =>
     run(http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
@@ -123,6 +123,16 @@ export const raiseAPI = {
   /** The creature as the keeper found it: `{id, config, prompts, files: {path: {before, now}}}`. */
   before: (name) => run(http.get(raised(name, "/before"))),
   restore: (name, files) => run(http.post(raised(name, "/restore"), { files })),
+  /** `{generations: [{id, at, by, why, now}], said}`: the newest first, and what it was tried with, the newest last. */
+  generations: (name) => run(http.get(raised(name, "/generations"))),
+  /** Make it what it was in `generation`; a comparison ends. */
+  goBack: (name, generation) =>
+    run(http.post(raised(name, `/generations/${encodeURIComponent(generation)}`))),
+  /** Load two generations beside each other; "" is the present one. */
+  compare: (name, left, right) =>
+    run(http.post(raised(name, "/compare"), { left, right }, { timeout: SLOW_READ_TIMEOUT_MS })),
+  sayToBoth: (name, messages) => run(http.post(raised(name, "/compare/say"), { messages })),
+  endComparison: (name) => run(http.delete(raised(name, "/compare"))),
   /** What the team of a session would be saved as: `{name, there, creatures, root}`. */
   teamOf: (session) => run(http.get(`/raise/sessions/${encodeURIComponent(session)}`)),
   saveTeam: (session, name, replace = false) =>

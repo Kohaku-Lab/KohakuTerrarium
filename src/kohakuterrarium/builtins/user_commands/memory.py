@@ -27,6 +27,7 @@ _SHOWN_CHARS = 1000
 _MOVES = {
     "keep": (KEPT, "'{name}' is kept: later sessions have it too"),
     "share": (TEAM, "'{name}' is a team note: every creature of the graph has it"),
+    "here": (SESSION, "'{name}' is only in this session now"),
 }
 
 # What is said once a note is saved, and once it is deleted.
@@ -51,7 +52,7 @@ class MemoryCommand(BaseUserCommand):
     aliases = ["scratchpad", "pad"]
     description = (
         "Show or change the memory: [name] | set <name> <text> | share <name> | "
-        "keep <name> | delete <name> | before <name> | back <name> [number] | clear | "
+        "keep <name> | here <name> | delete <name> | before <name> | back <name> [number] | clear | "
         "from <project>"
     )
     layer = CommandLayer.AGENT
@@ -66,13 +67,13 @@ class MemoryCommand(BaseUserCommand):
         words = args.strip()
         verb, _, rest = words.partition(" ")
         match verb:
-            case "set" | "delete" | "keep" | "share" if rest.strip():
+            case "set" | "delete" | "keep" | "share" | "here" if rest.strip():
                 quoted, plain, text = _ARGS_RE.match(rest).groups()
                 name = quoted or plain or ""
                 return await _change(say, context.agent, verb, name, text)
             case "before" | "back" if rest.strip() and words not in notes.current():
                 return await _earlier(say, context.agent, verb, rest)
-            case "set" | "delete" | "keep" | "share":
+            case "set" | "delete" | "keep" | "share" | "here":
                 usage = f"/{self.name} {verb} {say('<name>')}"
                 if verb == "set":
                     usage += f" {say('<text>')}"
@@ -143,13 +144,18 @@ async def _change(
     if verb == "set" and not text.strip():
         return UserCommandResult(error=say("What should '{name}' say?", name=name))
     notes = (await read_memory(agent))["notes"]
-    note = next((note for note in notes if note["name"] == name), None)
+    same = [note for note in notes if note["name"] == name]
+    if verb == "here":  # the one that is not in the session yet
+        same.sort(key=lambda note: note["where"] == SESSION)
+    note = next(iter(same), None)
     if note is None and verb != "set":
         return UserCommandResult(error=say("There is no note '{name}'", name=name))
     where = (note or gone or {"where": SESSION})["where"]
     if verb in _MOVES:
         where, moved = _MOVES[verb]
         text = note["text"]
+        if note["where"] == where:
+            return UserCommandResult(output=say(moved, name=name))
     base = note["change_id"] if note else ""
     text = None if verb == "delete" else text
     try:

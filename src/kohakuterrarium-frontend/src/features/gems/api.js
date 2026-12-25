@@ -15,6 +15,9 @@ export const symbolPicture = (id, key) =>
 export const gemsAPI = {
   list: () => data(api.get("/gems")),
   options: () => data(api.get("/gems/options")),
+  /** `{measured, rhythms: {day: {tokens, usd}}}`: about what a month uses with `model`, of a
+      new one without `gem`; `usd` is null where it is not paid by use. */
+  month: (params) => data(api.get("/gems/options/month", { params })),
   get: (id) => data(api.get(one(id))),
   /** Its day follows the clock of this device. */
   create: (values) => data(api.post("/gems", { ...values, page_zone: zoneHere() })),

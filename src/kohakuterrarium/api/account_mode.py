@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
+from kohakuterrarium.api.auth.carry_over import carry_over
 from kohakuterrarium.api.auth.idle import end_idle_nodes
 from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.boot_restore import bring_everything, settle_rows, take_over
@@ -47,7 +48,11 @@ class AccountMode:
         self._switch: asyncio.Task | None = None
 
     async def open(self) -> None:
-        """Have the creatures of a server without accounts run from now on."""
+        """Have the creatures of a server without accounts run from now on.
+
+        What its user or the first administrator left is brought to where it is used.
+        """
+        await asyncio.to_thread(carry_over, self._state.auth_config)
         await asyncio.to_thread(settle_rows, self._app)
         if not has_accounts(self._state):
             await open_shared()
@@ -60,6 +65,7 @@ class AccountMode:
 
         async def follow_accounts() -> None:
             await asyncio.to_thread(self._state.missing_admin.look)
+            await asyncio.to_thread(carry_over, self._state.auth_config)
             await take_over(self._app, changes.take_back())
             for keeper in self._keepers:
                 keeper.look()

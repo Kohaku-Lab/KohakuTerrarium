@@ -1,5 +1,6 @@
 """The notes of one session: every change, folded for the branch that is live."""
 
+import time
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +24,8 @@ logger = get_logger(__name__)
 # Tools whose result is text written outside this machine.
 OUTSIDE_TOOLS = frozenset({"web_fetch", "web_search", "mcp_call", "mcp_read_resource"})
 OUTSIDE_PREFIX = "browser_"
+# How many changes of files are known, the newest ones.
+_FILES_KNOWN = 200
 _TOLD = "told:"
 
 
@@ -48,6 +51,16 @@ class NoteConflict(Exception):
         super().__init__(f"Note '{current.name}' was changed since you last saw it")
         self.current = current
         self.was_read = was_read
+
+
+@dataclass(frozen=True, slots=True)
+class FileChanged:
+    """A file the creature, or a sub-agent of it, changed in a turn."""
+
+    path: str
+    turn: int
+    branch: int
+    at: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +90,7 @@ class Notes:
         self._agents: list[ref[Any]] = []
         self._host: NotesHost | None = None
         self._outside: Pair | None = None
+        self._files: dict[tuple[str, Pair], FileChanged] = {}
 
     def bind(self, agent: Any, host: NotesHost) -> None:
         """Connect the notes to an agent whose creature writes them."""
@@ -307,6 +321,45 @@ class Notes:
         """Whether the turn that runs now has read text from outside."""
         now = self.now()
         return now is not None and self._outside == now
+
+    # -- the work beside the notes ---------------------------------------
+
+    def turns(self) -> list[int] | None:
+        """The turns of the live branch, or None without one conversation to follow."""
+        pairs = self._path()
+        return None if pairs is None else sorted({turn for turn, _ in pairs})
+
+    def file_changed(self, path: str) -> None:
+        """Note that this turn changed the file at ``path``."""
+        if (now := self.now()) is not None:
+            self._know_file(FileChanged(path, *now, time.time()))
+
+    def _know_file(self, change: FileChanged) -> None:
+        key = (change.path, (change.turn, change.branch))
+        self._files.pop(key, None)
+        self._files[key] = change
+        if len(self._files) > _FILES_KNOWN:
+            self._files.pop(next(iter(self._files)))
+
+    def changed_files(self) -> list[FileChanged]:
+        """The files changed on the live branch, the last one last."""
+        pairs = self._path()
+        return [
+            change
+            for (_, pair), change in self._files.items()
+            if pairs is None or pair in pairs
+        ]
+
+    def saved_files(self) -> list[list[Any]]:
+        """The changes of files as a session stores them."""
+        return [[f.path, f.turn, f.branch, f.at] for f in self._files.values()]
+
+    def load_files(self, saved: Iterable[Iterable[Any]]) -> None:
+        """Take in what :meth:`saved_files` gave."""
+        for row in saved:
+            self._know_file(FileChanged(*row))
+
+    # --------------------------------------------------------------------
 
     def _check_seen(self, name: str, by: str, base: str | None) -> None:
         current = self.get(name)

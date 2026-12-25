@@ -10,6 +10,10 @@ creature up is answered on the phone in the conversation itself.
 Another person comes back to a list of old proposals: it says which are out of date, and
 each is ended from there, also one whose session does not run.
 
+A set of pictures comes from a creature on another machine, a letter from one here. The
+person leaves a picture out, the machine goes away and comes back before they say yes;
+then they mark a paragraph of the letter.
+
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
 
@@ -20,7 +24,10 @@ import httpx
 import pytest
 
 from tests.e2e._kt import Kt
+from tests.e2e.test_multinode_comes_back import _two_machines
+from tests.helpers.browser_driver import noise_image
 from tests.helpers.git_tree import Tree
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -187,6 +194,7 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         whole.get_by_text("menu.open()").wait_for(state="detached", timeout=SHOWN)
         whole.get_by_text("stale()").wait_for(timeout=SHOWN)
         page.get_by_text("say why").first.wait_for(timeout=SHOWN)
+        assert "2" in whole.locator("[data-test=shown-number]").inner_text()
         assert "The user decides this one" in _manager_says(server, "Fine by me")
         whole.locator("[data-test=question-tab-text]").click()
         remark = whole.locator("[data-test=question-said]")
@@ -194,7 +202,7 @@ def test_a_person_changes_and_takes_what_a_creature_hands_in(tmp_path, browser):
         assert remark.inner_text().split() == "claude says Fine by me".split()
         _press(whole.locator("[data-test=question-yes]"))
         # The command it listed runs, and nobody is asked for it.
-        ran = page.get_by_role("button").filter(has_text="bash")
+        ran = page.locator("[data-calls]").filter(has_text="bash")
         ran.filter(has_text="git --version").first.wait_for(timeout=SHOWN)
         page.get_by_text("The menu is in.").first.wait_for(timeout=SHOWN)
         assert page.locator("[data-test=rail-nav-waiting]").count() == 0
@@ -327,4 +335,88 @@ def test_old_proposals_are_ended_from_the_list(tmp_path, browser):
         # Once it is used again the creature reads what the user said.
         back = server.post(f"/api/sessions/{name}/resume", {})
         assert "leave the lamp" in _says(server, back["instance_id"], "what now?")
+        assert errors == []
+
+
+LETTER = "# New windows\n\nDear Ms. Berg,\n\nThe **kitchen** is wet.\n"
+PICTURES = _ask(
+    title="Use these covers?",
+    show=["dawn.png", "moss.png"],
+    then=["git --version"],
+    yes="Both go into the site",
+)
+SEND_IT = _ask(title="Send this letter?", show=["letter.md"], yes="I send it")
+
+
+def _told(server, session: str) -> str:
+    """The last message the creature of ``session`` got."""
+    [creature] = server.get(f"/api/sessions/active/{session}/creatures")
+    path = f"/api/sessions/{session}/creatures/{creature['creature_id']}/history"
+    events = server.get(path)["events"]
+    return [str(e["content"]) for e in events if e.get("type") == "user_message"][-1]
+
+
+def test_a_person_leaves_a_picture_out_and_marks_a_letter(tmp_path, browser):
+    host = Kt(
+        tmp_path / "host", [SEND_IT, "Handed in.", _ask(title="Which stamp?"), "Fine."]
+    )
+    desk = Kt(tmp_path / "desk", [PICTURES, "Handed in."])
+    for name in ("dawn.png", "moss.png"):
+        (desk.work / name).write_bytes(noise_image(32, 24))
+    (host.work / "letter.md").write_text(LETTER, encoding="utf-8")
+    errors = []
+
+    with _two_machines(host, desk) as both:
+        server = both.server
+        wait_until_sync(both.connected, what="the desk", timeout=90)
+        made = {}
+        for kt, node in ((host, "_host"), (desk, "desk")):
+            folder = kt.home / "maple"
+            folder.mkdir()
+            (folder / "config.yaml").write_text(CREATURE, encoding="utf-8")
+            body = {"config_path": str(folder), "pwd": str(kt.work), "on_node": node}
+            made[node] = server.post("/api/sessions/active/creature", body)
+            _says(server, made[node]["session_id"], "go")
+
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        rows = page.locator("[data-test^=waiting-row-]")
+        whole = page.locator("[data-test=question-view]")
+        page.goto(f"{server.url}/?open=waiting")
+        rows.filter(has_text="Use these covers?").click(timeout=SHOWN)
+        whole.locator("[data-test='question-leave-moss.png']").click(timeout=SHOWN)
+
+        # The view says that a machine that is away gets it later; what was said stays.
+        both.worker.kill()
+        whole.locator("[data-test=question-later]").wait_for(timeout=SHOWN)
+        waiting = lambda: [  # noqa: E731
+            one["text"]
+            for row in server.get("/api/sessions/open")
+            for one in row["questions"]
+        ]
+        wait_until_sync(lambda: waiting() == ["Send this letter?"], what="one of two")
+        both.worker = desk.start(*both._join)
+        wait_until_sync(lambda: len(waiting()) == 2, what="both", timeout=90)
+        later = whole.locator("[data-test=question-later]")
+        later.wait_for(state="hidden", timeout=SHOWN)
+        _press(whole.locator("[data-test=question-yes]"))
+        there = made["desk"]["session_id"]
+        wait_until_sync(
+            lambda: "- moss.png: Leave this out" in _told(server, there), what="the yes"
+        )
+        assert "dawn.png" not in _told(server, there)
+
+        page.goto(f"{server.url}/?open=waiting")
+        rows.filter(has_text="Send this letter?").click(timeout=SHOWN)
+        whole.locator("[data-test=question-tab-0]").click(timeout=SHOWN)
+        whole.get_by_text("kitchen").click(timeout=SHOWN)
+        whole.locator("[data-test=question-remark-words]").fill("and the hall")
+        whole.locator("[data-test=question-remark-add]").click()
+        whole.locator("[data-test=question-send]").click()
+        here = made["_host"]["session_id"]
+        said = "- letter.md:5 `The kitchen is wet.`: and the hall"
+        wait_until_sync(lambda: said in _told(server, here), what="the remark")
+        # The view goes on to what the creature asks next.
+        whole.locator("[data-test=question-next]").click(timeout=SHOWN)
+        whole.get_by_text("Which stamp?").first.wait_for(timeout=SHOWN)
         assert errors == []
