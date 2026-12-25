@@ -836,7 +836,7 @@ export default {
   "studio.creature.systemPrompt.modeReplace": "取代原来生物的提示词",
 
   "studio.creature.modules.title": "它用的东西",
-  "studio.creature.modules.empty": "还没有。点「{add}」下面的项目，就会放到这里。",
+  "studio.creature.modules.empty": "还没有。点“{add}”下面的项目，就会放到这里。",
   "studio.creature.modules.remove": "移除",
   "studio.creature.modules.convertOverride": "为这只生物单独设置",
   "studio.creature.modules.inheritedFrom": "来自它所依据的生物",

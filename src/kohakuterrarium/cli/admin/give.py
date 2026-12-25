@@ -31,12 +31,16 @@ def give(args: argparse.Namespace) -> int:
     try:
         reach = Reach(private_closed=False)
         along = asyncio.run(files_along_session(None, path, reach))
+        if along.outside:
+            names = ", ".join(along.outside)
+            print(f"Also goes along, from outside the folder: {names}", flush=True)
         made = give_session(
             path,
             folders_of(user, None),
             GIVER,
             writer=_writer_of(path),
             files=along.files,
+            places=along.places,
         )
         tell(user, made, GIVER)
     except KTError as exc:

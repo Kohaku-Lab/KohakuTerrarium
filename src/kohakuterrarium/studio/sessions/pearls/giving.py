@@ -29,6 +29,7 @@ from kohakuterrarium.studio.persistence.giving.copies import (
     being_made,
     put_into,
 )
+from kohakuterrarium.studio.persistence.giving.files import data_with_places
 from kohakuterrarium.studio.sessions.giving.along import Taken
 from kohakuterrarium.studio.sessions.giving.reach import Reach
 from kohakuterrarium.studio.sessions.pearls.reading import bytes_of, source_of
@@ -51,12 +52,10 @@ async def give_pearl(
     The pictures that its text shows come along: those of a session, and those of the
     folder its creature worked in, as far as ``reach`` lets the giver read them.
     """
-    found = await asyncio.to_thread(pearl_of_file, path, creature, pearl_id)
-    newest = found["pearl"]["versions"][-1]["version_id"]
-    asked = path, found["creature"], pearl_id, newest
-    pearl, version = await asyncio.to_thread(version_of_file, *asked)
+    found, pearl, version = await asyncio.to_thread(_newest, path, creature, pearl_id)
     content = await bytes_of(await source_of(service, path, version))
     names, files, taken = set(), {}, Taken(service, path, reach)
+    data = version.get("data")
     if pearl["kind"] not in PICTURES:
         text = content.decode("utf-8", "ignore")
         for name, artifact in addresses_in(text):
@@ -68,8 +67,9 @@ async def give_pearl(
                 source = None
             if source is not None:
                 files[artifact] = await bytes_of(source)
-        said = pearl["kind"], content, version.get("data")
-        content = await taken.pearl(found["creature"], *said)
+        content = await taken.pearl(found["creature"], pearl["kind"], content, data)
+        if places := taken.along.places.get(found["creature"]):
+            data = data_with_places(data, places)
     artifact = version["artifact"]
     if not own_file(artifact):
         artifact = f"{_PICTURES}/{PurePosixPath(artifact).name}"
@@ -84,7 +84,7 @@ async def give_pearl(
         size=len(content),
         made_by=version["made_by"],
         by=version.get("by") or "",
-        data=version.get("data"),
+        data=data,
         allowed_hosts=version.get("allowed_hosts"),
         surface=pearl["surface"],
     )
@@ -99,6 +99,29 @@ async def give_pearl(
         creature=found["creature"],
         pearl=pearl_id,
     )
+
+
+async def outside_of_pearl(
+    service: Any, path: Path, creature: str, pearl_id: str, reach: Reach
+) -> list[str]:
+    """The pictures that :func:`give_pearl` takes from outside the creature's folder."""
+    found, pearl, version = await asyncio.to_thread(_newest, path, creature, pearl_id)
+    if pearl["kind"] in PICTURES:
+        return []
+    content = await bytes_of(await source_of(service, path, version))
+    taken = Taken(service, path, reach, only_look=True)
+    said = pearl["kind"], content, version.get("data")
+    await taken.pearl(found["creature"], *said)
+    return taken.along.outside
+
+
+def _newest(
+    path: Path, creature: str, pearl_id: str
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """``(found, pearl, version)``: where the pearl is, and its newest version (blocking)."""
+    found = pearl_of_file(path, creature, pearl_id)
+    newest = found["pearl"]["versions"][-1]["version_id"]
+    return found, *version_of_file(path, found["creature"], pearl_id, newest)
 
 
 def _write(
@@ -153,4 +176,4 @@ def _page(
     }
 
 
-__all__ = ["give_pearl"]
+__all__ = ["give_pearl", "outside_of_pearl"]

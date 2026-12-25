@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui import saved_there
 from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
-from kohakuterrarium.builtins.ktui.format import age, one_line, reason_line
+from kohakuterrarium.builtins.ktui.format import age, one_line, reason_line, who_is_in
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.said_search import SaidSearch, SavedEntry, said_in
 from kohakuterrarium.builtins.ktui.starting import REASON_SECONDS
@@ -25,6 +25,7 @@ from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.files import (
     normalize_session_stem,
     same_session,
+    session_key,
 )
 from kohakuterrarium.session.open_elsewhere import said_open_in
 from kohakuterrarium.session.resume.held import held_as_it_is
@@ -49,6 +50,7 @@ from kohakuterrarium.studio.persistence.viewer.export import (
 )
 from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -73,6 +75,11 @@ def saved_sessions(limit: int | None = None) -> list[SavedEntry]:
     and how far, on which other machine, when. One that was merged into another is found under
     that one. Those put away come last and ``apart``. ``limit`` is for each of the two. Blocking.
     """
+    with one_look():
+        return _saved_sessions(limit)
+
+
+def _saved_sessions(limit: int | None) -> list[SavedEntry]:
     root = session_dir()
     files = saved_files(root) if root.exists() else []
     if not files:
@@ -107,7 +114,9 @@ def _words(saved: SessionIndexEntry) -> str:
 
 def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     path, where = row.path, ", ".join(row.machines)
-    where = say("on {machine}", machine=where) if where else ""
+    partly = row.here is not None
+    on = "partly on {machine}" if partly else "on {machine}"
+    where = say(on, machine=where) if where else ""
     parts = [saved for part in row.parts if (saved := known.of(part))]
     if not parts:
         name = normalize_session_stem(path)
@@ -115,10 +124,12 @@ def _entry(row: Row, seconds: float, known: CurrentEntries) -> SavedEntry:
     saved = next((one for one in parts if one.shown), parts[0])
     about = saved.shown
     agents = [name for one in parts for name in one.creatures or one.agents]
-    who = saved.terrarium_name or ", ".join(agents[:3])
+    who = saved.terrarium_name or who_is_in(agents)
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
     turns = turns if about else say("nothing said yet")
-    said = (to_decide(parts), _open_in(row), who, turns, where)
+    giver = saved.given.get("by")
+    given = say("from {name}", name=giver) if giver else ""
+    said = (to_decide(parts), _open_in(row), given, who, turns, where)
     if saved.damage:
         said = (say(ROWS[saved.damage]), who, where)
     return SavedEntry(
@@ -181,6 +192,19 @@ def _plain(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def without(current: str, entries: list[SavedEntry]) -> list[SavedEntry]:
+    """``entries`` but the one of the session at ``current``, if there is one. Blocking."""
+    if not current:
+        return entries
+    named = normalize_session_stem(session_key(current))
+    return [
+        one
+        for one in entries
+        if os.path.normcase(normalize_session_stem(one.action)) != named
+        or not same_session(one.action, current)
+    ]
+
+
 def damage_in(path: str) -> str:
     """How the session file at ``path`` is damaged; "" when it can be read. Blocking."""
     saved = read_entry_from_disk(Path(path))
@@ -227,11 +251,7 @@ class Sessions:
         current = str(getattr(self._store(), "path", None) or "")
 
         def others() -> list[SavedEntry]:
-            return [
-                e
-                for e in saved_sessions()
-                if not current or not same_session(e.action, current)
-            ]
+            return without(current, saved_sessions())
 
         def changed() -> None:
             shell.palette.relist([*search.entries, *search.last_row])

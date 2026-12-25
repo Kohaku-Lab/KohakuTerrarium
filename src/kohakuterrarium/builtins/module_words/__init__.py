@@ -5,7 +5,7 @@ One JSON file per language, read by the terminal UI here and by the web page
 does, a sub-agent only when it is the built-in one, ``….<option>.label``, ``.doc`` and ``.value.<value>`` speak of an option of it;
 ``settings.moduleField.<option>`` and ``settings.moduleValue.<value>`` of one that several
 modules share. English has only what is said better than in the module itself.
-Plugins of one ``group`` are one entry to the user: ``settings.moduleGroup.<group>.label``
+Plugins ``listed`` under one name are one entry to the user: ``settings.moduleGroup.<group>.label``
 and ``.doc`` name it, and ``….part`` a plugin in it. ``….standing.<standing>`` says what a
 plugin does now.
 A package brings files of its own (``packages/words.py``); what they say comes with the
@@ -119,10 +119,12 @@ class ModuleWords:
 
 
 def together(modules: Iterable[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """The entries of a list of modules: those of one group are one, where its first
-    stands; any other module is one by itself."""
+    """The entries of a list of modules for a user: those of one group are one, where its
+    first stands; any other module is one by itself, and an unlisted one is none."""
     entries: dict[Any, list[dict[str, Any]]] = {}
     for module in modules:
+        if module.get("listed") is False:
+            continue
         alone = (module.get("type"), module.get("name"))
         entries.setdefault(module.get("group") or alone, []).append(module)
     return [

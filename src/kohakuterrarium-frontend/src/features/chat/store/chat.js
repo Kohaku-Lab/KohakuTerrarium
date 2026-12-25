@@ -744,6 +744,9 @@ function _mergeMessageInPlace(oldMsg, freshMsg, { live = false } = {}) {
   if (!freshParts) delete oldMsg.parts
   if (live) _dropRest(oldMsg, freshMsg)
   Object.assign(oldMsg, freshMsg)
+  // A question that has ended in the log: no answer to it is on its way any more.
+  if (freshMsg.role === "ui_event" && !isOpenQuestion(freshMsg))
+    Object.assign(oldMsg, { answerOut: false, answerWaits: false, answerWaitsFor: "" })
 }
 
 /** The last row of the conversation itself; the answer to a command splits no reply. */
@@ -1557,7 +1560,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     if (step === "tool_start") {
       keyOwningRow(addSubagentTool(name, { info: detail }, evt), evt)
     } else if (step === "tool_done" || step === "tool_error") {
-      const opts = step === "tool_error" ? { ..._madeBy(evt), error: true } : _madeBy(evt)
+      const failed = step === "tool_error" && { error: true, writtenBy: evt.written_by }
+      const opts = { ..._madeBy(evt), ...failed }
       keyOwningRow(updateSubagentTool(name, detail, opts, evt), evt)
     }
   }
@@ -1595,6 +1599,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         tc.resultParts = payload.resultParts
         tc.resultMeta = payload.resultMeta
         if (opts?.error) tc.status = "error"
+        if (opts?.writtenBy) tc.writtenBy = opts.writtenBy
         return tc
       }
     }
@@ -1646,6 +1651,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const isInterrupted = opts?.interrupted || opts?.finalState === "interrupted"
       if (opts?.finalState === "cancelled") tc.stopped = true
       if (opts?.finalState === "not_started") tc.notStarted = true
+      if (opts?.writtenBy) tc.writtenBy = opts.writtenBy
       if (isInterrupted) {
         tc.status = "interrupted"
       } else if (opts?.error) {
@@ -2107,6 +2113,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           error: evt.error ? true : false,
           interrupted: !!evt.interrupted,
           finalState: evt.final_state,
+          writtenBy: evt.written_by,
           output_meta: evt.output_meta,
           result_meta: evt.result_meta,
           metadata: evt.metadata,
@@ -2148,6 +2155,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             error: evt.error ? true : false,
             interrupted: !!evt.interrupted,
             finalState: evt.final_state,
+            writtenBy: evt.written_by,
             tools_used: evt.tools_used,
             turns: evt.turns,
             duration: evt.duration,

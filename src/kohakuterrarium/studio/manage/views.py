@@ -1,6 +1,6 @@
 """The running sessions a manager can reach: on this computer and on other machines."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -18,6 +18,7 @@ from kohakuterrarium.studio.manage.afar.rows import (
     timed,
 )
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
+from kohakuterrarium.studio.node.creature.times import times_of
 from kohakuterrarium.studio.node.sessions.handles import is_coming, session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
@@ -43,6 +44,8 @@ class Member:
     # Why its last turn failed.
     problem: str = ""
     screens: Collection[str] = ()
+    # When it wakes by itself: ``{id, when, at, prompt}``.
+    times: Sequence[dict[str, Any]] = ()
     # As ``provider/name``; empty when it has no name.
     model: str = ""
     # Whether it asks before it changes something; ``None`` when that is not known.
@@ -74,6 +77,7 @@ class Member:
             turn=creature.turn_status() or {},
             problem=creature.turn_problem,
             screens=screens_of(creature.agent),
+            times=times_of(creature.agent),
             model=model_of(creature.agent),
             asks=asks_first(creature),
             questions=open_questions_of(creature),
@@ -95,6 +99,7 @@ class Member:
             turn=row["turn"],
             problem=row.get("problem", ""),
             screens=row.get("screens", ()),
+            times=row.get("times", ()),
             model=row.get("model", ""),
             asks=row.get("asks"),
             machine=part["machine"],

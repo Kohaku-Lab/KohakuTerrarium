@@ -87,10 +87,10 @@ const homes = computed(() => Object.fromEntries(detail.parts.flatMap((part) => p
 const listed = computed(() => conversations.rows.find((row) => row.saved_name === sessionName.value))
 const home = computed(() => listed.value?.node_id || "")
 const cluster = useClusterStore()
-// A copy goes on at one machine, so a team on several has none.
+// A copy goes on where the first is.
 provideContinueApart(() => {
   const nodes = [detail.origin || home.value, ...detail.parts.map((part) => part.node_id)]
-  return cluster.oneThere(nodes) ? sessionName.value : ""
+  return nodes.every(cluster.isThere) ? sessionName.value : ""
 })
 const gems = useGemsStore()
 useStickerMarks(() => {

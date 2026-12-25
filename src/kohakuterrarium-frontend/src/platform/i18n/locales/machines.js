@@ -130,8 +130,8 @@ export default {
     "machine.composer": "輸入訊息… {machine} 回來後會收到",
     "machine.oldAddress":
       "它加入時這台電腦的位址是 {address}，現在已經換了。如果它沒有自己回來，請在那裡再執行一次上面的指令。",
-    "machine.clockAhead": "它的時鐘快了 {time}，這裡的列表已經校正。",
-    "machine.clockBehind": "它的時鐘慢了 {time}，這裡的列表已經校正。",
+    "machine.clockAhead": "它的時鐘快了 {time}，這裡的清單已經校正。",
+    "machine.clockBehind": "它的時鐘慢了 {time}，這裡的清單已經校正。",
     "machine.waitsFor": "{time} 起等待 {machine}",
     "machine.waitsForHint": "{machine} 回來後就會送達。伺服器會一直保留，重新啟動也不會遺失。",
     "machine.undelivered": "未送達",

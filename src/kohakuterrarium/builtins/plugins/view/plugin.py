@@ -25,6 +25,7 @@ class ViewPlugin(BasePlugin):
     """Contributes ``adjust_view`` with the configured proposal timeout."""
 
     name = "ui.view"
+    listed = False
     description = "View proposals: the agent proposes view changes the user applies."
     priority = 50
 

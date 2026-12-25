@@ -21,6 +21,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.given.receiver import (
     GiveAnswer,
+    GiveLook,
     GiveRequest,
     answer,
     folders_of,
@@ -58,6 +59,9 @@ mark_of_pearls = deferred(
     "kohakuterrarium.studio.persistence.session_index.pearls.mark:mark_of_pearls"
 )
 give_pearl = deferred("kohakuterrarium.studio.sessions.pearls.giving:give_pearl")
+outside_of_pearl = deferred(
+    "kohakuterrarium.studio.sessions.pearls.giving:outside_of_pearl"
+)
 pearl_file_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_file_of")
 pearl_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_of")
 pearl_text_of = deferred("kohakuterrarium.studio.sessions.pearls.reading:pearl_text_of")
@@ -312,12 +316,28 @@ async def send_pearl_message(
     return await _change(service, folders, pearl, "message", **what)
 
 
+@router.get(_PEARL + "/give", dependencies=[Depends(get_current_user)])
+async def look_before_giving_pearl(
+    session_name: str,
+    creature: str,
+    pearl_id: str,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
+    paths: HostPaths = Depends(get_host_paths),
+) -> GiveLook:
+    """What a copy of the pearl would bring from ``outside`` its creature's folder."""
+    path, _ = await _find(folders, session_name)
+    pearl = path, creature, pearl_id
+    return GiveLook(outside=await outside_of_pearl(service, *pearl, reach_of(paths)))
+
+
 @router.post(_PEARL + "/give", status_code=201)
 async def give_pearl_copy(
     session_name: str,
     creature: str,
     pearl_id: str,
     body: GiveRequest,
+    request: Request,
     user: User = Depends(get_current_user),
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
@@ -338,6 +358,7 @@ async def give_pearl_copy(
         service, *pearl, into.sessions, user.username, reach_of(paths)
     )
     await asyncio.to_thread(tell, person, made, user.username)
+    request.app.state.push.wake(person.id)
     return answer(person, made)
 
 

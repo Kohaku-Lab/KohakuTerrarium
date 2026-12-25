@@ -18,6 +18,9 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.of_away import (
+    say_what_is_asked_away,
+)
 from kohakuterrarium.api.routes.persistence.lists.open_list import (
     OpenList,
     open_list_of,
@@ -38,8 +41,8 @@ from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import sent_name
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.letting_go import let_go
+from kohakuterrarium.studio.persistence.ended import end_saved
 from kohakuterrarium.studio.persistence.given_names import show_given
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.one_resume import one_end
@@ -58,7 +61,6 @@ from kohakuterrarium.studio.persistence.session_index.folding import PARTS
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
-from kohakuterrarium.studio.persistence.teams import parts_of
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
@@ -69,7 +71,6 @@ from kohakuterrarium.studio.sessions.cluster.fold import (
     home_member,
     naming_member,
 )
-from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
@@ -260,13 +261,13 @@ def _names_of_parts(service: TerrariumService, session_id: str) -> set[str]:
 
 
 def _as_late_as_its_parts(
-    live_rows: list[dict[str, Any]], saved: dict[str, dict], teams: dict[str, str]
+    rows: list[dict[str, Any]], parts: dict[str, set[str]], saved: dict[str, dict]
 ) -> None:
     """A running team was last active when any part of it was, on every machine."""
-    rows = {row["runtime_id"]: row for row in live_rows}
-    for name, runtime_id in teams.items():
-        row, last = rows[runtime_id], str(saved.get(name, {}).get("last_active") or "")
-        row["last_active"] = max(row["last_active"], last)
+    for row in rows:
+        known = [saved.get(name, {}) for name in parts[row["runtime_id"]]]
+        times = [str(one.get("last_active") or "") for one in known]
+        row["last_active"] = max([row["last_active"], *times])
 
 
 def _dormant_row(
@@ -307,41 +308,6 @@ def _dormant_row(
     }
 
 
-def _end_saved_conversation(path: Path, session_dir: Path) -> None:
-    """End every part of the session's team, rolling back partial marker writes.
-
-    None of them comes back by itself any more.
-    """
-    parts = parts_of(
-        path, lambda name: resolve_session_path(name, session_dir, partial=False)
-    )
-    updated: list[tuple[Path, bool, str]] = []
-    try:
-        for member_path in [part.path for part in parts if part.path]:
-            store = SessionStore(member_path)
-            try:
-                original_open = bool(store.meta.get("conversation_open"))
-                original_status = str(store.meta.get("status") or "running")
-                updated.append((member_path, original_open, original_status))
-                store.set_conversation_open(False)
-                store.update_status("completed")
-                store.checkpoint()
-            finally:
-                store.close(update_status=False)
-    except Exception:
-        for member_path, original_open, original_status in reversed(updated):
-            store = SessionStore(member_path)
-            try:
-                store.set_conversation_open(original_open)
-                store.update_status(original_status)
-                store.checkpoint()
-            finally:
-                store.close(update_status=False)
-        raise
-    for member_path, _open, _status in updated:
-        live_sessions().remove(member_path)
-
-
 def build_open_session_rows(
     service: TerrariumService, session_dir: Path, facts: dict[str, dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -377,9 +343,12 @@ def _open_rows(
 ) -> list[dict[str, Any]]:
     live_rows, live_paths, live_conversation_ids = _live_rows(service, facts)
     used_ids = {str(row["id"]) for row in live_rows}
-    live_saved_names: set[str] = set()
+    parts = {
+        row["runtime_id"]: _names_of_parts(service, row["runtime_id"])
+        for row in live_rows
+    }
+    live_saved_names: set[str] = set().union(*parts.values())
     for row in live_rows:
-        live_saved_names |= _names_of_parts(service, row["runtime_id"])
         saved_name = str(row.get("saved_name") or "")
         if saved_name:
             live_saved_names.add(saved_name)
@@ -391,8 +360,7 @@ def _open_rows(
     entries = index.stored()
     saved = {str(one.get("name") or ""): one for one in entries}
     _call_as_saved(live_rows, saved)
-    teams = _teams_of_parts(service, live_rows)
-    _as_late_as_its_parts(live_rows, saved, teams)
+    _as_late_as_its_parts(live_rows, parts, saved)
     for indexed in entries:
         if indexed.get("conversation_open") is not True:
             continue
@@ -499,7 +467,11 @@ async def end_open_conversation(
         path = resolve_session_path_in(saved_name, session_dir=session_dir)
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
-        await asyncio.to_thread(_end_saved_conversation, path, session_dir)
+        await asyncio.to_thread(
+            end_saved,
+            path,
+            lambda name: resolve_session_path(name, session_dir, partial=False),
+        )
         parts = {str(part["name"]) for part in row.get("parts") or ()}
         record_of(service).returns.settle_graphs({saved_name, *parts})
         await run_in_persistence_executor(_look_again, session_dir)
@@ -587,13 +559,14 @@ def _fold_turn(turns: list[dict | None]) -> dict | None:
 
 async def _node_turns(
     service: TerrariumService, node: str | None = None
-) -> dict[str, list]:
+) -> dict[str, list] | None:
+    """By graph the turns of its creatures; None when the machine does not answer."""
     by_graph: dict[str, list] = {}
     try:
         worker = service if node is None else service.service_for(node)
         creatures = await asyncio.wait_for(worker.list_creatures(), 1.0)
     except Exception:
-        return by_graph
+        return None
     ahead = clock_ahead(service, node) if node else 0.0
     for creature in creatures:
         turn = creature.turn
@@ -612,14 +585,16 @@ async def _node_turns(
     return by_graph
 
 
-async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
+async def _attach_turns(service: TerrariumService, rows: list[dict]) -> dict[str, str]:
     """Add each live row's ``turn``, the creatures ``waiting`` for a person, what
     they ask (``asks``), all open ``questions`` of the tool ``ask``, the
     ``stopped_drives`` that need the user and when a person last asked one of the
-    creatures for something (``asked_at``)."""
+    creatures for something (``asked_at``). Returns the graphs of other machines that
+    did not answer, each with its machine."""
     live = [row for row in rows if row["is_live"]]
+    silent: dict[str, str] = {}
     if not live:
-        return
+        return silent
     if callable(getattr(service, "service_for", None)):
         members = [
             cluster_members_for(service, row["runtime_id"])
@@ -637,12 +612,18 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             [
                 turn
                 for node, graph in group
-                for turn in snapshots[node].get(graph, [None])
+                for turn in (snapshots[node] or {}).get(graph, [None])
             ]
             for group in members
         ]
+        silent = {
+            graph: normalize_node(node)
+            for group in members
+            for node, graph in group
+            if snapshots[node] is None and normalize_node(node)
+        }
     else:
-        snapshot = await _node_turns(service)
+        snapshot = await _node_turns(service) or {}
         by_row = [snapshot.get(row["runtime_id"], []) for row in live]
     now = datetime.now(timezone.utc).isoformat()
     for row, turns in zip(live, by_row):
@@ -670,6 +651,7 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
         if row["turn"] is not None:
             for key in ("ask", "questions", "stopped_drives", "asked_at"):
                 row["turn"].pop(key, None)
+    return silent
 
 
 async def _say_what_waits(
@@ -677,8 +659,8 @@ async def _say_what_waits(
 ) -> None:
     """Judge the ``stop_reason`` of the rows that do not run as the saved list does.
 
-    One that did not come back gets ``return_failed`` too. One whose machine is away
-    (``is_away``), also one that its user stopped, has nothing for the user to decide.
+    One that did not come back gets ``return_failed`` too, one whose machine is away
+    ``is_away``.
     """
     waiting = [row for row in rows if not row["is_live"]]
     judged = [
@@ -700,15 +682,7 @@ async def _say_what_waits(
         node = normalize_node(row["node_id"])
         row["is_away"] = bool(node) and node not in listed
         if row["is_away"]:
-            # Nothing there can be answered or decided until its machine is back.
-            row["questions"], row["stopped_drives"] = [], []
-
-
-def _leave_out_absent(service: TerrariumService, rows: list[dict]) -> None:
-    """What was asked on a machine that is away can be answered only once it is back."""
-    here = record_of(service).listed
-    for row in rows:
-        if not row["is_live"] and row["node_id"] not in ("_host", *here):
+            # Its questions come from the copy of its session; no Drive is decided there now.
             row["questions"], row["stopped_drives"] = [], []
 
 
@@ -733,9 +707,9 @@ async def open_session_rows(
         user_id,
     )
     await _say_what_waits(app, service, folders, rows)
-    _leave_out_absent(service, rows)
+    silent: dict[str, str] = {}
     try:
-        await _attach_turns(service, rows)
+        silent = await _attach_turns(service, rows)
     except Exception:
         logger.warning("Failed to attach open session turns", exc_info=True)
         for row in rows:
@@ -744,6 +718,7 @@ async def open_session_rows(
                 row["questions"], row["stopped_drives"] = [], []
                 row["asked_at"] = None
     await run_in_persistence_executor(say_what_files_say, service, folders.own, rows)
+    await say_what_is_asked_away(service, rows, silent)
     for row in rows:
         row["to_decide"] = _to_decide(row)
     return rows

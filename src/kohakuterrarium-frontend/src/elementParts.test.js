@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs"
+
 import { parseAst } from "rolldown/parseAst"
 import { describe, expect, it } from "vitest"
 
@@ -9,6 +11,23 @@ import {
   styleImports,
   withParts,
 } from "../scripts/vite-element-parts.mjs"
+import { withNamedClasses } from "../scripts/vite-element-selectors.mjs"
+
+describe("styles of Element Plus", () => {
+  it("name no part of a class above other elements, which makes any change of a class dear", () => {
+    const read = (path) =>
+      readFileSync(new URL(`../node_modules/element-plus/${path}`, import.meta.url), "utf8")
+    const all = withNamedClasses(read("dist/index.css"))
+    const above = /\[class\*=[^\]]+\] [^,{]*\[class/
+    expect(read("dist/index.css")).toMatch(above)
+    expect(all).not.toMatch(above)
+    const field = withNamedClasses(read("theme-chalk/el-input-number.css"))
+    expect(field).toContain(
+      ".el-input-number.el-input-number--small.is-controls-right .el-input-number__decrease",
+    )
+    expect(field).not.toMatch(above)
+  })
+})
 
 describe("parts of Element Plus", () => {
   const folders = partFolders()

@@ -692,7 +692,7 @@ export default {
     "chat.row.compactAway": "컴퓨터 연결이 끊겼을 때 컨텍스트를 압축하는 중이었습니다",
     "chat.row.compactSkipped": "압축을 건너뜀",
     "chat.row.memoryKept": "메모리는 그대로 유지",
-    "chat.row.compactIdle": "자리를 비운 사이, 모델의 캐시가 끝나기 전에",
+    "chat.row.compactIdle": "자리를 비운 동안, 모델의 캐시가 만료되기 전에",
     "chat.row.compactBy": "작성: {model}",
     "chat.row.compactInstead": "{failed} 실패({error}), {model}이(가) 요약을 작성함",
     "chat.row.compactModelFailed": "{failed} 실패({error})",

@@ -45,8 +45,8 @@ HOLDERS: Table = {
 }
 WORDS: Table = {
     OPEN_IN: (
-        "開在{name}",
-        "开在{name}",
+        "在{name}開著",
+        "在{name}里开着",
         "{name}で開いています",
         "{name}에서 열려 있음",
         "offen in {name}",

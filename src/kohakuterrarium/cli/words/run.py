@@ -298,7 +298,7 @@ WORDS: dict[str, tuple[str, ...]] = {
         "Du sprichst mit {name} (/exit zum Verlassen). Das ganze Team zeigt: {command}",
     ),
     "KT at {url} runs this session already, so the work is done there.": (
-        "這個對話已經在 {url} 的 KT 執行，工作就交給它做。",
+        "這個工作階段已經在 {url} 的 KT 執行，工作就交給它做。",
         "这个会话已经在 {url} 的 KT 运行，工作就交给它做。",
         "このセッションは {url} の KT ですでに動いているので、作業はそちらで行われます。",
         "이 세션은 이미 {url}의 KT에서 실행 중이라 작업은 그쪽에서 합니다.",
