@@ -10,7 +10,9 @@ const isOn = (block) => block !== false && block?.enabled !== false
 const triggerFacts = (one) => {
   const given = { ...one, ...(one.options || {}) }
   const { interval, channel } = given
-  const times = SCHEDULE.filter((key) => given[key] != null).map((key) => [key, given[key]])
+  const times = [...SCHEDULE, "days"]
+    .filter((key) => given[key] != null)
+    .map((key) => [key, given[key]])
   return {
     type: one.type || "",
     name: one.name || "",

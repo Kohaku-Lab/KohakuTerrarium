@@ -1,5 +1,6 @@
 """The operations of a manager behind one call."""
 
+from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.specs import TOOL_SPECS
@@ -7,6 +8,7 @@ from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change.change import change
+from kohakuterrarium.studio.manage.changed.projects import Changed, projects_changed
 from kohakuterrarium.studio.manage.look import glance, look
 from kohakuterrarium.studio.manage.point.point import point
 from kohakuterrarium.studio.manage.record.entries import named_session
@@ -59,6 +61,10 @@ class Manage:
     async def glance(self, caller: Caller, since: float) -> tuple[str, str]:
         """What runs, and which saved sessions something happened in after ``since``."""
         return await glance(self._service, self.reach, caller, since)
+
+    async def changed(self, first: Collection[str], since: float) -> Changed:
+        """What was committed and written in the projects after ``since``."""
+        return await projects_changed(self._service, self.reach, first, since)
 
     async def _run(
         self,

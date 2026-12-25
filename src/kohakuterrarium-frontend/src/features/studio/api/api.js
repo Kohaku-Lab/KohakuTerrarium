@@ -109,6 +109,8 @@ const raised = (name, step = "") => `/raise/creatures/${encodeURIComponent(name)
 export const raiseAPI = {
   /** Make an empty creature for the keeper to fill: `{name}`. */
   begin: () => run(http.post("/raise/creatures")),
+  /** Which creatures wait for the user or are at work: `{name: "asks" | "busy"}`. */
+  marks: () => run(http.get("/raise/creatures")),
   /** `{files, trial, keeper}`, or `{moved_to}` after it got another name. */
   look: (name) => run(http.get(raised(name))),
   open: (name, kind) =>

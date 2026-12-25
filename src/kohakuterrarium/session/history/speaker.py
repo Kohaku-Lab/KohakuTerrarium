@@ -27,7 +27,7 @@ _FROM = re.compile(
     r"(?:, an agent outside KT)?\](?:\s+|$)"
 )
 _EVENT = re.compile(
-    r"\s*\[(?:(?:Sub-agent|Tool) [^\]\n]*|trigger fired: [^\]\n]*|drive_\w+|timer|idle"
+    r"\s*\[(?:(?:Sub-agent|Tool|Trigger) [^\]\n]*|trigger fired: [^\]\n]*|drive_\w+|timer|idle"
     r"|context_update|channel_message|creature_output|monitor|startup"
     r"|The server restarted while [^\]\n]*)\](?:\s+|$)"
 )

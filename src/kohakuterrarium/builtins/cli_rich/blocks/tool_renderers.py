@@ -19,7 +19,10 @@ from rich.console import Group, RenderableType
 from rich.syntax import Syntax
 from rich.text import Text
 
-from kohakuterrarium.builtins.cli_rich.blocks.diff import render_unified_diff
+from kohakuterrarium.builtins.cli_rich.blocks.diff import (
+    more_lines,
+    render_unified_diff,
+)
 
 # The path, which may begin with a drive, the line number and the text.
 _GREP_LINE = re.compile(r"(?:((?:[A-Za-z]:)?[^:]+):)?(\d+):(.*)")
@@ -47,7 +50,7 @@ def _append_truncation_notice(
 ) -> RenderableType:
     if overflow <= 0:
         return rendered
-    return Group(rendered, Text(f"  … ({overflow} more lines)", style="dim"))
+    return Group(rendered, Text("  " + more_lines(overflow), style="dim"))
 
 
 def _render_syntax(body: str, lexer: str) -> RenderableType:

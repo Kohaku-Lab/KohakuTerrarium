@@ -86,6 +86,7 @@ import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
+import { useQuiet } from "@/features/chat/column/useQuiet"
 import { SenderFiles, fileScope, provideConversationFiles, withSenderFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { creatureOfTab, creatureState, creatureStatus } from "@/features/session/model/creatures"
@@ -198,6 +199,10 @@ const outage = useOutage(
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
 const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!waitingBelow.value.length && (runningJobs.value > 0 || streaming.value))))
+const quiet = useQuiet(
+  () => streaming.value,
+  () => viewport.tailSignature.value,
+)
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   if (outage.line.value) return outage.line.value
@@ -207,6 +212,7 @@ const processingLabel = computed(() => {
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
+  if (streaming.value && quiet.value) return it("chat.processingStreamingFor", { n: quiet.value })
   if (streaming.value) return it("chat.processingStreaming")
   if (n) return it("chat.processingWaitingBg", { n })
   return it("chat.processing")

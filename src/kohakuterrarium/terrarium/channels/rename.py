@@ -10,9 +10,18 @@ from kohakuterrarium.terrarium.graph.topology import rename_channel
 
 
 def rename_live_channel(
-    engine: Any, graph_id: str, old: str, new: str, *, persist: bool = True
+    engine: Any,
+    graph_id: str,
+    old: str,
+    new: str,
+    *,
+    persist: bool = True,
+    across: bool = False,
 ) -> str:
-    """Rename topology, delivery state, and history metadata synchronously."""
+    """Rename topology, delivery state, and history metadata synchronously.
+
+    With ``across`` the caller renames the channel on every machine that has it.
+    """
     new = new.strip()
     if not new or len(new) > 64 or ":" in new:
         raise ValueError("Channel name must contain 1–64 characters and no ':'")
@@ -28,7 +37,7 @@ def rename_live_channel(
         for attr in ("_subs", "_my_subs")
         if isinstance(mapping := getattr(broadcast, attr, None), dict)
     ]
-    if any(
+    if not across and any(
         peers
         for mapping in peer_maps
         for (gid, _), peers in mapping.items()
@@ -130,6 +139,8 @@ def rename_live_channel(
         for mapping in peer_maps:
             if (graph_id, old) in mapping:
                 mapping[graph_id, new] = mapping.pop((graph_id, old))
+        if broadcast is not None:
+            broadcast.channel_renamed(graph_id, old, new)
         for store, records in stores:
             store.meta["channel_renames"] = [
                 *records,
@@ -168,6 +179,8 @@ def rename_live_channel(
             names[:] = backup
         for obj, attr, value, _ in attributes:
             setattr(obj, attr, value)
+        if broadcast is not None:
+            broadcast.channel_renamed(graph_id, new, old)
         for store, records in stores:
             store.meta["channel_renames"] = records
         if persist:

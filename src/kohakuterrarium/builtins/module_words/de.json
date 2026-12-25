@@ -254,5 +254,7 @@
   "settings.moduleValue.shell": "Shell",
   "settings.moduleValue.transparent": "Transparent",
   "settings.moduleValue.webp": "WebP",
-  "settings.moduleValue.workspace": "Nur Arbeitsbereich"
+  "settings.moduleValue.workspace": "Nur Arbeitsbereich",
+  "settings.moduleField.gif.label": "Bewegte Bilder",
+  "settings.moduleField.gif.doc": "Die Kreatur darf ein GIF verlangen. Der Dienst muss das können."
 }

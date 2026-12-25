@@ -56,6 +56,7 @@ from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-export
     of_team,
     keep_suggested_name,
     mark_name_chosen,
+    name_team,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -621,9 +622,11 @@ async def _rename_session_now(
             session_id=session_id,
             name=name,
         )
+        await name_team(service, session_id, name)
         return Session(**renamed)
     await learn_start(service, session_id)
     await rename_remote_session(service, session_id, name)
+    await name_team(service, session_id, name)
     return get_session(service, session_id)
 
 

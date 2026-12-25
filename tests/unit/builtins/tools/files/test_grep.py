@@ -148,7 +148,7 @@ async def test_directory_cap_and_filters_preserve_results(tmp_path):
         context=_context(tmp_path),
     )
     assert "ignored.txt:1: MATCH" in complete.output
-    assert complete.output.endswith("(7 matches in 3 files)")
+    assert complete.output.endswith("(7 matches in 3 of 3 files)")
 
 
 @pytest.mark.parametrize("limit", [0, -1, "bad", None, 1.5, True, float("inf")])
