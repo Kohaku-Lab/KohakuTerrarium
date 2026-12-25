@@ -169,8 +169,9 @@ class Trial:
         return running, state[:1500]
 
     async def server_starts_at_login(self):
+        before = set(AGENTS.glob("*.plist"))
         self.kt("serve", "at-login", "on", "--port", str(SERVER_PORT))
-        (entry,) = AGENTS.glob("*.plist")
+        (entry,) = set(AGENTS.glob("*.plist")) - before
         order = plistlib.loads(entry.read_bytes())
         me = f"gui/{os.getuid()}"
         said("launchctl", "bootstrap", me, entry)
@@ -189,8 +190,8 @@ class Trial:
         self.kt("serve", "stop", check=False)
         said("launchctl", "bootout", f"{me}/{entry.stem}", check=False)
         off = self.kt("serve", "at-login", "off")
-        assert not list(AGENTS.glob("*.plist")), list(AGENTS.iterdir())
-        return order, answer, status, off
+        assert set(AGENTS.glob("*.plist")) == before, list(AGENTS.iterdir())
+        return order, answer, status, off, sorted(before)
 
     async def is_removed(self):
         """What stays after the command, and after the app went to the Trash."""
