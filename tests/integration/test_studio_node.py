@@ -112,7 +112,7 @@ class _Script:
 
     def _plain(self, answer) -> str:
         """The answer without what differs between any two runs: ids, times, folders."""
-        text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
+        text = json.dumps(_in_order(answer), default=str, ensure_ascii=False)
         spellings = (str(self.root), file_key(self.root), self.root.as_posix())
         for spelling in spellings:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
@@ -124,6 +124,20 @@ class _Script:
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
         return re.sub(r"(?<![0-9a-z])[0-9a-f]{8,}(?![0-9a-z])", "<id>", text)
+
+
+def _in_order(answer):
+    """``answer`` with its keys sorted, those that hold a random id by what they name."""
+    if isinstance(answer, (list, tuple)):
+        return [_in_order(one) for one in answer]
+    if not isinstance(answer, dict):
+        return answer
+
+    def place(entry):
+        key = re.sub(r"[0-9a-f]{8,}", "", str(entry[0]))
+        return key, json.dumps(entry[1], default=str) if key != str(entry[0]) else ""
+
+    return dict(sorted(((k, _in_order(v)) for k, v in answer.items()), key=place))
 
 
 async def _live_a_session(script: _Script, engine: Terrarium) -> None:
@@ -418,6 +432,19 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert made == {"created": "plan"}
     await ask("group.change", change="delete_channel", args=plan)
     assert "plan" not in engine.get_graph(part["graph_id"]).channels
+    # What a team says in its room, and what it settled there.
+    room = {"graphs": [part["graph_id"]], "room": "talk"}
+    sent = await script.service.send_channel_message(
+        part["graph_id"], "talk", "Blue tiles", sender="human"
+    )
+    said = sent.message_id
+    assert await ask("rooms.decide", **room, message_id=said, decided=True)
+    assert [m["message_id"] for m in await ask("rooms.decisions", **room)] == [said]
+    found = await ask("rooms.find", **room, words="tiles", limit=5)
+    assert [m["message_id"] for m in found["messages"]] == [said]
+    await ask("rooms.read", **room, message_id=said)
+    states = await ask("rooms.states")
+    assert states[part["graph_id"]]["talk"]["decisions"] == 1
     # A creator on another machine, then again none.
     await ask(
         "group.change",
@@ -488,14 +515,16 @@ async def _raise_creatures(
     await ask("raising.before", at=at)
     await ask("raising.open", at=at, kind="trial")
     keeper = (await ask("raising.open", at=at, kind="keeper"))["keeper"]
-    assert [t async for t in script.service.chat(keeper["creature_id"], "Hi")]
+    prompt = folder / "prompts" / "system.md"
+    before = prompt.read_text(encoding="utf-8")
+    async for _ in script.service.chat(keeper["creature_id"], "Hi"):
+        prompt.write_text("You are a bird.", encoding="utf-8")
     look = "raising.look", {"at": at}
     while (await script.service.node_call(*look, node=script.node()))["keeper"]["busy"]:
         await asyncio.sleep(0.01)
-    prompt = folder / "prompts" / "system.md"
-    before = prompt.read_text(encoding="utf-8")
-    prompt.write_text("You are a bird.", encoding="utf-8")
     assert await ask("raising.before", at=at)
+    marks = await ask("raising.marks", creatures=str(folder.parent))
+    assert folder.name not in marks
     await ask("raising.restore", at=at, files=["prompts/system.md"])
     assert prompt.read_text(encoding="utf-8") == before
     elsewhere = str(script.root / "elsewhere")

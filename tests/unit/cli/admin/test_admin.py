@@ -142,7 +142,7 @@ def test_after_a_reset_only_the_new_password_opens_the_account(
     with connection() as conn:
         assert verify_user_password(conn, "alice", "old")
     assert kt("users", "reset-password", "alice") == 0
-    assert "1 active session" in capsys.readouterr().out
+    assert "on one device" in capsys.readouterr().out
     with connection() as conn:
         assert verify_user_password(conn, "alice", "old") is None
         assert verify_user_password(conn, "alice", "new").id == alice.id

@@ -6,6 +6,7 @@ their sessions this machine has mirrored files.
 """
 
 import asyncio
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -14,7 +15,7 @@ from weakref import WeakKeyDictionary
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
-from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.terrarium.multi_node.own.directory import KnownGraph, OwnDirectory
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -23,8 +24,10 @@ logger = get_logger(__name__)
 
 operations.load()
 
-# How long a list waits for a node process whose sessions it knows, and otherwise.
+# How long a list waits for a node process whose sessions it knows, for one that reported
+# a change of them, and otherwise.
 KNOWN_SECONDS = 0.02
+CHANGED_SECONDS = 0.5
 NEW_SECONDS = 3.0
 
 
@@ -78,6 +81,20 @@ class _LastFacts:
 
     facts: dict[str, dict[str, Any]] = field(default_factory=dict)
     asking: asyncio.Task | None = None
+    # What it had reported of each session when that question was asked, and the
+    # reports that a list has waited for.
+    asked_with: dict[str, KnownGraph] = field(default_factory=dict)
+    waited_for: dict[str, KnownGraph] = field(default_factory=dict)
+
+    def ask(self, service: Any, node: str, reported: dict[str, KnownGraph]) -> None:
+        self.asked_with = reported
+        self.asking = asyncio.create_task(_ask_for_facts(service, node, self))
+
+
+def _same(some: dict[str, KnownGraph], others: dict[str, KnownGraph]) -> bool:
+    return some.keys() == others.keys() and all(
+        others[one] is graph for one, graph in some.items()
+    )
 
 
 _last_facts: WeakKeyDictionary[Any, _LastFacts] = WeakKeyDictionary()
@@ -87,7 +104,7 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     """``sessions.live_facts`` of that node; nothing when there is none.
 
     A node process that is busy, starts again or is stopped holds up no list: then it
-    is what it said last.
+    is what it said last. It gets a little longer once for each change it reports.
     """
     node = files_node(service)
     if node is None:
@@ -96,13 +113,26 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     if directory is None:
         return await service.node_call("sessions.live_facts", node=node)
     last = _last_facts.setdefault(service, _LastFacts())
-    known = directory.graphs.keys() <= last.facts.keys()
+    reported = dict(directory.graphs)
+    known = reported.keys() <= last.facts.keys()
+    changed = not _same(last.waited_for, reported)
     if last.asking is None or last.asking.done():
-        last.asking = asyncio.create_task(_ask_for_facts(service, node, last))
-    elif known:
+        last.ask(service, node, reported)
+    elif known and not changed:
         # It has not answered the last one who asked.
         return last.facts
-    await asyncio.wait({last.asking}, timeout=KNOWN_SECONDS if known else NEW_SECONDS)
+    if not known:
+        patience = NEW_SECONDS
+    else:
+        patience = CHANGED_SECONDS if changed else KNOWN_SECONDS
+    until = time.monotonic() + patience
+    await asyncio.wait({last.asking}, timeout=patience)
+    if changed:
+        if last.asking.done() and not _same(last.asked_with, reported):
+            # That question was asked before the change.
+            last.ask(service, node, reported)
+        await asyncio.wait({last.asking}, timeout=max(0.0, until - time.monotonic()))
+        last.waited_for = reported
     missing = directory.graphs.keys() - last.facts.keys()
     return {**last.facts, **{one: _reported(directory, one) for one in missing}}
 

@@ -48,19 +48,22 @@ async def team_of(service: Any, *, session_id: str, workspace: str) -> dict[str,
     """What its team would be saved as: ``name`` and whether it is ``there`` already.
 
     A team that was saved in the workspace before, or started from a recipe there, has
-    the name of that one.
+    the name of that one; any other the name the user or its recipe gave it, or one of
+    what was said.
     """
     store, manifest = _session(service, session_id)
     teams = Path(workspace) / "terrariums"
     started = str((meta_for(service.engine).get(session_id) or {}).get("config_path"))
-    saved = str((await store.run(store.load_meta)).get(SAVED_AS) or "")
+    meta = await store.run(store.load_meta)
+    saved = str(meta.get(SAVED_AS) or "")
     for source in map(Path, (saved, started)):
         folder = source.parent if source.suffix in (".yaml", ".yml") else source
         if folder.parent == teams and (folder / RECIPE).is_file():
             name = folder.name
             break
     else:
-        name = _as_folder(await store.run(title_in, store) or "team")
+        given = str(meta.get("name") or meta.get("terrarium_name") or "")
+        name = _as_folder(given or await store.run(title_in, store))
     return {
         "name": name,
         "there": (teams / name / RECIPE).is_file(),

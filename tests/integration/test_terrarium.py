@@ -117,6 +117,7 @@ from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 pytestmark = pytest.mark.timeout(60)
+MODULE_TYPES = {"plugin", "native_tool", "tool", "subagent"}
 
 _PICTURE = (
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
@@ -516,7 +517,7 @@ class TestTerrariumIntegration:
         # ``list_modules`` returns only known module types; every engine
         # tool (``send_channel`` / ``group_send``) is a ``tool`` with its origin.
         alice_modules = await service.list_modules("alice")
-        assert {m["type"] for m in alice_modules} <= {"plugin", "native_tool", "tool"}
+        assert {m["type"] for m in alice_modules} <= MODULE_TYPES
         alice_tools = {m["name"]: m for m in alice_modules if m["type"] == "tool"}
         assert alice_tools["send_channel"]["origin"]["label"] == "builtin"
         assert alice_tools["send_channel"]["enabled"] is True
@@ -941,7 +942,7 @@ class TestTerrariumIntegration:
             context=ctx,
         )
         assert bad_target.error is not None
-        assert "not a creature in caller" in bad_target.error
+        assert "there is no creature 'ghost_creature'" in bad_target.error
         # unwire a channel not in the graph is rejected.
         bad_unwire = await GroupChannelTool()._execute(
             {
@@ -2266,7 +2267,7 @@ class TestTerrariumIntegration:
         assert "sandbox" in plugin_names
         assert "budget" in plugin_names
         modules = await service.list_modules("scout")
-        assert {m["type"] for m in modules} <= {"plugin", "native_tool", "tool"}
+        assert {m["type"] for m in modules} <= MODULE_TYPES
         # toggle a real built-in plugin on, then back off — the enabled
         # flag is the observable side effect.
         toggled_on = await service.toggle_plugin("scout", "budget", True)

@@ -16,6 +16,8 @@ from kohakuterrarium.core.trigger_manager import (
     TriggerManager,
 )
 from kohakuterrarium.modules.trigger.base import BaseTrigger
+from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.session.history.speaker import said_in
 from tests.helpers.waiting import wait_until
 
 # ── stub triggers ─────────────────────────────────────────────────
@@ -130,6 +132,17 @@ class TestPosting:
         assert not queue.turn_end.done()
         await m.stop_all()
 
+    async def test_a_prompt_that_fired_is_not_taken_for_the_user(self):
+        fired = []
+        m = TriggerManager(_refuse, post_event=fired.append)
+        await m.add(TimerTrigger(0.01, prompt="Look at the build"), trigger_id="t1")
+        await wait_until(lambda: len(fired) >= 2)
+        await m.stop_all()
+        for event in fired[:2]:
+            said = said_in(event.prompt_override)
+            assert "t1" in event.prompt_override
+            assert not said.by_user and said.text == "Look at the build"
+
     async def test_a_paced_trigger_waits_for_its_turn(self):
         queue = _Queue()
         m = TriggerManager(_refuse, post_event=queue.post)
@@ -239,10 +252,7 @@ class TestEventLoop:
         tid = await mgr.add(t)
         await t.queue.put(None)
         await t.queue.put(TriggerEvent(type="timer", content="real"))
-        for _ in range(50):
-            if mgr._collected:
-                break
-            await asyncio.sleep(0.01)
+        await wait_until(lambda: mgr._collected)
         # Only the real event made it.
         assert len(mgr._collected) == 1
         await mgr.remove(tid)

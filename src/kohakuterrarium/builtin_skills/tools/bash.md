@@ -27,8 +27,6 @@ Runs a command and returns its combined output and exit status.
 - Without `timeout`, a command moves there by itself after 60 seconds. (In a
   sub-agent it ends.)
 - A command has no input. Answer in the command: `npm init -y`, `echo y | …`.
-- The `bash`, `write`, `edit` and `multi_edit` calls of one answer run in the order
-  they are written. What runs in the background holds back no other call.
 - Of more than 32 KB of output you get both ends and the file with all of it.
 
 ## Reference

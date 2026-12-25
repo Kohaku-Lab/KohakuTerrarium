@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from fastapi import HTTPException
 
 from kohakuterrarium.errors import KTError, NotFoundError, error_text
+from kohakuterrarium.packages.installed.at_fault import with_package
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -14,14 +15,15 @@ logger = get_logger(__name__)
 @contextmanager
 def reasons_told() -> Iterator[None]:
     """Answer an error that has no answer of its own, as one of a package's code, with
-    what it says."""
+    what it says and the name of the package."""
     try:
         yield
     except (HTTPException, KTError, OSError):
         raise
     except Exception as error:
         logger.error("Start failed", error=str(error), exc_info=True)
-        raise HTTPException(500, error_text(error) or type(error).__name__) from error
+        said = with_package(error, error_text(error) or type(error).__name__)
+        raise HTTPException(500, said) from error
 
 
 @contextmanager

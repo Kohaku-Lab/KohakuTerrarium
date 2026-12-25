@@ -450,7 +450,7 @@ subagents:
 各类型常见选项：
 
 - `timer`：`interval` (秒，默认 `60`)、`immediate` (bool，默认 `false`)。
-- `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜算起）三者择一。
+- `schedule`：`daily_at`（`"HH:MM"`，24 小时制）、`hourly_at`（第几分，`0` 到 `59`）、`every_minutes`（`1` 到 `1440`，从午夜算起）三者择一。三种都可以加上 `days`（可选）：星期（`mon` 到 `sun`）、日期（`1` 到 `31`）和 `last` 的列表，列表里的每一天都触发；不写就是每天。当月没有的日期，算作当月最后一天。
 - `context`：上下文改变时触发，会等 `debounce_ms`（int，默认 `100`）毫秒没有新的变化才触发。
 - `channel`：`channel` (名称)、`filter_sender` (选用)。
 
@@ -1047,7 +1047,7 @@ presets:
 
 `subagent_models` 让用户不用修改上游生物包，就能设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户设置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 设置上的具体 selector 仍然优先；没有命中时继承父 LLM。此映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示正规化 profile selector，缺少时 fallback 到 raw model id。
 
-`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、派生的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在派生时读取，修改只影响之后的派生。
+`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`，空的不列。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、派生的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在派生时读取，修改只影响之后的派生。
 
 ### 为单一生物覆盖模型设置
 

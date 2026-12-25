@@ -57,18 +57,13 @@ class SkillPathScanner:
         matched = [s for s in matched if not s.invocation_blocked]
         if not matched:
             return ""
-        lines = ["## Skill Context", ""]
-        lines.append(
-            "The current working directory contains files matched by "
-            "these skills' `paths` filters. Consider invoking the "
-            "relevant one with the `skill` tool if your task matches."
+        names = "; ".join(
+            f"`{skill.name}` ({', '.join(skill.paths)})" for skill in matched
         )
-        for skill in matched:
-            patterns = ", ".join(f"`{p}`" for p in skill.paths)
-            desc_lines = (skill.description or "").splitlines()
-            desc = desc_lines[0][:200] if desc_lines else ""
-            lines.append(f"- **{skill.name}** — matches {patterns}. {desc}")
-        return "\n".join(lines)
+        return (
+            f"[Skills for files of the working folder: {names}. Load the one that "
+            "fits the task with `skill`.]"
+        )
 
     def _scan(self, cwd: Path) -> list[str]:
         if not cwd.exists() or not cwd.is_dir():

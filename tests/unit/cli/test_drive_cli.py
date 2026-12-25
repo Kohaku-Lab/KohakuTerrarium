@@ -160,8 +160,8 @@ def test_what_the_settings_say_is_what_a_run_starts_with(kt, tmp_path, monkeypat
     assert settings.load_settings().runtime.max_active_per_creature == 4
     assert "generic" in kt("config", "drive", "registrations")[1]
     said = kt("config", "drive", "apply")[1]
-    assert "restart_required" in said and "generic" in said
+    assert "when it starts again" in said and "generic" in said
     change("enabled", "false")
     said = kt("config", "drive", "apply")[1]
-    assert "restart_required" in said and "generic" not in said
+    assert "Drives are off" in said and "generic" not in said
     assert drives() is None

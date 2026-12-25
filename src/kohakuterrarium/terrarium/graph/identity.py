@@ -6,7 +6,7 @@ views without consulting providers, UI state, remote nodes, or global name
 fallbacks.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -92,10 +92,18 @@ class TargetNotFoundError(GraphIdentityError):
 
     code = "target_not_found"
 
-    def __init__(self, caller_id: str, target: str, graph_id: str) -> None:
+    def __init__(
+        self,
+        caller_id: str,
+        target: str,
+        graph_id: str,
+        members: Iterable[str] = (),
+    ) -> None:
+        there = (
+            f"; its members are: {', '.join(named)}" if (named := [*members]) else ""
+        )
         super().__init__(
-            f"target {target!r} is not a creature in caller {caller_id!r}'s "
-            f"graph {graph_id!r}",
+            f"there is no creature {target!r} in the group{there}",
             caller_id=caller_id,
             target=target,
             graph_id=graph_id,
@@ -221,7 +229,8 @@ def resolve_local_graph_target(
             if target in getattr(creature, "former_ids", ())
         )
     if not candidate_ids:
-        raise TargetNotFoundError(caller_id, target, graph_id)
+        names = [creature.name for creature in members.values()]
+        raise TargetNotFoundError(caller_id, target, graph_id, names)
     if len(candidate_ids) > 1:
         raise AmbiguousTargetError(caller_id, target, graph_id, candidate_ids)
     return ResolvedGraphTarget(

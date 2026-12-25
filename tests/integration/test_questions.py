@@ -446,15 +446,21 @@ async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
     question = await talk.asked("Ship it?")
     await talk.rests()
     name = question.id.split("-")[0]
-    talk.llm.script[2:] = ScriptedLLM([_ask(id=name, close="ship it"), "Fine."]).script
+    talk.llm.script[2:] = ScriptedLLM(
+        ["When?", _ask(id=name, close="ship it"), "Fine."]
+    ).script
+    await talk.say("hm")
+    await talk.hears("When?")
+    assert f"Your question {name}" in str(talk.llm.call_log[2])
+    await talk.rests()
     await talk.say("OK")
     await talk.hears("Fine.")
-    assert f"Your question {name}" in str(talk.llm.call_log[2])
+    assert str(talk.llm.call_log[3]).count(f"Your question {name}") == 1
     assert talk.questions() == []
     await talk.rests()
 
     # A bare no starts no turn; the creature reads it with the next message.
-    talk.llm.script[4:] = ScriptedLLM(
+    talk.llm.script[5:] = ScriptedLLM(
         [_ask(title="Print it?"), "Asked.", "I see.", _ask(title="Bind it?"), "Asked."]
     ).script
     await talk.say("go on")

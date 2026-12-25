@@ -48,7 +48,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "type": "object",
             "properties": {
                 "task": _text("All it needs to know; it sees nothing of yours."),
-                "title": _text("For the lists of the user."),
+                "title": _text("For the user's lists."),
                 "with": _text(
                     "Creature or team from kt_look at='catalog', or a saved session. "
                     "Empty: one with files and commands."
@@ -93,8 +93,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_change",
         "description": (
-            "Change a session or its graph. Use it when work must stop or its shape "
-            "must change. Arguments per action: info('gems:change')."
+            "Change a session or its graph. Use it when work must stop or change "
+            "shape. Arguments per action: info('gems:change')."
         ),
         "parameters": {
             "type": "object",
@@ -124,7 +124,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         "name": "kt_set",
         "description": (
             "Change a setting of KT, install or remove a package, add an MCP server. "
-            "Use it when the user asks for that."
+            "Use it when the user asks."
         ),
         "parameters": {
             "type": "object",
@@ -181,8 +181,9 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 "session": _text("Session that works on it; you hear from it."),
                 "wake": _text(
                     "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "
-                    "'weekdays 08:30', 'weekly mon 08:30', 'none'. Without item and "
-                    "what: your own next time; note says what for."
+                    "'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 09:00', "
+                    "'none'. Without item and what: your own next time; note says "
+                    "what for."
                 ),
                 "figure": _text("Act of your figure until you wake again, or 'none'."),
             },

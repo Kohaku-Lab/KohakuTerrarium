@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.overlay_render import (
     render_drive_overlay,
 )
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,
     DriveConflictError,
@@ -46,7 +47,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 SCOPES: list[tuple[str, str]] = [
-    ("mine", "assigned to me"),
+    ("mine", "of this creature"),
     ("graph", "whole graph"),
 ]
 
@@ -54,8 +55,8 @@ SCOPES: list[tuple[str, str]] = [
 _STATUS_FILTERS: list[tuple[str, frozenset[str] | None]] = [
     ("all", None),
     ("active", frozenset({"active", "waiting"})),
-    ("attention", frozenset({"blocked", "paused"})),
-    ("terminal", frozenset(TERMINAL_STATUSES)),
+    ("needs you", frozenset({"blocked", "paused"})),
+    ("over", frozenset(TERMINAL_STATUSES)),
 ]
 
 
@@ -148,7 +149,7 @@ class DriveOverlay:
     def _cycle_creature(self) -> None:
         members = [m[0] for m in self._graph_members()]
         if len(members) < 2:
-            self._flash = "no other creature in this graph"
+            self._flash = say("There is no other creature in this graph.")
             self._on_invalidate()
             return
         current = self.current_creature()
@@ -199,7 +200,7 @@ class DriveOverlay:
         if service is None:
             self._views = []
             self._rows = []
-            self._error = "Drive runtime is not available in this context."
+            self._error = say("this session has no drive runtime")
             self._on_invalidate()
             return
         self._loading = True
@@ -234,7 +235,7 @@ class DriveOverlay:
             self._error = _error_text(exc)
         except Exception as exc:  # pragma: no cover - defensive service wiring
             logger.warning("drive overlay reload failed", error=str(exc))
-            self._error = f"drive error: {exc}"
+            self._error = say("drive: {why}", why=exc)
         finally:
             self._loading = False
             self._on_invalidate()
@@ -272,7 +273,7 @@ class DriveOverlay:
             self._detail_view = None
             self._detail_row = None
             self._detail_progress = []
-            self._error = "Drive no longer exists."
+            self._error = say("this drive no longer exists")
             return
         self._detail_view = view
         self._detail_row = project_view(view)
@@ -399,13 +400,13 @@ class DriveOverlay:
                 spec=spec,
                 assignee_creature_id=creature_id,
             )
-            view = await service.create_drive(
+            await service.create_drive(
                 request, graph_id=graph_id, actor=actor, operator=self._is_operator
             )
-            self._flash = f"drive created: {view.record.drive_id} (manual autonomy)"
+            self._flash = say("new drive: {objective}", objective=objective)
             await self.reload()
         except GoalSpecError as exc:
-            self._error = f"invalid goal: {exc}"
+            self._error = say("invalid goal: {error}", error=exc)
             self._on_invalidate()
         except DriveError as exc:
             self._error = _error_text(exc)
@@ -428,7 +429,9 @@ class DriveOverlay:
         if action is None:
             return True
         if not self._action_enabled(action):
-            self._flash = f"{action['label']}: not available for this Drive"
+            self._flash = say(
+                "{action}: not possible for this drive now", action=say(action["label"])
+            )
             return True
         if action["id"] == "progress":
             self.mode = "progress"
@@ -490,7 +493,7 @@ class DriveOverlay:
                     actor=actor,
                     is_privileged=self._is_operator,
                 )
-            self._flash = f"{action['label']} applied to {record.drive_id}"
+            self._flash = f"✓ {say(action['label'])} · {record.title}"
             await self.reload()
         except DriveError as exc:
             self._error = _error_text(exc)
@@ -515,7 +518,7 @@ class DriveOverlay:
                 actor=actor,
                 is_privileged=self._is_operator,
             )
-            self._flash = "progress recorded"
+            self._flash = say("drive: progress recorded")
             await self.reload()
         except DriveError as exc:
             self._error = _error_text(exc)
@@ -582,16 +585,24 @@ def _error_text(exc: DriveError) -> str:
     if isinstance(
         exc, (DriveRegistrationDisabledError, DriveRegistrationNotFoundError)
     ):
-        return "drives with a goal are not enabled; enable them in Drive settings"
+        return say(
+            "drives with a goal are not enabled on this terrarium; "
+            "enable them in Drive settings"
+        )
     if isinstance(exc, DriveBackpressureError):
-        return f"at the drive limit: {exc}; pause or cancel a live drive first"
+        return say(
+            "There are as many drives as allowed ({error}); pause or cancel one first.",
+            error=exc,
+        )
     if isinstance(exc, (DriveConflictError, DriveIdempotencyConflictError)):
-        return f"conflict: {exc}; refreshing"
+        return say(
+            "It changed meanwhile ({error}); this is the newest state.", error=exc
+        )
     if isinstance(exc, DrivePermissionError):
-        return f"permission denied: {exc}"
+        return say("permission denied: {error}", error=exc)
     if isinstance(exc, DriveNotFoundError):
-        return f"not found: {exc}"
-    return f"drive error: {exc}"
+        return say("no such drive: {name}", name=exc)
+    return say("drive: {why}", why=exc)
 
 
 __all__ = ["DriveOverlay", "SCOPES"]

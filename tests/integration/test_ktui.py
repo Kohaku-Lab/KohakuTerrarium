@@ -2271,17 +2271,8 @@ class TestKtuiWorkflow:
             await _until(lambda: channel.history[-1].content == "thank you", "it sent")
             assert channel.history[-1].reply_to == channel.history[-2].message_id
             app.inject({"key": "ctrl+up"}, {"key": "d"})
-            await _until(lambda: "✓ decision" in "\n".join(app.screen()), "the mark")
+            await _until(lambda: "not saved" in "\n".join(app.screen()), "why no mark")
             app.inject({"key": "esc"})
-            await _type(app, "/find")
-            await _until(lambda: "✓ you" in "\n".join(app.screen()), "the decision")
-            app.inject({"text": "kimi"})
-            await _until(
-                lambda: any("kimi" in r and "I do" in r for r in app.screen()),
-                "a message found by its writer",
-            )
-            app.inject({"key": "esc"}, {"key": "esc"})
-            await _until(lambda: "find in #" not in "\n".join(app.screen()), "closed")
 
             # every tab on a page or a form shows the control that has the keys now
             async def tab_shows(what: str, times: int) -> None:
@@ -3329,6 +3320,21 @@ async def _read_channel_back(app: App, shell: KtuiShell) -> None:
     assert mark not in screen()
     await _type(app, "Now I know.")
     await _until(lambda: "Now I know." in screen(), "a message sent there")
+    # what was decided in it, and what was said, is found again
+    app.inject({"key": "ctrl+up"}, {"key": "d"})
+    await _until(lambda: "✓ decision" in screen(), "the mark")
+    app.inject({"key": "esc"})
+    await _type(app, "/find")
+    await _until(lambda: "✓ you" in screen(), "the decision on the list")
+    app.inject({"text": "kimi 13."})
+    await _until(lambda: "✓ you" not in screen() and "Question 13." in screen(), "it")
+    app.inject({"key": "enter"})
+    await _until(
+        lambda: "Question 13." in screen() and "Now I know." not in screen(),
+        "the place of the message",
+    )
+    app.inject({"key": "ctrl+end"})
+    await _until(lambda: "Now I know." in screen(), "the end once more")
 
 
 async def test_a_long_session_opens_at_its_end_and_loads_what_is_older(

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
 vi.mock("@/platform/api/api", () => ({ runtimeGraphAPI: { snapshot: vi.fn() } }))
-vi.mock("@/platform/prefs/uiPrefs", () => ({
+vi.mock("@/platform/prefs/uiPrefs", async (original) => ({
+  ...(await original()),
   getHybridPrefSync: vi.fn(() => null),
   setHybridPref: vi.fn(),
   readLocalJsonPref: vi.fn(() => ({})),

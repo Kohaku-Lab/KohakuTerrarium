@@ -81,4 +81,4 @@ def test_a_built_in_provider_is_refused_without_a_question(monkeypatch, capsys):
 def test_an_unknown_provider_is_told(capsys):
     delete()
     assert delete() == 1
-    assert "Provider not found: acme" in capsys.readouterr().out
+    assert "no provider 'acme'" in capsys.readouterr().out
