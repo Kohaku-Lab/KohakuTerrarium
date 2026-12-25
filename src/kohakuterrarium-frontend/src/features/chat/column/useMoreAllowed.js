@@ -4,7 +4,7 @@ import { ElMessage } from "element-plus"
 import { terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 
-const NEWS = ["user", "assistant", "error", "trigger"]
+const NEWS = ["user", "assistant", "error"]
 
 /** Which ended turn of a conversation can go on beyond its limit (its row's id), and what has it go on. */
 export function useMoreAllowed({ messages, processing, sessionId, creature }) {

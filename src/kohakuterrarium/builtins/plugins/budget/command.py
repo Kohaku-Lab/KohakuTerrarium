@@ -22,6 +22,10 @@ class MoreCommand(BaseUserCommand):
         say = Say.to(context)
         if context.agent is not None and context.agent.allow_more():
             return UserCommandResult(output=say("The creature goes on."))
+        team = getattr(context.agent, "team_money", None)
+        if team is not None and (name := team.held_by()):
+            told = "The money limit of {name} is reached. Allow more there."
+            return UserCommandResult(output=say(told, name=name))
         return UserCommandResult(
             output=say("The money limit is not reached, so nothing was changed.")
         )

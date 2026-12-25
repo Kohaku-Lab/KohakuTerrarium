@@ -12,14 +12,12 @@ from typing import Any
 from kohakuterrarium.builtins.plugins.budget.command import MoreCommand
 from kohakuterrarium.builtins.plugins.budget.money import (
     default_uncounted,
-    dollars,
-    next_step,
-    reached,
     without_price,
 )
 from kohakuterrarium.core.budget import AlarmState, BudgetAxis, BudgetSet
 from kohakuterrarium.core.conversation.slips import beside_newest
-from kohakuterrarium.llm.cost import no_cost, paid_usd
+from kohakuterrarium.core.money_limit import dollars, next_step, reached
+from kohakuterrarium.llm.cost import add_cost, no_cost, paid_usd
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -78,10 +76,11 @@ class BudgetPlugin(BasePlugin):
                 "default": None,
                 "placeholder": '{"soft": 4, "hard": 5}',
                 "doc": (
-                    "US dollars that the session costs, sub-agents included: "
-                    "{soft: N, hard: M}. At soft the creature is reminded, at hard its "
-                    "turn ends and the user can let it go on. Tokens without a known "
-                    "price or paid by a subscription are not counted."
+                    "US dollars that the session costs, with its sub-agents and the "
+                    "creatures it spawned: {soft: N, hard: M}. At soft the creature is "
+                    "reminded, at hard the turns of all of them end and the user can "
+                    "let them go on. Tokens without a known price or paid by a "
+                    "subscription are not counted."
                 ),
             },
         }
@@ -112,7 +111,9 @@ class BudgetPlugin(BasePlugin):
         self._pending: list[tuple[str, AlarmState]] = []
         self._retained_axes: dict[str, BudgetAxis] = {}
         self._context: PluginContext | None = None
+        # What it cost with those below it, and the dollars of these alone.
         self._cost = no_cost()
+        self._team = 0.0
         # What the user allowed beyond the money limit ``_more_of``.
         self._more = 0.0
         self._more_of = _limits(self.options["cost_budget"])
@@ -179,6 +180,7 @@ class BudgetPlugin(BasePlugin):
             "axes": budgets.snapshot(),
             "hard_walled": budgets.is_hard_walled(),
             "uncounted": without_price(self._cost) if budgets.cost else [],
+            "team": self._team if budgets.cost else 0.0,
         }
 
     async def on_load(self, context: PluginContext) -> None:
@@ -203,7 +205,7 @@ class BudgetPlugin(BasePlugin):
         await self._count_money()
         self._tell_uncounted()
         axis = self._reached()
-        return reached(axis, self._more_of[1]) if axis is not None else None
+        return reached(axis, self._more_of[1], self._team) if axis is not None else None
 
     async def on_turn_end(self, event: Any, interrupted: bool) -> None:
         await self._count_money()
@@ -216,6 +218,12 @@ class BudgetPlugin(BasePlugin):
         self.refresh_options()
         self.ui_emit("state", self.ui_state())
         return True
+
+    def money_limit(self) -> dict[str, float] | None:
+        axis = self._budgets.cost if self._budgets is not None else None
+        if axis is None or axis.hard <= 0:
+            return None
+        return {"soft": axis.soft, "hard": axis.hard}
 
     def contribute_user_commands(self) -> dict[str, Any]:
         return {"more": MoreCommand()}
@@ -233,7 +241,10 @@ class BudgetPlugin(BasePlugin):
     async def _count_money(self) -> None:
         if self._context is None or self._budgets is None or self._budgets.cost is None:
             return
-        self._cost = await self._context.cost()
+        team = await self._context.team_cost()
+        cost = await self._context.cost()
+        add_cost(cost, team)
+        self._cost, self._team = cost, paid_usd(team)
         self._budgets.spend(paid_usd(self._cost))
         self._pending.extend(self._budgets.drain_alarms())
         self.ui_emit("state", self.ui_state())
@@ -422,13 +433,16 @@ def _axis_line(axis: BudgetAxis) -> str:
 
 
 def _money_line(axis: BudgetAxis) -> str:
-    what = "- US dollars this session costs, your sub-agents included"
+    what = (
+        "- US dollars this session costs, your sub-agents and the creatures you "
+        "spawned included"
+    )
     if axis.hard <= 0:
         return f"{what}: a reminder every ${dollars(axis.soft)}"
     reminder = f"a reminder at ${dollars(axis.soft)}, " if axis.soft > 0 else ""
     return (
-        f"{what}: {reminder}your turn ends at ${dollars(axis.hard)}, and only the user "
-        "can let you go on"
+        f"{what}: {reminder}the turns of all of you end at ${dollars(axis.hard)}, and "
+        "only the user can let you go on"
     )
 
 

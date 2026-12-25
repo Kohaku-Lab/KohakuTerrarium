@@ -232,7 +232,7 @@
   "settings.moduleField.syscall.label": "运行命令",
   "settings.moduleField.timeout_s.doc": "等你回答多久。留空表示一直等。",
   "settings.moduleField.timeout_s.label": "等待回答（秒）",
-  "settings.moduleField.cost_budget.doc": "这个会话可以花多少钱，含子代理，写成 {soft, hard}：到 soft 会提醒生物，到 hard 这一轮就结束，你可以让它继续。不知道价格的模型和订阅不计入。留空：没有上限。",
+  "settings.moduleField.cost_budget.doc": "这个会话可以花多少钱，含子代理和它生出的生物，写成 {soft, hard}：到 soft 会提醒生物，到 hard 它们的这一轮都会结束，你可以让它们继续。不知道价格的模型和订阅不计入。留空：没有上限。",
   "settings.moduleField.cost_budget.label": "金额（美元）",
   "settings.moduleField.tool_call_budget.doc": "以 {soft, hard} 设置工具调用的总次数；留空表示不限。",
   "settings.moduleField.tool_call_budget.label": "工具调用额度",

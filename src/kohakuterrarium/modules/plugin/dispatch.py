@@ -36,6 +36,7 @@ _RETURNS: dict[str, tuple[type, ...]] = {
     "standing": (str,),
     "gaps": (list, tuple),
     "allow_more": (bool,),
+    "money_limit": (dict,),
 }
 # The same by an attribute, where the type is of a layer above.
 _CARRIES = {

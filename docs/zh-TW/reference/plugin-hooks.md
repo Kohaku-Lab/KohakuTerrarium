@@ -139,6 +139,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理呼叫結束後（包含被拒絕的呼叫），在下一次請求模型之前。 | `None` 不改變任何東西；`StopTurn(reason)` 結束該輪：不再請求模型，使用者會看到 `Stopped: <reason>`，agent 等待下一個輸入。 |
 | `on_request` | `async on_request() -> StopTurn \| None` | 每次請求模型之前，子代理的也一樣；外部代理則在每一輪之前。 | `None` 放行；`StopTurn(reason)` 改為結束該輪，即使使用者寫了新的內容。 |
 | `allow_more` | `allow_more() -> bool` | 使用者讓生物超過結束該輪的上限繼續做。`StopTurn` 的 `parts` 裡有 `more` 時才會提供。 | 這個外掛有這樣的上限並且提高了，就回傳 `True`；生物接著做下去。 |
+| `money_limit` | `money_limit() -> dict \| None` | 每當這隻生物生出的生物要請求模型時，以及組成它的系統提示時。 | `{"hard": 美元, "soft": 美元}`，包含使用者提高的部分：這隻生物和它生出的合計到 `hard` 時，那些生物的這一輪也結束。沒有上限時回傳 `None`。 |
 
 `CallEnd` 與 `StopTurn` 來自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（呼叫被拒絕或無法啟動時為

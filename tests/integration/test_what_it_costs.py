@@ -222,6 +222,62 @@ async def test_a_session_stops_at_its_money_limit_until_the_user_allows_more(
             assert any(words in row for row in said)
 
 
+async def test_a_team_shares_the_limit_of_the_one_that_spawned_it(
+    bill, tmp_path, monkeypatch
+):
+    """Whoever is spawned must not be a way past the limit, and nobody is left behind."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "off")
+    config = _creature(tmp_path, "ann", plugins=[{"name": "budget", "options": {}}])
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        ann = await engine.add_creature(config, pwd=str(tmp_path))
+
+        async def spawn(name: str, parent, **more):
+            place = _creature(tmp_path, name)
+            graph, above = ann.graph_id, parent.creature_id
+            return await engine.add_creature(
+                place, pwd=str(tmp_path), graph=graph, parent_creature_id=above, **more
+            )
+
+        ben = await spawn("ben", ann)
+        cid = await spawn("cid", ben)
+        eva = await spawn("eva", ann, is_privileged=True)
+        assert (await ann.agent.run("hello")).ok
+        one = paid_usd(await ann.agent.whole_cost())
+        limit = {"cost_budget": {"hard": one * 2.5}}
+        ann.agent.plugins.set_plugin_options("budget", limit)
+
+        assert (await eva.agent.run("hello")).ok
+        assert (await ben.agent.run("hello")).ok
+        assert (await cid.agent.run("hello")).ok
+        assert len(bill.calls) == 4
+        # Three of them are above the limit, and that of the user's own is not in it.
+        for held in (ben, cid):
+            await held.agent.run("and now?")
+        assert len(bill.calls) == 4
+        assert (await eva.agent.run("and now?")).ok
+
+        # What is removed was paid all the same.
+        await engine.remove_creature(cid.creature_id)
+        team = paid_usd(await ann.agent.team_money.cost())
+        assert team == pytest.approx(2 * one, rel=0.1)
+        [file] = [ann.agent.session_store.path]
+
+    before = len(bill.calls)
+    async with Terrarium(session_dir=str(sessions)) as engine:
+        await engine.adopt_session(file)
+        team = {one.name: one.agent for one in engine.list_creatures()}
+        assert (await team["ann"].run("and now?")).status == "stopped"
+        assert len(bill.calls) == before
+        assert team["ann"].allow_more()
+        await wait_until(lambda: len(bill.calls) == before + 2, timeout=20)
+        for name in ("ann", "ben"):
+            await wait_until(lambda: not team[name].is_processing, timeout=20)
+            said = str(team[name].controller.conversation.to_messages())
+            assert "beyond it" in said
+
+
 def _service() -> FastAPI:
     """Draws pictures and makes vectors, and counts tokens for both."""
     app = FastAPI()

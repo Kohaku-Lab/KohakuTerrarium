@@ -560,6 +560,7 @@ WORDS = {
     # /more, and the line of a turn that a money limit ended
     "Go on beyond the money limit that ended the turn": "ターンを終わらせた金額の上限を超えて続行",
     "The creature goes on.": "クリーチャーは作業を続けます。",
+    "The money limit of {name} is reached. Allow more there.": "{name} の金額の上限に達しました。そちらで続行を許可してください。",
     "The money limit is not reached, so nothing was changed.": "金額の上限には達していないため、何も変更していません。",
     "{command} goes on.": "{command} で続行します。",
     "Stopped": "停止しました",

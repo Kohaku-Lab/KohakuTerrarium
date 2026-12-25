@@ -232,7 +232,7 @@
   "settings.moduleField.syscall.label": "コマンドの実行",
   "settings.moduleField.timeout_s.doc": "承認を待つ時間です。空欄なら期限なしで待ちます。",
   "settings.moduleField.timeout_s.label": "承認待ち時間（秒）",
-  "settings.moduleField.cost_budget.doc": "このセッションで使える金額（サブエージェントを含む）を {soft, hard} で指定します。soft で知らせ、hard でターンが終わり、続けるかどうかを選べます。価格が分からないモデルとサブスクリプションは数えません。空欄：上限なし。",
+  "settings.moduleField.cost_budget.doc": "このセッションで使える金額（サブエージェントと生み出したクリーチャーを含む）を {soft, hard} で指定します。soft で知らせ、hard で全員のターンが終わり、続けるかどうかを選べます。価格が分からないモデルとサブスクリプションは数えません。空欄：上限なし。",
   "settings.moduleField.cost_budget.label": "金額（米ドル）",
   "settings.moduleField.tool_call_budget.doc": "ツール呼び出しの総数を {soft, hard} で指定します。空欄なら上限はありません。",
   "settings.moduleField.tool_call_budget.label": "ツール呼び出し回数の上限",

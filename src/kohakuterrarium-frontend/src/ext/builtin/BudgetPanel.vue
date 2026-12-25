@@ -8,6 +8,7 @@
           <span class="font-mono text-warm-500">{{ format(axis, axis.used) }} / {{ axis.hard ? format(axis, axis.hard) : "∞" }}</span>
         </div>
         <el-progress :percentage="percent(axis)" :status="axis.last_alarm === 'hard' || axis.last_alarm === 'crash' ? 'exception' : axis.last_alarm === 'soft' ? 'warning' : ''" :show-text="false" />
+        <span v-if="axis.name === 'cost' && team" class="text-warm-500" data-test="own-and-team">{{ ownAndTeam(axis) }}</span>
       </div>
       <div v-for="why in owner.state.value.uncounted" :key="why" class="text-warm-500" :data-uncounted="why">{{ t(`budget.uncounted.${why}`) }}</div>
       <div v-if="owner.state.value.hard_walled" class="text-coral">{{ t("budget.blocked") }}</div>
@@ -26,13 +27,22 @@ const owner = useOwner()
 
 const axes = computed(() => Object.values(owner.state.value?.axes || {}))
 
+const team = computed(() => owner.state.value?.team || 0)
+
+function ownAndTeam({ used }) {
+  const [own, below] = [Math.max(0, used - team.value), team.value].map((v) => dollars(v))
+  return t("budget.ownAndTeam", { own, team: below })
+}
+
+const dollars = (value) => value.toFixed(value && value < 0.1 ? 4 : 2)
+
 function percent(axis) {
   if (!axis.hard) return 0
   return Math.min(100, Math.round((axis.used / axis.hard) * 100))
 }
 
 function format({ name }, value) {
-  if (name === "cost") return `$${value.toFixed(value && value < 0.1 ? 4 : 2)}`
+  if (name === "cost") return `$${dollars(value)}`
   return Number.isInteger(value) ? String(value) : Number(value).toFixed(1)
 }
 </script>

@@ -314,6 +314,27 @@ WORDS: dict[str, tuple[str, ...]] = {
         "금액 한도 ${limit}에 도달했습니다: 하위 에이전트를 포함해 ${used}를 사용했습니다",
         "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, mit Subagenten",
     ),
+    "the money limit of ${limit} is reached: ${used} used, ${own} by itself and ${team} by the creatures it spawned": (
+        "已達 ${limit} 的金額上限：已用了 ${used}，自己 ${own}，它生出的生物${team}",
+        "已达 ${limit} 的金额上限：已用了 ${used}，自己 ${own}，它生出的生物${team}",
+        "金額の上限 ${limit} に達しました：${used} を使いました。自分で ${own}、生み出したクリーチャーが ${team}",
+        "금액 한도 ${limit}에 도달했습니다: ${used} 사용, 자신이 ${own}, 생성한 크리처가 ${team}",
+        "Die Geldgrenze von ${limit} ist erreicht: ${used} verbraucht, davon ${own} selbst und ${team} von den Kreaturen, die es gestartet hat",
+    ),
+    "the money limit of ${limit} of {name} is reached": (
+        "已達 {name} 的 ${limit} 金額上限",
+        "已达 {name} 的 ${limit} 金额上限",
+        "{name} の金額の上限 ${limit} に達しました",
+        "{name}의 금액 한도 ${limit}에 도달했습니다",
+        "Die Geldgrenze von ${limit} von {name} ist erreicht",
+    ),
+    "The money limit of ${limit} that {name} and the creatures below it share is reached. This creature goes on once {name} is allowed more.": (
+        "{name} 和它底下的生物共用的 ${limit} 金額上限已到。{name} 可以多用一些之後，這個生物就會繼續。",
+        "{name} 和它下面的生物共用的 ${limit} 金额上限已到。{name} 可以多用一些之后，这个生物就会继续。",
+        "{name} とその下のクリーチャーが共有する金額の上限 ${limit} に達しました。{name} がもっと使えるようになると、このクリーチャーは続けます。",
+        "{name}와(과) 그 아래 크리처가 함께 쓰는 금액 한도 ${limit}에 도달했습니다. {name}에게 더 허용되면 이 크리처도 계속합니다.",
+        "Die Geldgrenze von ${limit}, die {name} und die Kreaturen darunter teilen, ist erreicht. Diese Kreatur macht weiter, sobald {name} mehr erlaubt ist.",
+    ),
     "What the model of a sub-agent or a compaction costs is not counted for the money limit: KT does not know its price.": (
         "子代理或壓縮的模型花的錢不算進金額上限：KT 不知道它的價格。",
         "子代理或压缩的模型花的钱不算进金额上限：KT 不知道它的价格。",

@@ -362,16 +362,22 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
-| `cost_budget` | `{soft, hard}` or `[soft, hard]` in US dollars, or null | null | What the session may cost, sub-agents and compaction included. At hard the turn ends. |
+| `cost_budget` | `{soft, hard}` or `[soft, hard]` in US dollars, or null | null | What the session of the creature may cost, with sub-agents, compaction and the creatures it spawned. At hard the turns of all of them end. |
 
 At the soft number of an axis the model reads a reminder beside its newest message. At
 the hard one every further tool call and sub-agent is refused with a message that names
 the axis, and the model gives its answer with what it has; it may still be asked. Calls of
 one answer start together, so all of them run when there was room for the first.
 
-At the hard number of `cost_budget` the turn ends before the next request, that of a running sub-agent too, with a line
-that names the limit and what was spent. The user can go on: the button below the line, `alt+m` in ktui or `/more`
-raises both numbers by `hard`, as often as it takes to be above what is spent. That is kept with the session until
+`cost_budget` covers everybody below the creature: those it spawned and those they spawned, on every machine, down to a
+privileged one, which has a count of its own. What a removed creature cost stays with the one that has its children. Each
+of them reads in its system prompt whose limit it works under.
+
+At the hard number the turns end before the next request, that of a running sub-agent too. The creature with the limit
+says once what was spent, by itself and by the others; the others have a line that names it, and their creators are not
+told that they failed. The user can go on: the button below the line, `alt+m` in ktui or `/more`
+raises both numbers by `hard`, as often as it takes to be above what is spent, and has everybody go on whom the limit
+held. A limit that one of them has itself is raised with it when it is reached too. That is kept with the session until
 `cost_budget` changes. Every new message is stopped the same way until then.
 
 ### State

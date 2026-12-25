@@ -175,7 +175,7 @@
   "settings.moduleField.syscall.label": "Running commands",
   "settings.moduleField.timeout_s.doc": "Time to wait for approval. Leave blank to wait indefinitely.",
   "settings.moduleField.timeout_s.label": "Approval timeout (seconds)",
-  "settings.moduleField.cost_budget.doc": "What the session may cost, sub-agents included, as {soft, hard}: at soft the creature is reminded, at hard its turn ends and you can let it go on. Models without a known price and subscriptions are not counted. Empty: no limit.",
+  "settings.moduleField.cost_budget.doc": "What the session may cost, with its sub-agents and the creatures it spawns, as {soft, hard}: at soft the creature is reminded, at hard the turns of all of them end and you can let them go on. Models without a known price and subscriptions are not counted. Empty: no limit.",
   "settings.moduleField.cost_budget.label": "Money (US dollars)",
   "settings.moduleField.tool_call_budget.doc": "All tool calls as {soft, hard}. Blank: no limit.",
   "settings.moduleField.tool_call_budget.label": "Tool-call budget",

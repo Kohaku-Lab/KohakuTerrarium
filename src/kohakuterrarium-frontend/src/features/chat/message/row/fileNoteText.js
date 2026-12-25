@@ -67,6 +67,7 @@ export function fileNoteText(t, note) {
   if (note.kind === "output_failed") {
     return [t("chat.fileNote.outputFailed", { part: partNamed(note) }), note.error].join("\n")
   }
+  if (note.kind === "limit_above") return t("chat.fileNote.limitAbove", note)
   if (note.kind === "money_not_counted") {
     const why = note.why === "subscription" ? "Subscription" : "Price"
     const key = `chat.fileNote.notCounted${why}${note.model ? "" : "By"}`

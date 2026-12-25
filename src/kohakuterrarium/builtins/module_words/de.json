@@ -232,7 +232,7 @@
   "settings.moduleField.syscall.label": "Befehle ausführen",
   "settings.moduleField.timeout_s.doc": "Wie lange auf eine Freigabe gewartet wird. Leer: unbegrenzt.",
   "settings.moduleField.timeout_s.label": "Frist für die Freigabe (Sekunden)",
-  "settings.moduleField.cost_budget.doc": "Was die Sitzung kosten darf, mit Subagenten, als {soft, hard}: Bei soft wird die Kreatur erinnert, bei hard endet ihre Runde, und du kannst sie weitermachen lassen. Modelle ohne bekannten Preis und Abos zählen nicht. Leer: keine Grenze.",
+  "settings.moduleField.cost_budget.doc": "Was die Sitzung kosten darf, mit Subagenten und den Kreaturen, die sie startet, als {soft, hard}: Bei soft wird die Kreatur erinnert, bei hard enden die Runden von allen, und du kannst sie weitermachen lassen. Modelle ohne bekannten Preis und Abos zählen nicht. Leer: keine Grenze.",
   "settings.moduleField.cost_budget.label": "Geld (US-Dollar)",
   "settings.moduleField.tool_call_budget.doc": "Alle Werkzeugaufrufe als {soft, hard}. Leer: keine Grenze.",
   "settings.moduleField.tool_call_budget.label": "Budget für Werkzeugaufrufe",

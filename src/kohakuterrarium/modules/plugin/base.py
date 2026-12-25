@@ -444,6 +444,12 @@ class PluginContext:
         read = getattr(self._host_agent, "whole_cost", None)
         return await read() if read is not None else no_cost()
 
+    async def team_cost(self) -> dict[str, float]:
+        """What the creatures it spawned cost, and those below them; nothing in a
+        sub-agent."""
+        team = getattr(self._host_agent, "team_money", None)
+        return await team.cost() if team is not None else no_cost()
+
     @property
     def uncounted(self) -> tuple[str, str]:
         """The model of the creature and why money for it cannot be counted, see
@@ -840,6 +846,11 @@ class BasePlugin(UIOwnerMixin):
         """The user lets the creature go on beyond a limit that ended its turn; whether
         this plugin has such a limit and raised it."""
         return False
+
+    def money_limit(self) -> dict[str, float] | None:
+        """The limit in dollars that the creatures it spawned work under with it:
+        ``hard``, as the user raised it, and ``soft``; None without one."""
+        return None
 
     async def on_agent_start(self) -> None:
         """Called after agent.start() completes."""

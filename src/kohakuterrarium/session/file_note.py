@@ -60,6 +60,10 @@ PLUGIN_FAILED = "plugin_failed"
 # ``model`` is not known, "subscription" when one pays; without ``model`` a sub-agent's.
 MONEY_NOT_COUNTED = "money_not_counted"
 
+# The turn waits: the creature ``name`` above this one reached its money limit of ``limit``
+# dollars, and what this one costs counts for it.
+LIMIT_ABOVE = "limit_above"
+
 # The guard ``plugin`` failed with ``error``, so a call of ``tool`` went on unchecked.
 CALL_UNCHECKED = "call_unchecked"
 
@@ -326,6 +330,12 @@ def file_note_text(note: dict) -> str:
             return (
                 f"This creature works without {note['key']}, which is not on the "
                 f"computer it runs on: {_where_to_give(note)}."
+            )
+        case "limit_above":
+            return (
+                f"The money limit of ${note['limit']} that {note['name']} and the "
+                "creatures below it share is reached. This creature goes on once "
+                f"{note['name']} is allowed more."
             )
         case "money_not_counted":
             model = note.get("model")

@@ -624,6 +624,7 @@ WORDS = {
     # /more, and the line of a turn that a money limit ended
     "Go on beyond the money limit that ended the turn": "Weitermachen über die Geldgrenze hinaus, die die Runde beendet hat",
     "The creature goes on.": "Die Kreatur macht weiter.",
+    "The money limit of {name} is reached. Allow more there.": "Die Geldgrenze von {name} ist erreicht. Erlaube dort mehr.",
     "The money limit is not reached, so nothing was changed.": "Die Geldgrenze ist nicht erreicht, es wurde nichts geändert.",
     "{command} goes on.": "{command} macht weiter.",
     "Stopped": "Angehalten",

@@ -21,6 +21,7 @@ DELIVER = "group.deliver"
 CHANGE = "group.change"
 DRIVES = "group.drives"
 KIN = "group.kin"
+MONEY = "group.money"
 
 _CHANGES = frozenset(
     {
@@ -62,7 +63,13 @@ async def part(
     if creature_id is not None:
         graph_id = engine._topology.creature_to_graph.get(creature_id)
     graph = engine._topology.graphs.get(graph_id or "")
-    return graph_part(engine, graph) if graph is not None else None
+    if graph is None:
+        return None
+    told = graph_part(engine, graph)
+    for one in told["creatures"]:
+        if (creature := engine._creatures.get(one["creature_id"])) is not None:
+            one["money"] = await engine.money.told(creature)
+    return told
 
 
 @node_op(DELIVER)
@@ -140,6 +147,14 @@ async def drives(
     }
 
 
+@node_op(MONEY)
+async def money(
+    service: LocalTerrariumService, *, to: str, word: str, value: Any
+) -> bool:
+    """Take a word on the money of a team for a creature here."""
+    return await service.engine.money.hear(to, word, value)
+
+
 @node_op(KIN)
 async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
     """Take in which creatures here have a creator or children on other machines."""
@@ -152,4 +167,4 @@ async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
             engine._emit_parent_link(creature, "elsewhere")
 
 
-__all__ = ["CHANGE", "DELIVER", "DRIVES", "KIN", "PART", "RemoteSender"]
+__all__ = ["CHANGE", "DELIVER", "DRIVES", "KIN", "MONEY", "PART", "RemoteSender"]

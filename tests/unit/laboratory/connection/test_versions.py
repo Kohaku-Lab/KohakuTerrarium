@@ -56,7 +56,7 @@ ASKED_OF_HOSTS = {
         " get_default_model get_profile get_session_summary",
         "terrarium.broadcast": "heard_in hears hears_less inject subscribe"
         " unsubscribe",
-        "terrarium.group": "act call_off drives files is_awaited machines parts"
+        "terrarium.group": "act call_off drives files is_awaited machines money parts"
         " release reserve send spawn",
         "terrarium.output_wire": "inject",
         "terrarium.session.sync": "artifact_end artifact_piece artifacts channel conversation"

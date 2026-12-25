@@ -74,6 +74,7 @@ from kohakuterrarium.terrarium.session.precopy import (
     topology_change,
 )
 from kohakuterrarium.terrarium.spawn.budget import Place, set_budget
+from kohakuterrarium.terrarium.spawn.money import MoneyOfTeams
 from kohakuterrarium.terrarium.spawn.settings import watch as watch_spawn_settings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.terrarium.graph.attendance import STRUCTURE
@@ -227,6 +228,7 @@ class Terrarium:
         # lazily on the first ``async with`` / ``__aenter__`` so a sync
         # construction in tests doesn't require an event loop.
         self._runtime_prompt = RuntimeGraphPrompt(self)
+        self.money = MoneyOfTeams(self)
         watch_spawn_settings(self)
 
     @classmethod
@@ -629,6 +631,7 @@ class Terrarium:
         if self._creatures.get(cid) is not c:
             # Whoever started it has taken it back.
             return
+        spent = await self.money.spent(c)
         # A creature-scoped Drive orphans-and-blocks on removal,
         # a graph-scoped one unassigns / auto-assigns among the remaining
         # graph members — never a silent semantic reassignment.
@@ -674,6 +677,7 @@ class Terrarium:
                 old_env.remove_session(c.agent.session.key, c.agent.session)
             for child in map(self._creatures.get, orphans):
                 child.parent_creature_id = heir
+            self.money.left(c, heir, spent)
             if is_guest(c) and not c.agent.left:
                 self._dismissed_guests.add(cid)
                 store = self._session_stores.get(old_gid)
@@ -1334,6 +1338,7 @@ class Terrarium:
         if not self._creatures and not self._running:
             return
         self._shutting_down = True
+        self.money.close()
         # The stop loop can be cancelled mid-await; run store closure +
         # subscriber teardown in ``finally`` so a leaked writer lock (which
         # blocks any later adopt of the same file) can't outlive shutdown.

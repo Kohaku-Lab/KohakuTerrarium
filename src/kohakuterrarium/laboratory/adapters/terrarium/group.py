@@ -50,6 +50,7 @@ _RELEASE = "release"
 _FILES = "files"
 _SPAWN = "spawn"
 _CALL_OFF = "call_off"
+_MONEY = "money"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
@@ -98,6 +99,9 @@ class TerrariumGroupHostAdapter:
                         tool=body["tool"],
                         args=body["args"],
                     )
+                case "money":
+                    done = await self._group.money(msg.sender_node, **body)
+                    return {"done": done}
                 case "is_awaited":
                     return {"awaited": self._group.is_awaited(msg.sender_node, **body)}
                 case (
@@ -213,6 +217,18 @@ class TerrariumGroupAdapter:
             logger.warning("the host refused the group", reason=str(answer))
             return None
         return answer["parts"]
+
+    async def money(self, creature_id: str, to: str, word: str, value: Any) -> bool:
+        body = {"creature_id": creature_id, "to": to, "word": word, "value": value}
+        try:
+            answer = await self._ask(_MONEY, body)
+        except RequestRefusedError:
+            # A host with an older KT.
+            return True
+        except Exception as exc:  # noqa: BLE001 - it is sent again
+            logger.info("money of a team not told", reason=str(exc))
+            return False
+        return answer.get("done", True)
 
     async def send(self, caller: Any, to: str, message: Any) -> SentDirect:
         caller_id, message_id = caller.creature_id, generate_message_id()

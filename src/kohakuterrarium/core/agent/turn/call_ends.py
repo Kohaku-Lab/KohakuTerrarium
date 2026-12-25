@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
@@ -11,6 +12,7 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.money_limit import TeamMoney
 from kohakuterrarium.core.outage import go_on_event
 from kohakuterrarium.core.tools.results import call_end
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
@@ -42,6 +44,12 @@ class AgentCallEndsMixin:
         self._ended_calls: list[CallEnd] = []
         self._outside_input = False
         self._turn_stopped = ""
+        # Whether the turn waits for a limit above this creature to be raised.
+        self._turn_held = False
+        # The limit that the user was last told of, until more is allowed.
+        self._limit_told: tuple[Any, ...] = ()
+        # Set by the engine: the money of the creatures below and the limits above.
+        self.team_money: TeamMoney | None = None
 
     def _open_call(self, job_id: str, kind: str, name: str, args: dict) -> None:
         given = {k: v for k, v in args.items() if not k.startswith("_")}
@@ -92,19 +100,36 @@ class AgentCallEndsMixin:
             self._outside_input = True
         if any(map(is_asked_by_person, events)):
             self.person_asked_at = datetime.now(timezone.utc).isoformat()
+            self._limit_told = ()
 
     def allow_more(self) -> bool:
-        """Raise the limit of a plugin that ended the last turn, and go on with it.
+        """Raise the limit that ended the last turn, and go on with it.
 
-        False when no limit is reached.
+        Those below that it held go on too. For a creature that a limit above holds, that
+        one is raised. False when no limit is reached.
         """
-        if self.plugins is None or not self.plugins.allow_more():
-            return False
+        team = self.team_money
+        raised = self.plugins is not None and self.plugins.allow_more()
+        released = team is not None and team.release()
+        if not raised and not released:
+            return team is not None and team.allow_above()
+        self.go_on_beyond()
+        return True
+
+    def go_on_beyond(self) -> None:
+        """Go on with a turn that a limit ended, now that more is allowed."""
+        self._limit_told = ()
         detail = "the user allows more than the limit"
         self.post_event(
             go_on_event(MORE_ALLOWED, _MORE_TEXT, detail, shown=_MORE_SHOWN)
         )
-        return True
+
+    async def tell_limit(self) -> bool:
+        """Tell the user of a limit that others ran into; False when none is reached."""
+        stop = await self.plugins.before_request() if self.plugins else None
+        if stop is not None:
+            self._tell_stop(stop)
+        return stop is not None
 
     async def _stopped_by_plugin(self) -> bool:
         """Report the ended calls and end the turn when a plugin asks for it.
@@ -124,6 +149,19 @@ class AgentCallEndsMixin:
         if stop is None:
             return False
         self._turn_stopped = stop.reason
+        self._turn_held = stop.note is not None
+        self._tell_stop(stop)
+        return True
+
+    def _tell_stop(self, stop: StopTurn) -> None:
+        """Show the user why the turn ended, the same limit once until somebody writes."""
+        if (limit := stop.parts.get("limit")) is not None:
+            told, self._limit_told = self._limit_told, (stop.note is None, limit)
+            if told == self._limit_told:
+                return
+        if stop.note is not None:
+            tell_note(self.output_router, stop.note)
+            return
         self.output_router.notify_activity(
             "processing_error",
             f"Stopped: {stop.reason}",
@@ -134,4 +172,3 @@ class AgentCallEndsMixin:
                 **({"stop_parts": dict(stop.parts)} if stop.parts else {}),
             },
         )
-        return True

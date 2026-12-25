@@ -232,7 +232,7 @@
   "settings.moduleField.syscall.label": "명령 실행",
   "settings.moduleField.timeout_s.doc": "승인을 기다릴 시간입니다. 비워 두면 무제한으로 기다립니다.",
   "settings.moduleField.timeout_s.label": "승인 대기 시간(초)",
-  "settings.moduleField.cost_budget.doc": "이 세션이 쓸 수 있는 금액(하위 에이전트 포함)을 {soft, hard}로 정합니다. soft에서 크리처에게 알리고, hard에서 턴이 끝나며 계속하게 할 수 있습니다. 가격을 모르는 모델과 구독은 포함되지 않습니다. 비워 두면 한도가 없습니다.",
+  "settings.moduleField.cost_budget.doc": "이 세션이 쓸 수 있는 금액(하위 에이전트와 생성한 크리처 포함)을 {soft, hard}로 정합니다. soft에서 크리처에게 알리고, hard에서 모두의 턴이 끝나며 계속하게 할 수 있습니다. 가격을 모르는 모델과 구독은 포함되지 않습니다. 비워 두면 한도가 없습니다.",
   "settings.moduleField.cost_budget.label": "금액(미국 달러)",
   "settings.moduleField.tool_call_budget.doc": "전체 도구 호출 횟수를 {soft, hard}로 정합니다. 비워 두면 제한이 없습니다.",
   "settings.moduleField.tool_call_budget.label": "도구 호출 한도",
