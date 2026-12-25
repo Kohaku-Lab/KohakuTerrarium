@@ -17,7 +17,10 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.lists.coming_rows import say_coming
-from kohakuterrarium.api.routes.persistence.lists.kept import kept_names
+from kohakuterrarium.api.routes.persistence.lists.kept import (
+    call_by_creature,
+    kept_names,
+)
 from kohakuterrarium.api.routes.persistence.lists.open_list import (
     OpenList,
     open_list_of,
@@ -488,6 +491,7 @@ def build_open_rows_with_projects(
     """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``)."""
     with one_look():
         rows = build_open_session_rows(service, folders.own, facts)
+        call_by_creature(folders.own, rows)
         view = build_view(
             folders.index(),
             user_id=user_id,
@@ -508,6 +512,7 @@ def build_running_rows(
     with one_look():
         rows, _paths, _ids = _live_rows(service, facts)
         rows.sort(key=lambda row: str(row.get("last_active", "")), reverse=True)
+        call_by_creature(folders.own, rows)
         view = build_view(
             folders.index(ready=False),
             user_id=user_id,

@@ -1,7 +1,7 @@
 <template>
   <span class="flex min-w-0 gap-x-[0.3em]" :class="{ 'flex-wrap': wrap }" data-test="prompt-title"
     ><span class="truncate" :class="deed && !wrap ? 'shrink-0 max-w-[45%]' : 'min-w-0'"
-      ><b class="font-semibold">{{ item.who }}</b
+      ><b class="font-semibold">{{ shownWho(item) }}</b
       ><template v-if="ask?.subagent"> ({{ ask.subagent }})</template></span
     >{{ " " }}<span class="shrink-0">{{ t(says) }}</span
     ><template v-if="ask?.tool"
@@ -15,6 +15,7 @@ import { computed } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
+import { shownWho } from "@/features/shell/waiting/model"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

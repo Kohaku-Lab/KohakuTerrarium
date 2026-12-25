@@ -215,6 +215,18 @@ describe("what waits", () => {
     ])
   })
 
+  it("names the creature that Studio makes, and still knows who asks", () => {
+    const asks = [{ creature: "keeper", tool: "", text: "Which tea?" }]
+    const [item] = waitingItems({
+      targets: [],
+      rows: [{ ...row("g3", ["keeper"]), asks, called: { keeper: "tea-friend" } }],
+      chatOf,
+    })
+    expect(item.who).toBe("keeper")
+    expect(waitLine(item, "", (key) => key)).toBe("tea-friend · Which tea?")
+    expect(waitLine(item, "tea-friend", (key) => key)).toBe("Which tea?")
+  })
+
   it("has the newest first of those nobody stands still for", () => {
     const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
     const waits = { creature: "lead", tool: "", text: "held" }

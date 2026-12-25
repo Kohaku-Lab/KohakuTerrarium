@@ -36,6 +36,10 @@ tags:
 工作階段在畫面上，指的是它的分頁開著，或者一個顯示它的對話的頁面用 `useShowsSession`（`waiting/shownBeside.js`）說了出來；
 Studio 的飼養者、試用和比較的左右兩邊都是這樣。這種工作階段的那一列會帶到 Studio 裡那個生物的頁面。
 
+Studio 的工作階段以它所做的生物稱呼，不叫飼養者：伺服器把名字寫進那一列的 `called`（`{"keeper": "tea-friend"}`）和
+`title`（`lists/kept.py` 的 `call_by_creature`），生物還沒有名字時用願望的第一行。`who` 和 `creature` 仍是工作階段裡的名稱；
+畫面各處顯示 `shownWho(item)`，通知用 `Item.called`。
+
 | 位置 | 讀什麼 | 何時出現 | 何時消失 |
 |---|---|---|---|
 | 聊天裡的卡片 | 聊天的 socket：`widget`、`widget_close` | 提問時；重新載入後從記錄的事件來 | 留著，並寫明是怎麼結束的 |

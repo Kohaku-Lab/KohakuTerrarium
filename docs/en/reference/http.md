@@ -397,7 +397,9 @@ from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 `subagent` (empty when it is not a tool approval), and `text`, the first line of
 the call or of the question, at most 200 characters; `args` (`{name, value}` each) names
 the file, creature or channel of a call where there is one. It is the oldest open
-question of that creature; `count` is how many it has.
+question of that creature; `count` is how many it has. A row that Studio keeps
+(`kept_by.kind` is `studio`) has `called`, the name to show for who speaks there:
+`{"keeper": "tea-friend"}`.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty

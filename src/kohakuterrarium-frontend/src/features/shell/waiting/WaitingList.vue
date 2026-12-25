@@ -42,7 +42,7 @@ import PromptCard from "@/features/shell/waiting/PromptCard.vue"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import WaitingRow from "@/features/shell/waiting/WaitingRow.vue"
-import { askedAt, bySession } from "@/features/shell/waiting/model"
+import { askedAt, bySession, shownWho } from "@/features/shell/waiting/model"
 import { questionId, useSinceAsked } from "@/features/shell/waiting/sinceAsked"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
@@ -67,7 +67,7 @@ const { guard } = useSettledTap()
 const groups = computed(() =>
   bySession(waiting.all.value).map(({ id, items }) => {
     const said = waiting.sessionName(id)
-    const name = items.every((item) => item.who === said) ? "" : said
+    const name = items.every((item) => shownWho(item) === said) ? "" : said
     // An agent outside KT has no session to open.
     return { id, items, name, titled: !items[0].symbiont && (!!name || items.some((item) => item.message || item.drive)) }
   }),

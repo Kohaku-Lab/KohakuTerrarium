@@ -39,6 +39,11 @@ there, so they leave it out while the user is at the window. A session is on the
 page that shows its conversation and says so with `useShowsSession` (`waiting/shownBeside.js`), as Studio does with the
 keeper, the trial and the two sides of a comparison. A row of such a session leads to the creature's page in Studio.
 
+What Studio keeps goes by the creature it is about, not by the keeper: the server puts the name into the row as
+`called` (`{"keeper": "tea-friend"}`) and `title` (`call_by_creature`, `lists/kept.py`), and until the creature has a
+name that is the first line of the wish. `who` and `creature` stay what the session itself calls it; every place shows
+`shownWho(item)`, a notification `Item.called`.
+
 | Place | Reads | Appears | Goes |
 |---|---|---|---|
 | Card in the chat | the chat socket: `widget`, `widget_close` | when it is asked; after a reload from the recorded events | stays, and says how it ended |

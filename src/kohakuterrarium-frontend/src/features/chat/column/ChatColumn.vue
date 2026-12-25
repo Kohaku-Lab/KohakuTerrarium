@@ -49,6 +49,7 @@ import { provideSymbols } from "@/features/chat/markdown/symbols"
 import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
 import { useStickerMarks } from "@/features/stickers/useStickerMarks"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useSessionNames } from "@/features/shell/store/useSessionNames"
 import { figureOfGem, gemOfCreature } from "@/features/gems/face/ofCreature"
 import { situationOf } from "@/features/looks/play/situation"
 import EdgeFigure from "@/features/looks/chat/EdgeFigure.vue"
@@ -221,10 +222,11 @@ const processingLabel = computed(() => {
   return it("chat.processing")
 })
 
+const { creatureIn } = useSessionNames()
 useSpokenChat({
   scope: () => scopeOfStoreId(chat.$id) || "default",
   tabKey: () => tabKey.value,
-  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  name: () => creatureIn(chat._instanceGraphId, creatureNameFor(tabKey.value, chat._rootSourceName)),
   rows: () => viewport.messages.value || [],
   working: () => streaming.value,
   isChannel: () => Boolean(room.channel.value),

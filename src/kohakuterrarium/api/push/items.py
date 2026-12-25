@@ -30,7 +30,8 @@ class Item:
     ``names`` all it is known by there and ``saved`` that of its file. ``how`` is the state the turn ended in, ``more``
     how many other results wait beside this one, ``since`` the time from which a result
     may be told; 0 where the list does not say it. ``place``: where a tap leads, as the
-    page names its places, if not to the session. ``here``: whether its session runs in
+    page names its places, if not to the session. ``called``: the name to show for ``who``,
+    if it is another one. ``here``: whether its session runs in
     this server, and is not only read from its file.
     """
 
@@ -49,6 +50,7 @@ class Item:
     here: bool = True
     saved: str = ""
     place: tuple[str, ...] = ()
+    called: str = ""
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,11 @@ def _names(row: dict[str, Any]) -> tuple[str, ...]:
         # The page of a Gems shows its session.
         names.append(GEMS + kept["id"])
     return tuple(names)
+
+
+def _called(row: dict[str, Any], who: str) -> str:
+    """By which other name the user knows the creature ``who`` of a session."""
+    return str((row.get("called") or {}).get(who) or "")
 
 
 def _questions(row: dict[str, Any]) -> Iterable[dict[str, Any]]:
@@ -118,6 +125,7 @@ def _asked_turn(row: dict[str, Any], before: str) -> tuple[str, Item | None]:
         names=names,
         session=_name_of(row),
         who=str(turn.get("creature") or ""),
+        called=_called(row, str(turn.get("creature") or "")),
         how=state,
         saved=str(row.get("saved_name") or ""),
     )
@@ -140,6 +148,7 @@ def read_items(rows: list[dict[str, Any]], asked: dict[str, str]) -> Read:
                 names=names,
                 session=_name_of(row),
                 who=str(one.get("creature") or ""),
+                called=_called(row, str(one.get("creature") or "")),
                 tool=str(one.get("tool") or ""),
                 text=str(one.get("text") or ""),
                 here=bool(row.get("is_live")),
