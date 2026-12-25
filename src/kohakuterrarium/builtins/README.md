@@ -13,6 +13,8 @@ their `config.yaml`.
 | `outputs/` | `stdout`, `tui`, `tts`, `none`, and the line of a session's note (`file_note.py`) |
 | `user_commands/` | the slash commands; see `user_commands/README.md` |
 | `command_words/` | what those commands say, in six languages |
+| `module_words/` | what tools, plugins and their options are called, for the page and the terminals |
+| `tool_words/` | what KT itself says when a tool call fails, for the page and the terminals |
 | `plain_words/` | what the plain terminal and the notes of a session say, in six languages |
 | `kt_ui/` | the `kt.ui` format: inline markup, its check, expressions, the text a terminal shows |
 | `cli_rich/` | the inline interface, the default of `kt run`; see `cli_rich/README.md` |

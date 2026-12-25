@@ -90,8 +90,8 @@ src/kohakuterrarium-frontend/src/
 （图上的节点、工作区侧栏）时是可以打开的一行，手机有单独看一个改动的页面，所以传入 `show`。用户输入的命令得到的回答是记录里的一行
 （`session/command_answers.py`），重新加载和已保存的对话都看得到。它同时发给所有开着这个对话的窗口，各窗口以 `answer_id` 认出已经有的那份；读到记录之前，页面显示自己留的那份（`chat/store/commandResults.js`）。
 
-工具失败时，如果那句话是 KT 自己写的，`chat/tools/saidErrors.js` 会找到页面语言的文字（`platform/i18n/locales/toolErrors.js`），
-打开那次调用，下面就是工具的原文。它的测试会读 Python 源码里的句子：在那边改了一句，这边也要改。程序或服务说的话不翻译。
+工具失败时，如果那句话是 KT 自己写的，`chat/tools/saidErrors.js` 会找到页面语言的文字，
+打开那次调用，下面就是工具的原文。句子和各语言的文字都在 Python 包的 `builtins/tool_words/`，终端界面也读这里。测试会对照各工具的源码：在工具里改了一句，这个文件夹也要改。程序或服务说的话不翻译。
 
 记录接替实时流时，每一行沿用原来的消息对象（`chat/store/continuedRows.js`），读者打开或选中的东西都留着。所以行的状态不要用消息的
 id 来存。

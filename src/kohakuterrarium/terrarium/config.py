@@ -122,7 +122,7 @@ def is_recipe(path: str | Path) -> bool:
     return "creatures:" in text and ("channels:" in text or "root:" in text)
 
 
-def _find_terrarium_config(path: Path) -> Path:
+def find_terrarium_config(path: Path) -> Path:
     """
     Resolve the terrarium config file path.
 
@@ -368,7 +368,7 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
             the file and the entry.
     """
     path = resolve_any_path(path)
-    config_file = _find_terrarium_config(path)
+    config_file = find_terrarium_config(path)
     base_dir = config_file.parent
 
     logger.debug("Loading terrarium config", path=str(config_file))
