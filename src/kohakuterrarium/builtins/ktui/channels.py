@@ -4,7 +4,8 @@ Opening the tab reads the end of what the session recorded of the channel, with 
 loads what is older, then follows ``CHANNEL_MESSAGE`` engine events for that channel. While
 the tab is shown, the composer sends to the channel as ``human`` (the web's channel view does
 the same). A message that was picked with ctrl+↑ has keys to answer it, to mark it as a
-decision and to copy it, and where some read it later, to have them read now. What is new and what was decided the session knows (``room/``).
+decision, to copy it and, where some read it later, to have them read it now. What is new
+and what was decided the session knows (``room/``).
 """
 
 import asyncio
