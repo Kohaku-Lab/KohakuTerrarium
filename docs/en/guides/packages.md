@@ -609,7 +609,7 @@ kt marketplace reset                         # restore the default-only source l
 | Form | Resolves to |
 |---|---|
 | `@kt-biome` | Newest non-yanked version of `kt-biome` from the first source that lists it, one whose author names your KohakuTerrarium first; when none does, the newest is installed with a note |
-| `@kt-biome@v4.1.0` | Exact version pin (yanked versions allowed for reproducibility) |
+| `@kt-biome@v4.1.0` | Exact version pin, with or without the `v` (yanked versions allowed for reproducibility) |
 | `@myfork/kt-biome` | `kt-biome` restricted to the source aliased `myfork` |
 
 ### Configuring sources

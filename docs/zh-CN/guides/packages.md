@@ -545,7 +545,7 @@ kt marketplace reset                         # restore the default-only source l
 | 形式 | 解析为 |
 |---|---|
 | `@kt-biome` | 第一个列出它的源里最新的未撤回 (non-yanked) 版本，优先选作者标明支持你的 KohakuTerrarium 的版本；都没标明时安装最新的并提示 |
-| `@kt-biome@v4.1.0` | 精确版本锁定（为了可复现，允许已撤回的版本） |
+| `@kt-biome@v4.1.0` | 精确版本锁定，`v` 写不写都可以（为了可复现，允许已撤回的版本） |
 | `@myfork/kt-biome` | 限定从别名为 `myfork` 的源解析 `kt-biome` |
 
 ### 配置源
