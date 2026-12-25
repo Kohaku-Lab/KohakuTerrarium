@@ -230,6 +230,7 @@ OLDER = _package(
     ("v2", {"framework": ">=9"}),
     ("v1", {"framework": ">=2"}),
 )
+BARE = _package("p", ("1.1.0", {}), ("1.0.0", {}), ("v1.0.0", {}), ("next", {}))
 ODD = _package("p", ("v1", {}), framework="not a range")
 
 
@@ -239,6 +240,11 @@ ODD = _package("p", ("v1", {}), framework="not a range")
         (BIOME, "1.5.0", "@kt-biome", "v1.2.0"),
         (BIOME, "1.5.0", "@kt-biome@v1.1.0", "v1.1.0"),
         (BIOME, "1.5.0", "@kt-biome@v99", MarketplaceNotFoundError),
+        # the v before the number is no difference, but the very tag goes first
+        (BIOME, "1.5.0", "@kt-biome@1.1.0", "v1.1.0"),
+        (BARE, "1.5.0", "@p@v1.1.0", "1.1.0"),
+        (BARE, "1.5.0", "@p@v1.0.0", "v1.0.0"),
+        (BARE, "1.5.0", "@p@vnext", MarketplaceNotFoundError),
         (BIOME, "1.5.0", "@nope", MarketplaceNotFoundError),
         # its author has not tried it here: taken all the same
         (BIOME, "2.5.0", "@kt-biome", "v1.2.0"),

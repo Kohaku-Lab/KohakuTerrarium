@@ -129,14 +129,14 @@ def _beyond(
     if offered is None or not _is_later(offered.tag, str(here)):
         return None
     if package["editable"]:
-        return Newer(plain(offered.tag), "")
+        return Newer(marketplace.plain(offered.tag), "")
     if can_update(root) and not record.get("pinned"):
-        return Newer(plain(offered.tag), f"kt update {name}")
+        return Newer(marketplace.plain(offered.tag), f"kt update {name}")
     first = next(one for one in entries if one.name == entry.name)
     shadowed = "" if first is entry else f"{entry.source_alias}/"
     spec = f"@{shadowed}{entry.name}"
     renamed = f" --name {name}" if name != entry.name else ""
-    return Newer(plain(offered.tag), f"kt install {spec}{renamed}")
+    return Newer(marketplace.plain(offered.tag), f"kt install {spec}{renamed}")
 
 
 def _entry_of(
@@ -163,16 +163,11 @@ def _follows_git(root: Path, record: dict, entries: list[MarketplaceEntry]) -> b
     return not by_name and can_update(root)
 
 
-def plain(tag: str) -> str:
-    """A version as a manifest writes it: a tag has a ``v`` before the number."""
-    return tag[1:] if tag[:1] == "v" and tag[1:2].isdigit() else tag
-
-
 def _is_later(tag: str, version: str) -> bool:
     """Whether ``tag`` comes after ``version``; false when either is no number."""
     try:
-        here = version_numbers.Version(plain(version))
-        return version_numbers.Version(plain(tag)) > here
+        here = version_numbers.Version(marketplace.plain(version))
+        return version_numbers.Version(marketplace.plain(tag)) > here
     except version_numbers.InvalidVersion:
         return False
 
@@ -297,7 +292,6 @@ __all__ = [
     "keep_looking",
     "look",
     "newer_packages",
-    "plain",
     "stamp",
     "to_tell",
     "updatable",
