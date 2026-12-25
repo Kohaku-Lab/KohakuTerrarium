@@ -48,8 +48,8 @@ A button on the page sets up each of them. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
-network. Both count for desktops made afterwards. Programs there can play sound: you do
-not hear it, the creature does ([more](#sound-and-video)).
+network. Both count for desktops made afterwards. Programs there can play sound: the
+creature hears it, and so do you once you [switch it on](#sound-and-video).
 
 With several places on, a creature works in the one you turned on first unless it, or you in
 the chat, names another. The set-up of WSL asks for an administrator, and Windows may have
@@ -274,8 +274,14 @@ opens with `read` in the same way. See [Give a creature files](giving-files.md#s
 | --- | --- |
 | Linux desktop in Docker or WSL, second Windows seat | Everything that plays there |
 | Android phone | What its apps play; an app may forbid it, as some that stream films do |
-| Windows programs in the background | The programs it opened itself, not those from the Microsoft Store. Never yours, nor anything else you hear |
-| Second screen on Linux, Mac | Nothing yet; it can save a file |
+| Windows programs in the background | The programs it opened itself, also those from the Microsoft Store. Never yours, not a program in which you have a window too, nor anything else you hear |
+| Mac programs in the background | The same, from macOS 14.2 on. macOS may ask you once whether KohakuTerrarium may record system audio |
+| Second screen on Linux | Everything that plays there, once `pulseaudio` or your own sound server and `pulseaudio-utils` are there; the settings show the command. Start the desktop again after that |
+
+**You hear it too.** The button with the loudspeaker above the picture of a desktop plays what
+sounds there, live. It is off at first, and off again when you go to another screen. Programs
+in the background of your Windows or Mac have no output of their own: they also play on the
+computer they run on. A browser has no such button.
 
 ### For one creature only
 
@@ -305,6 +311,8 @@ program on a desktop, so such a picture may show anything that was on the screen
 
 The picture follows what changes on the screen. On a slow line you see fewer pictures, but
 always the present one.
+
+The loudspeaker above the picture lets you [hear the desktop](#sound-and-video) as well.
 
 Click or type in the picture and it goes to the desktop at once. Until five seconds
 after your last input the creature leaves the screen to you, and it is told that you

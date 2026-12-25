@@ -35,6 +35,7 @@ from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.file.atomic import replace_file
 
 httpx = deferred_module("httpx")
 
@@ -254,7 +255,7 @@ def _write_disk_snapshot(
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
                 stream.write(payload)
-            os.replace(staging, path)
+            replace_file(staging, path)
         finally:
             if os.path.exists(staging):
                 os.unlink(staging)

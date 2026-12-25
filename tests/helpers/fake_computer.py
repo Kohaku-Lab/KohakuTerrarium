@@ -65,6 +65,8 @@ class FakeDesktop:
     plays_on: bool = False
     # recordings that were ended without being given
     unheard: int = 0
+    # who hears it live now
+    heard_by: int = 0
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -92,6 +94,25 @@ class FakeRecording:
 
     async def drop(self) -> None:
         self.desktop.unheard += 1
+
+
+class FakeHearing:
+    """The live sound of a desktop, a piece at each call."""
+
+    def __init__(self, desktop: FakeDesktop) -> None:
+        self.desktop = desktop
+        desktop.heard_by += 1
+
+    async def next(self) -> bytes:
+        await asyncio.sleep(0.001)
+        if self.desktop.lost:
+            raise ScreenLostError("the connection to the screen ended")
+        if self.desktop.plays is None:
+            raise ScreenError("this desk gives no sound")
+        return self.desktop.plays(0.05)
+
+    async def close(self) -> None:
+        self.desktop.heard_by -= 1
 
 
 class FakeScreen:
@@ -149,6 +170,9 @@ class FakeScreen:
         if self._alive().plays is None:
             raise ScreenError("this desk gives no sound")
         return FakeRecording(self.desktop, seconds)
+
+    async def hear(self) -> FakeHearing:
+        return FakeHearing(self._alive())
 
     async def windows(self) -> list[Window]:
         return list(self._alive().windows)
