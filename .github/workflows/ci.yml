@@ -74,6 +74,8 @@ jobs:
   test:
     needs: [plan]
     runs-on: ${{ matrix.os }}
+    # A machine that stands still ends here, and its log can be read.
+    timeout-minutes: 45
     # ``-n auto`` (pyproject addopts) resolves to one xdist worker per vCPU on
     # hosted runners; plans/ci-parallel-tests/00-plan.md has the measurements.
     strategy:
