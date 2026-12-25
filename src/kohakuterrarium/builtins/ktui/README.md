@@ -45,16 +45,18 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own, given to it by `words_of_the_engine.py`; `older/` those of `cli_rich` and `tui`); a sentence also in `command_words` is taken from there |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers (also what happens while one does not answer), models and MCP servers: add, edit, delete |
+| `signs.py` | The marks of a creature that waits for the user, is idle or stopped |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in any open session or managing the whole KT: who is here, where and what each did last, writing to one, taking one out, the line that lets one join; a session that runs in ktui itself goes on in the KT server for it |
-| `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures; `elsewhere`: what waits in the other sessions of that server, and going on there |
+| `given.py` | `/give`: a copy of the attached session for another account of the server, and the word that somebody gave the user one |
+| `asked/` | A question as ktui shows it (`card`: dialog, answers, remarks, the next version; `lines`: the lines a remark can be about) and `managers`: what every Gems and Symbiont asks the user, read from the server into the same queue as the questions of creatures; `elsewhere`: what waits in the other sessions of that server, those in which Studio makes a creature included, going on there and the way back; `from_here`: such a question answered without going there |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions, those of other machines included (`/resume`, the launcher), `/rename`, `/export` |
 | `said_search.py` | `SaidSearch`: what was said in the listed sessions, looked for while the user types; `/resume` and the launcher |
-| `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
+| `palette/` | ctrl+k and `/`: what is listed (`sources`), places of the web page (`elsewhere`), other words for the same (`also`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `channels.py` | `ChannelView`: one channel as a conversation: its messages by day, who came and went, the line over what is new; answering a message, marking it as a decision |
 | `room/` | What a channel is to the user: `rooms` (new messages and decisions, as the session has them, here or in a server), `finding` (`/find`), `lines` (what stands between the messages) |
-| `gone.py` | `Gone`: what the creatures used that left the session, kept as they leave or read from its record |
+| `gone.py` | `Gone`: the creatures that left the session: what each used, kept as it leaves or read from the record, and its conversation in a box over the input |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
@@ -63,7 +65,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `plain.py` | `Plain`: terminal output without escape sequences |
 | `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
 | `shell_extras.py` | `Attention` (the terminal title with what waits, the bell of a question, a notification while the window is away) |
-| `tool_bodies.py` | File edits as diffs, images in tool results |
+| `tool_bodies.py` | File edits as diffs, images in tool results, files a creature gave with a way to open each |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
 | `remote_adding.py` | Adding a creature to a session in a server: what its machines offer, and starting it on one of them |
@@ -80,7 +82,10 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `server_login.py` | `sign_in`: asks for the host token or the account of a server that wants one, and says that it is kept |
 | `servers.py` | Finding the KT servers of this machine and what each says of its machines, their running sessions (to stop, rename or delete one) and the log file of `kt serve`; the sign-ins kept on this computer |
 | `app_pass.py` | `AppPass`: the way into the server of the desktop app, signed with the key file of this user |
-| `launcher.py` | The launcher of `kt`: running (attach, stop), recent and hidden sessions (resume, rename, pin, hide, delete) and what can be started |
+| `launcher.py` | The launcher of `kt`: running (attach, stop), recent and hidden sessions and what can be started |
+| `saved_actions.py` | What can be done with one saved session (resume, rename, pin, hide, delete), for the launcher and `/sessions` |
+| `around/` | The whole KT beside this session, over its REST API: `gems/`, `pearls`, `made` (`/studio`), `saved` (`/sessions`), `usage`, `space`, `machines`, `looks` (`/look`, the picture on the Graph page); `kt` asks, `reading` shows a longer text, `moving` lets the session go on in the KT server |
+| `outside.py` | The REST calls about agents outside KT |
 | `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
@@ -280,6 +285,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `F1` | these keys (? in an empty input, /keys) |
 | `alt+t` | while the service of a model does not answer: ask it now |
 | `alt+x` | while the service of a model does not answer: stop trying |
+| `alt+m` | when a money limit ended the turn: go on with more |
 | `alt+g` | download what opens every kind of sound and video, where the creature runs |
 | **Writing** | |
 | `enter` | send; while a turn runs: queue |
@@ -317,6 +323,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `n` | a new channel |
 | `u` | undo the last change to a channel or to who sends or listens |
 | `i` | invite an agent outside KT; who was invited |
+| `p` | another picture for the creature |
 | `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |
 | `s` | stop the call or the sub-agent |

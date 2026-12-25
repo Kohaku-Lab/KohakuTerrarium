@@ -28,6 +28,7 @@ from kohakuterrarium.computer.macos.hand.user import UserWatch
 from kohakuterrarium.computer.macos.hand.writing import Writer
 from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
+from kohakuterrarium.computer.sound.takes import SoundError, Takes
 
 PNG_LEVEL = 1
 # The user typed this short a time ago in a program whose keyboard the creature needs.
@@ -95,11 +96,13 @@ class Hand:
         script: Script,
         read: Read,
         stop: threading.Event,
+        takes: Takes,
     ) -> None:
         self._desk, self._owners, self._user = desk, owners, user
         self._driver, self._writer, self._opener = driver, writer, opener
         self._script, self._read = script, read
         self._stop = stop
+        self._takes = takes
         self._folder = Path.cwd()
         # while KohakuTerrarium opens its browser: the step, and the windows before it
         self._opening: Step | None = None
@@ -135,6 +138,11 @@ class Hand:
             case "exists":
                 path = self._folder / Path(request["path"]).expanduser()
                 return {"exists": is_there(path, request.get("text", ""))}
+            case "listen" | "listening" | "heard":
+                try:
+                    return await asyncio.to_thread(self._takes.answer, request)
+                except SoundError as exc:
+                    raise HandError(str(exc)) from None
             case "opening":
                 self._opening = self._owners.begin(below=os.getppid())
                 self._known = {window.id for window in self._desk.windows()}

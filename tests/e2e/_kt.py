@@ -5,7 +5,7 @@ import os
 import sqlite3
 import subprocess
 import sys
-from contextlib import closing
+from contextlib import closing, suppress
 from pathlib import Path
 
 import httpx
@@ -42,10 +42,14 @@ class Kt:
     """The ``kt`` command of one user on one machine; ``script`` is what the model says.
 
     Without a script it has no key and no model: the test gives it a provider of its own.
+    What its processes print is in ``logs``, by default in its home.
     """
 
-    def __init__(self, home: Path, script: list | None) -> None:
+    def __init__(
+        self, home: Path, script: list | None, logs: Path | None = None
+    ) -> None:
         self.home = home
+        self.logs = logs
         self.work = home / "work"
         self.work.mkdir(parents=True)
         self._logs = 0
@@ -111,11 +115,17 @@ class Kt:
                 continue
         return found
 
+    def runs(self) -> bool:
+        """Whether anything of this KT still runs."""
+        return bool(self._processes())
+
     def power_off(self) -> None:
         """End everything of this KT in one moment, what its creatures started too."""
-        found = {psutil.Process(pid) for pid in self._processes()}
-        for process in list(found):
-            found.update(process.children(recursive=True))
+        found = set()
+        for pid in self._processes():
+            with suppress(psutil.NoSuchProcess):
+                process = psutil.Process(pid)
+                found |= {process, *process.children(recursive=True)}
         for process in found:
             try:
                 process.kill()
@@ -138,10 +148,13 @@ class Kt:
             timeout=limit,
         )
 
+    def next_log(self) -> Path:
+        self._logs += 1
+        return (self.logs or self.home) / f"process-{self._logs}.log"
+
     def start(self, *args: str) -> "Running":
         """Start a command that stays."""
-        self._logs += 1
-        return Running(self, args, self.home / f"process-{self._logs}.log")
+        return Running(self, args, self.next_log())
 
     def serve(self, *args: str, port: int | None = None) -> "Server":
         """Start ``kt serve`` in the foreground and wait until it answers."""
@@ -195,11 +208,10 @@ class Server(Running):
     """A running ``kt serve`` and a client of its API."""
 
     def __init__(self, kt: Kt, args: tuple[str, ...], port: int) -> None:
-        kt._logs += 1
         super().__init__(
             kt,
             ("serve", "start", "-f", "--port", str(port), *args),
-            kt.home / f"process-{kt._logs}.log",
+            kt.next_log(),
         )
         self.port = port
         self._model = "scripted" if "KT_TEST_LLM_SCRIPT" in kt.env else None

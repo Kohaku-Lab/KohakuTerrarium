@@ -88,6 +88,13 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
     # The plugins of KT are offered with what they do.
     offered = studio.get("/api/studio/catalog/plugins").json()
     assert next(one for one in offered if one["name"] == "permgate")["description"]
+    # Two of them are one entry, which says what each would do now.
+    screens = {one["name"]: one["standing"] for one in offered if one.get("group")}
+    assert screens == {"computer": "closed", "browser": "closed"}
+    # Those with nothing for a user to decide are marked, so that no list offers them.
+    unlisted = {one["name"] for one in offered if one["listed"] is False}
+    assert {"permgate", "repeat_guard", "ui.apps"} <= unlisted
+    assert not unlisted & {"budget", "sandbox", "computer", "browser"}
 
     (team,) = summary["terrariums"]
     assert team["members"] == ["head", "hand"]

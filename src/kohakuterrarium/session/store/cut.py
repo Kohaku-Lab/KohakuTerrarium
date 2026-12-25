@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.llm.cost import add_cost
+from kohakuterrarium.session.store.team.latecomers import joins_with
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
     copy_rows,
@@ -24,8 +25,30 @@ _TOTALS = {
 }
 
 
-def _agent_of(event_key: str) -> str:
+def agent_of(event_key: str) -> str:
+    """The namespace that an event is recorded under."""
     return event_key.rpartition(":e")[0]
+
+
+def moment_of(events: Iterable[tuple[str, dict[str, Any]]], at_event_id: int) -> float:
+    """When a cut behind this event is: at the end of a turn, or in the middle of one.
+
+    What is noted of a turn after its end does not make it longer. A place without an
+    event of its own is where the last one before it was.
+    """
+    before = [one for one in events if one[1]["event_id"] <= at_event_id]
+    if not before:
+        return 0.0
+    key, point = max(before, key=lambda one: one[1]["event_id"])
+    ends = [
+        event.get("ts") or 0.0
+        for other, event in before
+        if event.get("type") == "processing_end"
+        and agent_of(other) == agent_of(key)
+        and event.get("turn_index") == point.get("turn_index")
+        and event.get("branch_id") == point.get("branch_id")
+    ]
+    return float(max(ends, default=point.get("ts") or 0.0))
 
 
 class Cut:
@@ -39,12 +62,32 @@ class Cut:
         keys = set()
         for key, event in taken:
             keys.add(key)
-            self._taken.setdefault(_agent_of(key), []).append(event)
+            self._taken.setdefault(agent_of(key), []).append(event)
         # The first event of each agent that stays behind.
         self._behind: dict[str, str] = {}
         for key in map(key_text, scan_keys(source.events)):
             if key not in keys:
-                self._behind.setdefault(_agent_of(key), key)
+                self._behind.setdefault(agent_of(key), key)
+
+    @property
+    def wrote(self) -> set[str]:
+        """Who wrote events that are in the fork."""
+        return set(self._taken)
+
+    @property
+    def behind(self) -> set[str]:
+        """Who wrote events that are not in the fork."""
+        return set(self._behind)
+
+    def latecomers(self) -> set[str]:
+        """The creatures that joined the session after the cut."""
+        firsts = {
+            key: agent
+            for agent, key in self._behind.items()
+            if agent not in self._taken
+        }
+        rows = read_values(self._source.events, list(firsts), what="first event")
+        return {firsts[key_text(key)] for key, event in rows if joins_with(event)}
 
     def copy_turn_rollups(self, dest: SessionStoreLike) -> None:
         """Copy the figures of the turns that the fork has."""
@@ -105,4 +148,4 @@ def _usage_of(events: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
     return usage or None
 
 
-__all__ = ["Cut"]
+__all__ = ["Cut", "agent_of", "moment_of"]

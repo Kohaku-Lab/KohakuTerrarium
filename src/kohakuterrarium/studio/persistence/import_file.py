@@ -16,10 +16,12 @@ from kohakuterrarium.session.building import (
 )
 from kohakuterrarium.session.files import is_session_file_name
 from kohakuterrarium.session.migrations.v4.copying import copy_database
+from kohakuterrarium.session.own.seals import forget, look_first
 from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.store.records.allowed import forget_allowed
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.store.records.guests import GUESTS
 from kohakuterrarium.session.store.records.state_rows import EMBEDDING_KEY
@@ -29,6 +31,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
 )
+from kohakuterrarium.utils.file.atomic import move_to
 
 SESSION_SUFFIX = ".kohakutr"
 
@@ -64,6 +67,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     if source.parent == session_dir.resolve():
         return normalize_session_stem(source)
 
+    look_first()
     session_dir.mkdir(parents=True, exist_ok=True)
     name = _free_name(normalize_session_stem(source), session_dir)
     target = session_dir / f"{name}{SESSION_SUFFIX}"
@@ -76,6 +80,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
         fold_in(building)
         copy_artifacts(source, target, Path(f"{building}.artifacts"))
         place(building, target)
+    forget(target)
     return name
 
 
@@ -88,7 +93,7 @@ def import_upload(upload: Path, name: str, session_dir: Path) -> str:
     """
     if not is_zipfile(upload):
         source = upload.with_name(f"{_plain(name)}{SESSION_SUFFIX}")
-        upload.rename(source)
+        move_to(upload, source)
         return import_session_file(source, session_dir)
     try:
         with ZipFile(upload) as archive:
@@ -126,10 +131,11 @@ def _unpack(archive: ZipFile, folder: Path) -> Path | None:
 def _leave_behind(building: Path) -> None:
     """Forget what belongs to the place the session came from.
 
-    That is the model, address and key it was searched with, and the agents outside
-    KT that have a place in the original.
+    That is the model, address and key it was searched with, the agents outside
+    KT that have a place in the original, and what its user allowed.
     """
     with closing(connect_private(building)) as db, db:
+        forget_allowed(building, db)
         for table, key in (("state", EMBEDDING_KEY), ("meta", GUESTS)):
             if db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name = ?", (table,)

@@ -8,7 +8,7 @@ const TITLE = "chat.refused.title."
 export const AFTER_REFUSAL = Symbol("after-refusal")
 
 /** Kinds where an address was not reached, whoever is there. */
-export const ON_THE_WAY = ["unreached", "untrusted", "proxy", "proxy_sign_in"]
+export const ON_THE_WAY = ["unreached", "untrusted", "proxy", "proxy_sign_in", "not_allowed"]
 
 const FIXED_IN_SETTINGS = ["key", "sign_in", "expired", "address"]
 

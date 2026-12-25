@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import os
 import tarfile
 
 import pytest
@@ -56,9 +57,7 @@ def test_what_cannot_be_trusted_leaves_no_file(web, tmp_path, url, landed, diges
         ("fifo", tarfile.FIFOTYPE),
     ],
 )
-def test_an_unsafe_member_stops_the_archive_before_anything_is_written(
-    tmp_path, name, kind
-):
+def test_an_unsafe_member_stops_the_archive_before_it_is_written(tmp_path, name, kind):
     archive = tmp_path / "evil.tar.gz"
     with tarfile.open(str(archive), mode="w:gz") as tar:
         tar.addfile(tarfile.TarInfo("harmless"), io.BytesIO())
@@ -68,7 +67,8 @@ def test_an_unsafe_member_stops_the_archive_before_anything_is_written(
         tar.addfile(member)
     with pytest.raises(DownloadError):
         downloader.extract_tarball(archive, tmp_path / "out")
-    assert not list((tmp_path / "out").iterdir())
+    assert {entry.name for entry in (tmp_path / "out").iterdir()} <= {"harmless"}
+    assert not (tmp_path.parents[1] / "etc").exists()
 
 
 def test_an_unknown_kind_of_archive_is_refused(tmp_path):
@@ -76,3 +76,22 @@ def test_an_unknown_kind_of_archive_is_refused(tmp_path):
     archive.write_bytes(b"\x00")
     with pytest.raises(DownloadError):
         downloader.extract_tarball(archive, tmp_path / "out")
+
+
+def test_a_damaged_archive_is_a_download_error(tmp_path):
+    """Any other error would end the start instead of asking the feed for a release."""
+    zstandard = pytest.importorskip("zstandard")
+    plain = tmp_path / "plain.tar"
+    with tarfile.open(plain, "w") as tar:
+        info = tarfile.TarInfo("site-packages/x.bin")
+        info.size = 400_000
+        tar.addfile(info, io.BytesIO(os.urandom(info.size)))
+    packed = zstandard.ZstdCompressor().compress(plain.read_bytes())
+    middle = len(packed) // 2
+    for number, damaged in enumerate(
+        (packed[:middle], b"no archive", packed[:4] + b"\xff" * 64 + packed[68:])
+    ):
+        archive = tmp_path / f"{number}.tar.zst"
+        archive.write_bytes(damaged)
+        with pytest.raises(downloader.DownloadError):
+            downloader.extract_tarball(archive, tmp_path / str(number))

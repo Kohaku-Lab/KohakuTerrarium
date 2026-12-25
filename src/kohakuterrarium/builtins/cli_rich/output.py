@@ -472,11 +472,16 @@ class RichCLIOutput(BaseOutputModule):
                 error=str(error_msg),
                 returns_at=metadata.get("returns_at"),
                 refusal=metadata.get("refusal"),
+                stop_parts=metadata.get("stop_parts"),
             )
             return
 
         if activity_type == "service_outage":
             self.app.on_service_outage(metadata["outage"])
+            return
+
+        if activity_type == "service_silence":
+            self.app.on_service_silence(metadata["silence"])
             return
 
         if activity_type == "interrupt":

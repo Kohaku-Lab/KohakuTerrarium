@@ -5,6 +5,7 @@ import gc
 import os
 import socket
 import threading
+import webbrowser
 from contextlib import asynccontextmanager
 from urllib.parse import urlencode, urlsplit
 
@@ -45,7 +46,7 @@ class _Browser:
 @pytest.fixture
 def browser(monkeypatch):
     opened = _Browser()
-    monkeypatch.setattr(callback.webbrowser, "open", opened)
+    monkeypatch.setattr(webbrowser, "open", opened)
     return opened
 
 

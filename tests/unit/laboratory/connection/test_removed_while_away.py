@@ -498,10 +498,10 @@ async def test_the_page_shows_and_changes_creatures_whose_machine_is_away(
                     assert row.get(key) == rows[row["name"]].get(key)
             return session.json()["session_id"], rows
 
-        # The team goes on under the part that is there, by either id.
+        # The team goes on under its own id, asked for by either.
         for session_id in (lead.graph_id, far.graph_id):
             found, rows = await shown(session_id)
-            assert found == lead.graph_id
+            assert found == min(lead.graph_id, far.graph_id)
             assert "away_since" not in rows["lead"]
             assert rows["far"]["home_node"] == "w1" and rows["far"]["held"] == ""
             assert rows["far"]["parent_creature_id"] == lead.creature_id

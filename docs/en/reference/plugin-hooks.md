@@ -201,6 +201,8 @@ refresh.
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | Just before tool execution. | `None` keeps `args`; a new dict replaces them. May raise `PluginBlockError`. `kwargs` include `tool_name`, `job_id`. |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | After a tool completes (including error results). | `None` keeps the result; a new `ToolResult` replaces it. `kwargs` include `tool_name`, `job_id`, `args`. |
 | `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | A tool or sub-agent call is over, refused ones included; before the next request to the model. | `None` changes nothing. `StopTurn(reason)` ends the turn: the model is not asked again, the user reads `Stopped: <reason>`, and the agent waits for the next input. |
+| `on_request` | `async on_request() -> StopTurn \| None` | Before each request to the model, those of sub-agents too, and before a turn of an outside agent. | `None` lets it go. `StopTurn(reason)` ends the turn instead, also when the user wrote something new. |
+| `allow_more` | `allow_more() -> bool` | The user lets the creature go on beyond a limit that ended its turn. Offered when the `StopTurn` had `more` among its `parts`. | `True` when this plugin had such a limit and raised it; the creature then goes on. |
 
 `CallEnd` and `StopTurn` come from `kohakuterrarium.modules.plugin`. A `CallEnd`
 has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the call
@@ -234,10 +236,17 @@ approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
-A guard with `guards_calls = True`, as `sandbox` and `permgate` have it, is told of when it
-fails: a call of the creature itself goes on when `pre_tool_execute` raises anything but
-`PluginBlockError`, and the user reads for each such call that it was not checked. A call of
-a sub-agent is refused then.
+A guard sets `guards_calls = True`, as `sandbox` and `permgate` do. When it raises anything
+but `PluginBlockError`, what happens to the call follows its `refuses_unchecked`:
+
+- `False` (default, also `permgate`): a call of the creature itself goes on, and the user reads
+  for each such call that it was not checked. A call of a sub-agent is refused.
+- `True` (`sandbox` while it blocks): every call is refused with `GuardFailedError`. The
+  creature reads that the guard itself failed and that trying again does not help. The user
+  sees a warning of the creature until the guard works again or is switched off. KT asks a
+  guard that failed again every few seconds.
+
+Other plugins that raise in a hook are told of, and the call goes on.
 
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
 and "Always allow" counts for the whole session: parent, sub-agents and the other

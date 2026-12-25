@@ -76,10 +76,11 @@ class Keys:
             team=chrome.channel.name if on_channel and team_works else "",
             command=command.title if command else "",
             outage=not on_channel and bool(entry.view.outage),
+            more=not on_channel and entry.view.more,
             converter=not on_channel and shell.converter.is_wanted(entry),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.count,
-            stopped=len(shell.elsewhere.stopped()),
+            stopped=shell.elsewhere.here,
             elsewhere=shell.elsewhere.count,
             queued=entry.view.cancellable,
             active=len(shell.board.segments()) if shell.mode == "inline" else 0,
@@ -138,6 +139,7 @@ class Keys:
             {
                 "label": say(k.show),
                 "detail": say(k.does),
+                "words": say(k.does),
                 "value": k.does,
                 "group": say(group),
             }

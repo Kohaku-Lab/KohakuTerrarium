@@ -1,12 +1,14 @@
 """On-demand model discovery for one configured backend, independent of chat."""
 
 import asyncio
+import json
 import re
 from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium import __version__
+from kohakuterrarium.llm import discovery_words as words
 from kohakuterrarium.llm.catalog_endpoints import (
     catalog_kind,
     looks_like_bearer_endpoint,
@@ -41,17 +43,24 @@ from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.outside.clients import async_client
 from kohakuterrarium.utils.outside.refused import unreached
+from kohakuterrarium.utils.secrets import mask_keys
 
+own_words = deferred("kohakuterrarium.llm.recovery.errors:own_words")
+said_words = deferred("kohakuterrarium.llm.recovery.errors:said_words")
 stated_refusal = deferred("kohakuterrarium.llm.recovery.refusal:stated_refusal")
 
 httpx = deferred_module("httpx")
 
 
 class ModelDiscoveryError(ValueError):
-    """A display-safe catalog failure."""
+    """Why a model list was not read, in the sentences of ``discovery_words``.
 
-    def __init__(self, message: str, status: int = 502):
-        super().__init__(message)
+    What the provider answered stands on a second line, without any key.
+    """
+
+    def __init__(self, message: str, status: int = 502, *, answered: str = ""):
+        told = words.ANSWERED.format(said=answered)
+        super().__init__(f"{message}\n{told}" if answered else message)
         self.status = status
 
 
@@ -59,9 +68,7 @@ class NothingAnswers(ModelDiscoveryError):
     """No server listens at an address on this computer or in its network."""
 
     def __init__(self) -> None:
-        super().__init__(
-            "Nothing answers at the address of this provider. Start its model server, then try again."
-        )
+        super().__init__(words.NOTHING_ANSWERS)
 
 
 class _CatalogUnauthorized(ModelDiscoveryError):
@@ -140,56 +147,87 @@ def _object(value) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+# Where a request carries its key.
+_KEYS = ("authorization", "x-api-key", "api-key", "x-goog-api-key")
+
+
+def _without_keys(text: str, headers: Any) -> str:
+    for name in _KEYS:
+        if key := headers.get(name, "").removeprefix("Bearer "):
+            text = text.replace(key, "***")
+    return mask_keys(text)
+
+
+def _refused(response: "httpx.Response", headers: Any) -> ModelDiscoveryError:
+    """What a status that is no success means, with the words of the provider."""
+    status = response.status_code
+    body = _without_keys(response.text, headers)
+    fault = Exception(body)
+    try:
+        fault.body = json.loads(body)
+    except ValueError:
+        fault.body = body
+    answered = " · ".join(
+        filter(None, (f"HTTP {status}" if status >= 300 else "", own_words(fault)))
+    )
+    kind, said = ModelDiscoveryError, words.REFUSED
+    if status in {404, 405, 501}:
+        said = words.NO_LIST
+    elif status in {401, 403}:
+        kind = _CatalogUnauthorized if status == 401 else ModelDiscoveryError
+        said = words.NO_ACCESS
+    elif status == 429 or status >= 500:
+        said = words.LATER
+    return kind(said, answered=answered)
+
+
+def _unreadable(got: Any) -> ModelDiscoveryError:
+    """``got`` is no model list."""
+    text = got if isinstance(got, str) else json.dumps(got, ensure_ascii=False)
+    return ModelDiscoveryError(
+        words.UNREADABLE, answered=said_words(mask_keys(text)).strip()
+    )
+
+
 async def _get(client, url, **params) -> dict:
     try:
         response = await client.get(url, params=params)
         response.raise_for_status()
-        payload = response.json()
     except httpx.HTTPStatusError as exc:
-        status = exc.response.status_code
-        if status in {404, 405, 501}:
-            raise ModelDiscoveryError(
-                f"The configured endpoint does not expose a model list (HTTP {status})."
-            ) from None
-        if status in {401, 403}:
-            error = _CatalogUnauthorized if status == 401 else ModelDiscoveryError
-            raise error(
-                f"The provider rejected catalog access (HTTP {status}). Check this provider’s credentials and permissions."
-            ) from None
-        raise ModelDiscoveryError(
-            f"The provider refused the model list request (HTTP {exc.response.status_code})."
-        ) from None
+        raise _refused(exc.response, client.headers) from None
     except httpx.RequestError as exc:
         unread = ModelDiscoveryError(unreached(exc, url).plain())
         unread.way = way_of(exc)
         raise unread from None
+    try:
+        payload = response.json()
     except ValueError:
-        raise ModelDiscoveryError(
-            "The provider returned an invalid model list."
-        ) from None
+        raise _unreadable(response.text) from None
     if not isinstance(payload, dict):
-        raise ModelDiscoveryError("The provider returned an invalid model list.")
+        raise _unreadable(payload)
+    if payload.get("success") is False:
+        raise _refused(response, client.headers)
     return payload
 
 
 def _rows(payload, key):
     rows = payload.get(key)
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-        raise ModelDiscoveryError("The provider returned an invalid model list.")
+        raise _unreadable(payload)
     return rows
 
 
 def _model_id(row, key="id"):
     value = row.get(key)
     if not isinstance(value, str) or not value.strip():
-        raise ModelDiscoveryError("The provider returned a model without an ID.")
+        raise _unreadable(row)
     return value
 
 
 async def _qwen_models(client, base_url):
     endpoint = urlsplit(base_url)
     if endpoint.path != "/compatible-mode/v1" or endpoint.query or endpoint.fragment:
-        raise ModelDiscoveryError("Configure a Qwen compatible-mode/v1 endpoint first.")
+        raise ModelDiscoveryError(words.QWEN_ADDRESS)
     url = endpoint._replace(path="/api/v1/models").geturl()
     models = []
     received = 0
@@ -203,24 +241,20 @@ async def _qwen_models(client, base_url):
             page_no=page,
             page_size=100,
         )
-        if data.get("success") is False:
-            raise ModelDiscoveryError("Qwen refused the model list request.")
         result = _object(data.get("output"))
         rows = _rows(result, "models")
         total = result.get("total")
         if type(total) is not int or total < 0 or result.get("page_no", page) != page:
-            raise ModelDiscoveryError("Qwen returned invalid pagination metadata.")
+            raise _unreadable(result)
         ids = [_model_id(row, "model") for row in rows]
         if total and (not ids or ("page_no" not in result and ids == previous_page)):
-            raise ModelDiscoveryError(
-                "Qwen returned an incomplete model list. Refresh to retry."
-            )
+            raise ModelDiscoveryError(words.INCOMPLETE)
         previous_page = ids
         received += len(rows)
         for row in rows:
             capabilities = row.get("capabilities", ["TG"])
             if not isinstance(capabilities, list):
-                raise ModelDiscoveryError("Qwen returned invalid model capabilities.")
+                raise _unreadable(row)
             if row.get("provider", "qwen") != "qwen" or "TG" not in capabilities:
                 continue
             info = _object(row.get("model_info"))
@@ -237,7 +271,7 @@ async def _qwen_models(client, base_url):
             )
         if received >= total:
             return models
-    raise ModelDiscoveryError("Qwen exceeded the model catalog page limit.")
+    raise ModelDiscoveryError(words.INCOMPLETE)
 
 
 def _reasoning_level(value) -> str:
@@ -474,10 +508,6 @@ async def _paged_models(client, kind, base_url):
     models = []
     for _ in range(200):
         payload = await _get(client, url, **params)
-        if payload.get("success") is False:
-            raise ModelDiscoveryError(
-                "The configured endpoint refused the model list request."
-            )
         for row in _rows(payload, "models" if gemini else "data"):
             if gemini:
                 if "generateContent" not in (
@@ -486,9 +516,7 @@ async def _paged_models(client, kind, base_url):
                     continue
                 model = _model_id(row, "name").removeprefix("models/")
                 if not model:
-                    raise ModelDiscoveryError(
-                        "The provider returned a model without an ID."
-                    )
+                    raise _unreadable(row)
                 models.append(
                     DiscoveredModel(
                         model,
@@ -516,12 +544,10 @@ async def _paged_models(client, kind, base_url):
                 return models
             cursor = payload.get("last_id")
         if not isinstance(cursor, str) or not cursor or cursor in seen:
-            raise ModelDiscoveryError(
-                "The provider returned incomplete model list pagination."
-            )
+            raise ModelDiscoveryError(words.INCOMPLETE)
         seen.add(cursor)
         params["pageToken" if gemini else "after_id"] = cursor
-    raise ModelDiscoveryError("The provider exceeded the model catalog page limit.")
+    raise ModelDiscoveryError(words.INCOMPLETE)
 
 
 async def _catalog_connection(backend, kind, base_url):
@@ -543,9 +569,7 @@ async def _catalog_connection(backend, kind, base_url):
         kind in {"openai-compatible", "anthropic"} and not backend.api_key_env
     )
     if not key and not optional_key:
-        raise ModelDiscoveryError(
-            f"Configure an API key for {backend.name} first.", 409
-        )
+        raise ModelDiscoveryError(words.NO_KEY.format(name=backend.name), 409)
     if kind == "anthropic":
         headers["anthropic-version"] = "2023-06-01"
     if key:
@@ -659,7 +683,7 @@ async def _read_catalog(kind, base_url, headers, transport):
 
 
 async def _grok_catalog(transport):
-    failure = ModelDiscoveryError("Sign in to Grok first.", 409)
+    failure = ModelDiscoveryError(words.NO_GROK, 409)
     async for token in GrokTokens.request_candidates(set()):
         headers = {
             "User-Agent": f"KohakuTerrarium/{__version__}",
@@ -697,30 +721,26 @@ async def discover_models(
     """
     backend = (await asyncio.to_thread(load_backends)).get(backend_name)
     if backend is None:
-        raise ModelDiscoveryError(f"Unknown provider: {backend_name}", 404)
+        raise ModelDiscoveryError(words.UNKNOWN.format(name=backend_name), 404)
     base_url = interpolate_env_vars(backend.base_url) or ""
     kind = _catalog_kind(backend, base_url)
     if not kind:
-        raise ModelDiscoveryError(
-            f"Model discovery is unavailable for {backend_name}.", 400
-        )
+        raise ModelDiscoveryError(words.NOT_OFFERED.format(name=backend_name), 400)
     if kind == "package":
         try:
             cls = await asyncio.to_thread(load_backend_class, backend.backend_type)
             models = await cls.discover_models(backend)
         except Exception as exc:
-            said = "The package could not read its model list."
             # Only an error that states what it is has a text meant for the user.
-            if stated_refusal(exc):
-                said = f"{said} {exc}"
-            raise ModelDiscoveryError(said) from None
+            why = " ".join(str(exc).split()) if stated_refusal(exc) else ""
+            raise ModelDiscoveryError(words.PACKAGE_FAILED, answered=why) from None
         if not isinstance(models, list) or not all(
             isinstance(model, DiscoveredModel)
             and isinstance(model.id, str)
             and model.id.strip()
             for model in models
         ):
-            raise ModelDiscoveryError("The package returned an invalid model list.")
+            raise ModelDiscoveryError(words.PACKAGE_FAILED)
     elif kind == "grok-subscription":
         models = await _grok_catalog(transport)
     else:

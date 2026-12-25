@@ -7,6 +7,15 @@ export default {
     "side.screen.giveBack": "Give back",
     "side.screen.keep": "Keep it",
     "side.screen.keyboard": "Keyboard",
+    "side.screen.hear": "Hear it",
+    "side.screen.mute": "Mute",
+    "side.screen.soundTwice": "This also plays on the computer the programs run on.",
+    "side.screen.deaf.sound_server_missing":
+      "Nothing can be heard here: this Linux has no sound server. For sound, install one and start the desktop again: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "Nothing can be heard here: the program that records sound is missing. Install it and start the desktop again: sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "Nothing can be heard here: only macOS 14.2 and newer give the sound of single programs.",
     "side.screen.notSent":
       "Your last input was not sent; the connection to the screen was gone for a moment.",
     "side.screen.unsure":
@@ -17,7 +26,7 @@ export default {
     "side.screen.returns": "They go back by themselves in {n} s.",
     "side.screen.off": "The desktop is not running. It starts when the creature uses it.",
     "side.screen.seatClosed":
-      "The second Windows seat is not open. Open it in the settings; Windows asks for your password.",
+      "The second Windows seat is not open. Open it in the settings; Windows may ask for your password.",
     "side.screen.card": "{program} runs on {card}, not on the stronger {better}.",
     "side.screen.slow": "The live picture is less smooth here. The creature works as usual.",
     "side.screen.then": "This is what was on the screen then. It is not running now.",
@@ -64,13 +73,21 @@ export default {
     "side.screen.giveBack": "還給它",
     "side.screen.keep": "我還要用",
     "side.screen.keyboard": "鍵盤",
+    "side.screen.hear": "打開聲音",
+    "side.screen.mute": "靜音",
+    "side.screen.soundTwice": "程式所在的電腦也會同時播出聲音。",
+    "side.screen.deaf.sound_server_missing":
+      "這裡聽不到聲音：這台 Linux 沒有音效伺服器。要有聲音，請安裝後重新啟動桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "這裡聽不到聲音：缺少錄音用的程式。請安裝後重新啟動桌面：sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older": "這裡聽不到聲音：macOS 14.2 以上才能取得個別程式的聲音。",
     "side.screen.notSent": "剛才的操作沒有送出，跟畫面的連線斷了一下。",
     "side.screen.unsure": "跟畫面的連線斷了一下，剛才的操作可能沒有送到。",
     "side.screen.held": "滑鼠和鍵盤現在在你手上。",
     "side.screen.heldWaiting": "滑鼠和鍵盤現在在你手上，{name} 正在等你還給它。",
     "side.screen.returns": "{n} 秒後會自動還回去。",
     "side.screen.off": "桌面沒有在執行，生物要用時會自己啟動。",
-    "side.screen.seatClosed": "第二個 Windows 座位沒有開。請到設定開啟，Windows 會問你的密碼。",
+    "side.screen.seatClosed": "第二個 Windows 座位沒有開。請到設定開啟，Windows 可能會問你的密碼。",
     "side.screen.card": "{program} 跑在 {card} 上，不是比較強的 {better}。",
     "side.screen.slow": "這裡的即時畫面沒那麼流暢，不影響生物工作。",
     "side.screen.then": "這是當時的畫面，現在沒有在執行。",
@@ -117,13 +134,22 @@ export default {
     "side.screen.giveBack": "还给它",
     "side.screen.keep": "我还要用",
     "side.screen.keyboard": "键盘",
+    "side.screen.hear": "打开声音",
+    "side.screen.mute": "静音",
+    "side.screen.soundTwice": "程序所在的电脑也会同时播出声音。",
+    "side.screen.deaf.sound_server_missing":
+      "这里听不到声音：这台 Linux 没有音频服务器。要有声音，请安装后重新启动桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "这里听不到声音：缺少录音用的程序。请安装后重新启动桌面：sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older": "这里听不到声音：macOS 14.2 及以上才能取得单个程序的声音。",
     "side.screen.notSent": "刚才的操作没有发出，与画面的连接断了一下。",
     "side.screen.unsure": "与画面的连接断了一下，刚才的操作可能没有送到。",
     "side.screen.held": "鼠标和键盘现在在你手上。",
     "side.screen.heldWaiting": "鼠标和键盘现在在你手上，{name} 正在等你还给它。",
     "side.screen.returns": "{n} 秒后会自动还回去。",
     "side.screen.off": "桌面没有在运行，生物要用时会自己启动。",
-    "side.screen.seatClosed": "第二个 Windows 座位没有打开。请到设置里打开，Windows 会问你的密码。",
+    "side.screen.seatClosed":
+      "第二个 Windows 座位没有打开。请到设置里打开，Windows 可能会问你的密码。",
     "side.screen.card": "{program} 跑在 {card} 上，不是更强的 {better}。",
     "side.screen.slow": "这里的实时画面没那么流畅，不影响生物工作。",
     "side.screen.then": "这是当时的画面，现在没有在运行。",
@@ -170,6 +196,15 @@ export default {
     "side.screen.giveBack": "返す",
     "side.screen.keep": "まだ使う",
     "side.screen.keyboard": "キーボード",
+    "side.screen.hear": "音を聞く",
+    "side.screen.mute": "ミュート",
+    "side.screen.soundTwice": "プログラムが動いているコンピューターでも同時に音が鳴ります。",
+    "side.screen.deaf.sound_server_missing":
+      "ここでは音が聞こえません。この Linux にサウンドサーバーがないためです。音を出すには、インストールしてからデスクトップを起動し直してください：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "ここでは音が聞こえません。録音用のプログラムがないためです。インストールしてからデスクトップを起動し直してください：sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "ここでは音が聞こえません。プログラムごとの音を取り出せるのは macOS 14.2 以降です。",
     "side.screen.notSent": "画面との接続が一瞬切れたため、直前の操作は送られていません。",
     "side.screen.unsure": "画面との接続が一瞬切れました。直前の操作は届いていないかもしれません。",
     "side.screen.held": "マウスとキーボードはあなたが使っています。",
@@ -178,7 +213,7 @@ export default {
     "side.screen.returns": "{n} 秒後に自動で返されます。",
     "side.screen.off": "デスクトップは動いていません。クリーチャーが使うときに自動で起動します。",
     "side.screen.seatClosed":
-      "Windows の 2 つ目の席は開いていません。設定で開いてください。Windows がパスワードを尋ねます。",
+      "Windows の 2 つ目の席は開いていません。設定で開いてください。Windows がパスワードを尋ねることがあります。",
     "side.screen.card": "{program} は、より強力な {better} ではなく {card} で動いています。",
     "side.screen.slow":
       "ここでは画面の動きが少しなめらかさに欠けます。クリーチャーの作業には影響しません。",
@@ -229,6 +264,15 @@ export default {
     "side.screen.giveBack": "돌려주기",
     "side.screen.keep": "계속 쓰기",
     "side.screen.keyboard": "키보드",
+    "side.screen.hear": "소리 듣기",
+    "side.screen.mute": "음소거",
+    "side.screen.soundTwice": "프로그램이 실행되는 컴퓨터에서도 같은 소리가 납니다.",
+    "side.screen.deaf.sound_server_missing":
+      "여기서는 소리를 들을 수 없습니다. 이 Linux에 사운드 서버가 없습니다. 소리를 들으려면 설치한 뒤 데스크톱을 다시 시작하세요: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "여기서는 소리를 들을 수 없습니다. 녹음하는 프로그램이 없습니다. 설치한 뒤 데스크톱을 다시 시작하세요: sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "여기서는 소리를 들을 수 없습니다. 프로그램별 소리는 macOS 14.2 이상에서만 얻을 수 있습니다.",
     "side.screen.notSent": "화면과의 연결이 잠시 끊겨 방금 한 입력이 전송되지 않았습니다.",
     "side.screen.unsure":
       "화면과의 연결이 잠시 끊겼습니다. 방금 한 입력이 전달되지 않았을 수 있습니다.",
@@ -238,7 +282,7 @@ export default {
     "side.screen.returns": "{n}초 뒤 저절로 돌아갑니다.",
     "side.screen.off": "데스크톱이 실행 중이 아닙니다. 크리처가 쓸 때 저절로 시작됩니다.",
     "side.screen.seatClosed":
-      "두 번째 Windows 자리가 열려 있지 않습니다. 설정에서 여세요. Windows가 암호를 묻습니다.",
+      "두 번째 Windows 자리가 열려 있지 않습니다. 설정에서 여세요. Windows가 암호를 물을 수 있습니다.",
     "side.screen.card":
       "{program}이(가) 더 강력한 {better}이(가) 아니라 {card}에서 실행되고 있습니다.",
     "side.screen.slow":
@@ -288,6 +332,16 @@ export default {
     "side.screen.giveBack": "Zurückgeben",
     "side.screen.keep": "Behalten",
     "side.screen.keyboard": "Tastatur",
+    "side.screen.hear": "Ton an",
+    "side.screen.mute": "Ton aus",
+    "side.screen.soundTwice":
+      "Das ist auch an dem Computer zu hören, auf dem die Programme laufen.",
+    "side.screen.deaf.sound_server_missing":
+      "Hier ist nichts zu hören: Dieses Linux hat keinen Soundserver. Installiere einen und starte den Desktop neu: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "side.screen.deaf.sound_recorder_missing":
+      "Hier ist nichts zu hören: Das Programm, das Ton aufnimmt, fehlt. Installiere es und starte den Desktop neu: sudo apt-get install -y pulseaudio-utils",
+    "side.screen.deaf.macos_older":
+      "Hier ist nichts zu hören: Den Ton einzelner Programme gibt erst macOS 14.2 heraus.",
     "side.screen.notSent":
       "Die letzte Eingabe wurde nicht gesendet; die Verbindung zum Bildschirm war kurz weg.",
     "side.screen.unsure":
@@ -298,7 +352,7 @@ export default {
     "side.screen.returns": "In {n} s gehen sie von selbst zurück.",
     "side.screen.off": "Der Desktop läuft nicht. Er startet, wenn die Kreatur ihn benutzt.",
     "side.screen.seatClosed":
-      "Der zweite Windows-Platz ist nicht offen. Öffne ihn in den Einstellungen; Windows fragt nach deinem Passwort.",
+      "Der zweite Windows-Platz ist nicht offen. Öffne ihn in den Einstellungen; Windows fragt vielleicht nach deinem Passwort.",
     "side.screen.card": "{program} läuft auf {card}, nicht auf der stärkeren {better}.",
     "side.screen.slow":
       "Das Live-Bild läuft hier weniger flüssig. Die Kreatur arbeitet wie gewohnt.",

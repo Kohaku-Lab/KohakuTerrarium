@@ -4,7 +4,7 @@
       <div class="kt-v2-canvas sticky top-0 z-2 flex px-[5px] pt-2">
         <button v-for="column in graph.columns" :key="column.id" type="button" class="kt-v2-line kt-v2-panel min-w-0 mx-[3px] h-16 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-opacity" :class="[column.dim ? 'opacity-35' : '', column.creature.status === 'away' ? 'border-dashed' : '', selected === column.id ? 'outline outline-2 outline-iolite' : '']" :style="{ width: `${step - 6}px` }" :aria-pressed="selected === column.id" :data-test="`graph-creature-${column.creature.name}`" @click="toggle(column.id)">
           <span class="h-4 flex items-center gap-1.5">
-            <span v-if="waiting.includes(column.creature.name)" class="i-carbon-warning-alt text-amber" />
+            <span v-if="waiting.includes(column.creature.name)" :class="ASKS_SIGN" />
             <span v-else-if="column.creature.status === 'busy'" class="i-carbon-circle-dash animate-spin text-aquamarine" />
             <CreatureMark v-else-if="column.creature.status === 'away'" state="away" />
             <span v-else class="w-2 h-2 rounded-full" :class="statusStyle(column.creature.status).dot" />
@@ -54,6 +54,7 @@
 import { useElementSize } from "@vueuse/core"
 import { computed, ref } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"

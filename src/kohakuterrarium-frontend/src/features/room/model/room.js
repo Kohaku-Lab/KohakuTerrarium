@@ -226,7 +226,9 @@ export function provideRoom({ ctx, tabKey, touch, asksBy, lands = true }) {
   // ── Who joined and left ──────────────────────────────────────────
   const comings = computed(() => {
     const known = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value)
-    return comingsAfter(rows.value, known?.attendance || [])
+    const lines = known?.attendance || []
+    const named = (line) => ({ ...line, name: chat.creatureNames?.[line.creature_id] || line.name })
+    return comingsAfter(rows.value, lines.map(named))
   })
 
   // ── State under the last message ─────────────────────────────────

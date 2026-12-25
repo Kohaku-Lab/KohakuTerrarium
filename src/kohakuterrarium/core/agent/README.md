@@ -25,6 +25,7 @@ agent/
 ├── model_name.py          the canonical name of the model that is asked for
 ├── model_room.py          the context the model's server gives, and what is less there
 ├── observability.py       session-info + observer wiring helpers
+├── standing.py            what stands over the creature until the user acts
 ├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
 ├── workspace.py           WorkspaceController   per-agent working directory
 ├── mcp.py                 MCP connections + prompt wiring
@@ -177,6 +178,10 @@ creature's new model. A service that says it returns only after more than six ho
 turn; the error carries the time as `returns_at`. The limits of `core/termination.py` and the
 idle time of `run_until_settled` stand still with `OutageDesk.waits`. A request that is only
 sent again begins no new round, so the tries leave nothing in the session.
+
+A request without an answer yet is not such a wait. `agent.silence`, a `SilenceDesk`
+(`core/silence.py`), tells the output `service_silence` when one has been out for 20 seconds, its
+own or that of a sub-agent, and again when the service gives a sign or begins to answer.
 
 ## Constructor order
 

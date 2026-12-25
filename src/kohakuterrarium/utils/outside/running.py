@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.launcher.outside.programs import program_environment
-from kohakuterrarium.launcher.outside.told import way_of
+from kohakuterrarium.launcher.outside.told import Way, way_of
 from kohakuterrarium.launcher.outside.waiting import CONNECT_S
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.outside.clients import client
@@ -47,13 +47,20 @@ def run_outside(
 
 def _closed(url: str) -> str:
     """Why nobody is reached at ``url``, or ``""``."""
+    way = way_to(url)
+    return f"\nConnection to {way.host} failed: {way.said}" if way else ""
+
+
+def way_to(url: str) -> Way | None:
+    """What stands in the way to ``url``, None for nothing; blocks.
+
+    For what a program that failed did not say.
+    """
     try:
-        with client(timeout=CONNECT_S) as asking:
-            asking.head(url)
+        with client(timeout=CONNECT_S) as asking, asking.stream("GET", url):
+            return None
     except Exception as error:  # Only a way that is closed is a reason.
-        if way := way_of(error):
-            return f"\nConnection to {way.host} failed: {way.said}"
-    return ""
+        return way_of(error)
 
 
 def _end(process: subprocess.Popen, with_children: bool) -> None:
@@ -94,4 +101,4 @@ def pip_setting(name: str) -> str:
     return next(own, "").strip("'\"")
 
 
-__all__ = ["pip_is_set", "pip_setting", "run_outside", "run_pip"]
+__all__ = ["pip_is_set", "pip_setting", "run_outside", "run_pip", "way_to"]

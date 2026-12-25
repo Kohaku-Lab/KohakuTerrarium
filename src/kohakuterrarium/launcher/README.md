@@ -14,11 +14,12 @@ It must run when the rest of KT does not. So nothing here imports from the rest 
 | `android.py` | the entry of the Android app |
 | `feeds.py`, `downloader.py`, `urls.py`, `trust.py` | which release there is, its download, and whom to trust for it |
 | `update_runner.py`, `tree_ops.py`, `versions.py`, `_lock.py` | installing, updating, going back; one at a time |
-| `repair.py`, `migration.py`, `old_copies.py` | the release that came with the app put back; what older apps left behind |
+| `keeping.py`, `old_copies.py` | which releases stay to go back to, and the removal of the others by KT or by the user |
+| `repair.py`, `migration.py` | the release that came with the app put back; what older apps left behind |
 | `package_install.py`, `leave_app.py` | a KT from a package manager; what the Windows installer does before removing the app |
 | `paths.py`, `settings.py`, `runtime_info.py`, `log.py` | folders, settings, what the page shows of all this, the log |
 | `splash_window.py`, `splash_server.py`, `dpi.py` | the window while the app starts |
-| `outside/` | the way to the internet, for all of KT: which proxy (`proxies`, `pac`, `desktop`) and which certificates (`trust`), what stood in the way (`told`), what programs that KT starts have to know (`programs`), downloads with the standard library alone (`fetch`, `waiting`) |
+| `outside/` | the way to the internet, for all of KT: which proxy (`proxies`, `pac`, `desktop`) and which certificates (`trust`), what stood in the way (`told`, `filters`), what programs that KT starts have to know (`programs`), downloads with the standard library alone (`fetch`, `waiting`) |
 | `trouble/` | what a person reads when KT cannot start, in six languages |
 
 See `packaging/desktop/README.md` for the app around it.

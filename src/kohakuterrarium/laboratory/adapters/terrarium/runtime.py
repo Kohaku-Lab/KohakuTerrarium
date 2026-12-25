@@ -473,6 +473,7 @@ class TerrariumRuntimeAdapter:
             # WorkerSessionAttacher is the sole persistence owner for remote creatures.
             session=False,
             settings={"defaults": defaults} if defaults else None,
+            _look=body.get("look", ""),
         )
         # The tee keeps worker persistence and the controller mirror consistent.
         if defaults:
@@ -1036,6 +1037,7 @@ class TerrariumRuntimeAdapter:
                         OpenFolders.from_body(folders) if folders is not None else None
                     ),
                     language=msg.body.get("language", DEFAULT),
+                    typed=msg.body.get("typed", ""),
                 )
 
             case _:

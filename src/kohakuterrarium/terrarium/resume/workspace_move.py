@@ -4,7 +4,9 @@ import os
 from dataclasses import replace
 from pathlib import Path
 
+from kohakuterrarium.core.config.foreign.parts import folder_part
 from kohakuterrarium.errors import WorkspaceMoveError
+from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.resume.target import reject_retired_writer
 from kohakuterrarium.session.store.workspace_move import (
     commit_workspace_move,
@@ -16,6 +18,7 @@ from kohakuterrarium.terrarium.graph.manifest import (
     parse_manifest,
 )
 from kohakuterrarium.terrarium.resume.workspace_eligibility import saved_reason
+from kohakuterrarium.utils.limits import current_limits
 
 _REASONS = {
     "external_creature_unsupported": "External creature state cannot be moved safely",
@@ -99,6 +102,8 @@ def move_saved(store, pwd: str, *, settling: bool = False) -> None:
     }
     if notes or not settling:
         require_changed(list(workspaces.values()), pwd)
+    if not settling:
+        vouch(store, [folder_part(pwd)], limited=current_limits() is not None)
     commit_workspace_move(store, pwd, updates, notes)
 
 

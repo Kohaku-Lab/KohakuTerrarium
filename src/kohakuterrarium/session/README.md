@@ -30,7 +30,8 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `late.py`          | What comes for the host's copy of a session while that cannot be opened, as on a full disk; written once it opens              |
 | `channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
 | `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, the Drives, and the conversation as the model reads it; `shelves.py` names them) and `run_sync/` (conversations of sub-agents, last in line) |
-| `machines/`         | A session that several machines went on with: `holder` (which one has it now), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
+| `own/`              | Which programs, modules, addresses and folders of a session this KT knows: `seals` (the key of the KT home and the files that were there before it), `parts` (what a session says of its parts), `resuming` (what a resume may use), `allowed` (tools that a session never asks about), `looking` (what one would leave out) |
+| `machines/`         | A session that several machines went on with: `holder` (which one has it now), `told` (what its machine last told of the metadata, settings and shown branches: after a crash the copy takes what was not changed in it since), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `given_answers.py`  | Answers of the user to questions that no turn has taken yet                                                                  |
 | `unread_mail.py`    | What other creatures and channels sent and no turn has taken yet                                                             |
@@ -38,8 +39,9 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
 | `open_elsewhere.py` | Whether another KT has a saved session open, for the lists of sessions                                                       |
 | `open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
-| `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn they were the user                                |
-| `written_by.py`     | Puts the name of the giver on what the user of a copied session said                                                         |
+| `command_answers.py` | What a command answered a person: a row every view of the conversation shows and the model never reads                         |
+| `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn somebody else was the user                     |
+| `written_by.py`     | Puts the name of the giver on what the user of a copied session said and did                                                 |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`                          |
 
@@ -78,7 +80,19 @@ A row about one file (event counters, digests, the clean continuation point, tex
 an event, the former search index) goes into no copy; `is_of_one_file` in
 `store/records/state_rows.py` names them for merge, split, fork and mirror alike. A fork
 also leaves out what is true of the run of its parent: its run records, waiting
-messages, questions and team.
+messages, questions, the calls that a yes still lets run once, and team. What the user
+allowed (`store/records/allowed.py`) is in no copy that somebody else gets, and not in an
+imported session.
+
+The graph record in the metadata is the team as it is now. Each change of it leaves a row
+`team_step:<time>:<graph>` in the `state` table with what it takes to undo that change, and
+the config of a creature that left in `team_config:<digest>`; `team_steps_since` says since
+when these rows tell everything, 0 for a session that has them from its start. A fork undoes
+the steps after its cut (`store/team/then.py`), so it has the team of that moment, also one
+that was merged or split since. In a file that was merged or split the ids of events rise
+within each creature only, so there the others are cut by time. Who left before
+`team_steps_since` is not guessed: a `file_note` of the fork names them. The parts of a team
+on several machines are kept with their times in `cluster_was` (`machines/holder.py`).
 
 Locks are taken in this order: the occupancy of the file, its writer lock, the lock of its
 Drives; inside a running store the thread of the store, the flush lock, the lock of the

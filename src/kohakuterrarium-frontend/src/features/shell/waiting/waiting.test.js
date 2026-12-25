@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { ref } from "vue"
 
 const api = vi.hoisted(() => ({ listOpen: vi.fn(async () => []) }))
 vi.mock("@/platform/api/api", () => ({ sessionAPI: api }))
@@ -15,6 +16,7 @@ import {
 } from "@/features/attention/store/attention"
 import { reduceAttention } from "@/features/attention/store/attention"
 import { useChatStore } from "@/features/chat/store/chat"
+import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import TabItem from "@/features/shell/tabs/strip/TabItem.vue"
@@ -31,10 +33,12 @@ import {
 } from "./approval"
 import { isPatient } from "@/features/questions/model"
 import { askedAt, openCount, waitingItems } from "./model"
+import { creaturesOf, shownWho } from "./shownWho"
 import { isOpenPrompt } from "../../questions/open"
 import PromptTitle from "./PromptTitle.vue"
 import WaitingPill from "./WaitingPill.vue"
 import WaitingRow from "./WaitingRow.vue"
+import { useShowsSession } from "./shownBeside"
 import { _resetWaitingForTests, useWaiting } from "./useWaiting"
 
 const OPTIONS = [{ id: "allow_once" }, { id: "allow_session" }, { id: "deny" }]
@@ -212,6 +216,32 @@ describe("what waits", () => {
     ])
   })
 
+  it("names the creature that Studio makes, and still knows who asks", () => {
+    const asks = [{ creature: "keeper", tool: "", text: "Which tea?" }]
+    const [item] = waitingItems({
+      targets: [],
+      rows: [{ ...row("g3", ["keeper"]), asks, called: { keeper: "tea-friend" } }],
+      chatOf,
+    })
+    expect(item.who).toBe("keeper")
+    expect(waitLine(item, "", (key) => key)).toBe("tea-friend · Which tea?")
+    expect(waitLine(item, "tea-friend", (key) => key)).toBe("Which tea?")
+  })
+
+  it("says which generation asks when two of one creature are compared", () => {
+    const at = new Date().toISOString()
+    const side = (id, now) => ({
+      ...row(id, ["tea-friend"]),
+      asks: [{ creature: "tea-friend", tool: "", text: "How strong?" }],
+      called: { "tea-friend": "tea-friend" },
+      generation: { id, at, by: "keeper", why: "Rather a fish", now },
+    })
+    const items = waitingItems({ targets: [], rows: [side("g4", true), side("g5", false)], chatOf })
+    const lines = items.map((item) => waitLine(item, "", (key) => key))
+    expect(lines).toContain("tea-friend · raise.compare.now · Rather a fish · How strong?")
+    expect(new Set(lines).size).toBe(2)
+  })
+
   it("has the newest first of those nobody stands still for", () => {
     const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
     const waits = { creature: "lead", tool: "", text: "held" }
@@ -231,17 +261,32 @@ describe("what waits", () => {
     expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
   })
 
-  it("asks for one whose machine is away only what is known here", () => {
+  it("has what a machine that is away asks from the page or the server, each once", () => {
     const away = { ...chat, machineAwayAt: (tab) => (tab === "root" ? "desk" : "") }
     const targets = [{ scope: "s", tab: "root" }]
-    const rows = [row("g1", ["lead", "coder"])]
-    const itemsOf = (one) =>
-      waitingItems({ targets, rows, chatOf: () => one }).map((i) => [i.who, i.awayAt || ""])
-    expect(itemsOf(away)).toEqual([
-      ["lead", "desk"],
-      ["coder", ""],
-    ])
-    expect(itemsOf({ ...away, messagesByTab: {} })).toEqual([["coder", ""]])
+    const asked = (id, who) => ({ creature: who, id, tool: "bash", wait: true, away_at: "desk" })
+    const rows = [
+      { ...row("g1", ["coder"]), is_live: true, questions: [asked("e1", "lead")] },
+      { saved_name: "s2", is_live: false, questions: [asked("e2", "solo")], _receivedAt: 5 },
+    ]
+    const itemsOf = (one, answered) =>
+      waitingItems({ targets, rows, chatOf: () => one, answered }).map((i) => [
+        i.sessionId,
+        i.who,
+        i.awayAt || "",
+        !!i.message,
+        isPatient(i),
+      ])
+    const others = [
+      ["g1", "coder", "", false, false],
+      ["s2", "solo", "desk", false, false],
+    ]
+    expect(itemsOf(away)).toEqual([["g1", "lead", "desk", true, false], ...others])
+    // Its conversation is not loaded yet, or it has an answer that waits.
+    const unread = { ...away, messagesByTab: {} }
+    expect(itemsOf(unread)).toHaveLength(3)
+    expect(itemsOf(unread)).toContainEqual(["g1", "lead", "desk", false, false])
+    expect(itemsOf(unread, (item) => item.asked?.id === "e1")).toEqual(others)
   })
 
   it.each([
@@ -288,6 +333,26 @@ describe("what waits", () => {
     expect(of({ ...live, waiting: ["coder"] })).toHaveLength(1)
   })
 
+  it("has a team that a restart cut off as one item, before what may wait", () => {
+    const row = {
+      id: "g",
+      runtime_id: "g",
+      called: { bob: "Bobby" },
+      questions: [{ id: "q", creature: "eve", wait: false, text: "Blue?" }],
+      cut_off: [{ id: "cut_off:b1", creatures: ["ann", "bob", "cid", "dan"], at: 5 }],
+    }
+    const [cut, patient] = waitingItems({ targets: [], rows: [row] })
+    expect(patient.who).toBe("eve")
+    expect(isPatient(cut)).toBe(false)
+    expect(creaturesOf(cut)).toEqual(["ann", "bob", "cid", "dan"])
+    expect(shownWho(cut)).toBe("ann, Bobby, cid +1")
+    // An older list does not bring back what was just told to go on.
+    const settledAt = (key) => (key === cut.key ? 9 : 0)
+    const at = (_receivedAt) =>
+      waitingItems({ targets: [], rows: [{ ...row, _receivedAt }], settledAt }).length
+    expect([at(8), at(10)]).toEqual([1, 2])
+  })
+
   it("counts only questions that can still be answered", () => {
     expect(isOpenPrompt(ask("e", []))).toBe(true)
     for (const end of ["replied", "superseded", "timedOut"]) {
@@ -316,8 +381,10 @@ describe("the shared list", () => {
     expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
     // A tab says so too, also of a session that this page has not opened yet.
     const mark = (target) =>
-      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } }).text()
-    expect([mark("g9").endsWith("!"), mark("g1").endsWith("!")]).toEqual([true, false])
+      mount(TabItem, { props: { tab: { id: target, kind: "attach", target } } })
+        .find("[data-test='tab-asks']")
+        .exists()
+    expect([mark("g9"), mark("g1")]).toEqual([true, false])
   })
   afterEach(() => {
     _resetWaitingForTests()
@@ -374,6 +441,39 @@ describe("the shared list", () => {
     window.dispatchEvent(new Event("focus"))
     tabs.openTab({ kind: "inspector", id: "inspect:g1", target: "g1" })
     expect(beside()).toContain("coder")
+  })
+
+  it("counts what the server still lists of a session that this window no longer follows", async () => {
+    follow()
+    const asks = [{ creature: "coder", id: "e1", tool: "bash", text: "ls" }]
+    useConversationsStore().rows = [
+      { runtime_id: "g1", is_live: true, waiting: ["coder"], asks, _receivedAt: Date.now() },
+    ]
+    expect(useWaiting().items.value.map((item) => item.message?.eventId)).toEqual(["e1"])
+    // Its chat was closed; nobody answered.
+    clearAttentionRegistry()
+    await flushPromises()
+    expect(useWaiting().items.value.map((item) => item.asked?.text)).toEqual(["ls"])
+  })
+
+  it("leaves out what a page beside the tabs shows, as long as it shows it", async () => {
+    useConversationsStore().rows = [
+      { runtime_id: "g1", is_live: true, waiting: ["keeper"], _receivedAt: 5 },
+    ]
+    vi.spyOn(document, "hasFocus").mockReturnValue(true)
+    window.dispatchEvent(new Event("focus"))
+    const seen = ref(true)
+    setAppMode("studio")
+    const page = mount({ setup: () => useShowsSession("g1", seen), template: "<i />" })
+    expect(useWaiting().count.value).toBe(0)
+    seen.value = false
+    await flushPromises()
+    expect(useWaiting().count.value).toBe(1)
+    seen.value = true
+    await flushPromises()
+    page.unmount()
+    expect(useWaiting().count.value).toBe(1)
+    setAppMode("terrarium")
   })
 
   it("counts a drive that stopped until it is decided about, and leads to the list for it", async () => {

@@ -9,7 +9,6 @@ import subprocess
 import sys
 import threading
 import time
-import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +29,7 @@ from kohakuterrarium.serving.desktop.webview_probe import (
     native_window_available,
 )
 from kohakuterrarium.serving.ending import END_SECONDS
+from kohakuterrarium.utils.browser_page import shown_in_browser
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.desktop_launch import (
     LAUNCH_ENV,
@@ -37,12 +37,13 @@ from kohakuterrarium.utils.desktop_launch import (
     launch_url,
     new_launch_token,
 )
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.interpreter import (
     is_briefcase_runtime as _is_briefcase_runtime,
 )
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 # The first start after an install also writes Python's compiled caches.
@@ -169,7 +170,7 @@ def _set_icon_macos(icon_path: Path) -> None:
 def _open_in_browser(port: int, log_level: str, terminal: Any = None) -> None:
     """Serve the app and open it in the default browser (no native webview)."""
     print(INSTALL_HINT, file=sys.stderr)
-    threading.Timer(2.0, webbrowser.open, args=(home_url(port),)).start()
+    threading.Timer(2.0, shown_in_browser, args=(home_url(port),)).start()
     web = importlib.import_module("kohakuterrarium.serving.web")
     web.run_web_server(
         host="127.0.0.1",
@@ -348,7 +349,7 @@ class _OwnServer:
             if can_stay and not quits and leave_server(process, path, _STOP_SECONDS):
                 return
             _stop_server_child(process, path)
-            path.unlink(missing_ok=True)
+            remove_file(path)
         except OSError as exc:
             logger.warning("The server's record cannot be changed", error=str(exc))
 
@@ -410,7 +411,7 @@ def _run_startup(
 def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     """Show a native loading shell, then start and navigate to the local server."""
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     os.environ["KT_STARTUP_SURFACE"] = "desktop"
     webview = _load_webview()
     configure_webview_settings(webview)

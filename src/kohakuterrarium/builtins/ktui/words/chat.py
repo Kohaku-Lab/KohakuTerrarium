@@ -2,19 +2,12 @@
 
 WORDS = {
     # what the user and the creature do
-    "to see it: {url}": (
-        "打開看：{url}",
-        "打开看：{url}",
-        "見るには：{url}",
-        "보려면: {url}",
-        "ansehen: {url}",
-    ),
-    "to see it: {command}, then Pearls": (
-        "要看它：{command}，再打開「珍珠」",
-        "要看它：{command}，再打开“珍珠”",
-        "見るには：{command} のあと「パール」を開く",
-        "보려면: {command}, 그다음 진주",
-        "ansehen: {command}, dann Perlen",
+    "to see it: {command}": (
+        "打開看：{command}",
+        "打开看：{command}",
+        "見るには：{command}",
+        "보려면: {command}",
+        "ansehen: {command}",
     ),
     "queued message cancelled": (
         "已取消排隊的訊息",
@@ -127,6 +120,21 @@ WORDS = {
         "{name} が退出しました",
         "{name} 나감",
         "{name} ist gegangen",
+    ),
+    "left": ("已離開", "已离开", "退出済み", "나간 크리처", "gegangen"),
+    "this session keeps no record of {name}": (
+        "這個工作階段沒有 {name} 的紀錄",
+        "这个会话没有 {name} 的记录",
+        "このセッションには {name} の記録がありません",
+        "이 세션에는 {name}의 기록이 없습니다",
+        "diese Sitzung hat keine Aufzeichnung von {name}",
+    ),
+    "read what it said": (
+        "看它說過的話",
+        "看它说过的话",
+        "会話を読む",
+        "대화 읽기",
+        "lesen, was es gesagt hat",
     ),
     "{name} finished": (
         "{name} 完成了",
@@ -499,13 +507,20 @@ WORDS = {
         "○ 사용자가 중지했습니다",
         "○ Von dir angehalten",
     ),
+    "○ Stopped by {name}": (
+        "○ 由 {name} 停止",
+        "○ 由 {name} 停止",
+        "○ {name} が停止しました",
+        "○ {name}님이 중지했습니다",
+        "○ Von {name} angehalten",
+    ),
     "○ interrupted": ("○ 已中斷", "○ 已中断", "○ 中断", "○ 중단됨", "○ unterbrochen"),
-    "⟳ drive turn · {kind} {id}": (
-        "⟳ 驅力的一輪 · {kind} {id}",
-        "⟳ 驱力的一轮 · {kind} {id}",
-        "⟳ ドライブのターン · {kind} {id}",
-        "⟳ 드라이브 턴 · {kind} {id}",
-        "⟳ Runde des Drive · {kind} {id}",
+    "⟳ drive turn": (
+        "⟳ 驅力的一輪",
+        "⟳ 驱力的一轮",
+        "⟳ ドライブのターン",
+        "⟳ 드라이브 턴",
+        "⟳ Durchgang des Drive",
     ),
     "drive": ("驅力", "驱力", "ドライブ", "드라이브", "Drive"),
     "model recovered · {detail}": (
@@ -836,8 +851,8 @@ WORDS = {
         "{machine} ist nicht verbunden",
     ),
     "open in another KT": (
-        "在另一個 KT 中開啟",
-        "在另一个 KT 中打开",
+        "另一個 KT 正開著它",
+        "另一个 KT 正开着它",
         "別の KT で開いています",
         "다른 KT에서 열려 있음",
         "in einem anderen KT offen",
@@ -1241,6 +1256,20 @@ WORDS = {
         "사용자가 중지했습니다.",
         "Von dir angehalten.",
     ),
+    "{name} said no to {tool}.": (
+        "{name} 沒有允許 {tool}。",
+        "{name} 没有允许 {tool}。",
+        "{name} が {tool} を許可しませんでした。",
+        "{name}님이 {tool}을(를) 허용하지 않았습니다.",
+        "{name} hat {tool} abgelehnt.",
+    ),
+    "Stopped by {name}.": (
+        "由 {name} 停止。",
+        "由 {name} 停止。",
+        "{name} が停止しました。",
+        "{name}님이 중지했습니다.",
+        "Von {name} angehalten.",
+    ),
     "Always allow {tool} in this session": (
         "這個工作階段都允許 {tool}",
         "这个会话都允许 {tool}",
@@ -1306,6 +1335,56 @@ WORDS = {
         "起きました：{why}",
         "깨어남: {why}",
         "aufgewacht: {why}",
+    ),
+    "session": ("工作階段", "会话", "セッション", "세션", "Sitzung"),
+    "Back to {name}": (
+        "回到 {name}",
+        "回到 {name}",
+        "{name} に戻る",
+        "{name}(으)로 돌아가기",
+        "Zurück zu {name}",
+    ),
+    "the session you came from": (
+        "你剛才所在的工作階段",
+        "你刚才所在的会话",
+        "さっきまでいたセッション",
+        "방금 있던 세션",
+        "die Sitzung, aus der du kommst",
+    ),
+    "ctrl+k leads back to {name}": (
+        "用 ctrl+k 可以回到 {name}",
+        "用 ctrl+k 可以回到 {name}",
+        "ctrl+k で {name} に戻れます",
+        "ctrl+k로 {name}(으)로 돌아갈 수 있습니다",
+        "mit ctrl+k geht es zurück zu {name}",
+    ),
+    "from {name}": (
+        "來自 {name}",
+        "来自 {name}",
+        "{name} から",
+        "{name}에게서",
+        "von {name}",
+    ),
+    "partly on {machine}": (
+        "一部分在 {machine}",
+        "一部分在 {machine}",
+        "一部は {machine}",
+        "일부는 {machine}",
+        "teils auf {machine}",
+    ),
+    "screen now": (
+        "現在的畫面",
+        "现在的画面",
+        "現在の画面",
+        "지금 화면",
+        "Bildschirm jetzt",
+    ),
+    "part of the screen now": (
+        "現在畫面的一部分",
+        "现在画面的一部分",
+        "現在の画面の一部",
+        "지금 화면의 일부",
+        "Teil des Bildschirms jetzt",
     ),
     "answered elsewhere": (
         "已在別處回答",

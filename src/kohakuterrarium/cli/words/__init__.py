@@ -4,9 +4,8 @@ A sentence is written in English where it is said, and that sentence is its key 
 table. One without a translation is said in English.
 """
 
-from collections.abc import Callable
-
 import kohakuterrarium.cli.installs_words as installs_words
+from kohakuterrarium.builtins.command_words import standing
 from kohakuterrarium.cli.select import words as choice
 from kohakuterrarium.cli.words import (
     admin,
@@ -24,34 +23,23 @@ from kohakuterrarium.cli.words import (
     session,
     settings,
     uninstall,
-    usage,
 )
 from kohakuterrarium.cli.words.help import admin as admin_help
 from kohakuterrarium.cli.words.help import commands, daily, gem, running, server, tools
 from kohakuterrarium.cli.words.serving import link, mcp_serve, serve, service, tunnel
-from kohakuterrarium.core.config import words as config_words
+from kohakuterrarium.core.config.words import told
+from kohakuterrarium.llm import discovery_words
 from kohakuterrarium.packages.installed import newer_words
 from kohakuterrarium.packages.installed.at_fault import with_package
 from kohakuterrarium.session import open_words
 from kohakuterrarium.session.machines import words as machine_words
 from kohakuterrarium.session.repair import words as damage
+from kohakuterrarium.studio.usage import words as usage_words
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.sentences import LANGUAGES, Table, speaker
-from kohakuterrarium.utils.template import values_of
 
 said_reason = deferred("kohakuterrarium.builtins.command_words.turn_error:said_reason")
-
-
-def told(reason: str, known: Table, say: Callable[..., str]) -> str:
-    """A finished English sentence in the language of the user.
-
-    It is looked up in ``known``, then among what can be wrong with a config file.
-    """
-    for sentence in sorted(known, key=len, reverse=True):
-        if (values := values_of(sentence, reason)) is not None:
-            return say(sentence, **values)
-    return config_words.translated(reason)
 
 
 HELP: Table = (
@@ -88,9 +76,10 @@ WORDS: Table = (
     | service.WORDS
     | session.WORDS
     | settings.WORDS
+    | standing.WORDS
     | tunnel.WORDS
     | uninstall.WORDS
-    | usage.WORDS
+    | usage_words.WORDS
 )
 say = speaker(WORDS)
 _REASONS: Table = (
@@ -111,10 +100,11 @@ def reason(error: object) -> str:
     raised = error
     if isinstance(error, OSError):
         error = computer_refusal(error) or error
-    if said := open_words.translated(str(error)):
+    text = str(error)
+    if said := open_words.translated(text) or discovery_words.translated(text):
         return said
-    said = told(str(error), _REASONS, say)
-    said = said_reason(said) if said == str(error) else said
+    said = told(text, _REASONS, say)
+    said = said_reason(said) if said == text else said
     return with_package(raised, said) if isinstance(raised, BaseException) else said
 
 

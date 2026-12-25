@@ -25,6 +25,8 @@ export function useAppUpdate() {
     feedUrl: "",
     pinned: null,
     updateMode: "notify-on-launch",
+    checkCacheHours: 24,
+    keepVersions: 1,
   })
   const state = reactive({
     active: null,
@@ -78,6 +80,8 @@ export function useAppUpdate() {
     form.feedUrl = feed.url || ""
     form.pinned = payload.pinned_version || null
     form.updateMode = payload.update?.mode || "notify-on-launch"
+    form.checkCacheHours = payload.update?.["check-cache-hours"] || 24
+    form.keepVersions = payload.update?.["keep-versions"] || 1
   }
 
   function applyState(payload) {
@@ -151,7 +155,11 @@ export function useAppUpdate() {
         },
         channel: form.channel,
         pinned_version: form.pinned || null,
-        update: { mode: form.updateMode, "check-cache-hours": 24, "keep-versions": 3 },
+        update: {
+          mode: form.updateMode,
+          "check-cache-hours": form.checkCacheHours,
+          "keep-versions": form.keepVersions,
+        },
       })
       applySettings(echoed)
       await probeFeed()

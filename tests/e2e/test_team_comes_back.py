@@ -16,6 +16,7 @@ from contextlib import closing
 import pytest
 
 import kohakuterrarium.session.unread_mail as unread_mail
+from kohakuterrarium.session.output.text_buffer import cut_off_texts
 from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.waiting import wait_until_sync
@@ -113,6 +114,13 @@ def _waits(kt: Kt, name: str) -> bool:
         return "HELLO all" in str(unread_mail.left_unread(store, name))
 
 
+def _half_written(kt: Kt) -> list[str]:
+    """Whose answer is on disk as far as it got."""
+    (path,) = kt.sessions(".kohakutr")
+    with closing(SessionStore.open_readonly(path)) as store:
+        return cut_off_texts(store)
+
+
 def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
     kt = Kt(tmp_path / "home", SCRIPT)
     # A server brings back what it had itself.
@@ -129,7 +137,7 @@ def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
             "kind": "goal",
             "title": "Paint",
             "assignee_creature_id": found["painter"]["creature_id"],
-            "spec": {"objective": "PAINT the shed"},
+            "spec": {"objective": "PAINT the shed", "autonomy": "manual"},
         }
         server.post(f"/api/sessions/{session_id}/drives", drive)
         _type(server, "writer", "GO writer")
@@ -141,6 +149,7 @@ def test_a_team_that_is_killed_twice_loses_nothing_and_hears_it_once(tmp_path):
         _until(lambda: _said(server, "lead").count("Noted.") == 2, "the message")
         for name in ("writer", "painter", "napper"):
             _until(lambda: _waits(kt, name), f"the message to wait for {name}")
+        _until(lambda: "writer" in _half_written(kt), "the half answer on disk")
         kt.power_off()
 
     with kt.serve(port=port) as server:

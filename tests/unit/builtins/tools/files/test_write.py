@@ -5,10 +5,13 @@ import stat
 
 import pytest
 
+from kohakuterrarium.builtins.tool_words import said_error
 from kohakuterrarium.builtins.tools.files import read as read_module
 from kohakuterrarium.builtins.tools.files import write as write_module
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
+from kohakuterrarium.core.config.words import in_all_languages
+from kohakuterrarium.utils.language import LANGUAGES
 
 
 @pytest.mark.parametrize("existing", [False, True])
@@ -93,3 +96,23 @@ async def test_the_permissions_of_a_file_stay(run, tmp_path):
     await run(ReadTool(), path="target.txt")
     assert (await run(WriteTool(), path="target.txt", content="new")).error is None
     assert stat.S_IMODE(path.stat().st_mode) == 0o640
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the names Windows does not take")
+@pytest.mark.parametrize(
+    "name", ["nul", "a:b", "sub/a:b.txt", "notes.txt:x", "q?.txt", "a\nb.txt"]
+)
+async def test_a_name_windows_refuses_is_told_in_every_language(run, tmp_path, name):
+    """Fault: "WinError 123" about a temporary file, or an unread file that nobody made."""
+    result = await run(WriteTool(), path=name, content="x")
+    assert "WinError" not in result.error and "read tool" not in result.error
+    assert len(in_all_languages(result.error)) == 5
+    said = {said_error(result.error, "write", one) for one in LANGUAGES}
+    assert len(said) == len(LANGUAGES) and "" not in said
+    assert not [one for one in tmp_path.rglob("*") if one.is_file()]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows leaves the end of a name out")
+async def test_the_name_windows_made_of_it_is_told(run, tmp_path):
+    result = await run(WriteTool(), path="report.", content="x")
+    assert f"{tmp_path / 'report'} was written" in result.output

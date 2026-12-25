@@ -17,6 +17,7 @@ tasks and blocking calls.
 | `loop_steps.py` | `part`, `in_steps`, `run_step`: which tool, hook or other part from outside KT has the event loop now, and for how long |
 | `secrets.py` | `mask_secrets`, `find_secret`, `hide_logins`: keys, passwords and the login of an address in text that is stored or shown |
 | `text.py` | `clean_text`, `clean_values`: text that UTF-8 can hold; `says_yes`: a yes or no that a model wrote as text; `fault_text`: what an exception says |
+| `browser_page.py` | `shown_in_browser`: opens a page in the person's browser, whose own messages stay out of the terminal |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
@@ -31,6 +32,7 @@ tasks and blocking calls.
 | `steps/words.py`, `steps/conditions.py` | The words of `browser_act` and `computer_do` in one table, each read by the other, and conditions read as they are meant |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/hold.py` | `FileHold`: keeps an open SQLite file with a write-ahead log locked for its readers, whatever else this process closes (Linux only) |
+| `file/room.py` | `is_full`, `has_no_room`, `connect_still`: whether a disk has room, and reading a database without any |
 | `file/outlast.py` | `force_commits_to_disk`, `force_to_disk`: wait until the drive has what was written, so that a power cut does not take it |
 | `file/share.py` | `on_share`, `journal_mode`, `can_lock`, `on_this_computer`: databases on a network share go without a write-ahead log, and what can be made again is kept on this computer |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |

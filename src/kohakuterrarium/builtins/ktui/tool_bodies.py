@@ -16,9 +16,11 @@ from urllib.parse import urlencode
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui.asked.answer import told
 from kohakuterrarium.builtins.ktui.change import compared, counts
 from kohakuterrarium.builtins.ktui.format import one_line, result_summary
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.llm.message import FilePart
 from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     file_reference_path,
@@ -94,9 +96,9 @@ def tool_summary(
     """What the folded cell of a finished call says in ``limit`` columns; its title names
     the receiver."""
     if name == "canvas" and _made_pearl(args, output):
-        if place is not None and place.server:
-            return say("to see it: {url}", url=place.server)
-        return say("to see it: {command}, then Pearls", command="kt serve")
+        return say("to see it: {command}", command="/pearls")
+    if name == "ask":
+        return result_summary(told(output), limit)
     if name == "group_add_node" and (joined := _sent(output).get("name")):
         return one_line(say("{name} joined · @{name} or alt+↓", name=joined), limit)
     if name in SENDS and isinstance(args, dict) and args.get("message"):
@@ -193,6 +195,14 @@ def media_path(url: str, place: MediaPlace | None = None) -> Path | None:
     return path if path is not None and path.is_file() else None
 
 
+def _in_a_session(url: str) -> bool:
+    """Whether ``url`` names a file that a session keeps."""
+    try:
+        return artifact_reference(url) is not None
+    except ValueError:
+        return False
+
+
 def _target(url: str, path: Path | None, place: MediaPlace | None) -> str:
     """What a click on the media's line opens."""
     if path is not None:
@@ -222,7 +232,7 @@ def image_cell(
     artifact included), with a link to open it; else only the link."""
     source: Any = None
     path = None
-    label = name or say("image")
+    label = say(name or "image")
     if url.startswith("data:") and "," in url:
         try:
             source = base64.b64decode(url.split(",", 1)[1], validate=False)
@@ -249,7 +259,8 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     path = media_path(url, place)
     target = _target(url, path, place)
     label = name or (path.name if path else url.rsplit("/", 1)[-1]) or kind
-    shown = str(path) if path is not None else url
+    # a file of a session has an address of the server, which tells nobody anything
+    shown = str(path) if path is not None else label if url.startswith("/") else url
     children: list[Component] = [
         Text(
             say("{shown} · open it in a player", shown=shown), link=target, tone="muted"
@@ -258,6 +269,56 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     return Cell(
         role="system", icon=icon, title=f"{say(kind)} · {label}", children=children
     )
+
+
+def given_cell(
+    url: str | Path, name: str, place: MediaPlace | None = None
+) -> Cell | None:
+    """A file that came with a message: a link that opens it as it was given; nothing for
+    one that is not kept. A ``Path`` is a file of this computer."""
+    if isinstance(url, Path):
+        url, place = str(url), None
+    path = media_path(url, place)
+    if path is None and not _in_a_session(url):
+        return None
+    label = name or url.rsplit("/", 1)[-1]
+    shown = str(path) if path is not None else say("{label} · open", label=label)
+    link = Text(shown, link=_target(url, path, place), tone="muted")
+    return Cell(role="system", icon="⎘", title=label, children=[link])
+
+
+def files_of(content: Any) -> list[tuple[str | Path, str]]:
+    """(url, name) of the files in message content (parts or their dicts), a ``Path`` for
+    one of this computer (:func:`of_this_computer`)."""
+    found = []
+    for part in content if isinstance(content, list) else ():
+        if isinstance(part, dict) and part.get("type") == "file":
+            file = part.get("file") or {}
+            found.append((_written(file.get("path")), str(file.get("name") or "")))
+        elif isinstance(part, FilePart):
+            found.append((_written(part.path), part.name or ""))
+    return [(url, name) for url, name in found if url]
+
+
+def _written(path: Any) -> str | Path:
+    return path if isinstance(path, Path) else str(path or "")
+
+
+def of_this_computer(sent: Any, given: Any = None) -> Any:
+    """A message that was written here, to be shown here: its files are those of this
+    computer. ``given`` is what the creature got of it, part by part."""
+    if not isinstance(sent, list):
+        return sent if given is None else given
+    shown = list(sent if given is None else given)
+    for index, part in enumerate(sent):
+        now = shown[index]
+        now = now.to_dict() if hasattr(now, "to_dict") else now
+        was = part.to_dict() if hasattr(part, "to_dict") else part
+        if was.get("type") != "file" or now.get("type") != "file":
+            continue
+        if path := (was.get("file") or {}).get("path"):
+            shown[index] = {**now, "file": {**now["file"], "path": Path(path)}}
+    return shown
 
 
 def media_of(content: Any) -> list[tuple[str, str, str]]:

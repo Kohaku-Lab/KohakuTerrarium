@@ -6,14 +6,15 @@
 | `manager.py` | `CompactManager`: when a compaction begins, and the one that runs |
 | `aim.py` | `Aim`: how far one compaction goes down, who writes its summary and what made KT begin it |
 | `round.py` | `CompactRound`: one compaction, from the messages it covers to its one end |
-| `window.py` | how large the next request is; the request made anew after one was refused for its length |
+| `window.py` | how large the next request is and how much of it is history; the request made anew after one was refused for its length |
 | `splice.py` | where a conversation is cut, and the summary in place of what is before the cut |
 | `writing.py`, `text.py` | the model that writes the summary, and what it reads |
+| `from_cache.py`, `worth.py` | the summary asked for behind the conversation as it was sent, which the provider reads from its cache; what each way costs |
 | `carry.py`, `words.py` | exact values and the user's own words that a summary left out |
 | `arguments.py` | the messages that stay, made shorter |
 | `branch.py` | which recorded events a summary stands for, and the checkpoint of the branch |
 | `shown.py` | why one happened and an end that changed nothing, in words |
-| `idle/` | the one while the creature is idle: `watch.py` waits for the moment before the provider's cache runs out, `worth.py` compares the costs, `from_cache.py` asks for the summary behind the conversation as it was sent |
+| `idle/` | the one while the creature is idle: `watch.py` waits for the moment before the provider's cache runs out and decides whether a summary pays |
 
 ## The life of a compaction
 
@@ -41,7 +42,7 @@ long with each further one, ten minutes at most. The others never pause.
 | begins | the cut is chosen, `compact_start` is told | `compact_skipped`, the conversation is untouched |
 | plugins | `on_compact_start` may refuse it | the same |
 | copied (`_capture`) | the messages before the cut, and which events they are | the same; a session replaced meanwhile is read anew |
-| written (`_summarize`) | the summary, while the turn goes on and adds messages behind the cut | the same; a model that fails is also told as an error, or in the row alone while idle |
+| written (`_summarize`) | the summary, from the cache or from the text, whichever costs less, while the turn goes on and adds messages behind the cut | the same; a model that fails is also told as an error, or in the row alone while idle |
 | put in place (`_put_in_place`) | the messages must still say what was copied; without a pause the summary takes their place and `compact_complete` is told | an edit meanwhile: `compact_skipped`. After the change nothing calls it failed any more |
 | stored (`persist_compacted`) | the checkpoint of the branch, behind all events that were queued before | the log has all it takes to do without it |
 

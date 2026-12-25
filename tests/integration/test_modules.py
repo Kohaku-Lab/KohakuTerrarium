@@ -2966,10 +2966,14 @@ class TestModulesIntegration:
             }
             cmd = agent.list_user_commands()["goal"]
 
-            # /goal set through the resolved command object. It immediately
-            # wakes the assigned creature once; autonomy defaults to manual.
+            typo = UserCommandContext(agent=agent, extra=dict(extra))
+            for mistyped in ("lsit", "puase goal-1"):
+                assert not (await cmd.execute(mistyped, typo)).success
+
+            # /goal through the resolved command object, without an action: the words
+            # are the goal. The assigned creature goes on with it by itself.
             set_res = await cmd.execute(
-                "set Fix the auth race",
+                "Fix the auth race",
                 UserCommandContext(agent=agent, extra=dict(extra)),
             )
             assert set_res.success, set_res.error
@@ -2982,18 +2986,15 @@ class TestModulesIntegration:
             assert len(drives) == 1
             drive_id = drives[0].record.drive_id
             assert drives[0].record.owner.format() == "user:alice"
-            assert drives[0].record.spec["autonomy"] == "manual"
 
-            # The drive_ready delivered and settled as an ordinary turn.
+            # Each turn settles as an ordinary one, and the next follows it unasked.
             for _ in range(200):
                 deliveries = await service.list_drive_deliveries(drive_id)
-                if any(d.state == "acknowledged" for d in deliveries):
+                ended = [d for d in deliveries if d.state == "acknowledged"]
+                if len(ended) >= 2:
                     break
                 await asyncio.sleep(0.03)
-            deliveries = await service.list_drive_deliveries(drive_id)
-            assert any(d.state in ("admitted", "acknowledged") for d in deliveries), [
-                d.state for d in deliveries
-            ]
+            assert [d.reason for d in ended][1:] == ["ready"], ended
 
             # /goal complete: user-authoritative completion (self_propose).
             comp = await cmd.execute(

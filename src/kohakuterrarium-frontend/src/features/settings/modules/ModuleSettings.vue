@@ -15,28 +15,32 @@
       <h3 v-if="section.label" class="mb-2 flex items-center gap-2 kt-text-micro uppercase tracking-wider text-warm-500">
         <span v-if="section.origin" class="normal-case tracking-normal font-normal"><ToolOriginBadge :origin="section.origin" /></span>
         <span v-else>{{ section.label }}</span>
-        <span class="font-normal tabular-nums">{{ section.items.length }}</span>
+        <span class="font-normal tabular-nums">{{ moduleEntries(section.items).length }}</span>
       </h3>
       <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
-        <div v-for="module in section.items" :key="keyOf(module)" :data-module="keyOf(module)">
-          <div class="flex items-center gap-3 px-4 py-3">
-            <component :is="hasOptions(module) ? 'button' : 'div'" :type="hasOptions(module) ? 'button' : undefined" :disabled="hasOptions(module) ? busy : undefined" class="flex-1 min-w-0 text-left" :aria-expanded="hasOptions(module) ? selected === keyOf(module) : undefined" @click="hasOptions(module) && changeView(() => select(module))">
-              <span class="font-mono kt-text-body" :class="isOff(module) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ module.name }}</span>
-              <span v-if="module.type === 'native_tool'" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.native") }}</span>
-              <span v-if="module.type === 'subagent' && byOrigin" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.subagent") }}</span>
-              <span v-if="module.origin && !section.origin" class="ml-2"><ToolOriginBadge :origin="module.origin" /></span>
-              <span v-if="isOff(module)" class="ml-2 kt-text-caption font-medium text-warm-500" data-test="off-label">{{ t("settings.modules.off") }}</span>
-              <span v-if="descriptionOf(module)" :title="descriptionOf(module)" class="block kt-text-caption text-warm-500 mt-0.5">{{ descriptionOf(module) }}</span>
-            </component>
-            <el-switch v-if="module.type === 'plugin' || isTogglableTool(module, live)" :model-value="module.enabled" :loading="toggling === keyOf(module)" :disabled="busy" :aria-label="module.name" @change="toggle(module, $event)" />
-            <span class="w-4 shrink-0" aria-hidden="true">
-              <span v-if="hasOptions(module)" class="text-warm-500" :class="selected === keyOf(module) ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
-            </span>
-          </div>
-          <PluginStanding v-if="module.standing && module.enabled" :name="module.name" :standing="module.standing" :home="home" />
-          <PluginGaps v-if="module.gaps?.length && module.enabled" :name="module.name" :gaps="module.gaps" />
-          <div v-if="hasOptions(module) && selected === keyOf(module)" class="px-4 pb-4">
-            <ModuleEditForm ref="editors" :name="module.name" :schema="module.schema" :values="editorValues" :disabled="busy" :presentation="presentationOf(module)" :submit-fn="submitter(module)" @applied="editorValues = $event.options" />
+        <div v-for="entry in moduleEntries(section.items)" :key="entry.key">
+          <ModuleGroupHead v-if="entry.group" :entry="entry" class="px-4 pt-3 pb-1" />
+          <div v-for="module in entry.modules" :key="keyOf(module)" :data-module="keyOf(module)" :class="entry.group && 'pl-4'">
+            <div class="flex items-center gap-3 px-4" :class="entry.group ? 'py-2' : 'py-3'">
+              <component :is="hasOptions(module) ? 'button' : 'div'" :type="hasOptions(module) ? 'button' : undefined" :disabled="hasOptions(module) ? busy : undefined" class="flex-1 min-w-0 text-left" :aria-expanded="hasOptions(module) ? selected === keyOf(module) : undefined" @click="hasOptions(module) && changeView(() => select(module))">
+                <span class="kt-text-body" :class="[entry.group ? '' : 'font-mono', isOff(module) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100']">{{ partName(module, t) }}</span>
+                <span v-if="entry.group" class="ml-2 font-mono kt-text-caption text-warm-500">{{ module.name }}</span>
+                <span v-if="module.type === 'native_tool'" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.native") }}</span>
+                <span v-if="module.type === 'subagent' && byOrigin" class="ml-2 kt-text-caption text-warm-500">{{ t("settings.modules.subagent") }}</span>
+                <span v-if="module.origin && !section.origin" class="ml-2"><ToolOriginBadge :origin="module.origin" /></span>
+                <span v-if="isOff(module)" class="ml-2 kt-text-caption font-medium text-warm-500" data-test="off-label">{{ t("settings.modules.off") }}</span>
+                <span v-if="descriptionOf(module)" :title="descriptionOf(module)" class="block kt-text-caption text-warm-500 mt-0.5">{{ descriptionOf(module) }}</span>
+              </component>
+              <el-switch v-if="module.type === 'plugin' || isTogglableTool(module, live)" :model-value="module.enabled" :loading="toggling === keyOf(module)" :disabled="busy" :aria-label="partName(module, t)" @change="toggle(module, $event)" />
+              <span class="w-4 shrink-0" aria-hidden="true">
+                <span v-if="hasOptions(module)" class="text-warm-500" :class="selected === keyOf(module) ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
+              </span>
+            </div>
+            <PluginStanding v-if="module.standing && module.enabled" :module="module" :home="home" />
+            <PluginGaps v-if="module.gaps?.length && module.enabled" :name="module.name" :gaps="module.gaps" />
+            <div v-if="hasOptions(module) && selected === keyOf(module)" class="px-4 pb-4">
+              <ModuleEditForm ref="editors" :name="module.name" :schema="module.schema" :values="editorValues" :disabled="busy" :presentation="presentationOf(module)" :submit-fn="submitter(module)" @applied="editorValues = $event.options" />
+            </div>
           </div>
         </div>
       </div>
@@ -47,8 +51,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import { moduleEntries, partName } from "./moduleEntries"
 import { moduleDescription, modulePresentation, moduleSearchText } from "./modulePresentation"
 import { groupTools, isTogglableTool, originLabel } from "./toolOrigin"
+import ModuleGroupHead from "./ModuleGroupHead.vue"
 import PluginGaps from "./PluginGaps.vue"
 import PluginStanding from "./PluginStanding.vue"
 import ToolOriginBadge from "./ToolOriginBadge.vue"
@@ -102,7 +108,7 @@ const visible = computed(() =>
   modules.value.filter((module) => {
     const matchesType = tab.value === "plugins" ? module.type === "plugin" : module.type !== "plugin"
     const text = `${moduleSearchText(module)} ${originLabel(module.origin)}`
-    return matchesType && text.toLowerCase().includes(query.value.toLowerCase())
+    return matchesType && module.listed !== false && text.toLowerCase().includes(query.value.toLowerCase())
   }),
 )
 const sections = computed(() => {
@@ -162,7 +168,7 @@ function submitter(module) {
     const patch = sessionId && kind === "native_tool" ? { ...module.options, ...values } : values
     const result = await (sessionId ? moduleAPI.setOptions(sessionId, creatureId, kind, name, patch) : moduleDefaultsAPI.patch(kind, name, { values }))
     module.options = { ...module.options, ...values, ...result?.options }
-    if (module.gaps?.length || module.standing) await renewSaid(module)
+    if (kind === "plugin") await renewSaid(module)
     return result
   }
 }

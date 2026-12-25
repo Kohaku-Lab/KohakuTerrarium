@@ -143,7 +143,18 @@ my-pack/
     user_commands/deploy.py
 ```
 
-你的包以前有、现在没有的插件，把它的条目留在清单里，写上 `replaced_by: <现在该用的插件>`。设置里还写着它的生物照样启动，用户会读到该换成哪一个，各处的列表不再列出旧的。
+你的包以前有、现在没有的插件，把它的条目留在清单里，写上 `replaced_by: <现在该用的插件>`。设置里还写着它的生物照样启动，用户会读到该换成哪一个，各处的列表不再列出旧的。没有别的插件接替时改写 `gone: true`，用户读到的就是这个条目的 `description`，`description_i18n` 里有的话用他的语言：
+
+```yaml
+plugins:
+  - name: old_jar
+    module: my_pack.plugins.old_jar     # 设置里写的
+    class: OldJarPlugin
+    gone: true
+    description: "The jar closes by itself now."
+```
+
+如果这个插件曾经限制生物，就把起限制作用的选项写在 `limits` 下，并写上现在由哪个 `插件.选项` 负责，没有就留空：`limits: {max_flies: feeder.flies}`。选项分几级时，也写上真正起作用的那一级：`budget.turn_budget.hard`。在设置文件、保存的会话或“设置”的默认值里设过它的人，会最先读到这个上限已经无效，直到在新的地方设好为止。
 
 包或其中一项的 `description`，可以用 `description_i18n` 写成其他语言；网页和 `kt-ui` 显示用户的那一种：
 
@@ -301,6 +312,15 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external`（或 `none`）表示后端自行处理登录：
   KohakuTerrarium 不会为它索取、保存或检查 API 密钥，`kt login <name>`
   只打印一条提示。
+- 20 秒都没有回答时，聊天会说明对服务所知的情况。供应商可以在 `_stream_chat` 里告知；没有告知时，时间从调用开始算：
+
+  ```python
+  from kohakuterrarium.llm.stream.signs import Sign, tell_sign
+
+  tell_sign(Sign.SENT)    # 服务收到了请求
+  tell_sign(Sign.WORKS)   # 有动静
+  tell_sign(Sign.THINKS)  # 模型在思考
+  ```
 - 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
 
   ```python

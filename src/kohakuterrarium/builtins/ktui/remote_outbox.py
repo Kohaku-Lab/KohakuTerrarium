@@ -36,6 +36,8 @@ class Letter:
         kind = str(frame.get("type"))
         about = str(frame.get(CONFIRMS) or frame.get("event_id") or "")
         self.frame, self.text = frame, text
+        # the content of a message as it is shown here, when that differs from what is sent
+        self.shown: Any = None
         self.key = (kind, about) if kind in SAID + STANDS and about else None
         # the user waits for the answer
         self.is_said = self.key is not None and kind in SAID
@@ -184,7 +186,8 @@ class Outbox:
         if letter in self._letters:
             self._letters.remove(letter)
             if letter.is_input and letter.sent and letter.key is not None:
-                self._to_be_shown[letter.key[1]] = letter.frame.get("content")
+                shown = letter.shown or letter.frame.get("content")
+                self._to_be_shown[letter.key[1]] = shown
         letter.answered.set()
 
 

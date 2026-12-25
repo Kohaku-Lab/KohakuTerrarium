@@ -7,6 +7,7 @@ from typing import Any
 from textual.containers import VerticalScroll
 
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.command_words.silence import silence_line, silence_of
 from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
@@ -77,6 +78,8 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         self._pending_resume_task: asyncio.Task | None = None
         self._turn_started = False
         self._default_target: str = ""
+        # Whether the wait for the first word of this request was told.
+        self._told_silence = False
         self._interactive_screens: dict[str, Any] = {}
         self._init_kt_ui()
 
@@ -569,12 +572,15 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                     str(error_msg),
                     returns_at=metadata.get("returns_at"),
                     refusal=metadata.get("refusal"),
+                    stop_parts=metadata.get("stop_parts"),
                 )
                 self._tui.add_error_block(*said, target=t)
             case "service_outage" if metadata["outage"]:
                 self._tui.add_system_notice(
                     outage_line(metadata["outage"]), command=say("Service"), target=t
                 )
+            case "service_silence":
+                self._say_silence(silence_of(metadata["silence"]), t)
             case "command_result":
                 self._tui.add_system_notice(
                     name_detail,
@@ -664,6 +670,13 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         error = said_subagent_error(str(metadata.get("error") or rest))
         self._tui.end_subagent_block(error=error, target=t, agent_id=job_id)
         self._tui.update_running(job_id or name, name, remove=True)
+
+    def _say_silence(self, one: dict | None, t: str) -> None:
+        """Say once for a request that its service has not begun to answer."""
+        if one and not self._told_silence:
+            line = silence_line(one)
+            self._tui.add_system_notice(line, command=say("Service"), target=t)
+        self._told_silence = one is not None
 
     def _handle_job_cancelled(self, t: str, metadata: dict) -> None:
         """Remove the cancelled job from the running panel and mark its widget."""

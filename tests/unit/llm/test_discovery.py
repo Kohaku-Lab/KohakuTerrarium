@@ -6,6 +6,7 @@ import time
 import httpx
 import pytest
 
+from kohakuterrarium.llm import discovery_words as words
 from kohakuterrarium.llm import model_registry
 from kohakuterrarium.llm.discovery import (
     DiscoveredModel,
@@ -43,7 +44,8 @@ def config(tmp_path, monkeypatch):
 async def _ask(name, *answers, registry=None):
     """The models of ``name`` and the requests it was asked with.
 
-    An answer is JSON, a status, or an error to raise; the last one repeats.
+    An answer is JSON, a status alone or with its JSON, or an error to raise; the
+    last one repeats.
     """
     requests = []
 
@@ -53,7 +55,9 @@ async def _ask(name, *answers, registry=None):
         if isinstance(answer, Exception):
             raise answer
         if isinstance(answer, int):
-            return httpx.Response(answer, json={"message": "private"})
+            answer = (answer, {"message": "no"})
+        if isinstance(answer, tuple):
+            return httpx.Response(answer[0], json=answer[1])
         return httpx.Response(200, json=answer)
 
     models = await discover_models(
@@ -236,43 +240,63 @@ async def test_the_list_of_qwen_is_that_of_its_region():
 
 
 @pytest.mark.parametrize(
-    "name, answer, words",
+    "name, answer, reason, answered",
     [
-        ("unknown", 200, "Unknown provider"),
-        ("no-url", 200, "unavailable"),
-        ("openai", 200, "API key"),
-        ("deepseek", 403, "HTTP 403"),
-        ("deepseek", [], "invalid model list"),
-        ("deepseek", {}, "invalid model list"),
-        ("deepseek", {"data": [{}]}, "without an ID"),
-        ("deepseek", httpx.ConnectError("no route"), "cannot be reached"),
-        ("local", 404, "does not expose a model list"),
+        ("unknown", 200, words.UNKNOWN, ""),
+        ("no-url", 200, words.NOT_OFFERED, ""),
+        ("openai", 200, words.NO_KEY, ""),
         (
-            "anthropic",
-            {"data": [], "has_more": True, "last_id": "same"},
-            "pagination",
+            *("deepseek", (403, {"message": "example may not"})),
+            *(words.NO_ACCESS, "HTTP 403 · *** may not"),
+        ),
+        ("deepseek", (400, {"odd": 1}), words.REFUSED, 'HTTP 400 · {"odd":1}'),
+        ("deepseek", (503, {}), words.LATER, "HTTP 503 · {}"),
+        ("deepseek", {"success": False, "message": "no"}, words.REFUSED, "no"),
+        ("deepseek", [], words.UNREADABLE, "[]"),
+        ("deepseek", {}, words.UNREADABLE, "{}"),
+        ("deepseek", {"data": [{"a": 1}]}, words.UNREADABLE, '{"a": 1}'),
+        (
+            *("local", (404, {"error": "no such page"})),
+            *(words.NO_LIST, "HTTP 404 · no such page"),
+        ),
+        (
+            *("anthropic", {"data": [], "has_more": True, "last_id": "same"}),
+            *(words.INCOMPLETE, ""),
         ),
         (
             "qwen",
             {"output": {"total": 1, "models": [{"model": "b", "capabilities": None}]}},
-            "capabilities",
+            *(words.UNREADABLE, "null}"),
         ),
         (
             "qwen",
             {"output": {"total": 5, "models": [{"model": "again"}]}},
-            "incomplete",
+            *(words.INCOMPLETE, ""),
         ),
     ],
 )
-async def test_a_failure_is_no_empty_list_and_tells_nothing_private(
-    name, answer, words
+async def test_a_failure_is_no_empty_list_and_says_what_was_answered(
+    name, answer, reason, answered
 ):
     save_backend(LLMBackend("no-url", "openai", ""))
     save_backend(LLMBackend("local", "openai", "http://localhost:11434/v1"))
     for provider in ("deepseek", "anthropic", "qwen"):
         save_api_key(provider, "example")
-    with pytest.raises(ModelDiscoveryError, match=words) as error:
+    with pytest.raises(ModelDiscoveryError) as error:
         await _ask(name, answer)
+    said, *more = str(error.value).split("\n")
+    assert said == reason.format(name=name)
+    told = words.ANSWERED.format(said="")
+    assert [line.startswith(told) for line in more] == [True] * bool(answered)
+    assert not answered or more[0].endswith(answered)
+
+
+async def test_an_address_nobody_reaches_is_not_told():
+    save_api_key("deepseek", "k")
+    with pytest.raises(
+        ModelDiscoveryError, match="api.deepseek.com cannot be reached"
+    ) as error:
+        await _ask("deepseek", httpx.ConnectError("private address"))
     assert "private" not in str(error.value)
 
 
@@ -306,7 +330,7 @@ class TestWhichKeyIsSent:
             assert not get_existing_key(name)
             rows = {row["name"]: row for row in list_backends()}
             assert not rows[name]["available"]
-        with pytest.raises(ModelDiscoveryError, match="API key"):
+        with pytest.raises(ModelDiscoveryError, match="settings of the provider"):
             await discover_models("deepseek")
         monkeypatch.setenv("TEAM_KEY", "team-only")
         _, (request,) = await _ask("deepseek", {"data": [{"id": "m"}]})
@@ -466,7 +490,7 @@ class TestSubscriptions:
     async def test_grok_tries_its_other_login_only_when_the_first_is_refused(
         self, config, monkeypatch, status
     ):
-        with pytest.raises(ModelDiscoveryError, match="Sign in"):
+        with pytest.raises(ModelDiscoveryError, match="signed in to Grok"):
             await discover_models("grok-subscription")
         monkeypatch.setenv("GROK_HOME", str(config))
         monkeypatch.setenv("OPENCODE_AUTH_FILE", str(config / "opencode.json"))

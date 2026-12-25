@@ -35,6 +35,7 @@ import WholeWords from "@/design/text/WholeWords"
 import { UIEventBlock } from "@/features/chat/message/lazyBlock"
 import PromptTitle from "@/features/shell/waiting/PromptTitle.vue"
 import { allowedName, approvalOf, askOf, deedOf } from "@/features/shell/waiting/approval"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { useSettledTap } from "@/features/shell/waiting/useSettledTap"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -59,7 +60,7 @@ const approval = computed(() => approvalOf(props.item.message))
 const title = computed(() => {
   const ask = askOf(props.item)
   const deed = ask?.tool ? deedOf(ask, t) : ""
-  return [props.item.who, t(deed ? "touch.ask.wantsTo" : ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits"), deed || ask?.tool].filter(Boolean).join(" ")
+  return [shownWho(props.item), t(deed ? "touch.ask.wantsTo" : ask?.tool ? "touch.ask.wantsToRun" : ask ? "touch.ask.asksYou" : "touch.ask.waits"), deed || ask?.tool].filter(Boolean).join(" ")
 })
 </script>
 

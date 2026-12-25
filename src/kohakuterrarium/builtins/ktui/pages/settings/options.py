@@ -19,7 +19,9 @@ def plain(text: Any, limit: int) -> str:
 
 
 def field(key: str, spec: dict, value: Any, words: ModuleWords) -> dict:
-    """The form field of one option: a choice for a switch or a list of values, else text."""
+    """The form field of one option: a choice for a switch or a list of values, else text.
+    One that is not set shows its default."""
+    value = spec.get("default") if value is None else value
     kind = str(spec.get("type", "string"))
     label = words.option(key, "label", spec) or key
     made = {

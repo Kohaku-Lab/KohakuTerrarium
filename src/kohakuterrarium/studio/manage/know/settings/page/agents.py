@@ -165,7 +165,7 @@ ENTRIES = (
         _modules,
         "plugins",
         more=_all_modules,
-        words=("tool off", "plugin", "permgate", "budget", "search"),
+        words=("tool off", "plugin", "budget", "search"),
         write=modules.MODULES,
         part=modules.options_of,
     ),

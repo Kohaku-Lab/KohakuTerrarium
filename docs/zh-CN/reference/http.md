@@ -113,7 +113,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | 替生物换形象：`{look}`，KT 内置形象的 id，或 `GET /api/looks` 里的一个。没有这个形象时返回 400，并列出有哪些。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
-| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因）的没能恢复；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
+| `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。`rows` 中带有 `failed`（原因；`said` 是页面各语言的说法）的没能恢复，`title` 是会话的名字；属于其他机器的还有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再试一次其中一个，或不再列出它：`{path}`。 |
 
 会话的内容是 `{"session_id", "name", "生物", "频道", "created_at", "config_path", "pwd",
@@ -132,9 +132,9 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/rename` | 重命名：`{name}`，团队的每台机器上都会改，离线的机器回来后再改。名字已被其他频道或生物使用时返回 409 `name_taken`。 |
 | `POST {topology}/channels/{channel}/send` | 发送消息。内容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是当前离线、回来后会收到的机器，`not_delivered_to` 是没有送达的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 让生物收听频道，或在频道上发言。内容：[`WireChannel`](#wirechannel)。 |
-| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，内容相同。 |
+| `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，内容相同。频道上的其他生物照旧；没有其他东西把它留在会话里的生物，会在自己的会话里继续。 |
 | `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。来自两个会话的生物会让它们合成一个，名称沿用接收方的会话；用户取的名称优先于 KT 自动取的。 |
-| `POST {topology}/disconnect` | 切断连接，内容相同。 |
+| `POST {topology}/disconnect` | 接收的一方不再听到发送的一方，内容相同。还有其他生物在收听的频道，发送的一方会留着。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道；再给 `creature`（会话 b 的一只生物）和 `direction`（`send` 或 `listen`），就只把这只生物接到会话 a 的频道上，而且只接这一个方向。不给 `creature` 时，两个会话各取一只生物相连。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[输出接线](../guides/terrariums.md#输出接线)，或新增一条：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
 | `DELETE {wiring}/outputs/{edge_id}` | 删除一条接线。 |
@@ -320,8 +320,11 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 把会话到某一处为止的内容复制成新的会话。
 
 - Body：`at_turn`，配合 `agent`（默认是主要生物）和 `branch`（那一轮有多个版本时选哪一个）；或 `at_event_id`。可另加 `name` 和 `mutate`（`{"kind", "args"}`）。
-- Response：`{"session_id", "fork_point", "path", "name", "on_node"}`；用 `name` 打开新的会话，在 `on_node` 这台机器上（空的就是这台）。
-- 状态码：`201`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处）。
+- Response：`{"session_id", "fork_point", "path", "name", "on_node", "missing", "machines_missing"}`；用 `name` 打开新的会话，在 `on_node` 这台机器上（空的就是这台）。
+- 跨好几台机器的团队会整个复制：每一部分留在自己的机器上，都到同一时刻为止。`at_event_id` 指的是所问会话里的事件。回答说的是那个会话的副本。
+- 新的会话里是那一处当时的团队：之后才加入的不在，之后才离开的在；频道、接线、名称和建立者也都是当时的。
+- `missing` 是当时在团队里、或可能在，却没能放进新会话的生物，因为原来的会话来自较旧的 KT，对它们知道得不够。`machines_missing` 是团队的文件已经不在的机器。新的会话里也会写明。
+- 状态码：`201`、`400`（没有这个位置）、`404`、`409`（有工作正跨过那一处，或另一台机器最后写的还没送到这里）。
 
 ### `GET /api/sessions/open`
 
@@ -333,7 +336,7 @@ Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /ap
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
-最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。
+最多 200 个字符；调用有文件、生物或频道的名称时，写在 `args`，每项 `{name, value}`）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。生物所在的机器不在时，它的问题以 `away_at` 写明那台机器；回答会在这里等到机器回来。Studio 的行（`kept_by.kind` 是 `studio`）另有 `called`，即在那里说话的生物要显示的名字：`{"keeper": "tea-friend"}`。比较中的行还有 `generation`，即在那里说话的是哪一代：`{"id", "at", "by", "why", "now"}`。
 
 加上 `?since=<mark>` 时，回答是 `{"mark", "whole", "rows", "gone"}`：带有该 `mark` 的那次回答之后有变化的列，以及已经不在的每一列的 `id`。`mark` 为空或无法识别时是完整列表（`whole` 为真）。`?told=true` 供刚从 `/ws/changes` 得知变化的一方使用：列表可以和那则通知一样新。
 
@@ -375,7 +378,7 @@ Response：`{"deleted": [名称], "failed": [{"name", "error"}], "artifacts", "d
 
 ### `GET /api/app/old-copies`
 
-这台电脑上 KT 自己不再使用的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `release`（由 apt 或 dnf 安装之前的 KT）或 `libraries`（包为另一个 Python 装的库，`version` 是那个 Python 的版本）。仅限管理员。
+这台电脑上 KT 自己可以不要的东西：`{"items", "bytes"}`。每项有 `id`、`kind`、`version`、`path` 和 `bytes`。`kind` 是 `kept`（更新之后留着、可以回去的 KT）、`release`（由 apt 或 dnf 安装之前的 KT）或 `libraries`（包为另一个 Python 装的库，`version` 是那个 Python 的版本）。仅限管理员。
 
 ### `POST /api/app/old-copies/delete`
 
@@ -639,7 +642,7 @@ job 不存在时返回 404。
 生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
 `exit_code`、`left_out`（没有重新打开的会话）和 `next_try`（KT 何时再启动停下的进程，
-自 1970 年起的秒数，否则为 `null`）。`WS /ws/changes` 以 `node` 这一类通知变化。
+自 1970 年起的秒数，否则为 `null`）。两种情况都有 `disk_full`：KT 的磁盘是否满了、只能读取。`WS /ws/changes` 以 `node` 这一类通知变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
@@ -651,9 +654,18 @@ job 不存在时返回 404。
 让生物接着做被中断的轮次（其轮次状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的轮次时为 `false`。
 
+`{"more": true}` 会超过结束这一轮的上限继续做，例如插件 `budget` 的 `cost_budget`；没有这样的上限时，回答与没有可继续的轮次时相同。
+
+### `POST /api/sessions/{session_id}/go-on`
+
+让会话里被 KT 某次重启中断的生物全部接着做。Body `{"id"}`：`GET /api/sessions/open` 里 `cut_off`
+其中一条（`{id, creatures, at}`）的 id。Response：`{"going": [名称]}`，已经没有在等的时为空。
+
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
 结束生物对模型服务的等待。Body `{"stop": bool}`：`false`（默认）立刻再问一次，`true` 不再尝试。Response：`{"waited": bool}`，没有在等时为 `false`。等待期间，生物的 `turn` 带有 `"outage": {"service", "at", "try", "of", "who"}`：下次尝试的时间、第几次、总共几次（0：没有上限），以及在等的子代理，没有则为空字符串。`waits_since`（或 null）与 `waited_s` 说明轮次里有多少时间不是在工作。聊天 socket 以 `service_outage` frame 发送同样的内容，等待结束时为 `null`。
+
+服务收到请求 20 秒还没有开始回答，不算这种等待。聊天 socket 在列表有变时以 `service_silence` frame 发送 `"silence": [{"service", "waits_since", "how", "job"}]`，全部都有回答后为空列表；`session_info` 也带有它。`how` 是 `silent`、`works`（服务有送来动静）或 `thinks`；`job` 是提问的子代理的 job id，生物自己的请求则为空字符串。
 
 ## Gems
 
@@ -1287,7 +1299,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的包）、`saved_sessions`（列表中已保存会话的内容，不含最后使用时间）、`pearls`（所有已保存会话的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（该页面所显示的内容）。未知的 kind 不会出现在应答中。
+  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以保存的名称，各自编码）、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`returns`（其他机器上没能恢复的会话）、`packages`（已安装的包）、`saved_sessions`（列表中已保存会话的内容，不含最后使用时间）、`pearls`（所有已保存会话的珍珠）、`node`、`nodes`、`remote_access`、`joining`、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（该页面所显示的内容）、`held`（在这里等着不在的机器的消息和回答）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds, stamps}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；会话开始、结束或成员改变时，也会读取 `projects` 和 `saved_sessions`；任何一台机器上的
   轮次开始、询问用户、继续或结束时，也会读取 `open_sessions` 和 `session:<id>`，最多每半秒一次。

@@ -5,14 +5,18 @@ The user does the same things with one session here and one on the desk: names i
 channel, writes its summary, lets an answer go on in a new session, moves it to another
 project, running and stopped. What the page then reads of both is the same. A creature on
 the desk is told of its channel like one here. Then the worker is ended: its session stays
-in the list as one that is away, where nothing waits for the user, and runs again once the
+in the list as one that is away, with the question it asked, and runs again once the
 worker does, with its open question.
+
+What the user sets for the whole KT holds on the desk too: how many creatures others may
+start, and whether they ask before changes, wherever the user says so.
 """
 
 import json
 from pathlib import Path
 
 import pytest
+from websockets.sync.client import connect
 
 from tests.e2e._kt import Kt, Server, free_port
 from tests.helpers.waiting import wait_until_sync
@@ -29,16 +33,24 @@ SCRIPT = [
     {"response": "Noted."},
 ]
 HERE, DESK = "_host", "desk"
+GATED = (
+    "name: bay\nsystem_prompt: You help.\ntool_format: bracket\ntools: [{name: bash}]\n"
+    "plugins: [{name: permgate, options: {gated_tools: [bash]}}]\n"
+)
+TIDY = [
+    {"match": f"Tidy {what}", "response": f"[/bash]\n@@command=echo {what}\n[bash/]"}
+    for what in ("deck", "hold", "mast", "sail")
+]
 
 
 class Session:
     """A session of one creature on ``node``, as a page of the server sees it."""
 
-    def __init__(self, server: Server, kt: Kt, node: str) -> None:
+    def __init__(self, server: Server, kt: Kt, node: str, config: str = CONFIG) -> None:
         self.server, self.node, self.work = server, node, kt.work
         folder = kt.home / "bay"
         folder.mkdir()
-        (folder / "config.yaml").write_text(CONFIG)
+        (folder / "config.yaml").write_text(config)
         body = {"config_path": str(folder), "pwd": str(kt.work), "on_node": node}
         self._take(server.post("/api/sessions/active/creature", body))
         # A session here is saved under another name than it runs under.
@@ -55,6 +67,24 @@ class Session:
 
     def say(self, text: str) -> None:
         self.server.post(f"{self.at}/chat", {"message": text})
+
+    def asks_to_tidy(self, what: str) -> None:
+        said = {"content": f"Tidy {what}", "event_id": what}
+        self.server.post(f"{self.at}/input", said)
+
+    def press(self, action: str) -> None:
+        """Answer its one open question as the page does."""
+        [asked] = self.row()["asks"]
+        reply = {"type": "ui_reply", "event_id": asked["id"], "action_id": action}
+        at = f"/ws/sessions/{self.id}/creatures/{self.creature}/chat"
+        with connect(self.server.url.replace("http", "ws") + at) as page:
+            page.send(json.dumps(reply))
+            while json.loads(page.recv(20)).get("type") != "ui_reply_ack":
+                pass
+
+    def has_tidied(self, what: str) -> bool:
+        done = [one for one in self.events() if one["type"] == "tool_result"]
+        return any(what in str(one["output"]) for one in done)
 
     def events(self) -> list[dict]:
         return self.server.get(f"{self.at}/history")["events"]
@@ -173,7 +203,9 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
 
         wait_until_sync(is_away, what="the session as one that is away")
         assert waiting()["title"] == "Harbour plan"
-        assert (waiting()["to_decide"], waiting()["questions"]) == (0, [])
+        [question] = waiting()["questions"]
+        assert (question["text"], question["away_at"]) == ("Which pier?", DESK)
+        assert waiting()["to_decide"] == 1
 
         with desk.start("lab-client", *join):
 
@@ -199,3 +231,67 @@ def test_a_session_elsewhere_does_what_one_here_does(tmp_path):
         wait_until_sync(lambda: not answerable(), what="nothing to answer there")
         with desk.start("lab-client", *join):
             wait_until_sync(answerable, what="the question again", timeout=60)
+
+
+def test_what_is_set_for_the_whole_kt_holds_on_the_desk(tmp_path):
+    host, desk = (Kt(tmp_path / name, [*TIDY, "Done."]) for name in ("host", "desk"))
+    door = f"127.0.0.1:{free_port()}"
+    lab = ("--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind", door)
+    join = ("--host", f"ws://{door}", "--token", TOKEN, "--name", DESK)
+    choice = host.home / "kt" / "approvals.json"
+    # What the desk says for a KT of its own does not count.
+    (desk.home / "kt" / "approvals.json").write_text('{"choice": "free"}')
+    with host.serve(*lab) as server, desk.start("lab-client", *join):
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"], what="desk", timeout=60
+        )
+        far, near = Session(server, desk, DESK, GATED), Session(
+            server, host, HERE, GATED
+        )
+        both = far, near
+
+        def open_questions() -> list[int]:
+            return [one.row()["to_decide"] for one in both]
+
+        def both_tidied(what: str) -> bool:
+            return all(one.has_tidied(what) for one in both)
+
+        for one in both:
+            one.asks_to_tidy("deck")
+        wait_until_sync(lambda: open_questions() == [1, 1], what="both to ask")
+        far.press("never_ask")
+        wait_until_sync(lambda: both_tidied("deck"), what="both to go on")
+        for one in both:
+            one.asks_to_tidy("hold")
+        wait_until_sync(lambda: both_tidied("hold"), what="both to ask no more")
+        assert open_questions() == [0, 0]
+
+        # Chosen for the one on the desk, it asks alone.
+        def on_the_desk() -> tuple[bool, str]:
+            told = server.get(f"{far.at}/asking")
+            return told["asks"], told["whose"]
+
+        assert on_the_desk() == (False, "settings")
+        far.put(f"{far.at}/asking", {"choice": "ask"})
+        assert on_the_desk() == (True, "here")
+        for one in both:
+            one.asks_to_tidy("mast")
+        wait_until_sync(lambda: sum(open_questions()) == 1, what="the one to ask")
+        assert "free" in choice.read_text()
+
+        # Said anew on the settings page, it holds for what is being asked there too.
+        server.post("/api/setup/approvals", {"choice": "free"})
+        wait_until_sync(lambda: both_tidied("mast"), what="both to go on at once")
+        wait_until_sync(
+            lambda: on_the_desk() == (False, "settings"), what="the desk to know"
+        )
+
+        # Asking again by the settings, the one on the desk alone is let go ahead.
+        server.post("/api/setup/approvals", {"choice": "ask"})
+        for choice_of_one, holds in (("settings", True), ("free", False)):
+            far.put(f"{far.at}/asking", {"choice": choice_of_one})
+            assert on_the_desk()[0] is holds
+        for one in both:
+            one.asks_to_tidy("sail")
+        wait_until_sync(lambda: far.has_tidied("sail"), what="the desk to go ahead")
+        wait_until_sync(lambda: open_questions() == [0, 1], what="the host to ask")

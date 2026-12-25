@@ -11,6 +11,7 @@
 
 import { markRaw } from "vue"
 
+import { ASKS_SIGN } from "@/design/signs"
 import { findWidgetRenderer, registerWidgetRenderer } from "@/ext/kinds/widgets.js"
 import { LEGACY_CHROME } from "./legacy/legacyShared.js"
 import { QUESTION_RENDERER } from "./widgetModel.js"
@@ -52,7 +53,7 @@ export function ensureBuiltinWidgetRenderers() {
     trust: "builtin",
     surfaces: ["chat"],
     announce: false,
-    icon: () => "i-carbon-help text-iolite",
+    icon: () => ASKS_SIGN,
     summary: (w) => w.spec?.title || "",
     bare: () => true,
   })

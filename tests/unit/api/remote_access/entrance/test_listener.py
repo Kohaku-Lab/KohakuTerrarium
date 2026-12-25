@@ -73,3 +73,15 @@ async def test_a_taken_port_is_left_to_its_owner(tmp_path):
         listener = Listener(Entrance(_app, tmp_path).gate, "127.0.0.1", taken)
         assert listener.port not in (0, taken)
         await listener.stop()
+
+
+async def test_of_two_that_open_at_once_each_has_a_port(tmp_path):
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        port = other.getsockname()[1]
+    gates = [Entrance(_app, tmp_path / name).gate for name in "ab"]
+    both = [Listener(gate, "127.0.0.1", port) for gate in gates]
+    for one in both:
+        await one.start()
+    assert len({one.port for one in both}) == 2
+    for one in both:
+        await one.stop()

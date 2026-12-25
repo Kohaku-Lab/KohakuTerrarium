@@ -32,15 +32,15 @@ Gems 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server �
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 设置一只 Gems | 侧边栏的 **Gems** 那一行 → **设置一只** | `/gems` 告诉你怎么做 | `kt gems new [name] --for "<what>"` |
-| 看它的日记与清单 | 它那一行 → **日记**、**它的清单** | | `kt gems diary <name>`、`kt gems work <name>` |
-| 和它聊天 | 它那一行 → **聊天** | | `kt gems open <name>` |
-| 看它最近几天用了多少 | 它那一行，在名字下面：包含它开的会话 | | `kt usage` 看所有会话 |
-| 看它一个月大约用多少 | 它那一行 → **设置**，在节奏下面 | `/gems` | `kt gems show <name>` |
-| 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | | `kt gems wake <name>`、`kt gems rest <name>` |
-| 改形象、模型、节奏、时间或安静时段 | 它那一行 → **设置** | | `kt gems set <name> <key>=<value>` |
-| 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | | `kt gems connect <name>`、`kt gems chat <name>` |
-| 移除 | 它那一行 → **设置** → **移除 …** | | `kt gems remove <name>` |
+| 设置一只 Gems | 侧边栏的 **Gems** 那一行 → **设置一只** | `/gems` → **设置一只 Gems** | `kt gems new [name] --for "<what>"` |
+| 看它的日记与清单 | 它那一行 → **日记**、**它的清单** | `/gems` → 选它 → **日记**、**它的清单** | `kt gems diary <name>`、`kt gems work <name>` |
+| 和它聊天 | 它那一行 → **聊天** | `/gems` → 选它 → **聊天** | `kt gems open <name>` |
+| 看它最近几天用了多少 | 它那一行，在名字下面：包含它开的会话 | `/usage` 看所有会话 | `kt usage` 看所有会话 |
+| 看它一个月大约用多少 | 它那一行 → **设置**，在节奏下面 | `/gems` → 选它 → **设置** → **节奏** | `kt gems show <name>` |
+| 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | `/gems` → 选它 → **现在醒来**、**今天休息** | `kt gems wake <name>`、`kt gems rest <name>` |
+| 改形象、模型、节奏、时间或安静时段 | 它那一行 → **设置** | `/gems` → 选它 → **设置** | `kt gems set <name> <key>=<value>` |
+| 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | `/gems` → 选它 → **聊天软件** | `kt gems connect <name>`、`kt gems chat <name>` |
+| 移除 | 它那一行 → **设置** → **移除 …** | `/gems` → 选它 → **请它离开** | `kt gems remove <name>` |
 
 ## 设置一只
 
@@ -94,7 +94,7 @@ Gems 估计的；之后按最近 14 天实际用的算，包含它开的会话�
 ## 它能做什么
 
 Gems 有七个针对整个 KT 的工具：`kt_look`（什么在运行、什么已保存、谁在等回答、文档与设置、用了多少 Token、KT 日志里的警告与错误、你打开着哪个页面）、`kt_start`
-（开启或继续会话）、`kt_send`（写给生物、频道或你）、`kt_change`（中断、停止、结束、改名、换模型、
+（开启或继续会话）、`kt_send`（写给生物、频道或你）、`kt_change`（中断、停止、结束、改名、隐藏、搬到另一台机器、换模型、设置生物自己醒来的时间、
 开关运行中生物的工具、插件或子代理、加入生物、频道与接线）、`kt_set`（照你说的改设置）、`kt_point`（在页面上指给你看要按哪里）、`kt_work`（它的清单与下一次时间）。此外还有它所用的生物本来的工具。
 
 有其他[机器](laboratory.md)加入时，它可以在那些机器上开会话：“在 gpu-box 的 /srv/app 跑测试”。文件夹是那台机器上的。

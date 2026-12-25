@@ -30,11 +30,17 @@ class FrontGuard:
     """Gives the front back to the user when a program of the desk takes it by itself."""
 
     def __init__(
-        self, api, desk: WindowsDesk, clock: Callable[[], float] = time.monotonic
+        self,
+        api,
+        desk: WindowsDesk,
+        clock: Callable[[], float] = time.monotonic,
+        is_borrowed: Callable[[], bool] = lambda: False,
     ) -> None:
         self._api = api
         self._desk = desk
         self._clock = clock
+        # whether the pointer is not in the hand of the user now
+        self._is_borrowed = is_borrowed
         self._users = api.front()
         self._clicked = -WANTED_S
         # windows that were minimised to give up the front
@@ -47,7 +53,7 @@ class FrontGuard:
 
     def look(self) -> bool:
         """Look once; whether the front was given back."""
-        if self._api.button_is_down():
+        if self._api.button_is_down() and not self._is_borrowed():
             self._clicked = self._clock()
         front = self._api.front()
         if self._stepped_back:
@@ -121,6 +127,7 @@ class FrontGuard:
             self._desk.show_again(front)
         if not put_away:
             self._stepped_back.add(front)
+            self._desk.steps_back(front)
         self._api.minimise(front)
 
     def _is_open(self, window: int) -> bool:
@@ -147,7 +154,7 @@ class FrontGuard:
         One that has just come, or in which the creature does something now, took the
         front from under their hands, except when they clicked on it.
         """
-        if self._api.idle_ms() >= WANTED_S * 1000:
+        if self._api.idle_ms() >= WANTED_S * 1000 or self._is_borrowed():
             return False
         if not is_worked_in and not self._desk.just_came(window):
             return True
@@ -178,9 +185,15 @@ class UserWatch:
     at first; it is taken back when the pointer moves right after it.
     """
 
-    def __init__(self, api, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        api,
+        clock: Callable[[], float] = time.monotonic,
+        is_borrowed: Callable[[], bool] = lambda: False,
+    ) -> None:
         self._api = api
         self._clock = clock
+        self._is_borrowed = is_borrowed
         self._input = api.last_input()
         self._pointer = api.pointer()
         self._looked = clock()
@@ -195,6 +208,9 @@ class UserWatch:
         now, said, pointer = self._clock(), self._api.last_input(), self._api.pointer()
         pressed, moved = self._api.button_is_down(), pointer != self._pointer
         changed = said != self._input
+        if self._is_borrowed():
+            self._input, self._pointer, self._looked = said, pointer, now
+            return
         if changed and now - self._looked > LATE_S:
             self._missed = now
         if moved:

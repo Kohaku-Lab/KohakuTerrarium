@@ -27,7 +27,7 @@ export const BUILTIN_UI_PACKAGES = [
         labelKey: "budget.title",
         owner: "plugin:budget",
         icon: "i-carbon-meter",
-        description: "Turn, tool-call and walltime usage of the budget plugin.",
+        description: "Turn, tool-call, walltime and money usage of the budget plugin.",
         order: 100,
         minDensity: "compact",
         isolation: "inline",

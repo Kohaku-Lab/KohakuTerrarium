@@ -123,7 +123,7 @@ async def test_a_failure_is_not_kept(provider):
     provider.status = 200
     assert await provider.model_now() == ("m1", False)
     for _ in range(2):
-        with pytest.raises(ModelDiscoveryError, match="Unknown provider") as error:
+        with pytest.raises(ModelDiscoveryError, match="no provider") as error:
             await provider.ask("nope")
         assert error.value.status == 404
 

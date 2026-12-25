@@ -102,6 +102,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `get_prompt_content(context)`、`presentation_contribution(context)` | 回傳 `str \| None` | [提示詞貢獻](#提供提示詞) |
 | `doc_topics(context)`、`doc_topic(topic, context)` | 回傳 `list[str]`；`str \| None` | [文件主題](#文件主題infoprefixtopic) |
 | `on_call_end(call)` | 回傳 `StopTurn \| None` | 每次工具或子代理呼叫之後；`StopTurn(reason)` 結束這一輪 |
+| `on_request()` | 回傳 `StopTurn \| None` | 每次請求模型之前，子代理的也一樣；`StopTurn(reason)` 改為結束這一輪 |
 | `on_compact_start(context_length)` | 回傳 `bool \| None` | 壓縮之前；`False` 阻止這一次 |
 
 `pre_tool_execute` / `post_tool_execute` 收到的關鍵字參數包含 `tool_name`、`tool`（工具實例），在主代理中還有 `job_id` 與 `context`。請一律接受 `**kwargs`；之後可能加入新的關鍵字。
@@ -139,6 +140,32 @@ class ToolGuard(BasePlugin):
 - 清空的選項會回到它的 `default`。一段文字（清單裡的也一樣）最多 256 個字元，除非寫了 `max_length`。
 - hook 裡讀 `self.options["most"]`，生物執行中改的值就會從下一次呼叫生效。由選項計算出來的東西放進 `refresh_options()`，每次修改後都會執行。
 - 設定檔裡的值不對時，建立生物就會出錯：`'most' must be an integer`。
+
+### 清單裡怎麼顯示外掛
+
+`listed` 決定外掛在列出或開關外掛的每個地方怎麼出現：設定、聊天的右欄、Studio、手機、ktui 與 `/plugin`。
+
+| `listed` | 顯示成 |
+|---|---|
+| `True`（預設） | 自己一項 |
+| 一個名稱，例如 `"Weather"` | 寫同一個名稱的外掛合成這個名稱的一項，裡面各有一個開關 |
+| `False` | 不顯示：沒有東西要使用者決定的外掛 |
+
+```python
+class Forecast(BasePlugin):
+    name = "forecast"
+    listed = "Weather"
+    group_order = 1
+    settings_at = "ext:my-weather/stations"
+```
+
+- `group_order` 決定這一項裡開關的順序，小的在前。
+- `settings_at` 寫設定頁裡有這個外掛所需東西的那一節，KT 的或套件加上的都可以，也可寫成 `section/card`；這一項會有一個打開它的按鈕。
+- 不列出只是不顯示。設定檔、`/plugin enable <name>`、`/module show <name>` 和 API 照樣認得它；生物自己的設定寫到的外掛，Studio 都會顯示。
+- 套件可以在 `kohaku.yaml` 的項目寫同樣三個 key，以那裡寫的為準。那裡有 `gone` 或 `replaced_by` 的外掛不會列出。manifest 裡不列出的，Library 與 `kt extension` 也不顯示。
+- `standing()` 回傳一個字，說明外掛現在為它的生物做什麼。KT 有對應文字時就會顯示。
+
+KT 自己的外掛裡，`computer` 與 `browser` 是一項，`sandbox` 與 `budget` 各一項。`permgate`、`compact.auto`、`repeat_guard`、`goal`、`persistent`、`gems`、`ui.apps`、`ui.declarative` 與 `ui.view` 不列出。
 
 ### 外掛的持久狀態
 
@@ -300,6 +327,8 @@ plugins:
 
 外掛也可以自己結束該輪：在 `on_call_end` 回傳 `StopTurn(reason)`。使用者會看到原因，agent
 等待下一個輸入。請見 [hook 參考](../reference/plugin-hooks.md)。
+
+要攔下的是下一次請求本身時，在 `on_request` 回傳它。`context.cost()` 會說工作階段到目前花了多少，含子代理。寫在 `kept_by_creature` 裡的選項留在生物那裡：子代理裡的那份外掛拿不到。
 
 ## 範例：token accounting
 

@@ -1,6 +1,7 @@
 """What a fork of a session takes along, and what stays in the original."""
 
 import sqlite3
+import time
 from contextlib import closing
 from types import SimpleNamespace
 
@@ -19,6 +20,7 @@ from kohakuterrarium.session.store.fork import check_fork_stability, perform_for
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
+from kohakuterrarium.session.store.team.steps import BEFORE_KEY, note_step
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 
 
@@ -343,3 +345,159 @@ def test_files_are_copied_but_never_over_others(source, fork, tmp_path):
     assert (folder / "a.png").read_bytes() == b"data"
     assert (folder / "sub" / "b.png").read_bytes() == b"nested"
     assert (folder / "shared.png").read_bytes() == b"of the child"
+
+
+def test_a_fork_has_no_creature_that_joined_after_its_cut(source, fork):
+    """It would sit there without a past, and the outputs of the others lead to it."""
+
+    def creature(name, parent=None, wired=()):
+        config = {"name": name, "output_wiring": [{"to": to} for to in wired]}
+        about = {"creature_id": f"{name}_1", "name": name, "config_snapshot": config}
+        return {**about, "parent_creature_id": parent}
+
+    source.meta["agents"] = ["alice", "quiet", "late"]
+    source.meta["live_graph_manifest"] = {
+        "creatures": [
+            creature("alice", wired=("late_1", "late", "quiet")),
+            creature("quiet", parent="late_1"),
+            creature("late", parent="alice_1"),
+        ],
+        "channels": [
+            {"name": "all", "creator": "alice_1"},
+            {"name": "plans", "creator": "late_1"},
+            {"name": "late", "direct": True},
+        ],
+        "listen": [["alice_1", "all"], ["late_1", "all"], ["alice_1", "plans"]],
+        "send": [["alice_1", "late"]],
+    }
+    source.append_event("late", "activity:session_info", {})
+    source.state["late:llm_profile"] = "m"
+    # It was there before it said anything.
+    source.append_event("quiet", "user_input", {"content": "b"}, turn_index=1)
+    child = fork()
+    graph = child.meta["live_graph_manifest"]
+    alice, quiet = graph["creatures"]
+    assert [alice["name"], quiet["name"]] == ["alice", "quiet"]
+    assert alice["config_snapshot"]["output_wiring"] == [{"to": "quiet"}]
+    assert quiet["parent_creature_id"] == "alice_1"
+    assert [one["name"] for one in graph["channels"]] == ["all"]
+    assert (graph["listen"], graph["send"]) == ([["alice_1", "all"]], [])
+    assert child.load_meta()["agents"] == ["alice", "quiet"]
+    assert child.state.get("late:llm_profile") is None
+
+
+def _member(name, parent=None, wired=()):
+    config = {"name": name, "output_wiring": [{"to": to} for to in wired]}
+    about = {"creature_id": f"{name}_1", "name": name, "config_snapshot": config}
+    return {**about, "parent_creature_id": parent, "is_privileged": False}
+
+
+def _graph(*creatures, graph_id="g", channels=(), listen=()):
+    parts = {"creatures": list(creatures), "channels": list(channels)}
+    return {"graph_id": graph_id, **parts, "listen": list(listen), "send": []}
+
+
+def _become(store, graph):
+    """The team of ``store`` changes to ``graph``."""
+    note_step(store, graph["graph_id"], graph, store.meta.get("live_graph_manifest"))
+    store.meta["live_graph_manifest"] = graph
+    store.meta["agents"] = [one["name"] for one in graph["creatures"]]
+
+
+def test_a_fork_has_the_team_of_its_moment(open_store, tmp_path):
+    """Who, and which channel, was taken out after the cut would be lost for good."""
+    source = open_store("team.kohakutr")
+    news = {
+        "name": "news",
+        "creator": "gone_1",
+        "attendance": [["lead_1", "lead", 0, True]],
+    }
+    lead = _member("lead", wired=("gone_1",))
+    try:
+        _become(
+            source,
+            _graph(
+                lead,
+                _member("gone", parent="lead_1"),
+                _member("below", parent="gone_1"),
+                channels=[news],
+                listen=[["lead_1", "news"], ["gone_1", "news"]],
+            ),
+        )
+        cut = source.append_event("lead", "text", {"content": "a"}, turn_index=1)[1]
+        source.append_event("gone", "text", {"content": "later"}, turn_index=1)
+        renamed = {**_member("lead"), "display_name": "boss"}
+        _become(source, _graph(renamed, _member("below", parent="lead_1")))
+        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
+        now = perform_fork(
+            source,
+            str(tmp_path / "now.kohakutr"),
+            at_event_id=source.global_max_event_id,
+            moment=float("inf"),
+        )
+        try:
+            then = child.meta["live_graph_manifest"]
+            first, gone, below = then["creatures"]
+            assert [first["name"], gone["name"]] == ["lead", "gone"]
+            assert "display_name" not in first
+            assert first["config_snapshot"]["output_wiring"] == [{"to": "gone_1"}]
+            assert gone["config_snapshot"]["name"] == "gone"
+            assert below["parent_creature_id"] == "gone_1"
+            assert [(c["name"], c["creator"]) for c in then["channels"]] == [
+                ("news", "gone_1")
+            ]
+            assert then["listen"] == [["lead_1", "news"], ["gone_1", "news"]]
+            assert child.meta["agents"] == ["lead", "gone", "below"]
+            assert "missing" not in child.meta["lineage"]["fork"]
+            present = source.meta["live_graph_manifest"]
+            assert now.meta["live_graph_manifest"] == present
+        finally:
+            child.close()
+            now.close()
+    finally:
+        source.close()
+
+
+def test_a_fork_says_who_an_older_session_does_not_know(open_store, tmp_path):
+    """A team that is silently smaller than it was looks whole."""
+    source = open_store("team.kohakutr")
+    try:
+        for name in ("lead", "worked", "quiet"):
+            source.append_event(name, "text", {"content": "a"}, turn_index=1)
+        cut = source.global_max_event_id
+        source.append_event("worked", "text", {"content": "b"}, turn_index=2)
+        source.meta["live_graph_manifest"] = _graph(_member("lead"))
+        source.meta["agents"] = ["lead"]
+        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
+        try:
+            note = child.get_events("lead")[-1]
+            told = note["kind"], note["were"], note["maybe"]
+            assert told == ("not_in_branch", ["worked"], ["quiet"])
+            assert child.meta["lineage"]["fork"]["missing"] == ["worked", "quiet"]
+        finally:
+            child.close()
+    finally:
+        source.close()
+
+
+def test_a_fork_of_a_merged_session_is_apart_again(open_store, tmp_path):
+    """The creatures of the other session would sit in a team they were not in then."""
+    source = open_store("team.kohakutr")
+    one, two = _graph(_member("ann"), graph_id="a"), _graph(
+        _member("bob"), graph_id="b"
+    )
+    try:
+        cut = source.append_event("ann", "text", {"content": "a"}, turn_index=1)[1]
+        source.append_event("bob", "text", {"content": "b"}, turn_index=1)
+        source.meta["merged_at"] = time.time()
+        source.state[BEFORE_KEY] = {"graphs": [two, one], "since": 0.0}
+        _become(source, _graph(_member("ann"), _member("bob"), graph_id="a"))
+        child = perform_fork(source, str(tmp_path / "child.kohakutr"), at_event_id=cut)
+        try:
+            graph = child.meta["live_graph_manifest"]
+            assert [one["name"] for one in graph["creatures"]] == ["ann"]
+            assert child.get_events("bob") == []
+        finally:
+            child.close()
+    finally:
+        source.close()

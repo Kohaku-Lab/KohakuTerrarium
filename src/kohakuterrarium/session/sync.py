@@ -47,8 +47,8 @@ from kohakuterrarium.session.left_open import Unused
 from kohakuterrarium.session.machines.holder import (
     HOST_KEYS,
     MACHINE_KEYS,
-    TEAM_KEY,
     ends_left_by,
+    name_team,
     workers_of,
 )
 from kohakuterrarium.session.machines.parts import (
@@ -58,6 +58,11 @@ from kohakuterrarium.session.machines.parts import (
     PARTS_FOLDER,
     is_part,
     part_from,
+)
+from kohakuterrarium.session.machines.told import (
+    note_choices,
+    note_told,
+    take_news,
 )
 from kohakuterrarium.session.output.text_buffer import (
     cut_off_texts,
@@ -615,18 +620,22 @@ class SessionEventTee:
     async def send_rest(self, *, events: bool = True) -> None:
         """Send the mirror what it lacks of a session that no longer runs.
 
-        Of the metadata only a retirement and why it stopped are sent: the
-        controller may have changed its copy since.
+        The metadata and choices go apart from its end: the controller takes what was
+        not changed in its copy since. Without ``events`` the file is behind the
+        mirror, and only the end is sent.
         """
         if events:
             await self._send_missed()
         await self._send_channels()
-        meta = await self._read(lambda store: store.load_meta())
+        meta = await self._read(_told_meta)
         lifecycle = read_lifecycle(meta)
         ended = {}
         if reason := stop_reason(lifecycle):
             ended = {LIFECYCLE_KEY: lifecycle | {"live": False, "stop_reason": reason}}
-        await self._send_last_meta(self._retirement(meta) | ended)
+        closing = self._retirement(meta) | ended
+        apart = {SUCCESSOR_KEY, SOURCE_KEY, LIFECYCLE_KEY, *closing}
+        kept = {key: value for key, value in meta.items() if key not in apart}
+        await self._send_last_meta(closing, kept if events else {})
         if self._link is not None:
             await mirror_ends(self._node, self._session_id, target_node=self._target)
             self._quiet.set()
@@ -653,9 +662,13 @@ class SessionEventTee:
         await self._send_last_meta({LIFECYCLE_KEY: self.lifecycle_before})
         await mirror_ends(self._node, self._session_id, target_node=self._target)
 
-    async def _send_last_meta(self, meta: dict[str, Any]) -> None:
-        if meta:
+    async def _send_last_meta(
+        self, meta: dict[str, Any], kept: Mapping[str, Any] | None = None
+    ) -> None:
+        if meta or kept:
             body = {"session_id": self._session_id, "meta": meta, "last": True}
+            if kept:
+                body[_KEPT] = json_safe(dict(kept))
             await self._send("meta", body)
 
     def _retirement(self, meta: Mapping[str, Any]) -> dict[str, Any]:
@@ -979,6 +992,8 @@ def _continues(store: SessionStore, ends: Mapping[str, list[Any]]) -> bool:
 
 DEFAULT_MIRROR_MAX_OPEN_STORES = 64
 
+# In the last message of a session whose program crashed: its metadata and choices.
+_KEPT = "kept"
 # Beside the metadata a tee sends: the branch shown of each creature, and its settings.
 _VIEWS_KEY = "branch_views"
 _SETTINGS_KEY = "creature_settings"
@@ -1028,7 +1043,7 @@ class SessionMirrorWriter:
         # Sessions being resumed, whose metadata does not name their worker yet.
         self._handed_to: dict[str, tuple[str, object]] = {}
         # The teams of sessions that have sent nothing yet.
-        self._teams: dict[str, list[dict[str, str]]] = {}
+        self._teams: dict[str, tuple[list[dict[str, str]], float | None]] = {}
         # Told of each part that is complete.
         self.on_part: Callable[[str], None] = lambda _part_id: None
         # Per session, the workers whose messages about it were refused.
@@ -1234,24 +1249,26 @@ class SessionMirrorWriter:
                 "session-sync: failed to close mirror store %r", session_id
             )
 
-    async def note_team(self, session_id: str, members: list[dict[str, str]]) -> None:
-        """Save the team of a session, empty for none.
+    async def note_team(
+        self, session_id: str, members: list[dict[str, str]], at: float | None = None
+    ) -> None:
+        """Save the team that a session is in since ``at``, empty for none.
 
         A file that is not open is closed again, and one that is missing is not made:
         it gets its team with the first message of its worker.
         """
         is_open = session_id in self._stores
         if not is_open and not self.path_of(session_id).exists():
-            self._teams[session_id] = members
+            self._teams[session_id] = members, at
             return
         self._teams.pop(session_id, None)
         store = self.store_for(session_id)
         if is_open:
-            await store.run(_set_team, store, members)
+            await store.run(name_team, store.meta, members, at)
             return
         # Without a pause, in which a message of the worker could begin to use it.
         try:
-            _set_team(store, members)
+            name_team(store.meta, members, at)
         finally:
             self.release(session_id)
 
@@ -1332,7 +1349,12 @@ class SessionMirrorWriter:
             if sender and session_id not in self._saved_paths:
                 store.meta.setdefault("on_node", sender)
             if (team := self._teams.pop(session_id, None)) is not None:
-                _set_team(store, team)
+                name_team(store.meta, *team)
+            if isinstance(kept := body.get(_KEPT), dict):
+                kept = {k: v for k, v in kept.items() if k not in _OWN_META}
+                kept |= self._times_here(store, kept, sender)
+                chosen = kept.pop(_VIEWS_KEY, None), kept.pop(_SETTINGS_KEY, None)
+                meta = take_news(store, kept, *chosen) | meta
             if named_by_user(store.meta) and not named_by_user(meta):
                 # A person gave it that name here, while its machine knew nothing of it.
                 meta = {k: v for k, v in meta.items() if k not in ("name", NAME_BY_KEY)}
@@ -1342,15 +1364,23 @@ class SessionMirrorWriter:
             logger.exception("session-sync mirror: store_for failed for %s", session_id)
             return None
         # Isolate key failures so one oversized value cannot block resumable fields.
+        written = {}
         for key, value in meta.items():
             try:
                 store.meta[key] = value
+                written[key] = value
             except Exception:  # pragma: no cover - mirroring must not affect the source
                 logger.exception(
                     "session-sync mirror: meta key %r write failed for %s",
                     key,
                     session_id,
                 )
+        try:
+            note_told(store.meta, written)
+            chosen = {"views": views is not None, "settings": settings is not None}
+            note_choices(store, **chosen)
+        except Exception:  # pragma: no cover - mirroring must not affect the source
+            logger.exception("session-sync mirror: no marks for %s", session_id)
         return None
 
     def _times_here(
@@ -1590,8 +1620,9 @@ class SessionMirrorWriter:
                 and session_id not in self._late
                 and not self.path_of(session_id).exists()
             )
-            says_nothing = not isinstance(body.get("meta"), dict)
-            if says_nothing or gone or self._opens(session_id):
+            if not isinstance(body.get("meta"), dict):
+                logger.warning("session-sync mirror: bad meta for %s", session_id)
+            elif gone or self._opens(session_id):
                 self._apply_meta(session_id, body, msg.sender_node)
             else:
                 self._late.keep(session_id, "meta", (body, msg.sender_node))
@@ -1674,13 +1705,6 @@ def _write_waiting(store: SessionStore, waiting: deque) -> None:
         events = [waiting.popleft() for _ in range(count)]
         store.append_together(events)
         keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
-
-
-def _set_team(store: SessionStore, members: list[dict[str, str]]) -> None:
-    if members:
-        store.meta[TEAM_KEY] = members
-    else:
-        store.meta.pop(TEAM_KEY, None)
 
 
 def _is_file_name(session_id: Any) -> bool:

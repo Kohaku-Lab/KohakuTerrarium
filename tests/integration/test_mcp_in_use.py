@@ -78,6 +78,7 @@ async def test_a_pasted_server_with_bad_manners_is_used_by_a_running_creature(tm
         pasted = json.dumps({"mcpServers": {"odd": entry}})
         read = settings.post("/mcp/read", json={"text": pasted}).json()
         [server], [blank] = read["servers"], read["blanks"]
+        assert blank["secret"]
         server[blank["field"]][blank["key"]] = SECRET
         assert settings.post("/mcp", json=server).status_code == 200
         tried = settings.post("/mcp/odd/test").json()

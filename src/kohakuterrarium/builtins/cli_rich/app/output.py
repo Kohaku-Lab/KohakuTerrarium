@@ -183,10 +183,17 @@ class AppOutputMixin:
         error: str,
         returns_at: str | None = None,
         refusal: dict[str, Any] | None = None,
+        stop_parts: dict[str, Any] | None = None,
     ) -> None:
         """Surface a processing error as a red notice in scrollback."""
         self._flush_assistant_message()
-        said = said_error(error_type, error, returns_at=returns_at, refusal=refusal)
+        said = said_error(
+            error_type,
+            error,
+            returns_at=returns_at,
+            refusal=refusal,
+            stop_parts=stop_parts,
+        )
         kind, text = map(escape, said)
         self.committer.text(f"[red]✗ {kind}:[/red] {text}")
         self._invalidate()
@@ -198,6 +205,11 @@ class AppOutputMixin:
             return
         self._flush_assistant_message()
         self.committer.text(f"[yellow]◷ {escape(outage_line(told))}[/yellow]")
+        self._invalidate()
+
+    def on_service_silence(self, told: list[dict[str, Any]]) -> None:
+        """Say in the live region which requests a service has not begun to answer."""
+        self.live_region.show_silence(told)
         self._invalidate()
 
     def on_interrupt_notice(self, detail: str = "") -> None:

@@ -87,6 +87,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.packages import bundled
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -1304,6 +1305,24 @@ def _limited_on_a_worker(client, engine, people, account, root):
     tools = set(creature.agent.executor.list_tools())
     assert "read" in tools and "bash" not in tools
     assert "note" in client.portal.call(read, creature, there).output
+
+    # A recipe takes along the creature beside its folder, which may be read there.
+    team = here / "teams" / "pair.yaml"
+    for file, text in (
+        (here / "kid" / "config.yaml", "name: kid\nsystem_prompt_file: who.md\n"),
+        (here / "kid" / "who.md", "I am the kid."),
+        (team, "creatures:\n  - {name: ann, base_config: ../kid}\n"),
+        (team.with_name("notes.txt"), "not of the recipe"),
+    ):
+        file.parent.mkdir(exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    body = {"config_path": str(team), "on_node": "w2", "pwd": str(there)}
+    made = client.post(
+        "/api/sessions/active/terrarium", json=body, headers=people["alice"]
+    )
+    assert made.status_code == 200, made.text
+    ann = engine.get_creature(made.json()["creatures"][0]["creature_id"])
+    assert "I am the kid." in ann.agent.config.system_prompt
     assert client.portal.call(read, creature, closed).error
 
 
@@ -1362,6 +1381,8 @@ def _a_phone_uses_this_computer(app, folder):
     """Open the home network, pair, work, be removed, and close; over real sockets."""
     base = "/api/remote-access"
     remote = app.state.remote_access
+    # Any free port: after the end nobody else answers at the address.
+    write_json(folder / "remote-access" / "home.json", {"port": 0})
     remote._ways["home"] = HomeWay(folder / "remote-access", lambda: "127.0.0.1")
     creature = folder / "probe"
     creature.mkdir()

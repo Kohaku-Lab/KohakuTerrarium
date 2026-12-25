@@ -120,7 +120,9 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 ### 1.8 等待模型服务
 
-`llm/recovery/outage.py` 分辨哪些错误会自己过去（连不上、服务过载、有明确结束时间的频率限制），哪些需要人处理（没有额度、密钥错误）。遇到会自己过去的错误时，这一轮不会失败：生物的 `OutageDesk` (`core/outage.py`) 会留住它，每次等得更久一点再问一次；同一个进程里等同一个服务的生物会轮流问。子代理在它所属生物的 `OutageDesk` 等。客户端从 `service_outage` activity 读到状态，也可以结束等待或立刻再问。等待期间，工作的时间限制会停住 (`utils/work_clock.py`)。每个提供商要等多久是一项设置 (`llm/profiles/outage.py`)。
+`llm/recovery/outage.py` 分辨哪些错误会自己过去（连不上、服务过载、有明确结束时间的频率限制），哪些需要人处理（没有额度、密钥错误）。遇到会自己过去的错误时，这一轮不会失败：生物的 `OutageDesk` (`core/outage.py`) 会留住它，每次等得更久一点再问一次；同一个进程里等同一个服务的生物会轮流问。子代理在它所属生物的 `OutageDesk` 等。客户端从 `service_outage` activity 读到状态，也可以结束等待或立刻再问。等待期间，工作的时间限制会停住 (`utils/work_clock.py`)。每个供应商要等多久是一项设置 (`llm/profiles/outage.py`)。
+
+请求已经发出、还没有回答，是另一回事：没有任何东西出错。生物的 `SilenceDesk` (`core/silence.py`) 在 20 秒后以 `service_silence` activity 说明，并不改变请求本身。`chat_with_recovery` 在那里登记生物或子代理的每个请求，在第一个字或工具调用时结束。在那之前服务在做什么，由供应商经 `llm/stream/signs.py` 告知：请求发出了、有数据进来、模型在思考。前两项由 `sign_hooks` 的 hook 从连接上读到，因为 SDK 会丢掉 keep-alive。
 
 ---
 

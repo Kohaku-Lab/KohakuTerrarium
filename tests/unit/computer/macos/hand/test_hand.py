@@ -14,6 +14,7 @@ from kohakuterrarium.computer.macos.hand.hand import Hand
 from kohakuterrarium.computer.macos.hand.opening import find as finding
 from kohakuterrarium.computer.macos.hand.opening import opener as opening
 from kohakuterrarium.computer.macos.hand.sight import BACKGROUND, DIALOG, OTHER
+from kohakuterrarium.computer.sound.takes import Takes
 from tests.helpers.fake_mac import (
     LOST,
     REFUSED,
@@ -68,7 +69,8 @@ def hand(mac, driver, letters):
     read = lambda image, left, top: [
         {"size": image.size, "at": (left, top)}
     ]  # noqa: E731
-    hand = Hand(desk, owners, user, driver, writer, opener, script, read, stop)
+    ways = (driver, writer, opener, script, read, stop, Takes(None))
+    hand = Hand(desk, owners, user, *ways)
     hand.user = user
     return hand
 
@@ -236,7 +238,7 @@ async def test_what_came_of_a_step_is_told_as_it_is(paint, mac, driver):
     await step(paint, "click", x=310, y=195)
     del driver.act
     said = await step(paint, "key", keys="f5")
-    assert "nothing is seen to have changed" in said["note"]["text"]
+    assert "nothing was seen to change" in said["note"]["text"]
 
 
 async def test_a_script_shows_its_window_and_a_region_is_cut(hand):

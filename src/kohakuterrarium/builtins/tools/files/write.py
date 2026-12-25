@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.binary import is_not_text
-from kohakuterrarium.builtins.tools.files.missing import not_allowed, other_files
+from kohakuterrarium.builtins.tools.files.missing import other_files, refused
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -21,6 +21,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.file.change import lost_change, split_lines, text_change
+from kohakuterrarium.utils.file.computer import device_name, kept_name
 from kohakuterrarium.utils.file.encoding import Encoding, encoding_of
 from kohakuterrarium.utils.file.guard import FileReadState, check_read_before_write
 from kohakuterrarium.utils.file.text_form import CRLF, LF, TextForm, newline_of
@@ -133,6 +134,9 @@ class WriteTool(BaseTool):
             if msg:
                 return ToolResult(error=msg)
 
+        if (taken := device_name(path, file_path)) is not None:
+            return ToolResult(error=str(taken))
+
         msg = check_read_before_write(
             context.file_read_state if context else None, str(file_path)
         )
@@ -183,6 +187,11 @@ class WriteTool(BaseTool):
             had = f"; it had {before.st_size} bytes" if before else ""
             said = f"{action} {file_path} ({lines} lines, {len(data)} bytes{had})"
             said += form_note
+            if (kept := kept_name(file_path)) != file_path:
+                said += (
+                    "\nWindows leaves out a dot or a space at the end of a name: "
+                    f"{kept} was written."
+                )
             if not exists:
                 said += other_files(path, file_path, context)
             return ToolResult(
@@ -191,8 +200,8 @@ class WriteTool(BaseTool):
                 metadata={"change": change},
             )
 
-        except PermissionError:
-            return ToolResult(error=not_allowed(path))
+        except OSError as e:
+            return ToolResult(error=refused(path, e))
         except Exception as e:
             logger.error("Write failed", error=str(e))
             return ToolResult(error=str(e))

@@ -39,6 +39,10 @@ vi.mock("@/features/history/viewer/modals/BuildEmbeddingsModal.vue", () => ({
   default: { props: ["sessionName"], template: "<div data-test='build'>{{ sessionName }}</div>" },
 }))
 const items = vi.hoisted(() => ({ value: [] }))
+const openWorkspace = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock("@/features/studio/app/useStudioWorkspace", () => ({
+  useStudioWorkspace: () => ({ openWorkspace }),
+}))
 vi.mock("@/features/shell/waiting/useWaiting", () => ({ useWaiting: () => ({ items }) }))
 
 import HistoryTouch from "./HistoryTouch.vue"
@@ -46,6 +50,7 @@ import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { _resetShellKindForTests } from "@/platform/device/useShellKind"
 
 const session = (name, over = {}) => ({
   name,
@@ -160,7 +165,7 @@ describe("a row of the History list", () => {
     await mountPage()
     expect(row("asks").get('[data-test="history-waits"]').text()).toBe("lead · bash: ls")
     expect(row("asks").find('[data-test="history-status-running"]').exists()).toBe(false)
-    expect(row("asks").find('[role="img"] .ring-amber').exists()).toBe(true)
+    expect(row("asks").find('[role="img"] .i-carbon-help').exists()).toBe(true)
     expect(under("asks")).toContain("on desk")
     expect(row("gone").find('[data-test="history-status-away"]').exists()).toBe(true)
     expect(under("gone")).toContain("on laptop")
@@ -254,6 +259,25 @@ describe("the actions behind the three dots", () => {
     done("g")
     await flushPromises()
     expect(body("history-actions-sheet")).toBeNull()
+  })
+
+  it.each([
+    ["in Studio on a tablet", 1024, 1],
+    ["as a conversation on a phone, which has no Studio", 390, 0],
+  ])("goes on with a creature that is being raised %s", async (_, width, inStudio) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {} }))
+    vi.stubGlobal("innerWidth", width)
+    _resetShellKindForTests()
+    const studio = { creature: "tea", folder: "/w/creatures/tea", part: "trial", now: true }
+    api.list.mockResolvedValue({ sessions: [session("one", { studio })], total: 1 })
+    const create = vi.spyOn(useTabsStore(), "createSession").mockResolvedValue("g")
+    await mountPage()
+    await more("one")
+    await press("history-resume")
+    vi.unstubAllGlobals()
+    _resetShellKindForTests()
+    expect(openWorkspace.mock.calls).toEqual(inStudio ? [["/w"]] : [])
+    expect(create).toHaveBeenCalledTimes(1 - inStudio)
   })
 
   it("renames, builds the search index and deletes, each without the sheet", async () => {

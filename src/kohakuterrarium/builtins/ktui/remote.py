@@ -31,7 +31,6 @@ from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidSta
 from kohakuterrarium.builtins.ktui.absence import (
     Absence,
     absence_of,
-    is_missed,
     session_away,
 )
 from kohakuterrarium.builtins.ktui.app_pass import AppPass
@@ -64,6 +63,7 @@ from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.session.history.page_paths import whole_paths
 from kohakuterrarium.session.machines.holder import HOST_NODE
+from kohakuterrarium.studio.attach.bridge import NODE_LOST
 from kohakuterrarium.studio.attach.io import TEAM_CHANGED
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -78,10 +78,16 @@ MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 5.0)
 POLL_SECONDS = 5.0
 SELDOM_SECONDS = 60.0
+# what a server says when it has nothing to say
+_BARE = ("Not Found", "Method Not Allowed", "Internal Server Error")
 # a file goes to the server in pieces of so many bytes
 UPLOAD_PIECE = 64 * 1024
 
 T = TypeVar("T")
+
+
+async def _nothing() -> None:
+    pass
 
 
 class RemoteSession(FrameDispatch):
@@ -89,6 +95,8 @@ class RemoteSession(FrameDispatch):
         super().__init__()
         self.base_url = base_url.rstrip("/")
         self.session_id = session_id
+        # the ids of the session and of its parts on other machines
+        self.ids = {session_id}
         self._way = way_in(self.base_url, token)
         self._app = AppPass(self.base_url)
         self.http = self._client()
@@ -137,6 +145,8 @@ class RemoteSession(FrameDispatch):
         self.on_connect: Callable[[], Any] | None = None
         # told the id of a message that the server did not take
         self.on_refused: Callable[[str], Any] = lambda pending_id: None
+        # called when somebody may have given the user a copy of something
+        self.on_given: Callable[[], Awaitable[None]] = _nothing
 
     def _client(self) -> httpx.AsyncClient:
         return async_client(
@@ -157,15 +167,15 @@ class RemoteSession(FrameDispatch):
         params: dict[str, str] | None = None,
     ) -> Any:
         if timeout is None:
-            asked = self._request(method, path, body, timeout, params)
+            asked = self.request(method, path, body, timeout, params)
             response = await self._while_connected(asked)
         elif method == "GET":
             response = await self._asked_anew(
-                partial(self._request, method, path, body, timeout, params)
+                partial(self.request, method, path, body, timeout, params)
             )
         else:
             with self.line.doing():
-                response = await self._request(method, path, body, timeout, params)
+                response = await self.request(method, path, body, timeout, params)
         try:
             return response.json()
         except ValueError:
@@ -201,7 +211,7 @@ class RemoteSession(FrameDispatch):
     async def reached(self) -> bool:
         """Whether the server answers now."""
         try:
-            await self._request("GET", "/healthz", timeout=TRY_SECONDS / 2)
+            await self.request("GET", "/healthz", timeout=TRY_SECONDS / 2)
         except RemoteError as exc:
             return exc.status is not None
         return True
@@ -233,7 +243,7 @@ class RemoteSession(FrameDispatch):
                 "Content-Type": "application/octet-stream",
                 "Content-Length": str(size),
             }
-            response = await self._request(
+            response = await self.request(
                 "POST",
                 "/api/files/upload",
                 timeout=60,
@@ -243,7 +253,7 @@ class RemoteSession(FrameDispatch):
             )
         return str(response.json()["path"])
 
-    async def _request(
+    async def request(
         self,
         method: str,
         path: str,
@@ -262,33 +272,40 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(say("server not reachable: {why}", why=why)) from exc
         self.line.heard()
         if response.status_code >= 400:
+            status = response.status_code
             try:
                 said = response.json()
                 detail = said.get("detail")
             except Exception:
-                said, detail = {}, response.text
-            if said.get("code") and said.get("machine"):
-                raise Unanswered(said_by_server(str(detail)), response.status_code)
+                said = {}
+                detail = "" if "<" in response.text else response.text
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail
-            raise RemoteError(said_by_server(str(detail)), response.status_code)
+            if not detail or detail in _BARE:
+                told = say("the server answered {code}", code=status)
+            else:
+                told = said_by_server(str(detail))
+            unanswered = said.get("code") and said.get("machine")
+            if unanswered:
+                raise Unanswered(told, status)
+            raise RemoteError(told, status, said.get("problem"))
         return response
 
-    async def get(self, path: str, **params: Any) -> Any:
+    async def get(self, path: str, *, timeout: Any = 30, **params: Any) -> Any:
         if params:
             path = f"{path}?{httpx.QueryParams(params)}"
-        return await self._call("GET", path)
+        return await self._call("GET", path, timeout=timeout)
 
     async def export(self, agent: str, fmt: str) -> str:
         """The full recorded conversation of one creature, as the server's viewer saves it."""
         query = httpx.QueryParams({"format": fmt, "agent": agent})
         path = f"/api/sessions/{self.session_id}/export?{query}"
-        return (await self._request("GET", path, timeout=120)).text
+        return (await self.request("GET", path, timeout=120)).text
 
     async def opened(self) -> dict[str, Any]:
         """What the server's list of open sessions says of this one."""
         rows = await self.get("/api/sessions/open") or []
-        return next((r for r in rows if r.get("runtime_id") == self.session_id), {})
+        return next((r for r in rows if r.get("runtime_id") in self.ids), {})
 
     async def title(self) -> str:
         """The name the session was given; empty when it has none."""
@@ -297,7 +314,7 @@ class RemoteSession(FrameDispatch):
     async def rename(self, title: str) -> None:
         """Gives the session its name, however long the server is away."""
         path = f"/api/sessions/{self.session_id}/title"
-        give = partial(self._request, "PUT", path, {"title": title}, TRY_SECONDS)
+        give = partial(self.request, "PUT", path, {"title": title}, TRY_SECONDS)
         with self.outbox.beside(title):
             await self.surely(give)
 
@@ -369,13 +386,10 @@ class RemoteSession(FrameDispatch):
         await asyncio.gather(agent.load_commands(), agent.load_state())
 
     async def _members(self) -> list[dict]:
-        """The creatures of the session; of the one it is part of once a merge ended it.
-        The session goes by the id of a part that runs now."""
+        """The creatures of the session; of the one it is part of once a merge ended it."""
         listed = await self._listed()
-        missed = {info.get("graph_id") for info in listed if is_missed(info)}
-        there = {info.get("graph_id") for info in listed} - missed - {None}
-        if self.session_id in missed and there:
-            self.session_id = str(min(there))
+        parts = {str(info["graph_id"]) for info in listed if info.get("graph_id")}
+        self.ids = {self.session_id, *parts}
         return listed
 
     async def _listed(self) -> list[dict]:
@@ -551,7 +565,7 @@ class RemoteSession(FrameDispatch):
                 await held.read(ask, anew)
                 creature.agent._branch_view = dict(held.branches)
                 if held.answered or absence_of(creature) is not None:
-                    held.answered = await self._answered(creature)
+                    held.answered = await self.answers_held(creature)
         except RemoteError as exc:
             if exc.status is not None and absence_of(creature) is None:
                 self.on_state(
@@ -563,7 +577,7 @@ class RemoteSession(FrameDispatch):
         self.outbox.known({str(event.get("pending_id")) for event in held.events})
         return list(held.events)
 
-    async def _answered(self, creature: RemoteCreature) -> set[str]:
+    async def answers_held(self, creature: RemoteCreature) -> set[str]:
         """The questions of a creature whose answers the server holds for its machine."""
         cid = creature.creature_id
         body = await self.get(f"/api/sessions/{self.session_id}/creatures/{cid}/input")
@@ -660,6 +674,7 @@ class RemoteSession(FrameDispatch):
         news = asyncio.create_task(follow_news(self))
         try:
             while not self._closed:
+                part_lost = False
                 try:
                     if self.line.lost:
                         self._again.set()
@@ -678,6 +693,7 @@ class RemoteSession(FrameDispatch):
                         ping_interval=None,
                     ) as ws:
                         self.connected, failures = True, 0
+                        self.line.heard()
                         self._gone.clear()
                         # opened now: it hears every channel
                         self._rejoin_wanted = False
@@ -687,7 +703,7 @@ class RemoteSession(FrameDispatch):
                                 {"type": "client_hello", "renderers": {"kt.ui": 1}}
                             )
                         )
-                        await self._redraw()
+                        await self._redraw(ws)
                         if self.line.lost:
                             self.line.back()
                         self._rejoining = first = False
@@ -701,12 +717,16 @@ class RemoteSession(FrameDispatch):
                 ) as exc:
                     logger.debug("remote socket dropped", error=str(exc))
                     close = getattr(exc, "rcvd", None)
-                    if close is not None and close.reason == TEAM_CHANGED:
+                    if close is not None and close.reason in (TEAM_CHANGED, NODE_LOST):
                         self._rejoining = True
+                        part_lost = close.reason == NODE_LOST
                     self.line.refused = _refusal(exc)
                 if self._closed:
                     break
-                if self.connected and not self._rejoining:
+                # a drop asked for is a loss when it cannot be opened again, and so is a
+                # line that went before it was open for the first time
+                never_open = not self.connected and not self.line.lost
+                if self.connected != self._rejoining or never_open:
                     self._gone.set()
                     self._old_clients.append(self.http)
                     self.http = self._client()
@@ -716,10 +736,12 @@ class RemoteSession(FrameDispatch):
                     news = asyncio.create_task(follow_news(self))
                 if not self.connected:
                     # an attempt failed: whatever comes next is a real reconnect
-                    self._rejoining = False
+                    self._rejoining = first = False
                 self.connected = False
                 self._early.clear()
                 if self._rejoining:
+                    if part_lost:
+                        await self._pause(RETRY_PAUSES[0])
                     continue
                 await self._pause(RETRY_PAUSES[min(failures, len(RETRY_PAUSES) - 1)])
                 failures += 1
@@ -739,15 +761,29 @@ class RemoteSession(FrameDispatch):
             for one in waits:
                 one.cancel()
 
-    async def _redraw(self) -> None:
-        """Draw what the server's history has now; the link stays up regardless."""
+    async def _redraw(self, ws: Any) -> None:
+        """Draw what the server's history has now; the link stays up regardless.
+
+        Raises :class:`LineLost` when ``ws`` goes meanwhile: what is still asked for came
+        the same way, and is not waited for.
+        """
         if self.on_connect is None:
             return
+        life = asyncio.create_task(self._ask_for_life(ws))
+        gone = asyncio.create_task(ws.wait_closed())
         try:
             with self.line.doing(say("reading the conversation…")):
-                await self.on_connect()
+                drawn = asyncio.ensure_future(self.on_connect())
+                if not await _done_before(drawn, gone):
+                    raise LineLost()
+                drawn.result()
+        except LineLost:
+            raise
         except Exception as exc:
             logger.warning("remote redraw failed", error=str(exc), exc_info=True)
+        finally:
+            life.cancel()
+            gone.cancel()
 
     async def _serve(self, ws: Any) -> None:
         self._ws = ws
@@ -768,7 +804,7 @@ class RemoteSession(FrameDispatch):
                 if isinstance(frame, dict):
                     if frame.get("type") == "attached":
                         # What came before this frame is in the history only.
-                        await self._redraw()
+                        await self._redraw(ws)
                         continue
                     try:
                         await self.dispatch(frame)
@@ -859,10 +895,17 @@ async def _comes_before(asked: asyncio.Future, event: asyncio.Event) -> bool:
     """Whether ``asked`` is done before ``event`` is set; else it is given up."""
     waits = asyncio.ensure_future(event.wait())
     try:
-        await asyncio.wait({asked, waits}, return_when=asyncio.FIRST_COMPLETED)
-        return asked.done()
+        return await _done_before(asked, waits)
     finally:
         waits.cancel()
+
+
+async def _done_before(asked: asyncio.Future, other: asyncio.Future) -> bool:
+    """Whether ``asked`` is done before ``other``; else it is given up."""
+    try:
+        await asyncio.wait({asked, other}, return_when=asyncio.FIRST_COMPLETED)
+        return asked.done()
+    finally:
         asked.cancel()
 
 

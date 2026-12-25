@@ -135,11 +135,12 @@ def test_what_is_written_after_the_turn_takes_the_point_back(turn, agent, data):
     assert _published(turn) is None
 
 
+@pytest.mark.parametrize("shown", ["plugin_hook_timing", "activity:command_result"])
 @pytest.mark.parametrize(("at", "stays"), [(1, True), (2, False)])
-def test_the_times_of_hooks_change_no_conversation(turn, at, stays):
+def test_what_is_only_shown_changes_no_conversation(turn, at, stays, shown):
     said = turn.global_max_event_id
     tag = {"turn_index": at, "branch_id": 7}
-    turn.append_event("plain", "plugin_hook_timing", {"hook": "on_stop"}, **tag)
+    turn.append_event("plain", shown, {"hook": "on_stop"}, **tag)
     timed = turn.global_max_event_id
     assert turn.max_branch_id("plain", at) == 7
     point = _published(turn)

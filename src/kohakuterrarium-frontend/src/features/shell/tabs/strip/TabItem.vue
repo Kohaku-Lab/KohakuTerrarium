@@ -1,5 +1,5 @@
 <template>
-  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 kt-text-body border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
+  <div class="group h-8 [@media(pointer:coarse)]:h-11 flex items-center gap-1.5 pl-3 pr-1.5 kt-text-body border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @pointermove="hold.onPointerMove" @pointerup="hold.onPointerUp" @pointercancel="hold.onPointerCancel" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
     <div ref="tabEl" role="tab" class="kt-tab-name h-full min-w-0 flex items-center gap-1.5" :tabindex="active ? 0 : -1" :aria-selected="active" @keydown.self="onTabKey">
       <GemIcon v-if="gemTab" :tab-id="gemTab" class="-mx-0.5 shrink-0" />
       <LookPair v-else-if="faces.length" :creatures="faces" class="-mx-0.5" />
@@ -8,10 +8,13 @@
       <span v-else class="truncate max-w-32">{{ label }}</span>
       <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
       <span v-else-if="talksToGem">· {{ t("shell.tab.suffix.talk") }}</span>
-      <span v-if="badge" class="kt-text-body font-bold" role="img" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
+      <span v-if="badge === 'asks'" class="kt-text-body shrink-0" :class="ASKS_SIGN" role="img" :title="t('shell.tab.waiting')" :aria-label="t('shell.tab.waiting')" data-test="tab-asks" />
+      <span v-else-if="badge" class="kt-text-body font-bold" role="img" :title="t('shell.tab.finished')">●</span>
     </div>
-    <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :tabindex="active ? 0 : -1" :title="t('shell.tab.refreshTip')" :aria-label="`${t('shell.tab.refreshTip')}: ${heardAs}`" @click.stop="onRefresh" />
-    <button v-if="!isDashboard" :disabled="editingName" :tabindex="active ? 0 : -1" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" :aria-label="`${t('shell.tab.closeTab')}: ${heardAs}`" @click.stop="close" />
+    <span class="shrink-0 flex items-center gap-1.5 ml-1 [@media(pointer:coarse)]:gap-7 [@media(pointer:coarse)]:mx-3" :class="isDashboard && !active ? '[@media(pointer:coarse)]:hidden' : ''">
+      <button class="i-carbon-renew hover-only-action hover:text-iolite" :class="active ? '' : '[@media(pointer:coarse)]:hidden'" :tabindex="active ? 0 : -1" :title="t('shell.tab.refreshTip')" :aria-label="`${t('shell.tab.refreshTip')}: ${heardAs}`" @click.stop="onRefresh" />
+      <button v-if="!isDashboard" :disabled="editingName" :tabindex="active ? 0 : -1" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" :aria-label="`${t('shell.tab.closeTab')}: ${heardAs}`" @click.stop="close" />
+    </span>
   </div>
 
   <TabContextMenu v-if="menuOpen" :tab="tab" :position="menuPos" :index="tabIndex" :total="totalTabs" @close="menuOpen = false" @refresh="onRefresh" @close-tab="$emit('close')" @close-left="closeLeft" @close-right="closeRight" @close-others="closeOthers" @close-all="closeAll" />
@@ -23,6 +26,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 import LookPair from "@/features/looks/figure/LookPair.vue"
 import { facesShown } from "@/features/looks/store/shown"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { ASKS_SIGN } from "@/design/signs"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabContextMenu from "@/features/shell/tabs/strip/TabContextMenu.vue"
@@ -42,6 +46,7 @@ import { asksOf } from "@/features/shell/waiting/asks"
 import { useWaiting } from "@/features/shell/waiting/useWaiting"
 import { popoutWindowsSupported } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useLongPress } from "@/platform/navigation/useLongPress"
 
 const { t } = useI18n()
 
@@ -82,7 +87,7 @@ function blockEditingPointer(event) {
 }
 function activate() {
   if (editingName.value) return
-  if (drag.consumeClick()) return
+  if (drag.consumeClick() || held) return
   emit("activate")
 }
 function close() {
@@ -100,7 +105,15 @@ async function onTabKey(event) {
   await nextTick()
   strip?.querySelector('[role="tab"][aria-selected="true"]')?.focus()
 }
+// A held finger is the right-click of a touch screen; the click that ends it opens nothing.
+let held = false
+const hold = useLongPress((event) => {
+  held = true
+  if (!props.dragging) void onContextMenu(event)
+})
 function onPointerDown(event) {
+  held = false
+  if (event.pointerType === "touch") hold.onPointerDown(event)
   if (editingName.value) {
     blockEditingPointer(event)
     return
@@ -137,8 +150,8 @@ const badge = computed(() => {
   if (props.tab.kind !== "attach") return ""
   const summary = attentionForScope(props.tab.target)
   // The page follows a session once it was opened; of the others the server says who waits.
-  if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "!"
-  if (summary.completed && prefs.state.completionBadge) return "●"
+  if (asksOf(waiting.items.value, props.tab.target, props.tab.target).length && prefs.state.inputRequiredBadge) return "asks"
+  if (summary.completed && prefs.state.completionBadge) return "done"
   return ""
 })
 const menuOpen = ref(false)

@@ -7,6 +7,7 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.external.again import LOOK_BACK, told_again
 from kohakuterrarium.external.hearing import WAIT_AT_MOST
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.terrarium.channels.lifecycle import unwire_creature
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.guest.record import next_messages
@@ -137,9 +138,11 @@ async def _listen(engine: "Terrarium", guest: "Creature", body: dict) -> dict[st
     find_channel(engine, guest, channel)
     if on:
         may_join(engine, guest, channel)
-    wire_creature_on_engine(
-        engine, guest.graph_id, guest.creature_id, channel, "listen", enabled=on
-    )
+        wire_creature_on_engine(
+            engine, guest.graph_id, guest.creature_id, channel, "listen"
+        )
+    else:
+        await unwire_creature(engine, guest.creature_id, channel, "listen")
     return {"channel": channel, "listening": on}
 
 

@@ -123,7 +123,7 @@ async def test_a_new_goal_is_for_the_creature_in_view(graph):
     goal = await graph.drive(row["drive_id"])
     assert (goal.record.kind, goal.assignee_creature_id) == ("goal", "bob")
     assert goal.record.spec["objective"] == "ship it"
-    assert goal.record.spec["autonomy"] == "manual"
+    assert goal.record.spec["autonomy"] == "continue_when_ready"
 
 
 async def test_a_refusal_and_a_missing_engine_are_said(graph):

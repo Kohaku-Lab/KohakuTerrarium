@@ -414,6 +414,13 @@ class HostRecord:
             )
         return found
 
+    def going_on(self, service: "MultiNodeTerrariumService") -> set[str]:
+        """The teams of which a part runs while the one they are called after does not."""
+        links = {*service._cluster_links, *self.links}
+        running = graph_homes(service).keys()
+        teams = groups_of(links).items() if self.links else ()
+        return {lead for lead, team in teams if lead not in running and team & running}
+
     def returning(
         self, service: "MultiNodeTerrariumService", node_id: str
     ) -> list[str]:
@@ -505,6 +512,22 @@ class TeamKeeper(Protocol):
 
     async def close(self) -> None:
         """Save what there is, and nothing after that."""
+
+
+class SettingsKeeper(Protocol):
+    """Has the settings for the whole KT hold on every machine."""
+
+    async def tell(self, node: str) -> None:
+        """Tell a worker that joined."""
+
+    async def follow(self, node: str) -> None:
+        """Tell a worker every change from then on."""
+
+    def heed(self, node: str, answer: Mapping[str, Any]) -> None:
+        """Look at an answer of the user to a creature of ``node``."""
+
+    def ask_again(self) -> None:
+        """Somebody had the creatures of a worker ask again."""
 
 
 def teams_changed(service: object) -> None:
@@ -655,7 +678,7 @@ def resumed_on(
     process = record.processes.get(node_id, "")
     record.removed_creatures.resumed(graph_id, node_id, process)
     record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}
-    record.returns.settle_graphs({graph_id})
+    record.returns.begin((node_id, graph_id))
     record.links = {
         link: refs
         for link, refs in record.links.items()
@@ -679,6 +702,7 @@ __all__ = [
     "HostRecord",
     "Resumed",
     "Subscription",
+    "SettingsKeeper",
     "TeamKeeper",
     "awaited_graphs",
     "cut_off_on",

@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import replace_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -74,7 +75,7 @@ class PromptHistory:
             body = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries)
             with open(tmp, "w", encoding="utf-8", opener=_private) as f:
                 f.write(body)
-            os.replace(tmp, self.path)
+            replace_file(tmp, self.path)
         except (OSError, ValueError) as exc:
             logger.warning("ktui history not cut", path=str(self.path), error=str(exc))
 

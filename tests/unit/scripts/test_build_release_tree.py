@@ -4,10 +4,10 @@ import os
 import re
 import subprocess
 import sys
-import tarfile
 
 import pytest
 
+from kohakuterrarium.launcher.downloader import extract_tarball
 from tests.helpers.scripts import load_script
 
 script = load_script("scripts/build_release_tree.py")
@@ -66,23 +66,30 @@ def test_the_installer_asks_for_the_same_glibc(repo_root):
 
 
 @pytest.mark.parametrize("use_zstd", [False, True])
-def test_the_archive_holds_the_tree_without_compiled_caches(tmp_path, use_zstd):
+def test_a_release_out_of_its_archive_compiles_nothing(tmp_path, use_zstd):
+    """Python compiles a module again when the time of its source is another one."""
     if use_zstd:
-        zstandard = pytest.importorskip("zstandard")
+        pytest.importorskip("zstandard")
     package = tmp_path / "root" / "site-packages" / "kt_plain"
-    (package / "__pycache__").mkdir(parents=True)
-    for name in ("__init__.py", "old.pyc", "__pycache__/__init__.cpython-313.pyc"):
-        (package / name).write_text("")
-    archive = tmp_path / "out" / "tree.tar"
+    package.mkdir(parents=True)
+    source = package / "__init__.py"
+    source.write_text("VALUE = 42\n", encoding="utf-8")
+    os.utime(source, (1_700_000_001.7, 1_700_000_001.7))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    subprocess.run([sys.executable, "-m", "compileall", "-q", package], check=True)
+    archive = tmp_path / f"tree.tar.{'zst' if use_zstd else 'gz'}"
     script._pack_tarball(tmp_path / "root", archive, use_zstd=use_zstd)
-    if use_zstd:
-        plain = tmp_path / "plain.tar"
-        with archive.open("rb") as packed, plain.open("wb") as unpacked:
-            zstandard.ZstdDecompressor().copy_stream(packed, unpacked)
-        archive = plain
-    with tarfile.open(archive) as tar:
-        assert tar.getnames() == [
-            "site-packages",
-            "site-packages/kt_plain",
-            "site-packages/kt_plain/__init__.py",
-        ]
+    extract_tarball(archive, tmp_path / "unpacked")
+
+    site = tmp_path / "unpacked" / "site-packages"
+    done = subprocess.run(
+        [sys.executable, "-v", "-c", "import kt_plain; print(kt_plain.VALUE)"],
+        cwd=site,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout.strip() == "42"
+    assert not re.search(r"wrote .*kt_plain", done.stderr)
+    assert len(list(site.rglob("*.pyc"))) == 1

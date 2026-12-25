@@ -73,12 +73,13 @@ async def add_creature(
     identity_reserved: bool = False,
     admit: Callable[[], None] | None = None,
     settings: CreatureSettings | None = None,
+    look: str = "",
 ) -> Creature:
     """Build, insert, optionally start, persist, and checkpoint one creature.
 
     ``admit`` raises to refuse the creature; it runs in the loop step that
     inserts it. ``creator`` stands for a parent that lives on another machine.
-    ``settings`` are only recorded here.
+    ``settings`` are only recorded here. ``look`` is worn unless the config names one.
     """
     if is_wanting():
         await asyncio.to_thread(bring_back)
@@ -138,7 +139,7 @@ async def add_creature(
     creature.graph_id = gid
     engine.arrivals.reached(gid)
     if not creature.look and not is_guest(creature):
-        creature.look = first_look(engine, creature, gid)
+        creature.look = first_look(engine, creature, gid, look)
     if parent_creature_id is not None:
         creature.parent_creature_id = parent_creature_id
     if is_privileged is None:
@@ -149,6 +150,11 @@ async def add_creature(
         _topo.link_parent(
             engine._topology, creature.creature_id, creature.parent_creature_id
         )
+    if gid not in engine._environments:
+        engine._environments[gid] = Environment(env_id=f"env_{gid}")
+    graph_env = engine._environments[gid]
+    _channels.bind_creature_to_environment(creature, graph_env)
+    _channels.register_engine_handle(graph_env, engine)
     if generation is not None:
         restore(creature, generation)
     else:
@@ -158,11 +164,6 @@ async def add_creature(
     for other in engine._creatures.values():
         if getattr(other, "parent_creature_id", None) == creature.creature_id:
             _topo.link_parent(engine._topology, other.creature_id, creature.creature_id)
-    if gid not in engine._environments:
-        engine._environments[gid] = Environment(env_id=f"env_{gid}")
-    graph_env = engine._environments[gid]
-    _channels.bind_creature_to_environment(creature, graph_env)
-    _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
     engine._runtime_prompt.follow(creature)
     creature.on_turn = partial(_tell_turn, engine)

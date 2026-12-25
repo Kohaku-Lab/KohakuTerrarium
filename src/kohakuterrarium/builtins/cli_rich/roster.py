@@ -41,13 +41,13 @@ from kohakuterrarium.builtins.ktui.words import say
 _GLYPH: dict[StatusState, str] = {
     "working": "●",
     "idle": "○",
-    "waiting": "⚠",
+    "waiting": "?",
     "stopped": "■",
 }
 
 _STYLE: dict[StatusState, str] = {
     "working": "bold green",
-    "idle": "dim",
+    "idle": "#4C9989",
     "waiting": "bold yellow",
     "stopped": "dim white",
 }

@@ -43,6 +43,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 const AUDIO_UNLOCK_EVENT = "kt:attention-audio-unlock"
 const RUNG = "kt.attention.rung"
+/** How much of a call is said with the question whether it may run. */
+const CALL_CHARS = 200
 const FOCUS_ATTENTION_EVENT = "kt:desktop-focus-attention"
 
 export function requestAttentionAudioUnlock() {
@@ -143,6 +145,7 @@ export function useAttentionEffects() {
       return { title: event.title, body: prefs.state.notificationPreview ? event.body : "" }
     const waiting = event.kind === "waiting-input"
     const target = labelOf(event)
+    if (event.body) return { title: t("attention.notify.waitingTitle"), body: event.body }
     const title = waiting
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")
@@ -164,12 +167,15 @@ export function useAttentionEffects() {
     return event.kind === "told" ? [title, body].filter(Boolean).join(": ") : body
   }
 
-  /** A question of the conversation on screen: what is asked, and the answers there are. */
+  /** A question of the conversation on screen: what is asked, how the call begins, and the answers there are. */
   function questionHere(event) {
     const { prompt, options } = event.tool ? confirmWords(event, t) : { options: event.options }
     const labels = event.choices?.length ? event.choices : (options || []).map(({ label }) => label)
     if (event.takesYes) labels.push(t("question.yes"), t("question.no"))
-    const asked = t("said.asks", { name: whoAsks(event), text: prompt || event.summary || "" })
+    const call = (event.tool && event.detail) || ""
+    const begins = call.length > CALL_CHARS ? `${call.slice(0, CALL_CHARS)}…` : call
+    const text = [prompt || event.summary, begins].filter(Boolean).join("\n")
+    const asked = t("said.asks", { name: whoAsks(event), text })
     return labels.length ? `${asked}\n${t("said.answers", { list: labels.join(", ") })}` : asked
   }
 
@@ -187,7 +193,7 @@ export function useAttentionEffects() {
 
   function notifyBrowser(event) {
     if (desktopSurface || !mayNotify()) return
-    if (!wanted(event) || pushTells(event.kind)) return
+    if (!wanted(event) || pushTells(event.wish || event.kind)) return
 
     const { title, body } = notificationContent(event)
     if (!byFinger()) {
@@ -353,8 +359,8 @@ export function useAttentionEffects() {
     const badgeUrl =
       prefs.state.faviconBadge && count
         ? faviconDataUrl(
-            count > 9 ? "9+" : String(count),
-            waiting.held.value ? "#dc2626" : "#2563eb",
+            waiting.held.value ? "?" : count > 9 ? "9+" : String(count),
+            waiting.held.value ? "#d4920a" : "#2563eb",
           )
         : null
     favicons.forEach((favicon, index) => {

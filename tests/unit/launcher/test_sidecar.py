@@ -51,7 +51,9 @@ def test_the_first_start_installs_reports_progress_and_serves_from_the_release(
             f"{package}/serving/__init__.py": "",
             f"{package}/serving/desktop/__init__.py": "",
             f"{package}/serving/desktop/server.py": SERVER,
-        },
+        }
+        # what no archive makes smaller, so that the bar has a way to go
+        | {f"site-packages/library/{n}": os.urandom(20_000).hex() for n in range(20)},
     )
     monkeypatch.setenv("KT_BUNDLED_RELEASE_DIR", str(archive.parent))
     bootstrap = tmp_path / "bootstrap"

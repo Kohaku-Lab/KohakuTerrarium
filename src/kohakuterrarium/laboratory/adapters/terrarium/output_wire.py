@@ -26,6 +26,7 @@ from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.delivery.telling import absent_sender, tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.session.unread_mail import until_kept
+from kohakuterrarium.terrarium.spawn.cut_off import WAITS, go_up, leave_note
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
 
@@ -226,6 +227,8 @@ class TerrariumOutputWireAdapter:
     async def _give_up(self, _target: Any, output: _Output) -> bool:
         """Tell the source of a held output that it did not arrive."""
         body = output.body
+        if body["event"].get("context", {}).get(WAITS):
+            return True
         source, target = body["source_creature_id"], body["target_name"]
         logger.warning(
             "output of a creature given up; its target is gone",
@@ -363,9 +366,16 @@ class TerrariumOutputWireAdapter:
             return {"delivered": False, "error": "target not found locally"}
         if local_graph_id != target_graph_id:
             return {"delivered": False, "error": "target graph mismatch"}
+        event = _event_from_dict(dict(body.get("event", {})))
+        if event.context.get(WAITS):
+            creator = self._engine._creatures[target_creature_id]
+            with self._seen.taking(key):
+                leave_note(creator, source_id, text := event.get_text_content())
+            await until_kept(target_agent)
+            go_up(self._engine, creator, stands=bool(text))
+            return {"delivered": True}
         if not getattr(target_agent, "_running", False):
             return {"delivered": False, "error": "target not running"}
-        event = _event_from_dict(dict(body.get("event", {})))
         event.notice = inbound_notice(
             source=str(event.context.get("source_name") or source_id),
             to=target_name,

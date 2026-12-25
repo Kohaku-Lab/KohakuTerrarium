@@ -56,7 +56,7 @@ PLAIN = {
     "session/search/index.py": "tables of KohakuVault",
     "session/search/tables/inside.py": "tables of KohakuVault",
     "session/search/tables/previous.py": "tables of KohakuVault",
-    "studio/persistence/giving.py": "files that a session shows",
+    "studio/persistence/giving/copies.py": "files that a session shows",
     "studio/persistence/raw_file.py": "writes into the archive that is sent",
     "studio/persistence/viewer/export_pictures.py": "pictures of a session",
     "studio/sessions/giving/along.py": "files that a session shows",

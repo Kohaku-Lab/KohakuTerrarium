@@ -15,13 +15,14 @@ def given_by(
     name: str,
     kind: Kind,
     names: Iterable[str] = (),
-    turns: Mapping[str, int] | None = None,
+    turns: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The mark of a copy from ``name``.
 
     A file with a ``pearl`` holds nothing else and is no session of a list. ``names``
     are the sessions whose artifacts the copy has itself, as its addresses name them.
-    ``turns`` says up to which turn the user of each creature was somebody else.
+    ``turns`` says for each creature up to which ``turn`` its user was somebody else, and
+    ``by`` whom that one is.
     """
     return {
         "kind": kind,
@@ -38,9 +39,12 @@ def given_in(meta: Mapping[str, Any]) -> dict[str, Any]:
     return dict(mark) if isinstance(mark, dict) else {}
 
 
-def is_asked_by_giver(mark: Mapping[str, Any], creature: str, turn: int) -> bool:
-    """Whether the user of ``turn`` with ``creature`` was who gave the copy, or one before."""
-    return bool(mark) and turn <= (mark.get("turns") or {}).get(creature, 0)
+def asked_by(mark: Mapping[str, Any], creature: str, turn: int) -> str:
+    """Who else was the user of ``turn`` with ``creature``; empty for the reader."""
+    last = (mark.get("turns") or {}).get(creature)
+    if not isinstance(last, Mapping) or turn > last["turn"]:
+        return ""
+    return last["by"]
 
 
 def is_only_a_pearl(row: Mapping[str, Any]) -> bool:
@@ -51,8 +55,8 @@ def is_only_a_pearl(row: Mapping[str, Any]) -> bool:
 __all__ = [
     "GIVEN_KEY",
     "WRITTEN_BY",
+    "asked_by",
     "given_by",
     "given_in",
-    "is_asked_by_giver",
     "is_only_a_pearl",
 ]

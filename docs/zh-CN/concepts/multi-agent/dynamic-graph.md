@@ -72,6 +72,7 @@ recipe 里特殊处理。
 | `Terrarium.remove_channel` | 若该频道是唯一路径，可能分裂 | 分裂侧的记账 |
 | `Terrarium.connect(a, b, ...)` | 若 `a`、`b` 在不同图 → 合并 | 合并 store；记下 `parent_session_ids` |
 | `Terrarium.disconnect(a, b, ...)` | 可能分裂 | 分裂侧的记账 |
+| 从频道拿掉一条线：关系图页面、ktui、`group_channel` | 可能分裂：那只生物不再收听或发言，其他生物照旧 | 分裂侧的记账 |
 
 同样的 mutation 也通过[组工具](../glossary.md#group-tools--组工具)
 （`group_add_node`、`group_remove_node`、`group_control_node`、

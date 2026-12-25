@@ -18,6 +18,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.launcher.outside.proxies import SOMEWHERE, known_proxy
 from kohakuterrarium.launcher.outside.told import (
+    NOT_ALLOWED,
     PROXY,
     PROXY_SIGN_IN,
     UNTRUSTED,
@@ -67,6 +68,7 @@ _IN_THE_WAY = {
     UNTRUSTED: "tls",
     PROXY: "proxy_refused",
     PROXY_SIGN_IN: "proxy_sign_in",
+    NOT_ALLOWED: "not_allowed",
 }
 
 
@@ -176,6 +178,10 @@ def explain(
         case "proxy_sign_in" | "proxy_refused":
             values = {"host": host, "proxy": _proxy(base_url)}
             actions = [_explained(found.replace("_refused", "")), "retry", "other_way"]
+        case "not_allowed":
+            way = next(filter(None, map(way_of, chain)))
+            values = {"host": host, "address": way.host}
+            actions = ["retry", "other_way"]
         case "tls":
             values = {"host": host}
             actions = [_explained("certificate"), "retry", "other_way"]

@@ -63,11 +63,14 @@ export default {
       "A second desktop of this Windows with its own mouse, keyboard and front window, for 3D, drawing and games. You do not see it on your monitors; watch it beside the conversation.",
     "computer.place.macos.background.hint":
       "Recommended on a Mac. Creatures open programs in windows behind yours. Your mouse, your keyboard and the window you are in stay yours.",
-    "computer.mac.fact.tried": "New, and not tried on a Mac yet. Tell us what does not work.",
+    "computer.mac.fact.tried":
+      "New: tried by a script on Macs with macOS 15, not by a person yet. Tell us what does not work.",
     "computer.mac.fact.programs":
-      "Clicks, typing, shortcuts and menus work in most programs. Programs that draw their whole window themselves, such as games, may miss some.",
+      "Clicks, typing, shortcuts and menus work in most programs. Programs that draw their whole window themselves, such as games, may miss some, and those made with Tk take no clicks.",
     "computer.mac.fact.yours":
       "A creature uses a window of yours when you ask for it, and waits while you work in it. It never quits a program that has windows of yours.",
+    "computer.mac.fact.sound":
+      "From macOS 14.2 on the creature hears what the programs it opened play. It does not hear a program you use too. macOS may ask you for it at the first time.",
     "computer.mac.fact.unsaved":
       "A window with unsaved work stays open when the session stops, and asks you.",
     "computer.mac.allow":
@@ -86,6 +89,8 @@ export default {
       "VS Code, Obsidian and programs like them can be used fully when a creature starts them. Most others take clicks and typing, Chrome and Edge only clicks.",
     "computer.background.fact.yours":
       "A creature uses a window of yours when you ask for it, and waits while you work in it.",
+    "computer.background.fact.sound":
+      "The creature hears what its own programs play, also apps from the Microsoft Store. It does not hear a program you use too.",
     "computer.background.fact.unsaved":
       "A program with unsaved work stays open when the session stops.",
     "computer.seat.facts": "What to know",
@@ -94,7 +99,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows asks for an administrator once. Windows Home does not have this.",
     "computer.seat.fact.password":
-      "Windows asks for your password, not the PIN, after each restart and perhaps after sleep. KohakuTerrarium never sees it.",
+      "Windows may ask for your password, not the PIN, after each restart and after sleep. KohakuTerrarium never sees it.",
     "computer.seat.fact.one":
       "There is one seat per computer. While it is open, the computer cannot be restarted or shut down; sign the seat out first.",
     "computer.seat.fact.startup":
@@ -110,16 +115,24 @@ export default {
     "computer.seat.card":
       "{program} runs on {card}; {better} is the stronger card. Creatures are told how to start it there.",
     "computer.reason.seat_off":
-      "Off. Opening it asks for an administrator, then for your password.",
-    "computer.reason.seat_closed": "Not open. Opening it asks for your Windows password.",
+      "Off. Opening it asks for an administrator, then perhaps for your password.",
+    "computer.reason.seat_closed": "Not open. Opening it may ask for your Windows password.",
     "computer.reason.windows_home": "Windows Home has no second seat.",
     "computer.stage.administrator": "Windows asks for an administrator now.",
     "computer.stage.password":
-      "Windows asks for your password now, on this computer. Type the password, not the PIN.",
+      "Opening the seat. If Windows asks for your password on this computer, type the password, not the PIN.",
+    "computer.stage.clickFirst":
+      "Click into the password field of Windows first, then type the password, not the PIN.",
     "computer.stage.refused": "the administrator did not agree",
     "computer.stage.notOpened": "the password question was closed, or the password was wrong",
     "computer.stage.noAnswer": "nobody typed the password",
     "computer.stage.heldElsewhere": "another program shows the seat; close it there first",
+    "computer.stage.locked":
+      "Windows does not let your account back into the seat. Sign the seat out and open it anew, or have an administrator add your account to the group Remote Desktop Users.",
+    "computer.deaf.sound_server_missing":
+      "Nothing can be heard here: this Linux has no sound server. For sound, install one and start the desktop again: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "computer.deaf.sound_recorder_missing":
+      "Nothing can be heard here: the program that records sound is missing. Install it and start the desktop again: sudo apt-get install -y pulseaudio-utils",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
@@ -249,11 +262,14 @@ export default {
       "這台 Windows 的第二個桌面，有自己的滑鼠、鍵盤和前景視窗，適合 3D、繪圖和遊戲。它不會出現在你的螢幕上，可以在對話旁邊看。",
     "computer.place.macos.background.hint":
       "Mac 上建議用這個。生物會在你的視窗後面開程式。滑鼠、鍵盤和你正在用的視窗都還是你的。",
-    "computer.mac.fact.tried": "新功能，還沒有在 Mac 上試過。有什麼不能用，請告訴我們。",
+    "computer.mac.fact.tried":
+      "新功能：由腳本在 macOS 15 的 Mac 上試過，還沒有人親自用過。有什麼不能用，請告訴我們。",
     "computer.mac.fact.programs":
-      "點擊、打字、快速鍵和選單在大多數程式都能用。整個視窗都自己畫的程式（例如遊戲）可能會漏掉一些。",
+      "點擊、打字、快速鍵和選單在大多數程式都能用。整個視窗都自己畫的程式（例如遊戲）可能會漏掉一些，用 Tk 做的程式則收不到點擊。",
     "computer.mac.fact.yours":
       "你要求時，生物才會用你的視窗；你在裡面工作時它會等。有你的視窗的程式，它絕不會結束。",
+    "computer.mac.fact.sound":
+      "macOS 14.2 以上，生物聽得到它開啟的程式播放的聲音。你也在用的程式，它聽不到。第一次使用時，macOS 可能會問你是否允許。",
     "computer.mac.fact.unsaved": "有內容還沒儲存的視窗，在工作階段停止後會留著，並且問你。",
     "computer.mac.allow": "macOS 要你允許 {app}：在「系統設定」>「隱私權與安全性」裡有兩個開關。",
     "computer.mac.accessibility": "輔助使用",
@@ -269,6 +285,8 @@ export default {
     "computer.background.fact.programs":
       "由生物打開的 VS Code、Obsidian 這類程式可以完整操作。其他程式大多可以點擊和打字，Chrome 和 Edge 只能點擊。",
     "computer.background.fact.yours": "你開口時，生物才會用你的視窗；你在那裡操作時它會等。",
+    "computer.background.fact.sound":
+      "生物聽得到自己的程式播放的聲音，Microsoft Store 的應用程式也可以。你也在用的程式，它聽不到。",
     "computer.background.fact.unsaved": "工作階段停止時，有內容還沒儲存的程式會繼續開著。",
     "computer.seat.facts": "要先知道的事",
     "computer.seat.fact.account":
@@ -276,7 +294,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows 會要求一次系統管理員同意。Windows 家用版沒有這個功能。",
     "computer.seat.fact.password":
-      "每次重新開機後（睡眠後也可能），Windows 會要你輸入密碼，不是 PIN。KohakuTerrarium 看不到密碼。",
+      "每次重新開機後和睡眠後，Windows 可能會要你輸入密碼，不是 PIN。KohakuTerrarium 看不到密碼。",
     "computer.seat.fact.one":
       "一台電腦只有一個座位。座位開著時，電腦不能重新開機或關機，要先把座位登出。",
     "computer.seat.fact.startup": "開機自動啟動的程式會在裡面再開一份，會多用記憶體。",
@@ -289,15 +307,23 @@ export default {
     "computer.seat.sound": "聽得到座位的聲音",
     "computer.seat.card":
       "{program} 跑在 {card} 上，比較強的是 {better}。生物已經知道怎麼改用那張顯示卡開啟。",
-    "computer.reason.seat_off": "關著。開啟時會先要系統管理員同意，再問你的密碼。",
-    "computer.reason.seat_closed": "沒有開。開啟時 Windows 會問你的密碼。",
+    "computer.reason.seat_off": "關著。開啟時會先要系統管理員同意，再來可能會問你的密碼。",
+    "computer.reason.seat_closed": "沒有開。開啟時 Windows 可能會問你的密碼。",
     "computer.reason.windows_home": "Windows 家用版沒有第二個座位。",
     "computer.stage.administrator": "Windows 正在要求系統管理員同意。",
-    "computer.stage.password": "Windows 正在這台電腦上問你的密碼。請輸入密碼，不是 PIN。",
+    "computer.stage.password":
+      "正在開啟座位。如果 Windows 在這台電腦上問你的密碼，請輸入密碼，不是 PIN。",
+    "computer.stage.clickFirst": "請先點一下 Windows 的密碼欄位，再輸入密碼，不是 PIN。",
     "computer.stage.refused": "系統管理員沒有同意",
     "computer.stage.notOpened": "密碼視窗被關掉了，或密碼不對",
     "computer.stage.noAnswer": "沒有人輸入密碼",
     "computer.stage.heldElsewhere": "另一個程式正在顯示這個座位，請先在那裡關掉",
+    "computer.stage.locked":
+      "Windows 不讓你的帳號回到這個座位。請登出座位再重新開啟，或請系統管理員把你的帳號加進 Remote Desktop Users 群組。",
+    "computer.deaf.sound_server_missing":
+      "這裡聽不到聲音：這台 Linux 沒有音效伺服器。要有聲音，請安裝後重新啟動桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "computer.deaf.sound_recorder_missing":
+      "這裡聽不到聲音：缺少錄音用的程式。請安裝後重新啟動桌面：sudo apt-get install -y pulseaudio-utils",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
@@ -426,11 +452,14 @@ export default {
       "这台 Windows 的第二个桌面，有自己的鼠标、键盘和前台窗口，适合 3D、绘图和游戏。它不会出现在你的屏幕上，可以在对话旁边看。",
     "computer.place.macos.background.hint":
       "Mac 上推荐用这个。生物会在你的窗口后面打开程序。鼠标、键盘和你正在用的窗口都还是你的。",
-    "computer.mac.fact.tried": "新功能，还没有在 Mac 上试过。有什么不能用，请告诉我们。",
+    "computer.mac.fact.tried":
+      "新功能：由脚本在 macOS 15 的 Mac 上试过，还没有人亲自用过。有什么不能用，请告诉我们。",
     "computer.mac.fact.programs":
-      "点击、打字、快捷键和菜单在大多数程序里都能用。整个窗口都自己绘制的程序（例如游戏）可能会漏掉一些。",
+      "点击、打字、快捷键和菜单在大多数程序里都能用。整个窗口都自己绘制的程序（例如游戏）可能会漏掉一些，用 Tk 做的程序则收不到点击。",
     "computer.mac.fact.yours":
       "你要求时，生物才会用你的窗口；你在里面工作时它会等。有你的窗口的程序，它绝不会退出。",
+    "computer.mac.fact.sound":
+      "macOS 14.2 及以上，生物听得到它打开的程序播放的声音。你也在用的程序，它听不到。第一次使用时，macOS 可能会问你是否允许。",
     "computer.mac.fact.unsaved": "有内容还没保存的窗口，在会话停止后会留着，并且问你。",
     "computer.mac.allow": "macOS 要你允许 {app}：在“系统设置”>“隐私与安全性”里有两个开关。",
     "computer.mac.accessibility": "辅助功能",
@@ -446,6 +475,8 @@ export default {
     "computer.background.fact.programs":
       "由生物打开的 VS Code、Obsidian 这类程序可以完整操作。其他程序大多可以点击和打字，Chrome 和 Edge 只能点击。",
     "computer.background.fact.yours": "你开口时，生物才会用你的窗口；你在那里操作时它会等。",
+    "computer.background.fact.sound":
+      "生物听得到自己的程序播放的声音，Microsoft Store 的应用也可以。你也在用的程序，它听不到。",
     "computer.background.fact.unsaved": "会话停止时，有内容还没保存的程序会继续开着。",
     "computer.seat.facts": "需要知道的事",
     "computer.seat.fact.account":
@@ -453,7 +484,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows 会要求一次管理员同意。Windows 家庭版没有这个功能。",
     "computer.seat.fact.password":
-      "每次重启后（睡眠后也可能），Windows 会要你输入密码，不是 PIN。KohakuTerrarium 看不到密码。",
+      "每次重启后和睡眠后，Windows 可能会要你输入密码，不是 PIN。KohakuTerrarium 看不到密码。",
     "computer.seat.fact.one":
       "一台电脑只有一个座位。座位开着时，电脑不能重启或关机，要先把座位注销。",
     "computer.seat.fact.startup": "开机自动启动的程序会在里面再开一份，会多用内存。",
@@ -466,15 +497,23 @@ export default {
     "computer.seat.sound": "听得到座位的声音",
     "computer.seat.card":
       "{program} 跑在 {card} 上，更强的是 {better}。生物已经知道怎么改用那块显卡打开。",
-    "computer.reason.seat_off": "关着。打开时会先要管理员同意，再问你的密码。",
-    "computer.reason.seat_closed": "没有打开。打开时 Windows 会问你的密码。",
+    "computer.reason.seat_off": "关着。打开时会先要管理员同意，然后可能会问你的密码。",
+    "computer.reason.seat_closed": "没有打开。打开时 Windows 可能会问你的密码。",
     "computer.reason.windows_home": "Windows 家庭版没有第二个座位。",
     "computer.stage.administrator": "Windows 正在要求管理员同意。",
-    "computer.stage.password": "Windows 正在这台电脑上问你的密码。请输入密码，不是 PIN。",
+    "computer.stage.password":
+      "正在打开座位。如果 Windows 在这台电脑上问你的密码，请输入密码，不是 PIN。",
+    "computer.stage.clickFirst": "请先点一下 Windows 的密码框，再输入密码，不是 PIN。",
     "computer.stage.refused": "管理员没有同意",
     "computer.stage.notOpened": "密码窗口被关掉了，或密码不对",
     "computer.stage.noAnswer": "没有人输入密码",
     "computer.stage.heldElsewhere": "另一个程序正在显示这个座位，请先在那里关掉",
+    "computer.stage.locked":
+      "Windows 不让你的账号回到这个座位。请注销座位再重新打开，或请管理员把你的账号加进 Remote Desktop Users 组。",
+    "computer.deaf.sound_server_missing":
+      "这里听不到声音：这台 Linux 没有音频服务器。要有声音，请安装后重新启动桌面：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "computer.deaf.sound_recorder_missing":
+      "这里听不到声音：缺少录音用的程序。请安装后重新启动桌面：sudo apt-get install -y pulseaudio-utils",
     "computer.unwalled": "那里的程序能访问你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
@@ -611,11 +650,13 @@ export default {
     "computer.place.macos.background.hint":
       "Mac ではこれがおすすめです。クリーチャーはあなたのウインドウの後ろでプログラムを開きます。マウス、キーボード、使用中のウインドウはあなたのもののままです。",
     "computer.mac.fact.tried":
-      "新しい機能で、まだ Mac で試していません。動かないことがあれば知らせてください。",
+      "新しい機能です。macOS 15 の Mac でスクリプトが試しましたが、人はまだ使っていません。動かないことがあれば知らせてください。",
     "computer.mac.fact.programs":
-      "クリック、入力、ショートカット、メニューはほとんどのプログラムで使えます。ゲームなど画面全体を自分で描くプログラムでは、届かないことがあります。",
+      "クリック、入力、ショートカット、メニューはほとんどのプログラムで使えます。ゲームなど画面全体を自分で描くプログラムでは届かないことがあり、Tk で作られたプログラムはクリックを受け取りません。",
     "computer.mac.fact.yours":
       "あなたが頼んだときだけあなたのウインドウを使い、あなたが作業している間は待ちます。あなたのウインドウがあるプログラムを終了することはありません。",
+    "computer.mac.fact.sound":
+      "macOS 14.2 以降では、クリーチャーに自分で開いたプログラムの音が聞こえます。あなたも使っているプログラムの音は聞こえません。最初に macOS が許可を求めることがあります。",
     "computer.mac.fact.unsaved":
       "保存していない内容があるウインドウは、セッションが止まっても開いたままになり、あなたに確認します。",
     "computer.mac.allow":
@@ -634,6 +675,8 @@ export default {
       "クリーチャーが開いた VS Code や Obsidian のようなプログラムはすべて操作できます。ほかのほとんどではクリックと文字入力が、Chrome と Edge ではクリックだけができます。",
     "computer.background.fact.yours":
       "クリーチャーがあなたのウィンドウを使うのは頼まれたときで、あなたが操作している間は待ちます。",
+    "computer.background.fact.sound":
+      "クリーチャーには自分のプログラムの音が聞こえます。Microsoft Store のアプリも同じです。あなたも使っているプログラムの音は聞こえません。",
     "computer.background.fact.unsaved":
       "セッションが止まっても、未保存の内容があるプログラムは開いたままです。",
     "computer.seat.facts": "知っておくこと",
@@ -642,7 +685,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows が管理者の許可を一度だけ求めます。Windows Home では使えません。",
     "computer.seat.fact.password":
-      "再起動のたびに、場合によってはスリープ後にも、Windows がパスワード（PIN ではありません）を求めます。KohakuTerrarium がパスワードを見ることはありません。",
+      "再起動やスリープのあと、Windows がパスワード（PIN ではありません）を求めることがあります。KohakuTerrarium がパスワードを見ることはありません。",
     "computer.seat.fact.one":
       "席は 1 台に 1 つです。開いている間はコンピューターを再起動もシャットダウンもできません。先に席からログアウトしてください。",
     "computer.seat.fact.startup":
@@ -657,17 +700,27 @@ export default {
     "computer.seat.sound": "席の音を聞く",
     "computer.seat.card":
       "{program} は {card} で動いています。より強力なのは {better} です。そちらで起動する方法はクリーチャーに伝えてあります。",
-    "computer.reason.seat_off": "オフです。開くと、管理者の許可、続いてパスワードを求められます。",
-    "computer.reason.seat_closed": "開いていません。開くと Windows のパスワードを求められます。",
+    "computer.reason.seat_off":
+      "オフです。開くと管理者の許可を求められ、続いてパスワードを求められることがあります。",
+    "computer.reason.seat_closed":
+      "開いていません。開くと Windows のパスワードを求められることがあります。",
     "computer.reason.windows_home": "Windows Home には 2 つ目の席がありません。",
     "computer.stage.administrator": "Windows が管理者の許可を求めています。",
     "computer.stage.password":
-      "このコンピューターで Windows がパスワードを尋ねています。PIN ではなくパスワードを入力してください。",
+      "席を開いています。このコンピューターで Windows がパスワードを尋ねたら、PIN ではなくパスワードを入力してください。",
+    "computer.stage.clickFirst":
+      "先に Windows のパスワード欄をクリックしてから、PIN ではなくパスワードを入力してください。",
     "computer.stage.refused": "管理者の許可が得られませんでした",
     "computer.stage.notOpened": "パスワードの画面が閉じられたか、パスワードが違います",
     "computer.stage.noAnswer": "パスワードが入力されませんでした",
     "computer.stage.heldElsewhere":
       "別のプログラムがこの席を表示しています。先にそちらを閉じてください",
+    "computer.stage.locked":
+      "Windows がこのアカウントを席に戻しません。席からログアウトして開き直すか、管理者にアカウントを Remote Desktop Users グループへ追加してもらってください。",
+    "computer.deaf.sound_server_missing":
+      "ここでは音が聞こえません。この Linux にサウンドサーバーがないためです。音を出すには、インストールしてからデスクトップを起動し直してください：sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "computer.deaf.sound_recorder_missing":
+      "ここでは音が聞こえません。録音用のプログラムがないためです。インストールしてからデスクトップを起動し直してください：sudo apt-get install -y pulseaudio-utils",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
@@ -805,11 +858,13 @@ export default {
     "computer.place.macos.background.hint":
       "Mac에서는 이것을 권장합니다. 크리처는 내 창 뒤에서 프로그램을 엽니다. 마우스와 키보드, 쓰고 있는 창은 그대로 내 것입니다.",
     "computer.mac.fact.tried":
-      "새 기능이며 아직 Mac에서 시험하지 않았습니다. 안 되는 것이 있으면 알려 주세요.",
+      "새 기능입니다. macOS 15 Mac에서 스크립트로 시험했고, 아직 사람이 써 보지는 않았습니다. 안 되는 것이 있으면 알려 주세요.",
     "computer.mac.fact.programs":
-      "클릭, 입력, 단축키, 메뉴는 대부분의 프로그램에서 됩니다. 게임처럼 창 전체를 직접 그리는 프로그램은 일부를 놓칠 수 있습니다.",
+      "클릭, 입력, 단축키, 메뉴는 대부분의 프로그램에서 됩니다. 게임처럼 창 전체를 직접 그리는 프로그램은 일부를 놓칠 수 있고, Tk로 만든 프로그램은 클릭을 받지 않습니다.",
     "computer.mac.fact.yours":
       "부탁할 때만 내 창을 쓰고, 내가 그 안에서 일하는 동안은 기다립니다. 내 창이 있는 프로그램은 절대 종료하지 않습니다.",
+    "computer.mac.fact.sound":
+      "macOS 14.2부터 크리처는 자기가 연 프로그램의 소리를 듣습니다. 사용자도 쓰는 프로그램의 소리는 듣지 못합니다. 처음에 macOS가 허용할지 물을 수 있습니다.",
     "computer.mac.fact.unsaved":
       "저장하지 않은 내용이 있는 창은 세션이 멈춘 뒤에도 열려 있고, 어떻게 할지 묻습니다.",
     "computer.mac.allow":
@@ -828,6 +883,8 @@ export default {
       "크리처가 연 VS Code, Obsidian 같은 프로그램은 모두 조작할 수 있습니다. 다른 프로그램은 대부분 클릭과 입력이 되고, Chrome과 Edge에서는 클릭만 됩니다.",
     "computer.background.fact.yours":
       "내 창은 부탁할 때 사용하고, 내가 그 창에서 작업하는 동안에는 기다립니다.",
+    "computer.background.fact.sound":
+      "크리처는 자기 프로그램이 내는 소리를 듣습니다. Microsoft Store 앱도 마찬가지입니다. 사용자도 쓰는 프로그램의 소리는 듣지 못합니다.",
     "computer.background.fact.unsaved":
       "세션이 멈춰도 저장하지 않은 내용이 있는 프로그램은 열려 있습니다.",
     "computer.seat.facts": "알아 둘 점",
@@ -851,17 +908,26 @@ export default {
     "computer.seat.sound": "자리 소리 듣기",
     "computer.seat.card":
       "{program}이(가) {card}에서 실행되고 있습니다. 더 강한 그래픽 카드는 {better}입니다. 크리처에게 그쪽에서 실행하는 방법을 알려 주었습니다.",
-    "computer.reason.seat_off": "꺼져 있습니다. 열면 관리자 승인과 암호를 차례로 묻습니다.",
-    "computer.reason.seat_closed": "열려 있지 않습니다. 열면 Windows 암호를 묻습니다.",
+    "computer.reason.seat_off":
+      "꺼져 있습니다. 열면 관리자 승인을 요청하고, 이어서 암호를 물을 수 있습니다.",
+    "computer.reason.seat_closed": "열려 있지 않습니다. 열면 Windows 암호를 물을 수 있습니다.",
     "computer.reason.windows_home": "Windows Home에는 두 번째 자리가 없습니다.",
     "computer.stage.administrator": "Windows가 관리자 승인을 요청하고 있습니다.",
     "computer.stage.password":
-      "이 컴퓨터에서 Windows가 암호를 묻고 있습니다. PIN이 아니라 암호를 입력하세요.",
+      "자리를 여는 중입니다. 이 컴퓨터에서 Windows가 암호를 물으면 PIN이 아니라 암호를 입력하세요.",
+    "computer.stage.clickFirst":
+      "먼저 Windows의 암호 입력란을 클릭한 다음, PIN이 아니라 암호를 입력하세요.",
     "computer.stage.refused": "관리자가 승인하지 않았습니다",
     "computer.stage.notOpened": "암호 창이 닫혔거나 암호가 틀렸습니다",
     "computer.stage.noAnswer": "아무도 암호를 입력하지 않았습니다",
     "computer.stage.heldElsewhere":
       "다른 프로그램이 이 자리를 보여 주고 있습니다. 먼저 그쪽을 닫으세요",
+    "computer.stage.locked":
+      "Windows가 이 계정을 자리로 다시 들여보내지 않습니다. 자리를 로그아웃한 뒤 다시 열거나, 관리자에게 계정을 Remote Desktop Users 그룹에 추가해 달라고 하세요.",
+    "computer.deaf.sound_server_missing":
+      "여기서는 소리를 들을 수 없습니다. 이 Linux에 사운드 서버가 없습니다. 소리를 들으려면 설치한 뒤 데스크톱을 다시 시작하세요: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "computer.deaf.sound_recorder_missing":
+      "여기서는 소리를 들을 수 없습니다. 녹음하는 프로그램이 없습니다. 설치한 뒤 데스크톱을 다시 시작하세요: sudo apt-get install -y pulseaudio-utils",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
@@ -1001,11 +1067,13 @@ export default {
     "computer.place.macos.background.hint":
       "Auf einem Mac empfohlen. Kreaturen öffnen Programme in Fenstern hinter deinen. Maus, Tastatur und das Fenster, in dem du bist, bleiben deine.",
     "computer.mac.fact.tried":
-      "Neu und noch nicht auf einem Mac ausprobiert. Sag uns, was nicht geht.",
+      "Neu: von einem Skript auf Macs mit macOS 15 ausprobiert, noch von keinem Menschen. Sag uns, was nicht geht.",
     "computer.mac.fact.programs":
-      "Klicks, Tippen, Kurzbefehle und Menüs gehen in den meisten Programmen. Programme, die ihr ganzes Fenster selbst zeichnen, etwa Spiele, bekommen manches vielleicht nicht mit.",
+      "Klicks, Tippen, Kurzbefehle und Menüs gehen in den meisten Programmen. Programme, die ihr ganzes Fenster selbst zeichnen, etwa Spiele, bekommen manches vielleicht nicht mit, und solche mit Tk nehmen keine Klicks an.",
     "computer.mac.fact.yours":
       "Ein Fenster von dir benutzt eine Kreatur, wenn du darum bittest, und sie wartet, solange du darin arbeitest. Ein Programm mit Fenstern von dir beendet sie nie.",
+    "computer.mac.fact.sound":
+      "Ab macOS 14.2 hört die Kreatur, was die von ihr geöffneten Programme abspielen. Ein Programm, das du auch benutzt, hört sie nicht. Beim ersten Mal fragt macOS dich vielleicht.",
     "computer.mac.fact.unsaved":
       "Ein Fenster mit nicht gesicherter Arbeit bleibt offen, wenn die Sitzung endet, und fragt dich.",
     "computer.mac.allow":
@@ -1024,6 +1092,8 @@ export default {
       "VS Code, Obsidian und ähnliche Programme lassen sich ganz bedienen, wenn eine Kreatur sie startet. In den meisten anderen gehen Klicken und Tippen, in Chrome und Edge nur Klicken.",
     "computer.background.fact.yours":
       "Ein Fenster von dir benutzt eine Kreatur, wenn du sie darum bittest, und sie wartet, solange du darin arbeitest.",
+    "computer.background.fact.sound":
+      "Die Kreatur hört, was ihre eigenen Programme abspielen, auch Apps aus dem Microsoft Store. Ein Programm, das du auch benutzt, hört sie nicht.",
     "computer.background.fact.unsaved":
       "Ein Programm mit ungespeicherter Arbeit bleibt offen, wenn die Sitzung endet.",
     "computer.seat.facts": "Gut zu wissen",
@@ -1032,7 +1102,7 @@ export default {
     "computer.seat.fact.administrator":
       "Windows fragt einmal nach einem Administrator. Unter Windows Home gibt es das nicht.",
     "computer.seat.fact.password":
-      "Nach jedem Neustart und vielleicht nach dem Energiesparen fragt Windows nach deinem Passwort, nicht nach der PIN. KohakuTerrarium sieht es nie.",
+      "Nach einem Neustart und nach dem Energiesparen fragt Windows vielleicht nach deinem Passwort, nicht nach der PIN. KohakuTerrarium sieht es nie.",
     "computer.seat.fact.one":
       "Es gibt einen Platz pro Computer. Solange er offen ist, lässt sich der Computer nicht neu starten oder herunterfahren; melde den Platz vorher ab.",
     "computer.seat.fact.startup":
@@ -1048,17 +1118,26 @@ export default {
     "computer.seat.card":
       "{program} läuft auf {card}; stärker ist {better}. Kreaturen wissen, wie sie es dort starten.",
     "computer.reason.seat_off":
-      "Aus. Beim Öffnen fragt Windows nach einem Administrator, dann nach deinem Passwort.",
-    "computer.reason.seat_closed": "Nicht offen. Beim Öffnen fragt Windows nach deinem Passwort.",
+      "Aus. Beim Öffnen fragt Windows nach einem Administrator, dann vielleicht nach deinem Passwort.",
+    "computer.reason.seat_closed":
+      "Nicht offen. Beim Öffnen fragt Windows vielleicht nach deinem Passwort.",
     "computer.reason.windows_home": "Windows Home hat keinen zweiten Platz.",
     "computer.stage.administrator": "Windows fragt jetzt nach einem Administrator.",
     "computer.stage.password":
-      "Windows fragt jetzt an diesem Computer nach deinem Passwort. Gib das Passwort ein, nicht die PIN.",
+      "Der Platz wird geöffnet. Wenn Windows an diesem Computer nach deinem Passwort fragt, gib das Passwort ein, nicht die PIN.",
+    "computer.stage.clickFirst":
+      "Klicke zuerst in das Passwortfeld von Windows und gib dann das Passwort ein, nicht die PIN.",
     "computer.stage.refused": "der Administrator hat nicht zugestimmt",
     "computer.stage.notOpened": "die Passwortfrage wurde geschlossen, oder das Passwort war falsch",
     "computer.stage.noAnswer": "niemand hat das Passwort eingegeben",
     "computer.stage.heldElsewhere":
       "ein anderes Programm zeigt den Platz; schließe ihn zuerst dort",
+    "computer.stage.locked":
+      "Windows lässt dein Konto nicht zurück auf den Platz. Melde den Platz ab und öffne ihn neu, oder lass einen Administrator dein Konto in die Gruppe Remote Desktop Users aufnehmen.",
+    "computer.deaf.sound_server_missing":
+      "Hier ist nichts zu hören: Dieses Linux hat keinen Soundserver. Installiere einen und starte den Desktop neu: sudo apt-get install -y pulseaudio pulseaudio-utils",
+    "computer.deaf.sound_recorder_missing":
+      "Hier ist nichts zu hören: Das Programm, das Ton aufnimmt, fehlt. Installiere es und starte den Desktop neu: sudo apt-get install -y pulseaudio-utils",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",

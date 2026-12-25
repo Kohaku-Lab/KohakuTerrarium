@@ -60,7 +60,7 @@ Positional：
 | `--session` | path | 自動 | 要寫入的工作階段檔；相對路徑從目前資料夾算起。不給路徑時，在工作階段資料夾裡建一個新檔。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 這次用哪個模型，配方裡的每隻生物都適用（例如 `codex/gpt-6.2-sol`、`anthropic/claude-opus-5.6`）。可以連選項一起寫，見[設定檔參考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；recipe 則由 root（或第一隻生物）對話。不給這個選項或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給選項、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。`plain`：輸入一行行的文字、輸出純文字，不管設定檔寫什麼輸入與輸出；工具呼叫前的詢問，或隊友提出的問題，由下一行回答；recipe 則由 root（或第一隻生物）對話。不給這個選項或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給選項、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非它自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行；沒有終端機時見下文。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一隻生物（或 recipe 的 root）處理這段輸入，工作完成後結束。見下文與[在腳本裡使用 KT](../guides/scripts.md)。 |
@@ -144,6 +144,7 @@ Positional：
 | `--here` | flag |（無）| worker 上的工作階段改在這台電腦上繼續。不加時會在那個 worker 上繼續。 |
 | `--task`、`--task-file`、`--task-timeout`、`--task-background-wait`、`--json` | 同 `kt run` | | 在這個工作階段裡交給生物一件任務，工作完成後結束。 |
 | `--missing-images` | `ignore\|warn\|error` | 詢問 | 已存對話裡的圖片不見時怎麼處理。 |
+| `--all-parts` | flag |（無）| 也使用只有[從別處來的工作階段](../guides/sessions.md#從別處來的工作階段)的檔案提到的程式、程式碼、位址和資料夾，並隨工作階段記住。不加時，在終端機裡會詢問一次。 |
 | `--llm` | str | | 這次恢復用哪個模型。可以連選項一起寫。 |
 
 行為：
@@ -153,8 +154,8 @@ Positional：
 - worker 上的工作階段也在清單裡，並寫出它的機器（`在 bay 上`）。它由這台電腦上執行中的 KT（`kt serve`
   或應用程式）在那個 worker 上恢復，並像 `kt attach` 一樣顯示在 ktui 裡：離開 ktui 後它會繼續執行。
   `cli` 與 `plain` 以行內版面開 ktui，`tui` 開全螢幕；任務和標準輸入的每一行也在那裡做。`--pwd` 是 worker 上的資料夾。
-  worker 離線或沒有執行 KT 時，會用一句話說明，exit code 為 1。
-- 這台電腦上的 KT 開著的工作階段，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和 exit code 與 `kt run` 相同。
+  worker 離線或沒有執行 KT 時，會用一句話說明，結束碼為 `1`。
+- 這台電腦上的 KT 開著的工作階段，`--task` 或標準輸入的每一行會交給那個 KT 做，輸出和結束碼與 `kt run` 相同。
   工作階段會繼續開著；按 Ctrl+C 會停下這件工作。
 
 ### `kt list`
@@ -195,9 +196,9 @@ kt ui attach [session] [flags]
 |---|---|---|
 | `--llm`、`--log-level`、`--log-stderr` | 啟動、`resume` | 同 `kt run`。 |
 | `--session`、`--no-session`、`--add`、`--channel` | 啟動 | 同 `kt run`。 |
-| `--daemon` | 啟動 | 在這台電腦背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。必須給生物或 recipe，不接受 `--add` 與 `--channel`，並忽略 `--session`、`--no-session` 與 `--url`。為此啟動的 server 在沒有人使用兩分鐘後會自己停止。 |
+| `--daemon` | 啟動 | 在這台電腦背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。必須給生物或 recipe，不接受 `--add` 與 `--channel`，並忽略 `--session` 與 `--no-session`。加上 `--url` 時，工作階段在那個 server 裡執行；server 要求登入時會先問你。為此啟動的 server 在沒有人使用兩分鐘後會自己停止。 |
 | `--url` | 啟動、`attach` | 啟動器也會列出它的工作階段、或 `attach` 要連線的 KT server。預設是 `KT_SERVER_URL`，沒有則是這台電腦上的 server。 |
-| `--pwd`、`--last`、`--here`、`--missing-images` | `resume` | 同 `kt resume`。 |
+| `--pwd`、`--last`、`--here`、`--missing-images`、`--all-parts` | `resume` | 同 `kt resume`。 |
 | `--creature` | `attach` | 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 這次執行的版面。 |
 
@@ -825,6 +826,8 @@ kt serve start [flags]
 | `--lab-token` | str | 自動產生並存在 `<config dir>/host-token` | `lab-host`：worker 必須出示的共享權杖。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 設定目錄；會設定 `KT_CONFIG_DIR`。 |
 
+磁碟滿了也能啟動，用來看已有的內容。如果連伺服器的記錄都存不下，指令會說明，並給出結束它的指令，因為 `status` 和 `stop` 找不到它。
+
 #### `kt serve stop`
 
 伺服器儲存工作階段後結束；有生物在工作時，指令會寫出它們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。
@@ -988,6 +991,7 @@ Web server 的存取權杖、使用者帳號與邀請。見[登入與權杖](../
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
 | `kt admin users trust <username>` | 這個帳號什麼都能用。 |
 | `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |
+| `kt admin users give <username> <session>` | 把這台電腦上[一個工作階段的副本](../guides/give-a-copy.md)送給帳號：檔案、名稱或標題都可以。 |
 | `kt admin users reset-password <username>` | 詢問兩次新密碼，並讓該使用者登出。工作階段都保留。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API 權杖。`--yes` 略過確認。 |

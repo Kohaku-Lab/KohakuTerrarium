@@ -425,7 +425,7 @@ subagents:
 子代理選項欄位還包括執行期與共享預算控制：
 
 - `default_plugins: ["auto-compact"]`：展開為 `compact.auto`；當子代理的 `compact:` 需要自動觸發時使用。
-- `plugins: [{name: budget, options: {...}}]`：統一執行期預算外掛。選項包括 `turn_budget: [soft, hard]`、`tool_call_budget: [soft, hard]`，以及可選的 `walltime_budget: [soft, hard]`（秒）。
+- `plugins: [{name: budget, options: {...}}]`：統一執行期預算外掛。選項包括 `turn_budget: [soft, hard]`、`tool_call_budget: [soft, hard]`，可選的 `walltime_budget: [soft, hard]`（秒），以及可選的 `cost_budget: {soft, hard}`（美元）。
 - `budget_inherit: true`（預設）：如果父級存在共享舊式 iteration budget，子代理會複用它。
 - `budget_allocation: N`：子代理得到一份新的獨立舊式 `N` turn 預算。
 - `budget_inherit: false` 且無 allocation：子代理不使用父級共享舊式預算。
@@ -661,6 +661,8 @@ spawn:
 ```json
 { "first": 16, "ratio": 0.5 }
 ```
+
+[worker](../guides/laboratory.md#對每台機器都有效的設定) 上的生物用主機的值。
 
 被衍生的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見
 [特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。

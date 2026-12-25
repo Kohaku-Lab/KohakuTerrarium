@@ -23,9 +23,9 @@ async function mark(options) {
 }
 
 describe("TouchSession", () => {
-  it("marks the session under its name: a ring at work, else amber, grey when stopped", async () => {
+  it("marks the session under its name: turning at work, else a still ring, grey when stopped", async () => {
     const quiet = await mark({ chat: phoneChat({ processingByTab: {}, runningJobs: {} }) })
-    expect(quiet.find(".bg-amber").exists()).toBe(true)
+    expect(quiet.find(".border-aquamarine").exists()).toBe(true)
 
     const busy = await mark({ chat: phoneChat({ processingByTab: { worker: true } }) })
     expect(busy.classes()).toContain("animate-spin")

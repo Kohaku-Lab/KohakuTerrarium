@@ -1,4 +1,4 @@
-"""KT's own pack: 65 pictures, fetched when the user wants them."""
+"""KT's own pack: 71 pictures, fetched when the user wants them."""
 
 import asyncio
 import os
@@ -11,15 +11,16 @@ from kohakuterrarium.stickers.shelf import home_folder, shelf
 from kohakuterrarium.utils.fetching.errors import FetchError
 from kohakuterrarium.utils.fetching.files import fetch_file, unpack
 from kohakuterrarium.utils.fetching.once import SetUp
+from kohakuterrarium.utils.file.atomic import move_to
 
 OWN = "kohaku"
-VERSION = 1
-BYTES = 2705870
+VERSION = 2
+BYTES = 3079466
 ADDRESS = (
     "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/"
-    "stickers-1/kohaku-stickers-1.zip"
+    "stickers-2/kohaku-stickers-2.zip"
 )
-SHA256 = "43a82803c8515b42f71e4b97e497b7096c0080ca243f69736bb683eb4a0859a1"
+SHA256 = "af811ed38b92bea2e1ce5d2536f63b4bca6b7d40ac620fc15d9cdcc20bfc6436"
 # Another place of the file; ``#sha256=...`` behind it names another content.
 ELSEWHERE = "KT_STICKERS_URL"
 
@@ -67,8 +68,8 @@ def _put(packed: Path, folder: Path) -> None:
     if read_pack(new, OWN) is None:
         raise FetchError(f"the file has no {PACK_FILE} that can be read")
     if place.exists():
-        place.rename(folder / "old")
-    new.rename(place)
+        move_to(place, folder / "old")
+    move_to(new, place)
 
 
 __all__ = ["fetch", "offer"]

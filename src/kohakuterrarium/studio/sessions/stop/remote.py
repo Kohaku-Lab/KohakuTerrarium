@@ -85,14 +85,6 @@ async def _update_remote_lifecycle(
         raise RuntimeError(f"remote lifecycle update failed: {response!r}")
 
 
-def _cluster_session_ids(service, session_id: str) -> list[str]:
-    groups = cluster_fold.cluster_groups(service)
-    for primary, members in groups.items():
-        if session_id == primary or session_id in members:
-            return [primary, *sorted(member for member in members if member != primary)]
-    return [session_id]
-
-
 async def _update_remote_cluster_lifecycle(
     service,
     session_ids: list[str],
@@ -219,30 +211,33 @@ async def stop_session(
         stores_here(service),
         paths_here(service),
     )
-    team = _cluster_session_ids(service, session_id)
-    beside = record_of(service).team_of(service, session_id)
-    team += sorted(beside.difference(team))
-    whole, absent = set(team), absent_sessions(service, team)
-    if session_id not in absent and is_away(service, meta.get(session_id) or {}):
-        raise KeyError(f"machine {meta[session_id]['on_node']!r} is not connected")
+    record = record_of(service)
+    whole = record.team_of(service, session_id)
+    absent = absent_sessions(service, whole)
     team = [
         one
-        for one in team
-        if one not in absent and not is_away(service, meta.get(one) or {})
+        for one in sorted(whole)
+        if one not in absent
+        and record.holder(one) is None
+        and not is_away(service, meta.get(one) or {})
     ]
+    if not team and not absent:
+        node = record.holder(session_id) or meta[session_id]["on_node"]
+        raise KeyError(f"machine {node!r} is not connected")
     own = sessions_here(service, team)
     entry = meta.get(session_id) or {}
     if session_id not in own and "on_node" not in entry and team == [session_id]:
         meta.pop(session_id, None)
         raise KeyError(f"session {session_id!r} not found")
+    how = {"meta": meta, "mirror_dir": mirror_dir, "end_conversation": end_conversation}
+    # Parts that did not come back to their machine run nowhere.
+    lost = [one for one in team if one not in {*own, *meta}]
     await stop_members(
-        service,
-        [one for one in team if one not in own],
-        own,
-        meta=meta,
-        mirror_dir=mirror_dir,
-        end_conversation=end_conversation,
+        service, [one for one in team if one not in {*own, *lost}], own, **how
     )
+    if lost:
+        await mark_members(service, lost, **how)
+        forget_graphs(service, lost)
     if teams is not None:
         teams.stopped(whole)
     logger.info(
@@ -297,7 +292,7 @@ async def stop_members(
     The saved files are marked before the runtime goes: a failed mark leaves the
     sessions running, so the caller can try again.
     """
-    _remote_unload_targets(cluster_session_ids, meta)
+    targets = _remote_unload_targets(cluster_session_ids, meta)
     await _remote_creature_ids(service, cluster_session_ids, meta)
     await mark_members(
         service,
@@ -315,7 +310,7 @@ async def stop_members(
         )
     # A lost reply can mean the worker already unloaded the graph, so a failure
     # keeps the marks until a retry confirms that all members are stopped.
-    await _unload_remote_sessions(service, cluster_session_ids, meta)
+    await _unload_remote_sessions(service, targets, meta)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
     forget_graphs(service, [*cluster_session_ids, *own])
@@ -367,9 +362,9 @@ def _remote_unload_targets(session_ids, meta) -> list[tuple[str, str, str]]:
     return targets
 
 
-async def _unload_remote_sessions(service, session_ids, meta) -> None:
+async def _unload_remote_sessions(service, targets, meta) -> None:
     """Unload worker graphs through the session adapter, preserving saved state."""
-    for session_id, node, session_path in _remote_unload_targets(session_ids, meta):
+    for session_id, node, session_path in targets:
         response = await service._host.request(
             to_node=node,
             namespace="terrarium.session",

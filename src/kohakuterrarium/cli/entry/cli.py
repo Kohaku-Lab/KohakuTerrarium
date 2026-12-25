@@ -15,9 +15,9 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
 def legacy_main(argv: list[str] | None = None, prog: str = "legacy-cli") -> int:
     """Run the standalone rich CLI entry point."""
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     trust_as_the_system_does()
     keep_log_folder_small()
     args = parse_standalone_args(prog=prog, argv=argv)
@@ -52,6 +52,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-cli") -> int:
             llm=args.llm,
             log_stderr=args.log_stderr,
             missing_images=args.missing_images,
+            all_parts=args.all_parts,
         )
     session = None if args.no_session else args.session
     return resolve_then_run(

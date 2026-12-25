@@ -7,7 +7,11 @@ from datetime import datetime
 from itertools import islice
 from typing import Any
 
+from kohakuterrarium.core.config.foreign.parts import granted_part
+from kohakuterrarium.session.own.parts import vouch
 from kohakuterrarium.session.store.events.tally import event_failed
+from kohakuterrarium.session.store.records.allowed import GRANTED
+from kohakuterrarium.utils.limits import current_limits
 
 OPEN_QUESTIONS = "open_questions"
 STOPPED_DRIVES = "stopped_drives"
@@ -33,6 +37,18 @@ class QuestionRecordsMixin:
             kept[agent] = rows
         self.meta[OPEN_QUESTIONS] = kept
         self.tell_choice()
+
+    def note_granted_calls(self, agent: str, rows: list[dict[str, Any]]) -> None:
+        """Keep ``rows`` as all calls of ``agent`` that a yes lets run, at once on disk."""
+        with self.at_once():
+            if rows:
+                limited = current_limits() is not None
+                vouch(self, [granted_part(agent, rows)], limited=limited)
+            self.state[f"{agent}{GRANTED}"] = rows
+
+    def granted_calls(self, agent: str) -> list[dict[str, Any]]:
+        """What :meth:`note_granted_calls` kept."""
+        return list(self.state.get(f"{agent}{GRANTED}") or ())
 
     def note_stopped_drives(self, rows: dict[str, list[dict[str, Any]]]) -> None:
         """Keep ``rows``, by creature, as all Drives that stopped and need the user."""

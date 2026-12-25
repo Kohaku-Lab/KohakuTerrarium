@@ -8,6 +8,7 @@ from functools import partial
 from kohakuterrarium.computer.behind.hand.driver import Driver
 from kohakuterrarium.computer.behind.hand.serving import open_answers, serve
 from kohakuterrarium.computer.behind.hand.words import WordReader
+from kohakuterrarium.computer.sound.live import Listeners
 from kohakuterrarium.computer.sound.takes import Takes
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
@@ -20,8 +21,10 @@ from kohakuterrarium.computer.windows.hand.menus import Menus, WindowsMenus
 from kohakuterrarium.computer.windows.hand.opening.opener import Opener
 from kohakuterrarium.computer.windows.hand.own.keyboard import Keyboard
 from kohakuterrarium.computer.windows.hand.own.mouse import Mouse
+from kohakuterrarium.computer.windows.hand.own.pointer import BorrowedPointer
 from kohakuterrarium.computer.windows.hand.own.pages import ScrolledPages
 from kohakuterrarium.computer.windows.hand.own.popups import Popups
+from kohakuterrarium.computer.windows.hand.playing import Playing
 from kohakuterrarium.computer.windows.hand.prints import Print
 from kohakuterrarium.computer.windows.hand.scripts import run_script
 from kohakuterrarium.computer.windows.hand.scrolling import Scrolling
@@ -32,7 +35,7 @@ from kohakuterrarium.computer.windows.hand.user import (
     keep_looking,
 )
 from kohakuterrarium.computer.windows.hand.view import DeskView
-from kohakuterrarium.computer.windows.sound.programs import ProgramsSound
+from kohakuterrarium.computer.windows.sound.programs import of_the_programs
 
 
 async def main() -> None:
@@ -45,7 +48,8 @@ async def main() -> None:
     api.bind_children()
     driver = await Driver.start()
     stop = threading.Event()
-    user = UserWatch(api)
+    pointer = BorrowedPointer(api)
+    user = UserWatch(api, is_borrowed=pointer.is_borrowed)
     arrivals = Arrivals(api, untouched_s=user.untouched_s)
     desk = WindowsDesk(api, arrivals, Documents(WindowTabs()))
     read = WordReader(networks).lines
@@ -54,18 +58,18 @@ async def main() -> None:
     quiet = {"menus": Menus(WindowsMenus()), "scrolling": Scrolling(api)}
     quiet |= {"keyboard": Keyboard(api), "mouse": Mouse(api)}
     quiet |= {"popups": Popups(api), "pages": ScrolledPages(api)}
-    quiet |= {"entrances": entrances}
+    quiet |= {"entrances": entrances, "pointer": pointer}
     quiet |= {"opener": Opener(desk, arrivals, entrances, stop)}
-    quiet |= {"takes": Takes(partial(ProgramsSound, api.children, api.parents))}
+    sound = partial(of_the_programs, Playing(api, arrivals), api.parents)
+    quiet |= {"takes": Takes(sound)}
     hand = Hand(desk, user, driver, script, stop, arrivals, read, **quiet)
-    keep_looking(
-        user.look, arrivals.look, FrontGuard(api, desk).look, closely=desk.is_at_work
-    )
+    guard = FrontGuard(api, desk, is_borrowed=pointer.is_borrowed)
+    keep_looking(user.look, arrivals.look, guard.look, closely=desk.is_at_work)
     # apart from the others, as a program may be slow to answer
     keep_looking(desk.meet_new)
     view = DeskView(desk, driver, Print, api)
     end = partial(close_programs, api, desk)
-    await serve(answers, hand.answer, view, end, stop)
+    await serve(answers, hand.answer, view, end, stop, Listeners(sound))
 
 
 if __name__ == "__main__":

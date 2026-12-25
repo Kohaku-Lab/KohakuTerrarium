@@ -80,18 +80,6 @@ def no_plugin(name: str) -> str:
     )
 
 
-def replaced_plugin(name: str, module: str) -> str:
-    """What to say of an entry whose package has another plugin in its place now."""
-    package, entry = declared_by("plugins", name) or ("", {})
-    instead = entry.get("replaced_by")
-    if not instead or (module and module != entry.get("module")):
-        return ""
-    return (
-        f"The package '{package}' has no plugin '{name}' any more, so this entry does "
-        f"nothing. Use '{instead}' in its place"
-    )
-
-
 def misnamed_hooks(plugin: Any) -> list[str]:
     """A sentence for each method of ``plugin`` that looks like a hook and is none."""
     known = [

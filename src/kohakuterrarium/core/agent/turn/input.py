@@ -4,6 +4,7 @@ import asyncio
 
 from kohakuterrarium.core.agent.part_notes import teller
 from kohakuterrarium.packages.installed.at_fault import package_of
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.loop_steps import in_steps, part
 
@@ -79,6 +80,7 @@ async def drive_input(agent, *, startup: bool = False) -> None:
                     await turns_ended()
                     result = await agent.input.run_deferred_command(event.content)
                     if result is not None:
+                        keep_answer(agent, event.content, result)
                         # A command that stopped the agent ended the reading too.
                         exits = getattr(agent.input, "_exit_requested", False)
                         if exits or not agent._running:

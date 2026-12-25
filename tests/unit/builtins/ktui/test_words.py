@@ -29,7 +29,7 @@ from kohakuterrarium.builtins.outputs import stdout
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
-from kohakuterrarium.cli.gem.words import refused
+from kohakuterrarium.studio.gems.words import refused
 from kohakuterrarium.core.compact.shown import SKIPPED
 from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
 from kohakuterrarium.modules.output.questions.model import Answer, answer_message

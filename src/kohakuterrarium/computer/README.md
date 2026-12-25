@@ -17,7 +17,7 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `behind/` | what programs behind the user's own have in common on Windows and macOS: the place, the screen, the driver and its download, KohakuTerrarium's browser on the desk |
 | `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them |
 | `macos/` | the same on a Mac; `permissions.py` has the two switches of macOS |
-| `sound/` | what a desk plays: `takes.py` records beside a screen, `recording.py` reaches it from KohakuTerrarium |
+| `sound/` | what a desk plays: `takes.py` records beside a screen, `live.py` gives it to who hears it live, `mixing.py` makes one sound of several programs, `recording.py` reaches both from KohakuTerrarium |
 | `shared/` | getting files, and talking to a program beside a screen |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
@@ -59,7 +59,10 @@ program that attacks the Linux kernel.
 
 A desk in Docker or WSL has a sound output that nobody hears (PulseAudio with a null
 sink, `/run/kt/sound`): without one, programs such as MuseScore do not play. A recording
-of the source `default` has what is played; `listen` takes it from there.
+of the source `default` has what is played; `listen` takes it from there. A desk of
+`linux.direct` has such a server in its `run/` folder where `pulseaudio` is installed.
+Elsewhere it is one more output of the sound server of the user, PulseAudio or PipeWire,
+which goes with the desk; `run/output.json` says which of the two.
 
 `linux.docker` makes new desks of the image of this version, or else of the newest one
 there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
@@ -178,6 +181,14 @@ picture is put together from the windows of the desk alone.
   a window that listens, with Ctrl, Shift and Alt set only for its thread; scrolls pages
   through UI Automation; and draws menus the driver gives no picture of. The pointer, the
   front and the keyboard of the user are not used.
+- **A borrowed pointer.** Programs written with Tk hear no posted click; the driver makes
+  one with the pointer there. `hand/own/pointer.py` puts it back where the user had it,
+  unless they moved it on, and what Windows tells meanwhile does not count as the user.
+  The buttons of Tk (`hand/tk.py`) and its drags hear not even that: the step fails, and
+  the creature is told to use keys.
+- **Giving the front back.** A window that Windows only takes the front from by minimising
+  it is shown again at once. Until then the desk has it as it lay before, and the next
+  step waits for it.
 - **Keys and text** go through `hand/own/keyboard.py` first, as the driver calls keys sent
   that never arrived. A character that has a key is posted as that key, as MuseScore and
   games take nothing else; an input method leaves posted keys alone. Before a key that
@@ -195,14 +206,14 @@ picture is put together from the windows of the desk alone.
   sent back only after 0.4 seconds, as minimising one that still opens can end the
   program; it comes to the front only when the user has pressed nothing for a while.
 - **Without an effect.** `screen/effect.py` compares the window before and after `type`
-  and `key`, here, on a Linux desktop and on a phone; when nothing changed so far the
-  creature gets a sentence, and the list goes on. A caret alone is an effect only of a key
-  that moves it. A phone is compared at half its size in a picture stream of its own
-  (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux
-  `linux/hand/method.py` switches fcitx or ibus
-  to plain letters while keys are pressed. A phone is asked before `type` whether a text
-  field listens; one that was just tapped gets 0.6 seconds for it. Without a field the
-  creature is told whether the app showed anything of the keys, as a game does.
+  and `key`, here, on a Linux desktop and on a phone; when nothing changed within 1.5
+  seconds the creature gets a sentence, and the list goes on. A caret alone is an effect
+  only of a key that moves it. A phone is compared at half its size in a picture stream of
+  its own (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux
+  `linux/hand/method.py` switches fcitx or ibus to plain letters while keys are pressed. A
+  phone is asked before `type` whether a text field listens; one that was just tapped gets
+  the same time for it. Without a field the creature is told whether the app showed
+  anything of the keys, as a game does.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
@@ -253,8 +264,19 @@ picture is put together from the windows of the desk alone.
   moves, twice for the top one, every two seconds for the others.
 - **The menu bar** belongs to the program in front and is not on the desk; a `menu` step
   chooses from it by name through Accessibility.
+- **Signs as keys.** The driver knows letters, digits and the signs a key writes alone.
+  `system/letters.py` reads the layout in use, and `keys.py` finds the keys for `*` or `?`.
+- **Open and Save panels** that are windows of their own are drawn by another program of
+  macOS, which the driver sends no keys. Escape and Return press their buttons instead.
+- **The end** closes each window by its own button, where a document that was never saved
+  asks. TextEdit closes such a one without a question when it quits as a whole.
+- **Refused by the driver:** clicks in Tk, which asks the real pointer where it is.
 - **Words** need the onnxruntime wheel for Apple silicon and macOS 14.
-- **Tried** so far with tests alone. `scripts/mac_trial/` does the steps on GitHub's Macs.
+- **Tried** with `scripts/mac_trial/` on GitHub's Macs with macOS 15.8, Apple silicon and
+  Intel: opening beside the user, typing with Pinyin on, menus, the wheel, waiting, Safari,
+  and on Apple silicon words and ktui. Not seen yet: the three points above on signs,
+  panels and the end, drags, clicks at an exact point, menus of the right button, the live
+  view, sound, macOS 26. No person has used it.
 
 ## The program beside a Linux screen
 
@@ -285,9 +307,16 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   sound (`Source` in `sound/takes.py`), beside its screen: on Linux the monitor of the
   desk's output (`linux/hand/sound.py`), in the second seat the output of its Windows
   session, in the background of Windows the processes the desk owns, each heard once and
-  mixed (`windows/sound/programs.py`), never the output the user hears. What the user's
-  windows play is not in it, nor an app of the Microsoft Store, which Windows starts
-  itself. `linux.direct` and macOS have no `listen`. The live view has no sound.
+  mixed (`windows/sound/programs.py`), never the output the user hears. An app of the
+  Microsoft Store is started by Windows itself and counts from its first window on
+  (`windows/hand/playing.py`). On a Mac each program that is heard has a tap of Core Audio
+  (`macos/hand/system/sound.py`), which macOS gives from 14.2 on and after asking the user;
+  helpers count for the program in whose name they work (`macos/hand/playing.py`). On both,
+  a program in which the user has a window is not heard.
+- The user hears a desk live from the same sources: `hear` is answered beside the step that
+  runs, half a second is kept, and a listener that asks no more for ten seconds is gone.
+- `Features.deaf` says as a code why a place has no sound: `linux.direct` without a sound
+  server or without `parec` (`linux/direct/sound.py`), a Mac older than 14.2.
 - A creature gets a whole picture, and then only what differs from the last whole one: a
   sentence, or the part, as long as that is less than a sixth of the screen
   (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a
@@ -320,8 +349,14 @@ connection of Remote Desktop from this computer to itself. It belongs to the use
 desk, and outlives sessions and KohakuTerrarium.
 
 - **The holder** (`windows/seat/holder/holder.ps1`) owns that connection in a window beyond
-  every monitor. Windows asks for the password in its own dialog; the script only names the
-  user. It is a process of its own, as each new connection costs a password, and is found
+  every monitor. First Windows tries by itself: it keeps the password of the user's own
+  sign-in for this, if seats were allowed by then. When that is refused, or the seat still
+  shows its lock screen after 20 seconds, the window comes to the front and Windows asks
+  for the password in its own dialog, once; the script only names the user. The question
+  gets the keyboard, as only a press of the user on "Open the seat" leads to it; where
+  Windows refuses that, the page says to click into the field first. A standard user
+  outside the group Remote Desktop Users never gets back into a seat that is signed in. The
+  holder is a process of its own, as each new connection may cost a password, and is found
   again by its number and start time. `sound.txt` tells it whether the seat is heard, and
   `holder.log` holds what it says. It ends when the connection does.
 - **The hand** (`windows/seat/hand/`) is started by the Explorer of the seat, which
@@ -340,7 +375,8 @@ desk, and outlives sessions and KohakuTerrarium.
   it gets characters. Any other program gets keys by their place, as Blender and MuseScore
   read nothing else. `hand/letters.py` gives the window the keyboard of a language without
   an input method meanwhile, if the user has one. If not, and the input method composes,
-  characters are sent, which Blender's console ignores. What changed nothing on the screen
+  it is closed meanwhile and characters are sent, which Blender's console ignores; an open
+  Japanese one would compose characters as well. What changed nothing on the screen
   is told, for `type` and for `key`.
 - **Not reached** are the questions of Windows for an administrator, which show on a desktop
   no program may touch.
@@ -348,11 +384,11 @@ desk, and outlives sessions and KohakuTerrarium.
 ### Repairing the seat
 
 - **Its files** lie in `computer/seat/` of the KT folder: `holder.json` (number and start time
-  of the holder), `holder.log` (`connected`, `signed in`, `ended <reason>` with the words of
-  Windows), `sound.txt`, `start.json` (what the hand is started with) and `fault.txt` (the
+  of the holder), `holder.log` (`asks`, `connected`, `signed in`, `locked`, `ended <reason>`
+  with the words of Windows), `sound.txt`, `start.json` (what the hand is started with) and `fault.txt` (the
   error of a hand that did not start; its last line is in the message of the creature).
 - **Ending the holder** leaves the programs of the seat running, but Windows draws nothing
-  for them until the user has typed the password again. Ending the hand costs nothing: the
+  for them until a new one is connected. Ending the hand costs nothing: the
   next use starts one. Changing any `.py` below `computer/` has the hand started anew.
 - **Without a seat**: `tests/unit/computer/windows/seat/`, and `holder.ps1 -Check` with the
   other parameters, which builds the window of the holder and connects nothing.
@@ -362,5 +398,5 @@ desk, and outlives sessions and KohakuTerrarium.
   program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
   processor of the computer busy. How many of them reach the panel is not measured.
 - **Not tried on a real seat**: the question for an administrator, the sound switch of the
-  holder, signing out, switching seats off, a lock, sleep, monitors that come and go, and
+  holder, switching seats off, a lock, sleep, monitors that come and go, and
   more than a few minutes of work with this hand.

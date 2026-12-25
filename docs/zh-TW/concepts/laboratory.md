@@ -579,7 +579,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 - **列舉**（`studio.sessions.cluster_fold`）。已儲存工作階段清單、
   active session 清單、執行期圖快照，全都把同一個 cluster 的
   member 聯集到 primary sid 之下（字典序最小的 member sid =
-  primary）。前端不會為一個 cluster 看到 N 個分開的工作階段。
+  primary），該成員的 worker 離線時也一樣。前端不會為一個 cluster 看到 N 個分開的工作階段。
 - **操作**（chat WebSocket、頻道、記憶、群組工具）。對單一生物
   的定址是經由 `_home` 註冊表解析，所以即使呼叫者用名字定址，
   `chat` 與 `inject_input` 也能抵達正確的 worker。

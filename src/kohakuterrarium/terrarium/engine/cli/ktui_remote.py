@@ -12,8 +12,10 @@ import shutil
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
+from kohakuterrarium.builtins.ktui.given import tell_given
 from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.asked.elsewhere import Next
 from kohakuterrarium.builtins.ktui.asked.managers import Managers
@@ -47,6 +49,8 @@ logger = get_logger(__name__)
 
 # how long leaving waits until the server has what was typed last
 LEAVE_SECONDS = 3.0
+# how long it is said how to go back to the session before
+BACK_SECONDS = 8.0
 
 
 async def attach_ktui(
@@ -54,18 +58,18 @@ async def attach_ktui(
     session_id: str,
     creature: str | None = None,
     renderer: str | None = None,
-    invites: bool = False,
+    first: str = "",
 ) -> int:
     """Runs ktui on ``session_id`` until the user leaves; the session stays in the server.
 
-    A creature that went on in another session leads there. ``invites``: begins with the
-    list of agents outside KT.
+    A creature that went on in another session leads there. ``first``: the
+    command it begins with.
     """
     following: Next | None = Next(session_id, creature or "")
     jumped = False
     while following:
         code, left, following = await _attach_once(
-            url, following, renderer, jumped, invites and not jumped
+            url, following, renderer, jumped, "" if jumped else first
         )
         jumped = True
     if code == 0:
@@ -78,7 +82,7 @@ async def _attach_once(
     here: Next,
     renderer: str | None,
     jumped: bool,
-    invites: bool,
+    first: str,
 ) -> tuple[int, str, Next | None]:
     """One session: the exit code, what is said on leaving it, and where to go on.
     ``jumped``: from another session, shown before."""
@@ -135,6 +139,10 @@ async def _attach_once(
     if drive_id == here.question:
         shell.interactions.wanted = here.question
     shell.follows_another = jumped
+    if (before := here.came_from) and before.session_id not in session.ids:
+        shell.came_from = before
+        said = say("ctrl+k leads back to {name}", name=before.called)
+        shell.app.notify(said, "info", ttl=BACK_SECONDS)
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
     show_in(shell, session)
@@ -143,8 +151,8 @@ async def _attach_once(
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
     asked = asyncio.create_task(Managers(shell, session).follow())
-    if invites:
-        shell.spawn(_open_guests(shell))
+    if first:
+        shell.spawn(_begin_with(shell, first))
     if drive_id != here.question:
         shell.spawn(shell.elsewhere.show_drive(drive_id))
     try:
@@ -164,9 +172,9 @@ async def _attach_once(
     return 0, left, shell.next_attach
 
 
-async def _open_guests(shell: KtuiShell) -> None:
+async def _begin_with(shell: KtuiShell, command: str) -> None:
     await shell.mounted.wait()
-    await shell.guests.open()
+    await shell.command(command)
 
 
 @contextmanager
@@ -201,6 +209,7 @@ def show_in(shell: KtuiShell, session: RemoteSession) -> None:
     session.on_state = lambda level, text: shell.app.notify(text, level)
     session.on_link = lambda level, text: tell_link(shell, level, text)
     session.on_refused = shell.give_back
+    session.on_given = partial(tell_given, shell, session)
     session.on_connect = lambda: draw(session, shell)
     session.on_join = lambda creature: draw_newcomer(session, shell, creature)
 
@@ -246,7 +255,10 @@ async def draw_newcomer(
 
 async def _draw_one(shell: KtuiShell, entry: Entry, events: list[dict]) -> bool:
     """Whether the whole transcript was drawn anew."""
+    live = entry.agent.session_store.live
     anew = await entry.output.on_rejoin(events)
+    await entry.output.catch_up(live.get("text") or "")
+    entry.agent.shown_up_to = live.get("position") or 0
     if anew:
         shell.tell_config_notes(entry)
     if entry.agent.processing:
@@ -349,7 +361,7 @@ def attach_cli(
     url: str | None = None,
     creature: str | None = None,
     renderer: str | None = None,
-    invites: bool = False,
+    first: str = "",
 ) -> int:
     if reason := ktui_unavailable():
         print(reason, file=sys.stderr)
@@ -362,7 +374,7 @@ def attach_cli(
         if not chosen:
             return 1
         await asyncio.to_thread(require_scripted_server, chosen[0])
-        return await attach_ktui(*chosen, creature, renderer, invites)
+        return await attach_ktui(*chosen, creature, renderer, first)
 
     try:
         return asyncio.run(main())

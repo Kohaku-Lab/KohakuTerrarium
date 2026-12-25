@@ -26,7 +26,12 @@ from kohakuterrarium.cli.piped_input import (
     read_lines,
     stdin_is_piped,
 )
-from kohakuterrarium.cli.notes import packages_watched, tell_config_notes, warn
+from kohakuterrarium.cli.notes import (
+    packages_watched,
+    tell_config_notes,
+    tell_guards,
+    warn,
+)
 from kohakuterrarium.cli.questions import TypedAnswers, answers_by_typing
 from kohakuterrarium.cli.recipe_terminal import (
     let_person_talk,
@@ -47,7 +52,6 @@ from kohakuterrarium.terrarium.config import is_recipe, load_terrarium_config
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     disable_stderr_logging,
@@ -55,8 +59,10 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    goes_on_in_server,
     ktui_unavailable,
     typed_session,
 )
@@ -130,7 +136,7 @@ def run_agent_cli(
     every creature as both listener and sender.
     """
     configure_utf8_stdio(log=True)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     set_level(log_level or "INFO")
     # Stderr logging would corrupt prompt-toolkit's redraw region —
     # only enable it when the chosen surface leaves the terminal free.
@@ -281,6 +287,7 @@ async def _run(
     lines = task is None and io_mode in (None, "none", "plain")
     piped = lines and stdin_is_piped()
     typed = lines and not piped and person_at_terminal()
+    asks: TypedAnswers | None = None
     answers: asyncio.Task[None] | None = None
     waiting_members: list[str] = []
     piped_run: PipedRun | None = None
@@ -386,7 +393,8 @@ async def _run(
 
         await approvals.apply_to_graph(engine, graph_id)
         if typed and answers_by_typing(focus := engine.get_creature(focus_creature_id)):
-            answers = asyncio.create_task(TypedAnswers(engine, focus).follow())
+            asks = TypedAnswers(engine, focus)
+            answers = asyncio.create_task(asks.follow())
         if from_recipe and (talk or on_screen or task is not None):
             if piped:
                 waiting_members = member_ids
@@ -406,10 +414,13 @@ async def _run(
             approvals=approvals,
             task_run=task_run,
         )
+        if from_recipe or extra_creatures:
+            await engine.enroll_members(graph_id)
         if store is not None:
             run_end.ready(engine, graph_id)
         if io_mode != "ktui":
             tell_config_notes(engine.list_creatures())
+            tell_guards(engine.list_creatures())
             prompt_line.again()
         if only_errors and (
             task is not None
@@ -481,11 +492,13 @@ async def _run(
                         break
                     await asyncio.sleep(1)
         finally:
-            if answers is not None:
+            if asks is not None and answers is not None:
+                asks.end()
                 answers.cancel()
             if store is not None:
-                removable = session == "__auto__"
-                await run_end.leave(engine, graph_id, store, removable)
+                if not goes_on_in_server():
+                    removable = session == "__auto__"
+                    await run_end.leave(engine, graph_id, store, removable)
             if on_screen:
                 leaving.begin()
         return 0

@@ -124,7 +124,8 @@ pytest tests/e2e/*multinode* tests/e2e/*cross_node* -q
 ```
 
 `tests/e2e/test_page.py` opens the built page (`npm run build` in
-`src/kohakuterrarium-frontend/`); without it, it skips.
+`src/kohakuterrarium-frontend/`); without it, it skips. `tests/e2e/test_full_disk.py` fills a
+small disk of its own, which `KT_TEST_SMALL_DISK` names (CI mounts one); without it, it skips.
 
 ### Commands in the documentation
 

@@ -90,20 +90,20 @@ async def test_a_user_leads_their_goals(room):
     assert (
         await room.goal("list")
     ).output == "No live drives with a goal in this graph."
-    first = await room.goal("set Fix the auth race")
-    assert "note: autonomy=manual" in first.output
+    first = await room.goal("set autonomy=manual Fix the auth race")
+    assert "autonomy=manual" in first.output
     old = _id(first)
     record = (await room.look(old)).record
     assert (record.owner, record.spec["autonomy"]) == (ALICE, "manual")
     assert await room.service.list_drive_deliveries(old), "it begins at once"
 
-    second = await room.goal(
-        "set autonomy=continue_when_ready policy=user_confirm criteria=a;b Port it"
-    )
+    # It goes on by itself unless the user says manual.
+    second = await room.goal("set policy=user_confirm criteria=a;b Port it")
     new = _id(second)
     assert f"1 other live drive stays assigned here: {old} [active]" in second.output
     assert "autonomy=manual" not in second.output
     spec = (await room.look(new)).record.spec
+    assert spec["autonomy"] == "continue_when_ready"
     assert spec["objective"] == "Port it" and spec["success_criteria"] == ["a", "b"]
 
     # Without an id: the newest goal the action is possible for.

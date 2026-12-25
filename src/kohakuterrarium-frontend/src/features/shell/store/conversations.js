@@ -10,6 +10,7 @@ import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
+import { noteRuns } from "@/features/shell/store/lastRun"
 import { fromSidebar } from "@/features/shell/store/sidebarStart"
 import { sessionAPI } from "@/platform/api/api"
 import { translate } from "@/platform/i18n/i18n"
@@ -49,11 +50,8 @@ export const useConversationsStore = defineStore("conversations", {
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
-    /**
-     * Without the sessions a Gem lives in, whose own row stands for those, and without the parts
-     * of a running team on machines that are away: the row of the team shows them.
-     */
-    ownRows: (state) => state.rows.filter((row) => !row.kept_by && !row.part_of),
+    /** Without the sessions a Gem lives in, whose own row stands for those. */
+    ownRows: (state) => state.rows.filter((row) => !row.kept_by),
     ownLiveRows: (state) => state.rows.filter((row) => row.is_live && !row.kept_by),
     keptRuntimeIds: (state) =>
       new Set(state.rows.filter((row) => row.is_live && row.kept_by).map((row) => row.runtime_id)),
@@ -115,6 +113,7 @@ export const useConversationsStore = defineStore("conversations", {
             return false
           this._take(news, hostScope)
           this.runningKnown = true
+          noteRuns(this.liveRows)
           for (const { runtime_id, saved_name } of this.liveRows)
             useTabsStore().updateSurfaceMeta(runtime_id, { saved_name })
           this._warnMoveErrors(hostScope)
@@ -452,7 +451,8 @@ function mapConversation(data, hostScope) {
     last_active: data.last_active || null,
     project: data.project || null,
     kept_by: data.kept_by || null,
-    part_of: data.part_of || null,
+    called: data.called || {},
+    generation: data.generation || null,
     started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],
@@ -461,6 +461,7 @@ function mapConversation(data, hostScope) {
     stop_reason: data.stop_reason || "",
     return_failed: data.return_failed || [],
     stopped_drives: data.stopped_drives || [],
+    cut_off: data.cut_off || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

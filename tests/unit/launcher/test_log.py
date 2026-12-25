@@ -46,3 +46,12 @@ def test_a_record_of_either_copy_is_written_once(launcher_logger, cfg_home):
     text = (cfg_home / "logs" / "launcher.log").read_text(encoding="utf-8")
     assert text.count("of the shell") == 1
     assert text.count("of the release") == 1
+
+
+def test_a_process_that_only_reads_the_settings_has_no_steps_on_stderr(
+    launcher_logger, cfg_home, capsys
+):
+    log.get_logger().info("step-marker")
+    text = (cfg_home / "logs" / "launcher.log").read_text(encoding="utf-8")
+    assert text.count("step-marker") == 1
+    assert "step-marker" not in capsys.readouterr().err
