@@ -902,10 +902,11 @@ class TestApiSettingsJourney:
         )
         assert resp.status_code == 200
         resp = client.post(
-            "/api/studio/module_schema", json={"kind": "plugins", "type": "builtin"}
+            "/api/studio/module_schema",
+            json={"kind": "plugins", "type": "builtin", "name": "sandbox"},
         )
         assert resp.status_code == 200
-        assert "priority" in {p["name"] for p in resp.json()["params"]}
+        assert "profile" in resp.json()["schema"]
         resp = client.post(
             "/api/studio/module_schema", json={"kind": "triggers", "type": "builtin"}
         )
