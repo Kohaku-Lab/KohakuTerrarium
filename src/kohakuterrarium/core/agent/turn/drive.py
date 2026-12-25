@@ -13,6 +13,7 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_history,
 )
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.pending_input import PENDING_ID_KEY, new_pending_id
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.viewing import VIEWING
 from kohakuterrarium.core.ways import WAY
@@ -133,10 +134,8 @@ class AgentDriveMixin:
         ``idle`` frame on False so KohakUwUing stays visible.
         Raises ``TurnError`` if failed job settlement prevents admission.
 
-        ``pending_id`` lets a shell mint the queued-message id up front
-        (UXI-08a) so it can target the message with ``edit_pending`` /
-        ``cancel_pending`` the moment the queued ack lands. Ignored when
-        the input runs immediately (it was never queued).
+        ``pending_id`` is the id of the message where the caller knows it before;
+        by it a queued one is edited or taken back, and open pages show it once.
         ``branch_view`` reseats the in-memory conversation onto that
         persisted subtree before the new turn runs.
         ``viewing`` is the file the user has open beside the chat (:mod:`core.viewing`),
@@ -175,8 +174,8 @@ class AgentDriveMixin:
                 return True
             questions.note_message()
         event = create_user_input_event(content, source=source)
-        if pending_id:
-            event.context["pending_id"] = pending_id
+        # By its id every client shows it, whoever sent it.
+        event.context[PENDING_ID_KEY] = pending_id or new_pending_id()
         if viewing is not None:
             event.context[VIEWING] = viewing
         if way is not None:
