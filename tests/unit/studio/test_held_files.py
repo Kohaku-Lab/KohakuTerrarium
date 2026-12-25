@@ -103,6 +103,8 @@ def _bots(tmp_path, word):
     return tmp_path / "door.json"
 
 
+# Elsewhere a file that is read can be replaced, and a refusal does not pass.
+@pytest.mark.skipif(os.name != "nt", reason="only Windows holds a file that is read")
 @pytest.mark.parametrize(
     "write",
     [

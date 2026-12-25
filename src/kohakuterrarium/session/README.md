@@ -18,7 +18,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
-| `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
+| `resume/`           | `resume` (rebuild and restore stages), `looking` (what a session would go without), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution), `unfinished` (a merge or split that was stopped in the middle) |
 | `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
 | `memory/`           | Former import paths of `search/`                                                                                             |
 | `output/`           | `output` (`SessionOutput`), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
@@ -30,7 +30,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `mirror/late.py`          | What comes for the host's copy of a session while that cannot be opened, as on a full disk; written once it opens              |
 | `mirror/channel_sync.py`  | The channel messages of a mirrored session                                                                                    |
 | `following.py`      | What follows the records of a mirrored session on its own: `artifact_sync/` (pictures and other files), `state_sync/` (behind the records, row by row: the `state` table with what creatures and plugins keep, the Drives, and the conversation as the model reads it; `shelves.py` names them) and `run_sync/` (conversations of sub-agents, last in line) |
-| `own/`              | Which programs, modules, addresses and folders of a session this KT knows: `seals` (the key of the KT home and the files that were there before it), `parts` (what a session says of its parts), `resuming` (what a resume may use), `allowed` (tools that a session never asks about), `looking` (what one would leave out) |
+| `own/`              | Which programs, modules, addresses and folders of a session this KT knows: `seals` (the key of the KT home, whose a seal is, and the files that were there before the key), `parts` (what a session says of its parts), `resuming` (what a resume may use), `allowed` (tools that a session never asks about), `copies` (what a worker knows, sealed in the copy of its host) |
 | `machines/`         | A session that several machines went on with: `holder` (which one has it now), `told` (what its machine last told of the metadata, settings and shown branches: after a crash the copy takes what was not changed in it since), `unanswered`, `words`, `parts`. A part is what a machine recorded of a session after another one went on with it: its id, its folder, its marks. The conversations of its sub-agents are a part of their own, sent after it |
 | `run_state.py`      | Crash-tolerant run records per process boot                                                                                  |
 | `given_answers.py`  | Answers of the user to questions that no turn has taken yet                                                                  |
@@ -99,7 +99,8 @@ The graph record in the metadata is the team as it is now. Each change of it lea
 the config of a creature that left in `team_config:<digest>`; `team_steps_since` says since
 when these rows tell everything, 0 for a session that has them from its start. A fork undoes
 the steps after its cut (`store/team/then.py`), so it has the team of that moment, also one
-that was merged or split since. In a file that was merged or split the ids of events rise
+that was merged or split since. A step names the last event before it (`event`), which decides
+where both have the same time, as on a clock that moves in steps of 16 ms. In a file that was merged or split the ids of events rise
 within each creature only, so there the others are cut by time. Who left before
 `team_steps_since` is not guessed: a `file_note` of the fork names them. The parts of a team
 on several machines are kept with their times in `cluster_was` (`machines/holder.py`).

@@ -67,6 +67,7 @@ terrarium/
 ├── session/               engine-owned session stores
 │   ├── autosession.py     session_dir autosession: one store per graph
 │   ├── coord.py           merge / split coordination, lineage metadata
+│   ├── renamed_guards.py  guards switched off, for creatures renamed by a merge
 │   ├── event_copy.py  successor.py  unload.py  observers.py
 │   └── parting/          a branch of what another machine recorded alone
 ├── resume/                adopt a saved session into a live engine

@@ -410,7 +410,8 @@ def _fill_child(
     at_event_id = at.at_event_id
     cut = Cut(source, taken)
     moment = moment_of(taken, at_event_id) if at.moment is None else at.moment
-    then = team_then(source, moment, _creature_of(at.who))
+    known = None if at.is_mixed or not at.who else at_event_id
+    then = team_then(source, moment, _creature_of(at.who), known)
     later = cut.latecomers() | then.apart
     of_later = tuple(f"{agent}:" for agent in later)
     child_meta = dict(parent_meta)

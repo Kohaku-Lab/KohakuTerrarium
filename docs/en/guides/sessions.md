@@ -734,12 +734,13 @@ used at once, and what you change yourself in such a session is yours.
 Your own sessions never ask. KT writes a seal for each such part that it ran, and for each guard that
 you switched off or loosened, made with a
 key in the KT folder (`own_sessions.json`), so a file cannot say of itself that it is
-yours. The seals are good in a backup, in a copy given to another account of the same
-server, and on a new computer when the whole KT folder [moved there](back-up-and-move.md).
+yours. The seals are good in a backup, and on a new computer when the whole KT folder
+[moved there](back-up-and-move.md). On a server with accounts a seal is for one account: a
+[copy that somebody gives you](give-a-copy.md) is a session from elsewhere for you.
 What lay in the session folder when this KT first ran counts as yours too. If you take
-only session files to a new computer, each asks once. A session of a connected
-[worker](laboratory.md) is opened with what that worker knows; while the worker is away
-it asks as one from elsewhere does.
+only session files to a new computer, each asks once. A session of a
+[worker](laboratory.md) is yours too: the copy that the host keeps has a seal for all that the
+worker knows, so it goes on elsewhere without a question, also while that worker is away.
 
 ## Sessions from Python
 
