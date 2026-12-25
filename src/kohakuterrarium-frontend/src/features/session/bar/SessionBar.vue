@@ -11,7 +11,7 @@
       <component :is="studioLink" :creature="sole" icon class="kt-tap-around h-5 kt-text-body tight:hidden" />
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
-    <div class="h-9 [@media(pointer:coarse)]:h-11 flex-1 min-w-0 flex items-center gap-3 overflow-hidden kt-text-caption text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
+    <div class="h-9 [@media(pointer:coarse)]:h-11 flex-1 min-w-0 flex items-center gap-3 overflow-hidden kt-text-caption text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="[...asks, ...left]" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
     <TextSizeButton v-if="ctx.tab.value === 'chat'" place="chat" class="shrink-0 mb-1 [@media(pointer:coarse)]:mb-0 w-7 h-7 rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-500/10" />
     <button v-if="!away" class="shrink-0 mb-1 [@media(pointer:coarse)]:mb-0 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
@@ -28,6 +28,7 @@ import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
 import { useTabRoom } from "@/features/session/bar/useTabRoom"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { allStopped, besideSoleName, creatureState, sessionWork } from "@/state/sessions/members/creatures"
+import { markOf } from "@/state/waiting/asks"
 import WaitingLine from "@/features/waiting/WaitingLine.vue"
 import StatusItems from "@/ext/kinds/panels/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -41,7 +42,7 @@ defineEmits(["stop"])
 const ctx = useSessionV2()
 const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name] })
 const t = useV2T()
-const { asks } = useSessionWaits(ctx)
+const { asks, left } = useSessionWaits(ctx)
 
 function answer(ask) {
   ctx.setTab("chat")
@@ -50,7 +51,7 @@ function answer(ask) {
 const STATUSES = new Set(["running", "away"])
 const status = computed(() => ctx.instance.value?.status)
 const away = computed(() => status.value === "away")
-const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) && !allStopped(ctx.instance.value) ? status.value : "stopped", sessionWork(ctx.chat))))
+const state = computed(() => markOf(creatureState(STATUSES.has(status.value) && !allStopped(ctx.instance.value) ? status.value : "stopped", sessionWork(ctx.chat)), { waits: asks.value.length > 0, asked: left.value.length > 0 }))
 const name = sessionTitle.name
 const config = computed(() => besideSoleName(ctx.instance.value, name.value))
 const sole = computed(() => {

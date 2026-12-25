@@ -139,16 +139,24 @@ describe("ConversationRail waiting marks", () => {
         is_live: true,
         waiting: ["opus"],
         asks: [{ creature: "opus", tool: "bash", text: "ls", count: 1 }],
+        questions: [
+          { id: "q1", creature: "tester", text: "Which jar?", wait: false },
+          { id: "q2", creature: "idle", text: "Blue?", wait: false },
+        ],
         _receivedAt: 5,
       },
     ]
     const openTab = vi.fn()
     const { wrapper } = mountRail({ openTab, processingByTab: { opus: true, tester: true } })
     const lines = wrapper.findAll('[data-test="waiting-line"]')
-    expect(lines.map((line) => line.text())).toEqual(["bash: ls"])
+    expect(lines.map((line) => line.text())).toEqual(["Which jar?", "bash: ls", "Blue?"])
+    // Amber is only for the one who stands still; who works on or rests has it grey.
+    const sign = (name) => wrapper.get(`[data-test="switch-${name}"]`).find(".i-carbon-help")
+    expect(sign("opus").classes().join(" ")).toContain("amber")
+    expect(sign("idle").classes().join(" ")).not.toContain("amber")
     expect(spinning(wrapper, "opus")).toBe(false)
     expect(spinning(wrapper, "tester")).toBe(true)
-    await lines[0].trigger("click")
+    await lines[1].trigger("click")
     expect(openTab).toHaveBeenCalledWith("opus")
     wrapper.unmount()
     _resetWaitingForTests()

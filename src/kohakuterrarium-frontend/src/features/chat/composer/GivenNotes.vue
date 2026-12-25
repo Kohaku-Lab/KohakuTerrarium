@@ -1,7 +1,7 @@
 <template>
   <ul v-if="notes.length" class="kt-given-notes basis-full m-0 p-0 list-none flex flex-col gap-0.5 kt-text-caption text-warm-500" role="status" data-test="given-notes">
     <li v-for="note in notes" :key="note.missing" class="break-words" :class="note.missing === 'converter' ? 'flex flex-wrap items-center gap-x-2 gap-y-1' : ''">
-      {{ t(`chat.given.${note.missing}`, { name: namesOf(note.names) }) }}
+      {{ t(`chat.given.${note.missing}`, { ...note, name: namesOf(note.names) }) }}
       <GetConverter v-if="note.missing === 'converter'" :node="chat?.machineOfTab?.(tab) || ''" :size-mb="rules.converter_mb" />
     </li>
   </ul>
