@@ -117,7 +117,6 @@ def _next_at(trigger: Any) -> float | None:
 
 
 def agent_triggers(agent: Any) -> list[dict[str, Any]]:
-    """The triggers of ``agent``, each with ``next_at`` where a clock tells it."""
     tm = getattr(agent, "trigger_manager", None)
     if tm is None:
         return []

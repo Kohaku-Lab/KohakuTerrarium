@@ -81,7 +81,8 @@ def list_triggers(
     service: "TerrariumService", session_id: str, creature_id: str
 ) -> list[dict[str, Any]]:
     engine = as_engine(service)
-    return agent_triggers(_get_agent(engine, session_id, creature_id))
+    agent = _get_agent(engine, session_id, creature_id)
+    return agent_triggers(agent)
 
 
 def get_env(
