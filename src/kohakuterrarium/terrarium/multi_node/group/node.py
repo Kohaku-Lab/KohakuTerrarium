@@ -24,6 +24,7 @@ DRIVES = "group.drives"
 EARLIER = "group.earlier"
 KIN = "group.kin"
 MONEY = "group.money"
+ALLOW_MORE = "group.allow_more"
 
 _CHANGES = frozenset(
     {
@@ -171,6 +172,12 @@ async def money(
     return await service.engine.money.hear(to, word, value)
 
 
+@node_op(ALLOW_MORE)
+async def allow_more(service: LocalTerrariumService, *, to: str, held: str) -> bool:
+    """Raise the limit of a creature here, which holds one on another machine."""
+    return await service.engine.money.allow(to, held)
+
+
 @node_op(KIN)
 async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
     """Take in which creatures here have a creator or children on other machines."""
@@ -184,6 +191,7 @@ async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
 
 
 __all__ = [
+    "ALLOW_MORE",
     "CHANGE",
     "DELIVER",
     "DRIVES",

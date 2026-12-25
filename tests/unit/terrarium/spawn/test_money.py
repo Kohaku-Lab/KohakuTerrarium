@@ -85,6 +85,7 @@ async def test_a_machine_has_no_word_in_the_money_of_another_team():
             value = {"x": {"cost_usd": 100}} if word == "gone" else a.creature_id
             line = {"creature_id": a.creature_id, "to": b.creature_id}
             assert await service.group.money("w1", **line, word=word, value=value)
+        assert not await service.group.allow_more("w1", **line)
         assert not any(
             paid_usd(cost) for _name, cost in await b.agent.team_money.costs()
         )

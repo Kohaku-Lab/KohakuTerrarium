@@ -36,8 +36,10 @@ class TeamMoney(Protocol):
     async def stopped(self) -> StopTurn | None:
         """The end of its turn when a limit above it is reached."""
 
-    def allow_above(self) -> bool:
-        """Raise the limit above that holds it; whether one does."""
+    async def allow_above(self) -> bool:
+        """Raise the limit above that holds it, on whichever machine; whether one does.
+
+        Raises an ``UnansweredError`` when that machine cannot be asked."""
 
     def held_by(self) -> str:
         """The name of the creature above whose limit ended its last turn, else empty."""
@@ -143,17 +145,18 @@ class AgentCallEndsMixin:
         answered = last is None or (last.role == "assistant" and not last.tool_calls)
         return bool(self._turn_stopped) or not answered
 
-    def allow_more(self) -> bool:
+    async def allow_more(self) -> bool:
         """Raise the limit of a plugin that is reached, and go on with what it stopped.
 
         Those below that it held go on too. For a creature that a limit above holds, that
-        one is raised. False when no limit is reached.
+        one is raised; an ``UnansweredError`` says that its machine cannot be asked.
+        False when no limit is reached.
         """
         team = self.team_money
         raised = self.plugins is not None and self.plugins.allow_more()
         released = team is not None and team.release()
         if not raised and not released:
-            return team is not None and team.allow_above()
+            return team is not None and await team.allow_above()
         self.go_on_beyond()
         return True
 

@@ -16,7 +16,12 @@ const TEXTS = {
 }
 
 // A request without an answer: the machine is gone, or it is only slow.
-const LOST = { start_cut_off: "startCutOff", add_cut_off: "addCutOff", machine_lost: "lost" }
+const LOST = {
+  start_cut_off: "startCutOff",
+  add_cut_off: "addCutOff",
+  machine_lost: "lost",
+  machine_away: "notThere",
+}
 const SLOW = {
   start_slow: "startSlow",
   add_slow: "addSlow",
