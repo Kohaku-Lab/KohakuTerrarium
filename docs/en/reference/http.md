@@ -182,6 +182,7 @@ streams; these routes do not.
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/chat` | Send a message and wait for the whole answer. Body: [`AgentChat`](#agentchat). Returns `{"response"}`. |
+| `POST /api/sessions/{session_id}/task` | Give one task to the creature a user would talk to, and wait until it and its team have done it. Answers with lines of JSON: `news`, `ping`, and last `done` with `answer` and `status`. Closing the connection takes the task back. |
 | `POST {creature}/input` | Hand in a message without waiting for the answer: `{content, event_id, branch_view?, answers?}`. `answers` are the `ui_reply` and `widget_msg` frames given before the message, which count before it. `waiting` in the answer is set when the creature's machine is away. |
 | `POST {creature}/input/answers` | Hand in answers to questions without a message, also while the creature's machine is away: `{answers}`, the same frames. `waiting` lists those that wait for the machine: `{event_id, action_id, values, machine, ...}`. |
 | `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | What waits for a machine, of one creature or of the session: `inputs` are the messages, `answers` those that were given to questions. |

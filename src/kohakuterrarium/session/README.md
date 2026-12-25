@@ -33,6 +33,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `unread_mail.py`    | What other creatures and channels sent and no turn has taken yet                                                             |
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `building.py`       | A session file on its way: made under a hidden name, then put in its place                                                    |
+| `open_elsewhere.py` | Whether another KT has a saved session open, for the lists of sessions                                                       |
 | `open_words.py`     | What is said of a session that another KT has open, in the languages of the user                                             |
 | `given.py`          | The mark of a copy that another person gave: by whom, and up to which turn they were the user                                |
 | `written_by.py`     | Puts the name of the giver on what the user of a copied session said                                                         |

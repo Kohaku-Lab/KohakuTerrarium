@@ -66,7 +66,7 @@ studio/
 └── node/                      what runs where the creature lives (see below)
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
-    ├── creature/              command, model, modules, plugins, runtime, state
+    ├── creature/              command, model, modules, plugins, runtime, state, task
     ├── sessions/              start, stopping, reading, ... ; changing/ = members, folder, wiring, configs
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
     ├── files/                 actions (files.*: list, read, change, send), access, conversation

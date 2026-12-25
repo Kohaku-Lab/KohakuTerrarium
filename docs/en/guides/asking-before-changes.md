@@ -29,7 +29,8 @@ something: the web page, the desktop app, the VS Code extension, ktui, and `kt r
 `tui` or `ktui`. Reading, searching, notes and messages inside the team need no answer.
 
 `kt run --task`, a creature that uses its configured input and output, and the Python API never ask
-because of this: nobody is there to answer.
+because of this: nobody is there to answer. A creature with `permgate` in its config asks wherever
+it runs; in the plain lines of a terminal you type the number of the answer, or `y` or `n`.
 
 An install that already has saved sessions, or its own `permgate` default, keeps what it has until
 you choose.

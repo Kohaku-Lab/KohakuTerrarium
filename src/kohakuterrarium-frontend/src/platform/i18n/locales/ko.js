@@ -1614,6 +1614,8 @@ export default {
   "lab.history.status.shutdown": "서버 중지됨",
   "lab.history.status.crashedHint": "이 세션이 실행되는 동안 서버가 꺼졌습니다",
   "lab.history.status.shutdownHint": "이 세션이 실행되는 동안 서버를 중지했습니다",
+  "lab.history.status.elsewhereHint":
+    "다른 KT(예: 터미널)에서 이 세션을 열고 있습니다. 거기서 이어 가거나 먼저 닫으세요.",
   "lab.history.status.coming": "복원 중",
   "lab.history.status.elsewhere": "다른 KT에서 열려 있음",
   "lab.history.status.elsewhereHint":

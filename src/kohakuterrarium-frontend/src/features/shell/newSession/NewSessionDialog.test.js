@@ -442,6 +442,21 @@ describe("NewSessionDialog: what was started last", () => {
     w.unmount()
   })
 
+  it("begins where the last session worked, wherever that one was started", async () => {
+    let w = await open()
+    await start(w, "/work/app")
+    w.unmount()
+
+    const answer = deferred()
+    configAPI.getServerInfo.mockReturnValue(answer.promise)
+    w = await open()
+    expect(pwdInput(w).element.value).toBe("/work/app")
+    answer.resolve({ cwd: "/host", last_workdir: "/work/from-the-terminal" })
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/work/from-the-terminal")
+    w.unmount()
+  })
+
   it("lets a path replace the folder that arrives while the field is in use", async () => {
     const host = deferred()
     configAPI.getServerInfo.mockReturnValue(host.promise)

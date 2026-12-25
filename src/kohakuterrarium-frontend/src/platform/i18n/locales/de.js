@@ -1670,6 +1670,8 @@ export default {
   "lab.history.status.shutdown": "Server beendet",
   "lab.history.status.crashedHint": "Der Server ist ausgefallen, während diese Sitzung lief",
   "lab.history.status.shutdownHint": "Der Server wurde beendet, während diese Sitzung lief",
+  "lab.history.status.elsewhereHint":
+    "Ein anderes KT, etwa ein Terminal, hat diese Sitzung geöffnet. Dort weitermachen oder sie dort zuerst schließen.",
   "lab.history.status.coming": "kommt zurück",
   "lab.history.status.elsewhere": "in einem anderen KT offen",
   "lab.history.status.elsewhereHint":

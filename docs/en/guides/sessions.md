@@ -378,7 +378,7 @@ A session that a [worker](laboratory.md) has goes on on that worker, through the
 this computer; the list names its machine. `--here` goes on with it on this computer.
 
 A session that a KT on this computer runs already is shown from there, as `kt attach` does.
-With `--task`, or without a terminal, it says instead where the session is open.
+With `--task`, or with lines on standard input, that KT does the work and the answers come back here.
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
@@ -517,6 +517,8 @@ A row of the **History** page says the title or the name of the session first, b
 summary and where that comes from (such as **from the first prompt**), then its creature,
 its turns and its working folder. The small arrow on the row opens the latest exchange.
 
+A session that another KT has open, such as `kt run` in a terminal, says so in its row.
+
 Search, choose a project, a month or a creature, and sort by **Recently active**,
 **Newest** or, for a search, **Best match** on that page. The search covers all saved
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
@@ -556,7 +558,9 @@ its filter shows one project only.
 
 - Every distinct session folder (`pwd`) is a project. Nothing is
   stored for it. A session in a subfolder of a known project folder belongs
-  to that project; with nested projects the deepest one wins.
+  to that project; with nested projects the deepest one wins. The folder of an installed
+  package is no project.
+- **New session** offers the folder you worked in last on that machine.
 - The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
   in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
