@@ -23,10 +23,10 @@ from kohakuterrarium.computer.linux.hand.opening import (
 )
 from kohakuterrarium.computer.linux.hand.scripts import run_script
 from kohakuterrarium.computer.linux.hand.sound import DeskSound
-from kohakuterrarium.computer.shared import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.sound.takes import SoundError, Takes
+from kohakuterrarium.screen import effect
 
 CLICK_MS = 30.0
 # A game that draws 20 pictures a second asks as often which keys are down.

@@ -93,7 +93,9 @@ and then at the usual times.
 lets it sleep until the next morning. When you say it in the morning, before its first wake,
 it sleeps through that day too.
 
-Wakes that found nothing are one line in the diary, which opens to each of them. A wake that
+An entry of the diary tells what is new since the one before; the one of Sunday evening looks
+back at the week. What still waits for your decision stands above the diary, and a click opens
+the card. Wakes that found nothing are one line of their day, which opens to each of them. A wake that
 ran commands belongs there only when no commit, branch or file of the projects is newer than
 the wake.
 
@@ -208,6 +210,12 @@ its name with `own-` before it: `kt gems set Ruby look=own-kitty`. When you dele
 each Gems that had it gets one of KT's pictures. Live2D models cannot be used yet.
 
 ## How it tells you
+
+Too much, or the wrong things? Say so in its chat: "nothing about the blog, only money and
+discounts". It keeps that, for messages, cards and diary.
+
+One matter is one message, also when it is a card that waits for your yes: a new version of a
+card you have not answered yet takes the place of the old one without a second message.
 
 What a Gems found out always stands in its diary. While KT is open or in the tray, a
 result also rings as a notification of the app on every device that allows them; a

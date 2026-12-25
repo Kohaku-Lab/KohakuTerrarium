@@ -381,7 +381,7 @@ TASK = (
 
 
 def ask(text: str, tries: int = 2) -> dict | None:
-    """The report of `kt run`; None when no answer came in time."""
+    """The report of the run; None when no answer came in time."""
     command = [KT, "run", ".kt/writer", "--no-session", "--json"]
     command += ["--task-timeout", "60", "--task", TASK, "--task-file", "-"]
     for _ in range(tries):
