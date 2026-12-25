@@ -16,7 +16,7 @@
         <option v-for="g in groupModes" :key="g" :value="g">{{ t(`graph.groupBy.${g}`) }}</option>
       </select>
 
-      <div ref="displayEl" class="relative flex">
+      <div class="relative flex">
         <button class="kt-graph-chip" :class="displayOpen ? 'kt-graph-chip--on' : ''" :aria-expanded="displayOpen" aria-haspopup="menu" :title="t('graph.toolbar.displayHint')" data-test="graph-display" @click="displayOpen = !displayOpen">
           <span class="i-carbon-view" />{{ t("graph.toolbar.display") }}
           <span v-if="layerDefs.length" class="text-warm-500 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
@@ -62,9 +62,9 @@
         <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
         <LessonEntry id="graph" :busy="view.isSample" />
         <div class="relative">
-          <button class="kt-graph-action kt-graph-action--primary" data-control="graph.add" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
-          <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
-            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" :data-control="item.id === 'creature' ? 'graph.add-creature' : null" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+          <button class="kt-graph-action kt-graph-action--primary" data-control="graph.add" aria-haspopup="menu" :aria-expanded="addOpen" data-test="graph-add" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
+          <div v-if="addOpen" ref="addMenuEl" role="menu" :aria-label="t('graph.toolbar.add')" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
+            <button v-for="item in addItems" :key="item.id" role="menuitem" class="w-full text-left px-3 py-1.5 kt-text-body flex items-center gap-2 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" :data-control="item.id === 'creature' ? 'graph.add-creature' : null" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
           </div>
         </div>
       </div>
@@ -73,7 +73,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, ref } from "vue"
 
 import { useLayer } from "@/design/dom/useLayer"
 import { EDGE_COLOR } from "@/features/graph/graphTheme"
@@ -154,16 +154,10 @@ const choices = computed(() => {
 })
 
 const displayOpen = ref(false)
-const displayEl = ref(null)
 const displayMenuEl = ref(null)
-useLayer(displayMenuEl, { close: () => (displayOpen.value = false), menu: true })
-
-function closeOutside(event) {
-  if (displayOpen.value && !displayEl.value?.contains(event.target)) displayOpen.value = false
-}
-
-onMounted(() => document.addEventListener("pointerdown", closeOutside))
-onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOutside))
+useLayer(displayMenuEl, { close: () => (displayOpen.value = false), menu: true, list: true })
+const addMenuEl = ref(null)
+useLayer(addMenuEl, { close: () => (addOpen.value = false), menu: true, list: true })
 
 const addItems = computed(() => [
   { id: "creature", label: t("graph.action.addCreature"), icon: "i-carbon-bot", disabled: !view.model.sessions.length || view.isSample },
