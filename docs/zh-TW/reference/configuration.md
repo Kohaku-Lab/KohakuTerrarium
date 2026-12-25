@@ -61,7 +61,6 @@ tags:
 | `compact` | dict | `null` | 否 | 壓縮設定。見 [壓縮](#壓縮)。 |
 | `startup_trigger` | dict \| str | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`，或只寫文字。 |
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
-| `sanitize_orphan_tool_calls` | bool | `true` | 否 | 送出歷史給供應商前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作資料夾之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作資料夾只是預設位置，不是沙盒；需要真正的能力限制請用 `sandbox` 外掛。 |
 | `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自己定義的格式。用 `native` 時，供應商要支援工具呼叫。 |
 | `mcp_servers` | list | `[]` | 否 | 這隻生物的 MCP 伺服器。見[下面](#生物-config-裡的-mcp-server)。 |
@@ -102,7 +101,7 @@ tags:
 | `reasoning_effort` | str | 模型的值 | `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。等於選擇模型的同名選項（`@reasoning=`），因此對每個有推理檔位的模型都有效。模型沒有的檔位會改用最接近的較低檔位；沒有更低的，就用它最低的。 |
 | `service_tier` | str | 模型的值 | `priority`、`flex`。會送給 Codex、Anthropic 與 OpenAI endpoint。 |
 | `extra_body` | dict | `{}` | 深層合併到解析後 preset 的 `extra_body` 上 (後者可能已經帶有 variation patch)。 |
-| `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`sanitize_orphan_tool_calls`、`pwd_guard` | | | 對映頂層同名欄位。 |
+| `tool_doc_mode`、`background_jobs`、`mcp_tool_listing`、`include_tools_in_prompt`、`include_hints_in_prompt`、`max_messages`、`ephemeral`、`tool_format`、`pwd_guard` | | | 對映頂層同名欄位。 |
 
 標準的模型識別字是 `provider/name[@group=option,...]`。執行期儲存並顯示這個完整識別字（用於 `/model`、工作階段資訊事件與介面），所以 `/model openai/gpt-6.2-sol@reasoning=high` 來回之後仍相同。
 
