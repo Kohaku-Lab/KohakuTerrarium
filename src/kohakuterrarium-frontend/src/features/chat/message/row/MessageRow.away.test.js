@@ -146,20 +146,15 @@ describe("the messages of a creature whose machine is away", () => {
     expect(w.get('[aria-label="Save and rerun"]').attributes("disabled")).toBeUndefined()
   })
 
-  it("show a question without its buttons, and never as answered", async () => {
-    store._ws = { readyState: WebSocket.OPEN, send: vi.fn() }
+  it("a question can be answered meanwhile, and says when the machine gets it", async () => {
     const w = row(2)
     const buttons = () => w.findAll("button").filter((b) => b.text() === "Allow")
     expect(buttons()).toHaveLength(1)
     store.awayByTab = { far: "desk" }
     await nextTick()
-    expect(buttons()).toHaveLength(0)
-    expect(w.text()).toContain("can be answered once desk is back")
-    expect(store.submitUIReply("far", "e1", "allow", {})).toBe(false)
-    store.awayByTab = {}
-    await nextTick()
-    expect(buttons()).toHaveLength(1)
+    expect(w.text()).toContain("desk gets the answer once it is back")
     await buttons()[0].trigger("click")
-    expect(JSON.parse(store._ws.send.mock.calls[0][0])).toMatchObject({ action_id: "allow" })
+    expect(buttons()).toHaveLength(0)
+    expect(store.messagesByTab.far[2]).toMatchObject({ repliedActionId: "allow" })
   })
 })

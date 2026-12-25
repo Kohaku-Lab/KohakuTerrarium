@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.terrarium.task.order import Order
 from kohakuterrarium.utils.pipe import holds_unread_text
 from kohakuterrarium.utils.stdin_line import decoded, piped_text
 
@@ -15,21 +16,11 @@ class TaskUnusable(Exception):
 
 
 @dataclass(frozen=True)
-class Task:
-    """One task and how it runs.
+class Task(Order):
+    """A task of a command line; ``as_json`` tells all about it in place of the answer."""
 
-    ``commands`` reads a text that begins with ``/`` as a command or skill.
-    ``background_wait`` caps the wait while only background jobs are running;
-    ``0`` ends the run with the first turn, ``inf`` sets no limit. ``None`` waits for
-    all of them but servers that only wait for requests.
-    """
-
-    text: str
-    timeout: float | None = None
-    background_wait: float | None = None
     foreground: bool = False
     as_json: bool = False
-    commands: bool = True
 
 
 def task_from(args: argparse.Namespace) -> Task | None:

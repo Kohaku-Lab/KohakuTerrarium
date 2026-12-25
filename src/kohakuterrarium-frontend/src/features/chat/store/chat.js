@@ -8,6 +8,7 @@ import {
   readSummary,
   rowFor,
   runningRow,
+  whyOf,
   writerOf,
 } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
@@ -1670,6 +1671,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const fields = {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
+      ...whyOf(evt),
       status,
       over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
@@ -2199,7 +2201,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
-        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt) })
+        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt), ...whyOf(evt) })
       }
     } else if (t === "processing_error") {
       cur = null
@@ -3500,7 +3502,10 @@ const _chatStoreOptions = {
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
-          if (await this._resyncHistory(tab, { generation, initialLoad: true })) return true
+          if (await this._resyncHistory(tab, { generation, initialLoad: true })) {
+            this._sendAnswersAgain()
+            return true
+          }
           if (generation !== this._instanceGeneration) return false
           // Only a change made here during the read is worth another read.
           if ((this._historyMutationSeqByTab[tab] || 0) === mutation) return false
@@ -4337,7 +4342,11 @@ const _chatStoreOptions = {
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       const close = data.payload || data
-      if (target) _closeWidgetMessage(target, close)
+      if (target) {
+        _closeWidgetMessage(target, close)
+        const held = this._answers?.get(data.event_id)
+        if (held?.held && !isOpenQuestion(target)) this._closeAnswer(data.event_id, held, target)
+      }
       if (close.input_id) {
         this._settle(close.input_id)
         this._dropQueued(source || "", close.input_id)
@@ -4792,6 +4801,7 @@ const _chatStoreOptions = {
           existing.summary = ""
           existing.status = "running"
           existing.messagesCompacted = 0
+          Object.assign(existing, whyOf(data))
         } else {
           msgs.push({
             id: "compact_" + round + "_" + Date.now(),
@@ -4800,6 +4810,7 @@ const _chatStoreOptions = {
             summary: "",
             status: "running",
             messagesCompacted: 0,
+            ...whyOf(data),
             timestamp: new Date().toISOString(),
           })
         }
@@ -4824,7 +4835,7 @@ const _chatStoreOptions = {
         const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
-          Object.assign(existing, { reason: data.reason || "", ...writerOf(data) })
+          Object.assign(existing, { reason: data.reason || "", ...writerOf(data), ...whyOf(data) })
         }
         return
       }
@@ -4835,6 +4846,7 @@ const _chatStoreOptions = {
           round,
           ...readSummary(data),
           ...writerOf(data),
+          ...whyOf(data),
           status: "done",
           messagesCompacted: data.messages_compacted || 0,
         }

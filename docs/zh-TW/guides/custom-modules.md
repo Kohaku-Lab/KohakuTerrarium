@@ -172,7 +172,7 @@ class ShowBoardTool(BaseTool):
 
 ### 工具結果裡的媒體
 
-`ImagePart` 讓模型看到圖片。`FilePart` 帶著聲音或影片的 `path`，或把內容放在 `data_base64` 並寫上 `mime`，就會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和從中擷取的圖片。`start` 與 `seconds` 可以只選一段。
+`ImagePart` 讓模型看到圖片。`FilePart` 帶著聲音或影片的 `path`，或把內容放在 `data_base64` 並寫上 `mime`，就會直接給聽得懂、看得懂的模型；其他模型收到長度、響度和圖片：聲音是頻譜圖，影片是從中擷取的幾張。`start` 與 `seconds` 可以只選一段。
 
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)

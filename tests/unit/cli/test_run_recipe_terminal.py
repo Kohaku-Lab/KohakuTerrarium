@@ -3,14 +3,18 @@
 import asyncio
 import io
 import sys
+import time
 
 import pytest
 import yaml
 
+from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.inputs.cli import CLIInput
+from kohakuterrarium.builtins.prompt_line import prompt_line
 from kohakuterrarium.cli import run
 from kohakuterrarium.cli.task.given import Task
 from kohakuterrarium.cli.task.work import TaskRun
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 pytest.importorskip("kohakutui")
 
@@ -271,3 +275,48 @@ async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(
     assert await _run(str(solo), io_mode="ktui", extra=[str(solo)]) == 0
     assert await _run(str(solo), task=Task("work")) == 0
     assert gates == {"root": True, "worker": True, "solo": True, "task": False}
+
+
+@pytest.mark.parametrize(
+    ("answer", "written"),
+    [
+        ("1", True),
+        ("perhaps\ny", True),
+        ("", False),
+        ("/exit", False),
+        ("/stop", False),
+    ],
+)
+async def test_a_typed_line_answers_what_permgate_asks_a_teammate(
+    tmp_path, keyboard, terminal, capsys, monkeypatch, answer, written
+):
+    """Enter alone refuses, and who leaves meanwhile is not held up."""
+    terminal()
+    target = tmp_path / "made.txt"
+    write = f"[/write]\n@@path={target.as_posix()}\nhello\n[write/]"
+    script = [ScriptEntry(write, match="go"), ScriptEntry("Finished.")]
+    monkeypatch.setattr(
+        agent_init, "create_llm_provider", lambda *_args: ScriptedLLM(list(script))
+    )
+    answers = answer.split("\n")
+
+    def types(module):
+        """A person who answers once a question stands there."""
+        if keyboard.lines:
+            return keyboard.lines.pop(0)
+        end = time.monotonic() + 10
+        while prompt_line.prompt != "? " and time.monotonic() < end:
+            time.sleep(0.01)
+        return answers.pop(0) if answers and prompt_line.prompt == "? " else "/exit"
+
+    monkeypatch.setattr(CLIInput, "_read_line", types)
+    keyboard.lines[:] = ["go"]
+    asks = {
+        "tool_format": "bracket",
+        "tools": ["write"],
+        "plugins": [{"name": "permgate"}],
+    }
+    assert await _run(_recipe(tmp_path / "r", root=asks), io_mode="plain") == 0
+    said = capsys.readouterr().out
+    assert target.exists() is written
+    assert "made.txt" in said and "Finished." in said

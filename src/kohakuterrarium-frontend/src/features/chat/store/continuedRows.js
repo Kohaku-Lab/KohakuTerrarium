@@ -55,7 +55,7 @@ export function continuedRows(prev, next) {
   })
   const lastOf = (rows) => rows.findLastIndex((row) => row && row.role !== "command_result")
   const [last, end] = [lastOf(next), lastOf(prev)]
-  if (!found.has(last) && free.has(end) && !places.has(next[last]?.id))
+  if (last >= 0 && !found.has(last) && free.has(end) && !places.has(next[last]?.id))
     if (sameSaid(prev[end], next[last]) !== false) take(last, end)
   return found
 }

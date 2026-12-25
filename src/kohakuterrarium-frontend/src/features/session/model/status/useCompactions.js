@@ -9,7 +9,7 @@
 
 import { computed, ref, watch } from "vue"
 
-import { writerOf } from "@/features/chat/message/compaction"
+import { whyOf, writerOf } from "@/features/chat/message/compaction"
 import { savedSessionName } from "@/features/session/model/savedSession"
 import { sessionAPI } from "@/platform/api/api"
 
@@ -42,6 +42,7 @@ export function compactionRows(creature, events) {
     status: ENDED[event.type],
     summary: event.summary || event.reason || "",
     ...writerOf(event),
+    ...whyOf(event),
   }))
 }
 

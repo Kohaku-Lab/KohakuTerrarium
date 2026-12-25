@@ -1,6 +1,7 @@
 """Typed turn results, streamed events, and non-destructive output capture."""
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -154,13 +155,18 @@ class FollowUpCapture(TurnCapture):
     """Record the turns that follow a driven turn, one reply per turn.
 
     Attach it before the driven turn: it records nothing until ``driven``, the
-    capture of that turn, has ended.
+    capture of that turn, has ended, and nothing of a turn at whose start
+    ``is_of_others`` is true.
     """
 
-    def __init__(self, driven: TurnCapture) -> None:
+    def __init__(
+        self, driven: TurnCapture, is_of_others: Callable[[], bool] | None = None
+    ) -> None:
         super().__init__()
         self.driven = driven
         self.turns = 0
+        self._is_of_others = is_of_others
+        self._leaves_out = False
         self._turns_said: list[SpokenText] = []
 
     @property
@@ -170,18 +176,19 @@ class FollowUpCapture(TurnCapture):
     async def on_processing_start(self) -> None:
         if self.driven.ended:
             self.turns += 1
+            self._leaves_out = self._is_of_others is not None and self._is_of_others()
             self._turns_said.append(SpokenText())
         await super().on_processing_start()
 
     async def write_stream(self, chunk: str) -> None:
-        if not self.driven.ended:
+        if not self.driven.ended or self._leaves_out:
             return
         if self._turns_said:
             self._turns_said[-1].add(chunk)
         await super().write_stream(chunk)
 
     def _record(self, activity: Activity) -> None:
-        if self.driven.ended:
+        if self.driven.ended and not self._leaves_out:
             if self._turns_said:
                 self._turns_said[-1].note(activity.kind, activity.metadata)
             super()._record(activity)

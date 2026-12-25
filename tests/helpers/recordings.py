@@ -13,6 +13,13 @@ from PIL import Image
 RATE = 16_000
 
 
+def desk_sound(seconds: float, pitch: float = 440.0, level: float = 0.25) -> bytes:
+    """A tone as a desk gives its sound: 16 bit stereo at 48 kHz, without a head."""
+    turn, high = 2 * math.pi * pitch / 48_000, 32767 * level
+    samples = (int(high * math.sin(turn * i)) for i in range(round(seconds * 48_000)))
+    return b"".join(struct.pack("<hh", one, one) for one in samples)
+
+
 def _wave(seconds: float, level: float) -> bytes:
     """A tone of 440 Hz, ``level`` of full scale, as 16 bit samples."""
     turn = 2 * math.pi * 440 / RATE

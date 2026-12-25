@@ -575,6 +575,35 @@ WORDS: dict[str, tuple[str, ...]] = {
         "서버의 크리처가 실행되는 곳",
         "Wo die Kreaturen eines Servers laufen",
     ),
+    "How long conversations are summarized": (
+        "長對話怎麼做摘要",
+        "长对话怎么做摘要",
+        "長い会話の要約のしかた",
+        "긴 대화를 요약하는 방식",
+        "Wie lange Unterhaltungen zusammengefasst werden",
+    ),
+    "Show the settings": (
+        "顯示設定",
+        "显示设置",
+        "設定を表示",
+        "설정 보기",
+        "Die Einstellungen zeigen",
+    ),
+    "Set the model, or from where on idle conversations are summarized": (
+        "設定模型，或閒置的對話從多大起做摘要",
+        "设置模型，或闲置的对话从多大起做摘要",
+        "モデル、または休んでいる会話をどの大きさから要約するかを設定",
+        "모델, 또는 쉬는 대화를 어느 크기부터 요약할지 설정",
+        "Das Modell setzen, oder ab wann ruhende Unterhaltungen zusammengefasst werden",
+    ),
+    "model: provider/name or 'default' (each creature's own); when_idle: a number of "
+    "tokens, 'on' or 'off'": (
+        "model：供應商/名稱，或 'default'（各生物自己的）；when_idle：token 數、'on' 或 'off'",
+        "model：供应商/名称，或 'default'（各生物自己的）；when_idle：token 数、'on' 或 'off'",
+        "model：プロバイダー/名前、または 'default'（クリーチャー自身のもの）；when_idle：トークン数、'on' か 'off'",
+        "model: 제공자/이름 또는 'default'(각 크리처의 모델); when_idle: 토큰 수, 'on' 또는 'off'",
+        "model: Anbieter/Name oder 'default' (das jeder Kreatur); when_idle: eine Zahl von Tokens, 'on' oder 'off'",
+    ),
     "How long log files are kept": (
         "日誌檔保留多久",
         "日志文件保留多久",
