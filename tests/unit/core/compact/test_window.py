@@ -10,6 +10,7 @@ from kohakuterrarium.core.compact import round as compact_round
 from kohakuterrarium.core.compact import splice as compact_splice
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.compact.window import (
+    answer_room,
     note_request,
     record_prompt_usage,
     request_tokens,
@@ -18,6 +19,9 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.llm.message import FilePart, TextPart
+
+HEARD = {"type": "input_audio", "input_audio": {"url": ""}, "meta": {"seconds": 100}}
 
 
 class _Summarizer:
@@ -98,6 +102,27 @@ class TestRequestTokens:
         host.pinned = PinnedContext()
         host.pinned.pin("k", "user", "p" * 3500)
         assert request_tokens(host) >= bare + 1000
+
+    @pytest.mark.parametrize(
+        ("takes", "parts", "takes_away"),
+        [
+            (["audio"], [HEARD], 3_200),
+            (["image"], [HEARD], 0),
+            (["image"], [{"type": "text", "text": "w" * 7_000}], 2_000),
+        ],
+    )
+    def test_a_recording_leaves_less_for_results(self, takes, parts, takes_away):
+        """Else the results of the first calls push it out before the model heard it."""
+        shares = []
+        for shown in ([], parts):
+            host = _host(turns=0)
+            given = FilePart(path="a.wav", shown={"path": "a.wav", "parts": shown})
+            host.conversation.append("user", [given, TextPart(text="u" * 25_200)])
+            host.llm = types.SimpleNamespace(
+                _profile_max_context=16_000, takes=takes, plays=frozenset({"audio"})
+            )
+            shares.append(answer_room(host).round.share)
+        assert shares[0] - shares[1] == takes_away
 
 
 class TestEnsureFits:
