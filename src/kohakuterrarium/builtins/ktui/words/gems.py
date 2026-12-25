@@ -151,7 +151,7 @@ WORDS = {
     "Removed: {name}": (
         "{name} 離開了",
         "{name} 离开了",
-        "外しました: {name}",
+        "外しました：{name}",
         "내보냄: {name}",
         "Entfernt: {name}",
     ),
@@ -193,7 +193,7 @@ WORDS = {
     "wrote there and is not heard: {names}": (
         "在那裡寫過、它沒在聽的人：{names}",
         "在那里写过、它没在听的人：{names}",
-        "書き込んだが聞いていない人: {names}",
+        "書き込んだが聞いていない人：{names}",
         "썼지만 듣지 않는 사람: {names}",
         "schrieb dort und wird nicht gehört: {names}",
     ),
@@ -235,16 +235,16 @@ WORDS = {
     "When does it wake in any case? For example: 09:00 21:00": (
         "固定幾點醒來？例如：09:00 21:00",
         "固定几点醒来？例如：09:00 21:00",
-        "必ず目を覚ます時刻は？例: 09:00 21:00",
+        "必ず目を覚ます時刻は？例：09:00 21:00",
         "반드시 깨어나는 시간은? 예: 09:00 21:00",
         "Wann wacht sie auf jeden Fall auf? Zum Beispiel: 09:00 21:00",
     ),
     "Quiet hours, for example 22:00 08:00. It goes on working, and results ring when they are over. Empty: none": (
         "安靜時間，例如 22:00 08:00。它照常工作，過了這段時間才通知你。留空：不設",
         "安静时间，例如 22:00 08:00。它照常工作，过了这段时间才通知你。留空：不设",
-        "おやすみ時間、例: 22:00 08:00。作業は続き、結果はその後に通知されます。空欄: なし",
+        "おやすみ時間、例：22:00 08:00。作業は続き、結果はその後に通知されます。空欄：なし",
         "방해 금지 시간, 예: 22:00 08:00. 일은 계속하고 결과는 그 뒤에 알립니다. 비우면 없음",
-        "Ruhezeit, zum Beispiel 22:00 08:00. Sie arbeitet weiter, Ergebnisse melden sich danach. Leer: keine",
+        "Ruhezeit, zum Beispiel 22:00 08:00. Es arbeitet weiter, Ergebnisse melden sich danach. Leer: keine",
     ),
     "A new Gems": (
         "新的 Gems",
@@ -258,7 +258,7 @@ WORDS = {
         "它会马上醒来看一圈。这些之后都能改。",
         "すぐに目を覚まして見て回ります。これらは後ですべて変更できます。",
         "바로 깨어나 둘러봅니다. 이 모든 것은 나중에 바꿀 수 있습니다.",
-        "Sie wacht sofort auf und sieht sich um. All das lässt sich später ändern.",
+        "Es wacht sofort auf und sieht sich um. All das lässt sich später ändern.",
     ),
     "Write times as 09:00.": (
         "時間請寫成 09:00。",
@@ -285,7 +285,7 @@ WORDS = {
         "在等你",
         "在等你",
         "あなたを待っています",
-        "당신을 기다리는 중",
+        "답을 기다리는 중",
         "wartet auf dich",
     ),
     "The list of {name}": (

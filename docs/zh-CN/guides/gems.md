@@ -32,14 +32,14 @@ Gems 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server �
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 设置一只 Gems | 侧边栏的 **Gems** 那一行 → **设置一只** | `/gems` 告诉你怎么做 | `kt gems new [name] --for "<what>"` |
-| 看它的日记与清单 | 它那一行 → **日记**、**清单** | | `kt gems diary <name>`、`kt gems work <name>` |
-| 和它聊天 | 它那一行 → **聊天** | | `kt gems open <name>` |
-| 看它最近几天用了多少 | 它那一行，在名字下面：包含它开的会话 | | `kt usage` 看所有会话 |
-| 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | | `kt gems wake <name>`、`kt gems rest <name>` |
-| 改形象、模型、节奏、时间或安静时段 | 它那一行 → **设置** | | `kt gems set <name> <key>=<value>` |
-| 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | | `kt gems connect <name>`、`kt gems chat <name>` |
-| 移除 | 它那一行 → **设置** → **移除** | | `kt gems remove <name>` |
+| 设置一只 Gems | 侧边栏的 **Gems** 那一行 → **设置一只** | `/gems` → **设置一只 Gems** | `kt gems new [name] --for "<what>"` |
+| 看它的日记与清单 | 它那一行 → **日记**、**清单** | `/gems` → 选它 → **日记**、**它的清单** | `kt gems diary <name>`、`kt gems work <name>` |
+| 和它聊天 | 它那一行 → **聊天** | `/gems` → 选它 → **聊天** | `kt gems open <name>` |
+| 看它最近几天用了多少 | 它那一行，在名字下面：包含它开的会话 | `/usage` 看所有会话 | `kt usage` 看所有会话 |
+| 叫醒它，或让它今天休息 | 它那一行 → **现在醒来**、**今天休息** | `/gems` → 选它 → **现在醒来**、**今天休息** | `kt gems wake <name>`、`kt gems rest <name>` |
+| 改形象、模型、节奏、时间或安静时段 | 它那一行 → **设置** | `/gems` → 选它 → **设置** | `kt gems set <name> <key>=<value>` |
+| 从聊天软件联系它 | 它那一行 → **设置** → **聊天软件** | `/gems` → 选它 → **聊天软件** | `kt gems connect <name>`、`kt gems chat <name>` |
+| 移除 | 它那一行 → **设置** → **移除** | `/gems` → 选它 → **请它离开** | `kt gems remove <name>` |
 
 ## 设置一只
 

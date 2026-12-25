@@ -21,13 +21,13 @@ a guide of its own, listed at the end.
 | Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
 | Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |
 | Text size of the chat, the file tree, files, documents, each by itself | Settings → **Appearance** → **Advanced** → **Text size of each place**, or the button at the top of the pane | | |
-| The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | | |
+| The figures that show what a creature is doing, their size in the chat | Settings → **Appearance** → **Pictures of creatures and Gems** | `/look`: the picture of a creature, seen on the Graph page | |
 | Whether creatures hear which file is open | Settings → **Behaviour** → **Tell creatures which file is open** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Appearance** | |
 | How many images of the chat a Codex model gets again | Settings → **Behaviour** → **Advanced** → **How many pictures of a conversation Codex models see** | `ctrl+k` → **Pictures** | |
 | How long KT keeps its log files | Settings → **Files** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
 | See the folders KT uses | Settings → **Files** → **Where things are** | | `kt config path` |
-| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | | |
+| See and delete the files of deleted sessions, and old session files left after an upgrade | Settings → **Files** | `/space` | |
 | See and delete releases and libraries KT itself no longer uses | Settings → **Files** | | |
 | Edit a settings file by hand | Settings → **Files** | | `kt config edit <name>` |
 | See what is open to others or runs without asking | Settings → **Security check** | | |

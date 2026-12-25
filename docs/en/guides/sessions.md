@@ -20,14 +20,14 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
-| Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | | |
+| Find a session by what was said | **History**: a word in the search, a month, a creature, a project; or Ctrl+K | `/resume` | |
 | Search inside one | **History** → **View** → **Find** | | `kt search <session> <words>` |
-| Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher | |
+| Keep one on top, or out of the way | The session's menu (`···` in **History**, a right click in the sidebar, a long press on a phone) → **Pin**, **Hide** | The launcher, or `/sessions` | |
 | Go on from the middle in a new one | The branch button under an answer, in the chat or in **History** → **View** | `/fork` | |
 | Compare two | **History** → **View** → **Diff** | | |
 | Give it to somebody, or keep it as a file | **History** → the session's menu (`···`) → **Export as a session file**, **a web page** or **Markdown** | `/export` | |
 | Open one that somebody gave you | **History** → **Open a session file** | | `kt resume <file>` |
-| Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
+| Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher, or `/sessions` | |
 | Delete several | **History** → **Select several**; on a phone it is in the sheet beside the search | | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |

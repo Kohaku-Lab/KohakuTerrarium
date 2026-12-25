@@ -118,7 +118,7 @@ COMMANDS = {
         "文件 路径 文件夹 磁盘 空间 删除 图片 配置 日志 存储 文件在哪 我的文件 日志文件 备份 ファイル フォルダー 場所 どこ パス ディスク "
         "削除 画像 設定 ログ 容量 バックアップ 保存場所 파일 폴더 위치 어디 경로 디스크 삭제 그림 설정 로그 용량 백업 내 dateien "
         "ordner wo pfad festplatte löschen bilder konfiguration logs speicher "
-        "sicherung meine"
+        "sicherung meine rubbish trash garbage 垃圾 清理 ゴミ 쓰레기 müll"
     ),
     "machines": (
         "site cluster node lab machine worker 機器 電腦 叢集 節點 站點 机器 电脑 集群 节点 站点 マシン "

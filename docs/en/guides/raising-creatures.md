@@ -25,6 +25,10 @@ tool of your own and a package, see [First package in Studio](../tutorials/first
 | Start a session of it | **Run** at the top right |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 
+In [ktui](ktui.md), `/studio` lists your creatures. There you raise one, change one by talking with its
+keeper, try it, rename it, start a session of it, or make one of the creature you are talking with. The
+parts and their files are on the page.
+
 Phones do not have Studio.
 
 ## Say what you want

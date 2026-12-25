@@ -22,8 +22,8 @@ To open this KT in the browser of another computer, with the creatures staying h
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Let other machines join | Settings → **Machines** → **Let other machines join** | | `kt serve start --mode lab-host` on the first machine |
-| Join a machine | Settings → **Machines** → **Copy command** | | `kt lab-client` on the second machine |
+| Let other machines join | Settings → **Machines** → **Let other machines join** | `/machines` | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Machines** → **Copy command** | `/machines` → **add a machine** gives the line for it | `kt lab-client` on the second machine |
 | Start a creature on it | **New session** → **Run on** | | |
 | Add one there to a session | **Add to session** → **Creature** | Graph page → `a` | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
