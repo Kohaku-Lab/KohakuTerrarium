@@ -59,6 +59,7 @@ from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
 from kohakuterrarium.session.machines.holder import TEAM_WAS_KEY
+from kohakuterrarium.session.own.parts import OWN_PARTS, share_seals
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import OWNERS_KEY, add_owners, owners_of
 from kohakuterrarium.session.store.records.guests import places_of
@@ -99,6 +100,7 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
     OWNERS_KEY,
     LEFT_KEY,
     TEAM_WAS_KEY,
+    OWN_PARTS,
 )
 
 # Per source store, the id every copied event has in the new store.
@@ -219,6 +221,7 @@ def merge_session_stores(
         _join_left(new_store, old_stores)
         _join_guests(new_store, old_stores)
         _join_starters(new_store, old_stores)
+        _join_parts(new_store, old_stores)
     except Exception:
         logger.warning("merge: meta write failed", exc_info=True)
     logger.info(
@@ -247,6 +250,12 @@ def _join_guests(store: SessionStore, sources: list[SessionStore]) -> None:
     """Let the agents outside KT find a merged session, also those away just now."""
     for source in sources:
         store.note_guests(source.guests_noted())
+
+
+def _join_parts(store: SessionStore, sources: list[SessionStore]) -> None:
+    """A merged session knows the parts that any of the sessions in it knew."""
+    for source in sources:
+        share_seals(source, store)
 
 
 def _join_starters(store: SessionStore, sources: list[SessionStore]) -> None:
@@ -538,6 +547,7 @@ def apply_merge(
                 _join_owners(kept, old_stores)
                 _join_guests(kept, old_stores)
                 _join_starters(kept, old_stores)
+                _join_parts(kept, old_stores)
             except Exception:
                 logger.warning("merge: meta write failed", exc_info=True)
             kept_owned = keep_gid in owned_source_gids
@@ -779,6 +789,7 @@ def _merge_into_existing_store(
     _join_owners(destination, sources)
     _join_guests(destination, sources)
     _join_starters(destination, [destination, *sources])
+    _join_parts(destination, sources)
     destination.flush()
 
 

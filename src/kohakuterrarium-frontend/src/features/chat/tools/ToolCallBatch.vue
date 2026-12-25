@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0 border border-sapphire/20 dark:border-sapphire/25" :data-calls="tools.map((tc) => tc.id).join('\n')">
     <!-- Header: total + per-tool breakdown + status counters -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="expanded ? t('chat.toolBatchCollapse') : t('chat.toolBatchExpand')" class="flex items-center gap-2 kt-text-caption px-3 py-1.5 cursor-pointer select-none min-w-0 bg-sapphire/8 dark:bg-sapphire/12" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="expanded ? t('chat.toolBatchCollapse') : t('chat.toolBatchExpand')" class="flex items-center gap-2 kt-text-caption px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 cursor-pointer select-none min-w-0 bg-sapphire/8 dark:bg-sapphire/12" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono shrink-0 text-iolite dark:text-iolite-light">
         {{ t("chat.toolBatchHeader", { count: summary.total }) }}

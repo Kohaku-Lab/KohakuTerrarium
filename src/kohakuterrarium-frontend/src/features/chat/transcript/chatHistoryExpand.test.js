@@ -428,6 +428,21 @@ describe("continuous expansion", () => {
     expander.dispose()
   })
 
+  it("mounts one batch between two frames, also when the reader scrolls meanwhile", async () => {
+    const frames = []
+    const expand = vi.fn(() => true)
+    const expander = create({ expand, between: (next) => frames.push(next) })
+    expander.maybeExpandAtTop(400)
+    await flushPromises()
+    expect(expander.maybeExpandAtTop(300)).toBe(false)
+    await flushPromises()
+    expect(expand).toHaveBeenCalledTimes(1)
+    frames.shift()()
+    await flushPromises()
+    expect(expand).toHaveBeenCalledTimes(2)
+    expander.dispose()
+  })
+
   it("loads for a reader who reached the top while a page was being read ahead", async () => {
     let runIdle
     let readAhead

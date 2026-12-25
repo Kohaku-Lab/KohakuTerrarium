@@ -13,7 +13,7 @@
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>
     <span v-if="since" class="shrink-0 kt-text-caption text-warm-500" :class="beside ? 'max-sm:hidden' : ''" data-test="waiting-since">{{ since }}</span>
-    <span class="i-carbon-chevron-right text-warm-400 shrink-0" :class="beside ? 'max-sm:hidden' : ''" />
+    <span v-if="!beside" class="i-carbon-chevron-right text-warm-400 shrink-0" />
   </button>
 </template>
 
@@ -30,9 +30,10 @@ import SinceAsked from "@/features/shell/waiting/SinceAsked.vue"
 import { askOf, deedOf } from "@/features/shell/waiting/approval"
 import { isPatient } from "@/features/questions/model"
 import { askedAt, openCount } from "@/features/shell/waiting/model"
+import { shownWho } from "@/features/shell/waiting/shownWho"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. `now` is what became of its work, see `useSinceAsked`. `beside` leaves room on a phone for a control next to it. */
+/** One waiting question as a row: who asks for what, since when, and the start of it, or its session when only who waits is known; "+2" says how many more the same creature asks. `now` is what became of its work, see `useSinceAsked`. With `beside` a control stands next to it, in the place of the arrow. */
 const props = defineProps({ item: { type: Object, required: true }, session: { type: String, default: "" }, now: { type: Object, default: null }, beside: Boolean })
 const { t } = useI18n()
 const { stoppedLine } = stopWords(t)
@@ -41,7 +42,7 @@ const more = computed(() => openCount([props.item]) - 1)
 const ask = computed(() => askOf(props.item))
 // The title names the file already.
 const named = computed(() => ask.value?.tool && baseName(ask.value.text) === ask.value.text && deedOf(ask.value, t).includes(ask.value.text))
-const line = computed(() => (!named.value && ask.value?.text) || (props.session === props.item.who ? "" : props.session))
+const line = computed(() => (!named.value && ask.value?.text) || (props.session === shownWho(props.item) ? "" : props.session))
 // A command is never taken for one: its beginning is what counts.
 const isPath = computed(() => Boolean(ask.value?.tool && !/\s/.test(line.value) && parseLocalPath(line.value)))
 </script>

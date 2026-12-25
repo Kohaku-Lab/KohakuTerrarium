@@ -652,6 +652,12 @@ html.dark .kt-graph-channel--selected {
     pointer-events: none;
   }
 }
+/* The rows and columns of the bus are not selected before their menu is needed. */
+@media (pointer: coarse) {
+  .kt-bus .kt-graph-more {
+    opacity: 1;
+  }
+}
 .kt-graph-more:hover {
   background: var(--kt-color-warm-200);
   color: var(--kg-ink-iolite);

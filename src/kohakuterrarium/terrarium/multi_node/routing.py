@@ -30,6 +30,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
@@ -271,9 +272,11 @@ async def list_creatures_fanout(
             if config_name:
                 merged_cache.setdefault(config_name, set()).add(identity)
             merged_cache.setdefault(c.creature_id, set()).add(identity)
-    # Preserve the live cache object held by adapters while replacing contents.
-    service._creature_name_cache.clear()
-    service._creature_name_cache.update(merged_cache)
+    # Adapters hold the live cache object, and a thread that reads it never finds it empty.
+    cache = service._creature_name_cache
+    cache.update(merged_cache)
+    for key in cache.keys() - merged_cache.keys():
+        del cache[key]
     if group is not None:
         group.kin.follow()
     messages = getattr(service, "messages", None)
@@ -590,7 +593,7 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
         try:
             async for ev in svc.subscribe(filter):
                 await queue.put(ev)
-        except RequestAbortedError as exc:
+        except (RequestAbortedError, NodeStoppedError) as exc:
             # It is heard again once it is back.
             logger.debug("a machine left before it told of events", error=str(exc))
         except Exception:

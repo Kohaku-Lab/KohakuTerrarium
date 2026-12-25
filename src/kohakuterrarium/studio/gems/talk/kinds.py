@@ -53,7 +53,26 @@ MONTH = {
     (True, True): "About {tokens} tokens and ${usd} a month, by its last days.",
     (True, False): "About {tokens} tokens a month, by its last days.",
 }
+# The same in a list, by whether there is a price.
+A_MONTH = {
+    True: "about {tokens} tokens and ${usd} a month",
+    False: "about {tokens} tokens a month",
+}
 WORDS = {
+    A_MONTH[True]: (
+        "每月約 {tokens} 個 Token、{usd} 美元",
+        "每月约 {tokens} 个 Token、{usd} 美元",
+        "月におよそ {tokens} トークン、{usd} ドル",
+        "한 달에 약 {tokens} 토큰, {usd}달러",
+        "etwa {tokens} Tokens und {usd} $ im Monat",
+    ),
+    A_MONTH[False]: (
+        "每月約 {tokens} 個 Token",
+        "每月约 {tokens} 个 Token",
+        "月におよそ {tokens} トークン",
+        "한 달에 약 {tokens} 토큰",
+        "etwa {tokens} Tokens im Monat",
+    ),
     MONTH[False, True]: (
         "每月約 {tokens} 個 Token、{usd} 美元。這是估計，等它醒過幾次就照實際的算。",
         "每月约 {tokens} 个 Token、{usd} 美元。这是估计，等它醒过几次就按实际的算。",
@@ -337,10 +356,14 @@ def reason(told: dict[str, str], say: Callable[..., str]) -> str:
     return say(known, text=text) if known else text
 
 
-def a_month(told: dict[str, Any], rhythm: str, say: Callable[..., str]) -> str:
-    """What ``rhythm`` uses in a month, from the answer of ``gems.month``."""
+def a_month(
+    told: dict[str, Any], rhythm: str, say: Callable[..., str], short: bool = False
+) -> str:
+    """What ``rhythm`` uses in a month, from the answer of ``gems.month``; ``short``:
+    without how that is known."""
     one = told["rhythms"][rhythm]
-    said = MONTH[told["measured"], one["usd"] is not None]
+    paid = one["usd"] is not None
+    said = A_MONTH[paid] if short else MONTH[told["measured"], paid]
     tokens = one["tokens"]
     for unit, suffix in ((1_000_000, "M"), (1000, "k")):
         if tokens >= unit:

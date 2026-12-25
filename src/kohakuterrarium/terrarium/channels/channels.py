@@ -158,12 +158,16 @@ def _ensure_channel_persistence(
             )
         )
         # Cross-node forwarding (``terrarium.broadcast``): if peers are
-        # subscribed for this (graph, channel), forward the send.  Skip
+        # subscribed for this (graph, channel), or another graph here is a
+        # part of the same team, forward the send.  Skip
         # for messages flagged ``_injected`` — those came FROM a peer
         # via the broadcast adapter; re-forwarding would loop.
         if not getattr(message, "_injected", False):
             broadcast = getattr(live, "_broadcast_adapter", None)
-            if broadcast is not None and broadcast.peers_for(gid, channel_name):
+            if broadcast is not None and (
+                broadcast.peers_for(gid, channel_name)
+                or broadcast.beside(gid, channel_name)
+            ):
                 try:
                     loop = asyncio.get_running_loop()
                     message._forwarding = loop.create_task(

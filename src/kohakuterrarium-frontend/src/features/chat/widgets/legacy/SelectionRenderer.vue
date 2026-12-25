@@ -5,7 +5,7 @@
       <span class="kt-text-body font-medium text-iolite">{{ spec.multi ? t("chat.widget.pickMany") : t("chat.widget.pickOne") }}</span>
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="spec.prompt" class="ui-event-prompt kt-text-body py-2 px-1">{{ spec.prompt }}</div>
+    <div v-if="spec.prompt" class="ui-event-prompt kt-text-body py-2">{{ spec.prompt }}</div>
     <div v-if="!isResolved" class="ui-event-shrinks gap-2">
       <template v-if="spec.multi">
         <el-checkbox-group v-model="multiSelectedValues" class="ui-event-options">
@@ -30,7 +30,7 @@
         <el-button @click="host.send('cancel', {})">{{ t("common.cancel") }}</el-button>
       </div>
     </div>
-    <div v-else-if="repliedSelectionLabel" class="kt-text-body text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ repliedSelectionLabel }}</div>
+    <div v-else-if="repliedSelectionLabel" class="kt-text-body text-warm-500" data-test="ui-event-answer">→ {{ repliedSelectionLabel }}</div>
   </div>
 </template>
 

@@ -86,6 +86,7 @@ import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import SessionViewerPage from "./SessionViewerPage.vue"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { sessionAPI } from "@/platform/api/api"
+import { stubServers } from "@/platform/hosts/testing/fakeServers"
 
 function deferred() {
   let resolve, reject
@@ -206,6 +207,7 @@ it("shows a session that comes back under the name of a tab that found nothing",
 })
 
 it("takes the name another window gives, and closes when that window deletes the session", async () => {
+  stubServers({ "": {} })
   testRoute.params = { name: "s1" }
   sessionAPI.getHistoryIndex.mockResolvedValue({ meta: { name: "Lesson" }, targets: [] })
   const tabs = useTabsStore()

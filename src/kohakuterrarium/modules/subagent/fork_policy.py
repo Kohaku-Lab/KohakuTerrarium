@@ -5,6 +5,7 @@ import inspect
 from copy import deepcopy
 from typing import Any, Callable
 
+from kohakuterrarium.errors import GuardFailedError
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 
@@ -42,16 +43,31 @@ class ForkToolPolicy:
                     raise PluginBlockError(
                         "Inherited fork policy must not rewrite arguments"
                     )
+                self._parent.guards.worked(plugin, tool_name)
             except PluginBlockError:
                 raise
             except Exception as exc:
-                raise PluginBlockError(
-                    f"Inherited fork policy {plugin.name} failed: {exc}"
-                ) from exc
+                raise self._failed(plugin, exc, args, tool_name, kwargs) from exc
         if self._state(self._policies()) != before:
             raise PluginBlockError(
                 "Inherited fork policy changed during approval; retry the tool call"
             )
+
+    def _failed(
+        self,
+        plugin: BasePlugin,
+        error: Exception,
+        args: dict,
+        tool_name: str,
+        kwargs: dict[str, Any],
+    ) -> PluginBlockError:
+        """What refuses a call that ``plugin`` could not check; the user hears of it."""
+        if not plugin.refuses_unchecked:
+            self._parent.hook_failed(plugin, "pre_tool_execute", error)
+            return GuardFailedError(plugin.name, str(error) or type(error).__name__)
+        check = self._hooks.get(id(plugin), (plugin, plugin.pre_tool_execute))[1]
+        again = functools.partial(check, deepcopy(args), tool_name=tool_name, **kwargs)
+        return self._parent.guards.report(plugin, error, tool_name, again)
 
     def _policies(self) -> list[BasePlugin]:
         return [

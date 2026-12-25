@@ -145,7 +145,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/look` | Show a creature with another picture: `{look}`, the id of a look of KT or one of `GET /api/looks`. 400 names those there are. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
-| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason, did not come back; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
+| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. A row of `rows` with `failed`, the reason (`said`: in the languages of the page), did not come back, `title` names its session; one of another machine has `node_id`, the `names` of its creatures and `again_at` as well. |
 | `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
 
 A session is `{"session_id", "name", "creatures", "channels", "created_at",
@@ -165,9 +165,9 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 | `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`, on every machine of the team; one that is away does it when it is back. 409 `name_taken` for a name of another channel or creature. |
 | `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
 | `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
-| `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
+| `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. The others on the channel go on as before; a creature that nothing else holds in the session goes on in one of its own. |
 | `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them, which is called like the receiver's; a name that a person gave goes before one KT made. |
-| `POST {topology}/disconnect` | Cut the connection, with the same body. |
+| `POST {topology}/disconnect` | The receiver no longer hears the sender: the same body. The sender stays on a channel that others listen to. |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use; with `creature` (one of session b) and `direction` (`send` or `listen`) only that creature is put on the channel of session a, and only that way. Without `creature` a creature of each session is connected. Returns `{"session_id", "merged"}`. |
 | `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
 | `DELETE {wiring}/outputs/{edge_id}` | Remove a wire. |
@@ -407,6 +407,9 @@ the call or of the question, at most 200 characters; `args` (`{name, value}` eac
 the file, creature or channel of a call where there is one. It is the oldest open
 question of that creature; `count` is how many it has. A question of a creature whose machine is
 away has that machine in `away_at`; its answer waits here until the machine is back.
+A row that Studio keeps (`kept_by.kind` is `studio`) has `called`, the name to show for who
+speaks there: `{"keeper": "tea-friend"}`. One of a comparison has `generation` as well, the
+generation of the creature that speaks: `{"id", "at", "by", "why", "now"}`.
 
 With `?since=<mark>` the answer is `{"mark", "whole", "rows", "gone"}`: the rows that
 changed since the answer with that `mark`, and the `id` of each that is gone. For an empty
@@ -844,6 +847,12 @@ End the wait of a creature whose model's service does not answer. Body `{"stop":
 how many there are (0: no end) and the sub-agent that waits, or an empty text. `waits_since`
 (or null) and `waited_s` say how much of the turn was no work. The chat socket sends the
 same as a `service_outage` frame, with `null` when the wait is over.
+
+A request that a service has had for 20 seconds without beginning to answer is no such wait. The
+chat socket tells it as a `service_silence` frame, `"silence": [{"service", "waits_since", "how",
+"job"}]`, whenever that list changes, empty once all have an answer; `session_info` carries it too.
+`how` is `silent`, `works` (the service sends signs of life) or `thinks`; `job` is the job id of
+the sub-agent that asks, or an empty text for the creature itself.
 
 ## Gems
 

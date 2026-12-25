@@ -97,6 +97,8 @@ class Opening:
         self._check = check
         self._changed = changed
         self._shared = shared
+        # Whether another program had the address open when somebody looked last.
+        self._was_shared = False
         self._welcomed: list[Audience] = []
         self.gate: EntranceGate | None = None
         self._line: Line | None = None
@@ -183,13 +185,20 @@ class Opening:
 
     async def _look_for_another(self) -> None:
         """Say so when another program starts or stops having the address open."""
-        known = False
         while True:
-            now = await run_in_io_executor(self._shared)
-            if now != known:
-                known = now
-                self._changed()
+            self._note_shared(await run_in_io_executor(self._shared))
             await asyncio.sleep(self._timing.look)
+
+    def is_shared(self) -> bool:
+        """Whether another program has the address open now; who hears it also hears
+        when that is over."""
+        self._note_shared(now := self._shared())
+        return now
+
+    def _note_shared(self, now: bool) -> None:
+        if now != self._was_shared:
+            self._was_shared = now
+            self._changed()
 
     async def _run(self, lock: FileLock | None) -> str:
         """Open the way once; returns why it closed."""

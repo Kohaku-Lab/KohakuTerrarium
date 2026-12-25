@@ -16,6 +16,7 @@ from kohakuterrarium.session.building import (
     fold_in,
     place,
 )
+from kohakuterrarium.session.own.seals import goes_on_as
 from kohakuterrarium.session.pearls.record import is_by_others, is_deletion
 from kohakuterrarium.session.file_note import NOT_IN_BRANCH
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
@@ -72,8 +73,9 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it or who gave it, its team on other machines, what its machine told
-# of it and who hears its channels, who visits it from outside, what it asks the user, and whether it runs.
+# manager of the whole KT started it, whether its clock rests, who gave it, its team on other
+# machines, what its machine told of it and who hears its channels, who visits it from outside,
+# what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -81,6 +83,7 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        "clock_rests",
         GIVEN_KEY,
         "lent_name",
         TEAM_KEY,
@@ -635,6 +638,7 @@ def perform_fork(
         if target.exists():
             raise FileExistsError(target)
         place(building, target)
+    goes_on_as(source.path, target)
 
     # A file of an older format belongs to the KT that wrote it; the child names it.
     version = parent_meta.get("format_version", FORMAT_VERSION)

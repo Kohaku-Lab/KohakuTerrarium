@@ -19,8 +19,25 @@ that on or off, for the whole KT or one creature, and for choosing which tools n
 | Ask, or never ask, in the whole KT | Settings → **Behaviour** → **Ask before changes** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` or `free` |
 | Answer a question | In the chat | `F2` | |
 | Choose what it asks about, how long it waits and where the question appears | Settings → **Behaviour** → **Ask before changes** → **What it asks about, and how** | | |
-| Switch it for one running creature | `/plugin enable permgate` or `disable` in its chat | the same | |
+| Have one creature ask, or let it go ahead | In its chat, beside the model; on a phone in the sheet of the model | `ctrl+k` → **Before … changes something**, `b` on the Graph page, or Settings → **Before changes** | |
 | Fix it in a creature's own config | | | [`permgate`](../reference/builtin-plugins.md#permgate) under `plugins:` |
+
+## One creature
+
+Beside the model of a conversation stands **Asks first** or **Goes ahead**. A click shows whose
+choice that is, and changes it for this creature:
+
+| Choice | What happens |
+|---|---|
+| **Ask me first** | It asks from its next call on, also while the whole KT is set to never ask. |
+| **Go ahead** | It asks no more, and what waits for your answer goes on. |
+| **As in Settings** | Your choice for this creature is gone; it does what Settings says now. |
+
+The others go on as before. The choice stays after a restart, holds for a creature on another
+[machine](laboratory.md) too, and creatures it spawns get it when it asks. **Allow everything,
+never ask again** is newer than any choice before it and ends the asking there as well. A copy
+that you give to somebody, and a session that you import, begins without it.
+`/plugin enable permgate` and `disable` do the same as the first two.
 
 ## When a creature asks
 
@@ -56,10 +73,10 @@ Settings → **Behaviour** → **Ask before changes** is a switch. The first set
 question, with the answers **Yes, ask me first** and **No, never ask**.
 
 - **On** holds for sessions started from then on. A creature that runs already
-  goes on as it began; switch `permgate` on in it, or ask your Gems to.
+  goes on as it began; choose **Ask me first** or **As in Settings** in its chat, or ask your Gems to.
 - **Off**, the same as **Allow everything, never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
   `permgate` too, and lets through what is being asked right now. To be asked again, turn
-  it on, or switch `permgate` on in a creature. Both hold for the creatures
+  it on; to be asked by one creature only, choose that in its chat. Both settings hold for the creatures
   on [other machines](laboratory.md#settings-that-hold-on-every-machine) too, wherever the question came from.
 
 With accounts on, "Allow everything, never ask again" on a question of an ordinary user's creature applies to that

@@ -96,6 +96,8 @@ TEXTS: dict[str, str] = {
     "problem.proxy_sign_in.cause": "KT はこのプロキシを通って {host} に接続します。",
     "problem.proxy_refused.title": "プロキシ {proxy} が KT を通しません",
     "problem.proxy_refused.cause": "止まっているか、{host} を許可していないようです。",
+    "problem.not_allowed.title": "このネットワークは KT を {host} に接続させません",
+    "problem.not_allowed.cause": "代わりに独自のページを返しています。ネットワークの管理者に {address} の許可を頼んでください。",
     "problem.tls.title": "{host} への接続を信頼できません",
     "problem.tls.cause": "会社のネットワークでは、証明書が独自のものに置き換えられることがよくあります。",
     "problem.server_down.title": "{host} から応答がありません",

@@ -2,10 +2,12 @@
 
 import json
 import unicodedata
+from collections.abc import Callable
 from textwrap import indent
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import SUBJECT_ARGS
+from kohakuterrarium.utils.language import english
 
 # The most of one value that a question carries, in UTF-8 bytes.
 MAX_VALUE_BYTES = 64 * 1024
@@ -37,17 +39,20 @@ def shown_args(args: dict[str, Any], within: bool = False) -> list[dict[str, Any
     return shown
 
 
-def describe_args(shown: list[dict[str, Any]]) -> str:
+def describe_args(
+    shown: list[dict[str, Any]], say: Callable[..., str] = english
+) -> str:
     """The arguments from :func:`shown_args`, one ``name: value`` entry per line.
 
     Values of several lines are indented under their name; one that was cut
-    ends with a line that says so.
+    ends with a line that says so, in the language of ``say``.
     """
     entries = []
     for arg in shown:
         text = arg["value"]
         if "size" in arg:
-            text += f"\n[cut: {_kb(MAX_VALUE_BYTES)} of {_kb(arg['size'])} KB shown]"
+            part, size = _kb(MAX_VALUE_BYTES), _kb(arg["size"])
+            text += "\n" + say("[cut: {part} of {size} KB shown]", part=part, size=size)
         entries.append(_entry(arg["name"], text))
     return "\n".join(entries)
 

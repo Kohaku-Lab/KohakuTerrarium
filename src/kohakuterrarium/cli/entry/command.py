@@ -91,6 +91,7 @@ def resume_command(args: argparse.Namespace) -> int:
             llm=args.llm,
             log_stderr=args.log_stderr,
             missing_images=args.missing_images,
+            all_parts=args.all_parts,
             here=args.here,
             task=task,
         )

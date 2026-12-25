@@ -17,6 +17,7 @@ import {
   openWorkspace,
   useLeaving,
 } from "@/features/shell/rail/useOpenStudio"
+import { alsoHandOver } from "@/features/shell/store/lastRun"
 import { registerTabKind } from "@/features/shell/tabs/store/tabKindRegistry"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
@@ -101,5 +102,8 @@ export function registerBuiltinTabKinds() {
     openCreature: openCreatureInStudio,
     ...useLeaving(),
   })
+  alsoHandOver(async (from, to) =>
+    (await import("@/features/session/chat/drafts")).moveDrafts(from, to),
+  )
   registerTabKind({ kind: "symbiont", component: SymbiontTab })
 }

@@ -22,7 +22,7 @@ from kohakuterrarium.studio.node.sessions.handles import (
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
 from kohakuterrarium.terrarium.graph.topology import successor
-from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory, rested
 from kohakuterrarium.terrarium.service.node.calls import hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -134,18 +134,35 @@ def session_here(service: Any, session_id: str) -> Session:
     if facts is None:
         raise KeyError(f"session {session_id!r} not found")
     # Callers change what they get; the report stays as it came.
-    return Session(**copy.deepcopy(dict(facts["session"])))
+    session = Session(**copy.deepcopy(dict(facts["session"])))
+    if not directory_of(service).is_current:
+        for status in session.creatures:
+            status |= {"turn": rested(status.get("turn")), "is_processing": False}
+    return session
 
 
-def listings_here(service: Any) -> list[SessionListing]:
-    """One listing per session on this computer."""
+def listings_here(service: Any) -> tuple[list[SessionListing], set[str]]:
+    """One listing per session on this computer, and which are still being resumed.
+
+    Both are of one moment: a listing without its creatures is never told as whole.
+    """
     if (directory := directory_of(service)) is not None:
-        return [
-            SessionListing(**graph.facts["listing"])
-            for graph in directory.graphs.values()
-        ]
+        told = [graph.facts for graph in list(directory.graphs.values())]
+        listings = [SessionListing(**facts["listing"]) for facts in told]
+        coming = [bool(facts.get("coming")) for facts in told]
+        return listings, {
+            one.session_id for one, comes in zip(listings, coming) if comes
+        }
     here = local_service(service)
-    return [] if here is None else session_listings(here.engine)
+    if here is None:
+        return [], set()
+    engine = here.engine
+    # Another thread goes on with the resume meanwhile.
+    ids = [graph.graph_id for graph in engine.list_graphs()]
+    before = {sid for sid in ids if is_coming(engine, sid)}
+    listings = session_listings(engine)
+    after = {one.session_id for one in listings if is_coming(engine, one.session_id)}
+    return listings, before | after
 
 
 def sessions_here(service: Any, session_ids: Collection[str]) -> list[str]:

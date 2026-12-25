@@ -113,7 +113,7 @@ class TestManifestUrl:
             feed=_s.FeedConfig(kind="github_releases", repo="a/b"),
             channel="stable",
         )
-        url = _f._channel_manifest_url(s)
+        url = _f.manifest_url(s)
         assert (
             url
             == "https://github.com/a/b/releases/download/manifests-stable/stable.json"
@@ -124,7 +124,7 @@ class TestManifestUrl:
             feed=_s.FeedConfig(kind="custom", url="https://m.example/kt"),
             channel="nightly",
         )
-        url = _f._channel_manifest_url(s)
+        url = _f.manifest_url(s)
         assert url == "https://m.example/kt/nightly.json"
 
 

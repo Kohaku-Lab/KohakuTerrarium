@@ -4,6 +4,7 @@
     <div class="kt-pane shrink-0" data-region><SessionBar @stop="$emit('stop')" /></div>
     <MachineNotice v-if="machine" strip :machine="machine" :session-name="sessionName" />
     <SplitNotice />
+    <StandingNotes />
     <ConfigNotes />
     <div class="flex-1 min-h-0 relative overflow-hidden" data-region>
       <KeepAlive :include="kept">
@@ -22,6 +23,7 @@ import { provideContinueApart } from "@/features/history/apart/useContinueApart"
 import SessionBar from "@/features/session/bar/SessionBar.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import SplitNotice from "@/features/session/SplitNotice.vue"
+import StandingNotes from "@/features/session/StandingNotes.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { provideSessionQuestions } from "@/features/session/model/questions"

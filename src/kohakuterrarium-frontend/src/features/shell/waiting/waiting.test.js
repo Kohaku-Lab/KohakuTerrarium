@@ -215,6 +215,32 @@ describe("what waits", () => {
     ])
   })
 
+  it("names the creature that Studio makes, and still knows who asks", () => {
+    const asks = [{ creature: "keeper", tool: "", text: "Which tea?" }]
+    const [item] = waitingItems({
+      targets: [],
+      rows: [{ ...row("g3", ["keeper"]), asks, called: { keeper: "tea-friend" } }],
+      chatOf,
+    })
+    expect(item.who).toBe("keeper")
+    expect(waitLine(item, "", (key) => key)).toBe("tea-friend · Which tea?")
+    expect(waitLine(item, "tea-friend", (key) => key)).toBe("Which tea?")
+  })
+
+  it("says which generation asks when two of one creature are compared", () => {
+    const at = new Date().toISOString()
+    const side = (id, now) => ({
+      ...row(id, ["tea-friend"]),
+      asks: [{ creature: "tea-friend", tool: "", text: "How strong?" }],
+      called: { "tea-friend": "tea-friend" },
+      generation: { id, at, by: "keeper", why: "Rather a fish", now },
+    })
+    const items = waitingItems({ targets: [], rows: [side("g4", true), side("g5", false)], chatOf })
+    const lines = items.map((item) => waitLine(item, "", (key) => key))
+    expect(lines).toContain("tea-friend · raise.compare.now · Rather a fish · How strong?")
+    expect(new Set(lines).size).toBe(2)
+  })
+
   it("has the newest first of those nobody stands still for", () => {
     const asked = (id, at) => ({ creature: "solo", id, text: id, asked_at: at })
     const waits = { creature: "lead", tool: "", text: "held" }

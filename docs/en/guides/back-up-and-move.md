@@ -85,6 +85,8 @@ On the same computer, a backup may hold `runtime/` as well. Stop KT, move the pr
 KT may not read the sessions of a newer one, so install the version you had, or a newer one.
 
 One session alone can be copied too: [Copying or archiving sessions](sessions.md#copying-or-archiving-sessions).
+On another computer it is [a session from elsewhere](sessions.md#a-session-from-elsewhere): one press uses the tools, programs and folders it names. With the whole `~/.kohakuterrarium`
+moved, nothing is asked.
 
 ## See also
 

@@ -146,6 +146,8 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
+如果這個外掛曾經限制生物，就把有限制作用的選項寫在 `limits` 下，並寫上現在由哪個 `外掛.選項` 負責，沒有就留空：`limits: {max_flies: feeder.flies}`。選項分幾級時，也寫上真正有作用的那一級：`budget.turn_budget.hard`。在設定檔、存下的工作階段或「設定」的預設值裡設過它的人，會最先讀到這個上限已經無效，直到在新的地方設好為止。
+
 套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
 
 ```yaml
@@ -301,6 +303,15 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external` (或 `none`) 表示後端自行處理登入：
   KohakuTerrarium 不會為它索取、儲存或檢查 API 金鑰，`kt login <name>`
   只會印出提示。
+- 20 秒都沒有回答時，聊天會說明對服務所知的情形。供應商可以在 `_stream_chat` 裡告知；沒有告知時，時間從呼叫開始算：
+
+  ```python
+  from kohakuterrarium.llm.stream.signs import Sign, tell_sign
+
+  tell_sign(Sign.SENT)    # 服務收到了請求
+  tell_sign(Sign.WORKS)   # 有動靜
+  tell_sign(Sign.THINKS)  # 模型在思考
+  ```
 - 錯誤可以用屬性 `refusal`（一個字典）說明自己是什麼。聊天、終端機和首次設定就會用使用者的語言顯示標題和處理辦法：
 
   ```python

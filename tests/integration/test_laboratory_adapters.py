@@ -2259,6 +2259,8 @@ class TestWorkerSessionResume:
 
         await cluster.stop_worker("w1")
         await wait_until(lambda: "w1" not in service.connected_nodes())
+        # The sessions wait for the user here, instead of coming back by themselves.
+        monkeypatch.setenv("KT_AUTO_RESUME", "0")
         for name in ("w1", "w3"):
             await cluster.start_worker(name)
         await service.list_creatures()
@@ -2273,6 +2275,7 @@ class TestWorkerSessionResume:
                     f"/sessions/{one}/resume", json={"on_node": node}
                 )
                 assert resumed.status_code == 200, resumed.text
+        monkeypatch.delenv("KT_AUTO_RESUME")
         assert cluster_groups(service) == team
         there = workers["w3"][1].get_creature(bravo)
 

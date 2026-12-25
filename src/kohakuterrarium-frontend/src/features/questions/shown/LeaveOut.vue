@@ -1,18 +1,17 @@
 <template>
-  <button type="button" class="kt-leave-out kt-tap-around" :class="out ? 'is-out' : ''" :aria-pressed="out" :aria-label="`${t('question.leaveOut')}: ${place}`" :data-test="`question-leave-${place}`" @click="toggleRemark(version, remark)"><span v-if="out" class="i-carbon-subtract-alt" />{{ t(out ? "question.leftOut" : "question.leaveOut") }}</button>
+  <button type="button" class="kt-leave-out kt-tap-around" :class="out ? 'is-out' : ''" :aria-pressed="out" :aria-label="`${t('question.leaveOut')}: ${place}`" :data-test="`question-leave-${place}`" @click="toggleLeftOut(version, place, t('question.leaveThisOut'))"><span v-if="out" class="i-carbon-subtract-alt" />{{ t(out ? "question.leftOut" : "question.leaveOut") }}</button>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
-import { hasRemark, toggleRemark } from "@/features/questions/remarks"
+import { isLeftOut, toggleLeftOut } from "@/features/questions/remarks"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Says that a yes to the question `version` shall not take the part `place`: a remark like any other. */
 const props = defineProps({ version: { type: String, required: true }, place: { type: String, required: true } })
 const { t } = useI18n()
-const remark = computed(() => ({ place: props.place, text: t("question.leaveThisOut") }))
-const out = computed(() => hasRemark(props.version, remark.value))
+const out = computed(() => isLeftOut(props.version, props.place))
 </script>
 
 <style scoped>

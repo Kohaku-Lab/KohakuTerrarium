@@ -1,12 +1,16 @@
 <template>
-  <div class="pb-1 flex-1 flex flex-col" data-test="rail-projects" @dragenter="dragEnterRoot" @dragover="dragOverRoot" @drop="dropOnRoot">
-    <div role="group" :aria-label="t('lab.rail.projects.title')" class="shrink-0 flex items-center gap-1 px-3 py-1">
+  <div class="kt-tap pb-1 flex-1 flex flex-col" data-test="rail-projects" @dragenter="dragEnterRoot" @dragover="dragOverRoot" @drop="dropOnRoot">
+    <div role="group" :aria-label="t('lab.rail.projects.title')" class="shrink-0 flex items-center gap-1 [@media(pointer:coarse)]:gap-0 px-3 py-1 [@media(pointer:coarse)]:py-0">
       <span class="flex-1 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-500 font-medium">{{ t("lab.rail.projects.title") }}</span>
       <button type="button" class="w-5 h-5 flex items-center justify-center rounded hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="projects.includeHidden ? 'text-iolite' : 'text-warm-500'" :aria-pressed="projects.includeHidden" :title="projects.includeHidden ? t('lab.rail.projects.hideHidden') : t('lab.rail.projects.showHidden')" data-test="projects-show-hidden" @click="projects.setIncludeHidden(!projects.includeHidden)"><span :class="projects.includeHidden ? 'i-carbon-view' : 'i-carbon-view-off'" /></button>
-      <button type="button" class="-mr-1 w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('lab.rail.projects.add')" data-test="projects-add" @click="pickerOpen = true"><span class="i-carbon-add" /></button>
+      <button type="button" class="-mr-1 [@media(pointer:coarse)]:-mr-3 w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('lab.rail.projects.add')" data-test="projects-add" @click="pickerOpen = true"><span class="i-carbon-add" /></button>
     </div>
 
-    <p v-if="reading.counting.value" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-warm-600 dark:text-warm-400 italic tabular-nums" data-test="projects-reading">{{ reading.line.value }}</p>
+    <p v-if="reading.counting.value" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-warm-600 dark:text-warm-400 tabular-nums" data-test="projects-reading">{{ reading.line.value }}</p>
+    <LoadingLine v-else-if="!projects.loaded && !projects.error" class="shrink-0 px-3 py-1.5" />
+    <p v-else-if="!projects.loaded" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption text-coral" role="alert" data-test="projects-error">
+      {{ projects.error }} <button type="button" class="border-none bg-transparent p-0 text-inherit underline" @click="projects.load({ force: true })">{{ t("common.retry") }}</button>
+    </p>
     <div v-if="empty" class="shrink-0 px-3 py-1.5 flex flex-col items-start gap-1" data-test="projects-empty">
       <span class="kt-text-caption text-warm-600 dark:text-warm-400 italic">{{ t("lab.rail.projects.empty") }}</span>
       <button type="button" class="kt-text-body text-iolite hover:underline flex items-center gap-1" data-test="projects-empty-add" @click="pickerOpen = true"><span class="i-carbon-folder-add" />{{ t("lab.rail.projects.add") }}</button>
@@ -28,12 +32,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { DirectoryPicker } from "@/design/dialog/laterDialogs"
+import LoadingLine from "@/design/text/LoadingLine.vue"
 import { useIndexReading } from "@/features/history/list/useIndexReading"
 import RailProjectRow from "@/features/shell/rail/RailProjectRow.vue"
 import { projectRowsFromCache, sessionOrderAtDrop, sessionSavedName } from "@/features/shell/rail/projectSessions"
 import { useShownMarks } from "@/features/shell/rail/useShownMarks"
 import NewSession from "@/features/shell/newSession/NewSession.vue"
-import { FolderSheet } from "@/features/shell/newSession/lazySheets"
+import { FolderSheet } from "@/features/shell/newSession/laterFolderSheet"
 import { useDensity } from "@/platform/device/useDensity"
 import { useOnce } from "@/design/dom/useOnce"
 import { useClusterStore } from "@/features/cluster/store/cluster"

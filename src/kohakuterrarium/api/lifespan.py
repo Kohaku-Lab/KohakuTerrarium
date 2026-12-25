@@ -18,6 +18,7 @@ from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.packages.libraries.state import is_wanting
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.session.own.seals import look_first
 from kohakuterrarium.studio.persistence.kept_aside import bring_back_kept
 from kohakuterrarium.studio.persistence.moved import follow_home
 from kohakuterrarium.studio.persistence.session_index import (
@@ -87,6 +88,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         await asyncio.to_thread(bring_back_kept)
     except Exception:
         logger.exception("what was kept aside of sessions was not looked at")
+    # The sessions that are here now are those of this KT.
+    await asyncio.to_thread(look_first)
     parts.stops_with("session index", _read_index(Path(_session_dir())))
     words = SaidReader(lambda: _is_busy(app))
     words.start()

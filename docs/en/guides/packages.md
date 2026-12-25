@@ -150,6 +150,12 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
+If the plugin held a creature back, name the options that did under `limits`, each with
+the `plugin.option` that does so now, or with nothing: `limits: {max_flies: feeder.flies}`.
+For an option with steps, name the step that holds too: `budget.turn_budget.hard`.
+Who has set one of them, in a config, in a saved session or as a default in Settings, reads
+first of all that this limit does not hold any more, until it is set at its new place.
+
 Under `description_i18n` a `description`, of the package or of one entry, is said in other
 languages; the page and `kt-ui` show the one of the user:
 
@@ -341,6 +347,17 @@ class MyProvider(BaseLLMProvider):
 - `credentials: external` (or `none`) means the backend handles its own
   sign-in: KohakuTerrarium never asks for, stores or checks an API key for
   it, and `kt login <name>` only prints a notice.
+- While nothing has been answered for 20 seconds, the chat says what is known of the
+  service. A provider may tell it from inside `_stream_chat`; without it the time
+  counts from the call:
+
+  ```python
+  from kohakuterrarium.llm.stream.signs import Sign, tell_sign
+
+  tell_sign(Sign.SENT)    # the service has the request
+  tell_sign(Sign.WORKS)   # a sign of life
+  tell_sign(Sign.THINKS)  # the model thinks
+  ```
 - An error may say what it is in an attribute `refusal`, a dict. The chat, the
   terminal and the first run then show a heading and what helps, in the
   language of the user:

@@ -1,5 +1,6 @@
 import { nextTick } from "vue"
 import { indexOfSemanticKey, semanticKey } from "./chatRenderWindow"
+import { notWhenIdle, whenIdle } from "./idle"
 import { cssZoom } from "@/platform/textSize/cssZoom"
 
 // Distance (px) from the top of the viewport at which continuous
@@ -66,21 +67,6 @@ export function restoreSemanticAnchor(getViewportEl, getMessages, anchor) {
   el.scrollTop += moved / cssZoom(el)
 }
 
-function defaultScheduleIdle(callback) {
-  if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
-    return window.requestIdleCallback(callback, { timeout: 400 })
-  }
-  return setTimeout(callback, 120)
-}
-
-function defaultCancelIdle(handle) {
-  if (typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
-    window.cancelIdleCallback(handle)
-  } else {
-    clearTimeout(handle)
-  }
-}
-
 // Batches in a row that may add nothing visible before the reader must scroll again.
 const MAX_EMPTY_BATCHES = 8
 
@@ -118,14 +104,16 @@ export function createChatHistoryExpander({
   restoreAnchor = (anchor) => restoreSemanticAnchor(getViewportEl, getMessages, anchor),
   onBusy,
   onError,
-  autoStep = CHAT_HISTORY_AUTO_STEP,
+  autoStep = () => CHAT_HISTORY_AUTO_STEP,
   manualStep = CHAT_HISTORY_MANUAL_STEP,
-  scheduleIdle = defaultScheduleIdle,
-  cancelIdle = defaultCancelIdle,
+  scheduleIdle = whenIdle,
+  cancelIdle = notWhenIdle,
 }) {
   let idleHandle = null
   let emptyBatches = 0
   let expanding = false
+  // The next batch is waited for already, so a scroll before it asks for none.
+  let nextComes = false
   let disposed = false
   let fillState = null
   let fillHandle = null
@@ -258,7 +246,8 @@ export function createChatHistoryExpander({
   }
 
   function maybeExpandAtTop(scrollTop) {
-    if (disposed || expanding || !canExpand() || scrollTop > topDistance()) return false
+    if (disposed || expanding || nextComes || !canExpand() || scrollTop > topDistance())
+      return false
     cancelInitialFill()
     // The interactive step mounts the batch a pending lookahead was going
     // to pre-mount, so supersede it: keeps at most one batch ahead of the
@@ -266,7 +255,7 @@ export function createChatHistoryExpander({
     // stale expansion mid-gesture.
     cancelIdleExpand()
     const context = getContext?.()
-    runExpand(autoStep).then((outcome) => {
+    runExpand(autoStep()).then((outcome) => {
       // A scope switch or disposal during the in-flight expansion
       // invalidates the continuation: never re-arm the lookahead for a
       // scope the user did not scroll in.
@@ -277,7 +266,9 @@ export function createChatHistoryExpander({
       if (continuous) {
         if (outcome === true || outcome === EMPTY_BATCH) {
           refusedRetries = 0
+          nextComes = true
           between(() => {
+            nextComes = false
             if (disposed || (getContext && getContext() !== context)) return
             const now = getViewportEl()?.scrollTop
             if (typeof now !== "number" || !maybeExpandAtTop(now)) scheduleIdleExpand()
@@ -316,7 +307,7 @@ export function createChatHistoryExpander({
     idleHandle = scheduleIdle(() => {
       idleHandle = null
       if (disposed || !canExpand()) return
-      runExpand(autoStep, { idle: true }).then(() => {
+      runExpand(autoStep(), { idle: true }).then(() => {
         // A scroll during the read was refused, and at the very top no other event follows it.
         const top = continuous ? getViewportEl()?.scrollTop : null
         if (typeof top === "number") maybeExpandAtTop(top)
