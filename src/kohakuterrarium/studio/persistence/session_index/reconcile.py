@@ -421,7 +421,7 @@ def _reconcile(
     if on_read is not None:
         on_read(0, len(to_read))
     known = (lambda name: None) if full else index.stored_row
-    paths = [found.path for found in to_read]
+    paths, taken_in = [found.path for found in to_read], 0
     with closing(_entries_of(paths, workers, known)) as entries:
         for done, (path, entry) in enumerate(zip(paths, entries), 1):
             if entry is None:
@@ -429,12 +429,16 @@ def _reconcile(
             else:
                 entry = entry.with_known(index.get(entry.filename))
                 index._upsert_if_unchanged(entry, revision)
+                taken_in += 1
             if on_read is not None:
                 on_read(done, len(to_read))
             if ended := index._ending.is_set():
                 break
 
-    if not ended and (to_read or gone or index.meta_get("last_reconcile_at") is None):
+    # A pass that only met what it cannot read writes nothing: the lists would take
+    # that for news and ask at once for the next one.
+    is_news = taken_in or gone or index.meta_get("last_reconcile_at") is None
+    if is_news and not ended:
         index.meta_put("last_reconcile_at", time.time())
     elapsed = (time.monotonic() - started) * 1000.0
     report = ReconcileReport(

@@ -155,12 +155,15 @@ def test_a_session_that_another_program_holds_is_told_as_not_judged_yet(
 
     monkeypatch.setattr(reconcile, "SessionReadView", open_if_free)
     try:
-        seen = []
-        for held in (True, False):
+        seen, passes = [], []
+        for held in (True, True, True, False):
             with reading() as this:
                 refresh.reconcile_guarded(tmp_path, index, full_rescan=False)
             seen.append((this.again_at < math.inf, index.count()))
-        assert seen == [(True, 0), (False, 1)]
+            passes.append(index.meta_get("last_reconcile_at"))
+        assert seen == [(True, 0)] * 3 + [(False, 1)]
+        # What finds nothing new writes nothing: a write is news for the lists.
+        assert passes[0] == passes[1] == passes[2] != passes[3]
     finally:
         index.close()
 
