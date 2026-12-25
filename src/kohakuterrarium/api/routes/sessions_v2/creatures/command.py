@@ -10,18 +10,22 @@ from kohakuterrarium.api.routes.persistence.saved_parts import parts_or_404
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import SlashCommand
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.studio.sessions.cluster.fork_command import (
-    fork_by_command,
-    is_on_machines,
-)
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.record import teams_saved
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     machine_of,
     resolve_creature_id,
+)
+
+fork_by_command = deferred(
+    "kohakuterrarium.studio.sessions.cluster.fork_command:fork_by_command"
+)
+is_on_machines = deferred(
+    "kohakuterrarium.studio.sessions.cluster.fork_command:is_on_machines"
 )
 
 router = Router()

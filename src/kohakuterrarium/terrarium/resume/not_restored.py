@@ -4,9 +4,11 @@ import warnings
 from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.builtins.command_words.standing import part_line
 from kohakuterrarium.core.agent.left_out import parts_left_out
 from kohakuterrarium.terrarium.graph.manifest import ManifestCreature
+from kohakuterrarium.utils.deferred import deferred
+
+part_line = deferred("kohakuterrarium.builtins.command_words.standing:part_line")
 
 # The label of a creature whose config an earlier KT did not save.
 CONFIG = "config"

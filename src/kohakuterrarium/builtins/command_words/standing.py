@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
-from kohakuterrarium.core.agent.standing import GUARD, LEFT_OUT
+from kohakuterrarium.session.file_note import GUARD, LEFT_OUT
 
 UNLOCK = "KT_SANDBOX_ALLOW_UNLOCK=1"
 
