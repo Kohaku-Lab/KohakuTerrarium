@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError, ResponseStreamError
+from kohakuterrarium.launcher.outside.told import way_of
 from kohakuterrarium.llm.recovery.errors import (
     NO_CREDIT,
     SPENT,
@@ -138,6 +139,8 @@ def passing_fault(exc: BaseException, now: float | None = None) -> PassingFault 
         if exc.code != "response_failed" or exc.__cause__ is None:
             return PassingFault()
         exc = exc.__cause__
+    if (way := way_of(exc)) and way.stays:
+        return None
     said = _said(exc)
     if any(word in said for word in NO_CREDIT):
         return None

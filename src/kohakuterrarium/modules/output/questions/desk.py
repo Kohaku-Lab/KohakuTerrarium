@@ -351,15 +351,15 @@ class QuestionDesk:
         return self._widgets.submit_legacy_reply(said)[0]
 
     def note_message(self) -> None:
-        """Beside a message of the user, name the one question it may answer.
+        """Beside a message of the user, name the open questions it may answer.
 
         A creature reads it once, as long as its context still has it.
         """
         found = self.open()
-        if len(found) != 1:
+        if not found:
             return
-        question = found[0]
-        text = may_answer_hint(named(question.id, question.spec), self.closes_with)
+        asked = [named(one.id, one.spec) for one in found]
+        text = may_answer_hint(asked, self.closes_with)
         messages = self._agent.controller.conversation.get_messages()
         if self.outside or not still_holds(messages, SOURCE, text):
             self._agent.add_slip(text, source=SOURCE, key=_OPEN)

@@ -38,6 +38,7 @@ from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
     sweep_partials,
 )
+from kohakuterrarium.terrarium.session.joined_name import write_name
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.precopy import close_retired, drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
@@ -80,6 +81,7 @@ def mint_store(
     agents: list[str] | None = None,
     session_id: str | None = None,
     pwd: str | None = None,
+    name: str = "",
 ) -> SessionStore:
     """Create a :class:`SessionStore` with validated meta for ``graph_id``.
 
@@ -90,7 +92,7 @@ def mint_store(
 
     ``session_id`` / ``pwd`` default to the graph id and the engine's
     working dir; Studio overrides them to keep its historical meta
-    shape.
+    shape. ``name`` is what a fresh session is called.
     """
     if path is None:
         directory = default_session_dir(engine)
@@ -119,6 +121,8 @@ def mint_store(
                 agents=list(agents or []),
                 config_snapshot=config_snapshot,
             )
+            if name:
+                write_name(store.meta, name, chosen=False)
         elif agents:
             register_agents_in_meta(store, agents)
     except BaseException:
@@ -445,6 +449,7 @@ async def mint_for_recipe(
     *,
     recipe: Any,
     session: SessionArg = None,
+    name: str = "",
 ) -> MintedSession | None:
     """:func:`mint_for_new_creature` for the one store a recipe's graph gets."""
     if session is False or isinstance(session, SessionStore):
@@ -460,6 +465,7 @@ async def mint_for_recipe(
         config_type="terrarium",
         config_path=str(recipe) if isinstance(recipe, (str, Path)) else "",
         agents=_graph_names(engine, graph_id),
+        name=name,
     )
 
 

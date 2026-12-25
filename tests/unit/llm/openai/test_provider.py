@@ -260,7 +260,7 @@ class TestOversizeRejection:
 async def test_how_long_a_reply_may_stay_silent(settings, seconds):
     async with connected(**settings) as (provider, requests):
         assert await turn(provider, True) == "ok"
-    assert set(requests[0].extensions["timeout"].values()) == {seconds}
+    assert requests[0].extensions["timeout"]["read"] == seconds
 
 
 class TestOpenAIRetries:

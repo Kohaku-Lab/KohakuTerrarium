@@ -74,7 +74,7 @@ def internet(tmp_path, monkeypatch):
         marketplace.httpx,
         "AsyncClient",
         lambda **options: client(
-            transport=httpx.MockTransport(internet.answer), **options
+            **options | {"transport": httpx.MockTransport(internet.answer)}
         ),
     )
     _runs(monkeypatch, "1.5.0")

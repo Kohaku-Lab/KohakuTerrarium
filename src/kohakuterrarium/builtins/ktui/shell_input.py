@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.user_command import UserCommand
 from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     inject_typed,
@@ -177,7 +178,7 @@ class ShellInput:
         if busy:
             if now:
                 target.agent.interrupt(send_now=pending_id)
-            target.view.queue(pending_id, text)
+            target.view.queue(pending_id, text, len(carried(content).get("files", ())))
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
         waits = True

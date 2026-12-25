@@ -9,6 +9,7 @@ from PIL import Image
 from kohakuterrarium.builtins.ktui import attach
 from kohakuterrarium.builtins.ktui.dropped import dropped_images
 from kohakuterrarium.builtins.ktui.remote_files import RemoteFiles
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.core.pointing import is_pointing, pointing_text
 
 
@@ -27,10 +28,11 @@ class Screen:
         self.chrome = SimpleNamespace(channel=None)
         self.palette = SimpleNamespace(close=lambda: None)
         self.messages = SimpleNamespace(editing=None)
+        self.keys = SimpleNamespace(refresh=lambda: None)
         self.focus_id = "ann"
         self.focused = SimpleNamespace(
             agent=SimpleNamespace(workspace=SimpleNamespace(get=lambda: str(root))),
-            view=SimpleNamespace(usage=SimpleNamespace(given=given)),
+            view=SimpleNamespace(usage=Usage(given=given)),
         )
 
     def _update(self, **changes):

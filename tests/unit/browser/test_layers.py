@@ -66,6 +66,7 @@ RUNTIME = {
 AGENT_FACING = {
     "actions",
     "actions.cover",
+    "actions.effect",
     "actions.find",
     "actions.kinds",
     "actions.parse",

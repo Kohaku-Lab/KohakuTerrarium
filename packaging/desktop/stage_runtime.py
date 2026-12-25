@@ -36,8 +36,8 @@ RUNTIME_PIN = HERE / "python-runtime.json"
 TAURI_CONF = HERE / "src-tauri" / "tauri.conf.json"
 
 BOOTSTRAP_DEPENDENCIES = (
-    *("zstandard", "packaging"),
-    "truststore; sys_platform == 'win32'",
+    *("zstandard", "packaging", "PySocks"),
+    "truststore; sys_platform != 'linux'",
 )
 LAUNCHER_EXCLUDED = frozenset({"android.py"})
 RELEASE_GLOB = "kohakuterrarium-*-py{python}.tar.*"

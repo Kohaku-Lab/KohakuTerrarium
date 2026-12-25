@@ -245,7 +245,7 @@ async def test_the_list_of_qwen_is_that_of_its_region():
         ("deepseek", [], "invalid model list"),
         ("deepseek", {}, "invalid model list"),
         ("deepseek", {"data": [{}]}, "without an ID"),
-        ("deepseek", httpx.ConnectError("private address"), "Could not reach"),
+        ("deepseek", httpx.ConnectError("no route"), "cannot be reached"),
         ("local", 404, "does not expose a model list"),
         (
             "anthropic",

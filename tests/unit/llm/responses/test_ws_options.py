@@ -57,6 +57,13 @@ async def test_invalid_options_fail_during_provider_construction(
         await provider.close()
 
 
+def _sent(client):
+    """The options of a socket without the way of this computer to the service."""
+    options = dict(client.connect_kwargs["websocket_connection_options"])
+    assert options.pop("proxy") is None and options.pop("ssl").check_hostname
+    return options
+
+
 CHOSEN = {
     "max_size": 2 * 1024 * 1024,
     "max_queue": 1,
@@ -74,11 +81,11 @@ DEFAULT = {"max_size": None, "compression": "deflate"}
 @pytest.mark.parametrize(
     ("options", "timeout", "used"),
     [
-        (None, {}, {**DEFAULT, "open_timeout": 300.0, "ping_timeout": 300.0}),
+        (None, {}, {**DEFAULT, "open_timeout": 20.0, "ping_timeout": 300.0}),
         (
             {"ping_timeout": None},
             {"timeout": 37},
-            {**DEFAULT, "open_timeout": 37.0, "ping_timeout": None},
+            {**DEFAULT, "open_timeout": 20.0, "ping_timeout": None},
         ),
         (CHOSEN, {"timeout": 37}, CHOSEN),
         (NO_LIMITS, {"timeout": 37}, NO_LIMITS),
@@ -97,13 +104,13 @@ async def test_what_is_set_goes_before_the_time_limit_of_the_provider(
     )
     client, _ = over_ws(provider, [completed()], [completed()])
     await turn(provider)
-    assert client.connect_kwargs["websocket_connection_options"] == used
+    assert _sent(client) == used
     # Neither the socket nor whoever gave the settings can change them later.
     client.connect_kwargs["websocket_connection_options"]["max_size"] = 1
     if given:
         given["max_size"] = False
     await turn(provider.with_model("other"))
-    assert client.connect_kwargs["websocket_connection_options"] == used
+    assert _sent(client) == used
 
 
 async def test_the_largest_event_reaches_the_real_sdk(provider_type):

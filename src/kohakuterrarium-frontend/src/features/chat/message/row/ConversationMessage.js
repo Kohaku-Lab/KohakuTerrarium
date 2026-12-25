@@ -7,7 +7,7 @@ import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { goesOnKey } from "@/features/chat/store/inbound/inboundMessage"
 import { firedName } from "@/features/chat/store/inbound/triggerName"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
-import { skippedReason } from "@/features/chat/message/compaction"
+import { skippedReason, summaryToRead } from "@/features/chat/message/compaction"
 import { otherBranch } from "@/features/chat/message/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
@@ -15,7 +15,8 @@ import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import { computeRenderGroups } from "@/features/chat/tools/chatToolGrouping.js"
 import ToolCallBatch from "@/features/chat/tools/ToolCallBatch.vue"
 import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
-import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import GivenFile from "@/features/chat/message/GivenFile.vue"
+import { isRecording } from "@/features/chat/markdown/mediaRefs.js"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { useSharedLocale, useSharedT } from "@/platform/i18n/sharedT"
@@ -60,7 +61,7 @@ export default defineComponent({
     bare: { type: Boolean, default: false },
   },
   emits: ["reply", "widget-message", "widget-state"],
-  setup(props, { emit }) {
+  setup(props, { emit, slots }) {
     const t = useSharedT()
     const locale = useSharedLocale()
     const compactExpanded = ref(false)
@@ -217,10 +218,10 @@ export default defineComponent({
           name: part.meta?.source_name || part.file?.name || "",
         })
       } else if (!content && part.type === "file") {
-        // The single production video leaf is shared with the Dashboard; the
+        // The single production leaf is shared with the Dashboard; the
         // host-neutral resolver decides direct URL vs Host-spooled URI.
-        content = part.file?.mime?.startsWith("video/")
-          ? h(VideoFilePreview, { file: part.file })
+        content = isRecording(part)
+          ? h(GivenFile, { file: part.file })
           : h(
               "div",
               { class: "kt-conversation-file" },
@@ -290,7 +291,11 @@ export default defineComponent({
         content = props.bare
           ? userContent
           : h("div", { class: "kt-conversation-user-bubble" }, [
-              h("div", { class: "kt-conversation-author" }, t(askerKey(message))),
+              h(
+                "div",
+                { class: "kt-conversation-author" },
+                message.writtenBy || t(askerKey(message)),
+              ),
               userContent,
             ])
       } else if (role === "clear") {
@@ -313,6 +318,8 @@ export default defineComponent({
           message.note.file
             ? h("div", [`${t("chat.fileNote.file")} `, h("code", message.note.file)])
             : null,
+          // What the user can do about it, from a host that offers that.
+          slots.note?.(),
         ])
       } else if (role === "compact") {
         const hasSummary = Boolean(message.summary)
@@ -365,7 +372,7 @@ export default defineComponent({
           ),
           hasSummary && compactExpanded.value
             ? h("div", { id: compactContentId, class: "kt-conversation-compact__summary" }, [
-                renderedText(props.renderText, message.summary),
+                renderedText(props.renderText, summaryToRead(t, message.summary)),
               ])
             : null,
         ])

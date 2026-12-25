@@ -253,7 +253,9 @@ class MessageActions:
         """The creature's transcript again from history, on the branch now selected: its
         last ``turns``, or those before a re-run message."""
         view = entry.view
-        used, view.usage = view.usage, Usage(model=view.usage.model)
+        used, view.usage = view.usage, Usage(
+            model=view.usage.model, given=view.usage.given
+        )
         part = current_part(entry.agent, turns=turns, until=until)
         with self.shell.app.batch():
             view.reset(self.shell.chrome.chatting)

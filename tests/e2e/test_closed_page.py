@@ -3,6 +3,7 @@
 The browser of the test has no push service, so the phone gets its address and keys from
 the test, and what KT sends there is opened with them and given to the phone's worker.
 The browser gives the phone another address meanwhile, and a Gems finds something out.
+Two servers that share one KT tell it each thing once, whichever of them runs, sleeps or ends.
 """
 
 import json
@@ -363,3 +364,117 @@ def test_each_account_hears_of_its_own_also_after_a_restart(tmp_path):
             )
             assert bob.post(f"/api/push/devices/{bobs}/try").json()["sent"]
             assert heard()[0] == "bob" and service.none_came()
+
+
+def test_two_servers_of_one_kt_tell_a_phone_each_thing_once(tmp_path, browser):
+    asks = {"match": "Paint", "response": ASKS.replace("@@wait=true\n", "")}
+    kt = Kt(tmp_path / "home", [asks, {"response": "Asked."}] * 2)
+    kt.command = "tests.helpers.kt_push_service"
+    kt.env |= {"KT_AUTH_MULTI_USER": "required", "KT_NODE_PROCESS": "separate"}
+    # The process of an account that has nothing to do ends after ten seconds.
+    (tmp_path / "home/kt/node.json").write_text('{"idle_minutes": 0.17}')
+    creature, service, phone = _painter(tmp_path), PushService(), Subscription("phone")
+    ann = {"username": "ann", "password": "of-ann"}
+
+    def heard(count: int) -> dict[str, dict]:
+        """The next messages, each about another thing, by its id."""
+        came = [json.loads(phone.read(service.next().body)) for _ in range(count)]
+        found = {one["id"]: one for one in came}
+        assert len(found) == count, came
+        return found
+
+    def session(server) -> dict:
+        (row,) = server.get("/api/sessions/open")
+        return row
+
+    def asked_and_ended(said: dict[str, dict]) -> list[str]:
+        shown = [id for id, one in said.items() if one["do"] == "show"]
+        return sorted(shown, key=lambda id: not said[id]["asks"])
+
+    with serving(service) as push_url:
+        kt.env["KT_TEST_PUSH_SERVICE"] = push_url
+        with kt.serve() as desk, kt.serve() as other:
+            desk.post("/api/auth/first-admin", ann)
+            other.post("/api/auth/login", ann)
+            words = {"waitingBody": "{target}", "completedBody": "{target}"}
+            body = {"endpoint": phone.endpoint, "keys": phone.keys, "words": words}
+            body["key"] = desk.get("/api/push")["key"]
+            desk.http.put("/api/push/devices", json=body).raise_for_status()
+
+            # The phone was let in by one server; it hears of a session of the other.
+            made = other.post(
+                "/api/sessions/active/creature",
+                {"config_path": str(creature), "pwd": str(tmp_path), "name": "Shed"},
+            )
+            one = made["creatures"][0]["creature_id"]
+
+            def say(words: str) -> None:
+                row = wait_until_sync(
+                    lambda: (row := session(other))["is_live"] and row,
+                    what="the session",
+                    timeout=60,
+                )
+                chat = f"/api/sessions/{row['runtime_id']}/creatures/{one}/input"
+                other.post(chat, {"content": words, "event_id": words})
+
+            say("Paint it")
+            asked, ended = asked_and_ended(heard(2))
+            name = session(desk)["saved_name"]
+
+            def is_asleep() -> bool:
+                assert [one["id"] for one in session(desk)["questions"]] == [asked]
+                return "state=asleep" in other.said()
+
+            def decline(question: str) -> bool:
+                path = f"/api/sessions/{name}/questions/{question}/decline"
+                return desk.http.post(path).is_success
+
+            # The process with the session has ended until it is needed. The question is
+            # declined at the other server: its notification goes, and nothing wakes.
+            wait_until_sync(is_asleep, what="the node to sleep", timeout=90)
+            starts = other.said().count("state=starting")
+            assert decline(asked)
+            (closed,) = heard(1).items()
+            assert (closed[0], closed[1]["do"]) == (asked, "close")
+            assert other.said().count("state=starting") == starts
+
+            # The next turn takes the place of the one before.
+            say("Paint more")
+            said = heard(3)
+            assert said[ended]["do"] == "close"
+            asked, ended = asked_and_ended(said)
+            # Read on a page of the other server, it is no news on the phone.
+            context = browser.new_context(locale="en-US")
+            cookies = dict(desk.http.cookies).items()
+            context.add_cookies(
+                [{"name": k, "value": v, "url": desk.url} for k, v in cookies]
+            )
+            page = context.new_page()
+
+            def tap(notice: dict) -> None:
+                page.goto(f"{desk.url}/?open={'/'.join(notice['place'])}")
+
+            tap(said[ended])
+            page.get_by_text("Asked.").last.wait_for(timeout=SHOWN)
+            (closed,) = heard(1).items()
+            assert (closed[0], closed[1]["do"]) == (ended, "close")
+            # The question is answered where its session runs; here it is listed.
+            tap(said[asked])
+            page.get_by_text("Which colour?").first.wait_for(timeout=SHOWN)
+
+            # One server ends; the other one goes on with what it told, and the question
+            # is answered there.
+            page.goto("about:blank")
+            other.kill()
+            wait_until_sync(
+                lambda: desk.http.post(f"/api/sessions/{name}/resume").is_success,
+                what="the file",
+                timeout=30,
+            )
+            tap(said[asked])
+            answer = page.locator('[data-test="question-words"]:visible').first
+            answer.fill("Green", timeout=SHOWN)
+            page.locator('[data-test="question-send"]:visible').first.click()
+            found = heard(1)
+            assert found[asked]["do"] == "close"
+            context.close()

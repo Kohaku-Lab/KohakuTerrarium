@@ -1,6 +1,8 @@
 """The facts of models.dev: what is read of them, and how seldom it is asked."""
 
 import asyncio
+import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -12,11 +14,15 @@ from kohakuterrarium.llm.model_registry import (
     load_index,
     lookup,
     reset,
-    sees_pictures,
 )
+from kohakuterrarium.llm.senses import senses_of
 from tests.helpers.loop_tasks import background_work_done
 
 MINUTE, HOUR, DAY = 60.0, 3600.0, 86400.0
+
+
+def _sees_pictures(name):
+    return senses_of(SimpleNamespace(model=name)).pictures
 
 
 class Registry:
@@ -143,7 +149,7 @@ async def test_the_maker_of_a_model_goes_before_those_who_host_it(registry):
         assert lookup(index, name).max_context == known_model(name).max_context
         assert lookup(index, name).max_context == 256000
     assert lookup(index, "unknown") is None
-    assert [sees_pictures(n) for n in ("kimi-k3", "sees", "unknown", None)] == [
+    assert [_sees_pictures(n) for n in ("kimi-k3", "sees", "unknown", None)] == [
         *(False, True, True, True)
     ]
 
@@ -248,6 +254,19 @@ async def test_a_copy_that_cannot_be_read_is_fetched_again(registry, copy):
     disk_cache_path().parent.mkdir(parents=True, exist_ok=True)
     disk_cache_path().write_text(copy)
     assert await registry.load() == 1000
+
+
+def test_a_copy_that_another_process_saves_later_is_found(clock):
+    words_only = {
+        "fetched_at": clock.now,
+        "models": {"m": {"input_modalities": ["text"]}},
+    }
+    assert _sees_pictures("m")
+    assert not disk_cache_path().parent.exists()
+    disk_cache_path().parent.mkdir(parents=True)
+    for copy, pictures in (("{not json", True), (json.dumps(words_only), False)):
+        disk_cache_path().write_text(copy)
+        assert _sees_pictures("m") is pictures
 
 
 async def test_a_download_that_never_ends_is_given_up(registry, monkeypatch):

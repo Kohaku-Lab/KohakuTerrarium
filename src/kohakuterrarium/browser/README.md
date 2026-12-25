@@ -300,6 +300,7 @@ The **agent-facing layer** turns pages into text for a model:
 | `actions/find` | the one control called by a role and a name, or the answer why there is none or more than one |
 | `actions/stand` | where a control stands on a page, and whether one of a page drawn anew is surely the same: role, name, the whole text of its rows, address and frame |
 | `actions/tick`, `actions/cover` | ticking a box on a page that draws it anew; what lies over a control that could not be clicked |
+| `actions/effect` | whether what was typed or pressed did anything: the page notes changes, events and what became of the key, and the text of the field stays in the page; a canvas or a frame of another site is compared in pictures |
 | `actions/run`, `actions/report` | doing the list, its repeats and conditions; the status lines |
 | `session/observing`, `navigation`, `acting`, `capture`, `tab_ops` | the `BrowserResult`-returning operations |
 

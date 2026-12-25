@@ -116,3 +116,38 @@ describe("the side that a creature opens at", () => {
     expect((await open()).side.value).toBe(side)
   })
 })
+
+describe("two generations side by side", () => {
+  const pair = { sides: [{ generation: "0002" }, { generation: "0003" }] }
+
+  it("are the one before and the present one, and stay when an older look answers late", async () => {
+    vi.spyOn(raiseAPI, "generations").mockResolvedValue({
+      generations: [
+        { id: "0003", now: true },
+        { id: "0002", now: false },
+        { id: "0001", now: false },
+      ],
+      said: [],
+    })
+    const compare = vi
+      .spyOn(raiseAPI, "compare")
+      .mockImplementation(async () => ({ ...(await asked()), compared: pair }))
+    const raised = await open()
+    let late
+    raiseAPI.look.mockImplementationOnce(() => new Promise((done) => (late = done)))
+    const looking = raised.look()
+    await raised.compare()
+    late(await asked())
+    await looking
+    expect(compare.mock.calls).toEqual([["tea", "0002", ""]])
+    expect(raised.state.value.compared).toEqual(pair)
+  })
+
+  it("that do not load leave the page as it was, with the reason", async () => {
+    vi.spyOn(raiseAPI, "compare").mockRejectedValue(new Error("No such model"))
+    const raised = await open()
+    await raised.compare("0001", "0002")
+    expect(raised.state.value.compared).toBeFalsy()
+    expect([raised.errors.trial, raised.busy.value]).toEqual(["No such model", false])
+  })
+})

@@ -20,7 +20,7 @@ from kohakuterrarium.builtins.plugin_catalog import (
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, Part
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.packages.resolve import ensure_package_importable
+from kohakuterrarium.packages.resolve import described_by, ensure_package_importable
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.logging import get_logger
 
@@ -80,6 +80,11 @@ def init_plugins(
     _discover_package_plugins(manager, config_names, loader)
 
     return manager
+
+
+def load_plugin(name: str) -> BasePlugin | None:
+    """The plugin called ``name`` of KohakuTerrarium or of a package, or None."""
+    return _load_one({"name": name}, None)
 
 
 def _pre_import_packages_for_config(plugin_configs: list[dict[str, Any]]) -> None:
@@ -214,6 +219,8 @@ def _load_one(
             plugin.name = name
         if not getattr(plugin, "description", "") and cfg.get("description"):
             plugin.description = cfg["description"]
+        if not module.startswith("kohakuterrarium."):
+            plugin.description_i18n = described_by("plugins", plugin.name)
         if configured:
             for note in unknown_options(plugin, options or {}):
                 config_note(note)

@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.tools.files.read import (
 )
 from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT, ToolConfig
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
+from tests.helpers.recordings import tone
 
 TOP = MAX_DEFAULT_LINES
 
@@ -37,6 +38,16 @@ async def test_a_picture_stays_as_it_was_read(run, tmp_path):
     (image,) = [p for p in result.output if p.type == "image_url"]
     assert image.url == "data:image/png;base64," + base64.b64encode(original).decode()
     assert (image.source_type, image.source_name) == ("file", "shot.png")
+
+
+async def test_what_is_no_sound_is_a_file_like_any_other(run, tmp_path):
+    (tmp_path / "zeros.mp3").write_bytes(b"\0" * 2048)
+    assert "Binary" in (await run(ReadTool(), path="zeros.mp3")).error
+
+
+async def test_a_second_after_the_end_is_refused_with_the_length(run, tmp_path):
+    (tmp_path / "tone.wav").write_bytes(tone(3))
+    assert "3.0 s" in (await run(ReadTool(), path="tone.wav", offset=3)).error
 
 
 @pytest.fixture

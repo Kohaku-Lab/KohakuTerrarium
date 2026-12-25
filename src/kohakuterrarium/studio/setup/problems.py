@@ -1,5 +1,6 @@
 """Turns a failure during setup into what happened, why, and what can be done."""
 
+import asyncio
 import re
 import socket
 import ssl
@@ -9,12 +10,19 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
-from urllib.request import getproxies
 
 from kohakuterrarium.errors import (
     ConfigError,
     LLMNotConfiguredError,
     UnusableResponseError,
+)
+from kohakuterrarium.launcher.outside.proxies import SOMEWHERE, known_proxy
+from kohakuterrarium.launcher.outside.told import (
+    PROXY,
+    PROXY_SIGN_IN,
+    UNTRUSTED,
+    shown,
+    way_of,
 )
 from kohakuterrarium.llm.discovery import NothingAnswers
 from kohakuterrarium.llm.endpoint import is_local_endpoint, is_this_computer
@@ -52,6 +60,13 @@ _STATED = {
     "busy": "rate_limited",
     "model": "model_unavailable",
     "region": "region",
+}
+
+
+_IN_THE_WAY = {
+    UNTRUSTED: "tls",
+    PROXY: "proxy_refused",
+    PROXY_SIGN_IN: "proxy_sign_in",
 }
 
 
@@ -120,7 +135,8 @@ def explain(
     if isinstance(error, SetupProblem):
         return error.problem
     chain = list(causes(error))
-    raw = " ".join(dict.fromkeys(provider_error_text(e) for e in chain)).strip()
+    told = (e for e in chain if not isinstance(e, asyncio.CancelledError))
+    raw = " ".join(dict.fromkeys(map(provider_error_text, told))).strip()
     raw = _MORE.sub("", raw)
     detail = without_secrets(raw or type(error).__name__, *secrets)
     found = _name(chain, raw.lower(), base_url, bool(model), signed_in)
@@ -153,10 +169,13 @@ def explain(
             values = {"provider": known.name, "seconds": _wait_seconds(chain)}
             actions = ["retry", "other_way"]
         case "unreachable":
-            proxy = _proxy()
+            proxy = _proxy(base_url)
             values = {"host": host, "proxy": proxy}
             cause = "cause_proxy" if proxy else "cause"
             actions = ["retry", _explained("set_proxy"), "other_way", "demo"]
+        case "proxy_sign_in" | "proxy_refused":
+            values = {"host": host, "proxy": _proxy(base_url)}
+            actions = [_explained(found.replace("_refused", "")), "retry", "other_way"]
         case "tls":
             values = {"host": host}
             actions = [_explained("certificate"), "retry", "other_way"]
@@ -232,6 +251,9 @@ def _name(
 def _transport(
     chain: list[BaseException], raw: str, base_url: str, asked_model: bool
 ) -> str:
+    way = next(filter(None, map(way_of, chain)), None)
+    if way is not None and (known := _IN_THE_WAY.get(way.kind)):
+        return known
     names = " ".join(type(e).__name__ for e in chain)
     if any(isinstance(e, ssl.SSLError) for e in chain) or "certificate" in raw:
         return "tls"
@@ -317,10 +339,8 @@ def _host(base_url: str) -> str:
     return base_url.split("://")[-1].split("/")[0].rsplit("@", 1)[-1]
 
 
-def _proxy() -> str:
-    known = getproxies()
-    address = known.get("https") or known.get("all") or known.get("http") or ""
-    return _host(address)
+def _proxy(base_url: str) -> str:
+    return shown(known_proxy(base_url or SOMEWHERE) or "")
 
 
 def _page(name: str, url: str) -> list[dict[str, Any]]:

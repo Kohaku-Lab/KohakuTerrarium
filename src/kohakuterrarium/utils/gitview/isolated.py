@@ -115,6 +115,17 @@ class IsolatedGit:
             stdin=stdin,
         )
 
+    def update_index(self, *args: str, stdin: bytes) -> None:
+        """Change the index copy, which keeps its time.
+
+        By that time Git knows which files may have changed without a sign of it.
+        """
+        index = self._git_dir / "index"
+        times = index.stat() if index.exists() else None
+        self.run("update-index", *args, limit=65536, stdin=stdin)
+        if times is not None:
+            os.utime(index, ns=(times.st_atime_ns, times.st_mtime_ns))
+
     def _settings(self) -> tuple[dict[str, str], dict[str, str]]:
         """Return the user's settings and the repository's, both as plain data."""
         user_env = {

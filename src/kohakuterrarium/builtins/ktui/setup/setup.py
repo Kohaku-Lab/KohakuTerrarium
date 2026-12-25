@@ -15,6 +15,7 @@ from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
+from kohakuterrarium.core.given.carried import carried
 from kohakuterrarium.llm.deferred_provider import (
     NO_MODEL_CHOSEN,
     DeferredLLMProvider,
@@ -370,7 +371,7 @@ class Setup:
         kept = KeptInput(entry.creature, pending_id)
         kept.entry = {"content": plain_content(content)}
         run_detached(kept.leave_unsent())
-        entry.view.queue(pending_id, said)
+        entry.view.queue(pending_id, said, len(carried(content).get("files", ())))
         self._shell.app.notify(self._text("ktui.held"), "info")
         return True
 

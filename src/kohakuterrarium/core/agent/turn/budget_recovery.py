@@ -7,12 +7,9 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.slips import AT_END, SLIPS_KEY, slips_after_drop
 from kohakuterrarium.llm.profiles.companies import info
 from kohakuterrarium.llm.profiles.types import model_identity_for
-from kohakuterrarium.llm.recovery.context_repair import (
-    SOUND_PART_TYPES,
-    ContextRepair,
-    refused_types,
-)
+from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round, said_words
+from kohakuterrarium.llm.recovery.recordings import names_recording
 from kohakuterrarium.session.file_note import (
     FILE_NOTE,
     PICTURE_LEFT_OUT,
@@ -95,27 +92,17 @@ def repair_controller(agent: Any, repair: ContextRepair) -> int:
     controller = getattr(agent, "controller", None)
     if controller is None:
         return 0
-    sounds = takes_sounds_out(controller.conversation, repair)
     changed = apply_context_repair(controller.conversation, repair)
     if changed and repair.kind == "strip_media":
         router = getattr(agent, "output_router", None)
         if router is not None:
-            note = left_out_note(agent.llm, changed, repair.reason, sounds=sounds)
-            tell_note(router, note)
+            tell_note(router, picture_note(agent.llm, changed, repair.reason))
     return changed
 
 
-def takes_sounds_out(conversation: Conversation, repair: ContextRepair) -> bool:
-    """Whether ``repair`` leaves out sounds of ``conversation`` and not pictures."""
-    messages = conversation.snapshot_messages(preserve_pending_tail=True)
-    return refused_types(messages, repair.reason) == SOUND_PART_TYPES
-
-
-def left_out_note(
-    llm: Any, count: int, reason: str, *, sounds: bool = False
-) -> dict[str, Any]:
-    """The note that ``llm`` goes on without ``count`` pictures, or sounds, its service
-    refused."""
+def picture_note(llm: Any, count: int, reason: str) -> dict[str, Any]:
+    """The note that ``llm`` goes on without ``count`` pictures, or sounds and videos,
+    that its service refused."""
     identity = model_identity_for(llm)
     service = info(identity.provider or identity.provider_name or "").name
     return {
@@ -123,7 +110,7 @@ def left_out_note(
         "count": count,
         "service": service or type(llm).__name__,
         "said": said_words(reason),
-        **({"sound": True} if sounds else {}),
+        **({"recording": True} if names_recording(reason) else {}),
     }
 
 

@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from typing import Any
+from weakref import WeakSet
 
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
@@ -45,7 +46,8 @@ def _what_runs(directory: OwnDirectory) -> dict[str, Any]:
 def _turn_of(creature: CreatureInfo) -> tuple[Any, ...]:
     """Which turn it is in or had last, how that stands, and what it asks."""
     turn = creature.turn or {}
-    asked = (turn.get("ask") or {}).get("id")
+    ask = turn.get("ask") or {}
+    asked = ask.get("id"), ask.get("count")
     open_ones = [question["id"] for question in turn.get("questions") or ()]
     times = turn.get("started_at"), turn.get("ended_at")
     stopped = [(drive["drive_id"], drive["at"]) for drive in creature.stopped_drives]
@@ -62,8 +64,11 @@ class SessionNews:
     ``tell``: sessions began, ended, changed members, names or the look of one, or the node
     process has started. ``tell_turn``: a turn began, asks the user, goes on or ended. Both on
     any machine: what the node process does is heard from its directory, where the
-    lists read it, the rest from the engines.
+    lists read it, the rest from the engines. What no engine tells, whoever does it says
+    with :func:`tell_asked`.
     """
+
+    following: WeakSet["SessionNews"] = WeakSet()
 
     def __init__(self, tell: Callable[[], None], tell_turn: Callable[[], None]) -> None:
         self._tell = tell
@@ -79,6 +84,7 @@ class SessionNews:
         if service is not self._service:
             self.stop()
             self._service = service
+            self.following.add(self)
             self._directory = directory_of(service)
             if self._directory is not None:
                 self._runs = _what_runs(self._directory)
@@ -88,7 +94,15 @@ class SessionNews:
         if self._hearing is None or self._hearing.done():
             self._hearing = asyncio.create_task(self._hear(service, self._directory))
 
+    def hears(self, service: Any) -> bool:
+        return self._service is service
+
+    def asked(self) -> None:
+        """Something waits for the user, or waits no more."""
+        self._tell_turn()
+
     def stop(self) -> None:
+        self.following.discard(self)
         directory, self._directory, self._service = self._directory, None, None
         if directory is not None:
             directory.on_change.remove(self._changed)
@@ -120,4 +134,12 @@ class SessionNews:
             self._tell_turn()
 
 
-__all__ = ["SessionNews"]
+def tell_asked(service: Any) -> None:
+    """Have everyone who follows ``service`` look at what waits for the user: a question
+    outside a turn was put, answered or taken back."""
+    for news in tuple(SessionNews.following):
+        if news.hears(service):
+            news.asked()
+
+
+__all__ = ["SessionNews", "tell_asked"]

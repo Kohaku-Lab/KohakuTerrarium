@@ -10,6 +10,7 @@ import threading
 from contextlib import suppress
 from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import unquote
 
 from kohakuterrarium.errors import (
     ArtifactDeletedError,
@@ -60,6 +61,15 @@ def carried_name(path: str) -> str:
     last = re.split(r"[\\/]", path)[-1]
     plain = re.sub(r"[^\w.-]", "_", last)[-80:]
     return f"carried/{hashlib.sha256(path.encode()).hexdigest()[:32]}/{plain or 'file'}"
+
+
+def carried_file(folder: Path, path: str) -> Path | None:
+    """The file in the artifact ``folder`` that came along from ``path``, however it is quoted."""
+    for name in dict.fromkeys((path, unquote(path))):
+        found = folder / carried_name(name)
+        if found.is_file():
+            return found
+    return None
 
 
 def resolve_artifact_relpath(filename: str) -> Path:

@@ -148,7 +148,7 @@ class TestOptions:
 
             @classmethod
             def option_schema(cls):
-                return {"limit": {"type": "int", "min": 1, "max": 100}}
+                return {"limit": {"type": "int", "min": 1, "max": 100, "default": 5}}
 
             def refresh_options(self):
                 self.derived = self.options["limit"] * 2
@@ -160,6 +160,8 @@ class TestOptions:
         assert plugin.get_options() == {"limit": 10} and plugin.derived is None
         assert plugin.set_options({"limit": 20}) == {"limit": 20}
         assert plugin.derived == 40
+        # an emptied one is at its default again
+        assert plugin.set_options({"limit": None}) == {"limit": 5}
 
     def test_a_plugin_that_never_called_its_base_has_no_options(self):
         class NoSuperInit(BasePlugin):

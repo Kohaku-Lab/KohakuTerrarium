@@ -2,7 +2,7 @@
   <LayerHost v-for="(layer, i) in ctx.layers.value" :key="layer.id" :z="BASE_Z + i" :covered="ctx.layers.value.slice(i + 1).some((over) => over.page)" :depth="layer.trail?.length || 1">
     <Teleport v-if="layer.page" to="body">
       <component :is="ownPage(layer)" v-if="ownPage(layer)" v-bind="layer.page === 'side' ? { payload: layer.payload } : {}" @back="ctx.closeSide()" />
-      <TouchPage v-else :title="titleOf(layer)" :scroll="false" :pill-except="layer.kind === 'question' ? (item) => item.key === layer.payload.id : null" :test-id="layer.page === 'side' ? 'phone-side' : `phone-tab-${layer.kind}`" @back="ctx.closeSide()">
+      <TouchPage v-else :title="titleOf(layer)" :sub="layer.kind === 'question' ? questionAt(layer.payload.id)?.payload.title : ''" :scroll="false" :pill-except="layer.kind === 'question' ? (item) => item.key === questionAt(layer.payload.id)?.eventId : null" :test-id="layer.page === 'side' ? 'phone-side' : `phone-tab-${layer.kind}`" @back="ctx.closeSide()">
         <component :is="pageOf(layer)" v-if="pageOf(layer)" v-bind="layer.page === 'side' ? { payload: layer.payload, mode: 'side' } : {}" class="flex-1 min-h-0" />
       </TouchPage>
     </Teleport>
@@ -71,12 +71,15 @@ function pageOf({ page, kind, payload }) {
   return kind === "widget" ? widgetOf(payload.id) : SIDES[kind]
 }
 
+/** The question of the version `id` as it stands now. */
+const questionAt = (id) => findQuestion(ctx.chat, id)?.versions.at(-1)
+
 /** Who asks, as in the lists of what waits; once it is answered, whose question it was. */
 function questionTitle(id) {
   const found = findQuestion(ctx.chat, id)
   if (!found) return t("side.question.title")
   const who = creatureNameFor(found.tab, ctx.chat._rootSourceName)
-  return isOpenQuestion(found.message) ? `${who} ${said("touch.ask.asksYou")}` : `${who} · ${t("side.question.title")}`
+  return isOpenQuestion(found.versions.at(-1)) ? `${who} ${said("touch.ask.asksYou")}` : `${who} · ${t("side.question.title")}`
 }
 
 function titleOf({ page, kind, payload }) {

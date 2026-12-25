@@ -6,7 +6,12 @@ from typing import Any
 
 from kohakuterrarium.session.vault.library import KVault
 
+from kohakuterrarium.utils.file.beside import read_start
+from kohakuterrarium.utils.file.share import on_share
+
 _MISSING_TABLE = "no such table"
+# Where the header of an SQLite file tells how it is written, and the byte for a log.
+_WRITTEN_AT, _BY_WAL = 18, b"\x02"
 
 
 class AbsentTable:
@@ -89,9 +94,22 @@ def read_uri(path: Path, snapshot: bool = True) -> str:
     return f"{path.absolute().as_uri()}?{mode}"
 
 
+def has_wal(path: str | Path) -> bool:
+    """Whether the database is written with a write-ahead log; False when absent."""
+    try:
+        return read_start(path, _WRITTEN_AT + 1)[_WRITTEN_AT:] == _BY_WAL
+    except FileNotFoundError:
+        return False
+
+
 def is_snapshot_target(path: Path, snapshot: bool) -> bool:
-    """Whether a read of ``path`` opens immutable rather than WAL-shared."""
-    return snapshot and not wal_path(path).exists()
+    """Whether a read of ``path`` opens immutable rather than shared with a writer.
+
+    Without a write-ahead log, as on a share, nothing tells that somebody writes.
+    """
+    if not snapshot or wal_path(path).exists():
+        return False
+    return not on_share(path) or has_wal(path)
 
 
 def open_read_table(

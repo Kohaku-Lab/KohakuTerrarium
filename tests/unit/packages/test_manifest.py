@@ -21,6 +21,7 @@ from kohakuterrarium.packages.manifest import (
     _load_manifest,
     get_package_framework_hints,
 )
+from tests.helpers.programs import answer_programs
 
 PIP = [sys.executable, "-m", "pip", "install"]
 CONFLICT = b"""ERROR: Cannot install demo-lib==2.0.0 because of conflicting dependencies.
@@ -51,7 +52,7 @@ class _Programs:
 @pytest.fixture
 def programs(monkeypatch):
     programs = _Programs()
-    monkeypatch.setattr(manifest.subprocess, "run", programs.run)
+    answer_programs(monkeypatch, manifest, programs.run)
     monkeypatch.setattr(manifest, "is_launcher_install", lambda: False)
     monkeypatch.setattr(manifest, "package_install", lambda: None)
     return programs
@@ -95,7 +96,7 @@ def test_an_interpreter_without_pip(programs, package, monkeypatch, uv):
             )
         return done
 
-    monkeypatch.setattr(manifest.subprocess, "run", without_pip)
+    answer_programs(monkeypatch, manifest, without_pip)
     _install_python_deps(package)
     if uv:
         by_uv = [uv, "pip", "install", "--python", "py", "rich", "httpx"]
@@ -132,7 +133,7 @@ def test_two_installs_wait_for_each_other(programs, package, monkeypatch):
         running.pop()
         return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr(manifest.subprocess, "run", slow)
+    answer_programs(monkeypatch, manifest, slow)
     installs = [
         threading.Thread(target=_install_python_deps, args=(package,)) for _ in range(2)
     ]
@@ -243,7 +244,7 @@ class TestShippedRelease:
                 (folder / "kt_new_package_dep.py").write_text("VALUE = 1\n")
             return run(command, **options)
 
-        monkeypatch.setattr(manifest.subprocess, "run", install)
+        answer_programs(monkeypatch, manifest, install)
         _install_python_deps(package)
         # after KT's own code, before the libraries of the interpreter
         assert sys.path[: len(folders) + 2] == [kt, *map(str, folders), "interpreter"]

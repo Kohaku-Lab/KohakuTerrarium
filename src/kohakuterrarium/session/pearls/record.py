@@ -62,7 +62,8 @@ def new_version(
 ) -> dict[str, Any]:
     """The record of one version; ``artifact`` is relative to the session's artifacts.
 
-    ``by`` names the creature that made it when that is not the maker of the pearl.
+    ``by`` names the creature that made it when that is not the maker of the pearl, or
+    the person when it is not the user whose session this is.
     """
     version = {
         "pearl_id": pearl_id,

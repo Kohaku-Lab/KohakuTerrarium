@@ -11,6 +11,8 @@ from kohakuterrarium.llm.profiles.context import (
     fold_legacy_context,
 )
 
+# What a model may take beside text, in the order in which it is shown.
+TAKES = ("image", "audio", "video")
 _LEGACY_BACKEND_TYPES = {"openai", "codex", "codex-oauth", "anthropic"}
 
 
@@ -22,6 +24,11 @@ def _window(value: Any) -> int | None:
 def _flag(value: Any) -> bool | None:
     """A stored yes or no, or ``None`` when absent or malformed."""
     return value if isinstance(value, bool) else None
+
+
+def _takes(value: Any) -> list[str] | None:
+    """A stored list of kinds in their order, or ``None`` when absent or malformed."""
+    return [k for k in TAKES if k in value] if isinstance(value, list) else None
 
 
 def _is_codex_identity(backend_type: str, provider_name: str) -> bool:
@@ -139,6 +146,8 @@ class LLMPreset:
     api_dialect: str | None = None
     # A small model for work beside a creature; ``None`` says nothing about it.
     background: bool | None = None
+    # Which of ``TAKES`` the model takes beside text; ``None``: KT finds out.
+    takes: list[str] | None = None
     # What a changed built-in model differs in, as stored; ``None`` for a whole preset.
     changes: dict[str, Any] | None = field(default=None, repr=False, compare=False)
 
@@ -224,6 +233,8 @@ class LLMPreset:
             data["variation_groups"] = self.variation_groups
         if self.background is not None:
             data["background"] = self.background
+        if self.takes is not None:
+            data["takes"] = list(self.takes)
         return data
 
     @classmethod
@@ -253,6 +264,7 @@ class LLMPreset:
             api_dialect=data.get("api_dialect"),
             context_aliases=context_aliases(data.get("context_aliases")),
             background=_flag(data.get("background")),
+            takes=_takes(data.get("takes")),
         )
 
 
@@ -321,6 +333,7 @@ class LLMProfile:
     context_window: int | None = None
     api_dialect: str | None = None
     backend_api_dialect: str | None = None
+    takes: list[str] | None = None
 
     def __post_init__(self) -> None:
         self.api_dialect = validate_api_dialect(

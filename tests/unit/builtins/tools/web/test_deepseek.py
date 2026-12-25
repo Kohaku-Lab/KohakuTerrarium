@@ -46,7 +46,9 @@ def http_boundary(monkeypatch):
         monkeypatch.setattr(
             deepseek_web.httpx,
             "AsyncClient",
-            lambda **kw: client_type(transport=httpx.MockTransport(handler), **kw),
+            lambda **kw: client_type(
+                **kw | {"transport": httpx.MockTransport(handler)}
+            ),
         )
 
     return install

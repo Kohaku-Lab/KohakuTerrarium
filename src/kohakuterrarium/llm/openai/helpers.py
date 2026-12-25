@@ -1,8 +1,10 @@
 """Helper functions for OpenAI-compatible providers."""
 
+from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.llm.media.played import PART_TYPES
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -31,6 +33,8 @@ def extract_usage(usage: Any) -> dict[str, int | float]:
         "cached_tokens": cached,
         "cache_write_tokens": _tokens(details, "cache_write_tokens"),
     }
+    if heard := _tokens(details, "audio_tokens"):
+        result["audio_tokens"] = heard
     completion_details = delta_field(usage, "completion_tokens_details")
     reasoning = delta_field(completion_details, "reasoning_tokens")
     if reasoning is not None:
@@ -216,30 +220,44 @@ def restore_tool_call_extra(messages: list[dict[str, Any]]) -> list[dict[str, An
     return out if changed else messages
 
 
-def _split_tool_images(msg: dict[str, Any]) -> tuple[dict[str, Any], list[dict]]:
-    """Return a tool message without its image parts, and those parts."""
+_IMAGES = ("image_url",)
+
+
+def _split_tool_media(
+    msg: dict[str, Any], types: Collection[str]
+) -> tuple[dict[str, Any], list[dict]]:
+    """Return a tool message without its parts of ``types``, and those parts."""
     content = msg.get("content")
     if msg.get("role") != "tool" or not isinstance(content, list):
         return msg, []
-    images = [
-        part
-        for part in content
-        if isinstance(part, dict) and part.get("type") == "image_url"
-    ]
-    if not images:
+    moved = [p for p in content if isinstance(p, dict) and p.get("type") in types]
+    if not moved:
         return msg, []
-    texts = [
-        part.get("text", "")
-        for part in content
-        if isinstance(part, dict) and part.get("type") == "text"
-    ]
-    note = f"[{len(images)} image(s) attached in the next user message]"
+    what = "image" if types == _IMAGES else "recording"
+    note = f"[{len(moved)} {what}(s) attached in the next user message]"
+    left = [part for part in content if part not in moved]
+    if any(isinstance(part, dict) and part.get("type") != "text" for part in left):
+        return {**msg, "content": [*left, {"type": "text", "text": note}]}, moved
+    texts = [part.get("text", "") for part in left if isinstance(part, dict)]
     text = "\n".join([*(t for t in texts if t.strip()), note])
-    return {**msg, "content": text}, images
+    return {**msg, "content": text}, moved
 
 
 def move_tool_result_images(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Carry tool-result images in a user message after each tool round."""
+    return _move_tool_results(messages, _IMAGES)
+
+
+def move_tool_result_recordings(
+    messages: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The same for sounds and videos, which no result of a tool may hold."""
+    return _move_tool_results(messages, tuple(PART_TYPES))
+
+
+def _move_tool_results(
+    messages: list[dict[str, Any]], types: Collection[str]
+) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     pending: list[dict] = []
     changed = False
@@ -247,12 +265,13 @@ def move_tool_result_images(messages: list[dict[str, Any]]) -> list[dict[str, An
         if pending and msg.get("role") != "tool":
             out.append({"role": "user", "content": pending})
             pending = []
-        stripped, images = _split_tool_images(msg)
+        stripped, moved = _split_tool_media(msg, types)
         out.append(stripped)
-        if images:
+        if moved:
             changed = True
-            label = f"Image(s) returned by tool call {msg.get('tool_call_id', '')}:"
-            pending.extend([{"type": "text", "text": label}, *images])
+            what = "Image" if types == _IMAGES else "Recording"
+            label = f"{what}(s) returned by tool call {msg.get('tool_call_id', '')}:"
+            pending.extend([{"type": "text", "text": label}, *moved])
     if pending:
         out.append({"role": "user", "content": pending})
     return out if changed else messages

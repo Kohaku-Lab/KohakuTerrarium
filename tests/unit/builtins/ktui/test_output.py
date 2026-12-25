@@ -175,6 +175,25 @@ async def test_resumed_history_shows_the_selected_version(agent, shown, version)
     assert (users, view.versions) == ([shown], {1: version})
 
 
+async def test_resumed_history_names_who_gave_the_copy():
+    view = _View()
+    view.usage = SimpleNamespace()
+    typed = {"type": "user_input", "branch_id": 1}
+    events = [
+        {
+            **typed,
+            "content": "hi",
+            "event_id": 1,
+            "turn_index": 1,
+            "written_by": "mira",
+        },
+        {**typed, "content": "ho", "event_id": 2, "turn_index": 2},
+    ]
+    await KtuiOutput(_shell(), view, None).on_resume(events)
+    drawn = [args for args in view.rendered if args[0] == "user_message"]
+    assert [(args[1], *args[4:]) for args in drawn] == [("hi", "mira"), ("ho",)]
+
+
 async def test_resumed_history_shows_how_a_turn_failed():
     view = _View()
     view.usage = SimpleNamespace()

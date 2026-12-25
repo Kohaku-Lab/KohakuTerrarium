@@ -8,6 +8,7 @@ from kohakuterrarium.modules.plugin.option_validation import (
 )
 
 REFUSED = object()
+TEXTS = {"type": "list", "item_type": "string", "max_length": 400}
 
 
 @pytest.mark.parametrize(
@@ -42,6 +43,8 @@ REFUSED = object()
         ({"type": "list"}, "no", REFUSED),
         ({"type": "list", "max_items": 2}, [1, 2, 3], REFUSED),
         ({"type": "list", "item_type": "int"}, ["1", "2"], [1, 2]),
+        (TEXTS, ["a" * 400], ["a" * 400]),
+        (TEXTS, ["a" * 401], REFUSED),
         ({"type": "dict"}, {"a": 1}, {"a": 1}),
         ({"type": "dict"}, [1, 2], REFUSED),
         ({"type": "weird"}, "x", REFUSED),

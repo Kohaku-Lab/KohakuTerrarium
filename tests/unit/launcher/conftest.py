@@ -3,11 +3,10 @@
 import io
 import json
 import tarfile
-import urllib.request
 
 import pytest
 
-from kohakuterrarium.launcher import paths
+from kohakuterrarium.launcher import downloader, feeds, paths
 
 
 def write_archive(path, members: dict[str, str]):
@@ -102,5 +101,6 @@ def ship(monkeypatch, cfg_home, tmp_path):
 @pytest.fixture
 def web(monkeypatch):
     web = Web()
-    monkeypatch.setattr(urllib.request, "urlopen", web.open)
+    for module in (downloader, feeds):
+        monkeypatch.setattr(module, "opened", web.open)
     return web

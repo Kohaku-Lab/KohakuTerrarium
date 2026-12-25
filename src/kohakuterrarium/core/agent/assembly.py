@@ -23,6 +23,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_memory,
     wire_plugin_failures,
 )
+from kohakuterrarium.core.agent.part_notes import wire_part_notes
 from kohakuterrarium.core.agent.prompt.mixin import AgentPromptMixin
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.slips import AgentSlipsMixin
@@ -263,6 +264,7 @@ class Agent(
             self._init_input(input_module)
             self._init_user_commands()
             self._init_triggers()
+            wire_part_notes(self)
             if self.plugins is not None:
                 self.plugins.bind_host(self)
                 wire_plugin_failures(self)

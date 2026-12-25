@@ -2,7 +2,14 @@
 
 import pytest
 from textual.app import App
-from textual.widgets import DataTable, Input, Select, Switch, TabbedContent
+from textual.widgets import (
+    DataTable,
+    Input,
+    Select,
+    Switch,
+    TabbedContent,
+    TextArea,
+)
 
 from kohakuterrarium.builtins.tools import ReadTool, WebFetchTool, WebSearchTool
 from kohakuterrarium.builtins.tui.widgets.modules_modal import (
@@ -12,7 +19,40 @@ from kohakuterrarium.builtins.tui.widgets.modules_modal import (
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.testing.llm import ScriptedLLM
+
+
+class _Rules(BasePlugin):
+    name = "rules"
+
+    def __init__(self):
+        super().__init__()
+        self.options = {"profiles": [{"name": "one"}]}
+
+    @classmethod
+    def option_schema(cls):
+        return {"profiles": {"type": "list", "item_type": "dict", "default": []}}
+
+
+async def test_a_list_of_objects_is_edited_as_json():
+    config = AgentConfig(name="tui-test", system_prompt="plain")
+    agent = await Agent.build(config, llm=ScriptedLLM(["ok"]), plugins=[_Rules()])
+    app = App()
+    async with app.run_test(size=(110, 48)) as pilot:
+        await app.push_screen(ModulesModal(agent))
+        await pilot.pause()
+        app.screen.query_one(TabbedContent).active = "tab-plugin"
+        table = app.screen.query_one("#table-plugin", DataTable)
+        rows = [str(table.get_row_at(n)) for n in range(table.row_count)]
+        table.focus()
+        table.move_cursor(row=next(n for n, row in enumerate(rows) if "rules" in row))
+        await pilot.press("enter")
+        await pilot.pause()
+        app.screen.query_one("#f-profiles", TextArea).text = '[{"name": "two"}]'
+        await pilot.click("#btn-save")
+        await pilot.pause()
+    assert agent.plugins.get_plugin("rules").options == {"profiles": [{"name": "two"}]}
 
 
 async def _edit(app, pilot, name):

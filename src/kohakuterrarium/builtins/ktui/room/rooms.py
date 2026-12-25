@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.studio.node.sessions import rooms as here
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -62,12 +63,13 @@ class Rooms:
         shown = self.shell.chrome.channel
         return shown is not None and shown.name == name and shown.on_screen
 
-    def is_kept(self, name: str) -> bool:
-        """Whether the session keeps what is decided and said there; tells the user if not."""
-        kept = name in self.states or self._server() is not None
+    def is_kept(self) -> bool:
+        """Whether the session keeps what is decided and said in it; tells the user if not."""
+        engine = self.shell.engine
+        kept = self._server() or readable_store(engine, self._graph) is not None
         if not kept:
             self.shell.app.notify(say("this session is not saved"), "warning")
-        return kept
+        return bool(kept)
 
     def first_new(self, name: str) -> str:
         return str((self.states.get(name) or {}).get("first_new") or "")
@@ -183,7 +185,7 @@ class Rooms:
 
     async def decide(self, name: str, message_id: str, decided: bool) -> None:
         """Mark a message as a decision, or take the mark away."""
-        if not self.is_kept(name):
+        if not self.is_kept():
             return
         if self._server() is None:
             service, args = self._args(name)

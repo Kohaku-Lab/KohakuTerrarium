@@ -14,10 +14,10 @@ from kohakuterrarium.builtins.tools.ask.spec import (
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.questions.model import (
-    answer_words,
     in_full,
     read_answer,
     split_version_id,
+    told,
 )
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -121,9 +121,8 @@ class AskTool(BaseTool):
         said = f"Asked, id {spec['question_id']}. The answer comes as a message."
         if not has_interactive_responder(router):
             said += " Nobody is here now; the question waits in the session."
-        return ToolResult(
-            output=said, exit_code=0, metadata={"question": in_full(spec)}
-        )
+        asked = {"question": in_full(spec), "question_version": event.id}
+        return ToolResult(output=said, exit_code=0, metadata=asked)
 
     async def _wait(self, router: Any, event: OutputEvent, timeout: Any) -> ToolResult:
         """Put the question and return what the user said to it."""
@@ -151,9 +150,8 @@ class AskTool(BaseTool):
                 exit_code=0,
             )
         answer = read_answer(event.payload, reply.action_id, reply.values)
-        said = (
-            "" if answer.kind == "no" and not answer.pressed else answer_words(answer)
-        )
+        unsaid = answer.kind == "no" and not answer.pressed
+        said = "" if unsaid else told(event.payload, answer)
         return ToolResult(output=said or "(no response)", exit_code=0)
 
     async def _stdin_fallback(self, question: str) -> ToolResult:

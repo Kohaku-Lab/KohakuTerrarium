@@ -755,3 +755,44 @@ def test_a_result_that_came_during_the_next_answer_follows_its_call(kind):
     assert [one["id"] for one in call["tool_calls"]] == ["call_1"]
     assert (result["tool_call_id"], result["content"]) == ("call_1", "found it")
     assert result["metadata"]["result_event_id"] == 7
+
+
+@pytest.mark.parametrize("word", [True, False], ids=["next answer", "same answer"])
+@pytest.mark.parametrize("kind", ["tool", "subagent"])
+def test_a_result_that_was_not_told_in_a_text_format_is_told_by_itself(kind, word):
+    """Fault: a kill before the result was told loses it, as no answer holds its call."""
+    place = {"turn_index": 1, "branch_id": 1}
+    named = {"name": "helper", "call_id" if kind == "tool" else "job_id": "helper_1"}
+    other = {"name": "echo", "call_id": "echo_1"}
+    said = "[/helper]\nlook\n[helper/]"
+    runs = {
+        "type": "job_told",
+        "role": "user",
+        "content": "helper runs in the background.",
+        "metadata": {},
+        "jobs": [],
+        "running": ["helper_1"],
+    }
+    rows = [
+        {"type": "user_message", "content": "go"},
+        *([] if word else [{"type": "tool_call", **other}]),
+        {"type": f"{kind}_call", **named},
+        {"type": "assistant_message", "content": said},
+        *([runs, {"type": "assistant_round_start"}] if word else []),
+        {"type": f"{kind}_result", **named, "output": "found it"},
+        *([] if word else [{"type": "tool_result", **other, "output": "echo"}]),
+    ]
+    events = [{"event_id": i, **place, **row} for i, row in enumerate(rows, 1)]
+    messages = replay_conversation(
+        normalize_resumable_events(events), include_metadata=True, as_told=True
+    )
+    called = [call["id"] for m in messages for call in m.get("tool_calls") or ()]
+    answers = [m["tool_call_id"] for m in messages if m["role"] == "tool"]
+    assert sorted(called) == sorted(answers)
+    if called:
+        at = next(i for i, m in enumerate(messages) if m.get("tool_calls"))
+        behind = messages[at + 1 : at + 1 + len(called)]
+        assert [m["role"] for m in behind] == ["tool"] * len(called)
+    [told] = [m for m in messages if "found it" in str(m["content"])]
+    if told["role"] == "user":
+        assert "helper_1" in told["content"]

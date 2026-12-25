@@ -15,7 +15,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-LOOKS_EVERY = 3.0
+# Whoever waits for an answer that is needed no more goes on after so many seconds.
+LOOKS_EVERY = 1.0
 
 
 @node_op("node.metrics")

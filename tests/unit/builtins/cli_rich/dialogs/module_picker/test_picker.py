@@ -7,6 +7,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.module_picker.picker import Modul
 from kohakuterrarium.builtins.tools import WebFetchTool, WebSearchTool
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -51,6 +52,29 @@ def picker(agent):
     picker = ModulePicker(lambda: agent)
     picker.open()
     return picker
+
+
+class _Rules(BasePlugin):
+    name = "rules"
+
+    def __init__(self):
+        super().__init__()
+        self.options = {"profiles": [{"name": "one"}]}
+
+    @classmethod
+    def option_schema(cls):
+        return {"profiles": {"type": "list", "item_type": "dict", "default": []}}
+
+
+def test_a_list_of_objects_is_edited_as_json(agent, picker):
+    agent.plugins.register(_Rules())
+    picker.open(edit_target="plugin/rules")
+    for _ in range(99):
+        picker.handle_key("backspace")
+    picker.handle_text('[{"name": "two"}]')
+    picker.handle_key("enter")
+    assert picker.mode == "list"
+    assert agent.plugins.get_plugin("rules").options == {"profiles": [{"name": "two"}]}
 
 
 def _select(picker, kind, name):

@@ -37,7 +37,7 @@ def server(monkeypatch):
 
     made = Server()
 
-    def client(**options):
+    def client(*, http_client, **options):
         transport = httpx.MockTransport(made.respond)
         return AsyncOpenAI(
             http_client=httpx.AsyncClient(transport=transport), **options

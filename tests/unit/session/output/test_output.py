@@ -14,6 +14,7 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.history.replay import replay_conversation
 from tests.helpers.other_process import events_on_disk
 from tests.helpers.recording import agent_at
+from tests.helpers.waiting import wait_until
 
 # More than is held in memory before the text is written beside the log.
 LONG = "words " * 100
@@ -148,7 +149,7 @@ class TestText:
         assert log.store.state["alice:open_text"] == LONG
         await log.out.flush()
         assert log.store.state["alice:open_text"] == ""
-        assert events_on_disk(log.store.path) == 1
+        await wait_until(lambda: events_on_disk(log.store.path) == 1)
         assert writers == {await log.store.run(threading.get_ident)}
 
     async def test_text_is_recorded_though_its_copy_could_not_be_written(

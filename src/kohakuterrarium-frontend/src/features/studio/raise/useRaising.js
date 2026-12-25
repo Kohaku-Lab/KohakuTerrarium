@@ -19,6 +19,8 @@ export function useRaising(name, { onMoved, onFiles, onFirst }) {
   const state = shallowRef(null)
   let timer = 0
   let looking = null
+  // Counts what was asked for here, so that a look from before it is not taken for the state after.
+  let asks = 0
 
   function take(found, asked) {
     if (asked !== name()) return
@@ -35,31 +37,36 @@ export function useRaising(name, { onMoved, onFiles, onFirst }) {
   /** Look now; the page goes on without an answer when the server is away. */
   async function look() {
     const asked = name()
+    const at = asks
     looking ||= raiseAPI.look(asked).finally(() => (looking = null))
     try {
-      take(await looking, asked)
+      const found = await looking
+      if (at === asks) take(found, asked)
     } catch {
       // The next look tells.
     }
   }
 
+  /** Do `work(name)`, which answers with the state after it. */
+  async function change(work) {
+    const asked = name()
+    asks += 1
+    try {
+      take(await work(asked), asked)
+    } finally {
+      asks += 1
+    }
+  }
+
   /** Load the conversation, and send `text` in it when there is one. */
-  async function open(kind, text = "") {
-    const asked = name()
-    const found = await raiseAPI.open(asked, kind)
-    if (text) leaveFirstMessage(found[kind].session_id, { text })
-    take(found, asked)
-  }
-
-  async function startOver(kind) {
-    const asked = name()
-    take(await raiseAPI.startOver(asked, kind), asked)
-  }
-
-  async function workIn(folder) {
-    const asked = name()
-    take(await raiseAPI.workIn(asked, folder), asked)
-  }
+  const open = (kind, text = "") =>
+    change(async (asked) => {
+      const found = await raiseAPI.open(asked, kind)
+      if (text) leaveFirstMessage(found[kind].session_id, { text })
+      return found
+    })
+  const startOver = (kind) => change((asked) => raiseAPI.startOver(asked, kind))
+  const workIn = (folder) => change((asked) => raiseAPI.workIn(asked, folder))
 
   const whenVisible = () => document.visibilityState === "visible" && void look()
   onMounted(() => {
@@ -68,5 +75,5 @@ export function useRaising(name, { onMoved, onFiles, onFirst }) {
   })
   onUnmounted(() => clearInterval(timer))
 
-  return { state, look, open, startOver, workIn }
+  return { state, look, change, open, startOver, workIn }
 }

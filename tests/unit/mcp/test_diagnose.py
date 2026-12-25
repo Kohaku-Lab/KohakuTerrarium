@@ -6,9 +6,7 @@ import ssl
 import sys
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
-from types import SimpleNamespace
 
-import certifi
 import httpx
 import pytest
 
@@ -33,30 +31,6 @@ if sys.version_info < (3, 11):  # pragma: no cover - CI runs 3.12+
 
 TOKEN = "s3cret-t0ken"
 URL = "http://127.0.0.1:9/mcp?key=s3cret-t0ken"
-
-
-@pytest.mark.parametrize("override", [None, "SSL_CERT_FILE", "SSL_CERT_DIR", "missing"])
-async def test_macos_trust_selection(monkeypatch, override):
-    monkeypatch.setattr(diagnose, "sys", SimpleNamespace(platform="darwin"))
-    selected = []
-
-    def system_context(protocol):
-        selected.append(protocol)
-        return ssl.create_default_context()
-
-    monkeypatch.setattr(
-        diagnose,
-        "truststore",
-        None if override == "missing" else SimpleNamespace(SSLContext=system_context),
-    )
-    for name in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
-        monkeypatch.delenv(name, raising=False)
-    if override == "SSL_CERT_FILE":
-        monkeypatch.setenv(override, certifi.where())
-    if override == "SSL_CERT_DIR":
-        monkeypatch.setenv(override, ".")
-    async with HandshakeObserver("streamable_http").client_factory():
-        assert selected == ([] if override else [ssl.PROTOCOL_TLS_CLIENT])
 
 
 @pytest.mark.parametrize("hostname_matches", [True, False])

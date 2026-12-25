@@ -9,12 +9,15 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
+from kohakuterrarium.launcher.outside.told import way_of
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.fetching.errors import FetchError, UnreachableError
+from kohakuterrarium.utils.outside.clients import async_client
+from kohakuterrarium.utils.outside.refused import unreached
 
 httpx = deferred_module("httpx")
 
-WAIT_S, CONNECT_S = 60.0, 20.0
+WAIT_S = 60.0
 # Seconds before each new try of a file that may be continued.
 PAUSES = (1.0, 2.0, 5.0, 10.0, 20.0)
 _LEADS_OUT = "the archive has a link that leads out: {}"
@@ -60,10 +63,11 @@ async def continue_file(
     """As :func:`fetch_file`, for a large file whose content at ``url`` never changes.
 
     A break is tried again as long as something arrives between two breaks. What is
-    there by then stays, and the next call goes on behind it. Without a ``checksum``
-    the length alone is checked.
+    there by then stays, and the next call goes on behind it. Nothing is tried again
+    where nobody was reached. Without a ``checksum`` the length alone is checked.
     """
     part, waits = _part_of(target), iter(pauses)
+    at_first = _size_of(part)
     while True:
         before = _size_of(part)
         try:
@@ -74,6 +78,8 @@ async def continue_file(
         except httpx.HTTPError as exc:
             if _size_of(part) > before:
                 waits = iter(pauses)
+            if way_of(exc) and _size_of(part) == at_first:
+                raise _failed(url, exc) from exc
             pause = next(waits, None)
             if pause is None:
                 raise _failed(url, exc) from exc
@@ -170,9 +176,10 @@ def _link(root: Path, name: str, target: str) -> None:
 
 
 def _client() -> "httpx.AsyncClient":
-    timeout = httpx.Timeout(WAIT_S, connect=CONNECT_S)
-    return httpx.AsyncClient(timeout=timeout, follow_redirects=True)
+    return async_client(timeout=WAIT_S, follow_redirects=True)
 
 
 def _failed(url: str, exc: Exception) -> UnreachableError:
-    return UnreachableError(f"could not get {url}: {str(exc) or type(exc).__name__}")
+    if isinstance(exc, httpx.HTTPStatusError):
+        return UnreachableError(f"could not get {url}: {exc}")
+    return UnreachableError(f"{unreached(exc, url).plain()}\n{url}")

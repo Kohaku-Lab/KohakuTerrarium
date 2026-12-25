@@ -12,6 +12,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.output_wire import (
 )
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.terrarium.engine.arrivals import Arrivals
 from tests.helpers.waiting import wait_until
 
 
@@ -130,7 +131,9 @@ class TestWaitingOutput:
 
         def process(response):
             engine = SimpleNamespace(
-                _creatures={}, _topology=SimpleNamespace(graphs={})
+                _creatures={},
+                _topology=SimpleNamespace(graphs={}),
+                arrivals=Arrivals(),
             )
             messenger = _Messenger("worker-a", response=response)
             adapter = TerrariumOutputWireAdapter(engine, messenger)

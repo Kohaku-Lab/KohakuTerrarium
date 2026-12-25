@@ -50,6 +50,9 @@ export function waitingRows(queued = [], waiting = []) {
   return grouped([...rows, ...queued.filter((message) => !placed.has(message))])
 }
 
+/** The words of a waiting message of the user; `files` names what it carries beside them. */
+const wordsOf = (item) => (item.files ? item.text : item.preview) || ""
+
 /**
  * Bring ``queue`` in line with the user messages the backend still holds: add
  * those sent from elsewhere or before a reload, drop the added ones it took and
@@ -62,7 +65,8 @@ export function syncQueuedMessages(queue, waiting, known) {
   )
   for (const message of kept) {
     const item = held.get(message.eventId)
-    if (message.fromBackend && item.preview !== message.content) message.content = item.preview
+    if (message.fromBackend && wordsOf(item) !== message.content) message.content = wordsOf(item)
+    if (message.fromBackend) message.files = item.files || []
     if (item && message.unsent && !item.unsent) message.unsent = false
     held.delete(message.eventId)
   }
@@ -71,7 +75,8 @@ export function syncQueuedMessages(queue, waiting, known) {
     kept.push({
       id: `u_wait_${item.id}`,
       role: "user",
-      content: item.preview || "",
+      content: wordsOf(item),
+      files: item.files || [],
       eventId: item.id,
       queued: true,
       backendQueued: true,

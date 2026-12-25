@@ -12,8 +12,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import MCPConfigError
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.mcp.entry.server import MCPServerConfig
 from kohakuterrarium.utils.logging import get_logger
+
+program_environment = deferred(
+    "kohakuterrarium.launcher.outside.programs:program_environment"
+)
 
 logger = get_logger(__name__)
 
@@ -99,7 +104,8 @@ def server_environment(own: dict[str, str]) -> dict[str, str]:
     A proxy, certificates or the folder of a package manager work as in a terminal; a
     key reaches a server only when its entry names it.
     """
-    passed = {k: v for k, v in os.environ.items() if not _KEPT_BACK.search(k)}
+    env = program_environment()
+    passed = {k: v for k, v in env.items() if not _KEPT_BACK.search(k)}
     return {**passed, **own}
 
 
@@ -141,7 +147,7 @@ async def program(
     params = StdioServerParameters(
         command=config.command,
         args=config.args,
-        env=server_environment(config.env),
+        env=await asyncio.to_thread(server_environment, config.env),
         cwd=folder_of(config, working),
         encoding_error_handler="replace",
     )
