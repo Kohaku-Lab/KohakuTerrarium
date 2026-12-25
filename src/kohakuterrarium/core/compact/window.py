@@ -68,11 +68,20 @@ def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
     request fits there.
     """
     llm = getattr(host, "llm", None)
-    size = _recorded(messages, senses_of(llm))
+    senses = senses_of(llm)
+    size = _recorded(messages, senses)
     if not room_of(llm).small:
         return size
-    size += PICTURE_TOKENS * sum(map(_pictures, messages))
+    size += PICTURE_TOKENS * sum(map(_pictures, messages)) * senses.pictures
     return size + (_tool_tokens(host) if tools else 0)
+
+
+def sizes_beside_text(host: Any, messages: list[Any]) -> list[int]:
+    """What each of ``messages`` takes beside its text; nothing for a large context,
+    in which it does not decide what a compaction keeps."""
+    if not room_of(getattr(host, "llm", None)).small:
+        return []
+    return [_unestimated(host, [message], tools=False) for message in messages]
 
 
 def _recorded(messages: list[Any], senses: Senses) -> int:
@@ -90,10 +99,14 @@ def _recorded(messages: list[Any], senses: Senses) -> int:
 
 
 def _pictures(message: Any) -> int:
-    content = message.content
-    if not isinstance(content, list):
-        return 0
-    return sum(isinstance(part, ImagePart) for part in content)
+    """The pictures of a message, those that stand for the pages of a file too."""
+    content = message.as_sent().content
+    count = 0
+    for part in content if isinstance(content, list) else ():
+        shown = (getattr(part, "shown", None) or {}).get("parts") or ()
+        count += isinstance(part, ImagePart)
+        count += sum(one["type"] == "image_url" for one in shown)
+    return count
 
 
 def counted_tokens(host: Any) -> int:
@@ -132,16 +145,21 @@ def request_tokens(host: Any) -> int:
     return size + _unestimated(host, messages, tools=True)
 
 
+def history_tokens(host: Any, messages: list[Any]) -> int:
+    """The estimated tokens of ``messages``, with what they take beside their text."""
+    return estimate_messages_tokens(messages) + sum(sizes_beside_text(host, messages))
+
+
 def history_scale(host: Any, size: int) -> float:
     """How many tokens one estimated token of the history is, in a request of ``size``.
 
     Not every message says all that is sent with it, such as the thinking of a model.
     """
     messages = host.conversation.get_messages()
-    history = estimate_messages_tokens(messages[1:])
+    history = history_tokens(host, messages[1:])
     if not history or not counted_tokens(host):
         return 1.0
-    fixed = estimate_messages_tokens(messages[:1]) + _pinned_tokens(host)
+    fixed = history_tokens(host, messages[:1]) + _pinned_tokens(host)
     fixed += _tool_tokens(host)
     return max(_LEAST_SCALE, (size - fixed) / history)
 

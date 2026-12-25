@@ -721,6 +721,11 @@ async def resume_cluster(
             status_code=502, detail=f"cluster relink failed: {text_of(exc)}"
         ) from exc
 
+    names_of_teams = getattr(service, "team_names", None)
+    if running and names_of_teams is not None:
+        # The part that ran on may have got another name meanwhile.
+        await names_of_teams.came_back([one[0] for one in started().values()])
+
     primary_new_sid, primary_meta, _ = resumed[primary_member.sid]
     home_sid = home_member(service, primary_new_sid)
     home_meta, home_node = next(

@@ -19,6 +19,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.session import (
 from kohakuterrarium.session.machines.holder import given_to
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
+from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.multi_node.record import held_before, resumed_on
@@ -46,7 +47,9 @@ async def test_a_team_is_one_again_when_its_absent_worker_is_back():
 
         began = time.time()
         await service.leave()
-        assert cluster_groups(service) == {}
+        assert cluster_groups(service) == team
+        for graph_id in (a.graph_id, b.graph_id):
+            assert cluster_members_for(service, graph_id) == [("w2", b.graph_id)]
         [away] = service._record.absent_workers()
         assert (away["node_id"], away["sessions"]) == ("w1", [a.graph_id])
         assert began <= away["last_seen"] <= time.time()

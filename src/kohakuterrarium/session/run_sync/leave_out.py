@@ -10,6 +10,7 @@ from kohakuterrarium.session.building import building_name, discard, discard_aba
 from kohakuterrarium.session.migrations.v4.copying import copy_database
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.allowed import forget_allowed
 from kohakuterrarium.session.store.records.secret_rows import (
     MOVED_KEY,
     drop_secrets,
@@ -83,11 +84,14 @@ def own_copy(path: Path) -> Path:
 def copy_for_others(path: Path) -> Path:
     """:func:`own_copy` for whoever gets the file: no secret is in it, nor was.
 
-    Settings that an earlier KT wrote have marks in their place then.
+    Settings that an earlier KT wrote have marks in their place then. What the user
+    allowed for the session is not in it either.
     """
     copy = own_copy(path)
     packed = building_name(path.with_name(f"clean-{path.name}"))
     try:
+        with closing(connect_private(copy)) as db, db:
+            forget_allowed(db)
         if not _has_secrets(copy):
             return copy
         for name in _SETTINGS:

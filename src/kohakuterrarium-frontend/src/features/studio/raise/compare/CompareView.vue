@@ -23,7 +23,7 @@
         <span v-if="!narrow && questions.length" class="kt-v2-line absolute inset-y-0 left-1/2 border-l" aria-hidden="true" />
         <h3 v-for="(question, at) in questions" :key="at" class="compare-question relative m-0 px-4 py-2 font-medium kt-text-body whitespace-pre-wrap [overflow-wrap:anywhere]" :class="{ 'mt-1': at > 0 }" :style="{ gridRow: rowOf(at), gridColumn: '1 / -1' }" data-test="raise-compare-question">{{ question }}</h3>
         <template v-for="(place, index) in PLACES" :key="`${place}:${sideOf[place].session_id}`">
-          <CompareAnswers v-if="sideOf[place].session_id" v-show="!narrow || shown === place" :session-id="sideOf[place].session_id" :column="narrow ? 1 : index + 1" :data-test="`raise-compare-answers-${place}`" @questions="asked[place] = $event" />
+          <CompareAnswers v-if="sideOf[place].session_id" v-show="!narrow || shown === place" :visible="!narrow || shown === place" :session-id="sideOf[place].session_id" :column="narrow ? 1 : index + 1" :data-test="`raise-compare-answers-${place}`" @questions="asked[place] = $event" />
         </template>
       </div>
       <p v-if="!questions.length" class="m-0 absolute inset-0 px-6 flex items-center justify-center text-center kt-text-body text-warm-500">{{ t("raise.compare.silent") }}</p>

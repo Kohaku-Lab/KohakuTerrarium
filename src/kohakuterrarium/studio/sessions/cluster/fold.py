@@ -44,24 +44,40 @@ def sid_to_primary(service: "TerrariumService") -> dict[str, str]:
     return mapping
 
 
+def _is_there(service: "TerrariumService", session_id: str) -> bool:
+    """Whether a part of a team runs on a machine that can be asked."""
+    if is_session_here(service, session_id):
+        return True
+    meta = meta_for(service).get(session_id) or {}
+    if not meta.get("on_node") or is_missing(service, session_id, meta):
+        return False
+    return (meta["on_node"], session_id) not in record_of(service).awaited
+
+
 def home_member(service: "TerrariumService", session_id: str) -> str:
     """The session whose machine and folder are those of the team ``session_id`` leads.
 
-    That is the part on this computer, else the one that began first; ``session_id``
-    itself for a session without a team.
+    That is the part on this computer, else the one that began first of those that
+    run; ``session_id`` itself for a session without a team.
     """
     members = sorted(cluster_groups(service).get(session_id, ()))
     here = next((sid for sid in members if is_session_here(service, sid)), None)
     if here is not None:
         return here
     known = meta_for(service)
-    there = [
-        sid
-        for sid in members
-        if sid in known and not is_missing(service, sid, known[sid])
-    ]
+    there = [sid for sid in members if _is_there(service, sid)]
     began = {sid: str(known[sid].get("created_at") or "~") for sid in there}
     return min(there, key=lambda sid: (began[sid], sid), default=session_id)
+
+
+def naming_member(service: "TerrariumService", session_id: str) -> str:
+    """The part of the team ``session_id`` leads that says what the team is called.
+
+    Its first, or while that does not run :func:`home_member`.
+    """
+    if _is_there(service, session_id):
+        return session_id
+    return home_member(service, session_id)
 
 
 def fold_session_listings(
@@ -69,11 +85,11 @@ def fold_session_listings(
 ) -> list[SessionListing]:
     """Fold per-meta listings into one entry per cluster.
 
-    For each cluster recorded in ``service._cluster_links``: keep the
-    primary (lex-smallest sid) listing, drop the non-primary listings,
-    and sum the per-member ``creatures`` counts onto the primary. Its
-    ``node_id`` is that of :func:`home_member`; cluster members keep their
-    distinct ``home_node`` per-creature in the folded
+    For each of :func:`cluster_groups`: one listing under the primary
+    (lex-smallest) sid, also while the machine of that one is away, with the
+    name of :func:`naming_member` and the summed ``creatures`` counts of the
+    members. Its ``node_id`` is that of :func:`home_member`; cluster members
+    keep their distinct ``home_node`` per-creature in the folded
     :func:`fold_session_creatures` view, not here.
 
     Listings whose sid is not part of any cluster pass through
@@ -82,7 +98,7 @@ def fold_session_listings(
     mapping = sid_to_primary(service)
     if not mapping:
         return meta_listings
-    primaries: dict[str, SessionListing] = {}
+    members: dict[str, SessionListing] = {}
     primary_counts: dict[str, int] = {}
     passthrough: list[SessionListing] = []
     for listing in meta_listings:
@@ -91,22 +107,18 @@ def fold_session_listings(
             passthrough.append(listing)
             continue
         primary_counts[primary] = primary_counts.get(primary, 0) + listing.creatures
-        if listing.session_id == primary:
-            primaries[primary] = listing
-    nodes = {listing.session_id: listing.node_id for listing in meta_listings}
+        members[listing.session_id] = listing
     folded: list[SessionListing] = []
     for primary, count in primary_counts.items():
-        proto = primaries.get(primary)
-        if proto is None:
-            # A missing primary leaves no authoritative name or home node to render.
-            continue
+        there = next(one for sid, one in members.items() if mapping[sid] == primary)
+        named = members.get(naming_member(service, primary), there)
         folded.append(
             SessionListing(
-                session_id=proto.session_id,
-                name=proto.name,
-                running=proto.running,
+                session_id=primary,
+                name=named.name,
+                running=named.running,
                 creatures=count,
-                node_id=nodes.get(home_member(service, primary), proto.node_id),
+                node_id=members.get(home_member(service, primary), named).node_id,
             )
         )
     return passthrough + folded
@@ -152,9 +164,9 @@ def fold_session_creatures(
 ) -> list[dict] | None:
     """The creatures of every member of a cluster, each with its ``home_node``.
 
-    ``None`` when ``primary_sid`` is not the primary of a cluster in
-    ``service._cluster_links``. Those of this computer come first; members on
-    workers that are away, or do not run them again yet, are left out.
+    ``None`` when ``primary_sid`` is not the primary of a cluster. Those of this
+    computer come first; members on workers that are away, or do not run them again
+    yet, are left out.
     """
     members = cluster_groups(service).get(primary_sid)
     if not members or len(members) < 2:
@@ -163,7 +175,7 @@ def fold_session_creatures(
     seen = {creature["creature_id"] for creature in creatures}
     for sid in sorted(members):
         meta = meta_registry.get(sid)
-        if meta is None or not meta.get("on_node") or is_missing(service, sid, meta):
+        if meta is None or not meta.get("on_node") or not _is_there(service, sid):
             continue
         for creature in worker_creatures(service, sid, meta):
             if creature["creature_id"] not in seen:
@@ -286,6 +298,7 @@ __all__ = [
     "fold_session_creatures",
     "fold_session_listings",
     "home_member",
+    "naming_member",
     "persist_cluster_members_to_mirror",
     "sid_to_primary",
     "worker_creatures",

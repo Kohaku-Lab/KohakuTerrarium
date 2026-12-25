@@ -13,7 +13,6 @@ from kohakuterrarium.core.conversation.elide import (
     _is_tool_feedback,
     elide_after_compact,
     elide_stale_tool_results,
-    estimate_messages_tokens,
     may_elide,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -83,15 +82,14 @@ def compact_tool_arguments(conversation: Any, registry: Any) -> int:
     return changed
 
 
-def shortened_tokens(controller: Any, agent: Any, copies: list[Any]) -> int:
-    """The estimated size that :func:`after_compact` leaves of ``copies``, which it
-    changes."""
+def shortened(controller: Any, agent: Any, copies: list[Any]) -> list[Any]:
+    """``copies`` themselves, changed as :func:`after_compact` changes what stays."""
     piece = Conversation()
     piece._messages = copies
     if may_elide(controller):
         elide_stale_tool_results(piece)
     compact_tool_arguments(piece, getattr(agent, "registry", None))
-    return estimate_messages_tokens(copies)
+    return copies
 
 
 def after_compact(controller: Any, agent: Any) -> None:

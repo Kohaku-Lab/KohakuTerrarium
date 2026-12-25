@@ -149,6 +149,19 @@ def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
     assert found.unread == 1 and found.total().tokens == 1143
 
 
+def test_what_a_gems_used_leaves_the_rest_to_be_counted(tmp_path):
+    ruby = Written(tmp_path, "ruby")
+    ruby.store.meta["started_by"] = {"kind": "gem", "id": "ruby"}
+    ruby.add("turn_token_usage", prompt_tokens=7)
+    ruby.close()
+    other = Written(tmp_path, "other")
+    other.add("turn_token_usage", prompt_tokens=100)
+    other.close()
+    for _ in range(2):
+        assert spent([tmp_path], NOW, started_by="ruby").total().tokens_in == 7
+        assert spent([tmp_path], NOW).total().tokens_in == 107
+
+
 def test_a_file_is_read_again_only_when_it_changed(tmp_path, monkeypatch):
     path = _busy(tmp_path).close()
     first = recorded_in(path, current_index(tmp_path))

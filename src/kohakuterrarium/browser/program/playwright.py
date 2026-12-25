@@ -12,6 +12,7 @@ from pathlib import Path
 from kohakuterrarium.browser.program.wheels import GREENLET, PLAYWRIGHT, VERSION
 from kohakuterrarium.utils.fetching.once import Report
 from kohakuterrarium.utils.fetching.wheels import PYTHON, Wheel, fetched, system
+from kohakuterrarium.utils.file.atomic import move_to
 
 SAID = "downloading what drives the browser"
 # How long Playwright may take to say what it would download.
@@ -85,9 +86,9 @@ class PlaywrightFiles:
 
     def _join(self, fresh: Path, more: Path) -> None:
         for part in list(more.iterdir()):
-            part.rename(fresh / part.name)
+            move_to(part, fresh / part.name)
         more.rmdir()
-        fresh.rename(self.path)
+        move_to(fresh, self.path)
         for other in self._folder.glob("playwright-*"):
             # one that this process has loaded stays until the next version
             if other != self.path and str(other) not in sys.path:

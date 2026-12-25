@@ -735,7 +735,7 @@ class Controller:
         """The conversation as the present model gets it: with its pins, texts that fit
         its context, and each given file, picture and recording as that or as what stands
         for it. The results of its answer get the room that this leaves."""
-        await self.given.fit_texts(self.conversation.get_messages())
+        await self.given.fit(self.conversation.get_messages())
         if self.executor is not None:
             self.executor.answer_room = answer_room(self)
         messages = self.pinned.apply(

@@ -73,6 +73,8 @@ class CompactRound:
         self._why = {"because": aim.because} if aim.because else {}
         # What the end tells of the summary: its writer and what that took.
         self._written: dict[str, Any] = {}
+        # Tokens and cost of the summary, once they are counted.
+        self.used: dict[str, Any] = {}
         # Which recorded events the summary stands for.
         self._metadata: dict[str, Any] = {}
         self._ended = False
@@ -229,6 +231,7 @@ class CompactRound:
             self._written = writing.told()
             if writing.used:
                 self._written |= count_beside(manager._agent, writing.used)
+                self.used = writing.used
                 if manager.on_used is not None:
                     manager.on_used(writing.used)
         logger.error("Summary failed", agent=manager._agent_name, error=why)

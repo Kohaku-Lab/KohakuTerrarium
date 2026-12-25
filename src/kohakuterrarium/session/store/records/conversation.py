@@ -2,6 +2,8 @@
 
 import json
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from typing import Any
 
@@ -51,6 +53,12 @@ class ConversationRecordsMixin:
             self._saved_checkpoints.clear()
             if (segments := self.conversation.segments) is not None:
                 segments.forget()
+
+    @contextmanager
+    def checkpoints_at_rest(self) -> Iterator[None]:
+        """No checkpoint is saved by another thread inside."""
+        with self._checkpoint_lock:
+            yield
 
     def save_conversation(self, agent: str, messages: list[dict] | str) -> None:
         """Save a conversation snapshot (overwritten each time).

@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.compact.aim import IDLE, Aim
-from kohakuterrarium.core.compact.arguments import shortened_tokens
+from kohakuterrarium.core.compact.arguments import shortened
 from kohakuterrarium.core.compact.from_cache import (
     LATEST_S,
     FromCache,
@@ -23,7 +23,11 @@ from kohakuterrarium.core.compact.text import (
     summary_prompt,
     summary_request,
 )
-from kohakuterrarium.core.compact.window import counted_tokens, history_scale
+from kohakuterrarium.core.compact.window import (
+    counted_tokens,
+    history_scale,
+    history_tokens,
+)
 from kohakuterrarium.core.compact.worth import (
     Sizes,
     chosen_cost,
@@ -32,7 +36,6 @@ from kohakuterrarium.core.compact.worth import (
     whole_cost,
 )
 from kohakuterrarium.core.compact.writing import chosen_model
-from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.llm.cost import selector_of
 from kohakuterrarium.llm.profiles.compact_idle import idle_tokens_for
@@ -135,9 +138,7 @@ class IdleCompaction:
         summary = max(_LEAST_SUMMARY, summary)
         model = await chosen_model(manager.config.compact_model, host.llm) or "inherit"
         messages = host.conversation.get_messages()
-        history, scale = estimate_messages_tokens(messages[1:]), history_scale(
-            host, size
-        )
+        history, scale = history_tokens(host, messages[1:]), history_scale(host, size)
         aim = Aim(least // 2, summary, model, IDLE)
         # What stays in any case, the summary and some of the latest messages.
         smallest = size - int(history * scale) + manager.added_by(aim) + least // 4
@@ -149,7 +150,8 @@ class IdleCompaction:
         covered, staying = messages[1:cut], messages[cut:]
         asked = summary_request(covered, staying, summary)
         cached = await cached_now(host)
-        kept = shortened_tokens(host, self._agent, await detached_copies(staying))
+        copies = await detached_copies(staying)
+        kept = history_tokens(host, shortened(host, self._agent, copies))
         left = size - int((history - kept) * scale)
         sizes = Sizes(
             whole=size,

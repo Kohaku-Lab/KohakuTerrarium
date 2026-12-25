@@ -1,7 +1,7 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
@@ -115,12 +115,9 @@ def _room(snapshot: dict[str, Any]) -> str:
     return text
 
 
-def _idle_for(since: str | None) -> str:
+def _idle_for(seconds: float | None) -> str:
     """`` for 3 h``, once a creature has been idle for some minutes."""
-    if not since:
-        return ""
-    passed = datetime.now(timezone.utc) - datetime.fromisoformat(since)
-    return f" for {span}" if (span := _span(passed.total_seconds())) else ""
+    return f" for {span}" if (span := _span(seconds or 0)) else ""
 
 
 def _span(seconds: float) -> str:
@@ -134,11 +131,11 @@ def _span(seconds: float) -> str:
     return f"{hours} h" if hours < 48 else f"{hours // 24} days"
 
 
-def _last_said(at: float) -> str:
+def _last_said(ago: float | None) -> str:
     """What is known of the last message of a channel, as a note on its line."""
-    if not at:
+    if ago is None:
         return ""
-    span = _span(datetime.now().timestamp() - at)
+    span = _span(ago)
     return f"last message {span} ago" if span else "last message just now"
 
 
@@ -157,7 +154,7 @@ def _members(
     lines = [f"## Members ({len(creatures)})"]
     for c in creatures:
         you = " (you)" if c["creature_id"] == me else ""
-        facts = [str(c["status"]) + _idle_for(c.get("idle_since"))]
+        facts = [str(c["status"]) + _idle_for(c.get("idle_for"))]
         facts += [flag for flag in ("paused", "killed") if c.get(flag)]
         if c.get("is_privileged"):
             facts.append("privileged")
@@ -191,7 +188,7 @@ def _channels(channels: list[dict[str, Any]], labels: dict[str, str]) -> str:
         notes = ["closed"] if ch.get("closed") else []
         if ch.get("creator"):
             notes.append(f"made by {labels.get(ch['creator'], ch['creator'])}")
-        if said := _last_said(ch.get("last_message") or 0):
+        if said := _last_said(ch.get("last_message_ago")):
             notes.append(said)
         about = f" ({', '.join(notes)})" if notes else ""
         lines.append(f"- {ch['name']}{about}: {senders} → {listeners}")
