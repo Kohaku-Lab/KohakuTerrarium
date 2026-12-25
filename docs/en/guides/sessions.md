@@ -446,6 +446,11 @@ the session, so a still-live runtime remains in the rail. After the backend
 reports a stopped or disconnected creature as inactive, the row disappears on
 the next refresh. **View** on the **History** page only reads; **Resume** starts the session again.
 
+You do not have to wait for a session, a creature or a Gems that is still starting,
+being resumed or coming back after a restart, here or on another machine: stop, end,
+rename or delete it at once. Nothing stays of a first start that you stop; a saved
+session stays as it was, and does not come back by itself.
+
 Every newly persisted session has a stable `conversation_id`. Runtime graph
 IDs may change after restart or resume, and filenames may be moved or renamed,
 but those changes do not create duplicate records. `GET /api/sessions/open`
