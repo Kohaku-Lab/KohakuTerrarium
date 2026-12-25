@@ -65,7 +65,7 @@ const shownOf = (option) =>
     : []
 const choosing = ref(false)
 const text = ref(typedAnswer(props.id))
-const remarks = computed(() => remarksOf(props.id).map(({ place, text }) => ({ place, text })))
+const remarks = computed(() => remarksOf(props.id).map(({ place, text, out }) => ({ place, text, ...(out && { out }) })))
 
 watch(text, (now) => keepTypedAnswer(props.id, now))
 watch(
