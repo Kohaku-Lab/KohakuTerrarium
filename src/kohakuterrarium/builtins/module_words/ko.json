@@ -1,5 +1,5 @@
 {
-  "settings.moduleInfo.native_tool.image_gen": "Codex로 이미지를 생성하거나 편집합니다.",
+  "settings.moduleInfo.native_tool.image_gen": "고른 모델로 이미지를 생성하거나 편집합니다.",
   "settings.moduleInfo.plugin.browser": "크리처가 browser_* 도구로 Chromium 브라우저를 쓰게 합니다.",
   "settings.moduleInfo.plugin.browser.action_timeout_s.doc": "아직 나타나지 않은 버튼 클릭 등.",
   "settings.moduleInfo.plugin.browser.action_timeout_s.label": "동작 대기(초)",
@@ -135,7 +135,6 @@
   "settings.moduleInfo.tool.edit": "diff나 한 번의 찾아 바꾸기로 파일을 고칩니다.",
   "settings.moduleInfo.tool.glob": "경로 패턴으로 파일을 찾습니다. 새것이 먼저입니다.",
   "settings.moduleInfo.tool.grep": "정규식으로 파일 내용을 검색합니다.",
-  "settings.moduleInfo.tool.grok_image_gen": "xAI로 이미지를 생성하거나 편집합니다.",
   "settings.moduleInfo.tool.group_add_node": "팀에 크리처를 더합니다. 첫 작업도 맡길 수 있습니다.",
   "settings.moduleInfo.tool.group_channel": "채널을 만들고 고치고 지우고, 들어가고 나가고 읽습니다.",
   "settings.moduleInfo.tool.group_control_node": "팀의 크리처를 시작, 중지, 일시 중지, 재개, 종료합니다.",
@@ -144,7 +143,7 @@
   "settings.moduleInfo.tool.group_send": "팀의 한 크리처에게 바로 메시지를 보냅니다.",
   "settings.moduleInfo.tool.group_status": "팀을 봅니다: 구성원, 채널, 연결, 더 늘릴 수 있는 수.",
   "settings.moduleInfo.tool.group_wire": "한 크리처의 턴 마지막 출력을 다른 크리처에게 연결하거나 그 연결을 끊습니다.",
-  "settings.moduleInfo.tool.image_gen": "Codex로 이미지를 생성하거나 편집합니다.",
+  "settings.moduleInfo.tool.image_gen": "고른 모델로 이미지를 생성하거나 편집합니다.",
   "settings.moduleInfo.tool.info": "도구, 하위 에이전트, 스킬의 설명을 봅니다.",
   "settings.moduleInfo.tool.mcp_call": "연결된 MCP 서버의 도구를 호출합니다.",
   "settings.moduleInfo.tool.mcp_connect": "MCP 서버에 연결합니다.",

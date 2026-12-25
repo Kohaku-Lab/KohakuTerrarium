@@ -50,6 +50,7 @@ from kohakuterrarium.terminal.ktui.keys.driver import Keys
 from kohakuterrarium.terminal.ktui.keys.stack import CHAT
 from kohakuterrarium.terminal.ktui.models.book import ModelBook
 from kohakuterrarium.terminal.ktui.models.items import model_id
+from kohakuterrarium.terminal.ktui.models.pictures import Draws
 from kohakuterrarium.terminal.ktui.output import KtuiOutput
 from kohakuterrarium.terminal.ktui.palette.palette import Palette
 from kohakuterrarium.terminal.ktui.shell.node_row import NodeRow
@@ -139,6 +140,7 @@ class KtuiShell(ShellInput):
         self.chrome = Chrome(self)
         self.kept = Kept(self)
         self.asks = Asks(self)
+        self.draws = Draws(self)
         self.gone = Gone(self)
         self.converter = ConverterOffer(self)
         self.node_row = NodeRow(self)

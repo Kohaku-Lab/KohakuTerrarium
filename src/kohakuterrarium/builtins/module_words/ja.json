@@ -1,5 +1,5 @@
 {
-  "settings.moduleInfo.native_tool.image_gen": "Codex で画像を生成・編集します。",
+  "settings.moduleInfo.native_tool.image_gen": "選んだモデルで画像を生成・編集します。",
   "settings.moduleInfo.plugin.browser": "クリーチャーが browser_* ツールでブラウザー（Chromium）を使えるようにします。",
   "settings.moduleInfo.plugin.browser.action_timeout_s.doc": "まだ表示されていないボタンのクリックなど。",
   "settings.moduleInfo.plugin.browser.action_timeout_s.label": "操作を待つ時間（秒）",
@@ -135,7 +135,6 @@
   "settings.moduleInfo.tool.edit": "diff または一回の検索置換でファイルを編集します。",
   "settings.moduleInfo.tool.glob": "パスのパターンでファイルを探します。新しい順です。",
   "settings.moduleInfo.tool.grep": "正規表現でファイルの中身を検索します。",
-  "settings.moduleInfo.tool.grok_image_gen": "xAI で画像を生成・編集します。",
   "settings.moduleInfo.tool.group_add_node": "チームにクリーチャーを加えます。最初の仕事も渡せます。",
   "settings.moduleInfo.tool.group_channel": "チャンネルの作成、変更、削除、参加、退出、閲覧をします。",
   "settings.moduleInfo.tool.group_control_node": "チームのクリーチャーを開始、停止、一時停止、再開、終了します。",
@@ -144,7 +143,7 @@
   "settings.moduleInfo.tool.group_send": "チームのクリーチャー 1 体に直接メッセージを送ります。",
   "settings.moduleInfo.tool.group_status": "チームの様子を見ます。メンバー、チャンネル、配線、あと何体加えられるか。",
   "settings.moduleInfo.tool.group_wire": "クリーチャーのターン終了時の文章を別のクリーチャーへ流す配線を足すか外します。",
-  "settings.moduleInfo.tool.image_gen": "Codex で画像を生成・編集します。",
+  "settings.moduleInfo.tool.image_gen": "選んだモデルで画像を生成・編集します。",
   "settings.moduleInfo.tool.info": "ツール、サブエージェント、スキルの説明を読みます。",
   "settings.moduleInfo.tool.mcp_call": "接続中の MCP サーバーのツールを呼び出します。",
   "settings.moduleInfo.tool.mcp_connect": "MCP サーバーに接続します。",

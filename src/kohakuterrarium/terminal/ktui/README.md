@@ -25,6 +25,7 @@ creature in it, `kt resume` goes on with a session.
 | `models/lists.py` | Reads the providers' lists side by side, each given out as it arrives |
 | `models/items.py` | Picker items from KT presets, answers back to selectors |
 | `models/offers.py` | Picker items from a provider's list (`catalog_rows`), and what choosing one saves |
+| `models/pictures.py` | `Draws`: the model that draws for a creature or for all, and how many of the last pictures go along |
 | `models/sources.py` | Where the lists come from and a choice is saved: this machine, or the server of the session |
 | `output.py` | `KtuiOutput`: a creature's default output; maps every KT output event to the view or the shell; reports the `kt.ui` renderer (not `kt.app`); `on_widget` takes kt.ui widgets and turns the legacy kinds back into their events |
 | `view/view.py` | `CreatureView`: one creature's document (a kohakutui document of its own), drawn focused or not; only the focused creature uses the live region |

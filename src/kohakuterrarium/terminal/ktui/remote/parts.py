@@ -161,6 +161,20 @@ class RemoteModules:
     async def choose_asking(self, cid: str, choice: str) -> dict:
         return await self.session.put(self._asking(cid), {"choice": choice})
 
+    def _pictures(self, cid: str) -> str:
+        return f"/api/sessions/{self.session.session_id}/creatures/{cid}/pictures"
+
+    async def pictures(self, cid: str) -> dict:
+        """Which model draws for it, and whose choice that is."""
+        return await self.session.get(self._pictures(cid))
+
+    async def choose_pictures(self, cid: str, changes: dict[str, Any]) -> dict:
+        return await self.session.put(self._pictures(cid), changes)
+
+    async def picture_settings(self) -> dict:
+        """The setting for every creature, with every picture model there is."""
+        return await self.session.get("/api/settings/pictures")
+
     def _triggers(self, cid: str, name: str = "") -> str:
         base = f"/api/sessions/{self.session.session_id}/creatures/{cid}/triggers"
         return f"{base}/{quote(name, safe='')}" if name else base

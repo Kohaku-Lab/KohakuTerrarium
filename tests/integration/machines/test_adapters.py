@@ -2947,6 +2947,13 @@ class TestStudioIdentityAdapter:
                 # The worker resolves the host's key through the identity cache.
                 assert await identity.get_api_key("openai") == "sk-test-key"
 
+                # What draws there while nobody chose anything, and where it is asked.
+                told = await identity.get_pictures("", "")
+                assert told["selector"] == "openai/gpt-image-2.6-sunburst"
+                assert told["backend"]["base_url"] == "https://api.openai.com/v1"
+                named = "openai/gpt-image-2.5-flare"
+                assert (await identity.get_pictures(named, ""))["selector"] == named
+
                 profiles = (await call("list_profiles", {}))["profiles"]
                 assert [(p["name"], p["provider"], p["model"]) for p in profiles] == [
                     ("test-preset", "openai", "test-model")
