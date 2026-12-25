@@ -118,7 +118,7 @@ gRPC、不是裸 TCP，也不是 QUIC。三个原因：
 WebSocket 并不是设计上的承重墙：[传输层](#四层) 是一
 个小型 Protocol，`InProcTransport` 也实现了它（每个测试都在
 用）。换成 QUIC 或 Unix socket 就只是再写一个
-`_internal/transport_*.py`。
+`laboratory/_internal/transport_*.py`。
 
 ## Packet 系统
 
@@ -153,10 +153,10 @@ Header 是 msgpack（小、schema 灵活、快）。Payload 是任意字节，
 
 | 层 | 关注点 | 关键文件 |
 |----|--------|----------|
-| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `_internal/transport/ws.py`、`_internal/transport/inproc.py` |
-| **L2** Envelope | framing、路由元信息、签名 | `_internal/envelope.py` |
-| **L3** Connection | 握手、心跳、寻址、成员关系 | `_internal/host.py`、`_internal/client.py`、`_internal/protocol.py` |
-| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `verbs.py`（`Channel`、`Topic`）、`_internal/app/`（`AppMessage`） |
+| **L1** Transport | 节点之间的字节流（WebSocket 或 in-proc） | `laboratory/_internal/transport/ws.py`、`laboratory/_internal/transport/inproc.py` |
+| **L2** Envelope | framing、路由元信息、签名 | `laboratory/_internal/envelope.py` |
+| **L3** Connection | 握手、心跳、寻址、成员关系 | `laboratory/_internal/host.py`、`laboratory/_internal/client.py`、`laboratory/_internal/protocol.py` |
+| **L4** Verbs | 面向用户的投递原语 + APP 命名空间 | `laboratory/verbs.py`（`Channel`、`Topic`）、`laboratory/_internal/app/`（`AppMessage`） |
 
 ### Envelope 种类
 

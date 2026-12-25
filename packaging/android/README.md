@@ -164,6 +164,3 @@ single multicall binary.  The framework's standalone `grep` /
 ripgrep / fd.  `kt install` works via pip without git for PyPI +
 tarball URLs; git-URL installs are deferred to 1.5.1 (likely via
 pygit2 instead of a bundled git binary).
-
-See `plans/1.5.0-roadmap/04-android-app/design.md` §4 for the full
-tool-catalog matrix.

@@ -230,12 +230,12 @@ cache：
 
 三條獨立路徑讓 entries 與磁碟上的檔案同步，任一條都不是單點：
 
-1. **Push hook**（`session_index/hooks.py`）。當 API server 自身
+1. **Push hook**（`studio/persistence/session_index/hooks.py`）。當 API server 自身
    擁有一個 `SessionStore` 時，`SessionIndexHook` 會訂閱其事件流，
    每 20 個事件或 5 秒（先到先發）就 upsert 一次條目。同一個 store
    既寫事件也更新索引，不會落後。
 
-2. **Pull reconcile**（`session_index/reconcile.py`）。走訪工作階段
+2. **Pull reconcile**（`studio/persistence/session_index/reconcile.py`）。走訪工作階段
    目錄，把每個檔案做指紋比對，只打開 `(mtime, size)` 和索引不同
    （或索引中尚未存在）的檔案，重新讀取它們的 meta 與 preview。
    已刪除的檔案會從索引剔除。這就是 API 在 `?refresh=true` 時
