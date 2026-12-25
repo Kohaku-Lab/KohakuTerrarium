@@ -36,6 +36,7 @@ import {
 } from "@/platform/desktop/hostBridge"
 import { say } from "@/platform/device/say"
 import { inEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
+import { plainLine } from "@/state/message/plainText"
 import { confirmWords } from "@/state/waiting/approval"
 import { openPlace, placeOf } from "@/features/places/places"
 import { useWaiting } from "@/features/waiting/useWaiting"
@@ -150,7 +151,7 @@ export function useAttentionEffects() {
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")
     // An approval says its question in the language of the page.
-    const words = event.tool ? confirmWords(event, t).prompt : event.summary
+    const words = event.tool ? confirmWords(event, t).prompt : plainLine(event.summary)
     const summary = (prefs.state.notificationPreview && words) || ""
     const body = waiting
       ? summary
@@ -174,7 +175,7 @@ export function useAttentionEffects() {
     if (event.takesYes) labels.push(t("question.yes"), t("question.no"))
     const call = (event.tool && event.detail) || ""
     const begins = call.length > CALL_CHARS ? `${call.slice(0, CALL_CHARS)}…` : call
-    const text = [prompt || event.summary, begins].filter(Boolean).join("\n")
+    const text = [prompt || plainLine(event.summary), begins].filter(Boolean).join("\n")
     const asked = t("said.asks", { name: whoAsks(event), text })
     return labels.length ? `${asked}\n${t("said.answers", { list: labels.join(", ") })}` : asked
   }

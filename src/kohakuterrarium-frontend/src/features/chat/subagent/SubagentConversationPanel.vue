@@ -13,7 +13,7 @@
           <span v-if="candidate.source" class="ml-auto">{{ candidate.source }}</span>
         </div>
         <div v-if="candidate.task" class="mt-1 kt-text-caption text-warm-700 dark:text-warm-300">{{ candidate.task }}</div>
-        <div v-if="candidate.output_preview" class="mt-1 kt-text-micro text-warm-500 line-clamp-2">{{ candidate.output_preview }}</div>
+        <div v-if="candidate.output_preview" class="mt-1 kt-text-micro text-warm-500 line-clamp-2">{{ plainLine(candidate.output_preview) }}</div>
         <div v-if="candidate.ts" class="mt-1 kt-text-micro text-warm-400">{{ formatTimestamp(candidate.ts) }}</div>
       </button>
     </div>
@@ -79,6 +79,7 @@ import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { errorText } from "@/features/chat/message/refused/messageError"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import { dateText } from "@/platform/time/dateText"
+import { plainLine } from "@/state/message/plainText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 import KButton from "@/design/ActionButton.vue"

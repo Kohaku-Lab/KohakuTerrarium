@@ -8,7 +8,13 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.terminal.ktui.frame.data as data
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
-from kohakuterrarium.terminal.ktui.format import clock, headed, one_line, tokens
+from kohakuterrarium.terminal.ktui.format import (
+    clock,
+    headed,
+    one_line,
+    said_line,
+    tokens,
+)
 from kohakuterrarium.terminal.ktui.guests import guest_of
 from kohakuterrarium.terminal.ktui.history.spent import money
 from kohakuterrarium.terminal.ktui.pages.graph import growth
@@ -282,7 +288,7 @@ def _latest(shell: "KtuiShell", team: Team) -> Rows:
             found.append((_when(message.timestamp), name, message))
     found.sort(key=lambda f: f[0], reverse=True)
     return [
-        (f"{at:%H:%M} {m.sender} → #{name}", one_line(_text(m.content), 200))
+        (f"{at:%H:%M} {m.sender} → #{name}", said_line(_text(m.content), 200))
         for at, name, m in found[:LATEST]
     ]
 

@@ -14,6 +14,7 @@ import { runtimeGraphAPI } from "@/platform/api/api"
 import { buildGraphModel, channelNodeId } from "@/features/graph/model/data/model"
 import { useConversationsStore } from "@/state/sessions/conversations"
 import { waiterKey } from "@/features/waiting/model"
+import { plainLine } from "@/state/message/plainText"
 import { creaturesOf } from "@/state/waiting/shownWho"
 import { useWaiting } from "@/features/waiting/useWaiting"
 import { lastingSocket } from "@/platform/ws/lastingSocket"
@@ -169,9 +170,10 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
       const previous = lastMessages[id]
       lastMessages[id] = {
         sender: event.sender || "",
-        preview:
+        preview: plainLine(
           event.content_preview ||
-          (typeof event.content === "string" ? event.content.slice(0, 160) : ""),
+            (typeof event.content === "string" ? event.content.slice(0, 160) : ""),
+        ),
         ts: event.timestamp || new Date().toISOString(),
         received: (previous?.received || 0) + 1,
       }

@@ -197,4 +197,11 @@ WORDS = {
         "이 답까지: {answer}",
         "bis: {answer}",
     ),
+    "up to an answer without words": (
+        "到一個沒有文字的回答",
+        "到一个没有文字的回答",
+        "文字のない返答まで",
+        "글이 없는 답까지",
+        "bis zu einer Antwort ohne Worte",
+    ),
 }

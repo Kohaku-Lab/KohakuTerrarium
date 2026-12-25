@@ -24,6 +24,7 @@ tasks and blocking calls.
 | `timing/together.py` | `until_next`: parts that look at something every so often wake the process at the same moments |
 | `days.py` | `read_days`, `falls_on`: weekdays and days of the month as a schedule names them; one that a month lacks is its last day |
 | `wording/language.py` | `LANGUAGES`, `closest`, `system_language`: which of the web page's languages a person reads; `prefer` sets another one for the whole process |
+| `wording/plain.py` | `plain_text`: what a text written in Markdown says, for places that draw plain text |
 | `wording/sentences.py` | `speaker`: says the sentences of a table in the language of the user |
 | `install/` | This KT as something installed: how it got here and its commands (`kind`), what is wrong with its libraries (`health`), what a command says then (`trouble`) |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |

@@ -194,3 +194,12 @@ def test_a_copy_is_told_until_it_is_seen_and_leads_to_itself(more, place):
         message = json.loads(opening(item, _device(words)))
         assert (message["title"], message["body"]) == (title, "Shed")
         assert (message["place"], message["asks"]) == (place, "")
+
+
+def test_a_notification_says_the_words_of_an_answer_without_its_marks():
+    row = _row(title="", preview="Plan **the** line", turn=_turn("completed"))
+    (item,) = read_items([row], {"s": ASKED}).items.values()
+    words = {"completedTitle": "Done", "completedBodySummary": "{target}: {summary}"}
+    answer = "## Plan\n\n| Line | Stops |\n|---|---|\n| **North** | 6 |"
+    text = opening(item, _device(words, preview=True), answer).decode()
+    assert "Plan the line · ann: Plan Line Stops North 6" in text

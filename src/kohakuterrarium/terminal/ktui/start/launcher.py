@@ -26,6 +26,7 @@ from kohakutui.ui import Confirm, Node, Picker
 from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.terminal.ktui.format import (
     one_line,
+    said_line,
 )
 from kohakuterrarium.terminal.ktui.frame.look import paint
 from kohakuterrarium.terminal.ktui.palette.entry import Entry
@@ -91,7 +92,7 @@ def _running_items(sessions: list[dict]) -> list[dict]:
         given = str(s.get("name") or "")
         called = one_line(s.get("shown") or given, 60)
         kind = given if given not in (called, names) else ""
-        below = one_line(s.get("about"), 40)
+        below = said_line(s.get("about"), 40)
         about = (asks, lost, kept, below, kind, names or "—", where)
         items.append(
             {

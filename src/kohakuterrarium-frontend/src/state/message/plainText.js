@@ -6,7 +6,10 @@
 const FENCE = /^\s*(```|~~~)/
 const HEAD = /^\s*(?:>\s?)*\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?)?/
 /** The row of dashes under the head of a table. */
-const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*…?\s*$/
+/** The same inside a line, of a table that was put on one line. */
+const FLAT_RULE = /\|\s*:?-{2,}:?\s*(?:\||…?$)/
+const FLAT_RULES = /\|(?:\s*:?-+:?\s*(?:\||(?=…?$)))+/g
 const CUT = "…"
 
 /** What `text`, one line without code, says. */
@@ -14,7 +17,7 @@ function words(text) {
   return text
     .replace(/!?\[([^\]]*)\]\([^()\s]*(?:\s+"[^"]*")?\)/g, "$1")
     .replace(/<(https?:\/\/[^\s>]+)>/g, "$1")
-    .replace(/(\s)#{2,6}\s+/g, "$1")
+    .replace(/(\s)(?:#{2,6}|[-*] \[[ xX]\])\s+/g, "$1")
     .replace(/\*\*(?=\S)([^*]*[^*\s])\*\*/g, "$1")
     .replace(/(^|[^\w])__(?=\S)([^_]*\s[^_]*[^_\s])__(?!\w)/g, "$1$2")
     .replace(/~~(?=\S)([^~]*[^~\s])~~/g, "$1")
@@ -31,12 +34,16 @@ const cells = (line) =>
     .join(" ")
     .replace(/\\\|/g, "|")
 
+/** A piece of a line that holds a whole table, without the lines between its cells. */
+const cellsInLine = (piece) => piece.replace(FLAT_RULES, "|").replace(/(?:\s*\|)+\s*/g, " ")
+
 function plain(line) {
+  const table = FLAT_RULE.test(line.replace(/`[^`]*`/g, "")) ? cellsInLine : (piece) => piece
   const text = line
     .replace(HEAD, "")
     .replace(/```[\w+-]*(?=\s|$)/g, "")
     .split(/(`[^`]+`)/)
-    .map((part, i) => (i % 2 ? part.slice(1, -1) : words(part)))
+    .map((part, i) => (i % 2 ? part.slice(1, -1) : words(table(part))))
     .join("")
   // A text that was cut short can have lost the closing mark.
   return text.endsWith(CUT) ? text.replace(/(^|\s)(?:\*\*|`)(?=\S)/g, "$1") : text

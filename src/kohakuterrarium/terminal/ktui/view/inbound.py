@@ -15,7 +15,7 @@ from kohakutui import App
 from kohakutui.ui import Cell, Node, Text
 from rich.cells import cell_len
 
-from kohakuterrarium.terminal.ktui.format import one_line, waiting_line
+from kohakuterrarium.terminal.ktui.format import one_line, said_line, waiting_line
 from kohakuterrarium.terminal.ktui.view.transcript import Transcript
 from kohakuterrarium.terminal.ktui.room.lines import called
 from kohakuterrarium.terminal.ktui.words import many, say
@@ -63,7 +63,8 @@ class Inbound:
 
 def answered_line(sender: str, text: str) -> str:
     """``↳ bob: how it begins``, the message that another one answers."""
-    return one_line(f"↳ {sender}: {text}", LINE_MAX)
+    begins = f"↳ {sender}: "
+    return begins + said_line(text, max(1, LINE_MAX - cell_len(begins)))
 
 
 def readable_note(text: str) -> str:
@@ -132,7 +133,7 @@ def _folded(messages: list[Inbound]) -> dict[str, Any]:
     return {
         "title": heading(messages),
         "collapsed": True,
-        "summary": mark + one_line(last.text, LINE_MAX),
+        "summary": mark + said_line(last.text, LINE_MAX),
     }
 
 
@@ -179,7 +180,7 @@ class InboundCells:
             message.text.strip()
         ):
             line = {
-                "text": f"{message.source}: {message.text.strip()}",
+                "text": f"{message.source}: {said_line(message.text, LINE_MAX)}",
                 "tone": "attention",
             }
             quote = {"text": message.quoted, "tone": "muted"}

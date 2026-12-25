@@ -19,6 +19,7 @@ from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.network.host_api import is_loopback, ports
 from kohakuterrarium.utils.outside.clients import async_client, client
+from kohakuterrarium.utils.wording.plain import plain_text
 
 httpx = deferred_module("httpx")
 AppPass = deferred("kohakuterrarium.terminal.ktui.remote.app_pass:AppPass")
@@ -355,8 +356,11 @@ async def _rows(url: str, path: str) -> list[dict]:
     return [row for row in listed or [] if isinstance(row, dict)]
 
 
-# What the lists call a session by, as the page does: the first of these that it has.
-_CALLED = ("title", "summary", "preview")
+def shown_name(row: dict[str, Any]) -> str:
+    """What the lists call a session, as the page does: its title, else its summary or what
+    was said first in it, both without the marks of Markdown; "" when new."""
+    about = str(row.get("summary") or row.get("preview") or "")
+    return str(row.get("title") or "").strip() or plain_text(about)
 
 
 def said_below(row: dict[str, Any]) -> str:
@@ -376,7 +380,7 @@ async def _with_names(url: str) -> list[dict]:
             **one,
             "url": url,
             "saved_name": row.get("saved_name") or "",
-            "shown": next(filter(None, map(row.get, _CALLED)), ""),
+            "shown": shown_name(row),
             "about": said_below(row),
             "to_decide": row.get("to_decide") or 0,
             "kept": bool(row.get("kept_by")),

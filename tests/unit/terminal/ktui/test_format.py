@@ -1,10 +1,10 @@
-"""What the line of a call says of its arguments."""
+"""What one line says of a call and of a message."""
 
 import json
 
 import pytest
 
-from kohakuterrarium.terminal.ktui.format import args_preview
+from kohakuterrarium.terminal.ktui.format import args_preview, said_line
 
 STEPS = [
     {"do": "click", "text": "Save"},
@@ -30,3 +30,15 @@ STEPS = [
 )
 def test_steps_are_told_in_words_and_never_what_is_typed(tool, args, line):
     assert args_preview(tool, args) == line
+
+
+@pytest.mark.parametrize(
+    "text, line",
+    [
+        ("## Plan\n\n| Line | Stops |\n|---|---|\n| **North** | 6 |", "Plan Line S…"),
+        ("**Yes**", "Yes"),
+        ("", ""),
+    ],
+)
+def test_a_message_is_quoted_by_its_words(text, line):
+    assert said_line(text, 12) == line

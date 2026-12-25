@@ -4,14 +4,14 @@
       ><span v-if="decided" class="i-carbon-checkmark-outline shrink-0 text-aquamarine-shadow dark:text-aquamarine-light" /><b class="truncate">{{ mine ? t("room.you") : sender }}</b
       ><time class="shrink-0">{{ momentOf(at, locale) }}</time></span
     >
-    <span class="room-hit__text">{{ inLanguage(plain(hit.text), t) }}</span>
+    <span class="room-hit__text">{{ lineOf(hit.text, t) }}</span>
   </button>
 </template>
 
 <script setup>
 import { computed, inject } from "vue"
 
-import { inLanguage, isMine, momentOf, plain } from "@/features/chat/room/rows"
+import { isMine, lineOf, momentOf } from "@/features/chat/room/rows"
 import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
