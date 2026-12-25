@@ -17,10 +17,7 @@ TYPED_UNSEEN = (
     "typed, but nothing is seen to have changed: look where the text went, and click "
     "where it is to go before you type it again"
 )
-PRESSED_UNSEEN = (
-    "{keys} was pressed; nothing is seen to have changed so far, and a program may "
-    "answer later"
-)
+PRESSED_UNSEEN = "{keys} was pressed, but nothing is seen to have changed"
 
 Look = Callable[[], Image.Image]
 
