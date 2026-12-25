@@ -50,7 +50,7 @@ import { enterTapped } from "@/platform/keyboard/focus/regions"
  * open; or Studio in both. What is open in Studio has the whole width on both, and like
  * the Lab, a session and a pearl draws its own header and what stands at the bottom.
  */
-const LIST_WIDTH = "calc(320px + env(safe-area-inset-left, 0px))"
+const LIST_WIDTH = "calc(320px + env(safe-area-inset-left, 0px) / var(--kt-zoom, 1))"
 
 const tabs = useTabsStore()
 const { t } = useI18n()

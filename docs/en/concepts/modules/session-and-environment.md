@@ -49,7 +49,7 @@ Session (one per creature)
 ├── scratchpad       (the memory: named notes, private)
 ├── channels         (private ChannelRegistry; may be aliased to shared)
 ├── tui              (TUI reference, when applicable)
-├── extras           (dict, user-defined)
+├── extra            (dict, user-defined)
 └── key              (session identifier)
 ```
 
@@ -60,7 +60,7 @@ Rules:
   can skip it.
 - Shared channels live on the environment. A creature opts in by
   adding a `ChannelTrigger` for a given channel name.
-- The memory is always session-private.
+- The memory is private to its creature, except for notes it gives its team.
 
 ## How we implement it
 

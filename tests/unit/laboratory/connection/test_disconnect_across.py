@@ -12,6 +12,9 @@ from tests.unit.laboratory.connection.group.test_group_changes_across import say
 
 pytestmark = pytest.mark.timeout(60)
 
+# For everyone, so that whoever hears it reads it at once.
+AFTER_IT = "@all after it"
+
 
 async def _told(service):
     """The sessions that each machine says it shares a channel with."""
@@ -83,7 +86,7 @@ async def test_the_other_listeners_go_on_hearing_the_channel(parted, stays, away
         if away:
             await service.leave()
         await service.disconnect(tom.creature_id, lea.creature_id, channel="plan")
-        await say(tom, "plan", "after it")
+        await say(tom, "plan", AFTER_IT)
         if away:
             await service.come_back()
         await wait_until(lambda: "after it" in read_by(out), timeout=10)
@@ -124,7 +127,7 @@ async def test_who_has_no_line_left_goes_on_alone(how):
         assert record_of(service).team_of(service, tom.graph_id) == team
         assert record_of(service).team_of(service, lea.graph_id) == {lea.graph_id}
         assert await _told(service) == team
-        await say(tom, "plan", "after it")
+        await say(tom, "plan", AFTER_IT)
         await wait_until(lambda: "after it" in read_by(out), timeout=10)
         assert "after it" not in read_by(lea)
 

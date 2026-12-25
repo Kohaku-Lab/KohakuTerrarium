@@ -87,7 +87,7 @@ The settings are files in `~/.kohakuterrarium/`, or in the folder that
 Sessions are in `sessions/` below it, logs in `logs/`. KT keeps its log
 files for 30 days, or as long as you set. Deleting old log files never touches a session.
 
-## The Check page
+## The Security check page
 
 It lists what other people or devices could reach, and what happens without a question
 to you: a server open to the network without a login, tools you always allow, a machine

@@ -312,8 +312,9 @@ a crash). On restart, after the
 the still-active Drive comes back as a recovery event whose guidance is
 explicit:
 
-> A previous attempt may have executed side effects. Inspect the current
-> world before repeating any side effect.
+> A previous attempt may have executed side effects. Inspect current state and
+> reconcile before repeating actions. Use the delivery ID as an idempotency key
+> where supported.
 
 The framework never tells the creature to blindly replay, and it never
 softens this warning. If a step of a Drive has external effects that must not

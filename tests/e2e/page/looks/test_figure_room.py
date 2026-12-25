@@ -83,14 +83,20 @@ def test_the_last_line_stands_above_the_figure(tmp_path, each_browser):
         page.evaluate(WATCH)
         tabs = page.locator("[data-test=session-v2] header [role=tab]")
         lab = page.get_by_role("button", name="Lab", exact=True).first
-        opened = page.get_by_role("tab", name="Hello").first
+
+        def to_the_lab() -> None:
+            """Until the browser can go back from there."""
+            was = page.evaluate("JSON.stringify(history.state)")
+            lab.click()
+            left = "was => JSON.stringify(history.state) !== was"
+            page.wait_for_function(left, arg=was, timeout=SHOWN)
 
         def away_and_back() -> list[list[dict]]:
             """What was seen since the return, from the Graph page and from the Lab."""
             returns = []
             for leave, back in (
                 (tabs.nth(1).click, tabs.nth(0).click),
-                (lab.click, opened.click),
+                (to_the_lab, page.go_back),
             ):
                 leave()
                 page.wait_for_function("() => !now()", timeout=SHOWN)

@@ -8,6 +8,7 @@
 
 import { markRaw, reactive } from "vue"
 import { holdPointer } from "@/design/dom/holdPointer"
+import { ownPx, ownScreen } from "@/platform/device/pageZoom"
 import { setHybridPref } from "@/platform/prefs/uiPrefs"
 
 export const OVERLAY_MARGIN = 16
@@ -39,8 +40,7 @@ export const viewport = reactive({
 })
 
 export function syncViewport() {
-  viewport.width = window.innerWidth
-  viewport.height = window.innerHeight
+  Object.assign(viewport, ownScreen())
   for (const key of interactionRegions.keys()) {
     const saved = placement(key)
     if (Number.isFinite(saved.left) && Number.isFinite(saved.top))
@@ -331,8 +331,8 @@ export function beginDrag(key, event, mode = "move") {
     { pointerId: event.pointerId },
     {
       move(e) {
-        const dx = e.clientX - start.x
-        const dy = e.clientY - start.y
+        const dx = ownPx(e.clientX - start.x)
+        const dy = ownPx(e.clientY - start.y)
         if (mode === "move") moveOverlay(key, start.box.left + dx, start.box.top + dy)
         else resizeOverlay(key, start.box.width + dx, start.box.height + dy)
       },

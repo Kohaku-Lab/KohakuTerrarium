@@ -1,6 +1,6 @@
 ---
 title: 快速开始
-summary: 安装 KohakuTerrarium，连接模型，几分钟内和第一只生物说话。
+summary: 安装 KohakuTerrarium 和示例包 kt-biome，几分钟跑起一只能干活的 Agent。
 tags:
  - guides
  - install
@@ -9,17 +9,17 @@ tags:
 
 # 快速开始
 
-这一页给第一次用 KohakuTerrarium 的人。几分钟后，你的电脑上就有一只能工作的生物。
+第一次用 KohakuTerrarium？跟着这一页走，几分钟后你电脑上就有一只能干活的 Agent。
 
-什么都不用自己写：官方包 `kt-biome` 里有现成的软件工程师、研究员和通用助手，还有三个团队。别人做的生物和插件也是这样装。
+KohakuTerrarium 分两部分：核心框架，以及一套安装现成生物包、插件包的机制。官方包 `kt-biome` 里有拿来就能用的软件工程师、研究员、通用助手，还有三个团队。想试一下，一行代码都不用写。
 
-想先知道它是什么：[什么是 Agent](../concepts/foundations/what-is-an-agent.md)、[为什么 KohakuTerrarium 存在](../concepts/foundations/why-kohakuterrarium.md)。
+想先弄懂概念：[什么是生物](../concepts/foundations/what-is-an-agent.md)、[为什么要做这个框架](../concepts/foundations/why-kohakuterrarium.md)。
 
 ## 1. 安装
 
 ### 一行命令安装（推荐）
 
-只装给你自己这个用户，不需要管理员权限，也不用先装 Python（下载约 150 MB，占用约 600 MB 磁盘空间）：
+只要一行命令。只装给当前用户，不要管理员权限，也不用自己先装 Python（下载约 150 MB，装好约占 600 MB 磁盘）：
 
 ```bash
 # Linux / macOS
@@ -31,26 +31,25 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-装完会接着打开 `kt setup`，帮你连接模型，开始第一次对话。以后用 `kt` 在终端打开 KT，用 `kt web` 在浏览器打开。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令](terminal-commands.md)。
+装完会直接进入 `kt setup`：连接模型，开始第一个对话。以后敲 `kt` 在终端里打开 KT，敲 `kt web` 在浏览器里打开。如果装完提示找不到 `kt`，新开一个终端就好。更新用 `kt self-update`，卸载用 `kt self-uninstall`，细节见[终端命令](terminal-commands.md)。
 
-目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
+有现成安装版的平台：Linux x64 / arm64（需要 glibc 2.28 及以上，即 Debian 10、Ubuntu 20.04、RHEL 8 或更新版本；Alpine 不行）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
 ### 用包管理器安装
 
-也可以用 apt、dnf、winget 或 Homebrew：见[包管理器](package-managers.md)。
-在代理后面或公司网络里：见[公司与学校网络](company-networks.md)。
+apt、dnf、winget 和 Homebrew 也可以：见[包管理器](package-managers.md)。要走网络代理，或在公司内网：见[公司与学校网络](company-networks.md)。
 
-### 用 pip 安装（要在自己的 Python 程序里使用 KT）
+### 用 pip 安装（在自己的 Python 代码里用 KT）
 
-想在 Python 里使用 KohakuTerrarium，或者已经有自己管理的环境，就用 pip 装进虚拟环境（只有 Python 3.12 以上经过测试；现在的 Linux 发行版不允许在虚拟环境之外 `pip install`）：
+要把 KohakuTerrarium 当 Python 库用，或者运行环境本来就由你自己管？那就用 pip 装进虚拟环境（只测试过 Python 3.12 及以上；现在的 Linux 发行版不让你在虚拟环境外面 `pip install`）：
 
 ```bash
 python3 -m venv kt-venv && . kt-venv/bin/activate    # Windows: py -m venv kt-venv; kt-venv\Scripts\activate
 pip install kohakuterrarium
-# 可选附加：pip install "kohakuterrarium[full]"；kt 打开的终端界面："kohakuterrarium[ktui]"
+# optional extras: pip install "kohakuterrarium[full]"; the terminal front end that kt opens: "kohakuterrarium[ktui]"
 ```
 
-装好后就有 `kt` 命令。试一下：
+装好就有 `kt` 命令了，验证一下：
 
 ```bash
 kt --version
@@ -58,7 +57,7 @@ kt --version
 
 <a id="从原始码安装用于开发"></a>
 
-### 从源代码安装（用于开发）
+### 从源代码安装（开发用）
 
 ```bash
 git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
@@ -66,14 +65,14 @@ cd KohakuTerrarium
 uv pip install -e ".[dev]"
 ```
 
-要用 `kt web` 或 `kt app`，得先构建一次网页：
+要让 `kt web` 或 `kt app` 能提供网页界面，先把前端构建一次：
 
 ```bash
 npm install --prefix src/kohakuterrarium-frontend
 npm run build --prefix src/kohakuterrarium-frontend
 ```
 
-没有构建，这两个都无法启动。
+不构建的话，这两个命令都启动不了。
 
 ## 2. 设置
 
@@ -81,49 +80,40 @@ npm run build --prefix src/kohakuterrarium-frontend
 kt setup
 ```
 
-它先找出你的电脑上已经有什么：
+它会依次列出几类接法：
 
-- Codex CLI 的 ChatGPT 登录，或 Grok 的登录；
-- 环境变量里的密钥；
-- 正在运行的模型服务器，例如 Ollama、LM Studio、vLLM、llama.cpp、Rapid-MLX；
-- 已登录的 Claude Code 或 Google Antigravity。
+1. 这台电脑上已经有的：Codex CLI 的 ChatGPT 登录、Grok 登录、环境变量里的密钥、正在运行的模型服务器（比如 Ollama、LM Studio、vLLM、llama.cpp、Rapid-MLX）、已登录的 Claude Code 或 Google Antigravity；
+2. 你能用的订阅：ChatGPT、Claude Code、Google Antigravity、Grok；
+3. OpenRouter、粘贴密钥，或者填你自己的模型服务器、其他供应商的地址（需要的话再填密钥和 API 类型）。
 
-接着是你可以用的订阅：ChatGPT、Claude Code、Google Antigravity、Grok。再来是登录 OpenRouter、粘贴密钥，或填入自己的模型服务器或其他供应商的地址（需要时加上密钥和 API 种类）。
+别的程序的登录信息，只有你选了这个登录或它的某个模型时，KT 才会去读；`kt setup --forget` 可以撤销。选了 Codex CLI 的登录后，它仍然存在 CLI 自己的文件里，KT 在那里给它续期，两边都能一直用。
 
-选好之后，它会发出一个简短的请求，模型真的回答了才保存。接着问你两件事：生物改东西之前要不要先问你，要用现成的生物还是自己的。然后第一次对话就开始了。
+选好之后，KT 发一个很短的请求，看模型是不是真能回话，能回话才保存全部设置。接着问两件事：生物改东西之前要不要先问你；用现成的生物，还是自己的。然后第一个对话就打开了。
 
-别的程序的登录，只有你选了它或它的模型，KT 才会读取；`kt setup --forget` 可以收回。Codex CLI 的登录一直留在 CLI 自己的文件里，KT 会在那里更新它，两边都能继续用。
+还没有任何账号？选列表末尾的演示：在练习文件夹里上五节短课，回答是事先写好的。想用自己的模型上同样的课，到设置 → **认识 KT**，或者运行 `kt setup --tutorial`。课上完后，等你开了自己的对话，练习对话会自动结束，记录还留在历史里。
 
-还没有账号的话，选清单最后的演示：在练习文件夹里上五堂短课，回答是事先写好的。想用自己的模型上同样的课，到设置 → **认识 KT**，或执行 `kt setup --tutorial`。上完课后，你一开始自己的会话，练习的那个就会自己结束，并留在历史里。
+网页仪表盘、桌面应用和终端界面打开后，先问你要哪一种：一只陪你干活的生物，还是一只自己照看事情的 [Gems](gems.md)。走哪条路，用到什么才问什么：还没有模型就问模型；选生物的话，再问上面那两件事。在某个对话收到第一个回答之前，开始页会一直给出这些选项。点开始页上的**一步一步带我做**，或者设置 → **供应商**顶部的**连接模型**（已经有模型时叫**连接其他模型**），KT 一次带你走通一种接法：ChatGPT 订阅、Claude Code 或 Google Antigravity（从安装开始）、OpenRouter 密钥，或其他供应商。以后想改：模型在设置 → **供应商**，要不要先问你在设置 → **行为**。开了账号的服务器只有管理员能做设置，其他人只会看到提示：主机还没设置好。
 
-网页界面、桌面应用和终端界面会先问你想要什么：一只和你一起工作的生物，或一只自己照看事情的 [Gems](gems.md)。需要什么，走到那一步才问：没有模型时问模型，选生物时再问上面那两件事。开始页会一直提供这些，直到你得到第一个回答。按那里的**一步一步带我做**，或设置 → **供应商**最上面的**连接模型**（已经有模型时是**连接其他模型**），KT 会陪你走完其中一种方式：ChatGPT 订阅、Claude Code 或 Google Antigravity（从安装开始）、OpenRouter 密钥，或其他供应商。之后想改：模型在设置 → **供应商**，要不要先问你在设置 → **行为**。有账号的服务器只有管理员能设置，其他人会看到主机还没准备好。
+旁边还会推荐几个包，有没有模型都能装：带现成生物和团队的 `kt-biome`（应用里自带）；电脑上装了 Claude Code 或 Google Antigravity 时，还有 `kt-claude-code` 或 `kt-agy`。`kt-biome` 点一下就装好；对应某个程序的包，在你[连接它](connect-agents.md)的地方安装。之后实验室页面和终端界面里的一行提示会列出还没装的包，直到你装上，或者点**不用了**；在终端里，这个操作在 `/setup`。资源库把它们排在最前面。
 
-KT 推荐的包就列在旁边，有没有模型都能装：`kt-biome` 有现成的生物和团队（应用已经附上），电脑上有 Claude Code 或
-Google Antigravity 时，还有 `kt-claude-code` 或 `kt-agy`。`kt-biome` 按一下就装好；程序的包会在你[连接它](connect-agents.md)时一起装好。还没装的，之后实验室页和终端界面的一行字会提到，
-直到你安装或按**不用了**；终端里在 `/setup`。资源库把它们排在最前面。
+Android 应用在这一切之前先问一件事：**连到我的电脑**（KT 跑在电脑上，手机只当它的屏幕），还是**在这部手机上运行**（KT 和生物都跑在应用里）。两种可以并存，见 [Android 应用](use-from-outside.md#android-app)。如果 KT 就跑在手机上，Claude Code 和 Antigravity 可以[直接装在手机里](connect-agents.md#在-android-app-里不用电脑)。Grok 只能在电脑上运行：点**连接电脑上的 KT** 就能连过去。
 
-Android App 在这一切之前先问一件事：**连到我的电脑**，KT 在电脑上运行，手机是它的屏幕；或**在这部手机上运行**，KT 和生物
-都在 App 里运行。两边可以都留着，见 [Android App](use-from-outside.md#android-app)。在自己运行 KT 的手机上，Claude Code 和
-Antigravity 可以[装在手机上](connect-agents.md#在-android-app-里不用电脑)。Grok 要在电脑上运行：按**连接电脑上的 KT**，就会打开连过去的地方。
+各个页面会在你第一次用到时自己教你。Studio 先问：要它带你养出第一只生物，还是你自己逛。第一次打开带关系图的对话，第一次看到有第二只生物后的频道、画布、资源库，或者其他机器、从外面使用、电脑操作这几项设置时，会有个框指出该点哪里，一共三到五步，做的都是真操作。点**跳过**、按 `Esc` 或转头做别的事，引导就结束，以后不会自己再弹出来，换一台设备也一样。想再看一遍，点页面上的灯泡；全部引导都在设置 → **认识 KT**。已经有对话的老用户只会看到灯泡。
 
-每个页面在你第一次用到时会自己演示。Studio 会先问你要不要带你养出第一只生物，还是自己看。第一次打开有关系图的会话、有了第二只生物之后的频道、画布、资源库，以及设置里的
-其他机器、从外面使用和电脑操作时，框线会指出要按哪里，三到五步，做的都是真的操作。按**跳过**、`Esc`，或去做别的事，它就结束，
-之后不会自己再出现，换一台设备也一样。页面上的灯泡可以再看一次，全部都在设置 → **认识 KT**。已经有会话的人只会看到灯泡。
+空白的聊天页上，“要让 … 做什么？”下面写着这只生物在哪个工作目录干活。发出第一条消息之前，可以在那儿换一个目录，旁边还没干过活的生物会跟着换。之后想改某一只生物的目录，到对话设置的工作区里改。
 
-还没说过话的对话，标题下面写着生物在哪个文件夹工作。发出第一条消息之前可以在那里换一个，旁边还没开始工作的生物也会跟着换。之后要换单只生物的文件夹，到会话设置的**工作区**。
-
-接下来两节是自己动手做同样的事。
+接下来两节，是把同样的事手动做一遍。
 
 ## 3. 安装默认生物包
 
-`kt-biome` 内含生物 `general`、`swe`、`researcher`，以及团队（生态瓶）`swe_team`、`deep_research`、`adaptive_team`。
+`kt-biome` 里有生物 `general`、`swe`、`researcher`，以及团队（生态瓶）`swe_team`、`deep_research`、`adaptive_team`。
 
 ```bash
 kt install @kt-biome
 kt list
 ```
 
-包装在 `~/.kohakuterrarium/packages/<name>/`。要用里面的东西，就写 `@<package>/path`。
+装好的包在 `~/.kohakuterrarium/packages/<name>/`，用 `@<package>/path` 这种写法引用。
 
 <a id="4-验证模型供应商"></a>
 
@@ -131,22 +121,22 @@ kt list
 
 选一种：
 
-**Codex（用 ChatGPT 订阅，不需要 API 密钥）**
+**Codex（ChatGPT 订阅，不用 API 密钥）**
 ```bash
 kt login codex
 kt model default codex/gpt-6.2-sol
 ```
 
-浏览器会打开 ChatGPT 的登录页，完成后自己回到 KT；登录存在 `~/.kohakuterrarium/codex-auth.json`。用 SSH 连接，或机器没有桌面时，你会拿到一个网址和一个代码，在任何设备上输入都行；`kt login codex --device-auth` 直接用这种方式。
+浏览器会打开 ChatGPT 的登录页，登录完自己跳回 KT；登录信息存到 `~/.kohakuterrarium/codex-auth.json`。如果是 SSH 连过来的，或者机器没有桌面环境，你拿到的会是一个网址和一个验证码，在任何设备上输入都行；想直接用这种方式，运行 `kt login codex --device-auth`。
 
-**兼容 OpenAI 的供应商（用 API 密钥）**
+**兼容 OpenAI 的供应商（API 密钥）**
 ```bash
-kt config key set openai          # 会提示你输入 key
-kt config llm add                 # 询问模型与它的名称
+kt config key set openai          # prompts for key
+kt config llm add                 # asks for the model and its name
 kt model default <name>
 ```
 
-**其他供应商**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等也都内置。用 `kt config provider list` 看全部，做法见[配置文件](configuration.md)。
+**其他供应商**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是内置后端。完整列表看 `kt config provider list`，细节见[配置文件](configuration.md)。
 
 ## 5. 运行一只生物
 
@@ -154,55 +144,55 @@ kt model default <name>
 kt ui @kt-biome/creatures/swe
 ```
 
-[终端界面](ktui.md)会打开，里面是写代码的生物 `swe`。说你要什么，它就在当前的文件夹里运行命令、读文件、改文件。按两次 Esc 可以让它停下来。它闲着的时候，按两次 Ctrl+C 或输入 `/exit` 离开；离开时会打印回到这次对话的命令。`F1` 列出所有按键。之后只要输入 `kt`，就会用你在设置时选的生物打开同样的界面。
+你会进到[终端界面](ktui.md)，对面是写代码的生物 SWE。直接打字提要求，它会在当前工作目录里用 shell、文件和编辑工具干活。一轮正在跑的时候，按两下 Esc 让它停下。没有东西在跑时，按两下 Ctrl+C 或输入 `/exit` 退出，ktui 会打印出继续这个对话的命令。`F1` 查看所有按键。只敲 `kt` 打开的是同一个界面，用的是你在设置时选的生物。
 
-[在脚本或 CI 里](scripts.md)没有人坐在终端前面，就直接给它一件工作，回答会写到 stdout：
+没有人守在终端前的场合（[脚本或 CI](scripts.md)），直接交给生物一个任务，回答输出到 stdout：
 
 ```bash
 kt run @kt-biome/creatures/swe --task "summarize the README"
 ```
 
-只在这一次换别的模型：
+只在这一次换个模型：
 
 ```bash
 kt ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
-## 6. 恢复
+## 6. 继续对话
 
-会话会自动存到 `~/.kohakuterrarium/sessions/*.kohakutr`（加上 `--no-session` 就不存）。之后随时可以接着做：
+对话会自动保存到 `~/.kohakuterrarium/sessions/*.kohakutr`（加了 `--no-session` 除外）。任何一个旧对话都能接着做：
 
 ```bash
-kt resume --last                # 最近一次
-kt resume                       # 交互式选择器
-kt resume 购物清单              # 依标题或文件名
+kt resume --last                # most recent
+kt resume                       # interactive picker
+kt resume "Shopping list"       # by title or file name
 ```
 
-生物会照存下来的配置回来，之前的对话、记忆、频道里的消息和触发器也都在。细节见[会话](sessions.md)。
+KT 按保存的配置重建生物，重放聊天记录，重新注册可恢复的触发器，并恢复记忆和频道历史。完整的保存机制见[对话与继续](sessions.md)。
 
 <a id="7-搜索会话历史提示"></a>
 
-## 7. 搜索以前的对话
+## 7. 搜索历史对话（提示）
 
-存下来的对话都可以搜索。第一行命令建立索引，第二行搜索：
+对话记录是按结构存下来的，可以当成一个小型本地知识库来搜：
 
 ```bash
 kt embedding ~/.kohakuterrarium/sessions/<name>.kohakutr
 kt search <name> "auth bug"
 ```
 
-做法见[历史搜索](history-search.md)。
+完整步骤见[历史搜索](history-search.md)。
 
 <a id="8-开启-web-ui-或桌面应用程式"></a>
 
 ## 8. 打开网页界面或桌面应用
 
 ```bash
-kt web           # 本地 Web 服务器，位于 http://127.0.0.1:8001
-kt app           # 自己的窗口；用 pip 时：pip install "kohakuterrarium[desktop]"
+kt web           # local web server at http://127.0.0.1:8001
+kt app           # a window of its own; with pip: pip install "kohakuterrarium[desktop]"
 ```
 
-想在关掉终端之后让它继续运行：
+想让它在终端关掉后继续运行，就用守护进程：
 
 ```bash
 kt serve start
@@ -211,28 +201,28 @@ kt serve logs --follow
 kt serve stop
 ```
 
-哪一种适合你，见[用服务器提供 KT](serving.md)。
+什么时候用哪一种，见[用服务器提供 KT](serving.md)。
 
-## 疑难排解
+## 常见问题
 
-- **KT 说安装的文件缺了一部分，或彼此不兼容。** 更新中断了，或其他包改了 KT 的库。执行它写出的命令即可，会话和设置都会保留。`kt doctor` 会列出所有问题。
-- **文件夹移动后或更新中断后，找不到 `kt`，或它说找不到自己的 Python。** 这时 KT 完全无法运行，请用原来的方式重新安装，例如 `<文件夹>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 为 `<文件夹>\Scripts\python.exe`）。
-- **更新后没有变化：`kt --version` 仍是旧版本。** `PATH` 上有另一个 KT 排在前面，例如 app 的排在 pip 的前面。`kt --version` 会列出全部，以及各自的移除命令。
-- **`kt login codex` 没有打开浏览器。** 在同一台电脑的浏览器中打开 CLI 打印的网址，或用 `kt login codex --device-auth`，在任何设备上输入代码。浏览器会回到这台电脑的 1455 或 1457 端口；两个都被占用时，KT 会自动改用代码。
-- **`kt web` 说找不到 `web_dist`。** 网页还没有构建。执行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。用 pip 从 PyPI 装的已经附上构建好的网页。
-- **写入 `~/.kohakuterrarium/` 时出现 `Permission denied`。** KT 第一次运行时会建立这个文件夹。如果它已经在那里，但属于别的用户（常见于 `sudo pip install` 之后），把它改回你的：`chown -R $USER ~/.kohakuterrarium`。
-- **`kt run` 显示 "no model set"。** 还没有连接模型。请执行 `kt setup` 或 `kt model default <name>`，或传入 `--llm <name>`。
-- **生物说没有可用的模型，或说你没有登录 Codex。** 设置好密钥或执行 `kt login codex`，再发送一次消息就好：已经打开的会话会直接用上，对话也会保留。
-- **Claude Code 或 Antigravity 需要登录。** KT 不能替你登录它们。在生物工作的那台电脑上打开终端，执行消息里写的命令（`claude auth login`、`agy acp --login`），再回到聊天里继续。在手机的 App 里：设置 → **Claude Code、Codex、agy…** → **在团队里工作**，打开那一行点**登录**。
-- **方案的额度用完了。** 6 小时内会恢复时，生物会等，然后自己接着做。更晚的话，消息里会写什么时候恢复；在那之前可以换一个模型。
-- **不确定模型能不能用。** `kt doctor` 检查有没有登录或密钥；`kt doctor --ping` 会用它们真的问模型一次。
-- **`kt app` 说需要 pywebview。** 执行它写出的命令。Linux 上的窗口还需要[系统的 webview](desktop-app.md#linux-上的-kt-app)，没有时会改用浏览器打开。`kt web` 两者都不需要。
+- **KT 提示自己缺了文件，或各部分对不上。** 可能是更新中途断了，也可能是别的包动了 KT 依赖的某个库。运行它给出的命令就行，对话和设置不会丢。`kt doctor` 会列出所有问题。
+- **挪过安装目录或更新中途断掉之后，找不到 `kt`，或它说找不到自己的 Python。** 这时 KT 的任何部分都跑不起来，按当初的方式重装一遍，比如 `<folder>/bin/python -m pip install --force-reinstall --no-deps kohakuterrarium`（Windows 上是 `<folder>\Scripts\python.exe`）。
+- **更新了却没变化，`kt --version` 还是旧版本号。** `PATH` 里还有另一个 KT 排在前面，比如应用带的那个排在 pip 装的前面。`kt --version` 会把它们全列出来，并给出删掉每一个的命令。
+- **`kt login codex` 没弹出浏览器。** 在同一台电脑的浏览器里打开命令行打印的网址；或者用 `kt login codex --device-auth`，在任意设备上输入验证码。浏览器要回调这台电脑的 1455 或 1457 端口；两个都被占了，KT 会自动改用验证码。
+- **`kt web` 提示找不到 `web_dist`。** 前端没构建。运行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。从 PyPI 装的版本已经带了构建好的文件。
+- **写 `~/.kohakuterrarium/` 时报 `Permission denied`。** 这个目录是框架第一次运行时创建的。如果它已经存在但属于别的用户（`sudo pip install` 之后常见），把属主改回来：`chown -R $USER ~/.kohakuterrarium`。
+- **`kt run` 提示还没有模型。** 因为没连接任何模型。运行 `kt setup` 或 `kt model default <name>`，或者加上 `--llm <name>`。
+- **生物说没有可用的模型，或说你没登录 Codex。** 设好密钥或运行 `kt login codex`，然后把消息再发一次：已经打开的对话会直接用上，聊天记录也还在。
+- **Claude Code 或 Antigravity 要你登录。** KT 不能替你登录它们。在生物干活的那台电脑上开个终端，运行提示里给出的命令（`claude auth login`、`agy acp --login`），再回聊天里继续。在手机应用里：设置 → **Claude Code、Codex、agy…** → **在团队里工作**，展开对应那一行，点**登录**。
+- **订阅套餐的额度用完了。** 如果 6 小时内能恢复，生物会等着，到时自己接着做。否则提示里会写什么时候恢复，在那之前先换个模型。
+- **不确定模型到底能不能用。** `kt doctor` 检查凭据在不在；`kt doctor --ping` 拿这些凭据实际请求一次。
+- **`kt app` 说需要 pywebview。** 运行它给出的命令。Linux 上开窗口还需要[系统的 webview](desktop-app.md#linux-上的-kt-app)，没有的话 `kt app` 会改用浏览器打开。`kt web` 两样都不需要。
 
 <a id="另请参见"></a>
 
 ## 延伸阅读
 
-- [生物](creatures.md)：把现成的生物改成你要的样子。
-- [会话](sessions.md)：恢复时会带回什么，对话太长时怎么压缩。
-- [用服务器提供 KT](serving.md)：`kt web`、`kt app`、`kt serve` 该用哪个。
-- [命令行参考](../reference/cli.md)：所有命令与选项。
+- [生物](creatures.md)：怎么继承或改造开箱即用的 Agent。
+- [对话与继续](sessions.md)：继续对话的规则和压缩。
+- [用服务器提供 KT](serving.md)：`kt web`、`kt app`、`kt serve` 怎么选。
+- [命令行参考](../reference/cli.md)：全部命令和选项。

@@ -1,6 +1,7 @@
 import { onScopeDispose, ref } from "vue"
 
 import { holdPointer } from "@/design/dom/holdPointer"
+import { ownPx } from "@/platform/device/pageZoom"
 
 const CLOSE_DISTANCE = 96
 const CLOSE_SPEED = 0.6 // px per ms
@@ -18,7 +19,7 @@ export function useSheetDrag(close) {
     letGo()
     dragging.value = true
     letGo = holdPointer(event, {
-      move: (now) => (offset.value = Math.max(0, now.clientY - from.y)),
+      move: (now) => (offset.value = Math.max(0, ownPx(now.clientY - from.y))),
       end(last) {
         const speed = offset.value / Math.max(1, last.timeStamp - from.at)
         const far = offset.value > CLOSE_DISTANCE || speed > CLOSE_SPEED

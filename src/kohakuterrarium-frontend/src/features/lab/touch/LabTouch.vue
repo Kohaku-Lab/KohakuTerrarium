@@ -1,5 +1,6 @@
 <template>
-  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab-touch">
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden [@media(max-height:400px)]:overflow-y-auto" data-test="lab-touch">
+    <!-- On a low screen all but the field for a new session scrolls. -->
     <TouchHeader root :pill="false">
       <template #title>
         <div class="flex-1 min-w-0 flex items-center gap-2 pl-3">
@@ -18,7 +19,7 @@
 
     <PlaceLine v-if="!asksPlace()" class="shrink-0" />
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500 tabular-nums [text-wrap:balance]" data-test="lab-loading">{{ line }}</p>
-    <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+    <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain [@media(max-height:400px)]:flex-none [@media(max-height:400px)]:overflow-visible">
       <div class="px-4 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <div class="px-4 py-3 empty:hidden"><NewerPackagesLine /></div>
       <div class="px-4 pb-3 empty:hidden"><LabOffers /></div>
@@ -72,7 +73,7 @@
       <div class="h-3" />
     </div>
 
-    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 py-2">
+    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 py-2 [@media(max-height:400px)]:sticky [@media(max-height:400px)]:bottom-0 [@media(max-height:400px)]:z-1 [@media(max-height:400px)]:mt-auto">
       <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" data-control="session.new" @click="$emit('new', null)">
         <span class="flex-1 min-w-0 leading-snug line-clamp-2">{{ t("touch.lab.start") }}</span>
         <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>

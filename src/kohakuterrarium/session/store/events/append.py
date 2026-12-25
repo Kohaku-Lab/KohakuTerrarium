@@ -31,6 +31,7 @@ WRITTEN_AT_ONCE = frozenset(
         "user_message",
         "inbound_message",
         "tool_result",
+        "subagent_result",
         "widget_close",
         "widget_state",
         "inline_ui_state",

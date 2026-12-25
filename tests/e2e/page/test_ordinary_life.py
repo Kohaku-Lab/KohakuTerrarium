@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e._kt import Kt, wait_until_free
-from tests.helpers.waiting import wait_until_sync
+from tests.helpers.waiting import not_in_use, wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -55,7 +55,8 @@ def test_a_session_waits_for_its_drive(tmp_path):
     (file,) = kt.sessions(".kohakutr")
     wait_until_free(file)
     away = sessions.with_name("not connected")
-    sessions.rename(away)
+    move = not_in_use(lambda: sessions.rename(away))
+    wait_until_sync(move, what="the folder to be free", timeout=30)
 
     with kt.serve("--dev", port=server.port) as server:
 

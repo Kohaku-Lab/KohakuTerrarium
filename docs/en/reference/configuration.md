@@ -1361,7 +1361,7 @@ presets:
     max_context: int           # default 256000
     max_output: int            # default 65536
     temperature: float         # optional
-    reasoning_effort: str      # none | minimal | low | medium | high | xhigh
+    reasoning_effort: str      # none | minimal | low | medium | high | xhigh | max
     service_tier: str          # priority | flex
     extra_body: dict
     retry_policy: dict         # optional; see OpenAI-compatible retries
@@ -1448,7 +1448,7 @@ presets:
 and moves tool-result images to a user message; `anthropic` applies
 Anthropic cache markers to Chat Completions; `opencode-go` enables Go session
 routing. These settings do not change credentials or select a native client.
-In Settings, choose **Auto-detect** on a backend or **Inherit** on a preset to
+In Settings, choose **Auto-detect** on a backend or **Inherit from provider** on a preset to
 remove the explicit choice.
 
 Two optional marks say how plugins may use a model beside a creature

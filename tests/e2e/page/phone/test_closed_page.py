@@ -585,7 +585,9 @@ def test_somebody_opens_a_copy_from_a_closed_phone(tmp_path, browser):
 
             def bob_taps(gave: str, title: str) -> None:
                 """The phone shows one notification of what Ann gave, and leads there."""
-                message = json.loads(mine.read(service.next().body))
+                message = {"do": "close"}
+                while message["do"] == "close":
+                    message = json.loads(mine.read(service.next().body))
                 worker.evaluate("self.shown = []")
                 shown = worker.evaluate(PUSHED, json.dumps(message))
                 assert [(one["title"], one["body"]) for one in shown] == [(gave, title)]

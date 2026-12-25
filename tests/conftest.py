@@ -103,6 +103,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
 from kohakuterrarium.hosting.at_login import entries as login_entries  # noqa: E402
 from kohakuterrarium.utils.platform import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
+from kohakuterrarium.utils.process.fd_limit import raise_fd_limit  # noqa: E402
 from kohakuterrarium.utils.process.job import join_own_job  # noqa: E402
 from tests.helpers.sessions import resume_shadow
 from tests.helpers.system import standstill, whole_teardown, windows_runs
@@ -367,6 +368,8 @@ def pytest_configure(config):
     suite still runs.  The pyproject default stays at ``thread`` so
     nothing changes for explicit ``--timeout-method`` overrides.
     """
+    # macOS allows a program 256 open files; KT lifts that itself where it starts.
+    raise_fd_limit()
     windows_runs.install(config)
     whole_teardown.install()
     standstill.install(config)

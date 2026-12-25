@@ -2,8 +2,9 @@
 
 import { onBeforeUnmount, ref } from "vue"
 
+import { swallowClick } from "@/platform/navigation/swallowClick"
+
 const HOLD_MS = 480
-const CLICK_AFTER_MS = 100
 const MOVED_PX = 8
 const PULL_FROM_PX = 12
 const PULL_ENOUGH_PX = 50
@@ -20,21 +21,6 @@ function scrollsSideways(el, root) {
     }
   }
   return false
-}
-
-/** Drop the click that comes of lifting this finger, wherever it lands: a sheet may lie there by now. */
-function swallowClick() {
-  const stop = (event) => {
-    event.preventDefault()
-    event.stopPropagation()
-    done()
-  }
-  const lifted = () => setTimeout(done, CLICK_AFTER_MS)
-  const ways = { click: stop, pointerdown: done, pointerup: lifted, pointercancel: lifted }
-  function done() {
-    for (const [name, way] of Object.entries(ways)) window.removeEventListener(name, way, true)
-  }
-  for (const [name, way] of Object.entries(ways)) window.addEventListener(name, way, true)
 }
 
 export function useRowTouch({ enabled, onHold, onPull }) {

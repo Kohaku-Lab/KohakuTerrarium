@@ -68,22 +68,24 @@ const programText = computed(() => {
   if (!uses) return t("browser.program.none")
   if (!ready.value) return t(otherPython ? "browser.program.otherPython" : "browser.program.driver", { name: programName.value, size })
   const now = t(taken.value === "chromium" ? "browser.program.here" : "browser.program.system", { name: programName.value })
-  return newer ? `${now} ${t("browser.program.newer")}` : now
+  return [now, clashes.value && t("browser.program.oneApp", { name: programName.value }), newer && t("browser.program.newer")].filter(Boolean).join(" ")
 })
+/** The browser that creatures use keeps the user's own of that name from opening. */
+const clashes = computed(() => program.value.one_app && taken.value !== "chromium")
 const programTone = computed(() => {
   if (going.value) return "muted"
   if (program.value.fault || program.value.lacks) return "error"
-  return ready.value ? "ok" : "warn"
+  return ready.value && !clashes.value ? "ok" : "warn"
 })
 
 /** What can be fetched now, the usual one first. */
 const offers = computed(() => {
-  const { status, uses, chromium, newer, small_mb: small, chromium_mb: large, fault } = program.value
+  const { status, uses, chromium, newer, one_app: oneApp, small_mb: small, chromium_mb: large, fault } = program.value
   if (going.value || status === "not_here") return []
   const found = []
   if (fault) return [{ key: "go-on", chromium: !chromium && !(uses && small), first: true, label: t("browser.program.goOn") }]
   if (uses && small) found.push({ key: "set-up", chromium: false, label: t("browser.program.setUp", { size: small }) })
-  if (!chromium) found.push({ key: "chromium", chromium: true, label: t("browser.program.download", { size: large }) })
+  if (!chromium) found[oneApp ? "unshift" : "push"]({ key: "chromium", chromium: true, label: t("browser.program.download", { size: large }) })
   if (newer) found.push({ key: "newer", chromium: program.value.fetched, label: t("browser.program.update") })
   return found.map((one, index) => ({ ...one, first: index === 0 && !ready.value }))
 })

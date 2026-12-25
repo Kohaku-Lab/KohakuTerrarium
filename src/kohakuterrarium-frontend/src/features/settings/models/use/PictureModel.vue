@@ -1,7 +1,7 @@
 <template>
   <SettingsRow v-if="settings" :title="t('pictureModel.title')" :hint="t('pictureModel.hint')" :status="problem" tone="warn" data-place="picture-model">
     <PickerPill :open="open" :label="shown" :heard-as="`${t('pictureModel.title')}: ${shown}`" @open="open = true" />
-    <el-drawer v-model="open" :title="t('pictureModel.title')" :direction="isCompact ? 'btt' : 'rtl'" :size="isCompact ? '85%' : 'min(460px, 90vw)'" append-to-body data-test="picture-drawer">
+    <el-drawer v-model="open" :title="t('pictureModel.title')" :direction="isCompact ? 'btt' : 'rtl'" :size="isCompact ? '85%' : 'min(460px, 90%)'" append-to-body data-test="picture-drawer">
       <PictureChoices :all="all" :model="settings.model" :follow="t('pictureModel.signedIn')" :follow-detail="nameOf(settings.usual)" :last="settings.last_pictures" :references="references" :busy="all.busy.value" @choose="all.save" />
     </el-drawer>
   </SettingsRow>

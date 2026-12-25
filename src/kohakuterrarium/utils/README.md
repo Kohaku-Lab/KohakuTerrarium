@@ -22,7 +22,7 @@ tasks and blocking calls.
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `timing/clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
 | `timing/together.py` | `until_next`: parts that look at something every so often wake the process at the same moments |
-| `timing/found_at.py` | `found_at`, `reading`: an answer that was found before it was asked for says so, and who notes "nothing changed since" beside it hears that |
+| `timing/found_at.py` | `found_at`, `reading`: an answer that was found before it was asked for says so (`refused`: one that lacks a file), and who notes "nothing changed since" beside it hears that |
 | `days.py` | `read_days`, `falls_on`: weekdays and days of the month as a schedule names them; one that a month lacks is its last day |
 | `wording/language.py` | `LANGUAGES`, `closest`, `system_language`: which of the web page's languages a person reads; `prefer` sets another one for the whole process |
 | `wording/answered.py` | `quote_of`, `part_of_quote`, `split_answered`, `answered_line`, `told_answered`: the earlier message of a chat that a message answers, as it is sent, shown and told to the model |
@@ -38,6 +38,7 @@ tasks and blocking calls.
 | `steps/words.py`, `steps/conditions.py` | The words of `browser_act` and `computer_do` in one table, each read by the other, and conditions read as they are meant |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/hold.py` | `FileHold`: keeps an open SQLite file with a write-ahead log locked for its readers, whatever else this process closes (Linux only) |
+| `network/json_text.py` | `json_text`: JSON as a browser reads it too; NaN and the infinities are `null` |
 | `network/listening.py` | `keep_listening`: a server on Windows outlives a client that breaks off while it connects; Python up to 3.13 closes the listener. Everything of KT that listens calls it first |
 | `network/staying.py` | `stay`: the local address of a sign-in that ended answers for a while longer, so that its page can be loaded again; `end_stays` before the next one, which may need the port |
 | `platform/disk_room.py` | `is_full`, `has_no_room`, `connect_still`: whether a disk has room, and reading a database without any |

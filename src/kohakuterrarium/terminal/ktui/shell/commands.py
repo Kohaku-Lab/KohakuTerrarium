@@ -9,6 +9,7 @@ from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.command_words.turn_error import said_reason
 from kohakuterrarium.modules.user_command.base import parse_slash_command
+from kohakuterrarium.modules.user_command.offered import offered_to
 from kohakuterrarium.session.command_answers import keep_answer, told_by_events
 from kohakuterrarium.terminal.ktui.around.looks import change_look
 from kohakuterrarium.terminal.ktui.around.machines import show_machines
@@ -184,7 +185,7 @@ def command_list(
         if c["name"] not in left_out
     ]
     known = {c["name"] for c in listed}
-    registry = registry_of(entry)
+    registry = offered_to(entry.agent, registry_of(entry))
     for name, cmd in sorted(registry.items()):
         if known.isdisjoint((name, *(getattr(cmd, "aliases", None) or ()))):
             listed.append(

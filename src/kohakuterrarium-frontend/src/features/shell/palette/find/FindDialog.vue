@@ -168,6 +168,12 @@ function focusAfterTrap() {
     height: 32px;
   }
 }
+/* No room for two margins side by side. */
+@media (max-width: 299px) {
+  .find-dialog :is(.el-dialog__header, .el-dialog__body) {
+    padding-inline: 0;
+  }
+}
 @media (pointer: coarse) {
   .find-dialog .kt-find-list {
     max-height: calc(100dvh - var(--kt-keyboard, 0px) - 90px);

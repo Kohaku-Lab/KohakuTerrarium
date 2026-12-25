@@ -7,6 +7,7 @@ import UnoCSS from "unocss/vite"
 import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
+import { pageScreen } from "./scripts/postcss-page-screen.mjs"
 import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
 import { elementSelectors } from "./scripts/vite-element-selectors.mjs"
@@ -68,6 +69,7 @@ const FILE_NAMES = {
 }
 
 export default defineConfig({
+  css: { postcss: { plugins: [pageScreen()] } },
   plugins: [
     vue(),
     UnoCSS(),

@@ -1,11 +1,14 @@
 """Pin how many macOS jobs each kind of CI run asks for."""
 
 import json
+from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.helpers.scripts import load_script
 
+ROOT = Path(__file__).resolve().parents[4]
 ci_matrix = load_script("scripts/ci_matrix.py")
 
 
@@ -60,3 +63,27 @@ def test_the_workflow_gets_both_lists(outputs, tmp_path, listed):
     assert first in values["tests"]
     # An unreadable list of changes keeps the macOS shell job.
     assert ("macos-latest" in values["shells"]) is not listed
+
+
+def test_a_run_on_our_own_mac_brings_no_other_system(outputs):
+    """Its other jobs would wait at GitHub, and with them the one that starts the Mac's."""
+    args = ["--event", "workflow_dispatch", "--macos-only"]
+    told = outputs("ci_matrix", *args)
+    tests = json.loads(told["tests"])
+    assert {cell["os"] for cell in tests} == {"macos-latest"} and len(tests) == 9
+    assert json.loads(told["shells"]) == ["macos-latest"]
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))[
+        "jobs"
+    ]
+    others = [
+        name for name, job in jobs.items() if job.get("if") != "${{ !inputs.mac }}"
+    ]
+    assert others == ["plan", "test", "desktop-shell"]
+
+
+def test_a_run_of_macos_alone_lets_no_release_out():
+    folder = ROOT / ".github/workflows"
+    name = yaml.safe_load((folder / "ci.yml").read_text("utf-8"))["run-name"]
+    assert name == "${{ inputs.mac && 'macOS alone' || '' }}"
+    reads = (folder / "auto-patch-release.yml").read_text("utf-8")
+    assert '.displayTitle != \\"macOS alone\\"' in reads
