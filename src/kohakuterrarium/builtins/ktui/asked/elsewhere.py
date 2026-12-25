@@ -245,7 +245,7 @@ class Elsewhere:
             return
         if chosen.away_at:
             await ask_here(shell, chosen)
-            self._take(shell.engine.session.session_id)
+            self._take(shell.engine.session.ids)
             return
         name = quote(str(row.get("saved_name") or row["id"]), safe="")
         await shell.starting.in_server(
