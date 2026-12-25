@@ -7,6 +7,7 @@
  */
 
 import { markRaw, reactive } from "vue"
+import { holdPointer } from "@/design/dom/holdPointer"
 import { setHybridPref } from "@/platform/prefs/uiPrefs"
 
 export const OVERLAY_MARGIN = 16
@@ -325,20 +326,18 @@ export function beginDrag(key, event, mode = "move") {
   if (mode === "move" ? options.draggable === false : !options.resizable) return
   event.preventDefault()
   const start = { x: event.clientX, y: event.clientY, box: overlayBounds(key) }
-  const onMove = (e) => {
-    const dx = e.clientX - start.x
-    const dy = e.clientY - start.y
-    if (mode === "move") moveOverlay(key, start.box.left + dx, start.box.top + dy)
-    else resizeOverlay(key, start.box.width + dx, start.box.height + dy)
-  }
-  const onUp = () => {
-    window.removeEventListener("pointermove", onMove)
-    window.removeEventListener("pointerup", onUp)
-    window.removeEventListener("pointercancel", onUp)
-  }
-  window.addEventListener("pointermove", onMove)
-  window.addEventListener("pointerup", onUp)
-  window.addEventListener("pointercancel", onUp)
+  // Without an element that holds it, so that a button inside what is dragged is still clicked.
+  holdPointer(
+    { pointerId: event.pointerId },
+    {
+      move(e) {
+        const dx = e.clientX - start.x
+        const dy = e.clientY - start.y
+        if (mode === "move") moveOverlay(key, start.box.left + dx, start.box.top + dy)
+        else resizeOverlay(key, start.box.width + dx, start.box.height + dy)
+      },
+    },
+  )
 }
 
 /** Forget the saved position and size of one overlay. */
