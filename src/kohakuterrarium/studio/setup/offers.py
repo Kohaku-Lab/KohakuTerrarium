@@ -9,6 +9,7 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, save_prefs
 from kohakuterrarium.studio.setup import start
+from kohakuterrarium.studio.setup.kept import kept_program
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.programs import install, not_installed
 from kohakuterrarium.studio.setup.texts import text
@@ -75,10 +76,11 @@ STARTER_OFFER = Offer(STARTER)
 
 
 def recommended() -> list[Offer]:
-    """The packages KT recommends on this machine; a phone cannot run the programs."""
-    if is_mobile_profile():
-        return [STARTER_OFFER]
-    return [STARTER_OFFER, *(Offer(p.package, p) for p in PROGRAMS.values())]
+    """The packages KT recommends on this machine."""
+    usable = [
+        p for p in PROGRAMS.values() if kept_program(p) or not is_mobile_profile()
+    ]
+    return [STARTER_OFFER, *(Offer(p.package, p) for p in usable)]
 
 
 def waiting(*, user_id: int | None = None) -> list[Offer]:

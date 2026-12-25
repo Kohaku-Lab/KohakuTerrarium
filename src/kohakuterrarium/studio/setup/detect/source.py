@@ -9,7 +9,7 @@ from kohakuterrarium.studio.setup.connect.request import APIS
 from kohakuterrarium.studio.setup.texts import message, text
 
 PROGRAM_READY = ("detail", "unknown")
-# A phone has no such program; the KT of a computer has it.
+# This device cannot have the program; the KT of a computer has it.
 ELSEWHERE = "elsewhere"
 SUBSCRIPTIONS = ("codex", "program", "grok")
 
@@ -30,6 +30,8 @@ class Source:
     # Where the program is installed from, and the command that signs in to it.
     page: str = ""
     command: str = ""
+    # The program as KT itself installs it here, None where the user does that.
+    kept: dict[str, Any] | None = None
     values: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -71,6 +73,8 @@ class Source:
         }
         there = self.detail == ELSEWHERE
         detail = f"source.{ELSEWHERE if there else f'{self.kind}.{self.detail}'}"
+        if self.kept is not None:
+            detail = f"source.kept.{self.detail}"
         shown = {
             "id": self.id,
             "kind": self.kind,
@@ -96,6 +100,7 @@ class Source:
             shown["note"] = text(f"source.program.{note}", lang, **values)
             shown["here"] = self.detail != "absent"
             shown["page"] = self.page
+            shown["kept"] = self.kept
             if not there:
                 button = "button" if self.installs else "button_ready"
                 shown["button"] = text(f"source.program.{button}", lang, **values)
