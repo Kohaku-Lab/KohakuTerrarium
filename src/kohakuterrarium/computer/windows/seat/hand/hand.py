@@ -8,9 +8,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.computer.shared.files import is_there
-from PIL import Image, ImageChops
+from PIL import Image
 
+from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
 CLICK_MS = 30.0
@@ -18,16 +19,10 @@ SETTLE_S = 0.05
 MOVE_STEP_S = 0.008
 
 # How long a window has to show what was typed.
-SEEN_S, LOOK_EVERY_S = 1.5, 0.04
+SEEN_S = 1.5
 # A window that stays the same as long as this has drawn what it got.
 DRAWN_S = 0.12
-# A letter changes more than a caret that blinks.
-WRITTEN_PIXELS = 4
 SHOWN_CHARS = 20
-NOT_SEEN = (
-    "typed, but nothing in the window in front is seen to have changed: look where the "
-    "text went, and click where it is to go before you type it again"
-)
 NOT_TAKEN = (
     "nothing in the window in front is seen to have changed from {text!r}, which went "
     "as text and not with keys. Look whether it is there. Some programs take nothing but "
@@ -160,14 +155,7 @@ class SeatHand:
                 self._turn_wheel(step.get("dx", 0), step.get("dy", 0))
                 self._release(with_keys)
             case "key":
-                with self._devices.letters as letters:
-                    if gives_letter(step["keys"]):
-                        letters.make_plain()
-                    for _ in range(step.get("count", 1)):
-                        self._go_on()
-                        pressed = self._press(step["keys"])
-                        time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
-                        self._release(pressed)
+                return self._key(step)
             case "keys_down":
                 with self._devices.letters as letters:
                     if gives_letter(step["keys"]):
@@ -236,6 +224,20 @@ class SeatHand:
             if code in self._held_keys:
                 self._held_keys.remove(code)
 
+    def _key(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        """Press a combination, and say when nothing is seen of it on the whole seat."""
+        before = self._eyes.image()
+        with self._devices.letters as letters:
+            if gives_letter(step["keys"]):
+                letters.make_plain()
+            for _ in range(step.get("count", 1)):
+                self._go_on()
+                pressed = self._press(step["keys"])
+                time.sleep(max(CLICK_MS, step.get("ms", 0)) / 1000)
+                self._release(pressed)
+            seen = effect.shows(before, self._eyes.image, effect.seconds_for(step))
+        return None if seen else effect.unseen(step)
+
     def _type(self, text: str, gap_ms: float) -> dict[str, Any] | None:
         """Type with keys as far as there are keys, and say what had no effect."""
         # the first piece of each kind is looked at: with a key, and without one
@@ -279,10 +281,10 @@ class SeatHand:
         """Wait until the window shows ``piece``, for a moment at most."""
         until = time.monotonic() + SEEN_S
         while piece is not None and not piece.was_seen:
-            piece.was_seen = written(piece.before, self._front_picture())
+            piece.was_seen = effect.written(piece.before, self._front_picture())
             if time.monotonic() > until:
                 return
-            time.sleep(0 if piece.was_seen else LOOK_EVERY_S)
+            time.sleep(0 if piece.was_seen else effect.LOOK_EVERY_S)
 
     def _still_picture(self) -> Image.Image:
         """The window in front once it has drawn what was typed, or after a moment."""
@@ -291,7 +293,7 @@ class SeatHand:
         while time.monotonic() < until:
             time.sleep(DRAWN_S)
             before, now = now, self._front_picture()
-            if not written(before, now):
+            if not effect.written(before, now):
                 break
         return now
 
@@ -308,7 +310,7 @@ class SeatHand:
 
     def _without_effect(self, pieces: "list[Piece]") -> str:
         if all(piece.by_key for piece in pieces):
-            return NOT_SEEN
+            return effect.TYPED_UNSEEN
         kept = next(piece.text for piece in pieces if not piece.by_key)
         shown = kept[:SHOWN_CHARS] + ("..." if len(kept) > SHOWN_CHARS else "")
         return NOT_TAKEN.format(text=shown)
@@ -334,14 +336,6 @@ class SeatHand:
                 row = {"id": str(window), "title": title, **dict(box)}
                 found.append({**row, "active": window == front})
         return found
-
-
-def written(before: Image.Image, now: Image.Image) -> bool:
-    """Whether more changed than a caret that blinks."""
-    if before.size != now.size:
-        return True
-    box = ImageChops.difference(before, now).getbbox()
-    return box is not None and min(box[2] - box[0], box[3] - box[1]) >= WRITTEN_PIXELS
 
 
 def gives_letter(keys: str) -> bool:

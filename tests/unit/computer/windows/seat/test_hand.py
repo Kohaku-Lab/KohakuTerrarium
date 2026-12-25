@@ -73,6 +73,7 @@ class FakeDevices:
 
     def key(self, code, down):
         self.said.append((code, down))
+        self.arrives((code, down))
 
     def stroke(self, one):
         self.said.append(one)
@@ -210,7 +211,7 @@ def test_text_that_had_no_effect_is_told(seat):
     # nothing listens: a caret that blinks is not text
     devices.arrives = lambda what: program.paste("black", (0, 0, 2, 20))
     note = hand.do(do="type", text="abc", ms=0)["note"]["text"]
-    assert "nothing in the window" in note and "clipboard" not in note
+    assert note.startswith("typed, but nothing") and "clipboard" not in note
     # spaces alone show nothing in most fields
     assert hand.do(do="type", text="  \n", ms=0)["note"] is None
 
@@ -272,3 +273,14 @@ def test_a_shift_that_may_be_late_is_told(seat):
     assert "Shift" in note("aB", True)["text"]
     assert note("ab", True) is None
     assert note("aB", False) is None
+
+
+def test_a_key_that_had_no_effect_is_told(seat):
+    hand, _, devices, _ = seat
+    desk = Image.new("RGB", (1200, 800), "white")
+    hand._eyes = Eyes(devices, None, lambda box: desk.crop((0, 0, *box[2:])))
+    note = hand.do(do="key", keys="ctrl+s")["note"]["text"]
+    assert "ctrl+s" in note and "nothing" in note
+    # what opens beside the window in front, such as the start menu, counts too
+    devices.arrives = lambda what: desk.paste("black", (0, 700, 300, 800))
+    assert hand.do(do="key", keys="ctrl+s")["note"] is None
