@@ -435,6 +435,8 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
     script = [
         {"match": "first file", "response": WRITES.format("one.txt")},
         {"match": "second file", "response": WRITES.format("two.txt")},
+        {"match": "third file", "response": WRITES.format("three.txt")},
+        {"match": "fourth file", "response": WRITES.format("four.txt")},
         "Noted on the desk.",
     ]
     desk = Kt(tmp_path / "desk", script)
@@ -454,8 +456,12 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
         workers = [desk.start("lab-client", *join, "--name", "desk")]
 
         def session() -> dict:
-            [row] = server.get("/api/sessions/active")
-            return row
+            teams = server.get("/api/sessions/active")
+            return next(row for row in teams if lead_of(row))
+
+        def lead_of(row: dict) -> bool:
+            path = f"/api/sessions/active/{row['session_id']}/creatures"
+            return "lead" in [one["name"] for one in server.get(path)]
 
         def rows() -> dict[str, dict]:
             at = f"/api/sessions/active/{session()['session_id']}/creatures"
@@ -552,6 +558,59 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await sees(lambda: gone_from(screen, "esc esc"), "the answer")
             assert not (berth / "two.txt").exists()
 
+        async def answers_across_sessions(screen: Screen) -> None:
+            """What another device answers leaves the queue; what a session asks of which
+            nothing runs is answered from this one."""
+            await screen.type("The third file, please")
+            await screen.shows("F2 to answer")
+            body = {"config_path": str(creatures / "bay"), "pwd": str(berth)}
+            body |= {"on_node": "desk", "name": "Harbour"}
+            other = server.post("/api/sessions/active/creature", body)["session_id"]
+            said = {"content": "The fourth file, please", "event_id": "fourth"}
+            server.post(f"/api/sessions/{other}/creatures/bay/input", said)
+
+            def asked() -> dict[str, dict]:
+                return {
+                    one["text"]: {**one, "row": row}
+                    for row in server.get("/api/sessions/open")
+                    for one in row["questions"]
+                    if one.get("away_at") == "desk"
+                }
+
+            def waiting() -> list:
+                listed = server.get("/api/sessions/open")
+                return [name for row in listed for name in row["waiting"]]
+
+            await sees(lambda: waiting() == ["bay", "bay"], "both to ask")
+            cable.pull()
+            await sees(
+                lambda: set(asked()) == {"three.txt", "four.txt"}, "both to wait"
+            )
+            await screen.shows("1 in another session")
+            frame = {
+                "type": "ui_reply",
+                "event_id": asked()["three.txt"]["id"],
+                "action_id": "allow_once",
+                "target": "bay",
+            }
+            at = f"/api/sessions/{session()['session_id']}/creatures/bay/input/answers"
+            server.post(at, {"answers": [frame]})
+            await sees(
+                lambda: gone_from(screen, "F2 to answer"), "the answer elsewhere"
+            )
+            screen.app.inject({"key": "f2"})
+            await answers_the_question(screen)
+            await sees(lambda: not asked(), "nothing to wait for an answer")
+            await sees(lambda: gone_from(screen, "in another session"), "the count")
+            cable.plugged = True
+            for name in ("three.txt", "four.txt"):
+                await sees((berth / name).exists, name)
+            row = next(r for r in server.get("/api/sessions/open") if not lead_in(r))
+            server.post(f"/api/sessions/open/{row['conversation_id']}/end", {})
+
+        def lead_in(row: dict) -> bool:
+            return "lead" in [one["name"] for one in row["creatures"]]
+
         async def starts_again() -> None:
             workers[-1].kill()
             await sees(lambda: "away_since" in rows()["bay"], "desk to be away")
@@ -563,6 +622,7 @@ def test_a_team_on_two_machines_while_one_goes_and_comes(tmp_path, monkeypatch):
             await adds(screen)
             await while_it_is_away(screen)
             await when_it_is_started_again(screen)
+            await answers_across_sessions(screen)
             screen.enter("/exit")
 
         async def loses_its_folder(screen: Screen) -> None:

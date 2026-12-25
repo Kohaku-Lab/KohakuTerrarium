@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.sessions import (
     recent_sessions,
     saved_name,
     saved_sessions,
+    without,
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.projects import mark_sessions
@@ -144,6 +145,9 @@ def test_a_converted_session_is_listed_once_by_its_new_file(monkeypatch, tmp_pat
     entries = {entry.name: entry.action for entry in saved_sessions()}
     assert entries.pop("nameless").endswith("nameless.kohakutr-v4")
     assert entries == {"Now": str(new)} and old.exists()
+    # who goes on with it since before it was converted is not offered it again
+    left = without(str(old), saved_sessions())
+    assert [entry.name for entry in left] == ["nameless"]
 
 
 HERE, FAR = {"name": "a", "node_id": ""}, {"name": "b", "node_id": "desk"}

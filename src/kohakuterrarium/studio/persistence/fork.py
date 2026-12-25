@@ -126,6 +126,37 @@ def find_fork_point(store: SessionStore, at_event_id: int) -> dict[str, Any] | N
     return None
 
 
+def moment_of(store: SessionStore, at_event_id: int) -> float:
+    """When a fork at this event is cut: at the end of a turn, or in the middle of one.
+
+    What is noted of a turn after its end does not make it longer.
+    """
+    events = [(key.rpartition(":")[0], evt) for key, evt in store.get_all_events()]
+    who, point = next(one for one in events if one[1].get("event_id") == at_event_id)
+    ends = [
+        evt.get("ts") or 0.0
+        for name, evt in events
+        if evt.get("type") == "processing_end"
+        and name == who
+        and evt.get("turn_index") == point.get("turn_index")
+        and evt["event_id"] <= at_event_id
+    ]
+    return float(max(ends, default=point.get("ts") or 0.0))
+
+
+def last_before(store: SessionStore, moment: float) -> int:
+    """The id of the last event that happened until ``moment``, 0 for none."""
+    return max(
+        (
+            event["event_id"]
+            for _key, event in store.get_all_events()
+            if isinstance(event.get("event_id"), int)
+            and (event.get("ts") or 0.0) <= moment
+        ),
+        default=0,
+    )
+
+
 def end_of_turn(
     store: SessionStore, agent: str | None, turn: int, branch: int | None
 ) -> int:
@@ -150,6 +181,7 @@ def _fork_into_child(
     at_event_id: int,
     mutate: Callable[[dict], dict | None] | None,
     name: str | None,
+    may_be_empty: bool,
 ) -> tuple[str, str]:
     """Fork into a child store and close it on the calling thread.
 
@@ -161,6 +193,7 @@ def _fork_into_child(
         at_event_id=at_event_id,
         mutate=mutate,
         name=name,
+        may_be_empty=may_be_empty,
     )
     try:
         return child.session_id, child.path
@@ -179,10 +212,12 @@ async def fork_session_handler(
     mutate_args: dict | None = None,
     name: str | None = None,
     store: SessionStore | None = None,
+    may_be_empty: bool = False,
 ) -> dict[str, Any]:
     """Fork a resolved session path and return transport-neutral metadata.
 
-    It is cut at ``at_event_id``, or behind the turn ``at_turn`` of ``agent``.
+    It is cut at ``at_event_id``, or behind the turn ``at_turn`` of ``agent``. With
+    ``may_be_empty`` 0 is the place before the first event.
 
     A supplied live store remains caller-owned and avoids reopening an actively
     written SQLite file. Missing paths are rejected before ``SessionStore`` can
@@ -202,7 +237,8 @@ async def fork_session_handler(
         raise SessionNotFoundError(f"Session not found: {session_path}")
     if at_event_id is None and at_turn is None:
         raise InvalidRequestError("at_event_id or at_turn is needed")
-    if at_event_id is not None and at_event_id < 1:
+    from_start = may_be_empty and at_event_id == 0
+    if at_event_id is not None and at_event_id < 1 and not from_start:
         raise InvalidRequestError("at_event_id must be >= 1")
 
     owned = store is None
@@ -212,7 +248,7 @@ async def fork_session_handler(
         if at_event_id is None:
             at_event_id = await store.run(end_of_turn, store, agent, at_turn, branch)
         fork_point_event = await store.run(find_fork_point, store, at_event_id)
-        if fork_point_event is None:
+        if fork_point_event is None and not from_start:
             raise InvalidRequestError(
                 f"No event with event_id={at_event_id} in this session"
             )
@@ -236,6 +272,7 @@ async def fork_session_handler(
                 at_event_id=at_event_id,
                 mutate=mutate,
                 name=name,
+                may_be_empty=may_be_empty,
             )
         except ForkNotStableError as exc:
             raise ConflictError(str(exc)) from exc
