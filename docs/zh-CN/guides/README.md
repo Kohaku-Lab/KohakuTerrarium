@@ -1,6 +1,6 @@
 ---
 title: 使用指南
-summary: 怎么完成某件事：做生物、让它们一起工作、给别人用、放上服务器。
+summary: 按“这件事怎么做”来写：编写生物、让它们组队、把 Agent 交付给别人用。
 tags:
  - guides
  - overview
@@ -8,92 +8,105 @@ tags:
 
 # 使用指南
 
-每一份指南回答一个问题，例如“怎么从现成的生物改起？”、“怎么找回以前说过的话？”、“怎么从手机使用？”。
+这里的文档按你要做的事来组织，给运行 KohakuTerrarium、用它开发和扩展它的人看。
 
-还没有用过的话，先看[教程](../tutorials/README.md)。要查每一个字段，看[参考](../reference/README.md)；指南只讲怎么选、怎么做。
+想弄懂背后的思路，看[概念](../concepts/README.md)。
+要查确切的字段、命令行选项和函数签名，看[参考](../reference/README.md)。
+想有人带着走第一遍，看[教程](../tutorials/README.md)。
 
 <a id="入门"></a>
 
-## 第一步
+## 从这里开始
 
-- [快速开始](getting-started.md)：安装 KT 与 kt-biome，跑起第一只生物。
-- [模型与密钥](models-and-keys.md)：连接供应商、存放密钥或登录、选择模型。
-- [改东西前先询问](asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
-- [应用的设置](settings.md)：主题、语言、通知、日志、文件夹，以及哪些东西对外开放。
-- [备份与搬家](back-up-and-move.md)：复制 KT、换新电脑，以及换了位置的文件夹。
-- [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
-- [终端命令](terminal-commands.md)：一行命令安装、`kt` 与它的启动画面、关掉终端后仍继续的会话。
-- [在脚本里使用 KT](scripts.md)：从 shell 脚本、CI、cron 或 PowerShell 交给生物一件任务，取得回答与退出码。
-- [终端界面](ktui.md)：ktui 的页面、按键与命令。
+- [快速开始](getting-started.md)：安装、登录、运行第一只生物、继续对话、打开网页界面。
+- [模型与密钥](models-and-keys.md)：连接供应商，保存密钥或登录，选模型。
+- [改东西前先询问](asking-before-changes.md)：生物运行命令或改文件之前，要不要先问你。
+- [应用的设置](settings.md)：主题、语言、通知、日志文件、文件夹，以及对别人开放了什么。
+- [备份与搬家](back-up-and-move.md)：复制 KT、换新电脑、处理挪了地方的文件夹。
+- [费用](cost.md)：一个对话花了多少，怎么省着花。
+- [终端命令](terminal-commands.md)：一行命令安装、`kt` 和它的启动界面、终端关了也不断的对话。
+- [在脚本里使用 KT](scripts.md)：从 shell 脚本、CI、cron 或 PowerShell 交给生物一个任务，拿到回答和退出码。
+- [终端界面](ktui.md)：ktui 的页面、按键和命令。
+- [养一只生物](raising-creatures.md)：在 Studio 里说清生物该做什么、试一试、指出哪里不对，然后运行。
+- [做一只生物](creatures.md)：组成结构、继承、提示词文件、接上工具和子代理、打包。
+- [生态瓶](terrariums.md)：运行单只生物和多只生物团队的运行时引擎。
+- [Studio](studio.md)：管理层，管包目录、身份、对话、持久化、连接和编辑器。
+- [对话与继续](sessions.md)：`.kohakutr` 文件、继续对话、压缩。
 
 <a id="编写"></a>
+<a id="扩展"></a>
 
-## 做生物，让它们工作
+## 编写与配置
 
-- [配置文件](configuration.md)：依你想做的事，说明生物的配置文件怎么写。
-- [养一只生物](raising-creatures.md)：在 Studio 说出它要做什么、试用、说哪里不对，然后运行。
-- [做一只生物](creatures.md)：写提示词、选工具、子代理和模型，再分享给别人。
-- [生态瓶](terrariums.md)：让好几只生物一起工作：频道、输出接线，以及在运行中增加或减少成员。
-- [一只生物分化成两只](become-two.md)：第二只知道第一只知道的一切，并有项目自己的一份副本。
-- [组合代数](composition.md)：用 `>>`、`&`、`|`、`*` 把 Agent 和函数串起来。
-- [从 Python 使用](programmatic-usage.md)：在自己的程序里运行生物。
-- [从 Python 使用驱力](programmatic-drive.md)：创建和管理驱力，以及恢复之后会怎样。
-- [Studio](studio.md)：在程序里管理包、模型、密钥和会话。
-- [驱力与 /goal](goal.md)：交给生物一件要做好几轮、做到达成目标为止的事。
-- [驱力与身份](drive-identity-recovery.md)：停止会话时驱力留下什么，以及超时后怎么再停止一次。
+- [配置文件](configuration.md)：按“这个怎么配”整理的做法。
+- [插件](plugins.md)：生命周期 hook，以及往提示词里加内容。
+- [子代理](sub-agents.md)：内置的和内联定义的专职子代理、运行时预算插件、自动压缩。
+- [连接 Claude Code、Codex、agy 等](connect-agents.md)：让 KT 在团队里启动一个、让它加入某个对话，或者让它管理 KT；什么时候用哪种。
+- [外部生物](external-creatures.md)：把外部的 Agent harness 当生物运行：接口、宿主服务、后端绑定。
+- [共生者](symbionts.md)：用 `kt-link` 把 Claude Code、Codex 或 KT 之外的其他 Agent 请进对话，或者让它管理整个 KT。
+- [自定义模块](custom-modules.md)：编写工具、输入、输出、触发器和子代理。
+- [MCP](mcp.md)：给单个 Agent 注册 MCP 服务器，或者全局注册。
+- [MCP 服务器](mcp-server.md)：把 KT 的工具和本地委派开放给外部 MCP 客户端。
+- [浏览器](browser.md)：`browser` 插件：一个真正的 Chromium、它的六个工具、网络策略、沙箱和 permgate。
+- [电脑操作](computer-use.md)：给生物用的屏幕：它自己的一块（在 Docker、WSL 里，或者在 Linux 上开在你的屏幕旁边）、后台的 Windows 程序，或者一部 Android 手机。
+- [包](packages.md)：`kohaku.yaml` 清单、安装方式、发布。
+- [从 2.2 到 3.0](from-2-to-3.md)：为 2.2 写的包、生物或程序，作者要改哪些地方。
+- [UI 扩展](ui-extensions.md)：包自带的设置页和浮层窗口、owner RPC、共享控件，以及对对话中工作情况的观察。
+
+## 多只生物与组合
+
+- [生态瓶](terrariums.md)：频道、特权生物、热插拔、观察者，以及 `Terrarium` 运行时类。
+- [一只生物分化成两只](become-two.md)：第二只生物知道第一只知道的一切，并且有一份自己的项目副本。
+- [Studio](studio.md)：用 `Studio` 类管理进行中的对话和保存下来的状态。
+- [组合代数](composition.md)：在 Python 里用 `>>`、`&`、`|`、`*` 搭流水线。
+- [从 Python 使用](programmatic-usage.md)：在代码里嵌入 `Terrarium`、`Studio`、`Creature` 和更底层的 `Agent` 对象。
+- [从 Python 使用 Drive](programmatic-drive.md)：长期工作背后的运行时：在 Python 里创建和管理 Drive、申报完成、sidecar 持久化、恢复。
+- [把 Drive 还给它的生物](drive-identity-recovery.md)：停止对话时 Drive 会保留什么，以及超时后怎么再停一次。
+- [Drive 与 /goal](goal.md)：一件要让生物跨很多轮一直做、直到达成目标的工作。
 - [Gems](gems.md)：照看你整个 KT、会自己醒来的生物。
 
 <a id="存续"></a>
 
-## 保存与找回
+## 保存与搜索
 
-- [会话与恢复](sessions.md)：`.kohakutr` 文件里有什么、怎么恢复生物、怎么回看对话。
-- [历史搜索](history-search.md)：用关键字或意思搜索以前的对话。
-
-<a id="扩展"></a>
-
-## 加上新的能力
-
-- [插件](plugins.md)：不改工具，就能在调用前后加上自己的规则，或在提示词里加内容。
-- [子代理](sub-agents.md)：内置的和自己写的子代理、它们的额度和压缩。
-- [连接 Claude Code、Codex、agy 等](connect-agents.md)：由 KT 在团队里启动、让它进一个会话，或让它管理 KT；什么时候用哪一种。
-- [外部生物](external-creatures.md)：把别的 Agent 程序当成 KT 的生物。
-- [共生者](symbionts.md)：用 `kt-link` 邀请 Claude Code、Codex 或其他 KT 外面的 Agent 进入会话，或让它管理整个 KT。
-- [自定义模块](custom-modules.md)：自己写工具、触发器、输入、输出和子代理。
-- [MCP](mcp.md)：把 MCP 服务器接到生物，使用它们的工具。
-- [MCP 服务器](mcp-server.md)：让别的程序使用 KT 的工具，或把工作交给 KT。
-- [浏览器](browser.md)：让生物用真正的浏览器，以及它能连到哪些网站。
-- [电脑操作](computer-use.md)：让生物操作画面：它自己的屏幕（在 Docker、WSL 里，或 Linux 上你的屏幕旁边）、后台的 Windows 程序，或 Android 手机。
+- [对话与继续](sessions.md)：对话怎么持久化、怎么继续。
+- [历史搜索](history-search.md)：embedding 供应商、全文检索（FTS）与向量搜索、`search_history` 工具。
 
 <a id="发布与部署"></a>
 
-## 界面、分享与部署
+## 部署到别处运行
 
-- [画布](canvas.md)：查看、比较与保存生物做出来的网页、文档、代码与图片。
-- [提案](proposals.md)：回答生物的问题，看它交出来的东西，指出要改的地方。
-- [贴纸](stickers.md)：发送贴纸、让 Gems 用贴纸回答，以及制作自己的贴纸包。
-- [聊天小工具](chat-widgets.md)：回答里的图表和按钮、生物怎么使用 `canvas`，以及包自己的小工具。
-- [从 2.2 到 3.0](from-2-to-3.md)：为 2.2 写的包、生物或程序要改什么。
-- [UI 扩展](ui-extensions.md)：在网页界面加入自己的标签页和面板。
-- [包](packages.md)：安装包，以及发布自己的。
-- [用服务器提供 KT](serving.md)：用 `kt web`、`kt app` 或 `kt serve` 打开网页界面和 API。
-- [在外面使用](use-from-outside.md)：用手机扫 QR code，使用你的 KT。
-- [登录与令牌](authentication.md)：谁能用、谁能改设置：主机令牌、管理员令牌和用户账号。
-- [使用多台机器](laboratory.md)：让一个 KT 用好几台机器，生物可以在不同的机器上一起工作。
-- [用 Docker 部署](deployment-docker.md)：三种现成的 compose 设置，用官方的镜像。
-- [用 systemd 部署](deployment-systemd.md)：用 `kt service install` 装成系统服务。
-- [反向代理与 TLS](deployment-reverse-proxy.md)：用 nginx 或 Cloudflare Tunnel 加上 HTTPS。
-- [桌面应用](desktop-app.md)：安装好的应用与 `kt app`、第一次打开时系统的警告、终端命令，以及本机服务怎么受到保护。
-- [VS Code](vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
-- [包管理器](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安装与更新。
-- [公司与学校网络](company-networks.md)：代理、网络自己的证书、镜像、主文件夹在网络共享上。
-- [应用更新](app-update.md)：桌面应用与一行安装怎么更新自己。
-- [前端版面](frontend-layout.md)：网页界面里，一个会话有哪些页面。
-- [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。
-- [把文件交给生物](giving-files.md)：图片、文档和其他文件，模型各会收到什么。
-- [把副本送给别人](give-a-copy.md)：把会话或珍珠送给同一台服务器上的另一个账号。
-- [并排显示标签页](split-tabs.md)：并排多个标签页。
-- [网页聊天的 slash 命令](web-chat-slash-commands.md)
-- [命令行与网页对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页上的位置。
-- [较早的命令行界面](cli-multi-creature.md)：`kt run --mode cli`。
-- [示例](examples.md)：附带的生物、生态瓶与代码示例，先看哪个、为什么。
+- [用服务器提供 KT](serving.md)：`kt web`、`kt app`、`kt serve` 守护进程。
+- [在外面使用](use-from-outside.md)：手机扫二维码配对，在手机上用你的 KT。
+- [登录与 Token](authentication.md)：主机 Token、管理员 Token 和用户账号。
+- [使用多台机器](laboratory.md)：多节点部署：`kt serve start --mode lab-host` 加 `kt lab-client`、每个 worker 单独的凭据、跨节点的生态瓶、整个集群继续对话。
+- [用 Docker 部署](deployment-docker.md)：三套 compose 方案（AIO、主机 + worker、分布式），用官方 GHCR 镜像。
+- [用 systemd 部署](deployment-systemd.md)：用 `kt service install` 装成做过安全加固的 systemd 服务。
+- [反向代理与 TLS](deployment-reverse-proxy.md)：用 nginx 和 Cloudflare Tunnel 做 TLS 终结的几种配法。
+- [桌面应用](desktop-app.md)：安装版应用和 `kt app`、终端命令、本地服务器怎么保护、第一次运行时的系统放行。
+- [VS Code](vscode.md)：生物就在代码旁边，在编辑器里安装和启动。
+- [包管理器](package-managers.md)：用 apt、dnf、winget 或 Homebrew 安装和更新。
+- [公司与学校网络](company-networks.md)：网络代理、内网证书、镜像源、主目录放在网络共享上。
+- [应用更新](app-update.md)：桌面应用和一行命令装的版本怎么自己更新。
+- [前端布局](frontend-layout.md)：网页仪表盘里一个对话有哪些页面。
+- [同时看两个对话](multi-chat.md)：在第一个对话旁边再开一个。
+- [把文件交给生物](giving-files.md)：图片、文档和其他文件，模型各能拿到什么。
+- [把副本送给别人](give-a-copy.md)：把一个对话或一颗珍珠发给同一台服务器上的另一个账号。
+- [并排显示标签页](split-tabs.md)：几个标签页并排摆。
+- [网页聊天的斜杠命令](web-chat-slash-commands.md)
+- [命令行与网页对照](cli-and-ui-equivalents.md)：每个 `kt` 命令在网页界面上的对应位置。
+- [较早的命令行界面（rich CLI）](cli-multi-creature.md)：更早的那套内联式终端界面。
+- [画布](canvas.md)：查看、比较、留存生物做出的网页、文档、代码和图片。
+- [提案](proposals.md)：回答生物的提问，看它交上来的东西，告诉它哪里要改。
+- [贴纸](stickers.md)：发贴纸、让 Gems 用贴纸回你、做一套自己的贴纸包。
+- [聊天小工具](chat-widgets.md)：回答里的内联界面、生物怎么用 `canvas`，以及给包用的小工具渲染器。
+
+## 看代码学
+
+- [示例](examples.md)：`examples/` 下每个文件夹演示了什么。
+
+## 延伸阅读
+
+- [概念](../concepts/README.md)：为什么这样运作。
+- [参考](../reference/README.md)：事无巨细，用来查。
+- [开发](../dev/README.md)：给框架本身贡献代码。
