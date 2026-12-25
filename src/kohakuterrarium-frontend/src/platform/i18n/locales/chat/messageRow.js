@@ -234,7 +234,7 @@ export default {
     "trigger.kind.timer": "計時器",
     "trigger.kind.schedule": "排程",
     "trigger.kind.channel": "頻道",
-    "trigger.kind.context": "上下文變化",
+    "trigger.kind.context": "context 變化",
     "chat.row.queued": "排隊中",
     "chat.row.editHint": "Ctrl/Cmd+Enter 重新執行 · Esc 取消",
     "chat.row.saveRerun": "儲存並重新執行",
@@ -253,8 +253,8 @@ export default {
     "chat.row.apart": "從這裡開新的對話繼續",
     "chat.row.apartDone": "這是到那則回答為止的副本，原本的對話不變。",
     "chat.row.apartFailed": "無法從這裡繼續：{message}",
-    "chat.row.compacting": "正在壓縮上下文…",
-    "chat.row.compactAway": "電腦離線時正在壓縮上下文",
+    "chat.row.compacting": "正在壓縮 context…",
+    "chat.row.compactAway": "電腦離線時正在壓縮 context",
     "chat.row.compactSkipped": "已略過壓縮",
     "chat.row.memoryKept": "記憶逐字保留",
     "chat.row.compactIdle": "在你離開時、模型快取過期之前",
@@ -268,7 +268,7 @@ export default {
     "chat.compactSkip.closing": "KT 正在關閉",
     "chat.compactSkip.cancelled": "已取消",
     "chat.compactSkip.error": "發生錯誤",
-    "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
+    "chat.row.compacted": "context 已壓縮（第 {round} 次）",
     "chat.row.youWrote": "你說過的話",
     "chat.row.youWroteNote": "逐字保留，最早的在前面。",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
@@ -298,21 +298,21 @@ export default {
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以 sub-agent {agent} 略過它們，繼續做下去。",
     "chat.fileNote.pictureLeftOutSide":
-      "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過它們，繼續做下去。",
+      "{service} 拒絕了 {count} 張圖片，所以「順便問」略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOut":
       "{service} 拒絕了 {count} 段錄音或影片，所以生物略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutBy":
       "{service} 拒絕了 {count} 段錄音或影片，所以sub-agent {agent} 略過它們，繼續做下去。",
     "chat.fileNote.recordingLeftOutSide":
-      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問一下」略過它們，繼續做下去。",
+      "{service} 拒絕了 {count} 段錄音或影片，所以「順便問」略過它們，繼續做下去。",
     "chat.fileNote.littleRoom":
-      "{program} 只給 {model} {room} token 的上下文。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
+      "{program} 只給 {model} {room} token 的 context。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
     "chat.fileNote.lessRoom":
-      "{model} 最多能有 {most} token 的上下文，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
+      "{model} 最多能有 {most} token 的 context，{program} 只給它 {room}。放不下的 KT 會省略，所以這隻生物一次記得的比較少。要給它更多，這樣設定：{setting}",
     "chat.fileNote.requestCut":
       "剛才的請求大約 {size} token，{program} 只給 {model} {room}。多出來的部分它默默丟掉，所以模型沒有讀到全部。",
     "chat.fileNote.longMessage":
-      "這則訊息大約 {size} token，{model} 的上下文只有 {room} token，一次塞不下。生物會拿到開頭、結尾，和存了全文的檔案位置，可以分段讀。",
+      "這則訊息大約 {size} token，{model} 的 context 只有 {room} token，一次塞不下。生物會拿到開頭、結尾，和存了全文的檔案位置，可以分段讀。",
     "chat.fileNote.callsAsText":
       "{model} 在它執行的地方不支援工具呼叫，KT 改讓它用文字寫出呼叫。效果比不上支援工具呼叫的模型。",
     "chat.fileNote.notInBranchWere":
@@ -352,7 +352,7 @@ export default {
     "chat.fileNote.others": "{count} 筆其他紀錄",
     "chat.fileNote.conversation": "儲存的對話，已從歷史紀錄重新組成",
     "chat.fileNote.file": "未更動的檔案：",
-    "chat.row.cleared": "上下文已清除",
+    "chat.row.cleared": "context 已清除",
     "chat.row.stoppedByYou": "你按了停止",
     "chat.row.stoppedBy": "{name} 停止了它",
     "chat.row.messagesCleared": "{count} 則訊息",

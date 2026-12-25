@@ -65,7 +65,7 @@ export default {
     "widget.search.title": "搜尋",
     "widget.usage.title": "用量",
     "widget.usage.subagents": "sub-agent",
-    "widget.usage.sides": "旁支對話（/btw）",
+    "widget.usage.sides": "順便問（/btw）",
     "widget.usage.left": "{name} · 已離開",
     "widget.openChat": "開啟聊天",
     "widget.start": "啟動",

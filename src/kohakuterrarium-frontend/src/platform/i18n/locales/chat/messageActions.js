@@ -69,7 +69,7 @@ export default {
     "chat.copyResponse": "複製回覆",
     "chat.conflict.turn_active": "此對話仍在生成回覆。",
     "chat.conflict.input_queued": "前面還有排隊的輸入沒處理完。",
-    "chat.conflict.compaction_running": "正在壓縮上下文。",
+    "chat.conflict.compaction_running": "正在壓縮 context。",
     "chat.conflict.jobs_running": "這段對話還有背景工作在跑。",
     "chat.conflict.interrupt_settling": "目前的回覆仍在停止中。",
     "chat.conflict.turn_finishing": "目前這一輪快結束了。",

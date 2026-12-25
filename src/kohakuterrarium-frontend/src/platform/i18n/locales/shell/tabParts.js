@@ -37,7 +37,7 @@ export default {
     "shell.studioFile.about": "檔案在 Studio 中編輯。開啟後即可編輯工作區的任何檔案。",
     "shell.studioFile.open": "開啟 Studio",
     "shell.watch.noSession": "沒有進行中的對話。",
-    "shell.watch.context": "上下文 {n}%",
+    "shell.watch.context": "context {n}%",
     "shell.watch.tokens": "{n} token",
     "shell.watch.jobs": "執行中的工作：{n}",
     "studio.unknownKind": "未知的 Studio 頁面類型：{kind}",

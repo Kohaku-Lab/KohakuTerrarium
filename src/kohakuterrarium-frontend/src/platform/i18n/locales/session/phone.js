@@ -14,8 +14,8 @@ export default {
     "phone.status": "Status",
   },
   "zh-TW": {
-    "phone.compact": "壓縮上下文",
-    "phone.clear": "清除上下文",
+    "phone.compact": "壓縮 context",
+    "phone.clear": "清除 context",
     "phone.noModel": "沒有模型",
     "phone.pickModel": "模型",
     "phone.modelFor": "{name} 的模型",

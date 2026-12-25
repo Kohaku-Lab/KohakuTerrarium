@@ -77,6 +77,7 @@ A zh-TW word is what a programmer in Taiwan says for the thing; where they say t
 | embeddings | 向量索引 | 向量索引 |
 | default | 預設 | 默认 |
 | privileged node | 特權生物 | 特权节点 |
+| context, job, side question (/btw) | context、工作、順便問 | |
 | process, log, proxy, skill, commit | process、log、proxy、skill、commit | |
 
 ## Japanese

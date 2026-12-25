@@ -107,7 +107,7 @@ export default {
     "composer.cancelEdit": "取消",
     "composer.pendingShow": "顯示",
     "composer.modelChannel": "頻道沒有自己的模型——開啟某隻生物的聊天來切換。",
-    "composer.context": "上下文 {used} / {max} token（{pct}%）",
+    "composer.context": "context {used} / {max} token（{pct}%）",
     "composer.contextCompact": "到 {pct}% 時壓縮",
     "dock.more": "更多",
     "dock.collapse": "收起浮動面板",

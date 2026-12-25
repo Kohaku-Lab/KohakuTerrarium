@@ -80,7 +80,7 @@ export default {
     "set.noMatches": "沒有符合的項目",
     "set.model.title": "模型",
     "set.model.hint": "這段對話裡每隻生物用的模型。選好後一次套用。",
-    "set.model.context": "上下文",
+    "set.model.context": "context",
     "set.model.pick": "選擇模型",
     "set.model.switched": "已切換 {n} 隻生物。",
     "set.env.title": "環境",
@@ -112,7 +112,7 @@ export default {
     "set.cost.empty": "還沒用掉任何 token。",
     "set.cost.note": "總計包含 sub-agent。快取的輸入比新的便宜。",
     "set.cost.subagents": "sub-agent 和輔助工作",
-    "set.cost.sides": "旁支對話（/btw）",
+    "set.cost.sides": "順便問（/btw）",
     "set.workspace.title": "工作區",
     "set.workspace.hint":
       "生物的工具（read、glob、grep、edit、bash）在這個資料夾裡工作。sub-agent 跟著換。",
