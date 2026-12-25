@@ -180,8 +180,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "type": "string",
                     "enum": ["idea", "open", "waiting", "done", "dropped"],
                 },
-                "note": _text("Where it stands, or what came out."),
-                "session": _text("Session that works on it; you hear from it."),
+                "note": _text("Where it stands or what came out."),
+                "session": _text("Session working on it; you hear from it."),
                 "wake": _text(
                     "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "
                     "'weekdays 08:30', 'weekly mon thu 08:30', 'monthly 5 last 09:00', "
