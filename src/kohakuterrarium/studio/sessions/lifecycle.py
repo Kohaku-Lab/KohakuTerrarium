@@ -513,9 +513,8 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     that of ``session_id`` is, the session is the rest of its team.
     """
     session_id = _reachable_part(service, session_id)
-    session = await _present_session(service, session_id)
-    absent = cluster_fold.absent_members(service, session_id)
-    session.creatures = with_root([*session.creatures, *absent])
+    session = await _team_session(service, session_id)
+    session.creatures = with_root(session.creatures)
     return session
 
 
@@ -569,19 +568,23 @@ def _reachable_part(service: "TerrariumService", session_id: str) -> str:
     return next(there, session_id)
 
 
-async def _present_session(service: "TerrariumService", session_id: str) -> Session:
+async def _team_session(service: "TerrariumService", session_id: str) -> Session:
     if is_session_here(service, session_id) and session_scope(service, session_id) == {
         session_id
     }:
-        return session_here(service, session_id)
+        session = session_here(service, session_id)
+        absent = cluster_fold.absent_members(service, session_id)
+        session.creatures = [*session.creatures, *absent]
+        return session
     _, statuses = await asyncio.gather(
         refresh_remote_creature_meta(service, session_id),
         statuses_elsewhere(service, session_scope(service, session_id)),
     )
+    # Both of one moment, so that a machine that returns meanwhile is in one of them.
     sess = get_session(service, session_id)
-    sess.creatures = [
-        filled(row, statuses.get(row["creature_id"])) for row in sess.creatures
-    ]
+    absent = cluster_fold.absent_members(service, session_id)
+    present = [filled(row, statuses.get(row["creature_id"])) for row in sess.creatures]
+    sess.creatures = [*present, *absent]
     # Multi-node clusters have no shared host environment, so channel discovery
     # fans out across members and deduplicates by name.
     primary = cluster_fold.sid_to_primary(service).get(session_id, session_id)
