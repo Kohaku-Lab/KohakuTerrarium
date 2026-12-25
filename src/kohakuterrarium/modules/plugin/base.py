@@ -674,6 +674,12 @@ class BasePlugin(UIOwnerMixin):
         """Why the host may not spawn a creature working in ``path``, or ``None``."""
         return None
 
+    def lets_more_through(self, options: dict[str, Any]) -> bool:
+        """Whether a plugin with ``guards_calls`` would let more calls through with all
+        of ``options`` than it does now. One that cannot tell says so of every change.
+        """
+        return options != self.get_options()
+
     def refresh_options(self) -> None:
         """Re-derive internal state after validated option changes."""
         return None

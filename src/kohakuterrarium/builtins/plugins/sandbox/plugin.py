@@ -42,7 +42,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
     PluginLockedError,
 )
-from kohakuterrarium.modules.sandbox.inherit import child_options
+from kohakuterrarium.modules.sandbox.inherit import child_options, is_wider
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
 from kohakuterrarium.modules.sandbox.profile import (
@@ -289,6 +289,15 @@ class SandboxPlugin(BasePlugin):
             parent_may_write=lambda path: self.check_write(path) is None,
             parent_dir=str(self._live_cwd()),
             child_dir=working_dir,
+        )
+
+    def lets_more_through(self, options: dict[str, Any]) -> bool:
+        """Whether this sandbox would hold back less with ``options``."""
+        return self._enabled and is_wider(
+            self.options,
+            options,
+            now_profile=self._profile,
+            then_profile=_build_profile(options),
         )
 
     def refuses_child_workspace(self, path: str) -> str | None:
