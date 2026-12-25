@@ -105,7 +105,7 @@ from kohakuterrarium.utils.platform import user_path  # noqa: E402
 from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process.job import join_own_job  # noqa: E402
 from tests.helpers.sessions import resume_shadow
-from tests.helpers.system import windows_runs
+from tests.helpers.system import whole_teardown, windows_runs
 from tests.helpers.network.closed_ports import ask_once  # noqa: E402
 from tests.helpers.browser.site import enforce_browser  # noqa: E402
 from tests.helpers.system.fake_winreg import FakeWinreg  # noqa: E402
@@ -354,6 +354,7 @@ def pytest_configure(config):
     nothing changes for explicit ``--timeout-method`` overrides.
     """
     windows_runs.install(config)
+    whole_teardown.install()
     if sys.platform != "win32":
         try:
             config.option.timeout_method = "signal"
