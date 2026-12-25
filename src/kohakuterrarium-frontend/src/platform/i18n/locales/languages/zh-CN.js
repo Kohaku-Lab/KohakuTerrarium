@@ -68,7 +68,7 @@ export default {
   "workspaceResume.remotePathPlaceholder": "那台机器上文件夹的完整路径",
   "common.back": "返回",
   "common.close": "关闭",
-  "common.completion": "回应",
+  "common.completion": "输出",
   "common.context": "上下文",
   "common.dark": "深色",
   "common.delete": "删除",

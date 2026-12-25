@@ -127,7 +127,7 @@ export default {
       "由 KT 启动，作为对话里的一只生物：Claude Code、Antigravity（agy），或用你 ChatGPT 订阅里模型的生物。",
     "programs.session": "加入一个对话",
     "programs.session.hint":
-      "从它自己的窗口加入：Claude Code、Codex、agy 或任何能执行命令的 Agent。把一段文字粘贴给它，之后你和你的生物就能和它对话。",
+      "从它自己的窗口加入：Claude Code、Codex、agy 或任何能执行命令的 Agent。把一段文字粘贴给它，之后你和你的生物就能跟它交流。",
     "programs.manage": "管理整个 KT",
     "programs.manage.hint":
       "从它自己的窗口，就像 Gems 一样：开对话、和每只生物交流、了解进展。任何能执行命令的 Agent 都可以。",

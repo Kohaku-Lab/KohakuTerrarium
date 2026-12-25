@@ -66,7 +66,7 @@ export default {
     "attention.hint":
       "频道里的每只生物都会收到每条消息。这里决定谁马上读；其他生物稍后把攒下的一起读，能省几轮。每个频道和每个成员都可以单独设置。",
     "attention.mode": "马上读",
-    "attention.mode.addressed": "消息发给谁，谁读",
+    "attention.mode.addressed": "消息发给的生物",
     "attention.mode.everyone": "所有生物",
     "attention.mode.named": "只有被点名的",
     "attention.of.addressed": "给它的消息",

@@ -96,7 +96,7 @@ export default {
     "chat.widget.open": "打开",
     "chat.widget.expand": "展开",
     "chat.widget.minimize": "收起",
-    "chat.widget.pending": "等待回应",
+    "chat.widget.pending": "等待回答",
     "chat.widget.closed": "已关闭",
     "chat.widget.renderFailed": "无法显示这个小组件：{error}",
     "chat.widget.unsupported": "不支持的小组件（{name}）",
