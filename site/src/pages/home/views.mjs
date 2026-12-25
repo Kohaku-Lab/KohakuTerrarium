@@ -3,6 +3,7 @@ import { shotOf } from '../shot.mjs'
 
 /** What one sees of creatures at work, and the pages of the docs about it. */
 const VIEWS = {
+  studio: ['tutorials/first-package-in-studio'],
   ask: ['guides/proposals'],
   screen: ['guides/browser', 'guides/computer-use'],
   machines: ['guides/laboratory'],
@@ -12,7 +13,7 @@ const VIEWS = {
 const WIDE = [1360, 850]
 const PHONE = [390, 844]
 
-/** Five recorded moments: every text can be read, and the chosen one shows its picture. */
+/** The recorded moments: every text can be read, and the chosen one shows its picture. */
 export function views(t, code, asset) {
   const shot = shotOf({ folder: 'views', asset, code, t })
   const items = Object.entries(VIEWS).map(([name, pages], i) => {

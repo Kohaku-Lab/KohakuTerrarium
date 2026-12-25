@@ -86,7 +86,13 @@ export default {
   'shelf.qq.p': ['Reads along and decides for itself when to speak.', '跟著看，自己決定什麼時候說話。', '跟着看，自己决定什么时候说话。'],
   'shelf.all': ['See all eight at work, and how to start them', '看八種怎麼工作、怎麼跑起來', '看八种怎么工作、怎么跑起来'],
   'see.h': ['You see it work, and you decide', '看得到，也由你決定', '看得到，也由你决定'],
-  'see.p': ['Five moments from one small plant shop.', '一家小植物店的五個時刻。', '一家小植物店的五个时刻。'],
+  'see.p': ['Six moments from one small plant shop.', '一家小植物店的六個時刻。', '一家小植物店的六个时刻。'],
+  'see.studio': ['Say what it shall do', '說一句話，就有一隻', '说一句话，就有一只'],
+  'see.studio.p': [
+    'You write one sentence, and a creature builds another: who it is, what it can do, when it wakes. You try it at once, say what is wrong, and take back what you do not like.',
+    '你寫一句話，就有生物幫你做出另一隻：它是誰、會做什麼、什麼時候醒來。馬上可以試，哪裡不對直接說，不喜歡的改動可以改回來。',
+    '你写一句话，就有生物帮你做出另一只：它是谁、会做什么、什么时候醒来。马上可以试，哪里不对直接说，不喜欢的改动可以改回来。',
+  ],
   'see.ask': ['It hands in its work', '做好了，拿給你看', '做好了，拿给你看'],
   'see.ask.p': [
     'The changed lines open beside the chat. Click one, write what you think, and the next version comes. After your yes, the commands on the card run without asking again.',
@@ -117,12 +123,18 @@ export default {
     '它每天至少自己醒來一次，該做的就去做，有值得知道的事才寫給你，在 Discord 或 Telegram 上也可以。',
     '它每天至少自己醒来一次，该做的就去做，有值得知道的事才写给你，在 Discord 或 Telegram 上也可以。',
   ],
+  'see.to.first-package-in-studio': ['Your first one in Studio', '在 Studio 做第一隻', '在 Studio 做第一只'],
   'see.to.proposals': ['Proposals', '提案', '提案'],
   'see.to.browser': ['Browser', '瀏覽器', '浏览器'],
   'see.to.computer-use': ['Desktops and phones', '桌面和手機', '桌面和手机'],
   'see.to.laboratory': ['Several computers', '多台電腦', '多台电脑'],
   'see.to.use-from-outside': ['Use from outside', '在外面使用', '在外面使用'],
   'see.to.gems': ['Gems', 'Gems', 'Gems'],
+  'see.alt.studio': [
+    'Studio with the creature water-watch: the conversation in which it was built, and beside it what it is, what it can do and that it wakes every day. One part is marked as changed.',
+    'Studio 裡的生物 water-watch：旁邊寫著它是誰、會做什麼、每天醒來一次，其中一個部分標著「已修改」。',
+    'Studio 里的生物 water-watch：旁边写着它是谁、会做什么、每天醒来一次，其中一个部分标着“已修改”。',
+  ],
   'see.alt.ask': [
     'swe asks whether to push free shipping. Beside it the changed lines, one of them marked, with the remark: Exactly 100 is free too.',
     'swe 問免運費可不可以推上去。旁邊是改過的程式，標了一行，寫著：剛好 100 也免運。',
