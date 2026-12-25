@@ -443,7 +443,6 @@ export default {
   "chat.inlineUi.rate": "{max} 段階の {n} と評価",
   "chat.inlineUi.pros": "長所",
   "chat.inlineUi.cons": "短所",
-  "chat.inlineUi.closeImage": "閉じる",
   "chat.subagent.conversation": "会話",
   "chat.subagent.empty": "（メッセージなし）",
   "chat.subagent.readOnly": "読み取り専用 — このサブエージェントは終了しています。",

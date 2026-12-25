@@ -1,8 +1,8 @@
 """A picture a creature draws, from the chat to the page of the pearls.
 
 It draws a logo and draws it again: one pearl of two versions, seen beside each
-other, downloaded by its name and found on the page of all pearls, where the two
-projects called ``src`` are told apart.
+other, looked into with the wheel, the keys and two buttons, downloaded by its name and
+found on the page of all pearls, where the two projects called ``src`` are told apart.
 """
 
 import re
@@ -23,6 +23,12 @@ DRAW = (
     "[/canvas]\n@@action=make\n@@kind=image\n@@path=logo.svg\n"
     "@@title=Hill logo\n[canvas/]"
 )
+
+# Which part of the picture lies at a place on the screen, as shares of its size.
+PART_AT = """(one, [x, y]) => {
+  const box = one.getBoundingClientRect()
+  return [(x - box.left) / box.width, (y - box.top) / box.height]
+}"""
 
 
 def test_a_logo_is_drawn_twice_compared_and_found(tmp_path, browser):
@@ -81,12 +87,42 @@ def test_a_logo_is_drawn_twice_compared_and_found(tmp_path, browser):
             what="a drawing without a size of its own to be shown large",
         )
 
-        # The first one, and then both.
+        # What the wheel points at stays where it is.
+        percent = page.locator("[data-test=picture-percent]:visible")
+        whole = percent.inner_text()
+        box = page.locator("[data-test=picture-stage]:visible").bounding_box()
+        spot = [box["x"] + box["width"] * 0.6, box["y"] + box["height"] * 0.5]
+        page.mouse.move(*spot)
+        before = shown.evaluate(PART_AT, spot)
+        for _ in range(8):
+            page.mouse.wheel(0, -120)
+        wait_until_sync(
+            lambda: shown.bounding_box()["width"] > box["width"] * 1.5,
+            what="a picture larger than its place",
+        )
+        assert shown.evaluate(PART_AT, spot) == pytest.approx(before, abs=0.02)
+        page.mouse.down()
+        page.mouse.move(spot[0] - 90, spot[1], steps=4)
+        page.mouse.up()
+        moved = shown.evaluate(PART_AT, [spot[0] - 90, spot[1]])
+        assert moved == pytest.approx(before, abs=0.02)
+        page.keyboard.press("0")
+        assert percent.inner_text() == whole
+        page.locator("[data-test=picture-original]:visible").click()
+        assert percent.inner_text() == "100 %"
+        page.locator("[data-test=picture-fit]:visible").click()
+        assert percent.inner_text() == whole
+
+        # The first one, and then both, one of them large.
         page.locator("[data-test=canvas-versions]:visible").click()
         page.locator("[data-test=canvas-version]").last.click()
         page.locator("[data-test=pearl-compare]").click()
         wait_until_sync(lambda: shown.count() == 2, what="both versions")
         assert len({one.get_attribute("src") for one in shown.all()}) == 2
+        shown.last.click()
+        page.locator("[data-kt-image-lightbox] img").wait_for(timeout=SHOWN)
+        page.keyboard.press("Escape")
+        page.locator("[data-kt-image-lightbox]").wait_for(state="detached")
         page.locator("[data-test=pearl-latest]").click()
 
         page.locator("[data-test=canvas-more]:visible").click()

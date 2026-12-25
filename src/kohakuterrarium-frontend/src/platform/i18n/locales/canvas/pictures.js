@@ -1,6 +1,12 @@
-/** The right-click menu of a picture. */
+/** The right-click menu of a picture, and how large it is shown. */
 export default {
   en: {
+    "picture.view": "Picture",
+    "picture.size": "Size of the picture",
+    "picture.larger": "Larger",
+    "picture.smaller": "Smaller",
+    "picture.fit": "Fit",
+    "picture.original": "Original size",
     "picture.copy": "Copy image",
     "picture.saveAs": "Save image as…",
     "picture.openWindow": "Open in a new window",
@@ -8,6 +14,12 @@ export default {
     "picture.saveFailed": "Could not save the picture: {reason}",
   },
   "zh-TW": {
+    "picture.view": "圖片",
+    "picture.size": "圖片大小",
+    "picture.larger": "放大",
+    "picture.smaller": "縮小",
+    "picture.fit": "適應視窗",
+    "picture.original": "原始大小",
     "picture.copy": "複製圖片",
     "picture.saveAs": "另存圖片…",
     "picture.openWindow": "在新視窗中開啟",
@@ -15,6 +27,12 @@ export default {
     "picture.saveFailed": "無法儲存圖片：{reason}",
   },
   "zh-CN": {
+    "picture.view": "图片",
+    "picture.size": "图片大小",
+    "picture.larger": "放大",
+    "picture.smaller": "缩小",
+    "picture.fit": "适应窗口",
+    "picture.original": "原始大小",
     "picture.copy": "复制图片",
     "picture.saveAs": "图片另存为…",
     "picture.openWindow": "在新窗口中打开",
@@ -22,6 +40,12 @@ export default {
     "picture.saveFailed": "无法保存图片：{reason}",
   },
   ja: {
+    "picture.view": "画像",
+    "picture.size": "画像の大きさ",
+    "picture.larger": "拡大",
+    "picture.smaller": "縮小",
+    "picture.fit": "全体を表示",
+    "picture.original": "元のサイズ",
     "picture.copy": "画像をコピー",
     "picture.saveAs": "名前を付けて画像を保存…",
     "picture.openWindow": "新しいウィンドウで開く",
@@ -29,6 +53,12 @@ export default {
     "picture.saveFailed": "画像を保存できませんでした：{reason}",
   },
   ko: {
+    "picture.view": "이미지",
+    "picture.size": "이미지 크기",
+    "picture.larger": "확대",
+    "picture.smaller": "축소",
+    "picture.fit": "창에 맞추기",
+    "picture.original": "원본 크기",
     "picture.copy": "이미지 복사",
     "picture.saveAs": "이미지를 다른 이름으로 저장…",
     "picture.openWindow": "새 창에서 열기",
@@ -36,6 +66,12 @@ export default {
     "picture.saveFailed": "이미지를 저장하지 못했습니다: {reason}",
   },
   de: {
+    "picture.view": "Bild",
+    "picture.size": "Größe des Bildes",
+    "picture.larger": "Größer",
+    "picture.smaller": "Kleiner",
+    "picture.fit": "Einpassen",
+    "picture.original": "Originalgröße",
     "picture.copy": "Bild kopieren",
     "picture.saveAs": "Bild speichern unter…",
     "picture.openWindow": "In neuem Fenster öffnen",

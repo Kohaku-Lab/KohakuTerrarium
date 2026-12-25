@@ -61,7 +61,7 @@ describe("imageLightbox", () => {
   it("saves the shown image and closes from its buttons", () => {
     const downloads = captureDownloads()
     const close = openImageLightbox(IMAGE)
-    const [save, closeButton] = viewers()[0].querySelectorAll("button")
+    const [save, closeButton] = [...viewers()[0].querySelectorAll("button")].slice(-2)
 
     save.click()
     expect(downloads).toEqual([{ href: IMAGE, name: "pose overview.jpg", attached: true }])
@@ -70,6 +70,13 @@ describe("imageLightbox", () => {
     closeButton.click()
     expect(viewers()).toHaveLength(0)
     expect(() => close()).not.toThrow()
+  })
+
+  it("saves a picture without a name of its own under a short one", () => {
+    const downloads = captureDownloads()
+    openImageLightbox("data:image/png;base64,AAAA")
+    ;[...viewers()[0].querySelectorAll("button")].at(-2).click()
+    expect(downloads[0].name).toBe("image")
   })
 
   it("downloads with the file name and removes the helper anchor", () => {

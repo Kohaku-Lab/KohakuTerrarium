@@ -204,6 +204,10 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 圆角药丸（`chip-warm`、`gem-badge`）是标签，不能按。
 
+## 放大看一张图片
+
+凡是把一张图片放大显示的地方，看法都一样：滚轮、双指、点一下、点两下、拖动和按键都在 `platform/pictures/pictureZoom.js`。面板里用 `features/pictures/PictureView.vue`；盖在整页上面的是 `platform/links/imageLightbox.js` 的 `openImageLightbox()`。用文字回答的输入框是 `features/questions/AnswerField.vue`。
+
 ## WebSocket 协议
 
 ### Chat（`/ws/sessions/{session_id}/creatures/{creature_id}/chat`）
