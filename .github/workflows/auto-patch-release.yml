@@ -101,8 +101,8 @@ jobs:
           count=$(git rev-list --count "${tag}..HEAD")
           conclusion=$(gh run list -R "${GITHUB_REPOSITORY}" \
             --workflow ci.yml --limit 50 \
-            --json headSha,conclusion \
-            --jq "[.[] | select(.headSha == \"${GITHUB_SHA}\")][0].conclusion")
+            --json headSha,conclusion,displayTitle \
+            --jq "[.[] | select(.headSha == \"${GITHUB_SHA}\" and .displayTitle != \"macOS alone\")][0].conclusion")
           echo "${count} commit(s) since ${tag}; ci.yml: ${conclusion:-<no run>}"
           blocked=""
           [ "${count}" -gt 0 ] || blocked="no commits since ${tag}"

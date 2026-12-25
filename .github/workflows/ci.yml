@@ -1,4 +1,6 @@
 name: CI
+# auto-patch-release.yml knows by this name a run that says nothing of the other systems.
+run-name: ${{ inputs.mac && 'macOS alone' || '' }}
 
 on:
   push:
@@ -12,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: "Label of a Mac of our own for the macOS jobs; empty: GitHub's Macs"
+        description: "Label of a Mac of our own: the macOS jobs alone, there. Empty: everything, at GitHub"
         type: string
         default: ""
 
@@ -49,11 +51,13 @@ jobs:
         run: >-
           python3 scripts/ci_matrix.py
           --event "${GITHUB_EVENT_NAME}"
+          ${{ inputs.mac && '--macos-only' || '' }}
           --changed-files changed.txt
           --github-output "${GITHUB_OUTPUT}"
 
   # Checks of the source that run nothing of KT. Each runs also after a failed one.
   guards:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -147,6 +151,7 @@ jobs:
           retention-days: 30
 
   test-browser:
+    if: ${{ !inputs.mac }}
     # The browser-backed tests skip in ``test``, which installs no Chromium.
     # Here Chromium is installed, and KT_TEST_REQUIRE_BROWSER=1 makes a skip
     # for want of it fail the job.
@@ -166,6 +171,7 @@ jobs:
         run: pytest tests/unit/browser/ tests/integration/screen/test_browser.py --tb=short --durations=15
 
   test-e2e:
+    if: ${{ !inputs.mac }}
     # Whole sessions of a user: a real page, the ``kt`` command, real server and
     # worker processes.
     name: test-e2e (${{ matrix.machines }}, ${{ matrix.part }})
@@ -285,6 +291,7 @@ jobs:
           $run cargo test --features source-dev --locked
 
   frontend-check:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -339,6 +346,7 @@ jobs:
         run: test -f src/kohakuterrarium/web_dist/index.html
 
   vscode-extension-check:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -374,6 +382,7 @@ jobs:
           ! grep -E '\.(map|test\.cjs)$|^node_modules/' "$RUNNER_TEMP/vscode-package-files.txt"
 
   package-check:
+    if: ${{ !inputs.mac }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
