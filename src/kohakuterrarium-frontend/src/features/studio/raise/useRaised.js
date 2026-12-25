@@ -128,6 +128,13 @@ export function useRaised(name, { moved }) {
   const open = (kind, text = "") => during(kind, () => raising.open(kind, text))
   const startOver = (kind) => during(kind, () => raising.startOver(kind))
   const workIn = (folder) => during("trial", () => raising.workIn(folder))
+  /** Wake the creature as its clock would, in front of the user. */
+  const wake = (trigger) => {
+    show("try")
+    return during("trial", async () => {
+      if (await save()) await raising.wake(trigger)
+    })
+  }
 
   /** Load two generations beside each other: the present one, and the one before unless `left` and `right` say others. */
   const compare = (left = "", right = "") =>
@@ -182,6 +189,7 @@ export function useRaised(name, { moved }) {
     open,
     startOver,
     workIn,
+    wake,
     compare,
     sayToBoth,
     endComparison,

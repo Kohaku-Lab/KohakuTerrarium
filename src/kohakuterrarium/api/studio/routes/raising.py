@@ -56,6 +56,10 @@ class MessagesBody(BaseModel):
     messages: list[str]
 
 
+class TriggerBody(BaseModel):
+    trigger: str
+
+
 class NameBody(BaseModel):
     name: str
     description: str = ""
@@ -163,6 +167,16 @@ async def work_in(
     """Have the trial work in another folder."""
     paths.check(body.folder, "write")
     return await ask_here(service, "raising.work_in", at=at, folder=body.folder)
+
+
+@router.post("/creatures/{name}/wake")
+async def wake(
+    body: TriggerBody,
+    at: dict[str, str] = Depends(raised_creature),
+    service: Any = Depends(get_service),
+) -> dict:
+    """Send the trial now what one of its timers or schedules sends when it is due."""
+    return await ask_here(service, "raising.wake", at=at, trigger=body.trigger)
 
 
 @router.get("/creatures/{name}/before")

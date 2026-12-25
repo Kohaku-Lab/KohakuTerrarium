@@ -1,10 +1,9 @@
 """What a user has to know of a creature or a recipe before a session of it starts."""
 
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.bootstrap.triggers import create_trigger
+from kohakuterrarium.bootstrap.triggers import create_trigger, trigger_ids
 from kohakuterrarium.core.config.load import (
     AgentConfig,
     build_agent_config,
@@ -34,20 +33,23 @@ def before_start(path: str | Path) -> dict[str, Any]:
         ]
     else:
         said, configs = creature_in(folder), [load_agent_config(found)]
-    times = [at for config in configs for at in _times(config)]
+    times = [at for config in configs for at in clock_times(config).values()]
     return {
         "description": said["description"] or "",
         "wakes_at": min(times, default=None),
     }
 
 
-def _times(config: AgentConfig) -> Iterator[float]:
-    for entry in config.triggers:
+def clock_times(config: AgentConfig) -> dict[str, float]:
+    """When its timers and schedules would be due if it was started now, by their ids."""
+    times = {}
+    for trigger_id, entry in zip(trigger_ids(config.triggers), config.triggers):
         if entry.type not in _BY_THE_CLOCK:
             continue
         trigger = create_trigger(entry, None, None)
         if trigger is not None and (at := trigger.next_at()) is not None:
-            yield at
+            times[trigger_id] = at
+    return times
 
 
-__all__ = ["before_start"]
+__all__ = ["before_start", "clock_times"]

@@ -20,6 +20,9 @@ SCHEDULE_DRIFT_THRESHOLD_S = 1.0
 MAX_UNPACED_FIRINGS = 32
 UNPACED_DELAY_S = 1.0
 
+# In the metadata of a session: no clock wakes its creatures.
+CLOCK_RESTS = "clock_rests"
+
 
 @dataclass
 class TriggerInfo:
@@ -29,6 +32,11 @@ class TriggerInfo:
     trigger_type: str
     running: bool
     created_at: datetime
+
+
+def _goes_by_clock(trigger: Any) -> bool:
+    event_at = getattr(trigger, "event_at", None)
+    return callable(event_at) and event_at(time.time()) is not None
 
 
 class TriggerManager:
@@ -242,6 +250,39 @@ class TriggerManager:
             for tid, trigger in self._triggers.items()
         ]
 
+    @property
+    def clock_rests(self) -> bool:
+        """Whether the session wants its creatures not to be woken by a clock."""
+        meta = getattr(self._session_store, "meta", None)
+        try:
+            return meta is not None and bool(meta.get(CLOCK_RESTS))
+        except Exception as e:
+            # A store that is being closed.
+            logger.debug("Session does not say whether its clock rests", error=str(e))
+            return False
+
+    def next_at(self, trigger: BaseTrigger) -> float | None:
+        """When ``trigger`` wakes the creature next; None where no clock does."""
+        told = getattr(trigger, "next_at", None)
+        rests = self.clock_rests and _goes_by_clock(trigger)
+        return told() if callable(told) and not rests else None
+
+    def clock_times(self) -> dict[str, float]:
+        """When each trigger that goes by a clock is due, also while the clock rests."""
+        clocks = [(k, one) for k, one in self._triggers.items() if _goes_by_clock(one)]
+        times = {key: one.next_at() for key, one in clocks}
+        return {key: at for key, at in times.items() if at is not None}
+
+    def fire(self, trigger_id: str) -> None:
+        """Send now what the clock of a trigger would send when it is due.
+
+        Raises :class:`KeyError` for one that is not there or has no clock.
+        """
+        trigger = self._triggers[trigger_id]
+        event = trigger.event_at(self.clock_times()[trigger_id])
+        logger.info("Trigger fired by hand", trigger_id=trigger_id)
+        self._post_firing(trigger_id, event)
+
     def get_trigger(self, trigger_id: str) -> BaseTrigger | None:
         """Get the raw trigger instance."""
         return self._triggers.get(trigger_id)
@@ -321,6 +362,8 @@ class TriggerManager:
                 asyncio.get_running_loop().call_soon(waited.append, True)
                 event = await in_steps(of, trigger.wait_for_trigger)
                 unpaced = 0 if waited else unpaced + 1
+                if event and self.clock_rests and _goes_by_clock(trigger):
+                    continue
                 if event:
                     trigger_id = next(
                         (

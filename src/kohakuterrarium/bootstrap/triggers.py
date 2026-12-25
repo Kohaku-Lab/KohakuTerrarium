@@ -180,7 +180,7 @@ def _load_trigger(
         return None
 
 
-def _trigger_ids(entries: list[Any]) -> list[Any]:
+def trigger_ids(entries: list[Any]) -> list[Any]:
     """The id of each trigger: its name, else its kind, numbered from the second on."""
     taken = {entry.name for entry in entries if is_name(entry.name)}
     ids = []
@@ -209,7 +209,7 @@ def init_triggers(
         # The notes of a config file are told already.
         if not any(known.endswith(note) for known in config.notes):
             config_note(note, agent_name=config.name)
-    ids = _trigger_ids(config.triggers)
+    ids = trigger_ids(config.triggers)
     for trigger_config, trigger_id in zip(config.triggers, ids):
         trigger = create_trigger(trigger_config, session, loader, strict=strict)
         if trigger:

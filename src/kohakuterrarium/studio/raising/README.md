@@ -31,6 +31,9 @@ raising/
   leaves when it names another place or installs something (`keeper/within.py`). The gate
   asks `keeper/ordered.py` through `builtins/plugins/permgate/ordered.py`. In a folder the
   user picked, both ask.
+- The timers and schedules of the trial wake nobody: its session has `clock_rests`
+  (`core/trigger_manager.py`). `look` tells when each is due, and `wake` sends what one sends
+  then. A conversation that has ended is a session like any other.
 - `try_creature` runs in the trial of the user and leaves it alone while it answers them.
   Its messages have the way `keeper` in the record, by which the page says who asked.
 - A generation is kept in `.generations/` of the creature: when the keeper has answered,

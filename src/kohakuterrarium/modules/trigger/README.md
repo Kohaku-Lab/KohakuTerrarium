@@ -20,6 +20,10 @@ controller's event queue.
 Both timers wait in short steps on `utils/clock.py`: a time that was slept through comes
 once when the computer wakes, and a schedule follows a clock or time zone that is changed.
 
+`event_at(at)` is what a trigger with a clock sends at that time. In a session whose metadata
+has `clock_rests` such a trigger wakes nobody (`core/trigger_manager.py`); `fire` sends its
+event when somebody asks for it.
+
 ## Dependencies
 
 - `kohakuterrarium.core.events` (TriggerEvent, EventType)

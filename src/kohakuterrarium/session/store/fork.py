@@ -60,8 +60,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Its format, the file it was converted from, its forks, what a resume made of it, which
-# manager of the whole KT started it or who gave it, its team on other machines and who of it hears its
-# channels, who visits it from outside, what it asks the user, and whether it runs.
+# manager of the whole KT started it, whether its clock rests, who gave it, its team on
+# other machines and who of it hears its channels, who visits it from outside, what it asks the user, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -69,6 +69,7 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        "clock_rests",
         GIVEN_KEY,
         "lent_name",
         TEAM_KEY,

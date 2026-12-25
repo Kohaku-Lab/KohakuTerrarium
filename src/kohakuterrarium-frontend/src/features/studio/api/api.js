@@ -129,6 +129,9 @@ export const raiseAPI = {
     run(() => http.post(raised(name, "/open"), { kind }, { timeout: SLOW_READ_TIMEOUT_MS })),
   /** Have the trial work in another folder; its conversation goes on. */
   workIn: (name, folder) => run(() => http.post(raised(name, "/works-in"), { folder })),
+  /** Send the trial what the timer or schedule `trigger` sends when it is due. */
+  wake: (name, trigger) =>
+    run(() => http.post(raised(name, "/wake"), { trigger }, { timeout: SLOW_READ_TIMEOUT_MS })),
   startOver: (name, kind) => run(() => http.post(raised(name, "/start-over"), { kind })),
   rename: (name, to, description = "") =>
     run(() => http.post(raised(name, "/name"), { name: to, description })),

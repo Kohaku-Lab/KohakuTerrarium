@@ -116,7 +116,8 @@ class IdleCompaction:
             return False
         now = self._clock.now()
         until = now + (self._left() or 0)
-        known = [trigger.next_at() for trigger in agent.trigger_manager.sources()]
+        triggers = agent.trigger_manager
+        known = [triggers.next_at(one) for one in triggers.sources()]
         known += [wakes() for wakes in self.wakes.values()]
         return not any(at is not None and at <= until for at in known)
 
