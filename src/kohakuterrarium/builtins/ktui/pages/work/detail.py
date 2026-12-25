@@ -118,9 +118,12 @@ class Question(Detail):
         pending = self.pending
         passed = time.monotonic() - pending.created
         name = pending.view.name
-        since = "waiting {waited}" if pending.waits else "asked {waited} ago"
-        # An age of days says "ago" itself.
-        said = age(passed) if passed >= 86400 else say(since, waited=clock(passed))
+        if not pending.waits:
+            said = say("asked {when}", when=age(passed))
+        elif passed < 86400:
+            said = say("waiting {waited}", waited=clock(passed))
+        else:
+            said = age(passed)
         parts = [said] + ([name] if name else [])
         if machine := away_at(pending):
             parts.append(

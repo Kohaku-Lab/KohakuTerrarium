@@ -77,6 +77,8 @@ resolve_drive_kwargs = deferred(
 )
 join_running = deferred("kohakuterrarium.cli.resume_there:join_running")
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
+go_on_in_server = deferred("kohakuterrarium.cli.resume_there:go_on_in_server")
+gem_of = deferred("kohakuterrarium.studio.gems.saved:gem_of")
 TaskRun = deferred("kohakuterrarium.cli.task.work:TaskRun")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 _run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
@@ -128,8 +130,8 @@ def resume_cli(
 ) -> int:
     """Resume an agent or terrarium session via the engine.
 
-    One that a worker has is resumed on that machine by the running KT; ``here`` goes
-    on with the copy on this computer.
+    One that a worker has is resumed on that machine by the running KT, and that of a
+    Gems by the KT server; ``here`` goes on with the file on this computer.
 
     ``all_parts`` uses what only the file of a session from elsewhere names; without it
     a person at the terminal is asked once.
@@ -186,6 +188,11 @@ def resume_cli(
         if code is not None:
             return code
         path = row.here
+    if not (here or _reads_lines(io_mode) or ktui_unavailable()):
+        if gem := gem_of(path):
+            home = "{name} is a Gems: it lives in the KT server, and so its conversation opens there."
+            print(say(home, name=gem), file=sys.stderr)
+            return go_on_in_server(str(path), llm)
 
     try:
         path = resolve_resume_path(path)

@@ -117,12 +117,12 @@ WORDS = {
         "답을 기다리지 않고 계속합니다",
         "es macht ohne die Antwort weiter",
     ),
-    "asked {waited} ago": (
-        "{waited} 前提出",
-        "{waited} 前提出",
-        "{waited} 前に質問",
-        "{waited} 전에 물음",
-        "vor {waited} gefragt",
+    "asked {when}": (
+        "{when}提出",
+        "{when}提出",
+        "{when}に質問",
+        "{when}에 물어봄",
+        "gefragt {when}",
     ),
     "Send the {n} remark": (
         "送出這 {n} 則意見",

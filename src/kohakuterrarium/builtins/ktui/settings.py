@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
+from kohakuterrarium.builtins.ktui.around.looks import TALL
 from kohakuterrarium.builtins.ktui.config import (
     LANGUAGES,
     LINKS,
@@ -70,7 +71,6 @@ from kohakuterrarium.studio.identity.session_summary import LLM, OFF, SOURCES
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.page_links import page_address
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -88,6 +88,14 @@ WRITERS = {
 }
 # how the setting reads while no model for compaction is chosen
 OWN = "the creature's own model"
+# what else is about the whole KT: its command, its name, what it is
+AROUND = (
+    ("usage", "Usage", "all sessions, and what is left of subscriptions"),
+    ("space", "Disk space used", "by saved sessions; files that may go"),
+    ("machines", "Machines", "other computers whose creatures work with those here"),
+    ("gems", "Gems", "creatures that wake by themselves and look after your KT"),
+    ("invite", "Agents outside KT", "Claude Code, Codex and others that manage KT"),
+)
 EACH_FIRST = "how many may be alive below each one a privileged one made"
 
 
@@ -176,6 +184,17 @@ class Settings:
                 say("osc8 clickable · text writes name (url) · applies on next start"),
             ),
         ]
+        items.append(
+            _choice(
+                say("Pictures of creatures"),
+                "pictures",
+                ["on", "off"],
+                "on" if config.pictures else "off",
+                say(
+                    "on the page Graph, in a terminal of {rows} rows or more", rows=TALL
+                ),
+            )
+        )
         labels = {
             "title": (
                 say("Window title"),
@@ -270,7 +289,11 @@ class Settings:
             items.append(_item(opens, used_words(told), "converter:"))
         if told := kept.now(LOGS):
             items.append(_item(say("Log files"), _kept(told["keep_days"]), "logs:"))
-        there = say("accounts, other devices and machines, screens, drives, updates")
+        items += [
+            _item(say(label), say(about), f"around:{command}")
+            for command, label, about in AROUND
+        ]
+        there = say("accounts, phone and remote, screens, updates, security check")
         items.append(_item(say("More on the page"), there, "page:"))
         return [{**item, "group": "KT itself"} for item in items]
 
@@ -374,8 +397,10 @@ class Settings:
                 await shell.converter.settle()
             case "setup":
                 await shell.setup.open()
+            case "around":
+                await shell.command(f"/{rest}")
             case "page":
-                self.open_page(rest)
+                await self.open_page(rest)
 
     async def switch(self, name: str) -> None:
         """The other state of a setting that is on or off."""
@@ -394,18 +419,11 @@ class Settings:
             said = say("applies from the next start of KT")
         notify(said, "success")
 
-    def open_page(self, section: str = "") -> None:
-        """The settings of the web page, where the session runs in a server that has one."""
-        shell = self.shell
-        if not getattr(shell.engine, "keeps_running", False):
-            told = say("no page here: `kt web` starts KT with one")
-            shell.app.notify(told, "info")
-            return
+    async def open_page(self, section: str = "") -> None:
+        """The settings of the web page."""
         # a link names only sections of KT itself, not those of packages
         place = f"settings/{section}" if section and ":" not in section else "settings"
-        address = shell.engine.session.base_url + page_address(place)
-        shell.app.open_url(address)
-        shell.app.notify(address, "info")
+        await self.shell.kt.open_page(place)
 
     async def set_spawning(self) -> None:
         """How many creatures may live below one."""
@@ -554,6 +572,9 @@ class Settings:
                 shell.config.save()
                 if key == "title":
                     shell.attention.update(force=True)
+            case "pictures":
+                shell.config.pictures = option == "on"
+                shell.config.save()
             case "links" if option in LINKS:
                 shell.config.links = option
                 shell.config.save()
