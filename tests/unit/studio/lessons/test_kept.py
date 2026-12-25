@@ -37,6 +37,12 @@ def test_the_open_session_does_not_count_and_users_are_apart(tmp_path):
     assert kept(tmp_path, user_id=2).seen == ()
 
 
+def test_a_folder_that_takes_nothing_only_keeps_the_lessons_away(tmp_path, monkeypatch):
+    (tmp_path / "file").touch()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "file" / "kt"))
+    assert not kept(tmp_path / "sessions").new
+
+
 def test_what_is_unknown_is_refused():
     with pytest.raises(InvalidRequestError):
         begin("cooking")

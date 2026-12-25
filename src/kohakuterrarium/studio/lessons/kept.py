@@ -11,7 +11,10 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.identity.ui_prefs import keep_first, load_prefs, save_prefs
 from kohakuterrarium.studio.lessons.lessons import WAYS, lessons
 from kohakuterrarium.studio.setup import state
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.saved_sessions import has_saved_session
+
+logger = get_logger(__name__)
 
 NEW = "kt.lessons.new"
 WAY = "kt.lessons.way"
@@ -34,12 +37,15 @@ def kept(sessions: Path, *, user_id: int | None = None, but: str = "") -> Kept:
     """What is known of the user whose sessions lie in ``sessions``.
 
     The first call decides whether they are new. ``but`` is a session that does not
-    count: the one that is open.
+    count: the one that is open. Where that cannot be written they are not new.
     """
     prefs = load_prefs(user_id)
     if NEW not in prefs:
         new = not has_saved_session(sessions, but) or _in_first_run(user_id)
-        keep_first(NEW, new, user_id=user_id)
+        try:
+            keep_first(NEW, new, user_id=user_id)
+        except OSError as exc:
+            logger.warning("Lessons do not open by themselves", error=str(exc))
         prefs = load_prefs(user_id)
     seen = [key.removeprefix(SEEN) for key in prefs if key.startswith(SEEN)]
     return Kept(prefs.get(NEW) is True, str(prefs.get(WAY) or ""), tuple(sorted(seen)))

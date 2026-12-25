@@ -208,8 +208,8 @@ class Teaching:
             if shell.mode != "fullscreen":
                 shell.set_mode("fullscreen")
             shell.chrome.show_page(name)
-        await self._begin(name, False)
         self._start(name)
+        await self._begin(name, False)
 
     def _here(self) -> str:
         """The place with a lesson that is open now, or an empty string."""
