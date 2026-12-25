@@ -39,15 +39,15 @@ tags:
 
 ## 呈現你的回答
 
-只要打開其中一個外掛，而且連著的用戶端畫得出來，系統提示詞就會在生物自己的提示詞之後多一段
+只要打開其中一個外掛，而且連著的 client 畫得出來，系統提示詞就會在生物自己的提示詞之後多一段
 `## Presenting your answer`。開頭請模型在回答前先選擇最適合使用者的形式，接著是每個外掛各一段，最後說明簡短的回答與
 一般文字用普通的 Markdown。
 
-- 用戶端回報 `kt.ui` 時，`ui.declarative` 會加入行內元件的部分：什麼時候用哪個元件、標記的寫法、常用元件的屬性，以及
+- client 回報 `kt.ui` 時，`ui.declarative` 會加入行內元件的部分：什麼時候用哪個元件、標記的寫法、常用元件的屬性，以及
   一個範例。其他元件用 `info("ui:<name>")` 查。
-- `canvas` 可以使用時（用戶端回報 `kt.app`），`ui.apps` 會加入整頁的部分。
+- `canvas` 可以使用時（client 回報 `kt.app`），`ui.apps` 會加入整頁的部分。
 
-這一段跟著連著的用戶端改變：瀏覽器連上或離開時會更新，沒有任何部分適用時就不存在。外掛透過
+這一段跟著連著的 client 改變：瀏覽器連上或離開時會更新，沒有任何部分適用時就不存在。外掛透過
 `BasePlugin.presentation_contribution` 加入自己的部分（見[外掛](plugins.md)）。
 
 ## 行內 UI
@@ -132,17 +132,17 @@ Here is the split:
 </ui>
 ```
 
-- `src` 是相對於生物工作資料夾的路徑，或絕對路徑。同一個工作階段的 artifact 網址也可以。
+- `src` 是相對於生物工作資料夾的路徑，或絕對路徑。同一段對話的 artifact 網址也可以。
 - `table` 與 `chart` 讀取 CSV、TSV、JSON（物件或清單組成的清單、`{columns, rows}` 物件，或由清單組成的物件）與
   JSON Lines。`columns` 以名稱選擇欄位並設定格式；`x` 與 `y` 指定圖表的標籤欄與數值欄。不寫時，表格顯示所有欄位，圖表用
   第一欄當標籤，其他數值欄各成一個數列。
 - 表格畫出符合篩選的前 500 列，圖表畫出前 1000 列。文字檔最多讀 2 MB，圖片最多 32 MB。
-- 網頁介面在畫出區塊時才讀檔，所以重新整理或恢復的工作階段會顯示檔案現在的內容。檔案不存在或不能讀取時，原位會顯示
+- 網頁介面在畫出區塊時才讀檔，所以重新整理或恢復的對話會顯示檔案現在的內容。檔案不存在或不能讀取時，原位會顯示
   訊息。
 - 檔案內容只留在瀏覽器的元件裡，不會進入 `state` 或運算式，所以 `send` 帶不走它。
-- 遠端網址、`file:` 網址、工作資料夾以外的網路共用與其他工作階段的 artifact 都會被拒絕；只能用自己資料夾的帳號看不到那以外的檔案。
+- 遠端網址、`file:` 網址、工作資料夾以外的網路共用與其他對話的 artifact 都會被拒絕；只能用自己資料夾的帳號看不到那以外的檔案。
   區塊無法載入遠端的追蹤像素。
-- 檔案在執行這隻生物的機器上讀取。
+- 檔案在執行這隻生物的電腦上讀取。
 - 終端機會畫出圖片；`table` 與 `chart` 的檔案只印出檔名。
 
 ### 運算式
@@ -181,7 +181,7 @@ fmt pct range join keys values str num`。限制：每個運算式 64 KB、100 0
 Rich CLI（`kt run --mode cli`）與 TUI 把每個完成的區塊印成文字：數字、表格、清單、圖表的數列，按鈕則是 `[label]`。
 
 區塊還在產生時，終端機會顯示「building UI」，而不是原始標籤。終端機畫不出網頁，所以 `ui.apps` 在那裡
-不提供 `canvas`；把 `canvas` 寫進 `tools:`，它在每個用戶端都有。
+不提供 `canvas`；把 `canvas` 寫進 `tools:`，它在每個 client 都有。
 
 ## 畫布（`canvas`）
 
@@ -196,9 +196,9 @@ plugins:
       max_document_kb: 256
 ```
 
-這個工具、它的技術說明，以及它在[呈現你的回答](#呈現你的回答)裡的部分，只有在連著能畫 `kt.app` 的用戶端時，模型才看得到
+這個工具、它的技術說明，以及它在[呈現你的回答](#呈現你的回答)裡的部分，只有在連著能畫 `kt.app` 的 client 時，模型才看得到
 （網頁介面連上時會說明自己有哪些渲染器）。把 `canvas` 寫進 `tools:` 時，它在每個
-用戶端都有，外掛的選項仍然有效。沒有人在看時做出來的東西，包括網頁，會留在工作階段裡等人打開。
+client 都有，外掛的選項仍然有效。沒有人在看時做出來的東西，包括網頁，會留在對話裡等人打開。
 
 ### 網頁能做什麼
 
@@ -253,16 +253,16 @@ plugins:
 （生物或使用者做的），落在沒有被動過的地方的 `edits` 會套用到最新版本，並告訴生物這段時間改了什麼。其他修改不會改動任何
 內容：呼叫回傳較新的版本，讓生物在它上面重做，誰寫的字都不會丟。
 
-`canvas(action="read", pearl=<id>, version=<n>)` 回傳一個版本，預設是最新的；不寫 `pearl` 時列出工作階段裡所有的珍珠。工作階段裡的其他生物可以讀珍珠；做它的生物、衍生它的生物和特權生物能改，做它的生物離開之後也一樣。上下文壓縮之後，舊呼叫裡的內容會縮短，用 `read` 取回。
+`canvas(action="read", pearl=<id>, version=<n>)` 回傳一個版本，預設是最新的；不寫 `pearl` 時列出對話裡所有的珍珠。對話裡的其他生物可以讀珍珠；做它的生物、衍生它的生物和特權生物能改，做它的生物離開之後也一樣。context 壓縮之後，舊呼叫裡的內容會縮短，用 `read` 取回。
 
 ### 舊名
 
-`show_app` 與 `canvas_image` 是 `canvas` 的舊名。設定、權限清單、保存的工作階段，以及帶著舊參數（`html`、`update`、
-`patch`、`read`、`path`）的呼叫都仍然有效。設定裡寫了三個名字中的任何一個，就在每個用戶端都有這一個工具。
+`show_app` 與 `canvas_image` 是 `canvas` 的舊名。設定、權限清單、存下的對話，以及帶著舊參數（`html`、`update`、
+`patch`、`read`、`path`）的呼叫都仍然有效。設定裡寫了三個名字中的任何一個，就在每個 client 都有這一個工具。
 
 ## 畫布顯示什麼
 
-畫布上有**珍珠（Pearl）**，也就是生物做出來、每個版本都保存在工作階段裡的東西，以及使用者用「在畫布中開啟」放上去的聊天小工具。
+畫布上有**珍珠（Pearl）**，也就是生物做出來、每個版本都保存在對話裡的東西，以及使用者用「在畫布中開啟」放上去的聊天小工具。
 使用者能對它們做什麼，見[畫布](canvas.md)。
 
 | 種類 | 怎麼來的 |
@@ -285,18 +285,18 @@ plugins:
 ## 給套件作者
 
 - **後端。** 工具或外掛用 `context.widgets.open(renderer, spec, title=..., surface=..., fallback=...)` 打開小工具，得到
-  `WidgetHandle`（`update`、`close`、`wait`、`messages`、`state`）。沒有任何連著的用戶端能畫這個 id 時，`open` 會拋出
+  `WidgetHandle`（`update`、`close`、`wait`、`messages`、`state`）。沒有任何連著的 client 能畫這個 id 時，`open` 會拋出
   `RendererUnavailable`。
 - **旁註。** `kt.ui` 規格寫上 `"layout": "line"` 時，會是對話旁邊一行淡淡的小字，而不是有框的區塊；以 `accordion` 為根時，
   點一下就展開。裡面沒有要回答的東西時，打開後就立刻關閉它。ktui 以同樣的方式顯示，恢復之後也是；它的 `inline` 版面只顯示
   標題。
 - **問一個問題。** `await context.widgets.ask(renderer, spec, names={...}, timeout_s=..., **open_options)` 打開小工具，回傳第一則名稱在 `names` 裡的訊息（逾時或關閉時是 `None`），並在任何情況下結束時關閉小工具，取消也包含在內。小工具一出現就送出的回答也會保留。建議用它，而不是 `open` + `wait` + `close`。
-- **可見性。** 需要渲染器的工具宣告 `requires_renderers = frozenset({"pkg.board"})`；沒有連著的用戶端能畫它時，模型看不到這個
+- **可見性。** 需要渲染器的工具宣告 `requires_renderers = frozenset({"pkg.board"})`；沒有連著的 client 能畫它時，模型看不到這個
   工具，提示詞裡也沒有。
 - **前端。** 用 `kind: widget` 貢獻與 `kt.registerWidgetRenderer(id, component, {version, surfaces})` 註冊渲染器（見
   [UI 擴充](ui-extensions.md)）。元件會得到 `widget`（`id`、`spec`、`state`、`surface`……）與 `host`（`send`、
   `setState`、`openInCanvas`、`theme`）。
-- **渲染器的掛鉤。** 在應用程式本身註冊的渲染器（`src/ext/kinds/chat/widgets.js` 的 `registerWidgetRenderer`，共用聊天套件也有匯出）
+- **渲染器的 hook。** 在應用程式本身註冊的渲染器（`src/ext/kinds/chat/widgets.js` 的 `registerWidgetRenderer`，共用聊天套件也有匯出）
   還可以提供其他函式。下面前三個以 `{widget, store, tab}` 呼叫。`store` 是帶來這個小工具的連線所屬的聊天 store；它的
   `submitWidgetMessage(tab, widget.id, name, data)` 回覆生物，`ownsInput(ids)` 說明那些輸入 id 裡有沒有這個 store 送出的。
   - `onOpen`：每個小工具一次，在它的 open 訊框從即時連線到達時執行，不論聊天裡是否已經有它的一列。

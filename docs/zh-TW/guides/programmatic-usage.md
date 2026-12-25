@@ -1,6 +1,6 @@
 ---
 title: 從 Python 使用
-summary: 在你自己的 Python 程式裡使用 Agent、生態瓶和生物：每一輪拿到什麼、什麼時候報錯、對話怎麼存。
+summary: 在你自己的 Python 程式裡使用 agent、生態瓶和生物：每一輪拿到什麼、什麼時候報錯、對話怎麼存。
 tags:
   - guides
   - python
@@ -26,12 +26,12 @@ tags:
 | 介面 | 什麼時候用 |
 |---|---|
 | `Agent` | 一個 agent、不需要引擎功能。`await Agent.build(...)` 之後 `run` / `run_stream`。 |
-| `Terrarium` | 引擎。每隻生物可以有自己的工作資料夾和工作階段檔案，用頻道連起來，執行中隨時加入或移除。只要超過一隻 agent，或想把對話存下來，就用它。 |
+| `Terrarium` | 引擎。每隻生物可以有自己的工作資料夾和紀錄檔，用頻道連起來，執行中隨時加入或移除。只要超過一隻 agent，或想把對話存下來，就用它。 |
 | `Creature` | 引擎裡正在執行的 agent：`run`、`run_stream`、`attach`、`get_status`。`add_creature` 和 `with_creature` 會回傳它。 |
-| `Studio` | 引擎上面的管理功能：生物目錄、存下的工作階段、編輯器。見 [Studio](studio.md)。 |
+| `Studio` | 引擎上面的管理功能：生物目錄、存下的對話、編輯器。見 [Studio](studio.md)。 |
 | `compose` | 請求範圍的 pipeline (`>>`、`&`、`\|`、`*`)，見[組合](composition.md)。 |
 
-頂層 import：`from kohakuterrarium import Agent, Terrarium,
+頂層 import：`from kohakuterrarium import agent, Terrarium,
 Creature, TurnResult, TextChunk, Activity, TurnEnded, SessionReader,
 tool, errors, validate`。
 
@@ -80,7 +80,7 @@ asyncio.run(main())
 
 對同一隻 agent 同時呼叫 `run()`、`run_event()`、`run_stream()` 時，會依先後順序一輪一輪做，各有各的結果，共用同一段對話。使用者輸入和背景工作的結果還是照平常的方式合併。
 
-取消呼叫它的 task，只會取消那一個請求。還在排隊的就不會執行；正在做的會停下模型和前景的工作，收拾好之後再丟出取消。已經放到背景的工作不受影響。取消請求不會丟掉排在後面的驅力事件，也不算使用者按了停止；要那樣做請用 `agent.interrupt()`。
+取消呼叫它的 task，只會取消那一個請求。還在排隊的就不會執行；正在做的會停下模型和前景的工作，收拾好之後再丟出取消。已經放到背景的工作不受影響。取消請求不會丟掉排在後面的 Drive 事件，也不算使用者按了停止；要那樣做請用 `agent.interrupt()`。
 
 逾時或取消時，最多再等十秒收拾。模型或輸出需要更久的話，agent 會一直忙到真的結束，後面的請求繼續等。已經做了的事和已經存下的內容不會還原。
 
@@ -197,13 +197,13 @@ agent.add_subagent(SubAgentConfig(
 ## 引擎：`Terrarium`
 
 每個程序一個引擎，托管所有生物；獨立 agent 就是一張單生物圖。
-需要每隻生物獨立的工作資料夾、工作階段檔、頻道或執行期拓樸時，
+需要每隻生物獨立的工作資料夾、紀錄檔、頻道或執行期拓樸時，
 就拿出引擎。
 
 ### 標準批次模式
 
 一個共用引擎、每個工作資料夾一隻生物，各自有自己的
-`pwd` 和工作階段檔
+`pwd` 和紀錄檔
 ([`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py))：
 
 ```python
@@ -262,7 +262,7 @@ async with await Terrarium.from_recipe(
 ### 熱插拔與拓樸
 
 拓樸可以在執行期變動。跨圖的 `connect()` 會自動合併兩張圖
-(環境取聯集、工作階段儲存合併)；`disconnect()` /
+(環境取聯集、對話儲存合併)；`disconnect()` /
 `remove_creature()` 可能觸發自動分割。圖層的所有頻道都是廣播：
 每個監聽者都收到每一則訊息。
 
@@ -320,7 +320,7 @@ async def watch(engine):
 - `creature.run_stream(content)` → 有型別的事件
 - `creature.attach()`：**非破壞性觀察者**：一個 async context
   manager，串流這隻生物發出的每個型別化事件，包括帶外的輪次
-  (觸發器、頻道訊息)。可多消費者；預設輸出與工作階段儲存
+  (觸發器、頻道訊息)。可多消費者；預設輸出與對話儲存
   仍照常收到一切。
 - `await creature.chat(message)`：純文字語法糖；新程式碼請用
   有型別的驅動方法。
@@ -387,7 +387,7 @@ async def show(member, socket):
 - **誰可以說話。** KT 在這裡不會問對方是誰。登入由你的服務負責，有 `bash` 的生物則以執行你服務的那個使用者身分工作。
 - **停止。** 還開著的頁面會讓 uvicorn 一直等；啟動時加上 `--timeout-graceful-shutdown 5`。
 
-## 從程式碼操作工作階段
+## 從程式碼操作對話
 
 持久化由引擎持有，一個關鍵字參數就能打開：
 
@@ -408,7 +408,7 @@ graph_id = await engine2.adopt_session("runs/student-43.kohakutr")
 
 `engine.shutdown()` 會關閉它建立的每個 store。已完成的檔案用
 `SessionReader` 讀 (meta、事件、重組的輪次、搜尋)，見
-[工作階段](sessions.md)。
+[對話](sessions.md)。
 
 ## 測試你的整合
 
@@ -436,7 +436,7 @@ await agent.stop()
 
 - `Agent`：用 `async with`，或用 `try/finally` 讓 `start()` / `stop()` 成對。
 - `Terrarium`：用 `async with`：離開時跑 `shutdown()`，停止所有
-  生物，並關閉引擎建立的每個工作階段儲存。
+  生物，並關閉引擎建立的每個對話儲存。
 - `agent.interrupt()` / `creature.agent.interrupt()` 可以從任何
   asyncio task 取消進行中的輪次 (非阻塞)。
 
@@ -455,18 +455,18 @@ await agent.stop()
   processing lock 上序列化；第二個 `run` 會等第一個。要平行就用
   多隻生物 (批次模式)。
 - **答案出現兩次。** 設定裡的輸出印了一次，你的 `print(result.text)` 又印了一次。傳 `io="headless"`。
-- **好幾隻 agent 同時印，終端機一團亂。** 傳 `io="headless"` 靜音設定裡的預設 stdout 輸出；文字改從 `run` / `run_stream` / 工作階段儲存拿。
+- **好幾隻 agent 同時印，終端機一團亂。** 傳 `io="headless"` 靜音設定裡的預設 stdout 輸出；文字改從 `run` / `run_stream` / 對話儲存拿。
 
 - **`TypeError: 'coroutine' object does not support the asynchronous context
   manager protocol`。** 少了一個 `await`：`async with await
-  Terrarium.from_recipe(...)`、`agent = await Agent.build(...)`。
+  Terrarium.from_recipe(...)`、`agent = await agent.build(...)`。
 - **`object async_generator can't be used in 'await' expression`。** `run_stream`
   用 `async for` 讀，`run` 用 `await`。
 
 ## 另見
 
 - [組合](composition.md)：請求範圍的 pipeline。
-- [工作階段](sessions.md)：持久化、恢復、`SessionReader`。
+- [對話](sessions.md)：持久化、恢復、`SessionReader`。
 - [套件](packages.md)：`@pkg/...` 參照與 `packages.ensure`。
 - [Python API](../reference/python.md)：完整的寫法。
 - [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：每種模式的可執行

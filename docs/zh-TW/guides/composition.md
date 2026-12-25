@@ -13,7 +13,7 @@ tags:
 
 agent 和 async 函式都可以當成積木。四個運算子 `>>`、`&`、`|`、`*` 分別是接著做、同時做、失敗時換另一個、重試。結果還是一塊積木（`BaseRunnable`），可以繼續接下去。
 
-概念入門：[組合代數](../concepts/python-native/composition-algebra.md)、[Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
+概念入門：[組合代數](../concepts/python-native/composition-algebra.md)、[agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
 迴圈由你的程式控制時，用這一頁的做法，例如 writer 和 reviewer 來回直到通過、同時問好幾隻，或先試便宜的再試貴的。要好幾隻生物用頻道一直合作時，用[生態瓶](terrariums.md)。
 
@@ -94,7 +94,7 @@ r2 = await coder("Task 2")                    # 又一個全新的生物
 的當下就拋，而不是之後變成一個空回覆。
 
 第三個 `step(creature)` 用的是已經住在生態瓶裡的生物。它保有自己的對話、
-工作階段和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
+對話和在生態瓶裡的位置，pipeline 只決定什麼時候問它：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -106,7 +106,7 @@ async with Terrarium(session_dir="sessions") as engine:
     print(await draft("Fix the off-by-one in pagination.py."))
 ```
 
-這個團隊的兩隻生物存在同一個工作階段裡，之後可以在網頁、ktui 或用
+這個團隊的兩隻生物存在同一段對話裡，之後可以在網頁、ktui 或用
 `kt resume` 打開。pipeline 本身不會存下來：再跑一次就是從第一步開始。
 
 一步就是生物的一個 turn。生物留在背景跑的工作，下一步不會等。
@@ -176,7 +176,7 @@ print(await audit("src/"))
 
 `.returns()` 會告訴生物答案要用什麼格式。格式不對時，會連同原因請同一隻生物重答，
 總共最多三次 (`tries=`)。除了模型，也可以用 `list[str]` 或
-`Literal["bug", "wish"]` 這類型別，後者很適合用在路由。
+`Literal["bug", "wish"]` 這類型別，後者很適合用在 route。
 
 ## 平行 ensemble + 挑最好的
 
@@ -233,7 +233,7 @@ pipeline = cheap | deep            # fast 回覆少於 50 字元就試 deep
 整條鏈都失敗時，你接到的例外會以 `__cause__` 帶著最初的失敗，
 除錯時保留原始錯誤。
 
-## 路由
+## route
 
 `>>` 右邊放 dict 會變成 `Router`：
 
@@ -256,7 +256,7 @@ print(await router("Write a function that reverses a string."))
 ```
 
 Router 用上游輸出決定分支：2-tuple `(key, payload)` 會把
-`payload` 路由到名為 `key` 的分支；其他值則同時當 key 和
+`payload` route 到名為 `key` 的分支；其他值則同時當 key 和
 payload。沒有符合的分支、也沒有 `_default` 時，拋 `KeyError`。
 
 ## 看看發生了什麼
@@ -272,7 +272,7 @@ for at in trace.steps:             # 函式和生物都在，依開始的順序
 
 pipeline 失敗時 `trace` 不會拋錯：`trace.ok` 是 false，`trace.error` 是原因，
 讀 `trace.value` 才會拋出來，走到那裡為止的每一步都在紀錄裡。`at.turns` 是每個
-turn 的 `TurnResult`，有工具、圖片和 Token。
+turn 的 `TurnResult`，有工具、圖片和 token。
 
 `stream` 邊跑邊給同樣的內容，用的是 `run_stream` 的事件：
 

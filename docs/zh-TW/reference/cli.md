@@ -144,7 +144,7 @@ Positional：
 | `--here` | flag |（無）| worker 上的工作階段改在這台電腦上繼續。不加時會在那個 worker 上繼續。 |
 | `--task`、`--task-file`、`--task-timeout`、`--task-background-wait`、`--json` | 同 `kt run` | | 在這個工作階段裡交給生物一件任務，工作完成後結束。 |
 | `--missing-images` | `ignore\|warn\|error` | 詢問 | 已存對話裡的圖片不見時怎麼處理。 |
-| `--all-parts` | flag |（無）| 也使用只有[從別處來的工作階段](../guides/sessions.md#從別處來的工作階段)的檔案提到的程式、程式碼、位址和資料夾，並隨工作階段記住。不加時，在終端機裡會詢問一次。 |
+| `--all-parts` | flag |（無）| 也使用只有[從別處來的工作階段](../guides/sessions.md#從別處來的對話)的檔案提到的程式、程式碼、位址和資料夾，並隨工作階段記住。不加時，在終端機裡會詢問一次。 |
 | `--llm` | str | | 這次恢復用哪個模型。可以連選項一起寫。 |
 
 行為：
@@ -534,7 +534,7 @@ kt config llm default [name]
 
 #### `kt config key set`
 
-把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。`<provider>` 也可以是對話裡那一行給出的名稱（如 `session-key:…`），用來補上[工作階段缺少的金鑰](../guides/sessions.md#工作階段裡的金鑰和密碼)。
+把 API key 存到 `~/.kohakuterrarium/api_keys.yaml`。沒給 `value` 時會遮罩提示輸入。這台電腦上執行中的 KT 會在下一輪採用。`<provider>` 也可以是對話裡那一行給出的名稱（如 `session-key:…`），用來補上[工作階段缺少的金鑰](../guides/sessions.md#對話裡的金鑰和密碼)。
 
 ```
 kt config key set <provider> [value]

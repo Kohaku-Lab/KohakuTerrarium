@@ -27,7 +27,7 @@ MCP 是一種讓程式提供工具給 AI 使用的通用協定。你把伺服器
 | 只給一隻生物 | **Studio** → 該生物 → **它由什麼組成** → **工具**的 **+** → **接 MCP** | | 生物設定的 `mcp_servers:` |
 | 看一隻生物有哪些伺服器 | | | `kt mcp list --agent <path>` |
 
-改了設定之後，正在執行的生物從下一則訊息開始跟上：新加的和改過的可以用，移除的就沒有了。寫在生物自己設定裡的，要重新打開它的工作階段才會換。
+改了設定之後，正在執行的生物從下一則訊息開始跟上：新加的和改過的可以用，移除的就沒有了。寫在生物自己設定裡的，要重新打開它的對話才會換。
 
 ## 貼上 README 給的內容
 
@@ -111,11 +111,11 @@ kt config mcp delete git
 
 每隻生物都會得到這些伺服器。生物自己的設定裡有同名的伺服器時，用它自己的。
 
-在另一台已連線的電腦上執行的生物，用的是那台電腦的伺服器：在設定 → **MCP 伺服器**上方選那台電腦。工作階段的檔案裡不存這些伺服器，也就沒有它們的金鑰。
+在另一台已連線的電腦上執行的生物，用的是那台電腦的伺服器：在設定 → **MCP 伺服器**上方選那台電腦。對話的檔案裡不存這些伺服器，也就沒有它們的金鑰。
 
 ### 什麼時候連線
 
-生物一邊啟動，一邊同時連接它所有的伺服器，所以打開工作階段不用等它們。第一則訊息會等到所有伺服器都有回應，最多 20 秒，或等到 `connect_timeout`；按**停止**就不再等。更慢的伺服器，KT 會告訴模型「仍在連線」，連上之後它的工具就會加入。用 `npx` 或 `uvx` 時，第一次啟動會先下載伺服器，可能要幾分鐘。
+生物一邊啟動，一邊同時連接它所有的伺服器，所以打開對話不用等它們。第一則訊息會等到所有伺服器都有回應，最多 20 秒，或等到 `connect_timeout`；按**停止**就不再等。更慢的伺服器，KT 會告訴模型「仍在連線」，連上之後它的工具就會加入。用 `npx` 或 `uvx` 時，第一次啟動會先下載伺服器，可能要幾分鐘。
 
 ### 伺服器在哪個資料夾工作
 
@@ -129,7 +129,7 @@ kt config mcp delete git
 
 ### 從環境變數取得金鑰
 
-`command`、`args`、`env`、`cwd`、`url` 和 `headers` 可以寫 `${VAR}` 或 `${VAR:default}`，權杖就不用寫在檔案裡：
+`command`、`args`、`env`、`cwd`、`url` 和 `headers` 可以寫 `${VAR}` 或 `${VAR:default}`，token 就不用寫在檔案裡：
 
 ```yaml
 - name: sandbox
@@ -157,7 +157,7 @@ kt config mcp delete git
 
 ### 需要登入的伺服器
 
-有些遠端伺服器要你在瀏覽器登入，不用權杖。這時只填網址，選 `streamable_http`，不寫 `Authorization`。伺服器要求登入時，KT 會在執行它的那台電腦上打開登入頁。登入資訊存在系統的鑰匙圈，用 `pip` 安裝時需要 `kohakuterrarium[keychain]`。要清除，用 `kt mcp logout <name>`。
+有些遠端伺服器要你在瀏覽器登入，不用 token。這時只填網址，選 `streamable_http`，不寫 `Authorization`。伺服器要求登入時，KT 會在執行它的那台電腦上打開登入頁。登入資訊存在系統的鑰匙圈，用 `pip` 安裝時需要 `kohakuterrarium[keychain]`。要清除，用 `kt mcp logout <name>`。
 
 <a id="mcp-工具如何進到-llm"></a>
 
@@ -256,13 +256,13 @@ await manager.disconnect("git")
 
 連不上某個伺服器時，生物還是會啟動；聊天裡有一行說明是哪個伺服器、為什麼，以及怎麼處理。
 
-用 Python 時，連線失敗會丟出 `kohakuterrarium.errors` 裡的 `MCPConnectionError`、`MCPTimeoutError` 或 `MCPCommandNotFoundError`（都屬於 `MCPError`），訊息寫明伺服器名稱、URL（不含查詢字串和憑證）和原因。**測試**、`mcp_connect` 和日誌裡是同樣的文字。伺服器回了錯誤或拒絕連線時馬上結束，不會等到 `connect_timeout`。`headers` 的值不會出現在訊息或日誌裡。
+用 Python 時，連線失敗會丟出 `kohakuterrarium.errors` 裡的 `MCPConnectionError`、`MCPTimeoutError` 或 `MCPCommandNotFoundError`（都屬於 `MCPError`），訊息寫明伺服器名稱、URL（不含查詢字串和憑證）和原因。**測試**、`mcp_connect` 和 log 裡是同樣的文字。伺服器回了錯誤或拒絕連線時馬上結束，不會等到 `connect_timeout`。`headers` 的值不會出現在訊息或 log 裡。
 
 | 訊息 | 處理方式 |
 | --- | --- |
 | `HTTP 401 Unauthorized from <url>; check the headers/token`（或 403） | `Authorization` 沒有寫或不對。用了 `${VAR}` 時，確認執行 KT 的環境裡有這個變數。伺服器要求登入時，見[上面](#需要登入的伺服器)。 |
 | `HTTP 404 Not Found from <url>; check the URL path (for example /mcp)` | 網址的路徑不對。FastMCP 的 streamable HTTP 在 `/mcp`，SSE 在 `/sse`。 |
-| `HTTP 5xx ...; server error: check the MCP server's logs` | 伺服器自己出錯了，看它的日誌。 |
+| `HTTP 5xx ...; server error: check the MCP server's logs` | 伺服器自己出錯了，看它的 log。 |
 | `cannot connect to <url>: <reason>` | 那個位址和連接埠沒有東西在執行，或找不到那個網域。 |
 | `TLS handshake with <url> failed: <reason>` | 憑證或 TLS 有問題。 |
 | `timed out after Ns; last HTTP response was ...` | 伺服器有回應，但沒有完成 MCP 的連線程序。 |
@@ -273,7 +273,7 @@ await manager.disconnect("git")
 - **連不上（stdio）。** 用 `kt config mcp list` 看指令，再直接在終端機執行一次（例如 `uvx mcp-server-git`），看它能不能啟動。
 - **找不到工具。** 說找不到之前，KT 會再讀一次工具清單，並列出名稱相近的工具。也可以用 `mcp_list(query=...)` 搜尋。
 - **環境變數沒有換成值。** 變數要設定在執行 KT 的環境裡（用網頁時是 `kt serve` 或 `kt app`），只設在你的終端機裡沒有用。
-- **伺服器中途當掉。** 正在執行的那次呼叫會失敗，不會自動重做；下一次呼叫會重新啟動伺服器。原因看伺服器自己的日誌。
+- **伺服器中途當掉。** 正在執行的那次呼叫會失敗，不會自動重做；下一次呼叫會重新啟動伺服器。原因看伺服器自己的 log。
 
 ## 延伸閱讀
 

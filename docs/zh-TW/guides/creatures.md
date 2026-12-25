@@ -1,6 +1,6 @@
 ---
 title: 做一隻生物
-summary: 一隻生物由哪些檔案組成：提示詞、工具、子代理、模型，怎麼從現成的生物改起，以及怎麼給別人用。
+summary: 一隻生物由哪些檔案組成：提示詞、工具、sub-agent、模型，怎麼從現成的生物改起，以及怎麼給別人用。
 tags:
   - guides
   - creature
@@ -11,7 +11,7 @@ tags:
 
 這一頁說明怎麼做一隻自己的生物，或修改現成的，再分享給別人。
 
-**生物**是一隻獨立的 agent，有自己的模型、工具、子代理、觸發器、提示詞和輸入輸出。它可以單獨執行（`kt run path/to/creature`），可以從另一隻生物改起，也可以放進套件給別人。同一隻生物放進生態瓶也不用改。
+**生物**是一隻獨立的 agent，有自己的模型、工具、sub-agent、觸發器、提示詞和輸入輸出。它可以單獨執行（`kt run path/to/creature`），可以從另一隻生物改起，也可以放進套件給別人。同一隻生物放進生態瓶也不用改。
 
 相關的概念：[什麼是 agent](../concepts/foundations/what-is-an-agent.md)、[組合 agent](../concepts/foundations/composing-an-agent.md)、[模組索引](../concepts/modules/README.md)。
 
@@ -21,8 +21,8 @@ tags:
 |---|---|---|---|
 | 做一隻新生物 | **Studio** → 說出它要做什麼 → **養一隻** | | `kt setup --start own`，或一個有 `config.yaml` 的資料夾 |
 | 改它的提示詞、工具與外掛 | **Studio** → 那隻生物 | | 文字編輯器；套件裡的用 `kt edit @<package>/creatures/<name>` |
-| 啟動它 | **新工作階段** → **一隻生物** | 在工作階段裡 `/spawn <資料夾>` | `kt ui <資料夾>` |
-| 只改執行中的這一隻 | 工作階段的**設定** | 全螢幕（`ctrl+t`）的設定（`alt+5`）的 **這個工作階段** 部分 | |
+| 啟動它 | **新對話** → **一隻生物** | 在對話裡 `/spawn <資料夾>` | `kt ui <資料夾>` |
+| 只改執行中的這一隻 | 對話的**設定** | 全螢幕（`ctrl+t`）的設定（`alt+5`）的 **這段對話** 部分 | |
 
 <a id="結構"></a>
 
@@ -169,19 +169,19 @@ prompt_context_files:
 
 一般用 `standard` 就好。
 
-技能（skill）和工具說明是兩回事。套件裡的技能預設不打開，要在生物的 `skills:` 寫出來。提示詞裡只有一份簡短的清單，不會放進整份 `SKILL.md`。
+skill（skill）和工具說明是兩回事。套件裡的 skill 預設不打開，要在生物的 `skills:` 寫出來。提示詞裡只有一份簡短的清單，不會放進整份 `SKILL.md`。
 
-技能是一個放著 `SKILL.md` 的資料夾：兩行 `---` 之間寫 `name` 和 `description`，接著是內文。模型靠 `description` 決定要不要用，所以什麼時候該用要寫在那裡。技能可以放在生物的 `prompts/skills/`、專案或使用者的 [技能資料夾](configuration.md#怎麼選擇從哪些資料夾找技能)，或套件裡（[例子](../tutorials/first-package.md#步驟-5技能)）。
+skill 是一個放著 `SKILL.md` 的資料夾：兩行 `---` 之間寫 `name` 和 `description`，接著是內文。模型靠 `description` 決定要不要用，所以什麼時候該用要寫在那裡。skill 可以放在生物的 `prompts/skills/`、專案或使用者的 [skill 資料夾](configuration.md#怎麼選擇從哪些資料夾找-skill)，或套件裡（[例子](../tutorials/first-package.md#步驟-5技能)）。
 
-載入技能時，KT 會附上它所在的資料夾。它帶的參考資料、腳本和素材都從那個資料夾算起，用工具打開時請寫完整路徑；工作資料夾不會改變。`/skill show <name>` 顯示同樣的內容。
+載入 skill 時，KT 會附上它所在的資料夾。它帶的參考資料、腳本和素材都從那個資料夾算起，用工具打開時請寫完整路徑；工作資料夾不會改變。`/skill show <name>` 顯示同樣的內容。
 
-生物也可以先找再用：`skill()` 列出打開的技能，`skill(query="...")` 找名稱或說明裡有這些字的，每個字都要出現，不分大小寫。每個一行，用 `offset`（預設 0）和 `limit`（預設 10，最多 50）翻頁。隱藏和沒打開的不會列出。寫上 `name` 就是使用它，還可以加 `arguments`。清單太長、提示詞放不下時，會提示生物用這個方法找。
+生物也可以先找再用：`skill()` 列出打開的 skill，`skill(query="...")` 找名稱或說明裡有這些字的，每個字都要出現，不分大小寫。每個一行，用 `offset`（預設 0）和 `limit`（預設 10，最多 50）翻頁。隱藏和沒打開的不會列出。寫上 `name` 就是使用它，還可以加 `arguments`。清單太長、提示詞放不下時，會提示生物用這個方法找。
 
-技能裡的 `$ARGUMENTS` 是全部的參數，`$0` 是第一個，`$name` 是開頭用 `arguments: [name, ...]` 取了名稱的那一個；都沒寫時，參數會接在說明後面。`disable-model-invocation: true` 表示只有使用者能用，`user-invocable: false` 表示不列在 `/` 選單裡。
+skill 裡的 `$ARGUMENTS` 是全部的參數，`$0` 是第一個，`$name` 是開頭用 `arguments: [name, ...]` 取了名稱的那一個；都沒寫時，參數會接在說明後面。`disable-model-invocation: true` 表示只有使用者能用，`user-invocable: false` 表示不列在 `/` 選單裡。
 
-技能寫了 `paths`，而工作資料夾符合時，會在你的訊息旁邊加一小段提示。同樣的提示還在對話裡時，不會再加一次。
+skill 寫了 `paths`，而工作資料夾符合時，會在你的訊息旁邊加一小段提示。同樣的提示還在對話裡時，不會再加一次。
 
-### 技能的按語言描述
+### skill 的按語言描述
 
 `SKILL.md` 開頭可以用 `description_i18n` 寫各種語言的說明，例如 `zh-CN`、`zh-TW`：
 
@@ -218,7 +218,7 @@ description_i18n:
 
 大多數模型用 `native` 最穩定。模型或供應商不支援時（例如某些本機模型），用 `bracket`。
 
-## 工具與子代理
+## 工具與 sub-agent
 
 ```yaml
 tools:
@@ -253,7 +253,7 @@ subagents:
 
 要像這樣寫了 `type: trigger`，生物才能在執行中裝上觸發器。每種觸發器都說明自己的工具名稱（`setup_tool_name`，例如 `add_timer`）、說明和參數。要自己寫，見[自訂模組](custom-modules.md)。
 
-所有內建的工具和子代理，見[內建功能參考](../reference/builtins.md)；自己寫，見[自訂模組](custom-modules.md)。
+所有內建的工具和 sub-agent，見[內建功能參考](../reference/builtins.md)；自己寫，見[自訂模組](custom-modules.md)。
 
 有些供應商自己帶著工具，沒有寫在這裡也會有。例如用 Codex 的生物會有 `image_gen`；不想要，就寫在 `disable_provider_tools`。
 
@@ -274,17 +274,17 @@ triggers:
     class: WebhookTrigger
 ```
 
-可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與子代理](#工具與子代理)）。已經在執行的生物，可以由你（見[下面](#定時提醒)）、[Gems](gems.md) 或[管理 KT 的 agent](symbionts.md#整個-kt) 訂時間：「每天早上九點告訴我有什麼新的」（`kt_change` 的 `times`）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
+可以用的種類：`timer`、`schedule`（按鐘點，例如 `daily_at: "09:00"`；只要某幾天就加上 `days: [mon, thu]` 或 `days: [5, last]`）、`context`、`channel`、`custom`、`package`。要讓生物自己訂時間，給它 `add_schedule` 工具（見[工具與 sub-agent](#工具與-sub-agent)）。已經在執行的生物，可以由你（見[下面](#定時提醒)）、[Gems](gems.md) 或[管理 KT 的 agent](symbionts.md#整個-kt) 訂時間：「每天早上九點告訴我有什麼新的」（`kt_change` 的 `times`）。觸發器怎麼運作，見[概念：觸發器](../concepts/modules/trigger.md)。
 
 ### 定時提醒
 
 你可以用自己的話，在固定時間告訴執行中的生物一件事，例如每 30 分鐘「重讀一次你的規則，對照你正在做的事」：
 
-- **網頁和手機：** 工作階段的設定 → **觸發器** →「在固定時間告訴它一件事」。每一列會顯示下次的時間，也在那裡修改或移除。
+- **網頁和手機：** 對話的設定 → **觸發器** →「在固定時間告訴它一件事」。每一列會顯示下次的時間，也在那裡修改或移除。
 - **ktui：** 設定 `alt+5` → **觸發器**。
 - **任何聊天：** `/triggers every 30m <內容>`、`/triggers hourly 15 <內容>` 或 `/triggers daily 09:00 <內容>`；時間後面加上 `on mon,thu` 就只在這幾天。`/triggers` 列出全部，`/triggers remove 1` 移除一個。
 
-時間照時鐘算：每 30 分鐘就是整點和半點。生物在工作時遇到的時間會略過，所以提醒不會越積越多；每天一次的（`daily`）則會在兩個步驟之間送到。提醒存在工作階段裡，生物在別台機器上也能用，照那台機器的時鐘。工作階段沒有執行時，時間不算數。由其他程式（Claude Code、Codex）執行的生物沒有這個功能。
+時間照時鐘算：每 30 分鐘就是整點和半點。生物在工作時遇到的時間會略過，所以提醒不會越積越多；每天一次的（`daily`）則會在兩個步驟之間送到。提醒存在對話裡，生物在別台電腦上也能用，照那台電腦的時鐘。對話沒有執行時，時間不算數。由其他程式（Claude Code、Codex）執行的生物沒有這個功能。
 
 ## 啟動觸發器
 
@@ -309,7 +309,7 @@ termination:
 
 只要符合一項，生物就會停止。`keywords` 是在模型的回答裡找這些字。
 
-想限制的是輪數，而且要和子代理合起來算，用生物的 `max_iterations`，和子代理的 `budget_*`。
+想限制的是輪數，而且要和 sub-agent 合起來算，用生物的 `max_iterations`，和 sub-agent 的 `budget_*`。
 
 ## Session key
 
@@ -319,7 +319,7 @@ termination:
 session_key: shared_workspace
 ```
 
-沒有寫時各用各的。用 `kt run`、網頁或應用程式執行的生物，不管怎麼寫都是各用各的。在生態瓶裡，每隻生物有自己的 `Session`，大家共用一個 `Environment`；見[概念：工作階段與 Environment](../concepts/modules/session-and-environment.md)。
+沒有寫時各用各的。用 `kt run`、網頁或應用程式執行的生物，不管怎麼寫都是各用各的。在生態瓶裡，每隻生物有自己的 `Session`，大家共用一個 `Environment`；見[概念：對話與 Environment](../concepts/modules/session-and-environment.md)。
 
 <a id="框架指令"></a>
 
@@ -333,7 +333,7 @@ session_key: shared_workspace
 - `[/read_job]job_id[read_job/]`：讀背景工作的輸出（可以加 `--lines N` 和 `--offset M`）。
 - `[/jobs][jobs/]`：列出正在執行的工作。
 - `[/wait]job_id[wait/]`：等背景工作做完再繼續這一輪。
-- `[/skill]skill_name [args][skill/]`：使用一個技能。
+- `[/skill]skill_name [args][skill/]`：使用一個 skill。
 
 讀背景工作的指令叫 `read_job`，因為 `read` 已經是讀檔案的工具。
 
@@ -354,8 +354,8 @@ agent 用這些指令讀取串流的工具輸出、查詢沒記住的文件，�
 | `/compact` | | 現在就壓縮 |
 | `/regen` | `/regenerate`, `/retry` | 重新產生上一次的回答 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 看外掛，打開或關掉 |
-| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 看技能，打開或關掉 |
-| `/<skill-name> [args]` | （無） | 使用一個打開的技能 |
+| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 看 skill，打開或關掉 |
+| `/<skill-name> [args]` | （無） | 使用一個打開的 skill |
 | `/exit` | `/quit`, `/q` | 結束 |
 
 也可以加上自己的指令：寫在[套件](packages.md)（`kohaku.yaml` 的 `user_commands:`）或[外掛](plugins.md)（`contribute_user_commands`）裡。
@@ -380,7 +380,7 @@ output:
       options: { webhook_url: "${DISCORD_WEBHOOK}" }
 ```
 
-`named_outputs` 讓工具或子代理把內容送到特定的地方，例如 Discord、語音或檔案。見[概念：輸出](../concepts/modules/output.md)。
+`named_outputs` 讓工具或 sub-agent 把內容送到特定的地方，例如 Discord、語音或檔案。見[概念：輸出](../concepts/modules/output.md)。
 
 <a id="每隻生物的-mcp-server"></a>
 
@@ -410,7 +410,7 @@ compact:
   compact_model: openai/gpt-6-luna  # 寫摘要的模型；`inherit` 是用生物自己的
 ```
 
-壓縮在背景進行，生物照常工作。見[工作階段](sessions.md)和[概念：歷史與壓縮](../concepts/modules/history-and-compaction.md)。
+壓縮在背景進行，生物照常工作。見[對話](sessions.md)和[概念：歷史與壓縮](../concepts/modules/history-and-compaction.md)。
 
 ## 外掛
 
@@ -474,7 +474,7 @@ kt run @my-creatures/creatures/my-agent
 ## 延伸閱讀
 
 - [設定檔](configuration.md)：依要做的事整理的寫法。
-- [自訂模組](custom-modules.md)：自己寫工具、輸入、輸出、觸發器和子代理。
+- [自訂模組](custom-modules.md)：自己寫工具、輸入、輸出、觸發器和 sub-agent。
 - [外掛](plugins.md)：不改原來的程式碼，加上新的行為。
 - [套件](packages.md)：分享生物。
 - [設定檔參考](../reference/configuration.md)：每個欄位。

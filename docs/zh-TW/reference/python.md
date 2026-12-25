@@ -357,7 +357,7 @@ async with await kt.Agent.build("@kt-biome/creatures/general", io="headless") as
   已儲存設定裡的輸入。`workspace_overrides` 給個別生物另一個資料夾，不能和 `pwd` 一起用
   (見[工作階段](../guides/sessions.md))。圖片檔案不見時的做法由 `missing_images` 決定：
   `"warn"`、`"ignore"` 或 `"error"`。`use_all_parts=True` 會使用只有
-  [從別處來的工作階段](../guides/sessions.md#從別處來的工作階段)的檔案提到的內容；
+  [從別處來的工作階段](../guides/sessions.md#從別處來的對話)的檔案提到的內容；
   不寫時不使用它們，並發出 `LeftOutWarning`。
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
   一次建好引擎 + 一隻生物；`io` 與 `add_creature` 相同。

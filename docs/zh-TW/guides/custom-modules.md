@@ -1,6 +1,6 @@
 ---
 title: 自訂模組
-summary: 自己寫輸入、觸發器、工具、輸出和子代理，並在生物的設定裡使用它們。
+summary: 自己寫輸入、觸發器、工具、輸出和 sub-agent，並在生物的設定裡使用它們。
 tags:
   - guides
   - extending
@@ -9,7 +9,7 @@ tags:
 
 # 自訂模組
 
-這一頁給想自己寫工具、輸入、輸出、觸發器或子代理的人。
+這一頁給想自己寫工具、輸入、輸出、觸發器或 sub-agent 的人。
 
 這五種東西都是照著一個 Python 介面寫的類別。寫好之後在設定裡指到它，KT 就會使用，不必改 KT 的原始碼。
 
@@ -38,8 +38,8 @@ tags:
 - 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
 - 如果呼叫只讀取、與使用者或隊伍對話、或只記 agent 自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它。工具只有一部分呼叫如此時，覆寫 `only_reads(args)`，對那些呼叫回傳 `True`。`@kt.tool` 的函式寫成 `@kt.tool(changes_nothing=True)`，或給一個以參數為輸入的函式
 - 選用：參數只有模型看得懂時，覆寫 `explained(args, context)`，呼叫前的詢問會顯示它的回傳值（`browser_act` 會在 ref 後面加上控制項的名稱）。工作與工作資料夾無關時，設 `runs_in_folder = False`
-- 選用：幾個工具屬於同一組時，為它們設定 `allowed_as = "myfamily_*"`；使用者對其中一個選了「這個工作階段都允許」，就等於允許符合這個樣式的每個工具（瀏覽器工具都是 `browser_*`）
-- 設 `shows_draft = True` 並實作 `draft(arguments)`，用戶端便能在模型還在寫呼叫時顯示已寫出的內容（例如 `canvas`）
+- 選用：幾個工具屬於同一組時，為它們設定 `allowed_as = "myfamily_*"`；使用者對其中一個選了「這段對話都允許」，就等於允許符合這個樣式的每個工具（瀏覽器工具都是 `browser_*`）
+- 設 `shows_draft = True` 並實作 `draft(arguments)`，client 便能在模型還在寫呼叫時顯示已寫出的內容（例如 `canvas`）
 
 最小工具：
 
@@ -143,7 +143,7 @@ class ReportTool(BaseTool):
         yield "command", ["pandoc", args["template"]]
 ```
 
-`"command"` 是工具不經 `subprocess_runner` 服務、直接在這台電腦上啟動的程式；`"program"` 是在容器裡或另一台電腦上啟動的程式。經由 `subprocess_runner` 啟動的不用說明。工具沒說的，沒有規則管得到；什麼都沒宣告的工具，設定頁會列在 sandbox 的開關下方。
+`"command"` 是工具不經 `subprocess_runner` 服務、直接在這台電腦上啟動的程式；`"program"` 是在 container 裡或另一台電腦上啟動的程式。經由 `subprocess_runner` 啟動的不用說明。工具沒說的，沒有規則管得到；什麼都沒宣告的工具，設定頁會列在 sandbox 的開關下方。
 
 ### 受限帳戶的使用
 
@@ -159,14 +159,14 @@ class LookupTool(BaseTool):
 
 ### 需要 UI 渲染器的工具
 
-只有在用戶端能畫出它的介面時才有意義的工具（`kt.app` 這類元件渲染器，或套件自己的 renderer id），用 `requires_renderers` 宣告：
+只有在 client 能畫出它的介面時才有意義的工具（`kt.app` 這類元件渲染器，或套件自己的 renderer id），用 `requires_renderers` 宣告：
 
 ```python
 class ShowBoardTool(BaseTool):
     requires_renderers = frozenset({"mypkg.board"})
 ```
 
-沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。用戶端連上或離開而使可見的工具改變時，系統提示詞會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
+沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。client 連上或離開而使可見的工具改變時，系統提示詞會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
 
 沒有介面也有用、只是 `prompt_contribution()` 講的是怎麼畫的工具，改為宣告 `guidance_renderers`：工具一直可見，列出的 renderer 一個都沒有連著時，只省去這段指引。
 
@@ -178,7 +178,7 @@ class ShowBoardTool(BaseTool):
 `media_policy = MediaPolicy(...)` (`kohakuterrarium.modules.tool.media_policy`)
 宣告三個獨立開關：
 
-- `persist` (預設 `True`)：內嵌的 `data:` 圖片，以及聲音和影片的內容會複製進工作階段的 artifact
+- `persist` (預設 `True`)：內嵌的 `data:` 圖片，以及聲音和影片的內容會複製進對話的 artifact
   store，並列在「已儲存的 artifacts」裡。`persist=False` 則什麼都不寫，part 原樣傳遞。
 - `pinned` (預設 `True`)：預覽常駐在工具區塊下方。`pinned=False` 則把預覽摺進
   區塊的展開內容裡。
@@ -194,7 +194,7 @@ class ScreenshotViewer(BaseTool):
 
 單一結果可透過 `ToolResult(metadata={"media_policy": {"persist": True}})`
 覆寫類別預設值，只改它點名的鍵。內建的 `read` 工具以上面的策略回傳已驗證的圖片位元組快照。
-可以時 executor 會把它存成工作階段的 artifact，否則保持內嵌。刪除或覆寫來源檔案不會改變先前的工具結果。
+可以時 executor 會把它存成對話的 artifact，否則保持內嵌。刪除或覆寫來源檔案不會改變先前的工具結果。
 預覽仍會收起。
 
 想讓人看到檔案目前內容的工具，可以回傳 `file://` URL（`Path(...).resolve().as_uri()`）。供應商在送出時重新讀取，
@@ -283,7 +283,7 @@ input:
 - `async write_stream(chunk: str)`：正在寫的文字，一次一小段
 - `async flush()`
 - `async on_processing_start()`、`async on_processing_end()`
-- `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
+- `def on_activity(activity_type: str, detail: str)`：工具/sub-agent 事件
 - 選用：`async on_user_input(text)`、`async on_resume(events)`
 - 類別屬性 `supports_interactive`：有人能在這個輸出上回答問題（審批、`ask`）時設為
   `True`；問題等待回答期間，時間限制暫停計時。`False` 表示沒有人能回答
@@ -509,7 +509,7 @@ class MyChat(ChatApp):
 - 可選：`describe(place)`（名稱；只有擁有者讀得到時 `alone=True`）、`fetch(file)`、
   `portrait()`（機器人的頭像，讓生物看得到自己在那裡的樣子）、`typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
   （帶檔案的訊息裡文字最長多少）。
-- Token 存在 KT 的金鑰庫裡。不要寫進日誌或檔案。
+- token 存在 KT 的金鑰庫裡。不要寫進 log 或檔案。
 
 ### 表情、貼圖與反應
 
@@ -570,9 +570,9 @@ class MyChat(ChatApp):
 
 `kohakuterrarium.testing.chat_app` 提供一個記憶體中的聊天應用，供測試使用。
 
-## 子代理
+## sub-agent
 
-子代理由 `SubAgentConfig` 描述，很少需要自己繼承 `SubAgent`。通常是寫一個 Python 模組，裡面放一個設定物件：
+sub-agent 由 `SubAgentConfig` 描述，很少需要自己繼承 `SubAgent`。通常是寫一個 Python 模組，裡面放一個設定物件：
 
 ```python
 # subagents/specialist.py
@@ -608,7 +608,7 @@ subagents:
     config: SPECIALIST_CONFIG
 ```
 
-很多子代理連 Python 模組都不需要。不寫 `module` 和 `config`，直接把同樣的設定寫在 YAML 裡：
+很多 sub-agent 連 Python 模組都不需要。不寫 `module` 和 `config`，直接把同樣的設定寫在 YAML 裡：
 
 ```yaml
 subagents:
@@ -626,7 +626,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-要把工作交給別的框架或你自己寫的 agent 時，寫一個執行它的工具，或把它加成[外部生物](external-creatures.md)。見 [子代理](../concepts/modules/sub-agent.md)。
+要把工作交給別的框架或你自己寫的 agent 時，寫一個執行它的工具，或把它加成[外部生物](external-creatures.md)。見 [sub-agent](../concepts/modules/sub-agent.md)。
 
 ## 打包自訂模組
 
@@ -683,7 +683,7 @@ async def _execute(self, args, **kwargs):
 | 程式碼做了什麼 | 會怎樣 |
 |---|---|
 | 一直執行或睡眠，沒有 `await` | 一分鐘內超過 3 秒，對話會說是誰讓大家等。60 秒後那次呼叫會被[結束](serving.md#伺服器停止回應時)；停在同一個呼叫裡的則是 10 分鐘後。 |
-| 輸入每次都馬上返回 | 會問得慢一點，下一個事件也會等前一個做完。日誌會指出它。 |
+| 輸入每次都馬上返回 | 會問得慢一點，下一個事件也會等前一個做完。log 會指出它。 |
 | 輸出丟出錯誤 | 對話會說一次；其他輸出照樣收到全部內容。 |
 | `pre_llm_call` 每次請求都加上同一段文字 | 對話會說一次。模型應該一直有的文字，請用 [`get_prompt_content`](plugins.md)。 |
 

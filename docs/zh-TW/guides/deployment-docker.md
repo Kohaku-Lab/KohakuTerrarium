@@ -1,6 +1,6 @@
 ---
 title: 用 Docker 部署
-summary: 用 Docker compose 執行 KohakuTerrarium 的三種方式：一個容器全包、主機加上同一台電腦的 worker，以及主機和 worker 分開放。
+summary: 用 Docker compose 執行 KohakuTerrarium 的三種方式：一個 container 全包、主機加上同一台電腦的 worker，以及主機和 worker 分開放。
 tags:
   - guides
   - deployment
@@ -9,11 +9,11 @@ tags:
 
 # Docker 部署
 
-KohakuTerrarium 在 GHCR 上有三個官方映像檔：
+KohakuTerrarium 在 GHCR 上有三個官方 image：
 
-| 映像 | 用途 | 連接埠 |
+| image | 用途 | 連接埠 |
 |---|---|---|
-| `ghcr.io/kohaku-lab/kohakuterrarium` | **AIO**：主機和一個 worker 都在同一個容器裡 | `8001`（網頁）、`8100`（給 worker 連） |
+| `ghcr.io/kohaku-lab/kohakuterrarium` | **AIO**：主機和一個 worker 都在同一個 container 裡 | `8001`（網頁）、`8100`（給 worker 連） |
 | `ghcr.io/kohaku-lab/kohakuterrarium-host` | 只有主機（網頁和 API） | `8001`、`8100` |
 | `ghcr.io/kohaku-lab/kohakuterrarium-client` | 只有 worker，由它連到主機 | 不開放連接埠 |
 
@@ -29,9 +29,9 @@ cosign verify ghcr.io/kohaku-lab/kohakuterrarium:latest \
 
 <a id="模式-1aio單容器"></a>
 
-## 方式 1：AIO（一個容器）
+## 方式 1：AIO（一個 container）
 
-最小的部署：一個容器，主機和一個 worker 在裡面，全部資料存在同一個磁碟區。
+最小的部署：一個 container，主機和一個 worker 在裡面，全部資料存在同一個磁碟區。
 
 ```yaml
 # examples/deployment/compose-all.yml
@@ -58,7 +58,7 @@ docker compose -f examples/deployment/compose-all.yml up -d
 docker compose -f examples/deployment/compose-all.yml logs -f kt
 ```
 
-啟動後，日誌一開始就會寫出權杖：
+啟動後，log 一開始就會寫出 token：
 
 ```
 [aio] Lab token: 8a3f7c…
@@ -73,22 +73,22 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 
 ### 什麼時候用 AIO
 
-- 在一台機器上開發或試用，不想規劃好幾台機器。
-- 你想把整套東西包成一個容器交給別人。
+- 在一台電腦上開發或試用，不想規劃好幾台電腦。
+- 你想把整套東西包成一個 container 交給別人。
 - 展示：一行 `docker run` 就好。
 
 <a id="局限"></a>
 
 ### 限制
 
-- 用不到其他機器的 CPU 和記憶體。
-- 容器裡的 worker 和主機共用檔案和登入，沒有隔開。
+- 用不到其他電腦的 CPU 和記憶體。
+- container 裡的 worker 和主機共用檔案和登入，沒有隔開。
 
 <a id="模式-2host--n-個同機-worker"></a>
 
 ## 方式 2：主機加上同一台電腦的幾個 worker
 
-想讓每個 worker 各自獨立（自己的模型登入、自己的資源），但不需要好幾台機器時，用這一種。權杖放在 Docker secret 裡，所以 `docker inspect` 看不到。
+想讓每個 worker 各自獨立（自己的模型登入、自己的資源），但不需要好幾台電腦時，用這一種。token 放在 Docker secret 裡，所以 `docker inspect` 看不到。
 
 ```yaml
 # examples/deployment/compose-host-clients.yml（節錄）
@@ -136,7 +136,7 @@ secrets:
     file: ./secrets/kt_host_token
 ```
 
-產生權杖後啟動：
+產生 token 後啟動：
 
 ```bash
 cd examples/deployment
@@ -146,7 +146,7 @@ chmod 600 secrets/kt_host_token
 docker compose -f compose-host-clients.yml up -d
 ```
 
-`secrets` 資料夾放在 compose 檔案旁邊。KT 在容器裡用 id 1000 的使用者執行，它必須讀得到這些檔案。如果你用的是別的使用者（例如伺服器上的 root），請執行 `sudo chown -R 1000 secrets`。
+`secrets` 資料夾放在 compose 檔案旁邊。KT 在 container 裡用 id 1000 的使用者執行，它必須讀得到這些檔案。如果你用的是別的使用者（例如伺服器上的 root），請執行 `sudo chown -R 1000 secrets`。
 
 <a id="為何兩個-worker-找得到-host"></a>
 
@@ -164,7 +164,7 @@ docker compose -f compose-host-clients.yml up -d
 
 ## 方式 3：主機在雲端，worker 在家裡
 
-把主機放在有固定公開位址的小型雲端主機上，worker 放在有 GPU 或模型額度的機器上。worker 只需要連得到主機的那一個 WebSocket 位址。
+把主機放在有固定公開位址的小型雲端主機上，worker 放在有 GPU 或模型額度的電腦上。worker 只需要連得到主機的那一個 WebSocket 位址。
 
 <a id="host-端邊緣-vps"></a>
 
@@ -194,7 +194,7 @@ volumes:
 
 <a id="worker-端家中機器"></a>
 
-### worker 這邊（家裡的機器）
+### worker 這邊（家裡的電腦）
 
 ```yaml
 # examples/deployment/compose-distributed-client.yml
@@ -211,15 +211,15 @@ volumes:
   kt-worker-home-data: {}
 ```
 
-經過網際網路時請用 `wss://`（有加密）。`ws://` 也連得上，但途中的人讀得到權杖、對話和模型登入：權杖只證明 worker 是誰，不會把內容加密。
+經過網際網路時請用 `wss://`（有加密）。`ws://` 也連得上，但途中的人讀得到 token、對話和模型登入：token 只證明 worker 是誰，不會把內容加密。
 
 <a id="健康檢測"></a>
 
 ## 檢查是否正常
 
-主機和 AIO 的映像檔在網頁的連接埠上有 `/healthz` 和 `/readyz`，可以用在：
+主機和 AIO 的 image 在網頁的連接埠上有 `/healthz` 和 `/readyz`，可以用在：
 
-- Docker 的 `HEALTHCHECK`（這兩個映像檔已經設好）。
+- Docker 的 `HEALTHCHECK`（這兩個 image 已經設好）。
 - Kubernetes 的 liveness 和 readiness 檢查。
 - 反向代理判斷要不要把請求送過來，例如重新啟動期間先不送。
 
@@ -229,13 +229,13 @@ volumes:
 
 ## 要保留的資料
 
-每個容器都要有一個可以寫入的磁碟區，掛在 `/home/kt/.kohakuterrarium`。裡面有：
+每個 container 都要有一個可以寫入的磁碟區，掛在 `/home/kt/.kohakuterrarium`。裡面有：
 
 - 模型設定和 API 金鑰（`api_keys.yaml`、`llm_profiles.yaml`）
 - MCP 伺服器（`mcp_servers.yaml`）
 - Codex OAuth token（`codex-auth.json`）
 - Session store（`sessions/*.kohakutr`）
-- 主機自動產生的權杖（`host-token`）
+- 主機自動產生的 token（`host-token`）
 
 像對待資料庫的資料夾一樣對待它：要備份，需要時把磁碟加密，也不要讓兩台主機共用。
 
@@ -254,7 +254,7 @@ Compose 會重新建立每個服務。主機重新啟動時 worker 會斷線，�
 
 ## 限制誰能使用：`[auth]` 設定
 
-上面任何一種方式都可以加上登入和權杖，用 Docker secret 提供。可以直接用的範例：
+上面任何一種方式都可以加上登入和 token，用 Docker secret 提供。可以直接用的範例：
 
 ```yaml
 # compose.yml
@@ -294,28 +294,28 @@ chmod 600 secrets/*
 sudo chown -R 1000 secrets     # KT 在容器裡用這個使用者執行
 ```
 
-KT 必須讀得到這些檔案，否則權杖就當作沒有設定，日誌裡會說明。
+KT 必須讀得到這些檔案，否則 token 就當作沒有設定，log 裡會說明。
 
-接著打開網頁：它會要求主機權杖，然後讓你建立第一個管理員。也可以用指令：
+接著打開網頁：它會要求主機 token，然後讓你建立第一個管理員。也可以用指令：
 
 ```bash
 docker compose exec kohakuterrarium kt admin users add operator --role admin
 ```
 
-AIO 映像檔內建的 worker 會等到有管理員之後再連線，並歸該管理員所有。
+AIO image 內建的 worker 會等到有管理員之後再連線，並歸該管理員所有。
 
-四層各是什麼、`kt admin` 的所有指令（`set-host-token`、`set-admin-token`、`invitations create` 等），以及網頁怎麼知道啟用了哪幾層，見[登入與權杖](authentication.md)。
+四層各是什麼、`kt admin` 的所有指令（`set-host-token`、`set-admin-token`、`invitations create` 等），以及網頁怎麼知道啟用了哪幾層，見[登入與 token](authentication.md)。
 
 ## 故障排除
 
-- **worker 一直沒有出現** → 看 worker 容器的日誌。`This worker lacks:` 是少了權杖或位址；`connection refused` 是 `KT_HOST_URL` 寫錯了。
-- **主機的日誌一直出現 `rejecting client: auth failed`** → worker 的權杖和主機的不一樣。重新產生一個，兩邊都換掉。
-- **`/healthz` 回 200，`/readyz` 卻回 503** → worker 要連的連接埠還沒打開。等一下，或看主機的日誌。
-- **瀏覽器的每個請求都是 401** → 設了主機權杖，但這個瀏覽器還沒有輸入。打開網頁時會要求你輸入；自己寫的程式要送 `Authorization: Bearer`。
+- **worker 一直沒有出現** → 看 worker container 的 log。`This worker lacks:` 是少了 token 或位址；`connection refused` 是 `KT_HOST_URL` 寫錯了。
+- **主機的 log 一直出現 `rejecting client: auth failed`** → worker 的 token 和主機的不一樣。重新產生一個，兩邊都換掉。
+- **`/healthz` 回 200，`/readyz` 卻回 503** → worker 要連的連接埠還沒打開。等一下，或看主機的 log。
+- **瀏覽器的每個請求都是 401** → 設了主機 token，但這個瀏覽器還沒有輸入。打開網頁時會要求你輸入；自己寫的程式要送 `Authorization: Bearer`。
 
 ## 另請參閱
 
-- [登入與權杖](authentication.md)：四層保護和 `kt admin` 指令。
-- [用 systemd 部署](deployment-systemd.md)：不用容器的做法。
+- [登入與 token](authentication.md)：四層保護和 `kt admin` 指令。
+- [用 systemd 部署](deployment-systemd.md)：不用 container 的做法。
 - [反向代理與 TLS](deployment-reverse-proxy.md)：主機放在網際網路上時的加密。
-- [使用多台機器](laboratory.md)：主機和 worker 怎麼用。
+- [使用多台電腦](laboratory.md)：主機和 worker 怎麼用。

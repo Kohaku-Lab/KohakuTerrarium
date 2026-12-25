@@ -1,6 +1,6 @@
 ---
 title: 設定檔
-summary: 生物的設定檔怎麼寫：換模型、加工具、子代理、觸發器、外掛，以及從另一隻生物改起。
+summary: 生物的設定檔怎麼寫：換模型、加工具、sub-agent、觸發器、外掛，以及從另一隻生物改起。
 tags:
   - guides
   - config
@@ -39,7 +39,7 @@ controller:
     reasoning: xhigh
 ```
 
-`reasoning_effort: xhigh` 則不論用哪個模型都這樣設定。模型沒有這一級時，用最接近、比較低的那一級。在工作階段裡選的（例如 `/model anthropic/claude-opus-5.6@reasoning=low`）優先於兩者。
+`reasoning_effort: xhigh` 則不論用哪個模型都這樣設定。模型沒有這一級時，用最接近、比較低的那一級。在對話裡選的（例如 `/model anthropic/claude-opus-5.6@reasoning=low`）優先於兩者。
 
 每個供應商的寫法不同，要自己寫進請求裡，見[設定檔參考：供應商專屬的 `extra_body`](../reference/configuration.md#provider-專屬-extra_body-說明)。
 
@@ -67,9 +67,9 @@ controller:
 
 **設定 → 模型** 最上面是預設模型和壓縮用的模型，接著是每個供應商的模型；還沒有金鑰或登入的排在下面。按 **新增模型**（或供應商旁邊的 **+**），點一個模型就會加入並打開。供應商不肯列出模型時會說明，仍然可以用 **自行填寫** 加入。加入的模型存在這裡，供應商連不上時也還在。
 
-打開一個模型，可以改它平常的推理、速度、快取、上下文長度和輸出，改了馬上儲存，用到它的地方都會跟著變。改過的內建模型標示 **已修改**；你沒改的部分，會繼續隨新版的 KT 更新。在 **…** 選單按 **恢復原樣** 就回到原來的設定。**所有設定** 裡有其他欄位、選項和 `extra_body`。
+打開一個模型，可以改它平常的推理、速度、快取、context 長度和輸出，改了馬上儲存，用到它的地方都會跟著變。改過的內建模型標示 **已修改**；你沒改的部分，會繼續隨新版的 KT 更新。在 **…** 選單按 **恢復原樣** 就回到原來的設定。**所有設定** 裡有其他欄位、選項和 `extra_body`。
 
-預設模型可以有自己的推理、速度和上下文長度，優先於那個模型平常的設定。在 **設定 → 模型 → 預設模型** 選，或在工作階段的模型選單勾 **新的生物也用它**，或在終端機寫 `kt model default openai/gpt-6.2-sol@reasoning=high,context=200k`。
+預設模型可以有自己的推理、速度和 context 長度，優先於那個模型平常的設定。在 **設定 → 模型 → 預設模型** 選，或在對話的模型選單勾 **新的生物也用它**，或在終端機寫 `kt model default openai/gpt-6.2-sol@reasoning=high,context=200k`。
 
 在這台電腦或家中網路裡的供應商（例如 Ollama）不需要金鑰。別處的伺服器不需要金鑰時，在 **設定 → 供應商** 按 **設定金鑰 → 不需要金鑰**。
 
@@ -77,17 +77,17 @@ controller:
 
 自己加的相容 OpenAI 的供應商（例如轉送服務）通常只說得出模型的名稱。這時 KT 會到 [models.dev](https://models.dev) 查那個模型原廠的資料，例如 `kimi-k3` 查的是 Moonshot 的。在這台電腦或家中網路裡的伺服器不查，因為它們的上限由自己決定。
 
-- 上下文、最大輸出、能不能看圖、推理強度和速度，以 models.dev 為準；它沒有的，用供應商說的。
+- context、最大輸出、能不能看圖、推理強度和速度，以 models.dev 為準；它沒有的，用供應商說的。
 - KT 內建的模型優先於兩者。
-- 上下文和輸出是原廠的上限；在模型的頁面可以用 `context=` 選小一點的。
+- context 和輸出是原廠的上限；在模型的頁面可以用 `context=` 選小一點的。
 - 有 fast 或 ultrafast（models.dev 標為實驗性）的模型，會多出速度的選項。
-- 每台機器每天最多查一次；連不上時等一會兒再試，最長隔一天，手動重新整理在一小時後可以再查。請求裡沒有你的金鑰。連不上時最多等 30 秒，然後只用供應商說的。
+- 每台電腦每天最多查一次；連不上時等一會兒再試，最長隔一天，手動重新整理在一小時後可以再查。請求裡沒有你的金鑰。連不上時最多等 30 秒，然後只用供應商說的。
 
-模型用 `provider/name` 分辨。同一個模型可以用不同的名稱加入好幾次，各有不同的上下文上限或選項。供應商清單裡的名稱和你已經有的相同時，會用你的那一個。想兩個都留著，在 **設定 → 模型 → 新增模型 → 自行填寫** 選同一個供應商，另外取一個名稱，填入模型 ID。
+模型用 `provider/name` 分辨。同一個模型可以用不同的名稱加入好幾次，各有不同的 context 上限或選項。供應商清單裡的名稱和你已經有的相同時，會用你的那一個。想兩個都留著，在 **設定 → 模型 → 新增模型 → 自行填寫** 選同一個供應商，另外取一個名稱，填入模型 ID。
 
-刪除自己加的供應商時，可以一起刪除它的模型，也可以留著。留著的會有標記，用到時會說明供應商已經不在；加回同名的供應商就又能用。正在用它的工作階段不會自己換成別的模型。
+刪除自己加的供應商時，可以一起刪除它的模型，也可以留著。留著的會有標記，用到時會說明供應商已經不在；加回同名的供應商就又能用。正在用它的對話不會自己換成別的模型。
 
-在 ktui 裡，`/model` 列出 KT 裡的模型，旁邊另有一組供應商自己的完整清單（例如 `codex · all`）。在那裡選了 KT 沒有的，會先加入；已經有的會更新成供應商現在的上限（那一列寫著 `updates <name>`），然後換過去。工作階段在伺服器上執行時，看到的是伺服器的模型。
+在 ktui 裡，`/model` 列出 KT 裡的模型，旁邊另有一組供應商自己的完整清單（例如 `codex · all`）。在那裡選了 KT 沒有的，會先加入；已經有的會更新成供應商現在的上限（那一列寫著 `updates <name>`），然後換過去。對話在伺服器上執行時，看到的是伺服器的模型。
 
 只想加入、不想換過去時，打開 `/config`，選 **瀏覽供應商模型**。
 
@@ -182,12 +182,12 @@ tools:
 
 執行中的生物，用 `/module set web_search backend deepseek_api` 和 `/module set web_fetch backend deepseek` 切換。在網頁和桌面應用程式：
 
-- 工作階段的 **設定 → 工具與外掛**：只改這隻生物。改了自動儲存，下一次呼叫就用新的，恢復後也還在。
-- 左下的 **設定 → 工具與外掛**：之後新開的工作階段都用這些，包括生態瓶裡和其他機器上的生物。生物的設定檔裡寫明的優先。
+- 對話的 **設定 → 工具與外掛**：只改這隻生物。改了自動儲存，下一次呼叫就用新的，恢復後也還在。
+- 左下的 **設定 → 工具與外掛**：之後新開的對話都用這些，包括生態瓶裡和其他電腦上的生物。生物的設定檔裡寫明的優先。
 
-改預設值不影響已經有的工作階段。它只改已經有的工具和外掛的選項，不會加入新的。
+改預設值不影響已經有的對話。它只改已經有的工具和外掛的選項，不會加入新的。
 
-預設值存在 `~/.kohakuterrarium/module-defaults.json`（設定了 `KT_CONFIG_DIR` 時在那個資料夾）。有管理員權杖時，要有它才能改。在 ktui 裡，`/settings` → **工具** 列出生物的工具，在其中一個上按 `enter` 打開選項；`/module edit web_search` 則用你的編輯器打開。
+預設值存在 `~/.kohakuterrarium/module-defaults.json`（設定了 `KT_CONFIG_DIR` 時在那個資料夾）。有管理員 token 時，要有它才能改。在 ktui 裡，`/settings` → **工具** 列出生物的工具，在其中一個上按 `enter` 打開選項；`/module edit web_search` 則用你的編輯器打開。
 
 DeepSeek 的搜尋可以設定 `max_results`（1–50）、`need_content`、`ori_question`（1–128 個字）和 `localization`（一個 IP 位址，不是地區代碼）。讀網頁可以設定 `max_length`（1–100000），預設的 `auto` 會依序試好幾種方法。設定 `fallback: auto` 時，DeepSeek 暫時失敗會改用這些方法；拒絕提供或找不到頁面時不會。
 
@@ -253,9 +253,9 @@ tools:
 
 ### 改東西前先詢問
 
-在新安裝的 KT 裡，有人看著的工作階段，生物改東西之前會先問你。這是外掛 [`permgate`](../reference/builtin-plugins.md#permgate) 做的。怎麼打開或關掉、怎麼回答、哪些工具不會問，見[改東西前先詢問](asking-before-changes.md)。
+在新安裝的 KT 裡，有人看著的對話，生物改東西之前會先問你。這是外掛 [`permgate`](../reference/builtin-plugins.md#permgate) 做的。怎麼打開或關掉、怎麼回答、哪些工具不會問，見[改東西前先詢問](asking-before-changes.md)。
 
-## 怎麼加子代理？
+## 怎麼加 sub-agent？
 
 ```yaml
 subagents:
@@ -270,7 +270,7 @@ subagents:
       budget_inherit: true
 ```
 
-內建的有：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 已經沒有了，寫了會警告並略過；這類工作請自己寫子代理，或在關係圖裡加一隻生物。
+內建的有：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 已經沒有了，寫了會警告並略過；這類工作請自己寫 sub-agent，或在關係圖裡加一隻生物。
 
 `fork` 不用寫也會有。它帶著到目前為止的對話，去做一件範圍明確的事；`explore` 和 `critic` 則從頭開始，不知道之前的對話。自己寫了名為 `fork` 的，就用你的。不想要 `fork`，也不想要 `/btw`：
 
@@ -278,9 +278,9 @@ subagents:
 fork_enabled: false
 ```
 
-`explore`、`critic` 和 `fork` 只能看，用 `read`、`glob`、`grep` 和 `tree`。每 12 次模型呼叫或 40 次工具呼叫會提醒它收尾，但沒有上限，也不會自動壓縮。`fork` 用和生物一樣的模型。其他的會自動壓縮，上限是 `turn_budget: [40, 60]` 和 `tool_call_budget: [75, 100]`。怎麼改、`/btw` 怎麼用，見[子代理](sub-agents.md)。`/fork` 是另一回事：它複製整個工作階段。
+`explore`、`critic` 和 `fork` 只能看，用 `read`、`glob`、`grep` 和 `tree`。每 12 次模型呼叫或 40 次工具呼叫會提醒它收尾，但沒有上限，也不會自動壓縮。`fork` 用和生物一樣的模型。其他的會自動壓縮，上限是 `turn_budget: [40, 60]` 和 `tool_call_budget: [75, 100]`。怎麼改、`/btw` 怎麼用，見[sub-agent](sub-agents.md)。`/fork` 是另一回事：它複製整個對話。
 
-只用設定檔、不寫程式也可以做一個子代理：寫 `type: custom`，不寫 `module` 和 `config`，把 `SubAgentConfig` 的欄位直接寫在這裡：
+只用設定檔、不寫程式也可以做一個 sub-agent：寫 `type: custom`，不寫 `module` 和 `config`，把 `SubAgentConfig` 的欄位直接寫在這裡：
 
 ```yaml
 subagents:
@@ -297,9 +297,9 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-外掛、額度和壓縮的完整說明，見[子代理](sub-agents.md)。
+外掛、額度和壓縮的完整說明，見[sub-agent](sub-agents.md)。
 
-生物設定了 `max_iterations` 時，子代理可以從同一份裡扣，也可以有自己的一份：
+生物設定了 `max_iterations` 時，sub-agent 可以從同一份裡扣，也可以有自己的一份：
 
 ```yaml
 max_iterations: 30
@@ -347,7 +347,7 @@ compact:
   compact_model: openai/gpt-6-luna
 ```
 
-壓縮做了什麼，見[工作階段](sessions.md)。
+壓縮做了什麼，見[對話](sessions.md)。
 
 <a id="怎麼加自訂-input"></a>
 
@@ -369,7 +369,7 @@ input:
 
 ## 怎麼把輸出送到別的地方？
 
-讓工具或子代理把內容送到特定的地方，例如語音、Discord 或檔案：
+讓工具或 sub-agent 把內容送到特定的地方，例如語音、Discord 或檔案：
 
 ```yaml
 output:
@@ -441,9 +441,9 @@ tool_format: native         # 供應商自己的工具呼叫
 
 <a id="怎麼選擇生物會掃描哪些-skill-目錄"></a>
 
-## 怎麼選擇從哪些資料夾找技能？
+## 怎麼選擇從哪些資料夾找 skill？
 
-寫在執行生物的那台電腦上的 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如大多數生物只用 KT 的技能，工作用的那一隻也用為其他程式安裝的：
+寫在執行生物的那台電腦上的 `~/.kohakuterrarium/skill-settings.yaml`（或 `$KT_CONFIG_DIR/skill-settings.yaml`）。例如大多數生物只用 KT 的 skill，工作用的那一隻也用為其他程式安裝的：
 
 ```yaml
 skill_discovery:
@@ -460,9 +460,9 @@ KT 先找這隻生物自己的那一項，再找它從哪隻套件裡的生物�
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-都沒有寫時，三個來源都會看。名稱相同時，表格裡下面的優先，專案的優先於使用者的。生物要寫完整的名稱，例如 `"@/creatures/work"`。改了之後要開新的工作階段，清單才會更新。這只決定從哪裡找技能，不影響生物讀得到哪些檔案，也不影響套件裡的技能。
+都沒有寫時，三個來源都會看。名稱相同時，表格裡下面的優先，專案的優先於使用者的。生物要寫完整的名稱，例如 `"@/creatures/work"`。改了之後要開新對話，清單才會更新。這只決定從哪裡找 skill，不影響生物讀得到哪些檔案，也不影響套件裡的 skill。
 
-檔案寫錯時，生物還是會啟動，但沒有技能，並在日誌裡寫一筆警告。Studio 會顯示錯誤。
+檔案寫錯時，生物還是會啟動，但沒有 skill，並在 log 裡寫一筆警告。Studio 會顯示錯誤。
 
 ## 提示詞裡放多少工具說明？
 
@@ -472,7 +472,7 @@ tool_doc_mode: standard   # 預設：需要時用 `info` 讀完整說明
 tool_doc_mode: full       # 每個工具的用法都寫進提示詞
 ```
 
-技能要另外打開。套件裡的技能預設不打開，寫名稱就會打開，`"*"` 是全部：
+skill 要另外打開。套件裡的 skill 預設不打開，寫名稱就會打開，`"*"` 是全部：
 
 ```yaml
 skills:
@@ -512,13 +512,13 @@ termination:
 
 符合任何一項就會停止。
 
-想限制生物和子代理合起來呼叫模型幾次，用共用的額度：
+想限制生物和 sub-agent 合起來呼叫模型幾次，用共用的額度：
 
 ```yaml
 max_iterations: 30
 ```
 
-生物和寫了 `budget_inherit: true` 的子代理（預設）都從這一份扣。
+生物和寫了 `budget_inherit: true` 的 sub-agent（預設）都從這一份扣。
 
 <a id="怎麼接一條確定性的-pipeline-邊"></a>
 
@@ -574,13 +574,13 @@ cd /path/to/project
 kt run /path/to/creature
 ```
 
-就是執行 `kt run` 時所在的資料夾，每個工具都從那裡算起。存下的工作階段要換，用 `kt resume --pwd <path>`。
+就是執行 `kt run` 時所在的資料夾，每個工具都從那裡算起。存下的對話要換，用 `kt resume --pwd <path>`。
 
 ## 疑難排解
 
 - **環境變數沒有換成值。** 要寫 `${VAR}`，有大括號；`$VAR` 只是一般的文字。
 - **少了原來那隻生物的某個工具。** 你寫了 `no_inherit: [tools]`，拿掉它就會加在一起。
-- **設定讀得進來，但少了某個工具。** KT 不認識的工具會略過，並在日誌裡警告。`kt doctor path/to/creature` 會指出是哪一個。
+- **設定讀得進來，但少了某個工具。** KT 不認識的工具會略過，並在 log 裡警告。`kt doctor path/to/creature` 會指出是哪一個。
 - **供應商自己的工具沒有出現。** 看看供應商的 `provider_native_tools` 有沒有列出它，以及你有沒有把它寫在 `disable_provider_tools`。
 - **不確定會換到哪個模型。** 寫完整的 `provider/name`（`/model codex/gpt-6.2-sol`、`/model openai/gpt-6.2-sol`）。
 - **好幾個地方都寫了模型。** 先用 `--llm`，再看生物的設定，最後是 `llm_profiles.yaml` 的 `default_model`。

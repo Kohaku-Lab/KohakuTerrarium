@@ -56,7 +56,7 @@ tags:
 | `tools` | list | `[]` | 否 | 工具條目。見 [工具](#工具)。 |
 | `subagents` | list | `[]` | 否 | 明確的子代理條目；名為 `fork` 的條目會覆寫隱含的 preset。見 [子代理](#子代理)。 |
 | `fork_enabled` | bool | `true` | 否 | 預設註冊內建的上下文 `fork`。`false` 會停用它並拒絕 `/btw`；不影響複製工作階段的 `/fork` 指令。 |
-| `project_subagents` | bool | `true` | 否 | 使用生物工作的[專案裡的子代理](../guides/sub-agents.md#專案的子代理)（`.kt/subagents/*.md`）。 |
+| `project_subagents` | bool | `true` | 否 | 使用生物工作的[專案裡的子代理](../guides/sub-agents.md#專案的-sub-agent)（`.kt/subagents/*.md`）。 |
 | `triggers` | list | `[]` | 否 | 觸發器條目。見 [觸發器](#觸發器)。 |
 | `compact` | dict | `null` | 否 | 壓縮設定。見 [壓縮](#壓縮)。 |
 | `startup_trigger` | dict \| str | `null` | 否 | 啟動時觸發一次的觸發器。`{prompt: "..."}`，或只寫文字。 |
@@ -663,7 +663,7 @@ spawn:
 { "first": 16, "ratio": 0.5 }
 ```
 
-[worker](../guides/laboratory.md#對每台機器都有效的設定) 上的生物用主機的值。
+[worker](../guides/laboratory.md#對每台電腦都有效的設定) 上的生物用主機的值。
 
 被衍生的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見
 [特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
