@@ -53,6 +53,14 @@ class ConflictError(KTError):
     """The operation conflicts with existing state."""
 
 
+class EndedMeanwhileError(ConflictError):
+    """A start or a resume ended because its session was stopped or deleted (``how``)."""
+
+    def __init__(self, how: str, what: str = "The session") -> None:
+        super().__init__(f"{what} was {how} meanwhile")
+        self.how = how
+
+
 class ChannelRenameError(ConflictError):
     """A live channel rename conflicts with the session state."""
 

@@ -9,6 +9,7 @@ import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.agent.missing_folder import missing_folder
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.errors import EndedMeanwhileError
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.child_model import (
     caller_model,
@@ -146,7 +147,7 @@ async def _spawn_here(gctx: GroupContext, asked: SpawnAsked) -> ToolResult:
         refusal = child_workspace_refusal(gctx.caller.agent, pwd)
         if refusal:
             return err(f"cannot spawn a creature in {pwd!r}: {refusal}")
-        return await _start_here(gctx, asked, pwd, place)
+        return await _started_here(gctx, asked, pwd, place)
 
 
 @asynccontextmanager
@@ -191,6 +192,16 @@ def _refusal(gctx: GroupContext, asked: SpawnAsked) -> str:
 
 def _failed(asked: SpawnAsked, exc: Exception) -> str:
     return f"failed to spawn creature from {asked.config_path!r}: {exc}"
+
+
+async def _started_here(
+    gctx: GroupContext, asked: SpawnAsked, pwd: str, place: dict[str, Any]
+) -> ToolResult:
+    """:func:`_start_here`, which ends when its session is stopped or deleted."""
+    try:
+        return await gctx.engine.arrivals.run(_start_here(gctx, asked, pwd, place))
+    except EndedMeanwhileError as exc:
+        return err(_failed(asked, exc))
 
 
 async def _start_here(
@@ -345,7 +356,7 @@ async def _settle_then_start(gctx: GroupContext, child: Any) -> str:
         await gctx.engine.settle(child)
         await gctx.engine.start(child)
     except Exception as exc:
-        await gctx.engine.remove_creature(child, split=False)
+        await _remove_shielded(gctx, child)
         return (
             f"spawned {child.name!r} could not take its parent's plugin "
             f"policies and was removed: {exc}"
