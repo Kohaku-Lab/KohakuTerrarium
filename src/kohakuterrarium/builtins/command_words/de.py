@@ -103,7 +103,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "Optionen der Anbieter-Werkzeuge für diese Sitzung ansehen oder überschreiben (z. B. /tool_options <tool> <option>=<value>)"
     ),
-    "List active triggers (read-only).": "Aktive Trigger auflisten (nur lesen).",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "Zeigen, was die Kreatur weckt, oder ihr zu festen Zeiten etwas sagen: every 30m <Text> | hourly 15 <Text> | daily 09:00 <Text> | remove <Nummer>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "Nicht gesendete Nachrichten: auflisten, mit send [NUMBER] senden oder mit drop [NUMBER] verwerfen"
     ),
@@ -488,6 +488,20 @@ WORDS = {
     "Failed to list triggers: {error}": "Trigger nicht lesbar: {error}",
     "No active triggers.": "Keine aktiven Trigger.",
     "Active triggers ({n}):": "Aktive Trigger ({n}):",
+    "every day at {time}": "jeden Tag um {time}",
+    "every hour at minute {n}": "jede Stunde zur Minute {n}",
+    "every second": "jede Sekunde",
+    "every {n:g} seconds": "alle {n:g} Sekunden",
+    "every minute": "jede Minute",
+    "every {n} minutes": "alle {n} Minuten",
+    "every hour": "jede Stunde",
+    "every {n} hours": "alle {n} Stunden",
+    "{when}, only on {days}": "{when}, nur am {days}",
+    "next {when}": "das nächste Mal {when}",
+    "A time that comes while it works is left out.": "Eine Zeit, die kommt, während sie arbeitet, fällt aus.",
+    "No timed check {which}; /triggers shows them": "Es gibt keine feste Zeit {which}; /triggers zeigt sie",
+    "Removed: {what}": "Entfernt: {what}",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <Text> | hourly 15 <Text> | daily 09:00 on mon,thu <Text> | remove <Nummer>",
     "timer": "Timer",
     "schedule": "Zeitplan",
     "channel": "Kanal",

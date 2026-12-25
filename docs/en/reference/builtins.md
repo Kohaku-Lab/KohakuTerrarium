@@ -504,7 +504,9 @@ and if that is none of the six, the language of the region; else it is English.
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | List procedural skills or switch them. |
 | `/<skill-name> [args]` | | Run an enabled procedural skill, when no command has the same name. |
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | Show the system prompt as the model gets it. |
-| `/triggers` | `/trigger` | List the active triggers. |
+| `/triggers` | `/trigger` | List what wakes the creature, its times numbered. |
+| `/triggers every 30m\|hourly 15\|daily 09:00 [on mon,thu] <text>` | | Tell the creature the text at these times ([timed checks](../guides/creatures.md#timed-checks)). |
+| `/triggers remove <number\|name>` | | Take one of its times away. |
 | `/workspace [path]` | `/pwd`, `/cwd` | Show the working directory or switch it. |
 | `/env [filter]` | `/environment` | List environment variables. Values that look like credentials are hidden. |
 | `/repair-images` | | List images of the history that are missing, and replace them after you confirm. |

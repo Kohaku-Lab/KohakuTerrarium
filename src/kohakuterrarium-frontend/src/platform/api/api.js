@@ -779,6 +779,21 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Tell a creature `body.prompt` at set times; `id` names the check it replaces. */
+  async setCheck(session, target, body, id = "") {
+    const at = `/sessions/${session}/creatures/${encodeTarget(target)}/triggers`
+    const { data } = id
+      ? await api.put(`${at}/${encodeURIComponent(id)}`, body)
+      : await api.post(at, body)
+    return data
+  },
+
+  async removeCheck(session, target, id) {
+    const at = `/sessions/${session}/creatures/${encodeTarget(target)}/triggers`
+    const { data } = await api.delete(`${at}/${encodeURIComponent(id)}`)
+    return data
+  },
+
   async getSystemPrompt(id, target) {
     const { data } = await api.get(
       `/sessions/${id}/creatures/${encodeTarget(target)}/system-prompt`,

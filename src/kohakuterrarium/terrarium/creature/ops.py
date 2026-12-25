@@ -41,6 +41,7 @@ from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
+from kohakuterrarium.terrarium.creature.times import time_of
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
@@ -113,6 +114,7 @@ def agent_set_working_dir(agent: Any, new_path: str) -> str:
 
 
 def agent_triggers(agent: Any) -> list[dict[str, Any]]:
+    """What wakes the creature; ``time`` says when for those that go by a clock."""
     tm = getattr(agent, "trigger_manager", None)
     if tm is None:
         return []
@@ -123,6 +125,8 @@ def agent_triggers(agent: Any) -> list[dict[str, Any]]:
             "running": info.running,
             "created_at": info.created_at.astimezone().isoformat(),
             "next_at": tm.next_at(tm.get_trigger(info.trigger_id)),
+            "time": time_of(tm.get_trigger(info.trigger_id)),
+            "prompt": getattr(tm.get_trigger(info.trigger_id), "prompt", None) or "",
         }
         for info in tm.list()
     ]

@@ -20,7 +20,11 @@ export const SETTINGS_GROUPS = [
     id: "activity",
     labelKey: "set.group.activity",
     sections: [
-      { id: "triggers", icon: "i-carbon-event", keywords: ["timer", "schedule", "events"] },
+      {
+        id: "triggers",
+        icon: "i-carbon-event",
+        keywords: ["timer", "schedule", "events", "check", "remind"],
+      },
       { id: "cost", icon: "i-carbon-currency-dollar", keywords: ["tokens", "usage", "price"] },
     ],
   },

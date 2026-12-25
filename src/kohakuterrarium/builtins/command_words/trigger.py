@@ -1,6 +1,8 @@
-"""What a trigger is called for the user."""
+"""What a trigger is called for the user, and when it wakes the creature."""
 
 import re
+from datetime import date, datetime
+from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.utils.language import system_language
@@ -48,4 +50,33 @@ def trigger_name(trigger_id: str, kind: str = "", say: Say | None = None) -> str
     return trigger_id
 
 
-__all__ = ["trigger_kind", "trigger_name"]
+def time_text(time: dict[str, Any], say: Say | None = None) -> str:
+    """When a trigger with a clock fires, in the user's words."""
+    say = say or Say(system_language())
+    minutes = time.get("every_minutes")
+    if time.get("daily_at"):
+        said = say("every day at {time}", time=time["daily_at"])
+    elif time.get("hourly_at") is not None:
+        said = say("every hour at minute {n}", n=time["hourly_at"])
+    elif minutes is None:
+        said = say.many(time["interval"], "every second", "every {n:g} seconds")
+    elif minutes % 60:
+        said = say.many(minutes, "every minute", "every {n} minutes")
+    else:
+        said = say.many(minutes // 60, "every hour", "every {n} hours")
+    days = ", ".join(map(str, time.get("days") or ()))
+    return say("{when}, only on {days}", when=said, days=days) if days else said
+
+
+def next_text(at: float | None, say: Say | None = None) -> str:
+    """When it fires next, with the date when that is not today; empty without a time."""
+    if at is None:
+        return ""
+    moment = datetime.fromtimestamp(at)
+    clock = (
+        f"{moment:%H:%M}" if moment.date() == date.today() else f"{moment:%m-%d %H:%M}"
+    )
+    return (say or Say(system_language()))("next {when}", when=clock)
+
+
+__all__ = ["next_text", "time_text", "trigger_kind", "trigger_name"]

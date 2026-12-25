@@ -83,7 +83,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "檢視或覆寫本工作階段的供應商原生工具選項（例如 /tool_options <tool> <option>=<value>）"
     ),
-    "List active triggers (read-only).": "列出作用中的觸發器（唯讀）。",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "列出叫醒生物的東西，或在固定時間告訴它一件事：every 30m <內容> | hourly 15 <內容> | daily 09:00 <內容> | remove <編號>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "未傳送的訊息：列出、send [NUMBER] 傳送或 drop [NUMBER] 捨棄"
     ),
@@ -422,6 +422,20 @@ WORDS = {
     "Failed to list triggers: {error}": "無法列出觸發器：{error}",
     "No active triggers.": "沒有作用中的觸發器。",
     "Active triggers ({n}):": "作用中的觸發器（{n}）：",
+    "every day at {time}": "每天 {time}",
+    "every hour at minute {n}": "每小時的第 {n} 分",
+    "every second": "每秒",
+    "every {n:g} seconds": "每 {n:g} 秒",
+    "every minute": "每分鐘",
+    "every {n} minutes": "每 {n} 分鐘",
+    "every hour": "每小時",
+    "every {n} hours": "每 {n} 小時",
+    "{when}, only on {days}": "{when}，只在 {days}",
+    "next {when}": "下次 {when}",
+    "A time that comes while it works is left out.": "它在工作時遇到的時間會略過。",
+    "No timed check {which}; /triggers shows them": "沒有定時提醒 {which}；/triggers 會列出來",
+    "Removed: {what}": "已移除：{what}",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <內容> | hourly 15 <內容> | daily 09:00 on mon,thu <內容> | remove <編號>",
     "timer": "計時器",
     "schedule": "排程",
     "channel": "頻道",

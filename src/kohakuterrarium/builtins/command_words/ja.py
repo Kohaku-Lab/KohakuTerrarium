@@ -85,7 +85,7 @@ WORDS = {
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
         "このセッションのプロバイダー標準ツールの設定を確認・上書き（例：/tool_options <tool> <option>=<value>）"
     ),
-    "List active triggers (read-only).": "有効なトリガーを一覧（読み取り専用）。",
+    "Show what wakes the creature, or tell it something at set times: every 30m <text> | hourly 15 <text> | daily 09:00 <text> | remove <number>": "クリーチャーを起こすものを表示、または決まった時刻に伝える：every 30m <文> | hourly 15 <文> | daily 09:00 <文> | remove <番号>",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
         "未送信のメッセージ：一覧、send [NUMBER] で送信、drop [NUMBER] で破棄"
     ),
@@ -434,6 +434,20 @@ WORDS = {
     "Failed to list triggers: {error}": "トリガーを一覧できません：{error}",
     "No active triggers.": "有効なトリガーはありません。",
     "Active triggers ({n}):": "有効なトリガー（{n}）：",
+    "every day at {time}": "毎日 {time}",
+    "every hour at minute {n}": "毎時 {n} 分",
+    "every second": "毎秒",
+    "every {n:g} seconds": "{n:g} 秒ごと",
+    "every minute": "毎分",
+    "every {n} minutes": "{n} 分ごと",
+    "every hour": "1 時間ごと",
+    "every {n} hours": "{n} 時間ごと",
+    "{when}, only on {days}": "{when}（{days} のみ）",
+    "next {when}": "次は {when}",
+    "A time that comes while it works is left out.": "作業中に来た時刻は飛ばします。",
+    "No timed check {which}; /triggers shows them": "{which} という定時の連絡はありません。/triggers で一覧できます",
+    "Removed: {what}": "削除しました：{what}",
+    "/triggers every 30m <text> | hourly 15 <text> | daily 09:00 on mon,thu <text> | remove <number>": "/triggers every 30m <文> | hourly 15 <文> | daily 09:00 on mon,thu <文> | remove <番号>",
     "timer": "タイマー",
     "schedule": "スケジュール",
     "channel": "チャンネル",

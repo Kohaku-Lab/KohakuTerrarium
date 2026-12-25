@@ -6,7 +6,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.command_words.trigger import trigger_kind, trigger_name
 from kohakuterrarium.builtins.ktui.absence import MARK, absence_of
 from kohakuterrarium.builtins.ktui.attach import shown_folder
 from kohakuterrarium.builtins.ktui.config_edit import ADD_PROVIDER
@@ -47,6 +46,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     Row,
     option_name,
 )
+from kohakuterrarium.builtins.ktui.pages.settings.times import trigger_rows
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 
@@ -291,22 +291,6 @@ def _folder(source: Source, entry: "Entry") -> Reading:
     return Reading(path.name or str(path), [row])
 
 
-def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
-    manager = getattr(entry.agent, "trigger_manager", None)
-    infos = manager.list() if manager is not None else []
-    rows = []
-    for i in infos:
-        name = trigger_name(i.trigger_id, i.trigger_type)
-        kind = trigger_kind(i.trigger_type)
-        told = [
-            say("waits" if i.running else "stopped"),
-            *([] if name.startswith(kind) else [kind]),
-            say("since {when}", when=f"{i.created_at:%m-%d %H:%M}"),
-        ]
-        rows.append(Row(name, " · ".join(told)))
-    return rows
-
-
 def _before(source: Source, entry: "Entry") -> Reading:
     """Whether it asks before it changes something."""
     asks = source.shell.asks
@@ -331,8 +315,9 @@ def _before(source: Source, entry: "Entry") -> Reading:
 
 
 def _triggers(source: Source, entry: "Entry") -> Reading:
-    rows = _trigger_rows(source, entry)
-    return Reading(str(len(rows)) if rows else say(NONE), rows)
+    rows = trigger_rows(entry)
+    count = sum(not row.action.endswith(":") for row in rows)
+    return Reading(str(count) if count else say(NONE), rows)
 
 
 # -- your KT ------------------------------------------------------------
@@ -496,11 +481,12 @@ SECTIONS = (
     Section(
         "triggers",
         "Triggers",
-        "What wakes the creature by itself. The creature sets them.",
+        "What wakes the creature by itself: the times you or it set, and what it listens to.",
         THIS_SESSION,
         _triggers,
         whose=True,
-        seen=_trigger_rows,
+        words="timer schedule check every daily",
+        seen=lambda source, entry: trigger_rows(entry),
     ),
     Section(
         MODELS,

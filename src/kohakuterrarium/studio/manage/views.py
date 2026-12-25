@@ -18,7 +18,7 @@ from kohakuterrarium.studio.manage.afar.rows import (
     timed,
 )
 from kohakuterrarium.studio.manage.unattended import asks_first, started_by
-from kohakuterrarium.studio.node.creature.times import times_of
+from kohakuterrarium.terrarium.creature.times import agent_times
 from kohakuterrarium.studio.node.sessions.handles import is_coming, session_listings
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
@@ -77,7 +77,7 @@ class Member:
             turn=creature.turn_status() or {},
             problem=creature.turn_problem,
             screens=screens_of(creature.agent),
-            times=times_of(creature.agent),
+            times=agent_times(creature.agent),
             model=model_of(creature.agent),
             asks=asks_first(creature),
             questions=open_questions_of(creature),
