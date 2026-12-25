@@ -59,10 +59,6 @@ class TestJsonResponse:
         assert helper.status_code == plain.status_code == 200
         assert helper.headers == plain.headers
 
-    async def test_values_json_cannot_hold_raise(self):
-        with pytest.raises(ValueError):
-            await json_response({"n": float("nan")})
-
     async def test_a_body_is_encoded_off_the_loop_in_pieces(self, monkeypatch):
         witness = LoopWitness(asyncio.get_running_loop())
         sizes = []

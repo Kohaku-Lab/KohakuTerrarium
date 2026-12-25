@@ -1,6 +1,6 @@
 ---
 title: 組合一個 agent
-summary: 六隻生物模組如何在執行期透過單一 TriggerEvent 信封互動。
+summary: 生物的六個模組，在執行時怎麼透過同一種 TriggerEvent 信封互動。
 tags:
   - concepts
   - foundations
@@ -9,21 +9,21 @@ tags:
 
 # 組合 agent
 
-[什麼是 agent](what-is-an-agent.md) 介紹了六個模組。本頁要說明它們實際上如何拼成一隻正在運作的生物。
+[什麼是 agent](what-is-an-agent.md) 介紹了六個模組。這一頁講它們實際上怎麼拼成一隻會動的生物。
 
-## 單一信封：`TriggerEvent`
+## 只有一種信封：`TriggerEvent`
 
-所有來自控制器外部的東西，都會以 `TriggerEvent` 的形式進來：
+從控制器外面進來的每一樣東西，都包成一個 `TriggerEvent`：
 
-- 使用者輸入文字 → `TriggerEvent(type="user_input", content=...)`
-- 計時器觸發 → `TriggerEvent(type="timer", ...)`
-- 工具執行完成 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
-- sub-agent 回傳 → `TriggerEvent(type="tool_complete", ...)`
+- 使用者打字 → `TriggerEvent(type="user_input", content=...)`
+- 計時器時間到 → `TriggerEvent(type="timer", ...)`
+- 工具跑完 → `TriggerEvent(type="tool_complete", job_id=..., content=...)`
+- sub-agent 回傳結果 → `TriggerEvent(type="tool_complete", ...)`
 - 頻道訊息 → `TriggerEvent(type="channel_message", ...)`
-- context 注入 → `TriggerEvent(type="context_update", ...)`
+- 注入 context → `TriggerEvent(type="context_update", ...)`
 - 錯誤 → `TriggerEvent(type="error", stackable=False, ...)`
 
-所有事情共用一個信封。控制器不需要為每一種來源各寫一條不同的程式路徑；它只要問：「我這一輪拿到了哪些事件？」這就是整個架構上的簡化。
+所有事情都用同一種信封。控制器不用為每一種來源各寫一條程式路徑，只要問一句：「這一輪我拿到哪些事件？」整個架構就因此簡單很多。
 
 ## 事件佇列
 
@@ -41,13 +41,13 @@ tags:
                         +------------+
 ```
 
-每一個喚醒來源都會把事件推進同一個佇列。多個「同時」到達的事件可以是 **stackable** 的：控制器會把它們合併成同一輪的使用者訊息，因此一波活動高峰不會直接變成一波 LLM 呼叫高峰。
+每一個能叫醒生物的來源，都把事件放進同一個佇列。好幾個「同時」到達的事件，如果是 **stackable**（可以疊在一起）的，控制器會把它們併成同一輪的使用者訊息，所以一波事件不會直接變成一波 LLM 呼叫。
 
-不可堆疊的事件（錯誤、優先訊號）會打斷這個批次。它們會在自己的輪次裡單獨處理。
+不能疊的事件（錯誤、優先訊號）會把這一批切開，各自在自己的一輪裡處理。
 
-事件一產生就進入佇列，一輪進行中也一樣。執行中的輪次會在每個工具輪次的邊界（工具返回之後、下一次 LLM 呼叫之前）取走等待中的事件。在那之前，client 會把它列為等待中；它在對話裡出現的位置，就是輪次取走它的位置，不會插進還在書寫的回覆中間。
+事件一產生就進佇列，一輪正在進行時也一樣。正在跑的這一輪，會在每次工具回合的交界處（工具回傳之後、下一次呼叫 LLM 之前）把等待中的事件取走。在那之前，client 把它列為「等待中」；它在對話裡出現的位置，就是被取走的位置，不會插進還在寫的回答中間。
 
-## 一輪的流程，逐步拆開
+## 一輪的流程，一步一步看
 
 ```
   +---- collect events from queue (batch stackable)
@@ -70,37 +70,37 @@ tags:
   +---- back to event queue
 ```
 
-有幾個值得注意的不變條件：
+有幾件事永遠成立，值得記住：
 
-1. **工具會立刻開始。** 工具區塊一解析完成（遠在 LLM 還沒說完之前），我們就會把它派發成一個新 task。同一輪裡的多個工具會平行執行。詳見 [串流剖析器](../impl-notes/stream-parser.md)。
-2. **同一時間只會有一輪 LLM。** 每隻生物各自有一把 lock，保證控制器不會被重入。觸發器可以自由觸發，但它們只會進佇列。
-3. **direct / background / stateful** 是派發模式，不是三套分離系統。參見 [工具](../modules/tool.md)。
+1. **工具馬上開始。** 一個工具區塊一解析完（這時 LLM 往往還遠遠沒說完），就開一個新的 task 去跑。同一輪裡的好幾個工具會同時跑。見[串流剖析器](../impl-notes/stream-parser.md)。
+2. **同一時間只有一輪 LLM。** 每隻生物有自己的一把 lock，保證控制器不會被重複進入。觸發器隨時可以觸發，但只是把事件放進佇列。
+3. **direct、background、stateful** 是三種派發方式，不是三套分開的系統。見[工具](../modules/tool.md)。
 
 ## 其他模組放在哪裡
 
-- **輸入 (Input)** 會把事件推進佇列；除此之外它本身沒有變。
-- **觸發器 (Trigger)** 各自擁有一個背景 task，當條件成立時就把事件推進佇列。
-- **工具與 sub-agent** 透過 executor / sub-agent manager 執行。它們完成後會變成新的事件，迴圈就這樣閉合。
-- **輸出 (Output)** 消費控制器產生的文字與工具活動串流，並把它送往一個或多個 sink（stdout、TTS、Discord，或任何你設定的目的地）。
+- **輸入 (Input)** 把事件放進佇列，除此之外沒有別的。
+- **觸發器 (Trigger)** 各有自己的背景 task，條件成立時把事件放進佇列。
+- **工具和 sub-agent** 由 executor、sub-agent manager 執行。跑完後變成新的事件，迴圈就這樣接回來。
+- **輸出 (Output)** 接收控制器產生的文字和工具活動串流，送到一個或多個目的地（stdout、TTS、Discord，或任何你設定的地方）。
 
-## 在這個層級，概念文件有涵蓋與沒涵蓋什麼
+## 這一頁講了什麼、沒講什麼
 
-本頁是架構總覽。每個模組更深入的故事，都在各自的模組文件裡：
+這一頁是整體架構的概覽。每個模組的細節在各自的頁面：
 
 - [控制器](../modules/controller.md)：迴圈本身
 - [輸入](../modules/input.md)：第一個觸發器
-- [觸發器](../modules/trigger.md)：從世界到 agent 的喚醒
-- [輸出](../modules/output.md)：從 agent 到世界
+- [觸發器](../modules/trigger.md)：外面的世界怎麼叫醒 agent
+- [輸出](../modules/output.md)：agent 怎麼對外面說話
 - [工具](../modules/tool.md)：agent 的手
-- [sub-agent](../modules/sub-agent.md)：受 context 範圍限制的委派者
+- [sub-agent](../modules/sub-agent.md)：context 有限、接受委派的幫手
 
-另外有兩個橫切性的部分，適合放在獨立章節，而不是壓在某一個模組上：
+另外有兩個跨好幾個模組的部分，適合單獨講，而不是塞在某一個模組裡：
 
-- [頻道](../modules/channel.md)：工具、觸發器與生態瓶共同分享的通訊基底。
-- [對話與環境](../modules/session-and-environment.md)：私有狀態與共享狀態的切分。
+- [頻道](../modules/channel.md)：工具、觸發器和生態瓶共用的通訊方式。
+- [對話與環境](../modules/session-and-environment.md)：哪些狀態是私有的、哪些是共享的。
 
 ## 延伸閱讀
 
-- [agent 作為 Python 物件](../python-native/agent-as-python-object.md)：這張圖在嵌入式使用時，如何映射回一般 Python。
-- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具會在 LLM 停止之前就開始執行。
-- [提示詞聚合](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼建出來的。
+- [agent 作為 Python 物件](../python-native/agent-as-python-object.md)：把生物嵌進程式時，這張圖怎麼對應到一般的 Python。
+- [串流剖析器](../impl-notes/stream-parser.md)：為什麼工具在 LLM 停下來之前就開始跑。
+- [提示詞聚合](../impl-notes/prompt-aggregation.md)：驅動這個迴圈的系統提示詞是怎麼組出來的。

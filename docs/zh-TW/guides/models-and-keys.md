@@ -28,7 +28,7 @@ tags:
 | 只有這一次用別的模型啟動 | | | `kt ui`、`kt run` 或 `kt resume` 加 `--llm <name>` |
 | 檢查能不能用 | | | `kt doctor`；`kt doctor --ping` 會真的送一個請求 |
 
-開了[帳號功能](authentication.md)時，只有管理員看得到「供應商」和「模型」。KT 有[好幾台電腦](laboratory.md)時，「供應商」裡的**管哪台電腦：**決定你改的是哪一台的金鑰。
+開了[帳號功能](authentication.md)時，只有管理員看得到「供應商」和「模型」。KT 有[好幾台電腦](laboratory.md)時，「供應商」裡的**管哪台電腦**：決定你改的是哪一台的金鑰。
 
 ## 你手上有的是哪一種
 

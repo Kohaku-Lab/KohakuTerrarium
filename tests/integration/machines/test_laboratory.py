@@ -209,6 +209,9 @@ class _AttachWebSocket:
     def disconnect(self) -> None:
         self._inbound.put_nowait(None)
 
+    async def send_text(self, text: str) -> None:
+        await self.send_json(json.loads(text))
+
     async def send_json(self, frame: dict) -> None:
         self.sent.append(frame)
         self._arrived.set()

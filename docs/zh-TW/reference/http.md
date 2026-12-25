@@ -9,7 +9,7 @@ tags:
 
 # HTTP 與 WebSocket API
 
-套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 怎麼從程式使用：對話、回答的內容與聊天協定。所有 route 的清單在[另一頁](http-routes.md)。這個 API 是 Vue SPA 的後端，任何想從 process 外控制代理與生態瓶的 client 都可以用它。
+套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 怎麼從程式使用：對話、回答的內容與聊天協定。所有 route 的清單在[另一頁](http-routes.md)。這個 API 是 Vue SPA 的後端，任何想從 process 外控制 agent 與生態瓶的 client 都可以用它。
 
 對話怎麼儲存，見[對話持久化](../concepts/impl-notes/session-persistence.md)。怎麼用，見[從 Python 使用](../guides/programmatic-usage.md)和[前端版面](../guides/frontend-layout.md)。
 
@@ -36,15 +36,10 @@ tags:
 - `404` 帶有標頭 `X-KT-Unknown-Route: <版本>` 時，表示這個版本的 KT 沒有這條 route；沒有這個標頭的 `404` 說的是要找的東西不存在。
 - Studio 的 route 在最後開啟的工作區裡工作（`POST /api/studio/workspace/open`），每個帳號一個。標頭 `X-KT-Folder`（百分號編碼的路徑）只為該次請求指定另一個，因此多個視窗可以各用各的工作區。
 - Payload 除非另註明，都是 JSON。
-- 錯誤 body 是 `{"detail": "<message>"}`。Studio 層拋出型別化的
-  `kohakuterrarium.errors` 例外；`api/app.py` 裡的單一 adapter 負責對應
-  (`NotFoundError` → 404、`ConflictError` → 409、
-  `InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500)。
+- 錯誤 body 是 `{"detail": "<message>"}`。Studio 層拋出型別化的 `kohakuterrarium.errors` 例外；`api/app.py` 裡的單一 adapter 負責對應 (`NotFoundError` → 404、`ConflictError` → 409、`InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500)。
 - 該做事的電腦沒有回應時，body 是 `{"code", "detail", "machine"}`，沒有人知道事情做了沒有：`machine_lost` (`502`，它不在了)、`machine_slow` (`504`，太久沒有回應，可能還會完成)。`machine_starting` (`503`) 表示什麼都還沒做。啟動時的 code 是 `start_cut_off` 與 `start_slow`，生物加入對話時是 `add_cut_off` 與 `add_slow`。`machine` 為 `_host` 時，是這台電腦上執行生物的 process；KT 會自己重新啟動它。它一再結束而停下時，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再試的時間。
-- 啟動、恢復、結束與匯入對話可能需要一段時間。這些 route 接受 `wait=false`：回答會是 `202` 和一個 `operation` id，
-  之後用同一個請求加上 `operation=<id>` 讀取進度，完成時讀到結果。不寫時，請求會等到完成。
-- 設定了管理 token 時，修改設定、套件、電腦或這份安裝的 route 需要 `X-Admin-Token` 標頭；見
-  [登入與 token](../guides/authentication.md)。
+- 啟動、恢復、結束與匯入對話可能需要一段時間。這些 route 接受 `wait=false`：回答會是 `202` 和一個 `operation` id，之後用同一個請求加上 `operation=<id>` 讀取進度，完成時讀到結果。不寫時，請求會等到完成。
+- 設定了管理 token 時，修改設定、套件、電腦或這份安裝的 route 需要 `X-Admin-Token` 標頭；見[登入與 token](../guides/authentication.md)。
 
 ---
 
@@ -77,10 +72,8 @@ curl -s $KT/api/sessions/open
 post /api/sessions/$SAVED_NAME/resume '{}'
 ```
 
-- 想在回答寫出來的同時看到它，或回答問題與核准，請用
-  [聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)，不要用 `chat`。
-- 有登入時，用 `Authorization: Bearer <token>` 送出主機 token；帳號有自己的 token。見
-  [登入與 token](../guides/authentication.md)。
+- 想在回答寫出來的同時看到它，或回答問題與核准，請用[聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)，不要用 `chat`。
+- 有登入時，用 `Authorization: Bearer <token>` 送出主機 token；帳號有自己的 token。見[登入與 token](../guides/authentication.md)。
 
 第二隻生物加入對話，再用一個頻道連接兩者：
 
@@ -120,13 +113,11 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些對話，哪些沒有成功。`rows` 中帶有 `failed`（原因；`said` 是頁面各語言的說法）的沒能恢復，`title` 是對話的名字；屬於其他電腦的還有 `node_id`、生物的 `names` 和 `again_at`。 |
 | `POST /api/sessions/restore-state/retry`、`POST /api/sessions/restore-state/dismiss` | 再試一次其中一個，或不再列出它：`{path}`。 |
 
-對話的內容是 `{"session_id", "name", "生物", "頻道", "created_at", "config_path", "pwd",
-"pwd_exists", "has_root", "home_node"}`。`home_node` 是跑它的電腦，`_host` 表示伺服器自己。
+對話的內容是 `{"session_id", "name", "生物", "頻道", "created_at", "config_path", "pwd", "pwd_exists", "has_root", "home_node"}`。`home_node` 是跑它的電腦，`_host` 表示伺服器自己。
 
 ### 頻道與接線
 
-`{topology}` 代表 `/api/sessions/topology/{session_id}`，`{wiring}` 代表
-`/api/sessions/wiring/{session_id}/creatures/{creature_id}`。
+`{topology}` 代表 `/api/sessions/topology/{session_id}`，`{wiring}` 代表 `/api/sessions/wiring/{session_id}/creatures/{creature_id}`。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
@@ -146,8 +137,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ### 和生物說話
 
-在下面幾張表裡，`{creature}` 代表 `/api/sessions/{session_id}/creatures/{creature_id}`。
-[聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat) 會串流，這些 route 不會。
+在下面幾張表裡，`{creature}` 代表 `/api/sessions/{session_id}/creatures/{creature_id}`。[聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat) 會串流，這些 route 不會。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
@@ -167,17 +157,13 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 #### `POST {creature}/regenerate`
 
-用目前的模型與設定重新回答，成為新的分支。新的回答從舊回答的起點開始：問題、中途加入這一輪的訊息，以及這一輪較早的
-回答都會保留。`turn_index` 或 `target` 可以指定較早的一輪；它之後的各輪不在新的分支裡。
-這一輪結束時返回
-`{"status": "completed", "turn_index", "branch_id", "parent_branch_path", "execution_error", "request_id"}`。
+用目前的模型與設定重新回答，成為新的分支。新的回答從舊回答的起點開始：問題、中途加入這一輪的訊息，以及這一輪較早的回答都會保留。`turn_index` 或 `target` 可以指定較早的一輪；它之後的各輪不在新的分支裡。這一輪結束時返回 `{"status": "completed", "turn_index", "branch_id", "parent_branch_path", "execution_error", "request_id"}`。
 
 #### `POST {creature}/messages/{msg_idx}/edit`
 
 修改使用者的一則訊息並重新回答，成為新的分支。內容：[`MessageEdit`](#messageedit)。
 
-- `on_busy: "reject"`（預設）在一輪、壓縮、排隊的輸入或背景作業進行中時返回 409。`on_busy: "clear"`（網頁介面使用）會停止
-  正在執行的一輪、進行中的壓縮，以及被取代的各輪的作業，然後在排隊的輸入之前回答。較早各輪的作業會繼續。
+- `on_busy: "reject"`（預設）在一輪、壓縮、排隊的輸入或背景作業進行中時返回 409。`on_busy: "clear"`（網頁介面使用）會停止正在執行的一輪、進行中的壓縮，以及被取代的各輪的作業，然後在排隊的輸入之前回答。較早各輪的作業會繼續。
 - 這段期間到達的輸入會在之後的一輪執行。
 - 被拒絕的修改返回 409，內容是 `detail: {"code", "message"}`。
 - 回答和 `regenerate` 相同，以上規則也適用於它。`capabilities` 寫著 `history_edit: false` 的生物（例如外部 harness）兩者都不能用。`become_two: false` 表示它不能[分化成兩隻](../guides/become-two.md)。
@@ -305,8 +291,7 @@ Response：
 
 Side effect：索引在第一次請求或 30 秒過後會重建。
 
-每一列還帶 `"project": {"id", "name", "above"}`（該對話所屬的專案，見 [專案](#專案-projects)）
-或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的對話目錄。
+每一列還帶 `"project": {"id", "name", "above"}`（該對話所屬的專案，見 [專案](#專案-projects)）或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的對話目錄。
 
 有 `search` 時，回應帶有 `unread`：還有幾個對話說過的話沒有讀過；用 `read=true` 再問，直到它是 0。因為說過的話而找到的列帶有 `said`：`{"text", "agent", "turn"}`，也就是那個地方，否則是 `null`。
 
@@ -346,15 +331,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `GET /api/sessions/open`
 
-對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
-`id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
-`status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
-（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gems 自己住的對話是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他電腦上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這段對話。那裡的列還有 `studio`：Studio 養生物或團隊用的對話是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續，`team` 表示 `creature` 是團隊的名稱；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼對話，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、
-`started_at`、`ended_at`、`creature`，以及正在執行的工具或 sub-agent 名稱 `job`，沒有時為
-`null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
-`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
-最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的電腦不在時，它的問題以 `away_at` 寫明那台電腦；回答會在這裡等到電腦回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。比較中的列還有 `generation`，即在那裡說話的是哪一代：`{"id", "at", "by", "why", "now"}`。執行中的團隊有一部分所在的電腦不在時，`parts_away` 列出這些電腦；`turn` 只說其餘部分的狀態。
+對話欄：正在執行的執行期，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、`status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`（`{"id", "name", "above"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：Gems 自己住的對話是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。`also_in` 是團隊在其他電腦上的生物所在的其他專案的 id：這樣的專案不會再算一次、也不會再列一次這段對話。那裡的列還有 `studio`：Studio 養生物或團隊用的對話是 `{"creature", "folder", "part", "now", "team"}`，`part` 是 `trial`、`keeper` 或 `compared`，`now` 表示 Studio 正在用它繼續，`team` 表示 `creature` 是團隊的名稱；其他是 `null`。清單用 `title`、`summary`、`preview`（最先說的話）裡第一個有內容的稱呼對話，與 `GET /api/sessions` 相同，都沒有就用 `config_name`。執行中的列另有 `turn`（`state`、`started_at`、`ended_at`、`creature`，以及正在執行的工具或 sub-agent 名稱 `job`，沒有時為 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，最多 200 個字元；呼叫有檔案、生物或頻道的名稱時，寫在 `args`，每項 `{name, value}`）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。生物所在的電腦不在時，它的問題以 `away_at` 寫明那台電腦；回答會在這裡等到電腦回來。Studio 的列（`kept_by.kind` 是 `studio`）另有 `called`，即在那裡說話的生物要顯示的名字：`{"keeper": "tea-friend"}`。比較中的列還有 `generation`，即在那裡說話的是哪一代：`{"id", "at", "by", "why", "now"}`。執行中的團隊有一部分所在的電腦不在時，`parts_away` 列出這些電腦；`turn` 只說其餘部分的狀態。
 
 加上 `?since=<mark>` 時，回答是 `{"mark", "whole", "rows", "gone"}`：帶有該 `mark` 的那次回答之後有變化的列，以及已經不在的每一列的 `id`。`mark` 為空或無法辨識時是完整清單（`whole` 為真）。`?told=true` 供剛從 `/ws/changes` 得知變化的一方使用：清單可以和那則通知一樣新。
 
@@ -407,15 +384,14 @@ Response：`{"deleted": [名稱], "joined": [名稱], "failed": [{"name", "error
 恢復一個已存的對話，以及團隊中電腦已連線的其他成員。
 
 - Body：`on_node` 是你選擇的電腦。省略時，團隊成員在自己的電腦上恢復，其他對話在主機上恢復。
-- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出團隊中電腦不在線的
-  生物，格式與對話中的生物相同，並帶有 `away_since`；電腦回來後它們會加入。
+- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出團隊中電腦不在線的生物，格式與對話中的生物相同，並帶有 `away_since`；電腦回來後它們會加入。
 - 狀態碼：`200`、`400` (前綴有歧義)、`404`、`500`。
 
 ### `GET /api/sessions/{session_name}/history`
 
 對話的基本資料，以及可以打開哪些對話和頻道。
 
-- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。`summary` 是對話的摘要，`preview` 是沒有名字也沒有摘要的對話裡第一句說的話。
+- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含 agent 名稱、`"root"`、`"ch:<channel>"`。`summary` 是對話的摘要，`preview` 是沒有名字也沒有摘要的對話裡第一句說的話。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
@@ -435,13 +411,13 @@ Query 參數：
 | `q` | str | 必填 | Query。 |
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | 搜尋模式。 |
 | `k` | int | `10` | 最多回幾筆。 |
-| `agent` | str |（無）| 依代理過濾。 |
+| `agent` | str |（無）| 依 agent 過濾。 |
 | `type` | str，可重複 |（無）| 只要這些類型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值回傳 `400`。 |
 | `tool` | str |（無）| 只要這個工具的呼叫與結果。 |
 
 Response：`{"session_name", "query", "mode", "k", "count", "results", "warning"?}`；`warning` 說明為什麼只用關鍵字搜尋。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
-Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
+Side effect：未建索引的事件會索引起來 (冪等)；agent 執行中會用 live embedder，否則從 config 載入。
 
 ### `WS /ws/sessions/{session_name}/search/build`
 
@@ -467,8 +443,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 ### 執行中生物的模組
 
-模組是執行中生物可在執行時設定的部分：外掛、供應商原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受生物 id、其顯示名稱，或該生物在對話恢復之前用過的 id。
+模組是執行中生物可在執行時設定的部分：外掛、供應商原生工具（`native_tool`）或一般工具（`tool`）。`{creature_id}` 接受生物 id、其顯示名稱，或該生物在對話恢復之前用過的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -487,18 +462,13 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 }
 ```
 
-- `tool` 與 `native_tool` 項目帶有 `origin`。`kind` 為 `builtin`、`package`、`custom`、
-  `plugin`、`mcp`、`runtime` 之一；`label` 是顯示用格式（`builtin`、`package:kt-biome`、`plugin:ui.apps` 等）。
+- `tool` 與 `native_tool` 項目帶有 `origin`。`kind` 為 `builtin`、`package`、`custom`、`plugin`、`mcp`、`runtime` 之一；`label` 是顯示用格式（`builtin`、`package:kt-biome`、`plugin:ui.apps` 等）。
 - 外掛、工具與原生工具的 `enabled` 都是布林值。
 - 外掛項目另外帶有 `priority` 與 `configured_enabled`。
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-打開或關閉模組：`{"enabled": true}` 或 `{"enabled": false}` 是它應有的狀態，沒有請求內容時則翻轉。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此生物
-關閉或開啟該工具（對模型隱藏、呼叫時拒絕、隨對話儲存），並回傳
-`{"name": "lab_query", "enabled": false, "warning": ""}`；關閉框架工具（`info`、`skill`、
-`send_channel`、`group_send`）時 `warning` 不為空。找不到該類型與名稱的模組時回傳 404
-（供應商原生工具必須使用 `native_tool`）。
+打開或關閉模組：`{"enabled": true}` 或 `{"enabled": false}` 是它應有的狀態，沒有請求內容時則翻轉。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此生物關閉或開啟該工具（對模型隱藏、呼叫時拒絕、隨對話儲存），並回傳 `{"name": "lab_query", "enabled": false, "warning": ""}`；關閉框架工具（`info`、`skill`、`send_channel`、`group_send`）時 `warning` 不為空。找不到該類型與名稱的模組時回傳 404（供應商原生工具必須使用 `native_tool`）。
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
@@ -512,10 +482,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### 由誰建立，以及生成上限
 
-生物帶有 `parent_creature_id` 與 `spawn`；頻道帶有 `creator` 與 `closed`。`spawn` 中，
-`limit` 是它底下可以活著多少生物，`child_limit` 是它的新孩子底下可以有多少，
-`generation` 是它在這條線的第幾代（0：特權），`first` 與 `ratio` 是這條線的規則。
-`null` 表示不限。
+生物帶有 `parent_creature_id` 與 `spawn`；頻道帶有 `creator` 與 `closed`。`spawn` 中，`limit` 是它底下可以活著多少生物，`child_limit` 是它的新孩子底下可以有多少，`generation` 是它在這條線的第幾代（0：特權），`first` 與 `ratio` 是這條線的規則。`null` 表示不限。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
@@ -533,8 +500,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 ### 一隻生物分化成兩隻
 
-新的那隻有什麼，見[使用指南](../guides/become-two.md)。`{creature}` 代表
-`/api/sessions/{session_id}/creatures/{creature_id}`。
+新的那隻有什麼，見[使用指南](../guides/become-two.md)。`{creature}` 代表 `/api/sessions/{session_id}/creatures/{creature_id}`。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
@@ -548,20 +514,13 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
 
-一個執行中或已結束的 job 寫出的內容：
-`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`。
-不帶 `after` 時最多回傳最後 2,000 行；把上一次的 `cursor` 當作 `after` 就能接著讀。
-`start` 和 `cursor` 是位元組位置；`start` 大於 `after` 表示中間有內容被略過。
-輸出只在結束時才出現的 job（在 sandbox 中執行的指令、不是指令的工具），`live` 為 false。
-job 不存在時回傳 404。
+一個執行中或已結束的 job 寫出的內容：`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`。不帶 `after` 時最多回傳最後 2,000 行；把上一次的 `cursor` 當作 `after` 就能接著讀。`start` 和 `cursor` 是位元組位置；`start` 大於 `after` 表示中間有內容被略過。輸出只在結束時才出現的 job（在 sandbox 中執行的指令、不是指令的工具），`live` 為 false。job 不存在時回傳 404。
 
 ---
 
 ### 珍珠：生物做出來的東西，帶版本
 
-珍珠是生物用 `canvas` 做的網頁、文件、程式碼或圖片，它生成的圖片，或使用者留下的
-內容。每次改動都是一個版本，保存在對話裡。`{base}` 代表
-`/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
+珍珠是生物用 `canvas` 做的網頁、文件、程式碼或圖片，它生成的圖片，或使用者留下的內容。每次改動都是一個版本，保存在對話裡。`{base}` 代表 `/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
@@ -584,21 +543,13 @@ job 不存在時回傳 404。
 | `POST {base}` | 新增珍珠。Body `{"kind", "title", "content"}`；圖片用 `{"kind": "image", "artifact"}`，`artifact` 是對話 artifacts 中圖片的路徑。回傳更新後的清單和新的 `pearl_id`。已有珍珠包含該圖片時回傳那個珍珠。 |
 | `DELETE {base}/{pearl_id}` | 刪除珍珠和它的所有版本，回傳剩下的清單。每個清單裡的 `deleted` 把已刪除的 `pearl_id` 對應到它原有的 artifacts。聊天保留它的記錄，生物在下一次請求時得知。沒有這顆珍珠時回傳 `404`。 |
 
-版本包含 `version_id`、`number`、`title`、`artifact`、`media_type`、`size`、`made_by`
-（`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
-`replaced`、`updated`、`data` 或 `restored`）。未知版本回傳 `404`。每有新版本，
-已連線的 client 會收到一個 `pearl_version` 訊框。
+版本包含 `version_id`、`number`、`title`、`artifact`、`media_type`、`size`、`made_by`（`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、`replaced`、`updated`、`data` 或 `restored`）。未知版本回傳 `404`。每有新版本，已連線的 client 會收到一個 `pearl_version` 訊框。
 
 ---
 
 ## 專案 (Projects)
 
-專案是某個節點上的一個工作資料夾。對話屬於最深的那個專案：專案資料夾等於工作
-階段的 `pwd`，或是它在同一節點上的上層資料夾；沒有 `pwd` 的對話是 *未分類*
-(unassigned)。**發現的**專案來自對話歷史（每個不在已存專案裡、也不在其他工作
-階段資料夾裡的不同 `pwd`）。**已存的**專案是使用者新增或修改過的，存在設定目錄的
-`projects.json`（啟用多使用者驗證時，每位使用者一份 `users/<id>/projects.json`）。
-專案 `id` 是穩定的：發現的專案被儲存後 id 不變。
+專案是某個節點上的一個工作資料夾。對話屬於最深的那個專案：專案資料夾等於工作階段的 `pwd`，或是它在同一節點上的上層資料夾；沒有 `pwd` 的對話是 *未分類* (unassigned)。**發現的**專案來自對話歷史（每個不在已存專案裡、也不在其他工作階段資料夾裡的不同 `pwd`）。**已存的**專案是使用者新增或修改過的，存在設定目錄的 `projects.json`（啟用多使用者驗證時，每位使用者一份 `users/<id>/projects.json`）。專案 `id` 是穩定的：發現的專案被儲存後 id 不變。
 
 專案物件 (`P`)：
 
@@ -611,48 +562,38 @@ job 不存在時回傳 404。
 }
 ```
 
-`node` 為 `null` 表示本機，否則是 worker 節點 id。`name` 預設為資料夾最後一段。
-`exists` 表示資料夾在本機是否存在（遠端節點為 `null`）。`running_count` 計算執行中
-的對話；`session_count` / `last_active` 來自對話索引。
+`node` 為 `null` 表示本機，否則是 worker 節點 id。`name` 預設為資料夾最後一段。`exists` 表示資料夾在本機是否存在（遠端節點為 `null`）。`running_count` 計算執行中的對話；`session_count` / `last_active` 來自對話索引。
 
 ### `GET /api/projects`
 
 - Query：`include_hidden`（bool，預設 `false`）。
-- Response：`{"projects": [P, ...], "unassigned": {"session_count",
-  "running_count", "last_active"}}`。順序：釘選在前；每一組裡先是沒有指定位置的專案
-  （依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。專案的 `above` 是能與同名專案區分的上層資料夾（或它的電腦），沒有同名專案時為空。
+- Response：`{"projects": [P, ...], "unassigned": {"session_count", "running_count", "last_active"}}`。順序：釘選在前；每一組裡先是沒有指定位置的專案（依 `last_active` 由新到舊，再依名稱），然後是其他專案，依儲存的順序。專案的 `above` 是能與同名專案區分的上層資料夾（或它的電腦），沒有同名專案時為空。
 
 ### `PUT /api/projects/order`
 
-- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool,
-  "include_hidden": bool}`：同一個節點、同一個釘選組裡顯示的所有專案。發現的專案需要
-  `path` 和 `node`，並會因此儲存下來。
+- Body：`{"order": [{"id", "path", "node"}, ...], "node": str|null, "pinned": bool, "include_hidden": bool}`：同一個節點、同一個釘選組裡顯示的所有專案。發現的專案需要 `path` 和 `node`，並會因此儲存下來。
 - Response：同 `GET /api/projects`。清單不完整時 `400`，id 不存在時 `404`。
 
 ### `GET`、`PUT /api/projects/{id}/session-order`
 
-專案裡已儲存對話的順序，以名稱表示：`{"order": [str, ...]}`。第一次 `GET` 會依對話
-產生，最近用過的在前。
+專案裡已儲存對話的順序，以名稱表示：`{"order": [str, ...]}`。第一次 `GET` 會依對話產生，最近用過的在前。
 
 ### `PUT /api/sessions/{name}/project`
 
 把對話移到一個專案；它的生物從此在那個資料夾工作。
 
 - Body：`{"project_id": str}`。
-- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一輪結束才
-  移動時是 `202`。
+- Response：`{"pwd", "project", "pwd_change_pending", "pwd_change_error"}`；要等一輪結束才移動時是 `202`。
 
 ### `POST /api/projects`
 
 - Body：`{"path": str, "node": str|null, "name": str|null}`。
-- Response：`P`（已存）。新增已儲存的資料夾會回傳該專案（給了 `name` 就改名，
-  若被隱藏則重新顯示）。
+- Response：`P`（已存）。新增已儲存的資料夾會回傳該專案（給了 `name` 就改名，若被隱藏則重新顯示）。
 - 本機資料夾不是已存在的絕對路徑目錄時回傳 `400`。
 
 ### `PATCH /api/projects/{id}`
 
-- Body：`{"name": str|null, "pinned": bool, "hidden": bool}` 中任意欄位。只改傳入
-  的欄位；`"name": null` 恢復預設名稱。修改發現的專案會將其儲存。
+- Body：`{"name": str|null, "pinned": bool, "hidden": bool}` 中任意欄位。只改傳入的欄位；`"name": null` 恢復預設名稱。修改發現的專案會將其儲存。
 - Response：`P`。未知 id 回傳 `404`。
 
 ### `DELETE /api/projects/{id}`
@@ -671,28 +612,21 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 ### `GET /api/node`
 
-生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是
-`starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、
-`exit_code`、`left_out`（沒有重新開啟的對話）和 `next_try`（KT 何時再啟動停下的 process，
-自 1970 年起的秒數，否則為 `null`）。`busy` 的 process 沒有回應的時間比 `KT_LOOP_END_SECONDS` 還多
-10 秒時，`hangs` 為 true；頁面這時會提供重新啟動，被結束的輪次等使用者決定。兩種情況都有 `disk_full`：KT 的磁碟是否滿了、只能讀取。`WS /ws/changes` 以 `node` 這一類通知變化。
+生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、`exit_code`、`left_out`（沒有重新開啟的對話）和 `next_try`（KT 何時再啟動停下的 process，自 1970 年起的秒數，否則為 `null`）。`busy` 的 process 沒有回應的時間比 `KT_LOOP_END_SECONDS` 還多 10 秒時，`hangs` 為 true；頁面這時會提供重新啟動，被結束的輪次等使用者決定。兩種情況都有 `disk_full`：KT 的磁碟是否滿了、只能讀取。`WS /ws/changes` 以 `node` 這一類通知變化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
-立刻啟動停下的 process，或關閉它的對話並在新 process 裡開啟。兩者的回應與 `GET /api/node` 相同；生物
-在伺服器裡執行時為 `409`。
+立刻啟動停下的 process，或關閉它的對話並在新 process 裡開啟。兩者的回應與 `GET /api/node` 相同；生物在伺服器裡執行時為 `409`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
 
-讓生物接著做被中斷的輪次（其輪次狀態帶有 `"cut_off": true`）。Response：
-`{"going": bool}`，沒有這樣的輪次時為 `false`。
+讓生物接著做被中斷的輪次（其輪次狀態帶有 `"cut_off": true`）。Response：`{"going": bool}`，沒有這樣的輪次時為 `false`。
 
 `{"more": true}` 會超過結束這一輪的上限繼續做，例如外掛 `budget` 的 `cost_budget`；沒有這樣的上限時，回答與沒有可繼續的輪次時相同。
 
 ### `POST /api/sessions/{session_id}/go-on`
 
-讓對話裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off`
-其中一筆（`{id, creatures, at, crashed}`，只有執行生物的 process 結束時 `crashed` 為 `true`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
+讓對話裡被 KT 某次重新啟動中斷的生物全部接著做。Body `{"id"}`：`GET /api/sessions/open` 裡 `cut_off` 其中一筆（`{id, creatures, at, crashed}`，只有執行生物的 process 結束時 `crashed` 為 `true`）的 id。Response：`{"going": [名稱]}`，已經沒有在等的時為空。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
 
@@ -736,7 +670,7 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 ## 共生者
 
-在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gems 相同。
+在 KT 外面管理呼叫者帳號的整個 KT 的 agent，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gems 相同。
 
 | 方法與路徑 | 用途 |
 |---|---|
@@ -753,12 +687,7 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 ## Drive 記錄
 
-[Drive](../concepts/multi-agent/drive.md)的記錄。一個 *對話*
-就是一個生態瓶圖，所以 `{session_id}` 是操作所針對的 graph id。actor
-從已認證的請求推導（單租戶呼叫者是 operator 主控台；L4 使用者以自身
-身份行動，`admin` 角色授予圖權限提升）——絕不從 body 取。列表列遮蔽
-`spec`/`evidence`；detail 只回傳給被授權的呼叫者。這些 endpoint 只在目標
-生態瓶帶 Drive 執行期建構時才存在。
+[Drive](../concepts/multi-agent/drive.md)的記錄。一個 *對話*就是一個生態瓶圖，所以 `{session_id}` 是操作所針對的 graph id。actor 從已認證的請求推導（單租戶呼叫者是 operator 主控台；L4 使用者以自身身份行動，`admin` 角色授予圖權限提升）——絕不從 body 取。列表列遮蔽 `spec`/`evidence`；detail 只回傳給被授權的呼叫者。這些 endpoint 只在目標生態瓶帶 Drive 執行期建構時才存在。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
@@ -781,30 +710,15 @@ process 啟動期間，關於生物的請求會等待；process 停下時回傳 
 
 Body 與語義：
 
-- 每個變更 body 都攜帶 `expected_revision`（`progress` 例外，它僅追加）
-  和可選的 `idempotency_key`。陳舊的 revision 是 `409`；用同一個冪等鍵
-  配不同內容也是 `409`。
-- detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
-  + 衍生的 `availability`/`durability` + 按 actor 限定的
-  `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
-  提案，沒有則為 null。`goes_on_at` 是最近幾個輪沒有進展的 Drive 何時繼續，
-  沒有則為 null。`waits_for` 列出它的生物交出去、它正在等的工作，每項是
-  `{"kind", "name"}`，kind 為 `creature`、`subagent`、`tool`、`command`（沒有名稱）
-  或 `machine`（現在問不到的電腦）；沒有在等時為空。`status_change` 是 `{"what", "by", "at"}`：什麼給了
-  Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
-  `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
-- `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
-  審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
-  然後用那個 `proposal_id` 呼叫 `approve`。
-- Drive 至少一次投遞並邏輯去重；沒有恰好一次保證，一個被恢復的嘗試
-  可能浮現一個復原警告（見
-  [Drive](../concepts/multi-agent/drive.md)）。
+- 每個變更 body 都攜帶 `expected_revision`（`progress` 例外，它僅追加）和可選的 `idempotency_key`。陳舊的 revision 是 `409`；用同一個冪等鍵配不同內容也是 `409`。
+- detail／回應的格式是 service 的 `DriveView` 序列化（record + assignment
+  + 衍生的 `availability`/`durability` + 按 actor 限定的 `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態提案，沒有則為 null。`goes_on_at` 是最近幾個輪沒有進展的 Drive 何時繼續，沒有則為 null。`waits_for` 列出它的生物交出去、它正在等的工作，每項是 `{"kind", "name"}`，kind 為 `creature`、`subagent`、`tool`、`command`（沒有名稱）或 `machine`（現在問不到的電腦）；沒有在等時為空。`status_change` 是 `{"what", "by", "at"}`：什麼給了 Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、`cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
+- `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——然後用那個 `proposal_id` 呼叫 `approve`。
+- Drive 至少一次投遞並邏輯去重；沒有恰好一次保證，一個被恢復的嘗試可能浮現一個復原警告（見 [Drive](../concepts/multi-agent/drive.md)）。
 
 ### `GET /api/persistence/viewer/{session_name}/drives`
 
-一個 **已保存**（非活）對話的唯讀持久 Drive 列，直接從對話的
-Drive sidecar（`<name>.kohakutr.drives`）讀取而不恢復它。列是遮蔽的，
-且不攜帶 `allowed_actions`（檢視器是唯讀的）。紀錄檔不存在則 `404`。
+一個 **已保存**（非活）對話的唯讀持久 Drive 列，直接從對話的 Drive sidecar（`<name>.kohakutr.drives`）讀取而不恢復它。列是遮蔽的，且不攜帶 `allowed_actions`（檢視器是唯讀的）。紀錄檔不存在則 `404`。
 
 ### Drive endpoint 的狀態碼
 
@@ -825,13 +739,9 @@ Drive sidecar（`<name>.kohakutr.drives`）讀取而不恢復它。列是遮蔽�
 
 ## 檔案
 
-除 `browse` 外，這裡的每個 endpoint 都接受 query 參數 `node`：指已連線的哪一台電腦的檔案。
-不帶時是本伺服器的檔案。另一台電腦的上傳與下載會經由本伺服器串流傳輸。
+除 `browse` 外，這裡的每個 endpoint 都接受 query 參數 `node`：指已連線的哪一台電腦的檔案。不帶時是本伺服器的檔案。另一台電腦的上傳與下載會經由本伺服器串流傳輸。
 
-錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
-`exists` → `409`；`remote`（那台電腦上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；
-`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
-對帳號未開放的路徑，有些會改為回傳[登入與 token](../guides/authentication.md)中說明的 `403`。
+錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`exists` → `409`；`remote`（那台電腦上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。對帳號未開放的路徑，有些會改為回傳[登入與 token](../guides/authentication.md)中說明的 `403`。
 
 ### `GET /api/files/tree`
 
@@ -851,15 +761,13 @@ Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children"
 
 ### `GET /api/files/browse`
 
-檔案系統 UI 用的目錄瀏覽。啟用帳號時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
-`node` 指定一台已連線的電腦，列出那台電腦的資料夾，而不是這台伺服器的。
+檔案系統 UI 用的目錄瀏覽。啟用帳號時，呼叫者自己的工作資料夾排在 `roots` 的第一位。`node` 指定一台已連線的電腦，列出那台電腦的資料夾，而不是這台伺服器的。
 
 Query 參數：`path` (選用)、`node` (選用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
-在 Windows 上，`roots` 是系統已指派的磁碟機代號。不帶 `path` 時會逐一檢查每個磁碟機，最多等一秒：
-沒有媒體的磁碟機不列出，還沒回應的磁碟機照樣列出。帶 `path` 時只讀取該目錄，`roots` 沿用先前的檢查結果。
+在 Windows 上，`roots` 是系統已指派的磁碟機代號。不帶 `path` 時會逐一檢查每個磁碟機，最多等一秒：沒有媒體的磁碟機不列出，還沒回應的磁碟機照樣列出。帶 `path` 時只讀取該目錄，`roots` 沿用先前的檢查結果。
 
 ### `GET /api/files/read`
 
@@ -868,22 +776,14 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 
-提供 `session` 與 `creature` 時，讀的是該生物所指的檔案：`path` 可以相對於其工作資料夾，
-也可以是該對話的 artifact URL；也可以在工作資料夾之外，只要呼叫者能讀那裡的檔案。
-工作資料夾以外的網路共用以 `outside` 拒絕，URL 以 `invalid` 拒絕，超過 2 MB 的文字以 `too_large` 拒絕。生物只在發出請求的使用者自己的 engine 中尋找，
-檔案在執行該生物的電腦上讀取。
+提供 `session` 與 `creature` 時，讀的是該生物所指的檔案：`path` 可以相對於其工作資料夾，也可以是該對話的 artifact URL；也可以在工作資料夾之外，只要呼叫者能讀那裡的檔案。工作資料夾以外的網路共用以 `outside` 拒絕，URL 以 `invalid` 拒絕，超過 2 MB 的文字以 `too_large` 拒絕。生物只在發出請求的使用者自己的 engine 中尋找，檔案在執行該生物的電腦上讀取。
 
 ### `GET /api/files/raw`
 
-傳回檔案的原始位元組與 media type。Query 參數與錯誤同 `GET /api/files/read`，生物的檔案上限為 32 MB，
-帶 `download=true` 時沒有上限。
-回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙盒化的 `Content-Security-Policy`，
-生物的 HTML 以 `text/plain` 傳回。
+傳回檔案的原始位元組與 media type。Query 參數與錯誤同 `GET /api/files/read`，生物的檔案上限為 32 MB，帶 `download=true` 時沒有上限。回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙盒化的 `Content-Security-Policy`，生物的 HTML 以 `text/plain` 傳回。
 
-- `conversation` 與 `speaker` 指出顯示該檔案的對話和生物，檔案便在該對話所在的電腦上
-  讀取；那台電腦沒有連線時傳回 `503`，code 為 `away`。
-- `Range` 與 `If-Range` 對本伺服器和其他電腦的檔案都有效：傳回 `206` 與所要的部分，檔案沒有該部分
-  時傳回 `416`。對其他電腦的檔案一次要求多個範圍時，傳回整個檔案。檔案在傳送途中改變時，回應會中斷。
+- `conversation` 與 `speaker` 指出顯示該檔案的對話和生物，檔案便在該對話所在的電腦上讀取；那台電腦沒有連線時傳回 `503`，code 為 `away`。
+- `Range` 與 `If-Range` 對本伺服器和其他電腦的檔案都有效：傳回 `206` 與所要的部分，檔案沒有該部分時傳回 `416`。對其他電腦的檔案一次要求多個範圍時，傳回整個檔案。檔案在傳送途中改變時，回應會中斷。
 
 ### `GET /api/files/space`
 
@@ -904,11 +804,8 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 參數：`path` (必填)、`replace` (預設 `false`)。
 - Response：`{"success": true, "size"}`。
-- 帶 `session` 和 `creature` 時，檔案存進該生物的工作資料夾，在執行該生物的電腦上，大小不限：`path` 是檔名，
-  `folder` 是目錄裡的資料夾 (預設 `attachments`，`.` 是工作資料夾本身)。不會蓋掉同名檔案，回應裡的 `path`
-  是那裡的完整路徑。`folder` 在工作資料夾之外時會被拒絕。
-- 錯誤：`path` 已存在且沒有設定 `replace` → `409`。沒有大小限制；
-  磁碟寫滿時回傳 `507`，不留下任何部分檔案。
+- 帶 `session` 和 `creature` 時，檔案存進該生物的工作資料夾，在執行該生物的電腦上，大小不限：`path` 是檔名，`folder` 是目錄裡的資料夾 (預設 `attachments`，`.` 是工作資料夾本身)。不會蓋掉同名檔案，回應裡的 `path` 是那裡的完整路徑。`folder` 在工作資料夾之外時會被拒絕。
+- 錯誤：`path` 已存在且沒有設定 `replace` → `409`。沒有大小限制；磁碟寫滿時回傳 `507`，不留下任何部分檔案。
 
 ### `POST /api/files/rename`
 
@@ -931,8 +828,7 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
 
-列出生物工作資料夾中與最近一次提交不同的檔案，不論是否已暫存，也包含新檔案。
-在執行該生物的電腦上讀取；不會改動 repository，也不會執行 repository 設定裡指定的任何程式。
+列出生物工作資料夾中與最近一次提交不同的檔案，不論是否已暫存，也包含新檔案。在執行該生物的電腦上讀取；不會改動 repository，也不會執行 repository 設定裡指定的任何程式。
 
 Query 參數：`root` (選用)：`repos` 中的另一個 repository。
 
@@ -947,38 +843,28 @@ Query 參數：`root` (選用)：`repos` 中的另一個 repository。
 }
 ```
 
-- `status`：`added`、`deleted`、`modified`、`renamed` (附 `old_path`) 或 `conflicted`。
-  `kind`：`file`、`symlink` 或 `submodule`。
+- `status`：`added`、`deleted`、`modified`、`renamed` (附 `old_path`) 或 `conflicted`。`kind`：`file`、`symlink` 或 `submodule`。
 - 二進位檔與超過 5 MB 的檔案，`added` / `removed` 為 `null`。
 - `mode_changed: true`：檔案模式有變。`readable: false`：檔名不是有效文字，無法用 `diff` 查詢。
 - `repos` 也列出連結的 worktree、submodule 與巢狀 repository (`kind`：`main`、`worktree`、`submodule`、`nested`)。
-- 沒有可比較的對象時，`base` 為 `null`，`reason` 為 `not_a_repository`、`no_git`、
-  `no_working_dir`、`timeout`、`unsupported` 或 `failed`。
+- 沒有可比較的對象時，`base` 為 `null`，`reason` 為 `not_a_repository`、`no_git`、`no_working_dir`、`timeout`、`unsupported` 或 `failed`。
 - 錯誤：`root` 在工作區之外 → `400`；未知生物 → `404`。
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
 
 逐行列出單一檔案的改動。
 
-Query 參數：`path` (必填，相對於 `root`)、`old_path` (重新命名前的名稱)、`root`、
-`context` (預設 `3`：改動前後保留的未改動行數)。
+Query 參數：`path` (必填，相對於 `root`)、`old_path` (重新命名前的名稱)、`root`、`context` (預設 `3`：改動前後保留的未改動行數)。
 
-Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "binary", "truncated", "hunks"}`。
-每個 hunk 為 `{"old_start", "old_lines", "new_start", "new_lines", "header", "lines"}`，每行為
-`{"kind": "context"|"added"|"removed", "old", "new", "text"}`，其中 `old`、`new` 是行號。
-行上還可能有 `cr` (以 CRLF 結尾)、`no_newline` (檔案結尾沒有換行) 或 `cut` (超過 2000 個字元)。
-最多回傳 5000 行，`truncated` 表示有省略。沒有改動的檔案 `status` 為 `null`。`reason` 還可能是 `too_large`。
+Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "binary", "truncated", "hunks"}`。每個 hunk 為 `{"old_start", "old_lines", "new_start", "new_lines", "header", "lines"}`，每行為 `{"kind": "context"|"added"|"removed", "old", "new", "text"}`，其中 `old`、`new` 是行號。行上還可能有 `cr` (以 CRLF 結尾)、`no_newline` (檔案結尾沒有換行) 或 `cut` (超過 2000 個字元)。最多回傳 5000 行，`truncated` 表示有省略。沒有改動的檔案 `status` 為 `null`。`reason` 還可能是 `too_large`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
 
 復原生物用檔案工具改過的行，或再做一次。生物執行中才能用，在它所在的電腦上進行；生物在下一次輸入時得知。
 
-Body：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具結果的 `change` 欄位，舊的在前；每個可帶 `only`，
-也就是要處理的位置編號 (新檔案是位置 `0`；要再做一次時，`made` 需要它的 `text`)。`texts` 是開著但未存檔的檔案內容，以路徑為鍵。
+Body：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具結果的 `change` 欄位，舊的在前；每個可帶 `only`，也就是要處理的位置編號 (新檔案是位置 `0`；要再做一次時，`made` 需要它的 `text`)。`texts` 是開著但未存檔的檔案內容，以路徑為鍵。
 
-Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。
-`texts` 是復原後的未存檔內容。`reason` 為 `changed` (那幾行已經不一樣)、`unclear` (同樣的行出現多次)、`unsaved`、`missing`、
-`exists`、`denied` 或 `lost` (改動沒有保存)。
+Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。`texts` 是復原後的未存檔內容。`reason` 為 `changed` (那幾行已經不一樣)、`unclear` (同樣的行出現多次)、`unsaved`、`missing`、`exists`、`denied` 或 `lost` (改動沒有保存)。
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
 
@@ -1124,46 +1010,33 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/prices`
 
 - Query：`model`，選擇器（`provider/preset@variation`）或模型 id。
-- Response：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price`
-  是每百萬 token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。`own` 表示價格是使用者填的。
-  `long` 是輸入超過 `long_above` 個 token 的請求單價。`subscription` 表示由固定方案支付。
-  `source` 是價目頁，`read_on` 是讀取日期。
+- Response：`{model, provider, subscription, price, own, long, long_above, source, read_on}`。`price` 是每百萬 token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。`own` 表示價格是使用者填的。`long` 是輸入超過 `long_above` 個 token 的請求單價。`subscription` 表示由固定方案支付。`source` 是價目頁，`read_on` 是讀取日期。
 
 ### 工具與外掛預設值
 
 #### `GET /api/settings/spawn`、`PUT /api/settings/spawn`
 
-整個 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要變更
-的值；`null` 恢復預設。變更立刻對執行中的生物生效。設有管理 token 時，`PUT` 需要它。
+整個 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要變更的值；`null` 恢復預設。變更立刻對執行中的生物生效。設有管理 token 時，`PUT` 需要它。
 
 #### `GET /api/settings/attention`、`PUT /api/settings/attention`
 
-整個 KT 裡[頻道訊息什麼時候讀](configuration.md#頻道訊息什麼時候讀)：
-`{"mode", "quiet_seconds", "messages", "pause_seconds", "active_turns"}`。body 放要改的值，
-`null` 回到預設。設了管理 token 時，`PUT` 需要它。
+整個 KT 裡[頻道訊息什麼時候讀](configuration.md#頻道訊息什麼時候讀)：`{"mode", "quiet_seconds", "messages", "pause_seconds", "active_turns"}`。body 放要改的值，`null` 回到預設。設了管理 token 時，`PUT` 需要它。
 
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 
-[生物在哪裡執行](configuration.md#節點-process-nodejson)：`{"process": "same" | "separate",
-"idle_minutes", "can_separate", "from_environment"}`。`from_environment` 是優先於設定的 `KT_NODE_PROCESS`
-的值，沒有則為 `null`。`PUT` 的 body 放要變更的值：`process` 或
-`idle_minutes`；`null` 恢復預設。下次啟動伺服器時生效。
-設有管理 token 時，`PUT` 需要它。
+[生物在哪裡執行](configuration.md#節點-process-nodejson)：`{"process": "same" | "separate", "idle_minutes", "can_separate", "from_environment"}`。`from_environment` 是優先於設定的 `KT_NODE_PROCESS` 的值，沒有則為 `null`。`PUT` 的 body 放要變更的值：`process` 或 `idle_minutes`；`null` 恢復預設。下次啟動伺服器時生效。設有管理 token 時，`PUT` 需要它。
 
 #### `GET /api/settings/logs`、`PUT /api/settings/logs`
 
-KT 幾天後刪除[自己的 log](configuration.md#記錄檔-logsjson)：`{"keep_days": 30}`，`0` 表示不刪。
-`PUT` 的 body 裡 `null` 恢復預設；不是 0 以上的整數則回 `400`。設有管理 token 時，`PUT` 需要它。
+KT 幾天後刪除[自己的 log](configuration.md#記錄檔-logsjson)：`{"keep_days": 30}`，`0` 表示不刪。`PUT` 的 body 裡 `null` 恢復預設；不是 0 以上的整數則回 `400`。設有管理 token 時，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 
-傳回 `{"modules": [...]}`。每項包含 `type`、`name`、`description`、`schema`、
-`options` 和 `enabled`；選項合併內建值與已儲存的預設值，不改變任何對話。
+傳回 `{"modules": [...]}`。每項包含 `type`、`name`、`description`、`schema`、`options` 和 `enabled`；選項合併內建值與已儲存的預設值，不改變任何對話。
 
 #### `PUT /api/settings/module-defaults/{module_type}/{name}`
 
-更新單一元件的預設值。`module_type` 為 `tool`、`native_tool` 或 `plugin`。
-以下請求內容適用於 `plugin/budget`：
+更新單一元件的預設值。`module_type` 為 `tool`、`native_tool` 或 `plugin`。以下請求內容適用於 `plugin/budget`：
 
 ```json
 {"values": {"walltime_budget": {"hard": 300}}, "enabled": false}
@@ -1174,9 +1047,7 @@ KT 幾天後刪除[自己的 log](configuration.md#記錄檔-logsjson)：`{"keep
 - 預設值只用於新建 Studio 對話；生物明確設定優先，既有對話不變。
 - 啟用管理員驗證時，需要 `X-Admin-Token` 請求標頭。
 
-傳回 `{"options": {...}, "enabled": true | false | null}`。無效選項在儲存前拒絕。
-錯誤：`400` 選項無效或元件不支援開關；`401` 管理員 token 缺少或無效；
-`404` 元件不存在；`409` 儲存衝突，可重試；`422` 請求內容格式錯誤。
+傳回 `{"options": {...}, "enabled": true | false | null}`。無效選項在儲存前拒絕。錯誤：`400` 選項無效或元件不支援開關；`401` 管理員 token 缺少或無效；`404` 元件不存在；`409` 儲存衝突，可重試；`422` 請求內容格式錯誤。
 
 ### UI prefs
 
@@ -1193,14 +1064,11 @@ KT 幾天後刪除[自己的 log](configuration.md#記錄檔-logsjson)：`{"keep
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。這條和下面的 route 都接受 `node`，
-即一台已連線電腦的名稱，指的就是那台電腦的伺服器。
+`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。這條和下面的 route 都接受 `node`，即一台已連線電腦的名稱，指的就是那台電腦的伺服器。
 
 #### `POST /api/settings/mcp/read`
 
-讀懂伺服器的 README 給其他程式的內容。body 為 `{"text"}`；response 為
-`{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`，`blanks` 是留給使用者填的地方。
-不會儲存任何東西。文字裡沒有伺服器時回傳 400。
+讀懂伺服器的 README 給其他程式的內容。body 為 `{"text"}`；response 為 `{"servers": [...], "blanks": [{"server", "field", "key", "value"}]}`，`blanks` 是留給使用者填的地方。不會儲存任何東西。文字裡沒有伺服器時回傳 400。
 
 #### `POST /api/settings/mcp`
 
@@ -1221,12 +1089,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### Drive 執行期
 
-經 Studio 設定門面的、節點定向的 [Drive](../concepts/multi-agent/drive.md)
-設定（絕不是裸檔案編輯）。每個 endpoint 取一個可選的 `?node=<id>` query 參數
-（省略 / `_host` = host 自己的 config home；一個已連線的 worker id route
-到那個 worker 的設定轉接器）。讀取是開放的；**儲存與套用都需要 admin**，
-且是刻意分離的操作。見
-[`drive-settings.yaml` schema](configuration.md#drive-設定-drive-settingsyaml)。
+透過 Studio 設定介面、按節點的 [Drive](../concepts/multi-agent/drive.md) 設定（絕不是直接改檔案）。每個 endpoint 取一個可選的 `?node=<id>` query 參數（省略 / `_host` = host 自己的 config home；一個已連線的 worker id route 到那個 worker 的設定轉接器）。讀取是開放的；**儲存與套用都需要 admin**，且是刻意分離的操作。見 [`drive-settings.yaml` schema](configuration.md#drive-設定-drive-settingsyaml)。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
@@ -1237,22 +1100,15 @@ Response：`{"status": "removed", "name"}`。
 | `PUT /api/settings/drives` | 持久化已校驗設定。Admin。Body `{settings, expected_revision}`；陳舊的 `expected_revision` 是 `409`。 |
 | `POST /api/settings/drives/apply` | 把已持久化設定套用到活執行期。Admin。 |
 
-- **儲存 ≠ 套用。** `PUT` 只寫檔案（樂觀並行檢查）。`POST .../apply`
-  回傳
-  `{"result": "applied_live" | "restart_required" | "rejected", "desired_revision", "running_revision", "warnings"}`，
-  所以 UI 絕不會聲稱一個已儲存檔案正在執行。
-- 註冊項目錄 DTO（在 status 載荷裡）攜帶 `option_schema` /
-  `option_defaults` / `prompt_preview` 供設定編輯器使用。
-- 可用性是節點特定的，因為套件安裝是節點特定的；一次設定變更是
-  operator / admin 的控制平面操作，不是普通的 Drive 權限。
+- **儲存 ≠ 套用。** `PUT` 只寫檔案（樂觀並行檢查）。`POST .../apply` 回傳 `{"result": "applied_live" | "restart_required" | "rejected", "desired_revision", "running_revision", "warnings"}`，所以 UI 絕不會聲稱一個已儲存檔案正在執行。
+- 註冊項目錄 DTO（在 status 載荷裡）攜帶 `option_schema` / `option_defaults` / `prompt_preview` 供設定編輯器使用。
+- 可用性是節點特定的，因為套件安裝是節點特定的；一次設定變更是 operator / admin 的控制平面操作，不是普通的 Drive 權限。
 
 ---
 
 ## 其他 route
 
-[HTTP route](http-routes.md) 列出每個 route 與它的欄位：目錄、套件與 Studio、查看存下的對話、帳號、從其他裝置使用、
-電腦、更新、健康狀態。用途寫在指南裡：[Studio](../guides/studio.md)、[套件](../guides/packages.md)、
-[登入與 token](../guides/authentication.md)、[使用多台電腦](../guides/laboratory.md)、[UI 擴充](../guides/ui-extensions.md)。
+[HTTP route](http-routes.md) 列出每個 route 與它的欄位：目錄、套件與 Studio、查看存下的對話、帳號、從其他裝置使用、電腦、更新、健康狀態。用途寫在指南裡：[Studio](../guides/studio.md)、[套件](../guides/packages.md)、[登入與 token](../guides/authentication.md)、[使用多台電腦](../guides/laboratory.md)、[UI 擴充](../guides/ui-extensions.md)。
 
 - 屬於另一台電腦的請求，用 `on_node` 或 `node` 指定那台電腦。
 - 有些 route 在第二個位址上有同樣的回答。新的 client 請用第一個：
@@ -1273,51 +1129,34 @@ Response：`{"status": "removed", "name"}`。
 
 ## WebSocket endpoint
 
-訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的電腦離線了；原因為 `team changed` 時，表示對話在另一台電腦上多了或少了生物。
-不能附上標頭的 client 先取得票券：`POST /api/auth/socket-ticket`，內容是 `{"path": "/ws/..."}`，再用
-`?kt_ticket=<ticket>` 打開 socket。見[登入與 token](../guides/authentication.md)。
+訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的電腦離線了；原因為 `team changed` 時，表示對話在另一台電腦上多了或少了生物。不能附上標頭的 client 先取得票券：`POST /api/auth/socket-ticket`，內容是 `{"path": "/ws/..."}`，再用 `?kt_ticket=<ticket>` 打開 socket。見[登入與 token](../guides/authentication.md)。
 
 ### `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat`
 
-和一隻生物說話，並看到它整張關係圖在做什麼。伺服器的每個訊框都帶有 `source`（這個訊框關於哪隻生物的名稱）與 `ts`。一條
-連線就足以涵蓋對話裡的所有生物：client 訊框裡的 `target` 指定另一隻。
+和一隻生物說話，並看到它整張關係圖在做什麼。伺服器的每個訊框都帶有 `source`（這個訊框關於哪隻生物的名稱）與 `ts`。一條連線就足以涵蓋對話裡的所有生物：client 訊框裡的 `target` 指定另一隻。
 
 client 送出：
 
-- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：訊息或 slash 指令。`event_id`
-  是你自己給它的 id，每則訊息都用新的。如果連線在你收到對應的 `user_input` 之前中斷，就用同一個 id 再送一次：同一個 id，生物
-  只會收下一次。Slash 指令以 `language` 的語言回答，與 [`SlashCommand`](#slashcommand) 相同。
-- `{"type": "input_edit", "event_id", "content"}` 與 `{"type": "input_cancel", "event_id"}`：修改或收回還在等待的
-  訊息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
-- `{"type": "input_send", "event_id"}`：送出等待清單裡帶有 `unsent: true` 的訊息。KT 在它被處理之前就停止了。
-  `input_cancel` 會收回它。
+- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：訊息或 slash 指令。`event_id` 是你自己給它的 id，每則訊息都用新的。如果連線在你收到對應的 `user_input` 之前中斷，就用同一個 id 再送一次：同一個 id，生物只會收下一次。Slash 指令以 `language` 的語言回答，與 [`SlashCommand`](#slashcommand) 相同。
+- `{"type": "input_edit", "event_id", "content"}` 與 `{"type": "input_cancel", "event_id"}`：修改或收回還在等待的訊息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
+- `{"type": "input_send", "event_id"}`：送出等待清單裡帶有 `unsent: true` 的訊息。KT 在它被處理之前就停止了。`input_cancel` 會收回它。
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`，`status` 為 `accepted`、`superseded`（已在別處回答）或 `unknown`（已經沒有人在等這個回答）。
-- `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 與 `inline_ui_state`：client 能畫哪些
-  [小工具](../guides/chat-widgets.md)，以及裡面發生的事。帶著你自己取的 `confirm` 時，`widget_msg` 不管來幾次都只算一次，
-  而且每一則都會得到帶著同一個 `confirm` 與 `status` 的 `widget_ack`。
+- `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 與 `inline_ui_state`：client 能畫哪些[小工具](../guides/chat-widgets.md)，以及裡面發生的事。帶著你自己取的 `confirm` 時，`widget_msg` 不管來幾次都只算一次，而且每一則都會得到帶著同一個 `confirm` 與 `status` 的 `widget_ack`。
 - `{"type": "ping"}`：回答是 `{"type": "pong"}`。手機斷線一陣子之後，留著的連線可能已經傳不了任何東西，這樣就能發現。
 
-連線會在你已經接上生物之後才打開：這時再讀取歷史，兩者之間就不會漏掉任何東西。如果某台電腦三秒沒有回應，連線會先打開，之後才送來
-`{"type": "attached"}`：收到時再讀一次歷史。
+連線會在你已經接上生物之後才打開：這時再讀取歷史，兩者之間就不會漏掉任何東西。如果某台電腦三秒沒有回應，連線會先打開，之後才送來 `{"type": "attached"}`：收到時再讀一次歷史。
 
-加上 `?groups=1` 時，同時準備好的訊框會合成一則訊息 `{"type": "frames", "frames": [...]}`，順序不變；只有一個訊框時就照原樣送來。
-不加的話，每個訊框各是一則訊息。有好幾隻生物同時在寫時請加上：client 處理每則訊息都要花時間。
+加上 `?groups=1` 時，同時準備好的訊框會合成一則訊息 `{"type": "frames", "frames": [...]}`，順序不變；只有一個訊框時就照原樣送來。不加的話，每個訊框各是一則訊息。有好幾隻生物同時在寫時請加上：client 處理每則訊息都要花時間。
 
 伺服器送出：
 
-- 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、context
-  大小、token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、
-  `sound`、`video`（收不收得到聲音、影片本身）、`frames`（收不收得到影片擷取的圖片）、`converts`（能不能打開各種錄音與影片；不能時，`formats` 和 `played_bytes` 是 WAV 和 MP3 以外原樣送出的聲音格式與大小上限，`converter_mb` 是為其餘格式要下載多少，沒有可下載的就是 0）、
-  `whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
+- 首先是頻道裡已有的訊息（`history: true`），接著每隻生物各一個 `activity_type: "session_info"` 的 `activity`：模型、context 大小、token、`capabilities`、正在等待的內容，以及 `given`：模型會收到檔案的哪些部分，即 `pictures`（看不看得到圖片）、`sound`、`video`（收不收得到聲音、影片本身）、`frames`（收不收得到影片擷取的圖片）、`converts`（能不能打開各種錄音與影片；不能時，`formats` 和 `played_bytes` 是 WAV 和 MP3 以外原樣送出的聲音格式與大小上限，`converter_mb` 是為其餘格式要下載多少，沒有可下載的就是 0）、`whole_text`、`lines`、`line_chars`（文字在這麼多位元組、行數、每行字元以內給全文）和 `read_bytes`（超過就只告訴它位置）。
 - `user_input`：一則訊息，也包含其他 client 送的。`input_queued`：它在等執行中的這一輪。`input_waits`：它在等離線的電腦。
 - `processing_start`、`text`（回答的一段：最先的幾個字立刻送來，之後是模型在大約 50 毫秒內寫的）、`processing_end`、`idle`。
 - `activity`：工具呼叫、結果、token 等；見[事件型別](#事件型別)。
-- `tool_args_progress`：模型還在寫的工具呼叫：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`
-  （要修改的那一顆）和 `text`，即第 `part` 段，接在前面各段之後；第 0 段表示文字重新開始。`whole: true` 時 `text` 是到目前為止的
-  全部，給較晚連上的 client。這些訊框不會保存。
+- `tool_args_progress`：模型還在寫的工具呼叫：`index`、`name`、`chars`。`canvas` 另有 `draft`：`kind`、`title`、`pearl`（要修改的那一顆）和 `text`，即第 `part` 段，接在前面各段之後；第 0 段表示文字重新開始。`whole: true` 時 `text` 是到目前為止的全部，給較晚連上的 client。這些訊框不會保存。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
-- `widget`、`widget_state`、`widget_close`、`widget_ack`、`ui_supersede`、`pearl_version`：介面與
-  [珍珠](#珍珠生物做出來的東西帶版本)。
+- `widget`、`widget_state`、`widget_close`、`widget_ack`、`ui_supersede`、`pearl_version`：介面與[珍珠](#珍珠生物做出來的東西帶版本)。
 - `error`：`content` 說明哪裡不對。
 
 client 離開後，這一輪會繼續。
@@ -1331,28 +1170,23 @@ client 離開後，這一輪會繼續。
 
 ### `WS /ws/programs/{program}/sign-in`
 
-在手機的 KT App 裡，用於 `claude-code` 和 `agy`：程式本身要求登入的終端機。訊框和生物的終端機相同，
-最後是 `{"type": "ended", "code"}`，帶程式的結束代碼：登入成功是 0。client 離開後程式會繼續等 30 分鐘，
-下一個 client 會再看到同一個問題。KT 不保存輸入的任何內容。
+在手機的 KT App 裡，用於 `claude-code` 和 `agy`：程式本身要求登入的終端機。訊框和生物的終端機相同，最後是 `{"type": "ended", "code"}`，帶程式的結束代碼：登入成功是 0。client 離開後程式會繼續等 30 分鐘，下一個 client 會再看到同一個問題。KT 不保存輸入的任何內容。
 
 ### `WS /ws/sessions/{session_id}/observer`
 
-只有對話的頻道訊息：`{"type": "channel_message", "頻道", "sender", "sender_id", "content", "message_id",
-"timestamp"}`。名稱可能重複，`sender_id` 不會。
+只有對話的頻道訊息：`{"type": "channel_message", "頻道", "sender", "sender_id", "content", "message_id", "timestamp"}`。名稱可能重複，`sender_id` 不會。
 
 ### `WS /ws/sessions/{session_name}/events`
 
-執行中對話的事件，和保存的內容相同。查詢參數：`agent`。第一個訊框是 `{"type": "subscribed"}`，接著是
-`{"type": "event", "key", "event"}`。不在這個伺服器上執行的對話會收到 `reason: "not_live"` 的 `error`。
+執行中對話的事件，和保存的內容相同。查詢參數：`agent`。第一個訊框是 `{"type": "subscribed"}`，接著是 `{"type": "event", "key", "event"}`。不在這個伺服器上執行的對話會收到 `reason: "not_live"` 的 `error`。
 
 ### `WS /ws/runtime/graph`
 
-所有執行中的關係圖：`subscribed`、和 `GET /api/runtime/graph` 相同的 `snapshot`，接著是每一次變化（`graph_id`、
-`creature_id`、`channel`、`payload`、`version`），以及每則帶有 `content_preview` 的 `channel_message`。
+所有執行中的關係圖：`subscribed`、和 `GET /api/runtime/graph` 相同的 `snapshot`，接著是每一次變化（`graph_id`、`creature_id`、`channel`、`payload`、`version`），以及每則帶有 `content_preview` 的 `channel_message`。
 
 ### `WS /ws/files/{agent_id}`
 
-對代理工作資料夾做檔案變動監看。
+對 agent 工作資料夾做檔案變動監看。
 
 送出：
 
@@ -1362,28 +1196,18 @@ client 離開後，這一輪會繼續。
 
 ### `WS /ws/changes`
 
-告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般 route，不必輪詢。不傳送內容，只有每個清單的戳記；連線中斷後，
-戳記與先前相同的清單不必重新讀取。
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般 route，不必輪詢。不傳送內容，只有每個清單的戳記；連線中斷後，戳記與先前相同的清單不必重新讀取。
 
-- 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
-  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`modules:<session>/<creature>`（它的工具和外掛、設定，以及現在能做什麼）、`triggers:<session>/<creature>`、`memory:<session>/<creature>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定，包含金鑰和服務的登入）、`accounts`（呼叫者看得到的帳號、邀請和登入）、`audit`、`returns`（其他電腦上沒能恢復的對話）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存對話的內容，不含最後使用時間）、`pearls`（所有已儲存對話的珍珠）、`node`、`nodes`、`remote_access`、`joining`（包含被封鎖的電腦）、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）、`held`（在這裡等著不在的電腦的訊息和回答）。未知的 kind 不會出現在回應中。
-- 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。每 4 到 16 秒讀取其來源有變化的清單，大約每分鐘讀取全部一次；使用者能設定的（`modules`、`triggers`、`memory`、`accounts`、`audit`、`settings`、`packages`、`prefs`、`joining`、`projects`、`session:<id>`）在會改變東西的請求完成時就讀取，前五個除此之外大約一分鐘讀一次；對話開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台電腦上的
-  輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
+- 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有 `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、`session:<id>`、`drives:<id>`、`drive:<session>/<drive>`、`guests:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`modules:<session>/<creature>`（它的工具和外掛、設定，以及現在能做什麼）、`triggers:<session>/<creature>`、`memory:<session>/<creature>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定，包含金鑰和服務的登入）、`accounts`（呼叫者看得到的帳號、邀請和登入）、`audit`、`returns`（其他電腦上沒能恢復的對話）、`packages`（已安裝的套件）、`saved_sessions`（清單中已儲存對話的內容，不含最後使用時間）、`pearls`（所有已儲存對話的珍珠）、`node`、`nodes`、`remote_access`、`joining`（包含被封鎖的電腦）、`gems`、`symbionts`、`gem:<id>` 和 `symbiont:<id>`（該頁面所顯示的內容）、`held`（在這裡等著不在的電腦的訊息和回答）。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds, stamps}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送 `{type: "changed", kinds, stamps}`（`stamps`：`{kind: 文字}`）；20 秒沒有其他訊框時傳送 `{type: "alive"}`。每 4 到 16 秒讀取其來源有變化的清單，大約每分鐘讀取全部一次；使用者能設定的（`modules`、`triggers`、`memory`、`accounts`、`audit`、`settings`、`packages`、`prefs`、`joining`、`projects`、`session:<id>`）在會改變東西的請求完成時就讀取，前五個除此之外大約一分鐘讀一次；對話開始、結束或成員改變時，也會讀取 `projects` 和 `saved_sessions`；任何一台電腦上的輪次開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions` 和 `session:<id>`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各 route 相同。
 
 ### `WS /ws/page`
 
 打開著的頁面告訴該帳號的管理者（Gems、外面的 agent）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
 
-- 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
-  `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步
-  `{type: "guide", guide, at, ended}`（`ended` 為空、`done` 或 `closed`）；連結 `/?open=PLACE&point=ID` 的指引用
-  `{type: "take", guide}` 取得。
-- 送出：`{type: "look", ask}` 詢問畫面上有哪些有名稱的控制項；`{type: "point", ask?, guide, steps, lesson}`，步驟為
-  `{control, text, done, unless?}`。回應 `take` 時沒有 `ask`；指引已不存在時沒有步驟。
-  `lesson` 是 KT 自己的示範的 id，文字由頁面自己提供；不是示範時為空字串。
+- 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；`{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步 `{type: "guide", guide, at, ended}`（`ended` 為空、`done` 或 `closed`）；連結 `/?open=PLACE&point=ID` 的指引用 `{type: "take", guide}` 取得。
+- 送出：`{type: "look", ask}` 詢問畫面上有哪些有名稱的控制項；`{type: "point", ask?, guide, steps, lesson}`，步驟為 `{control, text, done, unless?}`。回應 `take` 時沒有 `ask`；指引已不存在時沒有步驟。`lesson` 是 KT 自己的示範的 id，文字由頁面自己提供；不是示範時為空字串。
 
 ### `WS /ws/logs`
 
@@ -1399,8 +1223,7 @@ client 離開後，這一輪會繼續。
 
 ### `WS /ws/daemon/logs`
 
-背景伺服器的 log，和 `kt serve logs --follow` 顯示的相同：`{"line"}`。查詢參數：`lines`（500，最多 5000）、`follow`
-（true）、`level`（`INFO`）。有帳號時只有管理員能用。
+背景伺服器的 log，和 `kt serve logs --follow` 顯示的相同：`{"line"}`。查詢參數：`lines`（500，最多 5000）、`follow`（true）、`level`（`INFO`）。有帳號時只有管理員能用。
 
 ### `WS /ws/app/update`
 
@@ -1581,15 +1404,9 @@ Request / response 用到的 Pydantic 模型。
 | `type` | `"file"` | 是 |
 | `file` | FilePayload | 是 |
 
-`mime` 是 `application/vnd.kt.pointing+json` 的檔案，表示使用者在畫布上指著的地方。它的 `content` 是 JSON 物件
-`{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`；
-`place` 的欄位都可以省略，`box` 是占寬和高的比例（0 到 1），以 `of` 指的東西（`page`、`canvas`、`img` 或 `video`）為準。
+`mime` 是 `application/vnd.kt.pointing+json` 的檔案，表示使用者在畫布上指著的地方。它的 `content` 是 JSON 物件 `{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`；`place` 的欄位都可以省略，`box` 是占寬和高的比例（0 到 1），以 `of` 指的東西（`page`、`canvas`、`img` 或 `video`）為準。
 
-同一種 part 放在訊息的最前面，就表示這則訊息在回覆對話裡的哪一則：
-`{"target": "message", "by": "creature"|"user", "turn", "text", "chosen", "name", "files", "tools", "after"}`。
-`text` 是那則訊息的開頭（160 個字元就夠），有 `chosen: true` 時則是被選起來的那一段。
-除了 `target` 和 `by` 都可以省略：`name` 是寫那則訊息的另一個人，`files` 和 `tools` 是沒有文字的訊息裡有什麼，
-`after` 是它前面那則使用者訊息的開頭。模型只會讀到用這些寫成的一行。
+同一種 part 放在訊息的最前面，就表示這則訊息在回覆對話裡的哪一則：`{"target": "message", "by": "creature"|"user", "turn", "text", "chosen", "name", "files", "tools", "after"}`。`text` 是那則訊息的開頭（160 個字元就夠），有 `chosen: true` 時則是被選起來的那一段。除了 `target` 和 `by` 都可以省略：`name` 是寫那則訊息的另一個人，`files` 和 `tools` 是沒有文字的訊息裡有什麼，`after` 是它前面那則使用者訊息的開頭。模型只會讀到用這些寫成的一行。
 
 ### `ScratchpadPatch`
 
@@ -1686,7 +1503,7 @@ Request / response 用到的 Pydantic 模型。
 
 ## 事件型別
 
-事件會持久化到 `SessionStore`，並透過 WebSocket 串流。每個事件都帶 `type`、`source` (來源代理/生物名稱)、`ts` (Unix 秒)。
+事件會持久化到 `SessionStore`，並透過 WebSocket 串流。每個事件都帶 `type`、`source` (來源 agent/生物名稱)、`ts` (Unix 秒)。
 
 - `text`：串流文字 chunk。
   - `content: str`。

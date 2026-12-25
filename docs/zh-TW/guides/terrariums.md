@@ -184,7 +184,7 @@ kt ui @kt-biome/terrariums/swe_team
 
 配方裡的 `root:` 讓一隻生物成為[特權生物](../concepts/glossary.md#privileged-node--特權節點)。它也在團隊裡，但是：
 
-- 聽圖裡所有頻道。
+- 自動收聽圖裡的每一條頻道。
 - 收 `report_to_root` 的話，其他生物都能在那裡回報。
 - 能在圖裡所有頻道講話，不用寫 `can_send`。特權生物都這樣。
 - 能用[群組工具](../concepts/glossary.md#group-tools--群組工具)管整張圖。其他成員有同樣工具，只能用在自己團隊。

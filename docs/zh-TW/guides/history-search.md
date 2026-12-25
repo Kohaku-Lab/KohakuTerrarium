@@ -21,7 +21,7 @@ tags:
 |---|---|---|---|
 | 搜尋存下的對話 | **歷史** → **檢視** → **搜尋** | | `kt search <session> <query>` |
 | 建依意思搜尋用的索引 | **歷史** → **檢視** → **搜尋** → **建立向量索引** | | `kt embedding <session>` |
-| 選生物用的嵌入模型 | **Studio** → 該生物 → **記得什麼** → **歷史搜尋 / 向量索引** | | 生物設定的 `history.embedding` |
+| 選生物用的嵌入模型 | **Studio** → 該生物 → **更多設定** → **找以前說過的話** | | 生物設定的 `history.embedding` |
 | 讓生物自己搜 | 直接請它找；它的工具是 `search_history` | 相同 | |
 
 <a id="哪些內容可搜尋"></a>
@@ -54,10 +54,8 @@ tags:
 
 可用的簡短模型名稱如下。供應商沒有的名稱會出錯：
 
-- `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、
-  `@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
-- `sentence-transformer`：`@tiny`、`@small`、`@base`（沒有選擇時用它）、`@nomic`、`@gemma`、
-  `@multilingual`（70 多種語言）。
+- `model2vec`：`@tiny`（約 2 MB）、`@base`（8 MB）、`@retrieval`（為搜尋而做）、`@best`、`@multilingual`（101 種語言）、`@multilingual-best`（51 種語言，沒有選擇時用它）、`@science`（論文）。
+- `sentence-transformer`：`@tiny`、`@small`、`@base`（沒有選擇時用它）、`@nomic`、`@gemma`、`@multilingual`（70 多種語言）。
 - `api`：服務自己的模型名稱；沒有選擇時用 `text-embedding-3-small`。
 
 也可以寫 Hugging Face 上的模型路徑。

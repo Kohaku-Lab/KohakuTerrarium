@@ -307,8 +307,7 @@ print(await pipeline("Write a haiku about coding."))
 - pipeline 是短命的（跟一個請求一樣長，不常駐）。
 - 你要原生 Python 控制流（`for`、`if`、`try`、`gather`）。
 
-兩者可以混搭：`step()` 用的是執行中生態瓶裡的生物；給 `agent()` /
-`factory()` 傳 `engine=`，它們的生物就會加進同一個引擎。
+兩者可以混搭：`step()` 用的是執行中生態瓶裡的生物；給 `agent()` / `factory()` 傳 `engine=`，它們的生物就會加進同一個引擎。
 
 ## 疑難排解
 

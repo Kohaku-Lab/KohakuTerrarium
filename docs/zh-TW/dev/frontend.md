@@ -12,7 +12,7 @@ Vue 3 網頁介面的開發者參考。包含元件樹、store 設計、WebSocke
 
 ## 開發迴圈
 
-原始碼在 `src/kohakuterrarium-frontend/`。build 完的輸出會落到 `src/kohakuterrarium/web_dist/` (在 `vite.config.js:48` 設定)，然後 `api/app.py` 與 `serving/web.py` 的 FastAPI app 會把它當靜態檔案讀出來。
+原始碼在 `src/kohakuterrarium-frontend/`。build 完的輸出會落到 `src/kohakuterrarium/web_dist/` (在 `vite.config.js` 設定)，然後 `api/app.py` 與 `serving/web.py` 的 FastAPI app 會把它當靜態檔案讀出來。
 
 ```bash
 # Dev server (hot reload，透過 proxy 指到 Python API)
@@ -29,7 +29,7 @@ npm run format --prefix src/kohakuterrarium-frontend
 npm run test   --prefix src/kohakuterrarium-frontend
 ```
 
-要發布 KT 時，先跑 `npm run build` 把 `web_dist/` 填好，再 `pip install -e .` 或打包。Python 端會把 build 好的 bundle 當成套件的一部分一起發出去。
+要發布 KT 時，先跑 `npm run build` 把 `web_dist/` 填好，再 `pip install -e .` 或打包。build 好的 bundle 會跟著 Python 套件一起發布。
 
 ## 技術堆疊
 
@@ -39,7 +39,7 @@ npm run test   --prefix src/kohakuterrarium-frontend
 - **Element Plus 2.11** 提供 dialog、dropdown、select、tooltip
 - **Monaco Editor** 用來編程式碼
 - **Vditor** 用來編 markdown
-- **xterm.js** 撐終端機
+- **xterm.js** 做終端機
 - **highlight.js** 給 canvas code viewer
 
 ## 目錄結構
@@ -73,20 +73,17 @@ src/kohakuterrarium-frontend/src/
 
 ## 對話的版面
 
-`features/session/SessionShellV2.vue` 畫出對話的六個頁面。`features/session/model/registry.js` 記錄每個部分由哪個元件
-負責，元件在第一次使用時才載入：
+`features/session/SessionShellV2.vue` 畫出對話的六個頁面。`features/session/model/registry.js` 記錄每個部分由哪個元件負責，元件在第一次使用時才載入：
 
 - `TABS`：對話的一整頁。
 - `WIDGETS`：工具列的視窗，浮在聊天上；釘住後放在側邊檢視。
 - `SIDES`：聊天旁邊的檢視。
 
-`provideSessionV2` 把對話的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
-小工具或側邊檢視的函式。
+`provideSessionV2` 把對話的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開小工具或側邊檢視的函式。
 
 ## 對話欄只有一個元件
 
-所有顯示對話的地方都用 `features/chat/column/ChatTranscript.vue` 畫訊息，旁邊的 `useConversation.js` 負責載入訊息、較早的頁面和紀錄的
-細節。訊息的顯示、載入或捲動要修，只在這裡修一次。
+所有顯示對話的地方都用 `features/chat/column/ChatTranscript.vue` 畫訊息，旁邊的 `useConversation.js` 負責載入訊息、較早的頁面和紀錄的細節。訊息的顯示、載入或捲動要修，只在這裡修一次。
 
 | 部分 | 用途 |
 | --- | --- |
@@ -94,56 +91,42 @@ src/kohakuterrarium-frontend/src/
 | `SavedConversation.vue` | 歷史裡的對話，只能閱讀，桌面和手機共用。圖片、改動和珍珠由 `features/history/viewer/saved/` 找出來 |
 | `features/session/side/ConversationPeekSide.vue` | 在聊天旁邊看另一段對話 |
 
-`features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入
-`draw(row, message, context)`，不加開關。對話的輸入框是 `features/chat/composer/ChatComposer.vue`。
+`features/chat/transcript/` 決定掛載哪些列、怎麼跟著結尾、讀到哪裡，以及怎麼載入較早的訊息。某一處的列需要不同的樣子時，傳入 `draw(row, message, context)`，不加開關。對話的輸入框是 `features/chat/composer/ChatComposer.vue`。
 
-對話持續幾個小時時，頁面只留最新的一段（`features/chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在
-那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
+對話持續幾個小時時，頁面只留最新的一段（`features/chat/store/history/held.js`），往上捲動時再把前面的讀回來。讀者停在結尾上方，或離開時停在那裡，就什麼都不會放掉。所以 `messagesByTab` 不一定是整段對話，要整段就問伺服器。
 
-一輪改了哪些檔案，在每個地方都是同一張卡片 `features/chat/changes/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`
-（圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列
-（`session/command_answers.py`），重新載入和已儲存的對話都看得到。它同時送給所有開著這個對話的視窗，各視窗以 `answer_id` 認出已經有的那份；讀到紀錄之前，頁面顯示自己留的那份（`features/chat/store/commandResults.js`）。
+一輪改了哪些檔案，在每個地方都是同一張卡片 `features/chat/changes/TurnChanges.vue`：地方夠大時整張顯示，加上 `folded`（圖上的節點、工作區側欄）時是可以打開的一行，手機有單獨看一個改動的頁面，所以傳入 `show`。使用者輸入的指令得到的回答是紀錄裡的一列（`session/command_answers.py`），重新載入和已儲存的對話都看得到。它同時送給所有開著這個對話的視窗，各視窗以 `answer_id` 認出已經有的那份；讀到紀錄之前，頁面顯示自己留的那份（`features/chat/store/commandResults.js`）。
 
-工具失敗時，如果那句話是 KT 自己寫的，`features/chat/tools/saidErrors.js` 會找到頁面語言的文字，
-打開那次呼叫，下面就是工具的原文。句子和各語言的文字都在 Python 套件的 `builtins/tool_words/`，終端機介面也讀這裡。測試會對照各工具的原始碼：在工具裡改了一句，這個資料夾也要改。程式或服務說的話不翻譯。
+工具失敗時，如果那句話是 KT 自己寫的，`features/chat/tools/saidErrors.js` 會找到頁面語言的文字，打開那次呼叫，下面就是工具的原文。句子和各語言的文字都在 Python 套件的 `builtins/tool_words/`，終端機介面也讀這裡。測試會對照各工具的原始碼：在工具裡改了一句，這個資料夾也要改。程式或服務說的話不翻譯。
 
-紀錄接替即時串流時，每一列沿用原本的訊息物件（`features/chat/store/continuedRows.js`），讀者打開或選取的東西都留著。所以列的狀態不要用訊息的
-id 來存。
+紀錄接替即時串流時，每一列沿用原本的訊息物件（`features/chat/store/continuedRows.js`），讀者打開或選取的東西都留著。所以列的狀態不要用訊息的 id 來存。
 
 往上捲動很長的對話時之所以流暢，是因為沒有變化的列不會重畫：
 
-- `keptRows` 在一列的訊息、或 `draw` 讀過的響應式資料變化之前，一直把同一個 vnode 交給 Vue。所以 `draw` 不要讀整個清單；
-  一列需要從清單得知的事經過 `perMessage`（`features/chat/transcript/places.js`），只有這則訊息的答案變了才會通知這一列。
+- `keptRows` 在一列的訊息、或 `draw` 讀過的響應式資料變化之前，一直把同一個 vnode 交給 Vue。所以 `draw` 不要讀整個清單；一列需要從清單得知的事經過 `perMessage`（`features/chat/transcript/places.js`），只有這則訊息的答案變了才會通知這一列。
 - 只在指標下出現的部分（`useLaterParts`）等各列靜止之後才畫；指標或鍵盤到了那一列則立刻畫。
 - 清單每次繪製時要向每一列問的事經過 `rowFacts`，一則訊息在變化之前只讀一次。
 - 兩個影格之間只掛載一批列，慢的電腦一批更少。讀者往上捲動時，上方來了新的列，下方離得遠的列就離開，慢的電腦上在自己的一個影格裡離開；停下來時，兩邊離得遠的列每個影格離開幾列。
 - 較早的一頁在顯示之前先重放（`readyOlderHistory`），分成幾段，段與段之間可以畫一個影格。結果只對當時的記錄與分支有效：之後有變化，放入這一頁時會重新重放。
 - 每一列自成一個版面範圍（`.kt-conversation-row`），上方加入列時只會移動它。列裡會蓋住整頁的部分要寫進那條規則。
 
-會隨文字長高的輸入框用 `field-sizing: content`，不認得它的瀏覽器用 `platform/keyboard/fitToText.js`。絕不要為了量高度先把輸入框縮小：
-上方的對話會在那一刻變高，瀏覽器移動它，對話就以為讀者往上捲動而不再跟著回答。
+會隨文字長高的輸入框用 `field-sizing: content`，不認得它的瀏覽器用 `platform/keyboard/fitToText.js`。絕不要為了量高度先把輸入框縮小：上方的對話會在那一刻變高，瀏覽器移動它，對話就以為讀者往上捲動而不再跟著回答。
 
 ## 檔案放哪裡
 
-檔案放在它所屬主題的 feature 裡。`state/` 放好幾個 feature 都要問、但沒有任何 feature 把它畫出來的東西，`design/` 放沒有
-主題的部件，`platform/` 放每個 feature 都需要、但不認識任何 feature 的東西。
+檔案放在它所屬主題的 feature 裡。`state/` 放好幾個 feature 都要問、但沒有任何 feature 把它畫出來的東西，`design/` 放沒有主題的部件，`platform/` 放每個 feature 都需要、但不認識任何 feature 的東西。
 
-所有資料夾排成一個順序，寫在 `src/structure.json`。一個資料夾只 import 自己的檔案，和排在它前面的資料夾，所以不會有兩個
-feature 互相 import。如果要顯示排在後面的 feature 的某個部分，由呼叫它的地方傳進來，或由外框在啟動時交給它。一個資料夾最多
-20 個檔案（不算測試）。`src/structure.test.js` 會檢查這兩件事，訊息裡會說 import 錯了該怎麼改。
+所有資料夾排成一個順序，寫在 `src/structure.json`。一個資料夾只 import 自己的檔案，和排在它前面的資料夾，所以不會有兩個 feature 互相 import。如果要顯示排在後面的 feature 的某個部分，由呼叫它的地方傳進來，或由外框在啟動時交給它。一個資料夾最多 20 個檔案（不算測試）。`src/structure.test.js` 會檢查這兩件事，訊息裡會說 import 錯了該怎麼改。
 
 ## 不停的小動畫
 
-轉動的圈或呼吸的線，每畫一次就要花整個視窗畫一次的代價。所以只要有東西在工作就一直都在的，每秒走 30 步，而且全部在同樣的時刻走：
-`platform/device/inStep.js` 讓每一個都從 1/30 秒的拍子上開始。新的動畫用 `steps()`，時長裡每 1/30 秒一步（1 秒：`steps(30)`）。
-只出現一下子的，或要走很多 px 的，保持平滑。
+轉動的圈或呼吸的線，每畫一次就要花整個視窗畫一次的代價。所以只要有東西在工作就一直都在的，每秒走 30 步，而且全部在同樣的時刻走：`platform/device/inStep.js` 讓每一個都從 1/30 秒的拍子上開始。新的動畫用 `steps()`，時長裡每 1/30 秒一步（1 秒：`steps(30)`）。只出現一下子的，或要走很多 px 的，保持平滑。
 
 畫好的循環動畫保留每張圖原本的時間：絕不要把它湊到拍子上，看起來會一頓一頓的（`features/looks/figure/clock.js`）。
 
 ## 文字大小
 
-文字的大小由它的角色決定，用尺度裡的 class（在 `uno.config.js`；大小本身是 `style.css` 裡的 `--kt-fs-*`，手機與平板另有一組）。
-樣式表裡用 token。
+文字的大小由它的角色決定，用尺度裡的 class（在 `uno.config.js`；大小本身是 `style.css` 裡的 `--kt-fs-*`，手機與平板另有一組）。樣式表裡用 token。
 
 | Class | 大小 | 用在 |
 | --- | --- | --- |
@@ -158,19 +141,13 @@ feature 互相 import。如果要顯示排在後面的 feature 的某個部分�
 
 ## 頁面的寬度
 
-分頁可能在分割窗格裡，所以頁面問的是自己的寬度，不是視窗的寬度。頁面的根元素帶 `kt-pane` class；在它裡面，窗格窄於
-48 rem 時 `narrow:` 生效，窄於 40 rem 時 `tight:` 生效，手機上兩個都生效。程式用 `design/split/` 的
-`useNarrow(element, rem)`；會自己收起的側欄用 `useSidePanel`。帶 `kt-pane` 的頁面把對話框和選單放到 `body`：較舊的瀏覽器會把
-`position: fixed` 放在窗格裡面。
+分頁可能在分割窗格裡，所以頁面問的是自己的寬度，不是視窗的寬度。頁面的根元素帶 `kt-pane` class；在它裡面，窗格窄於 48 rem 時 `narrow:` 生效，窄於 40 rem 時 `tight:` 生效，手機上兩個都生效。程式用 `design/split/` 的 `useNarrow(element, rem)`；會自己收起的側欄用 `useSidePanel`。帶 `kt-pane` 的頁面把對話框和選單放到 `body`：較舊的瀏覽器會把 `position: fixed` 放在窗格裡面。
 
 ## 頁面的對齊線
 
-對齊看的是畫出來的東西，不是按鈕看不見的空白：圖示的筆畫對齊上面文字的第一個字。手機上每個頁面左右各有一條 16 px 的線。
-`scripts/page_lines/measure.py` 用 Chromium 開啟頁面，列出相差 2 到 12 px 的邊緣，以及同一列裡中線不一致的東西，
-並畫在截圖上。列出來的是值得看一眼的地方，不一定是錯。
+對齊看的是畫出來的東西，不是按鈕看不見的空白：圖示的筆畫對齊上面文字的第一個字。手機上每個頁面左右各有一條 16 px 的線。`scripts/page_lines/measure.py` 用 Chromium 開啟頁面，列出相差 2 到 12 px 的邊緣，以及同一列裡中線不一致的東西，並畫在截圖上。列出來的是值得看一眼的地方，不一定是錯。
 
-圓的東西，眼睛看的是它的重量，不是外框。`--seen` 就照這樣量：把筆畫模糊，半徑是高度的 3%，重量達到 20% 的地方當作
-看得到的邊。以我們頁面上的大小，結果就是幾條簡單的規則：
+圓的東西，眼睛看的是它的重量，不是外框。`--seen` 就照這樣量：把筆畫模糊，半徑是高度的 3%，重量達到 20% 的地方當作看得到的邊。以我們頁面上的大小，結果就是幾條簡單的規則：
 
 | 東西 | 規則 | Class |
 | --- | --- | --- |
@@ -187,14 +164,11 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ## 放不下的名字和路徑
 
-名字切掉後面、留下開頭：用 `truncate` 或 `line-clamp-*`，從右往左寫的名字也一樣。一行裡用箭頭連著幾個名字時，加上
-`dir="ltr"`。路徑切掉前面、留下結尾：用 `design/PathText.vue`。被切掉的字，全文會是它的提示
-（`design/dom/cutWords.js`）。
+名字切掉後面、留下開頭：用 `truncate` 或 `line-clamp-*`，從右往左寫的名字也一樣。一行裡用箭頭連著幾個名字時，加上 `dir="ltr"`。路徑切掉前面、留下結尾：用 `design/PathText.vue`。被切掉的字，全文會是它的提示（`design/dom/cutWords.js`）。
 
 ## 金鑰、token 和登入
 
-這類欄位一律用 `design/settings/SecretInput.vue`：內容顯示成圓點，瀏覽器也不會提議把它存成 KT 的密碼。`password` 類型只用在
-使用者登入 KT 的地方（`features/accounts/`），別處用了 `npm run lint` 不會通過。
+這類欄位一律用 `design/settings/SecretInput.vue`：內容顯示成圓點，瀏覽器也不會提議把它存成 KT 的密碼。`password` 類型只用在使用者登入 KT 的地方（`features/accounts/`），別處用了 `npm run lint` 不會通過。
 
 ## 幾個裡選一個
 
@@ -215,8 +189,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 
-由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、token 用量、session info 與壓縮事件。頁面以 `?groups=1` 開啟它：同時準備好的 frame 合成一則訊息 `{type: "frames", frames: [...]}`，
-一個接一個處理（`_takeFrame`）。
+由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、token 用量、session info 與壓縮事件。頁面以 `?groups=1` 開啟它：同時準備好的 frame 合成一則訊息 `{type: "frames", frames: [...]}`，一個接一個處理（`_takeFrame`）。
 
 上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/sending/recovery.js` 拒絕過時的 request / sequence 標記，並在一輪結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入對話的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 

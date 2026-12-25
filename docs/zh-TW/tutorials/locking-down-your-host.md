@@ -9,17 +9,13 @@ tags:
 
 # 給你的主機加鎖
 
-**問題：** 你想從別的裝置使用 KT，所以用 `kt serve start --host 0.0.0.0` 啟動。
-現在區網上任何人都能打開 `http://你的IP:8001`，用你的模型，花你的錢。
-沒有加 `--host` 的話，只有執行它的那台電腦連得到。
+**問題：** 你想從別的裝置使用 KT，所以用 `kt serve start --host 0.0.0.0` 啟動。現在區網上任何人都能打開 `http://你的IP:8001`，用你的模型，花你的錢。沒有加 `--host` 的話，只有執行它的那台電腦連得到。
 
-做完之後，主機只有你允許的人能用。級別有四個，一級比一級嚴，
-每一級都是照著貼幾行指令。選符合你情況的那一級就好。
+做完之後，主機只有你允許的人能用。級別有四個，一級比一級嚴，每一級都是照著貼幾行指令。選符合你情況的那一級就好。
 
 **先決條件：** 已經安裝 `kt`，能執行 `kt serve start`。
 
-這一頁只有指令。想知道每一層擋住什麼、為什麼這樣設計，看
-[登入與 token](../guides/authentication.md)。
+這一頁只有指令。想知道每一層擋住什麼、為什麼這樣設計，看[登入與 token](../guides/authentication.md)。
 
 ---
 
@@ -38,8 +34,7 @@ tags:
 
 ## Level 0：桌面應用程式，預設就夠了
 
-**什麼都不用做。** 桌面應用程式只聽 `127.0.0.1`，網路上的人連不到。
-能登入你這台電腦的人，才能用它。
+**什麼都不用做。** 桌面應用程式只聽 `127.0.0.1`，網路上的人連不到。能登入你這台電腦的人，才能用它。
 
 試試看：
 
@@ -56,8 +51,7 @@ curl http://你的區網IP:8001/api/auth/capabilities
 
 ## Level 1：主機 token（5 分鐘）
 
-之後每個 API 請求都要帶上 `Authorization: Bearer <token>`。
-從同一台電腦（`127.0.0.1`）來的預設不用，所以桌面應用程式不必輸入 token。
+之後每個 API 請求都要帶上 `Authorization: Bearer <token>`。從同一台電腦（`127.0.0.1`）來的預設不用，所以桌面應用程式不必輸入 token。
 
 ### 步驟 1：產生 token
 
@@ -76,8 +70,7 @@ kt serve restart
 # （還沒啟動的話，直接 kt serve start --host 0.0.0.0）
 ```
 
-重啟會沿用啟動時的位址。當時沒有加 `--host` 的話，別的電腦連不進來：先 `kt serve stop`，再
-`kt serve start --host 0.0.0.0`。
+重啟會沿用啟動時的位址。當時沒有加 `--host` 的話，別的電腦連不進來：先 `kt serve stop`，再 `kt serve start --host 0.0.0.0`。
 
 ### 步驟 3：驗證
 
@@ -98,13 +91,11 @@ curl -H "Authorization: Bearer $TOKEN" http://你的區網IP:8001/api/sessions/a
 
 ### 步驟 4：把 token 發給朋友
 
-用安全的方式把 `$TOKEN` 交給他們，例如 Signal 或 1Password 的分享。
-拿到的人就能用網頁或 `curl` 連進來。網頁上把它叫做**伺服器 token**。
+用安全的方式把 `$TOKEN` 交給他們，例如 Signal 或 1Password 的分享。拿到的人就能用網頁或 `curl` 連進來。網頁上把它叫做**伺服器 token**。
 
 ### 關掉 loopback 旁路（生產環境在反向代理後面）
 
-前面有 nginx 或 Caddy 時，從網際網路來的請求看起來也像是從同一台電腦
-來的。請編輯 `~/.kohakuterrarium/config.toml`：
+前面有 nginx 或 Caddy 時，從網際網路來的請求看起來也像是從同一台電腦來的。請編輯 `~/.kohakuterrarium/config.toml`：
 
 ```toml
 [auth]
@@ -125,8 +116,7 @@ kt serve restart             # 已經連上的會斷線，要用新的 token
 
 ## Level 2：管理員密碼（再加 5 分鐘）
 
-有主機 token 的朋友現在能聊天，但也能打開設定，
-改掉你的 OpenAI 金鑰。所以再加一個密碼，改設定時才會用到。
+有主機 token 的朋友現在能聊天，但也能打開設定，改掉你的 OpenAI 金鑰。所以再加一個密碼，改設定時才會用到。
 
 ### 步驟 1：產生管理員 token
 
@@ -177,19 +167,15 @@ curl -X POST http://localhost:8001/api/settings/keys \
 
 ### 步驟 4：主機 token 給朋友，管理員 token 自己留著
 
-把 `$HOST` 給朋友，**不要**給 `$ADMIN`。頁面問**伺服器 token**時，
-貼上主機 token 就好；他們要儲存設定時，頁面會問管理員 token，那只有你有。
+把 `$HOST` 給朋友，**不要**給 `$ADMIN`。頁面問**伺服器 token**時，貼上主機 token 就好；他們要儲存設定時，頁面會問管理員 token，那只有你有。
 
 ---
 
 ## Level 3：多使用者（再加 10 分鐘）
 
-每個人用自己的名稱和密碼登入，各有各的對話、
-分頁和偏好設定。金鑰、模型設定、MCP 伺服器和
-裝好的套件還是大家共用，由管理員設定一次就好。
+每個人用自己的名稱和密碼登入，各有各的對話、分頁和偏好設定。金鑰、模型設定、MCP 伺服器和裝好的套件還是大家共用，由管理員設定一次就好。
 
-**設定** → **帳號** → **這個 KT 有好幾個人用** 可以在網頁上完成步驟 1 和 2，不用重新啟動，見
-[在網頁上啟用帳號](../guides/authentication.md#在網頁啟用帳號功能)。用檔案的做法：
+**設定** → **帳號** → **這個 KT 有好幾個人用** 可以在網頁上完成步驟 1 和 2，不用重新啟動，見[在網頁上啟用帳號](../guides/authentication.md#在網頁啟用帳號功能)。用檔案的做法：
 
 ### 步驟 1：編輯 config.toml
 
@@ -243,9 +229,7 @@ kt admin invitations create --role user --expires-in-hours 168
 http://你的主機:8001/#invite=9f3a8b...
 ```
 
-打開後先輸入主機 token（頁面上叫**伺服器 token**），再選自己的使用者名稱與密碼；以後就用這組名稱
-與密碼登入。你也可以在頁面上建立邀請：按左下角設定旁邊的**管理**圖示，
-再選**邀請**，它會直接顯示完整的連結。
+打開後先輸入主機 token（頁面上叫**伺服器 token**），再選自己的使用者名稱與密碼；以後就用這組名稱與密碼登入。你也可以在頁面上建立邀請：按左下角設定旁邊的**管理**圖示，再選**邀請**，它會直接顯示完整的連結。
 
 腳本可以用 `curl` 註冊與登入:
 
@@ -262,8 +246,7 @@ curl -X POST http://你的主機:8001/api/auth/login \
   -c alice-cookies.txt
 ```
 
-這樣建立的帳號可以執行指令，因此能讀到主機上的所有東西。建立邀請時加上 `--limited`，
-帳號就不能執行指令；參見[帳號能做什麼](../guides/authentication.md#第-4-層使用者帳號)。
+這樣建立的帳號可以執行指令，因此能讀到主機上的所有東西。建立邀請時加上 `--limited`，帳號就不能執行指令；參見[帳號能做什麼](../guides/authentication.md#第-4-層使用者帳號)。
 
 <a id="步驟-5驗證隔離"></a>
 
@@ -421,8 +404,7 @@ KT 必須讀得到這些檔案，否則 token 就當作沒有設定，log 裡會
 
 ### systemd：透過 `LoadCredential=`
 
-先用 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 裝好服務，
-做法見 [systemd 部署](../guides/deployment-systemd.md)。下面的指令替它加上 token。
+先用 `sudo kt service install --host --home-dir /var/lib/kohakuterrarium/host` 裝好服務，做法見 [systemd 部署](../guides/deployment-systemd.md)。下面的指令替它加上 token。
 
 ```bash
 sudo mkdir -p /etc/systemd/system/kohakuterrarium-host.service.d
@@ -442,8 +424,7 @@ sudo systemctl restart kohakuterrarium-host
 sudo kt admin users add operator --role admin --home-dir /var/lib/kohakuterrarium/host
 ```
 
-這樣用 `LoadCredential=` 傳進去，token 就不會出現在 `/proc/<pid>/environ`。
-見 [systemd 部署](../guides/deployment-systemd.md)。
+這樣用 `LoadCredential=` 傳進去，token 就不會出現在 `/proc/<pid>/environ`。見 [systemd 部署](../guides/deployment-systemd.md)。
 
 ---
 
@@ -467,13 +448,13 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 一律要 token
 
 | 送出的樣子 | 是什麼 |
 |---|---|
-| `Authorization: Bearer <host_token>` | L1（主機 token） |
+| `Authorization: Bearer <host_token>` | L2（主機 token） |
 | `Cookie: kt_session=<id>` | L4（登入的人，HTTP） |
 | `Authorization: Bearer <api_token>` | L4（個人的 API token，給 CLI 或手機） |
 | `X-Admin-Token: <admin_token>` | L3（管理員才能做的事） |
-| WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1（WebSocket） |
+| WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L2（WebSocket） |
 | WS `?kt_ticket=<ticket>` | 每一層都可以：給位址不同的網頁開一個 WebSocket（只能用一次，30 秒內） |
-| WS `?token=<host_token>`（備用） | L1（WebSocket，會寫進 log） |
+| WS `?token=<host_token>`（備用） | L2（WebSocket，會寫進 log） |
 
 <a id="探測啟用了哪些層無需認證"></a>
 
@@ -503,9 +484,6 @@ curl http://你的主機:8001/api/auth/capabilities
 
 ## 接下來
 
-- 網頁支援上面每一級：伺服器要求時，它會請你登入或輸入管理員 token；
-  每台主機的 token 存在主機清單裡。腳本可以用 `curl` 加 cookie，
-  或用 `Authorization: Bearer` 帶上 API token。
+- 網頁支援上面每一級：伺服器要求時，它會請你登入或輸入管理員 token；每台主機的 token 存在主機清單裡。腳本可以用 `curl` 加 cookie，或用 `Authorization: Bearer` 帶上 API token。
 
-整個設計、擋得住什麼、擋不住什麼，見
-[登入與 token](../guides/authentication.md)。
+整個設計、擋得住什麼、擋不住什麼，見[登入與 token](../guides/authentication.md)。

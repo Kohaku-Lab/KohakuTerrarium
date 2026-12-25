@@ -1,6 +1,7 @@
 """Unit tests for the attach trace WS endpoint (with fake WS)."""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,6 +29,9 @@ class _FakeWebSocket:
 
     async def accept(self):
         self.accepted = True
+
+    async def send_text(self, text):
+        await self.send_json(json.loads(text))
 
     async def send_json(self, data):
         self._count += 1

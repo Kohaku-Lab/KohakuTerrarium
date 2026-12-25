@@ -23,17 +23,17 @@ tags:
 
 所有結果都會回傳一個 `BaseRunnable`，所以你可以繼續往下組。
 
-## 為什麼它存在
+## 為什麼需要它
 
 生物內部的控制器本來就是一個迴圈。但有時候你想要的是一個 *在生物外面* 的迴圈，例如 writer ↔ reviewer 一直來回直到核准、平行 ensemble 挑出最佳答案、跨供應商做 retry-with-fallback。這些事情用裸的 `asyncio.gather` 和 `try/except` 當然做得到，但會把呼叫端程式碼弄得很雜。
 
-這些操作子本質上只是包在 asyncio 外面的語法糖。它們沒有引入新的執行模型；只是讓「組合兩隻 agent」讀起來更像「把兩個數字相加」。
+這些運算子只是包在 asyncio 外面的語法糖，沒有新的執行方式；只是讓「把兩隻 agent 接起來」讀起來像把兩個數字相加。
 
-## 我們怎麼定義它
+## 有哪些運算
 
-`BaseRunnable.run(input) -> Any`（async）是這套協定。任何實作了它的東西都可以被組合。
+協定就是 async 的 `BaseRunnable.run(input) -> Any`，實作它的東西都能組合。
 
-這些操作子分別是：
+運算子分別是：
 
 - `__rshift__`：把兩側包進 `Sequence`（會自動攤平巢狀 sequence；如果右側是 dict，則會變成 `Router`）
 - `__and__`：包進 `Product`；`run(x)` 會對所有分支做 `asyncio.gather`，並把 `x` 廣播成共同輸入；第一個失敗會取消其他分支
@@ -60,7 +60,7 @@ agent factories：
 
 Pipeline 不會被翻譯成頻道。頻道是廣播，聽到的生物自己決定做什麼，所以表達不了「等兩個都好」或「失敗就問另一隻」。
 
-## 我們怎麼實作它
+## 怎麼實作的
 
 `compose/core.py` 放的是基礎協定與 combinator classes。`compose/agent.py` 把 agent 包成 runnable，`compose/form.py` 把答案讀成型別，`compose/record.py` 記下一次執行的紀錄。
 
@@ -98,7 +98,7 @@ asyncio.run(main())
 
 兩隻 agent、持久對話、回饋迴圈、帶有 fallback 與 retry 的平行 ensemble，全部都在一般 Python 裡完成。
 
-## 因此你可以做什麼
+## 所以你可以做什麼
 
 - **Review loops。** `(writer >> reviewer).until(approved, limit=5)`，不需要再寫新的 orchestration code。
 - **Ensembles。** `(fast & deep) >> pick_best`：平行跑兩隻 agent，再把結果合併。
@@ -106,11 +106,11 @@ asyncio.run(main())
 - **暫時性錯誤的重試。** 任何 runnable 都可以用 `* N` 包起來。
 - **處理一份清單。** `find >> check.each(limit=8) >> report`：每一項都會做到，只有最後的答案回來。
 
-## 不要被邊界綁住
+## 不用硬用它
 
-組合代數是可選的。對大多數嵌入式使用情境來說，生物設定加上 `Creature.chat()` / `studio.sessions.chat` 就已經夠了。這些操作子存在的理由，是當你 *真的* 想直接從 Python 做輕量 pipeline、又不想管理長生命週期生態瓶圖的時候。
+組合代數可有可無。大部分嵌進程式的情況，生物設定加上 `Creature.chat()` 或 `studio.sessions.chat` 就夠了。這些運算子是給你*真的*想直接用 Python 串個小 pipeline、又不想管一張長期存在的生態瓶圖時用的。
 
-狀態說明：這套代數很有用，但仍在演化中，操作子的精確集合未來可能會根據回饋而增加或簡化。可以放心用在內部 pipeline，但如果是 production 用途，建議視為 early-stable。
+現況：這套代數很好用，但還在改，運算子有哪些以後可能依回饋增減。內部 pipeline 可以放心用；正式環境請當成剛穩定的版本。
 
 ## 延伸閱讀
 

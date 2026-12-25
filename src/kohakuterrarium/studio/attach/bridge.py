@@ -13,6 +13,7 @@ from fastapi import WebSocket
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.utils.json_text import json_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -118,7 +119,7 @@ async def send_together(
     """Send ``frames`` as one message. One that is not JSON must not end the connection."""
     if len(frames) > 1:
         try:
-            await websocket.send_json({"type": "frames", "frames": frames})
+            await websocket.send_text(json_text({"type": "frames", "frames": frames}))
             return
         except (TypeError, ValueError):
             pass
@@ -127,7 +128,7 @@ async def send_together(
             if isinstance(frame, bytes):
                 await websocket.send_bytes(frame)
             else:
-                await websocket.send_json(frame)
+                await websocket.send_text(json_text(frame))
         except (TypeError, ValueError) as exc:
             logger.warning(
                 "frame not sent to the client",

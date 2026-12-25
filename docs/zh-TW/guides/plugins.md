@@ -22,7 +22,7 @@ tags:
 | 對執行中的某隻生物開關外掛、改選項 | 對話的**設定** → **工具與外掛** | `/plugin` | |
 | 每段新對話的預設 | 設定 → **工具與外掛** | | |
 | 對執行中的某隻生物關掉某個工具 | 對話的**設定** → **工具與外掛** | `/module` | |
-| 寫進生物本身 | **Studio** → 該生物 → **習慣** | | 生物設定的 `plugins:` |
+| 寫進生物本身 | **Studio** → 該生物 → **外掛** | | 生物設定的 `plugins:` |
 | 裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
 
 <a id="什麼時候該寫-plugintool-或-module"></a>
@@ -105,7 +105,7 @@ class ProjectHeaderPlugin(BasePlugin):
 | `on_request()` | 回 `StopTurn \| None` | 每次請求模型前（sub-agent 也是）；`StopTurn(reason)` 改結束這一輪 |
 | `on_compact_start(context_length)` | 回 `bool \| None` | 壓縮前；`False` 擋下這次 |
 
-`pre_tool_execute` / `post_tool_execute` 收到的關鍵字參數有 `tool_name`、`tool`（工具實例），主代理另有 `job_id`、`context`。請一律收 `**kwargs`；之後可能加新的。
+`pre_tool_execute` / `post_tool_execute` 收到的關鍵字參數有 `tool_name`、`tool`（工具實例），主 agent 另有 `job_id`、`context`。請一律收 `**kwargs`；之後可能加新的。
 
 只通知的回呼（不看回傳值、改不了內容）：
 
@@ -118,7 +118,7 @@ class ProjectHeaderPlugin(BasePlugin):
 
 ### 外掛的設定
 
-設定檔的 `options:` 變成 `__init__` 參數。要讓 KT 檢查這些值、顯示在對話的**設定** → **工具與外掛**和 Studio 裡生物的**習慣**，就在 `option_schema()` 列出：
+設定檔的 `options:` 變成 `__init__` 參數。要讓 KT 檢查這些值、顯示在對話的**設定** → **工具與外掛**和 Studio 裡生物的**外掛**，就在 `option_schema()` 列出：
 
 ```python
 class ToolGuard(BasePlugin):
@@ -348,7 +348,7 @@ class TokenAccountant(BasePlugin):
 
 ## 範例：seamless memory（外掛裡用 agent）
 
-做一個 `pre_llm_call` 外掛，先取回相關歷史事件，再加在最新訊息後面：要模型留住的用 `self.ctx.add_slip(text)`，只給這次請求的就附一則 `user` 訊息。放在 messages 開頭會讓供應商整段快取失效。甚至能呼叫小型巢狀 agent 判斷哪些相關：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁邊的代理) 做出來，對話會留下它做了什麼。見 [agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
+做一個 `pre_llm_call` 外掛，先取回相關歷史事件，再加在最新訊息後面：要模型留住的用 `self.ctx.add_slip(text)`，只給這次請求的就附一則 `user` 訊息。放在 messages 開頭會讓供應商整段快取失效。甚至能呼叫小型巢狀 agent 判斷哪些相關：用 [`self.ctx.build_agent()`](../reference/plugin-hooks.md#生物旁邊的 agent) 做出來，對話會留下它做了什麼。見 [agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
 ## 內建執行期外掛
 

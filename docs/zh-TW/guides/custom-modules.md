@@ -117,8 +117,6 @@ class MirrorTool(BaseTool):
 
 這些宣告加到 sandbox 內建的工具名稱表，那表按名稱管 `web_fetch`、`web_search`。三者都沒宣告的工具不受網路軸管。`@kt.tool` 函式用同名關鍵字參數宣告：`@kt.tool(url_arguments=["url"])`。
 
-其他取決於參數的情形，由 `touches` 對每次呼叫說：
-
 其他取決於參數的情形，由 `touches` 對每次呼叫說明：
 
 ```python

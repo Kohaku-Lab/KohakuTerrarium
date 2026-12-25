@@ -266,7 +266,7 @@ services:
       KT_AUTH_ADMIN_TOKEN_FILE: /run/secrets/admin_token
       KT_AUTH_MULTI_USER: "required"
       KT_AUTH_REGISTRATION: "invite_only"
-      KT_AUTH_LOOPBACK_BYPASS: "0"   # 前面有代理，來自本機的請求不一定是你
+      KT_AUTH_LOOPBACK_BYPASS: "0"   # 前面有 proxy，來自本機的請求不一定是你
     secrets:
       - host_token
       - admin_token
@@ -308,7 +308,7 @@ AIO image 內建的 worker 會等到有管理員之後才連線，歸那位管�
 
 ## 故障排除
 
-- **worker 一直沒出現** → 看 worker container 的 log。`This worker lacks:` 是少 token 或位址；`connection refused` 是 `KT_HOST_URL` 寫錯。
+- **worker 一直沒出現** → 看 worker container 的 log。`This worker lacks:` 是少了主機位址、token 或名稱；`connection refused` 是 `KT_HOST_URL` 寫錯。
 - **主機 log 一直出現 `rejecting client: auth failed`** → worker 的 token 和主機不一樣。重新產生一個，兩邊都換。
 - **`/healthz` 回 200、`/readyz` 卻回 503** → worker 要連的埠還沒開。等一下，或看主機的 log。
 - **瀏覽器每個請求都 401** → 設了主機 token 但這個瀏覽器還沒輸入。打開網頁時會要你輸入；自己寫的程式要送 `Authorization: Bearer`。

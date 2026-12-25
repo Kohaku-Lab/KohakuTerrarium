@@ -113,8 +113,7 @@ kt ui examples/terrariums/<name>
 
 ## `examples/scripts/`：在腳本裡用 `kt run`
 
-從變更寫出提交訊息、每晚一份報告、一整個資料夾的檔案、在 CI 裡審查，還有把回答當 JSON 讀的 Python。
-每個檔案做什麼，看[清單](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[腳本裡的 KT](scripts.md)。
+從變更寫出提交訊息、每晚一份報告、一整個資料夾的檔案、在 CI 裡審查，還有把回答當 JSON 讀的 Python。每個檔案做什麼，看[清單](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/scripts/README.md)；指南是[腳本裡的 KT](scripts.md)。
 
 <a id="新讀者建議閱讀順序"></a>
 
