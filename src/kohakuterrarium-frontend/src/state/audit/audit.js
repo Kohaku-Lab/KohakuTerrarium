@@ -11,7 +11,7 @@ import { auditAPI } from "@/state/audit/auditApi"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 const SEEN_KEY = "kt.audit.seen"
-/** The kinds of lists that a finding can come from. */
+/** The kinds of lists that a lasting finding comes from; the page itself follows `audit`. */
 export const AUDITED = ["settings", "packages", "remote_access", "accounts"]
 
 /** What a finding counts as: itself, or each package it names that KohakuTerrarium did not bring. */

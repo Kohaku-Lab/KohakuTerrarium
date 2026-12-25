@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.asked import Asked
 from kohakuterrarium.api.auth.accounts.users import create_user
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -72,6 +74,7 @@ def client(lists, tmp_path):
     app = FastAPI()
     app.state.auth_config = AuthConfig()
     app.state.push = Push(app, tmp_path)
+    app.state.asked = Asked()
     app.include_router(changes_mod.router)
     with TestClient(app) as client:
         yield client
@@ -293,7 +296,12 @@ OF_CREATURE = ("modules", "triggers", "memory")
 
 
 class TestEveryKind:
-    def test_a_page_hears_of_what_was_set_in_another_window(self, accounts, tmp_path):
+    def test_a_page_hears_of_what_was_set_in_another_window(
+        self, accounts, tmp_path, monkeypatch
+    ):
+        # At once, not when their beat comes.
+        for name, kind in changes_mod.KINDS.items():
+            monkeypatch.setitem(changes_mod.KINDS, name, replace(kind, beats=10**9))
         with TestClient(accounts):
             alice = _signed_in(accounts, "alice")
             session_id = _runs(alice, _creature(tmp_path))
@@ -321,6 +329,8 @@ class TestEveryKind:
                     {"provider": "openai", "key": "sk-of-a-test"},
                 ),
                 ("accounts", "post", "/api/auth/invitations", {}),
+                ("audit", "post", "/api/setup/approvals", {"choice": "free"}),
+                ("audit", "post", "/api/setup/approvals", {"choice": "ask"}),
             ]
             for kind, how, address, body in told_by:
                 with alice.websocket_connect(URL) as ws:

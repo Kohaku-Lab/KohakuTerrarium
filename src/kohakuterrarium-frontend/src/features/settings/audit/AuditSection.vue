@@ -41,7 +41,7 @@ import KButton from "@/design/ActionButton.vue"
 import SectionShell from "@/design/settings/SectionShell.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
 import PageHosts from "@/features/settings/audit/PageHosts.vue"
-import { AUDITED, useAuditStore } from "@/state/audit/audit"
+import { useAuditStore } from "@/state/audit/audit"
 import { allowedName } from "@/state/waiting/approval"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { openSettingsSection } from "@/state/settings/settingsNav"
@@ -148,5 +148,5 @@ async function run(fix, finding, item) {
 
 onMounted(look)
 onShownAgain(look)
-useServerChanged(AUDITED, () => busy.value || look())
+useServerChanged(["audit"], () => busy.value || look())
 </script>

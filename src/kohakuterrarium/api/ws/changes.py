@@ -7,13 +7,15 @@ normal route, and after a gap only for the kinds that have another stamp than be
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
 The lists of running sessions are also read when a session of the user began, ended or
 changed members; one session and the open conversations also when an engine tells of
-a turn: that it began, asks the user, goes on or ended.
+a turn: that it began, asks the user, goes on or ended. What the user sets is read when a
+request that changes something is done; its beat is for what is set without one, in a file
+or by a creature in the middle of a turn.
 
 Wire format:
 
     client: {"watch": ["open_sessions", "session:<id>", ...]}   replaces the set
             with "quiet": true, from a page nobody sees, they are read at news of
-            sessions and turns, and else only every QUIET_BEATS
+            sessions, turns and requests, and else only every QUIET_BEATS
     server: {"type": "watching", "kinds": [...], "stamps": {kind: "..."}}
                                        changes of these are seen from here on;
                                        sent again when a slow kind joins
@@ -41,6 +43,7 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.answers.errors import kt_error_status
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.accounts_mark import accounts_mark
+from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.gates.subprotocol import accept_with_auth_echo
 from kohakuterrarium.api.caller.session_folders import (
     SessionFolders,
@@ -50,6 +53,7 @@ from kohakuterrarium.api.deps import get_node, get_service
 from kohakuterrarium.api.given.inbox import given_to
 from kohakuterrarium.api.push.pages import OpenPage
 from kohakuterrarium.api.routes.gems.gems import get_gems
+from kohakuterrarium.api.routes.identity.audit import audit_of
 from kohakuterrarium.api.routes.machines.nodes import node_rows, nodes_service
 from kohakuterrarium.api.routes.metrics import read_metrics
 from kohakuterrarium.api.routes.own_node import shown_state
@@ -98,6 +102,8 @@ BEAT_SECONDS = 4.0
 ALIVE_SECONDS = 20.0
 # Of so many beats the kinds of a page nobody sees are read on one.
 QUIET_BEATS = 8
+# Of so many beats a kind is read on one that hears of nearly all of its changes.
+SELDOM = 16
 # How long a beat waits for its readings; later ones count on the next beat.
 SETTLE_SECONDS = 0.5
 # At least this long between two readings for news of sessions and turns.
@@ -282,9 +288,7 @@ async def _remote_access(caller: Caller, _: str) -> Any:
 
 
 async def _nodes(caller: Caller, _: str) -> Any:
-    """The machines, and the names of those that are kept out."""
-    several = nodes_service(caller.websocket, caller.service())
-    return await node_rows(several), sorted(several.host.blocked_clients())
+    return await node_rows(nodes_service(caller.websocket, caller.service()))
 
 
 async def _gems(caller: Caller, _: str) -> Any:
@@ -322,7 +326,10 @@ async def _symbiont(caller: Caller, symbiont_id: str) -> Any:
 
 
 async def _joining(caller: Caller, _: str) -> Any:
-    return caller.websocket.app.state.joining.overview()
+    """Whether and where machines may join, and the names of those that are kept out."""
+    host = getattr(caller.service(), "host", None)
+    kept_out = sorted(host.blocked_clients()) if host is not None else []
+    return caller.websocket.app.state.joining.overview(), kept_out
 
 
 async def _prefs(caller: Caller, _: str) -> Any:
@@ -333,6 +340,12 @@ async def _prefs(caller: Caller, _: str) -> Any:
 
 async def _accounts(caller: Caller, _: str) -> Any:
     return await run_in_io_executor(accounts_mark, caller.websocket, caller.user)
+
+
+async def _audit(caller: Caller, _: str) -> Any:
+    """What the audit page shows, also of the creatures that run."""
+    config = get_auth_config(caller.websocket)
+    return await audit_of(caller.websocket.app.state, config, caller.service())
 
 
 async def _settings(caller: Caller, _: str) -> Any:
@@ -369,7 +382,8 @@ class Kind:
     """How to read one kind of list, every how many beats, and whether it names one thing.
 
     With ``news`` it is also read when a session began, ended or changed members,
-    with ``turns`` when a turn of any session began, asks, goes on or ended.
+    with ``turns`` when a turn of any session began, asks, goes on or ended, with ``set``
+    when a request that changes something is done.
     """
 
     read: Callable[[Caller, str], Awaitable[Any]]
@@ -377,17 +391,18 @@ class Kind:
     of_one: bool = False
     news: bool = False
     turns: bool = False
+    set: bool = False
 
 
 KINDS: dict[str, Kind] = {
     "runtime_graph": Kind(_runtime_graph, news=True),
     "active_sessions": Kind(_active_sessions, news=True),
     "open_sessions": Kind(_open_sessions, news=True, turns=True),
-    "session": Kind(_session, of_one=True, news=True, turns=True),
+    "session": Kind(_session, of_one=True, news=True, turns=True, set=True),
     # Of one creature: ``modules:<session>/<creature>`` and so on.
-    "modules": Kind(_modules, of_one=True, turns=True),
-    "triggers": Kind(_triggers, of_one=True, turns=True),
-    "memory": Kind(_memory, of_one=True, turns=True),
+    "modules": Kind(_modules, SELDOM, of_one=True, turns=True, set=True),
+    "triggers": Kind(_triggers, SELDOM, of_one=True, turns=True, set=True),
+    "memory": Kind(_memory, SELDOM, of_one=True, turns=True, set=True),
     # The messages and answers that wait at the server for a machine that is away.
     "held": Kind(_held, turns=True),
     # The last message, and what is new and decided, of every room of a running session.
@@ -399,7 +414,7 @@ KINDS: dict[str, Kind] = {
     "drive": Kind(_drive, beats=2, of_one=True, turns=True),
     "guests": Kind(_guests, of_one=True, news=True),
     "metrics": Kind(_metrics, beats=2),
-    "projects": Kind(_projects, news=True),
+    "projects": Kind(_projects, beats=2, news=True, set=True),
     "saved_sessions": Kind(_saved_sessions, news=True),
     "session_marks": Kind(_session_marks),
     # The newest version of every pearl of all saved sessions.
@@ -412,14 +427,15 @@ KINDS: dict[str, Kind] = {
     "symbionts": Kind(_symbionts, beats=2, turns=True),
     "symbiont": Kind(_symbiont, of_one=True),
     "remote_access": Kind(_remote_access),
-    "joining": Kind(_joining),
+    "joining": Kind(_joining, set=True),
     "node": Kind(_node, news=True),
     "returns": Kind(_returns, news=True),
-    "prefs": Kind(_prefs),
+    "prefs": Kind(_prefs, beats=2, set=True),
     # Accounts, invitations, and the logins of the user.
-    "accounts": Kind(_accounts),
-    "settings": Kind(_settings),
-    "packages": Kind(_packages),
+    "accounts": Kind(_accounts, SELDOM, set=True),
+    "audit": Kind(_audit, SELDOM, news=True, turns=True, set=True),
+    "settings": Kind(_settings, beats=2, set=True),
+    "packages": Kind(_packages, beats=2, set=True),
 }
 
 
@@ -537,6 +553,10 @@ class Watch:
         except Exception as exc:
             logger.debug("No news of sessions", error=str(exc))
 
+    def hear_of_request(self) -> None:
+        """A request that may have changed something is done."""
+        self._hear(lambda kind: kind.set)
+
     def _hear(self, which: Callable[[Kind], bool]) -> None:
         already = bool(self._due)
         self._due |= self._those(which)
@@ -601,12 +621,15 @@ async def changes(
     )
     reader = asyncio.create_task(_read(websocket, messages, page))
     watch = Watch(caller, lambda: messages.put_nowait(_NEWS))
+    on_change = websocket.app.state.asked.on_change
+    on_change.append(watch.hear_of_request)
     try:
         await _run(websocket, watch, messages)
     except (WebSocketDisconnect, RuntimeError):
         # ``RuntimeError``: a send after the client left.
         pass
     finally:
+        on_change.remove(watch.hear_of_request)
         reader.cancel()
         page.leave()
         watch.choose([])

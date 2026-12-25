@@ -38,6 +38,9 @@ over to `studio/attach/` or to the service.
 - `changes.py` reads its lists on a beat, and before it when `SessionNews`
   (`studio/node/sessions/news.py`) tells that sessions or turns changed. A list that
   shows where a turn stands says so with `turns` in `KINDS`; it needs no poll of its own.
+  One the user can change says so with `set`: it is read once a request that is not only
+  reading is done (`api/asked.py`). Its beat is then `SELDOM`, unless it is cheap and files
+  change it too: a page at rest pays for every reading.
 - A new list that pages show gets a kind there, read by the function its route uses. The
   stamp must be the same for the same content, also after a restart of the server: a page
   that comes back reads only the lists with another stamp.

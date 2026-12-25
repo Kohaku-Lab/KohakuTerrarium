@@ -1,11 +1,14 @@
-"""Whether somebody asks the server for something just now, for work that can wait."""
+"""Whether somebody asks the server for something just now, for work that can wait, and
+when a request may have changed something."""
 
 import time
+from collections.abc import Callable
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # A page asks for one thing after another; so long after an answer it still does.
 LATELY_SECONDS = 1.0
+_READING = {"GET", "HEAD", "OPTIONS"}
 
 
 class Asked:
@@ -14,6 +17,8 @@ class Asked:
     def __init__(self) -> None:
         self._waiting = 0
         self._answered = float("-inf")
+        # Called once a request that may have changed something is done.
+        self.on_change: list[Callable[[], None]] = []
 
     @property
     def lately(self) -> bool:
@@ -27,9 +32,14 @@ class Asked:
         self._waiting -= 1
         self._answered = time.monotonic()
 
+    def changed(self) -> None:
+        for tell in tuple(self.on_change):
+            tell()
+
 
 class AskedMiddleware:
-    """Notes every HTTP request in ``asked`` until its answer begins."""
+    """Notes every HTTP request in ``asked`` until its answer begins, and the end of one
+    that was not refused and does more than read."""
 
     def __init__(self, app: ASGIApp, asked: Asked) -> None:
         self._app = app
@@ -39,7 +49,7 @@ class AskedMiddleware:
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return
-        waits = True
+        waits, refused = True, True
 
         def answered() -> None:
             nonlocal waits
@@ -48,6 +58,9 @@ class AskedMiddleware:
                 self._asked.ends()
 
         async def noted(message: Message) -> None:
+            nonlocal refused
+            if message["type"] == "http.response.start":
+                refused = message["status"] >= 400
             answered()
             await send(message)
 
@@ -56,6 +69,8 @@ class AskedMiddleware:
             await self._app(scope, receive, noted)
         finally:
             answered()
+            if not refused and scope["method"] not in _READING:
+                self._asked.changed()
 
 
 __all__ = ["Asked", "AskedMiddleware"]

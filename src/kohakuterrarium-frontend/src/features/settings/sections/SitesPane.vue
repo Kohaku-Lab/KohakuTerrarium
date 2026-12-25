@@ -141,7 +141,7 @@ onMounted(() => {
   if (auth.mayChangeHost) joining.start()
 })
 onBeforeUnmount(joining.stop)
-useServerChanged(["nodes"], readBlocked)
+useServerChanged(["joining"], readBlocked)
 // Its lists are empty where nobody may join.
 watch(
   () => joining.isOn,
