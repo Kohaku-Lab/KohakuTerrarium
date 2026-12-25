@@ -35,6 +35,7 @@ from kohakuterrarium.terminal.ktui.frame.areas import is_narrow
 from kohakuterrarium.terminal.ktui.frame.chrome import Chrome
 from kohakuterrarium.terminal.ktui.channels import follow_names
 from kohakuterrarium.terminal.ktui.shell.commands import run_command
+from kohakuterrarium.terminal.ktui.shell.dialogs import answer_of
 from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
 from kohakuterrarium.terminal.ktui.settings.edit import ConfigEdit
 from kohakuterrarium.terminal.ktui.settings.converter import ConverterOffer
@@ -726,18 +727,9 @@ class KtuiShell(ShellInput):
         takes no key before it was on screen for ``unseen`` seconds. A dialog that
         ``following`` returns for the answer takes its place at once: no key goes past it.
         """
-
-        async def answered() -> Any:
-            shown, settle = spec, unseen
-            while shown is not None:
-                answer = await self.app.run_dialog_async(
-                    shown, on_open=on_open, settle=settle
-                )
-                shown, settle = following(answer), 0.0
-            return answer
-
         self.palette.close(refocus=False)
-        task = asyncio.create_task(answered())
+        opened = answer_of(self.app, spec, on_open, unseen, following)
+        task = asyncio.create_task(opened)
         self._dialogs.append(task)
         self.refresh()
         try:

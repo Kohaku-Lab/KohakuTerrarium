@@ -121,6 +121,7 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         page.goto(server.url)
         page.locator("[data-test=lab-tile-open]").wait_for(timeout=30_000)
         page.evaluate(HEAR)
+        entry = page.evaluate("() => navigation.currentEntry.index")
 
         # A dialog takes the focus in, keeps it, and gives it back.
         go_to("[data-test=rail-new-session]")
@@ -140,6 +141,10 @@ def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
         go_to("[data-test=rail-grip]")
         for _ in range(2):
             page.keyboard.press("ArrowRight")
+        # The browser drops a reload for the step back in its history that Escape began.
+        page.wait_for_function(
+            "(entry) => navigation.currentEntry.index === entry", arg=entry
+        )
         page.reload()
         grip.wait_for(timeout=30_000)
         assert int(grip.get_attribute("aria-valuenow")) == usual + 32

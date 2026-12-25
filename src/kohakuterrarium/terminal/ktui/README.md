@@ -9,6 +9,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | File | Description |
 | --- | --- |
 | `shell/shell.py` | `KtuiShell`: the app, composer (its border names the conversation, the model and the context), active-items row; input, queue, `@name`, focus |
+| `shell/dialogs.py` | `answer_of()`: the answer to a dialog, or to the last of those that follow it in its place |
 | `shell/commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `stickers.py` | `/sticker`: choose one by its words, download the pack first when there is none |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
