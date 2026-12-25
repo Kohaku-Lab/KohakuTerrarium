@@ -190,6 +190,9 @@ class GemHost:
 
     async def remove(self, gem_id: str) -> None:
         """Remove a Gem with its list and diary; every session stays."""
+        if gem_id in self._elsewhere:
+            # The process that let it live may have ended since.
+            await self.tend()
         living = self.get(gem_id)
         async with self._lock:
             await living.stop()

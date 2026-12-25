@@ -70,6 +70,31 @@ async def test_a_session_is_there_again_with_its_machine(tmp_path, monkeypatch):
         assert _away(one) == {}
 
 
+async def test_a_team_taken_apart_stays_so_for_a_host_killed_right_after(
+    tmp_path, monkeypatch
+):
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        another_worker(one, "w2", tmp_path / "w2"),
+    ):
+        ends = []
+        for node in ("w1", "w2"):
+            session = await lifecycle.start_creature(
+                one.service, config=AgentConfig(name=f"on {node}"), on_node=node
+            )
+            ends.append(session.creatures[0]["creature_id"])
+
+        def linked():
+            rows = read_json(one.sessions / ".kt-machines.json") or []
+            return {row["node"] for row in rows if row["links"]}
+
+        # Nothing else runs between the answer and the look at the file.
+        await one.service.connect(*ends, channel="talk")
+        assert linked() == {"w1", "w2"}
+        await one.service.disconnect(*ends, channel="talk")
+        assert linked() == set()
+
+
 @pytest.fixture
 def no_service_left():
     yield

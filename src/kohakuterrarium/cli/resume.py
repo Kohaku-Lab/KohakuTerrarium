@@ -302,6 +302,8 @@ async def _run(
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
+        for creature in engine.list_creatures():
+            creature.resume()
         await _run_classes.apply_run_classes(
             engine, graph_id, **last_run, nudge=False, send_inputs=False
         )

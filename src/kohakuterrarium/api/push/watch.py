@@ -23,7 +23,9 @@ from kohakuterrarium.api.push.items import (
 )
 from kohakuterrarium.api.push.notices import SUMMARY, closing, opening, topic_of
 from kohakuterrarium.api.push.told import Known, Told
-from kohakuterrarium.api.routes.persistence.open_sessions import refreshed_open_list
+from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
+    refreshed_open_list,
+)
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.utils.logging import get_logger

@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
-from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.errors import EndedMeanwhileError, SessionNotResumableError
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.kept import bring_up_to_date
@@ -36,9 +36,7 @@ from kohakuterrarium.studio.sessions.live.registry import (
 )
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
-    read_killed_jobs,
-    read_run_classes,
-    read_waiting_inputs,
+    read_whole_run,
 )
 from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
 from kohakuterrarium.studio.sessions.registry import release_stale_store
@@ -121,11 +119,12 @@ async def restore_row(
             if refusal:
                 raise SessionNotResumableError(refusal)
         await asyncio.to_thread(bring_up_to_date, target)
-        classes = await asyncio.to_thread(read_run_classes, target)
-        jobs = await asyncio.to_thread(read_killed_jobs, target)
-        inputs = await asyncio.to_thread(read_waiting_inputs, target)
+        last_run = await asyncio.to_thread(read_whole_run, target)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
+        if isinstance(exc, EndedMeanwhileError) and exc.how != "deleted":
+            registry.remove(path)
+            return {"path": path, "status": "dismissed"}
         logger.warning("session restore failed", path=str(target), error=str(exc))
         registry.update(path, failed=str(exc), coming=None)
         return {"path": path, "status": "failed", "error": str(exc)}
@@ -138,10 +137,8 @@ async def restore_row(
     applied = await apply_run_classes(
         engine,
         session.session_id,
-        classes,
+        **last_run,
         nudge=nudge,
-        jobs=jobs,
-        inputs=inputs,
         send_inputs=send_inputs,
     )
     logger.info(
@@ -268,6 +265,10 @@ async def restore_live_sessions(
     ]
     left, outcomes = await asyncio.to_thread(drop_merged, left)
     for row in left:
+        if registry.get(row["path"]) is None:
+            # Stopped or deleted while others came back.
+            outcomes.append({"path": row["path"], "status": "dismissed"})
+            continue
         if await asyncio.to_thread(folder_is_away, row["path"]):
             outcomes.append(await _without_file(row))
             continue
