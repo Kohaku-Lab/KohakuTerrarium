@@ -21,3 +21,13 @@ it.each([false, true])(
     expect(field.emitted("update:modelValue").at(-1)).toEqual(["sk-1"])
   },
 )
+
+it("shows what is typed once asked, also in a field that was empty at first", async () => {
+  const field = mount(SecretInput, { props: { small: true, revealable: true, modelValue: "" } })
+  expect(field.find("button").exists()).toBe(false)
+  await field.setProps({ modelValue: "sk-1" })
+  const eye = field.get("button")
+  expect(eye.attributes("aria-pressed")).toBe("false")
+  await eye.trigger("click")
+  expect(eye.attributes("aria-pressed")).toBe("true")
+})
