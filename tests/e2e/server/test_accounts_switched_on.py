@@ -889,5 +889,7 @@ def test_the_page_gives_everybody_an_account_while_kt_runs(tmp_path, browser, pr
             timeout=60,
         )
         opens()
-        assert writing.input_value() == "not sent yet"
+        wait_until_sync(
+            lambda: writing.input_value() == "not sent yet", what="the draft"
+        )
         assert "Traceback" not in server.said()
