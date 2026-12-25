@@ -1,6 +1,7 @@
 """What a session says of its own file: what is missing in it, and where more lies."""
 
-WORDS = {
+WORDS: dict[str, tuple[str, ...]] = {
+    "error": ("錯誤", "错误", "エラー", "오류", "Fehler"),
     "{machine} went on by itself from {since} to {until}: {n} message.": (
         "{machine} 離線時自己繼續了對話（{since} 到 {until}）：{n} 則訊息。",
         "{machine} 离线时自己继续了对话（{since} 到 {until}）：{n} 条消息。",
@@ -183,13 +184,6 @@ WORDS = {
         "작업 폴더 {folder}이(가) 없습니다. 폴더가 다시 생기거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
         "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     ),
-    "The settings could not be saved: {why}": (
-        "設定無法儲存：{why}",
-        "设置无法保存：{why}",
-        "設定を保存できませんでした：{why}",
-        "설정을 저장하지 못했습니다: {why}",
-        "Die Einstellungen konnten nicht gespeichert werden: {why}",
-    ),
     "This creature works without the MCP server “{server}”.": (
         "這隻生物現在沒有 MCP 伺服器「{server}」可用。",
         "这只生物现在没有 MCP 服务器“{server}”可用。",
@@ -301,13 +295,6 @@ WORDS = {
         "このセッションを保存できませんでした：{error}。KT は自動で再試行します。成功する前にこのセッションか KT を終了すると、空きがあれば最近の会話は別のフォルダーに置かれ、次にこのセッションを開くと戻ります。",
         "이 세션을 저장할 수 없습니다: {error}. KT가 자동으로 다시 시도합니다. 성공하기 전에 이 세션이나 KT를 닫으면 공간이 있는 한 최근 대화를 다른 폴더에 두었다가 이 세션을 다시 열 때 되돌립니다.",
         "Diese Sitzung konnte nicht gespeichert werden: {error}. KT versucht es von selbst weiter. Wird die Sitzung oder KT vorher beendet, liegen die letzten Nachrichten in einem anderen Ordner, sofern dort Platz ist, und sind wieder da, wenn KT die Sitzung öffnet.",
-    ),
-    "This session is saved again.": (
-        "這個工作階段又能儲存了。",
-        "这个会话又能保存了。",
-        "このセッションを再び保存できるようになりました。",
-        "이 세션이 다시 저장되고 있습니다.",
-        "Diese Sitzung wird wieder gespeichert.",
     ),
     "Part of this session could not be read:": (
         "這個工作階段有一部分無法讀取：",

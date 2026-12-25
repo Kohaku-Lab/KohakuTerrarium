@@ -44,7 +44,7 @@ from kohakuterrarium.session.resume.count import (
     REBUILT,
     RestoreCount,
 )
-from kohakuterrarium.session.resume.memory import restore_scratchpad
+from kohakuterrarium.core.memory.saved import restore_scratchpad
 from kohakuterrarium.session.resume.open import (
     # Re-exported for callers that import them from this module.
     detect_session_type as detect_session_type,  # noqa: F401
