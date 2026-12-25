@@ -284,13 +284,6 @@ WORDS = {
         "이보다 이전 메시지는 없습니다",
         "keine älteren Nachrichten als diese",
     ),
-    "resumed session": (
-        "繼續的工作階段",
-        "继续的会话",
-        "再開したセッション",
-        "이어서 연 세션",
-        "fortgesetzte Sitzung",
-    ),
     "resume complete": (
         "從這裡繼續",
         "从这里继续",
@@ -506,6 +499,13 @@ WORDS = {
         "○ 사용자가 중지했습니다",
         "○ Von dir angehalten",
     ),
+    "○ Stopped by {name}": (
+        "○ 由 {name} 停止",
+        "○ 由 {name} 停止",
+        "○ {name} が停止しました",
+        "○ {name}님이 중지했습니다",
+        "○ Von {name} angehalten",
+    ),
     "○ interrupted": ("○ 已中斷", "○ 已中断", "○ 中断", "○ 중단됨", "○ unterbrochen"),
     "⟳ drive turn · {kind} {id}": (
         "⟳ 驅力的一輪 · {kind} {id}",
@@ -612,8 +612,6 @@ WORDS = {
         "입력 {prompt}(캐시 {cached}) · 출력 {out}",
         "Eingabe {prompt} (Cache {cached}) · Ausgabe {out}",
     ),
-    "{n} turn": ("{n} 輪", "{n} 轮", "{n} ターン", "{n}턴", "{n} Runde"),
-    "{n} turns": ("{n} 輪", "{n} 轮", "{n} ターン", "{n}턴", "{n} Runden"),
     "{n} tool": (
         "{n} 個工具",
         "{n} 个工具",
@@ -1517,12 +1515,12 @@ WORDS = {
     ),
     "  working…": ("  處理中…", "  处理中…", "  処理中…", "  처리 중…", "  in Arbeit…"),
     # why a compaction did not happen
-    "while you were away, before the model's cache of it ran out": (
-        "趁你不在、模型的快取還沒過期時",
-        "趁你不在、模型的缓存还没过期时",
-        "席を外している間に、モデルのキャッシュが切れる前に",
-        "자리를 비운 동안, 모델 캐시가 만료되기 전에",
-        "während du weg warst, bevor der Cache des Modells ablief",
+    "while you were away": (
+        "在你離開時",
+        "在你离开时",
+        "席を外している間に",
+        "자리를 비운 동안",
+        "während du weg warst",
     ),
     "nothing to summarize yet": (
         "還沒有可以摘要的內容",

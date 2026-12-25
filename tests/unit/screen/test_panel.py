@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 import pytest
 from PIL import Image
 
-from kohakuterrarium.computer.errors import StepUnsureError
+from kohakuterrarium.computer.errors import ScreenLostError, StepUnsureError
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, Desk, PlaceState
 from kohakuterrarium.screen import control, panel
 from kohakuterrarium.screen.panel import Panel
@@ -405,3 +405,60 @@ async def test_a_card_gets_no_picture_while_what_it_shows_is_private(
         now = Glance(title="Mail")
         await client.until(state(private=False, title="Mail"))
         await client.until(lambda frame: frame["type"] == "frame")
+
+
+def _is_sound(frame) -> bool:
+    return frame["type"] == "sound"
+
+
+async def test_a_desk_is_heard_only_while_the_user_wants_it(place, session):
+    await session.look()
+    place.desktop.plays = lambda seconds: b"\1\0" * 100
+    async with opened(session) as client:
+        assert (await client.until(state(running=True)))["deaf"] == ""
+        await asyncio.sleep(0.05)
+        assert not any(map(_is_sound, client.frames)) and not place.desktop.heard_by
+        client.say(type="sound", on=True)
+        assert (await client.until(_is_sound))["pcm"] == b"\1\0" * 100
+        # one who does not say that it arrived gets no heap of late sound
+        await asyncio.sleep(0.2)
+        there = sum(map(_is_sound, client.frames))
+        assert there == panel.SOUND_AHEAD
+        client.say(type="heard")
+        await asyncio.sleep(0.05)
+        assert sum(map(_is_sound, client.frames)) == there + 1
+        client.say(type="sound", on=False)
+        async with asyncio.timeout(5):
+            while place.desktop.heard_by:
+                await asyncio.sleep(0.005)
+
+
+async def test_silence_is_not_sent_and_a_new_connection_is_heard_too(place, session):
+    await session.look()
+    place.desktop.plays = lambda seconds: bytes(100)
+    async with opened(session) as client:
+        client.say(type="sound", on=True)
+        await asyncio.sleep(0.05)
+        assert not any(map(_is_sound, client.frames))
+        place.desktop.lost = True
+        with pytest.raises(ScreenLostError):
+            await session.look()
+        await session.look()
+        place.desktop.plays = lambda seconds: b"\1\0" * 100
+        await client.until(_is_sound)
+        assert not [frame for frame in client.frames if frame["type"] == "muted"]
+
+
+async def test_a_desk_that_cannot_be_heard_says_why_once(place, session):
+    await session.look()
+    async with opened(session) as client:
+        client.say(type="sound", on=True)
+        muted = await client.until(lambda frame: frame["type"] == "muted")
+        assert "no sound" in muted["error"]
+        await asyncio.sleep(0.05)
+        assert sum(frame["type"] == "muted" for frame in client.frames) == 1
+        # the pictures go on
+        place.desktop.paint((0, 0, 50, 50), "blue")
+        shown = client.pictures()
+        client.say(type="shown")
+        await client.until(lambda _: client.pictures() > shown)

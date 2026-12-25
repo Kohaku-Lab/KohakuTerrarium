@@ -5,6 +5,7 @@ from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.machines.holder import recorded_by_workers, workers_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import is_fork_of_2_x
+from kohakuterrarium.session.store.records.snapshot import saved_through
 
 # The bulk of a log, of which a listing shows nothing.
 _TOOL_WORK = frozenset({"tool_call", "tool_result"})
@@ -36,9 +37,8 @@ def _is_behind(store: SessionStore, agent: str) -> bool:
     if end is None:
         end = store.event_ends().get(agent, 0)
     last = store.get_events_at_seqs(agent, [end - 1]).get(end - 1) if end else None
-    saved_at = store.state.get(f"{agent}:snapshot_event_id")
     recorded = (last or {}).get("event_id")
-    return (recorded or 0) > (saved_at if isinstance(saved_at, int) else 0)
+    return (recorded or 0) > (saved_through(store, agent) or 0)
 
 
 __all__ = ["said_with"]

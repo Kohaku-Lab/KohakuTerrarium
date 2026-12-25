@@ -115,6 +115,10 @@ id 來存。
 - `platform/announce/say.js` 的 `say(text)` 會排隊等候，`{ urgent: true }` 會打斷：只用在問題、核准和拒絕。
 - 進行中的回答以整段說出，長段落分成句子，程式碼和表格一次說完（`features/session/chat/spokenPieces.js`）。一直沒有內容時，
   偶爾會說仍在進行。
+- 閱讀器對按鈕只唸名稱，所以控制項裡不放別的控制項。整列都能按的列，第一個子元素是蓋住整列的
+  `RowButton`（`design/`），列裡其他按鈕和它並排。
+- 方向鍵在頁面裡另有用途的地方，取得焦點的是放在 `application` 裡的 `toolbar`（關係圖就是）：Orca 在 `application` 裡面會把
+  方向鍵交給頁面，`application` 自己取得焦點時則什麼都不說。
 - 一個頁面只有一個 `main`。疊在上面的東西打開時取得焦點，關閉時交還。
 
 ## 文字大小

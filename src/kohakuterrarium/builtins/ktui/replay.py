@@ -15,7 +15,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_reason,
     said_subagent_error,
 )
-from kohakuterrarium.builtins.ktui.file_note import file_note_line, note_tone
+from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     cleared_line,
@@ -43,6 +43,7 @@ from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.command_answers import in_order_given
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.file_note import ANSWERING, NEEDS_CONVERTER
 
@@ -208,7 +209,7 @@ class _Replay:
                 if content:
                     turn = turn if isinstance(turn, int) else None
                     pending_id = data.get("pending_id")
-                    by = [name] if (name := data.get("written_by")) else []
+                    by = [name] if (name := data.get(WRITTEN_BY)) else []
                     view.render("user_message", content, pending_id, turn, *by)
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)

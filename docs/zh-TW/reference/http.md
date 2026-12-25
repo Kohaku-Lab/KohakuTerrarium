@@ -151,7 +151,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路徑 | 用途 |
 |---|---|
 | `POST {creature}/chat` | 送出訊息並等待完整的回答。內容：[`AgentChat`](#agentchat)。返回 `{"response"}`。 |
-| `POST /api/sessions/{session_id}/task` | 交付一件任務給使用者會對話的那隻生物，等它和它的團隊做完。逐行回傳 JSON：`news`、`ping`，最後是帶有 `answer` 與 `status` 的 `done`。關閉連線就收回任務。 |
+| `POST /api/sessions/{session_id}/task` | 交付一件任務給使用者會對話的那隻生物，等它和它的團隊做完。逐行回傳 JSON：`news`、`ping`，最後是帶有 `answer` 與 `status` 的 `done`。生物所在的機器斷線時（`news`：`away`、`back`），回答會等它回來。關閉連線就收回任務。 |
 | `POST {creature}/input` | 交出訊息，不等回答：`{content, event_id, branch_view?, answers?}`。`answers` 是在這則訊息之前給的回答，也就是 `ui_reply` 與 `widget_msg` 框架，會先於訊息生效。生物的機器離線時，回答裡會有 `waiting`。 |
 | `POST {creature}/input/answers` | 只交出對問題的回答，不帶訊息，生物的機器離線時也可以：`{answers}`，框架與上面相同。`waiting` 列出正在等機器的回答：`{event_id, action_id, values, machine, ...}`。 |
 | `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等機器回來的內容，一隻生物的或整個工作階段的：`inputs` 是訊息，`answers` 是對問題的回答。 |
@@ -642,7 +642,7 @@ job 不存在時回傳 404。
 生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、
 `exit_code`、`left_out`（沒有重新開啟的工作階段）和 `next_try`（KT 何時再啟動停下的程序，
-自 1970 年起的秒數，否則為 `null`）。`WS /ws/changes` 以 `node` 這一類通知變化。
+自 1970 年起的秒數，否則為 `null`）。兩種情況都有 `disk_full`：KT 的磁碟是否滿了、只能讀取。`WS /ws/changes` 以 `node` 這一類通知變化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 

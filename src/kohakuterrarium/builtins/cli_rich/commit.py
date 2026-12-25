@@ -25,7 +25,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.core.jobs.ending import ending_of
@@ -35,6 +35,7 @@ from kohakuterrarium.session.command_answers import (
     COMMAND_ERROR,
     in_order_given,
 )
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -153,7 +154,9 @@ class ScrollbackCommitter:
         self.ansi(ansi)
         self.blank_line()
 
-    def user_message(self, text: str) -> None:
+    def user_message(self, text: str, written_by: str = "") -> None:
+        """Print a message of the user, or of the other person ``written_by``."""
+        text = f"{written_by}: {text}" if written_by else text
         if not self._record("user_message", (text,)):
             return
         self.flush_block_close()
@@ -301,7 +304,7 @@ class SessionReplay:
             # only accepts str, so render display text first.
             content = content_display_text(data.get("content", ""))
             if content:
-                self._committer.user_message(content)
+                self._committer.user_message(content, data.get(WRITTEN_BY, ""))
                 self._committer.blank_line()
             return
 

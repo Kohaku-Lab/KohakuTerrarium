@@ -6,7 +6,6 @@
 import { whenNext } from "@/features/gems/model/times"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLocaleStore } from "@/platform/i18n/locale"
-import "@/platform/i18n/gemsTexts"
 
 /** One quiet line: when a creature wakes by itself next, and that KT has to be open for it. */
 defineProps({

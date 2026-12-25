@@ -14,6 +14,7 @@ config loader (:mod:`core.config`) and the LLM provider/profile loader
 
 import os
 import re
+from collections.abc import Callable
 from typing import Any
 
 # ``${VAR}`` or ``${VAR:default}``. The var name excludes ``}`` and ``:``;
@@ -55,31 +56,40 @@ def literally(value: Any) -> Any:
     return value
 
 
-def interpolate_env_vars(value: Any) -> Any:
+def interpolate_env_vars(
+    value: Any, find: Callable[[str], str | None] | None = None
+) -> Any:
     """Recursively interpolate ``${VAR}`` / ``${VAR:default}`` in ``value``.
+
+    ``find`` gives the value of a name, None without one; the default is the environment.
 
     Strings are expanded; dicts and lists are walked and rebuilt; every
     other type is returned unchanged. An undefined variable with no
     default collapses to the empty string (matching the historical
     agent-config behaviour).
     """
+    look_up = find or os.environ.get
     if isinstance(value, str):
 
         def replace_env(match: re.Match) -> str:
-            var_name = match.group(1)
-            default = match.group(2)
-            return os.environ.get(var_name, default if default is not None else "")
+            found = look_up(match.group(1))
+            return found if found is not None else match.group(2) or ""
 
         return ENV_VAR_PATTERN.sub(replace_env, value)
     if isinstance(value, dict):
-        return {k: interpolate_env_vars(v) for k, v in value.items()}
+        return {k: interpolate_env_vars(v, look_up) for k, v in value.items()}
     if isinstance(value, list):
-        return [interpolate_env_vars(v) for v in value]
+        return [interpolate_env_vars(v, look_up) for v in value]
     return value
 
 
 def unset_env_vars(value: Any) -> list[str]:
-    """Return the names ``value`` references as ``${VAR}`` that are not set.
+    """Return the names ``value`` references as ``${VAR}`` that are not set."""
+    return [name for name in named_env_vars(value) if name not in os.environ]
+
+
+def named_env_vars(value: Any) -> list[str]:
+    """Return the names ``value`` references as ``${VAR}``.
 
     Only markers without a default count; names are listed once, in order
     of first use. Walks dicts and lists like :func:`interpolate_env_vars`.
@@ -91,11 +101,7 @@ def unset_env_vars(value: Any) -> list[str]:
         if isinstance(current, str):
             for match in ENV_VAR_PATTERN.finditer(current):
                 name = match.group(1)
-                if (
-                    match.group(2) is None
-                    and name not in os.environ
-                    and name not in found
-                ):
+                if match.group(2) is None and name not in found:
                     found.append(name)
         elif isinstance(current, dict):
             stack[:0] = list(current.values())

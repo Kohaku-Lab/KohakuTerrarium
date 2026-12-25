@@ -5,6 +5,7 @@
   "session.screen": {"place": "session", "done": "click", "what": "Shows the screen a creature works at; there when a creature of the open session has one"},
   "history.search": {"place": "history", "done": "filled", "what": "Searches the saved sessions; a click on one opens it"},
   "history.more:": {"place": "history", "done": "click", "what": "The menu of one saved session; NAME is what kt_look at='recent' calls it, such as helper_1a2b3c4d. A long list shows it after a search for its title", "opens": true},
+  "history.give": {"place": "history", "done": "click", "what": "In that menu: gives another account of this server a copy of the session. There only on a server with accounts"},
   "history.delete": {"place": "history", "done": "click", "what": "In that menu: deletes the session. KT asks once more, and there the user can have its pictures and videos deleted too"},
   "pearls.search": {"place": "pearls", "done": "filled", "what": "Searches what the creatures made"},
   "creature.new": {"place": "studio", "done": "click", "what": "Makes a new creature, tool or plugin of the user"},

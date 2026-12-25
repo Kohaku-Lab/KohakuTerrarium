@@ -23,6 +23,7 @@ from kohakuterrarium.serving.desktop.stay.record import (
     write_record,
 )
 from kohakuterrarium.serving.ending import END_SECONDS
+from kohakuterrarium.utils.file.atomic import remove_file
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process_identity import Match, identity
@@ -123,7 +124,7 @@ def end_server(path: Path, record: dict[str, Any]) -> bool:
     for end in (lambda: None, server.terminate, server.kill):
         end()
         if _wait_until(lambda: server.poll() is not None, END_SECONDS):
-            path.unlink(missing_ok=True)
+            remove_file(path)
             return True
     return False
 

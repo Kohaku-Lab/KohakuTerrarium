@@ -40,6 +40,7 @@ from kohakuterrarium.session.machines.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
+    read_last_words,
     read_run_classes,
     read_unread_mail,
     read_waiting_inputs,
@@ -109,6 +110,7 @@ def _last_run(
             "classes": read_run_classes(copy),
             "inputs": read_waiting_inputs(copy),
             "mail": read_unread_mail(copy),
+            "words": read_last_words(copy),
         }
         if ran_in is not None and ended_with(copy, ran_in):
             found["jobs"] = read_killed_jobs(copy)

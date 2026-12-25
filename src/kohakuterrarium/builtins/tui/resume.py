@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.command_words.turn_error import (
     said_subagent_error,
 )
 from kohakuterrarium.builtins.kt_ui.inline_text import inline_ui_text
-from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.outputs.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.builtins.tui.tool_args import (
     format_args_detail,
@@ -38,6 +38,7 @@ from kohakuterrarium.session.command_answers import (
     COMMAND_ERROR,
     in_order_given,
 )
+from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -65,6 +66,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
                 # Web sessions persist multimodal content-part lists; widgets
                 # require display text.
                 "input": content_display_text(evt.get("content", "")),
+                "written_by": evt.get(WRITTEN_BY, ""),
                 "steps": [],
             }
         elif etype == "trigger_fired":
@@ -165,7 +167,7 @@ def _build_turn_widgets(turn: dict, running: _Open) -> list:
 
     # User/trigger message
     if turn["input_type"] == "user_input":
-        widgets.append(UserMessage(turn["input"]))
+        widgets.append(UserMessage(turn["input"], turn.get("written_by", "")))
     else:
         widgets.append(TriggerMessage(turn["input"], turn.get("trigger_content", "")))
 

@@ -17,7 +17,7 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `behind/` | what programs behind the user's own have in common on Windows and macOS: the place, the screen, the driver and its download, KohakuTerrarium's browser on the desk |
 | `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them |
 | `macos/` | the same on a Mac; `permissions.py` has the two switches of macOS |
-| `sound/` | what a desk plays: `takes.py` records beside a screen, `recording.py` reaches it from KohakuTerrarium |
+| `sound/` | what a desk plays: `takes.py` records beside a screen, `live.py` gives it to who hears it live, `mixing.py` makes one sound of several programs, `recording.py` reaches both from KohakuTerrarium |
 | `shared/` | getting files, and talking to a program beside a screen |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
@@ -59,7 +59,10 @@ program that attacks the Linux kernel.
 
 A desk in Docker or WSL has a sound output that nobody hears (PulseAudio with a null
 sink, `/run/kt/sound`): without one, programs such as MuseScore do not play. A recording
-of the source `default` has what is played; `listen` takes it from there.
+of the source `default` has what is played; `listen` takes it from there. A desk of
+`linux.direct` has such a server in its `run/` folder where `pulseaudio` is installed.
+Elsewhere it is one more output of the sound server of the user, PulseAudio or PipeWire,
+which goes with the desk; `run/output.json` says which of the two.
 
 `linux.docker` makes new desks of the image of this version, or else of the newest one
 there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
@@ -184,11 +187,22 @@ picture is put together from the windows of the desk alone.
   needs Shift, and between keys and characters without one, it waits until the program
   took what came before. A program that reads the keyboard itself (raw input), such as
   Blender, gets no keys here.
+- **Programs made with Qt** (`hand/qt.py` knows them by the class of a window) are clicked
+  by `hand/own/mouse.py` and not by the driver, which asks them what lies at a point and
+  can wait in vain. A click first makes the window the one its program works in, as
+  Windows does for the user; without that MuseScore gives its keys to nobody. Qt also
+  hears of the user's pointer where it lies over the window, so the two presses of a
+  double click go out together, and after a click it is told of that place again. Its
+  menus and some dialogs name no owner: a menu belongs to the window its program works in,
+  a dialog to the one that takes nothing meanwhile. A dialog that comes to the front is
+  sent back only after 0.4 seconds, as minimising one that still opens can end the
+  program; it comes to the front only when the user has pressed nothing for a while.
 - **Without an effect.** `screen/effect.py` compares the window before and after `type`
   and `key`, here, on a Linux desktop and on a phone; when nothing changed so far the
   creature gets a sentence, and the list goes on. A caret alone is an effect only of a key
   that moves it. A phone is compared at half its size in a picture stream of its own
-  (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux `linux/hand/method.py` switches fcitx or ibus
+  (`android/live/effect.py`), which takes 0.2 seconds a step. On Linux
+  `linux/hand/method.py` switches fcitx or ibus
   to plain letters while keys are pressed. A phone is asked before `type` whether a text
   field listens; one that was just tapped gets 0.6 seconds for it. Without a field the
   creature is told whether the app showed anything of the keys, as a game does.
@@ -242,8 +256,19 @@ picture is put together from the windows of the desk alone.
   moves, twice for the top one, every two seconds for the others.
 - **The menu bar** belongs to the program in front and is not on the desk; a `menu` step
   chooses from it by name through Accessibility.
+- **Signs as keys.** The driver knows letters, digits and the signs a key writes alone.
+  `system/letters.py` reads the layout in use, and `keys.py` finds the keys for `*` or `?`.
+- **Open and Save panels** that are windows of their own are drawn by another program of
+  macOS, which the driver sends no keys. Escape and Return press their buttons instead.
+- **The end** closes each window by its own button, where a document that was never saved
+  asks. TextEdit closes such a one without a question when it quits as a whole.
+- **Refused by the driver:** clicks in Tk, which asks the real pointer where it is.
 - **Words** need the onnxruntime wheel for Apple silicon and macOS 14.
-- **Tried** so far with tests alone. `scripts/mac_trial/` does the steps on GitHub's Macs.
+- **Tried** with `scripts/mac_trial/` on GitHub's Macs with macOS 15.8, Apple silicon and
+  Intel: opening beside the user, typing with Pinyin on, menus, the wheel, waiting, Safari,
+  and on Apple silicon words and ktui. Not seen yet: the three points above on signs,
+  panels and the end, drags, clicks at an exact point, menus of the right button, the live
+  view, sound, macOS 26. No person has used it.
 
 ## The program beside a Linux screen
 
@@ -274,9 +299,16 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
   sound (`Source` in `sound/takes.py`), beside its screen: on Linux the monitor of the
   desk's output (`linux/hand/sound.py`), in the second seat the output of its Windows
   session, in the background of Windows the processes the desk owns, each heard once and
-  mixed (`windows/sound/programs.py`), never the output the user hears. What the user's
-  windows play is not in it, nor an app of the Microsoft Store, which Windows starts
-  itself. `linux.direct` and macOS have no `listen`. The live view has no sound.
+  mixed (`windows/sound/programs.py`), never the output the user hears. An app of the
+  Microsoft Store is started by Windows itself and counts from its first window on
+  (`windows/hand/playing.py`). On a Mac each program that is heard has a tap of Core Audio
+  (`macos/hand/system/sound.py`), which macOS gives from 14.2 on and after asking the user;
+  helpers count for the program in whose name they work (`macos/hand/playing.py`). On both,
+  a program in which the user has a window is not heard.
+- The user hears a desk live from the same sources: `hear` is answered beside the step that
+  runs, half a second is kept, and a listener that asks no more for ten seconds is gone.
+- `Features.deaf` says as a code why a place has no sound: `linux.direct` without a sound
+  server or without `parec` (`linux/direct/sound.py`), a Mac older than 14.2.
 - A creature gets a whole picture, and then only what differs from the last whole one: a
   sentence, or the part, as long as that is less than a sixth of the screen
   (`builtins/tools/computer/pictures.py`). A new turn, a compaction and a

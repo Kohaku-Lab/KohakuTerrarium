@@ -84,6 +84,10 @@ UPLOAD_PIECE = 64 * 1024
 T = TypeVar("T")
 
 
+async def _nothing() -> None:
+    pass
+
+
 class RemoteSession(FrameDispatch):
     def __init__(self, base_url: str, session_id: str, token: str | None = None):
         super().__init__()
@@ -137,6 +141,8 @@ class RemoteSession(FrameDispatch):
         self.on_connect: Callable[[], Any] | None = None
         # told the id of a message that the server did not take
         self.on_refused: Callable[[str], Any] = lambda pending_id: None
+        # called when somebody may have given the user a copy of something
+        self.on_given: Callable[[], Awaitable[None]] = _nothing
 
     def _client(self) -> httpx.AsyncClient:
         return async_client(

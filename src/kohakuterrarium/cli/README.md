@@ -16,7 +16,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `__init__.py`    | `main()`: `kt` alone, `--version`, the terminal front doors, and every command of the table                               |
 | `commands.py`    | `COMMANDS` (name, options, handler) and `build_parser()`                                                                 |
 | `parser/`        | The options and help texts of all commands, by topic                                                                     |
-| `words/`         | What the commands say in the six languages: `say`, `reason` for the errors of others, `help/` for the help texts, `layout.py` for tables |
+| `words/`         | What the commands say in the six languages: `say`, `reason` for the errors of others, `help/` for the help texts, `serving/` for the commands that run or reach a server, `layout.py` for tables |
 | `editor.py`      | Opens a file for a command in the editor of the user                                                                     |
 | `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
 | `piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
@@ -37,6 +37,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `model.py`       | `kt model list/default/show`: compatibility wrapper that delegates to `config_cli`                                      |
 | `history.py`     | `kt history` with its short forms `kt search` / `kt embedding`: search, index, rebuild                                        |
 | `gem/`           | `kt gems`: the Gems of the running KT server over HTTP: set up, wake, rest, diary, list, settings (`gem.py`), chat apps (`chat.py`) |
+| `serve_unrecorded.py` | Finds the address of a server that could not be recorded on a full disk |
 | `serve.py`       | `kt serve start/stop/status`: manage a detached web server process (PID + state files under `~/.kohakuterrarium/run/`)  |
 | `serve_on_demand.py` | The same server started in the background when none runs (`kt-ui --daemon`); it stops itself once unused |
 | `config/`        | `kt config` command group (`config.py`): unified LLM profile / backend / API-key / MCP management (+ interactive `prompts.py`) |

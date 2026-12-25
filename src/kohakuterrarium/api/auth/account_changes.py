@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.unsaved_logins import unsaved_logins
 from kohakuterrarium.api.auth.users import list_users
+from kohakuterrarium.utils.file.room import StillConnection
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -123,6 +124,8 @@ class _Watch:
         with self._lock:
             if self._conn is None:
                 return False
+            if isinstance(self._conn, StillConnection):
+                self._open_again()
             if unsaved := unsaved_logins(self._conn):
                 unsaved.save(self._conn)
             version = self._version()
@@ -131,6 +134,15 @@ class _Watch:
             changed = self._changes.compare(self._conn)
             self._seen = version
             return changed
+
+    def _open_again(self) -> None:
+        """Take a connection that sees changes, once the disk has room for one."""
+        fresh = open_connection()
+        if isinstance(fresh, StillConnection):
+            fresh.close()
+            return
+        self._conn.close()
+        self._conn, self._seen = fresh, None
 
     def close(self) -> None:
         """Close the connection once a look under way has ended."""

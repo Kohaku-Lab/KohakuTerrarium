@@ -145,7 +145,7 @@
                     <el-dropdown-item v-if="r.hasVectorIndex" command="rebuildEmbeddings"><span class="i-carbon-renew mr-1" />{{ t("sessions.rebuildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-else command="buildEmbeddings"><span class="i-carbon-machine-learning-model mr-1" />{{ t("sessions.buildEmbeddings") }}</el-dropdown-item>
                     <el-dropdown-item v-for="(one, i) in EXPORTS" :key="one.id" :divided="!i" :command="one.id"><span :class="one.icon" class="mr-1" />{{ t(one.text) }}</el-dropdown-item>
-                    <el-dropdown-item v-if="canGive()" divided command="give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
+                    <el-dropdown-item v-if="canGive()" divided command="give" data-control="history.give" data-test="history-give"><span class="i-carbon-share mr-1" />{{ t("give.action") }}</el-dropdown-item>
                     <el-dropdown-item divided command="delete" data-control="history.delete"><span class="i-carbon-trash-can mr-1 text-coral" />{{ t("common.delete") }}</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -172,7 +172,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { canGive } from "@/features/accounts/people/giveCopy"
+import { canGive } from "@/features/accounts/giving/giveCopy"
 import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
 import ReturnFailed from "@/features/cluster/away/ReturnFailed.vue"
 import { machineName } from "@/features/cluster/machineName"
@@ -216,7 +216,6 @@ const STATUS_CHIP = {
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
   coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
-  elsewhere: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 
 const { t } = useI18n()

@@ -1,5 +1,6 @@
 import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
+import { folderMoved } from "@/features/chat/message/folderMoved"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import {
@@ -866,10 +867,12 @@ function _restartRow(evt, id) {
 }
 
 function _workspaceMoveMessage(notice, eventId, fallbackId) {
+  const content = notice.replace(/^\[system\] /, "")
   return {
     id: typeof eventId === "number" ? `workspace_moved_${eventId}` : fallbackId,
     role: "system",
-    content: notice.replace(/^\[system\] /, ""),
+    content,
+    moved: folderMoved(content),
     timestamp: "",
   }
 }
@@ -2061,7 +2064,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
     } else if (t === "activity:interrupt" && evt.stopped_by) {
       cur = null
-      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
+      const writtenBy = evt.written_by
+      pushKeyed({ id: stableId("stop_"), role: "stopped", writtenBy, timestamp: "" }, evt)
     } else if (t === "activity:command_result" || t === "activity:command_error") {
       pushKeyed(loggedAnswer(evt, stableId("cmd_")), evt)
     } else if (t === "activity:page_message") {
@@ -2556,6 +2560,8 @@ const _chatStoreOptions = {
     subagentUsageByJob: {},
     /** What the server counted for all sub-agents of the session, see `keepSubagentUsage`. */
     savedSubagentUsage: null,
+    /** Creatures that left, `{name, prompt, completion, cached, total, cost}`, by the same answer. */
+    leftUsage: [],
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -2810,14 +2816,21 @@ const _chatStoreOptions = {
       if (!saved || saved.total < seen.total) return seen
       return saved.total > seen.total || madeMedia(saved.cost) > madeMedia(seen.cost) ? saved : seen
     },
+    /** `tokenUsage` without those the server counts as having left. */
+    presentUsage: (state) => {
+      const left = new Set((state.leftUsage || []).map((one) => one.name))
+      const here = ([tab]) => !left.has(tab === "root" ? state._rootSourceName : tab)
+      return Object.fromEntries(Object.entries(state.tokenUsage || {}).filter(here))
+    },
     /**
-     * Session token totals INCLUDING sub-agents: every creature's own
-     * usage (``tokenUsage``, parent-controller LLM only) plus that of the
-     * sub-agents. The two are disjoint on the backend, so this counts each
-     * exactly once (UXI-03).
+     * Session token totals INCLUDING sub-agents and creatures that left:
+     * every creature's own usage (parent-controller LLM only) plus that of
+     * the sub-agents. The two are disjoint on the backend, so this counts
+     * each exactly once (UXI-03).
      */
     sessionTokenTotals() {
-      return sumUsage([...Object.values(this.tokenUsage || {}), this.subagentUsage])
+      const own = [...Object.values(this.presentUsage), ...(this.leftUsage || [])]
+      return sumUsage([...own, this.subagentUsage])
     },
     hasRunningJobs: (state) => Object.keys(state.runningJobs).length > 0,
     // Jobs owned by one tab must not light up indicators / stop
@@ -3039,6 +3052,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
@@ -5424,9 +5438,13 @@ const _chatStoreOptions = {
      * navigator will catch up on resync).
      *
      * ``carriedFrom`` names the branch whose earlier answers and joined
-     * messages (the user's and others') the new one keeps.
+     * messages (the user's and others') the new one keeps. ``writtenBy`` is
+     * another person who wrote the message.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
+    _injectOptimisticBranch(
+      tab,
+      { turnIndex, branchId, content, requestId, carriedFrom, writtenBy },
+    ) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5459,6 +5477,7 @@ const _chatStoreOptions = {
       const userInput = {
         type: "user_input",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId,
         turn_index: turnIndex,
@@ -5469,6 +5488,7 @@ const _chatStoreOptions = {
       const userMessage = {
         type: "user_message",
         content,
+        written_by: writtenBy,
         request_id: requestId,
         event_id: baseId - 1,
         turn_index: turnIndex,
@@ -5828,6 +5848,7 @@ const _chatStoreOptions = {
           content: originalContent,
           requestId: owner.requestId,
           carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
+          writtenBy: targetUserMsg?.writtenBy,
         })
         if (injected) {
           this.branchViewByTab[tab] = {
@@ -6064,6 +6085,7 @@ const _chatStoreOptions = {
           content: normalized.content,
           contentParts: normalized.contentParts,
           rawContent: normalized.rawContent,
+          writtenBy: undefined,
         }
         msgs.splice(messageIdx, msgs.length - messageIdx, editedRow)
         if (tab) this._rebuildMessageIndexes(tab)
@@ -7369,6 +7391,7 @@ const _chatStoreOptions = {
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
       this.savedSubagentUsage = null
+      this.leftUsage = []
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
