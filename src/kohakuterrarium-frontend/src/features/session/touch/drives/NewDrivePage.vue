@@ -3,7 +3,7 @@
     <form class="pb-[max(1.5rem,env(safe-area-inset-bottom))]" @submit.prevent="create">
       <template v-if="kinds.length > 1">
         <span :class="LABEL">{{ words.t("field.kind") }}</span>
-        <Segments v-model="form.kind" class="mx-4" :options="kinds.map((kind) => ({ id: kind, label: kind }))" :label="words.t('field.kind')" test-id="drive-kind" />
+        <Segments v-model="form.kind" class="mx-4" :options="kinds.map((kind) => ({ id: kind, label: words.kind(kind) }))" :label="words.t('field.kind')" test-id="drive-kind" />
       </template>
       <label :class="LABEL" :for="`${uid}-what`">{{ words.t(isGoal ? "edit.objective" : "field.title") }}</label>
       <textarea :id="`${uid}-what`" ref="whatEl" v-model="form.what" rows="3" :class="FIELD" :placeholder="words.t(isGoal ? 'edit.objectiveHint' : 'edit.titleHint')" data-test="drive-what" />

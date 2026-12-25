@@ -2128,6 +2128,36 @@ async def _drive_journey(
             f"{rr.status_code} {rr.text[:400]}",
         )
 
+    # === 26a.Drives. Each creature of the graph gets a Drive through the one
+    # session, whichever machine it is on, and it can be opened and paused there.
+    async with bugs.step("26a drives of a graph on two machines"):
+        at = f"/api/sessions/{graph_a}/drives"
+        for creature in (a_id, b_id):
+            body = {
+                "kind": "goal",
+                "title": f"for {creature}",
+                "assignee_creature_id": creature,
+                "spec": {"objective": "Count the jars", "autonomy": "manual"},
+            }
+            rr = await asyncio.wait_for(host.http.post(at, json=body), OP_TIMEOUT)
+            bugs.check(f"a drive for {creature}", rr.status_code == 200, rr.text[:400])
+            if rr.status_code != 200:
+                continue
+            made = rr.json()
+            asked = {"target_status": "paused", "expected_revision": made["revision"]}
+            rr = await asyncio.wait_for(
+                host.http.post(f"{at}/{made['drive_id']}/transition", json=asked),
+                OP_TIMEOUT,
+            )
+            bugs.check(f"{creature}'s is paused", rr.status_code == 200, rr.text[:400])
+            rr = await asyncio.wait_for(host.http.get(at), OP_TIMEOUT)
+            kept = {row["drive_id"]: row["status"] for row in rr.json()["drives"]}
+            bugs.check(
+                f"{creature}'s is listed as paused",
+                kept.get(made["drive_id"]) == "paused",
+                str(kept),
+            )
+
     # === 26a.B7. With alpha→bravo cross-node output wire active,
     # drive an alpha turn — the wire fires on finalisation.  Bravo is not in
     # w1's own engine: the emission goes over the host, without a warning

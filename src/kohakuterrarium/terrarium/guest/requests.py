@@ -7,8 +7,8 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.external.again import LOOK_BACK, told_again
 from kohakuterrarium.external.hearing import WAIT_AT_MOST
 from kohakuterrarium.external.types import is_guest
-from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.channels.lifecycle import unwire_creature
+from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.guest.record import next_messages
 from kohakuterrarium.terrarium.guest.seat import give_up, hear_channels, record_of

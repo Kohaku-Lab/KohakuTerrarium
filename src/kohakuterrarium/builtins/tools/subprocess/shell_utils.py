@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.utils.file.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process_job import (
     CREATE_SUSPENDED,
@@ -161,6 +162,8 @@ async def _in_job(
     options["creationflags"] = options.get("creationflags", 0) | CREATE_SUSPENDED
     # Python takes NUL for a terminal, and its newer prompt never sees the end.
     options["env"] = {"PYTHON_BASIC_REPL": "1", **(options.get("env") or os.environ)}
+    if options.get("cwd"):
+        options["cwd"] = await asyncio.to_thread(program_folder, options["cwd"])
     process = await create(*argv, **options)
     try:
         job = resume_in_job(process.pid)

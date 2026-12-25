@@ -5,14 +5,10 @@
  */
 
 import { withQuestionsBeside } from "@/features/chat/store/questions"
-import { goesOn } from "@/features/questions/model"
+import { isPatient } from "@/features/questions/model"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { otherMachine } from "@/features/session/model/creatures"
 import { isOpenPrompt } from "@/features/questions/open"
-
-/** Whether the creature of `item` goes on without its answer. */
-export const isPatient = (item) =>
-  item.message ? goesOn(item.message) : item.asked?.wait === false
 
 /** When `item` was asked, or null when nobody says. */
 export function askedAt({ message, asked }) {
@@ -27,14 +23,27 @@ export const driveKey = (id) => `drive:${id}`
 
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
 
-/** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, machine, message }]`, `machine` "" for the server's. */
+/**
+ * The open questions of one conversation: `[{ key, sessionId, scope, tab, who, machine, awayAt,
+ * message }]`, `machine` "" for the server's and `awayAt` the one that gets the answer later.
+ */
 export function promptsOf(chat, scope, tab) {
   const sessionId = chat?._instanceGraphId || scope
   const who = creatureNameFor(tab, chat?._rootSourceName)
   const machine = chat?.machineOfTab?.(tab) || ""
+  const awayAt = chat?.machineAwayAt?.(tab) || ""
   return withQuestionsBeside(chat, tab)
     .filter(isOpenPrompt)
-    .map((message) => ({ key: message.eventId, sessionId, scope, tab, who, machine, message }))
+    .map((message) => ({
+      key: message.eventId,
+      sessionId,
+      scope,
+      tab,
+      who,
+      machine,
+      awayAt,
+      message,
+    }))
 }
 
 /** How many questions wait in all: an item known only from the server can stand for several. */
@@ -44,7 +53,7 @@ export const openCount = (items) =>
 /**
  * Everything that waits: the questions of `targets` (`[{scope, tab}]`, read
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
- * What a creature asks whose machine is away can be answered only later, and is left out.
+ * Of a creature whose machine is away only the questions that are known here count.
  * An item without its `message` has what the server says of it as `asked`.
  * A row read before `settledAt(waiterKey)` is out of date for that creature; one that is
  * `answered(waiterKey)` has an answer of this page on its way.
@@ -66,14 +75,12 @@ export function waitingItems({
     null
   for (const { scope, tab, pending } of targets) {
     const chat = chatOf(scope)
-    if (chat?.machineAwayAt?.(tab)) {
-      const who = creatureNameFor(tab, chat._rootSourceName)
-      later.push(waiterKey(chat._instanceGraphId || scope, who))
-      continue
-    }
     const prompts = promptsOf(chat, scope, tab)
     if (prompts.length) items.push(...prompts)
-    else if (pending !== 0) {
+    else if (chat?.machineAwayAt?.(tab)) {
+      const who = creatureNameFor(tab, chat._rootSourceName)
+      later.push(waiterKey(chat._instanceGraphId || scope, who))
+    } else if (pending !== 0) {
       const sessionId = chat?._instanceGraphId || scope
       const who = creatureNameFor(tab, chat?._rootSourceName)
       const key = waiterKey(sessionId, who)

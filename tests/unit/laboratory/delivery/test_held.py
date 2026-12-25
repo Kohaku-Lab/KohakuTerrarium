@@ -31,7 +31,7 @@ class Target:
         self.got.append(message)
         return Delivery.ARRIVED
 
-    def give_up(self, target, message):
+    async def give_up(self, target, message):
         self.given_up.append((target, message))
         return self.sender_there
 
@@ -154,7 +154,7 @@ async def test_a_message_on_its_way_is_not_taken_back():
         await arrived.wait()
         return Delivery.ARRIVED
 
-    held = HeldMessages(deliver, lambda *_: True)
+    held = HeldMessages(deliver, Target().give_up)
     first, second = held.put("t", 1), held.put("t", 2)
     await trying.wait()
     assert not held.withdraw("t", 1)
@@ -164,6 +164,40 @@ async def test_a_message_on_its_way_is_not_taken_back():
         Delivery.ARRIVED,
         Delivery.WITHDRAWN,
     ]
+
+
+async def test_a_lost_message_is_told_once_while_those_behind_it_move_on():
+    """Fault: a move while the sender is told took the messages out from under it."""
+    old, new = Target(), Target()
+    old.refuses, old.sender_there = {1}, False
+    telling, told = asyncio.Event(), asyncio.Event()
+
+    async def give_up(name, message):
+        if not old.sender_there:
+            return await old.give_up(name, message)
+        telling.set()
+        await told.wait()
+        return await new.give_up(name, message)
+
+    held = HeldMessages(
+        lambda name, message: (new if name == "new" else old).deliver(name, message),
+        give_up,
+        retry_seconds=0.02,
+    )
+    old.there = False
+    both = await asyncio.gather(held.send("old", 1), held.send("old", 2))
+    assert both == [Delivery.HELD, Delivery.HELD]
+    old.there = True
+    # Its sender is away at first; the second time it is there and takes a while.
+    await wait_until(lambda: old.given_up)
+    old.sender_there = True
+    await asyncio.wait_for(telling.wait(), 5)
+    held.move("old", "new")
+    assert not held.withdraw("old", 1)
+    told.set()
+    await wait_until(lambda: new.got == [2])
+    await wait_until(lambda: not held.targets())
+    assert new.given_up == [("old", 1)]
 
 
 async def test_one_absent_target_holds_up_no_other():

@@ -6,7 +6,7 @@ which the key store of this computer has the text. What stands before it may be 
 
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 from kohakuterrarium.core.config.secrets.fields import (
@@ -39,13 +39,20 @@ def read_mark(text: Any) -> tuple[str, str | None] | None:
     return found and (found["shown"], found["name"])
 
 
-def hide(config: Any, keep: Keep = lambda place, text: None) -> Any:
-    """``config`` with a mark for each secret; the marks in it already stay."""
+def hide(
+    config: Any,
+    keep: Keep = lambda place, text: None,
+    known: Collection[str] = (),
+) -> Any:
+    """``config`` with a mark for each secret; the marks in it already stay.
+
+    ``known`` are texts that are secret wherever they stand.
+    """
 
     def change(place: Place, text: str, shown: str) -> str:
         return text if read_mark(text) else mark(shown, keep(place, text))
 
-    return change_secrets(config, change)
+    return change_secrets(config, change, known)
 
 
 def fill(config: Any, find: Find) -> tuple[Any, dict[Place, tuple[str, str | None]]]:

@@ -15,6 +15,7 @@ import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.store.records.channels import message_window
+from kohakuterrarium.session.unread_mail import until_kept
 from kohakuterrarium.terrarium.channels.pictures import with_files
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -236,6 +237,7 @@ class LocalChanges:
         if not target.is_running:
             return False
         deliver_direct(source, target, message, kind)
+        await until_kept(target.agent)
         return True
 
     def _graphs_of(self, creature_ids: Iterable[str]) -> list[str]:

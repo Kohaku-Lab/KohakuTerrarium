@@ -5,7 +5,7 @@ from pathlib import Path
 
 import kohakuterrarium
 from kohakuterrarium import __version__
-from kohakuterrarium.cli.words import say
+from kohakuterrarium.cli.installs_words import say
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 

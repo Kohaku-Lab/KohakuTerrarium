@@ -13,10 +13,10 @@ import yaml
 
 from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.cli import main, run
-from kohakuterrarium.cli.task import rest
 from kohakuterrarium.core.agent.turn import run as turn_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import load_manifest
+from kohakuterrarium.terrarium.task import rest
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 LATE = """

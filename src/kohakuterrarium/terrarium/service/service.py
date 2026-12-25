@@ -61,6 +61,9 @@ from kohakuterrarium.terrarium.service.dto import (
 )
 from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
+from kohakuterrarium.terrarium.channels.lifecycle import (
+    unwire_creature as _unwire_creature,
+)
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
@@ -79,9 +82,6 @@ from kohakuterrarium.terrarium.creature.modules import (
     agent_set_native_tool_options as _agent_set_native_tool_options,
     agent_toggle_module as _agent_toggle_module,
     agent_toggle_plugin as _agent_toggle_plugin,
-)
-from kohakuterrarium.terrarium.channels.lifecycle import (
-    unwire_creature as _unwire_creature,
 )
 from kohakuterrarium.terrarium.creature.ops import (
     agent_env as _agent_env,

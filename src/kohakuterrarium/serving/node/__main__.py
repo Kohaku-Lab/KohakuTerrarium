@@ -20,7 +20,6 @@ from kohakuterrarium.serving.interpreter import (
 )
 from kohakuterrarium.serving.node.run import run_node
 from kohakuterrarium.utils.config_dir import speaks_from
-from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_file_logging,
@@ -28,6 +27,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_limits import lift_process_limits
 from kohakuterrarium.utils.process_name import set_process_name
 from kohakuterrarium.utils.switches import LOG_STDERR
 
@@ -101,12 +101,13 @@ def main() -> int:
     run_state.SERVER_KEY = order.server_key
     speaks_from("server")
     set_process_name(order.process_name)
-    configure_utf8_stdio(log=True)
+    # Before the first line of the log, which begins a file of its own otherwise.
     enable_file_logging(order.log_name)
+    configure_utf8_stdio(log=True)
     set_level(order.log_level)
     if LOG_STDERR.read(False):
         enable_stderr_logging(order.log_level)
-    raise_fd_limit(log=True)
+    lift_process_limits(log=True)
     trust_as_the_system_does()
     tune_server_interpreter()
     logger.info("node process starts", why=order.why, session_dir=order.session_dir)

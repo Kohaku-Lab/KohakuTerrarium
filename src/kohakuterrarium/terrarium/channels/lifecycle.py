@@ -49,6 +49,7 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.session.precopy import topology_change
 
 if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import CreatureRef, Terrarium
 
 
@@ -108,33 +109,14 @@ def _disconnect(
     )
     still_sends = engine._topology.graph_of(sid).send_edges.get(sid, ())
     for ch in targets:
-        remove_channel_trigger(
-            receiver_creature.agent,
-            subscriber_id=record_key(receiver_creature),
-            channel_name=ch,
-        )
-        if ch in receiver_creature.listen_channels:
-            receiver_creature.listen_channels.remove(ch)
-        if ch in sender_creature.send_channels and ch not in still_sends:
-            sender_creature.send_channels.remove(ch)
+        _drop_live_edge(receiver_creature, ch, "listen")
+        if ch not in still_sends:
+            _drop_live_edge(sender_creature, ch, "send")
 
     if delta.kind == "split":
         apply_split_bookkeeping(engine, delta)
     elif targets:
-        # Intra-graph unwire still mutated listen/send lists, so the
-        # runtime-graph prompt block must refresh both peers.
-        engine._emit(
-            EngineEvent(
-                kind=EventKind.TOPOLOGY_CHANGED,
-                graph_id=gid,
-                payload={
-                    "kind": "nothing",
-                    "old_graph_ids": [gid],
-                    "new_graph_ids": [gid],
-                    "affected": sorted({sid, rid}),
-                },
-            )
-        )
+        _tell_unwired(engine, gid, {sid, rid})
     return DisconnectionResult(channels=list(targets), delta_kind=delta.kind)
 
 
@@ -160,33 +142,42 @@ async def unwire_creature(
     async with topology_change(engine, [creature.graph_id], change):
         graph_id = creature.graph_id
         delta = change(engine._topology)
-        if direction == "listen":
-            remove_channel_trigger(
-                creature.agent, subscriber_id=record_key(creature), channel_name=channel
-            )
-            if channel in creature.listen_channels:
-                creature.listen_channels.remove(channel)
-        elif channel in creature.send_channels:
-            creature.send_channels.remove(channel)
+        _drop_live_edge(creature, channel, direction)
         if delta.kind == "split":
             apply_split_bookkeeping(engine, delta)
         else:
-            engine._emit(
-                EngineEvent(
-                    kind=EventKind.TOPOLOGY_CHANGED,
-                    graph_id=graph_id,
-                    payload={
-                        "kind": "nothing",
-                        "old_graph_ids": [graph_id],
-                        "new_graph_ids": [graph_id],
-                        "affected": sorted({creature_id, *also_tell}),
-                    },
-                )
-            )
+            _tell_unwired(engine, graph_id, {creature_id, *also_tell})
     for changed in delta.new_graph_ids:
         await engine.checkpoint_graph(changed)
     await engine._drain_drive_topology()
     return delta
+
+
+def _drop_live_edge(creature: "Creature", channel: str, direction: str) -> None:
+    """Take an edge that left the topology off the live creature."""
+    if direction == "listen":
+        remove_channel_trigger(
+            creature.agent, subscriber_id=record_key(creature), channel_name=channel
+        )
+        if channel in creature.listen_channels:
+            creature.listen_channels.remove(channel)
+    elif channel in creature.send_channels:
+        creature.send_channels.remove(channel)
+
+
+def _tell_unwired(
+    engine: "Terrarium", graph_id: str, affected: Collection[str]
+) -> None:
+    """Have the prompts of ``affected`` say the lines of a graph that did not split."""
+    payload = {
+        "kind": "nothing",
+        "old_graph_ids": [graph_id],
+        "new_graph_ids": [graph_id],
+        "affected": sorted(affected),
+    }
+    engine._emit(
+        EngineEvent(kind=EventKind.TOPOLOGY_CHANGED, graph_id=graph_id, payload=payload)
+    )
 
 
 def apply_split_bookkeeping(engine: "Terrarium", delta: _topo.TopologyDelta) -> None:

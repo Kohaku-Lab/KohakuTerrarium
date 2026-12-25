@@ -73,8 +73,9 @@ def _loads_for_all(data: Any, /, **options: Any) -> Any:
 def guard_library() -> None:
     """From now on KohakuVault reads pickled values as plain data.
 
-    Its native code takes ``loads`` from the module ``pickle`` at each value and has
-    no switch for it.
+    Its native code takes ``loads`` from the module ``pickle`` at each value. Its own
+    ``use_pickle=False`` refuses every pickle, that of a set or a date too, and packs
+    none by itself.
     """
     pickle.loads = _loads_for_all
 

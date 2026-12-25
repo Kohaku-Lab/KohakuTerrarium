@@ -50,7 +50,7 @@ describe("compactions", () => {
         { events: [done(3, 100)], next_cursor: 3 },
         { events: [done(9, 300, { type: "compact_skipped", summary: "", reason: "too short" })] },
       ],
-      worker: [{ events: [done(5, 200)] }],
+      worker: [{ events: [done(5, 200, { because: "idle" })] }],
     }
     sessionAPI.getEvents.mockImplementation(async (_name, { agent, cursor }) =>
       cursor ? pages[agent][1] : pages[agent][0],
@@ -62,7 +62,7 @@ describe("compactions", () => {
     const rows = () => wrapper.findAll("[data-test='status-compaction']").map((r) => r.text())
     expect(rows()).toHaveLength(3)
     expect(rows()[0]).toMatch(/^lead.*skipped.*too short$/)
-    expect(rows()[1]).toMatch(/^worker.*12 messages.*Summary 5$/)
+    expect(rows()[1]).toMatch(/^worker.*12 messages.*while you were away.*Summary 5$/)
     expect(rows()[2]).toMatch(/Summary 3$/)
 
     sessionAPI.getEvents.mockClear()

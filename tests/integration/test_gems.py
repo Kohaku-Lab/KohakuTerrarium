@@ -52,7 +52,16 @@ from tests.helpers.fake_chat import (
     picture_bytes,
     until,
 )
-from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
+from tests.helpers.gem_life import (
+    DAY,
+    HOUR,
+    MONDAY,
+    Life,
+    Minds,
+    as_first_written,
+    call,
+    new_life,
+)
 from tests.helpers.old_sessions import start_in_old_format
 from tests.helpers.stickers import HUG, TIRED, write_pack
 
@@ -126,6 +135,9 @@ class TestGemsIntegration:
         assert "Monday, 2027-01-04 08:00" in minds.read[0]
         ruby = life.ruby
         assert ruby.gem.state.chosen_at == clock.now() + 365 * DAY
+        # Whoever would compact its idle conversation knows when it wakes: at nine.
+        wakes = ruby.session.creature.agent.idle_compaction.wakes["gems"]()
+        assert clock.now() < wakes <= MONDAY + 9.5 * HOUR
         assert not ruby.session.creature.agent.plugins.is_enabled("permgate")
         own_file = ruby.gem.state.session_path
         assert own_file not in [row["path"] for row in live_sessions().rows()]
@@ -712,6 +724,12 @@ class TestGemsIntegration:
         def line(place: str, text: str) -> bool:
             return text in chat.texts(place)
 
+        def places_set() -> list[tuple]:
+            """What the user has set for every place, and who is heard there."""
+            names = "key address where kind everybody people collect_seconds".split()
+            (shown,) = life.ruby.places.door.show()
+            return [tuple(place[name] for name in names) for place in shown["places"]]
+
         link = await life.ruby.places.add_link("fake", "secret-1")
         await until(lambda: chat.online)
         folder = life.ruby.folder.path
@@ -781,7 +799,8 @@ class TestGemsIntegration:
         await self._other_ways(life, minds, install_drum())
 
         # The connection breaks, KT goes away in the middle of an answer, and a
-        # message is sent whose arrival nobody confirms: nothing is lost or doubled.
+        # message is sent whose arrival nobody confirms: nothing is lost or doubled,
+        # also when an older KT wrote its files and this one is the update.
         chat.troubles = ["lost"]
         minds.gem = [answer("Yes, once.")]
         chat.write("dm", "ann", "sure?", at=clock.now())
@@ -790,11 +809,19 @@ class TestGemsIntegration:
         chat.cut()
         minds.hold = asyncio.Event()
         chat.write("dm", "ann", "late one", at=clock.now())
+        slots = {"rhythm": "patrol", "slots": ["07:15", "19:45"], "quiet_to": "06:30"}
+        # The first KT with Gems had no setting for the length of its conversation.
+        life.host.change("ruby", {"settings": {**slots, "compact_at": 200_000}})
+        settings, places = life.ruby.gem.settings, places_set()
         await life.end()
+        as_first_written(folder)
         minds.hold = None
         minds.gem = [answer("Good morning.")]
         clock._now += 3600
         await life.begin()
+        assert life.ruby.gem.settings == settings
+        assert life.ruby.gem.look in own_looks()
+        assert places_set() == places
         await until(lambda: life.ruby.places.door.record.heard)
         await life.pass_time(10)
         await until(lambda: line("dm", "Ruby: Good morning."))

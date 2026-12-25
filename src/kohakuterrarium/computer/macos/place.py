@@ -40,6 +40,8 @@ from kohakuterrarium.errors import InvalidRequestError
 SIZE_MB, READER_MB = 250, 80
 # The oldest macOS the driver works on.
 OLDEST = 13
+# The oldest that gives the sound of single programs.
+OLDEST_WITH_SOUND = 14, 2
 ABOUT = (
     "the user's own Mac. Your programs are the place to work: an `open` step opens "
     "them behind the user's windows, by name such as TextEdit, or a file or address; "
@@ -51,6 +53,9 @@ ABOUT = (
     "instead. Shortcuts of macOS itself do not. The menu bar is not on your screen: a "
     "`menu` step with text such as File > Save chooses from it. A program may show "
     "windows of the user beside yours; work only in your own"
+)
+LISTENS = (
+    ". A `listen` step records what programs you opened play, never those of the user"
 )
 NO_WORDS = ". Words cannot be read out"
 TOLD_CREATURE = (
@@ -91,11 +96,13 @@ class MacPlace(PlaceBehind):
 
     @property
     def features(self) -> Features:
-        reads = self.reader.there
+        reads, hears = self.reader.there, _release() >= OLDEST_WITH_SOUND
+        about = ABOUT + (LISTENS if hears else "") + ("" if reads else NO_WORDS)
         return Features(
-            steps=STEPS,
+            steps=STEPS | {"listen"} if hears else STEPS,
             words=reads,
-            about=ABOUT if reads else ABOUT + NO_WORDS,
+            deaf="" if hears else "macos_older",
+            about=about,
             walled=False,
             keeps=False,
             with_user=True,
@@ -104,8 +111,9 @@ class MacPlace(PlaceBehind):
     async def state(self) -> PlaceState:
         if sys.platform != "darwin":
             return PlaceState(NOT_HERE, "not_macos", "this computer does not run macOS")
-        if (release := platform.mac_ver()[0]) and int(release.split(".")[0]) < OLDEST:
-            detail = f"this needs macOS {OLDEST} or newer, and this is {release}"
+        if (release := _release()) and release[0] < OLDEST:
+            now = platform.mac_ver()[0]
+            detail = f"this needs macOS {OLDEST} or newer, and this is {now}"
             return PlaceState(NOT_HERE, "macos_older", detail)
         if wheel_for_here(self.system) is None:
             detail = "there is no driver for the processor of this computer"
@@ -170,8 +178,13 @@ class MacPlace(PlaceBehind):
             "PYTHONPATH": os.pathsep.join(
                 str(path) for path in (CODE, self.package.path, self.reader.path)
             ),
-            "KT_READER": str(self.reader.networks),
+            "KT_READER": self.reader.for_hand,
         }
+
+
+def _release() -> tuple[int, ...]:
+    """The version of this macOS; empty on another system."""
+    return tuple(int(part) for part in platform.mac_ver()[0].split(".") if part)
 
 
 def _told(rights: Rights) -> str:

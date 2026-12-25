@@ -62,6 +62,7 @@ from kohakuterrarium.terrarium.multi_node.channels import (
     part_there,
     part_with_channel,
 )
+from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, goes_on_here
 from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.own.service import OwnNodeService
@@ -830,9 +831,8 @@ class MultiNodeTerrariumService(
         history_id: str | None = None,
         **options: Any,
     ) -> dict[str, Any]:
-        return await self._route_per_creature(
-            creature_id,
-            lambda svc: svc.chat_history_page(
+        async def read(svc: Any) -> dict[str, Any]:
+            page = await svc.chat_history_page(
                 creature_id,
                 stream=stream,
                 limit=limit,
@@ -840,8 +840,12 @@ class MultiNodeTerrariumService(
                 after=after,
                 history_id=history_id,
                 **options,
-            ),
-        )
+            )
+            ahead = clock_ahead(self, svc.node_id)
+            rows = [goes_on_here(row, ahead) for row in page["events"]]
+            return {**page, "events": rows}
+
+        return await self._route_per_creature(creature_id, read)
 
     async def chat_branches(self, creature_id: str) -> list[dict[str, Any]]:
         return await self._route_per_creature(

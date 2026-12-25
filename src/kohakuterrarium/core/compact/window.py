@@ -11,6 +11,7 @@ from kohakuterrarium.core.conversation.elide import (
 from kohakuterrarium.core.conversation.locator import is_summary_message
 from kohakuterrarium.core.conversation.text_size import closer_tokens
 from kohakuterrarium.llm.base import ToolSchema
+from kohakuterrarium.llm.cost import cached_in
 from kohakuterrarium.llm.media.played import PLAYED, kind_of, played_tokens
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.room import PICTURE_TOKENS, Room, room_of
@@ -23,6 +24,9 @@ class PromptMeasure(NamedTuple):
     head: Any
     reply: Any
     prompt_tokens: int
+    # Of these, how many the provider read from its cache and how many it wrote there.
+    read: int = 0
+    written: int = 0
 
 
 def _head(conversation: Any) -> Any:
@@ -47,7 +51,9 @@ def record_prompt_usage(host: Any, reply: Any, usage: dict | None) -> None:
     """Keep the size a provider reported for the request that ``reply`` answered."""
     tokens = int((usage or {}).get("prompt_tokens") or 0)
     if tokens > 0 and reply is not None:
-        host._measured_prompt = PromptMeasure(host._sent_head, reply, tokens)
+        host._measured_prompt = PromptMeasure(
+            host._sent_head, reply, tokens, *cached_in(usage)
+        )
 
 
 def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
@@ -57,14 +63,23 @@ def _unestimated(host: Any, messages: list[Any], tools: bool) -> int:
     request fits there.
     """
     llm = getattr(host, "llm", None)
-    size = _recorded(messages, senses_of(llm))
+    senses = senses_of(llm)
+    size = _recorded(messages, senses)
     if not room_of(llm).small:
         return size
-    size += PICTURE_TOKENS * sum(map(_pictures, messages))
+    size += PICTURE_TOKENS * sum(map(_pictures, messages)) * senses.pictures
     schemas = getattr(host, "_sent_tools", None) if tools else None
     for schema in schemas or ():
         size += int(closer_tokens(json.dumps(schema.to_api_format())))
     return size
+
+
+def sizes_beside_text(host: Any, messages: list[Any]) -> list[int]:
+    """What each of ``messages`` takes beside its text; nothing for a large context,
+    in which it does not decide what a compaction keeps."""
+    if not room_of(getattr(host, "llm", None)).small:
+        return []
+    return [_unestimated(host, [message], tools=False) for message in messages]
 
 
 def _recorded(messages: list[Any], senses: Senses) -> int:
@@ -82,10 +97,14 @@ def _recorded(messages: list[Any], senses: Senses) -> int:
 
 
 def _pictures(message: Any) -> int:
-    content = message.content
-    if not isinstance(content, list):
-        return 0
-    return sum(isinstance(part, ImagePart) for part in content)
+    """The pictures of a message, those that stand for the pages of a file too."""
+    content = message.as_sent().content
+    count = 0
+    for part in content if isinstance(content, list) else ():
+        shown = (getattr(part, "shown", None) or {}).get("parts") or ()
+        count += isinstance(part, ImagePart)
+        count += sum(one["type"] == "image_url" for one in shown)
+    return count
 
 
 def counted_tokens(host: Any) -> int:
@@ -103,6 +122,11 @@ def counted_tokens(host: Any) -> int:
             size = measured.prompt_tokens + estimate_messages_tokens(newer)
             return size + _unestimated(host, newer, tools=False)
     return 0
+
+
+def measured_prompt(host: Any) -> PromptMeasure | None:
+    """What the provider told of the last request, while the history is that of it."""
+    return host._measured_prompt if counted_tokens(host) else None
 
 
 def never_counted(host: Any) -> bool:
