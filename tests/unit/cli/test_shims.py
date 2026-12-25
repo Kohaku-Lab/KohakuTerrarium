@@ -98,7 +98,7 @@ def test_a_command_of_the_user_is_never_touched(bin_dir):
     own.write_text(MINE, encoding="utf-8")
     plan = bin_dir(system="Linux", bundle=True, executable="/A/KT")
     said = shims.apply_plan(plan)
-    assert any("skip kt:" in line for line in said)
+    assert any(str(own) in line and "stays" in line for line in said)
     shims.refresh_installed_shims()
     command.shims_uninstall()
     assert bin_dir.names() == ["kt"] and own.read_text(encoding="utf-8") == MINE

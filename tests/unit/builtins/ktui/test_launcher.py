@@ -163,7 +163,7 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
     assert await asyncio.wait_for(task, 5) is None
 
 
-KEYS = {"enter", "right", "esc", "ctrl+c", "down", "backspace"}
+KEYS = {"enter", "left", "right", "esc", "ctrl+c", "down", "backspace"}
 
 
 @pytest.fixture

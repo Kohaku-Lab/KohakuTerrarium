@@ -18,7 +18,7 @@
       <TokenField v-else-if="found.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :own-home="!!found.capabilities.own_home" :action="t('hosts.add.next')" :test="tryToken" test-id="host-token" />
       <section v-else-if="found.status === 'login'" class="flex flex-col gap-3">
         <h3 class="m-0 kt-text-body font-semibold text-warm-800 dark:text-warm-100">{{ t("hosts.add.login") }}</h3>
-        <LoginPane :host="{ url: found.url, token, pageKey }" :registration="found.capabilities.multi_user.registration" :first-admin="found.firstAdmin" :own-home="!!found.capabilities.own_home" @success="loggedIn" />
+        <LoginPane :host="{ url: found.url, token, pageKey }" :registration="found.capabilities.multi_user.registration" :first-admin="found.firstAdmin" :contact="found.capabilities.contact" :own-home="!!found.capabilities.own_home" @success="loggedIn" />
       </section>
       <form v-else class="flex flex-col gap-2" @submit.prevent="save">
         <label>

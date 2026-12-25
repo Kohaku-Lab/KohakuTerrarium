@@ -20,7 +20,7 @@ from kohakuterrarium.utils.moment import moment
 
 logger = get_logger(__name__)
 
-_WITH_OTHERS = ("merged_into", "team", "workers", "damage")
+_WITH_OTHERS = ("merged_into", "team", "workers", "damage", "given")
 
 
 def current_index(folder: Path) -> SessionIndex:

@@ -18,9 +18,12 @@ def refs_of(package: dict) -> dict[str, str]:
 
 
 def meant(ref: str) -> list[str]:
-    """The refs whose name is like the last part of ``ref``, the closest first."""
+    """The refs whose name is like the last part of ``ref``, the closest first; all of
+    a package for its own name."""
     named: dict[str, list[str]] = {}
     for package in list_installed_packages():
+        if ref.strip("@/") == package["name"]:
+            return [*refs_of(package).values()]
         for name, there in refs_of(package).items():
             named.setdefault(name, []).append(there)
     last = ref.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]

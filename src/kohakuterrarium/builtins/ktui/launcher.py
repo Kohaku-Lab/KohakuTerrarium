@@ -59,7 +59,8 @@ from kohakuterrarium.builtins.ktui.sessions import (
     why_not_here,
 )
 from kohakuterrarium.builtins.ktui.starting import runnables
-from kohakuterrarium.builtins.ktui.words import many, reason_of, say, tell
+from kohakuterrarium.builtins.ktui.words import many, reason_of, say
+from kohakuterrarium.builtins.ktui.words_of_the_engine import tell
 from kohakuterrarium.computer.desks import delete_desks_of
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.files import normalize_session_stem

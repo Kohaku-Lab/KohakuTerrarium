@@ -5327,12 +5327,14 @@ const _chatStoreOptions = {
       this.toolArgsProgressByTab[tab] = {
         name: frame.name,
         chars,
+        file: frame.file,
+        lines: frame.lines,
         turn_index: frame.turn_index,
         branch_id: frame.branch_id,
       }
     },
 
-    /** ``{name, chars}`` of the tool call whose arguments are streaming in ``tab``, or null. */
+    /** ``{name, chars, file, lines}`` of the tool call whose arguments are streaming in ``tab``, or null. */
     toolArgsProgressForTab(tab) {
       const state = this.toolArgsProgressByTab[tab]
       return state && this._frameMatchesViewedBranch(tab, state) ? state : null

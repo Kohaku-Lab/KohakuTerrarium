@@ -36,7 +36,7 @@ const START_POLL: Duration = Duration::from_millis(20);
 /// How long the page of the shell may take before the start goes on without it.
 const SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 /// The backend saves the sessions first: `END_SECONDS` in `serving/ending.py`.
-const END_TIMEOUT: Duration = Duration::from_secs(15);
+pub const END_TIMEOUT: Duration = Duration::from_secs(15);
 
 const RECOVER_WINDOW: Duration = Duration::from_secs(120);
 const RECOVER_LIMIT: usize = 3;

@@ -42,7 +42,7 @@ from kohakuterrarium.session.pearls.record import (
     new_version,
     publish_version,
 )
-from kohakuterrarium.session.pearls.texts import TEXT_TYPES, keep_text
+from kohakuterrarium.session.pearls.texts import TEXT_TYPES, write_text
 from kohakuterrarium.session.pearls.told import add_note, tell_change, tell_deletion
 from kohakuterrarium.session.pearls.untold import leave_untold, untold
 from kohakuterrarium.session.pearls.written import write_out
@@ -264,9 +264,7 @@ async def make_pearl(
         if kind == "image":
             pearl_id = image_pearl_id(artifact)
         else:
-            artifact = keep_text(store, kind, content)
-            if not artifact:
-                raise OSError("The new pearl could not be written to the session.")
+            artifact = write_text(store, kind, content)
             pearl_id = new_pearl_id()
             if kind == "page":
                 pearl_id = await _open_page(agent, store, title, content, artifact)

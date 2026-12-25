@@ -67,8 +67,8 @@ desktop app keeps working without typing the token.
 
 ```bash
 kt admin set-host-token
-# host_token saved (length 64 chars).
-# written to: /home/you/.kohakuterrarium/config.toml
+# host_token is saved (64 characters).
+# Written to /home/you/.kohakuterrarium/config.toml
 ```
 
 This generates 32 random bytes and writes them into `[auth]
@@ -139,7 +139,8 @@ changes of settings ask for.
 
 ```bash
 kt admin set-admin-token
-# admin_token saved (length 64 chars).
+# admin_token is saved (64 characters).
+# Written to /home/you/.kohakuterrarium/config.toml
 ```
 
 Restart the server.
@@ -216,8 +217,8 @@ Restart the server.
 ```bash
 kt admin users add operator --role admin
 # Password: ************
-# Confirm password: ************
-# user created: id=1 username=operator role=admin kind=-
+# The same password again: ************
+# The account operator is there (id 1, role admin, kind -).
 ```
 
 This writes to `~/.kohakuterrarium/auth.db` (sqlite, bcrypt-hashed).
@@ -228,9 +229,10 @@ Generate an invitation token per person:
 
 ```bash
 kt admin invitations create --role user --expires-in-hours 168
-# invitation created (id=1, role=user, kind=trusted):
-#   token: 9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
-#   expires_at: 2026-05-29T12:00:00+00:00
+# Invitation 1 is there (role user, kind trusted).
+#   token:       9f3a8b7e2c1d4f5a6b9c8e7d2f1a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a
+#   valid until: 2026-05-29 12:00
+# Give the token to the person: it is good for making one account.
 ```
 
 Send each token over a secure channel.  Each token is single-use,
@@ -313,8 +315,8 @@ Stop the server first: a session that is open is not moved.
 
 ```bash
 kt admin users disable alice
-#   (dropped 2 active session(s))
-# user 'alice' disabled
+# Signed out on 2 devices.
+# alice cannot sign in any more.
 ```
 
 Their sessions are revoked immediately; future logins fail until you
@@ -324,8 +326,8 @@ re-enable with `kt admin users enable alice`.
 
 ```bash
 kt admin users delete alice --yes
-# user 'alice' deleted (id=2).
-# note: per-user dir /home/you/.kohakuterrarium/users/2 kept (rm -rf to discard the user's sessions / prefs).
+# The account alice is deleted.
+# Its sessions and settings are still in /home/you/.kohakuterrarium/users/2. Delete that folder if nobody needs them.
 ```
 
 The disk directory is intentionally NOT deleted; `rm -rf` it
@@ -345,11 +347,11 @@ can't lock yourself out.
 
 ```bash
 kt admin users list
-# ID    USERNAME                  ROLE      ACTIVE    LAST_LOGIN                        KIND
-# ----------------------------------------------------------------------------------------------------
-# 1     operator                  admin     yes       2026-05-22T14:32:01+00:00         -
-# 2     alice                     user      yes       2026-05-22T13:50:11+00:00         trusted
-# 3     bob                       user      no        -                                 limited
+# id  name      role   can sign in  last login        kind
+# --  --------  -----  -----------  ----------------  -------
+# 1   operator  admin  yes          2026-05-22 14:32  -
+# 2   alice     user   yes          2026-05-22 13:50  trusted
+# 3   bob       user   no           -                 limited
 ```
 
 ### Reset a password (admin)
@@ -357,9 +359,9 @@ kt admin users list
 ```bash
 kt admin users reset-password alice
 # New password: ************
-# Confirm password: ************
-#   (dropped 1 active session(s))
-# user 'alice' has a new password
+# The same password again: ************
+# Signed out on one device.
+# alice has a new password.
 ```
 
 The account and its sessions stay; the person has to log in again.

@@ -68,12 +68,21 @@ def not_written(error: OSError) -> Exception:
 
 
 def about_package(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict | None:
-    """The package ``ws`` is, who else has it and whether the caller may change it."""
+    """The package ``ws`` is, who else has it and whether the caller may change it.
+
+    ``copy_shared``: what the caller copies out of it is for everybody, too.
+    """
     package = ws.package()  # type: ignore[attr-defined]
     if package is None:
         return None
     writable = not (paths.limited and paths.refuses(ws.root, "write"))
-    return {**package, "shared": auth.multi_user_enabled, "writable": writable}
+    shared = auth.multi_user_enabled
+    return {
+        **package,
+        "shared": shared,
+        "writable": writable,
+        "copy_shared": shared and not paths.has_own_project,
+    }
 
 
 def get_workspace_to_read(

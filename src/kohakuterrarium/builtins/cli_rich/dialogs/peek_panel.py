@@ -17,6 +17,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from kohakuterrarium.builtins.cli_rich.live_state import LiveRegionState
+from kohakuterrarium.builtins.ktui.words import say
 
 _PEEK_WINDOW_SECONDS = 30.0
 _MAX_PEEK_LINES = 24
@@ -65,23 +66,25 @@ def render_peek(
     """Build a Rich renderable from a creature's live state."""
     if state is None:
         return Panel(
-            Text("No state for the selected creature.", style="dim"),
-            title=f"{creature_name or '?'} (peek)",
+            Text(say("Nothing is known of this creature yet."), style="dim"),
+            title=creature_name or "?",
             border_style="dim",
         )
     payloads = state.recent_event_payloads(seconds=_PEEK_WINDOW_SECONDS)
     rows: list[RenderableType] = []
-    rows.append(Text(f"Last {int(_PEEK_WINDOW_SECONDS)}s of output:", style="dim"))
+    rows.append(
+        Text(say("The last {n} seconds:", n=int(_PEEK_WINDOW_SECONDS)), style="dim")
+    )
     rows.append(Text(""))
     lines = _lines(payloads)
     if lines:
         for line in lines[-_MAX_PEEK_LINES:]:
             rows.append(Text("  " + line))
     else:
-        rows.append(Text("(no recent activity)", style="dim"))
+        rows.append(Text(say("nothing happened"), style="dim"))
     if state.text_buffer and not lines:
         rows.append(Text(""))
-        rows.append(Text("Said before:", style="dim"))
+        rows.append(Text(say("Said before:"), style="dim"))
         rows.append(
             Text(
                 "  "
@@ -95,17 +98,13 @@ def render_peek(
     rows.append(Text(""))
     rows.append(
         Text(
-            "What you type below goes to this creature.",
+            say("What you type below goes to this creature."),
             style="dim italic",
         )
     )
     return Panel(
         Group(*rows),
-        title=(
-            f"{state.creature_id} (peek)"
-            if not creature_name
-            else f"{creature_name} (peek)"
-        ),
+        title=creature_name or state.creature_id,
         border_style="cyan",
     )
 

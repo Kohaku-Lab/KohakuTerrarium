@@ -451,7 +451,7 @@ export default {
     "raise.at.add": "Zu einer Uhrzeit wecken",
     "raise.at.daily_at": "Jeden Tag um",
     "raise.at.hourly_at": "Jede Stunde zur Minute",
-    "raise.at.every_minutes": "Alle so viele Minuten",
+    "raise.at.every_minutes": "Alle … Minuten",
     "raise.wakes.itself": "Von selbst",
     "raise.wakes.every": "Alle",
     "raise.wakes.unit": "Einheit",
