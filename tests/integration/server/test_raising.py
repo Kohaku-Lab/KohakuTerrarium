@@ -491,22 +491,49 @@ def test_a_creature_has_one_face_in_studio_and_in_its_sessions(studio):
         studio.ask("DELETE", f"/sessions/active/{trial}")
         assert studio.raising()["looks"][""] == face
 
-    # Every session has it; one that is picked there is that of this session alone.
+    assert studio.ask("GET", "/studio/raise/faces") == {studio.name: face}
+
+    # Every session has it; one that is picked there is that of the creature everywhere.
     first, second = begin(), begin()
     assert (worn(first), worn(second)) == (face, face)
     another = "onyx" if face != "onyx" else "jade"
     [one] = studio.ask("GET", f"/sessions/active/{second}")["creatures"]
     at = f"/sessions/active/{second}/creatures/{one['creature_id']}/look"
     studio.ask("POST", at, look=another)
-    assert (worn(first), worn(second)) == (face, another)
-    assert studio.raising()["looks"][""] == face
-
-    # One that is picked in Studio is that of its trial at once, and of the next session.
-    studio.raising("/open", kind="trial")
-    studio.save("You sell tea.", look=another)
+    assert (worn(first), worn(second)) == (another, another)
     assert studio.raising()["looks"][""] == another
-    assert worn(studio.raising()["trial"]["session_id"]) == another
-    assert (worn(begin()), worn(first)) == (another, face)
+    assert studio.ask("GET", "/studio/raise/faces") == {studio.name: another}
+
+    # So is one that is picked in Studio, also for the sessions that run.
+    studio.raising("/open", kind="trial")
+    studio.save("You sell tea.", look="shell")
+    assert studio.raising()["looks"][""] == "shell"
+    assert worn(studio.raising()["trial"]["session_id"]) == "shell"
+    assert (worn(begin()), worn(first)) == ("shell", "shell")
+
+
+def test_a_copy_and_what_is_given_away_have_the_face_of_the_creature(studio, tmp_path):
+    """Its face was given at random, so no file of it names one."""
+    studio.name = studio.ask("POST", "/studio/raise/creatures", status=201)["name"]
+    face = studio.raising()["looks"][""]
+    creatures = "/studio/creatures"
+    source = str(studio.folder())
+    studio.ask("POST", creatures, status=201, name="twin", fork_from=source)
+    away = studio.ask("POST", f"{creatures}/{studio.name}/copy", status=201)
+    faces = studio.ask("GET", "/studio/raise/faces")
+    assert faces == {studio.name: face, "twin": face}
+    gift = studio.ask(
+        "POST",
+        "/studio/workspace/package",
+        status=201,
+        name="a-gift",
+        folder=str(tmp_path / "gifts"),
+        parts=[f"creatures/{studio.name}"],
+    )
+    given = Path(gift["root"]) / "creatures" / studio.name / "config.yaml"
+    assert yaml.safe_load(given.read_text("utf-8"))["look"] == face
+    studio.ask("POST", "/studio/workspace/open", path=away["root"])
+    assert studio.ask("GET", "/studio/raise/faces") == {away["name"]: face}
 
 
 def test_a_part_of_a_creature_is_read_changed_and_weighed_against_its_absence(studio):

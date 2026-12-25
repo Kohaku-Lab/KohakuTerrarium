@@ -1,5 +1,6 @@
 """What happens around a request to the keeper: the creature is kept as it was."""
 
+import re
 from typing import Any
 
 from kohakuterrarium.modules.plugin.base import (
@@ -12,11 +13,23 @@ from kohakuterrarium.studio.raising.keeper.desk import DESK_KEY, KeeperDesk
 _LANGUAGE = (
     "[Write every sentence in the language of the user, as in: {quote}\n"
     "Also one between two tool calls, the line about the creature, and the description "
-    "of a tool you write for it.]"
+    "of a tool you write for it.{called}]"
 )
+# What the page calls a creature, by the script of who writes.
+_CALLED = (
+    (re.compile("[\u3040-\u30ff]"), "クリーチャー"),
+    (re.compile("[\uac00-\ud7af]"), "크리처"),
+    (re.compile("[\u4e00-\u9fff]"), "生物"),
+)
+_CALL_IT = " (A creature is {word} on the page.)"
 _OPENED = '[The user has this open on the page: {what}. "This" or "it" may mean it.]'
 _QUOTED_CHARS = 80
 _FOR_TEAMS = ToolVisibility(hidden_tools=frozenset({"add_creature", "remove_creature"}))
+
+
+def _called(text: str) -> str:
+    word = next((word for script, word in _CALLED if script.search(text)), "")
+    return _CALL_IT.format(word=word) if word else ""
 
 
 class KeepsBefore(BasePlugin):
@@ -48,7 +61,7 @@ class KeepsBefore(BasePlugin):
                 agent.add_slip(told, source=self.name, key="went_back")
             await desk.keep(event.get_text_content())
             if quote := " ".join(event.get_text_content().split())[:_QUOTED_CHARS]:
-                told = _LANGUAGE.format(quote=quote)
+                told = _LANGUAGE.format(quote=quote, called=_called(quote))
                 agent.add_slip(told, source=self.name, key="language")
             if opened := await desk.opened():
                 told = _OPENED.format(what=opened)

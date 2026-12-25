@@ -132,6 +132,8 @@ export const raiseAPI = {
   /** Make an empty creature for the keeper to fill, known by its `wish` until it has a name: `{name}`. */
   begin: (wish = "") => run(() => http.post("/raise/creatures", { wish })),
   /** Which creatures, or `of` "teams", wait for the user or are at work: `{name: "asks" | "busy"}`. */
+  /** `{[folder]: look}` of every creature of the open folder. */
+  faces: () => run(() => http.get("/raise/faces")),
   marks: (of = "creatures") => run(() => http.get(`/raise/${of}`)),
   /** `{files, needs, trial, keeper, earlier, compared}`, of a team also `{members, grown_from,
    *  fresh}`. After it got another name `{moved_to}`; a creature that grew into a `team` names

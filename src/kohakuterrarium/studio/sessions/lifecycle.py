@@ -652,10 +652,11 @@ async def _rename_creature_now(
 
 
 async def set_look(
-    service: "TerrariumService", creature_id: str, look: str
+    service: "TerrariumService", creature_id: str, look: str, *, chosen: bool = True
 ) -> dict[str, str]:
-    """Show a creature of any machine with another look, from now on."""
-    asked = {"creature_id": creature_id, "look": look}
+    """Show a creature of any machine with another look, from now on; ``chosen`` says that
+    the user did that."""
+    asked = {"creature_id": creature_id, "look": look, "chosen": chosen}
     async with once_back(service, creature_id):
         if is_creature_here(service, creature_id):
             return await ask_here(service, "sessions.set_look", **asked)

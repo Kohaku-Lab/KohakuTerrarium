@@ -124,6 +124,14 @@ export function useRaised(name, { folder = name, moved, became }) {
     await save()
   }
 
+  /** What was saved last, without the picture, which every session wears at once. */
+  const withoutLook = () =>
+    JSON.stringify({
+      ...creature.saved,
+      config: { ...creature.saved?.config, look: "" },
+      effective: null,
+    })
+
   /** Write the creature with what others wrote meanwhile; whether that worked. */
   async function save() {
     if (!creature.dirty) return true
@@ -135,9 +143,10 @@ export function useRaised(name, { folder = name, moved, became }) {
     }
     if (differs.value) return false
     if (!creature.dirty) return true
+    const before = withoutLook()
     const res = await creature.save()
     if (!res?.ok) return false
-    saves.value += 1
+    if (withoutLook() !== before) saves.value += 1
     differs.value = false
     void raising.look()
     void ws.refresh().catch(() => {})

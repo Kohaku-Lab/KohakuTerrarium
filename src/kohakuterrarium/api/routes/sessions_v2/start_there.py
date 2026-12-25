@@ -58,7 +58,9 @@ class Bringer:
             faces = await ask_here(self._service, "raising.faces", ref=ref)
             for one in session.creatures:
                 if look := faces.pop(one["name"], "") or faces.pop("", ""):
-                    await lifecycle.set_look(self._service, one["creature_id"], look)
+                    await lifecycle.set_look(
+                        self._service, one["creature_id"], look, chosen=False
+                    )
         except Exception as error:  # noqa: BLE001 - the session that was asked for runs
             logger.warning("A session has other pictures", error=str(error))
 

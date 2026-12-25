@@ -614,6 +614,7 @@ async def _raise_creatures(
         await asyncio.sleep(0.01)
     assert await ask("raising.before", at=at)
     assert set(await ask("raising.faces", ref=str(folder))) == {""}
+    assert folder.name in await ask("raising.looks", creatures=str(folder.parent))
     marks = await ask("raising.marks", creatures=str(folder.parent))
     assert folder.name not in marks
     await ask("raising.restore", at=at, files=["prompts/system.md"])
