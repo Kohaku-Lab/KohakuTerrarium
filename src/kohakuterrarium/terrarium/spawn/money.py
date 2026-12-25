@@ -14,8 +14,8 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.conversation.file_note import LIMIT_ABOVE
 from kohakuterrarium.core.budget import dollars
+from kohakuterrarium.core.conversation.file_note import LIMIT_ABOVE
 from kohakuterrarium.llm.cost import add_cost, cost_fields, no_cost, paid_usd
 from kohakuterrarium.modules.plugin.calls import StopTurn
 from kohakuterrarium.terrarium.budding.descent import graph_original
@@ -205,7 +205,7 @@ class MoneyOfTeams:
             above = Team({**before, **here}).above(cid)
             heir = next((up for up in above if present.knows(up.creature_id)), None)
             if heir is not None and heir.creature_id in here:
-                row = {**one.cost, "name": one.name}
+                row = {**one.cost, "name": one.name, "former_ids": one.former_ids}
                 _add_gone(self._engine._creatures[heir.creature_id], {cid: row})
 
     # ── a limit that is reached ──────────────────────────────────────
