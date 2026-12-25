@@ -13,7 +13,11 @@ from typing import Any
 
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.resolve import ensure_module_importable
-from kohakuterrarium.studio.editors.codegen.module_class import base_names, classes_of
+from kohakuterrarium.studio.editors.codegen.module_class import (
+    base_names,
+    class_of_module,
+    classes_of,
+)
 
 _BEGINS = ("on_", "pre_", "post_")
 HOOKS = tuple(name for name in vars(BasePlugin) if name.startswith(_BEGINS))
@@ -49,6 +53,13 @@ def steps_of(plugin: BasePlugin) -> dict[str, list[str]]:
     )
 
 
+def steps_in_class(source: str, class_name: str) -> dict[str, list[str]]:
+    """Those that the class of a plugin in ``source`` defines itself."""
+    name = class_of_module(source, "plugins", class_name)
+    klass = next((one for one in classes_of(source) if one.name == name), None)
+    return _told(_methods(klass) if klass is not None else set())
+
+
 def steps_in_source(module: str | None, class_name: str | None) -> dict[str, Any]:
     """Those of a class in an importable module; None for both when it is not found."""
     if module and class_name:
@@ -71,14 +82,18 @@ def _defined(
     klass = next((one for one in classes_of(source) if one.name == class_name), None)
     if klass is None:
         return _defined(*imported[class_name], seen) if class_name in imported else None
-    found = {
+    found = _methods(klass)
+    for base in base_names(klass):
+        found |= _defined(*imported.get(base, (module, base)), seen) or set()
+    return found
+
+
+def _methods(klass: ast.ClassDef) -> set[str]:
+    return {
         node.name
         for node in klass.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
-    for base in base_names(klass):
-        found |= _defined(*imported.get(base, (module, base)), seen) or set()
-    return found
 
 
 def _source(module: str) -> tuple[str, str]:
@@ -110,4 +125,4 @@ def _imported(source: str, package: str) -> dict[str, tuple[str, str]]:
     return found
 
 
-__all__ = ["HOOKS", "steps_in_source", "steps_of"]
+__all__ = ["HOOKS", "steps_in_class", "steps_in_source", "steps_of"]

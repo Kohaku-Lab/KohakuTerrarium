@@ -366,7 +366,7 @@ textarea.st-forwhat {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 28px;
-  margin-top: 46px !important;
+  margin-top: 46px;
 }
 .st-stop {
   min-height: 44px;
@@ -892,7 +892,7 @@ li + li > .st-pick {
     grid-template-columns: 1fr;
     gap: 8px;
     max-width: 220px;
-    margin: 24px auto 0 !important;
+    margin: 24px auto 0;
   }
   .st-both {
     grid-template-columns: 1fr;

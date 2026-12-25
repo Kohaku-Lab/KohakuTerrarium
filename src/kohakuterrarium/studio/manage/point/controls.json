@@ -39,6 +39,7 @@
   "studio.made": {"place": "studio", "done": "next", "what": "On the page of an own creature: its tools, sub-agents, skills and plugins; a click on one opens it"},
   "studio.add:": {"place": "studio", "done": "click", "what": "On the page of an own creature: opens the list of what can be added. NAME is tools, subagents, skills or plugins", "opens": true},
   "studio.put:": {"place": "studio", "done": "click", "what": "In the list of studio.add: gives the creature this one, or takes it away again. NAME is the tool, sub-agent, skill or plugin"},
+  "studio.more": {"place": "studio", "done": "click", "what": "The last line on the page of an own creature: opens what is seldom changed, such as the model that writes its summaries, how it searches earlier conversations and what it is built on", "opens": true},
   "studio.keeper": {"place": "studio", "done": "click", "what": "On the page of an own creature: the conversation with the keeper, who builds and changes it"},
   "studio.say": {"place": "studio", "done": "did", "what": "Where the user writes to the keeper; the step ends when a message was sent", "behind": "studio.keeper"},
   "studio.try": {"place": "studio", "done": "click", "what": "On the page of an own creature: the conversation with the creature itself, to try it"},

@@ -192,12 +192,19 @@ export const raiseAPI = {
   /** Its skills with their text as `body`. */
   skills: (name) =>
     run(() => http.get(raised(name, "/skills"), { params: { creature: memberOf(name) } })),
-  /** What a tool of the creature on trial says of itself: `{description, params, fault}`. */
-  tool: (name, tool) =>
+  /** One part, `kind` is tool, subagent, plugin or skill: `{description, origin, file, own, module, users, …}`. */
+  part: (name, kind, part) =>
     run(() =>
-      http.get(raised(name, `/tools/${encodeURIComponent(tool)}`), {
+      http.get(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`), {
         params: { creature: memberOf(name) },
-        timeout: SLOW_READ_TIMEOUT_MS,
+      }),
+    ),
+  /** Write `{source}`, `{form}`, `{prompt}` or, of a skill, `{description, body}`; answers with the part. */
+  writePart: (name, kind, part, change) =>
+    run(() =>
+      http.put(raised(name, `/parts/${kind}/${encodeURIComponent(part)}`), {
+        ...change,
+        creature: memberOf(name),
       }),
     ),
   /** Call a tool once as the creature on trial: `{ok, output, error, line, seconds}`. */

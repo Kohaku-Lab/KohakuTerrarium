@@ -31,7 +31,7 @@
       <button type="button" class="st-mind kt-text-caption" :title="t('design.mind.change')" data-test="creature-model">
         <span class="i-carbon-chip shrink-0" aria-hidden="true" /><span class="truncate">{{ mind }}</span>
       </button>
-      <template #more><EngineSection :only="['reasoning', 'temperature']" :config="creature.config" @patch="creature.patch" /></template>
+      <template #more><EngineSection :config="creature.config" @patch="creature.patch" /></template>
     </ModelField>
     <div v-if="units.changed.value.has('model')" class="mt-2 flex justify-center"><PartTag :ids="['model']" /></div>
 

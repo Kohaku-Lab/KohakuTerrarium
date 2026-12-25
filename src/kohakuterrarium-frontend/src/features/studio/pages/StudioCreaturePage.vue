@@ -6,7 +6,7 @@
       ></template>
       <template #actions="{ narrow }">
         <PastButton v-if="!part && (isWhole || creature.saved)" :small="narrow" />
-        <button v-if="!(narrow && part)" type="button" class="h-9 px-4 tight:px-3 rounded-lg flex items-center gap-1.5 kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!!creatureNameProp && !creature.saved" :title="t('studioApp.run.hint')" data-test="creature-run" @click="onRun"><span class="i-carbon-play" aria-hidden="true" />{{ t("studioApp.run.label") }}</button>
+        <button v-if="!(narrow && part)" type="button" class="h-9 px-4 tight:px-3 rounded-lg flex items-center gap-1.5 kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!!creatureNameProp && !creature.saved" :title="t('studioApp.run.hint')" :aria-label="t('studioApp.run.label')" data-test="creature-run" @click="onRun"><span class="i-carbon-chat-launch" aria-hidden="true" />{{ t(narrow ? "studioApp.run.short" : "studioApp.run.label") }}</button>
       </template>
       <template v-if="raised.state.value?.compared && !raised.state.value.compared.without" #whole><CompareView :name="wholeOf(at())" :raised="raised" /></template>
       <template #design>
@@ -16,7 +16,7 @@
         <template v-else>
           <DesignNotes :copying="copying" @copy="onCopy" />
           <template v-if="creature.saved">
-            <PartPage v-if="part" :row="part" />
+            <PartPage v-if="part" :key="`${folder}/${part.kind}:${part.name}`" :row="part" />
             <CreatureDesign v-else :key="folder" />
           </template>
         </template>

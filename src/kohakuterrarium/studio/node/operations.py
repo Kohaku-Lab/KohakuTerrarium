@@ -176,6 +176,10 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ),
         (),
     ),
+    "kohakuterrarium.studio.raising.part.ops": (
+        ("raising.part", "raising.write_part"),
+        (),
+    ),
     "kohakuterrarium.studio.raising.from_session": (
         ("raising.creature_from", "raising.save_team", "raising.team_of"),
         (),

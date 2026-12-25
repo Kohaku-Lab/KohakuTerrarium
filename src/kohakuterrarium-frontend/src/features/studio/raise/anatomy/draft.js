@@ -69,22 +69,28 @@ export function withDraft(effective, saved, draft) {
     named((before.tools || []).filter(isWaker)),
     named((config.tools || []).filter(isWaker)),
   )
-  const tools = list("tools")
-  const written = [
-    ...(all.own_tools || []),
-    ...(config.tools || [])
-      .filter((one) => one?.type === "custom")
-      .map(({ name }) => ({ name, description: "" })),
-  ]
+  /** What its own parts of a kind say they are for; the code of a new one is not read yet. */
+  const own = (key) => {
+    const written = [
+      ...(all[`own_${key}`] || []),
+      ...(config[key] || [])
+        .filter((one) => one?.type === "custom")
+        .map(({ name, description }) => ({ name, description: description || "" })),
+    ]
+    const here = list(key)
+    return written.filter(
+      (one, at) =>
+        here.includes(one.name) && written.findIndex((other) => other.name === one.name) === at,
+    )
+  }
   const effort = (one) => one.controller?.reasoning_effort
   return {
     ...all,
-    tools,
+    tools: list("tools"),
     wakers,
-    own_tools: written.filter(
-      (one, at) =>
-        tools.includes(one.name) && written.findIndex((other) => other.name === one.name) === at,
-    ),
+    own_tools: own("tools"),
+    own_subagents: own("subagents"),
+    own_plugins: own("plugins"),
     subagents: list("subagents"),
     plugins: list("plugins"),
     plugin_options: {

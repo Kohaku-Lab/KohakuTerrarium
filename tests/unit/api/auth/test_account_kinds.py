@@ -869,14 +869,14 @@ class TestSockets:
         with sockets.of(ANN) as mine, sockets.of(BEN) as other:
             _, sent = mine.wrap(asyncio.Event().wait, send)
             _, others = other.wrap(asyncio.Event().wait, send)
-            await sent({"type": "websocket.send"})
+            await sent({"type": "websocket.accept"})
             sockets.end(ANN)
             await asyncio.sleep(0)
             for _ in range(2):
                 with pytest.raises(OSError):
                     await sent({"type": "websocket.send"})
             await others({"type": "websocket.send"})
-        assert passed == ["websocket.send", "websocket.close", "websocket.send"]
+        assert passed == ["websocket.accept", "websocket.close", "websocket.send"]
         sockets.end(ANN)
 
     def test_without_accounts_nothing_is_closed(self, host):

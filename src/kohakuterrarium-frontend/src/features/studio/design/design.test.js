@@ -8,7 +8,7 @@ import WhoSection from "@/features/studio/design/creature/WhoSection.vue"
 import PartSettings from "@/features/studio/design/part/PartSettings.vue"
 import ServerPart from "@/features/studio/design/part/ServerPart.vue"
 import { provideDesign } from "@/features/studio/design/useDesign"
-import { creatureAPI, raiseAPI, schemaAPI, validateAPI } from "@/features/studio/store/api"
+import { creatureAPI, raiseAPI, validateAPI } from "@/features/studio/store/api"
 import { useStudioCreatureStore } from "@/features/studio/store/creature"
 
 const FILE = "prompts/system.md"
@@ -93,35 +93,46 @@ it("marks what the keeper changed, and takes back one piece while the user's own
   expect([marked(who()), marked(made())]).toEqual([false, true])
 })
 
-it("edits the options a plugin declares, a list of objects as JSON, and leaves out emptied ones", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
-  vi.spyOn(schemaAPI, "moduleSchema").mockResolvedValue({
-    params: [],
-    warnings: [],
-    schema: {
-      profiles: { type: "list", item_type: "dict", default: [], doc: "Rules" },
-      limits: { type: "dict", default: null },
-    },
-  })
-  disk.now.config.plugins = [{ name: "rules", options: { limits: { soft: 3 } } }]
-  const ElInput = {
-    props: ["modelValue"],
-    emits: ["update:modelValue"],
-    template:
-      '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+it("edits the options a plugin declares: a list by its entries, objects as JSON, and leaves out emptied ones", async () => {
+  const schema = {
+    days: { type: "list", item_type: "int", default: [], label: "Closed on" },
+    profiles: { type: "list", item_type: "dict", default: [], doc: "Rules" },
+    limits: { type: "dict", default: null },
   }
-  const creature = await open(
-    ({ made }) => made.value.plugins.map((row) => h(PartSettings, { kind: "plugin", row })),
-    { ElInput, ElTooltip: { template: "<span><slot /></span>" } },
+  const options = { params: [], schema }
+  disk.now.config.plugins = [{ name: "rules", options: { limits: { soft: 3 }, days: [2] } }]
+  const creature = await open(({ made }) =>
+    made.value.plugins.map((row) => h(PartSettings, { kind: "plugin", row, options })),
   )
-  const field = (key) => wrapper.find(`[data-field="${key}"] textarea`)
-  expect(JSON.parse(field("limits").element.value)).toEqual({ soft: 3 })
-  await field("profiles").setValue('[{"name": "one"}]')
-  await vi.advanceTimersByTimeAsync(100)
-  await field("limits").setValue("")
-  await vi.advanceTimersByTimeAsync(100)
-  await flushPromises()
-  expect(creature.config.plugins[0].options).toEqual({ profiles: [{ name: "one" }] })
+  const field = (key) => wrapper.get(`[data-field="${key}"]`)
+  expect(field("days").text()).toContain("Closed on")
+  expect(JSON.parse(field("limits").get("textarea").element.value)).toEqual({ soft: 3 })
+  await field("profiles").get("textarea").setValue('[{"name": "one"}]')
+  await field("limits").get("textarea").setValue("")
+  await field("days").get("[data-test=value-new]").setValue("6")
+  await field("days").get("[data-test=value-add]").trigger("click")
+  await field("days").get("[data-test=value-remove]").trigger("click")
+  expect(creature.config.plugins[0].options).toEqual({ profiles: [{ name: "one" }], days: [6] })
+})
+
+it("tells what a part is for, and offers a sentence only for a part that has none and is its own", async () => {
+  disk.now.config.plugins = ["quiet", "closed"].map((name) => ({
+    name,
+    type: "custom",
+    module: `./plugins/${name}.py`,
+  }))
+  disk.now.effective = {
+    plugins: ["quiet", "closed"],
+    own_plugins: [
+      { name: "quiet", description: "" },
+      { name: "closed", description: "Reminds it of closed days. Always." },
+    ],
+  }
+  await open(() => [h(MadeSection)])
+  const card = (name) => wrapper.get(`[data-test=design-part-${name}]`)
+  expect(card("closed").text()).toContain("Reminds it of closed days.")
+  expect(card("closed").find(".st-link").exists()).toBe(false)
+  expect(card("quiet").find(".st-link").exists()).toBe(true)
 })
 
 it.each([

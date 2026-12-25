@@ -88,7 +88,7 @@
                 {{ itemSubtitle(item) }}
               </span>
               <span v-if="itemDescription(item)" class="text-warm-500 ml-2"> — {{ itemDescription(item) }} </span>
-              <button v-if="slot.mode && itemRef(pkg, slot.key, item) && !pkg.missing && !elsewhere" type="button" class="ml-2 inline-flex items-center gap-1 text-iolite dark:text-iolite-light hover:underline" :data-test="`package-run-${itemName(item)}`" @click="$emit('run', { mode: slot.mode, config: itemRef(pkg, slot.key, item) })"><span class="i-carbon-play" aria-hidden="true" />{{ t("studioApp.run.label") }}</button>
+              <button v-if="slot.mode && itemRef(pkg, slot.key, item) && !pkg.missing && !elsewhere" type="button" class="ml-2 inline-flex items-center gap-1 text-iolite dark:text-iolite-light hover:underline" :data-test="`package-run-${itemName(item)}`" @click="$emit('run', { mode: slot.mode, config: itemRef(pkg, slot.key, item) })"><span class="i-carbon-chat-launch" aria-hidden="true" />{{ t("studioApp.run.label") }}</button>
             </li>
           </ul>
         </div>

@@ -1,12 +1,8 @@
 /** What a creature is made of, as rows of `{ kind, name, about, own, entry }`; pure functions over its facts. */
 
+import { firstSaid } from "@/features/studio/common/firstSaid"
 import { habitText } from "@/features/studio/common/habits"
 import { KINDS, isPart, isWaker } from "@/features/studio/design/kinds"
-
-/** The first sentence of a description that is written for a model. */
-export const firstSaid = (text) =>
-  /^.*?(?:[.!?](?=\s|$)|[。！？])/s.exec(String(text || "").trim())?.[0] ||
-  String(text || "").trim()
 
 /** Whether an entry names code that was written here, for this creature or beside it. */
 export const isOwnCode = (entry) =>
@@ -22,7 +18,8 @@ const entryIn = (list, name) =>
  */
 export function madeOf({ effective, config, skills, find, t }) {
   const known = effective || {}
-  const written = new Map((known.own_tools || []).map((one) => [one.name, one.description]))
+  const written = (kind, name) =>
+    known[`own_${kind}`]?.find((one) => one.name === name)?.description || ""
   const wakers = new Set(known.wakers || [])
   const row = (kind, name, list, about) => {
     const entry = entryIn(list, name)
@@ -47,13 +44,22 @@ export function madeOf({ effective, config, skills, find, t }) {
             "tools",
             name,
             config.tools,
-            firstSaid(written.get(name) || find("tools", name)?.description),
+            firstSaid(written("tools", name) || find("tools", name)?.description),
           ),
         ),
       ...servers,
     ],
     subagents: (known.subagents || []).map((name) =>
-      row("subagents", name, config.subagents, firstSaid(find("subagents", name)?.description)),
+      row(
+        "subagents",
+        name,
+        config.subagents,
+        firstSaid(
+          entryIn(config.subagents, name)?.description ||
+            written("subagents", name) ||
+            find("subagents", name)?.description,
+        ),
+      ),
     ),
     skills: skillsOf(skills, config),
     plugins: plugins.map((name) => {
@@ -62,7 +68,7 @@ export function madeOf({ effective, config, skills, find, t }) {
         "plugins",
         name,
         config.plugins,
-        plugin ? habitText(plugin, known.plugin_options?.[name], t) : "",
+        firstSaid(written("plugins", name)) || habitText(plugin, known.plugin_options?.[name], t),
       )
     }),
   }

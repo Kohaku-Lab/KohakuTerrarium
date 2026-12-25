@@ -21,8 +21,8 @@
     <section v-if="schemaError || schemaParams.length" class="flex flex-col gap-2">
       <h3 :class="H3">{{ t("studio.module.preview.schemaTitle") }}</h3>
       <div v-if="schemaError" class="kt-text-caption text-coral">{{ schemaError }}</div>
-      <div v-else class="flex flex-col gap-2 pointer-events-none opacity-90">
-        <SchemaFormField v-for="p in schemaParams" :key="p.name" :param="p" :model-value="undefined" />
+      <div v-else class="flex flex-col gap-4 opacity-90" inert>
+        <OptionField v-for="one in fromParams(schemaParams)" :key="one.key" :spec="one" />
       </div>
     </section>
   </div>
@@ -31,7 +31,8 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import SchemaFormField from "@/features/studio/common/SchemaFormField.vue"
+import OptionField from "@/features/studio/common/options/OptionField.vue"
+import { fromParams } from "@/features/studio/common/options/optionSpecs"
 import ModuleWiringPanel from "@/features/studio/module/preview/ModuleWiringPanel.vue"
 import { schemaAPI } from "@/features/studio/store/api"
 import { useI18n } from "@/platform/i18n/i18n"

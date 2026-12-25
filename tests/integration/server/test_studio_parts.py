@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
+from kohakuterrarium.utils.wording.language import LANGUAGES
 
 HARVEST = """\
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
@@ -18,6 +19,15 @@ class Harvest(BaseTool):
 
     async def _execute(self, args, **kwargs):
         return ToolResult(output="picked")
+"""
+QUIET = """\
+\"\"\"Says nothing after ten.\"\"\"
+
+from kohakuterrarium.modules.plugin.base import BasePlugin
+
+
+class QuietNight(BasePlugin):
+    name = "quiet_night"
 """
 FILES = {
     "kohaku.yaml": """\
@@ -40,7 +50,10 @@ memory: {enabled: false}
 name: Fruit picker
 base_config: ../gardener
 tools: [{name: harvest, type: custom, module: ./tools/harvest.py, class: Harvest}]
+subagents: [{name: fern_expert, type: custom, description: Knows ferns., system_prompt: You know ferns.}]
+plugins: [{name: quiet_night, type: custom, module: ./plugins/quiet_night.py, class: QuietNight}]
 """,
+    "creatures/picker/plugins/quiet_night.py": QUIET,
     "creatures/picker/tools/harvest.py": HARVEST,
     "terrariums/orchard/terrarium.yaml": """\
 terrarium:
@@ -78,6 +91,13 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
     assert facts["own_tools"] == [
         {"name": "harvest", "description": "Pick what is ripe."}
     ]
+    # Its own plugin and sub-agent say what they are for too, in their code or in the config.
+    assert facts["own_plugins"] == [
+        {"name": "quiet_night", "description": "Says nothing after ten."}
+    ]
+    assert facts["own_subagents"] == [
+        {"name": "fern_expert", "description": "Knows ferns."}
+    ]
     assert facts["wakers"] == ["add_schedule"]
     assert [(t["interval"], t["prompt"]) for t in facts["triggers"]] == [
         (3600, "Look at the plants.")
@@ -88,6 +108,11 @@ def test_a_creature_is_told_with_what_it_has_from_its_base(studio):
     # The plugins of KT are offered with what they do.
     offered = studio.get("/api/studio/catalog/plugins").json()
     assert next(one for one in offered if one["name"] == "permgate")["description"]
+    # What KT brings is told to a person in the language of the page.
+    for kind in ("tools", "subagents", "plugins", "triggers"):
+        for one in studio.get(f"/api/studio/catalog/{kind}").json():
+            if one["source"] == "builtin":
+                assert set(LANGUAGES) <= set(one["description_i18n"]), one["name"]
     # Two of them are one entry, which says what each would do now.
     screens = {one["name"]: one["standing"] for one in offered if one.get("group")}
     assert screens == {"computer": "closed", "browser": "closed"}

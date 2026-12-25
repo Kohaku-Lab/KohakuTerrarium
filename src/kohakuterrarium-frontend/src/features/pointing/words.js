@@ -58,6 +58,7 @@ export const WORDS = {
     "design.plugins.add",
   ],
   "studio.put:": [],
+  "studio.more": "more.title",
   "studio.keeper": "raise.talk.keeper.name",
   "studio.say": [],
   "studio.try": "raise.side.try",

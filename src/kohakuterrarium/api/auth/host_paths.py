@@ -11,6 +11,7 @@ import json
 import os
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import suppress
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.auth.accounts.first_admin import first_admin
 from kohakuterrarium.api.auth.accounts.kinds import HOST, folders_on
@@ -442,7 +444,8 @@ class HostPathMiddleware:
             login = ticket.login if ticket else asking_of(conn).login
             user_id = user.id if user else None
             with open_sockets(conn.app).of(user_id, login) as socket:
-                await self._checked(conn, paths, *socket.wrap(receive, send))
+                with suppress(WebSocketDisconnect):
+                    await self._checked(conn, paths, *socket.wrap(receive, send))
             return
         await self._checked(conn, paths, receive, send)
 

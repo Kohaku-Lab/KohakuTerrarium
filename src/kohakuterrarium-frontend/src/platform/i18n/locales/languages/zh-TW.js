@@ -739,20 +739,6 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `已將 ${name} 加入 kohaku.yaml`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name} 已存在於 kohaku.yaml`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "供應商",
-  "studio.historySearch.providerHint":
-    "保留「使用預設」時，採用執行時的預設值；`auto` 會選可用的後端裡最輕量的。",
-  "studio.historySearch.providerInherit": "（使用預設）",
-  "studio.historySearch.model": "模型",
-  "studio.historySearch.modelHintPreset": "可使用 @preset 或完整 HuggingFace 路徑。",
-  "studio.historySearch.modelHintApi": "遠端嵌入模型的名稱（例如 text-embedding-3-small）。",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "裝置",
-  "studio.historySearch.dimensions": "維度",
-  "studio.historySearch.dimensionsHint": "縮短向量（Matryoshka），只對支援的模型有效。",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP 伺服器 ────────────────────────────────────────────
   "studio.mcp.name": "名稱",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -766,33 +752,11 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "新增 MCP 伺服器",
 
-  // ─── 外掛 ───────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "選項（JSON）",
-  "studio.plugin.optionsHint": "這個外掛的選項沒有固定格式，請以 JSON 編輯。",
-  "studio.plugin.optionsMustBeObject": "選項必須是 JSON 物件。",
-
-  // ─── 壓縮 ───────────────────────────────────────────────────
-  "studio.compact.enable": "壓縮",
-  "studio.compact.enableHint": "對話太長時，把較早的幾輪做成摘要。",
-  "studio.compact.maxTokens": "最大 Token",
-  "studio.compact.maxTokensHint": "對話超過這個長度就會壓縮。「自動」會依模型決定。",
-  "studio.compact.threshold": "觸發門檻",
-  "studio.compact.thresholdHint": "用到最大 Token 的多少比例時壓縮（0-1）。",
-  "studio.compact.atMost": "達到此數就壓縮",
-  "studio.compact.atMostHint": "或先達到這個 Token 數時就壓縮。留空只看門檻。",
-  "studio.compact.target": "目標比例",
-  "studio.compact.targetHint": "壓縮到最大 Token 的多少比例（0-1）。",
-  "studio.compact.keepRecentTurns": "保留最近幾輪",
-
   // ─── Identity 新增 key ─────────────────────────────────────
   "studio.creature.identity.inheritDefault": "（使用預設）",
   "studio.creature.identity.reasoningHint": "模型推理深度。使用預設 = 依模型預設值。",
-  "studio.creature.identity.toolFormatHint":
-    "它用什麼格式呼叫工具。native 是現在的模型本來就會的方式。",
   "studio.creature.identity.temperatureHint": "留空以使用模型預設值。",
   "studio.creature.identity.temperatureDefault": "預設（由模型決定）",
-  "studio.creature.identity.maxMessages": "最大訊息數",
-  "studio.creature.identity.maxMessagesPlaceholder": "0（無上限）",
 
   // ─── 模型選擇器 ────────────────────────────────────────────
   "studio.model.refresh": "重新整理",
@@ -831,14 +795,7 @@ export default {
   "studio.creature.pool.noTriggers": "目錄中沒有觸發器。",
   "studio.creature.pool.noPlugins": "目錄中沒有外掛。",
 
-  "studio.creature.identity.name": "名稱",
-  "studio.creature.identity.version": "版本",
-  "studio.creature.identity.baseConfig": "以哪隻生物為基礎",
-  "studio.creature.identity.noBase": "（沒有，獨立的生物）",
-  "studio.creature.identity.description": "描述",
-  "studio.creature.identity.noDescription": "（沒有描述）",
   "studio.creature.identity.reasoning": "推理強度",
-  "studio.creature.identity.toolFormat": "工具格式",
   "studio.creature.identity.temperature": "溫度",
 
   "studio.creature.systemPrompt.title": "系統提示詞",
@@ -853,9 +810,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "來自它所依據的生物",
   "studio.creature.modules.expand": "展開選項",
   "studio.creature.modules.collapse": "收起",
-
-  "studio.schema.optional": "選填",
-  "studio.schema.noOptions": "（這個模組沒有可以設定的選項）",
 
   "studio.creature.advanced.historySearch": "歷史搜尋 / 向量索引",
   "studio.creature.advanced.mcp": "MCP 伺服器",

@@ -1,6 +1,6 @@
 ---
 title: Raise a creature
-summary: Say in Studio what a creature shall do, try it on your own files, tell it what was wrong, and run it.
+summary: Say in Studio what a creature shall do, try it on your own files, tell it what was wrong, and start a conversation with it.
 tags:
   - guides
   - studio
@@ -26,7 +26,8 @@ tool of your own and a package, see [First package in Studio](../tutorials/first
 | Give it another picture | Click the picture |
 | See how it came to what it is, go back, compare | **How it came to this** at the top |
 | Make it a team, or one creature again | Say it to the keeper; **Back to one** beside **Who is in it** |
-| Start a session of it | **Run** at the top right |
+| Work with it | **Start a conversation** at the top right |
+| Change how it compacts, searches or calls tools | **More settings** at the end of its page |
 | Make one from a session you have | Right-click the session in the left column → **Make a creature of this** |
 | Keep a team from a session you have | The same menu → **Save this team…** |
 
@@ -64,7 +65,8 @@ administrator fills in these fields.
 
 ## Try it
 
-**Try** is a conversation with the creature as its files are now. A message above which stands
+**Try** is a trial: a conversation with the creature as its files are now, which is not among your
+conversations in **History**. For one that is, see [Start a conversation](#start-a-conversation). A message above which stands
 **Asked by your keeper** came from the keeper while it was testing. Above each answer stands who
 gives it: **Keeper** on the one side, the face and the name of the creature under **Try**.
 
@@ -103,13 +105,28 @@ and how much each adds to what the creature reads every time. **Add** puts it in
 A click on a part opens its page:
 
 - **A tool**: what it is given and what comes back, when to use it, and beside that **Try it alone**,
-  which calls it once with what you fill in, in the folder of the trial. Below stands its code.
-- **A plugin**: where in a turn it steps in, its settings, and **With it and without it**: the
+  which calls it once with what you fill in, in the folder of the trial. Below stands its code,
+  which you change right there when it is yours.
+- **A plugin**: where in a turn it steps in, its settings (the question mark beside one tells its
+  name, type and default), and **With it and without it**: the
   creature answers the same question twice, and both answers stand beside each other.
-- **A sub-agent**, **a skill**, **an MCP server**: what it says or can do, and its settings.
+- **A sub-agent**: who it is, when it is sent, its tools and its model.
+- **A skill**: its text, and when the creature reads it.
+- **An MCP server**: how it is reached and what it can do.
+
+A part that does not say what it is for says so, and **Write a sentence** beside it takes you to the
+place. The creature chooses its tools and sub-agents by that sentence.
+
+Each page ends with who else in the project has the part: code that several creatures share changes
+for all of them.
 
 A tool that comes with KT or a package is not changed for everybody: **Make its own one** has the
 keeper write a version that only this creature has.
+
+**More settings**, the last line of the creature, has what is seldom changed: which model writes the
+summary when a conversation gets long, and when; how it searches earlier conversations; how it
+writes its tool calls, how many messages its model sees, what it is built on, and its version.
+Closed, the line says only what is not as usual.
 
 ## When one is not enough
 
@@ -152,9 +169,10 @@ what that side is; what it was until then stays in the list, so you can go back 
 Each side works in a copy of the trial folder. A folder with more than 5,000 files or 200 MB is
 not copied: then both work in it, and the page says so.
 
-## Run it
+## Start a conversation
 
-**Run** starts a session of the creature, like any other session. The dialog shows the
+**Start a conversation** at the top right begins a session of the creature, like any other session:
+it stays in **History**, and the creature works in the folder you choose. The dialog shows the
 description of the creature, and with it what it expects to find in the folder you choose.
 
 A creature that wakes by itself says there when it does so next, and so does the empty
@@ -168,7 +186,8 @@ month, the last one too. How that is written in its config is in [Configuration]
 In **Try** the clock does not wake it. **Wake it now, as at 08:00** above the conversation sends
 the creature exactly what it is told at that time, so that you see what it does then.
 
-A running session keeps what it began with. After a change in Studio, **Run** starts another.
+A running session keeps what it began with. After a change in Studio, **Start a
+conversation** begins another.
 
 ## Where these conversations are
 

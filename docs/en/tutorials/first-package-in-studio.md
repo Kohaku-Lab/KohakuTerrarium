@@ -70,9 +70,9 @@ The keeper also writes tools when what you ask for needs one. This one you make 
 6. Go back to `clerk`, choose **Try** and write *Please reserve three ferns.* The call of
    `reserve` stands in the conversation with what the tool gave back.
 
-When you are content, choose **Run** at the top right, then the folder it works in and
+When you are content, choose **Start a conversation** at the top right, then the folder it works in and
 **Start**: that is a session like any other, in **Terrarium**. A session that runs already keeps
-what it began with; after a change in Studio, **Run** starts a new one.
+what it began with; after a change in Studio, **Start a conversation** begins a new one.
 
 ## Step 4: Where the files are
 

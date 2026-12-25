@@ -10,7 +10,7 @@
       <li v-for="row in shown" :key="`${row.from}:${row.name}`">
         <button type="button" class="st-pick" :aria-pressed="row.on" :disabled="row.fixed || busy === row.name" :title="row.why || (row.fixed ? t('design.shelf.inherited') : '')" :data-control="`studio.put:${row.name}`" :data-test="`design-put-${row.name}`" @click="row.toggle">
           <span class="kt-text-body font-medium font-mono [overflow-wrap:anywhere]">{{ row.name }}</span>
-          <span class="st-mute kt-text-caption line-clamp-2">{{ row.about }}</span>
+          <span class="st-mute kt-text-caption line-clamp-2">{{ row.about || t("part.unsaid") }}</span>
           <span class="st-source st-mute kt-text-caption truncate">{{ row.from }}</span>
           <span class="st-cost st-mute kt-text-caption text-right">{{ row.tokens === null ? "" : t("design.shelf.cost", { size: thousands(row.tokens) }) }}</span>
           <span class="st-put kt-text-caption" :class="{ 'is-on': row.on }"><span v-if="row.on" class="i-carbon-checkmark" aria-hidden="true" />{{ t(row.on ? "design.shelf.in" : "design.shelf.put") }}</span>

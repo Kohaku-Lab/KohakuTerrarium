@@ -589,10 +589,10 @@ async def _resume_who_is_there(
         there = [o for o in there if o.sid in running or place_of(o) not in left_out]
         if not there:
             return {}
-    elif running:
-        there = await without_ended(there, running, path, file_of)
     else:
-        notes.withdraw_sessions({graph_of(one) for one in absent})
+        there = await without_ended(there, running, path, file_of)
+        if not running:
+            notes.withdraw_sessions({graph_of(one) for one in absent})
     if there and home_of(there, primary_sid) is None:
         # It is away, or stays so: the others resume, led by the first of them.
         primary_sid = there[0].sid

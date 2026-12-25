@@ -13,6 +13,7 @@ from kohakuterrarium.builtin_skills import (
     get_builtin_subagent_doc,
     get_builtin_tool_doc,
 )
+from kohakuterrarium.builtins.module_words import about_built_in
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.builtins.subagent_catalog import (
     get_builtin_subagent_config,
@@ -76,6 +77,7 @@ def list_builtin_tool_entries() -> list[dict]:
             {
                 "name": name,
                 "description": tool.description,
+                "description_i18n": about_built_in("tool", name),
                 "source": "builtin",
                 "type": "builtin",
                 "module": None,
@@ -102,6 +104,7 @@ def list_builtin_subagent_entries() -> list[dict]:
             {
                 "name": name,
                 "description": cfg.description,
+                "description_i18n": about_built_in("subagent", name),
                 "source": "builtin",
                 "type": "builtin",
                 "module": None,
@@ -126,6 +129,7 @@ def _plugin_entries() -> tuple[dict, ...]:
             {
                 "name": spec["name"],
                 "description": class_description(source, spec["class"]),
+                "description_i18n": about_built_in("plugin", spec["name"]),
                 "source": "builtin",
                 "type": "builtin",
                 "module": None,
@@ -152,6 +156,7 @@ def list_universal_trigger_entries() -> list[dict]:
             {
                 "name": cls.setup_tool_name,
                 "description": cls.setup_description,
+                "description_i18n": about_built_in("tool", cls.setup_tool_name),
                 "source": "builtin",
                 "type": "trigger",
                 "module": None,

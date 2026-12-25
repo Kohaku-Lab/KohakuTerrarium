@@ -166,6 +166,34 @@ async def test_a_message_on_its_way_is_not_taken_back():
     ]
 
 
+@pytest.mark.parametrize(
+    "also_later, first_ends, arrive",
+    [(True, Delivery.WITHDRAWN, [2]), (False, Delivery.HELD, [1, 2])],
+)
+async def test_a_message_taken_back_on_its_way_that_did_not_arrive(
+    also_later, first_ends, arrive
+):
+    """Faults: an answer that was taken back while the machine was silent still arrived;
+    a typed input was lost although its sender was told that it is on its way."""
+    ends, trying, target = asyncio.Event(), asyncio.Event(), Target()
+
+    async def deliver(name, message):
+        trying.set()
+        await ends.wait()
+        return await target.deliver(name, message)
+
+    target.there = False
+    held = HeldMessages(deliver, target.give_up, retry_seconds=0.02)
+    first, second = held.put("t", 1), held.put("t", 2)
+    await trying.wait()
+    assert not held.withdraw("t", 1, also_later=also_later)
+    ends.set()
+    assert await asyncio.gather(first, second) == [first_ends, Delivery.HELD]
+    target.there = True
+    await wait_until(lambda: not held.has_waiting("t"))
+    assert target.got == arrive and target.given_up == []
+
+
 async def test_a_lost_message_is_told_once_while_those_behind_it_move_on():
     """Fault: a move while the sender is told took the messages out from under it."""
     old, new = Target(), Target()

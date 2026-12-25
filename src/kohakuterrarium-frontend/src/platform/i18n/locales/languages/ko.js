@@ -884,22 +884,6 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `${name}을(를) kohaku.yaml에 추가했습니다`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name}은(는) 이미 kohaku.yaml에 있습니다`,
 
-  // ─── History search / embedding ─────────────────────────────────────
-  "studio.historySearch.provider": "제공자",
-  "studio.historySearch.providerHint":
-    "(상속)으로 두면 런타임 기본값을 사용합니다. `auto`는 사용 가능한 가장 가벼운 백엔드를 선택합니다.",
-  "studio.historySearch.providerInherit": "(기본값 상속)",
-  "studio.historySearch.model": "모델",
-  "studio.historySearch.modelHintPreset": "@preset 축약형이나 전체 HuggingFace 경로를 사용하세요.",
-  "studio.historySearch.modelHintApi":
-    "원격 임베딩 엔드포인트 식별자입니다(예: text-embedding-3-small).",
-  "studio.historySearch.modelPlaceholder": "@multilingual-best",
-  "studio.historySearch.device": "장치",
-  "studio.historySearch.dimensions": "차원",
-  "studio.historySearch.dimensionsHint":
-    "Matryoshka 절단입니다. 이를 지원하는 모델에서만 효과가 있습니다.",
-  "studio.historySearch.dimensionsPlaceholder": "auto",
-
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "이름",
   "studio.mcp.namePlaceholder": "my-mcp",
@@ -913,36 +897,12 @@ export default {
   "studio.mcp.urlPlaceholder": "https://example.com/mcp",
   "studio.mcp.add": "MCP 서버 추가",
 
-  // ─── Plugins ────────────────────────────────────────────────
-  "studio.plugin.optionsLabel": "옵션 (JSON)",
-  "studio.plugin.optionsHint":
-    "이 플러그인은 자유 형식의 options 딕셔너리를 받습니다. JSON으로 편집하세요.",
-  "studio.plugin.optionsMustBeObject": "옵션은 JSON 객체여야 합니다.",
-
-  // ─── Compaction ─────────────────────────────────────────────
-  "studio.compact.enable": "압축",
-  "studio.compact.enableHint": "대화 기록이 너무 커지면 오래된 턴을 요약합니다.",
-  "studio.compact.maxTokens": "최대 토큰",
-  "studio.compact.maxTokensHint":
-    "대화가 이 값을 넘으면 압축을 시작합니다. 자동은 모델에서 값을 추정합니다.",
-  "studio.compact.threshold": "임계값",
-  "studio.compact.thresholdHint": "압축을 시작할 최대 토큰 대비 비율입니다(0-1).",
-  "studio.compact.atMost": "시작 토큰 수",
-  "studio.compact.atMostHint": "이 수에 먼저 도달해도 압축합니다. 비우면 임계값만 봅니다.",
-  "studio.compact.target": "목표",
-  "studio.compact.targetHint": "압축한 뒤 남길 크기입니다. 최대 토큰에 대한 비율(0-1)로 적습니다.",
-  "studio.compact.keepRecentTurns": "최근 턴 유지",
-
   // ─── Identity (new keys) ────────────────────────────────────
   "studio.creature.identity.inheritDefault": "(기본값 상속)",
   "studio.creature.identity.reasoningHint":
     "모델 추론 깊이입니다. 상속하면 모델 기본값을 사용합니다.",
-  "studio.creature.identity.toolFormatHint":
-    "도구 호출을 쓰는 형식입니다. 요즘 모델은 native에 맞춰져 있습니다.",
   "studio.creature.identity.temperatureHint": "비워 두면 모델 기본값을 사용합니다.",
   "studio.creature.identity.temperatureDefault": "기본값(모델 정의)",
-  "studio.creature.identity.maxMessages": "최대 메시지",
-  "studio.creature.identity.maxMessagesPlaceholder": "0(무제한)",
 
   // ─── Model picker (status footer) ───────────────────────────
   "studio.model.refresh": "새로고침",
@@ -981,14 +941,7 @@ export default {
   "studio.creature.pool.noTriggers": "카탈로그에 트리거가 없습니다.",
   "studio.creature.pool.noPlugins": "카탈로그에 플러그인이 없습니다.",
 
-  "studio.creature.identity.name": "이름",
-  "studio.creature.identity.version": "버전",
-  "studio.creature.identity.baseConfig": "바탕이 되는 크리처",
-  "studio.creature.identity.noBase": "(없음, 독립 크리처)",
-  "studio.creature.identity.description": "설명",
-  "studio.creature.identity.noDescription": "(설명 없음)",
   "studio.creature.identity.reasoning": "추론 강도",
-  "studio.creature.identity.toolFormat": "도구 형식",
   "studio.creature.identity.temperature": "온도",
 
   "studio.creature.systemPrompt.title": "시스템 프롬프트",
@@ -1003,9 +956,6 @@ export default {
   "studio.creature.modules.inheritedFrom": "바탕이 된 크리처에서 물려받음",
   "studio.creature.modules.expand": "옵션 펼치기",
   "studio.creature.modules.collapse": "접기",
-
-  "studio.schema.optional": "선택 사항",
-  "studio.schema.noOptions": "(이 모듈에는 설정할 수 있는 옵션이 없습니다)",
 
   "studio.creature.advanced.historySearch": "기록 검색 / 임베딩",
   "studio.creature.advanced.mcp": "MCP 서버",
@@ -1589,7 +1539,7 @@ export default {
   "lab.rail.projects.running": "{n}개 실행 중",
   "lab.rail.projects.sessions": "세션 {n}개",
   "lab.new.title": "새 세션",
-  "lab.new.run": "{name} 실행",
+  "lab.new.run": "{name}와(과) 대화 시작",
   "lab.studio.open": "Studio에서 {name} 열기",
   "lab.studio.edit": "Studio에서 수정",
   "lab.new.mode.creature": "크리처 한 마리",

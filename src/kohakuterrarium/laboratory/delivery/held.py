@@ -35,6 +35,8 @@ class _Waiting:
     first_answer: asyncio.Future[Delivery] = field(repr=False)
     number: int | None = None
     on_its_way: bool = False
+    # Taken back while on its way: it does not wait for another try.
+    unwanted: bool = False
     lost: bool = False
 
 
@@ -124,11 +126,19 @@ class HeldMessages:
             (target, one.message) for target, q in self._queues.items() for one in q
         ]
 
-    def withdraw(self, target: Hashable, message: Any) -> bool:
-        """Take back a message that waits; False when it is gone or on its way."""
+    def withdraw(
+        self, target: Hashable, message: Any, *, also_later: bool = False
+    ) -> bool:
+        """Take back a message that waits; False when it is gone or on its way.
+
+        With ``also_later``, one on its way that does not arrive is taken back then.
+        """
         queue = self._queues.get(target, ())
         for waiting in queue:
-            if waiting.message is message and not waiting.on_its_way:
+            if waiting.message is message and waiting.on_its_way:
+                waiting.unwanted |= also_later
+                return False
+            if waiting.message is message:
                 queue.remove(waiting)
                 self._end(waiting, Delivery.WITHDRAWN)
                 return True
@@ -184,7 +194,10 @@ class HeldMessages:
         try:
             while queue:
                 soon = self._soon
-                if (outcome := await self._try(target, queue[0])) is not Delivery.HELD:
+                outcome = await self._try(target, queue[0])
+                if outcome is Delivery.HELD and queue[0].unwanted:
+                    outcome = Delivery.WITHDRAWN
+                if outcome is not Delivery.HELD:
                     self._away.discard(target)
                     self._end(queue.popleft(), outcome)
                     self._move_on(target)

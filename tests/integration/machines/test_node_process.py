@@ -675,6 +675,7 @@ class TestNodeProcessIntegration:
                     pages.close()
                     assert at_work()
                     world("back again")
+                    crashed = keeper.status.pid
                     psutil.Process(keeper.status.pid).kill()
                     with pytest.raises(WebSocketDisconnect) as closed:
                         while True:
@@ -703,7 +704,7 @@ class TestNodeProcessIntegration:
             pids = {
                 int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
             }
-            assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            assert pids == {first_pid, crashed, keeper.status.pid}
             names = [one.name for one in keeper.log_paths[0].parent.iterdir()]
             for pid in (first_pid, keeper.status.pid):
                 assert sum(f"_pid{pid}_" in name for name in names) == 1
@@ -715,8 +716,13 @@ class TestNodeProcessIntegration:
                 for i, one in enumerate(frames)
                 if "node process starts" in one["text"]
             ]
-            assert "why=again" in frames[starts[-2]]["text"]
-            assert "creatures" in {one["source"] for one in frames[: starts[-2]]}
+            # The page shows only the last lines of a file, its start may stand before them.
+            (log,) = (one for one in keeper.log_paths if f"_pid{crashed}_" in one.name)
+            written = log.read_text(encoding="utf-8").splitlines()
+            (start,) = (one for one in written if "node process starts" in one)
+            assert "why=again" in start
+            before = [one["text"] for one in frames[: starts[-1]] if one["text"]]
+            assert any(written[-1].endswith(one) for one in before)
             assert frames[ended[-1]]["source"] == "server"
             assert (
                 ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
