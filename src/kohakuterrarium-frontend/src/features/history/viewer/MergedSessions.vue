@@ -33,7 +33,7 @@ const sessions = computed(() =>
   (detail.tree?.nodes || [])
     .filter((node) => node.is_merged_stub)
     .map((node) => {
-      const row = historyRow(node.row)
+      const row = historyRow(node.row, t)
       const about = row.label === row.recipe ? row.line : row.label
       return { id: node.id, name: row.recipe, about, when: whenLabel(row.lastActive, t) }
     }),
