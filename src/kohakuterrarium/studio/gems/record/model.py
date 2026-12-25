@@ -18,6 +18,8 @@ class GemState:
     last_end: float | None = None
     # Times up to here belong to a wake that has happened.
     used_until: float = 0.0
+    # When it woke for a missed time and took the first one of that day with it.
+    early_at: float | None = None
     chosen_at: float | None = None
     chosen_for: str = ""
     rest_until: float | None = None
