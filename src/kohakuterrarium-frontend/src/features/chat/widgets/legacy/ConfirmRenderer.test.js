@@ -67,7 +67,7 @@ describe("a tool approval in another language", () => {
     expect(w.get('[data-test="confirm-prompt"]').text()).toBe("允許工具 write？")
     expect(w.findAll("button").map((b) => b.text())).toEqual([
       "允許一次",
-      "這個工作階段都允許 write",
+      "這個工作階段一律允許 write",
       "拒絕",
       "全部允許，之後不再問",
     ])
