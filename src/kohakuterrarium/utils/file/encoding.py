@@ -153,7 +153,9 @@ def load_text(path: str | Path) -> tuple[str, Encoding]:
 
 
 def mostly_utf8(raw: bytes) -> bool:
-    """Whether ``raw`` is UTF-8 with only a few broken characters."""
+    """Whether ``raw`` is UTF-8 with only a few broken characters, or cut in its last."""
+    if _reads(raw, "utf-8"):
+        return _NOT_ASCII.search(raw.decode("utf-8", "ignore")) is not None
     text = raw.decode("utf-8", "replace")
     return sum(map(len, _NOT_ASCII.findall(text))) > text.count("\ufffd") * 4
 

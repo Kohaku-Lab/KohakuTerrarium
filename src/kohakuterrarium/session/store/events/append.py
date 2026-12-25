@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
-from kohakuterrarium.session.pearls.record import is_deletion
+from kohakuterrarium.session.pearls.record import is_by_others
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
 from kohakuterrarium.session.store.events.counters import (
@@ -355,8 +355,8 @@ class EventAppendMixin:
             data["parent_branch_path"] = self._own_path(agent, parent_branch_path)
         if "ts" not in data:
             data["ts"] = time.time()
-        if is_deletion(data):
-            self.note_pearls_deleted(True)
+        if is_by_others(data):
+            self.note_pearls_by_others(True)
         try:
             # A new branch path waits as long as its event does.
             with self._writes.soon():
