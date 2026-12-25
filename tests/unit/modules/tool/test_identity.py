@@ -134,7 +134,7 @@ def test_the_prompt_inlines_no_document_of_another_tool():
     builtin = aggregate_system_prompt("Base.", _registry(WriteTool()), **full)
     packaged = "`content`"
     assert packaged in builtin and packaged not in own
-    assert "### write\nWrite down one event." in own
+    assert "### write" not in own, "its schema says all there is"
 
 
 async def test_info_answers_with_the_registered_tool():

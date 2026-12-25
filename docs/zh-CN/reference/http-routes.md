@@ -59,7 +59,7 @@ tags:
 | `DELETE /api/sessions/topology/{session_id}/channels/{channel}` | Remove a shared channel, unwiring every member; the graph may split. |  |
 | `GET /api/sessions/topology/{session_id}/channels/{channel}` | Return one shared channel or distinguish missing sessions and channels. |  |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a shared channel's description, or close or open it. | `{description, closed}` |
-| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel in a local live session. | `{name*}` |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/rename` | Rename a shared channel of a running session, on every machine that has it. | `{name*}` |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message to a channel of the session, wherever it runs. | `{content*, sender, reply_to, message_id}` |
 | `POST /api/sessions/topology/{session_id}/connect` | Connect two creatures through a channel, merging graphs when possible. | `{sender*, receiver*, channel, channel_type}` |
 | `DELETE /api/sessions/topology/{session_id}/creatures/{creature_id}/wire` | Remove a listen / send edge for a creature on an existing channel. | `{channel*, direction*, enabled}` |
@@ -549,7 +549,7 @@ tags:
 | `POST /api/auth/login` | Verify credentials and start a session. | `{username*, password*, client_kind}` |
 | `GET /api/auth/logins` | Where the account is logged in, and its API tokens, the last used first. |  |
 | `DELETE /api/auth/logins/{login_id}` | End one of them, also what it has open. |  |
-| `POST /api/auth/logout` | End the login that asks and clear the cookie, also when it has ended already. |  |
+| `POST /api/auth/logout` | End the login that asks, also what it has open, and clear the cookie. |  |
 | `GET /api/auth/me` | The signed-in user; a browser's cookie then lasts as long as its session. |  |
 | `POST /api/auth/me/password` | Set a new password, which ends every other login with a browser. | `{current_password*, new_password*}` |
 | `POST /api/auth/register` | Create an account under registration policy and start its first session. | `{username*, password*, invitation_token, client_kind}` |
