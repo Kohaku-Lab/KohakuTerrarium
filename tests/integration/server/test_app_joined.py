@@ -40,6 +40,17 @@ pytestmark = pytest.mark.timeout(240)
 CREATURE = "name: worker\nsystem_prompt: You work.\ninput: {type: none}\noutput: {type: none}\n"
 
 
+# The server of the app over a page of its own, for a checkout may have none built.
+SERVER = """
+import sys
+from pathlib import Path
+from kohakuterrarium.serving.desktop import server
+
+server.WEB_DIST_DIR = Path(sys.argv.pop(1))
+sys.exit(server.main())
+"""
+
+
 def _signed(key, port, at=None):
     at = int(time.time()) if at is None else at
     nonce = secrets.token_urlsafe(18)
@@ -55,9 +66,14 @@ class _App:
         self._state = folder / "app.json"
         self._state.unlink(missing_ok=True)
         self._log = (folder / "app.log").open("w", encoding="utf-8")
+        page = folder / "page"
+        page.mkdir(exist_ok=True)
+        (page / "index.html").write_text(
+            "<!doctype html><html><title>KT</title></html>"
+        )
         self._process = subprocess.Popen(
             [
-                *(sys.executable, "-m", "kohakuterrarium.serving.desktop.server"),
+                *(sys.executable, "-c", SERVER, str(page)),
                 *("--source", "--port", "0", "--state-path", str(self._state)),
             ],
             env={**os.environ, LAUNCH_ENV: "launch"},
