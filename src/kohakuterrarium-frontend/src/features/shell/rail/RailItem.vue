@@ -114,14 +114,15 @@ const statusKey = computed(() => (turnState.value === "outage" ? "outage.waiting
 const statusColor = computed(
   () =>
     (!partAway.value &&
-    {
-      running: "text-sapphire-shadow dark:text-sapphire-light",
-      waiting: "text-amber-shadow dark:text-amber",
-      outage: "text-amber-shadow dark:text-amber",
-      completed: "text-sage-ink",
-      stopped: "text-amber-shadow dark:text-amber",
-      failed: "text-coral-shadow dark:text-coral",
-    }[turnState.value]) || "text-warm-500",
+      {
+        running: "text-sapphire-shadow dark:text-sapphire-light",
+        waiting: "text-amber-shadow dark:text-amber",
+        outage: "text-amber-shadow dark:text-amber",
+        completed: "text-sage-ink",
+        stopped: "text-amber-shadow dark:text-amber",
+        failed: "text-coral-shadow dark:text-coral",
+      }[turnState.value]) ||
+    "text-warm-500",
 )
 
 function mark(id) {
