@@ -30,7 +30,13 @@ import {
   registerScopeDisposer,
   scopeOfStoreId,
 } from "@/platform/scope/useScope"
-import { branchPathPairs, pathMatcher, pathMatches, recordSameThing } from "./history/replayRecords"
+import {
+  branchPathPairs,
+  jobOf,
+  pathMatcher,
+  pathMatches,
+  recordSameThing,
+} from "./history/replayRecords"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import {
   adoptQuestions,
@@ -1656,7 +1662,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   for (const logged of events) {
     const evt = asShown(logged)
     const t = evt.type
-    const jobId = evt.job_id || evt.call_id || ""
+    const jobId = jobOf(evt)
     if (jobId && (t === "tool_call" || t === "subagent_call")) {
       pendingJobs[jobId] = {
         name: evt.name || (t === "subagent_call" ? "subagent" : "tool"),
@@ -2056,10 +2062,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       cur = null
       pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
     } else if (t === "tool_call") {
-      addTool(evt.name, "tool", evt.args || {}, evt.call_id || evt.job_id, _evtStartedTs(evt))
+      addTool(evt.name, "tool", evt.args || {}, jobOf(evt), _evtStartedTs(evt))
       if (cur) addHistoryKey(cur, evt)
     } else if (t === "tool_result") {
-      const jobId = evt.call_id || evt.job_id
+      const jobId = jobOf(evt)
       if (evt._history_key && jobId && !findToolByJobId(jobId)) {
         addTool(evt.name, "tool", {}, jobId)
       }
@@ -2081,7 +2087,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           change: evt.change,
           tool_metadata: evt.tool_metadata,
         },
-        evt.call_id || evt.job_id,
+        jobOf(evt),
       )
       const tool = jobId ? findToolByJobId(jobId) : null
       const owner = tool ? result.find((message) => message.parts?.includes(tool)) : cur
@@ -6439,7 +6445,7 @@ const _chatStoreOptions = {
       if (liveJobIds == null && _historyPageMap(this).has(tab)) {
         const appliedMax = this._appliedMaxEventIdByTab[tab]
         for (const event of events) {
-          const jobId = event.job_id || event.call_id
+          const jobId = jobOf(event)
           if (
             (event.type === "tool_call" || event.type === "subagent_call") &&
             typeof event.event_id === "number" &&

@@ -2,7 +2,8 @@
 
 A ``job_told`` event is one message that hands the model a result, or the word that a job
 runs in the background. ``jobs`` are those whose end it tells and ``running`` those that go
-on. A result of a tool that the ``tool_result`` event repeats word for word has none.
+on. The answer to a call has none when the ``tool_result`` or ``subagent_result`` event
+says the same words.
 """
 
 from collections.abc import Collection, Iterable
@@ -10,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.slips import SLIPS_KEY
 from kohakuterrarium.llm.message import Message, content_parts_to_dicts
+from kohakuterrarium.session.store.events.digest import job_of
 
 JOB_TOLD = "job_told"
 
@@ -50,11 +52,6 @@ def told_message(event: dict[str, Any], include_metadata: bool) -> dict[str, Any
     return message
 
 
-def job_of(event: dict[str, Any]) -> str:
-    """The job a recorded event is about; empty for one that is about none."""
-    return str(event.get("call_id") or event.get("job_id") or "")
-
-
 def ended_jobs(events: Iterable[dict[str, Any]]) -> set[str]:
     """The jobs whose end ``events`` hold as the model was told it."""
     rows = (event for event in events if event.get("type") == JOB_TOLD)
@@ -90,9 +87,9 @@ def told_once(
         return events
     ended = ended_jobs(rows)
     returned = {
-        job_of(e) for e in events if e.get("type") == "tool_result" and counts(e)
+        job_of(e): e for e in events if e.get("type") == "tool_result" and counts(e)
     }
-    untold = returned - ended
+    untold = returned.keys() - ended
     told = {job for row in rows for job in (*row["jobs"], *row["running"])}
     # Calls written in the text of an answer have no message of their own.
     answered = {
@@ -107,16 +104,29 @@ def told_once(
         if event.get("type") == "tool_call"
         and job_of(event) in told - untold - answered
     }
+    promised = {
+        job
+        for row in rows
+        if row["role"] == "tool"
+        for job in untold.intersection(row["running"])
+    }
     kept = []
     for event in events:
         kind = event.get("type")
-        if kind == "tool_result" and job_of(event) in ended:
+        if kind == "tool_result" and (
+            job_of(event) in ended or job_of(event) in promised
+        ):
             continue
         if (
             kind == JOB_TOLD
             and event["role"] == "tool"
-            and untold.intersection(event["running"])
+            and (late := promised.intersection(event["running"]))
         ):
+            kept += [
+                _in_place_of(event, returned[job])
+                for job in event["running"]
+                if job in late
+            ]
             continue
         if kind == "assistant_tool_calls" and event.get("_synthetic_announce"):
             calls = [c for c in event["tool_calls"] if c["id"] not in in_text]
@@ -125,6 +135,13 @@ def told_once(
             event = {**event, "tool_calls": calls}
         kept.append(event)
     return kept
+
+
+def _in_place_of(word: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    """``result`` where ``word`` said that its job runs."""
+    place = {key: word.get(key) for key in ("event_id", "turn_index", "branch_id")}
+    source = result.get("_source_event_id", result.get("event_id"))
+    return {**result, **place, "_source_event_id": source}
 
 
 def place_ahead(messages: list[dict[str, Any]], begun: int) -> int:
@@ -162,7 +179,6 @@ __all__ = [
     "JOB_TOLD",
     "ended_jobs",
     "in_call_order",
-    "job_of",
     "place_ahead",
     "running_words",
     "told_message",

@@ -746,33 +746,40 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
-        room = self.room(name if cell is None else "")
+        room = self.room()
         summary = (
             one_line(error, room)
             if error
             else tool_summary(name, args, output, self.media, room)
         )
+        held: list[Any] = []
+        if error:
+            tone = "muted" if plain or ended == "not_started" else "danger"
+            held.append(Text(error, tone=tone))
+        body = None if error else tool_body(name, args, output)
+        if body is not None:
+            held.append(body)
+        elif output.strip() and output.strip() != error.strip():
+            held.append(output_box(output))
         if cell is None:
+            # it ended in the background: the cell of the call was closed before
             self._runs.done(job_id)
-        if cell is None:
-            # backgrounded: the call's cell was never opened
-            about = args_preview(name, args, room // 2)
-            left = room - cell_len(about) - 3 if about else room
-            told = " · ".join(p for p in (about, one_line(summary, left)) if p)
             spec = Cell(
-                role="tool", title=name, status=status, tone="tool", detail=told
+                role="tool",
+                title=name,
+                detail=args_preview(name, args, self.room(name)) or None,
+                children=held,
+                status=status,
+                tone="tool",
+                summary=summary,
+                trailer=duration(took),
+                collapsed=self.collapse_tools or None,
             )
             self._seal_late(spec)
             return
 
-        body = None if error else tool_body(name, args, output)
-        if error:
-            tone = "muted" if plain or ended == "not_started" else "danger"
-            cell.add(Text(error, tone=tone))
-        if body is not None:
-            cell.add(body)
-        elif output.strip() and output.strip() != error.strip():
-            cell.add(output_box(output))
+        for part in held:
+            cell.add(part)
         cell.update(status=status, summary=summary, trailer=duration(took))
         cell.seal()
         if status == "ok":
@@ -799,6 +806,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         """Seals every still-open call cell (children seal with their parent)."""
         self._assistant_end()
         for job_id, cell in self._cells.items():
+            cell.add(Text(reason, tone="muted"))
             cell.update(status="interrupted", summary=reason)
             cell.seal()
             self._closed.add(job_id)
