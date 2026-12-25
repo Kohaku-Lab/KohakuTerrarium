@@ -24,7 +24,7 @@ from kohakuterrarium.computer.errors import (
     StepUnsureError,
 )
 from kohakuterrarium.computer.places.protocol import Region, Window, Words
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.picture import for_a_person
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 from kohakuterrarium.computer.shared.watch import changed

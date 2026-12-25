@@ -14,7 +14,7 @@ from PIL import Image, ImageChops
 from kohakuterrarium.computer.behind.hand.driver import Answer, Driver
 from kohakuterrarium.computer.behind.hand.serving import HandError, UserWorksError
 from kohakuterrarium.computer.behind.hand.words import NO_WORDS
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.windows.hand.api import Box
 from kohakuterrarium.computer.windows.hand.arrivals import Arrivals, Step

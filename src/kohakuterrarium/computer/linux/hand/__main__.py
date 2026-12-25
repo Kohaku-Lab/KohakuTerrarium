@@ -22,7 +22,7 @@ from kohakuterrarium.computer.linux.hand.opening import (
     open_thing,
 )
 from kohakuterrarium.computer.linux.hand.scripts import run_script
-from kohakuterrarium.computer.shared import effect
+from kohakuterrarium.screen import effect
 from kohakuterrarium.computer.shared.files import is_there
 from kohakuterrarium.computer.shared.quality import VIEW_QUALITY
 
