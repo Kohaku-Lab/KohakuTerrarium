@@ -13,7 +13,7 @@ from fastapi import WebSocket
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
-from kohakuterrarium.utils.json_text import json_text
+from kohakuterrarium.utils.network.json_text import json_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

@@ -7,7 +7,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.utils.json_text import json_text
+from kohakuterrarium.utils.network.json_text import json_text
 
 _encode = json.JSONEncoder(
     ensure_ascii=False, allow_nan=False, separators=(",", ":")

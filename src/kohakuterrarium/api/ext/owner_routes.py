@@ -52,7 +52,7 @@ from kohakuterrarium.modules.ui_owner import (
     OwnerHasNoUIError,
     OwnerNotLoadedError,
 )
-from kohakuterrarium.utils.json_text import json_text
+from kohakuterrarium.utils.network.json_text import json_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
