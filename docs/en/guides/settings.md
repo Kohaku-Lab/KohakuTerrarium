@@ -17,6 +17,7 @@ a guide of its own, listed at the end.
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Do the tutorial again, try the demo | Settings → **Learn KT** | `/setup` | |
+| Have a page show you where to press, again | The light bulb of the page, or Settings → **Learn KT** → **On the page itself** | `/lesson` | |
 | Light or dark theme, language | Settings → **Appearance** | `ctrl+k` → **Appearance** | `kt` speaks [the language of the computer](../reference/cli.md#language) |
 | Desktop or phone layout on this device | Settings → **Appearance** → **Display** → **Layout on this device** | | |
 | Zoom and reading size, when the text is too small or too large | Settings → **Appearance** → **Display** | | |

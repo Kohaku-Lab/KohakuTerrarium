@@ -86,6 +86,8 @@ FOR_USERS = {
     # Only the one pack KT names, checked by its checksum.
     "/api/stickers/": "own stickers",
     "/api/symbionts/": "own Symbionts",
+    # What the caller has seen of the lessons, kept with their preferences.
+    "/api/lessons/": "own preferences",
     "/api/auth/login": "own account",
     "/api/auth/first-admin": "own account",
     "/api/auth/logout": "own account",
