@@ -18,6 +18,7 @@ const NEVER_ONE = new Set([
   "graph.confirm.splits",
   "pearl.delete.sessions",
   "sessionDelete.several.ask",
+  "status.left.many",
   "touch.ask.readAll",
   "touch.files.turn",
   "touch.graph.splits",
