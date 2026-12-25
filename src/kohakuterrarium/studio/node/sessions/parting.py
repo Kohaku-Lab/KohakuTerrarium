@@ -6,12 +6,12 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.core.conversation.file_note import FILE_NOTE, file_note_text
+from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.session.conversation.continuation import (
     live_branch_path,
     persist_branch_view,
 )
-from kohakuterrarium.errors import ConflictError
-from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
 from kohakuterrarium.session.run_sync.bring import bring_runs
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.persistence.workspace_move import is_idle

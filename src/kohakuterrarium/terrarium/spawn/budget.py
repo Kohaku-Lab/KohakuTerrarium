@@ -14,8 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.core.config.types import UNLIMITED, SpawnConfig
+from kohakuterrarium.core.host_resources import settings_of_host
 from kohakuterrarium.errors import ConfigError, InvalidRequestError
-from kohakuterrarium.terrarium.creature.host_resources import settings_of_host
 from kohakuterrarium.terrarium.graph.ownership import (
     ancestors,
     descendants,

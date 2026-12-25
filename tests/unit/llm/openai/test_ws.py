@@ -15,8 +15,15 @@ from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.openai.ws import build_ws_request
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
 from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
-from tests.helpers.response_socket import MESSAGES, Ev, called, over_ws, said, turn
-from tests.helpers.response_socket import completed as socket_completed
+from tests.helpers.models.response_socket import (
+    MESSAGES,
+    Ev,
+    called,
+    over_ws,
+    said,
+    turn,
+)
+from tests.helpers.models.response_socket import completed as socket_completed
 
 pytestmark = pytest.mark.real_llm_provider
 

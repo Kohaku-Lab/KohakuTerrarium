@@ -9,6 +9,12 @@ import sys
 
 import pytest
 
+from kohakuterrarium.api.auth.accounts.sessions import delete_user_sessions
+from kohakuterrarium.api.auth.accounts.users import (
+    create_user,
+    get_user_by_username,
+    verify_user_password,
+)
 from kohakuterrarium.api.auth.config_write import read_config_toml, write_auth_section
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
@@ -16,12 +22,6 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.logins import begin_login
-from kohakuterrarium.api.auth.sessions import delete_user_sessions
-from kohakuterrarium.api.auth.users import (
-    create_user,
-    get_user_by_username,
-    verify_user_password,
-)
 from kohakuterrarium.cli import main
 from kohakuterrarium.cli.admin.admin import admin_cli
 from kohakuterrarium.cli.parser.admin import add_admin_subparser

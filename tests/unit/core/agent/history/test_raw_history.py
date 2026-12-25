@@ -16,7 +16,7 @@ from kohakuterrarium.core.conversation.conversation import (
     ConversationConfig,
 )
 from kohakuterrarium.core.conversation.locator import user_message_indices_for_turn
-from kohakuterrarium.core.conversation.source import PreparedHistorySource
+from kohakuterrarium.session.conversation.source import PreparedHistorySource
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     select_raw_history_prefix,

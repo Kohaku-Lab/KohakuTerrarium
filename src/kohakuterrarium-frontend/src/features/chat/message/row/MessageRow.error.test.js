@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ref } from "vue"
 
 import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
-import { activeSection } from "@/features/settings/store/settingsNav"
+import { activeSection } from "@/state/settings/settingsNav"
 import { packagesAPI, registryAPI, terrariumAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -14,8 +14,8 @@ import { loadLocale } from "@/platform/i18n/locales"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import ConversationMessage from "./ConversationMessage.js"
 import { useMoreAllowed } from "@/features/chat/column/useMoreAllowed"
-import { AFTER_LIMIT } from "./messageError.js"
-import { AFTER_REFUSAL, saidInResult } from "./refusal.js"
+import { AFTER_LIMIT } from "@/features/chat/message/refused/messageError.js"
+import { AFTER_REFUSAL, saidInResult } from "@/features/chat/message/refused/refusal.js"
 
 const row = (content) =>
   mount(ChatMessage, {

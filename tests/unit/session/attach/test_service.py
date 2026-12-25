@@ -1,6 +1,6 @@
 """An agent attached to a session records under a name of its own there.
 
-What a turn of an attached agent leaves is in ``tests/integration/test_session.py``.
+What a turn of an attached agent leaves is in ``tests/integration/sessions/test_session.py``.
 """
 
 import pytest

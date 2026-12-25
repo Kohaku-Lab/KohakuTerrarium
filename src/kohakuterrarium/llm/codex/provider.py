@@ -77,7 +77,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     server_rejected,
 )
 from kohakuterrarium.llm.responses.tools import function_tool, prepare_request_tools
-from kohakuterrarium.modules.tool.request_replay import tool_request_replay
+from kohakuterrarium.llm.tools.request_replay import tool_request_replay
 from kohakuterrarium.utils.config_dir import to_run
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger

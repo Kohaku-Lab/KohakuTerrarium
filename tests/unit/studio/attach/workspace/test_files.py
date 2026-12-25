@@ -10,8 +10,8 @@ import pytest
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
 from kohakuterrarium.utils.file import atomic
-from tests.helpers.fake_drives import FakeDrives
-from tests.helpers.links import link_folder
+from tests.helpers.system.fake_drives import FakeDrives
+from tests.helpers.system.links import link_folder
 from tests.helpers.loop_witness import LoopWitness
 from tests.helpers.waiting import wait_until
 

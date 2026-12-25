@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable, Collection, Iterable
 from typing import Any
 
-from kohakuterrarium.core.agent.history.settings import SETTINGS
+from kohakuterrarium.core.config.settings import SETTINGS
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
 from kohakuterrarium.session.search.tables.previous_keys import is_previous_index_key
 from kohakuterrarium.session.store.events.counters import (
@@ -12,10 +12,10 @@ from kohakuterrarium.session.store.events.counters import (
     MAX_EVENT_ID_KEY,
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
+from kohakuterrarium.session.store.records.conversation.snapshot import CHECKPOINT_STATE
 from kohakuterrarium.session.store.records.pearls import PEARLS_BY_OTHERS_KEY
 from kohakuterrarium.session.store.records.plugin_state import is_plugin_row
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
-from kohakuterrarium.session.store.records.snapshot import CHECKPOINT_STATE
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 
 # Rows about the event log of one file and its last close.

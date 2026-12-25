@@ -2,12 +2,12 @@
 
 import { computed, onScopeDispose, shallowRef, toRaw } from "vue"
 
-import { fileAttachment } from "@/features/canvas/pointing/fileReference"
-import { useEditorStore } from "@/features/editor/store/editor"
-import { filesAt, THIS_SERVER } from "@/features/session/model/files/filesAt"
-import { creaturePlace, namedFor } from "@/features/session/model/files/reference/creaturePlace"
-import { writtenFiles } from "@/features/session/touch/files/changes"
-import { fullPath, pathBelow, pathKey } from "@/features/session/model/files/paths"
+import { fileAttachment } from "@/features/files/reference/fileReference"
+import { useEditorStore } from "@/features/editor/editor"
+import { filesAt, THIS_SERVER } from "@/features/files/filesAt"
+import { creaturePlace, namedFor } from "@/features/files/reference/creaturePlace"
+import { writtenFiles } from "@/features/chat/changes/turnPaths"
+import { fullPath, pathBelow, pathKey } from "@/features/files/paths"
 
 const SETTLE_MS = 120
 const SHOWN = 30

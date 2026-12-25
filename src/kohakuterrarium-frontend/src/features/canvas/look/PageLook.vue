@@ -6,12 +6,12 @@
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
 import { takeTurn } from "@/features/canvas/look/looks"
-import { createAppBridge } from "@/features/chat/widgets/app/appBridge"
-import { buildSrcdoc, readTheme } from "@/features/chat/widgets/app/appDocument"
-import { gemsReady } from "@/features/chat/widgets/app/page/gems/gems"
-import { usePageHostsStore } from "@/features/chat/widgets/app/page/pageHosts"
-import { createPagePictures } from "@/features/chat/widgets/app/page/pagePictures"
-import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
+import { createAppBridge } from "@/features/pageFrame/appBridge"
+import { buildSrcdoc, readTheme } from "@/features/pageFrame/appDocument"
+import { gemsReady } from "@/features/pageFrame/page/gems/gems"
+import { usePageHostsStore } from "@/features/pageFrame/page/pageHosts"
+import { createPagePictures } from "@/features/pageFrame/page/pagePictures"
+import { useMediaResolver } from "@/features/markdown/media/mediaResolver"
 
 /**
  * A page of a creature as a small picture: it runs in the same closed frame as on the canvas,

@@ -10,12 +10,12 @@ from kohakuterrarium.llm.codex.image.budget import (
     save_image_count,
     valid_image_count,
 )
-from kohakuterrarium.llm.profiles.compact_idle import (
+from kohakuterrarium.llm.profiles.compaction.idle import (
     DEFAULT_TOKENS,
     get_compact_when_idle,
     set_compact_when_idle,
 )
-from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.compaction.model import get_compact_model
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.llm.default import (
     choose_compact_model,

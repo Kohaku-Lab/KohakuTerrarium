@@ -21,7 +21,7 @@ vi.mock("@/platform/ws/serverChanges/useServerChanged", () => ({
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import StartupSection from "@/features/settings/startup/StartupSection.vue"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
-import { visibleSettingsSections } from "@/features/settings/store/settingsSectionRegistry"
+import { visibleSettingsSections } from "@/state/settings/settingsSectionRegistry"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import "@/platform/i18n/settingsTexts"
 

@@ -8,7 +8,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     normalize_command_args,
 )
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
-from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.utils.wording.language import DEFAULT
 
 
 class LocalCommandServiceMixin:

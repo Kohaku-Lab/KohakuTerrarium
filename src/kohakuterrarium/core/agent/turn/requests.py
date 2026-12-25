@@ -23,10 +23,10 @@ from kohakuterrarium.core.conversation.slips import (
     placed_slips,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.incoming.viewing import note_viewing
+from kohakuterrarium.core.incoming.ways import note_ways
 from kohakuterrarium.core.slips.model import Pair, Slip
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.core.viewing import note_viewing
-from kohakuterrarium.core.ways import note_ways
 
 REQUESTS_SOURCE = "user_messages"
 # Events that get a record of their own and appear as a message of the user.

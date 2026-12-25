@@ -14,11 +14,15 @@ from typing import Any, Literal
 from fastapi import Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
+from kohakuterrarium.api.answers.file_answer import file_answer
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.dependencies import get_current_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.given.receiver import (
     GiveAnswer,
     GiveLook,
@@ -35,7 +39,6 @@ from kohakuterrarium.api.routes.persistence._executor import (
 from kohakuterrarium.api.routes.persistence.saved import delete_named
 from kohakuterrarium.api.routes.sessions_v2.creatures.pearls import OwnVersion
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import NotFoundError, SessionLockedError
 from kohakuterrarium.session.given import GIVEN_KEY, is_only_a_pearl
 from kohakuterrarium.session.readonly.metadata import read_session_meta

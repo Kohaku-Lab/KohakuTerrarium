@@ -3,7 +3,7 @@
 They stay in the team, and are resumed on their machine once it is back. So is a
 member that ended with the process of its machine while its team runs on, and every
 other session that ended so. Why one did not come back is kept in
-:mod:`~kohakuterrarium.terrarium.multi_node.returns`; what may work a little later is
+:mod:`~kohakuterrarium.terrarium.multi_node.away.returns`; what may work a little later is
 tried again a few times.
 """
 
@@ -15,15 +15,15 @@ from weakref import WeakKeyDictionary
 
 from fastapi import HTTPException
 
+from kohakuterrarium.api.caller.work_folders import WorkFolders
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.api.routes.persistence.resume.missed import gave_way
-from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.laboratory.passing import may_pass
+from kohakuterrarium.machines.passing import may_pass
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.machines.holder import TEAM_KEY
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.studio.persistence.one_resume import (
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import (
     by_itself,
     leave_as_it_is,
 )
@@ -34,7 +34,8 @@ from kohakuterrarium.studio.sessions.cluster.members import (
     creatures_in,
     saved_creatures,
 )
-from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
+from kohakuterrarium.terrarium.multi_node.away.absent import expect_back, not_removed
+from kohakuterrarium.terrarium.multi_node.away.returns import FailedReturn, Place
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -42,7 +43,6 @@ from kohakuterrarium.terrarium.multi_node.record import (
     record_of,
     teams_changed,
 )
-from kohakuterrarium.terrarium.multi_node.returns import FailedReturn, Place
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
@@ -340,7 +340,7 @@ async def keep_trying(service: Any, node: str) -> None:
     """Bring back a little later what a passing failure kept away from a machine.
 
     Runs for as long as that is connected; each session is tried a few times only, see
-    :data:`~kohakuterrarium.terrarium.multi_node.returns.WAITS`.
+    :data:`~kohakuterrarium.terrarium.multi_node.away.returns.WAITS`.
     """
     returns = record_of(service).returns
     while True:

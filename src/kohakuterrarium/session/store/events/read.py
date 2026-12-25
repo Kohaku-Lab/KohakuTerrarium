@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from kohakuterrarium.session.file_note import is_over
+from kohakuterrarium.core.conversation.file_note import is_over
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
 from kohakuterrarium.session.store.events.paths import (
     freeze_path,

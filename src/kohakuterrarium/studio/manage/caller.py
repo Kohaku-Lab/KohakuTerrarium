@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Protocol
 
-from kohakuterrarium.serving.running_server import RunningServer
+from kohakuterrarium.hosting.running_server import RunningServer
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.manage.views import SessionView

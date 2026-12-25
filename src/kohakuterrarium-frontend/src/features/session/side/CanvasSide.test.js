@@ -28,12 +28,12 @@ vi.mock("@/platform/clipboard/clipboardMedia", () => ({
 }))
 
 import CanvasSide from "./CanvasSide.vue"
-import { settleDeletions } from "@/features/attention/deleteWithUndo"
-import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { settleDeletions } from "@/state/attention/deleteWithUndo"
+import { useNotificationsStore } from "@/state/attention/notifications"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
-import { useInstancesStore } from "@/features/shell/store/instances"
+import { useInstancesStore } from "@/state/sessions/instances"
 import { filesAPI, sessionAPI } from "@/platform/api/api"
 import { copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"

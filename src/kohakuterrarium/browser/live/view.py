@@ -10,7 +10,7 @@ from kohakuterrarium.screen.source import STILL_QUALITY
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
-    from kohakuterrarium.browser.protocol import CastDriver
+    from kohakuterrarium.browser.driver.protocol import CastDriver
     from kohakuterrarium.browser.session.assembly import BrowserSession
     from kohakuterrarium.browser.tabs import Tab
 

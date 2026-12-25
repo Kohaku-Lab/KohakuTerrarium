@@ -9,11 +9,11 @@ import pytest
 from kohakuterrarium.api.node import take_in
 from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.persistence.resume.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle, rooms
 from kohakuterrarium.terrarium.graph import topology
 from kohakuterrarium.terrarium.multi_node.record import record_of
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(90)

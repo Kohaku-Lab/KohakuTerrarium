@@ -1,7 +1,7 @@
 /** The app draws tabs and never a page of the router: one address takes every path and draws nothing. */
 export const ADDRESSES = [{ path: "/:address(.*)*", component: { render: () => null } }]
 
-/** The start of each address of an older version (`features/shell/places/oldAddresses.js`). */
+/** The start of each address of an older version (`features/places/oldAddresses.js`). */
 const RETIRED = [
   "/mobile",
   "/instances",

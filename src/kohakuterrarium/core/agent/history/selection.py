@@ -13,11 +13,11 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import NEW_SINCE_2, ONCE_OPT_IN
-from kohakuterrarium.core.agent.history.settings import (
+from kohakuterrarium.core.agent.notes.parts import check_lost_limits
+from kohakuterrarium.core.config.settings import (
     MODEL_SELECTION_STATE_KEY,
     keep_setting,
 )
-from kohakuterrarium.core.agent.part_notes import check_lost_limits
 from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import limits_of

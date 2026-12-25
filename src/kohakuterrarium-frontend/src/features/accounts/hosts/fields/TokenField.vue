@@ -17,7 +17,7 @@
 <script setup>
 import { onMounted, ref } from "vue"
 
-import SecretInput from "@/design/text/SecretInput.vue"
+import SecretInput from "@/design/settings/SecretInput.vue"
 import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
 import { ERROR, HINT, INPUT, LABEL, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 

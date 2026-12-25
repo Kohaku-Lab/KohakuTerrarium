@@ -6,7 +6,7 @@ vi.mock("@/features/session/model/useSessionDrives", () => ({
   useSessionDrives: () => ({ store: drives }),
 }))
 const drives = vi.hoisted(() => ({ order: ["d1"], loaded: true }))
-vi.mock("@/features/shell/waiting/useWaiting", () => ({
+vi.mock("@/features/waiting/useWaiting", () => ({
   useWaiting: () => ({ items: { value: [{ key: "1", sessionId: "g1", who: "worker" }] } }),
 }))
 vi.mock("@/features/graph/store/live", () => ({
@@ -15,7 +15,7 @@ vi.mock("@/features/graph/store/live", () => ({
 vi.mock("@/features/lab/model/labSessions", () => ({ buildSessions: () => [] }))
 
 import InsideSheet from "./InsideSheet.vue"
-import { awayInstance } from "@/features/session/model/creatures"
+import { awayInstance } from "@/state/sessions/members/creatures"
 import { PHONE_INSTANCE, mountInSession } from "@/features/session/testing/phoneHost"
 
 beforeEach(() => {

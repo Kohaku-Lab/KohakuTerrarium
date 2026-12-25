@@ -56,7 +56,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 import { ElButton, ElInput } from "element-plus"
 
-import { isOpenQuestion, widgetFromLegacyMessage } from "@/features/chat/widgets/widgetModel"
+import { isOpenQuestion, widgetFromLegacyMessage } from "@/state/message/widgetModel"
 import AnswerGiven from "@/features/questions/AnswerGiven.vue"
 import QuestionAnswer from "@/features/questions/QuestionAnswer.vue"
 import QuestionText from "@/features/questions/QuestionText.vue"

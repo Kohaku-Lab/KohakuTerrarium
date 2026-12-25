@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.own.parts import may_search_with, vouch_search
 from kohakuterrarium.session.search.beside import history_beside

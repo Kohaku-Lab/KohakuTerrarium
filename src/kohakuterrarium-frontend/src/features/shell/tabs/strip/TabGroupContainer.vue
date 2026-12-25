@@ -20,7 +20,7 @@ import { onMounted, onUnmounted } from "vue"
 
 import SplitTreeNode from "@/design/split/SplitTreeNode.vue"
 import TabGroup from "@/features/shell/tabs/strip/TabGroup.vue"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const tabs = useTabsStore()
 

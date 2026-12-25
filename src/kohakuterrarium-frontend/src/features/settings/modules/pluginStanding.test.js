@@ -4,7 +4,7 @@ import { beforeEach, expect, it } from "vitest"
 
 import "@/platform/i18n/settingsTexts"
 import PluginStanding from "./PluginStanding.vue"
-import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useClusterStore } from "@/state/machines/cluster"
 
 const say = (standing, home = "_host", group = "") => {
   const settings_at = "computer/computer-browser"

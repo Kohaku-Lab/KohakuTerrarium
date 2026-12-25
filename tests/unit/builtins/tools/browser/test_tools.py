@@ -1,7 +1,7 @@
 """The six browser tools: what a call has to say, and what its result carries.
 
 Each runs against a ``browser`` plugin whose session uses the scripted driver
-(``tests.helpers.browser_plugin``); no real browser is started.
+(``tests.helpers.browser.plugin``); no real browser is started.
 """
 
 import base64
@@ -15,8 +15,8 @@ from kohakuterrarium.builtins.tools.browser.common import NO_PLUGIN, files_list
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
-from tests.helpers.browser_driver import ScriptedDialog, png_bytes
-from tests.helpers.browser_plugin import (
+from tests.helpers.browser.driver import ScriptedDialog, png_bytes
+from tests.helpers.browser.plugin import (
     call,
     plugin_context,
     scripted_plugin,

@@ -4,11 +4,11 @@ from pathlib import Path
 from types import TracebackType
 
 from kohakuterrarium.browser.downloads import Directory, Downloads, WriteCheck
-from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.driver.playwright import PlaywrightDriver
+from kohakuterrarium.browser.driver.protocol import Driver
+from kohakuterrarium.browser.network.policy import ExternalCheck, ReachNow
+from kohakuterrarium.browser.network.proxy import FilteringProxy
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import ExternalCheck, ReachNow
-from kohakuterrarium.browser.protocol import Driver
-from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.browser.session.acting import SessionActMixin
 from kohakuterrarium.browser.session.capture import SessionCaptureMixin
 from kohakuterrarium.browser.session.lifecycle import (

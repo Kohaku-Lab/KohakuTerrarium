@@ -24,11 +24,11 @@ def _configure_mcp_environment(argv: list[str]) -> None:
 _configure_mcp_environment(sys.argv[1:])
 
 from kohakuterrarium.doors import told_of_install
-from kohakuterrarium.serving.ending import begin_command
-from kohakuterrarium.utils.interpreter import executable_is_stub
+from kohakuterrarium.hosting.ending import begin_command
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
-from kohakuterrarium.utils.process_limits import lift_process_limits
+from kohakuterrarium.utils.process.interpreter import executable_is_stub
+from kohakuterrarium.utils.process.limits import lift_process_limits
 
 
 @told_of_install

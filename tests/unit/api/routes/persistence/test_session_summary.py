@@ -7,10 +7,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.caller.session_folders import SessionFolders
 from kohakuterrarium.api.routes.identity import session_summary as settings_routes
-from kohakuterrarium.api.routes.persistence import summary_edit, viewer
-from kohakuterrarium.api.routes.persistence.cluster_merge import merge_exchanges
-from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.api.routes.persistence import summary_edit
+from kohakuterrarium.api.routes.persistence.viewer import viewer
+from kohakuterrarium.api.routes.persistence.viewer.cluster_merge import merge_exchanges
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.session.store import SessionStore

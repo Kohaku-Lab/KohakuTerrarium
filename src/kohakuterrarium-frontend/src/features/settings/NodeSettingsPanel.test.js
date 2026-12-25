@@ -7,7 +7,7 @@ vi.mock("@/platform/api/api", () => ({ settingsAPI: api, ownNodeAPI: { restart: 
 
 import NodeSettingsPanel from "./NodeSettingsPanel.vue"
 import RestartCreatures from "@/features/settings/behaviour/RestartCreatures.vue"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 
 const ElRadioGroup = {
   emits: ["update:modelValue"],

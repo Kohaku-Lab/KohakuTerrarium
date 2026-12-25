@@ -6,7 +6,7 @@ for visual order, so we parse the .vue file as plain text and compare line
 numbers of two anchor strings:
 
 * The ``<SitePicker>`` element bound to ``cluster.spawn.label`` (renders the
-  "Run on" label, see ``platform/i18n/locales/en.js``).
+  "Run on" label, see ``platform/i18n/locales/languages/en.js``).
 * The working-directory field bound to ``lab.new.pwd``.
 
 The selected node decides which filesystem the working-dir path resolves on
@@ -22,7 +22,6 @@ DIALOG = (
     / "kohakuterrarium-frontend"
     / "src"
     / "features"
-    / "shell"
     / "newSession"
     / "NewSessionDialog.vue"
 )

@@ -15,14 +15,14 @@ const poll = vi.hoisted(() => ({ tick: null }))
 const left = vi.hoisted(() => vi.fn())
 const sessions = vi.hoisted(() => ({ first: vi.fn(async () => {}), show: vi.fn(async () => {}) }))
 const held = vi.hoisted(() => ({ chat: null }))
-vi.mock("@/features/setup/setupApi", () => ({ setupAPI: api }))
+vi.mock("@/state/setup/setupApi", () => ({ setupAPI: api }))
 vi.mock("@/platform/time/useVisibilityInterval", () => ({
   useVisibilityInterval: (callback) => (poll.tick = callback),
 }))
-vi.mock("@/features/shell/newSession/firstMessage", () => ({ leaveFirstMessage: left }))
+vi.mock("@/state/newSession/firstMessage", () => ({ leaveFirstMessage: left }))
 vi.mock("@/features/chat/store/chat", () => ({ useChatStore: () => held.chat }))
 const remote = vi.hoisted(() => ({ relevant: false }))
-vi.mock("@/features/settings/remote/remoteAccess", () => ({ useRemoteAccessStore: () => remote }))
+vi.mock("@/state/remote/remoteAccess", () => ({ useRemoteAccessStore: () => remote }))
 vi.mock("@/features/setup/sessions", () => ({
   openFirstSession: sessions.first,
   showPractice: sessions.show,
@@ -31,11 +31,11 @@ vi.mock("@/features/setup/sessions", () => ({
 
 import FirstAnswer from "./FirstAnswer.vue"
 import LessonBar from "./LessonBar.vue"
-import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
-import { connecting, follow, followed, ownFolder, setup } from "@/features/setup/state"
-import { useGemsStore } from "@/features/gems/store/gems"
-import { activeSection } from "@/features/settings/store/settingsNav"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import FolderChoice from "@/features/files/choosing/FolderChoice.vue"
+import { connecting, follow, followed, ownFolder, setup } from "@/state/setup/state"
+import { useGemsStore } from "@/state/gems/gems"
+import { activeSection } from "@/state/settings/settingsNav"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 
 const at = (bar, name) => bar.find(`[data-test="${name}"]`)

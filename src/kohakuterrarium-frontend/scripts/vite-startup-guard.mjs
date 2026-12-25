@@ -8,13 +8,14 @@ const parts = (names) => names.split(" ").join("|")
 /** What must not be reached from main.js through static imports, by name. */
 export const LATER = {
   "shell of one kind of device":
-    /\/src\/features\/(?:lab\/(?:desktop|touch)|shell\/(?:rail|tabs\/strip|touch))\/.*\.vue/,
+    /\/src\/features\/(?:(?:history\/list\/touch|lab\/(?:desktop|touch)|phone|shell\/(?:rail|tabs\/strip|touch))\/.*|lab\/shared\/(?:EarlyRows|KeptPlace))\.vue/,
   settings:
     /\/src\/features\/(?:drives\/settings\/|settings\/(?:(?:account|lab|layout|modals|models|modules|providers|sections|software)\/|[^/]+\.vue|remote\/(?!DeviceRequest).*\.vue|audit\/(?!AuditCount).*\.vue))/,
   "setup guide": /\/src\/features\/setup\/(?:lessons|screen|settings)\//,
   "host dialogs": /\/src\/features\/accounts\/hosts\/(?:add|edit|fields|list)\//,
-  chat: /\/src\/features\/(?:canvas\/cards\/|chat\/(?:(?:composer\/slash|column|message|tools)\/.*\.vue|message\/row\/|tools\/bodies\/))/,
-  session: /\/src\/features\/(?:session\/.*\.vue|history\/viewer\/)/,
+  chat: /\/src\/features\/(?:canvas\/cards\/|chat\/(?:(?:composer\/slash|column|message|tools|who)\/.*\.vue|composer\/Attach|message\/(?:refused\/(?!fileNote\.js)|row\/)|tools\/bodies\/)|files\/CodeFileView|screen\/.*\.vue)/,
+  session:
+    /\/src\/features\/(?:session\/.*\.vue|history\/(?:viewer\/|search\/BuildEmbeddingsModal)|newSession\/(?:ConfigPicker|LocalPathField))/,
   studio: /\/src\/features\/studio\/.*\.vue/,
   "editor and library": /\/src\/features\/(?:catalog\/[^/]+\.vue|editor\/[^/]+$|chat\/subagent\/)/,
   "folder picker": /\/DirectoryPickerDialog\.vue/,

@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-vi.mock("@/features/shell/newSession/FolderChoice.vue", () => ({
+vi.mock("@/features/files/choosing/FolderChoice.vue", () => ({
   default: {
     props: ["modelValue", "node"],
     emits: ["pick"],

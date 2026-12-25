@@ -7,7 +7,7 @@ import pytest
 from kohakuterrarium.studio.chat import inbox, texts
 from kohakuterrarium.studio.chat.record import GROUP, MINE, ChatRecord, Place
 
-from tests.helpers.fake_chat import until
+from tests.helpers.managers.fake_chat import until
 from tests.unit.studio.chat.conftest import collect
 
 

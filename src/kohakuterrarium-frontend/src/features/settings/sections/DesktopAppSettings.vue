@@ -115,22 +115,22 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
 import { formatMemory, formatUptime, useBackendStatus } from "@/platform/api/useBackendStatus"
-import { useStays } from "@/features/gems/stay/stays"
+import { useStays } from "@/state/gems/stays"
 import { desktopChoicesTaken, syncDesktopChoices } from "@/platform/desktop/sharedChoices"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
-import { useTerminalCommand } from "@/features/shell/desktop/useTerminalCommand"
+import { useTerminalCommand } from "@/platform/desktop/useTerminalCommand"
 import { acceleratorFromEvent, displayAccelerator } from "@/platform/desktop/accelerator"
-import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
+import { appUpdateAPI } from "@/features/update/appUpdateApi"
 import { appSecretsAPI } from "@/features/settings/store/appSecretsApi"
 import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, getExplorerVerbs, getSummonShortcut, setExplorerVerbs, exportDiagnostics, hasDesktopHost, hostSupports, installShellUpdate, onHostReady, openLogs, quitApp, repairRuntime, setAutostart, setCloseToTray, setSummonShortcut } from "@/platform/desktop/hostBridge"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
-import { followRuntimeChannel } from "@/features/shell/update/shellUpdateChannel"
+import { followRuntimeChannel } from "@/features/update/shellUpdateChannel"
 
 const { t } = useI18n()
 

@@ -8,8 +8,8 @@ import pytest
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records import conversation
-from kohakuterrarium.session.store.records.snapshot import load_records
+from kohakuterrarium.session.store.records.conversation import conversation
+from kohakuterrarium.session.store.records.conversation.snapshot import load_records
 from kohakuterrarium.terrarium.graph import checkpoint, manifest
 from kohakuterrarium.testing.llm import ScriptedLLM
 

@@ -25,7 +25,7 @@ from kohakuterrarium.terrarium.channels.channels import (
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-from tests.helpers.shown import ShownInOrder
+from tests.helpers.creatures.shown import ShownInOrder
 
 CALL = "[/slow]x=1[slow/]"
 

@@ -11,7 +11,7 @@ from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.scopes import Scopes
+from kohakuterrarium.api.auth.nodes.scopes import Scopes
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.identity import settings as settings_mod
 from kohakuterrarium.studio.identity.drive_settings import settings as ds

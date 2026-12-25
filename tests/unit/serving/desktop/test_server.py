@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.serving.desktop import server, shell_process
-from kohakuterrarium.utils import process_identity
+from kohakuterrarium.utils.process import identity as process_identity
 
 
 @pytest.fixture(autouse=True)

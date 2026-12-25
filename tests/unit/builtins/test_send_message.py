@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.builtins.tools.send_message import SendMessageTool
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.terrarium.tools.send_message import SendMessageTool
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 

@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.llm.media.stored import artifacts_folder
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.session.files import (
     partial_path,

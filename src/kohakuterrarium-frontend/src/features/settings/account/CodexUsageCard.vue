@@ -80,7 +80,7 @@
 <script setup>
 import { computed } from "vue"
 
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 

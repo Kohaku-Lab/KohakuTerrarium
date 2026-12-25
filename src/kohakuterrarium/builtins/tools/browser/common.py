@@ -36,7 +36,7 @@ from kohakuterrarium.utils.logging import get_logger
 if TYPE_CHECKING:
     from kohakuterrarium.browser.session.types import BrowserResult
 
-wrap_untrusted = deferred("kohakuterrarium.browser.results:wrap_untrusted")
+wrap_untrusted = deferred("kohakuterrarium.browser.page.results:wrap_untrusted")
 
 logger = get_logger(__name__)
 

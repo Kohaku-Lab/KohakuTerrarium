@@ -45,15 +45,15 @@ import BackendForm from "./providers/BackendForm.vue"
 import ProviderLook from "./providers/ProviderLook.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/features/shell/tabs/kinds/SettingsTab.vue"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import ModelsSection from "./sections/ModelsSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import {
   registerSettingsSection,
   unregisterSettingsSection,
-} from "@/features/settings/store/settingsSectionRegistry"
-import { selectSection } from "@/features/settings/store/settingsNav"
+} from "@/state/settings/settingsSectionRegistry"
+import { selectSection } from "@/state/settings/settingsNav"
 import { configAPI, settingsAPI } from "@/platform/api/api"
 
 function mountSettingsPage(section = "", compact = false) {

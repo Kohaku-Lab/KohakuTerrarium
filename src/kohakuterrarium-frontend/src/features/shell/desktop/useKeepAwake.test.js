@@ -13,7 +13,7 @@ import {
   clearAttentionRegistry,
   createAttentionState,
   publishAttention,
-} from "@/features/attention/store/attention"
+} from "@/state/attention/attention"
 
 function shell(keepAwake = "running") {
   const calls = []

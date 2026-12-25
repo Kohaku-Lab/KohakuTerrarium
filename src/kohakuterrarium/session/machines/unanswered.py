@@ -4,7 +4,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.file_note import ANSWERING
+from kohakuterrarium.core.conversation.file_note import ANSWERING
 from kohakuterrarium.session.machines.holder import is_of_worker
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.note import add_file_note

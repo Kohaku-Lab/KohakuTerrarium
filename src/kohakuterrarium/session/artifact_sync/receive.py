@@ -10,17 +10,17 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from kohakuterrarium.llm.media.stored import (
+    artifact_target,
+    deleted_state,
+    put_artifact,
+)
 from kohakuterrarium.session.artifact_sync.names import (
     INCOMING_FOLDER,
     FileState,
     folder_files,
 )
 from kohakuterrarium.session.pearls.read import hidden_files
-from kohakuterrarium.session.store.records.artifacts import (
-    artifact_target,
-    deleted_state,
-    put_artifact,
-)
 from kohakuterrarium.utils.file.computer import make_folder_in
 from kohakuterrarium.utils.logging import get_logger
 

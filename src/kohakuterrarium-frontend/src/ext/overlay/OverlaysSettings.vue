@@ -46,12 +46,12 @@
 <script setup>
 import { computed, reactive } from "vue"
 
-import FoldSummary from "@/design/text/FoldSummary.vue"
+import FoldSummary from "@/design/FoldSummary.vue"
 import { isOverlayVisible, isWindowAllowed, overlays, resetOverlay, setWindowAllowed, toggleOverlay, isPetOverlay, petSelection, selectPet, showOverlay, hideOverlay } from "@/ext/overlay/overlays"
 import { resetNativeOverlay, retryOverlayWindow, wantsWindow, windowFailure } from "@/ext/overlay/overlayWindows"
 import { windowPreference } from "@/ext/overlay/overlays"
 import { overlayWindowsSupported } from "@/platform/desktop/hostBridge"
-import { settingsSections } from "@/features/settings/store/settingsSectionRegistry"
+import { settingsSections } from "@/state/settings/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()

@@ -28,7 +28,7 @@ import {
   registerPackageContributions,
   unregisterAllContributions,
 } from "@/ext/host/registry"
-import { extState } from "@/ext/host/state"
+import { extState } from "@/ext/kinds/state"
 
 const VP = { width: 1000, height: 600 }
 const Pet = { template: '<div class="pet">pet</div>' }

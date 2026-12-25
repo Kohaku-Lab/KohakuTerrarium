@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from kohakuterrarium.api.auth.crypto import generate_token, hash_token
+from kohakuterrarium.api.auth.accounts.crypto import generate_token, hash_token
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import ensure_private_file
 

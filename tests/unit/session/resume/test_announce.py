@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.session.resume.announce import announce_migration_if_needed
-from tests.helpers.session_formats import store_whole
+from tests.helpers.sessions.session_formats import store_whole
 
 
 @pytest.mark.parametrize("old", [False, True])

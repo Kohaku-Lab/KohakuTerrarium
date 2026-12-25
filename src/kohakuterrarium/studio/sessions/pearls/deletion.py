@@ -10,10 +10,10 @@ from kohakuterrarium.session.machines.holder import HOST_NODE
 from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, hide_pearl
 from kohakuterrarium.session.pearls.record import new_version_id
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
+from kohakuterrarium.studio.persistence.artifacts.kept_copy import KeptCopy, copy_from
 from kohakuterrarium.studio.persistence.deletion import worker_copies
-from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, copy_from
-from kohakuterrarium.studio.persistence.one_resume import one_resume
-from kohakuterrarium.studio.persistence.running import where_running
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_resume
+from kohakuterrarium.studio.persistence.resume.running import where_running
 from kohakuterrarium.studio.sessions.deleting import mirror_of
 from kohakuterrarium.studio.sessions.pearls.copies import (
     PearlCopy,

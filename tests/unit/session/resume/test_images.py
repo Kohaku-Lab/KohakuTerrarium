@@ -4,7 +4,7 @@ import warnings
 
 import pytest
 
-from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.conversation.continuation import persist_branch_view
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,

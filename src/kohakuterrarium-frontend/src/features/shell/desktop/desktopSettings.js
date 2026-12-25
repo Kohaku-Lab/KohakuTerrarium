@@ -1,4 +1,4 @@
-import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { openSettingsSection } from "@/state/settings/settingsNav"
 
 const SECTION_ID = "desktop-app-settings"
 

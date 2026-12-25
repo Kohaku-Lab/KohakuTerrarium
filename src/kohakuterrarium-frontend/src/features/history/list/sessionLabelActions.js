@@ -5,9 +5,9 @@
 
 import { ElMessage, ElMessageBox } from "element-plus"
 
-import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
+import { saidOfService } from "@/features/chat/message/refused/refusedTool.js"
 import { sessionAPI } from "@/platform/api/api"
-import { useProjectsStore } from "@/features/shell/store/projects"
+import { useProjectsStore } from "@/state/sessions/projects/projects"
 
 function failure(t, err) {
   ElMessage.error(err?.response?.data?.detail || err?.message || String(err))

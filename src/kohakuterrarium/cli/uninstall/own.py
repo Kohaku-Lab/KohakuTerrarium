@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from kohakuterrarium.cli.installs import KtCommand, kt_commands
+from kohakuterrarium.hosting.installs.installs import KtCommand, kt_commands
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.paths import (
@@ -12,7 +12,7 @@ from kohakuterrarium.launcher.paths import (
     runtime_dir,
     terminal_dir,
 )
-from kohakuterrarium.utils.interpreter import python_command
+from kohakuterrarium.utils.process.interpreter import python_command
 
 # In the runtime folder, but of KT itself: the sessions that ran and the key of its server.
 _NOT_OF_THE_LAUNCHER = ("live.kvault", "host-api")

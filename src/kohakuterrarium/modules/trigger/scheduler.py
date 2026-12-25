@@ -7,9 +7,9 @@ from typing import Any
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.when import read_when
-from kohakuterrarium.utils.clock import LOOK_AGAIN_S, Clock, follow_time_zone
 from kohakuterrarium.utils.days import Day, falls_on, read_days
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import LOOK_AGAIN_S, Clock, follow_time_zone
 
 logger = get_logger(__name__)
 

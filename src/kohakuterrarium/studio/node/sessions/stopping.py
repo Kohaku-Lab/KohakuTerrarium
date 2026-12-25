@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.node.sessions.handles import has_session
-from kohakuterrarium.studio.persistence.one_resume import one_end
+from kohakuterrarium.studio.persistence.resume.one_at_a_time import one_end
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for

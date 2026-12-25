@@ -13,9 +13,9 @@ vi.stubGlobal("fetch", async (url, { headers }) => {
   return Response.json({})
 })
 
-import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
+import { appUpdateAPI } from "@/features/update/appUpdateApi"
 import { hostHeaders } from "./hostHeaders"
-import { metaAPI } from "@/features/studio/api/api"
+import { metaAPI } from "@/features/studio/store/api"
 
 const REMOTE = { url: "http://kt.lan:8001", token: "HOST", adminToken: "ADMIN", userToken: "USER" }
 

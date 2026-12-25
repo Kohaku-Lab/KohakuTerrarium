@@ -4,7 +4,7 @@ import ctypes
 import sys
 from typing import Any, Callable
 
-from kohakuterrarium.utils.interpreter import is_briefcase_runtime
+from kohakuterrarium.utils.process.interpreter import is_briefcase_runtime
 
 
 def _native(window: Any) -> Any:

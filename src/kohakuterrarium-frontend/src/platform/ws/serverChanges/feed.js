@@ -13,7 +13,7 @@
 import { effectScope } from "vue"
 
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
-import { lastingWatch } from "@/platform/reactivity/lastingWatch"
+import { lastingWatch } from "@/platform/ws/lastingWatch"
 import { lastingSocket } from "@/platform/ws/lastingSocket"
 import {
   checkLinks,

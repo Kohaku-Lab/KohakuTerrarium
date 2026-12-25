@@ -9,7 +9,7 @@ from typing import Any, Protocol
 from PIL import Image
 
 from kohakuterrarium.browser.errors import DialogOpenedError
-from kohakuterrarium.browser.protocol import PageDriver
+from kohakuterrarium.browser.driver.protocol import PageDriver
 from kohakuterrarium.screen import effect
 from kohakuterrarium.errors import KTError
 

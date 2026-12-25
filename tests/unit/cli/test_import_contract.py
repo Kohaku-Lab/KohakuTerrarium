@@ -81,7 +81,7 @@ print(json.dumps(found))
 
 
 CLI = "kohakuterrarium.cli"
-SURFACES = "kohakuterrarium.terrarium.engine.cli"
+SURFACES = "kohakuterrarium.terminal.launch"
 
 
 @pytest.mark.parametrize(
@@ -114,7 +114,7 @@ def test_kt_works_without_the_mcp_package():
 def test_a_terminal_surface_opens_without_the_http_client_and_pydantic():
     pytest.importorskip("kohakutui")
     code = (
-        "import kohakuterrarium.builtins.ktui.shell; "
+        "import kohakuterrarium.terminal.ktui.shell.shell; "
         "import kohakuterrarium.session.resume.images; "
         "assert 'kohakuterrarium.core.agent' in sys.modules"
     )

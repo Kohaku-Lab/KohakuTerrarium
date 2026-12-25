@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.computer.windows.hand.api import SHOW_NOT_ACTIVE
-from kohakuterrarium.computer.windows.hand.arrivals import Arrivals
-from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.desk.arrivals import Arrivals
+from kohakuterrarium.computer.windows.hand.desk.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.entrance.entrances import Entrances
 from kohakuterrarium.computer.windows.hand.entrance.pipe import EntranceError
 from kohakuterrarium.computer.windows.hand.opening.find import (

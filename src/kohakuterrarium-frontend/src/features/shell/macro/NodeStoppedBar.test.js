@@ -5,7 +5,7 @@ import { nextTick } from "vue"
 
 import DiskFullBar from "./DiskFullBar.vue"
 import NodeStoppedBar from "./NodeStoppedBar.vue"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 
 const AT = new Date(2026, 0, 5, 14, 20).getTime() / 1000
 const STOPPED = { separate: true, state: "stopped", next_try: AT }

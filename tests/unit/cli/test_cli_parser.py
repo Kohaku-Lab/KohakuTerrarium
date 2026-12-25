@@ -47,7 +47,8 @@ def test_every_command_has_something_that_runs_it():
 def test_a_command_gets_the_arguments_it_takes(monkeypatch):
     calls = []
     monkeypatch.setattr(
-        "kohakuterrarium.cli.packages.install_cli", lambda *a: calls.append(a) or 3
+        "kohakuterrarium.cli.packages.packages.install_cli",
+        lambda *a: calls.append(a) or 3,
     )
     monkeypatch.setattr("sys.argv", ["kt", "install", "@x", "--name", "y", "-e"])
     assert cli.main() == 3

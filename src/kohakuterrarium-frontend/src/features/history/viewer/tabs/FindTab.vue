@@ -72,12 +72,12 @@ import SaidHere from "@/features/history/list/SaidHere.vue"
 import { wordsOf } from "@/features/history/list/searchedWords"
 import SearchReading from "@/features/history/search/SearchReading.vue"
 import { useHistorySearch } from "@/features/history/search/useHistorySearch"
-import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddingsModal.vue"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import BuildEmbeddingsModal from "@/features/history/search/BuildEmbeddingsModal.vue"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { extractTextPreview } from "@/state/message/multimodal"
 
 // The words the shown results were searched by.
 const asked = ref("")

@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import IO
 
 from kohakuterrarium.utils.file.atomic import patiently
-from kohakuterrarium.utils.process_name import process_name
+from kohakuterrarium.utils.process.name import process_name
 
 # Byte 0 is the locked anchor; the pid line lives at this offset so the
 # (Windows-mandatory) lock never overlaps the pid payload.

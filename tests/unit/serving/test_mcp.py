@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from kohakuterrarium.hosting.records import write_json
 from kohakuterrarium.mcp_server.endpoint import Endpoint, EndpointStore
 from kohakuterrarium.mcp_server.management import manage, stop_requested
-from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.mcp_server.service import stop
 from kohakuterrarium.serving import mcp as serving_mcp
 from kohakuterrarium.serving.mcp import probe_public, serve

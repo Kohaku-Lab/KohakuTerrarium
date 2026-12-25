@@ -24,7 +24,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useMachineTexts } from "@/state/machines/useMachineTexts"
 import { useAwayMachines } from "@/features/lab/composables/useAwayMachines"
 import { useI18n } from "@/platform/i18n/i18n"
 

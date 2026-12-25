@@ -16,10 +16,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
 
-import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/dockPanels"
+import { dockPanelComponent, dockPanelTitle } from "@/ext/kinds/panels/dockPanels"
 import { WIDGETS } from "@/features/session/model/registry"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { enterPage } from "@/platform/keyboard/focus/regions"
 import { isShown } from "@/platform/keyboard/focus/stops"
 

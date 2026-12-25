@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import api, { filesAPI } from "./api.js"
-import { filesAt } from "@/features/session/model/files/filesAt.js"
+import { filesAt } from "@/features/files/filesAt.js"
 
 afterEach(() => {
   vi.restoreAllMocks()

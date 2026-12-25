@@ -30,7 +30,7 @@ from kohakuterrarium.studio.attach.held_inputs import (
 )
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.multi_node.absent import missed_creature
+from kohakuterrarium.terrarium.multi_node.away.absent import missed_creature
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,

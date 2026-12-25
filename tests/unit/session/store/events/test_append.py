@@ -2,8 +2,8 @@
 
 import pytest
 
-from tests.helpers.other_process import events_on_disk
-from tests.helpers.wal import wal_commits
+from tests.helpers.system.other_process import events_on_disk
+from tests.helpers.sessions.wal import wal_commits
 from tests.helpers.waiting import wait_until_sync
 
 

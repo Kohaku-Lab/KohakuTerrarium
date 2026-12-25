@@ -47,15 +47,15 @@ vi.mock("@/features/studio/app/rail/StudioRailNav.vue", () => ({
 }))
 
 import MacroShell from "./MacroShell.vue"
-import RailItem from "@/features/shell/rail/RailItem.vue"
+import RailItem from "@/features/shell/rail/running/RailItem.vue"
 import RailPane from "@/features/shell/rail/RailPane.vue"
 import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import TabGroupContainer from "@/features/shell/tabs/strip/TabGroupContainer.vue"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
-import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
+import { useConversationsStore } from "@/state/sessions/conversations"
 import { sessionAPI } from "@/platform/api/api"
-import { tabKinds, railGroups } from "@/features/shell/tabs/store/tabKindRegistry"
-import { _resetAppModeForTests } from "@/features/shell/rail/useAppMode"
+import { tabKinds, railGroups } from "@/state/tabs/tabKindRegistry"
+import { _resetAppModeForTests } from "@/state/tabs/useAppMode"
 
 enableAutoUnmount(afterEach)
 beforeAll(loadFirstScreen, 60_000)
@@ -159,7 +159,7 @@ describe("MacroShell — render", () => {
 describe("MacroShell — Studio mode", () => {
   it("swaps the tabs for the Studio app and the rail for its navigator, and Settings returns to Terrarium", async () => {
     storage.set("kt.appMode", "studio")
-    const { _resetAppModeForTests, useAppMode } = await import("@/features/shell/rail/useAppMode")
+    const { _resetAppModeForTests, useAppMode } = await import("@/state/tabs/useAppMode")
     _resetAppModeForTests()
     const router = makeRouter()
     const wrapper = mount(MacroShell, { global: { plugins: [router] } })

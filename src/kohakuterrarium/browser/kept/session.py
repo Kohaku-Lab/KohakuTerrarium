@@ -5,11 +5,11 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.browser.driver import PlaywrightDriver
+from kohakuterrarium.browser.driver.playwright import PlaywrightDriver
 from kohakuterrarium.browser.kept.browser import kept_browser
 from kohakuterrarium.browser.kept.driver import KeptDriver
+from kohakuterrarium.browser.network.policy import ReachNow
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import ReachNow
 from kohakuterrarium.browser.session.assembly import BrowserSession
 
 

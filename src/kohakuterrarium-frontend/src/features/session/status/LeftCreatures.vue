@@ -19,13 +19,13 @@
 <script setup>
 import { computed } from "vue"
 
-import { formatTokens } from "@/design/format/usage"
+import { formatTokens } from "@/platform/cost/usage"
 import { openSavedCreature } from "@/features/history/list/openSavedCreature"
 import { savedSessionName } from "@/features/session/model/savedSession"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useUsage } from "@/features/session/model/status/useUsage"
-import { useV2T } from "@/features/session/model/v2Strings"
-import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import { useSessionTitle } from "@/state/sessions/names/useSessionTitle"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 
 /** The creatures that are not in the session any more: what each used, and its conversation to read. */

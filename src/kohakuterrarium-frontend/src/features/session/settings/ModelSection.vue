@@ -31,12 +31,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue"
 
-import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { creatureNames, errorText, formatTokens, modelId } from "@/features/session/model/settings/settingsModel"
+import { tabKeyFor } from "@/state/sessions/members/creatureKeys"
+import { creatureNames, errorText, formatTokens, modelId } from "@/features/session/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useI18n } from "@/platform/i18n/i18n"
-import { useV2T } from "@/features/session/model/v2Strings"
-import SectionShell from "@/features/session/settings/SectionShell.vue"
+import { useV2T } from "@/platform/i18n/sessionTexts"
+import SectionShell from "@/design/settings/SectionShell.vue"
 import { onShownAgain } from "@/design/settings/useSectionLoad"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"

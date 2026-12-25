@@ -7,7 +7,7 @@ from typing import Any
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.utils.deferred import deferred
 
-said_prompt = deferred("kohakuterrarium.builtins.ktui.questions:said_prompt")
+said_prompt = deferred("kohakuterrarium.terminal.ktui.questions:said_prompt")
 outage_line = deferred("kohakuterrarium.builtins.command_words.outage:outage_line")
 said_error = deferred("kohakuterrarium.builtins.command_words.turn_error:said_error")
 returns_line = deferred(

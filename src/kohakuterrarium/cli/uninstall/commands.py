@@ -3,11 +3,19 @@
 import os
 from pathlib import Path
 
-from kohakuterrarium.cli.shell_path import remove_from_path
-from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, build_plan, is_ours, shim_path
+from kohakuterrarium.cli.install.shell_path import remove_from_path
 from kohakuterrarium.cli.uninstall.own import is_inside, own_folders
+from kohakuterrarium.hosting.installs.shims import (
+    SHIM_SUBCOMMANDS,
+    build_plan,
+    is_ours,
+    shim_path,
+)
 from kohakuterrarium.utils.install.kind import PIPX, UV_TOOL, python_install, started_by
-from kohakuterrarium.utils.user_path import is_on_user_path, remove_from_user_path
+from kohakuterrarium.utils.platform.user_path import (
+    is_on_user_path,
+    remove_from_user_path,
+)
 
 
 def _made_by_us() -> list[Path]:
