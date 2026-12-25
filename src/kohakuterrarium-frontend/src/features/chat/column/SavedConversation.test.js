@@ -85,13 +85,14 @@ it("draws the chat of the phone: messages, a tab for each creature and channel, 
 
 it("has no strip for a lone creature, and says when nothing was said", async () => {
   await read(["lead"])
-  expect(wrapper.find("[data-test='reading-strip']").exists()).toBe(false)
+  expect(wrapper.find("[data-test='saved-strip']").exists()).toBe(false)
   wrapper.unmount()
   await read(["lead"], () => [])
-  expect(wrapper.find("[data-test='reading-chat']").text()).toBe("No saved messages")
+  expect(wrapper.find("[data-test='saved-conversation']").text()).toContain("No saved messages")
 })
 
-it("shows a question nobody answered without a way to answer it", async () => {
+it.each([true, false])("shows a question nobody answered as such (phone: %s)", async (phone) => {
+  compact.value = phone
   const chat = await read(["lead"])
   chat.messagesByTab.lead = [
     {
@@ -104,7 +105,7 @@ it("shows a question nobody answered without a way to answer it", async () => {
     },
   ]
   await flushPromises()
-  const question = wrapper.get("[data-test='reading-unanswered']")
+  const question = wrapper.get("[data-test='saved-unanswered']")
   expect(question.text()).toContain("Go on?")
   expect(question.text()).toContain("Not answered")
   expect(question.get("[inert]").text()).toContain("Yes")
@@ -153,7 +154,6 @@ it("offers no second answer on the desktop either", async () => {
   const chat = await read(["lead"])
   chat.messagesByTab.lead = withParts("lead")
   await flushPromises()
-  expect(wrapper.find("[data-test='reading-chat']").exists()).toBe(false)
   expect(wrapper.text()).toContain("answer of lead")
   expect(wrapper.findAll(".msg-action-btn")).toHaveLength(2)
 })

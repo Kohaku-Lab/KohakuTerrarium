@@ -372,6 +372,7 @@ tags:
 | `GET /api/catalog/packages` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/catalog/packages/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
 | `POST /api/catalog/packages/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `GET /api/catalog/packages/newer` | The packages that an update of all brings forward, as far as KT knows; a git repository has no `version`. |  |
 | `POST /api/catalog/packages/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/catalog/packages/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/catalog/packages/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
@@ -579,6 +580,15 @@ tags:
 | `DELETE /api/remote-access/ways/{way_id}/setup` | Forget a fixed address here; it stays in the user's account. |  |
 | `POST /api/remote-access/ways/{way_id}/setup` | Take what the user typed for a fixed address; a key is never returned. | `{name, key, program}` |
 
+## KT 關著時的通知
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/push` | The key a browser subscribes with, the devices that get notifications and the ids of those that were switched off. |  |
+| `PUT /api/push/devices` | Send notifications to the browser that asks, also while no page is open. | `{endpoint*, keys*, key*, words, waiting, ended, told, preview, was}` |
+| `DELETE /api/push/devices/{device_id}` | Send a device of the caller nothing any more. |  |
+| `POST /api/push/devices/{device_id}/try` | Send a device a notification now; `trouble` says why that did not work. |  |
+
 ## 機器
 
 | Route | Purpose | Takes |
@@ -708,6 +718,7 @@ tags:
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/registry/bring` | Install a package of this computer on `on_node`, as it is here. | `{name*, on_node*}` |
 | `POST /api/registry/install` | Install a package; `notes` are what there is to tell about it. | `{url*, name}` |
+| `GET /api/registry/newer` | The packages that an update of all brings forward, as far as KT knows; a git repository has no `version`. |  |
 | `POST /api/registry/uninstall` | Uninstall a package by name, from this machine or `on_node`; `notes` say where changed files of it are kept. | `{name*, on_node}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
 | `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |

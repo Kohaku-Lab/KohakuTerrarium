@@ -48,6 +48,8 @@ from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.lifespan import lifespan
 from kohakuterrarium.api.machines.joining import Joining
 from kohakuterrarium.api.machines.routes import router as joining_router
+from kohakuterrarium.api.push.push import Push
+from kohakuterrarium.api.push.routes import router as push_router
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
@@ -331,6 +333,7 @@ def create_app(
     app.state.gem_keeper = GemKeeper(app)
     app.state.symbiont_keeper = SymbiontKeeper(app)
     app.state.account_mode = AccountMode(app)
+    app.state.push = Push(app, config_path() / "push")
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -396,6 +399,8 @@ def create_app(
     app.include_router(
         remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
     )
+
+    app.include_router(push_router, prefix="/api/push", tags=["notifications"])
 
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
     app.include_router(link_router, prefix="/api/link", tags=["link"])

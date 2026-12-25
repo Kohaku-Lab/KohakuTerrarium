@@ -55,9 +55,9 @@ import {
   placeAt,
   placeBefore,
   placeReached,
-} from "@/features/session/chat/keptPlaces"
-import { createReaderGesture, isUpKey, isWriting } from "@/features/session/chat/readerGesture"
-import { createRowsAround, idOf, placeOf } from "@/features/session/chat/rowsAround"
+} from "@/features/chat/transcript/keptPlaces"
+import { createReaderGesture, isUpKey, isWriting } from "@/features/chat/transcript/readerGesture"
+import { createRowsAround, idOf, placeOf } from "@/features/chat/transcript/rowsAround"
 import { smoothScroll } from "@/platform/device/motion"
 
 const NEAR_BOTTOM_PX = 80
@@ -568,10 +568,9 @@ export function useTranscriptViewport({
     const before = sent
     // New messages may have come meanwhile; far more rows than that do not hold it either.
     const enough = messages.value.length + 2 * place.behind + MOST_NEW
-    const row = await readBackTo(
-      () => messageOf(messages.value, place, isWhole()),
-      { enough: () => messages.value.length > enough },
-    )
+    const row = await readBackTo(() => messageOf(messages.value, place, isWhole()), {
+      enough: () => messages.value.length > enough,
+    })
     const isMoved = () =>
       disposed || scrollKey() !== key || !viewportEl.value || !shown || sent !== before
     if (!row || isMoved() || !isNearBottom.value) {

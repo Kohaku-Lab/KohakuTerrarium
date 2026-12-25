@@ -126,6 +126,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     for name, keeper in keepers.items():
         parts.stops_with(name, keeper.stop)
     parts.stops_with("restore", mode.end_restore)
+    parts.stops_with("notifications", app.state.push.stop)
     if auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
@@ -135,6 +136,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
         keeper.start(after=restore_task)
+    await app.state.push.start()
 
 
 async def _is_busy(app: FastAPI) -> bool:
