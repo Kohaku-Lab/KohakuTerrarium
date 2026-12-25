@@ -75,6 +75,8 @@ class RoomSearch:
 async def find_in_channel(shell: "KtuiShell") -> None:
     """Lists the channel's messages and goes to the one that is chosen."""
     channel = shell.chrome.channel
+    if not shell.chrome.rooms.is_kept(channel.name):
+        return
     decisions = await shell.chrome.rooms.decisions(channel.name)
     rows = [_entry(row, decided=True) for row in decisions]
     search = RoomSearch(shell, channel.name)
