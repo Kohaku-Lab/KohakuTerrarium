@@ -7,7 +7,7 @@ headers never decide it.
 
 from urllib.parse import urldefrag
 
-from kohakuterrarium.browser import snapshot as snap
+from kohakuterrarium.browser.page import snapshot as snap
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
     ActionSpecError,
@@ -21,17 +21,17 @@ from kohakuterrarium.browser.errors import (
     PageClosedError,
     PageNavigatingError,
 )
-from kohakuterrarium.browser.egress import (
+from kohakuterrarium.browser.network.egress import (
     blocked_reason,
     endpoint_of,
     hop_note,
     unreachable,
 )
-from kohakuterrarium.browser.observe import Observation
+from kohakuterrarium.browser.page.observe import Observation
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.policy import NetworkPolicy
-from kohakuterrarium.browser.protocol import NavResponse
-from kohakuterrarium.browser.proxy import EgressRecord
+from kohakuterrarium.browser.network.policy import NetworkPolicy
+from kohakuterrarium.browser.driver.protocol import NavResponse
+from kohakuterrarium.browser.network.proxy import EgressRecord
 from kohakuterrarium.browser.session.types import (
     HISTORY_STEPS,
     NO_CONTENT,

@@ -12,9 +12,9 @@ from kohakuterrarium.builtins.command_words.refused_tools import (
 )
 from kohakuterrarium.core.config.words import translated
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN, NO_USABLE_MODEL
-from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.refusal import Refusal, told_apart
-from kohakuterrarium.utils.template import values_of
+from kohakuterrarium.utils.wording.language import system_language
+from kohakuterrarium.utils.wording.template import values_of
 
 # The type of the error of a compaction, and its heading.
 NOT_COMPACTED = "CompactError"

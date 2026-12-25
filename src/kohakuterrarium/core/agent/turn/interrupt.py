@@ -5,8 +5,8 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.asyncio_compat import request_cancellation
-from kohakuterrarium.core.event_inbox import EventEnvelope
-from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.incoming.inbox import EventEnvelope
+from kohakuterrarium.core.incoming.pending import pending_id_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

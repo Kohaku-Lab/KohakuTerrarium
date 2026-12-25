@@ -12,15 +12,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from kohakuterrarium.mcp_server.config import GlobalToolsConfig, load_global_config
-from kohakuterrarium.mcp_server.records import (
+from kohakuterrarium.hosting.records import (
     https_origin,
     read_json,
     workspace_identity,
     write_json,
 )
+from kohakuterrarium.hosting.tunnel.openai.client import TUNNEL_ID, check_key_file
+from kohakuterrarium.mcp_server.config import GlobalToolsConfig, load_global_config
 from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
-from kohakuterrarium.serving.tunnel.openai.client import TUNNEL_ID, check_key_file
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.lock import FileLock
 

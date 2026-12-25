@@ -26,7 +26,7 @@
  * slot — when L4 is present, that slot is L4's.  L2 always lives in
  * its dedicated header.  This keeps the mental model clean and
  * matches the backend's preferred wire shape (see
- * ``api/auth/middleware.py``'s ``_bearer_from_http_headers`` docstring).
+ * ``api/auth/gates/host_token.py``'s ``_bearer_from_http_headers`` docstring).
  *
  * A response interceptor converts 401 + ``X-Auth-Required`` headers
  * into UI prompts: ``host`` asks for the server's token, ``user`` opens
@@ -2305,7 +2305,7 @@ const NODE_STATUS_CALLS = 3
  *
  * The lab-host mode exposes a list of connected sites (host + workers).
  * In standalone mode every endpoint but `labStatus` returns 404: ask that one first.
- * See ``api/routes/nodes.py`` for the backend.
+ * See ``api/routes/machines/nodes.py`` for the backend.
  *
  * Wire field is ``node_id`` (immutable contract).  Frontend code uses
  * ``siteId`` to avoid confusion with graph-node terminology — see

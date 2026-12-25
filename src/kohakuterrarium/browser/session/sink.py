@@ -5,7 +5,7 @@ Events of a page a structured read owns go to the read, never to the tabs.
 
 from typing import TYPE_CHECKING
 
-from kohakuterrarium.browser.protocol import (
+from kohakuterrarium.browser.driver.protocol import (
     DialogDriver,
     DownloadDriver,
     LaunchedProcesses,

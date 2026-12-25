@@ -3,7 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.llm.base import ToolSchema
-from kohakuterrarium.modules.tool.request_replay import validate_request_replay
+from kohakuterrarium.llm.tools.request_replay import validate_request_replay
 
 
 def function_tool(schema: ToolSchema) -> dict[str, Any]:

@@ -1,6 +1,6 @@
 import { computed, ref, watch } from "vue"
 
-import { knownBy } from "@/features/history/list/historyRows"
+import { knownBy } from "@/state/sessions/saved/historyRows"
 import { MARKS, markEntries } from "@/features/history/list/markEntries"
 import { loadPart } from "@/platform/pageVersion/lazyView"
 

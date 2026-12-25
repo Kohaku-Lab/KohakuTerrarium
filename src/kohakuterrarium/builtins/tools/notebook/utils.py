@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.file.text_form import TextForm, read_form
+from kohakuterrarium.utils.file.text.form import TextForm, read_form
 
 NBFORMAT_CELL_ID_MINOR = 5
 _VALID_CELL_TYPES = {"code", "markdown", "raw"}

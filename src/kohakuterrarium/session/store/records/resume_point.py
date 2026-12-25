@@ -4,7 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 from kohakuterrarium.session.command_answers import COMMAND_ANSWERS
-from kohakuterrarium.session.store.records.snapshot import branch_path
+from kohakuterrarium.session.store.records.conversation.snapshot import branch_path
 
 POINT_KEY = "resume:clean_checkpoint"
 VERSION = 2

@@ -13,7 +13,7 @@ import { ElMessage } from "element-plus"
 import KButton from "@/design/ActionButton.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
+import { useNodeProcessStore } from "@/state/machines/nodeProcess"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 

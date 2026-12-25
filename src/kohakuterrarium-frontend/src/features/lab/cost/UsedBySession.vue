@@ -11,10 +11,10 @@
 </template>
 
 <script setup>
-import { openSaved } from "@/features/history/list/openSaved"
-import { setAppMode } from "@/features/shell/rail/useAppMode"
-import { useConversationsStore } from "@/features/shell/store/conversations"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { openSaved } from "@/state/sessions/saved/openSaved"
+import { setAppMode } from "@/state/tabs/useAppMode"
+import { useConversationsStore } from "@/state/sessions/conversations"
+import { useTabsStore } from "@/state/tabs/tabs"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -10,8 +10,8 @@ from collections.abc import Collection, Mapping, MutableMapping
 from hashlib import blake2b
 from typing import Any
 
-from kohakuterrarium.core.agent.history.settings import SETTINGS, saved_settings
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.core.config.settings import SETTINGS, saved_settings
+from kohakuterrarium.session.conversation.continuation import (
     branch_view_state_key,
     normalize_branch_view,
     saved_branch_views,

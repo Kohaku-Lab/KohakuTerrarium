@@ -37,5 +37,5 @@ to the next reader of stdin (`utils/stdin_line.py`).
 
 - `kohakuterrarium.core.events` (TriggerEvent, create_user_input_event)
 - `kohakuterrarium.modules.input.base` (BaseInputModule)
-- `kohakuterrarium.builtins.tui.input` (TUIInput, registered at import)
+- `kohakuterrarium.terminal.textual.input` (TUIInput, registered at import)
 - `kohakuterrarium.utils.logging`

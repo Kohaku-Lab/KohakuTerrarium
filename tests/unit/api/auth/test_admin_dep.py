@@ -4,9 +4,9 @@ import pytest
 from fastapi import Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY, verify_admin_token
-from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.ext import caller_is_admin, require_admin
 
 

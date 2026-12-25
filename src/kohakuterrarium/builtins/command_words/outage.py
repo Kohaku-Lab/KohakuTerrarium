@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 
 def outage_line(

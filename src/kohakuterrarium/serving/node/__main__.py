@@ -11,13 +11,13 @@ import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.builtins.plugin_catalog import import_plugins
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.builtins.user_commands import list_builtin_user_commands
-from kohakuterrarium.laboratory.node.apart.order import NodeOrder
-from kohakuterrarium.laboratory.node.apart.process import VENV_LAUNCHER
-from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
-from kohakuterrarium.serving.interpreter import (
+from kohakuterrarium.hosting.interpreter import (
     end_loading,
     tune_server_interpreter,
 )
+from kohakuterrarium.launcher.outside.trust import trust_as_the_system_does
+from kohakuterrarium.machines.node.apart.order import NodeOrder
+from kohakuterrarium.machines.node.apart.process import VENV_LAUNCHER
 from kohakuterrarium.serving.node.run import run_node
 from kohakuterrarium.utils.config_dir import speaks_from
 from kohakuterrarium.utils.logging import (
@@ -28,8 +28,8 @@ from kohakuterrarium.utils.logging import (
     print_without_room,
     set_level,
 )
-from kohakuterrarium.utils.process_limits import lift_process_limits
-from kohakuterrarium.utils.process_name import set_process_name
+from kohakuterrarium.utils.process.limits import lift_process_limits
+from kohakuterrarium.utils.process.name import set_process_name
 from kohakuterrarium.utils.switches import LOG_STDERR
 
 logger = get_logger(__name__)

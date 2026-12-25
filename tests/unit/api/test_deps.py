@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.api.auth.accounts.models import User
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.scopes import Scopes
+from kohakuterrarium.api.auth.nodes.scopes import Scopes
 from kohakuterrarium.api.deps import (
     _session_dir,
     get_service_legacy,

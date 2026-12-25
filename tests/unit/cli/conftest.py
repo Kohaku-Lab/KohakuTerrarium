@@ -4,7 +4,8 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.cli import piped_input, run
+from kohakuterrarium.cli.run import piped_input
+from kohakuterrarium.cli.run import run
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 

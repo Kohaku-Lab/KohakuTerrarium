@@ -11,7 +11,6 @@ import time
 import uuid
 from typing import Any
 
-from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
     _default_token_path,
@@ -19,6 +18,7 @@ from kohakuterrarium.llm.codex.auth import (
 )
 from kohakuterrarium.llm.codex.rate_limits import get_cached as _get_cached_usage
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
+from kohakuterrarium.llm.discovery.cache import invalidate_discovery
 from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
 from kohakuterrarium.studio.identity.codex.account import (
     consume_reset_credit,

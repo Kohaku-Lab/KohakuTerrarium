@@ -145,6 +145,7 @@ const sidebarStructure = {
     "reference/plugin-hooks.md",
     "reference/http.md",
     "reference/http-routes.md",
+    "reference/module-layout-3.0.md",
     "reference/module-layout-2.2.md",
     "reference/release-notes-1.3.0.md",
   ],

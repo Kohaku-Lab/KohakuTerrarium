@@ -8,8 +8,8 @@ vi.mock("vue-router", () => ({
 }))
 
 import CostTab from "./CostTab.vue"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useTurnRollupStore } from "@/features/history/viewer/turnRollup"
 
 beforeEach(() => {
   const storage = new Map()

@@ -4,7 +4,6 @@ import traceback
 from collections.abc import Iterator, Sequence
 
 from kohakuterrarium.launcher.package_install import SITE
-from kohakuterrarium.utils.cpp_runtime import missing_cpp_runtime
 from kohakuterrarium.utils.install.health import (
     DAMAGED,
     MISSING,
@@ -15,6 +14,7 @@ from kohakuterrarium.utils.install.health import (
 )
 from kohakuterrarium.utils.install.kind import repair_command
 from kohakuterrarium.utils.install.words import INSTALL_AGAIN, NOT_WHOLE, say
+from kohakuterrarium.utils.platform.cpp_runtime import missing_cpp_runtime
 
 # More of them say no more than that everything is to be installed again.
 _NAMED = 6

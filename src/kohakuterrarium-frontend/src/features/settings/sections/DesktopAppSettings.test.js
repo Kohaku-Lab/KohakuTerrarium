@@ -8,9 +8,9 @@ const { shimsApi, secretsApi, runtimeApi } = vi.hoisted(() => ({
   runtimeApi: { getRuntime: vi.fn() },
 }))
 
-vi.mock("@/features/shell/desktop/appShimsApi", () => ({ appShimsAPI: shimsApi }))
+vi.mock("@/platform/desktop/appShimsApi", () => ({ appShimsAPI: shimsApi }))
 vi.mock("@/features/settings/store/appSecretsApi", () => ({ appSecretsAPI: secretsApi }))
-vi.mock("@/features/shell/update/appUpdateApi", () => ({
+vi.mock("@/features/update/appUpdateApi", () => ({
   appUpdateAPI: { getRuntime: runtimeApi.getRuntime },
 }))
 vi.mock("@/platform/i18n/i18n", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/platform/i18n/i18n", () => ({
   }),
 }))
 
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useGemsStore } from "@/state/gems/gems"
 import { gemRow } from "@/features/gems/testing"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
 

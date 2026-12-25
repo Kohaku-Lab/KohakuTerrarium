@@ -56,11 +56,11 @@ from kohakuterrarium.session.pearls.generated import (
 from kohakuterrarium.utils.file.guard import noting_outside_paths
 from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.mobile_sandbox import default_workdir
-from kohakuterrarium.utils.text import fault_text, says_yes
-from kohakuterrarium.utils.timeouts import resolve_timeout_arg
+from kohakuterrarium.utils.platform.mobile_sandbox import default_workdir
+from kohakuterrarium.utils.wording.carried import fault_text, says_yes
+from kohakuterrarium.utils.timing.timeouts import resolve_timeout_arg
 from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
-from kohakuterrarium.utils.work_clock import WorkClock, counting, within
+from kohakuterrarium.utils.timing.work_clock import WorkClock, counting, within
 
 logger = get_logger(__name__)
 

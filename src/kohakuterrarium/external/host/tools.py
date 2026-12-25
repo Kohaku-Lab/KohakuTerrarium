@@ -22,11 +22,11 @@ from kohakuterrarium.core.tools.gate import (
     visible_tool_names,
 )
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.core.tools.schemas import build_tool_schemas
 from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.errors import ExternalCreatureUnsupportedError
 from kohakuterrarium.external.types import ExternalTool, ExternalToolResult
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
-from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger

@@ -2,13 +2,16 @@
 
 import pytest
 
-from kohakuterrarium.api.auth import invitations, logins, tokens, users
+from kohakuterrarium.api.auth import logins
+from kohakuterrarium.api.auth.accounts import invitations
+from kohakuterrarium.api.auth.accounts import tokens
+from kohakuterrarium.api.auth.accounts import users
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.socket_ticket import SocketTickets
+from kohakuterrarium.api.auth.gates.socket_ticket import SocketTickets
 from kohakuterrarium.api.link.keys import LinkKeys
 from kohakuterrarium.api.remote_access.agents.store import AgentStore
 from kohakuterrarium.api.remote_access.pages.desk import PageDesk

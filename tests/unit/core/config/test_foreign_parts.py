@@ -11,7 +11,7 @@ import pytest
 
 from kohakuterrarium.core.config.foreign.installed import is_installed
 from kohakuterrarium.core.config.foreign.sifting import put_back, sift
-from kohakuterrarium.core.mcp_registry import mcp_config_path
+from kohakuterrarium.core.config.mcp_servers import mcp_config_path
 
 READ = "kohakuterrarium.builtins.tools.files.read"
 LEDGER = {"name": "ledger", "transport": "stdio", "command": "ledger", "args": ["-v"]}

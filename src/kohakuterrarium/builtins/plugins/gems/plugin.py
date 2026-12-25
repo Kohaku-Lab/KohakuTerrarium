@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.plugins.gems.specs import TOOL_NAMES, TOOL_SPECS, 
 from kohakuterrarium.builtins.plugins.gems.tool import GemTool
 from kohakuterrarium.builtins.tools.info import InfoTool
 from kohakuterrarium.core.events import EventType
-from kohakuterrarium.core.ways import way_said
+from kohakuterrarium.core.incoming.ways import way_said
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,

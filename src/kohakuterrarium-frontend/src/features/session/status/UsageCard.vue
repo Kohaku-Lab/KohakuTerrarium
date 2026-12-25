@@ -38,10 +38,10 @@
 
 <script setup>
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/creatures"
-import { formatTokens } from "@/design/format/usage"
+import { rosterPending } from "@/state/sessions/members/creatures"
+import { formatTokens } from "@/platform/cost/usage"
 import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import ContextBar from "@/features/session/status/ContextBar.vue"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 

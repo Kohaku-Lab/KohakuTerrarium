@@ -6,8 +6,8 @@ import threading
 
 import kohakuterrarium.builtins.inputs as inputs
 import kohakuterrarium.builtins.outputs as outputs
-from kohakuterrarium.builtins.tui.input import TUIInput
-from kohakuterrarium.builtins.tui.output import TUIOutput
+from kohakuterrarium.terminal.textual.input import TUIInput
+from kohakuterrarium.terminal.textual.output import TUIOutput
 
 
 def test_the_catalogs_do_not_load_textual():

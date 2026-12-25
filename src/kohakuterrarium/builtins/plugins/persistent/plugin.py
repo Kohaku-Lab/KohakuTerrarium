@@ -36,8 +36,8 @@ from kohakuterrarium.modules.plugin.base import (
     ToolVisibility,
 )
 from kohakuterrarium.modules.tool.base import BaseTool
-from kohakuterrarium.utils.clock import LOOK_AGAIN_S
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.timing.clock import LOOK_AGAIN_S
 
 logger = get_logger(__name__)
 

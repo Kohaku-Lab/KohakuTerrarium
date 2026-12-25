@@ -15,10 +15,10 @@
 import { ref, watch } from "vue"
 
 import { useNearView } from "@/design/dom/useNearView"
-import ChatColumn from "@/features/chat/column/ChatColumn.vue"
+import ChatColumn from "@/features/session/chat/ChatColumn.vue"
 import ConfigNotes from "@/features/session/ConfigNotes.vue"
 import StandingNotes from "@/features/session/StandingNotes.vue"
-import { useShowsSession } from "@/features/shell/waiting/shownBeside"
+import { useShowsSession } from "@/features/waiting/shownBeside"
 import { useRaiseSession } from "@/features/studio/raise/talk/useRaiseSession"
 import { useI18n } from "@/platform/i18n/i18n"
 

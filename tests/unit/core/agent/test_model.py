@@ -21,7 +21,7 @@ from kohakuterrarium.core.agent.history.selection import (
     restore_selections,
 )
 from kohakuterrarium.core.agent.model import AgentModelMixin
-from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.machines.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import (

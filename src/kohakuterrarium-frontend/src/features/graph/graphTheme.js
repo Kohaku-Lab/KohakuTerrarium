@@ -7,8 +7,8 @@
  */
 
 import { GEM } from "@/design/format/colors"
-import { machineName } from "@/features/cluster/machineName"
-import { HOST_SITE } from "@/features/cluster/hosts"
+import { machineName } from "@/state/machines/machineName"
+import { HOST_SITE } from "@/state/machines/hosts"
 
 export const EDGE_COLOR = Object.freeze({
   channel: GEM.aquamarine.main,

@@ -383,7 +383,7 @@ its text, and the lines or the area in percent. What comes from the pearl is mar
   `spec`, `state`, `surface`, …) and `host` (`send`, `setState`,
   `openInCanvas`, `theme`).
 - **Renderer hooks.** A renderer registered in the app itself
-  (`registerWidgetRenderer` from `src/ext/kinds/widgets.js`, also exported by the
+  (`registerWidgetRenderer` from `src/ext/kinds/chat/widgets.js`, also exported by the
   shared chat package) takes more optional functions. The first three
   below are called with `{widget, store, tab}`. `store` is the chat store whose connection
   carried the widget; its `submitWidgetMessage(tab, widget.id, name,

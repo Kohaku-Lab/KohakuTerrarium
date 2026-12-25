@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.limits import limits_of
+from kohakuterrarium.utils.wording.language import other_languages
 
 translations = deferred("kohakuterrarium.builtins.command_words:translations")
 

@@ -21,5 +21,5 @@ input registry. TUI output is registered at import time.
 ## Dependencies
 
 - `kohakuterrarium.modules.output.base` (BaseOutputModule)
-- `kohakuterrarium.builtins.tui.output` (TUIOutput, registered at import)
+- `kohakuterrarium.terminal.textual.output` (TUIOutput, registered at import)
 - `kohakuterrarium.utils.logging`

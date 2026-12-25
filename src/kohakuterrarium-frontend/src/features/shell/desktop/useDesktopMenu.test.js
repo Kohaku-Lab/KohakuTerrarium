@@ -7,12 +7,12 @@ const { firePaletteOpen, popOutFocusedSession } = vi.hoisted(() => ({
   firePaletteOpen: vi.fn(),
   popOutFocusedSession: vi.fn(async () => true),
 }))
-vi.mock("@/features/shell/palette/layoutEvents", () => ({ firePaletteOpen }))
+vi.mock("@/state/palette/layoutEvents", () => ({ firePaletteOpen }))
 vi.mock("@/features/shell/popout/useDesktopPopout", () => ({ popOutFocusedSession }))
 
 import { OPEN_WORKSPACE_EVENT } from "@/features/shell/desktop/useDesktopOpen"
 import { MENU_EVENT, runMenuAction, useDesktopMenu } from "@/features/shell/desktop/useDesktopMenu"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 beforeEach(() => {
   setActivePinia(createPinia())

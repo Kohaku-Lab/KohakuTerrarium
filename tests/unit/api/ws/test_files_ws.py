@@ -8,7 +8,7 @@ import pytest
 from kohakuterrarium.api.auth.host_paths import HostPaths
 from kohakuterrarium.api.ws.files import watch_files
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-from tests.helpers.node_link import WAYS, node_under_test
+from tests.helpers.machines.node_link import WAYS, node_under_test
 
 
 class _Client:

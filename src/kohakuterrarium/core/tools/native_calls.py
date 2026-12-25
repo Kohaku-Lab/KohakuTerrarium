@@ -19,7 +19,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.text import clean_text
+from kohakuterrarium.utils.wording.carried import clean_text
 
 logger = get_logger(__name__)
 

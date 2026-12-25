@@ -8,11 +8,11 @@ SQLite file can fail on POSIX.
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import (
+from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundError
+from kohakuterrarium.session.conversation.continuation import (
     encode_branch_view,
     load_persisted_branch_view,
 )
-from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundError
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.records import history_page
 from kohakuterrarium.session.store import SessionStore

@@ -37,7 +37,7 @@ async function openPage() {
   setActivePinia(pinia)
   const [{ useFollowSettings }, theme, locale, prefs, api] = await Promise.all([
     import("@/features/settings/store/followSettings"),
-    import("@/platform/theme/theme"),
+    import("@/platform/prefs/theme"),
     import("@/platform/i18n/locale"),
     import("@/platform/prefs/uiPrefs"),
     import("@/platform/api/api"),
@@ -132,7 +132,7 @@ it("reads an open panel again when somebody else saved the setting", async () =>
 
 it("shows in the switch that messages no longer name the open file", async () => {
   const page = await openPage()
-  const { tellsOpenFile } = await import("@/features/session/model/files/reference/tellsOpenFile")
+  const { tellsOpenFile } = await import("@/features/files/reference/tellsOpenFile")
   expect(tellsOpenFile.value).toBe(true)
   server.values = {
     "kt.workspace.tellOpenFile": "0",

@@ -35,7 +35,7 @@ from kohakuterrarium.modules.plugin.tool_visibility import (
     ToolVisibilityCollectorMixin,
 )
 from kohakuterrarium.utils.file.computer import GONE, NO_DRIVE
-from kohakuterrarium.utils.language import with_words
+from kohakuterrarium.utils.wording.language import with_words
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.loop_steps import Part, Tell, in_steps, part, run_step
 

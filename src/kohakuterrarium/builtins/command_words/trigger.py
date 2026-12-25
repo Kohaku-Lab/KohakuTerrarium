@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
-from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.wording.language import system_language
 
 # The `type` of a config, the class and the event of what KT brings along.
 _KINDS = {

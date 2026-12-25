@@ -10,8 +10,8 @@ from kohakuterrarium.api.remote_access.ways.base import WayError
 from kohakuterrarium.api.remote_access.ways.cloudflare.program import ready_program
 from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
 from kohakuterrarium.api.remote_access.ways.setup.names import typed_host
-from kohakuterrarium.mcp_server.records import read_json, write_json
-from kohakuterrarium.serving.tunnel.cloudflared.named import (
+from kohakuterrarium.hosting.records import read_json, write_json
+from kohakuterrarium.hosting.tunnel.cloudflared.named import (
     account_certificate,
     create_command,
     is_taken,
@@ -20,8 +20,8 @@ from kohakuterrarium.serving.tunnel.cloudflared.named import (
     route_command,
     routed_name,
 )
-from kohakuterrarium.serving.tunnel.cloudflared.program import CloudflaredProgram
-from kohakuterrarium.serving.tunnel.process import TunnelProcess
+from kohakuterrarium.hosting.tunnel.cloudflared.program import CloudflaredProgram
+from kohakuterrarium.hosting.tunnel.process import TunnelProcess
 
 _LOGIN_SECONDS = 15 * 60
 _ACCOUNT_SECONDS = 120

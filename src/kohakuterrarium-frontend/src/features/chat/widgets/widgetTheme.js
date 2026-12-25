@@ -5,7 +5,7 @@
 
 import { reactive } from "vue"
 
-import { readTheme } from "./app/appDocument.js"
+import { readTheme } from "@/features/pageFrame/appDocument.js"
 
 let shared = null
 

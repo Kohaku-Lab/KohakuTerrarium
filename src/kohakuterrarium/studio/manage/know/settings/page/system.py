@@ -24,8 +24,8 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
 )
 from kohakuterrarium.studio.manage.know.settings.write import running, system
 from kohakuterrarium.studio.manage.views import sessions
-from kohakuterrarium.studio.persistence.leftovers import find_leftovers
-from kohakuterrarium.studio.persistence.old_files import find_old_files
+from kohakuterrarium.studio.persistence.files.leftovers import find_leftovers
+from kohakuterrarium.studio.persistence.files.old import find_old_files
 from kohakuterrarium.studio.persistence.store import disk_usage_of
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files

@@ -24,17 +24,18 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.hosting.node_stopped import NodeStoppedError
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.laboratory.node.apart.stopped import NodeStoppedError
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
-from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
-from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.away.absent import absent_graphs
+from kohakuterrarium.terrarium.multi_node.away.retire import retire_copy
+from kohakuterrarium.terrarium.multi_node.channels.reading import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.names import graph_homes, is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -42,7 +43,6 @@ from kohakuterrarium.terrarium.multi_node.record import (
     record_of,
     resumed_on,
 )
-from kohakuterrarium.terrarium.multi_node.retire import retire_copy
 from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.service import CreatureInfo
 from kohakuterrarium.utils.logging import get_logger

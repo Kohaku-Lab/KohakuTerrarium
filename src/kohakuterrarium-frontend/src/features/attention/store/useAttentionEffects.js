@@ -1,15 +1,15 @@
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { dispatchToChannels } from "@/ext/kinds/notificationChannels"
+import { dispatchToChannels } from "@/ext/kinds/actions/notificationChannels"
 import {
   attentionOverview,
   firstFinished,
   subscribeAttention,
   subscribeAttentionEdges,
-} from "@/features/attention/store/attention"
+} from "@/state/attention/attention"
 import { isHeard } from "@/features/attention/heard"
 import { keptPush, pushTells } from "@/features/attention/push/kept"
-import { claim } from "@/features/attention/store/claim"
+import { claim } from "@/state/attention/claim"
 import {
   clearNotices,
   onNoticeTapped,
@@ -17,7 +17,7 @@ import {
   showNotice,
 } from "@/features/attention/store/noticeWorker"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
-import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useAttentionPrefs } from "@/state/attention/attentionPrefs"
 import { chatStoreOf } from "@/features/chat/store/chatStores"
 import { showActionToast } from "@/features/attention/actionNotification"
 import {
@@ -34,11 +34,11 @@ import {
   setAttentionState,
   showDesktopNotification,
 } from "@/platform/desktop/hostBridge"
-import { say } from "@/platform/announce/say"
+import { say } from "@/platform/device/say"
 import { inEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
-import { confirmWords } from "@/features/shell/waiting/approval"
-import { openPlace, placeOf } from "@/features/shell/places/places"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { confirmWords } from "@/state/waiting/approval"
+import { openPlace, placeOf } from "@/features/places/places"
+import { useWaiting } from "@/features/waiting/useWaiting"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const AUDIO_UNLOCK_EVENT = "kt:attention-audio-unlock"

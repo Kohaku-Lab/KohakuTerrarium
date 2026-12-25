@@ -14,8 +14,8 @@ vi.mock("@/platform/desktop/hostBridge", () => ({
 }))
 vi.mock("@/platform/hosts/hosts", () => ({ useHostsStore: () => hostsState }))
 
-import { clearActions, registerAction } from "@/ext/kinds/actions"
-import { useEditorStore } from "@/features/editor/store/editor"
+import { clearActions, registerAction } from "@/ext/kinds/actions/actions"
+import { useEditorStore } from "@/features/editor/editor"
 
 import FileTreeView from "./FileTreeView.vue"
 

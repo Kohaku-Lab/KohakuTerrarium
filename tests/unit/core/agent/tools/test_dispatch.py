@@ -18,7 +18,7 @@ from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox
+from kohakuterrarium.core.incoming.inbox import EventEnvelope, EventInbox
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.jobs.ending import Ending
 from kohakuterrarium.core.jobs.job import JobResult, JobStore

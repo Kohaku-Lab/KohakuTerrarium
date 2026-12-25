@@ -1,6 +1,6 @@
 /**
  * Drop-in `@popperjs/core` whose `createPopper` stays aligned under the
- * UI zoom preference (CSS `zoom` on `<html>`, see `platform/theme/theme.js`).
+ * UI zoom preference (CSS `zoom` on `<html>`, see `platform/prefs/theme.js`).
  *
  * Vite aliases `@popperjs/core` here, so every Element Plus popper
  * (dropdown, select, tooltip, popover, ...) is built by this module.

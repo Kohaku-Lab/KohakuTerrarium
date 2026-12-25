@@ -9,42 +9,42 @@
 
 import { defineComponent, h, markRaw, provide } from "vue"
 
-import { EXTENSION_INJECT_KEY } from "@/ext/sdk/keys"
-import ExtensionContribution from "@/ext/host/ExtensionContribution.vue"
-import { clearActions, registerAction } from "@/ext/kinds/actions"
-import { clearDecorators, registerDecorator } from "@/ext/kinds/decorators"
-import { clearDockPanels, registerDockPanel } from "@/ext/kinds/dockPanels"
-import { clearFileViews, registerFileView } from "@/ext/kinds/fileViews"
+import { EXTENSION_INJECT_KEY } from "@/ext/kinds/keys"
+import ExtensionContribution from "@/ext/host/frame/ExtensionContribution.vue"
+import { clearActions, registerAction } from "@/ext/kinds/actions/actions"
+import { clearDecorators, registerDecorator } from "@/ext/kinds/chat/decorators"
+import { clearDockPanels, registerDockPanel } from "@/ext/kinds/panels/dockPanels"
+import { clearFileViews, registerFileView } from "@/ext/kinds/panels/fileViews"
 import {
   clearNotificationChannels,
   registerNotificationChannel,
-} from "@/ext/kinds/notificationChannels"
-import { clearTrayItems, registerTrayItem } from "@/ext/kinds/trayItems"
+} from "@/ext/kinds/actions/notificationChannels"
+import { clearTrayItems, registerTrayItem } from "@/ext/kinds/actions/trayItems"
 import {
   GRAPH_NODE_KINDS,
   clearGraphSlots,
   registerGraphBadge,
   registerGraphPanel,
-} from "@/ext/kinds/graphSlots"
-import { registerCommand, unregisterCommands } from "@/ext/kinds/commands"
+} from "@/ext/kinds/graph/graphSlots"
+import { registerCommand, unregisterCommands } from "@/ext/kinds/actions/commands"
 import { registerHud } from "@/ext/hud"
 import { clearOverlays, overlays, registerOverlay } from "@/ext/overlay/overlays"
 import {
   registerToolRenderer,
   registerTriggerRenderer,
   unregisterRenderers,
-} from "@/ext/kinds/renderers"
+} from "@/ext/kinds/chat/renderers"
 import {
   clearMessageRenderers,
   messageRenderers,
   registerMessageRenderer,
-} from "@/ext/kinds/messageRenderers"
-import { clearStatusItems, registerStatusItem } from "@/ext/kinds/statusItems"
+} from "@/ext/kinds/chat/messageRenderers"
+import { clearStatusItems, registerStatusItem } from "@/ext/kinds/panels/statusItems"
 import {
   registerWidgetRenderer,
   unregisterWidgetRenderersByKey,
   widgetRenderers,
-} from "@/ext/kinds/widgets"
+} from "@/ext/kinds/chat/widgets"
 import {
   contributionComponents,
   contributionKey,
@@ -52,18 +52,18 @@ import {
   findContribution,
   findPackage,
   parseContributionKey,
-} from "@/ext/host/state"
+} from "@/ext/kinds/state"
 import {
   registerSettingsSection,
   unregisterSettingsSection,
-} from "@/features/settings/store/settingsSectionRegistry"
+} from "@/state/settings/settingsSectionRegistry"
 import {
   railGroups,
   registerRailGroup,
   registerTabKind,
   tabKinds,
-} from "@/features/shell/tabs/store/tabKindRegistry"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+} from "@/state/tabs/tabKindRegistry"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 const _registered = []
 

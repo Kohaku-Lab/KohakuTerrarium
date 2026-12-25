@@ -45,19 +45,29 @@ npm run test   --prefix src/kohakuterrarium-frontend
 
 ```
 src/kohakuterrarium-frontend/src/
-├── main.js, App.vue           # start, router, the frame of the page
+├── main.js, App.vue                 # start, router, the frame of the page
 ├── style.css, print.css, fonts.css  # theme variables, the printed page, fonts
-├── features/                  # one folder per subject, with its components, stores and helpers
-│   ├── session/               # a session: chat, graph, status, workspace, debug, settings, dock, side, touch
-│   ├── chat/                  # transcript, messages, tool calls, composer, markdown, widgets, the chat store
-│   ├── shell/                 # list on the left, tabs, phone shell, new session, palette, windows, updates
-│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/
-│   ├── cluster/ lab/ accounts/ settings/ setup/ guests/ attention/
-│   └── gems/ symbionts/
-├── design/                    # controls and layout parts without a subject
-├── platform/                  # API client, sockets, preferences, languages, theme, hosts, desktop bridge
-├── ext/                       # the host of UI extensions and the SDK
-└── public/chat/               # what the shared chat package offers to other apps
+├── structure.json                   # the order of the folders: who may import whom
+├── platform/                        # API client, sockets, languages, theme, hosts, desktop bridge; knows no feature
+├── design/                          # controls and layout parts without a subject
+├── state/                           # what several features ask and none of them draws; no components
+│   ├── sessions/                    # running and saved sessions, their members, projects and names
+│   ├── tabs/ settings/ palette/     # what is open and where it is
+│   ├── machines/ gems/ setup/       # machines, Gems, how far the first run is
+│   └── attention/ waiting/ resume/ newSession/ message/
+├── features/                        # one folder per subject, with its components, stores and helpers
+│   ├── shell/                       # the frame: list on the left, tabs, phone shell, palette, windows
+│   ├── session/                     # a session: its pages, dock, side views, members, phone layout
+│   ├── chat/                        # transcript, messages, tool calls, composer, inline UI, rooms
+│   ├── graph/ canvas/ drives/ memory/ screen/ files/ editor/    # what stands beside a chat
+│   ├── lab/ history/ waiting/ newSession/ find/ places/         # ways to a session and to a page
+│   ├── settings/ setup/ accounts/ models/ cluster/ update/      # settings, first run, sign-in, machines
+│   ├── catalog/ studio/                                         # packages, creature and module editing
+│   ├── gems/ symbionts/                                         # who looks after the whole KT
+│   ├── markdown/ pageFrame/ pictures/ stickers/ looks/          # text, pages and pictures in a message
+│   └── phone/ questions/ attention/ pointing/                   # parts that many of the others show
+├── ext/                             # the host of UI extensions, their kinds, overlays, the SDK
+└── public/chat/                     # what the shared chat package offers to other apps
 ```
 
 ## 会话的布局
@@ -89,7 +99,7 @@ src/kohakuterrarium-frontend/src/
 对话持续几个小时时，页面只留最新的一段（`chat/store/history/held.js`），往上滚动时再把前面的读回来。读者停在结尾上方，或离开时停在
 那里，就什么都不会放掉。所以 `messagesByTab` 不一定是整段对话，要整段就问服务器。
 
-一轮改了哪些文件，在每个地方都是同一张卡片 `features/session/chat/TurnChanges.vue`：地方够大时整张显示，加上 `folded`
+一轮改了哪些文件，在每个地方都是同一张卡片 `features/chat/changes/TurnChanges.vue`：地方够大时整张显示，加上 `folded`
 （图上的节点、工作区侧栏）时是可以打开的一行，手机有单独看一个改动的页面，所以传入 `show`。用户输入的命令得到的回答是记录里的一行
 （`session/command_answers.py`），重新加载和已保存的对话都看得到。它同时发给所有开着这个对话的窗口，各窗口以 `answer_id` 认出已经有的那份；读到记录之前，页面显示自己留的那份（`chat/store/commandResults.js`）。
 
@@ -111,28 +121,12 @@ id 来存。
 
 ## 文件放哪里
 
-文件放在它所属主题的 feature 里。`design/` 放没有主题的部件，`platform/` 放每个 feature 都需要、但不认识任何 feature 的东西。
-`platform` 只 import `platform`；`design` 只 import `design` 与 `platform`。一个文件夹大约最多 25 个文件，超过前先按主题拆开。
+文件放在它所属主题的 feature 里。`state/` 放好几个 feature 都要问、但没有任何 feature 把它画出来的东西，`design/` 放没有
+主题的部件，`platform/` 放每个 feature 都需要、但不认识任何 feature 的东西。
 
-## 屏幕阅读器听到什么
-
-`platform/announce/` 会主动说出发生的事，其他的靠名称。`tests/helpers/ears.py` 读取浏览器的无障碍树，列出说不清楚的地方；
-`tests/e2e/` 里网页和手机的流程每到一站都会调用它，预期什么都没有。
-
-- 每个按钮、输入框、标签页、图片和对话框都有页面语言的名称。同一处的两个同类元素要有两个名称：行里的按钮要说是哪一行的
-  （`aria-describedby`，或把那个东西的名称放进自己的名称）。
-- 先说名称，再说它是什么、状态如何、有什么新的：`design/stateWords.js` 的 `rowWords`。
-- 有意义的颜色、圆点或图标也要有文字。纯装饰的加 `aria-hidden`；`ElIcon` 会自动隐藏（`platform/announce/heardParts.js`）。
-- 和名称相同的提示文字不会再读一次，由同一个文件处理。
-- `platform/announce/say.js` 的 `say(text)` 会排队等候，`{ urgent: true }` 会打断：只用在问题、批准和拒绝。
-- 进行中的回答按整段说出，长段落分成句子，代码和表格一次说完（`features/session/chat/spokenPieces.js`）。一直没有内容时，
-  偶尔会说仍在进行，但回合在等用户时不说。
-- 提问的卡片是一个组，名称是问题本身加上回答在等什么，这样走到第一个按钮时两者都听得到。
-- 阅读器对按钮只读名称，所以控件里不放别的控件。整行都能按的行，第一个子元素是盖住整行的
-  `RowButton`（`design/`），行里其他按钮和它并排。
-- 方向键在页面里另有用途的地方，取得焦点的是放在 `application` 里的 `toolbar`（关系图就是）：Orca 在 `application` 里面会把
-  方向键交给页面，`application` 自己取得焦点时则什么都不说。
-- 一个页面只有一个 `main`。叠在上面的东西打开时取得焦点，关闭时交还。
+所有文件夹排成一个顺序，写在 `src/structure.json`。一个文件夹只 import 自己的文件，和排在它前面的文件夹，所以不会有两个
+feature 互相 import。如果要显示排在后面的 feature 的某个部分，由调用它的地方传进来，或由外框在启动时交给它。一个文件夹最多
+20 个文件（不算测试）。`src/structure.test.js` 会检查这两件事，消息里会说 import 错了该怎么改。
 
 ## 文字大小
 
@@ -187,7 +181,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 ## 密钥、令牌和登录
 
-这类输入框一律用 `design/text/SecretInput.vue`：内容显示成圆点，浏览器也不会提议把它存成 KT 的密码。`password` 类型只用在
+这类输入框一律用 `design/settings/SecretInput.vue`：内容显示成圆点，浏览器也不会提议把它存成 KT 的密码。`password` 类型只用在
 用户登录 KT 的地方（`features/accounts/`），别处用了 `npm run lint` 不会通过。
 
 ## 几个里选一个
@@ -207,7 +201,7 @@ python scripts/page_lines/measure.py http://127.0.0.1:8001 --size 390 --click "[
 
 由 `features/chat/store/chat.js` 管理。流式传输文字 chunk、工具的开始与结束、Token 用量、session info 与压缩事件。
 
-上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/recovery.js` 拒绝过时的 request / sequence 标记，并在一轮结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
+上游模型的恢复以暂时的 `type: "model_recovery"` frame 表示，带有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 与 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本机与远程接上时，`session_info.model_recovery` 字段带有当前的快照。`features/chat/store/sending/recovery.js` 拒绝过时的 request / sequence 标记，并在一轮结束时清除；chat store 只在所看的分支上显示。这些 frame 不进入会话的对话记录。它们描述的是与模型的连接，与浏览器的 `wsStatus` 无关。
 
 ### Logs（`/ws/logs`）
 
@@ -230,13 +224,13 @@ Agent 工作文件夹下的 PTY shell。消息格式如下：
 1. 在 `features/session/` 下创建组件 (`dock/widgets/`、`side/`，或一个页面自己的文件夹)。
 2. 在 `features/session/model/registry.js` 的 `WIDGETS`、`SIDES` 或 `TABS` 登记它。
 3. 在 `features/session/model/sessionModel.js` 加上按钮 (`MORE_ITEMS`、`dockItems` 或 `SESSION_TABS`)。
-4. 在 `features/session/model/strings/` 加上每种语言的文字 (`widget.<id>.title`、`side.<id>.title` 或 `tab.<id>`)。
+4. 在 `platform/i18n/locales/session/` 加上每种语言的文字 (`widget.<id>.title`、`side.<id>.title` 或 `tab.<id>`)。
 
 属于某个包的视图请做成 [UI 扩展](../guides/ui-extensions.md)。
 
 ## 画布的发布
 
-画布检测器既看对话记录的增长，也看工具结果的替换，所以控制器闲置时，后台完成的工作仍能更新较早的消息。做出图片的 job 在实时事件与保存的历史中都保留 `canvas_preview` metadata；改了文件的 job 在 `change` 里带着改动的行 (`utils/file/change.py`)。较早的记录没有这个 metadata 时，成功的 `canvas` 图片结果会直接提供图片与路径。
+画布检测器既看对话记录的增长，也看工具结果的替换，所以控制器闲置时，后台完成的工作仍能更新较早的消息。做出图片的 job 在实时事件与保存的历史中都保留 `canvas_preview` metadata；改了文件的 job 在 `change` 里带着改动的行 (`utils/file/text/change.py`)。较早的记录没有这个 metadata 时，成功的 `canvas` 图片结果会直接提供图片与路径。
 
 关闭画布的记录存在浏览器里，依接上的对象区分。工具 job 的 ID 用来辨认同一份发布，不论消息是实时还是重放、路径是相对还是解析后的。由消息得来的图片与文字块仍使用消息 ID，因此从实时转为历史、重新编号之后，关闭状态只能尽力保留。
 
@@ -254,10 +248,10 @@ Agent 工作文件夹下的 PTY shell。消息格式如下：
 
 ## 主题
 
-`platform/theme/theme.js` 管 dark/light 模式。组件用 `useThemeStore().dark` 反应式读取。CSS 以 `html.dark` class 做暗色覆盖。UnoCSS 的 `dark:` prefix 整个 app 都通。
+`platform/prefs/theme.js` 管 dark/light 模式。组件用 `useThemeStore().dark` 反应式读取。CSS 以 `html.dark` class 做暗色覆盖。UnoCSS 的 `dark:` prefix 整个 app 都通。
 
 Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 Token，不自己创建另一个配色范围。
 
 在 scoped 的 Vue 样式里使用全局暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
 
-Vditor 与 xterm.js 各自有主题系统，两边都 watch `theme.dark` (`platform/theme/theme.js`)、调用它们各自的主题切换 API。
+Vditor 与 xterm.js 各自有主题系统，两边都 watch `theme.dark` (`platform/prefs/theme.js`)、调用它们各自的主题切换 API。

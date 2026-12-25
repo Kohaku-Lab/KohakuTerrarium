@@ -4,7 +4,7 @@ import argparse
 from typing import Any
 
 from kohakuterrarium.cli.parser.base import help_with
-from kohakuterrarium.cli.select.args import (
+from kohakuterrarium.cli.parser.doors import (
     add_attach_args,
     add_all_parts_arg,
     add_here_arg,

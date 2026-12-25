@@ -18,8 +18,8 @@ from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.moment import moment
-from tests.helpers.chat_page import ChatPage
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.creatures.chat_page import ChatPage
+from tests.helpers.machines.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)

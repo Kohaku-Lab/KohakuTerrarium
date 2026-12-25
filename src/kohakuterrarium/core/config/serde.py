@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.history import move_former_embedding
+from kohakuterrarium.core.config.mcp_servers import load_global_mcp_servers
 from kohakuterrarium.core.config.merge import (
     _merge_identity_list as merge_identity_list,
 )
@@ -23,7 +24,6 @@ from kohakuterrarium.core.config.types import (
     ToolConfigItem,
     TriggerConfig,
 )
-from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 
 _NESTED_LIST_FIELDS: dict[str, type] = {

@@ -18,7 +18,7 @@ from kohakuterrarium.builtins.command_words import (
     zh_tw,
 )
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.language import DEFAULT, closest
+from kohakuterrarium.utils.wording.language import DEFAULT, closest
 
 cell_len = deferred("rich.cells:cell_len")
 

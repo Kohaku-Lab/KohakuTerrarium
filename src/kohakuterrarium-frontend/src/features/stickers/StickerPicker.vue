@@ -6,7 +6,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue"
 
-import { useLayer } from "@/design/layer/useLayer"
+import { useLayer } from "@/design/dom/useLayer"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import StickerPanel from "@/features/stickers/StickerPanel.vue"
 import { tokenOf, usedSticker } from "@/features/stickers/store"

@@ -21,7 +21,7 @@ Briefcase-generated tree between ``briefcase create android`` and
   foreground service that owns Python's lifecycle.  Extracts the
   bundled sandbox (``assets/sandbox/bin/<abi>/busybox`` →
   ``<configDir>/bin/busybox``), starts Chaquopy, runs
-  ``kohakuterrarium.launcher.android.main()``.  The service
+  ``kohakuterrarium.serving.android.main()``.  The service
   outlives the activity (the activity is just chrome).  When the
   user swipes the app from Recents (``onTaskRemoved``), or Android
   15 ends a ``dataSync`` service after six hours in the background

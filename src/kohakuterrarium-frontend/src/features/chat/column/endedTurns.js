@@ -1,6 +1,6 @@
 import { perMessage, placesIn } from "@/features/chat/transcript/places"
-import { keptTurns } from "@/features/session/model/changes/changesOf"
-import { endsTurn } from "@/features/session/touch/files/changes"
+import { keptTurns } from "@/features/chat/changes/changesOf"
+import { endsTurn } from "@/features/chat/changes/turnPaths"
 
 /** `(message)` gives the messages of the turn that ends with it, null when none does; `busy` says whether the last one still goes on. */
 export function endedTurns(messages, busy = () => false) {

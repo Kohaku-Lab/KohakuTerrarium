@@ -2,15 +2,15 @@
 
 import asyncio
 
-from kohakuterrarium.browser import results as fmt
 from kohakuterrarium.browser.dialogs import DialogManager
+from kohakuterrarium.browser.driver.protocol import PageDriver
 from kohakuterrarium.browser.errors import (
     BrowserTimeoutError,
     PageClosedError,
     TabLimitError,
 )
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.protocol import PageDriver
+from kohakuterrarium.browser.page import results as fmt
 from kohakuterrarium.browser.session.types import (
     CALL_MARGIN_S,
     READY,

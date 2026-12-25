@@ -2,8 +2,8 @@
 
 from urllib.parse import quote, urlsplit
 
-from kohakuterrarium.utils.host_api import is_loopback
-from kohakuterrarium.utils.lan_address import lan_address
+from kohakuterrarium.utils.network.host_api import is_loopback
+from kohakuterrarium.utils.network.lan_address import lan_address
 
 
 def web_origin(text: str) -> str | None:

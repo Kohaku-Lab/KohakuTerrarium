@@ -3,7 +3,7 @@
 import asyncio
 from typing import Awaitable, Callable
 
-from kohakuterrarium.utils.clock import SET_BACK_S
+from kohakuterrarium.utils.timing.clock import SET_BACK_S
 
 
 class FakeClock:

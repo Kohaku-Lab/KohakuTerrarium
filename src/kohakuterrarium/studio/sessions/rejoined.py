@@ -9,7 +9,7 @@ import asyncio
 from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.llm.profiles.access import normalize_capabilities
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.pearls.copies import delete_waiting_pearls
 from kohakuterrarium.studio.sessions.registry import (
@@ -19,12 +19,12 @@ from kohakuterrarium.studio.sessions.registry import (
 from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta, take_status
 from kohakuterrarium.studio.sessions.stop.remote import mark_members, stop_members
 from kohakuterrarium.studio.sessions.store_attach import mirror_dir
+from kohakuterrarium.terrarium.multi_node.away.left_behind import carry_out
+from kohakuterrarium.terrarium.multi_node.away.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
+from kohakuterrarium.terrarium.multi_node.channels.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.clocks import clock_ahead, times_here
-from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
-from kohakuterrarium.terrarium.multi_node.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 

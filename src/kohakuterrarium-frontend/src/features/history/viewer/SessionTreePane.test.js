@@ -2,8 +2,8 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { expect, it, vi } from "vitest"
 
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
+import { useTabsStore } from "@/state/tabs/tabs"
 
 import SessionTreePane from "./SessionTreePane.vue"
 

@@ -15,7 +15,7 @@
 import { computed, onBeforeUnmount, watch } from "vue"
 
 import { answerAwaits, answerGiven } from "@/features/questions/answerGiven"
-import { say } from "@/platform/announce/say"
+import { say } from "@/platform/device/say"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { moduleAPI } from "@/features/studio/api/api"
+import { moduleAPI } from "@/features/studio/store/api"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 
 /**

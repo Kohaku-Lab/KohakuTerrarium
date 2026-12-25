@@ -18,7 +18,7 @@
 import { computed, onMounted, ref } from "vue"
 
 import { authorName } from "@/features/memory/author"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { relativeTime } from "@/platform/time/relativeTime"
 

@@ -5,12 +5,12 @@ import os
 
 import pytest
 
-from kohakuterrarium.builtins.ktui.config import KtuiConfig
+from kohakuterrarium.llm.media.stored import write_artifact_bytes
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.llm.profiles.backends import write_profile_bytes
 from kohakuterrarium.packages.locations import read_link, write_link
 from kohakuterrarium.session.path_list import PathList
-from kohakuterrarium.session.store.records.artifacts import write_artifact_bytes
+from kohakuterrarium.terminal.ktui.settings.remembered import KtuiConfig
 from kohakuterrarium.terrarium.spawn.settings import save_settings
 from kohakuterrarium.utils.config_dir import config_dir
 

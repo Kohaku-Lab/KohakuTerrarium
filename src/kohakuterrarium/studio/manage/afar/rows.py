@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
+from kohakuterrarium.session.conversation.continuation import selected_branch_view
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.pearls.book import pearl_book
 from kohakuterrarium.session.pearls.read import list_pearls

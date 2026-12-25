@@ -13,7 +13,7 @@ from kohakuterrarium.session.search.resources import IndexResources
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
 
-from .former_index import write_former_index
+from tests.unit.session.search.former_index import write_former_index
 
 UNCERTAIN = "legacy_release_uncertain"
 

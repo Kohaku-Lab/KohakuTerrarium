@@ -6,9 +6,13 @@ sessions come from one look at the files; each is like what its own route gives.
 
 from fastapi import Depends, Request
 
+from kohakuterrarium.api.answers.json_response import json_response
 from kohakuterrarium.api.auth import User, get_optional_user
+from kohakuterrarium.api.caller.session_folders import (
+    SessionFolders,
+    get_session_folders,
+)
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.json_response import json_response
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -17,7 +21,6 @@ from kohakuterrarium.api.routes.persistence.lists.open_sessions import (
 )
 from kohakuterrarium.api.routes.persistence.saved import saved_rows
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import ProjectsFileError
 from kohakuterrarium.studio.persistence import projects
 from kohakuterrarium.terrarium.service.service import TerrariumService

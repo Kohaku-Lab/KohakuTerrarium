@@ -38,7 +38,7 @@ from kohakuterrarium.llm.message import (
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptEntry
-from tests.helpers.queued_turns import (
+from tests.helpers.creatures.queued_turns import (
     CALL_GATE,
     queued_turns,
     typed_contents,

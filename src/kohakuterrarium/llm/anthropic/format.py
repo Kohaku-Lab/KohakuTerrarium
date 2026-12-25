@@ -10,7 +10,7 @@ from kohakuterrarium.llm.anthropic.pairing import (
     fix_anthropic_tool_block_pairing,
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
-from kohakuterrarium.llm.catalog_endpoints import (
+from kohakuterrarium.llm.discovery.endpoints import (
     looks_like_bearer_endpoint as looks_like_bearer_endpoint,
 )
 from kohakuterrarium.llm.base import NativeToolCall, ToolSchema, added_schemas

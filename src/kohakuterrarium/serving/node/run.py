@@ -4,6 +4,9 @@ import asyncio
 from pathlib import Path
 
 from kohakuterrarium import __version__
+from kohakuterrarium.hosting.ending import end_process_soon
+from kohakuterrarium.hosting.loop_watchdog import LoopWatchdog
+from kohakuterrarium.hosting.process_metrics import get_aggregator
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
@@ -11,18 +14,15 @@ from kohakuterrarium.laboratory._internal.transport.loopback import (
     LOOPBACK,
     LoopbackTransport,
 )
-from kohakuterrarium.laboratory.adapters import StudioManageLink
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
-from kohakuterrarium.laboratory.node.apart.order import (
+from kohakuterrarium.machines.answers import StudioManageLink
+from kohakuterrarium.machines.node.apart.order import (
     AFTER_CRASH,
     FRESH,
     NodeOrder,
 )
-from kohakuterrarium.laboratory.node.directory import ReportingNode
-from kohakuterrarium.laboratory.node.parts import NodeParts
-from kohakuterrarium.serving.ending import end_process_soon
-from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
-from kohakuterrarium.serving.process_metrics import get_aggregator
+from kohakuterrarium.machines.node.directory import ReportingNode
+from kohakuterrarium.machines.node.parts import NodeParts
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
 from kohakuterrarium.studio.manage.hosts import Hosts

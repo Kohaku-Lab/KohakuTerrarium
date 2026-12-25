@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from kohakuterrarium.api import at_work
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from tests.helpers.gem_life import CREATURE
+from tests.helpers.managers.gem_life import CREATURE
 
 
 async def test_a_turn_and_a_job_count_as_work_and_waiting_does_not(

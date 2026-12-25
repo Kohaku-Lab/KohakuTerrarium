@@ -14,7 +14,7 @@ from typing import Any
 from kohakuterrarium.errors import MCPConfigError
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.mcp.entry.server import MCPServerConfig
-from kohakuterrarium.utils.file.long_path import program_folder
+from kohakuterrarium.utils.platform.long_path import program_folder
 from kohakuterrarium.utils.logging import get_logger
 
 program_environment = deferred(

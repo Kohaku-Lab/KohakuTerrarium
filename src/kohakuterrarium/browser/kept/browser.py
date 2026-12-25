@@ -8,6 +8,15 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.browser.driver.launch import (
+    LAUNCH_TIMEOUT_S,
+    NETWORK_ARGS,
+    Candidate,
+    LaunchPlan,
+)
+from kohakuterrarium.browser.driver.processes import kill_tree
+from kohakuterrarium.browser.driver.profiles import claim_profile
+from kohakuterrarium.browser.driver.protocol import Driver, EventSink, PageDriver
 from kohakuterrarium.browser.errors import BrowserUnavailableError
 from kohakuterrarium.browser.kept.folder import (
     Holder,
@@ -18,17 +27,8 @@ from kohakuterrarium.browser.kept.folder import (
 from kohakuterrarium.browser.kept.run import Around, Lease, Run
 from kohakuterrarium.browser.kept.shown import Bounds, KeptWindow
 from kohakuterrarium.browser.kept.window import Window, open_window
-from kohakuterrarium.browser.launch import (
-    LAUNCH_TIMEOUT_S,
-    NETWORK_ARGS,
-    Candidate,
-    LaunchPlan,
-)
-from kohakuterrarium.browser.policy import ReachNow
-from kohakuterrarium.browser.processes import kill_tree
-from kohakuterrarium.browser.profiles import claim_profile
+from kohakuterrarium.browser.network.policy import ReachNow
 from kohakuterrarium.browser.program.here import CHROMIUM, NAMES, PROGRAM
-from kohakuterrarium.browser.protocol import Driver, EventSink, PageDriver
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 SIGNING_IN = (

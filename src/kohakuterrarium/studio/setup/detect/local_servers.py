@@ -5,7 +5,7 @@ from collections import Counter
 from dataclasses import replace
 from typing import Any
 
-from kohakuterrarium.llm.discovery import is_chat_model
+from kohakuterrarium.llm.discovery.discovery import is_chat_model
 from kohakuterrarium.llm.profiles import companies as providers
 from kohakuterrarium.studio.setup.detect.source import Source
 from kohakuterrarium.studio.setup.known_servers import PORTS

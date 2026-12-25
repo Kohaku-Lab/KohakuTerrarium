@@ -7,7 +7,7 @@ defensive exception arms and the rarely-hit field-preservation branches
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import coord as sc
-from tests.helpers.event_copy import copy_events_into
+from tests.helpers.sessions.event_copy import copy_events_into
 
 # ---------------------------------------------------------------------------
 # copy_events_into — flush failure tolerance + branch-path preservation

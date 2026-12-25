@@ -6,8 +6,8 @@ import { withQuestionsBeside } from "@/features/chat/store/questions"
 import { pearlKey } from "@/features/canvas/store/pearls"
 import { allShown, isAsked, versionsOf } from "@/features/questions/model"
 import { holdsTurn, isOpenPrompt } from "@/features/questions/open"
-import { provideQuestionHost } from "@/features/questions/questionHost"
-import { wantedQuestions as wanted } from "@/features/questions/wanted"
+import { provideQuestionHost } from "@/state/waiting/questionHost"
+import { wantedQuestions as wanted } from "@/state/waiting/wanted"
 
 const tabsOf = (chat) =>
   new Set([...Object.keys(chat.messagesByTab), ...Object.keys(chat.questionsBesideByTab)])

@@ -16,7 +16,7 @@ import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import ChatTranscriptSection from "@/features/chat/message/row/ChatTranscriptSection"
 import { useMathAhead } from "@/features/chat/transcript/mathAhead"
 import { perMessage, placesIn } from "@/features/chat/transcript/places"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

@@ -36,7 +36,7 @@ import { computed, onMounted, ref } from "vue"
 import { sessionAPI } from "@/platform/api/api"
 import { textTitles } from "@/features/canvas/waiting/waitingTexts"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
-import { machineName } from "@/features/cluster/machineName"
+import { machineName } from "@/state/machines/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**

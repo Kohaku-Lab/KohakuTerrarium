@@ -11,21 +11,22 @@ drive/
 ├── status_change.py     who changed the status and when, in words
 ├── standing.py          whether a Drive goes on by itself, and if not, why it stopped
 ├── wire.py              primitive-dict (de)serialization of records and DTOs
-├── goal.py  injection.py  prompt.py  sink.py  lifecycle.py  runtime.py
-├── topology.py  split_intent.py  partition.py  migration.py  fencing.py  memory.py
+├── goal.py  injection.py  prompt.py  sink.py  runtime.py  words.py
+├── topology.py  split_intent.py  partition.py  migration.py
 ├── manager/             DriveManager facade
 │   ├── manager.py       DriveManager (mixes in the parts below)
-│   ├── admit.py  ops.py  readiness.py  reconcile.py  standing.py
+│   ├── admit.py  lifecycle.py  ops.py  readiness.py  reconcile.py  standing.py
 ├── repository/          storage contract and orchestration
 │   ├── repository.py    contract, row types, pure builders
-│   ├── base.py  ops.py  rows.py
+│   ├── base.py  memory.py  ops.py  rows.py
 ├── store/               SQLite-backed durable repository
 │   ├── store.py
 │   ├── migration.py
 ├── service/             local Drive service surface
 │   ├── service.py  protocol.py  reads.py  wire.py
+│   ├── calls.py  serde.py     the calls of Studio and of `/drives`, and their data
 ├── multi_node/          multi-node routing
-│   ├── homes.py  ops.py  remote_ops.py
+│   ├── fencing.py  homes.py  ops.py  remote_ops.py
 ├── tools/               tools exposed to creatures
 │   ├── self_service.py  group.py  common.py
 ├── registration/        registration protocol and option resolution
@@ -33,6 +34,7 @@ drive/
 ├── delivery/            outbox dispatcher
 │   ├── delivery.py  failure.py
 │   ├── rest.py          when the next round is due
+├── goal_plugin/         the plugin `goal`: /goal and what the creature is told
 └── snapshot/            enabled-registry and saved-session snapshots
     ├── snapshot.py  saved.py  stopped.py
 ```

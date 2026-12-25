@@ -14,7 +14,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from kohakuterrarium.api.remote_access.agents import paths
 from kohakuterrarium.api.remote_access.agents.store import Agent
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
-from kohakuterrarium.mcp_server.records import SECRET_HEADER
+from kohakuterrarium.hosting.records import SECRET_HEADER
 from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:

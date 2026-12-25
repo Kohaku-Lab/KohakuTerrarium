@@ -14,8 +14,8 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
-import { errorText } from "@/features/session/model/settings/settingsModel"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { errorText } from "@/features/session/settings/settingsModel"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 import { FIRST, SCHEDULE, daysOf, timeOf } from "@/features/studio/raise/anatomy/schedule"
 import WakingTime from "@/features/studio/raise/anatomy/WakingTime.vue"
 import { terrariumAPI } from "@/platform/api/api"

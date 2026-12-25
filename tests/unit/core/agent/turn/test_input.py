@@ -6,7 +6,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.tui.input import TUIInput
 from kohakuterrarium.builtins.user_commands.exit import ExitCommand
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.input import drive_input
@@ -17,6 +16,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
+from kohakuterrarium.terminal.textual.input import TUIInput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 

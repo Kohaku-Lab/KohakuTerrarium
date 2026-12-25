@@ -26,7 +26,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
     place_to_read,
     resolve_creature_id,
 )
-from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
+from kohakuterrarium.api.caller.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.studio.sessions.creature.times import drop_check, set_check
 from kohakuterrarium.studio.sessions.registry import meta_for

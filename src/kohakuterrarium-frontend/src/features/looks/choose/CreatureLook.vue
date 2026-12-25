@@ -5,11 +5,11 @@
 <script setup>
 import { ref } from "vue"
 
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useGemsStore } from "@/state/gems/gems"
 import { lookAsked } from "@/features/looks/choose/asked"
 import LookDialog from "@/features/looks/choose/LookDialog.vue"
 import { looksAPI } from "@/features/looks/own/api"
-import { useInstancesStore } from "@/features/shell/store/instances"
+import { useInstancesStore } from "@/state/sessions/instances"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 
 /** Gives the creature of `lookAsked` the look the user picks, at once and for good. */

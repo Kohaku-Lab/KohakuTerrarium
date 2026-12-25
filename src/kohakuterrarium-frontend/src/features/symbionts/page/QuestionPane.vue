@@ -14,7 +14,7 @@
 <script setup>
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import QuestionView from "@/features/questions/QuestionView.vue"
-import { useV2T } from "@/features/session/model/v2Strings"
+import { useV2T } from "@/platform/i18n/sessionTexts"
 
 /** All of one question of an outside agent, beside its timeline or, `compact`, over it. */
 defineProps({

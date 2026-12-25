@@ -3,7 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.studio.setup.texts import de, en, ja, ko, zh_cn, zh_tw
-from kohakuterrarium.utils.language import closest, system_language
+from kohakuterrarium.utils.wording.language import closest, system_language
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": en.TEXTS,

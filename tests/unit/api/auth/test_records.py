@@ -5,8 +5,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from kohakuterrarium.api.auth import invitations, sessions, tokens, users
-from kohakuterrarium.api.auth.crypto import verify_password
+from kohakuterrarium.api.auth.accounts import invitations
+from kohakuterrarium.api.auth.accounts import sessions
+from kohakuterrarium.api.auth.accounts import tokens
+from kohakuterrarium.api.auth.accounts import users
+from kohakuterrarium.api.auth.accounts.crypto import verify_password
 from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     connection,

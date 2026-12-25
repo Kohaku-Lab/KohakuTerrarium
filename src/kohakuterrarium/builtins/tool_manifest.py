@@ -22,7 +22,7 @@ TOOL_MODULES = {
     "read": ("builtins.tools.files.read", "ReadTool"),
     "scratchpad": ("builtins.tools.scratchpad_tool", "ScratchpadTool"),
     "search_history": ("builtins.tools.search_history", "SearchHistoryTool"),
-    "send_message": ("builtins.tools.send_message", "SendMessageTool"),
+    "send_message": ("terrarium.tools.send_message", "SendMessageTool"),
     "skill": ("builtins.tools.skill", "SkillTool"),
     "write": ("builtins.tools.files.write", "WriteTool"),
     "edit": ("builtins.tools.files.edit", "EditTool"),

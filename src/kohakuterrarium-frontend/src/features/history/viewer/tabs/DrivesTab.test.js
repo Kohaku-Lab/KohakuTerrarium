@@ -24,7 +24,7 @@ vi.mock("@/features/drives/store/drivesApi", () => {
 
 import DrivesTab from "./DrivesTab.vue"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
-import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
+import { useSessionDetailStore } from "@/state/sessions/saved/sessionDetail"
 import { useDrivesStore } from "@/features/drives/store/drives"
 
 function _row(id) {
