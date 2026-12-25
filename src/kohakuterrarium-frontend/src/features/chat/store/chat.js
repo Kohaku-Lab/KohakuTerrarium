@@ -1739,6 +1739,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         rawContent: normalized.rawContent,
         eventId: evt.pending_id || evt.request_id || undefined,
         writtenBy: evt.written_by || "",
+        way: evt.way,
         timestamp: "",
         locator:
           t === "user_message" && typeof evt.event_id === "number"
@@ -6827,6 +6828,7 @@ const _chatStoreOptions = {
         contentParts: normalized.contentParts,
         rawContent: normalized.rawContent,
         eventId: this._inputEchoIdentity(data) || (idx >= 0 ? rows[idx].eventId : undefined),
+        way: data.way,
         _inputEchoConfirmed: true,
       }
       if (idx >= 0) {

@@ -10,6 +10,10 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
 vi.mock("element-plus", () => ({
   ElMessage: { error: vi.fn(), warning: vi.fn() },
 }))
+vi.mock(
+  "@/platform/ws/serverChanges/feed",
+  () => import("@/platform/ws/serverChanges/testing/news"),
+)
 
 import { ElMessage } from "element-plus"
 
@@ -20,6 +24,7 @@ import PearlLook from "@/features/canvas/look/PearlLook.vue"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { tellChanged } from "@/platform/ws/serverChanges/testing/news"
 import { useAuthStore } from "@/platform/hosts/auth"
 import PearlsPage from "./PearlsPage.vue"
 
@@ -76,6 +81,22 @@ const openSession = (w, id) => w.find(`[data-test="pearl-session-${id}"]`).trigg
 const tile = (w, id) => w.find(`[data-test="pearl-tile-${id}"]`)
 
 describe("PearlsPage", () => {
+  it("shows what is made and deleted elsewhere, and keeps the search", async () => {
+    pearlsAPI.everywhere.mockResolvedValue(answer([made("d1", "s1")]))
+    const w = mount(PearlsPage)
+    await flushPromises()
+    vi.useFakeTimers()
+    await search(w, "harbour")
+    await vi.advanceTimersByTimeAsync(300)
+    pearlsAPI.everywhere.mockResolvedValue(answer([made("d2", "s1")]))
+    tellChanged("pearls")
+    await flushPromises()
+    expect(tile(w, "d1").exists()).toBe(false)
+    expect(tile(w, "d2").exists()).toBe(true)
+    expect(pearlsAPI.everywhere.mock.lastCall[0]).toMatchObject({ search: "harbour" })
+    w.unmount()
+  })
+
   it("shows what each pearl is and keeps asking while sessions are left to read", async () => {
     const image = made("i1", "s 2", { kind: "image", artifact: "generated/ü 1.png", excerpt: "" })
     let last

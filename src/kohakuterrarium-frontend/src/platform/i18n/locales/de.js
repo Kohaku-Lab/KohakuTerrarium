@@ -1639,6 +1639,7 @@ export default {
   "lab.new.name": "Name",
   "lab.new.reroll": "Anderer Zufallsname",
   "lab.new.pwd": "Arbeitsordner",
+  "lab.new.wakes": "Wacht als Nächstes von selbst auf: {when}. KT muss dann offen sein.",
   "lab.new.browse": "Durchsuchen…",
   "lab.new.config": "Kreatur",
   "lab.new.recipe": "Team",

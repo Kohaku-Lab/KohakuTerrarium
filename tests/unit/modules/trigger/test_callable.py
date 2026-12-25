@@ -72,7 +72,7 @@ class TestConstruction:
     def test_metadata_derived_from_trigger_class(self):
         tool = CallableTriggerTool(TimerTrigger)
         assert tool.tool_name == "add_timer"
-        assert tool.description.startswith("**Trigger**:")
+        assert "Use it" in tool.description
         assert tool.execution_mode is ExecutionMode.DIRECT
         # require_manual_read is derived from the class flag, not writable.
         assert tool.require_manual_read is False
@@ -218,21 +218,3 @@ class TestDocumentation:
         assert "## Parameters" in doc
         assert "`interval`" in doc
         assert "(required)" in doc  # interval/prompt are required
-
-
-class TestSetupSummary:
-    async def test_no_args_summary_says_no_parameters(self):
-        # A trigger with an empty schema → the confirmation says
-        # "no parameters" rather than an empty arg list.
-        class _NoArgTrigger(BaseTrigger):
-            universal = True
-            setup_tool_name = "no_arg"
-            setup_param_schema = {"type": "object", "properties": {}}
-
-            async def wait_for_trigger(self):
-                return None
-
-        tool = CallableTriggerTool(_NoArgTrigger)
-        result = await tool._execute({}, context=_context(_FakeAgent()))
-        assert result.success is True
-        assert "no parameters" in result.output

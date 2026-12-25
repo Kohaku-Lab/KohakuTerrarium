@@ -154,7 +154,10 @@ class GrepTool(BaseTool):
                 first, files = fold_paths([match["file"] for match in matches])
                 lines = [f"{file}:{line}" for file, line in zip(files, lines)]
                 lines = [first, *lines] if first else lines
-                if not matches:
+                if matches and not hit_cap:
+                    found = len({match["file"] for match in matches})
+                    searched = f"{found} of {files_searched} files"
+                elif not matches:
                     searched += f" below {shown_folder(base, folder)}"
 
             if hit_cap:

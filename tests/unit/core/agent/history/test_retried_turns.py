@@ -154,7 +154,7 @@ RECORDED = {
 
 def spoken(messages):
     """The messages somebody wrote; results of tools have another form in a log."""
-    machine = ("[Tool ", "## Running Jobs")
+    machine = ("[Tool ", "[Still running ")
     return [
         (role, text)
         for role, text in messages
@@ -219,7 +219,7 @@ async def test_the_result_of_a_background_tool_stays_apart_from_the_user(
         assert all(message in said for message in KEPT[turn])
         await retry(turns)
         assert comparable(live(turns)[-3:]) == [*KEPT[turn], ("assistant", "again")]
-        assert [row for row in rows(store)[1:] if "Running Jobs" not in row[1]] == [
+        assert [row for row in rows(store)[1:] if "[Still running " not in row[1]] == [
             ("user_message", "question"),
             *RECORDED[turn],
             ("text_chunk", "again"),

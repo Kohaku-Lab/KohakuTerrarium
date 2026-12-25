@@ -1607,6 +1607,7 @@ export default {
   "lab.new.name": "名前",
   "lab.new.reroll": "別の名前にする",
   "lab.new.pwd": "作業フォルダー",
+  "lab.new.wakes": "次に自分で起きるのは {when} です。そのとき KT を開いておいてください。",
   "lab.new.browse": "参照…",
   "lab.new.config": "クリーチャー",
   "lab.new.recipe": "チーム",

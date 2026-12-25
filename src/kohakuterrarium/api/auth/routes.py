@@ -48,6 +48,7 @@ from kohakuterrarium.api.auth.named_folders import (
     checked_folders,
     open_folders,
 )
+from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.api.routing import Router
 from kohakuterrarium.utils.config_dir import for_strangers, own_home
@@ -512,17 +513,20 @@ def login(
 
 @router.post("/logout")
 def logout(
-    response: Response, asking: Asking = Depends(asking_of)
+    request: Request, response: Response, asking: Asking = Depends(asking_of)
 ) -> dict[str, object]:
-    """End the login that asks and clear the cookie, also when it has ended already.
+    """End the login that asks, also what it has open, and clear the cookie.
 
     A token that the user made stays; one that a program got by logging in goes.
     """
+    ended = bool(asking.session_id)
     with connection() as conn:
         if asking.session_id:
             sessions_db.delete_session(conn, asking.session_id)
         if asking.token:
-            end_program(conn, asking.token)
+            ended = end_program(conn, asking.token) or ended
+    if ended:
+        open_sockets(request.app).end_login(asking.login)
     response.delete_cookie(SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
 

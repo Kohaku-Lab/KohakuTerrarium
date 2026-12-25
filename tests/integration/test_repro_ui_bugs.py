@@ -742,7 +742,7 @@ class TestTuiStdinStealFix:
             assert handled is True
             assert agent.llm.call_count == calls_before
             assert len(tui.notices) == 1
-            assert tui.notices[0]["command"] == "help"
+            assert tui.notices[0]["command"] == "/help"
             assert tui.notices[0]["target"] == "creature-b"
             assert tui.notices[0]["error"] is False
             assert "Available commands:" in tui.notices[0]["text"]
