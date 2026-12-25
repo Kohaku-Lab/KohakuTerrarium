@@ -513,23 +513,16 @@ degraded partial cluster.
 
 ## Finding saved sessions in Studio
 
-The **History** page shows the name of the terrarium or of the primary creature, and
-below it the title. Resume, history, and deletion use the file name. Open chat
-and inspector tabs refresh their names when runtime metadata arrives, without
-closing the tab.
-
-Listing previews use the latest nonempty user message in the primary creature's
-saved active conversation, excluding tool feedback. Legacy sessions without a
-readable snapshot fall back to their first user-input event. An empty saved
-conversation has an empty preview. This is a short text preview, not an AI summary;
-compacted snapshots may not contain older user messages.
+A row of the **History** page says the title or the name of the session first, below it the
+summary and where that comes from (such as **from the first prompt**), then its creature,
+its turns and its working folder. The small arrow on the row opens the latest exchange.
 
 Search, choose a project, a month or a creature, and sort by **Recently active**,
 **Newest** or, for a search, **Best match** on that page. The search covers all saved
 sessions, not only the ones on the screen: their titles, summaries, folders and creatures,
 and what you and the creatures said in them. What tools returned is found by the search
 inside a session. A row found by what was said shows that place, and **View** opens the
-session at it. In **Find** a click on a result opens the place in the conversation, and the
+**Find** tab with the same words searched. There a click on a result opens the place in the conversation, and the
 small button on it the turn in **Trace**.
 
 The words are read once for each session. After an update KT does that by itself in the
@@ -561,14 +554,14 @@ running and saved sessions, so the history of one repository is in one place. **
 lists all sessions, the last used first; **Group by project** sorts them by project, and
 its filter shows one project only.
 
-- Every distinct session folder (`pwd`) is a **found** project. Nothing is
+- Every distinct session folder (`pwd`) is a project. Nothing is
   stored for it. A session in a subfolder of a known project folder belongs
   to that project; with nested projects the deepest one wins.
-- **Add folder**, rename, pin, or hide makes it a **saved** project. Saved
-  projects persist in `projects.json` in the config folder (per user,
+- The `+` beside **Projects** (**Add folder**), rename, pin, or hide keeps it
+  in `projects.json` in the config folder (per user,
   `users/<id>/projects.json`, when multi-user auth is on).
-- **Forget** removes only the saved record. The sessions stay, and a folder
-  that still has sessions shows again as a found project.
+- **Forget** removes only that record. The sessions stay, and a folder
+  that still has sessions is still listed.
 - Projects of one name show the folder above as well, such as **src** with *shop* or *blog* beside it.
 - **Order:** pinned projects first, then those used last. Drag a project to put it where
   you want it; a new one then comes first. The sessions of a project are dragged the same way.
@@ -578,7 +571,7 @@ its filter shows one project only.
   possible for a team spread over several machines, with [external creatures](external-creatures.md),
   with creatures in different folders, or with a sandbox that locks the folder.
 - Sessions with no folder (older sessions, terrariums whose creatures use
-  different folders) are listed as **unassigned**.
+  different folders) are listed under **No project**.
 
 A folder on a remote worker node is a different project from the same path
 on this host. See [HTTP API: Projects](../reference/http.md#projects) for the
