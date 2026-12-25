@@ -38,7 +38,7 @@ export function useFirstMessage({ chat, tabKey, composer }) {
       onTaken?.()
       await nextTick()
       // The composer sends what it holds now; what was begun may follow at once.
-      const sending = send && composer.send()
+      const sending = send && composer.send({ handed: true })
       if (begun.text.trim()) inputText.value = `${inputText.value}\n\n${begun.text}`
       if (begun.files.length) files.value = [...files.value, ...begun.files]
       if (send) await sending

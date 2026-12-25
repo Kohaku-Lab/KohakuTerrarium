@@ -297,6 +297,28 @@ it("waits for a control that comes back, though a later one was there all the ti
   expect(step.value.text).toBe("back")
 })
 
+it("goes on when what was only shown is used and leaves, and with any one of a kind", async () => {
+  const back = put('<button data-control="studio.back" id="back">Back</button>')
+  put(
+    '<button data-control="studio.put:read">read</button><button data-control="studio.put:grep" id="grep">grep</button>',
+  )
+  point([
+    { control: "studio.back", text: "back", done: "next" },
+    { control: "studio.put:", text: "put" },
+    { control: "studio.run", text: "run" },
+  ])
+  await nextTick()
+  await show()
+  await click("#back")
+  expect(step.value.text).toBe("back")
+  back.remove()
+  await show()
+  expect(step.value.text).toBe("put")
+  await show()
+  await click("#grep")
+  expect(step.value.text).toBe("run")
+})
+
 it("takes no guide with a control that no page has", () => {
   expect(
     point([

@@ -23,7 +23,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import { DIALOG, FIELD, end, guide, isPassed, isWriting, next, openDialogs, progress, skipTo, skipToView, step, wayTo } from "@/features/pointing/pointing"
+import { DIALOG, FIELD, end, guide, isOf, isPassed, isWriting, next, openDialogs, progress, skipTo, skipToView, step, wayTo } from "@/features/pointing/pointing"
 import { aboveBars, around } from "@/features/pointing/where"
 import { useTabsStore } from "@/state/tabs/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -64,6 +64,8 @@ let found = null
 let met = false
 // The control pressed last, as long as it is still to be seen.
 let used = null
+// The user pressed something in the control of a step that is only read.
+let acted = false
 // Where a press began: a line is drawn from a control to somewhere else.
 let pressed = false
 // The tab a lesson waits in; on another one it says nothing.
@@ -82,7 +84,7 @@ function follow() {
   // What was just opened needs a moment to show what is in it.
   const control = way?.first && performance.now() - (since || performance.now()) < OPENS_MS ? null : way?.element
   if (!control) {
-    if (found && !first.value && step.value.done === "gone") return next()
+    if (found && !first.value && (step.value.done === "gone" || (step.value.done === "next" && acted))) return next()
     if (found) leave()
     since ||= performance.now()
     const waited = performance.now() - since
@@ -163,11 +165,15 @@ function goOn() {
 function onClick(event) {
   // A scroll by finger is no click, so it ends nothing.
   if (note.value?.contains(event.target)) return
-  if (!found?.contains(event.target) && !skipTo(event.target)) {
+  const own = found?.contains(event.target) || (found && !first.value && isOf(event.target, step.value.control))
+  if (!own && !skipTo(event.target)) {
     if (found && !isBeside(event.target)) end()
     return
   }
-  if (step.value.done === "click" && !first.value) goOn()
+  if (first.value) return
+  if (step.value.done === "click") goOn()
+  // What is only read may be used as well, and leave the page by that.
+  else if (step.value.done === "next") acted = true
 }
 /**
  * Whether a press on `target` belongs to the step: a line drawn from its control, the options
@@ -205,7 +211,7 @@ function listen(on) {
 function begin() {
   leave()
   box.value = null
-  waits.value = first.value = met = false
+  waits.value = first.value = met = acted = false
   since = 0
   home = tabs.activeId
   if (!progress.value.at) used = null

@@ -64,6 +64,7 @@ export const WORDS = {
   "studio.try": "raise.side.try",
   "studio.try-say": [],
   "studio.back": "raise.change.back",
+  "studio.run": ["studioApp.run.label", "studioApp.run.short"],
   "studio.past": "design.past.title",
   "studio.design": "design.tab",
   "graph.add": "graph.toolbar.add",

@@ -20,7 +20,7 @@ A fourth asks the keeper for somebody else beside the creature. The page shows t
 of it is opened and changed, on a phone too. When that one leaves, it is one creature again.
 
 Somebody new is asked in Studio whether they want to be led through it, and is: on a computer
-and on a phone every step frames what is there, up to the first word to the new creature.
+and on a phone every step frames what is there, from the sentence to the button that starts a conversation.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -607,17 +607,32 @@ def test_somebody_new_is_led_through_studio(tmp_path, browser, device):
         page.keyboard.press("Tab")
         framed("studio.begin").click()
         opened("studio.design")
-        for control in ("studio.wakes", "studio.who", "studio.made"):
-            go_on(control)
+        go_on("studio.who")
         opened("studio.keeper")
         box = framed("studio.say")
         box.locator("textarea").fill("Be brief")
         box.locator("button:has(.i-carbon-send)").last.click()
         opened("studio.design")
-        go_on("studio.back")
+        framed("studio.back").click()
+        framed("studio.add:tools").click()
+        page.locator("[data-pointed][data-control^='studio.put:']").wait_for(
+            timeout=SHOWN
+        )
+        page.locator("[data-control='studio.put:grep']").click()
         framed("studio.try").click()
+        trial = framed("studio.try-say")
+        trial.locator("textarea").fill("Which tea?")
+        trial.locator("[data-test=say-send]").click()
+        framed("studio.run").click()
         page.locator("[data-test=point-note]").wait_for(state="detached", timeout=SHOWN)
-        page.locator("[data-test=raise-try] textarea:visible").wait_for(timeout=SHOWN)
+        page.get_by_text("Oolong today.").first.wait_for(timeout=SHOWN)
+        folder = kt.home / "kt" / "project" / "creatures" / "new-creature"
+        wait_until_sync(
+            lambda: "grep" in _read(folder / "config.yaml"),
+            what="the tool from the shelf",
+            timeout=SHOWN / 1000,
+        )
+        assert "brief" not in _read(folder / "prompts" / "system.md")
 
         assert "studio" in server.get("/api/lessons")["seen"]
         page.goto(f"{server.url}/?open=studio/start")
