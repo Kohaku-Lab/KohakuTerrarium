@@ -56,7 +56,7 @@ class AgentExtensionsMixin:
             self.plugins.unregister(name)
         self.plugins.register(plugin)
         if not enabled and name:
-            self.plugins.disable(name)
+            self.plugins.disable(name, by_hand=False)
         if enabled and self._running and name:
             # load_all already ran at start() — queue + drain on_load now.
             await self.plugins.load_pending(name)
