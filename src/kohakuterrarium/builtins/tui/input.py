@@ -13,6 +13,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
 )
+from kohakuterrarium.session.command_answers import keep_answer
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -236,6 +237,8 @@ class TUIInput(BaseInputModule):
                 )
                 result = await self.try_user_command(text)
                 if result is not None:
+                    agent = getattr(self._user_command_context, "agent", None)
+                    keep_answer(agent, text, result)
                     if result.error:
                         self._tui.add_system_notice(
                             result.error, command=f"/{cmd_name}", error=True

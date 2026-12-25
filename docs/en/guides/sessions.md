@@ -548,7 +548,8 @@ opens it. The first session stays as it is. The new one has the files, turns and
 counts up to there. **View** → **Diff** compares the two, and **Session tree** beside it
 shows what came from what. The new one starts on the machine of
 the first. A team spread over several machines is copied as a whole: each part stays on its machine
-and ends at the same moment. There is no button while one of its machines is away, or for the
+and ends at the same moment. A creature that joined after that answer is not in the new session.
+There is no button while one of its machines is away, or for the
 session a Gems lives in.
 
 ## Projects

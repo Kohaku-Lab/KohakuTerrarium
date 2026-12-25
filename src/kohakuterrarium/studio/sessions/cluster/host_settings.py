@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING, Any
 import kohakuterrarium.builtins.plugins.permgate.asking as asking
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.studio.node.attach.input_ops import answers_before
-from kohakuterrarium.terrarium.creature.host_settings import HostSettings
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.multi_node.sending import Message
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.spawn.settings import load_settings
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.terrarium.spawn.host_settings import HostSettings
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (

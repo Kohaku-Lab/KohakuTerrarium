@@ -291,10 +291,10 @@ class RemoteSession(FrameDispatch):
             raise RemoteError(told, status, said.get("problem"))
         return response
 
-    async def get(self, path: str, **params: Any) -> Any:
+    async def get(self, path: str, *, timeout: Any = 30, **params: Any) -> Any:
         if params:
             path = f"{path}?{httpx.QueryParams(params)}"
-        return await self._call("GET", path)
+        return await self._call("GET", path, timeout=timeout)
 
     async def export(self, agent: str, fmt: str) -> str:
         """The full recorded conversation of one creature, as the server's viewer saves it."""

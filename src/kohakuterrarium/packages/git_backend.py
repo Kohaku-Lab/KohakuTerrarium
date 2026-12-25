@@ -49,6 +49,7 @@ known_proxy = deferred("kohakuterrarium.launcher.outside.proxies:known_proxy")
 named_file = deferred("kohakuterrarium.launcher.outside.trust:named_file")
 lead_dulwich = deferred("kohakuterrarium.utils.outside.dulwich_way:lead_dulwich")
 run_outside = deferred("kohakuterrarium.utils.outside.running:run_outside")
+way_to = deferred("kohakuterrarium.utils.outside.running:way_to")
 
 logger = get_logger(__name__)
 
@@ -425,6 +426,8 @@ _NO_REPOSITORY = (
     "notgitrepository",
     "no valid credentials",
 )
+# What git asks a server first.
+_ASKED = "/info/refs?service=git-upload-pack"
 _NOT_FOUND = re.compile(r"\brepository\b.* not found")
 _NOT_REACHED = (
     "could not resolve host",
@@ -461,6 +464,8 @@ def _failed(what: str, exc: Exception, url: str) -> RuntimeError:
     if not host:
         return RuntimeError(f"{what}: {told}")
     service = host["host"]
+    if "403" in said and url.startswith("http") and not _goes_elsewhere():
+        way = way_to(f"{url.rstrip('/')}{_ASKED}") or way
     if way.kind not in (UNREACHED, PROXY):
         return RuntimeError(refusal_by(way).plain())
     if _NOT_FOUND.search(said) or any(mark in said for mark in _NO_REPOSITORY):

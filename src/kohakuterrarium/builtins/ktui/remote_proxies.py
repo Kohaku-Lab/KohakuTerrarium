@@ -530,7 +530,13 @@ class RemoteAgent:
     def list_user_commands(self) -> dict[str, Any]:
         return dict(self._commands)
 
-    async def _try_slash_command_text(self, text: str) -> CommandResult | None:
+    async def type_command(self, text: str) -> CommandResult | None:
+        """Run a line typed into the conversation, whose answer stays in the session."""
+        return await self._try_slash_command_text(text, typed=True)
+
+    async def _try_slash_command_text(
+        self, text: str, typed: bool = False
+    ) -> CommandResult | None:
         name, _, args = text.strip().lstrip("/").partition(" ")
         if not name:
             return None
@@ -543,6 +549,7 @@ class RemoteAgent:
             "command": name,
             "args": args.strip(),
             "language": system_language(),
+            "typed": text.strip() if typed else "",
         }
         try:
             with self._asked_here():

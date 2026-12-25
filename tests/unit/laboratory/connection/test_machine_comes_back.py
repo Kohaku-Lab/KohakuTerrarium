@@ -419,3 +419,35 @@ async def test_the_session_is_no_more(tmp_path, monkeypatch):
         await sent()
         await it.works("alone", live=False)
         assert (await it.saved())[0] == ["alone", "since"]
+
+
+async def test_a_member_is_listed_all_the_time_its_machine_starts_again(
+    tmp_path, monkeypatch
+):
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        started = [
+            await lifecycle.start_creature(
+                one.service, config=AgentConfig(name=name), on_node=where
+            )
+            for name, where in (("lead", "_host"), ("bay", "w1"))
+        ]
+        ends = [session.creatures[0]["creature_id"] for session in started]
+        await one.service.connect(*ends, channel="room")
+        lead, bay = (session.session_id for session in started)
+        await wait_until(lambda: one.service.mirror.path_of(bay).exists(), timeout=10)
+        away, back = [("bay", False), ("lead", True)], [("bay", True), ("lead", True)]
+        seen = []
+
+        async def look():
+            while seen[-1:] != [back]:
+                rows = await one.http.get(f"/sessions/active/{lead}/creatures")
+                there = sorted((r["name"], "away_since" not in r) for r in rows.json())
+                if there not in seen[-1:]:
+                    seen.append(there)
+                await asyncio.sleep(0)
+
+        await one.leave()
+        looking = asyncio.create_task(look())
+        await one.restart_worker()
+        await asyncio.wait_for(looking, 20)
+        assert seen == [away, back]

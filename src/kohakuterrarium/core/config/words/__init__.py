@@ -25,7 +25,7 @@ from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.outside.words import of_the_way
 from kohakuterrarium.utils.template import pattern_of, values_of
 
-about_gone = deferred("kohakuterrarium.packages.words:about_gone")
+about_gone = deferred("kohakuterrarium.packages.gone:about_gone")
 
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")

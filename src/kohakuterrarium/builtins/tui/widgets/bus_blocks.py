@@ -1,6 +1,5 @@
 """Inline TUI widgets for Phase B display events: card and progress."""
 
-import webbrowser
 from typing import Any, Callable
 
 from textual.app import ComposeResult
@@ -8,6 +7,7 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Markdown, ProgressBar, Static
 
 from kohakuterrarium.builtins.tui._safe_text import escape_markup, plain
+from kohakuterrarium.utils.browser_page import shown_in_browser
 
 _ACCENT_COLOR_MAP = {
     "primary": "#5A4FCF",  # iolite
@@ -175,11 +175,7 @@ class CardBlock(Vertical):
         if action.get("style") == "link":
             url = action.get("url", "")
             if url:
-                try:
-                    webbrowser.open(url)
-                except Exception:
-                    # Browser availability must not turn a card action into a TUI failure.
-                    pass
+                shown_in_browser(url)
             return
         # Resolve after submission so repeated clicks cannot duplicate the reply.
         try:

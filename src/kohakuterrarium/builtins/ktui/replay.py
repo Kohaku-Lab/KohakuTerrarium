@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.command_words.turn_error import (
     said_error,
+    said_reason,
     said_subagent_error,
 )
 from kohakuterrarium.builtins.outputs.file_note import file_note_line, note_tone
@@ -44,6 +45,7 @@ from kohakuterrarium.core.compact.shown import COMPACTION_ENDS, shown_summary
 from kohakuterrarium.core.jobs.ending import ending_of
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.questions.model import NO
+from kohakuterrarium.session.command_answers import in_order_given
 from kohakuterrarium.session.given import WRITTEN_BY
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.file_note import ANSWERING, NEEDS_CONVERTER
@@ -81,8 +83,9 @@ def draw(
     ``background``: the calls that run on beside the turns. ``dividers`` frame what was said
     before, if anything was: a turn that goes on stands below, and above it the mark of
     older turns stands instead."""
-    goes_on = _begin_of_last_turn(part.events) if running else len(part.events)
-    before, now = part.events[:goes_on], part.events[goes_on:]
+    events = in_order_given(part.events)
+    goes_on = _begin_of_last_turn(events) if running else len(events)
+    before, now = events[:goes_on], events[goes_on:]
     said = part.is_cut or any(e.get("type") in SAID_KINDS for e in before)
     dividers = dividers and bool(said)
     view.versions, view.begins = part.versions, part.begins
@@ -126,7 +129,7 @@ async def draw_above(
         return
     above.view.versions = part.versions
     state = _Replay(above.view, part.since)
-    events = iter(part.events)
+    events = iter(in_order_given(part.events))
     while True:
         until = time.monotonic() + _DRAW_SECONDS
         with view.app.batch():
@@ -403,6 +406,14 @@ class _Replay:
                     self.flush_text()
             case "compact_skipped":
                 self.count_compaction(data)
+            case "activity:command_result" if data.get("detail"):
+                self.flush_text()
+                said = str(data["detail"])
+                view.render("markdown_notice", str(data.get("command")), said, False)
+            case "activity:command_error":
+                self.flush_text()
+                said = said_reason(str(data.get("detail") or ""))
+                view.render("error", f"{data.get('command')}: {said}")
             case "context_cleared":
                 self.flush_text()
                 view.render("notice", cleared_line(data), "accent", None)
