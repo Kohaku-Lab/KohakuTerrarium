@@ -179,9 +179,9 @@ one that your team created or that only your team uses.
 """
 
 _TEAM_SPAWN = """
-Use a sub-agent for one-shot work. A creature's plain text does not reach you: ask
-it to answer with `group_send`, or wire its output to you before you send it work.
-Remove members when their work is done.
+Use a sub-agent for one-shot work. Members reach each other only on a channel.
+To wait, end your turn: an answer starts the next, or a member's failure or silent
+end. Remove members that are done.
 """
 
 
@@ -213,12 +213,12 @@ def team_block(
         lines.append(f"Each child of yours may have up to {child_limit} below it.")
     if not privileged:
         lines += _TEAM_CHANNELS.strip().splitlines()
+    if creator:
+        lines.append(f"`{creator}` created you: `group_send` it your result, once.")
+        if not may_spawn:
+            lines.append("Ask it when the work needs another creature.")
     if may_spawn:
         lines += _TEAM_SPAWN.strip().splitlines()
-    elif creator:
-        lines.append(
-            f"`{creator}` created you. Ask it when the work needs another creature."
-        )
     return "\n".join([_DEFAULT_GROUP_GROWTH, "", *lines])
 
 
