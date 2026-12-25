@@ -129,8 +129,9 @@ def test_several_are_deleted_after_one_question_and_what_others_show_stays(
     middle = forked(root, "middle")
     alone, used = save(tmp_path, "alone", "d.png"), save(tmp_path, "used", "e.png")
     stores = [forked(first, "second"), forked(parent, "fork"), forked(middle, "last")]
-    for store in [*stores, first, parent, middle, root, alone]:
+    for store in [*stores, first, parent, middle, root, alone, used]:
         store.close()
+    used = SessionStore(used.path, writer_lock=True)
     chosen = ["first", "second", "parent", "root", "middle", "alone", "used"]
 
     question = client.post("/api/sessions/deletion", json={"names": chosen}).json()

@@ -247,7 +247,7 @@ async def _work_handed_in(shell: KtuiShell, app: App, folder: Path, url: str) ->
     app.inject({"key": "esc"}, {"key": "alt+3"})
     await _until(lambda: "bright light" in screen(), "the file as it was handed in")
     assert "echo lamp" in screen() and "Take the new lamp?" in screen()
-    assert "lamp.diff is gone" in screen()
+    await _until(lambda: "lamp.diff is gone" in screen(), "that the file is gone")
     # What a manager says to it stands there, and it stays open for the user.
 
     async def remark() -> None:
@@ -1094,8 +1094,8 @@ else:
 
 
 class _Lines:
-    """The user's ``!`` lines: each leaves a helper and a program that has a window. Neither
-    has a process group of its own, which would freeze a ``sudo`` that asks in the terminal.
+    """The user's ``!`` lines in a server: each leaves a helper and a program that has a
+    window. The server is no part of their process group, so that a stop does not reach it.
     """
 
     def __init__(self, shell: KtuiShell, app: App, folder: Path, monkeypatch) -> None:
@@ -1113,7 +1113,7 @@ class _Lines:
         self.app.inject({"text": line}, {"key": "enter"})
         await _until(lambda: note.exists() and note.read_text(), f"the line to {how}")
         helper, shown, group = note.read_text(encoding="utf-8").split()
-        assert int(group) == (os.getpgrp() if hasattr(os, "getpgrp") else 0)
+        assert not hasattr(os, "getpgrp") or int(group) != os.getpgrp()
         self.open.add(int(shown))
         await _until(
             lambda: "noted by" in self._screen(), f"what the line to {how} says"

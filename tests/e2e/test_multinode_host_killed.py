@@ -27,6 +27,7 @@ in the list under its name, and its creatures ask and are set up as before.
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 import httpx
 import pytest
@@ -669,10 +670,22 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
     def heard(server: Server, place: tuple[str, str]) -> int:
         return str(read(server, place, "user")).count("tom speaks")
 
+    def saved(name: str) -> int:
+        """How often ``name`` heard tom by the file that has it most often."""
+        most = 0
+        for path in (*desk.sessions(".kohakutr"), *host.sessions(".kohakutr")):
+            if places[name][0] in path.name:
+                with closing(SessionStore.open_readonly(path)) as store:
+                    rows = store.get_events(name)
+                heard = [one for one in rows if one["type"] == "inbound_message"]
+                most = max(most, str(heard).count("tom speaks"))
+        return most
+
     times = {"lea": 0, "out": 0}
 
     def hear(server: Server, *names: str) -> None:
-        """The team is tom and these; each of them hears once what tom says now."""
+        """The team is tom and these; each of them hears once what tom says now, and a
+        machine that ends then still knows it."""
         team = {"tom", *names}
         wait_until_sync(
             lambda: there(server) == team, what=str(team), timeout=60, interval=0.2
@@ -684,6 +697,12 @@ def test_two_sessions_of_one_machine_hear_one_channel_each_by_itself(tmp_path):
         wait_until_sync(
             lambda: {n: heard(server, at) for n, at in places.items()} == times,
             what=f"{names} to hear tom",
+            timeout=30,
+            interval=0.2,
+        )
+        wait_until_sync(
+            lambda: all(saved(name) >= times[name] for name in names),
+            what=f"what {names} heard on disk",
             timeout=30,
             interval=0.2,
         )

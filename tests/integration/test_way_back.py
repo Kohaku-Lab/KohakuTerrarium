@@ -249,7 +249,12 @@ def test_an_old_conversation_is_found_gone_on_with_given_away_and_deleted(
     assert "lantern" in str(told) and "It holds." not in str(told)
     totals = client.get(f"/api/sessions/{fork}/summary").json()["totals"]
     assert (totals["turns"], totals["tokens"]["prompt"]) == (2, 6000)
-    path = next(tmp_path.glob(f"{fork}.kohakutr*"))
+    beside = ("-wal", "-shm", ".lock")
+    (path,) = [
+        found
+        for found in tmp_path.glob(f"{fork}.kohakutr*")
+        if found.is_file() and not found.name.endswith(beside)
+    ]
     with closing(SessionStore.open_readonly(path)) as store:
         usage = store.load_token_usage("alice")
     assert (usage["last_prompt_tokens"], usage["total_input_tokens"]) == (5000, 6000)

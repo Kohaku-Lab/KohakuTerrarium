@@ -43,6 +43,7 @@ from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.looks.made import MadeLooks
 from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.one_resume import is_under_way
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
 from kohakuterrarium.studio.sessions.handles import Session
@@ -484,13 +485,13 @@ async def _once_it_is_back(
     while True:
         waits = asyncio.get_running_loop().time() < ends
         # Asked first: it may have come back between the two.
-        restoring = is_restoring(request.app)
+        comes = is_restoring(request.app) or is_under_way(session_id)
         try:
             session = await _resolve_session(service, session_id)
             if not waits or not lifecycle.is_coming(service, session.session_id):
                 return session
         except KeyError as e:
-            if not waits or not restoring:
+            if not waits or not comes:
                 raise HTTPException(404, error_text(e))
         await asyncio.sleep(0.1)
 

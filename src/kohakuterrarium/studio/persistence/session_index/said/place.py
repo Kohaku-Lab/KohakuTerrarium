@@ -22,7 +22,7 @@ _PLACES = 100
 def place_of(
     row: dict[str, Any], hits: Sequence[SaidHit], words: list[str]
 ) -> dict[str, Any] | None:
-    """The part with the most of ``words``: ``{"text", "agent", "turn"}``.
+    """The part with the most of ``words``, in one line: ``{"text", "agent", "turn"}``.
 
     ``None`` when what a list shows of the session, a ``row`` of the index, has all of them.
     """
@@ -37,7 +37,7 @@ def place_of(
     block = hits[0].table.block(best)
     at = bisect_right(block.turns, closest(block.text, words), key=lambda one: one[0])
     return {
-        "text": passage(block.text, words),
+        "text": " ".join(passage(block.text, words).split()),
         "agent": block.agent,
         "turn": block.turns[at - 1][1] if at else None,
     }

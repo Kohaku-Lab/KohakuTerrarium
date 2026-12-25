@@ -61,8 +61,9 @@ class Reader:
         self.names: dict[str, object] = {"__name__": "__main__"}
 
     def keep(self, piece: Piece) -> None:
-        """Write the file the page says the block is."""
-        path = self.folder / piece.file
+        """Write the file the page says the block is; also one of the system stays in
+        the folder."""
+        path = self.folder / piece.file.lstrip("/")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(piece.text, encoding="utf-8")
 
