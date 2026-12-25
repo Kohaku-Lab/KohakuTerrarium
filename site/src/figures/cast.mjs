@@ -17,8 +17,6 @@ export const CAST = {
   translator: 'black-jade',
   'term-keeper': 'jade',
   writer: 'black-jade',
-  editor: 'jade',
   watcher: 'onyx',
-  clerk: 'sapphire',
   gardener: 'moss-agate',
 }

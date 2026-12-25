@@ -387,7 +387,7 @@ jobs:
       - name: Test the drawings of the creatures
         working-directory: art/creatures
         run: npm test
-      - name: Run the code on the build page
+      - name: Run the code on the front page of the website
         working-directory: site
         run: npm run test:snippets
 

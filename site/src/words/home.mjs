@@ -263,6 +263,12 @@ export default {
   ],
   'dev.all': ['For developers: all the code', '給開發者：全部的寫法', '给开发者：全部的写法'],
   'dev.more': ['Or start with', '或從這裡開始', '或从这里开始'],
+  'dev.code': ['Code', '程式', '代码'],
+  'dev.out': ['What it prints', '跑出來', '跑出来'],
+  'dev.tool': ['Hand it your function', '把你的函式交給它', '把你的函数交给它'],
+  'dev.plugin': ['Stop it before it acts', '在動手前攔下來', '在动手前拦下来'],
+  'dev.later': ['Go on tomorrow', '明天接著做', '明天接着做'],
+  'dev.service': ['Put it in your service', '放進你的服務', '放进你的服务'],
   'fam.h': ['A few lines make a new creature', '寫幾行，就是一種新的生物', '写几行，就是一种新的生物'],
   'fam.p': [
     'It inherits from one that exists and says only what is different. A purple gem is its own. A grey one came from its parent.',

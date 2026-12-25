@@ -18,7 +18,6 @@ export function looksOf(asset, ids) {
 
 export const EVERY = Object.keys(known.girls)
 export const stillOf = (asset, name) => file(asset, CAST[name])
-export const faceOf = (asset, name) => file(asset, `${CAST[name]}-face`)
 
 /** A figure that stands still until `enliven` finds it. `state` is `idle`, `working` or `waiting`; `first` loads its picture with the page. */
 export const figure = (asset, name, { size = 92, state = 'idle', first = false } = {}) =>

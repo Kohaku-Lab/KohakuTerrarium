@@ -222,7 +222,7 @@ print(await label("帮蕨类写一张盆栽标签，最多 30 个字。"))
 | 每一步都照的规矩：先问过你、限制花费、拦下来 | 一个插件 | [第一个插件](https://terrarium.kohaku-lab.org/zh-CN/docs/tutorials/first-plugin) |
 | 分工固定的团队 | 一个文件夹，写上有哪些生物 | [养第一个团队](https://terrarium.kohaku-lab.org/zh-CN/docs/tutorials/first-terrarium) |
 | 别人写好的工具 | 一个 MCP 服务器的地址 | [MCP](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/mcp) |
-| 网站后面有一只生物 | FastAPI 里的几行 | [放进你的服务](https://terrarium.kohaku-lab.org/zh-CN/build#job-service) |
+| 网站后面有一只生物 | FastAPI 里的几行 | [放进你的服务](https://karyo.kohaku-lab.org/zh-CN/terrarium#serve) |
 | 分享你做的东西 | 一个包 | [包](https://terrarium.kohaku-lab.org/zh-CN/docs/guides/packages) |
 
 ## 再往下走

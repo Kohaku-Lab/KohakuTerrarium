@@ -99,9 +99,9 @@ export default {
   'ex.qq.qq_sticker': ['finds one of your stickers', '找一張你的貼圖', '找一张你的表情'],
   'ex.qq.need': ['First give it a QQ bot: `kt-qqbot login` shows a QR code.', '先給它一個 QQ 機器人：`kt-qqbot login` 會顯示 QR code。', '先给它一个 QQ 机器人：`kt-qqbot login` 会显示二维码。'],
   'ex.next': [
-    'None of these fits? [Make one of your own](/build), in Python or with a few lines of config.',
-    '都不合用？[自己做一隻](/build)，用 Python，或寫幾行設定。',
-    '都不合用？[自己做一只](/build)，用 Python，或写几行配置。',
+    'None of these fits? [Make one of your own](https://karyo.kohaku-lab.org/en/terrarium), in Python or with a few lines of config.',
+    '都不合用？[自己做一隻](https://karyo.kohaku-lab.org/zh-TW/terrarium)，用 Python，或寫幾行設定。',
+    '都不合用？[自己做一只](https://karyo.kohaku-lab.org/zh-CN/terrarium)，用 Python，或写几行配置。',
   ],
   'shelf.living_graph': ['Builds its own team', '自己組隊', '自己组队'],
   'shelf.another_machine': ['Works on two computers', '在兩台電腦上做事', '在两台电脑上做事'],

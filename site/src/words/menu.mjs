@@ -2,7 +2,7 @@
 export default {
   'menu.h': ['Pages', '頁面', '页面'],
   'menu.examples': ['Examples', '範例', '示例'],
-  'menu.build': ['For developers', '給開發者', '给开发者'],
+  'menu.framework': ['For developers', '給開發者', '给开发者'],
   'menu.download': ['Download', '下載', '下载'],
   'menu.new': ["What's new", '新功能', '新功能'],
   'menu.docs': ['Docs', '文件', '文档'],

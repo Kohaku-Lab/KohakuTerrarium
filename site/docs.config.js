@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import docs from "../docs/docs.config.js"
 import release from "./src/data/release.json" with { type: "json" }
-import { MENU, SOURCE } from "./src/menu.mjs"
+import { addressOf, FRAMEWORK, MENU, SOURCE } from "./src/menu.mjs"
 import { plain, wordsFor } from "./src/words/index.mjs"
 
 // ---------------------------------------------------------------------------
@@ -234,11 +234,11 @@ function sidebar(locale) {
   return pages.map(read)
 }
 
-/** The links beside the name: pages only, the same on the website and in the docs. */
+/** The links beside the name, the same on the website and in the docs. */
 function nav(locale) {
   const t = wordsFor(locale)
   return [
-    ...MENU.map(([name, page]) => ({ text: t(name), href: `/{locale}${page}`, current: page === "/docs" })),
+    ...MENU.map(([name, page]) => ({ text: t(name), href: addressOf(page), current: page === "/docs" })),
     { text: "GitHub", href: SOURCE },
   ]
 }
@@ -310,6 +310,7 @@ export default {
     ["/install.sh", `${installers}/install.sh`],
     ["/install.ps1", `${installers}/install.ps1`],
     ["/download", "/en/download"],
+    ...Object.keys(docs.locales).map((locale) => [`/${locale}/build`, FRAMEWORK.replace("{locale}", locale)]),
     ...repositories,
     ...Object.keys(docs.locales).flatMap((locale) =>
       moved.map(([from, to]) => [`/${locale}/docs/${from}`, `/${locale}/docs/${to}`]),

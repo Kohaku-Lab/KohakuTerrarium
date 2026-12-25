@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 SITE = Path(__file__).parents[2]
 CARDS = SITE / "src" / "assets" / "cards"
-NAMES = ("home", "build")
+NAMES = ("home",)
 LANGUAGES = ("en", "zh-TW", "zh-CN")
 SIZE = {"width": 1200, "height": 630}
 

@@ -247,48 +247,36 @@ test('the scenes of the front page name tools that KT has', async () => {
   for (const name of calls) await fs.access(path.join(site, '../src/kohakuterrarium/builtin_skills/tools', `${name}.md`))
 })
 
-test('the build page shows each piece of code as it is, how long it is and what it prints', async () => {
-  const text = (html) => html.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')
-  const folder = path.join(site, 'src/snippets')
-  const pieces = (await fs.readdir(folder)).filter((name) => /\.(?:py|mjs)$/.test(name))
-  assert.deepEqual(Object.keys(printed.jobs).sort(), [...pieces.map((name) => name.split('.')[0]), 'mcp'].sort())
-  for (const code of LANGUAGES) {
-    const page = await read(`${code}/build.html`)
-    for (const piece of pieces) {
-      const name = piece.split('.')[0]
-      const source = (await fs.readFile(path.join(folder, piece), 'utf8')).replaceAll('\r\n', '\n').trim()
-      const sheet = page.slice(page.indexOf(`id="job-${name}"`)).split('</article>')[0]
-      assert.equal(text(pick(sheet, /<pre class="source"[^>]*>(.*?)<\/pre>/s)), source, name)
-      assert.ok(text(sheet).includes(printed.jobs[name].trim()), name)
-      const lines = source.split('\n').filter((line) => line.trim()).length
-      assert.match(page, new RegExp(`<button type="button" data-job="${name}"[^>]*>[^<]*(?:&[^<]*)*<small>${lines} `), name)
-    }
-    assert.equal(page.split('<article id="job-').length - 1, 11)
-    assert.equal(page.split('<div class="part').length - 1 - page.split('<div class="parts').length + 1, 10)
-  }
-})
-
-test('the front page shows the first piece of code and leads to the page for developers', async () => {
+test('the front page shows a piece of code, how long it is and what it prints, and leads to the site for developers', async () => {
+  const text = (html) => html.replace(/<[^>]+>/g, '').replaceAll('&quot;', '"')
   const source = (await fs.readFile(path.join(site, 'src/snippets/ask.py'), 'utf8')).replaceAll('\r\n', '\n').trim()
+  const lines = source.split('\n').filter((line) => line.trim()).length
+  const moved = (await read('_redirects')).split('\n')
   for (const code of LANGUAGES) {
     const page = await read(`${code}.html`)
     const part = page.slice(page.indexOf('<section class="dev"')).split('</section>')[0]
-    assert.ok(part.includes(`class="button main" href="/${code}/build"`))
-    assert.equal(pick(part, /<pre class="source"[^>]*>(.*?)<\/pre>/s).replace(/<[^>]+>/g, '').replaceAll('&quot;', '"'), source)
+    const framework = `https://karyo.kohaku-lab.org/${code}/terrarium`
+    assert.ok(part.includes(`class="button main" href="${framework}"`))
+    assert.equal(part.split(`<li><a href="${framework}#`).length - 1, 4)
+    assert.equal(text(pick(part, /<pre class="source"[^>]*>(.*?)<\/pre>/s)), source)
+    assert.ok(text(part).includes(printed.ask.trim()))
+    assert.match(pick(part, /<p class="lead">(.*?)<\/p>/s), new RegExp(`\\b${lines}\\b`))
+    assert.ok(moved.some((line) => line.startsWith(`/${code}/build ${framework} `)), code)
   }
 })
 
-test('every entry of the menu is a page, in the bar and at the end of a page, and the present one is marked', async () => {
+test('every entry of the menu is a page or the site for developers, in the bar and at the end of a page, and the present one is marked', async () => {
   const entries = (html, from) => [...pick(html, from).matchAll(/<a href="([^"]+)"(?: aria-current="(\w+)")?>/g)].map(([, address, mark]) => [address, mark])
   const bars = { top: /<nav class="top-nav"[^>]*>(.*?)<\/nav>/s, phone: /<nav id="site-menu"[^>]*>(.*?)<\/nav>/s, foot: /<footer class="foot"><nav[^>]*>(.*?)<\/nav>/s }
   for (const code of LANGUAGES) {
-    for (const [name, marked] of [['', null], ['/examples', 'page'], ['/examples/session', 'true'], ['/build', 'page'], ['/download', 'page']]) {
+    for (const [name, marked] of [['', null], ['/examples', 'page'], ['/examples/session', 'true'], ['/download', 'page']]) {
       const html = await read(`${code}${name}.html`)
       for (const [bar, from] of Object.entries(bars)) {
         const list = entries(html, from)
-        const pages = ['examples', 'build', 'download', 'docs', ...(bar === 'foot' && NEWS.codes.includes(code) ? [NEWS.page.slice(1)] : [])]
-        assert.deepEqual(list.map(([address]) => address), [...pages.map((page) => `/${code}/${page}`), 'https://github.com/Kohaku-Lab/KohakuTerrarium'], `${code}${name} ${bar}`)
-        for (const [address] of list.slice(0, 4)) assert.ok(files.has(`${address.slice(1)}.html`), address)
+        const own = (page) => `/${code}/${page}`
+        const pages = [own('examples'), `https://karyo.kohaku-lab.org/${code}/terrarium`, ...['download', 'docs', ...(bar === 'foot' && NEWS.codes.includes(code) ? [NEWS.page.slice(1)] : [])].map(own)]
+        assert.deepEqual(list.map(([address]) => address), [...pages, 'https://github.com/Kohaku-Lab/KohakuTerrarium'], `${code}${name} ${bar}`)
+        for (const [address] of list.filter(([address]) => address.startsWith('/'))) assert.ok(files.has(`${address.slice(1)}.html`), address)
         const mark = bar === 'foot' && marked === 'true' ? null : marked
         assert.deepEqual(list.filter(([, state]) => state), mark ? [[`/${code}/${name.split('/')[1]}`, mark]] : [], `${code}${name} ${bar}`)
       }
@@ -322,7 +310,7 @@ test('every page of the docs says which version it describes, and leads to the d
 test('a shared link brings a picture in the language of the page', async () => {
   const picture = async (name) => pick(await read(name), /<meta property="og:image" content="https:\/\/terrarium\.kohaku-lab\.org\/([^"]+)">/)
   for (const code of LANGUAGES) {
-    for (const [page, card] of [[`${code}.html`, 'home'], [`${code}/docs.html`, 'home'], [`${code}/build.html`, 'build']]) {
+    for (const [page, card] of [[`${code}.html`, 'home'], [`${code}/docs.html`, 'home']]) {
       const name = await picture(page)
       assert.match(name, new RegExp(`${card}-${code}\\.png$`), page)
       const file = await fs.readFile(path.join(out, name))
@@ -356,8 +344,8 @@ test('every line of the overview of what is new leads to a place below, and ever
 })
 
 test('every page of the site links its own styles, after those it shares', async () => {
-  const OWN = { 'en.html': '.install h2', 'en/examples.html': '.facts', 'en/examples/session.html': '#timeline', 'en/build.html': '.atlas', 'en/download.html': '.ways' }
-  for (const [name, rule] of [['en.html', '.figure'], ['en.html', '.water'], ['en/examples/session.html', '.figure'], ['en/examples/session.html', '.tty'], ['en/build.html', '.figure'], ['en/build.html', '.atlas'], ['en/examples.html', '.figure'], ['en/examples.html', '.facts'], ['en.html', '.source'], ['en/download.html', '.ways']]) {
+  const OWN = { 'en.html': '.install h2', 'en/examples.html': '.facts', 'en/examples/session.html': '#timeline', 'en/download.html': '.ways' }
+  for (const [name, rule] of [['en.html', '.figure'], ['en.html', '.water'], ['en/examples/session.html', '.figure'], ['en/examples/session.html', '.tty'], ['en/examples.html', '.figure'], ['en/examples.html', '.facts'], ['en.html', '.source'], ['en/download.html', '.ways']]) {
     const styles = [...(await read(name)).matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((match) => match[1])
     const css = (await Promise.all(styles.map(read))).join('')
     assert.ok(css.includes(rule), `${name} ${rule}`)

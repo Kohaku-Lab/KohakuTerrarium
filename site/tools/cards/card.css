@@ -92,12 +92,3 @@ h1 span {
   top: 48px;
   font-size: 32px;
 }
-
-#stage > img {
-  position: absolute;
-}
-
-#stage > img:first-of-type {
-  top: 74px;
-  right: 40px;
-}

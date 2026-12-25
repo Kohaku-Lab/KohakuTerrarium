@@ -222,7 +222,7 @@ Two write at the same time (`&`) and a third picks (`>>`). Too long for the pot?
 | a rule for everything it does: ask first, limit the cost, block | a plugin | [Your first plugin](https://terrarium.kohaku-lab.org/en/docs/tutorials/first-plugin) |
 | a team with fixed roles | a folder that names its creatures | [Your first team](https://terrarium.kohaku-lab.org/en/docs/tutorials/first-terrarium) |
 | tools that others wrote | the address of an MCP server | [MCP](https://terrarium.kohaku-lab.org/en/docs/guides/mcp) |
-| a creature behind your website | a few lines in your FastAPI app | [In your service](https://terrarium.kohaku-lab.org/en/build#job-service) |
+| a creature behind your website | a few lines in your FastAPI app | [In your service](https://karyo.kohaku-lab.org/en/terrarium#serve) |
 | to share what you made | a package | [Packages](https://terrarium.kohaku-lab.org/en/docs/guides/packages) |
 
 ## From here

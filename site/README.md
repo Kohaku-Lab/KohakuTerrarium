@@ -15,14 +15,14 @@ the same pages without their dates and says so.
 |---|---|
 | `src/pages.mjs` | every page, in every language |
 | `src/pages/` | one module for each page: HTML from words and data |
-| `src/menu.mjs` | the pages in the menu, for the bar of the site and the docs and for the end of a page |
+| `src/menu.mjs` | the entries of the menu, for the bar of the site and the docs and for the end of a page |
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese; `whats-new/` has one file for each language |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
 | `src/data/teams.json`, `recordings.json` | the examples, from their recipes, and what was recorded of four of them |
 | `src/data/replays.mjs` | what the examples play of the recordings: fewer steps, shorter sentences, the recorded order |
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
-| `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
+| `src/snippets/`, `src/data/printed.json` | the code on the front page, and what it prints |
 | `src/data/measured.json` | the numbers of the table on the page about what is new, and their day |
 | `src/data/terminal.json` | recorded terminal screens, cell by cell |
 | `src/assets/spots/`, `src/data/spots.json` | places cut out of recorded screens, `NAME-THEME-LANGUAGE` at twice their size, and the size each is shown in |
@@ -43,8 +43,8 @@ npm install
 npm run dev       # the whole site with live reload
 npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
-npm run snippets  # after a change of the code on the build page
-npm test          # runs that code, builds and follows every link
+npm run snippets  # after a change of the code on the front page
+npm test          # runs that code, builds and follows every link here
 python tools/looks/make.py  # after a change of the pictures in KT
 python tools/cards/make.py  # after a change of the headlines or of the looks
 npm run test:snippets  # only the code; CI runs this
@@ -66,13 +66,14 @@ release, so they never need a deploy. `/apt/` and `/rpm/` follow
 - `/{lang}/examples` has the eight examples, with a table of contents: a large picture of each, who is in it, how to start it.
 - `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then seven
   recorded moments, each told in words beside the place in KT where it happens.
-- `/{lang}/build` is KT as a foundation: what stands on which layer, the body of a creature,
-  code for eleven jobs, and the places that take one's own code.
 - `/{lang}/download` has every file.
 - `/{lang}/whats-new/3.0` is what 3.0 adds to 2.2.7, linked at the end of every page. `NEWS` in `src/menu.mjs`
   names the languages it is written in.
 - `/{lang}/404` answers a wrong address below a language: Cloudflare Pages takes the nearest
   `404.html`. An address without a language gets the one of kohaku-docs, in English.
+
+KT as a framework is on the site for developers, karyo.kohaku-lab.org: `FRAMEWORK` in `src/menu.mjs`. The menu, the front
+page and the examples lead there, and so does the address `/{lang}/build`.
 
 The menu holds pages only, never a place on a page. The bar marks the present page, and on a
 page below another one the page above it.
@@ -165,12 +166,10 @@ takes 25 to 50. To make one shorter, leave out a step or shorten a sentence; the
 
 ## Snippets
 
-The code on `/build` is `src/snippets/`, shown as it is. `tools/snippets/run.py` runs every
-piece in a temporary folder with a scripted model: Python in a process of its own, the
-JavaScript against a real server, the MCP settings against a real MCP server. It fails when a
-piece does not run or prints something else than `src/data/printed.json`, which the page
-shows; `npm run snippets` writes that file. It needs a Python with KohakuTerrarium
-(`uv pip install -e ".[dev]"` in the repository) and kt-biome installed; `KT_PYTHON` names
+The code on the front page is `src/snippets/ask.py`, shown as it is. `tools/snippets/run.py` runs it in a
+temporary folder with a scripted model. It fails when the code does not run or prints something else than
+`src/data/printed.json`, which the page shows; `npm run snippets` writes that file. It needs a Python with
+KohakuTerrarium (`uv pip install -e ".[dev]"` in the repository) and kt-biome installed; `KT_PYTHON` names
 that Python when it is not `python`. `npm test` runs it too.
 
 Text is in the HTML; scripts add the moving pictures. With reduced motion the pictures

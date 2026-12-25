@@ -5,18 +5,19 @@ import { animal, EVERY, figure, looksOf } from '../figures/pictures.mjs'
 import { gem, originOf } from '../figures/gems.mjs'
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
+import { FRAMEWORK } from '../menu.mjs'
 import { config, data, escape, foot } from './bits.mjs'
-import { read, source } from './build/source.mjs'
 import { alive, kept } from './home/views.mjs'
 import { install } from './install.mjs'
+import { read, source } from './source.mjs'
 
-/** The lines of the shortest Python piece on the build page. */
+/** The lines of the piece of code. */
 const asking = read('ask.py').split('\n').filter((line) => line.trim()).length
 const SCENES = ['work', 'spawn', 'leave', 'join', 'part']
 const KEY = ['idle', 'working', 'waiting', 'axolotl', 'fish', 'channel', 'wire', 'jar']
 const STATES = ['idle', 'working', 'waiting']
-/** Jobs of the page for developers that the front page names. */
-const STARTS = ['tool', 'two', 'service', 'http']
+/** What the site for developers has code for, and the place on its page. */
+const STARTS = { tool: 'three', plugin: 'plugin', later: 'later', service: 'serve' }
 const ORGANS = ['prompt', 'model', 'tools', 'triggers', 'subagents']
 const ORIGINS = { own: 'fam.own', both: 'fam.both', kept: 'fam.from', gone: 'fam.dropped' }
 const PACKAGES = [
@@ -61,11 +62,12 @@ function shelf(t, code) {
 ${alive(t, code)}</section>`
 }
 
-/** The way to the page for developers, with the shortest piece of code on it. */
+/** A first piece of code, and the way to the site for developers. */
 function developers(t, code) {
-  const jobs = STARTS.map((name) => `<li><a href="/${code}/build#job-${name}">${t(`job.${name}`)}</a></li>`)
-  return `<section class="dev" aria-labelledby="dev-h"><div><h2 id="dev-h">${t('dev.h')}</h2><p class="lead">${t('dev.p', { n: asking })}</p><h3>${t('dev.more')}</h3><ul>${jobs.join('')}</ul><p class="onward"><a class="button main" href="/${code}/build">${t('dev.all')}</a></p></div>
-<div>${source(read('ask.py').trimEnd(), 'python', plain(t('bench.code')))}<div class="printed"><h3>${t('bench.out')}</h3><pre tabindex="0">${escape(printed.jobs.ask.trim())}</pre></div></div></section>`
+  const all = FRAMEWORK.replace('{locale}', code)
+  const jobs = Object.entries(STARTS).map(([name, place]) => `<li><a href="${all}#${place}">${t(`dev.${name}`)}</a></li>`)
+  return `<section class="dev" aria-labelledby="dev-h"><div><h2 id="dev-h">${t('dev.h')}</h2><p class="lead">${t('dev.p', { n: asking })}</p><h3>${t('dev.more')}</h3><ul>${jobs.join('')}</ul><p class="onward"><a class="button main" href="${all}">${t('dev.all')}</a></p></div>
+<div>${source(read('ask.py').trimEnd(), plain(t('dev.code')))}<div class="printed"><h3>${t('dev.out')}</h3><pre tabindex="0">${escape(printed.ask.trim())}</pre></div></div></section>`
 }
 
 /** One part of a creature with its gem, and where it comes from. */

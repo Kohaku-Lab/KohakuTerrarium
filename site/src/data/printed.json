@@ -1,15 +1,4 @@
 {
   "day": "2026-12-25",
-  "jobs": {
-    "ask": "Ferns and moss. Both burn in direct sun.\n",
-    "watch": "tool: [read[7513f3]] path=notes.md\nKeep the soil damp, and never put one in a south window.",
-    "tool": "Not yet: we have three. I can reserve those and order two more.\n",
-    "plugin": "I may not touch the orders. Shall I ask Mei?\n",
-    "two": "Good. Add 'no direct sun' and print it.",
-    "chain": "('Fern: shade, weekly water', '$4')\n",
-    "later": "For Mei.\n",
-    "service": "{\"answer\":\"Ferns and moss.\"}\n",
-    "mcp": "Three ferns, on the shelf by the door.\n",
-    "http": "Ferns and moss."
-  }
+  "ask": "Ferns and moss. Both burn in direct sun.\n"
 }

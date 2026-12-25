@@ -1,4 +1,3 @@
-import build from './build.mjs'
 import download from './download.mjs'
 import examples from './examples.mjs'
 import home from './home.mjs'
@@ -9,7 +8,7 @@ import screens from './screens.mjs'
 import session from './session.mjs'
 
 const AT = ['en', 'zh-TW', 'zh-CN']
-const all = { ...build, ...download, ...examples, ...home, ...menu, ...missing, ...screens, ...session }
+const all = { ...download, ...examples, ...home, ...menu, ...missing, ...screens, ...session }
 
 /**
  * The words of one language: `t(key, values)` gives HTML. In the words,
