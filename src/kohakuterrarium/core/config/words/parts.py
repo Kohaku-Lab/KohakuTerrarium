@@ -37,6 +37,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "패키지 '{package}'에 플러그인 '{name}'이(가) 더 이상 없어서 이 항목은 아무 일도 하지 않습니다. 대신 '{other}'을(를) 쓰세요",
         "Das Paket '{package}' hat das Plugin '{name}' nicht mehr, dieser Eintrag tut also nichts. Nimm stattdessen '{other}'",
     ),
+    "The limit `{key}: {value}` does not hold any more: the package '{package}' has no plugin '{name}' now": (
+        "外掛設定的上限 `{key}: {value}` 已經無效：套件「{package}」現在沒有外掛「{name}」",
+        "插件设置的上限 `{key}: {value}` 已经无效：包“{package}”现在没有插件“{name}”",
+        "上限 `{key}: {value}` はもう効きません：パッケージ「{package}」にプラグイン「{name}」は今はありません",
+        "한도 `{key}: {value}`은(는) 더 이상 적용되지 않습니다: 패키지 '{package}'에 플러그인 '{name}'이(가) 이제 없습니다",
+        "Die Grenze `{key}: {value}` gilt nicht mehr: Das Paket '{package}' hat das Plugin '{name}' jetzt nicht",
+    ),
+    "The limit `{key}: {value}` does not hold any more: the package '{package}' has no plugin '{name}' now. {instead}": (
+        "外掛設定的上限 `{key}: {value}` 已經無效：套件「{package}」現在沒有外掛「{name}」。{instead}",
+        "插件设置的上限 `{key}: {value}` 已经无效：包“{package}”现在没有插件“{name}”。{instead}",
+        "上限 `{key}: {value}` はもう効きません：パッケージ「{package}」にプラグイン「{name}」は今はありません。{instead}",
+        "한도 `{key}: {value}`은(는) 더 이상 적용되지 않습니다: 패키지 '{package}'에 플러그인 '{name}'이(가) 이제 없습니다. {instead}",
+        "Die Grenze `{key}: {value}` gilt nicht mehr: Das Paket '{package}' hat das Plugin '{name}' jetzt nicht. {instead}",
+    ),
     "Plugin '{name}' is missing module/class": (
         "外掛「{name}」沒有寫 `module` 或 `class`",
         "插件“{name}”没有写 `module` 或 `class`",

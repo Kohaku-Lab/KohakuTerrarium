@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.budget_recovery import tell_note
+from kohakuterrarium.packages.gone import lost_limits
 from kohakuterrarium.packages.installed.at_fault import package_of
 from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.utils.logging import get_logger
@@ -18,6 +19,16 @@ def tell_or_keep(agent: Any, note: dict[str, Any]) -> None:
         tell_note(agent.output_router, note)
     elif text not in agent.config_notes:
         agent.config_notes.append(text)
+
+
+def tell_lost_limits(agent: Any, plugin: str, options: Any) -> bool:
+    """Say first which limits in ``options`` no longer hold, as ``plugin`` is gone."""
+    notes = lost_limits(plugin, options)
+    for note in notes:
+        if note not in agent.config_notes:
+            logger.warning(note, agent_name=agent.config.name)
+            agent.config_notes.insert(0, note)
+    return bool(notes)
 
 
 def teller(agent: Any) -> Tell:
@@ -43,4 +54,4 @@ def wire_part_notes(agent: Any) -> None:
     agent.output_router.tell_note = tell
 
 
-__all__ = ["tell_or_keep", "teller", "wire_part_notes"]
+__all__ = ["tell_or_keep", "tell_lost_limits", "teller", "wire_part_notes"]

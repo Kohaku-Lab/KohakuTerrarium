@@ -146,6 +146,8 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
+如果這個外掛曾經限制生物，就把有限制作用的選項寫在 `limits` 下，例如 `limits: [budget_usd]`。在設定檔、存下的工作階段或「設定」的預設值裡設過它的人，會最先讀到這個上限已經無效。
+
 套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
 
 ```yaml

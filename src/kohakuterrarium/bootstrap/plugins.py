@@ -5,7 +5,6 @@ from typing import Any
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
 from kohakuterrarium.bootstrap.unknown import (
-    gone_plugin,
     misnamed_hooks,
     no_plugin,
     unknown_options,
@@ -20,6 +19,7 @@ from kohakuterrarium.builtins.plugin_catalog import (
 from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, Part
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.packages.gone import gone_plugin, lost_limits
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.walk import is_gone, list_packages
 from kohakuterrarium.packages.words import said_by_package
@@ -188,7 +188,12 @@ def _load_one(
 
     if configured and name and lookup_plugin(name) is None:
         if gone := gone_plugin(name, module):
-            config_note(gone)
+            in_use = cfg.get("enabled") is not False
+            limits = lost_limits(name, options) if in_use else []
+            for note in limits:
+                config_note(note, first=True)
+            if not limits:
+                config_note(gone)
             return None
 
     ptype = cfg.get("type", "package")

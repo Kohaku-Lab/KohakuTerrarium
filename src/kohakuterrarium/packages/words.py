@@ -17,7 +17,6 @@ from typing import Any
 
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.resolve import declared_by
-from kohakuterrarium.packages.walk import is_gone, list_packages
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.language import LANGUAGES, other_languages
 
@@ -50,16 +49,6 @@ class Said:
 
     about: dict[str, str] = field(default_factory=dict)
     options: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
-
-
-def about_gone(text: str, language: str) -> str:
-    """``text``, the description of a plugin that is gone, as its package says it in
-    ``language``."""
-    for package in list_packages():
-        for entry in package.get("plugins") or ():
-            if is_gone(entry) and str(entry.get("description") or "").strip() == text:
-                return other_languages(entry).get(language, text)
-    return text
 
 
 def about_key(module_type: str, name: str) -> str:

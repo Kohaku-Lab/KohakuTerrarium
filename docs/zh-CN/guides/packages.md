@@ -154,6 +154,8 @@ plugins:
     description: "The jar closes by itself now."
 ```
 
+如果这个插件曾经限制生物，就把起限制作用的选项写在 `limits` 下，例如 `limits: [budget_usd]`。在设置文件、保存的会话或“设置”的默认值里设过它的人，会最先读到这个上限已经无效。
+
 包或其中一项的 `description`，可以用 `description_i18n` 写成其他语言；网页和 `kt-ui` 显示用户的那一种：
 
 ```yaml

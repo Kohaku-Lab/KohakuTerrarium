@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.missing_keys import saved_options
+from kohakuterrarium.core.agent.part_notes import tell_lost_limits
 from kohakuterrarium.core.agent.tools.gate import prompt_is_stale
 from kohakuterrarium.utils.logging import get_logger
 
@@ -78,6 +79,8 @@ class PluginOptions:
                     agent=getattr(self._agent.config, "name", ""),
                     plugin_name=str(plugin_name),
                 )
+                if tell_lost_limits(self._agent, str(plugin_name), values):
+                    self._values[str(plugin_name)] = dict(values)
                 continue
             except ValueError as exc:
                 logger.warning(

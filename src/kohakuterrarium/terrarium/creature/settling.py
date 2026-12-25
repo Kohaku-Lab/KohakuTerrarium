@@ -8,6 +8,7 @@ them with it, so that they also reach one whose process ended before it had them
 from collections.abc import Mapping
 from typing import Any, Protocol
 
+from kohakuterrarium.core.agent.part_notes import tell_lost_limits
 from kohakuterrarium.terrarium.creature.modules import (
     agent_list_modules,
     agent_set_module_options,
@@ -40,7 +41,11 @@ class ModuleSettings(Protocol):
 
 async def give_settings(agent: Any, settings: Mapping[str, Any]) -> None:
     """Give the creature run by ``agent`` its settings; raises when it cannot have them."""
-    await apply_defaults(_OwnModules(agent), "", settings.get("defaults") or {})
+    defaults = settings.get("defaults") or {}
+    await apply_defaults(_OwnModules(agent), "", defaults)
+    for name, saved in (defaults.get("plugin") or {}).items():
+        if saved.get("enabled") and agent.plugins.get_plugin(name) is None:
+            tell_lost_limits(agent, name, saved.get("options"))
     await take_options(agent, settings.get("plugins") or {})
 
 
