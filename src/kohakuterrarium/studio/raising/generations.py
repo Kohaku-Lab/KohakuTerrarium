@@ -146,15 +146,36 @@ class Generations:
         """
         folder = self.folder(key)
         config, prompts = creature_texts(folder)
-        before, now = _files(folder), _files(self.creature)
-        differ = {
-            path: {"before": _text(before.get(path)), "now": _text(now.get(path))}
-            for path in sorted(before.keys() | now.keys())
-            if not _same(before.get(path), now.get(path))
-            and path not in prompts
-            and not self._apart(path)
-        }
+        differ = _differing(_files(folder), _files(self.creature))
         return {"config": config, "prompts": prompts, "files": differ}
+
+    def changed(self, key: str, since: str | None = None) -> dict[str, Any]:
+        """What is different in ``key`` from ``since``; "" is the present state.
+
+        Without ``since`` it is the one before it, and nothing at all before the first.
+        ``before`` and ``now`` are ``{id, config, prompts}``; ``files`` as in
+        :meth:`compared`.
+        """
+        since = self._one_before(key) if since is None else since
+        before = self._place(since) if since is not None else None
+        now = self._place(key)
+        return {
+            "before": _side(since, before),
+            "now": _side(key, now),
+            "files": _differing(_files(before) if before else {}, _files(now)),
+        }
+
+    def _place(self, key: str) -> Path:
+        return self.folder(key) if key else self.creature
+
+    def _one_before(self, key: str) -> str | None:
+        rows = [one for one in self.rows() if one.by != UNREADABLE]
+        if key:
+            earlier = [one for one in rows if one.id < key]
+        else:
+            state = state_of_files(self.creature)
+            earlier = [one for one in rows if one.state != state]
+        return earlier[-1].id if earlier else None
 
     def restore(self, key: str, paths: Iterable[str]) -> None:
         """Make files what they were in ``key``.
@@ -194,15 +215,6 @@ class Generations:
             shutil.rmtree(place / name)
         return fork_creature(place, name, self.folder(key), lay_in=self.creature)
 
-    def _apart(self, path: str) -> bool:
-        """Whether ``path`` is the config, a prompt, or too large to be compared."""
-        file = self.creature / path
-        return (
-            path in ("config.yaml", "config.yml")
-            or (path.startswith("prompts/") and file.suffix.lower() in (".md", ".txt"))
-            or (file.is_file() and file.stat().st_size > LARGEST)
-        )
-
     # ── what it was tried with ───────────────────────────────────
 
     def said(self) -> list[str]:
@@ -220,6 +232,36 @@ class Generations:
 
 def _files(folder: Path) -> dict[str, Path]:
     return {path.relative_to(folder).as_posix(): path for path in own_files(folder)}
+
+
+def _side(key: str | None, folder: Path | None) -> dict[str, Any]:
+    """The config and the prompts of a creature as they were in ``folder``."""
+    try:
+        config, prompts = creature_texts(folder) if folder else ({}, {})
+    except InvalidConfig as exc:
+        raise InvalidRequestError(f"The config cannot be read: {exc}") from exc
+    return {"id": key, "config": config, "prompts": prompts}
+
+
+def _differing(
+    before: dict[str, Path], now: dict[str, Path]
+) -> dict[str, dict[str, str | None]]:
+    """The text ``before`` and ``now`` of each file that is not the same in both."""
+    return {
+        path: {"before": _text(before.get(path)), "now": _text(now.get(path))}
+        for path in sorted(before.keys() | now.keys())
+        if not _same(before.get(path), now.get(path))
+        and not _apart(path, before.get(path), now.get(path))
+    }
+
+
+def _apart(path: str, *files: Path | None) -> bool:
+    """Whether ``path`` is the config, a prompt, or too large to be compared."""
+    return (
+        path in ("config.yaml", "config.yml")
+        or (path.startswith("prompts/") and path.lower().endswith((".md", ".txt")))
+        or any(file.stat().st_size > LARGEST for file in files if file is not None)
+    )
 
 
 def _same(one: Path | None, other: Path | None) -> bool:

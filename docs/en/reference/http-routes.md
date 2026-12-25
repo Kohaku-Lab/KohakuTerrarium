@@ -359,7 +359,8 @@ server shows the types.
 | `GET /api/catalog/builtins/models` | List configured LLM profiles. |  |
 | `GET /api/catalog/builtins/outputs` |  |  |
 | `GET /api/catalog/builtins/plugin_hooks` |  |  |
-| `GET /api/catalog/builtins/plugins` | Builtin + workspace + installed-package plugins. |  |
+| `GET /api/catalog/builtins/plugins` | Builtin + workspace + installed-package plugins, each with its hooks. |  |
+| `GET /api/catalog/builtins/sizes` | Tokens that each tool, sub-agent and trigger adds to every request, by name. |  |
 | `GET /api/catalog/builtins/subagents` |  |  |
 | `GET /api/catalog/builtins/subagents/{name}/doc` |  |  |
 | `GET /api/catalog/builtins/tools` | Builtin + workspace + installed-package tools. |  |
@@ -780,7 +781,8 @@ server shows the types.
 | `GET /api/studio/catalog/models` | List configured LLM profiles. |  |
 | `GET /api/studio/catalog/outputs` |  |  |
 | `GET /api/studio/catalog/plugin_hooks` |  |  |
-| `GET /api/studio/catalog/plugins` | Builtin + workspace + installed-package plugins. |  |
+| `GET /api/studio/catalog/plugins` | Builtin + workspace + installed-package plugins, each with its hooks. |  |
+| `GET /api/studio/catalog/sizes` | Tokens that each tool, sub-agent and trigger adds to every request, by name. |  |
 | `GET /api/studio/catalog/subagents` |  |  |
 | `GET /api/studio/catalog/subagents/{name}/doc` |  |  |
 | `GET /api/studio/catalog/tools` | Builtin + workspace + installed-package tools. |  |
@@ -818,10 +820,15 @@ server shows the types.
 | `POST /api/studio/raise/creatures/{name}/compare/say` | Give both the same messages, one after the other. | `{messages*}` |
 | `GET /api/studio/raise/creatures/{name}/generations` | The generations of a creature, the newest first, and what it was tried with. |  |
 | `POST /api/studio/raise/creatures/{name}/generations/{generation}` | Make the creature what it was in a generation, and end the comparison. |  |
+| `GET /api/studio/raise/creatures/{name}/generations/{generation}/changes` | What is different in a generation from another one, or from the one before it. | `?since` |
 | `POST /api/studio/raise/creatures/{name}/name` | Give the creature another name; its conversations go along. | `{name*, description}` |
 | `POST /api/studio/raise/creatures/{name}/open` |  | `{kind*}` |
 | `POST /api/studio/raise/creatures/{name}/restore` | Make files of the creature what they were then. | `{files*}` |
+| `GET /api/studio/raise/creatures/{name}/sizes` | Tokens of each part that the loaded trial reads with every request. |  |
+| `GET /api/studio/raise/creatures/{name}/skills` | The skills of a creature with their text. |  |
 | `POST /api/studio/raise/creatures/{name}/start-over` |  | `{kind*}` |
+| `POST /api/studio/raise/creatures/{name}/tools/{tool}/try` | Call a tool once as the creature on trial; `{ok, output, error, line, seconds}`. | `{args}` |
+| `GET /api/studio/raise/creatures/{name}/trials` | Every trial of a creature with its last exchanges, and what they all cost. | `?count, said` |
 | `POST /api/studio/raise/creatures/{name}/values` | Keep values for the `${VAR}` of its config in the key store of KT. | `{values*}` |
 | `POST /api/studio/raise/creatures/{name}/wake` | Send the trial now what one of its timers or schedules sends when it is due. | `{trigger*}` |
 | `POST /api/studio/raise/creatures/{name}/works-in` | Have the trial work in another folder. | `{folder*}` |

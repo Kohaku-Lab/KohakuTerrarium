@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.prompt.change import (
     names_turned_off,
     section_change,
 )
+from kohakuterrarium.core.agent.prompt.sizes import PIN_SECTION
 from kohakuterrarium.core.agent.prompt.tools import (
     add_tool_change,
     sent_schemas,
@@ -54,7 +55,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-PIN_SECTION = "pin:"
 # A server may be given more context meanwhile.
 _ROOM_HOLDS_S = 24 * 3600.0
 # How often within the life of a cache the time of a request is written down.
@@ -162,6 +162,10 @@ class AgentPromptMixin:
         message = self._system_message()
         content = message.content if message is not None else ""
         return content if isinstance(content, str) else ""
+
+    def prompt_parts(self) -> list[Section]:
+        """What stands before the conversation in a request: the prompt and the pins."""
+        return self._told_sections()
 
     def prompt_changes(self) -> list[str]:
         """The names of the parts that the sent prompt itself does not have as they are now."""
