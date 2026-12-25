@@ -241,7 +241,7 @@ class _FakeService:
     async def list_plugins(self, cid):
         return [{"name": "p"}]
 
-    async def toggle_plugin(self, cid, name, enabled):
+    async def toggle_plugin(self, cid, name, enabled, *, by_hand=True):
         return {"enabled": enabled}
 
 
